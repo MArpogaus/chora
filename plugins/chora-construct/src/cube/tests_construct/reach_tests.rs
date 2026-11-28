@@ -802,3 +802,45 @@ fn a_step_back_while_the_camera_glides_into_a_pane_leaves_the_pane() {
         "the camera leaves the pane it glided into"
     );
 }
+
+/// co-80c (r10), co-79: stood back by Alt+Escape or the hint `Step back`
+/// out of the pane of a window pulled out of face 0, and turned to face
+/// 1: the window of the pane is on no face, so the bar still names
+/// `Super Alt 2` for it, and the key puts it in the face at the front.
+#[test]
+fn stood_back_out_of_a_pane_and_turned_the_bar_names_the_put_in_key() {
+    for by_hint in [false, true] {
+        let (mut construct, core, _lines) = super::with_hint_bar("put-in-gliding-in");
+        the_pane_window(&mut construct, &core);
+        let host = construct.cube.as_mut().unwrap();
+        host.program = "xp".into();
+        assert!(host.act(chora_kit::modes::Act::StepIn, std::time::Instant::now()));
+        host.step = None;
+        construct.fly_in(0).unwrap();
+        if by_hint {
+            construct.step_out().unwrap();
+        } else {
+            construct
+                .mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)
+                .unwrap();
+        }
+        construct.glide = None;
+        construct.cube.as_mut().unwrap().step = None;
+        construct
+            .mode_act(chora_kit::modes::Act::Turn(1), crate::modes::By::Person)
+            .unwrap();
+        let host = construct.cube.as_mut().unwrap();
+        host.step = None;
+        assert_eq!(host.front_face().0, 1, "the cube turned to face 1");
+        assert_eq!(
+            construct.put_window().as_deref(),
+            Some("s1"),
+            "by hint {by_hint}"
+        );
+        construct.draw_hints().unwrap();
+        assert!(
+            has(&core.model(), "construct-hint-put-in"),
+            "the bar names the way into the face (by hint {by_hint})"
+        );
+    }
+}
