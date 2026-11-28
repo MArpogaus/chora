@@ -525,9 +525,10 @@ struct Construct {
     launcher_window: Option<String>,
     launched: Option<Instant>,
     /// The window that the person just moved between a pane and a face,
-    /// and the key that puts it back (co-80b): told `Put back` until the
-    /// person acts.
-    put_back: Option<(String, crate::pull::Back)>,
+    /// the key that puts it back (co-80b), told `Put back` until the
+    /// person acts, and the output of the face at the front at the move,
+    /// the face a pulled window came from (rcrr10-2).
+    put_back: Option<(String, crate::pull::Back, Option<String>)>,
     /// A window that opened out of sight, while the camera was in another
     /// pane or in a face, and when: the core's focus of it goes back to
     /// the window that had the keyboard (co-81b).

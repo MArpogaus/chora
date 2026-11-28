@@ -484,21 +484,29 @@ impl Construct {
     /// The person moved `surface` between a pane and a face (co-80b): the
     /// bar tells `Put back` on the key of `back` while that key acts on
     /// it. A move that puts back the window of the last move ends the
-    /// telling: the person acted.
+    /// telling: the person acted. The face at the front is kept, as a
+    /// window pulled out of it goes back only there (rcrr10-2).
     pub(crate) fn moved_by_hand(&mut self, surface: &str, back: Back) {
         let undo = match back {
             Back::Pull => Back::Put,
             Back::Put => Back::Pull,
         };
         let put_back = self.put_back.take();
-        if put_back.as_ref() != Some(&(surface.to_owned(), undo)) {
-            self.put_back = Some((surface.to_owned(), back));
+        if !put_back.is_some_and(|(s, b, _)| s == surface && b == undo) {
+            let face = self.cube.as_ref().map(cube::Host::front_output);
+            self.put_back = Some((surface.to_owned(), back, face));
         }
     }
 
-    /// The window whose way back the key of `back` is now (co-80b).
+    /// The window whose way back the key of `back` is now (co-80b). The
+    /// give key puts a pulled window back only while the face it came
+    /// from is at the front; on another face it puts it into that face
+    /// (rcrr10-2).
     pub(crate) fn put_back_of(&self, back: Back) -> Option<&str> {
-        (self.put_back.as_ref()).and_then(|(s, b)| (*b == back).then_some(s.as_str()))
+        let ahead = self.cube.as_ref().map(cube::Host::front_output);
+        (self.put_back.as_ref())
+            .filter(|(_, b, face)| *b == back && (back == Back::Pull || *face == ahead))
+            .map(|(s, ..)| s.as_str())
     }
 
     /// The put waits on.
