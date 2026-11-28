@@ -31,6 +31,7 @@ class Lanes(unittest.TestCase):
     def test_lane_names_criterion_or_queue_number(self):
         self.assertEqual(run(state("| xyz | wt | b | running, rc 3 |\n")), [])
         self.assertEqual(run(state("| xyz | wt | b | queue 2 |\n")), [])
+        self.assertEqual(run(state("| xyz.md (Q 4c, 0.6 %) | wt | b |\n")), [])
 
     def test_lane_without_queue_item(self):
         out = run(state("| mystery | wt | b | running |\n"))
@@ -81,6 +82,12 @@ class Lanes(unittest.TestCase):
         self.assertIn("rule 9", out[0])
         three = four[:3] + [NOW - timedelta(minutes=61)]
         self.assertEqual(run(state("| train 4 | w | b | x |\n"), recent=three), [])
+
+    def test_only_pm_state_commits_count(self):
+        self.assertTrue(lanes.is_state_commit("docs: mc-minor r7 started"))
+        for subject in ("review(mc): mc-minor r6 review, MERGE-OK", "report(tour-rows): Review r6",
+                        "Merge remote-tracking branch 'origin/claude/session-log' into claude/session-log"):
+            self.assertFalse(lanes.is_state_commit(subject), subject)
 
     def test_more_than_six_lanes(self):
         rows = "".join(f"| train 4 | w{i} | b | x |\n" for i in range(7))
