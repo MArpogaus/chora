@@ -471,7 +471,9 @@ impl Construct {
 
     /// The end of a fly-in: the window leaves its pane and shows over the
     /// space at whole pixels, takes the pointer and the keyboard, and the
-    /// fly-out key is grabbed.
+    /// fly-out key is grabbed. While the key sheet shows, opened during
+    /// the flight, the sheet keeps the keyboard and its close gives it to
+    /// the window (co-80c r10).
     /// A window of another owner stays where its owner has it: the pane
     /// shows it at 1:1, and the owner gets the request for the keyboard
     /// (D31).
@@ -489,7 +491,7 @@ impl Construct {
         let Some(pane) = self.panes.iter().find(|p| p.window() == Some(&surface)) else {
             return Ok(());
         };
-        let commands = if pane.attached {
+        let mut commands = if pane.attached {
             vec![
                 self.snap_place(pane.size, &surface),
                 Command::Move {
@@ -504,11 +506,15 @@ impl Construct {
                         ..PropsUpdate::default()
                     },
                 ),
-                focus::give(surface.clone()),
             ]
         } else {
-            vec![focus::give(surface)]
+            Vec::new()
         };
+        if self.help {
+            self.help_back = Some(surface);
+        } else {
+            commands.push(focus::give(surface));
+        }
         self.rt.conn.apply(commands)?;
         self.flown = Some(flown);
         self.frame()?;
