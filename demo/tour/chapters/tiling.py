@@ -156,6 +156,26 @@ def wait_for_text(tiles, pending=content_pending, started=content_started, timeo
         sleep(0.25)
 
 
+def wait_for_exchange(read_text, timeout=30, sleep=time.sleep, now=time.monotonic):
+    """Wait on the wall clock until the text of the node hud-chat holds a line after its header (the transcript the
+    helper answers on open, rtr7-1), so the still of t9 is not taken of `Atlas · idle` alone."""
+    end = now() + timeout
+    while True:
+        text = read_text() or ""
+        if len([line for line in text.splitlines() if line.strip()]) > 1:
+            return
+        if now() >= end:
+            raise RuntimeError(f"tiling: the exchange did not land in the chat in {timeout} s (it says {text!r})")
+        sleep(0.25)
+
+
+def chat_text(S):
+    """The text of the node hud-chat (`meta.text`), or None while the chat is not open."""
+    for node in S.query("id:hud-chat"):
+        return (node.get("meta") or {}).get("text")
+    return None
+
+
 def run(ctx):
     OUT = ctx.out
     L = Launcher("tiling4")
@@ -245,7 +265,7 @@ def run(ctx):
         t.act("keys", "Types Foot in the launcher and starts it", "A terminal opens beside the tiles", scene="t8", still="02-27-foot", settle=1.0, contract="T1", cells=["doors launcher-door"], capture="Q", expect=Expect(new_window={"owner": "tiling", "focused": True}, verify=windows_are(4)))
         t.type_quick("Foot"); t.tap("Return", 1.0); t.cut(1.0); t.done()
         t.act("key", "Super+a: the chat of the helper beside the tiles", "The chat opens beside the tiles, the editor stays visible", scene="t9", still="02-28-chat", settle=0.8, contract="T3", cells=["doors helper-key", "act: the chat of the helper opens"], capture="Q", known="expect: ti-29 the chat covers the tiled windows; design/tour-v9.md t9 holds that it stands beside them", expect=Expect(helper="idle", verify=both(shown("hud-chat-close"), chat_beside)))
-        t.key("Super+a"); t.wait(0.6); t.done()
+        t.key("Super+a"); t.wait(0.6); wait_for_exchange(lambda: chat_text(S)); t.done()
         t.act("key", "Escape closes the chat", "The chat closes", scene="t9", still=None, settle=0.4, lead=0.05, contract="T3", cells=["act: the chat of the helper shuts"], capture="Q", expect=Expect(verify=gone("hud-chat-close")))
         t.tap("Escape", 0.3); t.done()
         t.flush("volume")
