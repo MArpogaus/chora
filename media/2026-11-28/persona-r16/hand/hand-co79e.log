@@ -1,0 +1,80 @@
+run 1 after Alt+Escape from the pane:
+mode use front 0, panes ['foot'], construct , xp , core focus: ['construct-look', 's1']
+    surface s1 owner construct visible True rect [373.76, 233.59999999999997, 532.4799999999999, 332.7999999999999]
+  bar [Super C Cube Return Fly in F1 All keys Super Alt 2 Into face Super T Terminal W A S D Walk]
+  told Into face: yes
+  told Pull out: NO
+ after Super+Alt+2:
+mode use front 0, panes [], construct , xp , core focus: ['s1']
+    surface s1 owner xp visible True rect None
+  bar [Super F1 All keys Super Alt 4 Pull out Alt Esc Step back]
+  foot on xp: VIRTUAL-1 True
+  told Pull out after: yes
+ after Super+Alt+4 (pull out):
+mode use front 0, panes ['foot'], construct , xp , core focus: ['s1']
+    surface s1 owner construct visible True rect [290.0, 150.0, 700.0, 500.0]
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+run 2 after Alt+Escape from the pane:
+mode use front 0, panes ['foot'], construct , xp , core focus: ['construct-look', 's1']
+    surface s1 owner construct visible True rect [373.76, 233.59999999999997, 532.4799999999999, 332.7999999999999]
+  bar [Super C Cube Return Fly in F1 All keys Super Alt 2 Into face Super T Terminal W A S D Walk]
+  told Into face: yes
+  told Pull out: NO
+ after Super+Alt+2:
+mode use front 0, panes [], construct , xp , core focus: ['s1']
+    surface s1 owner xp visible True rect None
+  bar [Super F1 All keys Super Alt 4 Pull out Alt Esc Step back]
+  foot on xp: VIRTUAL-1 True
+  told Pull out after: yes
+ after Super+Alt+4 (pull out):
+mode use front 0, panes ['foot'], construct , xp , core focus: ['s1']
+    surface s1 owner construct visible True rect [290.0, 150.0, 700.0, 500.0]
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+run 3 after Alt+Escape from the pane:
+mode use front 0, panes ['foot'], construct , xp , core focus: ['construct-look', 's1']
+    surface s1 owner construct visible True rect [373.76, 233.59999999999997, 532.4799999999999, 332.7999999999999]
+  bar [Super C Cube Return Fly in F1 All keys Super Alt 2 Into face Super T Terminal W A S D Walk]
+  told Into face: yes
+  told Pull out: NO
+ after Super+Alt+2:
+mode use front 0, panes [], construct , xp , core focus: ['s1']
+    surface s1 owner xp visible True rect None
+  bar [Super F1 All keys Super Alt 4 Pull out Alt Esc Step back]
+  foot on xp: VIRTUAL-1 True
+  told Pull out after: yes
+ after Super+Alt+4 (pull out):
+mode use front 0, panes ['foot'], construct , xp , core focus: ['s1']
+    surface s1 owner construct visible True rect [290.0, 150.0, 700.0, 500.0]
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+run 4 after Alt+Escape from the pane:
+mode use front 0, panes ['foot'], construct , xp , core focus: ['construct-look', 's1']
+    surface s1 owner construct visible True rect [373.76, 233.59999999999997, 532.4799999999999, 332.7999999999999]
+  bar [Super C Cube Return Fly in F1 All keys Super Alt 2 Into face Super T Terminal W A S D Walk]
+  told Into face: yes
+  told Pull out: NO
+ after Super+Alt+2:
+mode use front 0, panes [], construct , xp , core focus: ['s1']
+    surface s1 owner xp visible True rect None
+  bar [Super F1 All keys Super Alt 4 Pull out Alt Esc Step back]
+  foot on xp: VIRTUAL-1 True
+  told Pull out after: yes
+ after Super+Alt+4 (pull out):
+mode use front 0, panes ['foot'], construct , xp , core focus: ['s1']
+    surface s1 owner construct visible True rect [290.0, 150.0, 700.0, 500.0]
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+run 5 after Alt+Escape from the pane:
+mode use front 0, panes ['foot'], construct , xp , core focus: ['construct-look', 's1']
+    surface s1 owner construct visible True rect [373.76, 233.59999999999997, 532.4799999999999, 332.7999999999999]
+  bar [Super C Cube Return Fly in F1 All keys Super Alt 2 Into face Super T Terminal W A S D Walk]
+  told Into face: yes
+  told Pull out: NO
+ after Super+Alt+2:
+mode use front 0, panes [], construct , xp , core focus: ['s1']
+    surface s1 owner xp visible True rect None
+  bar [Super F1 All keys Super Alt 4 Pull out Alt Esc Step back]
+  foot on xp: VIRTUAL-1 True
+  told Pull out after: yes
+ after Super+Alt+4 (pull out):
+mode use front 0, panes ['foot'], construct , xp , core focus: ['s1']
+    surface s1 owner construct visible True rect [290.0, 150.0, 700.0, 500.0]
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]

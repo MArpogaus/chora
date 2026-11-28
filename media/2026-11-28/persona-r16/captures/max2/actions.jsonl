@@ -1,0 +1,35 @@
+{"time": 1795873114.07, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.067, "result": {"path": "/tmp/persona.0TwgLQ/shots/001.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873116.407, "action": "click", "args": {"x": 300.0, "y": 227.0, "button": "left", "double": false}, "ok": true, "seconds": 0.226, "result": "ok"}
+{"time": 1795873117.878, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.052, "result": {"path": "/tmp/persona.0TwgLQ/shots/002.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873120.454, "action": "key", "args": {"combo": "Super+c"}, "ok": true, "seconds": 0.007, "result": "ok"}
+{"time": 1795873121.641, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.138, "result": {"path": "/tmp/persona.0TwgLQ/shots/003.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873138.989, "action": "drag", "args": {"x1": 130.0, "y1": 250.0, "x2": 400.0, "y2": 260.0}, "ok": true, "seconds": 0.285, "result": "ok"}
+{"time": 1795873140.695, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.087, "result": {"path": "/tmp/persona.0TwgLQ/shots/004.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873157.823, "action": "key", "args": {"combo": "Alt+Escape"}, "ok": true, "seconds": 0.017, "result": "ok"}
+{"time": 1795873159.361, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.1, "result": {"path": "/tmp/persona.0TwgLQ/shots/005.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873174.965, "action": "key", "args": {"combo": "Ctrl+Alt+Left"}, "ok": true, "seconds": 0.008, "result": "ok"}
+{"time": 1795873176.924, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.079, "result": {"path": "/tmp/persona.0TwgLQ/shots/006.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873234.798, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.07, "result": {"path": "/tmp/persona.0TwgLQ/shots/007.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873243.226, "action": "click", "args": {"x": 96.0, "y": 31.0, "button": "left", "double": false}, "ok": true, "seconds": 0.331, "result": "ok"}
+{"time": 1795873244.745, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.072, "result": {"path": "/tmp/persona.0TwgLQ/shots/008.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873260.255, "action": "click", "args": {"x": 344.0, "y": 172.0, "button": "left", "double": false}, "ok": true, "seconds": 0.255, "result": "ok"}
+{"time": 1795873262.011, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.08, "result": {"path": "/tmp/persona.0TwgLQ/shots/009.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873278.697, "action": "key", "args": {"combo": "Alt+Escape"}, "ok": true, "seconds": 0.008, "result": "ok"}
+{"time": 1795873280.014, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.117, "result": {"path": "/tmp/persona.0TwgLQ/shots/010.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873341.547, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.149, "result": {"path": "/tmp/persona.0TwgLQ/shots/011.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873350.436, "action": "key", "args": {"combo": "Ctrl+Alt+Right"}, "ok": true, "seconds": 0.016, "result": "ok"}
+{"time": 1795873351.907, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.306, "result": {"path": "/tmp/persona.0TwgLQ/shots/012.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873368.186, "action": "click", "args": {"x": 670.0, "y": 250.0, "button": "left", "double": false}, "ok": true, "seconds": 0.267, "result": "ok"}
+{"time": 1795873369.775, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.063, "result": {"path": "/tmp/persona.0TwgLQ/shots/013.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873383.939, "action": "key", "args": {"combo": "Super+Alt+2"}, "ok": true, "seconds": 0.01, "result": "ok"}
+{"time": 1795873385.315, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.087, "result": {"path": "/tmp/persona.0TwgLQ/shots/014.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873439.72, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.127, "result": {"path": "/tmp/persona.0TwgLQ/shots/015.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873449.336, "action": "click", "args": {"x": 215.0, "y": 490.0, "button": "left", "double": false}, "ok": true, "seconds": 0.26, "result": "ok"}
+{"time": 1795873450.93, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.099, "result": {"path": "/tmp/persona.0TwgLQ/shots/016.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873467.675, "action": "click", "args": {"x": 740.0, "y": 32.0, "button": "left", "double": false}, "ok": true, "seconds": 0.239, "result": "ok"}
+{"time": 1795873469.116, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.159, "result": {"path": "/tmp/persona.0TwgLQ/shots/017.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873485.144, "action": "click", "args": {"x": 650.0, "y": 435.0, "button": "left", "double": false}, "ok": true, "seconds": 0.231, "result": "ok"}
+{"time": 1795873494.112, "action": "type", "args": {"text": "Hello atlas, can you say hello back?"}, "ok": true, "seconds": 0.007, "result": "ok"}
+{"time": 1795873502.441, "action": "key", "args": {"combo": "Return"}, "ok": true, "seconds": 0.012, "result": "ok"}
+{"time": 1795873503.844, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.17, "result": {"path": "/tmp/persona.0TwgLQ/shots/018.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795873506.555, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.096, "result": {"path": "/tmp/persona.0TwgLQ/shots/019.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}

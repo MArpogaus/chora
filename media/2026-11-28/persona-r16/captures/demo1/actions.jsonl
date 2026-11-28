@@ -1,0 +1,22 @@
+{"time": 1795872597.573, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.142, "result": {"path": "/tmp/persona.svO2UE/shots/001.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795872600.121, "action": "click", "args": {"x": 326.0, "y": 292.0, "button": "left", "double": false}, "ok": true, "seconds": 0.231, "result": "ok"}
+{"time": 1795872601.698, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.241, "result": {"path": "/tmp/persona.svO2UE/shots/002.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795872627.631, "action": "key", "args": {"combo": "Return"}, "ok": true, "seconds": 0.013, "result": "ok"}
+{"time": 1795872628.828, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.11, "result": {"path": "/tmp/persona.svO2UE/shots/003.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795872647.029, "action": "key", "args": {"combo": "Alt+Escape"}, "ok": true, "seconds": 0.022, "result": "ok"}
+{"time": 1795872648.438, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.113, "result": {"path": "/tmp/persona.svO2UE/shots/004.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795872726.229, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.088, "result": {"path": "/tmp/persona.svO2UE/shots/005.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795872734.744, "action": "key", "args": {"combo": "Ctrl+Alt+Right"}, "ok": true, "seconds": 0.009, "result": "ok"}
+{"time": 1795872736.115, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.077, "result": {"path": "/tmp/persona.svO2UE/shots/006.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795872751.552, "action": "key", "args": {"combo": "Ctrl+Alt+Right"}, "ok": true, "seconds": 0.01, "result": "ok"}
+{"time": 1795872753.166, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.167, "result": {"path": "/tmp/persona.svO2UE/shots/007.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795872769.732, "action": "key", "args": {"combo": "Ctrl+Alt+Right"}, "ok": true, "seconds": 0.008, "result": "ok"}
+{"time": 1795872771.016, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.089, "result": {"path": "/tmp/persona.svO2UE/shots/008.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795872788.088, "action": "click", "args": {"x": 96.0, "y": 32.0, "button": "left", "double": false}, "ok": true, "seconds": 0.277, "result": "ok"}
+{"time": 1795872789.693, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.155, "result": {"path": "/tmp/persona.svO2UE/shots/009.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795872804.435, "action": "click", "args": {"x": 349.0, "y": 338.0, "button": "left", "double": false}, "ok": true, "seconds": 0.242, "result": "ok"}
+{"time": 1795872806.051, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.081, "result": {"path": "/tmp/persona.svO2UE/shots/010.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795872809.311, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.087, "result": {"path": "/tmp/persona.svO2UE/shots/011.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795872867.6, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.083, "result": {"path": "/tmp/persona.svO2UE/shots/012.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1795872876.715, "action": "click", "args": {"x": 219.0, "y": 31.0, "button": "left", "double": false}, "ok": true, "seconds": 0.25, "result": "ok"}
+{"time": 1795872878.372, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.122, "result": {"path": "/tmp/persona.svO2UE/shots/013.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
