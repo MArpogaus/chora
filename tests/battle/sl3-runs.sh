@@ -4,6 +4,7 @@
 # settled RSS at most start + 10 %, and no rise from run to run in one core.
 # fresh: W9 and W11, N runs each, a fresh core per run (step 1).
 # keep:  one core for the whole series, N rounds of W9 then W11 (step 2);
+#        W11 removes the output that it added, so every round ends alike;
 #        WFS="w9" (or "w11") runs only those workflows in each round.
 # Rows of the marks: $SL3_DIR/settle.csv (see sl3_mark in lib.sh); the run
 # logs: $SL3_DIR/<id>.run and <id>.out. Raw data is not in git.

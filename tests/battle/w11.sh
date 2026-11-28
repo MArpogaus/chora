@@ -168,6 +168,7 @@ done
 OUT=$name alive_frames after-hotplug mc scene.show '{"name": "many"}'
 
 rss_note end
+[ -n "${SL3_KEEP:-}" ] && [ -n "$name" ] && admin remove-output "$name" >/dev/null 2>&1
 rss_growth "$c0" "$(rss chora)" chora
 rss_growth "$m0" "$(rss chora-mc)" chora-mc
 health "end of W11"
