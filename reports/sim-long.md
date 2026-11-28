@@ -179,3 +179,25 @@ Note: a stop hook flags commit `47da935` (and `0e41f658` in r3) as Unverified be
 39283655..f0c45fcf, 2 files, +73 -2, test script and RESULTS only (no product code): PM review under 200 lines.
 Checks: per-round settled RSS only at 0 windows (round_rss), peak via VmHWM reset with clear_refs (refusal logged, not silent); 1008 rounds, 0 windows left, 0 deaths, 0 panics; core settled +1.7 %/h, peak -0.7 %/h, both under the 5 %/h bar.
 Findings: none. sh-36 CLOSED. Verdict (computed): MERGE-OK f0c45fcf, joins train123.
+
+## r3
+
+Head `claude/sim-long-r3` `0dee767d` (on `f0c322cb`, t166 green; the lane's only change is tests/battle). Build: `cargo check --workspace` and `cargo build --workspace` (debug) green on `f0c322cb`. Gate `tests/merge-gate.sh --only pre-commit,ci-check` on `0dee767d`: FAIL, one check: `sleep-ratchet`, sleep-all 930 against the list's 929. The extra sleep is the 30 s settle in `sl3_settle` (tests/battle/lib.sh); the ratchet has no exception and `--update` does not raise, so this needs a PM decision (raise by one with a reason, or lower one sleep elsewhere). Table and verdict in `tests/battle/RESULTS.md` "## sim-long r3 2026-11-28". Raw data, not in git: `/tmp/sim-long-r3/settle.csv`, the run logs `/tmp/sim-long-r3/fresh-w9-N.run`, `fresh-w11-N.run`, `keep-w9-N.run`, `keep-w11-N.run`, `driver.log`.
+
+**Measure:** core RSS after every probe window is closed and a 30 s settle, against its start (after the workflow's first `ready`). Bar (design/rc.md row 9): at most start + 10 %, and no rise from run to run in one core. Every end row has 0 windows open.
+
+**Step 1, fresh core per run:**
+
+| run | core start MB | core settled MB | end/start | core peak MB | fds start/end | chora-mc start / settled MB |
+|---|---|---|---|---|---|---|
+| W9, 5 runs | 149.6 to 153.1 | 178.2 to 194.0 | 118.6 to 129.1 % | 365 to 411 | 24 to 27 / 27 | - |
+| W11, 5 runs | 133.8 to 139.3 | 195.4 to 201.0 | 143.9 to 150.0 % | 229 to 235 | 20 / 23 to 25 | 18.8 to 18.9 / 29.4 to 38.0 |
+
+**Step 2, one core, 5 rounds of W9 then W11:** the settled core RSS rises per round: W9 +23.0 MB per round (178.8 to 283.4 MB), W11 +12.3 MB per round (253.7 to 302.9 MB). fds rise 28 to 45. Windows are 0 at every settle, so open windows do not explain it. The shared core is not the fresh-core setup: it logs 20 to 645 "frames are slow" lines (fresh: 0) and W11's findings on the shared core (mc connection, hotplug) appear in rounds 2 to 5 only. Step 2 measures the rise; it does not settle its cause.
+
+**Verdicts:**
+- **sl-1** (W9): **open**. Settled +19 to +29 % over start in 5 fresh cores (bar +10 %), and +23 MB per round in one core.
+- **sl-2** (W11): **open**. Settled +44 to +50 % in 5 fresh cores, chora-mc +55 to +100 %, and +12 MB per round in one core.
+- **sl-11** (new, W9, fresh cores): settled core RSS 119 to 129 % of start. Look: W9 steps 1 to 7. Log: `fresh-w9-N.run`.
+- **sl-12** (new, W11, fresh cores): settled core RSS 144 to 150 % of start; chora-mc grows too. Look: W11 steps 1 to 8. Log: `fresh-w11-N.run`.
+- **sl-13** (new, one core, with the layout caveat): round-to-round rise of settled core RSS and fds, with 0 windows at settle. Look: W9 then W11, 5 rounds. Log: `keep-*.run` and `tests/battle/chora-sl3.log` (git-ignored).
