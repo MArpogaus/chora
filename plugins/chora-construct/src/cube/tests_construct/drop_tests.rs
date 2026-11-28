@@ -303,3 +303,98 @@ fn a_drop_on_a_third_face_leaves_no_key_for_the_step_in_after_a_turn_back() {
         called(&lines)
     );
 }
+
+/// The `at` of the `window.move` that placed `surface`: the middle of its
+/// title bar on the face.
+fn placed_at(lines: &Log, surface: &str) -> [f64; 2] {
+    let moved = called(lines);
+    let (_, p) = (moved.iter())
+        .find(|(m, p)| m == "window.move" && p["params"]["surface"] == surface)
+        .unwrap_or_else(|| panic!("no window.move of {surface}: {moved:?}"));
+    let at = &p["params"]["at"];
+    [at[0].as_f64().unwrap(), at[1].as_f64().unwrap()]
+}
+
+/// co-80a (rc 2, Max C2): a pane dropped onto a face lands whole on that
+/// face, never hanging over its edge or under its taskbar: what the drag
+/// shows is where it ends. Max dropped the Terminal near the bottom of
+/// the front face; xp put the middle of its title bar at the drop point,
+/// and the window hung 120 px out of the face, floating in front of the
+/// cube stood back and cut off at its edge after a turn.
+#[test]
+fn a_drop_near_an_edge_lands_whole_on_the_face() {
+    let [w, h] = super::PANE;
+    for (tag, point) in [
+        ("drop-low", [640.0, 780.0]),
+        ("drop-right", [1275.0, 400.0]),
+        ("drop-left", [5.0, 10.0]),
+    ] {
+        let (mut construct, _core, lines) = dragging_stood_back(tag);
+        assert!(construct.drop_on_a_face("VIRTUAL-1", point).unwrap());
+        let [x, y] = placed_at(&lines, "s1");
+        let (title, bar) = (32.0, 40.0);
+        assert!(
+            x - w / 2.0 >= 0.0 && x + w / 2.0 <= 1280.0,
+            "{tag}: the window reaches out of the face sideways: middle of the title at {x}"
+        );
+        assert!(
+            y - title / 2.0 >= 0.0 && y + title / 2.0 + h <= 800.0 - bar,
+            "{tag}: the window reaches out of the face or under its taskbar: title at {y}"
+        );
+    }
+}
+
+/// co-80b (rc 2, Max C2): right after a pane went into the face at the
+/// front by a drop, the bar tells the one key that puts it back, by the
+/// word `Put back`, on the pull key, which gives it back to a pane.
+#[test]
+fn after_a_drop_into_the_front_face_the_bar_tells_put_back() {
+    let (mut construct, core, _lines) = dragging_stood_back("drop-back");
+    assert!(
+        construct
+            .drop_on_a_face("VIRTUAL-1", [640.0, 400.0])
+            .unwrap()
+    );
+    construct.book.forget("s1");
+    construct.panes.retain(|p| p.window() != Some("s1"));
+    construct.core_focus = Some("s1".into());
+    construct.cube.as_mut().unwrap().step = None;
+    construct.hints.until = Some(std::time::Instant::now() + crate::hints::FLOWN);
+    construct.draw_hints().unwrap();
+    let words = word_of(&core, "construct-hints-pull-out-word");
+    assert_eq!(words.as_deref(), Some("Put back"), "the bar after the drop");
+}
+
+/// The text of the node `id` or of its first child with a text.
+pub(super) fn word_of(core: &FakeCore, id: &str) -> Option<String> {
+    let model = core.model();
+    let model = model.lock().unwrap();
+    (model.scene.nodes())
+        .filter(|n| n.id == id || n.id.starts_with(&format!("{id}-")))
+        .find_map(|n| n.props.text.clone())
+}
+
+/// co-80a: a drop over a face that the core refuses to give leaves no
+/// window loose in front of the cube: the pane snaps back to where the
+/// drag took it, the drag ends, and the refusal is told.
+#[test]
+fn a_refused_drop_snaps_the_pane_back() {
+    let (mut construct, core, lines) = dragging_stood_back("drop-refused");
+    let home = construct.moving.as_ref().unwrap().at;
+    construct.panes[0].at = [300.0, 900.0];
+    core.refuse_next("scene.apply");
+    let handled = construct
+        .drop_on_a_face("VIRTUAL-1", [640.0, 400.0])
+        .unwrap();
+    assert!(
+        handled,
+        "the drop over the face is taken, not left to the space"
+    );
+    assert!(construct.moving.is_none(), "the drag ended");
+    assert_eq!(construct.panes[0].at, home, "the pane snapped back");
+    assert!(
+        !told(&lines).is_empty(),
+        "the refusal is told: {:?}",
+        called(&lines)
+    );
+}

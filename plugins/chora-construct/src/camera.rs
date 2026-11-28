@@ -402,6 +402,7 @@ impl Construct {
     /// pane takes the keyboard at the start, so that no key typed during
     /// the flight is lost.
     pub(crate) fn fly_in(&mut self, i: usize) -> Result<(), ClientError> {
+        self.seen_aside(&self.panes[i].source.clone());
         let pane = &self.panes[i];
         let to = space::fly_in(&self.lens, pane.at, pane.yaw);
         let gliding_in = self.glide.as_ref().and_then(|g| g.into.as_ref());
@@ -471,7 +472,9 @@ impl Construct {
 
     /// The end of a fly-in: the window leaves its pane and shows over the
     /// space at whole pixels, takes the pointer and the keyboard, and the
-    /// fly-out key is grabbed.
+    /// fly-out key is grabbed. While the key sheet shows, opened during
+    /// the flight, the sheet keeps the keyboard and its close gives it to
+    /// the window (co-80c r10).
     /// A window of another owner stays where its owner has it: the pane
     /// shows it at 1:1, and the owner gets the request for the keyboard
     /// (D31).
@@ -486,10 +489,11 @@ impl Construct {
             return self.regrab();
         }
         let surface = flown.surface.clone();
+        self.seen_aside(&surface);
         let Some(pane) = self.panes.iter().find(|p| p.window() == Some(&surface)) else {
             return Ok(());
         };
-        let commands = if pane.attached {
+        let mut commands = if pane.attached {
             vec![
                 self.snap_place(pane.size, &surface),
                 Command::Move {
@@ -504,15 +508,26 @@ impl Construct {
                         ..PropsUpdate::default()
                     },
                 ),
-                focus::give(surface.clone()),
             ]
         } else {
-            vec![focus::give(surface)]
+            Vec::new()
         };
+        if self.help {
+            self.help_back = Some(surface);
+        } else {
+            commands.push(focus::give(surface));
+        }
         self.rt.conn.apply(commands)?;
         self.flown = Some(flown);
         self.frame()?;
         self.regrab()
+    }
+
+    /// A window that the camera flies into is in sight: it is no window
+    /// opened out of sight any more (`opened_aside`, rcrr10-3), so the
+    /// core's focus of it stays.
+    fn seen_aside(&mut self, surface: &str) {
+        self.opened_aside.take_if(|(opened, _)| opened == surface);
     }
 
     /// Grabs the drag with the modifier as the flavor, and the fly-out

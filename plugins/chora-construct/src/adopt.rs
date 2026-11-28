@@ -216,6 +216,9 @@ impl Construct {
                     return Ok(());
                 }
                 self.adopt(surface, label, None, self.started(), true)?;
+                if self.stood_back_at_a_cube() {
+                    return self.launch_onto_the_face(surface);
+                }
                 return self.fly_into_window(surface);
             }
             if free && !self.overlay {
@@ -241,9 +244,41 @@ impl Construct {
         let shown_not_owned = self.overlay && pane.is_some();
         if shown_not_owned || free && (pane.is_some() || launched || !self.overlay) {
             self.adopt(surface, label, pane.as_ref(), self.started(), force)?;
+            if launched && self.stood_back_at_a_cube() {
+                return self.launch_onto_the_face(surface);
+            }
             if by_key || launched {
                 return self.fly_into_window(surface);
             }
+            if self.flown.is_some() || self.in_a_face() {
+                self.opened_aside = Some((surface.to_owned(), Instant::now()));
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether a cube stands back with its face manager up: a program
+    /// started there goes onto the desktop ahead (co-80c).
+    fn stood_back_at_a_cube(&self) -> bool {
+        (self.cube.as_ref()).is_some_and(|host| {
+            host.view().mode() == chora_kit::modes::Mode::Navigate && host.works()
+        })
+    }
+
+    /// A program that the person started from `Programs` or the launcher
+    /// while the cube stands back (co-80c): its window goes onto the
+    /// desktop of the face ahead, the person steps into that face, and
+    /// the window has the keyboard there, as the give key puts the
+    /// window of a pane in (`put_pane`); the bar then tells
+    /// `Super Alt 4 Pull out` at once. It is no move of the person, so no
+    /// `Put back` is told.
+    fn launch_onto_the_face(&mut self, surface: &str) -> Result<(), ClientError> {
+        self.put_pane(surface)?;
+        if let Some(put) = (self.cube.as_mut()).and_then(|host| host.put_later.as_mut()) {
+            put.launched = true;
+        }
+        if self.put_waiting().is_none() {
+            self.put_back = None;
         }
         Ok(())
     }

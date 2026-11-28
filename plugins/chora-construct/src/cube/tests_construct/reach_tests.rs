@@ -736,3 +736,193 @@ fn a_fast_false_answer_is_asked_again_no_sooner_than_the_ask_limit() {
         "one question in 700 ms, the next after the ask limit, not {questions}"
     );
 }
+
+/// co-81b (rc 9, MAJOR; p2-r16 Max run 1, I3): a window that opens while
+/// the camera is in another pane, as the T5 probe did, is out of sight:
+/// the core focuses the new window, but no key may go into a window the
+/// person does not see, so the window of the pane in view keeps the
+/// keyboard.
+#[test]
+fn a_window_that_opens_out_of_sight_never_takes_the_keyboard() {
+    let (mut construct, core, _lines) = super::with_hint_bar("r9-aside");
+    the_pane_window(&mut construct, &core);
+    construct.fly_in(0).unwrap();
+    construct.flown = crate::camera::take_flight(&mut construct.glide);
+    assert!(construct.in_pane(), "the camera is in the pane of s1");
+    core.model().lock().unwrap().scene.set_focused(Some("s1"));
+    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s1"))).unwrap();
+    (core.model().lock().unwrap().scene).add_surface("s2", chora_scene::SurfaceInfo::default());
+    let created = chora_kit::testing::created("s2", Some(crate::NAME));
+    chora_kit::runtime::Plugin::event(&mut construct, created).unwrap();
+    core.model().lock().unwrap().scene.set_focused(Some("s2"));
+    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s2"))).unwrap();
+    let focused = core
+        .model()
+        .lock()
+        .unwrap()
+        .scene
+        .focused_surface()
+        .map(String::from);
+    assert_eq!(
+        focused.as_deref(),
+        Some("s1"),
+        "the window that opened out of sight took the keyboard from the pane in view"
+    );
+}
+
+/// co-80c (r10): a window pulled out of the face by Super+Alt+4 takes the
+/// camera into its pane by a glide; Alt+Escape during that glide, where
+/// the key of the cube holds the step back as no pane is flown into yet,
+/// steps out of the pane too: the person stands back from the cube, the
+/// camera out of the pane, and the bar can name the way into the face
+/// (co-79), never stood back with the camera gliding on into the pane.
+#[test]
+fn a_step_back_while_the_camera_glides_into_a_pane_leaves_the_pane() {
+    let (mut construct, core, _lines) = super::with_hint_bar("step-back-gliding-in");
+    the_pane_window(&mut construct, &core);
+    let host = construct.cube.as_mut().unwrap();
+    assert!(host.act(chora_kit::modes::Act::StepIn, std::time::Instant::now()));
+    host.step = None;
+    construct.fly_in(0).unwrap();
+    assert!(
+        construct.flown.is_none() && construct.flying_into(),
+        "the camera glides into the pane"
+    );
+    construct
+        .mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)
+        .unwrap();
+    let mode = construct.cube.as_ref().unwrap().view().mode();
+    assert_eq!(
+        mode,
+        chora_kit::modes::Mode::Navigate,
+        "the person stands back"
+    );
+    assert!(
+        !construct.in_pane(),
+        "the camera leaves the pane it glided into"
+    );
+}
+
+/// co-80c (r10), co-79: stood back by Alt+Escape or the hint `Step back`
+/// out of the pane of a window pulled out of face 0, and turned to face
+/// 1: the window of the pane is on no face, so the bar still names
+/// `Super Alt 2` for it, and the key puts it in the face at the front.
+#[test]
+fn stood_back_out_of_a_pane_and_turned_the_bar_names_the_put_in_key() {
+    for by_hint in [false, true] {
+        let (mut construct, core, _lines) = super::with_hint_bar("put-in-gliding-in");
+        the_pane_window(&mut construct, &core);
+        let host = construct.cube.as_mut().unwrap();
+        host.program = "xp".into();
+        assert!(host.act(chora_kit::modes::Act::StepIn, std::time::Instant::now()));
+        host.step = None;
+        construct.fly_in(0).unwrap();
+        if by_hint {
+            construct.step_out().unwrap();
+        } else {
+            construct
+                .mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)
+                .unwrap();
+        }
+        construct.glide = None;
+        construct.cube.as_mut().unwrap().step = None;
+        construct
+            .mode_act(chora_kit::modes::Act::Turn(1), crate::modes::By::Person)
+            .unwrap();
+        let host = construct.cube.as_mut().unwrap();
+        host.step = None;
+        assert_eq!(host.front_face().0, 1, "the cube turned to face 1");
+        assert_eq!(
+            construct.put_window().as_deref(),
+            Some("s1"),
+            "by hint {by_hint}"
+        );
+        construct.draw_hints().unwrap();
+        assert!(
+            has(&core.model(), "construct-hint-put-in"),
+            "the bar names the way into the face (by hint {by_hint})"
+        );
+    }
+}
+
+/// co-80c (r10), rpc2-2: the key sheet opened by a click while the camera
+/// still glides into the pane of a pulled window keeps the keyboard when
+/// the flight ends, so Escape reaches the sheet and not the window; the
+/// close gives the window of the pane the keyboard.
+#[test]
+fn the_key_sheet_opened_while_gliding_into_a_pane_keeps_the_keyboard() {
+    let (mut construct, core, _lines) = super::with_hint_bar("sheet-gliding-in");
+    the_pane_window(&mut construct, &core);
+    let host = construct.cube.as_mut().unwrap();
+    assert!(host.act(chora_kit::modes::Act::StepIn, std::time::Instant::now()));
+    host.step = None;
+    construct.fly_in(0).unwrap();
+    construct.toggle_help().unwrap();
+    assert!(construct.help, "the sheet shows");
+    let flight = crate::camera::take_flight(&mut construct.glide).unwrap();
+    construct.snap(flight).unwrap();
+    let last = || core.model().lock().unwrap().focuses.last().cloned();
+    assert_ne!(
+        last(),
+        Some(Some("s1".into())),
+        "the end of the flight keeps the keyboard with the sheet"
+    );
+    construct.toggle_help().unwrap();
+    assert_eq!(
+        last(),
+        Some(Some("s1".into())),
+        "the close gives the window the keyboard"
+    );
+}
+
+/// rcrr10-2 (review r10): stood back with the window just pulled out of
+/// face 0 into a pane, the give key puts it back, so the bar tells
+/// `Put back`. After a turn to face 1 the key puts the window on face 1,
+/// where it never was: the bar tells `Into face`, and `Put back` again
+/// once face 0 is at the front.
+#[test]
+fn put_back_is_told_only_while_its_face_is_at_the_front() {
+    let (mut construct, core, _lines) = super::with_hint_bar("put-back-face");
+    construct.cube.as_mut().unwrap().program = "xp".into();
+    construct.core_focus = Some("s1".into());
+    construct.moved_by_hand("s1", crate::pull::Back::Put);
+    let word = |construct: &mut crate::Construct| {
+        construct.draw_hints().unwrap();
+        super::drop_tests::word_of(&core, "construct-hints-put-in-word")
+    };
+    assert_eq!(word(&mut construct).as_deref(), Some("Put back"), "face 0");
+    construct.cube.as_mut().unwrap().front = 1;
+    assert_eq!(
+        word(&mut construct).as_deref(),
+        Some("Into face"),
+        "after the turn to face 1 the key puts the window on a face it never was on"
+    );
+    construct.cube.as_mut().unwrap().front = 0;
+    assert_eq!(
+        word(&mut construct).as_deref(),
+        Some("Put back"),
+        "back on face 0"
+    );
+}
+
+/// rcrr10-3 (review r10): a window that opened out of sight
+/// (`opened_aside`) and that the person flies into within its 3 s keeps
+/// the keyboard when the core focuses it: the fly-in is a deliberate act,
+/// and the window it ends in is in sight.
+#[test]
+fn a_fly_into_a_window_opened_aside_keeps_its_focus() {
+    let (mut construct, core, _lines) = in_a_face_beside_a_pane("aside-fly-in", true);
+    construct.opened_aside = Some(("s1".into(), std::time::Instant::now()));
+    construct.fly_in(0).unwrap();
+    if let Some(flown) = crate::camera::take_flight(&mut construct.glide) {
+        construct.snap(flown).unwrap();
+    }
+    core.model().lock().unwrap().focuses.clear();
+    core.model().lock().unwrap().scene.set_focused(Some("s1"));
+    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s1"))).unwrap();
+    let given = core.model().lock().unwrap().focuses.clone();
+    assert!(
+        !given.contains(&Some("s2".into())),
+        "the window flown into lost the keyboard to the face window out of sight: {given:?}"
+    );
+}

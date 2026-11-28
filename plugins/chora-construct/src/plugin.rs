@@ -211,7 +211,11 @@ impl Construct {
     /// pane window has them, and a window of a face that takes them from
     /// the open key sheet is the sheet's to take back (co-78).
     fn focus_heard(&mut self, surface: Option<&str>) -> Result<(), ClientError> {
+        let before = self.core_focus.take();
         self.core_focus = surface.map(String::from);
+        if let Some(back) = self.focus_stays(surface, before) {
+            return self.rt.conn.apply(vec![chora_kit::wm::focus::give(&back)]);
+        }
         if surface.is_some_and(|s| self.own_window(s)) {
             self.walk_keys = false;
         }
@@ -219,6 +223,23 @@ impl Construct {
             Some(window) => self.help_retakes_keyboard(window),
             None => Ok(()),
         }
+    }
+
+    /// The window that keeps the keyboard when the core focuses `surface`,
+    /// a window that just opened out of sight (`opened_aside`, co-81b):
+    /// the camera is in another pane or in a face, so the person does not
+    /// see it, and no key may go into it; the window that had the
+    /// keyboard, `before`, keeps it. None for any other focus.
+    fn focus_stays(&mut self, surface: Option<&str>, before: Option<String>) -> Option<String> {
+        let (opened, at) = self
+            .opened_aside
+            .take_if(|(opened, _)| surface == Some(opened.as_str()))?;
+        let fresh = at.elapsed() < std::time::Duration::from_secs(3);
+        let before = before.filter(|b| fresh && *b != opened)?;
+        crate::log::log_info!(
+            "chora-construct: {opened} opened out of sight; {before} keeps the keyboard"
+        );
+        Some(before)
     }
 
     /// The events of the core and of the other clients.
