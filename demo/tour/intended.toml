@@ -4963,3 +4963,33 @@ act = "m8"
 boxes = [[463, 198, 354, 324]]
 cause = "cd277ee4 the box of the launcher takes the colours of mc (dark ground, hairline border); 12f97cd33 mc's launcher is the kit's Apps list: the installed programs only, so the five LibreOffice rows that v8's plain fuzzel listed are gone on the take's PATH (the harness leaves no libreoffice on it); df1a2d0f the rows carry the Icon= of their entry (Foot, ImageMagick, Vim; the kit icon rows of v8 were fuzzel's own) (r6 take, captures/m8.Q.png)"
 kind = "pixel"
+
+[[change]]
+act = "h1"
+cause = "63bc19b4 the empty agenda spells Super+A as the key list does (rpx1-16): the text is 3 px wider, 291 where v8 read Super+a in 288; the node is on the output of mc, which the stills of the handover do not show; it reads right in the mc chapter, still m4c (r7 take, captures/h1.Q.png)"
+kind = "rect"
+nodes = ["mc-s-agenda-panels-today-empty"]
+
+[[change]]
+act = "h1b"
+cause = "63bc19b4 the empty agenda spells Super+A as the key list does (rpx1-16): the text is 3 px wider, 291 where v8 read Super+a in 288; the node is on the output of mc, which the stills of the handover do not show; it reads right in the mc chapter, still m4c (r7 take, captures/h1b.Q.png)"
+kind = "rect"
+nodes = ["mc-s-agenda-panels-today-empty"]
+
+[[change]]
+act = "h1c"
+cause = "63bc19b4 the empty agenda spells Super+A as the key list does (rpx1-16): the text is 3 px wider, 291 where v8 read Super+a in 288; the node is on the output of mc, which the stills of the handover do not show; it reads right in the mc chapter, still m4c (r7 take, captures/h1c.Q.png)"
+kind = "rect"
+nodes = ["mc-s-agenda-panels-today-empty"]
+
+[[change]]
+act = "h1d"
+cause = "63bc19b4 the empty agenda spells Super+A as the key list does (rpx1-16): the text is 3 px wider, 291 where v8 read Super+a in 288; the node is on the output of mc, which the stills of the handover do not show; it reads right in the mc chapter, still m4c (r7 take, captures/h1d.Q.png)"
+kind = "rect"
+nodes = ["mc-s-agenda-panels-today-empty"]
+
+[[change]]
+act = "m3b"
+boxes = [[160, 585, 278, 79]]
+cause = "4946c216 a critical notice of mc begins with Urgent (rpx1-17): the card of chora-notify reads Urgent: Spaghetti is ready and is 278 px wide where the box of 675ebd55 holds 204, the close mark 74 px further right (r7 take, captures/m3b.Q.png)"
+kind = "pixel"
