@@ -1,17 +1,17 @@
 # State
 
-## Now (2026-11-28 15:30 UTC)
+## Now (2026-11-28 15:31 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 15:30 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 15:31 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 275acd1e (t163 green); 107 greens
 
-lanes: 4 of 6 (co-reach-r10, ledger-sync-r1, flake-chat-r1, tour-rows-r7); t164c red = flake sh-50; t165 d0c65b88 (t164c + co-minor-r3 + flake-xp-r2) runs; TOUR-ROWS r7 starts
+lanes: 3 of 6 (co-reach-r10, flake-chat-r1, tour-rows-r7); t164c red = flake sh-50; t165 d0c65b88 (t164c + co-minor-r3 + flake-xp-r2) runs; TOUR-ROWS r7 starts
 burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; F7 open (take r3: 5 regr, 0 open; 12 red co-44)
 
 ## RC
 | # | Criterion | State |
 |---|---|---|
-| 1, 1b | No BLOCK/MAJOR, independent pass; owner sees v9 | xp, mc, co met; tiling met (pass r3; rpt2-1 fix in t159) |
+| 1, 1b | No BLOCK/MAJOR (ledger-sync r1: 14 to 4 open: co-80, co-81, rp9-1 no gate cell, rtr4-4 no cell); owner sees v9 | xp, mc, co met; tiling met (pass r3; rpt2-1 fix in t159) |
 | 2 | Persona r4 | xp, mc meet; co r16 not met (C2 0/8 persona; co-79 fixed by hand; co-80, co-81 open); tiling: ti-57, rpt2-1 fixed (pass r3) |
 | 3 | 3 greens, no flake | open: reds t141, t142, t148, t153 (sh-37); FLAKE-SERIES r10 reruns |
 | 4, 5 | CI on a PR; packaging | CI PR at release |
@@ -25,9 +25,8 @@ burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; 
 | Lane | Model, branch | State |
 |---|---|---|
 | co-minor-r3.md (Q 2, 0.6 %) | sonnet high, 9fe32136 | MERGE-OK 13:45, t165 |
-| co-reach-r10.md (Q 2, 0.9 %) | opus high, 87a9edd3 (r9 at 250 k: 5 ids red+fix, cube step 7 red) | starting |
+| co-reach-r10.md (Q 2, 0.9 %) | opus high, 87a9edd3 | s..P8itcorG4qUYB4UHn |
 | flake-xp-r2 (Q 5) | ccf5e94c | MERGE-OK 15:17 (review r2), t165 |
-| ledger-sync-r1.md (rc 1, 0.4 %) | haiku high, 275acd1e | s..PXZpW7vFkvbmp7bcT |
 | flake-chat-r1.md (Q 5, 0.7 %) | sonnet high, 275acd1e | starting |
 | mc-minor-r7.md (Q 4c, 0.6 %) | sonnet high, d9b79a69 | MERGE-OK 13:40, t164c |
 | tour-rows-r7.md (Q 4, F7, 0.8 %) | sonnet high, 0da7c058 | starting |
