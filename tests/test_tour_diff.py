@@ -1046,6 +1046,68 @@ class RegressionsOfTakeR6(unittest.TestCase):
             self.assertIn(sha, rows[0]["cause"])
 
 
+class RegressionsOfTakeR7(unittest.TestCase):
+    """tour-rows r7 (F7, rc 11): take r4 on 85cd4585 left 7 regressions with no row. h1 h1b h1c h1d (handover) and m3b (mc light)
+    come from two commits of mc-minor r6: 63bc19b40 spells Super+A on the empty agenda (the text is 3 px wider) and 4946c2166
+    gives a critical notice the word Urgent (the card of chora-notify is 74 px wider). `tour-diff-take-r7.json` holds, per act,
+    the whole diff of the r7 take (v9 head 0da7c058, v8 733967aa, TOUR_BASELINE=1): the scene diff as (kind, id) and the blobs."""
+
+    TAKE = json.loads((HERE / "tour-diff-take-r7.json").read_text())
+
+    @classmethod
+    def table(cls):
+        import tomllib
+
+        return tomllib.loads((HERE.parent / "demo/tour/intended.toml").read_text())
+
+    def verdict(self, act, extra_blobs=()):
+        u = self.TAKE[act]
+        scene = [{"kind": k, "id": i, "detail": ""} for k, i in u["scene"]]
+        blobs = [tuple(b) for b in u["blobs"]] + [tuple(b) for b in extra_blobs]
+        return diff.verdict(act, scene, not blobs, self.table()["change"], blobs=blobs)
+
+    def test_the_handover_acts_name_the_empty_agenda_text_with_63bc19b40(self):
+        """`mc-s-agenda-panels-today-empty` is 288 px wide on v8 and on 3098926e, 291 px from 63bc19b40 on (Super+a to Super+A): one
+        node, one row per act, no other node."""
+        for act in ("h1", "h1b", "h1c", "h1d"):
+            v = self.verdict(act)
+            self.assertEqual(v["verdict"], "change", (act, v))
+            self.assertIn("63bc19b4", v["cause"], act)
+            rows = [r for r in self.table()["change"] if r["act"] == act and "mc-s-agenda-panels-today-empty" in r.get("nodes", ())]
+            self.assertEqual([(r["kind"], r["nodes"]) for r in rows], [("rect", ["mc-s-agenda-panels-today-empty"])], act)
+
+    def test_m3b_names_the_urgent_card_with_4946c2166(self):
+        """The card of the notice `Spaghetti is ready` reads `Urgent: Spaghetti is ready` (a critical notice of mc), so the card is
+        278 px wide where the row of 675ebd55 boxes 204: one box, the blob [160, 585, 278, 79], and no wider."""
+        v = self.verdict("m3b")
+        self.assertEqual(v["verdict"], "change", v)
+        self.assertIn("4946c216", v["cause"])
+        rows = [r for r in self.table()["change"] if r["act"] == "m3b" and r["kind"] == "pixel" and "4946c216" in r["cause"]]
+        self.assertEqual([r["boxes"] for r in rows], [[[160, 585, 278, 79]]])
+
+    def test_the_top_left_blobs_of_h1c_and_h1d_are_named_by_the_window_row_not_left_out(self):
+        """The pixel diff of h1c and h1d has blobs over the top left (0.15 of the frame): the Notepad window starts right of the
+        desktop icons (09ff8ff9, bd5af4b3), so v8's window area and v9's differ. The take-r4 report said the verdict did not list
+        them as unnamed, and that is right and not a hole: each blob lies in the box [14, 14, 816, 549] of the row that names that
+        move (36 % of the frame, under HALF_FRAME, a box 8 px wider than the blobs' union), and a blob outside every box is
+        listed as `pixel` (planted: a blob at [900, 300, 40, 40])."""
+        rows_of = lambda act: [r for r in self.table()["change"] if r["act"] == act and r["kind"] == "pixel"]
+        for act in ("h1c", "h1d"):
+            blobs = [tuple(b) for b in self.TAKE[act]["blobs"]]
+            top_left = [b for b in blobs if b[0] < 840 and b[1] < 600]
+            self.assertTrue(any(b[2] * b[3] > 500 for b in top_left), act)
+            found, missed, guess = diff.pixel_rows(rows_of(act), blobs)
+            self.assertFalse(missed or guess, (act, found))
+            window = [r for r in found if "09ff8ff9" in r["cause"] and [14, 14, 816, 549] in r["boxes"]]
+            self.assertEqual(len(window), 1, act)
+            union = (min(b[0] for b in top_left), min(b[1] for b in top_left), max(b[0] + b[2] for b in top_left), max(b[1] + b[3] for b in top_left))
+            self.assertEqual(union, (22, 22, 822, 554), act)
+            self.assertLessEqual(max(22 - 14, (14 + 816) - 822, (14 + 549) - 554), 9, "the box is no wider than the blobs by more than 9 px")
+            v = self.verdict(act, extra_blobs=[(900, 300, 40, 40)])
+            self.assertEqual(v["verdict"], "regression", act)
+            self.assertIn("pixel", v["unnamed"], act)
+
+
 def load_launch(repo):
     """demo/tour/launch.py as a take on the build in REPO loads it (TOUR_REPO; the v8 tree of the replay)."""
     from unittest import mock
