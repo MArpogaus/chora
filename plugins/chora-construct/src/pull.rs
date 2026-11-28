@@ -38,6 +38,18 @@ pub(crate) const TITLE_ROOM: f64 = 32.0;
 /// which a window dropped there never goes under (co-80a).
 pub(crate) const BAR_ROOM: f64 = 40.0;
 
+/// The way back of a window that the person just moved (co-80b): the
+/// key that puts it back where it was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Back {
+    /// It went from a pane into a face: the pull key puts it back into a
+    /// pane.
+    Pull,
+    /// It came out of a face into a pane: the give key of the face
+    /// manager puts it back into the face.
+    Put,
+}
+
 /// Where a window of `size` dropped at `point` of a face of `face` goes
 /// (co-80a): the middle of its title bar at the drop point, moved in only
 /// as far as it takes for the whole window, its title bar
@@ -364,6 +376,7 @@ impl Construct {
         output: &str,
         unplaced: Option<&str>,
     ) -> Result<(), ClientError> {
+        self.moved_by_hand(surface, Back::Pull);
         if let Some(err) = unplaced {
             let language = chora_kit::words::Language::of_session();
             let reason = crate::names::reason(err, language);
@@ -463,6 +476,26 @@ impl Construct {
             return Ok(());
         }
         self.put_in_face(&put.surface, &to)
+    }
+
+    /// The person moved `surface` between a pane and a face (co-80b): the
+    /// bar tells `Put back` on the key of `back` while that key acts on
+    /// it. A move that puts back the window of the last move ends the
+    /// telling: the person acted.
+    pub(crate) fn moved_by_hand(&mut self, surface: &str, back: Back) {
+        let undo = match back {
+            Back::Pull => Back::Put,
+            Back::Put => Back::Pull,
+        };
+        let put_back = self.put_back.take();
+        if put_back.as_ref() != Some(&(surface.to_owned(), undo)) {
+            self.put_back = Some((surface.to_owned(), back));
+        }
+    }
+
+    /// The window whose way back the key of `back` is now (co-80b).
+    pub(crate) fn put_back_of(&self, back: Back) -> Option<&str> {
+        (self.put_back.as_ref()).and_then(|(s, b)| (*b == back).then_some(s.as_str()))
     }
 
     /// The put waits on.
@@ -574,6 +607,7 @@ impl Construct {
             |construct: &Self| (construct.panes.iter()).position(|p| p.window() == Some(surface));
         if of_window(self).is_none() {
             self.take_free(surface, false)?;
+            self.moved_by_hand(surface, Back::Put);
         }
         if self.inside().as_deref() == Some(surface) {
             if self.flown.is_some() {

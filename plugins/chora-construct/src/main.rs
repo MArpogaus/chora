@@ -524,6 +524,10 @@ struct Construct {
     launcher: Option<(String, Option<u32>)>,
     launcher_window: Option<String>,
     launched: Option<Instant>,
+    /// The window that the person just moved between a pane and a face,
+    /// and the key that puts it back (co-80b): told `Put back` until the
+    /// person acts.
+    put_back: Option<(String, crate::pull::Back)>,
     /// When the notice of the walk keys last showed.
     keys_walked: Option<Instant>,
     output: Option<OutputInfo>,
@@ -693,6 +697,7 @@ impl Construct {
             launcher: None,
             launcher_window: None,
             launched: None,
+            put_back: None,
             keys_walked: None,
             output: None,
             lens: Lens::new(1280.0, 800.0),

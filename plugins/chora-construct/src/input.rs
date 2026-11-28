@@ -194,7 +194,12 @@ impl Construct {
             Some(node) if node.owner.as_deref() == Some(to) => return Ok(()),
             Some(node) => match give::window(self, Some(&node), to) {
                 Ok(_) if beside.is_some() => return self.fly_to_manager_pane(to),
-                Ok(_) => return Ok(()),
+                Ok(_) => {
+                    if to == crate::NAME {
+                        self.moved_by_hand(&node.id, crate::pull::Back::Put);
+                    }
+                    return Ok(());
+                }
                 Err(err) => {
                     crate::log::log_warn!("chora-construct: give to {to}: {}", err.message);
                     refusal(language, to, &err.message)

@@ -170,6 +170,7 @@ per face. Any other refusal shows in the HUD.
 | open a cube (hint) | Cube | Würfel |
 | put a pane into the face (hint) | Into face | In die Seite |
 | give a pane to the face manager that runs already (hint) | To XP | Zu XP |
+| put back the window just moved (hint) | Put back | Zurücklegen |
 
 The voice agent says what happened in the same words: "I stepped back",
 "I turned the cube to the left".
@@ -282,6 +283,16 @@ front of the cube stood back or shows as a sliver beside it after a
 turn. When the face manager refuses the window, the pane snaps back to
 where the drag took it, and the refusal is told; a window is never left
 loose in front of the cube. A drop beside the cube moves the pane there.
+
+Right after the person moved a window between a pane and a face, by a
+drag, by the give key or by the pull key, the bar tells the one key that
+puts it back, with the word `Put back` (co-80b): `Super Alt 4 Put back`
+in the face for a window that came from a pane, `Super Alt 2 Put back`
+in the pane, or stood back after it, for a window pulled out of a face.
+The hint is a click as well. It is told only while that key acts on that
+window, so a step to another window shows the plain words again; once
+the person put the window back, by the key, the click or a drag, the
+bar names `Pull out` and `Into face` again.
 
 A window that a title drag pulls out of a face becomes a pane under
 the pointer, a little in front of the face, so that the face never
