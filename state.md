@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-11-28 15:18 UTC)
+## Now (2026-11-28 15:22 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 15:18 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 15:22 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 275acd1e (t163 green); 107 greens
 
-lanes: 1 of 6 (co-reach-r9 s..PqFTCSu8wUsxMuytP); TOUR-ROWS r7, LEDGER-SYNC r1 after t164c; t164 red xp-chat-idle: t164b lost (container restart); t164c 0da7c058 runs with mc-minor-r7 added
+lanes: 1 of 6 (co-reach-r9 s..PqFTCSu8wUsxMuytP); LEDGER-SYNC r1; t164c red mc-sofa (bisect r7); TOUR-ROWS r7 after; t164 red xp-chat-idle: t164b lost (container restart); t164c 0da7c058 runs with mc-minor-r7 added
 burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; F7 open (take r3: 5 regr, 0 open; 12 red co-44)
 
 ## RC
@@ -27,7 +27,7 @@ burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; 
 | co-minor-r3.md (Q 2, 0.6 %) | sonnet high, 9fe32136 | MERGE-OK 13:45, t165 |
 | co-reach-r9.md (Q 2, rc 2, 1.2 %) | opus high, 9fe32136 | s..PqFTCSu8wUsxMuytP |
 | flake-xp-r2 (Q 5) | ccf5e94c | MERGE-OK 15:17 (review r2), t165 |
-| ledger-sync-r1.md (rc 1, 0.4 %) | haiku high, 0da7c058 | after t164c |
+| ledger-sync-r1.md (rc 1, 0.4 %) | haiku high, 275acd1e | starting |
 | mc-minor-r7.md (Q 4c, 0.6 %) | sonnet high, d9b79a69 | MERGE-OK 13:40, t164c |
 | tour-rows-r7.md (Q 4, F7, 0.8 %) | sonnet high, 0da7c058 | after t164c |
 | tiling-minor-r3.md (Q 3, 0.5 %) | sonnet high, 8f83720c | MERGE-OK 13:30, t164c |
