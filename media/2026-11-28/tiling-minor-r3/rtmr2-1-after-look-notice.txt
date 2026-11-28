@@ -1,0 +1,8 @@
+# look.sh dark, LANG=C
+notify-send [-a] [Theme] [Theme not changed] [The theme stayed as it was.]
+look.sh: choractl: settings.set: refused
+exit 1
+# look.sh dark, LANG=de_DE.UTF-8
+notify-send [-a] [Design] [Design nicht geändert] [Das Design ist geblieben, wie es war.]
+look.sh: choractl: settings.set: refused
+exit 1

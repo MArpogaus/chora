@@ -339,3 +339,65 @@ Findings:
 - rtmr2-5 NIT plugins/chora-tiling/src/main.rs:340: with no window, the text "move" in Apps shows an empty list (capture rtmr1-3-after-apps-move-no-window.png) where the Looks menu says "No window to move"; fix: leave, or keep one row `NoWindowToMove` in the Apps list as the Looks menu does.
 
 Verdict: MERGE-OK (0 BLOCK, 0 MAJOR, 2 MINOR, 3 NIT).
+
+## r3 (rc 1b, F7: rtmr2-1..5 of the tiling-minor r2 review)
+
+Branch claude/tiling-minor-r3, base ad07ec70 (tiling-minor r2 head), head 8f83720c (8 commits, 7 files, +175 -26: kit
+`launcher.rs`, kit `tests/give_notice.rs`, `flavors/shared/power.sh`, `flavors/tiling/look.sh`, tiling `main.rs` (+1) and
+`tests/apps_launcher.rs`, `tests/gate-tiling-apps.sh`).
+Step 0 (`git fetch --unshallow`, `cargo check --workspace`, `cargo build --workspace`) green. Captures:
+media/2026-11-28/tiling-minor-r3/ (each under 50 KB; text for the notices, 1280x800 headless sessions for the Apps list,
+before from the binary of ad07ec70 built in a worktree, after from the head).
+
+| id | red | fix | test | capture |
+|----|-----|-----|------|---------|
+| rtmr2-1 | 434e8f8d | 789dbce8 | kit `tests/give_notice.rs` `a_refused_look_change_names_no_tool_in_its_notice_rtmr1_1` (exact en notice `-a Theme`, "The theme stayed as it was."; German `-a Design`) | rtmr2-1-before/after-look-notice.txt |
+| rtmr2-2 | 70e21225 | 2e2a978b | kit `tests/give_notice.rs` `a_failed_lock_names_no_command_in_its_notice_rtmr2_2` (exact en and de notice, the command still on stderr) | rtmr2-2-before/after-lock-notice.txt |
+| rtmr2-3 | none: the code held; pin by mutation (below) | none | tiling `tests/apps_launcher.rs` `a_failed_read_of_the_focus_counts_as_a_window_rtmr2_3` (7c6f4724) | no capture asked |
+| rtmr2-4 | none (docs only) | 173fc977 | doc of `without_moves` | none |
+| rtmr2-5 | 7c6f4724 | 7ec2b5b3 | tiling `apps_launcher.rs` `the_apps_list_says_when_there_is_no_window_to_move_rtmr2_5`; kit `launcher::tests::the_row_without_a_window_says_so_and_runs_nothing_rtmr2_5`; gate `tests/gate-tiling-apps.sh` (8f83720c) | rtmr2-5-before/after-apps-move-no-window.png |
+
+### Per id
+- **rtmr2-1.** look.sh says theme: app name `Theme` (German `Design`, beside the title "Design nicht geändert"), body "The theme
+  stayed as it was." Red on ad07ec70: `left: ["-a","Look","Theme not changed","The look stayed as it was."]`.
+- **rtmr2-2.** power.sh has a body in words, `unlocked` ("The screen is not locked." / "Der Bildschirm ist nicht gesperrt."); the
+  command stays on stderr (`power.sh: false did not lock the screen`). The test generalises the stand-in helper of give_notice.rs
+  (`notice_in`: extra environment, stderr). Red on ad07ec70: body `"false"` (the locker command) instead of the words.
+- **rtmr2-3.** Passes on ad07ec70 by design (it pins the code that held). By mutation: `conn.focused_surface().map_or(false, ...)` made it
+  FAIL (`left: 0 right: 3`, the move rows gone); reverted. A FakeCore with `refuse_next("scene.query")` makes the read fail.
+- **rtmr2-4.** The doc of `without_moves` says it is the Apps half; the focus rule is tiling's `window_has_focus`, which the Looks
+  menu uses too, and the menu builds its own rows with its own word.
+- **rtmr2-5.** With no window the Apps list drops the three move rows for one row `No window to move` (`Word::NoWindowToMove`, the
+  string of the Looks menu; `launcher::no_window_row`, `Tiling.language` carries the language), last in the list; it is added only
+  when move rows were dropped, so a flavor without them gets no stray row. Choosing it (or text that finds only it) does nothing
+  (`answer` gives `Closed` for a row with no command). Red on ad07ec70: the row was absent (`left: 0 right: 1`). The capture:
+  the text "move" shows an empty list before and the row `No window to move` after. The gate checks the one row with no window,
+  and none with a window.
+
+### Gate
+
+`CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2 --allow-skip docs` (no --push, no step filter, no --base), detached, one run:
+all steps PASS, docs SKIP (mkdocs not installed, docs unchanged); last line "all steps passed; no --push, nothing is pushed".
+Last lines of the log:
+
+```
+tiling-keys-more PASS    40s
+tiling-system PASS    14s
+handover   PASS    88s
+mc-scale   PASS    11s
+tiling-windows PASS   171s
+watchdog-starved PASS    52s
+xp-run     PASS    12s
+demo       PASS   205s
+tiling-bar PASS   165s
+tiling-theme PASS    19s
+leak       PASS   470s
+tiling-disc PASS    71s
+mc-host    PASS    23s
+e2e        PASS   272s
+skipped: docs (mkdocs is not installed (docs unchanged))
+all steps passed; no --push, nothing is pushed
+```
+
+No red cell, no flake in this run. `pgrep -fa 'chora --headless'` is empty. The pre-commit hook failed twice on my own commits
+(clippy `needless_pass_by_value` on a test helper, subject over 68 characters): both fixed before the commit.
