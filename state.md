@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-11-28 11:56 UTC)
+## Now (2026-11-28 12:52 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 11:56 PM 0 % (reset); last week 100 % 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 12:52 PM 0 % (reset); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 3098926e (t162 green); 106 greens
 
 lanes: 4 of 6, t163 (mc-minor-r7, co-minor-r3, flake-xp-r2, tiling-minor-r3); t164 next (tour-rows-r6, co-reach-r8, mc-minor-r6); flake r11 after flake-xp

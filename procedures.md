@@ -24,12 +24,12 @@ Brief (Model line `^Model: (haiku|sonnet|opus|Fable)`, opus/Fable "because <reas
 claude-opus-5-5 | claude-haiku-5-5, effort, tags ["chora-lane"], prompt "You are a build lane of the chora session (PM <pm id>, your parent). Your brief is briefs/X.md on
 claude/session-log; its full text is below. Follow it exactly, in this same turn, until done or blocked." + the brief text
 -> send_later 6-7 min
-start check -> session id into Lanes. Step 0: no setup.sh; env setup. Handback: archive the worker. Product code: the lane runs the full gate, no --only (t99b).
+start check; session id into Lanes at the next hourly commit. Step 0: no setup.sh; env setup. Handback: archive the worker. Product code: the lane runs the full gate, no --only (t99b).
 
 ## Seeded review (06:12)
 Base..head and diffstat; the brief's done criteria as checks; known findings by id; a command and files per check;
-no gate (cargo test -p only); a failed Done-when line (gate incomplete, red): INCOMPLETE, not MERGE-OK; a fix with no red test commit before it is MAJOR; PM review only under 200 lines or a pure move; <= 120 k, <= 0.5 %, <= 8 findings; computed verdict. Template briefs/review-wm2-r1.md.
-Opus high for look, core, design, security reviews (critic 11-24); sonnet for ports; PM review for small diffs.
+no gate (cargo test -p only); a failed Done-when line (gate incomplete, red): INCOMPLETE, not MERGE-OK; a fix with no red test commit before it is MAJOR; PM review only under 200 lines or a pure move; <= 120 k, <= 0.5 %, <= 8 findings; computed verdict.
+Opus high for look, core, design, security reviews; sonnet for ports; PM review for small diffs.
 
 ## Ids
 Status page: status/index.html -> publish with url=https://claude.ai/artifact/GXmcSEwuzRMXF1QiyUXHFe (always pass url).
