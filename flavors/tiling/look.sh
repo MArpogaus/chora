@@ -7,12 +7,14 @@
 # Usage: sh look.sh light|dark|system
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
 de*)
+    app="Design"
     failed="Design nicht geändert"
     stayed="Das Design ist geblieben, wie es war."
     ;;
 *)
+    app="Theme"
     failed="Theme not changed"
-    stayed="The look stayed as it was."
+    stayed="The theme stayed as it was."
     ;;
 esac
 case ${1:-} in
@@ -25,7 +27,7 @@ system) theme=system ;;
     ;;
 esac
 if ! reason=$(choractl call tiling settings.set "{\"look\": {\"theme\": \"$theme\"}}" 2>&1 >/dev/null); then
-    command -v notify-send >/dev/null 2>&1 && notify-send -a Look "$failed" "$stayed"
+    command -v notify-send >/dev/null 2>&1 && notify-send -a "$app" "$failed" "$stayed"
     echo "look.sh: $reason" >&2
     exit 1
 fi
