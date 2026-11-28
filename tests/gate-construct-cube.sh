@@ -65,8 +65,9 @@
 #    the screen with every window within 3 s. A construct that starts
 #    again reopens the cube around that xp, with the windows on its faces.
 # 7. The way into a face out of a pane (co-79): the cube stands back by
-#    Super+C, the launcher starts a program beside it and the camera flies
-#    in; Alt+Escape steps out of it, and the cube turns to face 1. Stood
+#    Super+C, the launcher starts a program, which lands on the face ahead
+#    (co-80c), and Super+Alt+4 pulls it into a pane, the camera in it;
+#    Alt+Escape steps out of it, and the cube turns to face 1. Stood
 #    back, the hint bar names the give key of the face manager, Super Alt
 #    2, and that key puts the window on the face at the front, steps into
 #    it and gives it the keyboard; then the bar names the pull key.
@@ -78,7 +79,7 @@
 #    Pulled out of the face again by Super+Alt+4, Alt+Escape out of that
 #    pane stands back from the cube too, and Super Alt 2 is told again.
 # 9. The key sheet in a pane is honest (rpc2-1, rpc2-2): with the cube
-#    stood back, a program of the launcher flown into, a click on All keys
+#    stood back, a program of the launcher pulled into a pane (co-80c), a click on All keys
 #    lists only keys that work with a window holding the keyboard: no
 #    Return Fly in, no Step into the face, no Esc; Escape closes it, and a
 #    click on Step back names Super Alt 2 as it does without the sheet.
@@ -987,9 +988,15 @@ until_ok 'test "$(call cube.list 2>/dev/null | jq -r .mode)" = navigate' 40 || f
 until_ok 'test "$(bars)" = 4' 80 || fail "co-79: xp shows $(bars) taskbars"
 had=" $(probe | awk '{print $1}' | tr '\n' ' ') "
 fresh() { probe | awk -v had="$had" 'index(had, " " $1 " ") == 0'; }
+into_pane() {
+    until_ok 'probe | grep -q "^$1 xp "' 100 || return 0
+    key Super+Alt+4
+    until_ok 'probe | grep -q "^$1 construct "' 40 || fail "$2: Super+Alt+4 did not pull the program out of the face: $(probe | grep "^$1 ")"
+}
 key Super+space
 until_ok 'fresh | grep -q " construct "' 100 || fail "co-79: the program of the launcher stood back is no pane: $(probe)"
 read -r put _ <<<"$(fresh | head -n 1)"
+into_pane "$put" co-79
 until_ok 'test "$(prop construct-hint-step-back visible)" = True' 40 || fail "co-79: in the pane of the program no Step back shows"
 key Alt+Escape
 until_ok 'test "$(call cube.list | jq -r .mode)" = navigate && test "$(prop construct-mode-step-in visible)" = True' 40 || fail "co-79: Alt+Escape out of the pane did not stand back: $(call cube.list | jq -c '{mode, front}')"
@@ -1156,6 +1163,8 @@ until_ok 'test "$(bars)" = 4' 80 || fail "rpc2-1: xp shows $(bars) taskbars"
 had=" $(probe | awk '{print $1}' | tr '\n' ' ') "
 key Super+space
 until_ok 'fresh | grep -q " construct "' 100 || fail "rpc2-1: the program of the launcher stood back is no pane: $(probe)"
+read -r flown _ <<<"$(fresh | head -n 1)"
+into_pane "$flown" rpc2-1
 until_ok 'test "$(prop construct-hint-step-back visible)" = True' 40 || fail "rpc2-1: in the pane of the program no Step back shows"
 inject '[{"pointer_move": {"node": "construct-hint-keys", "point": [8, 8]}}, {"click": {}}]'
 until_ok help_shown 12 || fail "rpc2-1: a click on the hint All keys in a pane shows no key list"
