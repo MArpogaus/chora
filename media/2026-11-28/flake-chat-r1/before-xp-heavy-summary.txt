@@ -1,0 +1,11 @@
+xp-chat-idle 1 rc=1 FAIL: xp-busy: the header says no Working within 200 ms of the send, while the helper has said nothing yet: [{"id":"hud","text":null},{"id":"hud-body","text":null},{"id":"hud-chat","text":"atlas — Idle\nHi, I am your h
+xp-chat-idle 2 rc=1 FAIL: xp-busy: the header says no Working within 200 ms of the send, while the helper has said nothing yet: [{"id":"hud","text":null},{"id":"hud-body","text":null},{"id":"hud-chat","text":"atlas — Idle\nHi, I am your h
+xp-chat-idle 3 rc=0
+xp-chat-idle 4 rc=1 FAIL: xp-busy: the click on the field gave it no keyboard
+xp-chat-idle 5 rc=0
+xp-chat-idle 6 rc=0
+xp-chat-idle 7 rc=0
+xp-chat-idle 8 rc=0
+xp-chat-idle 9 rc=0
+xp-chat-idle 10 rc=1 FAIL: xp-busy: the header says no Working within 200 ms of the send, while the helper has said nothing yet: [{"id":"hud","text":null},{"id":"hud-body","text":null},{"id":"hud-chat","text":"atlas — Idle\nHi, I am your h
+DONE
