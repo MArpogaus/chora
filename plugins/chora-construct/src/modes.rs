@@ -326,7 +326,9 @@ impl Construct {
 
     /// Does an act on the view of the cube, by a chip, a key, the voice
     /// or a method. An act that the mode has no use for does nothing. A
-    /// step back from inside a pane flies out of the pane first.
+    /// step back from inside a pane flies out of the pane first, also
+    /// while the camera is still gliding into it, as right after a pull
+    /// (co-80c r10): the key of the cube holds the step back then.
     pub(crate) fn mode_act(&mut self, act: Act, by: By) -> Result<(), ClientError> {
         if let Act::Turn(turns) = act {
             return self.turn_cube(turns, None, by == By::Person).map(drop);
@@ -334,7 +336,7 @@ impl Construct {
         if self.cube.is_none() {
             return Err(no_cube());
         }
-        if act == Act::StepBack && self.flown.is_some() {
+        if act == Act::StepBack && self.in_pane() {
             self.fly_out()?;
         }
         let changed =
