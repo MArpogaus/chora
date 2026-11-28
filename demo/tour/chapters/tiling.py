@@ -265,7 +265,7 @@ def run(ctx):
         t.act("keys", "Types Foot in the launcher and starts it", "A terminal opens beside the tiles", scene="t8", still="02-27-foot", settle=1.0, contract="T1", cells=["doors launcher-door"], capture="Q", expect=Expect(new_window={"owner": "tiling", "focused": True}, verify=windows_are(4)))
         t.type_quick("Foot"); t.tap("Return", 1.0); t.cut(1.0); t.done()
         t.act("key", "Super+a: the chat of the helper beside the tiles", "The chat opens beside the tiles, the editor stays visible", scene="t9", still="02-28-chat", settle=0.8, contract="T3", cells=["doors helper-key", "act: the chat of the helper opens"], capture="Q", known="expect: ti-29 the chat covers the tiled windows; design/tour-v9.md t9 holds that it stands beside them", expect=Expect(helper="idle", verify=both(shown("hud-chat-close"), chat_beside)))
-        t.key("Super+a"); t.wait(0.6); wait_for_exchange(lambda: chat_text(S)); t.done()
+        t.key("Super+a"); t.wait(0.6); t.flush("chat"); wait_for_exchange(lambda: chat_text(S)); t.done()
         t.act("key", "Escape closes the chat", "The chat closes", scene="t9", still=None, settle=0.4, lead=0.05, contract="T3", cells=["act: the chat of the helper shuts"], capture="Q", expect=Expect(verify=gone("hud-chat-close")))
         t.tap("Escape", 0.3); t.done()
         t.flush("volume")

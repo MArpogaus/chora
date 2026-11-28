@@ -1381,6 +1381,7 @@ class TilingWaitsForTheExchange(unittest.TestCase):
         self.assertEqual(len(at), 1, "the chapter never waits for the exchange")
         window = calls[at[0] - 3:at[0] + 3]
         self.assertIn("key", window)
+        self.assertIn("flush", calls[at[0] - 2:at[0]], "the queued key is not played before the wait")
         self.assertIn("done", calls[at[0]:at[0] + 3])
 
     def test_a_slow_open_is_waited_out(self):
