@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-11-28 17:17 UTC)
+## Now (2026-11-28 18:22 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 17:17 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 18:22 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 275acd1e (t163 green); 107 greens
 
-lanes: 3 of 6 (co-reach-r10, flake-chat-r1, tour-rows-r7); t164c red = flake sh-50; t165 d0c65b88 red only mc-sofa (sh-50, 3rd): t166 = d0c65b88 + gate-cells-r1 + flake-chat-r1 after its review
+lanes: 2 of 6 (co-reach-r10, tour-rows-r7); t164c red = flake sh-50; t165 d0c65b88 red only mc-sofa (sh-50, 3rd): t166 f0c322cb (d0c65b88 + gate-cells-r1 + flake-chat-r1) gate running since 18:24
 burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; F7 open (take r3: 5 regr, 0 open; 12 red co-44)
 
 ## RC
@@ -28,7 +28,7 @@ burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; 
 | co-reach-r10.md (Q 2, 0.9 %) | opus high, 87a9edd3 | s..P8itcorG4qUYB4UHn |
 | gate-cells-r1 (rc 1) | fa11c6aa | MERGE-OK 17:16 (PM), t166 |
 | flake-xp-r2 (Q 5) | ccf5e94c | MERGE-OK 15:17, t166 |
-| flake-chat-r1.md (Q 5, 0.7 %) | sonnet high, 275acd1e | s..N7Vhbq16F4MFHMy5J |
+| flake-chat-r1 (Q 5) | 59f3e8c0 | MERGE-OK 18:22 (PM), t166 |
 | mc-minor-r7.md (Q 4c, 0.6 %) | sonnet high, d9b79a69 | MERGE-OK 13:40, t164c |
 | tour-rows-r7.md (Q 4, F7, 0.8 %) | sonnet high, 0da7c058 | s..N45ZQ3AYY1Zb82eAz |
 | tiling-minor-r3.md (Q 3, 0.5 %) | sonnet high, 8f83720c | MERGE-OK 13:30, t164c |
@@ -37,7 +37,7 @@ burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; 
 3. (rc 2) tiling: pass r3 met; TILING-MINOR r3 8f83720c in t164c; done for the week.
 4. (F7, rc 1, 11) take r2: 88 open, 10 regr; TAKE r4: r3's 5 cleared, 7 new (h1-h1d, m3b, m9, t9); media lost again (friction): TOUR-ROWS r7.
 4c. (rc 1b) mc pass r2 met; MC-MINOR r7 d9b79a69 in t164c; done for the week.
-5. (F5, rc 3) FLAKE-SERIES r10 4/5 (sh-47); FLAKE-XP r2 ccf5e94c: t166; then FLAKE-SERIES r11 (haiku) on t166; sh-49, sh-50 chat flakes: FLAKE-CHAT r1.
+5. (F5, rc 3) FLAKE-SERIES r10 4/5 (sh-47); FLAKE-XP r2 ccf5e94c: t166; then FLAKE-SERIES r11 (haiku) on t166; sh-49, sh-50 fixed in t166; sh-51 open.
 
 ## Needs owner
 - Delete claude/release-rc4 (403).
