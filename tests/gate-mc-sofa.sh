@@ -380,6 +380,8 @@ cell_alarm() {
         fail "the Chat door $door stands on the rule of KEYS $rule"
     jq -ne --argjson d "$door" '$d[0] >= 860 and $d[0] + $d[2] <= 1230' >/dev/null || fail "the Chat door $door leaves the column"
     [ "$(ctl call notify state.get '{}' | jq -r '.shown[0].body')" = "$body" ] || fail "the card of the alarm is cut"
+    ctl call notify state.get '{}' | jq -e '[.shown[].summary] | all(startswith("Urgent: "))' >/dev/null ||
+        fail "the card of a critical notice has no mark of urgency (rpx1-17): $(shown_notices | tr '\n' '|')"
     card=$(ctl call notify state.get '{}' | jq -c '.shown[0].rect')
     foot=$(text_rect "→ 2  The Morning")
     jq -ne --argjson c "$card" --argjson f "$foot" '$c[0] + $c[2] <= 860 and $c[1] + $c[3] <= $f[1]' >/dev/null ||
@@ -679,6 +681,10 @@ cell_boil_lines() {
         select((\$r[3] % \$l) > 0.5 and (\$l - (\$r[3] % \$l)) > 0.5 or \$r[1] + \$r[3] > \$p[1] + \$p[3] + 0.5) |
         \"\(.id) \(\$r | tostring)\"")
     [ -z "$bad" ] || fail "a lines node of the boil page shows part of a line at the edge of the page $page (rtr3-1): $bad"
+    bad=$(ctl query "owner:mc kind:text" | jq -r "
+        .[] | $shown | select(.id == \"mc-s-boil-panels-side-lines\") |
+        (.rects | to_entries[0].value) as \$r | select(\$r[3] < 56) | \"\(.id) \(\$r | tostring)\"")
+    [ -z "$bad" ] || fail "the side panel of the boil page shows part of its two lines at the edge of the page (mc-63): $bad"
     shot boil-lines
     ctl call mc notify.clear '{}' >/dev/null
     until_ok '[ -z "$(ctl call notify state.get "{}" | jq -r ".shown[].summary")" ]' 20 || fail "notify.clear leaves the card"
