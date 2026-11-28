@@ -874,3 +874,33 @@ fn the_key_sheet_opened_while_gliding_into_a_pane_keeps_the_keyboard() {
         "the close gives the window the keyboard"
     );
 }
+
+/// rcrr10-2 (review r10): stood back with the window just pulled out of
+/// face 0 into a pane, the give key puts it back, so the bar tells
+/// `Put back`. After a turn to face 1 the key puts the window on face 1,
+/// where it never was: the bar tells `Into face`, and `Put back` again
+/// once face 0 is at the front.
+#[test]
+fn put_back_is_told_only_while_its_face_is_at_the_front() {
+    let (mut construct, core, _lines) = super::with_hint_bar("put-back-face");
+    construct.cube.as_mut().unwrap().program = "xp".into();
+    construct.core_focus = Some("s1".into());
+    construct.moved_by_hand("s1", crate::pull::Back::Put);
+    let word = |construct: &mut crate::Construct| {
+        construct.draw_hints().unwrap();
+        super::drop_tests::word_of(&core, "construct-hints-put-in-word")
+    };
+    assert_eq!(word(&mut construct).as_deref(), Some("Put back"), "face 0");
+    construct.cube.as_mut().unwrap().front = 1;
+    assert_eq!(
+        word(&mut construct).as_deref(),
+        Some("Into face"),
+        "after the turn to face 1 the key puts the window on a face it never was on"
+    );
+    construct.cube.as_mut().unwrap().front = 0;
+    assert_eq!(
+        word(&mut construct).as_deref(),
+        Some("Put back"),
+        "back on face 0"
+    );
+}

@@ -366,7 +366,7 @@ fn after_a_drop_into_the_front_face_the_bar_tells_put_back() {
 }
 
 /// The text of the node `id` or of its first child with a text.
-fn word_of(core: &FakeCore, id: &str) -> Option<String> {
+pub(super) fn word_of(core: &FakeCore, id: &str) -> Option<String> {
     let model = core.model();
     let model = model.lock().unwrap();
     (model.scene.nodes())
