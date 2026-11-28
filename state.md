@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-11-28 13:36 UTC)
+## Now (2026-11-28 14:00 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 13:36 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 14:00 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 275acd1e (t163 green); 107 greens
 
-lanes: 3 of 6 (take-r4, flake-xp-r2, p2-r16-co s..P84i5RD25sn1j9Ai8); t164 red xp-chat-idle (sh-49 flake, 3/3 alone): t164b runs with tiling-minor-r3 added; then TAKE r4, FLAKE r11 (haiku)
+lanes: 3 of 6 (take-r4, flake-xp-r2, p2-r16-co s..P84i5RD25sn1j9Ai8); t164 red xp-chat-idle: t164b lost (container restart); t164c 0da7c058 runs with mc-minor-r7 added; FLAKE r11 (haiku) after flake-xp r2
 burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; F7 open (take r3: 5 regr, 0 open; 12 red co-44)
 
 ## RC
@@ -27,15 +27,15 @@ burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; 
 | co-minor-r3.md (Q 2, 0.6 %) | sonnet high, 9fe32136 | MERGE-OK 13:45, waits p2-r16 |
 | p2-r16-co.md (Q 2, rc 2, 0.8 %) | sonnet high, 9fe32136 | s..P84i5RD25sn1j9Ai8 |
 | flake-xp-r2.md (Q 5, 0.6 %) | sonnet high, 7fc05748 | s..QqGiX8M41oLod17kM |
-| mc-minor-r7.md (Q 4c, 0.6 %) | sonnet high, d9b79a69 | MERGE-OK 13:40, t165 |
-| tour-v9-take-r4.md (Q 4, F7, 1 %) | haiku high, 85cd4585 | starting |
-| tiling-minor-r3.md (Q 3, 0.5 %) | sonnet high, 8f83720c | MERGE-OK 13:30, t164b |
+| mc-minor-r7.md (Q 4c, 0.6 %) | sonnet high, d9b79a69 | MERGE-OK 13:40, t164c |
+| tour-v9-take-r4.md (Q 4, F7, 1 %) | haiku high, 85cd4585 | s..PQXuscQAn75FCZUBH |
+| tiling-minor-r3.md (Q 3, 0.5 %) | sonnet high, 8f83720c | MERGE-OK 13:30, t164c |
 ## Queue (% week; 5 % reserve)
-1. (rc 3) t163 green 275acd1e (tiling-minor-r2).
+1. (rc 3) t163 green 275acd1e.
 2. (rc 1, 2) co-79 open MAJOR: CO-REACH r8 830ab836 MERGE-OK but lint-ratchet +1 (t164 held): rides with co-minor r3; CO-MINOR r3 9fe32136 PM review MERGE-OK (ratchet 361 raised), merges with r8 only after P2 r16 closes co-79 (rule 6); P2 r16 runs on 9fe32136.
-3. (rc 2) tiling: pass r3 met rc 1; TILING-MINOR r1-r2 merged; r3 8f83720c MERGE-OK: t164b; tiling minor done for the week.
-4. (F7, rc 1, 11) take r2: 88 open, 10 regr; TAKE r3: 5 regr; TOUR-ROWS r6 7b09b623 MERGE-OK: t164b runs; TAKE r4 runs on 85cd4585.
-4c. (rc 1b) mc pass r2 met (rpm2-6, rpx2-5 backlog); MC-MINOR r6 e7e4bca0 MERGE-OK: t164 runs; MC-MINOR r7 d9b79a69 PM review MERGE-OK: t165; mc minor rounds done for the week.
+3. (rc 2) tiling: pass r3 met rc 1; TILING-MINOR r1-r2 merged; r3 8f83720c MERGE-OK: t164c; tiling minor done for the week.
+4. (F7, rc 1, 11) take r2: 88 open, 10 regr; TAKE r3: 5 regr; TOUR-ROWS r6 7b09b623 MERGE-OK: t164c runs; TAKE r4 runs on 85cd4585.
+4c. (rc 1b) mc pass r2 met (rpm2-6, rpx2-5 backlog); MC-MINOR r6 e7e4bca0 MERGE-OK: t164 runs; MC-MINOR r7 d9b79a69 PM review MERGE-OK: t164c; mc minor rounds done for the week.
 5. (F5, rc 3) FLAKE-SERIES r10 4/5 (sh-47, launcher family): FLAKE-GATE r1 merged t162; FLAKE-XP r1 7fc05748 review FIX (rfxr1-1 MAJOR construct drag; -2,-3 MINOR, -4 NIT): FLAKE-XP r2 runs; then r11.
 
 ## Needs owner
