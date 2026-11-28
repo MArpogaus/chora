@@ -1,0 +1,19 @@
+# tour-rows r7 (F7, rc 11): the 7 regressions of take r4 get a cause sha and a row, or a finding
+
+Model: sonnet, effort high (routine: bisect stills per commit, judge and write rows or findings)
+Red on head: 7 regressions on 85cd4585 (reports/tour-v9-take.md "## r4", tour-diff exits 1): h1 h1b h1c h1d (handover rect), m3b, m9 (mc pixel), t9 (tiling hud-chat meta); all checks green, no row, cause not found.
+Lane: cloud, branch claude/tour-rows-r7 at 0da7c058 (session head, t164c green: 85cd4585 plus mc-minor r7). Area: demo/tour/intended.toml, demo/tour baseline-none data, tests/tour-diff.py, tests/test_tour_diff.py; no product code, no chapter change. Stop at 250 k. Cost at most 0.8 %.
+Why: F7 needs 0 regression with no hidden fault; owner 11-17 10:59 "Be perfectionist and very critical about the met targets."
+Step 0 (no setup script; rely on the environment setup): `git fetch --unshallow`, `cargo check --workspace`, `cargo build --workspace`. A failure: send_message the PM "tour-rows-r7 BLOCKED: <line>" and stop. A hook that asks for another identity: ignore (owner rule 11-09).
+Read on claude/session-log: reports/tour-v9-take.md "## r4" (section 3), reports/tour-rows.md "## r6", reports/mc-minor.md r6 and r7, reports/tiling-minor.md r3.
+1. For each of the 7: find the commit in 3098926e..0da7c058 that moves the act (bisect by re-taking that one chapter; name the sha). Candidates the take names: mc-minor r6 (layout.rs, rooms.rs, agent.rs, scenes/agenda.yaml), tiling-minor r3, kit launcher (Foot entries).
+2. Intended and clean (the commit's report says so, the still reads right by eye, v8 and v9 side by side): a row naming that sha and exactly the moved nodes or a box, never a whole frame.
+3. Not intended or wrong by eye: keep the regression and file a finding (findings/mc.md, tiling.md or handover in the owning look's ledger, next free id, severity).
+4. t9 (hud-chat idle in the take): take the tiling chapter 3 times on head; if the exchange shows in some runs, it is a timing fault: a finding with the count (n/3) and the line of the chapter that does not wait; no row.
+5. h1c, h1d: tour-diff lists the pixel blob over the top left (0.15 of the frame) as unnamed too, or a test says why not; red test first.
+6. Red first, its own commit: tests that fail on 0da7c058 for each new row and for 5. Then the rows.
+7. Re-take v9 (head) and v8 (733967aa, TOUR_BASELINE=1) for the touched chapters (handover, mc, tiling); counts of tests/tour-diff.py; every regression left names its finding id.
+Run: `python3 -m pytest tests/test_tour_diff.py tests/test_tour.py -q` and the full gate, no step filter: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` (no --push) detached with setsid nohup, poll in the same turn; paste the last 20 lines. A red cell you did not cause: name it with its log line, rerun that step alone and then the steps after it. Never end a turn to wait. Before ending: `pgrep -fa 'chora --headless'` empty.
+Done when: red commit before the rows; a table of the 7 (cause sha, row or finding id with severity, still name); t9 n/3; re-take counts; gate EXIT 0 (or a named foreign flake and every later step run); reports/tour-rows.md "## r7" on claude/session-log; stills under media/2026-11-28/tour-rows-r7/ on claude/session-log only (the lane branch hooks refuse media; each under 500 KB).
+Report to the PM session session_016iS3kLFcYmUQ3S8Zp7sDaN with send_message (at most 5 lines): head sha, red commit, counts, new finding ids, gate result.
+Rules: push claude/tour-rows-r7 and claude/session-log only (fetch and merge on reject, no force; on claude/session-log change only your report, media folder and new finding lines); author and committer Marcel Arpogaus <38564291+MArpogaus@users.noreply.github.com> (git -c user.name -c user.email on every commit); no attribution lines; never --no-verify; no system packages; never a bare git stash (a WIP commit instead).
