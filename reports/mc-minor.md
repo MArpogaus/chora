@@ -366,3 +366,37 @@ Review of claude/mc-minor-r6 head e7e4bca0e, base 3098926eb (10 files, +141 -30)
 | rmm6-2 | NIT | docs/mc-style.md:61, docs/configuration.md:541 | Rule 7 says that every critical notice begins with `Urgent`. Only mc's own notices do: a critical `notify-send` card of another app in the same slot has no mark. The `notify.push` row of configuration.md does not mention the prefix. | Say "a critical notice of mc" in rule 7, and name the prefix in the `notify.push` row. |
 | rmm6-3 | NIT | plugins/chora-mc/src/layout.rs:410, :772 | `edge_takes` hides a panel at `whole - room > 0.5`, but `more_update` shows ↓ only at `> 1.0`. In that half-pixel window a panel waits with no arrow, and its zero clip leaves no rect for `known` to catch. | Use one tolerance for both. |
 | rmm6-4 | NIT | tests/gate-mc-sofa.sh:383, :684 | The gate asserts for rpx1-17 (alarm) and mc-63 (boil-lines) came in the fix commits 4946c2166 and 2bd249828, not in the reds. The unit reds cover both rules, and r6 reports them red on the red tree, so this is not a missing red. | Next time, put a gate assert in its red commit. |
+
+## r7 (lane mc-minor-r7, F7 rc 1b; rmm6-1, rmm6-2, rmm6-3, rpx1-16 pill)
+
+Base e7e4bca0e, head d9b79a69c on claude/mc-minor-r7 (origin/claude/autonomous-dev-session-3w-i33pg7 merged first: already up to date). Step 0 green (`git fetch --unshallow`, `cargo check --workspace`). 7 files, +117 -17 (agent.rs, layout.rs, rooms.rs tests, assistant.rs, mc-style.md, configuration.md, hud.md). No new sleep, no ratchet count touched.
+
+| id | red | fix | test |
+|---|---|---|---|
+| rmm6-1 | 4d558e07d | b79e39da0 | unit `a_critical_title_that_begins_with_urgent_gets_one_prefix` (`Urgent: Backup failed`, `urgent: ...`, `URGENT disk` keep one prefix; a plain title still gets it; a normal one never) |
+| rmm6-3 | 4f743aacb | e3b62ace1 | unit `a_panel_the_edge_takes_by_a_part_of_a_pixel_shows_the_down_mark` (boil side panel cut by 0.75 px: `edge_takes` is true, the mark did not show) |
+| rmm6-2 | - | f7b52d2db | docs only: rule 7 says "a critical notice of mc", the `notify.push` row names `Urgent:` |
+| rpx1-16 (pill) | 4839d16ad | 148b216d7 (+ d9b79a69c hud.md) | unit `the_state_word_of_a_plain_sentence_has_no_border` (the rendered word is the same file for two border colours of a plain sentence; a bubble keeps its hairline) |
+
+**rmm6-1.** `urgent_title` (agent.rs) skips the prefix when the summary starts with `Urgent`, ignoring case.
+
+**rmm6-3.** One constant `EDGE_SLACK` = 0.5 px (layout.rs) for `edge_takes` (hides the panel), `more_update` (lines end and known rects). I took 0.5, the smaller one: a panel the edge takes always has the mark. All 233 tests of chora-mc pass.
+
+**rmm6-2.** docs/mc-style.md rule 7: "A critical notice of mc begins with the word Urgent ...; a title that begins with Urgent keeps its own mark, and the critical notice of another app has none." docs/configuration.md `notify.push` row: a `critical` title begins with `Urgent:`, once.
+
+**rpx1-16, the pill closed.** The smallest change, in chora-assistant: `Assistant::word` draws the rect with the fill only (no stroke, the rect at the full size) when the sentence is `plain` (`values.line.plain`); a bubble sentence keeps the stroke. mc's HUD folder has a plain sentence (`style: plain`), so only the mc pill changes. Cells of the others, unchanged: tiling (bubble sentence, hud.yaml:14) and neutral (bubble) keep the stroke, xp is a bubble, construct is an island with no word; gate steps `xp*`, `tiling-*`, `construct-hud`, `hud`, `layout` all PASS, and the unit tests of chora-assistant (275) pass. docs/hud.md names it in one clause. Captures at 1280x720 (gate-mc-sofa cell `pill`, "Speaking"), media/2026-11-28/mc-minor-r7/: before-pill-light.png, before-pill-dark.png (the word in a rounded box), after-pill-light.png, after-pill-dark.png (the word alone; the figure stays). Before built from e7e4bca0e (assistant only), after from d9b79a69c.
+
+**Red first.** Units, no gate assert in the reds: the four reds are unit tests that fail on their own tree (rmm6-1: `urgent: ...` doubled; rmm6-3: no mark; rpx1-16: two paths differ). rmm6-4 (a gate assert in the red) is not applied here; the pill capture is the gate view of rpx1-16. Two commits were first refused by hooks (the cargo fmt hook that rewrites the file; a subject over 68 characters) and were redone, no `--no-verify`.
+
+**Gate.** `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2`, no step filter, on d9b79a69c, with mkdocs-material and pillow in a venv in the scratchpad on PATH (as r6): EXIT 0, every step PASS (red-first .. e2e). No foreign red, no rerun. `pgrep -fa 'chora --headless'` empty.
+```
+all steps passed; no --push, nothing is pushed
+EXIT 0
+```
+Last 20 lines: voice-acp, voice-events, launcher-mc, agent, tiling-keys-more, tiling-system, handover, mc-scale, tiling-windows, watchdog-starved, xp-run, demo, tiling-bar, tiling-theme, tiling-disc, leak (466 s), mc-host, e2e (265 s), all PASS, then the two lines above.
+
+## Review r7 (PM)
+Base e7e4bca0..d9b79a69 (117 lines, 7 files); lane gate EXIT 0 full. Red commits first: rmm6-1 4d558e07, rmm6-3 4f743aac, rpx1-16 4839d16a. Checks read: urgent_title skips a second prefix (case-insensitive), EDGE_SLACK 0.5 one tolerance for edge and mark, the plain word has no stroke (picture equal across borders), bubble keeps it.
+- rmmr7r-1 NIT: `Urgently ...` also counts as marked (prefix test is 6 bytes, no word boundary).
+- rmmr7r-2 NIT: the reds are unit tests only, no gate assert (rmm6-4 not applied).
+Verdict: MERGE-OK (no open MAJOR). Next train.
