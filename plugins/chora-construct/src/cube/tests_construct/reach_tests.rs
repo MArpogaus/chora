@@ -736,3 +736,36 @@ fn a_fast_false_answer_is_asked_again_no_sooner_than_the_ask_limit() {
         "one question in 700 ms, the next after the ask limit, not {questions}"
     );
 }
+
+/// co-81b (rc 9, MAJOR; p2-r16 Max run 1, I3): a window that opens while
+/// the camera is in another pane, as the T5 probe did, is out of sight:
+/// the core focuses the new window, but no key may go into a window the
+/// person does not see, so the window of the pane in view keeps the
+/// keyboard.
+#[test]
+fn a_window_that_opens_out_of_sight_never_takes_the_keyboard() {
+    let (mut construct, core, _lines) = super::with_hint_bar("r9-aside");
+    the_pane_window(&mut construct, &core);
+    construct.fly_in(0).unwrap();
+    construct.flown = crate::camera::take_flight(&mut construct.glide);
+    assert!(construct.in_pane(), "the camera is in the pane of s1");
+    core.model().lock().unwrap().scene.set_focused(Some("s1"));
+    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s1"))).unwrap();
+    (core.model().lock().unwrap().scene).add_surface("s2", chora_scene::SurfaceInfo::default());
+    let created = chora_kit::testing::created("s2", Some(crate::NAME));
+    chora_kit::runtime::Plugin::event(&mut construct, created).unwrap();
+    core.model().lock().unwrap().scene.set_focused(Some("s2"));
+    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s2"))).unwrap();
+    let focused = core
+        .model()
+        .lock()
+        .unwrap()
+        .scene
+        .focused_surface()
+        .map(String::from);
+    assert_eq!(
+        focused.as_deref(),
+        Some("s1"),
+        "the window that opened out of sight took the keyboard from the pane in view"
+    );
+}
