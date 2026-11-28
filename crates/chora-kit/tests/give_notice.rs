@@ -120,3 +120,38 @@ fn a_refused_look_change_names_no_tool_in_its_notice_rtmr1_1() {
         "{german}"
     );
 }
+
+/// rtmr2-2: a lock that did not start says so in words, not with the
+/// command line of the locker; the command stays on stderr.
+#[test]
+fn a_failed_lock_names_no_command_in_its_notice_rtmr2_2() {
+    let power = flavor_dir().join("../shared/power.sh");
+    let (notice, stderr) = notice_in(&power, "lock", "C", &[("CHORA_LOCKER", "false")]);
+    assert_eq!(
+        notice,
+        [
+            "-a",
+            "Power",
+            "-u",
+            "critical",
+            "Cannot lock the screen",
+            "The screen is not locked."
+        ]
+    );
+    assert!(
+        stderr.contains("false"),
+        "the command stays on stderr: {stderr}"
+    );
+    let (german, _) = notice_in(&power, "lock", "de_DE.UTF-8", &[("CHORA_LOCKER", "false")]);
+    assert_eq!(
+        german,
+        [
+            "-a",
+            "Power",
+            "-u",
+            "critical",
+            "Sperren fehlgeschlagen",
+            "Der Bildschirm ist nicht gesperrt."
+        ]
+    );
+}
