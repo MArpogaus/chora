@@ -103,8 +103,11 @@ fn flavor_row(app: &App) -> bool {
 }
 
 /// The list without the rows that move the focused window to another
-/// look, which fail when no window has the focus: the one rule for the
-/// Apps list and the Looks menu of the bar.
+/// look, which fail when no window has the focus: the Apps half of the
+/// rule. Whether a window has the focus is the rule of tiling,
+/// `window_has_focus` of chora-tiling, which the Looks menu of the bar
+/// uses too; that menu builds its own rows, with its own word for no
+/// window.
 #[must_use]
 pub fn without_moves(mut apps: Vec<App>) -> Vec<App> {
     apps.retain(|a| flavor_program(a) != Some("give"));
