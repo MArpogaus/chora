@@ -345,6 +345,7 @@ fn launch(argv: &[String]) -> ExitCode {
             Some(chora_kit::launcher::Tiling {
                 helper: helper.as_deref(),
                 window,
+                language: chora_kit::words::Language::of_session(),
             }),
         );
         return ExitCode::SUCCESS;
