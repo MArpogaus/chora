@@ -67,15 +67,15 @@ const S = {
     ["F3", "Window-manager core, first slices", "done", "met by audit r2: wm parts and records D107-D116"],
     ["F4", "No file over 1,500 lines", "done", "met again by audit r6: 0 files over, debt 17 of 47; but sleep lines in tests are exactly at their limit (779), so a guard lane now freezes that count"],
     ["F5", "No flaky tests, coverage over 80 %", "risk", "coverage 91.76 % holds; five full gates in a row were green on c3c37c2e (series r9); the series reruns on the final head after train 140"],
-    ["F6", "Every change through the merge gate", "done", "109 green merges, all reviewed (one, 689bff45, without its test first: logged; a new gate step that runs each fix's test before the fix is in review); train 167 (tour rows r7: five tour regressions pinned by checks) green at 21:50 UTC (04:50 Bangkok)"],
+    ["F6", "Every change through the merge gate", "done", "110 green merges, all reviewed (one, 689bff45, without its test first: logged; a new gate step that runs each fix's test before the fix is in review); train 168 (tour rows r8: the tiling tour step waits for the helper reply) green at 23:45 UTC (06:45 Bangkok)"],
     ["F7", "No visual regression vs tour v8", "behind", "new v9 take today on the session head, video below. Against v8: 1 act same, 10 regressions (6 in mc, 4 in the handover) and 88 differences whose cause is not yet proven; the stricter check no longer lets a broad reason cover a difference it does not name. Two reviews on the strongest model now judge each act by eye, then one fix lane per look"],
     ["F8", "Docs and decision records", "done", "met by audit r6 (01:40 UTC, 08:40 Bangkok): the kit log module is documented and decision record D120 exists; every decision named in a commit has its record"]
   ],
   now: [
-    "Train 167 is merged and green (70 steps): tour rows r7 pins five tour regressions with checks. 109 green merges.",
-    "Construct: the reach review r10 found one major (a cube turn briefly takes a dropped window off its face); reach r11 fixes it, test first.",
+    "Train 168 is merged and green (70 steps): tour rows r8 makes the tiling tour wait for the helper reply (fixes a flaky tour step). 110 green merges.",
+    "Construct: the reach review r10 found one major (a cube turn briefly takes a dropped window off its face); reach r11 fixed it, test first; an independent review runs. Open: a window dropped while XP is still starting is told not placed.",
     "Memory (RC 9): the long-run test confirmed growth: after all windows close the core keeps 19 to 50 % more memory than at start (bar 10 %), and file handles rise. A diagnosis and fix lane (mem settle r1) runs.",
-    "Running: tour take r5 on the new head (goal F7), tour rows r8, flake series r11, reach r11, mem settle r1 (5 of 6 lanes).",
+    "Running: tour take r5 (goal F7), reach review r11, flake series r11, mem settle r1 (4 of 6 lanes).",
     "Open flake: sh-51 (XP busy test, 1 in 10 under load), not reproduced in 40 runs; watched by flake series r11."
   ],
   needs: ["Delete branch <code>claude/release-rc4</code> in GitHub (the session may not)."]
