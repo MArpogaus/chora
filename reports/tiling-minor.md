@@ -401,3 +401,8 @@ all steps passed; no --push, nothing is pushed
 
 No red cell, no flake in this run. `pgrep -fa 'chora --headless'` is empty. The pre-commit hook failed twice on my own commits
 (clippy `needless_pass_by_value` on a test helper, subject over 68 characters): both fixed before the commit.
+
+## Review r3 (PM, 2026-11-28 13:30 UTC; diff ad07ec70..8f83720c, +175 -26 < 200 lines)
+Checks: red first (434e8f8d, 70e21225, 7c6f4724 precede fixes 789dbce8, 2e2a978b, 7ec2b5b3); rtmr2-3 a pin, mutation-proved (lane); notices carry words, the locker command only on stderr; the no-window row runs nothing (Answer::Closed), En and De; docs SKIP in the lane gate, the train gate runs docs.
+- rtmr3r-1 NIT launcher.rs run_ordered: `dropped` by length compare works, but a later filter in between would mis-trigger it; fix: return the count from without_moves when next touched.
+Verdict (computed): no BLOCK or MAJOR: MERGE-OK. Joins train 165.
