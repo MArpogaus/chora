@@ -402,6 +402,7 @@ impl Construct {
     /// pane takes the keyboard at the start, so that no key typed during
     /// the flight is lost.
     pub(crate) fn fly_in(&mut self, i: usize) -> Result<(), ClientError> {
+        self.seen_aside(&self.panes[i].source.clone());
         let pane = &self.panes[i];
         let to = space::fly_in(&self.lens, pane.at, pane.yaw);
         let gliding_in = self.glide.as_ref().and_then(|g| g.into.as_ref());
@@ -488,6 +489,7 @@ impl Construct {
             return self.regrab();
         }
         let surface = flown.surface.clone();
+        self.seen_aside(&surface);
         let Some(pane) = self.panes.iter().find(|p| p.window() == Some(&surface)) else {
             return Ok(());
         };
@@ -519,6 +521,13 @@ impl Construct {
         self.flown = Some(flown);
         self.frame()?;
         self.regrab()
+    }
+
+    /// A window that the camera flies into is in sight: it is no window
+    /// opened out of sight any more (`opened_aside`, rcrr10-3), so the
+    /// core's focus of it stays.
+    fn seen_aside(&mut self, surface: &str) {
+        self.opened_aside.take_if(|(opened, _)| opened == surface);
     }
 
     /// Grabs the drag with the modifier as the flavor, and the fly-out
