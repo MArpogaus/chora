@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-11-28 22:01 UTC)
+## Now (2026-11-28 23:26 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 22:01 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 23:26 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 96a54a72 (t167 green); 109 greens
 
-lanes: 4 of 6 (tour-v9-take-r5, co-reach-r11, flake-series-r11, mem-settle-r1); t168 6c283081 (+ tour-rows r8) gate since 22:05; t167 96a54a72 green 70 PASS (tour-rows r7)
+lanes: 4 of 6 (tour-v9-take-r5, review-co-reach-r11, flake-series-r11, mem-settle-r1); t168 6c283081 (+ tour-rows r8) gate since 22:05; t167 96a54a72 green 70 PASS (tour-rows r7)
 burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; F7 open (take r3: 5 regr, 0 open; 12 red co-44)
 
 ## RC
@@ -24,7 +24,8 @@ burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; 
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| co-reach-r11.md (Q 2, 0.9 %) | opus high, 4b053fd6 | s..LddcvNJXt2z6WQQoH |
+| co-reach-r11 (Q 2) | 56ff70cb | DONE 23:25: rcrr10-1/2/3 red+fix, gate 70 PASS
+| review-co-reach-r11.md (0.4 %) | opus high, 56ff70cb | starting
 | tour-v9-take-r5.md (F7, 1 %) | haiku high, 96a54a72 | s..MfL6EkUZdjYQVsGoG |
 | mem-settle-r1.md (rc 9, 1.2 %) | opus high, 0dee767d | s..QU3WqDmVyai98ht3i |
 | tour-rows-r8 (Q 4) | e5bb342b | MERGE-OK 22:05 (PM, 62 lines): rtr7-1 red+fix, rtr4-4 cell exists; t168 running
