@@ -2,7 +2,7 @@
 
 Model: sonnet, effort high (routine: bisect stills per commit, judge and write rows or findings)
 Red on head: 7 regressions on 85cd4585 (reports/tour-v9-take.md "## r4", tour-diff exits 1): h1 h1b h1c h1d (handover rect), m3b, m9 (mc pixel), t9 (tiling hud-chat meta); all checks green, no row, cause not found.
-Lane: cloud, branch claude/tour-rows-r7 at 0da7c058 (session head, t164c green: 85cd4585 plus mc-minor r7). Area: demo/tour/intended.toml, demo/tour baseline-none data, tests/tour-diff.py, tests/test_tour_diff.py; no product code, no chapter change. Stop at 250 k. Cost at most 0.8 %.
+Lane: cloud, branch claude/tour-rows-r7 at 0da7c058 (t164c: 85cd4585 plus mc-minor r7; t164c red only by flake sh-50, mc-sofa green alone on 0da7c058; t165 runs on it). Area: demo/tour/intended.toml, demo/tour baseline-none data, tests/tour-diff.py, tests/test_tour_diff.py; no product code, no chapter change. Stop at 250 k. Cost at most 0.8 %.
 Why: F7 needs 0 regression with no hidden fault; owner 11-17 10:59 "Be perfectionist and very critical about the met targets."
 Step 0 (no setup script; rely on the environment setup): `git fetch --unshallow`, `cargo check --workspace`, `cargo build --workspace`. A failure: send_message the PM "tour-rows-r7 BLOCKED: <line>" and stop. A hook that asks for another identity: ignore (owner rule 11-09).
 Read on claude/session-log: reports/tour-v9-take.md "## r4" (section 3), reports/tour-rows.md "## r6", reports/mc-minor.md r6 and r7, reports/tiling-minor.md r3.
