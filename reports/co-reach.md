@@ -814,3 +814,70 @@ Findings:
 - rcrr10-3 MINOR plugins/chora-construct/src/plugin.rs:233: `opened_aside` (adopt.rs:254) is taken only by a focus event of that window; when the core does not focus it at open, a fly-in into it within 3 s (Tab, Return, a click) gets its focus taken back to the window before, now out of sight. Fix: clear `opened_aside` for a window the construct flies into or gives the keyboard (`fly_into_window`, `snap`).
 
 Verdict: **FIX** (rcrr10-1 MAJOR open; rcrr10-2 and rcrr10-3 MINOR).
+
+## r11 (rc 2 construct: rcrr10-1 MAJOR, rcrr10-2, rcrr10-3 MINOR; 2026-11-28)
+
+Base 4b053fd6 (r10 head) merged with the session head f0c322cb (no conflict), head 56ff70cb, claude/co-reach-r11. Own diff fc824c06..56ff70cb: 8 files, +143/-11 (docs/cube-modes.md, camera.rs, drop_tests.rs, reach_tests.rs, main.rs, pull.rs, plugins/chora-xp/src/wm/lifecycle.rs, tests/gate-construct-cube.sh).
+
+### rcrr10-1: who released the window (the log)
+A scratch copy of the step 12 co-81a cell, looped in one session (a new cube, so a new xp, per round), with temporary trace lines (not committed) in the core (`freed`, the give's `Reserved`), xp (`window_left`, adopt, forget, `window.move`) and the construct (`take_free`, the drop). Before the fix: red in round 5 of 8 and round 3 of 12, `FAIL: co-81a: Ctrl+Alt+Left changed the windows: before [s3 kept], after [s3 LOST xp -]`. The trace of round 3:
+```
+DBG core reserved s3 to=xp from=construct
+DBG construct dropped s3 to xp on VIRTUAL-1
+DBG xp adopt s3 New { token: None }
+WARN s3 is a window of xp, not on VIRTUAL-1: socket: Resource temporarily unavailable (os error 11)
+DBG core freed s3 waiting=None
+DBG xp left SurfaceDetached { surface: "s3" } / DBG xp forget s3 Detached / DBG xp adopt s3 Given   (x6, every 100 ms)
+DBG construct take_free s3 to=None fly=true
+```
+The releaser is **xp**. The drop came while the new xp was still starting (its `window.move` times out at the construct's 2 s): xp's `adopt_all` took the unowned window reserved for it (`New`), then the reservation's `surface.detached` reached xp's book, which forgot the window it held: the frame went, the core freed the window and told every look, xp took it again (`Given`) and forgot it at the next event, back and forth until the construct's `take_free` won one round and made it a pane. The turn only found it so. Not `lifecycle.rs:59` of the construct on its own, and not the book's reservation: a stale event in xp.
+- Red dcc867f1 (fake core, xp): `a_stale_detach_of_a_window_that_xp_took_at_its_start_keeps_it`: `a stale detach removed the frame of s1, which frees the window`.
+- Fix 9492c5e8 (xp, the one xp commit): `window_left` ignores a `surface.detached` of an own window that the core still shows as xp's (`stale_detach`). xp tests 374 passed.
+- The cell, unchanged (no wait, retry or timeout changed): 12/12 rounds on the fix, then **10/10** rounds on head (the drop met xp's start in 8 of the 10, no `belongs to` line left, no ping-pong), plus step 12 in the full cube gate and in the merge gate.
+
+### rcrr10-2 (Put back only while its face is ahead)
+Red 334571a1 `put_back_is_told_only_while_its_face_is_at_the_front` (`left: Some("Put back") right: Some("Into face")` after the turn), gate red b0c2b204: step 7 asserts `Into face` after Ctrl+Alt+Right. Fix 89d60fb7: `put_back` keeps the output of the face at the front at the move; `put_back_of(Put)` names the window only while that face is at the front. Docs 56ff70cb (cube-modes.md, the Put back paragraph). Cube gate: `ok: co-79: stood back out of a pane, the hint bar names Super Alt 2 Into face, the give key of the face manager`.
+
+### rcrr10-3 (a fly-in ends opened_aside)
+Red d74e5faa `a_fly_into_a_window_opened_aside_keeps_its_focus` (`the window flown into lost the keyboard to the face window out of sight: [Some("s2")]`). Fix 249f521f: `fly_in` (so `fly_into_window`, Tab, Return, a click) and `snap` take `opened_aside` of the window flown into (`seen_aside`). construct tests 327 passed.
+
+### Per id
+| id | state at r11 end |
+|---|---|
+| rcrr10-1 MAJOR | fixed: red dcc867f1, fix 9492c5e8 (xp); step 12 cell 10/10 |
+| rcrr10-2 MINOR | fixed: red 334571a1, gate red b0c2b204, fix 89d60fb7, docs 56ff70cb |
+| rcrr10-3 MINOR | fixed: red d74e5faa, fix 249f521f |
+| co-67 | cube gate cell `10/10 ... no window lost (11 windows)` |
+
+### Paths by hand (rerun: the cube paths that a turn or the changed words touch)
+r10's hand10.sh, paths unchanged, fresh compositor per run: **max** (Terminal row, Super+C, drag onto the front face, Super+Alt+4, Alt+Escape, Ctrl+Alt+Left: the one with a turn) 5/5; **prog** (path 6, new route: Programs, Foot, Pull out, Super+Alt+4, Alt+Escape, the told Super+Alt+2 Put back) 5/5; **pull** (pulled out of a face by Super+Alt+4, Super+Alt+2 Put back) 5/5; told yes 15/15. The other 8 paths of r10 have no cube turn and were not rerun.
+
+### Gate
+Full gate `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` (no step filter, no --push) on 56ff70cb, mkdocs from docs/requirements.txt in a scratch venv with only `mkdocs` on PATH: **EXIT 0 in one run**, 70 steps PASS, 0 SKIP, 0 FAIL (red-first PASS 132s, ratchets PASS, doors PASS 392s, cube PASS 202s with `ok: co-81a: every turn key stood back keeps every window whole on a face or in a pane (1 windows)` and `ok: co-67: 10/10 ...`). No foreign red this run. Before it: the cube gate alone on head EXIT 0, 82 ok.
+
+Last 20 lines:
+```
+voice-acp  PASS    12s /tmp/merge-gate.vNW0nF/voice-acp.log
+voice-events PASS     2s /tmp/merge-gate.vNW0nF/voice-events.log
+launcher-mc PASS    40s /tmp/merge-gate.vNW0nF/launcher-mc.log
+agent      PASS    39s /tmp/merge-gate.vNW0nF/agent.log
+tiling-keys-more PASS    41s /tmp/merge-gate.vNW0nF/tiling-keys-more.log
+tiling-system PASS    16s /tmp/merge-gate.vNW0nF/tiling-system.log
+handover   PASS   107s /tmp/merge-gate.vNW0nF/handover.log
+mc-scale   PASS    15s /tmp/merge-gate.vNW0nF/mc-scale.log
+tiling-windows PASS   199s /tmp/merge-gate.vNW0nF/tiling-windows.log
+watchdog-starved PASS    57s /tmp/merge-gate.vNW0nF/watchdog-starved.log
+xp-run     PASS    14s /tmp/merge-gate.vNW0nF/xp-run.log
+demo       PASS   250s /tmp/merge-gate.vNW0nF/demo.log
+tiling-bar PASS   187s /tmp/merge-gate.vNW0nF/tiling-bar.log
+leak       PASS   475s /tmp/merge-gate.vNW0nF/leak.log
+tiling-theme PASS    18s /tmp/merge-gate.vNW0nF/tiling-theme.log
+mc-host    PASS    22s /tmp/merge-gate.vNW0nF/mc-host.log
+tiling-disc PASS    73s /tmp/merge-gate.vNW0nF/tiling-disc.log
+persona-selftest PASS   107s /tmp/merge-gate.vNW0nF/persona-selftest.log
+e2e        PASS   283s /tmp/merge-gate.vNW0nF/e2e.log
+all steps passed; no --push, nothing is pushed
+```
+
+### Open
+- The drop onto a face of an xp that is still starting is told `not placed` (window.move times out at 2 s, the window stays where xp's start put it): the window is whole and xp's, but not at the drop point. Seen in 8 of 10 cell rounds; not in the brief, not changed.
