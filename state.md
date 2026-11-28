@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-11-28 20:30 UTC)
+## Now (2026-11-28 20:58 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 20:30 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 20:58 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: f0c322cb (t166 green); 108 greens
 
-lanes: 4 of 6 (review-co-reach-r10, tour-rows-r8, flake-series-r11, sim-long-r3); flake-busy r1: sh-51 0/40, not reproduced; t166 f0c322cb green 70 PASS; t167 96a54a72 (+ tour-rows-r7) gate running since 20:05
+lanes: 4 of 6 (co-reach-r11, tour-rows-r8, flake-series-r11, sim-long-r3); flake-busy r1: sh-51 0/40, not reproduced; t166 f0c322cb green 70 PASS; t167 96a54a72 (+ tour-rows-r7) gate running since 20:05
 burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; F7 open (take r3: 5 regr, 0 open; 12 red co-44)
 
 ## RC
@@ -24,14 +24,14 @@ burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; 
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| co-reach-r10 (Q 2) | 4b053fd6 | DONE 20:30: co-80a/b/c, co-81b fixed red-first; co-81a 1/5 open |
-| review-co-reach-r10.md (0.4 %) | opus high, 4b053fd6 | starting |
+| review co-reach r10 | 4b053fd6 | FIX 20:58: rcrr10-1 MAJOR (turn takes dropped window off face), -2, -3 MINOR |
+| co-reach-r11.md (Q 2, 0.9 %) | opus high, 4b053fd6 | starting |
 | tour-rows-r7 (Q 4) | 463487de | MERGE-OK 19:30 (PM), t167 |
 | sim-long-r3.md (rc 9, 0.6 %) | haiku high, f0c322cb | s..NkNUhwVfFuoH1ujbf |
 | tour-rows-r8.md (Q 4, rc 1, 0.5 %) | sonnet medium, 463487de | s..EQNhapNBpUgpFPGv |
 | flake-series-r11.md (Q 5, rc 3, 0.6 %) | haiku high, f0c322cb | s..NGPjQbaDZcCwQjddm |
 ## Queue (% week; 5 % reserve)
-2. (rc 2) P2 r16: co-79 fixed by hand 5/5, C2 0/8 persona: co-80 MAJOR (drag path), co-81 verify (lost window): CO-REACH r9 87a9edd3: 5 ids red+fix, stopped 250 k; r10 finishes (co-80c accepted, co-67 kept); co-reach r8, CO-MINOR r3 merged t166.
+2. (rc 2) P2 r16: co-79 fixed by hand 5/5, C2 0/8 persona: co-80 MAJOR (drag path), co-81 verify (lost window): CO-REACH r9 87a9edd3: 5 ids red+fix, stopped 250 k; r10 4b053fd6 review FIX (rcrr10-1 MAJOR); r11 fixes; co-reach r8, CO-MINOR r3 merged t166.
 3. (rc 2) tiling: pass r3 met; done for the week.
 4. (F7, rc 1, 11) TAKE r4: 7 new; TOUR-ROWS r7 463487de: 5 rowed, m9/t9 not reproduced (rtr7-1/2 MINOR), t167; r8: rtr4-4 cell, rtr7-1; then TAKE r5 on t167.
 4c. (rc 1b) mc pass r2 met; done for the week.
