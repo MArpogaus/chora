@@ -222,3 +222,10 @@ EXIT 0
 ### Open
 - docs/cube-modes.md does not yet say that the give to a manager pane's xp flies to its pane (rcrr8-2); not asked here.
 - Not tried by hand in a compositor (no capture); the fly is covered by the unit only, the gate has no cell for it. In the real core the pane of the given window goes by an event after the give; `forget_with` sets `pose` to the old `back` while the glide to the manager pane keeps its own `from`, so the glide should run on, but only a hand run shows it.
+
+## Review r3 (PM, 2026-11-28 13:45 UTC; diff fa9fedb3..9fe32136, +176 -8 < 200 lines)
+Checks: red first (1d8cba2f, e8063573, 595b6302 precede fixes 1659190b, 883805d7, a9223ec3); count_client redraws hints only for the face manager; closing the cube drops its own xp from clients; the give from a pane flies to the manager pane only when it was the pane path (`beside`); asked_at caps questions at ASK_LIMIT whatever the answer.
+Lint ratchet 360 -> 361 in its own commit 9fe32136 with a ratchet-raise line: the reasoned allow in put.rs from co-reach r8 (Conn::connect_at on a thread of its own); accepted.
+- rcmr3r-1 NIT reach_tests.rs: the rcrr8-3 test is timed (700 ms window, sleeps of 50 ms); on a loaded runner it still asserts one question, which holds since ASK_LIMIT exceeds the window; watch it in FLAKE r11.
+- rcmr3r-2 MINOR (lane's own open): the fly of rcrr8-2 is unit-covered only, no compositor run; P2 r16 checks it by hand.
+Verdict (computed): no BLOCK or MAJOR: MERGE-OK. Merges with co-reach r8 after P2 r16 closes co-79 (rule 6).

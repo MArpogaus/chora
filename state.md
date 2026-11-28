@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-11-28 13:18 UTC)
+## Now (2026-11-28 13:20 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 13:18 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 13:20 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 275acd1e (t163 green); 107 greens
 
-lanes: 4 of 6 (mc-minor-r7, co-minor-r3, flake-xp-r2, tiling-minor-r3); t164 runs (tour-rows-r6, mc-minor-r6); then TAKE r4, FLAKE r11 (haiku), co persona r16 from session head
+lanes: 3 of 6 (mc-minor-r7, flake-xp-r2, p2-r16-co); t164 runs (tour-rows-r6, mc-minor-r6); t165 tiling-minor-r3; then TAKE r4, FLAKE r11 (haiku)
 burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; F7 open (take r3: 5 regr, 0 open; 12 red co-44)
 
 ## RC
@@ -24,13 +24,14 @@ burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; 
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| co-minor-r3.md (Q 2, 0.6 %) | sonnet high, 830ab836 | s..NHGpKjWnQJ2BEVYY9 |
+| co-minor-r3.md (Q 2, 0.6 %) | sonnet high, 9fe32136 | MERGE-OK 13:45, waits p2-r16 |
+| p2-r16-co.md (Q 2, rc 2, 0.8 %) | sonnet high, 9fe32136 | starting |
 | flake-xp-r2.md (Q 5, 0.6 %) | sonnet high, 7fc05748 | s..QqGiX8M41oLod17kM |
 | mc-minor-r7.md (Q 4c, 0.6 %) | sonnet high, e7e4bca0 | s..QJtN2AcQrWbjXcLJy |
 | tiling-minor-r3.md (Q 3, 0.5 %) | sonnet high, 8f83720c | MERGE-OK 13:30, t165 |
 ## Queue (% week; 5 % reserve)
 1. (rc 3) t163 green 275acd1e (tiling-minor-r2).
-2. (rc 1, 2) co-79: r15 NO (co-79 open MAJOR): CO-REACH r7 008714ba review FIX: CO-REACH r8 830ab836 MERGE-OK but lint-ratchet +1 (t164 held): rides with co-minor r3; CO-MINOR r3 (rcrr8-1..3) runs, merges only after persona r16 closes co-79 (rule 6); then co persona r16.
+2. (rc 1, 2) co-79 open MAJOR: CO-REACH r8 830ab836 MERGE-OK but lint-ratchet +1 (t164 held): rides with co-minor r3; CO-MINOR r3 9fe32136 PM review MERGE-OK (ratchet 361 raised), merges with r8 only after P2 r16 closes co-79 (rule 6); P2 r16 runs on 9fe32136.
 3. (rc 2) rpt2-1 MAJOR: pass r3 confirms rc 1 (rpt2-1 fixed 3/3); TILING-MINOR r1 merged t162 (rtmr1-1..3 backlog); TILING-MINOR r2 merged t163; TILING-MINOR r3 8f83720c PM review MERGE-OK: t165; tiling minor rounds done for the week.
 4. (F7, rc 1, 11) take r2: 88 open, 10 regr; TAKE r3: 5 regr; TOUR-ROWS r6 7b09b623 MERGE-OK: t164 runs; then TAKE r4.
 4c. (rc 1b) mc pass r2 met (rpm2-6, rpx2-5 backlog); MC-MINOR r6 e7e4bca0 MERGE-OK: t164 runs; MC-MINOR r7 (rmm6-1..3, rpx1-16 pill) runs.
