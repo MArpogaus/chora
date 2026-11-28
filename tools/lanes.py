@@ -53,7 +53,7 @@ def queue_lines(text):
 
 def names_queue_or_criterion(row, queue):
     joined = " ".join(row).lower()
-    if re.search(r"\b(?:queue|q)\s*#?\d+\b|\brc\s*\d+|\(f\d", joined):
+    if re.search(r"\b(?:queue|q)\s*#?\d+[a-z]?\b|\brc\s*\d+|\(f\d", joined):
         return True
     name = row[0].lower()
     return bool(name) and any(name in q.lower() for q in queue)
@@ -108,10 +108,16 @@ def git(root, *args, timeout=30):
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=timeout)
 
 
+def is_state_commit(subject):
+    """Rule 9 caps the PM's state commits ("docs: ..."); worker reports and merges do not count."""
+    return subject.startswith("docs:")
+
+
 def recent_commit_times(root):
     ref = LOG_BRANCH if git(root, "rev-parse", "--verify", "-q", LOG_BRANCH).returncode == 0 else "HEAD"
-    out = git(root, "log", "-n", "50", "--format=%ct", ref).stdout.split()
-    return [datetime.fromtimestamp(int(t), timezone.utc) for t in out]
+    out = git(root, "log", "-n", "50", "--format=%ct %s", ref).stdout.splitlines()
+    pairs = [line.split(" ", 1) for line in out if line.strip()]
+    return [datetime.fromtimestamp(int(p[0]), timezone.utc) for p in pairs if is_state_commit(p[1] if len(p) > 1 else "")]
 
 
 def make_in_base(code):

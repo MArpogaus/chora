@@ -1,0 +1,8 @@
+# power.sh lock, LANG=C
+power.sh: false did not lock the screen
+notify-send [-a] [Power] [-u] [critical] [Cannot lock the screen] [The screen is not locked.]
+exit 1
+# power.sh lock, LANG=de_DE.UTF-8
+power.sh: false did not lock the screen
+notify-send [-a] [Power] [-u] [critical] [Sperren fehlgeschlagen] [Der Bildschirm ist nicht gesperrt.]
+exit 1
