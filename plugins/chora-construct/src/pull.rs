@@ -261,7 +261,6 @@ impl Construct {
     /// of the output of the face, as a drop on a screen does (D55), and
     /// that manager is asked to put it at the drop point. Returns whether
     /// the window went; else the drop of the space takes the pane.
-    #[allow(clippy::cast_possible_truncation, reason = "a point of an output")]
     pub(crate) fn drop_on_a_face(
         &mut self,
         output: &str,
