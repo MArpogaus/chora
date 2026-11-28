@@ -1,0 +1,12 @@
+live check: xp --output HEADLESS-2, then after 3 s chora-construct
+== 7fc05748 (r1 head)
+claims:
+construct xp
+chora-construct: 5 bindings are grabbed already (Super+BTN_LEFT to Alt+Super+4), asked again when they are free
+--- construct log
+chora-construct: 5 bindings are grabbed already (Super+BTN_LEFT to Alt+Super+4), asked again when they are free
+== ccf5e94c (r2 head)
+construct xp
+chora-construct: 4 bindings are grabbed already (Alt+Super+1 to Alt+Super+4), asked again when they are free
+--- construct log
+chora-construct: 4 bindings are grabbed already (Alt+Super+1 to Alt+Super+4), asked again when they are free

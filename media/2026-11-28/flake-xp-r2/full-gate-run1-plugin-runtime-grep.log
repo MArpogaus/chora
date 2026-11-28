@@ -1,0 +1,39 @@
+run directory: /tmp/merge-gate.xGIUG2
+red-first  PASS    60s /tmp/merge-gate.xGIUG2/red-first.log
+identity   PASS     0s /tmp/merge-gate.xGIUG2/identity.log
+ratchets   PASS     2s /tmp/merge-gate.xGIUG2/ratchets.log
+pre-commit PASS    98s /tmp/merge-gate.xGIUG2/pre-commit.log
+docs       SKIP     1s /tmp/merge-gate.xGIUG2/docs.log
+gate-lib   PASS   186s /tmp/merge-gate.xGIUG2/gate-lib.log
+ci-check   FAIL    82s /tmp/merge-gate.xGIUG2/ci-check.log
+exit code 1; last 30 lines of /tmp/merge-gate.xGIUG2/ci-check.log:
+REPORT: cut-check: names: chora-construct names chora-xp on 5 lines, first plugins/chora-construct/src/config.rs:320
+REPORT: cut-check: names: chora-mc names chora-construct on 2 lines, first plugins/chora-mc/src/build.rs:108
+REPORT: cut-check: names: chora-tiling names chora-xp on 1 lines, first plugins/chora-tiling/src/main.rs:1965
+REPORT: cut-check: names: chora-voice names chora-assistant on 2 lines, first services/voice/src/client.rs:1261
+REPORT: cut-check: names: chora-voice names chora-mc on 6 lines, first services/voice/src/agents.rs:7
+REPORT: cut-check: names: chora-xp names chora-assistant on 3 lines, first plugins/chora-xp/src/config.rs:282
+REPORT: cut-check: names: chora-xp names chora-chat on 4 lines, first plugins/chora-xp/src/control.rs:265
+ok: cut-check (8 crates, 16 reported)
+ok: cut-check-selftest
+grab-gap-check-selftest: ok
+ok: the arguments reach the command
+ok: stdin and stdout pass through
+ok: the exit status is that of the command
+ok: the project directory is writable
+ok: a file written there is in the project
+ok: the home directory is another one
+ok: the runtime directory is empty
+ok: the socket of chora is not there
+ok: CHORA_SOCKET is unset
+ok: the variables of AGENT_SANDBOX_UNSET are unset
+ok: there is no network
+ok: --net keeps the network
+ok: the home directory is no project
+ok: a directory with the socket of chora is no project
+ok: no command is a usage error
+ok: every one of the 12 error codes has a green test
+ok: the snapshot and 1000 transactions keep one gapless sequence per connection
+ok: the fixed revoke binding takes the capabilities of all clients
+FAIL: the plugin runtime of chora-kit does this:
+/home/user/chora/plugins/chora-xp/src/wm/startup.rs:572:             "output.list" => {

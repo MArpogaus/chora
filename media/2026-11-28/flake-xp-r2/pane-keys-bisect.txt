@@ -1,0 +1,19 @@
+tests/gate-construct-pane-keys.sh, no load, one run after the other (Super+Return after a click into the pane of tiling opened no window of tiling).
+
+commit                                   misses
+8b6f35dc (base, before flake-xp r1)       0 of 6
+6d9144a4 (r1, first fix)                  3 of 5
+08b2fb35 (r1, claim split)                4 of 5
+7fc05748 (r1 head)                        6 of 6 (one batch of 6; earlier single runs: 1 fail, 2 pass)
+7fc05748 with the xp early grab removed   0 of 5
+7fc05748 with the construct in the old order   5 of 5
+bc665a88 (r2 before the swallow fix)      4 of 4 on the head, 3 of 4 on e8ecda0c
+504921d0 (r2 head: swallow follows the first node)   0 of 8, and 0 of 10 under the cargo build load
+
+Cause (core log with a debug line in the swallow code, pane-keys-fail-dbg-core-excerpt.log): xp and tiling are started by the construct within 0.2 ms of each other. xp subscribes a few ms after it connected, so it never hears "client.connected tiling": its `after` set is empty and it ignores "tiling.swallow on". With the early grab xp swallowed its 570 chords before the scene (t+0.115 s); tiling, which came later, was refused about 78 of its chords and waited for an input.ungrabbed that xp never sent (xp lets a swallow go only for a window manager of `after`). The swallow of xp came after tiling's own before r1 (xp's scene takes 0.5 s here), so tiling won the chords.
+
+Later variants (no load, 8 runs each):
+ 504921d0 xp and tiling both swallow late:      pane-keys 0 of 8, join-keys 4 of 13 (mc-first leaks Super+x/m/q; xp-window: no second tile)
+ 7fc05748 (r1, both early):                      pane-keys 6 of 6, join-keys 0 of 8
+ 8b6f35dc (base, both late):                     pane-keys 0 of 6, join-keys 0 of 8 (5 of 10 under the load, see join-keys-miss-counts.txt)
+ ccf5e94c (tiling early, xp late):               pane-keys 0 of 8 and 0 of 10 under load, join-keys 0 of 8 and 1 of 10 under load

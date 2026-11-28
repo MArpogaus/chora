@@ -1,0 +1,120 @@
+2026-11-28T12:03:25.373932Z  INFO chora::ipc: refused conn=0 client="construct" code=1
+DBG construct sees connect agent SystemTime { tv_sec: 1795867405, tv_nsec: 802219471 }
+DBG construct sees connect choractl SystemTime { tv_sec: 1795867405, tv_nsec: 819063132 }
+DBG construct sees connect agent SystemTime { tv_sec: 1795867405, tv_nsec: 825923849 }
+DBG construct sees connect agent SystemTime { tv_sec: 1795867405, tv_nsec: 837283679 }
+DBG construct sees connect agent SystemTime { tv_sec: 1795867405, tv_nsec: 942960508 }
+2026-11-28T12:03:26.060115Z  INFO chora::ipc: refused conn=6 client="xp" code=1
+DBG construct sees connect xp SystemTime { tv_sec: 1795867406, tv_nsec: 114823121 }
+DBG construct sees connect tiling SystemTime { tv_sec: 1795867406, tv_nsec: 115002223 }
+DBG construct sees connect agent SystemTime { tv_sec: 1795867406, tv_nsec: 115067430 }
+DBG xp grab_swallowed joined={} grabs=15 SystemTime { tv_sec: 1795867406, tv_nsec: 115184505 }
+2026-11-28T12:03:26.161261Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+DBG construct sees emit xp {"on":true} after={"tiling", "xp"} SystemTime2026-11-28T12:03:26.162102Z  INFO chora::ipc: refused conn=6 client="xp" code=1
+DBG construct let_swallow_go SystemTime { tv_sec: 1795867406, tv_nsec: 162151299 }
+2026-11-28T12:03:26.162262Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+chora-tiling: 2026-11-28T12:03:26.162373Z  INFO chora::ipc: refused conn=6 client="xp" code=1
+2026-11-28T12:03:26.162480Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.162589Z  INFO chora::ipc: refused conn=6 client="xp" code=1
+2026-11-28T12:03:26.162728Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.162834Z  INFO chora::ipc: refused conn=6 client="xp" code=1
+2026-11-28T12:03:26.162950Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.163554Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.163765Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.163933Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.164087Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.164240Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.164392Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.164552Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.164726Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.164883Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.165097Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.165251Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.165409Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.165570Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.165749Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.165937Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.166115Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.166275Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.166432Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.166585Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.166767Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.166929Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.167113Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.167275Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.167439Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.167613Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.167786Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.167956Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.168113Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.168266Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.168419Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.168570Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.168750Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.168943Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.169122Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.169280Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.169433Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.169589Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.169773Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.169932Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.170086Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.170238Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.170390Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.170542Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.170718Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.170873Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.171037Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.171192Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.171345Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.171500Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.171667Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.171839Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.171996Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.172160Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.172345Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.172505Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.172695Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.172861Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.173076Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.173237Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.173389Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.173544Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.173730Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.173884Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.174049Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.174209Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.174361Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.174512Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.174682Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.174841Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.174997Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.175182Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.175339Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.175492Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.175661Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.175818Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.176003Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.182101Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.182635Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.182894Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+DBG tiling grab_swallowed joined={} grabs=1 SystemTime { tv_sec: 1795867406, tv_nsec: 183376642 }
+2026-11-28T12:03:26.188802Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.188943Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.188997Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189028Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189056Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189084Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189113Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189141Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189170Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189198Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189226Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189254Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189283Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189311Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189339Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189367Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189395Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189423Z  INFO chora::ipc: refused conn=7 client="tiling" code=1
+2026-11-28T12:03:26.189456Z  INFO chora::ipc: refused conn=7 client="tiling" code=1

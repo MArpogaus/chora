@@ -107,3 +107,68 @@ So on the head the construct loses its pane drag (Super+BTN_LEFT, shared by clai
 ### Rules kept
 
 Read-only on code; pushed only this section on claude/session-log; author and committer Marcel Arpogaus; no attribution lines; no --no-verify.
+
+## r2
+
+Result: rfxr1-1..4 closed with a red test each, and a regression of r1 found by the full gate and fixed: pane-keys failed on the r1 head (6 of 6 runs here) because of the early swallow of xp. Final head ccf5e94c on claude/flake-xp-r2 (base 7fc05748). Full gate green once on it. Under the load, pane-keys, handover and xp-run are 0 misses in 10; join-keys 1 in 10 (base: 5 in 10); launcher-click misses 3 in 10, as the base does (2 in 10), so that count is not 0 and is not this change.
+
+### Step 0
+
+`git fetch --unshallow`, `cargo check --workspace` clean. No setup script.
+
+### Commits (red before fix)
+
+- 29128407 red: `the_construct_holds_its_pane_drag_beside_a_window_manager_that_holds_it` (chora-construct lifecycle.rs). The fake core got `hold_without_claim` (chora-kit testing.rs): an `input.grab` of the binding fails until the connection holds a claim, as the core does for Super+BTN_LEFT (D55). On the old order the construct holds `move`, `Alt+Super+1..4` and no Super+BTN_LEFT, as the live log of the review. (My first red commit asserted a wrong field and was red for the wrong reason; I fixed the test and squashed it into this commit before pushing, and checked it red on the old `scene.rs`.)
+- 220d2d94 rfxr1-2: `chora_kit::runtime::needs_claim(&str)` replaces the copies of xp and tiling (and is used by the construct). The rule is that of `ipc_grab`: a pointer button (any modifier), and a media key of `MEDIA_KEYS` without a modifier; a media key with a modifier needs none. Four unit tests: plain media key, media key with a modifier, shared button, plain key and non-binding. (The mc `needs_claim(key, action)` is a different, action-based function of the mc look; not touched.)
+- e8ecda0c rfxr1-1 fix: `Construct::start` calls `regrab_with(false)` before `build` (keys that need no claim) and `regrab()` after it (the drag too). `regrab_with(claimed)`; the pane keys moved to `grab_pane_keys` for the complexity guard. The red test is green. Live check below.
+- a2cba2a1 red / bc665a88 fix, 9affd6a3 rfxr1-3 (and rfxr1-4): `xp_lets_go_the_early_cube_keys_of_outputs_that_turn_into_faces` (fake core whose `output.list` changes once the first grab came; new `FakeCore::outputs_by`): the early cube key Ctrl+Alt+Left stayed held with 0 ungrabs. Fix: `cube_off_of(virtuals)` is the one predicate of `cube_off` and of the early grab, and the late `grab()` runs inside `start_grabs`/`end_grabs`, so it lets go what the early grab took. 9affd6a3 removed the literal "output.list" from the test (tests/gate-0.8-plugin-runtime.sh refuses it in plugin files: the first full gate stopped there, media full-gate-run1-plugin-runtime-grep.log). rfxr1-4: tests/gate-lib.sh says "the keys that need no claim" and names no sh-47.
+
+### A regression of r1 that the full gate found (pane-keys)
+
+The second full gate stopped at pane-keys ("Super+Return after a click into the pane of tiling opened no window of tiling", full-gate-run2-pane-keys-fail.log). It is not from this lane: on 7fc05748 the cell fails 6 of 6 here (pane-keys-bisect.txt); base 8b6f35dc 0 of 6. The r1 review ran no pane-keys, and the r1 full gate passed it, so it depends on the speed of the host (xp's scene takes 0.5 s here). Bisect: removing xp's early grab makes it 0 of 5.
+
+Cause (debug lines in the swallow code of a scratch tree, media pane-keys-fail-dbg-core-excerpt.log): the construct starts xp and tiling within 0.2 ms of each other. xp subscribes a few ms after its hello, so it never hears `client.connected tiling`; its `after` set is empty and it ignores `tiling.swallow on` (D118: only a window manager that connected after the plugin takes the swallow). With the early grab xp swallowed its 570 chords at once (before its scene); tiling, the joiner, was refused about 78 chords and waited for an `input.ungrabbed` that xp never sent.
+
+Fix (504921d0, ccf5e94c): xp's early grab no longer swallows; its swallow follows the scene again, as before r1 (test `xp_swallows_after_its_scene_stands`, red a679851d). I first made tiling late too; that made join-keys flaky (4 of 13: mc-first leaked Super+x, k, m, q into the window of mc; xp-window no second tile), because a joiner that swallows late leaves the chords of an incumbent free between its refusal and its `swallow on`. So tiling swallows early as in r1 (ccf5e94c, its red test removed with the reasoning in the commit): tiling is the joiner in mc-first and xp-window; xp is the one that cannot know a manager that started with it. Both gates 0 of 8 without load. The root, a manager that subscribes later than a sibling connects, stays: the core could tell the connection order; not done (core change, other area). Listed below.
+
+### Live check of rfxr1-1
+
+`chora-xp --output HEADLESS-2`, after 3 s `chora-construct` (live-check.txt; two outputs, both hold a claim):
+- 7fc05748: `chora-construct: 5 bindings are grabbed already (Super+BTN_LEFT to Alt+Super+4)`.
+- ccf5e94c: `chora-construct: 4 bindings are grabbed already (Alt+Super+1 to Alt+Super+4)`: no Super+BTN_LEFT (the core log has 0 lines with BTN_LEFT), as on the base.
+
+### Miss counts
+
+Load: a loop of `cargo build --workspace` into a separate target dir, then `cargo clean` of it, beside the cells (4 cores), the cells one after the other, 10 runs each (final-head-summary.txt):
+
+| cell | head ccf5e94c | control |
+|---|---|---|
+| pane-keys | 0 of 10 | 7fc05748: 6 of 6 (no load) |
+| join-keys | 1 of 10 (xp-window: no second tile) | base 8b6f35dc: 5 of 10 (mc-first leak) |
+| handover | 0 of 10 | |
+| xp-run | 0 of 10 | |
+| launcher-click | 3 of 10 | base 2 of 10; r1 head 1 of 10; bc665a88: 2 of 10 and 1 of 10; 504921d0: 1 of 10 and 1 of 10 |
+
+The launcher-click misses are all "tiling: no launcher in N captures up to ~1.5 s after the click on the door" (one "construct: the launcher did not start after a click on its door"), the same on the base before r1: a click that finds no launcher in time under load (the sh-47 family: a click, not a chord). The brief asks for 0 misses; I cannot show 0 and say so: the count is not different from the base and no change of this lane touches a click. The earlier handover and xp-run batches on bc665a88 were also 0 of 10 (logs1 not kept; only the final head counts here).
+
+### Full gate
+
+`tests/merge-gate.sh --jobs 2`, no --only, on ccf5e94c, no load: exit 0, "all steps passed", 67 PASS, docs SKIP (mkdocs is not installed, the known host gap). media full-gate-run3-green.log. Two earlier full gates on the way did not pass and are kept: run 1 on 9affd6a3's parent (plugin-runtime grep, fixed), run 2 (pane-keys, above). A third intermediate gate was not run: the join-keys count came from the cell alone.
+
+### Closed
+
+- rfxr1-1: `the_construct_holds_its_pane_drag_beside_a_window_manager_that_holds_it`, live-check.txt.
+- rfxr1-2: four `needs_claim` tests in chora-kit.
+- rfxr1-3: `xp_lets_go_the_early_cube_keys_of_outputs_that_turn_into_faces`.
+- rfxr1-4: tests/gate-lib.sh doc.
+
+### Not fixed, left open
+
+- A window manager that subscribes later than a sibling connects never hears that sibling join and ignores its `swallow on` (kit swallow.rs `after`); the construct starts xp and tiling together. A fix needs the connection order in `clients.list` or a replay of `client.connected` (core). xp's swallow stays late meanwhile, so pane-keys depends on tiling being faster than xp's scene, as the base did.
+- join-keys xp-window "no second tile" 1 of 10 under load: not looked at (base fails the neighbour cell 5 of 10).
+- launcher-click: see above; sh-44 stays open for FLAKE-SERIES, sh-47 too.
+- findings/shared.md not changed.
+
+### Rules kept
+
+Pushed claude/flake-xp-r2 and claude/session-log only; author and committer Marcel Arpogaus; no attribution lines; no --no-verify; no system packages; no bare git stash; scratch worktrees under /tmp/claude-0 (not pushed). `pgrep -fa 'chora --headless'` empty at the end.

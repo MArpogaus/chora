@@ -1,0 +1,47 @@
+run directory: /tmp/merge-gate.LdB4uB
+red-first  PASS    59s /tmp/merge-gate.LdB4uB/red-first.log
+identity   PASS     1s /tmp/merge-gate.LdB4uB/identity.log
+ratchets   PASS     1s /tmp/merge-gate.LdB4uB/ratchets.log
+pre-commit PASS    98s /tmp/merge-gate.LdB4uB/pre-commit.log
+docs       SKIP     0s /tmp/merge-gate.LdB4uB/docs.log
+gate-lib   PASS   185s /tmp/merge-gate.LdB4uB/gate-lib.log
+ci-check   PASS    52s /tmp/merge-gate.LdB4uB/ci-check.log
+build      PASS    26s /tmp/merge-gate.LdB4uB/build.log
+test       PASS   167s /tmp/merge-gate.LdB4uB/test.log
+clippy     PASS    20s /tmp/merge-gate.LdB4uB/clippy.log
+2d-guard   PASS   133s /tmp/merge-gate.LdB4uB/2d-guard.log
+package-deps PASS     1s /tmp/merge-gate.LdB4uB/package-deps.log
+package-lists PASS     1s /tmp/merge-gate.LdB4uB/package-lists.log
+xp         PASS    99s /tmp/merge-gate.LdB4uB/xp.log
+virtual    PASS    62s /tmp/merge-gate.LdB4uB/virtual.log
+xp-faces   PASS    14s /tmp/merge-gate.LdB4uB/xp-faces.log
+xp-paperclip PASS     7s /tmp/merge-gate.LdB4uB/xp-paperclip.log
+xp-fields  PASS    66s /tmp/merge-gate.LdB4uB/xp-fields.log
+xp-readable PASS    56s /tmp/merge-gate.LdB4uB/xp-readable.log
+xp-question PASS    10s /tmp/merge-gate.LdB4uB/xp-question.log
+xp-chat-idle PASS    12s /tmp/merge-gate.LdB4uB/xp-chat-idle.log
+matrix     PASS   357s /tmp/merge-gate.LdB4uB/matrix.log
+xp-helper  PASS    41s /tmp/merge-gate.LdB4uB/xp-helper.log
+xp-notepad PASS    54s /tmp/merge-gate.LdB4uB/xp-notepad.log
+hud        PASS    77s /tmp/merge-gate.LdB4uB/hud.log
+tiling-audit PASS   267s /tmp/merge-gate.LdB4uB/tiling-audit.log
+tiling-look PASS   738s /tmp/merge-gate.LdB4uB/tiling-look.log
+tiling-empty PASS    17s /tmp/merge-gate.LdB4uB/tiling-empty.log
+chat-keys  PASS     6s /tmp/merge-gate.LdB4uB/chat-keys.log
+layout     PASS  1385s /tmp/merge-gate.LdB4uB/layout.log
+doors      PASS   391s /tmp/merge-gate.LdB4uB/doors.log
+last-words PASS    14s /tmp/merge-gate.LdB4uB/last-words.log
+cube       PASS   152s /tmp/merge-gate.LdB4uB/cube.log
+pull       PASS   523s /tmp/merge-gate.LdB4uB/pull.log
+placed     PASS    12s /tmp/merge-gate.LdB4uB/placed.log
+construct-hud PASS   584s /tmp/merge-gate.LdB4uB/construct-hud.log
+construct-extra PASS   186s /tmp/merge-gate.LdB4uB/construct-extra.log
+out        PASS    14s /tmp/merge-gate.LdB4uB/out.log
+winit      PASS     8s /tmp/merge-gate.LdB4uB/winit.log
+wm-pane    PASS    21s /tmp/merge-gate.LdB4uB/wm-pane.log
+pane-keys  FAIL    25s /tmp/merge-gate.LdB4uB/pane-keys.log
+exit code 1; last 30 lines of /tmp/merge-gate.LdB4uB/pane-keys.log:
+ok: a terminal in the pane of xp has the keyboard
+ok: a click into the empty pane of tiling takes the keyboard from the terminal of xp
+ok: a tap of Super after a click into the pane of tiling leaves the Start menu of xp closed
+FAIL: Super+Return after a click into the pane of tiling opened no window of tiling (xp has 1)
