@@ -844,3 +844,33 @@ fn stood_back_out_of_a_pane_and_turned_the_bar_names_the_put_in_key() {
         );
     }
 }
+
+/// co-80c (r10), rpc2-2: the key sheet opened by a click while the camera
+/// still glides into the pane of a pulled window keeps the keyboard when
+/// the flight ends, so Escape reaches the sheet and not the window; the
+/// close gives the window of the pane the keyboard.
+#[test]
+fn the_key_sheet_opened_while_gliding_into_a_pane_keeps_the_keyboard() {
+    let (mut construct, core, _lines) = super::with_hint_bar("sheet-gliding-in");
+    the_pane_window(&mut construct, &core);
+    let host = construct.cube.as_mut().unwrap();
+    assert!(host.act(chora_kit::modes::Act::StepIn, std::time::Instant::now()));
+    host.step = None;
+    construct.fly_in(0).unwrap();
+    construct.toggle_help().unwrap();
+    assert!(construct.help, "the sheet shows");
+    let flight = crate::camera::take_flight(&mut construct.glide).unwrap();
+    construct.snap(flight).unwrap();
+    let last = || core.model().lock().unwrap().focuses.last().cloned();
+    assert_ne!(
+        last(),
+        Some(Some("s1".into())),
+        "the end of the flight keeps the keyboard with the sheet"
+    );
+    construct.toggle_help().unwrap();
+    assert_eq!(
+        last(),
+        Some(Some("s1".into())),
+        "the close gives the window the keyboard"
+    );
+}
