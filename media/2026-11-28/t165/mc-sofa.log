@@ -1,0 +1,32 @@
+ok: remote (dark)
+ok: wide (dark)
+ok: door (dark)
+ok: status (dark)
+ok: empty-head (dark)
+ok: answer (dark)
+ok: answer-long (dark)
+ok: pill (dark)
+ok: alarm (dark)
+ok: card-size (dark)
+ok: launcher-none (dark)
+ok: keylist (dark)
+ok: keylist-click (dark)
+ok: more (dark)
+ok: launcher-theme (dark)
+ok: volume-wheel (dark)
+ok: page-end (dark)
+ok: boil-lines (dark)
+ok: page-edges (dark)
+ok: pill-clock (dark)
+ok: pill-chat (dark)
+FAIL: the clock moves from 612.85 to 430.85 as the chat opens, column hidden, mic muted (rmmr1-1)
+ok: helpers-empty (dark)
+FAIL: the window has the keys, the key list names no Super: ← 38  Mcremote|
+ok: launcher-click-row (dark)
+ok: rooms-card (dark)
+jq: error (at <stdin>:1): null (null) has no keys
+ok: rooms-pill (dark)
+FAIL: no state word or no Mute: → 2  The Morning|← 37  Edge-user-30|SATURDAY 28 NOVEMBER  16:45|1  AGENDA|1|AGENDA|Line 1: the water boils, the pasta goes in, the sauce waits and the parsley is cut fine for the top.|Line 2: the water boils, the pasta goes in, the sauce waits and the parsley is cut fine for the top.|Line 3: the water boils, the pasta goes in, the sauce waits and the parsley is cut fine for the top.|Line 4: the water boils, the pasta goes in, the sauce waits and the parsley is cut fine for the top.|Line 5: the water boils, the pasta goes in, the sauce waits and the parsley is cut fine for the top.|Line 6: the water boils, the pasta goes in, the sauce waits and the parsley is cut fine for the top.|Line 7: the water boils, the pasta goes in, the sauce waits and the parsley is cut fine for the top.|Line 8: the water boils, the pasta goes in, the sauce waits and the parsley is cut fine for the top.|Line 9: the water boils, the pasta goes in, the sauce waits and the parsley is cut fine for the top.|Line 10: the water boils, the pasta goes in, the sauce waits and the parsley is cut fine for the top.|Line 11: the water boils, the pasta goes in, the sauce waits and the parsley is cut fine for the top.|Line 12: the water boils, the pasta goes in, the sauce waits and the parsley is cut fine for the top.|
+FAIL: cells failed: clock-chat remote-back rooms-pill-status
+FAIL: the step left chora processes behind (pid, name):
+17661 chora-assistant
