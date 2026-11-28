@@ -574,7 +574,8 @@ impl Mc {
     /// Tells the person that something did not work, as a critical
     /// notice of the notification server.
     pub fn notice(&mut self, title: &str, body: &str) {
-        let notice = Self::notice_of(title, body, Urgency::Critical);
+        let title = urgent_title(title, Urgency::Critical);
+        let notice = Self::notice_of(&title, body, Urgency::Critical);
         if let Some(id) = notice::show_or_log(&mut self.rt.conn, None, &notice) {
             self.notices.remember(id, true);
         }
@@ -583,7 +584,8 @@ impl Mc {
     /// Shows a notice of the notification server; a critical one stays until the
     /// person closes it.
     pub fn push(&mut self, push: &Push) -> Result<(), RpcError> {
-        let notice = Self::notice_of(&push.title, &push.body, push.urgency);
+        let title = urgent_title(&push.title, push.urgency);
+        let notice = Self::notice_of(&title, &push.body, push.urgency);
         let id = notice::show(&mut self.rt.conn, None, &notice).map_err(|err| gone(&err))?;
         (self.notices).remember(id, push.urgency == Urgency::Critical);
         Ok(())
@@ -611,6 +613,21 @@ impl Mc {
         (self.notices)
             .clear(|id| notice::dismiss(conn, id))
             .map_err(|err| gone(&err))
+    }
+}
+
+/// The title of a notice: a critical one begins with the word `Urgent`,
+/// because the card of the notice server has one look for every notice and no
+/// colour of urgency (rpx1-17). A title that already begins with `Urgent`
+/// (in any case) keeps its own mark (rmm6-1).
+fn urgent_title(summary: &str, urgency: Urgency) -> String {
+    let marked = summary
+        .get(..6)
+        .is_some_and(|w| w.eq_ignore_ascii_case("urgent"));
+    if urgency == Urgency::Critical && !marked {
+        format!("Urgent: {summary}")
+    } else {
+        summary.to_owned()
     }
 }
 
@@ -659,6 +676,28 @@ fn band(agent: &Agent) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    /// A critical title that already begins with `Urgent` gets no second
+    /// mark, in any case; a normal one never gets the mark (rmm6-1).
+    #[test]
+    fn a_critical_title_that_begins_with_urgent_gets_one_prefix() {
+        for title in [
+            "Urgent: Backup failed",
+            "urgent: Backup failed",
+            "URGENT disk",
+        ] {
+            let shown = super::urgent_title(title, super::Urgency::Critical);
+            assert_eq!(shown, title, "one prefix, not two: {shown}");
+        }
+        assert_eq!(
+            super::urgent_title("Backup failed", super::Urgency::Critical),
+            "Urgent: Backup failed"
+        );
+        assert_eq!(
+            super::urgent_title("Urgent: Backup failed", super::Urgency::Normal),
+            "Urgent: Backup failed"
+        );
+    }
+
     /// A critical notice stays until a click: the normal ones after it,
     /// which expire by themselves, never push it out of what a clear
     /// dismisses.

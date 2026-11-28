@@ -2,12 +2,14 @@
 
 use chora_kit::wm::Created;
 
+use super::windows::cube_off_of;
 use super::{
     BARS, Bar, ClientError, Command, Config, DESKTOP, DESKTOPS, DIALOGS, DesktopIcons, EVENTS,
     Effects, ExportMethod, HashMap, Icons, Instant, KeyAction, Launches, MENUS, METHODS, Menu,
     Mixer, NAME, NodeKind, OutputInfo, PropsUpdate, ROOT, RpcError, Runtime, Sound, Theme, Tooltip,
     WALLPAPERS, WINDOWS, Wm, apps, decoration, desk_id, desktop_icons, float, give, grab_keys,
-    hosted::CubeKeys, max_scale, move_method, settings, wallpaper, window, without_reserve,
+    grab_keys_of, hosted::CubeKeys, max_scale, move_method, settings, wallpaper, window,
+    without_reserve,
 };
 use chora_scene::Order;
 
@@ -114,9 +116,12 @@ impl Wm {
         wm.voiced.ask(&mut wm.rt.conn);
         let old_root = wm.take_kept()?;
         wm.mixer.refresh();
-        wm.create_scene(old_root)?;
         wm.rt.announce(&EVENTS, methods)?;
+        wm.grab_without_claim()?;
+        wm.create_scene(old_root)?;
+        wm.rt.start_grabs();
         wm.grab()?;
+        wm.rt.end_grabs()?;
         wm.refresh_looks();
         wm.adopt_all()?;
         wm.catch_up_outputs()?;
@@ -330,6 +335,33 @@ impl Wm {
         commands
     }
 
+    /// Grabs the keys that need no claim, before the scene exists: a chord
+    /// that comes while the nodes stand and no key is held has no holder,
+    /// and the core drops it (sh-44). The pointer buttons and the media
+    /// keys wait for the claim of the scene, which [`Self::grab`] grabs, and
+    /// so does the swallow: a window manager that starts beside xp says that
+    /// it swallows before xp hears it, and xp would keep its chords. The cube keys
+    /// follow the outputs, as they do once the bars stand (`wanted_keys`).
+    pub(super) fn grab_without_claim(&mut self) -> Result<(), ClientError> {
+        let outputs = self.rt.outputs()?;
+        let off = cube_off_of(outputs.iter().map(|o| Bar::new(o).is_virtual()));
+        let cube = if off { CubeKeys::Flat } else { CubeKeys::Own };
+        self.cube_keys = cube;
+        self.rt.give_keys(Some(|to| {
+            KeyAction::System(chora_kit::actions::System::Give(to.into()))
+        }));
+        grab_keys_of(
+            &mut self.rt,
+            &self.settings.value.common.bindings,
+            cube,
+            |key| !chora_kit::runtime::needs_claim(key),
+            false,
+        )?;
+        self.rt
+            .accept_injected(self.settings.value.common.test_accept_injected_keys);
+        self.rt.grab_give_keys()
+    }
+
     pub(super) fn grab(&mut self) -> Result<(), ClientError> {
         let cube = self.wanted_keys();
         self.cube_keys = cube;
@@ -447,6 +479,142 @@ mod tests {
             subscribe.is_some() && subscribe < grab,
             "rss-8: xp grabs before it subscribes: {:?}",
             &calls[..calls.len().min(3)]
+        );
+    }
+
+    /// A chord that arrives while the scene stands and no key is held has
+    /// no holder, and the core drops it (sh-44: the gates take the nodes of
+    /// xp for the start, and Super+Space went nowhere). So xp holds its
+    /// keys before its first node shows.
+    #[test]
+    fn xp_holds_its_keys_before_its_first_node_exists() {
+        let core = core_with_look(false);
+        let calls = core.record(|method, params| match method {
+            "input.grab" => Some("grab".to_owned()),
+            "scene.apply" if params.to_string().contains("\"create\"") => Some("create".to_owned()),
+            _ => None,
+        });
+        let _wm = wm_on_kit_core(&core, "grabs-first");
+        let calls = calls.lock().unwrap().clone();
+        let grab = calls.iter().position(|m| m == "grab");
+        let create = calls.iter().position(|m| m == "create");
+        assert!(
+            grab.is_some() && create.is_some(),
+            "xp grabs and builds: {calls:?}"
+        );
+        assert!(
+            grab < create,
+            "sh-44: the first node exists before the first key is held: {:?}",
+            &calls[..calls.len().min(4)]
+        );
+    }
+
+    /// The core grabs a pointer button or a media key only for a client
+    /// that holds a claim (D55): xp grabs them once its scene claims, and
+    /// the keys that need none before its first node.
+    #[test]
+    fn xp_grabs_its_buttons_after_its_scene_claims() {
+        let core = core_with_look(false);
+        let calls = core.record(|method, params| match method {
+            "input.grab" => Some(format!("grab {}", params["binding"].as_str().unwrap_or(""))),
+            "scene.apply" if params.to_string().contains("\"create\"") => Some("create".to_owned()),
+            _ => None,
+        });
+        let _wm = wm_on_kit_core(&core, "buttons-after-claim");
+        let calls = calls.lock().unwrap().clone();
+        let create = calls.iter().position(|m| m == "create").unwrap();
+        let at = |what: &str| calls.iter().position(|m| m == what);
+        assert!(
+            at("grab Super+BTN_LEFT") > Some(create),
+            "Super+BTN_LEFT before the claim: {calls:?}"
+        );
+        assert!(
+            at("grab Super+space") < Some(create),
+            "Super+space after the first node: {calls:?}"
+        );
+    }
+
+    /// The keys of the cube follow the outputs also before the scene
+    /// stands: on virtual outputs alone, which are faces of a cube, xp
+    /// never grabs them (xp-faces: no cube on faces).
+    #[test]
+    fn xp_on_faces_grabs_no_cube_key_before_its_scene() {
+        let core = core_with_look(false);
+        let mut face = serde_json::to_value(chora_kit::testing::output("face")).unwrap();
+        face["virtual"] = serde_json::json!(true);
+        core.outputs(serde_json::json!([face]));
+        let calls = core.record(|method, params| {
+            (method == "input.grab").then(|| params["binding"].as_str().unwrap_or("").to_owned())
+        });
+        let _wm = wm_on_kit_core(&core, "faces-no-cube");
+        let calls = calls.lock().unwrap().clone();
+        assert!(calls.iter().any(|b| b == "Super+space"), "{calls:?}");
+        for cube in ["Ctrl+Alt+Left", "Ctrl+Alt+Shift+Right", "Super+BTN_LEFT"] {
+            assert!(
+                !calls.iter().any(|b| b == cube),
+                "{cube} on a face: {calls:?}"
+            );
+        }
+    }
+
+    /// The swallow of the chords that no binding uses waits for the scene:
+    /// a window manager that starts beside xp (the construct starts two
+    /// panes at once) says that it swallows, and xp, which has not heard it
+    /// yet, would keep every chord that the other binds (pane-keys: Super+Return
+    /// went to nobody).
+    #[test]
+    fn xp_swallows_after_its_scene_stands() {
+        let core = core_with_look(false);
+        let calls = core.record(|method, params| match method {
+            "input.grab" => Some(format!("grab {}", params["binding"].as_str().unwrap_or(""))),
+            "scene.apply" if params.to_string().contains("\"create\"") => Some("create".to_owned()),
+            _ => None,
+        });
+        let _wm = wm_on_kit_core(&core, "swallow-after-scene");
+        let calls = calls.lock().unwrap().clone();
+        let create = calls.iter().position(|m| m == "create").unwrap();
+        let at = |what: &str| calls.iter().position(|m| m == what);
+        assert!(at("grab Super+space") < Some(create), "{calls:?}");
+        assert!(
+            at("grab Alt+Shift+Super+q") > Some(create),
+            "a chord that no binding uses is swallowed before the first node: {:?}",
+            &calls[..calls.len().min(4)]
+        );
+    }
+
+    /// rfxr1-3: outputs that turn into faces between the early grab and the
+    /// late one leave no cube key held: the late grab lets go of what the
+    /// early one took and the scene no longer asks for.
+    #[test]
+    fn xp_lets_go_the_early_cube_keys_of_outputs_that_turn_into_faces() {
+        let core = core_with_look(false);
+        let screen = serde_json::to_value(chora_kit::testing::output("face")).unwrap();
+        let mut face = screen.clone();
+        face["virtual"] = serde_json::json!(true);
+        let grabbed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen = std::sync::Arc::clone(&grabbed);
+        core.respond(move |method, _| {
+            if method == "input.grab" {
+                seen.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+            None
+        });
+        core.outputs_by(move || {
+            let turned = grabbed.load(std::sync::atomic::Ordering::SeqCst);
+            serde_json::json!([if turned { &face } else { &screen }])
+        });
+        let _wm = wm_on_kit_core(&core, "faces-after-early-grab");
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let held = |b: &str| {
+            model.grabs.iter().filter(|g| *g == b).count()
+                > model.ungrabs.iter().filter(|g| *g == b).count()
+        };
+        assert!(held("Super+space"), "{:?}", model.grabs);
+        assert!(
+            !held("Ctrl+Alt+Left"),
+            "the early cube key is held on faces ({} ungrabs)",
+            model.ungrabs.len()
         );
     }
 

@@ -7,6 +7,8 @@
 
 use serde_json::{Value, json};
 
+use chora_scene::ipc::Query;
+
 use crate::{ClientError, Mc, region::Region};
 
 /// The nodes of the pill of the HUD host: its word and its mark, and the
@@ -14,6 +16,8 @@ use crate::{ClientError, Mc, region::Region};
 const PILL: [&str; 3] = ["hud-word", "hud-figure", BADGE];
 /// The badge of a muted mic in the pill.
 const BADGE: &str = "hud-badge";
+/// The node of the chat view of the HUD host.
+const CHAT: &str = "hud-chat";
 /// The most of the height of the output that a card at the foot may take;
 /// a card higher up stands in the middle or at the top, not at the foot.
 const MOST_OF_HEIGHT: f64 = 3.0;
@@ -75,13 +79,32 @@ impl Mc {
             .map_or(0.0, |geo| geo.text[1])
     }
 
+    /// Whether the chat of the HUD host stands on the output of mc. The
+    /// host draws it and moves the word of the pill in one transaction and
+    /// tells mc only after it (`assistant.chat`), so the node is the truth
+    /// of the moment, and the event comes later (sh-50).
+    fn chat_drawn(&mut self) -> Result<bool, ClientError> {
+        let Some(output) = self.output.as_ref().map(|o| o.name.clone()) else {
+            return Ok(false);
+        };
+        let nodes: Vec<Value> =
+            (self.rt.conn).call("scene.query", Query::new(format!("id:{CHAT}")))?;
+        Ok(nodes.iter().any(|n| n["rects"].get(&output).is_some()))
+    }
+
     /// The left edge of the pill. While the chat is open the host moves
     /// the word of the pill into it for a moment (Super+a): the edge read
     /// before stays, and only the badge of a muted mic, which may appear
-    /// meanwhile, moves it to the left (rmmr1-1).
+    /// meanwhile, moves it to the left (rmmr1-1). The chat counts as open
+    /// when the event has not come yet but its node stands: the node is
+    /// asked before and after the read, so a word that moved between the
+    /// two asks is never taken (sh-50).
     fn read_pill(&mut self) -> Result<Option<f64>, ClientError> {
-        if self.chat != crate::Chat::Open {
-            return leftmost(|id| self.rect(id));
+        if self.chat != crate::Chat::Open && !self.chat_drawn()? {
+            let left = leftmost(|id| self.rect(id))?;
+            if !self.chat_drawn()? {
+                return Ok(left);
+            }
         }
         let badge = leftmost(|id| if id == BADGE { self.rect(id) } else { Ok(None) })?;
         let kept = self.rooms.pill_left;
@@ -329,6 +352,70 @@ mod tests {
         assert_eq!(mc.card_room(), mc.foot_room(), "the band comes back");
         assert_eq!(mc.scroll.get("boil").copied().unwrap_or_default(), 0.0);
         assert!(lines_shown(&mc, "boil", "side") >= 3, "the page is whole");
+    }
+
+    /// The side panel of the boil page, which the page edge cuts at
+    /// 1280x720 beside a timer card, shows all its lines or none, never
+    /// one of two (mc-63): it takes the room of its lines, or it goes
+    /// until the page scrolls.
+    #[test]
+    fn a_panel_the_page_edge_cuts_shows_all_its_lines_or_none() {
+        let core = chora_kit::testing::FakeCore::start().selecting();
+        core.answer_with("state.get", json!({"shown": []}));
+        let mut mc = crate::testing::mc_on(&core, "page-edge-whole", [1280, 720]);
+        let want = recipe(&mut mc);
+        for card in [json!([]), json!([{"rect": [160, 585, 291, 79]}])] {
+            core.answer_with("state.get", json!({ "shown": card }));
+            mc.learn_rooms().unwrap();
+            let mut cut = Vec::new();
+            for (scene, id, _) in want {
+                let panel = (mc.scenes[scene].panels.iter())
+                    .find(|p| p.id == id)
+                    .unwrap()
+                    .clone();
+                let [_, y, w, h] = mc.place(scene, &panel).unwrap();
+                let body = mc.ty("body", panel.style.as_ref());
+                let top = mc.lift(y, mc.lines_top(&panel), &body);
+                let whole = top + mc.text_height(&panel, w) - mc.lines_top(&panel);
+                let clip = mc.clip_height(scene, &panel, [y, h]);
+                if whole <= h && clip != 0.0 && clip + 0.5 < whole {
+                    cut.push(format!("{scene}/{id} {clip} of {whole} px"));
+                }
+            }
+            assert!(cut.is_empty(), "a panel is cut: {}", cut.join(", "));
+        }
+    }
+
+    /// A panel that the page edge cuts by less than a pixel and a half
+    /// never waits with no mark: when the edge takes it, the page says that
+    /// it goes on (rmm6-3). The edge cuts the boil side panel by 0.75 px.
+    #[test]
+    fn a_panel_the_edge_takes_by_a_part_of_a_pixel_shows_the_down_mark() {
+        let core = chora_kit::testing::FakeCore::start().selecting();
+        core.answer_with("state.get", json!({"shown": []}));
+        let mut mc = crate::testing::mc_on(&core, "page-edge-part", [1280, 720]);
+        recipe(&mut mc);
+        core.answer_with(
+            "state.get",
+            json!({"shown": [{"rect": [160, 585, 291, 79]}]}),
+        );
+        mc.learn_rooms().unwrap();
+        let panel = (mc.scenes["boil"].panels.iter())
+            .find(|p| p.id == "side")
+            .unwrap()
+            .clone();
+        let [_, y, _, h] = mc.place("boil", &panel).unwrap();
+        let whole = mc.lines_whole("boil", &panel).unwrap();
+        assert!(whole <= h, "the side panel holds its lines in its box");
+        let geo = mc.geometry("boil").unwrap();
+        let scroll = whole - 0.75 - (geo.text[1] + geo.text[3]) + y;
+        assert!(scroll > 0.0, "the page scrolls to put the cut at 0.75 px");
+        mc.scroll.insert("boil".to_owned(), scroll);
+        assert!(
+            mc.edge_takes("boil", &panel, [y, h]),
+            "the edge takes the panel by 0.75 px"
+        );
+        assert!(more_shows(&mc, "boil"), "the down mark shows for the cut");
     }
 
     /// The panels of the pages whose lines the edge of the page cuts

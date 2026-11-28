@@ -98,6 +98,10 @@
 #               header keeps its place as the chat opens (Super+a) and
 #               closes again (rmmr1-1, rmmr2-2)
 #
+# A cell that is red leaves no state behind for the next one (sh-50): the chat
+# is closed and the column is back before the next cell, and the cells that
+# start a host of their own end it on any exit.
+#
 # Usage: tests/gate-mc-sofa.sh   BIN: directory with the binaries
 #   THEME  light or dark (default dark)
 #   CELLS  a regular expression of the cells that run (default all)
@@ -380,6 +384,8 @@ cell_alarm() {
         fail "the Chat door $door stands on the rule of KEYS $rule"
     jq -ne --argjson d "$door" '$d[0] >= 860 and $d[0] + $d[2] <= 1230' >/dev/null || fail "the Chat door $door leaves the column"
     [ "$(ctl call notify state.get '{}' | jq -r '.shown[0].body')" = "$body" ] || fail "the card of the alarm is cut"
+    ctl call notify state.get '{}' | jq -e '[.shown[].summary] | all(startswith("Urgent: "))' >/dev/null ||
+        fail "the card of a critical notice has no mark of urgency (rpx1-17): $(shown_notices | tr '\n' '|')"
     card=$(ctl call notify state.get '{}' | jq -c '.shown[0].rect')
     foot=$(text_rect "→ 2  The Morning")
     jq -ne --argjson c "$card" --argjson f "$foot" '$c[0] + $c[2] <= 860 and $c[1] + $c[3] <= $f[1]' >/dev/null ||
@@ -679,6 +685,10 @@ cell_boil_lines() {
         select((\$r[3] % \$l) > 0.5 and (\$l - (\$r[3] % \$l)) > 0.5 or \$r[1] + \$r[3] > \$p[1] + \$p[3] + 0.5) |
         \"\(.id) \(\$r | tostring)\"")
     [ -z "$bad" ] || fail "a lines node of the boil page shows part of a line at the edge of the page $page (rtr3-1): $bad"
+    bad=$(ctl query "owner:mc kind:text" | jq -r "
+        .[] | $shown | select(.id == \"mc-s-boil-panels-side-lines\") |
+        (.rects | to_entries[0].value) as \$r | select(\$r[3] < 56) | \"\(.id) \(\$r | tostring)\"")
+    [ -z "$bad" ] || fail "the side panel of the boil page shows part of its two lines at the edge of the page (mc-63): $bad"
     shot boil-lines
     ctl call mc notify.clear '{}' >/dev/null
     until_ok '[ -z "$(ctl call notify state.get "{}" | jq -r ".shown[].summary")" ]' 20 || fail "notify.clear leaves the card"
@@ -809,8 +819,15 @@ cell_rooms_card() {
     ctl call mc notify.clear '{}' >/dev/null
     kill_of chora-notify
 }
+end_the_hosts() {
+    local pid
+    for pid in $(session_pids -x chora-assistant); do kill "$pid"; done
+    until_ok '! session_pids -x chora-assistant >/dev/null' 40
+    : >/dev/null
+}
 cell_rooms_pill() {
     local clock word mark left
+    trap end_the_hosts EXIT
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
     mkdir -p "$work/data/chora/huds"
@@ -842,6 +859,7 @@ cell_rooms_pill() {
 }
 
 cell_rooms_pill_status() {
+    trap end_the_hosts EXIT
     rm -rf "$work/data/chora/huds" "$work/chora/chora-assistant.yaml"
     kill_of chora-assistant
     until_ok '[ "$(ctl query owner:assistant | jq length)" = 0 ]' 80 || fail "the nodes of the old host stay after its grace time"
@@ -850,6 +868,17 @@ cell_rooms_pill_status() {
     ctl wait owner:assistant --timeout 20 >/dev/null || fail "the host does not start: $(tail -n 3 "$work/assistant-default.log")"
     cell_status
     cell_rooms_pill
+}
+
+cell_reset() {
+    if ctl query id:hud-chat | jq -e 'length > 0' >/dev/null 2>&1; then
+        key Escape
+        until_ok '! ctl query id:hud-chat | jq -e "length > 0" >/dev/null' 20
+    fi
+    has_text "Back one step" || key Super+n
+    until_ok 'has_text "Back one step"' 20
+    key Super+Home
+    : >/dev/null
 }
 
 failed=()
@@ -868,6 +897,7 @@ run_cell() {
         ok "$name ($theme)"
     else
         failed+=("$name")
+        (cell_reset) || true
     fi
 }
 cells=(remote wide door status empty-head answer answer-long pill alarm card-size launcher-none keylist keylist-click more launcher-theme volume-wheel page-end boil-lines page-edges pill-clock pill-chat clock-chat helpers-empty remote-back launcher-click-row rooms-card rooms-pill rooms-pill-status)

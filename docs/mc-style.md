@@ -57,7 +57,11 @@ change it there, not here.
 7. **One accent.** The `accent` color is on the scene title and on the
    state of the voice agent only. The
    colors `green`, `amber`, `blue` and `red` show a state, for example of
-   an agent or an error; do not use them for decoration.
+   an agent or an error; do not use them for decoration. A critical
+   notice of mc begins with the word `Urgent`, as in
+   `Urgent: Backup failed`, because the card of the notice server has no
+   colour of its own for it; a title that begins with `Urgent` keeps its
+   own mark, and the critical notice of another app has none.
 
 ## Space
 
@@ -81,7 +85,10 @@ change it there, not here.
 
 12. **Titles never clip.** A panel title has one to three words. A
     longer title wraps and moves the text of its panel down. A panel
-    shows whole lines only; it never cuts through a line.
+    shows whole lines only; it never cuts through a line. A panel whose
+    box holds all its lines shows them all or none: where the page edge
+    leaves it less room it waits, the arrow of the page says that more
+    follows, and it shows once the page scrolls.
 13. **Narrow outputs.** 1280 logical pixels is a main target, not an
     edge case. A page shows only as many columns as fit at `min_panel`;
     the other panels wrap into new rows in reading order. A row is never
@@ -119,7 +126,9 @@ change it there, not here.
     The full list goes by task, in the words of the six rows. It names
     the lock, the power menu, the screenshot and the volume keys too,
     and the give keys in one row, `Super+Alt+1-4`;
-    `Super+slash` is a silent alias of `Super+F1`. While the full list
+    `Super+slash` is a silent alias of `Super+F1`. A key is spelled one
+    way on every page and in the list: a letter in capital, `Super+A`.
+    While the full list
     shows, the column holds only the state line above it, so that the
     list fits a screen of 1024x768. The left side and the drawer keep
     their content.

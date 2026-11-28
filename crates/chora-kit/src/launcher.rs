@@ -86,14 +86,45 @@ pub const HELPER_PROGRAM: &str = "chora-chat";
 /// list: its theme rows, its settings row and its rows that move a window.
 const FLAVOR_ROWS: [&str; 3] = ["look", "settings", "give"];
 
-/// Whether the program is a row of the flavor of tiling: `chora-tiling
-/// --launch look|settings|give`. The screenshot rows of the shared folder
-/// are programs.
-fn flavor_row(app: &App) -> bool {
+/// The word of the flavor row that the program is: `look`, `settings` or
+/// `give` of `chora-tiling --launch look|settings|give`; none for a
+/// program. The screenshot rows of the shared folder are programs.
+fn flavor_program(app: &App) -> Option<&str> {
     let mut words = app.command.split_whitespace();
-    words.next() == Some("chora-tiling")
-        && words.next() == Some("--launch")
-        && words.next().is_some_and(|w| FLAVOR_ROWS.contains(&w))
+    (words.next() == Some("chora-tiling") && words.next() == Some("--launch"))
+        .then(|| words.next())
+        .flatten()
+        .filter(|w| FLAVOR_ROWS.contains(w))
+}
+
+/// Whether the program is a row of the flavor of tiling.
+fn flavor_row(app: &App) -> bool {
+    flavor_program(app).is_some()
+}
+
+/// The list without the rows that move the focused window to another
+/// look, which fail when no window has the focus: the Apps half of the
+/// rule. Whether a window has the focus is the rule of tiling,
+/// `window_has_focus` of chora-tiling, which the Looks menu of the bar
+/// uses too; that menu builds its own rows, with its own word for no
+/// window.
+#[must_use]
+pub fn without_moves(mut apps: Vec<App>) -> Vec<App> {
+    apps.retain(|a| flavor_program(a) != Some("give"));
+    apps
+}
+
+/// The row that stands in place of the rows that move a window when no
+/// window has the focus: it says so with the word of the Looks menu, and
+/// choosing it does nothing.
+#[must_use]
+pub fn no_window_row(language: Language) -> App {
+    App {
+        name: Word::NoWindowToMove.text(language).to_owned(),
+        command: String::new(),
+        icon: String::new(),
+        words: Vec::new(),
+    }
 }
 
 /// The Apps list of tiling: the row of the chat with a helper first, so
@@ -188,6 +219,16 @@ pub fn nothing_found(text: &str) -> String {
     format!("Nothing found for \"{text}\"")
 }
 
+/// What the row of a program calls for: its command, or nothing for a
+/// row that has none ([`no_window_row`]).
+fn run_of<'a>(app: &App) -> Answer<'a> {
+    if app.command.is_empty() {
+        Answer::Closed
+    } else {
+        Answer::Run(app.command.clone())
+    }
+}
+
 /// What the line that the list printed calls for: the row of a program
 /// runs it; other text finds the programs with a word that holds it, one
 /// of which runs at once; text whose first word is an installed program
@@ -205,7 +246,7 @@ pub fn answer<'a>(
         return Answer::Closed;
     }
     if let Some(app) = apps.iter().find(|a| a.name == text) {
-        return Answer::Run(app.command.clone());
+        return run_of(app);
     }
     let low = text.to_lowercase();
     let found: Vec<&App> = apps
@@ -217,7 +258,7 @@ pub fn answer<'a>(
     match found.as_slice() {
         [] if desktop_entry::installed(text, on_path) => Answer::Run(text.to_owned()),
         [] => Answer::Nothing(text.to_owned()),
-        [app] => Answer::Run(app.command.clone()),
+        [app] => run_of(app),
         _ => Answer::Narrow(found),
     }
 }
@@ -404,27 +445,47 @@ fn entry_dirs(first: Option<PathBuf>, shared: &[PathBuf], xdg: Vec<PathBuf>) -> 
 /// directory in front of the folder that every look shares and the XDG
 /// ones, for the entries of a flavor.
 pub fn run(fuzzel: &[String], terminal: &str, first: Option<PathBuf>) {
-    run_ordered(fuzzel, terminal, first, false, None);
+    run_ordered(fuzzel, terminal, first, None);
 }
 
-/// Like [`run`], and with `ordered` the list is in the order of
-/// [`tiling_order`]; with a `helper` name the row of the chat names that
-/// helper.
+/// What the Apps list of tiling adds to [`run`].
+#[derive(Clone, Copy, Debug)]
+pub struct Tiling<'a> {
+    /// The name of the helper that the row of the chat names, if any.
+    pub helper: Option<&'a str>,
+    /// Whether a window has the focus; without one the rows that move a
+    /// window are left out ([`without_moves`]) for the one row that says so
+    /// ([`no_window_row`]).
+    pub window: bool,
+    /// The language of that row.
+    pub language: Language,
+}
+
+/// Like [`run`], and with `tiling` the list is in the order of
+/// [`tiling_order`], its chat row names the helper and its rows that move
+/// a window are there only with a window.
 pub fn run_ordered(
     fuzzel: &[String],
     terminal: &str,
     first: Option<PathBuf>,
-    ordered: bool,
-    helper: Option<&str>,
+    tiling: Option<Tiling<'_>>,
 ) {
     let dirs = entry_dirs(first, &crate::shared::dirs(), crate::xdg::data_dirs());
     let entries = desktop_entry::applications_in(&dirs);
     let mut apps = apps(entries, terminal, desktop_entry::on_path);
-    if ordered {
+    if let Some(tiling) = tiling {
+        let before = apps.len();
+        if !tiling.window {
+            apps = without_moves(apps);
+        }
+        let dropped = apps.len() != before;
         apps = tiling_order(apps);
-    }
-    if let Some(name) = helper {
-        apps = helper_named(apps, name);
+        if let Some(name) = tiling.helper {
+            apps = helper_named(apps, name);
+        }
+        if dropped {
+            apps.push(no_window_row(tiling.language));
+        }
     }
     if let Some(command) = choose_reporting(fuzzel, &apps, &mut tell) {
         crate::launch::run(&command, None);
@@ -512,6 +573,40 @@ mod tests {
                 "Edit settings"
             ]
         );
+    }
+
+    #[test]
+    fn the_row_without_a_window_says_so_and_runs_nothing_rtmr2_5() {
+        let rows = [no_window_row(Language::En), no_window_row(Language::De)];
+        assert_eq!(rows[0].name, "No window to move");
+        assert_eq!(rows[1].name, "Kein Fenster zum Verschieben");
+        let list = vec![rows[0].clone()];
+        for line in ["No window to move", "window to"] {
+            assert_eq!(
+                answer(&list, line, None, |_| false),
+                Answer::Closed,
+                "{line}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_rows_that_move_a_window_are_the_give_rows_only() {
+        let list = apps(
+            [
+                entry(
+                    "Move window to the xp desktop",
+                    "chora-tiling --launch give xp",
+                ),
+                entry("Dark theme", "chora-tiling --launch look dark"),
+                entry("Edit settings", "chora-tiling --launch settings"),
+                entry("Give", "give xp"),
+            ],
+            "foot",
+            |_| true,
+        );
+        let names: Vec<String> = without_moves(list).into_iter().map(|a| a.name).collect();
+        assert_eq!(names, ["Dark theme", "Edit settings", "Give"]);
     }
 
     fn on_path(program: &str) -> bool {

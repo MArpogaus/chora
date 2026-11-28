@@ -849,16 +849,29 @@ fn of_the_cube(action: &KeyAction) -> bool {
 /// its stand-in. Xp is the window manager of its screen or face, so it
 /// swallows the Super chords that it binds no action for: no window gets
 /// them (xp-46).
-#[allow(clippy::expect_used, reason = "the settings check their bindings")]
 fn grab_keys(
     rt: &mut Runtime<KeyAction>,
     bindings: &BTreeMap<String, KeyAction>,
     cube: CubeKeys,
 ) -> Result<(), ClientError> {
+    grab_keys_of(rt, bindings, cube, |_| true, true)
+}
+
+/// As [`grab_keys`], for the bindings that `wanted` accepts; with `swallow`
+/// the chords that no binding uses are swallowed too.
+#[allow(clippy::expect_used, reason = "the settings check their bindings")]
+fn grab_keys_of(
+    rt: &mut Runtime<KeyAction>,
+    bindings: &BTreeMap<String, KeyAction>,
+    cube: CubeKeys,
+    wanted: impl Fn(&str) -> bool,
+    swallow: bool,
+) -> Result<(), ClientError> {
     let held = |action: &KeyAction| {
         !matches!(cube, CubeKeys::Flat | CubeKeys::Hosted) || !of_the_cube(action)
     };
-    for (text, action) in bindings.iter().filter(|(_, a)| held(a)) {
+    let chosen = bindings.iter().filter(|(t, a)| held(a) && wanted(t));
+    for (text, action) in chosen {
         for text in std::iter::once(text.as_str()).chain(fallback(text, action)) {
             let binding: Binding = text.parse().expect("the settings check their bindings");
             if rt.grab(binding, action.clone())? {
@@ -866,7 +879,10 @@ fn grab_keys(
             }
         }
     }
-    rt.grab_swallowed("Super", &KeyAction::Look(Look::Swallow))
+    if swallow {
+        rt.grab_swallowed("Super", &KeyAction::Look(Look::Swallow))?;
+    }
+    Ok(())
 }
 
 /// Changes the grabs to the keys with or without those of the cube. A
