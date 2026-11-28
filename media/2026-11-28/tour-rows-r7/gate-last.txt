@@ -1,0 +1,21 @@
+mc-column  PASS    50s /tmp/merge-gate.Z0QBRt/mc-column.log
+voice-acp  PASS    12s /tmp/merge-gate.Z0QBRt/voice-acp.log
+voice-events PASS     2s /tmp/merge-gate.Z0QBRt/voice-events.log
+launcher-mc PASS    37s /tmp/merge-gate.Z0QBRt/launcher-mc.log
+agent      PASS    40s /tmp/merge-gate.Z0QBRt/agent.log
+tiling-keys-more PASS    42s /tmp/merge-gate.Z0QBRt/tiling-keys-more.log
+tiling-system PASS    16s /tmp/merge-gate.Z0QBRt/tiling-system.log
+handover   PASS   105s /tmp/merge-gate.Z0QBRt/handover.log
+mc-scale   PASS    15s /tmp/merge-gate.Z0QBRt/mc-scale.log
+tiling-windows PASS   200s /tmp/merge-gate.Z0QBRt/tiling-windows.log
+watchdog-starved PASS    51s /tmp/merge-gate.Z0QBRt/watchdog-starved.log
+xp-run     PASS    14s /tmp/merge-gate.Z0QBRt/xp-run.log
+demo       PASS   257s /tmp/merge-gate.Z0QBRt/demo.log
+tiling-bar PASS   189s /tmp/merge-gate.Z0QBRt/tiling-bar.log
+leak       PASS   481s /tmp/merge-gate.Z0QBRt/leak.log
+tiling-theme PASS    19s /tmp/merge-gate.Z0QBRt/tiling-theme.log
+mc-host    PASS    22s /tmp/merge-gate.Z0QBRt/mc-host.log
+tiling-disc PASS    73s /tmp/merge-gate.Z0QBRt/tiling-disc.log
+e2e        PASS   282s /tmp/merge-gate.Z0QBRt/e2e.log
+all steps passed; no --push, nothing is pushed
+EXIT 0
