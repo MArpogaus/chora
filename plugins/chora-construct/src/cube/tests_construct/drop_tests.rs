@@ -344,6 +344,36 @@ fn a_drop_near_an_edge_lands_whole_on_the_face() {
     }
 }
 
+/// co-80b (rc 2, Max C2): right after a pane went into the face at the
+/// front by a drop, the bar tells the one key that puts it back, by the
+/// word `Put back`, on the pull key, which gives it back to a pane.
+#[test]
+fn after_a_drop_into_the_front_face_the_bar_tells_put_back() {
+    let (mut construct, core, _lines) = dragging_stood_back("drop-back");
+    assert!(
+        construct
+            .drop_on_a_face("VIRTUAL-1", [640.0, 400.0])
+            .unwrap()
+    );
+    construct.book.forget("s1");
+    construct.panes.retain(|p| p.window() != Some("s1"));
+    construct.core_focus = Some("s1".into());
+    construct.cube.as_mut().unwrap().step = None;
+    construct.hints.until = Some(std::time::Instant::now() + crate::hints::FLOWN);
+    construct.draw_hints().unwrap();
+    let words = word_of(&core, "construct-hints-pull-out-word");
+    assert_eq!(words.as_deref(), Some("Put back"), "the bar after the drop");
+}
+
+/// The text of the node `id` or of its first child with a text.
+fn word_of(core: &FakeCore, id: &str) -> Option<String> {
+    let model = core.model();
+    let model = model.lock().unwrap();
+    (model.scene.nodes())
+        .filter(|n| n.id == id || n.id.starts_with(&format!("{id}-")))
+        .find_map(|n| n.props.text.clone())
+}
+
 /// co-80a: a drop over a face that the core refuses to give leaves no
 /// window loose in front of the cube: the pane snaps back to where the
 /// drag took it, the drag ends, and the refusal is told.
