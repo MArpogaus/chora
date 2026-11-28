@@ -92,7 +92,13 @@
 #    the Terminal row starts a pane, Super+C stands back, and a drag drops
 #    that pane low on the front face; the window lands whole on the face,
 #    above its taskbar. Stood back, every turn key (Ctrl+Alt+Left, Right,
-#    Up, Down) keeps every window, whole on a face or in a pane.
+#    Up, Down) keeps every window, whole on a face or in a pane. A program
+#    started stood back lands on the desktop ahead (co-80c): the launcher
+#    starts it, and within 3 s it is a window of xp on the face at the
+#    front, the person stands in that face and the bar names Super Alt 4
+#    Pull out. Pulled out by that key, the bar in the pane names Super Alt
+#    2 Put back (co-80b); the key puts it back, and the bar names Pull out
+#    again.
 # 11. Super+Alt+2 in a pane where no cube can take the window (co-79 r8,
 #    rcrr7-6): in a pane of the Terminal row, with a face manager that cannot start
 #    the key is told and ends in the notice "XP did not place the window:"
@@ -1287,6 +1293,38 @@ done
 ok "co-81a: every turn key stood back keeps every window whole on a face or in a pane ($(wc -l <<<"$before") windows)"
 call cube.close >/dev/null || fail "co-81a: cube.close"
 until_ok 'test -z "$(virtuals)"' 40 || fail "co-81a: cube.close left $(virtuals)"
+end_probes
+until_ok 'test -z "$(probe)"' 40 || fail "co-80c: the probe windows did not end: $(probe)"
+until_ok 'test -z "$(pid_of chora-xp)"' 40 || fail "co-80c: the xp of the cube before did not end: $(pid_of chora-xp)"
+call cube.open '{}' >/dev/null || fail "co-80c: cube.open: $(call cube.open '{}' 2>&1 | head -c 300)"
+until_ok 'test "$(virtuals | wc -w)" = 4' || fail "co-80c: cube.open gave $(virtuals)"
+until_ok 'test "$(bars)" = 4' 80 || fail "co-80c: xp shows $(bars) taskbars"
+key Alt+Escape
+until_ok 'test "$(call cube.list 2>/dev/null | jq -r .mode)" = navigate' 40 || fail "co-80c: Alt+Escape did not stand back"
+front0=$(call cube.list | jq -r '.faces[0].output')
+had=" $(probe | awk '{print $1}' | tr '\n' ' ') "
+key Super+space
+until_ok 'test -n "$(fresh)"' 100 || fail "co-80c: the launcher started no window: $(probe)"
+read -r prog _ <<<"$(fresh | head -n 1)"
+seen=$(now_ms)
+until_ok 'probe | grep -q "^$prog xp $front0 " && test "$(call cube.list | jq -r .mode)" = use && ctl query id:construct-hint-pull-out | grep -q construct-hint-pull-out' 30 ||
+    fail "co-80c: a program started stood back is not on the face ahead with Pull out told: $(probe | grep "^$prog "), mode $(call cube.list | jq -r .mode), bar: $(hint_words)"
+took=$(($(now_ms) - seen))
+[ "$took" -le 3000 ] || fail "co-80c: Pull out was told $took ms after the window came, not within 3 s"
+[ "$(prop construct-hints-pull-out-word text)" = "Pull out" ] || fail "co-80c: the pull hint reads '$(prop construct-hints-pull-out-word text)'"
+ok "co-80c: a program started stood back lands on the face ahead and the bar tells Pull out within 3 s ($took ms): $(hint_words)"
+key Super+Alt+4
+until_ok 'probe | grep -q "^$prog construct "' 40 || fail "co-80b: Super+Alt+4 did not pull the window out: $(probe | grep "^$prog ")"
+until_ok 'test "$(put_keys)" = " Super Alt 2" && test "$(prop construct-hints-put-in-word text)" = "Put back"' 20 ||
+    fail "co-80b: pulled out, the bar does not tell Put back (put-in keys:$(put_keys); bar: $(hint_words))"
+ok "co-80b: pulled out of the face, the bar tells Super Alt 2 Put back: $(hint_words)"
+key Super+Alt+2
+until_ok 'probe | grep -q "^$prog xp $front0 "' 40 || fail "co-80b: the told Put back did not put the window back on its face: $(probe | grep "^$prog ")"
+until_ok 'test "$(prop construct-hints-pull-out-word text)" = "Pull out"' 20 ||
+    fail "co-80b: put back, the bar still reads '$(prop construct-hints-pull-out-word text)', not Pull out: $(hint_words)"
+ok "co-80b: Put back puts the window on its face, and the bar names Pull out again"
+call cube.close >/dev/null || fail "co-80c: cube.close"
+until_ok 'test -z "$(virtuals)"' 40 || fail "co-80c: cube.close left $(virtuals)"
 end_probes
 
 mkdir -p "$work/never"
