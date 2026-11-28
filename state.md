@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-11-28 21:50 UTC)
+## Now (2026-11-28 21:58 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 21:50 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 21:58 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 96a54a72 (t167 green); 109 greens
 
 lanes: 5 of 6 (tour-v9-take-r5, co-reach-r11, tour-rows-r8, flake-series-r11, mem-settle-r1); t167 96a54a72 green 70 PASS (tour-rows r7)
@@ -26,7 +26,7 @@ burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; 
 |---|---|---|
 | review co-reach r10 | 4b053fd6 | FIX 20:58: rcrr10-1 MAJOR (turn takes dropped window off face), -2, -3 MINOR |
 | co-reach-r11.md (Q 2, 0.9 %) | opus high, 4b053fd6 | s..LddcvNJXt2z6WQQoH |
-| tour-v9-take-r5.md (F7, 1 %) | haiku high, 96a54a72 | starting |
+| tour-v9-take-r5.md (F7, 1 %) | haiku high, 96a54a72 | s..MfL6EkUZdjYQVsGoG |
 | mem-settle-r1.md (rc 9, 1.2 %) | opus high, 0dee767d | s..QU3WqDmVyai98ht3i |
 | tour-rows-r8.md (Q 4, rc 1, 0.5 %) | sonnet medium, 463487de | s..EQNhapNBpUgpFPGv |
 | flake-series-r11.md (Q 5, rc 3, 0.6 %) | haiku high, f0c322cb | s..NGPjQbaDZcCwQjddm |
