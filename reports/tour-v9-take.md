@@ -122,3 +122,48 @@ c5d, c5e, m8 are filed regressions (rtf1-1, rtr4-2); m6 and m6b are new and want
 The brief asks for `media/tour-v9.mp4` and `media/tour-v9-sheet.png` on claude/tour-v9-take-r3. The commit was refused by the hooks again, as in r1 and r2: `no-session-files` (no media in the repository) and `check-added-large-files`. I did not bypass them; nothing was pushed to claude/tour-v9-take-r3 (stays at 3098926e). The files are on claude/session-log in `media/2026-11-28/tour-v9-r3/`: `tour-v9.mp4` (7.0 MB), `tour-v9-sheet.png`, `tour-diff-r3.txt` and `.json`, `timeline-table.md`.
 
 `pgrep -fa 'chora --headless'` empty at the end.
+
+## r4 (F7, RC 1b, 11)
+
+Head claude/tour-v9-take-r4 85cd4585 (t164b head: t163 275acd1e, tour-rows r6, mc-minor r6, tiling-minor r3). Step 0 green: unshallow, `cargo check --workspace` and `cargo build --workspace` (exit 0), foot ffmpeg waybar swaybg dbus-daemon, PIL 13.0.0. No code, tool or intended.toml change. The v8 baseline 733967aa built in a worktree (`cargo build --workspace` exit 0), replayed with `TOUR_BASELINE=1` and `TOUR_REPO` on the worktree, each chapter in its own output folder, then merged for tour-diff.
+
+### 1 `run.py --check` (all chapters)
+`tour: check: 12 red, 0 broken`. xp 31 acts 30 green 1 known; tiling 28 green; mc 22 green; handover 11 green; construct 18 acts 6 green 12 red (acts 4, 7..12, 14..18), every one `I2: gaps: HEADLESS-1: construct-mode-step-in and construct-mode-turn-left/-right are 9 apart, no whole number of 8` (co-44, open, COSMETIC). Same as r3. Not fixed.
+
+### 2 Full take
+`tour: record: 12 red, 0 broken`, the same 12 construct acts. 106 stills. Joined `tour-all.mp4` **6 358 KB** (6.36 MB, limit 19 MB): no re-encode, no crf.
+
+### 3 v8 comparison (tests/tour-diff.py, `--intended demo/tour/intended.toml`)
+v8 replay: xp 31, tiling 28, mc 22 red (old build, expected); construct stops after c3 with 4 `baseline: none` (c3e, c3f, c3g, c3h); handover BROKE (as r3).
+
+| chapter | acts | r3 same / change / open / regression / none | r4 same / change / open / regression / none |
+|---|---|---|---|
+| xp | 31 | 0 / 31 / 0 / 0 / 0 | 0 / 31 / 0 / 0 / 0 |
+| tiling | 28 | 1 / 27 / 0 / 0 / 0 | 1 / 26 / 0 / **1** / 0 |
+| mc | 22 | 0 / 19 / 0 / 3 / 0 | 0 / 20 / 0 / **2** / 0 |
+| construct | 18 | 0 / 12 / 0 / 2 / 4 | 0 / 12 / 0 / 0 / 6 |
+| handover | 11 | 0 / 4 / 0 / 0 / 7 | 0 / 0 / 0 / **4** / 7 |
+| **total** | 110 | 1 / 93 / 0 / 5 / 11 | **1 / 89 / 0 / 7 / 13** |
+
+tour-diff exits 1 (7 regression). Output: `tour-diff-r4.txt` and `.json` (in the scratchpad, see 5).
+
+**The 5 r3 regressions, still one?**
+- c5d, c5e (construct): **no**, now `none` (baseline-none row of tour-rows r6, rtf1-1).
+- m8 (mc, pixel): **no**, now `change` (row of tour-rows r6).
+- m6, m6b (mc, missing): **no**, now `change` (row 4363de11 and the others).
+
+**The 7 regressions of r4** (none is named by a row; every check of the act is green on the take, timeline-table `check` column):
+- **h1, h1b, h1c, h1d** (handover, Q; acts 1..4, stills 05-01-two-screens, 05-02-start, 05-03-editor-open, 05-03b-typed-on-xp): unnamed `rect`. Check line: `handover: 11 acts, 11 green`. Scene diff: `mc-r0-right-chat-door` 194 -> 110, `mc-r0-right-keys-*` and `mc-r0-right-chat-*` y shifted up by 84 px, `mc-s-agenda-page` h 608 -> 587, `construct-start-help-0` rect, `xp-item-3/4` text `UXTerm`/`XTerm` -> `Foot`/`Foot Client`. h1d also has pixel blobs in the top left (about 0.15 of the frame).
+- **m3b** (mc light, Q, act 03-08-alarm-light): unnamed `pixel` (blob [160, 585, 278, 79], 4.7 % of the frame) and `rect` of the footer and header. Check line: `mc (light) green`.
+- **m9** (mc dark, Q, act 03-13-chat-dark): unnamed `pixel` (small blobs, 0.17 % of the frame). Check line: `mc (dark) green`.
+- **t9** (tiling, Q, act 02-28-chat): unnamed `meta` on `hud-chat`: the take shows `Atlas · idle` with no conversation, v8 shows the whole exchange; plus the tile rects of the tiling window (shell, code, page, 1-2 px). Check line: `tiling: 28 green`.
+
+Still regression: **yes** for all seven (no row, no cause found). Likeliest cause, not proven: the head moved since r3 (3098926e to 85cd4585): plugins/chora-mc layout.rs, rooms.rs, agent.rs, main.rs, scenes/agenda.yaml (mc-minor r6: a cut side panel, the urgent title, the empty agenda); plugins/chora-tiling/src/main.rs (tiling-minor r3); crates/chora-kit/src/launcher.rs (the Apps list). The r4 take shows those layouts, so the rows of r6 cover only the r3 diffs. I did not check per commit, and I did not test a second take of this head for run-to-run variance (a take of 85cd4585 twice would settle the t9 chat text, which is the only one that looks like a timing effect).
+
+### 4 Contact sheet
+`tour-v9-sheet.png`, 1920 x 1890, all 106 stills, 8 columns of 240 x 135 with the still name on each (PIL, as r2 and r3; `demo/tour/sheet.sh` lays out 2 columns, 106 stills would be 19 080 px high).
+
+### 5 Where the files are (deviation, say plainly)
+The brief asks for `media/tour-v9.mp4` and `media/tour-v9-sheet.png` on claude/tour-v9-take-r4. The commit was refused by the hooks again, as in r1 to r3: `no-session-files` (media in the repository) and `check-added-large-files` (6358 KB and 807 KB over 500 KB). I did not bypass them and did not put media on claude/session-log (only this report). Nothing new was pushed to claude/tour-v9-take-r4 (stays at 85cd4585). The files are in the session scratchpad: `joined MP4` = `<scratchpad>/take/tour-all.mp4`, sheet = `<scratchpad>/tour-v9-sheet-r4.png`, tour-diff = `<scratchpad>/tour-diff-r4.txt` and `.json`, timeline = `<scratchpad>/take/timeline-table.md`, where `<scratchpad>` is /tmp/claude-0/-home-user-chora/dbafd057-3561-5568-9446-e914cf0ffc1d/scratchpad.
+
+`pgrep -fa 'chora --headless'` checked before ending.
