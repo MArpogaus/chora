@@ -528,6 +528,10 @@ struct Construct {
     /// and the key that puts it back (co-80b): told `Put back` until the
     /// person acts.
     put_back: Option<(String, crate::pull::Back)>,
+    /// A window that opened out of sight, while the camera was in another
+    /// pane or in a face, and when: the core's focus of it goes back to
+    /// the window that had the keyboard (co-81b).
+    opened_aside: Option<(String, Instant)>,
     /// When the notice of the walk keys last showed.
     keys_walked: Option<Instant>,
     output: Option<OutputInfo>,
@@ -698,6 +702,7 @@ impl Construct {
             launcher_window: None,
             launched: None,
             put_back: None,
+            opened_aside: None,
             keys_walked: None,
             output: None,
             lens: Lens::new(1280.0, 800.0),
