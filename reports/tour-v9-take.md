@@ -167,3 +167,43 @@ Still regression: **yes** for all seven (no row, no cause found). Likeliest caus
 The brief asks for `media/tour-v9.mp4` and `media/tour-v9-sheet.png` on claude/tour-v9-take-r4. The commit was refused by the hooks again, as in r1 to r3: `no-session-files` (media in the repository) and `check-added-large-files` (6358 KB and 807 KB over 500 KB). I did not bypass them and did not put media on claude/session-log (only this report). Nothing new was pushed to claude/tour-v9-take-r4 (stays at 85cd4585). The files are in the session scratchpad: `joined MP4` = `<scratchpad>/take/tour-all.mp4`, sheet = `<scratchpad>/tour-v9-sheet-r4.png`, tour-diff = `<scratchpad>/tour-diff-r4.txt` and `.json`, timeline = `<scratchpad>/take/timeline-table.md`, where `<scratchpad>` is /tmp/claude-0/-home-user-chora/dbafd057-3561-5568-9446-e914cf0ffc1d/scratchpad.
 
 `pgrep -fa 'chora --headless'` checked before ending.
+
+## r5 (F7, RC 1b, 11)
+
+Head claude/tour-v9-take-r5 96a54a72 (t167 head: t166 plus tour-rows r7). Step 0 green: `git fetch --unshallow`, `cargo check --workspace` and `cargo build --workspace` (exit 0), foot ffmpeg waybar swaybg dbus-daemon present, PIL 13.0.0. The v8 baseline 733967aa built in a worktree (`cargo build --workspace` exit 0), replayed with `TOUR_BASELINE=1` and `TOUR_REPO` on the worktree, each chapter in its own folder, then merged for tour-diff. No code, tool or intended.toml change.
+
+### 1 `run.py --check` (all chapters)
+`tour: check: 12 red, 0 broken`. xp 31 acts 30 green 1 known; tiling 28 green; mc 22 green; handover 11 green; construct 18 acts 6 green 12 red (acts 4, 7..12, 14..18), every one `I2: gaps: HEADLESS-1: construct-mode-step-in and construct-mode-turn-left/-right are 9 apart, no whole number of 8` (co-44, open, COSMETIC, intended.toml line 234 to 246). Same as r3 and r4. Not fixed.
+
+### 2 Full take
+`tour: record: 12 red, 0 broken`, the same 12 construct acts. 106 stills. Joined `tour-all.mp4` 6 875 584 bytes (6.9 MB, limit 19 MB): no re-encode, no crf.
+
+### 3 v8 comparison (tests/tour-diff.py, `--intended demo/tour/intended.toml`)
+v8 replay: xp 31, tiling 28, mc 22 red (old build, expected); construct stops after c3 with 4 `baseline: none` (c3e, c3f, c3g, c3h); handover BROKE after h1d (as r3 and r4).
+
+| chapter | acts | r4 same / change / open / regression / none | r5 same / change / open / regression / none |
+|---|---|---|---|
+| xp | 31 | 0 / 31 / 0 / 0 / 0 | 0 / 31 / 0 / 0 / 0 |
+| tiling | 28 | 1 / 26 / 0 / 1 / 0 | 1 / 26 / 0 / 1 / 0 |
+| mc | 22 | 0 / 20 / 0 / 2 / 0 | 0 / 21 / 0 / 1 / 0 |
+| construct | 18 | 0 / 12 / 0 / 0 / 6 | 0 / 12 / 0 / 0 / 6 |
+| handover | 11 | 0 / 0 / 0 / 4 / 7 | 0 / 4 / 0 / 0 / 7 |
+| **total** | 110 | **1 / 89 / 0 / 7 / 13** | **1 / 94 / 0 / 2 / 13** |
+
+tour-diff exits 1 (2 regressions). Output: `tour-diff-r5.txt` and `.json` in the session scratchpad (see 5).
+
+**The 7 regressions of r4, now:**
+- **h1, h1b, h1c, h1d** (handover): **change** now (rows of tour-rows r7, 4 rect rows of 463487de4).
+- **m3b** (mc light): **change** now (1 pixel row of tour-rows r7).
+- **m9** (mc dark, Q, act 03-13-chat-dark): **still a regression**. Check line: `green` (timeline row 3b, 03-13-chat-dark). Unnamed kind `pixel`, 6 blobs, 0.17 % of the frame: [201, 98, 1, 33], [204, 98, 1, 33], [884, 594, 2, 17], [888, 378, 336, 1], [913, 588, 87, 1], [1096, 588, 128, 1]. The first three are the blobs that r7 saw as `change` and named by the rows of 675ebd55 and fa7faabd; the three 1 to 2 px lines at y 378 and y 588 are new in this take and no row names them. The scene diff of m9 (117 entries) has no unnamed kind: every one is named by a row.
+- **t9** (tiling, Q, act 02-28-chat): **still a regression**. Check line: `green` (timeline row 2, 02-28-chat). Unnamed kind `meta` on `hud-chat`: the v8 baseline shows the whole exchange (`You Please tidy the notes for Friday. ... summary.`), this take shows `Atlas · idle` only. This is the timing fault of rtr7-1 (findings/tiling.md, no row), reproduced: r4 showed the same, r7 had the exchange in 5 of 6 takes. The line that does not wait is demo/tour/chapters/tiling.py:248.
+
+Cause of m9 and t9 not found; no row added (a row for what I cannot see is not a row). rtr7-1 and rtr7-2 (findings/tiling.md, findings/mc.md) stay open; rtr7-2 asks for the take's tour-diff json and stills under media/, which is what this report's section 5 could not do.
+
+### 4 Contact sheet
+`tour-v9-sheet.png` (scratchpad, see 5): 1636 x 1838, all 106 stills, 8 columns of 200 x 113 with the still name on each, 64-colour PNG, 175 KB (under 500 KB). A 240 px JPEG of the same layout is 440 KB, also under the limit. `demo/tour/sheet.sh` is not used: its 2-column layout would be far taller for 106 stills.
+
+### 5 Where the files are (deviation, say plainly)
+The brief asks for `media/tour-v9.mp4` and `media/tour-v9-sheet.png` on claude/tour-v9-take-r5. The commit was refused by the hooks again, as in r1 to r4: `no-session-files` (media in the repository) and `check-added-large-files` (media/tour-v9.mp4 6715 KB over 500 KB). I did not bypass them (no --no-verify) and did not put media on claude/session-log (only this report). Nothing new was pushed to claude/tour-v9-take-r5 (stays at 96a54a72). The files are in the session scratchpad `/tmp/claude-0/-home-user-chora/517cba6d-78fc-508c-b5d6-2049cd3c1ba2/scratchpad/`: joined MP4 `take/tour-all.mp4`, sheet `tour-v9-sheet-r5.png` (in `tour-v9-sheet-r5-small.png`) and `tour-v9-sheet-r5.jpg`, tour-diff `tour-diff-r5.txt` and `.json`, the check and take logs `check-r5.log` and `take-r5.log`, timeline `take/timeline-table.md`.
+
+`pgrep -fa 'chora --headless'` checked before ending.
