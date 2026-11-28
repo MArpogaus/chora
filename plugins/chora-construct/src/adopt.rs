@@ -250,8 +250,7 @@ impl Construct {
             if by_key || launched {
                 return self.fly_into_window(surface);
             }
-            let pulled = self.put_back_of(crate::pull::Back::Put) == Some(surface);
-            if (self.flown.is_some() || self.in_a_face()) && !pulled {
+            if self.flown.is_some() || self.in_a_face() {
                 self.opened_aside = Some((surface.to_owned(), Instant::now()));
             }
         }
