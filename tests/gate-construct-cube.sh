@@ -101,7 +101,8 @@
 #    front, the person stands in that face and the bar names Super Alt 4
 #    Pull out. Pulled out by that key, the bar in the pane names Super Alt
 #    2 Put back (co-80b); the key puts it back, and the bar names Pull out
-#    again.
+#    again. Ten times stood back, a program of the launcher lands on the
+#    face ahead and is there after Alt+Escape, with no window lost (co-67).
 # 11. Super+Alt+2 in a pane where no cube can take the window (co-79 r8,
 #    rcrr7-6): in a pane of the Terminal row, with a face manager that cannot start
 #    the key is told and ends in the notice "XP did not place the window:"
@@ -1337,6 +1338,21 @@ until_ok 'probe | grep -q "^$prog xp $front0 "' 40 || fail "co-80b: the told Put
 until_ok 'test "$(prop construct-hints-pull-out-word text)" = "Pull out"' 20 ||
     fail "co-80b: put back, the bar still reads '$(prop construct-hints-pull-out-word text)', not Pull out: $(hint_words)"
 ok "co-80b: Put back puts the window on its face, and the bar names Pull out again"
+key Alt+Escape
+until_ok 'test "$(call cube.list | jq -r .mode)" = navigate' 40 || fail "co-67: Alt+Escape did not stand back before the runs"
+for run in $(seq 10); do
+    had=" $(probe | awk '{print $1}' | tr '\n' ' ') "
+    key Super+space
+    until_ok 'test -n "$(fresh)"' 100 || fail "co-67: run $run: the launcher stood back started no window: $(probe)"
+    read -r late _ <<<"$(fresh | head -n 1)"
+    until_ok 'probe | grep -q "^$late xp $front0 " && test "$(call cube.list | jq -r .mode)" = use' 30 ||
+        fail "co-67: run $run: the program started stood back is not on the face ahead: $(probe | grep "^$late "), mode $(call cube.list | jq -r .mode)"
+    key Alt+Escape
+    until_ok 'test "$(call cube.list | jq -r .mode)" = navigate' 40 || fail "co-67: run $run: Alt+Escape did not stand back"
+    until_ok 'probe | grep -q "^$late xp $front0 " && test -z "$(where | grep LOST)"' 20 ||
+        fail "co-67: run $run: after Alt+Escape a window is lost: $(where | tr '\n' ' ')"
+done
+ok "co-67: 10/10 a program started stood back is on the face ahead after Alt+Escape, no window lost ($(where | wc -l) windows)"
 call cube.close >/dev/null || fail "co-80c: cube.close"
 until_ok 'test -z "$(virtuals)"' 40 || fail "co-80c: cube.close left $(virtuals)"
 end_probes
