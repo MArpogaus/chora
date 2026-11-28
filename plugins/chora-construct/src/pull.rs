@@ -475,7 +475,11 @@ impl Construct {
             self.keep_put(put);
             return Ok(());
         }
-        self.put_in_face(&put.surface, &to)
+        self.put_in_face(&put.surface, &to)?;
+        if put.launched {
+            self.put_back = None;
+        }
+        Ok(())
     }
 
     /// The person moved `surface` between a pane and a face (co-80b): the

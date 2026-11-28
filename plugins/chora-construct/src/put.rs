@@ -34,6 +34,10 @@ pub(crate) struct Put {
     /// When the last question went out: a new one goes no sooner than
     /// `ASK_LIMIT` after it, whatever the answer was (rcrr8-3).
     asked_at: Option<Instant>,
+    /// Whether the window is a program that the person started stood
+    /// back, which goes onto the desktop ahead (co-80c), not a window that
+    /// the person moved: its bar tells `Pull out`, not `Put back`.
+    pub(crate) launched: bool,
 }
 
 impl Put {
@@ -45,6 +49,7 @@ impl Put {
             until: now + limit,
             asked: None,
             asked_at: None,
+            launched: false,
         }
     }
 

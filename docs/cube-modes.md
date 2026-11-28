@@ -305,8 +305,14 @@ view when the cube stands back, and a drag drops it on a face again. A
 pane in front of the cube, placed or not, such as a terminal that stood
 where the cube opened, moves beside the cube while the cube stands back,
 so that the cube shows whole and no window is lost behind it, and goes
-home when the cube steps in or closes. A window that opens while the cube stands back, started from
-Programs or by its key, opens beside the cube in the same way, clear of
+home when the cube steps in or closes. A program started from `Programs` or the launcher while the cube stands
+back with every face up goes onto the desktop ahead (co-80c): its window
+is given to the face manager of the face at the front, the person steps
+into that face, the window has the keyboard there, and the bar names
+`Super Alt 4 Pull out` within 3 s, so the next step shows without the
+key list. It is no move of the person: the bar says `Pull out`, not `Put
+back`. A window that opens stood back by its own key, or while the faces
+still start, opens beside the cube, clear of
 it and where the person sees it; it has no home inside the cube, so it
 stays there after `Alt+Escape` and after a step in, and `Tab` lists it. A pane that nobody placed and that
 still covers the cube that stands back gives way to it. A saved construct file keeps `placed: true` of a pane, so it stays in view after a restart.
