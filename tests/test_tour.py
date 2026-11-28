@@ -1366,5 +1366,45 @@ class TilingWaitsForText(unittest.TestCase):
         wait(2, pending=lambda: [], started=lambda: next(started), timeout=5, sleep=lambda s: None)
 
 
+class TilingWaitsForTheExchange(unittest.TestCase):
+    """rtr7-1: t9 (02-28-chat) is judged after the transcript that the helper answers on open landed in
+    hud-chat, not after a fixed 0.6 s."""
+
+    def tiling(self):
+        return importlib.import_module("chapters.tiling")
+
+    def test_the_chat_act_waits_for_the_exchange_between_key_and_done(self):
+        tree = ast.parse((ROOT / "demo" / "tour" / "chapters" / "tiling.py").read_text())
+        run = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "run")
+        calls = [n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "") for n in ast.walk(run) if isinstance(n, ast.Call)]
+        at = [i for i, c in enumerate(calls) if c == "wait_for_exchange"]
+        self.assertEqual(len(at), 1, "the chapter never waits for the exchange")
+        window = calls[at[0] - 3:at[0] + 3]
+        self.assertIn("key", window)
+        self.assertIn("done", calls[at[0]:at[0] + 3])
+
+    def test_a_slow_open_is_waited_out(self):
+        wait = self.tiling().wait_for_exchange
+        texts = iter(["Atlas · idle"] * 5 + ["Atlas · idle\nAtlas: Done."])
+        polls = []
+        wait(lambda: next(texts), timeout=30, sleep=polls.append, now=lambda: 0)
+        self.assertEqual(len(polls), 5)
+
+    def test_no_chat_yet_is_not_an_exchange(self):
+        wait = self.tiling().wait_for_exchange
+        texts = iter([None, "", "Atlas · idle", "Atlas · idle\nAtlas: hi"])
+        polls = []
+        wait(lambda: next(texts), timeout=30, sleep=polls.append, now=lambda: 0)
+        self.assertEqual(len(polls), 3)
+
+    def test_an_exchange_that_never_lands_is_one_failure_line(self):
+        wait = self.tiling().wait_for_exchange
+        clock = iter(range(0, 1000, 10))
+        with self.assertRaises(RuntimeError) as err:
+            wait(lambda: "Atlas · idle", timeout=30, sleep=lambda s: None, now=lambda: next(clock))
+        self.assertEqual(len(str(err.exception).splitlines()), 1)
+        self.assertIn("exchange", str(err.exception))
+
+
 if __name__ == "__main__":
     unittest.main()
