@@ -37,8 +37,28 @@ impl Wm {
     /// leaves xp, and a detached one comes back as a proposal, as the
     /// core says that it is free again.
     pub(super) fn window_left(&mut self, event: &Event) -> Result<(), ClientError> {
+        if self.stale_detach(event) {
+            return Ok(());
+        }
         let changes = self.book.apply(event);
         self.settle(changes, None)
+    }
+
+    /// Whether a `surface.detached` of an own window is stale (rcrr10-1):
+    /// the core still shows the window as xp's, as xp took it after the
+    /// event was sent, for example a window reserved for xp that its start
+    /// adopted before the event of the reservation came. Forgetting it
+    /// would remove its frame and free it in the core.
+    fn stale_detach(&mut self, event: &Event) -> bool {
+        let Event::SurfaceDetached { surface } = event else {
+            return false;
+        };
+        if !self.book.has(surface) {
+            return false;
+        }
+        let node = self.rt.conn.query(&format!("id:{surface}")).ok();
+        let owner = node.and_then(|n| n.into_iter().next()?.owner);
+        owner.as_deref() == Some(NAME)
     }
 
     /// Does what the book says, in order. `facts` are what the core said
