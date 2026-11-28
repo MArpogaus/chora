@@ -178,3 +178,47 @@ Checks:
 Findings:
 - rcmr1-1, MINOR, plugins/chora-construct/src/config.rs:443 vs camera.rs:656: the rule is not one: `grab_keys` also filters by action (only Terminal, Close, Run, `in_every_look` and Look Cube/Windows are grabbed) while the sheet filters by key form only, so a ricer binding `Super+Return: fly_in` is listed as "Fly into the pane ahead" in a pane though it is not grabbed and types into the window; fix: let `works_in_window` take key and action and have the grabs and the sheet call it.
 - rcmr1-2, NIT, config.rs:669, hints.rs:116: `works_in_window` counts `F1` as working, but the core grabs it only with `input.grab-any` (the hint's `keys_chord` asks `holds`, and keeps its own `contains('+')` copy), so a lone `F1: keys` binding without the grant is listed in a pane; docs/configuration.md says "the chords with a modifier and the media keys", no F1; fix: `keys_chord` calls `works_in_window` with `holds` for F1, the sheet takes the same held check, and the docs name F1 with its grant.
+
+## r3 (co-minor r3: rcrr8-1, rcrr8-2, rcrr8-3 on claude/co-reach-r8, 2026-11-28)
+
+Lane: cloud, claude/co-minor-r3 from 830ab836 (co-reach r8), merged origin/claude/autonomous-dev-session-3w-i33pg7 (fa9fedb33, no rebase). Step 0: unshallow, `cargo check --workspace` green. **Head 9fe32136**, pushed. Diff 830ab836..head own commits: input.rs, cube/construct.rs, put.rs, tests/reach_tests.rs, tools/lint-ratchet.list. `cargo test -p chora-construct`: 316 pass (312 before); `cargo clippy --workspace --all-targets -- -D warnings` clean.
+
+| id | red | fix | red line |
+|---|---|---|---|
+| rcrr8-1 MINOR | 1d8cba2f `the_bar_follows_the_face_manager_connecting_and_going`, `closing_the_cube_leaves_its_own_xp_out_of_the_clients` | 1659190b | `xp connected: the key gives to it and the bar says so, with no other event  left: (true, false) right: (false, true)`; `the cube closed: its own xp is not a manager running beside` |
+| rcrr8-2 MINOR | e8063573 `giving_a_window_to_the_xp_of_a_manager_pane_flies_to_that_pane` | 883805d7 | `the camera glides to the manager pane of xp: Pose { x: 0.0, z: 0.0, yaw: 0.0, pitch: 0.0 }, wanted Pose { x: 0.0, z: 1168.0, yaw: 0.0, pitch: 0.0 }` |
+| rcrr8-3 NIT | 595b6302 `a_fast_false_answer_is_asked_again_no_sooner_than_the_ask_limit` | a9223ec3 | `one question in 700 ms, the next after the ask limit, not 14` |
+
+What each fix does:
+- rcrr8-1: `count_client` (input.rs) returns a Result; when the event names the face manager it marks the hints stale and draws, so `Into face` and `To XP` follow xp connecting and going. `close_cube` removes `host.client()` from `clients`, so `face_manager_elsewhere()` is false in the gap before the disconnect arrives.
+- rcrr8-2: after a successful `give_key` of a pane's window to the face manager (`pane_to_manager` case), `fly_to_manager_pane` flies in to that manager's pane (`fly_in`, no new sleep). No pane for it (xp a plain client): no glide. A refused give flies nowhere.
+- rcrr8-3: `Put` keeps `asked_at`; a new question goes out no sooner than `ASK_LIMIT` after the last, whatever the answer. A pending question's `true` is still read at every look.
+
+### Gate
+Run 1 (a9223ec3): stopped at ratchets, **caused here by the merge of the branch with the base**: `FAIL: lint-ratchet: allow is 361, the list holds 360`. The allow with a reason in put.rs (r8, rcrr7-5) is not in the base's tree, whose list is 360 with no room; none of my three fixes adds an allow. 9fe32136 raises `allow` to 361 in tools/lint-ratchet.list with a `ratchet-raise:` line (outside the brief's areas, the mechanism the ratchet names). Run 2: stopped at docs, **environment**: `FAIL: mkdocs is not installed and docs changed`; installed as a user tool as r8 did (`uv tool install mkdocs --with-requirements docs/requirements.txt`, no system package), `mkdocs build --strict` rc 0. Run 3 on 9fe32136, `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2`, no step filter: **EXIT 0**, every step PASS (cube 149 s, pull 516 s, construct-hud 563 s, leak 459 s, e2e 264 s). `pgrep -fa 'chora --headless'` empty after. Last 20 lines:
+```
+voice-acp  PASS    11s voice-acp.log
+voice-events PASS     1s voice-events.log
+launcher-mc PASS    31s launcher-mc.log
+agent      PASS    35s agent.log
+tiling-keys-more PASS    39s tiling-keys-more.log
+tiling-system PASS    14s tiling-system.log
+handover   PASS    80s handover.log
+mc-scale   PASS     9s mc-scale.log
+tiling-windows PASS   164s tiling-windows.log
+watchdog-starved PASS    51s watchdog-starved.log
+xp-run     PASS    12s xp-run.log
+demo       PASS   179s demo.log
+tiling-bar PASS   155s tiling-bar.log
+tiling-theme PASS    19s tiling-theme.log
+tiling-disc PASS    71s tiling-disc.log
+leak       PASS   459s leak.log
+mc-host    PASS    21s mc-host.log
+e2e        PASS   264s e2e.log
+all steps passed; no --push, nothing is pushed
+EXIT 0
+```
+
+### Open
+- docs/cube-modes.md does not yet say that the give to a manager pane's xp flies to its pane (rcrr8-2); not asked here.
+- Not tried by hand in a compositor (no capture); the fly is covered by the unit only, the gate has no cell for it. In the real core the pane of the given window goes by an event after the give; `forget_with` sets `pose` to the old `back` while the glide to the manager pane keeps its own `from`, so the glide should run on, but only a hand run shows it.
