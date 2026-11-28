@@ -289,7 +289,9 @@ Right after the person moved a window between a pane and a face, by a
 drag, by the give key or by the pull key, the bar tells the one key that
 puts it back, with the word `Put back` (co-80b): `Super Alt 4 Put back`
 in the face for a window that came from a pane, `Super Alt 2 Put back`
-in the pane, or stood back after it, for a window pulled out of a face.
+in the pane, or stood back after it, for a window pulled out of a face,
+while that face is at the front: after a turn to another face the key
+puts the window into that face, and the bar says `Into face` (rcrr10-2).
 The hint is a click as well. It is told only while that key acts on that
 window, so a step to another window shows the plain words again; once
 the person put the window back, by the key, the click or a drag, the
