@@ -72,7 +72,7 @@ rtd1-2 | MINOR | review tiling-doors r1 | open | notice title renamed in c7d8821
 rtd1-3 | MINOR | review tiling-doors r1 | open | hint falls back to Super+F1 when keys is unbound; no rebind test
 rtd1-4 | MINOR | review tiling-doors r1 | open | a failed clients.list is silent on a Looks click
 rtd1-5 | COSMETIC | review tiling-doors r1 | open | docs/configuration.md:1757 "The looks set look.theme"
-rp9-1 | MAJOR (harness) | p2-r9-tiling ricer 2 L2 (reports/p2-r9-tiling.md "## r9") | open: fix 2ae1e3ff (TILING-DOORS r2, L2 reads gap_inner) merged, but its cell tests/persona-selftest.sh:15 is not run by tests/merge-gate.sh | check.py verify_reloaded passes on a file digest change alone: L2 false green when the persona changed nothing
+rp9-1 | MAJOR (harness) | p2-r9-tiling ricer 2 L2 (reports/p2-r9-tiling.md "## r9") | fixed when t166 is green (cell step persona-selftest, gate-cells-r1 fa11c6aa, PM review MERGE-OK); was: fix 2ae1e3ff (TILING-DOORS r2, L2 reads gap_inner) merged, but its cell tests/persona-selftest.sh:15 is not run by tests/merge-gate.sh | check.py verify_reloaded passes on a file digest change alone: L2 false green when the persona changed nothing
 rtm1-1 | MINOR | review tiling-minor r1 (reports/tiling-minor.md "## Review r1") | open | gate-tiling-reload-notice.sh:67 waits 8 s, card expires at 12 s: step can pass without the fix
 rtm1-2 | MINOR | review tiling-minor r1 | open | launch_looks notice path untested (plugins/chora-tiling main.rs:375)
 rtm1-3 | NIT | review tiling-minor r1 | open | lock test pins the hit test, not the note_act guard
