@@ -701,3 +701,98 @@ Findings:
 - rcrr8-3 NIT plugins/chora-construct/src/put.rs:62: an answer false that comes fast (connect refused, an error answer) asks again on the next look, a new thread and connection every 150 ms for up to 20 s, not every 2 s as the module says. Fix: keep the time of the last question and ask again no sooner than `ASK_LIMIT` after it.
 
 Verdict: **MERGE-OK** (no BLOCK or MAJOR; rcrr8-1 and rcrr8-2 MINOR, rcrr8-3 NIT).
+
+## r9 (co-80 persona reach of C2 on the drag path, co-81 verify; 2026-11-28; written by r10 from the commits)
+
+Base 9fe32136, head 87a9edd3 (WIP last), claude/co-reach-r9 → claude/co-reach-r10. 12 files, +477/-19. r9 stopped at 250 k context with the cube gate red at step 7 and no hand paths, no full gate, no report; r10 finished it (below).
+
+| id | red | fix | what |
+|---|---|---|---|
+| co-81a | 4860a117 cube gate step 12: a pane dropped low hangs off its face, every turn key keeps every window (on 9fe32136: `s15 on VIRTUAL-1 at 536,722 200x200`) | a91e512c | with co-80a |
+| co-80a | db3fbc4b two unit tests: a drop near an edge lands whole (title room 32 px, taskbar room 40 px); a refused drop snaps the pane back and tells why | a91e512c | one rule: what the drag shows is where it ends; the window goes to the face manager at the drop point, moved in only as far as it takes to lie whole (`whole_on_face`), else snaps back |
+| co-80b | c4b64d46 unit: after a drop on the front face the bar names Super Alt 4 with the word Put back (9fe32136 said Pull out) | bdce8020 | `put_back` / `pull::Back`: right after a move between a pane and a face the key that undoes it is told as `Put back` (De Zurücklegen), until the person acts or moves on |
+| co-80c | 657ce35f cube gate step 12 part 2: started stood back, within 3 s the window is xp's on the face ahead, mode use, bar Pull out; pulled out, Put back told and acting | 81b024ca | `launch_onto_the_face`: a program from Programs or the launcher stood back goes onto the desktop ahead, the person steps in, the window has the keyboard, the bar tells Pull out at once (PM ruling r10: accepted) |
+| co-81b | eda37dbb unit: a window opening out of sight while the camera is in a pane must not take the keyboard; by hand 5/5 I3 on 9fe32136 | bde6c261 | `opened_aside` / `focus_stays`: a window opened out of sight in the last 3 s does not take the keyboard from the window in view |
+| (WIP) | 87a9edd3 cube gate steps 7, 9 rewritten for co-80c; still red at step 7 | finished by r10 45914c19 | the helper `into_pane` evaluated `$1` inside `until_ok` and skipped the pull (`return 0`) |
+
+## r10 (rc 2 construct: finish co-80, co-81 from r9's head; 2026-11-28)
+
+Base 87a9edd3 (r9 head, WIP last), head 4b053fd6, claude/co-reach-r10. 8 files, +164/-24 (docs/cube-modes.md, adopt.rs, camera.rs, modes.rs, overlay.rs, pull.rs, reach_tests.rs, tests/gate-construct-cube.sh). The WIP is finished rather than dropped, since origin had it and there is no force push: 45914c19 sets the gate and adopt.rs to their fixed state.
+
+### Why step 7 named no put-in key
+Not one cause but three, found one after another in the cube gate:
+1. **Gate (r9 WIP):** `into_pane` ran `until_ok 'probe | grep -q "^$1 xp "'` in single quotes, so `$1` was until_ok's own argument; it never matched, `|| return 0` skipped the pull, and the window stayed on face 0. Stood back on face 1 with no pane window, an empty bar was right. Fixed in the gate (45914c19), not weakened: steps 7 and 9 now check that the face ahead tells `Super Alt 4` and that the told key pulls the window into a pane, and fail otherwise.
+2. **Product: Alt+Escape during the glide into the pulled pane** (`flown false, in_pane true, mode Use`): the cube's own grab holds the step back while no pane is flown into yet; `mode_act(StepBack)` flew out only when `flown` was set, so the cube stood back and the camera glided on into the pane. Red d35623c2, fix 93042c23: fly out when `in_pane()`.
+3. **Product: the window was noted at face 0 and the turn to face 1 dropped it.** `put_window` used `noted_focus` (only for the face it was noted on). A pane is on no face. Red bfdf13a0, fix c216ea03: `noted_window()`. In r8 this never showed because the program was flown into while the cube stayed stood back, so no step back noted anything.
+Then step 9: **4. the key sheet clicked during the glide-in** took the keyboard, and the end of the flight (`snap`) gave it to the window, so Escape went to the window. Red 979bfd43, fix 621e6c54: while the sheet shows, the flight's end notes the window (`help_back`), and the sheet's close gives it the keyboard.
+The WIP's adopt.rs `pulled` exception is dropped: a pull comes in through `take_detached`, not that branch, and the cube gate result was the same with and without it.
+
+### PM conditions on co-80c
+- (a) co-67 stays fixed: b1e70787 adds a cell to cube gate step 12: 10 times stood back, the launcher starts a program, it lands on the face ahead and is still there after Alt+Escape, no window LOST. Green: `ok: co-67: 10/10 a program started stood back is on the face ahead after Alt+Escape, no window lost (11 windows)`.
+- (b) steps 7 and 9 now assume the new premise and check the told key and that it acts (stood back out of a pane: the bar names Super Alt 2 and the key puts the window in): `ok: co-79: Super+Alt+2 puts the window of the pane on face 1 at the front, steps in, the window takes keys, and the bar names the pull key`; step 9 `ok: rpc2-2: after the key list in a pane the step back names Super Alt 2 as it does without it`.
+- (c) docs/cube-modes.md 0f051859: one rule for a program started stood back; the pane sentence no longer says Programs opens a pane; r10 behaviour (step back during the glide, Super Alt 2 after any turn, the sheet keeps the keyboard).
+- (d) r8 path 6 new route below.
+
+### Per id
+| id | state at r10 end |
+|---|---|
+| co-80a | r9 a91e512c; gate step 12 green; 4b053fd6 drops the dead allow r9 left on drop_on_a_face (lint ratchet 362 > 361) |
+| co-80b | r9 bdce8020; told `Put back` and acting in step 12, in hand paths max and pull |
+| co-80c | r9 81b024ca plus r10 93042c23, c216ea03, 621e6c54; gate steps 7, 9, 12 green; demo path below |
+| co-81a | r9 a91e512c; gate step 12 green in the full gate and in 4 of 5 cube runs; see the open note |
+| co-81b | r9 bde6c261 (unit) |
+| co-67 | gate cell 10/10 (b1e70787) |
+
+### Paths by hand
+Fresh compositor per run, 1280x800, hand10.sh. told = the bar names the key before it is pressed; acts = the key does it. The r8 rule "after the key the bar says Pull out" is now "Pull out or `Super Alt 4 Put back`": right after a move the pull key is worded Put back (r9 co-80b). hand10.sh's first pass still had the r8 rule, so term, progcard, launch, supert, supertpane and flyin were scored again from the same logs with rescore.py (all told yes, foot on xp VIRTUAL-1 shown, mode use).
+
+| Path | state at the key | told | acts |
+|---|---|---|---|
+| **Max: Terminal row, Super+C, drag the pane onto the front face** | navigate, then in the face | `Super Alt 4 Put back` 5/5 | **5/5**: lands on xp VIRTUAL-1, the key puts it back into a pane, after Alt+Escape and Ctrl+Alt+Left the window is still there |
+| **demo: cube row, Programs, Foot** | in the face ahead | `Super Alt 4 Pull out` in 1.4-1.8 s (poll at 250 ms), 5/5 (no key list) | **5/5**: pulled into a pane |
+| start card Terminal row, Alt+Escape (no cube) | walk | 5/5 | **5/5** |
+| start card All programs row, foot, Alt+Escape (no cube) | walk | 5/5 | **5/5** (a first set had 4/5: in run 3 foot never started, an empty bar, the path never began; a fresh set of 5 passed) |
+| launcher Super+space, foot, Alt+Escape (no cube) | walk | 5/5 | **5/5** |
+| Super+t in the space, Alt+Escape (no cube) | walk | 5/5 | **5/5** |
+| Super+t in a pane (2 panes), Alt+Escape (no cube) | walk | 5/5 | **5/5** |
+| **6, new route: cube row, Programs, Foot → lands on the face ahead (Pull out told) → Super+Alt+4 → Alt+Escape** | navigate after the pull | `Super Alt 2 Put back` 5/5 | **5/5** |
+| demo 2: Terminal row, Alt+Escape, Return Fly in | in the pane, no cube | 5/5 | **5/5** |
+| pulled from a face by Super+Alt+4 | in the pane, cube in use | `Super Alt 2 Put back` 5/5 | **5/5** |
+| xp running (manager pane), Terminal row, key in the pane | in the pane, no cube | `Super Alt 2 To XP` 5/5 | **5/5** |
+
+Path 6, new route and why: under co-80c (PM ruling r10) Foot started from Programs while stood back no longer opens a pane; it lands on the face ahead where the person looks, with `Super Alt 4 Pull out` told. The r8 path tested the way out of a pane into a face, so the route gets to a pane by the told pull key first, then does as before (Alt+Escape, the told Super Alt 2, acts). The max path's first set scored 0/5 because of a script bug (the pane node is `construct-pane-<surface>`, not `construct-pane-foot`: no drag happened; hand-max-scriptbug.log); the fixed hand10.sh passed 5/5.
+
+### Gate
+Full gate `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 4b053fd6 (run 4; mkdocs from docs/requirements.txt in a scratch venv, only `mkdocs` on PATH): red-first … layout 30 PASS, then `doors FAIL 429s`: the foreign cell `helper-none      pass      missing   pass      pass` → `FAIL: 1 cells or checks are not pass`. Rerun `--only doors,…,e2e` (doors and every later step, 38 steps): **38 PASS**, `doors PASS 400s` … `e2e PASS 285s`, `partial run: nothing is pushed`. Earlier runs on this branch, each stopped at its first red: run 1 ratchets (`allow is 362, the list holds 361`, fixed by 4b053fd6), run 2 docs (`mkdocs is not installed and docs changed`), run 3 ci-check (`without Inter the clock selftest did not print a skip line naming Inter`: my venv's python3 without PIL came first on PATH; run 4 puts only mkdocs on PATH).
+
+Last 20 lines of the rerun:
+```
+launcher-click PASS    23s /tmp/merge-gate.NDAekb/launcher-click.log
+voice-acp  PASS    13s /tmp/merge-gate.NDAekb/voice-acp.log
+voice-events PASS     2s /tmp/merge-gate.NDAekb/voice-events.log
+launcher-mc PASS    43s /tmp/merge-gate.NDAekb/launcher-mc.log
+agent      PASS    41s /tmp/merge-gate.NDAekb/agent.log
+tiling-keys-more PASS    43s /tmp/merge-gate.NDAekb/tiling-keys-more.log
+tiling-system PASS    17s /tmp/merge-gate.NDAekb/tiling-system.log
+handover   PASS   119s /tmp/merge-gate.NDAekb/handover.log
+mc-scale   PASS    16s /tmp/merge-gate.NDAekb/mc-scale.log
+watchdog-starved PASS    57s /tmp/merge-gate.NDAekb/watchdog-starved.log
+tiling-windows PASS   234s /tmp/merge-gate.NDAekb/tiling-windows.log
+xp-run     PASS    14s /tmp/merge-gate.NDAekb/xp-run.log
+demo       PASS   261s /tmp/merge-gate.NDAekb/demo.log
+leak       PASS   477s /tmp/merge-gate.NDAekb/leak.log
+tiling-bar PASS   198s /tmp/merge-gate.NDAekb/tiling-bar.log
+tiling-theme PASS    19s /tmp/merge-gate.NDAekb/tiling-theme.log
+mc-host    PASS    22s /tmp/merge-gate.NDAekb/mc-host.log
+tiling-disc PASS    76s /tmp/merge-gate.NDAekb/tiling-disc.log
+e2e        PASS   285s /tmp/merge-gate.NDAekb/e2e.log
+partial run: nothing is pushed
+```
+
+### Open
+1. co-81a cell (turn keys keep every window): 1 FAIL in 5 cube gate runs on r10 heads (cube12, before the co-67 cell): `FAIL: co-81a: Ctrl+Alt+Left changed the windows: before [s15 kept], after [s15 LOST xp -]`. The window was still xp's but had no rect right after the turn. The 4 later cube runs and the full gate passed, and a rerun with a node dump did not hit it again. No r10 change touches turns or xp placement. Not proven foreign; worth one look at the rects of a face window during a turn's last frame.
+2. Hand script and logs under media/2026-11-28/co-reach-r10/ (hand10.sh = r8's hand8.sh plus demo, max, and the new route of prog).
+
+### Captures (media/2026-11-28/co-reach-r10/, each under 500 KB)
+- `<path>-run1-*.png`: demo and prog `landed` (bar `Super F1 All keys Super Alt 4 Pull out Alt Esc Step back`), max `dropped` (bar `... Super Alt 4 Put back ...`) and `after-key`, and `in-pane`, `stood-back`, `after-key` for the r8 paths.
+- hand-<path>.log (5 runs each, 11 paths; hand-max-scriptbug.log, hand-progcard-run1.log the first sets), hand10.sh, rescore.py, gate-cube-head.log (cube gate EXIT 0 with the co-67 cell), gate-cube-co81a-flake.log, merge-gate-run4.log, gate-doors-run4.log, merge-gate-rerun-from-doors.log, gate-doors-alone.log.

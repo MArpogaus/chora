@@ -1,0 +1,80 @@
+run 1 stood back: pane [17 283 383 233] face [416 255 375 290]
+mode navigate front 0 faces 4, panes ['foot'], core focus: ['construct-look']
+    surface s1 owner construct visible True focused None
+run 1 dropped: foot xp VIRTUAL-1
+mode use front 0 faces 4, panes [], core focus: ['s1']
+    surface s1 owner xp visible True focused True
+  bar [Super F1 All keys Super Alt 4 Put back Alt Esc Step back]
+  told: yes
+ after Super+Alt+4: foot construct HEADLESS-1
+mode use front 0 faces 4, panes ['foot'], core focus: ['s1']
+    surface s1 owner construct visible True focused True
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after Alt+Escape, Ctrl+Alt+Left: foot construct HEADLESS-1
+mode navigate front 3 faces 4, panes ['foot'], core focus: ['construct-look']
+    surface s1 owner construct visible True focused None
+  RESULT pass
+run 2 stood back: pane [17 283 383 233] face [416 255 375 290]
+mode navigate front 0 faces 4, panes ['foot'], core focus: ['construct-look']
+    surface s1 owner construct visible True focused None
+run 2 dropped: foot xp VIRTUAL-1
+mode use front 0 faces 4, panes [], core focus: ['s1']
+    surface s1 owner xp visible True focused True
+  bar [Super F1 All keys Super Alt 4 Put back Alt Esc Step back]
+  told: yes
+ after Super+Alt+4: foot construct HEADLESS-1
+mode use front 0 faces 4, panes ['foot'], core focus: ['s1']
+    surface s1 owner construct visible True focused True
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after Alt+Escape, Ctrl+Alt+Left: foot construct HEADLESS-1
+mode navigate front 3 faces 4, panes ['foot'], core focus: ['construct-look']
+    surface s1 owner construct visible True focused None
+  RESULT pass
+run 3 stood back: pane [17 283 383 233] face [416 255 375 290]
+mode navigate front 0 faces 4, panes ['foot'], core focus: ['construct-look']
+    surface s1 owner construct visible True focused None
+run 3 dropped: foot xp VIRTUAL-1
+mode use front 0 faces 4, panes [], core focus: ['s1']
+    surface s1 owner xp visible True focused True
+  bar [Super F1 All keys Super Alt 4 Put back Alt Esc Step back]
+  told: yes
+ after Super+Alt+4: foot construct HEADLESS-1
+mode use front 0 faces 4, panes ['foot'], core focus: ['s1']
+    surface s1 owner construct visible True focused True
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after Alt+Escape, Ctrl+Alt+Left: foot construct HEADLESS-1
+mode navigate front 3 faces 4, panes ['foot'], core focus: ['construct-look']
+    surface s1 owner construct visible True focused None
+  RESULT pass
+run 4 stood back: pane [17 283 383 233] face [416 255 375 290]
+mode navigate front 0 faces 4, panes ['foot'], core focus: ['construct-look']
+    surface s1 owner construct visible True focused None
+run 4 dropped: foot xp VIRTUAL-1
+mode use front 0 faces 4, panes [], core focus: ['s1']
+    surface s1 owner xp visible True focused True
+  bar [Super F1 All keys Super Alt 4 Put back Alt Esc Step back]
+  told: yes
+ after Super+Alt+4: foot construct HEADLESS-1
+mode use front 0 faces 4, panes ['foot'], core focus: ['s1']
+    surface s1 owner construct visible True focused True
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after Alt+Escape, Ctrl+Alt+Left: foot construct HEADLESS-1
+mode navigate front 3 faces 4, panes ['foot'], core focus: ['construct-look']
+    surface s1 owner construct visible True focused None
+  RESULT pass
+run 5 stood back: pane [17 283 383 233] face [416 255 375 290]
+mode navigate front 0 faces 4, panes ['foot'], core focus: ['construct-look']
+    surface s1 owner construct visible True focused None
+run 5 dropped: foot xp VIRTUAL-1
+mode use front 0 faces 4, panes [], core focus: ['s1']
+    surface s1 owner xp visible True focused True
+  bar [Super F1 All keys Super Alt 4 Put back Alt Esc Step back]
+  told: yes
+ after Super+Alt+4: foot construct HEADLESS-1
+mode use front 0 faces 4, panes ['foot'], core focus: ['s1']
+    surface s1 owner construct visible True focused True
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after Alt+Escape, Ctrl+Alt+Left: foot construct HEADLESS-1
+mode navigate front 3 faces 4, panes ['foot'], core focus: ['construct-look']
+    surface s1 owner construct visible True focused None
+  RESULT pass
