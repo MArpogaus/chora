@@ -210,6 +210,24 @@ pub struct Scene {
     focused_node: Option<String>,
 }
 
+impl Scene {
+    /// The counts of what the scene holds, for `render.stats` "held" (sim-long
+    /// sl-11..13): a count that grows with 0 windows open is a leak.
+    #[must_use]
+    pub fn held(&self) -> Vec<(&'static str, usize)> {
+        vec![
+            ("scene.nodes", self.nodes.len()),
+            ("scene.cameras", self.cameras.len()),
+            ("scene.surfaces", self.surfaces),
+            ("scene.animations", self.animations.len()),
+            ("scene.camera_moves", self.camera_moves.len()),
+            ("scene.default_cameras", self.default_cameras.len()),
+            ("scene.output_owners", self.output_owners.len()),
+            ("scene.focus_returns", self.focus_returns.len()),
+        ]
+    }
+}
+
 impl Default for Scene {
     fn default() -> Self {
         let root = Node {

@@ -5,6 +5,8 @@
 # in its environment, also one whose pid no array kept (W9 step 1 opens six
 # such); session_stop calls it, and a soak that keeps one core ends each
 # round with it, else the windows pile up (sh-33: 6 per round, 2 fds each).
+# It ends the foot of the session too: mc starts one for its app scenes,
+# and one per W11 round piled up in one core (mem-settle r1, sl-13).
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$repo" || exit 1
 bin=${BIN:-$repo/target/debug}
@@ -120,7 +122,7 @@ session_start() {
 end_probes() {
   local p left=()
   [ -n "${XDG_RUNTIME_DIR:-}" ] || return 0
-  for p in $(pgrep -x chora-probe); do
+  for p in $(pgrep -x chora-probe; pgrep -x foot); do
     grep -qzx "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" "/proc/$p/environ" 2>/dev/null && left+=("$p")
   done
   [ "${#left[@]}" = 0 ] || kill "${left[@]}" 2>/dev/null
@@ -163,10 +165,14 @@ wait_sel() {
 }
 
 # wait_count <selector> <n>  -> wait until at least n nodes match
-wait_count() {
-  for _ in $(seq 100); do
-    [ "$(ctl query "$1" | grep -c '"id"')" -ge "$2" ] && return 0
-    sleep 0.2
+wait_count() { poll 100 0.2 count_ge "$1" "$2"; }
+count_ge() { [ "$(ctl query "$1" | grep -c '"id"')" -ge "$2" ]; }
+
+poll() {
+  local n=$1 secs=$2 i; shift 2
+  for ((i = 0; i < n; i++)); do
+    "$@" && return 0
+    [ $((i + 1)) -lt "$n" ] && sleep "$secs"
   done
   return 1
 }
@@ -175,12 +181,9 @@ wait_count() {
 # to one of its methods again; the core rejects them while a restart runs
 ready() {
   local client=$1; shift
-  for _ in $(seq 75); do
-    ctl call "$client" "$@" >/dev/null 2>&1 && return 0
-    sleep 0.2
-  done
-  return 1
+  poll 75 0.2 calls "$client" "$@"
 }
+calls() { ctl call "$@" >/dev/null 2>&1; }
 
 # inject <json>
 inject() { echo "$1" | timeout 10 "$bin/choractl" --name agent inject; }
@@ -217,6 +220,7 @@ rss() {
 rss_note() {
   step "rss $1: chora=$(rss chora) tiling=$(rss chora-tiling) xp=$(rss chora-xp) mc=$(rss chora-mc)"
   [ "$1" = start ] && sl3_mark start
+  [ -n "${SL3_CSV:-}" ] && step "heap $1: $(ctl render-stats 2>/dev/null | python3 -c 'import json,sys; h=json.load(sys.stdin)["held"]; print("live_kb=%d free_kb=%d" % (h["heap.in_use_kb"] + h["heap.mmap_kb"], h["heap.free_kb"]))' 2>/dev/null)"
   return 0
 }
 sl3_kb() { [ -n "$1" ] && awk -v k="$2:" '$1 == k {print $2}' "/proc/$1/status" 2>/dev/null; }
@@ -233,13 +237,27 @@ sl3_mark() {
     "$(sl3_kb "$core" VmRSS)" "$(sl3_kb "$core" VmHWM)" \
     "$(find "/proc/$core/fd" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)" \
     "$(sl3_kb "$mc" VmRSS)" "$(sl3_kb "$mc" VmHWM)" "$(sl3_kb "$til" VmRSS)" "$(date +%s)" >> "$SL3_CSV"
+  {
+    echo "== ${SL3_ID:-?} $WF $phase windows=$(count_windows)"
+    python3 "$repo/tests/battle/sl3_proc.py" "$core" "$mc" "$til"
+    ctl render-stats 2>/dev/null | python3 -c 'import json,sys; print("held", json.dumps(json.load(sys.stdin).get("held"), sort_keys=True))' 2>/dev/null
+  } >> "${SL3_CSV%/*}/${SL3_ID:-x}.proc"
 }
 sl3_settle() {
   [ -n "${SL3_CSV:-}" ] || return 0
   pgrep -P "$HLPID" -x chora >/dev/null 2>&1 || return 0
   end_probes
-  sleep 30
+  SL3_PREV=0 SL3_TRIES=0
+  poll 15 2 sl3_still || step "settle: core RSS still moving after 30 s"
   sl3_mark end
+}
+sl3_still() {
+  local core kb
+  core=$(pgrep -P "$HLPID" -x chora) || return 0
+  kb=$(sl3_kb "$core" VmRSS); SL3_TRIES=$((SL3_TRIES + 1))
+  [ "$(count_windows)" = 0 ] || { SL3_PREV=$kb; return 1; }
+  local d=$((kb - SL3_PREV)); d=${d#-}; SL3_PREV=$kb
+  [ "$SL3_TRIES" -ge 3 ] && [ $((d * 100)) -le "$kb" ]
 }
 # rss_growth <start kB> <end kB> <what> -> a finding past +50 % and +30 MB
 rss_growth() {

@@ -3,7 +3,8 @@
 # is closed and a 30 s settle, against its start. The bar (design/rc.md row 9):
 # settled RSS at most start + 10 %, and no rise from run to run in one core.
 # fresh: W9 and W11, N runs each, a fresh core per run (step 1).
-# keep:  one core for the whole series, N rounds of W9 then W11 (step 2).
+# keep:  one core for the whole series, N rounds of W9 then W11 (step 2);
+#        WFS="w9" (or "w11") runs only those workflows in each round.
 # Rows of the marks: $SL3_DIR/settle.csv (see sl3_mark in lib.sh); the run
 # logs: $SL3_DIR/<id>.run and <id>.out. Raw data is not in git.
 # Run: setsid nohup bash -c 'tests/battle/sl3-runs.sh fresh; tests/battle/sl3-runs.sh keep' >/dev/null 2>&1 </dev/null &
@@ -39,7 +40,7 @@ keep)
   { cat "$hlenv"; echo "HLPID=$HLPID"; echo "CHORA_LOG=$CHORA_LOG"; } > "$SL3_DIR/keep.env"
   export SL3_KEEP=$SL3_DIR/keep.env
   for n in $(seq "$N"); do
-    for wf in w9 w11; do
+    for wf in ${WFS:-w9 w11}; do
       id=keep-$wf-$n
       env SL3_ID="$id" RUN="$SL3_DIR/$id.run" bash "tests/battle/$wf.sh" > "$SL3_DIR/$id.out" 2>&1
       echo "$(date -u +%FT%TZ) $id exit $?" >> "$driver"
