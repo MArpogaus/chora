@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-11-28 15:32 UTC)
+## Now (2026-11-28 15:40 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 15:32 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 15:40 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 275acd1e (t163 green); 107 greens
 
-lanes: 4 of 6 (co-reach-r10, gate-cells-r1, flake-chat-r1, tour-rows-r7); t164c red = flake sh-50; t165 d0c65b88 (t164c + co-minor-r3 + flake-xp-r2) runs; TOUR-ROWS r7 starts
+lanes: 4 of 6 (co-reach-r10, gate-cells-r1, flake-chat-r1, tour-rows-r7); t164c red = flake sh-50; t165 d0c65b88 (t164c + co-minor-r3 + flake-xp-r2) runs
 burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; F7 open (take r3: 5 regr, 0 open; 12 red co-44)
 
 ## RC
@@ -26,11 +26,11 @@ burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; 
 |---|---|---|
 | co-minor-r3.md (Q 2, 0.6 %) | sonnet high, 9fe32136 | MERGE-OK 13:45, t165 |
 | co-reach-r10.md (Q 2, 0.9 %) | opus high, 87a9edd3 | s..P8itcorG4qUYB4UHn |
-| gate-cells-r1.md (rc 1, 0.3 %) | sonnet medium, 275acd1e | starting |
+| gate-cells-r1.md (rc 1, 0.3 %) | sonnet medium, 275acd1e | s..N3BywGNDKzG7qPASY |
 | flake-xp-r2 (Q 5) | ccf5e94c | MERGE-OK 15:17 (review r2), t165 |
-| flake-chat-r1.md (Q 5, 0.7 %) | sonnet high, 275acd1e | starting |
+| flake-chat-r1.md (Q 5, 0.7 %) | sonnet high, 275acd1e | s..N7Vhbq16F4MFHMy5J |
 | mc-minor-r7.md (Q 4c, 0.6 %) | sonnet high, d9b79a69 | MERGE-OK 13:40, t164c |
-| tour-rows-r7.md (Q 4, F7, 0.8 %) | sonnet high, 0da7c058 | starting |
+| tour-rows-r7.md (Q 4, F7, 0.8 %) | sonnet high, 0da7c058 | s..N45ZQ3AYY1Zb82eAz |
 | tiling-minor-r3.md (Q 3, 0.5 %) | sonnet high, 8f83720c | MERGE-OK 13:30, t164c |
 ## Queue (% week; 5 % reserve)
 2. (rc 2) P2 r16: co-79 fixed by hand 5/5, C2 0/8 persona: co-80 MAJOR (drag path), co-81 verify (lost window): CO-REACH r9 87a9edd3: 5 ids red+fix, stopped 250 k; r10 finishes (co-80c accepted, co-67 kept); co-reach r8 + CO-MINOR r3 9fe32136 merge in t165.
