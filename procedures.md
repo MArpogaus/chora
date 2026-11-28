@@ -28,7 +28,7 @@ start check; session id into Lanes at the next hourly commit. Step 0: no setup.s
 
 ## Seeded review (06:12)
 Base..head and diffstat; the brief's done criteria as checks; known findings by id; a command and files per check;
-no gate (cargo test -p only); a failed Done-when line (gate incomplete, red): INCOMPLETE, not MERGE-OK; a fix with no red test commit before it is MAJOR; PM review only under 200 lines or a pure move; <= 120 k, <= 0.5 %, <= 8 findings; computed verdict.
+no gate (cargo test -p, tools/*-ratchet); a failed Done-when line (gate incomplete, red): INCOMPLETE, not MERGE-OK; a fix with no red test commit before it is MAJOR; PM review only under 200 lines or a pure move; <= 120 k, <= 0.5 %, <= 8 findings; computed verdict.
 Opus high for look, core, design, security reviews; sonnet for ports; PM review for small diffs.
 
 ## Ids
