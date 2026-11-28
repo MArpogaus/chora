@@ -6,7 +6,7 @@
 # One gate runs at a time: the gate and the gate scripts take the lock
 # of tests/gate-lock.sh, and a second one prints a line and waits.
 #
-# Steps: red-first, identity, ratchets, pre-commit, gate-lib, ci-check, build, test, clippy, 2d-guard, package-deps, package-lists, xp, matrix, virtual, xp-faces, xp-paperclip, xp-fields, xp-question, hud,
+# Steps: red-first, identity, ratchets, pre-commit, gate-lib, selftests, ci-check, build, test, clippy, 2d-guard, package-deps, package-lists, xp, matrix, virtual, xp-faces, xp-paperclip, xp-fields, xp-question, hud,
 # layout, tiling-audit, tiling-look, tiling-empty, chat-keys, doors, acts, last-words, cube, pull, placed, construct-hud, construct-extra, out, winit, wm-pane, pane-keys, walk, keys, pixels, mc-paths, mc-sofa, mc-column, mc-handover, launcher-click, launcher-mc, voice-acp, voice-events, agent, e2e. `layout` audits
 # the layout of the construct HUD in each state. `tiling-empty` shows that an output and a pane of tiling with no window have the bar and the wallpaper. `chat-keys` opens the
 # chat in tiling with Super+a and types into its field. `doors` asks every
@@ -25,6 +25,7 @@
 # .github/workflows/ci.yaml in its order (tests/e2e-sequence.sh); a skip fails the step unless tests/e2e-skips.txt lists it.
 # `tiling-bar`, `tiling-keys-more`, `tiling-windows` and `tiling-system` run the tiling gates that the other tiling steps do not (bar look, spacing, screenshot and launch notices; key list, keycaps, bar Keys, chip, programs; focus, follow, doors, swallow, the swallowed chords of Super with every modifier, gaps, motion; reload, system), `tiling-theme` the theme gate (Ink, Paper, accent of the focus border); `handover` the handover between window managers (D55) and the keyboard after "Move window to the xp desktop" in tiling+xp (D119), `mc-scale` the 300-panel scene of mc, `watchdog-starved` the frame watchdog on a starved host, `leak` one core through rounds of look switches and window churn, with the RSS slope, fds, windows and clients per round (sh-33), `xp-run` the Run box of xp, `demo` the demo scenes. A step `known-red-NAME` is a gate script whose red is filed in findings/: --list shows it, a full run leaves it out, `--only known-red-NAME` runs it.
 # `voice-acp` runs the ACP sub-agent smoke test (a question that edits a file is answered by a HUD button, not by a spoken yes), `voice-events` the voice.state events, and `agent` the agent interface in a headless sway (tests/agent.sh).
+# `selftests` runs gate-ratchets-selftest and gate-leak-selftest, `persona-selftest` the persona session selftest.
 # `ratchets` runs tools/sleep-ratchet, tools/size-ratchet and tools/lint-ratchet in turn, each output in the log, and
 # fails with one line `FAIL: <ratchet>: <its count line>` for each that is red; it also runs in --worker mode, so a lane gate refuses a breach.
 # `identity` fails when any commit of BASE..HEAD, merges included, has an author or
@@ -276,6 +277,7 @@ ratchets|bad=0; for r in sleep-ratchet "size-ratchet --base $(git merge-base "$b
 pre-commit|command -v pre-commit >/dev/null || { echo "FAIL: pre-commit is not installed"; exit 1; }; SKIP=cargo-clippy,lychee,vale pre-commit run --all-files
 docs|command -v mkdocs >/dev/null || { if git diff --quiet "\$(git merge-base "$base" HEAD)" -- docs mkdocs.yml; then echo "SKIP: mkdocs is not installed (docs unchanged)"; exit 0; fi; echo "FAIL: mkdocs is not installed and docs changed"; exit 1; }; site=\$(mktemp -d /tmp/chora-docs.XXXXXX) && mkdocs build --strict --quiet --site-dir "\$site"; rc=\$?; rm -rf "\$site"; exit \$rc
 gate-lib|{ tests/gate-lib-selftest.sh && tests/under-load-selftest.sh && tests/cells-for-selftest.sh && tests/nested-diag-selftest.sh && tests/matrix-cap-selftest.sh && tests/red-first-selftest.sh; } & a=\$!; [ x\${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=\$?; wait \$a && [ \$b = 0 ]
+selftests|tests/gate-ratchets-selftest.sh && tests/gate-leak-selftest.sh
 ci-check|tools/cut-check --base "$(git merge-base "$base" HEAD)" && tests/cut-check-selftest.sh && tests/grab-gap-check.py && tests/grab-gap-check-selftest.sh && tests/agent-sandbox.sh && tests/gate-0.7-9.sh && tests/gate-0.8-5.sh && tests/gate-0.8-8.sh && tests/gate-0.8-plugin-runtime.sh && tests/packaging-files.py && tests/flavor-notify.py && tests/screenshot-notice.sh && tests/tiling-scripts-selftest.sh && tests/runtime-dir-selftest.sh && tests/packaging-files-selftest.sh && tools/size-ratchet --base "$(git merge-base "$base" HEAD)" && tests/size-ratchet-selftest.sh && tools/lint-ratchet && tests/lint-ratchet-selftest.sh && tools/sleep-ratchet && tests/sleep-ratchet-selftest.sh && tests/ratchet-raise-selftest.sh
 build|cargo build --workspace --locked
 test|cargo test --workspace --locked
@@ -337,6 +339,7 @@ tiling-bar|BIN=$repo/target/debug tests/gate-tiling-bar.sh && BIN=$repo/target/d
 tiling-theme|BIN=$repo/target/debug tests/gate-tiling-theme.sh
 tiling-disc|BIN=$repo/target/debug tests/gate-tiling-focus-key.sh && BIN=$repo/target/debug tests/gate-tiling-settings.sh && BIN=$repo/target/debug tests/gate-persona-keep.sh
 mc-host|BIN=$repo/target/debug tests/gate-mc-host.sh
+persona-selftest|BIN=$repo/target/debug tests/persona-selftest.sh
 e2e|tests/e2e-sequence.sh "$repo/target/debug"
 STEPS
 }
