@@ -147,9 +147,11 @@ impl Construct {
     }
 
     /// A give key: gives the focused window, else the window of the pane
-    /// ahead, to the window manager `to`. Stood back with the window of a
-    /// pane, the key of the face manager puts it into the face at the
-    /// front (`put_window`, co-79). A refusal is a notice.
+    /// ahead, to the window manager `to`. With the window of a pane, stood
+    /// back, in the pane or stepped out of it, the key of the face manager
+    /// puts it into the face at the front (`put_pane`, co-79), and gives
+    /// it to that manager while it runs beside with no cube
+    /// (`pane_to_manager`, r8). A refusal is a notice.
     pub(crate) fn give_key(&mut self, to: &str) -> Result<(), ClientError> {
         if let Some(sel) = self
             .list
@@ -170,10 +172,14 @@ impl Construct {
             }
             return Ok(());
         }
-        if let Some(surface) = self.put_window().filter(|_| to == self.face_manager()) {
-            return self.put_in_face(&surface, to);
+        if let Some(surface) = self.pane_to_face().filter(|_| to == self.face_manager()) {
+            return self.put_pane(&surface);
         }
-        let focused = self.rt.conn.focused_surface().map_err(ClientError::Rpc)?;
+        let beside = self.pane_to_manager().filter(|_| to == self.face_manager());
+        let focused = match &beside {
+            Some(surface) => self.rt.conn.query(&format!("id:{surface}"))?.pop(),
+            None => self.rt.conn.focused_surface().map_err(ClientError::Rpc)?,
+        };
         let before = (self.cube.as_ref()).and_then(crate::cube::Host::noted_focus);
         let ahead = (self.pane_ahead()).and_then(|i| self.panes[i].window().map(String::from));
         let ahead = before.or(ahead);
@@ -187,6 +193,7 @@ impl Construct {
             None => say(language, Word::NoWindowToGive, &[]),
             Some(node) if node.owner.as_deref() == Some(to) => return Ok(()),
             Some(node) => match give::window(self, Some(&node), to) {
+                Ok(_) if beside.is_some() => return self.fly_to_manager_pane(to),
                 Ok(_) => return Ok(()),
                 Err(err) => {
                     crate::log::log_warn!("chora-construct: give to {to}: {}", err.message);
@@ -198,8 +205,22 @@ impl Construct {
         Ok(())
     }
 
+    /// After a window went to the window manager `manager` of a pane, the
+    /// camera glides to that pane, as the put steps into the face: the
+    /// given window holds the keyboard, and the person sees where it
+    /// went (rcrr8-2). A manager with no pane of the construct needs no
+    /// glide.
+    fn fly_to_manager_pane(&mut self, manager: &str) -> Result<(), ClientError> {
+        let held = |pane: &crate::Pane| matches!(&pane.content, crate::Content::Manager { manager: m } if m == manager);
+        match self.panes.iter().position(held) {
+            Some(i) => self.fly_in(i),
+            None => Ok(()),
+        }
+    }
+
     /// The events of the voice agent and of the watchdog, then the input.
     pub(crate) fn other(&mut self, event: Event) -> Result<(), ClientError> {
+        self.count_client(&event)?;
         match event {
             Event::Emitted {
                 event,
@@ -231,6 +252,28 @@ impl Construct {
             }
             event => self.input(event),
         }
+    }
+
+    /// A client connected or went: `clients` follows (co-79 r8). When it
+    /// is the face manager, what the give key does changed, so the hints
+    /// are drawn anew (rcrr8-1).
+    fn count_client(&mut self, event: &Event) -> Result<(), ClientError> {
+        let name = match event {
+            Event::ClientConnected { name } => {
+                self.clients.insert(name.clone());
+                name
+            }
+            Event::ClientDisconnected { name } => {
+                self.clients.remove(name);
+                name
+            }
+            _ => return Ok(()),
+        };
+        if *name != self.face_manager() {
+            return Ok(());
+        }
+        self.hints.stale = true;
+        self.draw_hints()
     }
 
     /// The chat of the HUD host closed and took the keyboard with it: the

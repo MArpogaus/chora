@@ -156,6 +156,10 @@ pub(crate) struct Host {
     /// The front face and the turning that the event of the cube role
     /// told last.
     told: Option<chora_kit::cube::Turned>,
+    /// The window of a pane that the give key of the face manager puts
+    /// into the face at the front once that manager can place it (co-79
+    /// r7, `put`).
+    pub(crate) put_later: Option<crate::put::Put>,
 }
 
 /// The face of the geometry of the kit that shows face `i`: the four sides
@@ -1085,6 +1089,12 @@ impl Host {
         (front == self.front).then_some(window)
     }
 
+    /// The noted window, on whatever face it was noted: the put that
+    /// waits ends when another one is noted (co-79 r8).
+    pub(crate) fn noted_window(&self) -> Option<&str> {
+        self.focus.as_ref().map(|(window, _)| window.as_str())
+    }
+
     /// The window of the face at the front that had the keyboard before
     /// the step back, while it stands back: the pull key gives it (co-64).
     pub(crate) fn noted_focus(&self) -> Option<String> {
@@ -1295,6 +1305,7 @@ mod tests {
             again: None,
             denied: BTreeSet::new(),
             told: None,
+            put_later: None,
         }
     }
 

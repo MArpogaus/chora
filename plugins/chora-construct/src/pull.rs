@@ -24,6 +24,12 @@ use super::{
 /// How long the window manager of a face may take to place a window.
 const PLACE_WAIT: Duration = Duration::from_secs(2);
 
+/// How often a put that waits looks whether the face manager of a cube
+/// that the give key opened can place the window (co-79 r7), and how long
+/// it waits at most.
+const PUT_POLL: Duration = Duration::from_millis(150);
+const PUT_LIMIT: Duration = Duration::from_secs(20);
+
 /// The share of the depth of the front face at which a pulled pane
 /// comes, toward the eye.
 const PULL: f64 = 0.9;
@@ -354,6 +360,116 @@ impl Construct {
         }
         let placed = self.place_on(surface, to, &output, None);
         self.given_from_a_pane(surface, to, &output, placed.err().as_deref())
+    }
+
+    /// The give key of the face manager with the window of a pane
+    /// (`pane_to_face`, co-79 r7): one key from every pane into a
+    /// face. In the pane the camera steps out first (`step_out`); with no
+    /// cube open the key opens one, stood back (`cube_key`), and the
+    /// window goes to the face at the front as soon as the face manager
+    /// can place it, also stood back with every face up, where it answers
+    /// at once. A second key while that put waits keeps it (r8).
+    pub(crate) fn put_pane(&mut self, surface: &str) -> Result<(), ClientError> {
+        if self.put_waiting().as_deref() == Some(surface) {
+            return Ok(());
+        }
+        if self.in_pane() {
+            self.step_out()?;
+        }
+        if self.cube.is_none() {
+            self.cube_key();
+        }
+        let Some(host) = self.cube.as_mut() else {
+            return Ok(());
+        };
+        host.note_focus(Some(surface.to_owned()));
+        let now = std::time::Instant::now();
+        host.put_later = Some(crate::put::Put::new(surface, now, PUT_LIMIT));
+        crate::log::log_info!("chora-construct: {surface} goes into the face at the front");
+        self.put_when_ready()
+    }
+
+    /// The put that waits (`put_pane`): once every face is up, the face
+    /// manager exports `window.move` and it answered a question that a
+    /// thread asked (`put::Put::answered`, r8: the frame loop never waits
+    /// on it), the window goes into the face at the front, and the person
+    /// steps in (`put_in_face`). It ends unput, told (`unput`, r8), when
+    /// the person moved on (stepped into a face, flew into a pane, another
+    /// window noted at the cube), the window is no pane's any more, the
+    /// face at the front failed or the wait is over.
+    pub(crate) fn put_when_ready(&mut self) -> Result<(), ClientError> {
+        let now = std::time::Instant::now();
+        let Some(mut put) = (self.cube.as_mut()).and_then(|host| host.put_later.take()) else {
+            return Ok(());
+        };
+        if put.at > now {
+            self.keep_put(put);
+            return Ok(());
+        }
+        if let Some(told) = self.unput(&put.surface, put.until <= now) {
+            crate::log::log_info!("chora-construct: {} stays a pane: {told}", put.surface);
+            self.tell(&told);
+            return Ok(());
+        }
+        let to = self.face_manager();
+        let works = (self.cube.as_ref()).is_some_and(crate::cube::Host::works);
+        let ready = works && self.exports_move(&to) && put.answered(self.socket.as_deref(), &to);
+        if !ready {
+            put.at = now + PUT_POLL;
+            self.keep_put(put);
+            return Ok(());
+        }
+        self.put_in_face(&put.surface, &to)
+    }
+
+    /// The put waits on.
+    fn keep_put(&mut self, put: crate::put::Put) {
+        if let Some(host) = self.cube.as_mut() {
+            host.put_later = Some(put);
+        }
+    }
+
+    /// Why the put of `surface` that waits ends now without the put, as
+    /// the notice that tells it (co-79 r8); `late` once its 20 s are over.
+    fn unput(&self, surface: &str, late: bool) -> Option<String> {
+        use crate::names::{Unput, not_put};
+        let host = self.cube.as_ref()?;
+        let language = chora_kit::words::Language::of_session();
+        let stood_back = host.view().mode() == chora_kit::modes::Mode::Navigate;
+        let moved = if !self.own_window(surface) {
+            Some(Unput::Gone)
+        } else if self.in_pane() {
+            Some(Unput::InPane)
+        } else if !stood_back {
+            Some(Unput::SteppedIn)
+        } else if host.noted_window() != Some(surface) {
+            Some(Unput::OtherWindow)
+        } else {
+            None
+        };
+        let failed = match host.health_of(host.front_face().0) {
+            crate::faces::Health::Failed(reason) => Some(reason),
+            _ => None,
+        };
+        let reason = (moved.map(|why| why.words(language).to_owned())).or(failed);
+        let told = |reason: Option<&str>| not_put(language, &self.face_manager(), reason);
+        match reason {
+            Some(reason) => Some(told(Some(&reason))),
+            None => late.then(|| told(None)),
+        }
+    }
+
+    /// Whether the face manager `to` exports `window.move`, as the core
+    /// lists it. A manager that just started exports its methods before
+    /// it grabs its keys and adopts the windows, and answers no call until
+    /// then (co-79 r7), so the put also waits for an answer (`put`).
+    fn exports_move(&mut self, to: &str) -> bool {
+        let listed: Result<Value, _> = self.rt.conn.call("methods.list", Value::Null);
+        listed.is_ok_and(|listed| {
+            (listed.as_array().into_iter().flatten()).any(|m| {
+                m["name"].as_str() == Some("window.move") && m["client"].as_str() == Some(to)
+            })
+        })
     }
 
     /// The moves and the release of the drag of a window pulled from a

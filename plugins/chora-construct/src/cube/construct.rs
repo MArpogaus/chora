@@ -133,6 +133,7 @@ impl Construct {
             again: None,
             denied: BTreeSet::new(),
             told: None,
+            put_later: None,
         };
         host.seen_from = host.eye([self.pose.x, self.pose.z]);
         host
@@ -157,13 +158,15 @@ impl Construct {
             .as_ref()
             .and_then(|c| c.start_deadline(Instant::now()));
         let panes = self.manager_deadline();
-        cube.into_iter().chain(panes).min()
+        let put = (self.cube.as_ref()).and_then(|c| c.put_later.as_ref().map(|put| put.at));
+        cube.into_iter().chain(panes).chain(put).min()
     }
 
     /// The faces fail when their window manager exited or did not connect
     /// in time; the cube stays, and the card says why.
     pub(crate) fn check_cube(&mut self) -> Result<(), ClientError> {
         self.check_managers()?;
+        self.put_when_ready()?;
         let language = Language::of_session();
         let failed = (self.cube.as_mut()).and_then(|c| c.check_start(language, Instant::now()));
         if let Some(reason) = failed {
@@ -288,6 +291,14 @@ impl Construct {
         let Some(mut host) = self.cube.take() else {
             return Ok(());
         };
+        if let Some(crate::put::Put { surface, .. }) = host.put_later.take() {
+            let language = Language::of_session();
+            let why = crate::names::Unput::Closed.words(language);
+            let told = crate::names::not_put(language, host.client(), Some(why));
+            crate::log::log_info!("chora-construct: {surface} stays a pane: {told}");
+            self.tell(&told);
+        }
+        self.clients.remove(host.client());
         host.end_manager();
         self.tell_end(&host);
         self.remove_outputs(&host.outputs);

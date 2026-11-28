@@ -144,6 +144,324 @@ fn stepped_out_of_a_pane_without_a_cube_the_walk_names_the_cube() {
     );
 }
 
+/// co-79 r7: right after `Alt+Escape` out of a pane with no cube open, the
+/// walk names `Super Alt 2 Into face`, the one key that puts that pane's
+/// window into a face; in a pane, flown in (from a face or by its `Fly
+/// in` click), the bar names the same key, beside `Step back`.
+#[test]
+fn out_of_a_pane_and_in_one_the_bar_names_the_key_into_a_face() {
+    let (mut construct, core, _lines) = super::with_hint_bar("reach-r7-walk");
+    construct.cube = None;
+    construct.hints.until = Some(std::time::Instant::now() + crate::hints::WALK);
+    construct.core_focus = Some("s1".into());
+    construct.draw_hints().unwrap();
+    assert!(
+        has(&core.model(), "construct-hint-put-in"),
+        "stepped out of the pane with no cube, the walk names the key into a face"
+    );
+    let (mut construct, core, _lines) = super::with_hint_bar("reach-r7-pane");
+    construct.cube.as_mut().unwrap().program = "xp".into();
+    construct.fly_in(0).unwrap();
+    construct.flown = crate::camera::take_flight(&mut construct.glide);
+    construct.core_focus = Some("s1".into());
+    construct.hints.until = Some(std::time::Instant::now() + crate::hints::FLOWN);
+    construct.draw_hints().unwrap();
+    assert!(
+        has(&core.model(), "construct-hint-step-back"),
+        "in the pane the bar names the way out"
+    );
+    assert!(
+        has(&core.model(), "construct-hint-put-in"),
+        "in the pane the bar names the key into a face"
+    );
+}
+
+/// co-79 r7: the key into a face waits for a face manager that cannot
+/// place the window yet (a cube just opened by the key, whose xp exports
+/// no `window.move` yet), and the construct looks again soon; the wait
+/// ends unput once the person stepped into a face.
+#[test]
+fn the_key_into_a_face_waits_for_the_face_manager_and_ends_at_a_step_in() {
+    let (mut construct, _core, _lines) = super::with_hint_bar("reach-r7-wait");
+    construct.cube.as_mut().unwrap().program = "xp".into();
+    construct.core_focus = Some("s1".into());
+    assert_eq!(construct.pane_to_face().as_deref(), Some("s1"));
+    construct.put_pane("s1").unwrap();
+    assert!(
+        construct.cube.as_ref().unwrap().put_later.is_some(),
+        "no window.move is exported: the put waits"
+    );
+    let soon = std::time::Instant::now() + std::time::Duration::from_secs(1);
+    assert!(
+        construct.cube_deadline().is_some_and(|at| at <= soon),
+        "the construct looks again soon"
+    );
+    let host = construct.cube.as_mut().unwrap();
+    assert!(host.act(chora_kit::modes::Act::StepIn, std::time::Instant::now()));
+    host.put_later.as_mut().unwrap().at = std::time::Instant::now();
+    construct.put_when_ready().unwrap();
+    assert!(
+        construct.cube.as_ref().unwrap().put_later.is_none(),
+        "stepped into a face, the put ends"
+    );
+}
+
+/// rcrr7-1 (review r7, MAJOR): with the face manager running already
+/// and no cube open (xp as a client the construct did not start, or in a
+/// manager pane), the give key from a pane gives the window to it, as
+/// before r7, and the bar tells that give: the cube that `Into face` and
+/// `Super C Cube` open cannot start beside that xp, so neither is told.
+#[test]
+fn with_the_face_manager_running_the_key_from_a_pane_gives_to_it() {
+    let xp = serde_json::json!([{"name": "xp", "methods": []}]);
+    let (mut construct, core, lines) = super::with_hint_bar_beside("reach-r8-runs", xp);
+    the_pane_window(&mut construct, &core);
+    construct.book.keep("s1");
+    construct.cube = None;
+    let connected = chora_scene::Event::ClientConnected { name: "xp".into() };
+    chora_kit::runtime::Plugin::event(&mut construct, connected).unwrap();
+    core.model().lock().unwrap().scene.set_focused(Some("s1"));
+    construct.core_focus = Some("s1".into());
+    construct.hints.until = Some(std::time::Instant::now() + crate::hints::WALK);
+    construct.draw_hints().unwrap();
+    let model = core.model();
+    assert!(
+        !has(&model, "construct-hint-put-in") && !has(&model, "construct-hint-cube"),
+        "with xp running beside, no cube can open: no key into a face, no cube is told"
+    );
+    assert!(
+        has(&model, "construct-hint-give-to"),
+        "the bar tells what the key does there: it gives the window to XP"
+    );
+    lines.lock().unwrap().clear();
+    construct.give_key("xp").unwrap();
+    let said = lines.lock().unwrap().join("\n");
+    assert!(!said.contains("output.add"), "no cube opens: {said}");
+    assert!(
+        said.contains(r#""id":"s1","to":"xp""#),
+        "the window of the pane goes to the running xp: {said}"
+    );
+}
+
+/// rcrr7-2 (review r7): the put that waits ends when the person moved
+/// on: flown into another pane, or another window noted at the cube
+/// (chosen there), so that no later put glides the camera out of where
+/// the person went.
+#[test]
+fn the_wait_ends_when_the_person_moves_on() {
+    for moves in ["fly", "note"] {
+        let (mut construct, _core, _lines) = super::with_hint_bar(&format!("reach-r8-on-{moves}"));
+        construct.cube.as_mut().unwrap().program = "xp".into();
+        let size = construct.panes[0].size;
+        construct.panes.push(crate::Pane {
+            name: "notes".into(),
+            source: "s2".into(),
+            content: crate::Content::Window { command: None },
+            at: [400.0, 700.0],
+            yaw: 0.0,
+            size,
+            taken: false,
+            attached: true,
+            placed: false,
+        });
+        construct.core_focus = Some("s1".into());
+        construct.put_pane("s1").unwrap();
+        assert!(
+            waits(&construct),
+            "no window.move is exported: the put waits"
+        );
+        if moves == "fly" {
+            construct.fly_in(1).unwrap();
+            construct.flown = crate::camera::take_flight(&mut construct.glide);
+            assert!(construct.in_pane(), "flown into the other pane");
+        } else {
+            let host = construct.cube.as_mut().unwrap();
+            host.note_focus(Some("s7".into()));
+        }
+        due(&mut construct);
+        construct.put_when_ready().unwrap();
+        assert!(!waits(&construct), "moved on ({moves}): the put ends");
+    }
+}
+
+/// rcrr7-3 (review r7): a second Super+Alt+2 while the cube that the
+/// key opened still starts keeps the same put: no give to a face manager
+/// that cannot place the window yet, and no refusal while the cube
+/// visibly opens.
+#[test]
+fn a_second_key_while_the_cube_starts_keeps_the_same_put() {
+    let (mut construct, core, lines) = super::with_hint_bar("reach-r8-again");
+    (core.model().lock().unwrap().scene).add_surface("s1", chora_scene::SurfaceInfo::default());
+    let attach = chora_scene::Command::Attach {
+        surface: "s1".into(),
+        parent: crate::PANES.into(),
+    };
+    construct.rt.conn.apply(vec![attach]).unwrap();
+    construct.book.keep("s1");
+    core.model().lock().unwrap().scene.set_focused(Some("s1"));
+    construct.cube.as_mut().unwrap().program = "xp".into();
+    construct.core_focus = Some("s1".into());
+    construct.put_pane("s1").unwrap();
+    let host = construct.cube.as_mut().unwrap();
+    host.health.fill(crate::faces::Health::Starting);
+    assert_eq!(waiting(&construct).as_deref(), Some("s1"));
+    lines.lock().unwrap().clear();
+    construct.give_key("xp").unwrap();
+    let said = lines.lock().unwrap().join("\n");
+    assert_eq!(
+        waiting(&construct).as_deref(),
+        Some("s1"),
+        "the second key keeps the put: {said}"
+    );
+    assert!(
+        !said.contains(r#""to":"xp""#) && !said.contains("notify.show"),
+        "no give to an xp that still starts, nothing refused: {said}"
+    );
+}
+
+/// rcrr7-4 (review r7): every end of a put that waits without the put
+/// tells the person why in a notice, after the told key: the 20 s, a
+/// move on (a step into a face, a fly into a pane, another window noted
+/// at the cube), the window gone, the face at the front failed, the cube
+/// closed.
+#[test]
+fn every_end_of_the_wait_without_the_put_is_told() {
+    let failure = "the manager stopped after 2 s: it needs foot 1.26 or later.";
+    let cases = [
+        ("late", "XP did not place the window in time."),
+        (
+            "step-in",
+            "XP did not place the window: you stepped into a face.",
+        ),
+        ("pane", "XP did not place the window: you flew into a pane."),
+        (
+            "note",
+            "XP did not place the window: another window has the keyboard.",
+        ),
+        ("gone", "XP did not place the window: the window closed."),
+        (
+            "failed",
+            "XP did not place the window: the manager stopped after 2 s: it needs foot 1.26 or later.",
+        ),
+        ("closed", "XP did not place the window: the cube closed."),
+    ];
+    for (end, told) in cases {
+        let (mut construct, _core, lines) = super::with_hint_bar(&format!("reach-r8-told-{end}"));
+        construct.cube.as_mut().unwrap().program = "xp".into();
+        construct.core_focus = Some("s1".into());
+        construct.put_pane("s1").unwrap();
+        assert!(waits(&construct), "{end}: the put waits");
+        let now = std::time::Instant::now();
+        let host = construct.cube.as_mut().unwrap();
+        match end {
+            "late" => host.put_later.as_mut().unwrap().until = now,
+            "step-in" => assert!(host.act(chora_kit::modes::Act::StepIn, now)),
+            "note" => host.note_focus(Some("s7".into())),
+            "failed" => host
+                .health
+                .fill(crate::faces::Health::Failed(failure.into())),
+            "pane" => {
+                construct.fly_in(0).unwrap();
+                construct.flown = crate::camera::take_flight(&mut construct.glide);
+            }
+            "gone" => construct.panes[0].attached = false,
+            _ => {}
+        }
+        lines.lock().unwrap().clear();
+        due(&mut construct);
+        if end == "closed" {
+            construct.close_cube().unwrap();
+        } else {
+            construct.put_when_ready().unwrap();
+        }
+        assert!(!waits(&construct), "{end}: the put ends");
+        let said = lines.lock().unwrap().join("\n");
+        assert!(
+            said.contains(&format!(r#""summary":"{told}""#)),
+            "{end}: the end is told as {told:?}: {said}"
+        );
+    }
+}
+
+/// rcrr7-5 (review r7): the put that waits never waits on the face
+/// manager: with an xp that exports `window.move` but answers a call only
+/// after a second (as one that starts), the key and each look of the put
+/// return at once, so the frame loop goes on.
+#[test]
+fn the_wait_never_waits_on_the_face_manager() {
+    let (mut construct, core, lines) = super::with_hint_bar("reach-r8-slow");
+    core.respond(|method, params| match method {
+        "methods.list" => Some(serde_json::json!([{"name": "window.move", "client": "xp"}])),
+        "methods.call" if params["method"] == "state.get" => {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            Some(serde_json::json!({}))
+        }
+        _ => None,
+    });
+    construct.cube.as_mut().unwrap().program = "xp".into();
+    construct.core_focus = Some("s1".into());
+    construct.socket = Some(core.socket().to_owned());
+    (core.model().lock().unwrap().scene).add_surface("s1", chora_scene::SurfaceInfo::default());
+    let attach = chora_scene::Command::Attach {
+        surface: "s1".into(),
+        parent: crate::PANES.into(),
+    };
+    construct.rt.conn.apply(vec![attach]).unwrap();
+    construct.book.keep("s1");
+    let mut xp = core.connect("xp");
+    let desk = chora_scene::Command::Create {
+        id: "xp-desk-0".into(),
+        kind: chora_scene::NodeKind::Group,
+        parent: chora_scene::ROOT.into(),
+        props: chora_scene::PropsUpdate {
+            claim: Some(Some([0.0, 0.0, 1280.0, 800.0])),
+            ..chora_scene::PropsUpdate::default()
+        },
+    };
+    xp.apply(vec![desk]).unwrap();
+    let began = std::time::Instant::now();
+    construct.put_pane("s1").unwrap();
+    for _ in 0..3 {
+        due(&mut construct);
+        construct.put_when_ready().unwrap();
+    }
+    let took = began.elapsed();
+    assert!(
+        took < std::time::Duration::from_millis(100),
+        "the key and three looks waited {took:?} on xp"
+    );
+    assert!(waits(&construct), "xp has not answered: the put waits");
+    let until = began + std::time::Duration::from_secs(4);
+    while waits(&construct) && std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        due(&mut construct);
+        construct.put_when_ready().unwrap();
+    }
+    let said = lines.lock().unwrap().join("\n");
+    assert!(
+        !waits(&construct) && said.contains("window.move"),
+        "once xp answered, a later look puts the window: {said}"
+    );
+}
+
+/// The window of the put that waits.
+fn waiting(construct: &crate::Construct) -> Option<String> {
+    let host = construct.cube.as_ref()?;
+    host.put_later.as_ref().map(|put| put.surface.clone())
+}
+
+/// Whether a put waits (`put_pane`).
+fn waits(construct: &crate::Construct) -> bool {
+    (construct.cube.as_ref()).is_some_and(|host| host.put_later.is_some())
+}
+
+/// The put that waits looks again now.
+fn due(construct: &mut crate::Construct) {
+    if let Some(put) = (construct.cube.as_mut()).and_then(|host| host.put_later.as_mut()) {
+        put.at = std::time::Instant::now();
+    }
+}
+
 /// The window `s1` of the pane of `with_hint_bar`, which exists and sits in
 /// the panes, so that the core can focus it and answers the query for the
 /// window with the keyboard.
@@ -282,5 +600,139 @@ fn after_the_key_sheet_in_a_pane_the_step_back_names_the_way_into_the_face() {
     assert!(
         has(&core.model(), "construct-hint-put-in"),
         "the way into the face is named after the sheet, as without it"
+    );
+}
+
+/// The bar of the walk as it stands: which of the two keys it names.
+fn walk_names(core: &chora_kit::testing::FakeCore) -> (bool, bool) {
+    let model = core.model();
+    (
+        has(&model, "construct-hint-put-in"),
+        has(&model, "construct-hint-give-to"),
+    )
+}
+
+/// rcrr8-1 (review r8, MINOR): the face manager connecting or going while
+/// the bar stands (no cube open, the window of a pane with the keyboard)
+/// changes what the key does, so the bar follows at once: `Into face`
+/// becomes `To XP` when xp connects and back when it goes, with no other
+/// event and no redraw by the test.
+#[test]
+fn the_bar_follows_the_face_manager_connecting_and_going() {
+    let (mut construct, core, _lines) = super::with_hint_bar("reach-r8-follow");
+    the_pane_window(&mut construct, &core);
+    construct.cube = None;
+    construct.core_focus = Some("s1".into());
+    construct.hints.until = Some(std::time::Instant::now() + crate::hints::WALK);
+    construct.draw_hints().unwrap();
+    assert_eq!(
+        walk_names(&core),
+        (true, false),
+        "no xp: the key puts into a face"
+    );
+    let connected = chora_scene::Event::ClientConnected { name: "xp".into() };
+    chora_kit::runtime::Plugin::event(&mut construct, connected).unwrap();
+    assert_eq!(
+        walk_names(&core),
+        (false, true),
+        "xp connected: the key gives to it and the bar says so, with no other event"
+    );
+    let gone = chora_scene::Event::ClientDisconnected { name: "xp".into() };
+    chora_kit::runtime::Plugin::event(&mut construct, gone).unwrap();
+    assert_eq!(
+        walk_names(&core),
+        (true, false),
+        "xp gone: the key puts into a face again and the bar says so"
+    );
+}
+
+/// rcrr8-1 (review r8): the xp of the cube that closed stays in `clients`
+/// until its disconnect arrives, and in that gap the face manager is
+/// not beside the construct: nothing runs it but the cube that went.
+#[test]
+fn closing_the_cube_leaves_its_own_xp_out_of_the_clients() {
+    let (mut construct, _core, _lines) = super::with_hint_bar("reach-r8-closed");
+    construct.cube.as_mut().unwrap().program = "xp".into();
+    let own = construct.cube.as_ref().unwrap().client().to_owned();
+    let connected = chora_scene::Event::ClientConnected { name: own.clone() };
+    chora_kit::runtime::Plugin::event(&mut construct, connected).unwrap();
+    assert!(construct.clients.contains(&own), "the cube's xp connected");
+    construct.close_cube().unwrap();
+    assert!(
+        !construct.face_manager_elsewhere(),
+        "the cube closed: its own xp is not a manager running beside"
+    );
+}
+
+/// rcrr8-2 (review r8, MINOR): the give key from a pane to an xp that runs
+/// in a manager pane gives the window away, and the camera glides to the
+/// pane of that xp, as the put steps into the face: the given window
+/// keeps the keyboard, and the person sees where it went.
+#[test]
+fn giving_a_window_to_the_xp_of_a_manager_pane_flies_to_that_pane() {
+    let (mut construct, core, _lines) = super::with_hint_bar("reach-r8-fly-to");
+    the_pane_window(&mut construct, &core);
+    construct.cube = None;
+    construct.book.keep("s1");
+    construct
+        .settings
+        .value
+        .managers
+        .insert("xp".into(), "true".into());
+    construct.open_manager("xp", None, None).unwrap();
+    construct.glide = None;
+    let mut xp = core.connect("xp");
+    let desk = chora_scene::Command::Create {
+        id: "xp-desk-0".into(),
+        kind: chora_scene::NodeKind::Group,
+        parent: chora_scene::ROOT.into(),
+        props: chora_scene::PropsUpdate {
+            claim: Some(Some([0.0, 0.0, 1280.0, 800.0])),
+            ..chora_scene::PropsUpdate::default()
+        },
+    };
+    xp.apply(vec![desk]).unwrap();
+    core.model().lock().unwrap().scene.set_focused(Some("s1"));
+    construct.core_focus = Some("s1".into());
+    assert_eq!(construct.pane_to_manager().as_deref(), Some("s1"));
+    construct.give_key("xp").unwrap();
+    let shown = construct.panes.iter().position(
+        |pane| matches!(&pane.content, crate::Content::Manager { manager } if manager == "xp"),
+    );
+    let pane = &construct.panes[shown.expect("xp keeps its pane")];
+    let wanted = crate::space::fly_in(&construct.lens, pane.at, pane.yaw);
+    assert!(
+        construct.glide.is_some() && construct.target() == wanted,
+        "the camera glides to the manager pane of xp: {:?}, wanted {wanted:?}",
+        construct.target()
+    );
+}
+
+/// rcrr8-3 (review r8, NIT): an answer false that comes at once (the
+/// face manager refuses the call) is asked again no sooner than
+/// `ASK_LIMIT` after the question, not on the next look: the looks of a
+/// put come every 150 ms and each question is a thread and a connection.
+#[test]
+fn a_fast_false_answer_is_asked_again_no_sooner_than_the_ask_limit() {
+    let core = chora_kit::testing::FakeCore::start();
+    for _ in 0..200 {
+        core.refuse_next("methods.call");
+    }
+    let asked = core.record(|method, params| {
+        (method == "methods.call" && params["method"] == "state.get").then(|| "asked".to_owned())
+    });
+    let began = std::time::Instant::now();
+    let mut put = crate::put::Put::new("s1", began, std::time::Duration::from_secs(20));
+    while began.elapsed() < std::time::Duration::from_millis(700) {
+        assert!(
+            !put.answered(Some(core.socket()), "xp"),
+            "the face manager refuses: no answer"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let questions = asked.lock().unwrap().len();
+    assert_eq!(
+        questions, 1,
+        "one question in 700 ms, the next after the ask limit, not {questions}"
     );
 }
