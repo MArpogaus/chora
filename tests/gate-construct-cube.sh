@@ -1011,7 +1011,9 @@ until_ok 'test "$(call cube.list | jq -r "select(.turning == false) | .front")" 
 put_keys() { local k out=""; for k in 0 1 2; do out="$out $(prop "construct-hints-put-in-keys-$k-text" text | grep -v -e False -e gone)"; done; echo "$out"; }
 until_ok 'test "$(put_keys)" = " Super Alt 2"' 20 ||
     fail "co-79: stood back out of a pane the hint bar names no way into a face (put-in keys:$(put_keys))"
-ok "co-79: stood back out of a pane, the hint bar names Super Alt 2, the give key of the face manager"
+[ "$(prop construct-hints-put-in-word text)" = "Into face" ] ||
+    fail "rcrr10-2: pulled out of face 0 and turned to face 1, the give key reads '$(prop construct-hints-put-in-word text)', not Into face"
+ok "co-79: stood back out of a pane, the hint bar names Super Alt 2 Into face, the give key of the face manager"
 front1=$(call cube.list | jq -r '.faces[1].output')
 key Super+Alt+2
 until_ok 'probe | grep -q "^$put xp $front1 "' 40 || fail "co-79: the told Super+Alt+2 did not put the window on the face at the front ($front1): $(probe | grep "^$put ")"
