@@ -73,12 +73,13 @@ PATH=$work/fake-bare:$real_path timeout 20 "$bin/chora-tiling" --launch fuzzel >
 [ -s "$work/bare-rows" ] || fail "the launcher of a desktop with no window got no rows"
 grep -q '^Move window to ' "$work/bare-rows" && fail "a desktop with no window offers to move one (rtmr1-3): $(tr '\n' '|' <"$work/bare-rows")"
 grep -qxF "Dark theme" "$work/bare-rows" || fail "the rows of the theme are gone with no window: $(tr '\n' '|' <"$work/bare-rows")"
-ok "a desktop with no window has no row that moves a window, and the other rows of the flavor stay (rtmr1-3)"
+[ "$(grep -cxF "No window to move" "$work/bare-rows")" = 1 ] || fail "a desktop with no window does not say so in one row (rtmr2-5): $(tr '\n' '|' <"$work/bare-rows")"
+ok "a desktop with no window has no row that moves a window, one row that says so, and the other rows of the flavor stay (rtmr1-3, rtmr2-5)"
 ctl run foot -a mover cat >/dev/null || fail "the run of the window"
 ctl wait --timeout 15 'app_id:mover kind:surface' >/dev/null || fail "the window did not show"
 bare_rows_move() {
     PATH=$work/fake-bare:$real_path timeout 20 "$bin/chora-tiling" --launch fuzzel >/dev/null 2>&1
-    grep -q "^Move window to " "$work/bare-rows"
+    grep -q "^Move window to " "$work/bare-rows" && ! grep -qxF "No window to move" "$work/bare-rows"
 }
 until_ok bare_rows_move 40 ||
     fail "a desktop with a focused window offers no row that moves it (rtmr1-3): $(tr '\n' '|' <"$work/bare-rows")"

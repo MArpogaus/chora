@@ -1,5 +1,6 @@
 //! The notices of `flavors/tiling/give.sh` and `look.sh` when `choractl`
-//! refuses (rpt2-2, rtmr1-1): in words of the person, no tool name, no
+//! refuses (rpt2-2, rtmr1-1), and of `flavors/shared/power.sh` when the
+//! locker fails (rtmr2-2): in words of the person, no tool name, no
 //! English reason.
 #![allow(clippy::unwrap_used, reason = "a failure is a failed test")]
 
@@ -21,6 +22,19 @@ fn refused_notice(lang: &str) -> Vec<String> {
 /// the argument `arg` when a stand-in of `choractl` refuses, one argument
 /// a line, in the language `lang`.
 fn notice_of(script: &str, arg: &str, lang: &str) -> Vec<String> {
+    notice_in(&flavor_dir().join(script), arg, lang, &[]).0
+}
+
+/// The notice that the script at `path` shows with the argument `arg`
+/// and the extra environment `env`, with the stand-ins of `choractl` and
+/// `notify-send` first in PATH; with what it wrote on stderr.
+fn notice_in(
+    path: &std::path::Path,
+    arg: &str,
+    lang: &str,
+    env: &[(&str, &str)],
+) -> (Vec<String>, String) {
+    let script = path.file_name().unwrap().to_string_lossy().into_owned();
     let bin = TempDir::new(&format!("chora-notice-{script}-{lang}"));
     std::fs::create_dir_all(&bin).unwrap();
     for (name, code) in [
@@ -37,17 +51,21 @@ fn notice_of(script: &str, arg: &str, lang: &str) -> Vec<String> {
         std::fs::write(&path, format!("#!/bin/sh\n{code}\n")).unwrap();
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
-    let status = Command::new("sh")
-        .arg(flavor_dir().join(script))
+    let out = Command::new("sh")
+        .arg(path)
         .arg(arg)
         .env_clear()
         .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
         .env("LANG", lang)
-        .status()
+        .envs(env.iter().copied())
+        .output()
         .unwrap();
-    assert!(!status.success());
+    assert!(!out.status.success());
     let notice = std::fs::read_to_string(bin.join("notice")).unwrap();
-    notice.lines().map(str::to_owned).collect()
+    (
+        notice.lines().map(str::to_owned).collect(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
 }
 
 /// No tool name in a notice, and its words follow the language of the
@@ -87,15 +105,53 @@ fn a_refused_look_change_names_no_tool_in_its_notice_rtmr1_1() {
         notice_of("look.sh", "dark", "C"),
         [
             "-a",
-            "Look",
+            "Theme",
             "Theme not changed",
-            "The look stayed as it was."
+            "The theme stayed as it was."
         ]
     );
     let german = notice_of("look.sh", "dark", "de_DE.UTF-8").join(" ");
-    assert!(german.contains("Design nicht geändert"), "{german}");
+    assert!(
+        german.starts_with("-a Design Design nicht geändert"),
+        "{german}"
+    );
     assert!(
         german.contains("Das Design ist geblieben, wie es war."),
         "{german}"
+    );
+}
+
+/// rtmr2-2: a lock that did not start says so in words, not with the
+/// command line of the locker; the command stays on stderr.
+#[test]
+fn a_failed_lock_names_no_command_in_its_notice_rtmr2_2() {
+    let power = flavor_dir().join("../shared/power.sh");
+    let (notice, stderr) = notice_in(&power, "lock", "C", &[("CHORA_LOCKER", "false")]);
+    assert_eq!(
+        notice,
+        [
+            "-a",
+            "Power",
+            "-u",
+            "critical",
+            "Cannot lock the screen",
+            "The screen is not locked."
+        ]
+    );
+    assert!(
+        stderr.contains("false"),
+        "the command stays on stderr: {stderr}"
+    );
+    let (german, _) = notice_in(&power, "lock", "de_DE.UTF-8", &[("CHORA_LOCKER", "false")]);
+    assert_eq!(
+        german,
+        [
+            "-a",
+            "Power",
+            "-u",
+            "critical",
+            "Sperren fehlgeschlagen",
+            "Der Bildschirm ist nicht gesperrt."
+        ]
     );
 }

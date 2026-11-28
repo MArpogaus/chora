@@ -1,6 +1,7 @@
 //! The Apps list of the bar (`chora-tiling --launch fuzzel`) with a
 //! stand-in of fuzzel: the rows that move a window are there only when a
-//! window has the focus, as the Looks picker has them (rtmr1-3).
+//! window has the focus, as the Looks picker has them (rtmr1-3); without
+//! one a single row says so, as the Looks picker does (rtmr2-5).
 #![allow(clippy::unwrap_used, reason = "a failure is a failed test")]
 
 use std::{os::unix::fs::PermissionsExt as _, path::Path, process::Command};
@@ -10,9 +11,12 @@ use chora_scene::{Node, NodeKind, Props};
 use serde_json::json;
 
 /// A core that lists xp as a client and, when `focus`, has a focused
-/// window of tiling.
-fn core(focus: bool) -> FakeCore {
+/// window of tiling; with `refuse` its first `scene.query` fails.
+fn core(focus: bool, refuse: bool) -> FakeCore {
     let core = FakeCore::start();
+    if refuse {
+        core.refuse_next("scene.query");
+    }
     let window = Node {
         id: "s1".into(),
         kind: NodeKind::Surface,
@@ -37,7 +41,12 @@ fn core(focus: bool) -> FakeCore {
 
 /// The rows that the Apps list showed fuzzel, one a line.
 fn rows(tag: &str, focus: bool) -> Vec<String> {
-    let core = core(focus);
+    rows_in(tag, &core(focus, false), "C")
+}
+
+/// The rows that the Apps list showed fuzzel when `core` answered, in
+/// the language `lang`.
+fn rows_in(tag: &str, core: &FakeCore, lang: &str) -> Vec<String> {
     let bin = TempDir::new(&format!("chora-apps-{tag}"));
     std::fs::create_dir_all(&bin).unwrap();
     for (name, code) in [
@@ -55,7 +64,7 @@ fn rows(tag: &str, focus: bool) -> Vec<String> {
         .env(chora_scene::ipc::SOCKET_ENV, core.socket())
         .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
         .env("CHORA_FLAVOR_DIR", flavor)
-        .env("LANG", "C")
+        .env("LANG", lang)
         .status()
         .unwrap();
     assert!(status.success());
@@ -86,4 +95,35 @@ fn the_apps_list_offers_no_move_without_a_window_rtmr1_3() {
         .collect();
     assert!(moves.is_empty(), "{moves:?}");
     assert!(rows.iter().any(|r| r == "Dark theme"), "{rows:?}");
+}
+
+/// rtmr2-3: a focus that cannot be read counts as a window, so the three
+/// rows that move one stay.
+#[test]
+fn a_failed_read_of_the_focus_counts_as_a_window_rtmr2_3() {
+    let rows = rows_in("refused", &core(false, true), "C");
+    let moves = rows
+        .iter()
+        .filter(|r| r.starts_with("Move window to"))
+        .count();
+    assert_eq!(moves, 3, "{rows:?}");
+    assert!(!rows.iter().any(|r| r == "No window to move"), "{rows:?}");
+}
+
+/// rtmr2-5: without a window one row says "No window to move", the word
+/// of the Looks picker, and no other row moves anything; with a window
+/// it is not there.
+#[test]
+fn the_apps_list_says_when_there_is_no_window_to_move_rtmr2_5() {
+    let without = rows("says-no-window", false);
+    let said = without.iter().filter(|r| *r == "No window to move").count();
+    assert_eq!(said, 1, "{without:?}");
+    let german = rows_in("says-no-window-de", &core(false, false), "de_DE.UTF-8");
+    let said = german
+        .iter()
+        .filter(|r| *r == "Kein Fenster zum Verschieben")
+        .count();
+    assert_eq!(said, 1, "{german:?}");
+    let with = rows("says-window", true);
+    assert!(!with.iter().any(|r| r == "No window to move"), "{with:?}");
 }
