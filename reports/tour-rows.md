@@ -558,3 +558,52 @@ Findings:
 - rtr6r-4 NIT tests/tour-diff.py:340 (`if stem in none`): a declared name is `none` now also where BASE has a capture, for h2..h7 and every name of `baseline-none.json` too, with the same detail "baseline: none"; if the v8 replay is later fixed so h2.Q exists, the tool keeps saying none and nobody sees that a baseline exists; fix: detail "baseline: none (BASE has a capture)" when `base / name` exists, and the count line shows it.
 - rtr6r-5 NIT tests/test_tour_diff.py:687 (the wide-box data test): it scans `kind == "pixel"` rows only, while `pixel_rows` also uses rows of kind `*` with boxes; none is over half the frame today; fix: `r["kind"] in ("pixel", "*")`.
 Counts: BLOCK 0, MAJOR 0, MINOR 0, NIT 5. Verdict (computed): no open BLOCK or MAJOR: **MERGE-OK**. Known, not findings: co-44, mc-63, rtr4r-1..4, rtr5r-*.
+
+## r7 (F7, rc 11): the 7 regressions of take r4 get a cause sha and a row, or a finding
+
+Base 0da7c058 (t164c: 85cd4585 plus mc-minor r7); head 463487de4 on claude/tour-rows-r7. Step 0 green (`git fetch --unshallow`, `cargo check --workspace`, `cargo build --workspace`). No product code, no chapter change, no tool change (tests/tour-diff.py untouched).
+Commits: 60ba26716 **red** (test(tour): `RegressionsOfTakeR7` in tests/test_tour_diff.py, data tests/tour-diff-take-r7.json: the whole diff, scene as (kind, id) and blobs, of the r7 take v8 against v9: at 60ba26716 on 0da7c058's rows 2 of 3 new tests fail, `h1 h1b h1c h1d` rect and `m3b` pixel are regressions), 463487de4 (the rows: demo/tour/intended.toml +30, 4 rect rows and 1 pixel row, no whole-frame box).
+
+### The 7
+
+| act | cause | row / finding | still (media/2026-11-28/tour-rows-r7/) |
+|---|---|---|---|
+| h1 h1b h1c h1d | **63bc19b4** (mc-minor r6 rpx1-16, agenda.yaml: the empty agenda spells `Super+A`) | 4 rows, kind rect, `nodes = ["mc-s-agenda-panels-today-empty"]` (288 -> 291 px, one node, the text got 3 px wider) | m4c.Q-base-v9.jpg (the text in the mc chapter: the handover shows no mc output); h1c.Q-v8-v9.jpg (item 5) |
+| m3b | **4946c216** (mc-minor r6 rpx1-17: a critical notice of mc begins with `Urgent`) | 1 row, kind pixel, `boxes = [[160, 585, 278, 79]]` (the card of chora-notify, 204 -> 278 px; box exactly the blob) | m3b.Q-v8-base-v9.jpg (box in red) |
+| m9 | none in 3098926e..0da7c058: the m9 stills of 3098926e and 0da7c058 are pixel-equal (0 pixels) | **rtr7-2 MINOR** (findings/mc.md), no row | - |
+| t9 | none: tiling at 3098926e and at 0da7c058 are equal in all 28 acts (scene and pixels) | **rtr7-1 MINOR** (findings/tiling.md), no row | t9.Q-v8-v9.jpg |
+
+**Bisect** (the mc chapter re-taken at each commit of the candidates, `TOUR_REPO` on a worktree, the head's harness, node rects of the take json):
+
+| build | `mc-s-agenda-panels-today-empty` (m4c, m3b) | `notify-card-body` (m3b) |
+|---|---|---|
+| 3098926e | 288 x 54 | 204 x 79 |
+| 2bd249828 (mc-63) | 288 | 204 |
+| 63bc19b40 | **291** | 204 |
+| 4946c2166 | 291 | **278** |
+| 85cd4585, 0da7c058 | 291 | 278 |
+
+tiling-minor r2/r3 (cda21a03f, 7ec2b5b3, 789dbce8, 2e2a978b ...) and the kit launcher move nothing: tour-diff of the tiling chapter, 3098926e against 0da7c058, reads 28 acts same, scene and pixels. The handover chapter 3098926e against 0da7c058 differs in one node only (`mc-s-agenda-panels-today-empty`, h1..h7 alike; the others of the r4 list, `mc-r0-right-chat-door`, the key rows, `mc-s-agenda-page` 608 -> 587 and `xp-item-3/4`, are v8 against v9 and are named by the rows of r3). The take r4 on 85cd4585 itself (re-taken here, handover mc tiling) shows h1..h1d and m3b as regressions again; m9 and t9 not.
+
+**Judged by eye** (v8, v9 before, v9 after, side by side): `Super+A` is whole, same line, same font, nothing cut (m4c.Q-base-v9.jpg); the card reads `Urgent: Spaghetti is ready`, whole in one line, the close mark at the corner, the body `Drain it now` whole (m3b.Q-v8-base-v9.jpg). Both are what mc-minor r6 says it did (mc-61, rpx1-16, rpx1-17), so rows, not findings.
+
+**Item 5, h1c and h1d (the 0.15 blob over the top left).** It is not hidden: the verdict does not list it as unnamed because a row names it. The blobs (6 of h1c, 13 of h1d, union [22, 22, 800, 532]) are the Notepad window of v8 over the desktop icons against v9's window right of them (09ff8ff9, bd5af4b3, xp-28), and each lies in the box [14, 14, 816, 549] of the h1c/h1d pixel row of that commit (36 % of the frame, under `HALF_FRAME`, 9 px wider than the blobs at most); h1c.Q-v8-v9.jpg shows both frames with the blobs in red and the box in blue. A test says why not (`test_the_top_left_blobs_of_h1c_and_h1d_are_named_by_the_window_row_not_left_out`: every blob is named by that row, the box is tight, and a planted blob at [900, 300, 40, 40] is listed `pixel`). That test passes on 0da7c058 by design; the red ones are the two row tests.
+
+**t9, n/3.** The tiling chapter taken 3 times on the head (0da7c058) and once under 8 busy loops on 4 cores: **3 of 3** takes show the whole exchange in `hud-chat` (`Atlas · idle`, `You Please tidy the notes for Friday.`, ... `summary.`), also the loaded one (4 of 4); 85cd4585 (r4's head): 1 of 1. Take r4 showed `Atlas · idle` only, so the exchange shows in 5 of 6 takes of the same code: a timing fault by the brief's rule, but one that I can not make happen. The line that does not wait: demo/tour/chapters/tiling.py:248 (`t.key("Super+a"); t.wait(0.6)`, `Expect(helper="idle", verify=both(shown("hud-chat-close"), chat_beside))`): nothing waits for the transcript that the fake voice agent answers on open (`agent.read`). No row (the exchange is not a look change). **rtr7-1 MINOR** (findings/tiling.md, fix: wait for the last entry in the text of hud-chat, as `wait_for_text` of the tile text). Not fixed: no chapter change in this lane.
+
+**m9, not reproduced (rtr7-2).** The m9 still of 3098926e and of 0da7c058 are pixel-equal, so no commit in the range moves it. 4 mc takes of the head (one under 8 busy loops), 1 of 85cd4585, 3 of v8: m9 `change` in every one (v8 against v9 blobs [201, 98, 1, 33], [204, 98, 1, 33], [884, 594, 2, 17], all in the boxes of the rows of 675ebd55/fa7faabd). The raw files of take r4 are not kept (scratchpad), so the blobs of 0.17 % can not be looked at; same for the footer and header rect of m3b and the 1-2 px tile rects of t9 (both not in any of the takes). **rtr7-2 MINOR** (findings/mc.md): publish the tour-diff json and the 7 stills of every take under media/ so that the next unnamed diff can be traced. I did not add a row for something I cannot see.
+
+### Takes and counts
+
+v9 (build of 0da7c058, the rows are data only) and v8 (733967aa in a worktree, `TOUR_BASELINE=1`), the head's harness, each chapter its own `TOUR_OUT`: handover (v9 11 acts 11 green; v8 BROKE after h1d as in r3 and r4, h2..h7 `baseline_none`), mc (v9 22 green; v8 22 red, no `state.get` on the old build), tiling (v9 28 green; v8 red as before). tests/tour-diff.py `--intended demo/tour/intended.toml`:
+
+| chapter | acts | same | change | open | regression | none |
+|---|---|---|---|---|---|---|
+| handover, 0da7c058 rows | 11 | 0 | 0 | 0 | 4 (h1 h1b h1c h1d) | 7 |
+| handover, 463487de4 rows | 11 | 0 | 4 | 0 | 0 | 7 |
+| mc, 0da7c058 rows | 22 | 0 | 21 | 0 | 1 (m3b) | 0 |
+| mc, 463487de4 rows | 22 | 0 | 22 | 0 | 0 | 0 |
+| tiling, either | 28 | 1 | 27 | 0 | 0 | 0 |
+
+xp (31 change) and construct (12 change, 6 none) are not retaken (no row, no product code of theirs in the range; the numbers are take r4's). Total of the 110: **1 same, 96 change, 0 open, 0 regression, 13 none** (take r4: 1 / 89 / 0 / 7 / 13). tour-diff exits 0 on handover, mc and tiling. Every regression left: none; the two unreproduced ones name rtr7-1 and rtr7-2.
+`python3 -m pytest tests/test_tour_diff.py tests/test_tour.py -q`: 243 passed, 19 subtests at 463487de4; at 60ba26716 2 failed (the two row tests), 241 passed.
