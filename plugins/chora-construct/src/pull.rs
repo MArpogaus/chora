@@ -30,6 +30,29 @@ const PLACE_WAIT: Duration = Duration::from_secs(2);
 const PUT_POLL: Duration = Duration::from_millis(150);
 const PUT_LIMIT: Duration = Duration::from_secs(20);
 
+/// The room above a window dropped onto a face for the title bar that
+/// its face manager draws, in pixels of the face (co-80a).
+pub(crate) const TITLE_ROOM: f64 = 32.0;
+
+/// The room at the bottom of a face for the taskbar of its face manager,
+/// which a window dropped there never goes under (co-80a).
+pub(crate) const BAR_ROOM: f64 = 40.0;
+
+/// Where a window of `size` dropped at `point` of a face of `face` goes
+/// (co-80a): the middle of its title bar at the drop point, moved in only
+/// as far as it takes for the whole window, its title bar
+/// (`TITLE_ROOM`) and the taskbar of the face (`BAR_ROOM`) to fit, so the
+/// window lands whole on the face where the hand let it go. A window
+/// larger than the face keeps its top left on the face.
+#[allow(clippy::cast_possible_truncation, reason = "a point of an output")]
+pub(crate) fn whole_on_face(point: [f64; 2], size: [f64; 2], face: [f64; 2]) -> [i32; 2] {
+    let [w, h] = size;
+    let x = point[0].min(face[0] - w / 2.0).max(w / 2.0);
+    let low = face[1] - BAR_ROOM - h - TITLE_ROOM / 2.0;
+    let y = point[1].min(low).max(TITLE_ROOM / 2.0);
+    [x.round() as i32, y.round() as i32]
+}
+
 /// The share of the depth of the front face at which a pulled pane
 /// comes, toward the eye.
 const PULL: f64 = 0.9;
@@ -234,9 +257,10 @@ impl Construct {
     ) -> Result<bool, ClientError> {
         let dragged = self.moving.as_ref().and_then(|moving| {
             let pane = self.panes.iter().find(|p| p.name == moving.name)?;
-            pane.window().filter(|_| pane.attached).map(String::from)
+            let window = pane.window().filter(|_| pane.attached)?;
+            Some((window.to_owned(), pane.size))
         });
-        let Some(surface) = dragged else {
+        let Some((surface, size)) = dragged else {
             return Ok(false);
         };
         let outputs = self.rt.outputs()?;
@@ -267,15 +291,34 @@ impl Construct {
         };
         if let Err(err) = self.give(&surface, &to) {
             crate::log::log_warn!("chora-construct: {surface} stays a pane: {err}");
-            return Ok(false);
+            return self.snap_back(&to, &err.to_string()).map(|()| true);
         }
         if let Some(moving) = self.moving.take() {
             self.effects.release(&moving.name);
         }
-        let at = point.map(|v| v.round() as i32);
+        let at = whole_on_face(point, size, corner.size.map(f64::from));
         let placed = self.place_on(&surface, &to, &output, Some(at));
         self.given_from_a_pane(&surface, &to, &output, placed.err().as_deref())?;
         Ok(true)
+    }
+
+    /// A drop over a face that the face manager `to` refused, for
+    /// `reason` (co-80a): the pane goes back to where the drag took it,
+    /// so the window is never left loose in front of the cube, and the
+    /// refusal is told.
+    fn snap_back(&mut self, to: &str, reason: &str) -> Result<(), ClientError> {
+        let Some(moving) = self.moving.take() else {
+            return Ok(());
+        };
+        self.effects.release(&moving.name);
+        if let Some(i) = self.panes.iter().position(|p| p.name == moving.name) {
+            let pane = &mut self.panes[i];
+            (pane.at, pane.yaw) = (moving.at, moving.yaw);
+            self.rt.conn.apply(self.placed(&self.panes[i]))?;
+        }
+        let language = chora_kit::words::Language::of_session();
+        self.tell(&crate::input::refusal(language, to, reason));
+        self.frame()
     }
 
     /// Asks the window manager `to`, which got `surface`, to put it on

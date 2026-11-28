@@ -200,6 +200,10 @@ The four acts that complete the flows above. Each has a second path
 
 ## Turning
 
+A turn keeps every window where it is (co-81a): each stays whole on its
+face, in a pane or in front; `Ctrl+Alt+Up` and `Ctrl+Alt+Down` turn
+nothing and move no window.
+
 A turn by `Ctrl+Alt+Left`, `Ctrl+Alt+Right` or a chip takes 360 ms,
 eased out; a second press during a turn queues one more turn, and a
 third does nothing. A turn by hand shows every pixel of the drag: no
@@ -267,6 +271,17 @@ notice says so, as for the give key), the cube stays stood back and
 keeps the keyboard, so no key reaches a window the person cannot see. A
 click on a pane stood back, a press that moves less than 8 px, flies
 into it, as `Tab` and `Return` do, and its window takes the keyboard.
+
+One rule decides where a dragged window ends (co-80a): what the drag
+shows is where it ends. A window dragged onto a face lands in that face,
+given to its face manager, at the point where the hand let it go, and
+moved in only as far as it takes to lie whole on the face, its title bar
+on the face and its bottom above the taskbar (`TITLE_ROOM` 32 px and
+`BAR_ROOM` 40 px of the face): it never hangs over an edge, floats in
+front of the cube stood back or shows as a sliver beside it after a
+turn. When the face manager refuses the window, the pane snaps back to
+where the drag took it, and the refusal is told; a window is never left
+loose in front of the cube. A drop beside the cube moves the pane there.
 
 A window that a title drag pulls out of a face becomes a pane under
 the pointer, a little in front of the face, so that the face never
