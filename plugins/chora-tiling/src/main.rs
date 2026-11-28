@@ -805,27 +805,23 @@ impl Tiling {
     /// Grabs every binding of the configuration. A binding that another
     /// client holds only logs.
     fn grab_all(&mut self) -> Result<(), ClientError> {
-        self.grab_bindings(|_| true, true)
+        self.grab_bindings(|_| true)
     }
 
     /// Grabs the bindings that need no claim, as [`Self::grab_all`], before
     /// the first node exists. The pointer buttons and the media keys wait
-    /// for the claim, which the relayout sets and grabs for, and so does the
-    /// swallow: a window manager that starts beside tiling says that it
-    /// swallows before tiling hears it, and tiling would keep its chords.
+    /// for the claim, which the relayout sets and grabs for. Tiling swallows
+    /// at once too: a window manager that came earlier lets its swallow go
+    /// only when it hears that tiling swallows (D118), so a chord of a look
+    /// that joins is never free in between.
     fn grab_without_claim(&mut self) -> Result<(), ClientError> {
-        self.grab_bindings(|key| !chora_kit::runtime::needs_claim(key), false)
+        self.grab_bindings(|key| !chora_kit::runtime::needs_claim(key))
     }
 
     /// Grabs the bindings of the configuration that `wanted` accepts, the
-    /// give keys, the drag of the title bars and, with `swallow`, the
-    /// swallowed chords.
+    /// give keys, the drag of the title bars and the swallowed chords.
     #[allow(clippy::expect_used, reason = "the configuration checks its bindings")]
-    fn grab_bindings(
-        &mut self,
-        wanted: impl Fn(&str) -> bool,
-        swallow: bool,
-    ) -> Result<(), ClientError> {
+    fn grab_bindings(&mut self, wanted: impl Fn(&str) -> bool) -> Result<(), ClientError> {
         let bindings = self.wm.config.common.bindings.clone();
         self.rt
             .give_keys(Some(|to| Action::System(System::Give(to.into()))));
@@ -842,10 +838,8 @@ impl Tiling {
         self.rt.grab_give_keys()?;
         let moves = MOVE.parse().expect("move is a binding");
         self.rt.grab(moves, Action::System(System::Drag))?;
-        if swallow {
-            self.rt
-                .grab_swallowed(&self.wm.config.modifier, &Action::Look(Own::Swallow))?;
-        }
+        self.rt
+            .grab_swallowed(&self.wm.config.modifier, &Action::Look(Own::Swallow))?;
         Ok(())
     }
 
@@ -1398,33 +1392,6 @@ mod tests {
         assert!(
             grab < create,
             "the first node exists before the first key is held: {:?}",
-            &calls[..calls.len().min(4)]
-        );
-    }
-
-    /// The swallow of the chords that no binding uses waits for the claim of
-    /// tiling: a window manager that starts beside it says that it swallows
-    /// before the other has heard it, and keeps every chord that the other
-    /// binds (pane-keys: Super+Return went to nobody).
-    #[test]
-    fn tiling_swallows_after_its_group_stands() {
-        let dir = chora_kit::testing::TempDir::new("chora-tiling-swallow-late").keep();
-        std::fs::create_dir_all(&dir).unwrap();
-        let core = FakeCore::start().selecting();
-        let calls = core.record(|method, params| match method {
-            "input.grab" => Some(format!("grab {}", params["binding"].as_str().unwrap_or(""))),
-            "scene.apply" if params.to_string().contains("\"create\"") => Some("create".to_owned()),
-            _ => None,
-        });
-        let mut tiling = tiling_on(core.runtime(NAME), &dir, &[]);
-        tiling.start().unwrap();
-        let calls = calls.lock().unwrap().clone();
-        let create = calls.iter().position(|m| m == "create").unwrap();
-        let at = |what: &str| calls.iter().position(|m| m == what);
-        assert!(at("grab Super+space") < Some(create), "{calls:?}");
-        assert!(
-            at("grab Alt+Shift+Super+q") > Some(create),
-            "a chord that no binding uses is swallowed before the first node: {:?}",
             &calls[..calls.len().min(4)]
         );
     }
