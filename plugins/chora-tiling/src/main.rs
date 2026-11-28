@@ -770,6 +770,10 @@ impl Tiling {
         self.book.released()
     }
 
+    /// Grabs the keys, then creates the group of tiling and takes the
+    /// windows: a chord that comes while the nodes stand and no key is held
+    /// has no holder, and the core drops it. The relayout grabs again when
+    /// it sets the claim (D55).
     fn start(&mut self) -> Result<(), ClientError> {
         self.voiced.ask(&mut self.rt.conn);
         for output in self.rt.outputs()? {
@@ -777,6 +781,7 @@ impl Tiling {
                 .set_output(&output.name, output.layout_area(), full_area(&output));
             let _ = self.book.set_output(&output.name);
         }
+        self.grab_without_claim()?;
         // The nodes that the core kept over a restart with resume.
         let kept = self.query(&format!("owner:{NAME}"))?;
         if kept.iter().any(|n| n["id"] == NAME) {
@@ -830,14 +835,30 @@ impl Tiling {
 
     /// Grabs every binding of the configuration. A binding that another
     /// client holds only logs.
-    #[allow(clippy::expect_used, reason = "the configuration checks its bindings")]
     fn grab_all(&mut self) -> Result<(), ClientError> {
+        self.grab_bindings(|_| true)
+    }
+
+    /// Grabs the bindings that need no claim, as [`Self::grab_all`], before
+    /// the first node exists. The pointer buttons and the media keys wait
+    /// for the claim, which the relayout sets and grabs for. Tiling swallows
+    /// at once too: a window manager that came earlier lets its swallow go
+    /// only when it hears that tiling swallows (D118), so a chord of a look
+    /// that joins is never free in between.
+    fn grab_without_claim(&mut self) -> Result<(), ClientError> {
+        self.grab_bindings(|key| !chora_kit::runtime::needs_claim(key))
+    }
+
+    /// Grabs the bindings of the configuration that `wanted` accepts, the
+    /// give keys, the drag of the title bars and the swallowed chords.
+    #[allow(clippy::expect_used, reason = "the configuration checks its bindings")]
+    fn grab_bindings(&mut self, wanted: impl Fn(&str) -> bool) -> Result<(), ClientError> {
         let bindings = self.wm.config.common.bindings.clone();
         self.rt
             .give_keys(Some(|to| Action::System(System::Give(to.into()))));
         self.rt
             .accept_injected(self.wm.config.common.test_accept_injected_keys);
-        for (text, action) in bindings {
+        for (text, action) in bindings.into_iter().filter(|(text, _)| wanted(text)) {
             let binding = self
                 .wm
                 .config
@@ -846,7 +867,6 @@ impl Tiling {
             self.rt.grab(binding, action)?;
         }
         self.rt.grab_give_keys()?;
-        // The title bars of the clients drag as `drag` does.
         let moves = MOVE.parse().expect("move is a binding");
         self.rt.grab(moves, Action::System(System::Drag))?;
         self.rt
@@ -1380,6 +1400,36 @@ mod tests {
         core.respond(|method, _| (method == "scene.apply").then_some(Value::Null));
         let methods = core.record(|method, params| Some(format!("{method} {params}")));
         (tiling_on(core.runtime(NAME), &dir, effects), methods)
+    }
+
+    /// A chord that arrives while the group of tiling stands and no key is
+    /// held has no holder, and the core drops it (sh-44, sh-47: the gates
+    /// take the nodes of the owner for the start). So tiling holds its keys
+    /// before its first node exists.
+    #[test]
+    fn tiling_holds_its_keys_before_its_first_node_exists() {
+        let dir = chora_kit::testing::TempDir::new("chora-tiling-grabs-first").keep();
+        std::fs::create_dir_all(&dir).unwrap();
+        let core = FakeCore::start().selecting();
+        let calls = core.record(|method, params| match method {
+            "input.grab" => Some("grab".to_owned()),
+            "scene.apply" if params.to_string().contains("\"create\"") => Some("create".to_owned()),
+            _ => None,
+        });
+        let mut tiling = tiling_on(core.runtime(NAME), &dir, &[]);
+        tiling.start().unwrap();
+        let calls = calls.lock().unwrap().clone();
+        let grab = calls.iter().position(|m| m == "grab");
+        let create = calls.iter().position(|m| m == "create");
+        assert!(
+            grab.is_some() && create.is_some(),
+            "tiling grabs and builds: {calls:?}"
+        );
+        assert!(
+            grab < create,
+            "the first node exists before the first key is held: {:?}",
+            &calls[..calls.len().min(4)]
+        );
     }
 
     /// A tiling on the runtime `rt`, with its settings file in `dir`.
