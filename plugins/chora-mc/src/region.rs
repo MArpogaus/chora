@@ -1568,14 +1568,16 @@ mod tests {
 
     type Pill = std::sync::Arc<std::sync::Mutex<crate::HashMap<String, f64>>>;
 
-    /// mc on a core whose HUD nodes stand at the left edges of `pill`.
+    /// mc on a core whose HUD nodes stand at the left edges of `pill`; the
+    /// chat node lies on the output of mc ("test"), the others on "T".
     fn mc_with_pill(size: [i32; 2], pill: &Pill) -> crate::Mc {
         let core = chora_kit::testing::FakeCore::start().selecting();
         let seen = std::sync::Arc::clone(pill);
         core.respond(move |method, params| {
             let id = params["selector"].as_str()?.strip_prefix("id:")?;
             let x = *seen.lock().unwrap().get(id)?;
-            let rects = serde_json::json!({"T": [x, 27.0, 40.0, 32.0]});
+            let output = if id == "hud-chat" { "test" } else { "T" };
+            let rects = serde_json::json!({output: [x, 27.0, 40.0, 32.0]});
             (method == "scene.query").then(|| serde_json::json!([{"id": id, "rects": rects}]))
         });
         crate::testing::mc_on(&core, "header-chat", size)
@@ -1615,6 +1617,37 @@ mod tests {
             let moved = mc.boxes_of("agenda")[&Region::Header][2];
             assert!(moved < before[2], "the badge may move it left: {case}");
         }
+    }
+
+    /// The host draws the chat and moves the word of the pill in one
+    /// transaction, and tells mc by `assistant.chat` only after it: a round
+    /// of the rooms that reads in between sees the moved word while mc
+    /// still counts the chat as closed. The chat that stands on the output
+    /// is a chat that is open, whatever the event says yet, so the header
+    /// end stays (sh-50: the clock moved from 612 to 430 as the chat opened).
+    #[test]
+    fn a_chat_that_mc_has_not_heard_of_yet_does_not_move_the_header_end_sh_50() {
+        let pill = Pill::default();
+        pill.lock().unwrap().insert("hud-word".into(), 1120.0);
+        let mut mc = mc_with_pill([1280, 720], &pill);
+        mc.learn_rooms().unwrap();
+        let before = mc.boxes_of("agenda")[&Region::Header];
+        assert_eq!(mc.chat, crate::Chat::Closed, "no event has come");
+        pill.lock().unwrap().insert("hud-chat".into(), 860.0);
+        pill.lock().unwrap().insert("hud-word".into(), 764.0);
+        mc.learn_rooms().unwrap();
+        assert_eq!(
+            mc.boxes_of("agenda")[&Region::Header],
+            before,
+            "the header end follows the word into the chat"
+        );
+        let open = serde_json::json!({"output": "test", "open": true});
+        mc.chat_drawer(&open).unwrap();
+        let closed = serde_json::json!({"output": "test", "open": false});
+        pill.lock().unwrap().remove("hud-chat");
+        pill.lock().unwrap().insert("hud-word".into(), 1120.0);
+        mc.chat_drawer(&closed).unwrap();
+        assert_eq!(mc.boxes_of("agenda")[&Region::Header], before);
     }
 
     /// The word of the pill changes its width while the chat is open

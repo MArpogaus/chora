@@ -7,6 +7,8 @@
 
 use serde_json::{Value, json};
 
+use chora_scene::ipc::Query;
+
 use crate::{ClientError, Mc, region::Region};
 
 /// The nodes of the pill of the HUD host: its word and its mark, and the
@@ -14,6 +16,8 @@ use crate::{ClientError, Mc, region::Region};
 const PILL: [&str; 3] = ["hud-word", "hud-figure", BADGE];
 /// The badge of a muted mic in the pill.
 const BADGE: &str = "hud-badge";
+/// The node of the chat view of the HUD host.
+const CHAT: &str = "hud-chat";
 /// The most of the height of the output that a card at the foot may take;
 /// a card higher up stands in the middle or at the top, not at the foot.
 const MOST_OF_HEIGHT: f64 = 3.0;
@@ -75,13 +79,32 @@ impl Mc {
             .map_or(0.0, |geo| geo.text[1])
     }
 
+    /// Whether the chat of the HUD host stands on the output of mc. The
+    /// host draws it and moves the word of the pill in one transaction and
+    /// tells mc only after it (`assistant.chat`), so the node is the truth
+    /// of the moment, and the event comes later (sh-50).
+    fn chat_drawn(&mut self) -> Result<bool, ClientError> {
+        let Some(output) = self.output.as_ref().map(|o| o.name.clone()) else {
+            return Ok(false);
+        };
+        let nodes: Vec<Value> =
+            (self.rt.conn).call("scene.query", Query::new(format!("id:{CHAT}")))?;
+        Ok(nodes.iter().any(|n| n["rects"].get(&output).is_some()))
+    }
+
     /// The left edge of the pill. While the chat is open the host moves
     /// the word of the pill into it for a moment (Super+a): the edge read
     /// before stays, and only the badge of a muted mic, which may appear
-    /// meanwhile, moves it to the left (rmmr1-1).
+    /// meanwhile, moves it to the left (rmmr1-1). The chat counts as open
+    /// when the event has not come yet but its node stands: the node is
+    /// asked before and after the read, so a word that moved between the
+    /// two asks is never taken (sh-50).
     fn read_pill(&mut self) -> Result<Option<f64>, ClientError> {
-        if self.chat != crate::Chat::Open {
-            return leftmost(|id| self.rect(id));
+        if self.chat != crate::Chat::Open && !self.chat_drawn()? {
+            let left = leftmost(|id| self.rect(id))?;
+            if !self.chat_drawn()? {
+                return Ok(left);
+            }
         }
         let badge = leftmost(|id| if id == BADGE { self.rect(id) } else { Ok(None) })?;
         let kept = self.rooms.pill_left;

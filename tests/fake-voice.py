@@ -29,7 +29,10 @@ helper `atlas` answer: the transcript gets a user entry and, after
 FAKE_VOICE_WORK seconds (default 3) of `working`, an agent entry with that
 text, and `atlas` is `idle` again. With FAKE_VOICE_LATE (seconds) the first
 state `working` comes that long after the say, as of a helper that is slow
-to start. `atlas` reports `idle` 2 seconds after the start, when the looks
+to start; the file of the first argument plus `.works` gets a line of the helper
+just before that first state goes out, so that a gate can tell a header that
+says Working because of the send from one that says it because of the helper.
+`atlas` reports `idle` 2 seconds after the start, when the looks
 hear it, and is in `agents` of the answer of `state`.
 
 The agent exports `state` too: it answers the data of the last
@@ -89,14 +92,21 @@ def helper_state(name, state, seq):
     )
 
 
+def helper_works(name, seq):
+    """The first state of the helper after a say; the file `.works` has its line before the state goes out."""
+    with open(claims_file + ".works", "a", encoding="utf-8") as f:
+        f.write(f"{name}\n")
+    helper_state(name, "working", seq)
+
+
 def answer_say(name, text):
     """The helper works on the text of the person and answers."""
     seq = add_entry("user", text)
     late = float(os.environ.get("FAKE_VOICE_LATE", "0"))
     if late:
-        threading.Timer(late, helper_state, [name, "working", seq]).start()
+        threading.Timer(late, helper_works, [name, seq]).start()
     else:
-        helper_state(name, "working", seq)
+        helper_works(name, seq)
 
     def finish():
         helper_state(name, "idle", add_entry("agent", os.environ["FAKE_VOICE_ANSWER"]))

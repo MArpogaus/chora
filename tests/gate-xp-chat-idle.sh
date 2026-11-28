@@ -126,20 +126,27 @@ busy_cell() {
     wait_until "[ -s \"$shots/keyboard.jsonl\" ]" || fail "xp-busy: the click on the field gave it no keyboard"
     inject '[{"shortcut": {"keys": "h"}}]'
     inject '[{"shortcut": {"keys": "i"}}]'
+    works=$shots/claims-busy.works
     t0=$(date +%s%N)
     inject '[{"shortcut": {"keys": "Return"}}]'
     dumped=
-    while [ $((($(date +%s%N) - t0) / 1000000)) -lt 200 ]; do
+    stop=
+    spoke=no
+    for _ in $(seq 200); do
         dumped=$(dump)
-        echo "$dumped" | grep -q 'Working' && break
+        stop=$(stop_input)
+        [ ! -e "$works" ] || spoke=yes
+        [ "$spoke" = yes ] && break
+        echo "$dumped" | grep -q 'Working' && [ "$stop" = accept ] && break
     done
     t1=$(date +%s%N)
-    echo "xp-busy: $(((t1 - t0) / 1000000)) ms after the send, the Stop input is $(stop_input): $dumped" >"$shots/busy.json"
+    echo "xp-busy: $(((t1 - t0) / 1000000)) ms after the send, the helper has spoken: $spoke, the Stop input is $stop: $dumped" >"$shots/busy.json"
     cat "$shots/busy.json"
-    echo "$dumped" | grep -q 'Working' || fail "xp-busy: the header says no Working within 200 ms of the send, while the helper has said nothing yet: $dumped"
-    [ "$(stop_input)" = accept ] || fail "xp-busy: Stop is not enabled within 200 ms of the send: $(stop_input)"
+    [ "$spoke" = no ] || fail "xp-busy: the helper said its first state before the header said Working and Stop was on: $(cat "$shots/busy.json")"
+    echo "$dumped" | grep -q 'Working' || fail "xp-busy: the header says no Working after the send, while the helper has said nothing yet: $dumped"
+    [ "$stop" = accept ] || fail "xp-busy: Stop is not enabled after the send, while the helper has said nothing yet: $stop"
     ctl capture "$shots/xp-busy-send.png" >/dev/null || fail "xp-busy: the capture failed"
-    ok "xp-busy: the header says Working and Stop is on within 200 ms of a send, before the helper's first state"
+    ok "xp-busy: the header says Working and Stop is on after a send, before the helper's first state"
     wait_header_idle
     echo "$dumped" | grep -q 'Idle' || fail "xp-busy: the header does not say Idle after the answer: $dumped"
     [ "$(stop_input)" = pass ] || fail "xp-busy: Stop is not grey after the answer: $(stop_input)"

@@ -98,6 +98,10 @@
 #               header keeps its place as the chat opens (Super+a) and
 #               closes again (rmmr1-1, rmmr2-2)
 #
+# A cell that is red leaves no state behind for the next one (sh-50): the chat
+# is closed and the column is back before the next cell, and the cells that
+# start a host of their own end it on any exit.
+#
 # Usage: tests/gate-mc-sofa.sh   BIN: directory with the binaries
 #   THEME  light or dark (default dark)
 #   CELLS  a regular expression of the cells that run (default all)
@@ -815,8 +819,15 @@ cell_rooms_card() {
     ctl call mc notify.clear '{}' >/dev/null
     kill_of chora-notify
 }
+end_the_hosts() {
+    local pid
+    for pid in $(session_pids -x chora-assistant); do kill "$pid"; done
+    until_ok '! session_pids -x chora-assistant >/dev/null' 40
+    : >/dev/null
+}
 cell_rooms_pill() {
     local clock word mark left
+    trap end_the_hosts EXIT
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
     mkdir -p "$work/data/chora/huds"
@@ -848,6 +859,7 @@ cell_rooms_pill() {
 }
 
 cell_rooms_pill_status() {
+    trap end_the_hosts EXIT
     rm -rf "$work/data/chora/huds" "$work/chora/chora-assistant.yaml"
     kill_of chora-assistant
     until_ok '[ "$(ctl query owner:assistant | jq length)" = 0 ]' 80 || fail "the nodes of the old host stay after its grace time"
@@ -856,6 +868,17 @@ cell_rooms_pill_status() {
     ctl wait owner:assistant --timeout 20 >/dev/null || fail "the host does not start: $(tail -n 3 "$work/assistant-default.log")"
     cell_status
     cell_rooms_pill
+}
+
+cell_reset() {
+    if ctl query id:hud-chat | jq -e 'length > 0' >/dev/null 2>&1; then
+        key Escape
+        until_ok '! ctl query id:hud-chat | jq -e "length > 0" >/dev/null' 20
+    fi
+    has_text "Back one step" || key Super+n
+    until_ok 'has_text "Back one step"' 20
+    key Super+Home
+    : >/dev/null
 }
 
 failed=()
@@ -874,6 +897,7 @@ run_cell() {
         ok "$name ($theme)"
     else
         failed+=("$name")
+        (cell_reset) || true
     fi
 }
 cells=(remote wide door status empty-head answer answer-long pill alarm card-size launcher-none keylist keylist-click more launcher-theme volume-wheel page-end boil-lines page-edges pill-clock pill-chat clock-chat helpers-empty remote-back launcher-click-row rooms-card rooms-pill rooms-pill-status)
