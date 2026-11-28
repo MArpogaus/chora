@@ -769,3 +769,36 @@ fn a_window_that_opens_out_of_sight_never_takes_the_keyboard() {
         "the window that opened out of sight took the keyboard from the pane in view"
     );
 }
+
+/// co-80c (r10): a window pulled out of the face by Super+Alt+4 takes the
+/// camera into its pane by a glide; Alt+Escape during that glide, where
+/// the key of the cube holds the step back as no pane is flown into yet,
+/// steps out of the pane too: the person stands back from the cube, the
+/// camera out of the pane, and the bar can name the way into the face
+/// (co-79), never stood back with the camera gliding on into the pane.
+#[test]
+fn a_step_back_while_the_camera_glides_into_a_pane_leaves_the_pane() {
+    let (mut construct, core, _lines) = super::with_hint_bar("step-back-gliding-in");
+    the_pane_window(&mut construct, &core);
+    let host = construct.cube.as_mut().unwrap();
+    assert!(host.act(chora_kit::modes::Act::StepIn, std::time::Instant::now()));
+    host.step = None;
+    construct.fly_in(0).unwrap();
+    assert!(
+        construct.flown.is_none() && construct.flying_into(),
+        "the camera glides into the pane"
+    );
+    construct
+        .mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)
+        .unwrap();
+    let mode = construct.cube.as_ref().unwrap().view().mode();
+    assert_eq!(
+        mode,
+        chora_kit::modes::Mode::Navigate,
+        "the person stands back"
+    );
+    assert!(
+        !construct.in_pane(),
+        "the camera leaves the pane it glided into"
+    );
+}
