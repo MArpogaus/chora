@@ -252,3 +252,42 @@ Least-squares fit of the settled RSS across the 5 rounds: W9 settled +23.0 MB pe
 - **sl-13** (new, one core, with the caveat above): round-to-round rise of settled core RSS (+23 MB W9, +12 MB W11 per round) and fds (+3.5 per round), with 0 windows at settle. Look: W9 then W11, 5 rounds. Log: `/tmp/sim-long-r3/keep-*.run` and `tests/battle/chora-sl3.log`. Not closed by r3: the shared-layout stalls are a second variable.
 
 Gate `tests/merge-gate.sh --only pre-commit,ci-check` on this branch: **FAIL**, one check. `sleep-ratchet`: sleep-all is 930, the list holds 929. The one extra sleep is the 30 s settle in `sl3_settle` (lib.sh); the ratchet has no exception and `--update` does not raise, so the list needs a decision (raise by one with a reason, or lower one sleep elsewhere). Shellcheck, typos and the other pre-commit and ci-check steps pass. The 0.2 s window poll in `sl3_settle` was removed after the measurements; every end row had 0 windows, and the 30 s settle is the only wait.
+
+## mem-settle r1 2026-11-28
+
+Head `claude/mem-settle-r1` (on `0dee767d`, merged with the session head `96a54a72`). New measure tools: `render.stats` answers `held`, the counts of what the core holds (nodes, windows, layer textures and their kB, connections, the maps keyed by them) and the heap of all arenas from `mallinfo2` (in use, free, mmap). Every settle mark writes `<id>.proc` beside the csv: core RSS split (anon, file), fds by kind (`sl3_proc.py`) and `held`. The settle polls for 0 windows and a core RSS that moved at most 1 % (deadline 30 s) instead of sleeping 30 s. It ends foot as well as the probes, because mc starts a foot for its app scenes. In a kept core, W11 removes the output it added. Raw data, not in git: `/tmp/claude-0/.../scratchpad/{m1,m2,m3,r}`.
+
+### Step 1: the cause, split (one W9 run each, fresh core)
+
+| what | start | settled | owner / reading |
+|---|---|---|---|
+| core fds | 27 | 27 | same kinds: 3 eventfd, 2 eventpoll, signalfd, timerfd, memfds of the session's own clients (keymap, cursor, gdk, a shm pool), 3 wayland, 3 IPC (listener + 1 conn, 2 fds per conn) |
+| core RSS | 152.6 MB | 183.4 MB | anon +27.4 MB, file +3.3 MB |
+| heap live (in use + mmap) | 66.0 MB | 91.9 MB | +25.9 MB live; arena free +28.3 MB is trimmed (not resident) |
+| `MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=0` | 152.5 MB | 177.3 MB | +24.8 MB: allocator settings do not remove it |
+| held counts | - | - | all back at start, except `scene.nodes` and `scene.default_cameras` +1 per removed virtual output (D43 overlay root) |
+
+Open and close 12 windows, 3 times in one core: live heap after close 79.0, 90.0, 83.2 MB (start 66.0); up and down, not cumulative. Frames keep rendering after the close (no texture waits for a render). The fake-core test `held_counts_return_to_start_after_the_windows_close` shows the core's objects back at start after 3 rounds of open/close and a client disconnect.
+
+### Step 3: re-measure (`sl3-runs.sh`, 5 fresh runs each, then 5 rounds in one core)
+
+| run | core start MB | core settled MB | end/start | fds start/end | mc start/end MB |
+|---|---|---|---|---|---|
+| W9 fresh 1..5 | 148.7 to 149.3 | 173.7 to 190.1 | 116.9 to 127.8 % (mean 122.2 %) | 27 / 27 | - |
+| W11 fresh 1..5 | 132.8 to 133.4 | 189.0 to 191.7 | 142.1 to 143.8 % (mean 143.0 %) | 20 / 22 (3 to 5 IPC fds: a choractl conn still closing at the mark) | 18.9 to 19.0 / 35.1 to 38.0 |
+
+| round (one core) | W9 settled MB | W9 live heap MB | W11 settled MB | W11 live heap MB | fds after W11 |
+|---|---|---|---|---|---|
+| 1 | 183.5 | 97.6 | 208.3 | 96.3 | 27 |
+| 2 | 240.8 | 135.6 | 209.4 | 97.1 | 27 |
+| 3 | 209.0 | 97.1 | 212.1 | 97.1 | 27 |
+| 4 | 248.0 | 144.0 | 208.6 | 97.1 | 27 |
+| 5 | 207.8 | 97.1 | 210.0 | 97.1 | 27 |
+
+W11 rounds: +0.26 MB per round, live heap flat at 96.3 to 97.1 MB, fds flat at 27, mc flat at 34.2 to 34.5 MB. W9 rounds 2 and 4 are high because mc still showed W11's 300-panel scene at that mark (942 text nodes, 134 layer textures, 49.7 MB, plus a pending mc call). In rounds 3 and 5 mc showed a small scene (12 texts, 9.8 MB) and the core was back at 209.0 and 207.8 MB, so nothing piles up. A W9-only series in one core (`WFS=w9`, 5 rounds): settled 191.5, 191.1, 190.2, 185.9, 188.7 MB, live heap 92.2 to 100.7 MB, fds 28. Before the fixes to the series, r3's +12 to +23 MB per round came from one more foot window and one more 1280x800 output per W11 round: windows 0 to 3 and outputs 2 to 4 over 3 rounds, and fds +3 to 4 per round, all of them foot's (socket, shm pools, cursor).
+
+**Verdicts:**
+- No fd and no core object outlives its window. Every new fd belongs to a live client. The one count that grows is one overlay root plus one default camera per removed virtual output (D43 keeps them for the output's return, but headless names never return): +7 per W11 round, a few hundred bytes each. Named, not fixed (design question).
+- W9 (sl-1, sl-11): the rise of a fresh core (+17 to +28 %) is a one-time warm-up of live heap outside the core's own objects (the GL stack). It does not repeat: flat over 5 rounds in one core. It is not allocator retention either: the arena settings leave it. Not a leak.
+- W11 (sl-2, sl-12): the settled state is not the start state. mc shows its 300-panel scene (1888 nodes, 996 text nodes), the output is 1280x800 rather than 640x480, and RssFile is +20 MB of mapped fonts. In one core: +0.26 MB per round.
+- Proposed bar (design/rc.md row 9, for the PM): compare a settled core to a settled core in the same state, not to the cold start. In one core, after round 1: settled RSS slope at most 1 MB per round over 5 rounds, fds flat, and `held` counts back at their values after round 1. The cold-start rise is a one-time allowance of at most +30 % (W9 max seen: 127.8 %).
