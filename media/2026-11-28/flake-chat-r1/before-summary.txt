@@ -1,0 +1,21 @@
+mc-sofa 1 rc=1 FAIL: the clock moves from 612.85 to 430.85 as the chat opens, column hidden, mic muted (rmmr1-1)
+xp-chat-idle 1 rc=0
+mc-sofa 2 rc=0
+xp-chat-idle 2 rc=0
+mc-sofa 3 rc=0
+xp-chat-idle 3 rc=0
+mc-sofa 4 rc=0
+xp-chat-idle 4 rc=0
+mc-sofa 5 rc=0
+xp-chat-idle 5 rc=0
+mc-sofa 6 rc=0
+xp-chat-idle 6 rc=0
+mc-sofa 7 rc=0
+xp-chat-idle 7 rc=0
+mc-sofa 8 rc=0
+xp-chat-idle 8 rc=0
+mc-sofa 9 rc=0
+xp-chat-idle 9 rc=0
+mc-sofa 10 rc=0
+xp-chat-idle 10 rc=0
+DONE
