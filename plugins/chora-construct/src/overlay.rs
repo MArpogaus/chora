@@ -735,15 +735,16 @@ impl Construct {
     /// The window that the give key of the face manager puts into the
     /// face at the front: stood back, with every face up, the window with
     /// the keyboard, else the one noted at the step back, when it is the
-    /// window of a pane, which the pull key cannot give (co-68). The hint
-    /// and the key ask the same (co-79).
+    /// window of a pane, which the pull key cannot give (co-68). A pane is
+    /// on no face, so its window stays noted after a turn (co-80c r10).
+    /// The hint and the key ask the same (co-79).
     pub(crate) fn put_window(&self) -> Option<String> {
         let host = self.cube.as_ref()?;
         let stood_back = host.view().mode() == chora_kit::modes::Mode::Navigate;
         if !stood_back || !host.works() {
             return None;
         }
-        let noted = host.noted_focus();
+        let noted = host.noted_window().map(String::from);
         (self.core_focus.clone().or(noted)).filter(|window| self.own_window(window))
     }
 
