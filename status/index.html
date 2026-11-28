@@ -57,7 +57,7 @@ details summary:focus-visible { outline: 2px solid var(--accent); outline-offset
 <script>
 // The only part to update by hand. Time progress is computed from the clock.
 const S = {
-  updated: "2026-11-28T13:20:00Z",
+  updated: "2026-11-28T20:05:00Z",
   start: "2026-11-28T04:00:00Z",   // budget reset (owner)
   end: "2026-12-05T03:59:00Z",     // next reset; F5, F7 carried over
   budget: null,                     // % of the week used; null = not measured
@@ -67,16 +67,15 @@ const S = {
     ["F3", "Window-manager core, first slices", "done", "met by audit r2: wm parts and records D107-D116"],
     ["F4", "No file over 1,500 lines", "done", "met again by audit r6: 0 files over, debt 17 of 47; but sleep lines in tests are exactly at their limit (779), so a guard lane now freezes that count"],
     ["F5", "No flaky tests, coverage over 80 %", "risk", "coverage 91.76 % holds; five full gates in a row were green on c3c37c2e (series r9); the series reruns on the final head after train 140"],
-    ["F6", "Every change through the merge gate", "done", "107 green merges, all reviewed (one, 689bff45, without its test first: logged; a new gate step that runs each fix's test before the fix is in review); trains 161 and 162 (launcher click fix; tour rows, tiling small fixes, gate flakes) green, 162 at 07:43 UTC (14:43 Bangkok)"],
+    ["F6", "Every change through the merge gate", "done", "108 green merges, all reviewed (one, 689bff45, without its test first: logged; a new gate step that runs each fix's test before the fix is in review); train 166 (construct small fixes r3, flake fixes for the XP chat and mc sofa, the persona self-test now runs in the gate) green at 19:23 UTC (02:23 Bangkok)"],
     ["F7", "No visual regression vs tour v8", "behind", "new v9 take today on the session head, video below. Against v8: 1 act same, 10 regressions (6 in mc, 4 in the handover) and 88 differences whose cause is not yet proven; the stricter check no longer lets a broad reason cover a difference it does not name. Two reviews on the strongest model now judge each act by eye, then one fix lane per look"],
     ["F8", "Docs and decision records", "done", "met by audit r6 (01:40 UTC, 08:40 Bangkok): the kit log module is documented and decision record D120 exists; every decision named in a commit has its record"]
   ],
   now: [
-    "Train 163 (tiling small fixes r2) is merged, green at 13:05 UTC (20:05 Bangkok). Train 164 (tour rows r6, mc small fixes r6) runs since 13:15 UTC (20:15 Bangkok).",
-    "Construct reach r8 (fix for the last construct major, co-79) was held back from train 164: it adds one lint exception the counter does not allow. It merges with construct small fixes r3, which builds on it, once a construct persona run confirms co-79 is closed.",
-    "Running: construct small fixes r3, XP key grab flake fix r2, mc small fixes r7 (title prefix, assistant pill border), tiling small fixes r3. mc and tiling have used their two small-fix rounds for this week.",
-    "Next after train 164: tour take r4 and flake series r11 (cheap model), construct persona r16; then six lanes.",
-    "Daily check (12:51 UTC): an independent critic found the week's spending is not measured, one rule broken on construct (small fixes while a major is open, now held until the persona run), and too few lanes; actions in reflections/selfcheck-2026-11-28.md."
+    "Train 166 is merged and green (70 steps): construct small fixes r3, two flake fixes (XP chat start, mc sofa chat) and the persona self-test as a gate step. Train 167 (tour rows r7: five tour regressions pinned) runs since 20:05 UTC (03:05 Bangkok)." ,
+    "Running: construct reach r10 (last construct majors co-80, co-81), tour rows r8 (one tour major gets its gate step), flake series r11 (five full gates in a row on the train 166 head, cheap model).",
+    "Next after train 167: tour take r5 on the new head (goal F7); then fill six lanes.",
+    "Open flake: sh-51 (XP busy test, 1 in 10 under load), for the next flake round."
   ],
   needs: ["Delete branch <code>claude/release-rc4</code> in GitHub (the session may not)."]
 };
