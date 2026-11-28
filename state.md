@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-11-28 20:05 UTC)
+## Now (2026-11-28 20:22 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 20:05 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 20:22 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: f0c322cb (t166 green); 108 greens
 
-lanes: 4 of 6 (co-reach-r10, tour-rows-r8, flake-series-r11, flake-busy-r1); t166 f0c322cb green 70 PASS; t167 96a54a72 (+ tour-rows-r7) gate running since 20:05
+lanes: 3 of 6 (co-reach-r10, tour-rows-r8, flake-series-r11); flake-busy r1: sh-51 0/40, not reproduced; t166 f0c322cb green 70 PASS; t167 96a54a72 (+ tour-rows-r7) gate running since 20:05
 burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; F7 open (take r3: 5 regr, 0 open; 12 red co-44)
 
 ## RC
@@ -28,13 +28,12 @@ burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; 
 | tour-rows-r7 (Q 4) | 463487de | MERGE-OK 19:30 (PM), t167 |
 | tour-rows-r8.md (Q 4, rc 1, 0.5 %) | sonnet medium, 463487de | s..EQNhapNBpUgpFPGv |
 | flake-series-r11.md (Q 5, rc 3, 0.6 %) | haiku high, f0c322cb | s..NGPjQbaDZcCwQjddm |
-| flake-busy-r1.md (Q 5, rc 3, 0.5 %) | sonnet medium, f0c322cb | starting |
 ## Queue (% week; 5 % reserve)
 2. (rc 2) P2 r16: co-79 fixed by hand 5/5, C2 0/8 persona: co-80 MAJOR (drag path), co-81 verify (lost window): CO-REACH r9 87a9edd3: 5 ids red+fix, stopped 250 k; r10 finishes (co-80c accepted, co-67 kept); co-reach r8, CO-MINOR r3 merged t166.
 3. (rc 2) tiling: pass r3 met; done for the week.
 4. (F7, rc 1, 11) TAKE r4: 7 new; TOUR-ROWS r7 463487de: 5 rowed, m9/t9 not reproduced (rtr7-1/2 MINOR), t167; r8: rtr4-4 cell, rtr7-1; then TAKE r5 on t167.
 4c. (rc 1b) mc pass r2 met; done for the week.
-5. (F5, rc 3) FLAKE-SERIES r10 4/5 (sh-47); FLAKE-XP r2, FLAKE-CHAT r1 merged t166 (sh-49, sh-50 fixed); FLAKE-SERIES r11 (haiku) on f0c322cb; sh-51: FLAKE-BUSY r1.
+5. (F5, rc 3) FLAKE-SERIES r10 4/5 (sh-47); FLAKE-XP r2, FLAKE-CHAT r1 merged t166 (sh-49, sh-50 fixed); FLAKE-SERIES r11 (haiku) on f0c322cb; sh-51 not reproduced 0/40 (FLAKE-BUSY r1; lead: late events subscriber), watched by r11.
 
 ## Needs owner
 - Delete claude/release-rc4 (403).
