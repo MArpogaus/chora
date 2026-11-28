@@ -292,6 +292,44 @@ mod tests {
         assert_eq!(focused.as_deref(), Some("s2"));
     }
 
+    /// rcrr10-1: a window that the construct gave to xp while xp was
+    /// starting. The core reserved it for xp and sends the reservation as
+    /// `surface.detached`; xp's start (`adopt_all`) took the window before
+    /// that event came. The event is stale then: the core still shows the
+    /// window as xp's. xp keeps the window and its frame. Forgetting it
+    /// would remove the frame, the core would free the window and tell
+    /// every look so, xp would take it anew and forget it at the next
+    /// event, until another look took it (a cube turn found it a pane).
+    #[test]
+    fn a_stale_detach_of_a_window_that_xp_took_at_its_start_keeps_it() {
+        let core = FakeCore::start().selecting();
+        let model = core.model();
+        mapped(&model, "s1");
+        model.lock().unwrap().scene.reserve("s1", Some(NAME));
+        let mut xp = wm_on_kit_core(&core, "stale-detach");
+        let output = chora_kit::testing::output("X");
+        xp.event(Event::OutputChanged { output }).unwrap();
+        xp.adopt_all().unwrap();
+        assert_eq!(owner(&model, "s1").as_deref(), Some(NAME), "xp took s1");
+        let frame = crate::decoration::group_id("s1");
+        let removed = core.record(move |method, params| {
+            let gone = method == "scene.apply"
+                && (params["commands"].as_array().into_iter().flatten())
+                    .any(|c| c["remove"]["id"] == frame.as_str());
+            gone.then(|| "frame removed".to_owned())
+        });
+        xp.event(Event::SurfaceDetached {
+            surface: "s1".into(),
+        })
+        .unwrap();
+        assert!(xp.has("s1"), "xp let s1 go");
+        assert_eq!(owner(&model, "s1").as_deref(), Some(NAME));
+        assert!(
+            removed.lock().unwrap().is_empty(),
+            "a stale detach removed the frame of s1, which frees the window"
+        );
+    }
+
     /// xp on output X (0..1280) beside tiling, whose claim lies on the
     /// output to the right; xp has the windows s1 and s2, s2 focused. The
     /// connection of tiling must stay open for the gives.
