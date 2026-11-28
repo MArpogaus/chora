@@ -872,6 +872,11 @@ check "docs: the step builds the site strict, says SKIP with the reason without 
     "$(grep '^docs|' "$gate" | grep -c 'SKIP: mkdocs is not installed.*FAIL: mkdocs is not installed.*mkdocs build --strict')" 1
 check "docs: no step passes as NOT RUN" "$(grep -c 'NOT RUN' "$gate")" 0
 
+for f in "$repo"/tests/*-selftest.sh; do
+    n=$(basename "$f")
+    check "selftests: $n is named in default_steps" "$("$gate" --commands | grep -c "$n")" 1
+done
+
 [ "$failures" = 0 ] || {
     echo "FAIL: $failures checks of merge-gate-selftest"
     exit 1
