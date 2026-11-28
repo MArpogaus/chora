@@ -394,3 +394,9 @@ all steps passed; no --push, nothing is pushed
 EXIT 0
 ```
 Last 20 lines: voice-acp, voice-events, launcher-mc, agent, tiling-keys-more, tiling-system, handover, mc-scale, tiling-windows, watchdog-starved, xp-run, demo, tiling-bar, tiling-theme, tiling-disc, leak (466 s), mc-host, e2e (265 s), all PASS, then the two lines above.
+
+## Review r7 (PM)
+Base e7e4bca0..d9b79a69 (117 lines, 7 files); lane gate EXIT 0 full. Red commits first: rmm6-1 4d558e07, rmm6-3 4f743aac, rpx1-16 4839d16a. Checks read: urgent_title skips a second prefix (case-insensitive), EDGE_SLACK 0.5 one tolerance for edge and mark, the plain word has no stroke (picture equal across borders), bubble keeps it.
+- rmmr7r-1 NIT: `Urgently ...` also counts as marked (prefix test is 6 bytes, no word boundary).
+- rmmr7r-2 NIT: the reds are unit tests only, no gate assert (rmm6-4 not applied).
+Verdict: MERGE-OK (no open MAJOR). Next train.
