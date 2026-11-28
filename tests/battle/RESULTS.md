@@ -207,3 +207,48 @@ Other measures:
 Verdict against the bar (growth at most 5 %/h with the window count flat; design/rc.md row 9):
 
 - **sh-36** (sampled core RSS rise: peaks or growth?): **closed.** The settled fit is +1.7 %/h, under the 5 %/h bar; the peak fit is -0.7 %/h, under the bar and flat after the first hour; the window count is 0 in every round. The round-end level is flat, and the rise in the sampled series came from where the sample instants fell in the round, as the r3 note suspected. The sampled measure stays phase-dependent and is not a verdict basis.
+
+## sim-long r3 2026-11-28
+
+Head `claude/sim-long-r3` at `f0c322cb` (t166 green). `cargo check --workspace` and `cargo build --workspace` (debug) green. Scripts: `sl3-runs.sh` (the driver: `fresh` for step 1, `keep` for step 2), `sl3_table.py` (tables and fits), and in `lib.sh` the marks `sl3_mark` and `sl3_settle`, plus the reuse of one core (`SL3_KEEP`). These are env-gated: without `SL3_CSV` and `SL3_KEEP` the workflows run as before.
+
+Measure (bar, design/rc.md row 9): core RSS after every probe window is closed and a 30 s settle, against its start (the workflow's first `ready`, VmHWM reset there). Bar: at most start + 10 %, and no rise from run to run in one core. Every end row has 0 windows open at settle (`windows` column). Raw data, not in git: `/tmp/sim-long-r3/settle.csv` (one row per mark), `/tmp/sim-long-r3/fresh-w9-N.run`, `fresh-w11-N.run`, `keep-w9-N.run`, `keep-w11-N.run` (run logs), `driver.log`; core logs `tests/battle/chora-w9.log`, `chora-w11.log` and `chora-sl3.log` (git-ignored).
+
+### Step 1: fresh core per run (MB)
+
+| run | core start | core settled | end/start | core peak (VmHWM) | fds start/end | chora-mc start / settled |
+|---|---|---|---|---|---|---|
+| W9 run 1 | 153.1 | 190.8 | 124.6 % | 411.3 | 24 / 27 | - |
+| W9 run 2 | 149.6 | 182.4 | 121.9 % | 377.2 | 27 / 27 | - |
+| W9 run 3 | 150.5 | 182.6 | 121.4 % | 380.6 | 27 / 27 | - |
+| W9 run 4 | 150.3 | 194.0 | 129.1 % | 365.5 | 27 / 27 | - |
+| W9 run 5 | 150.2 | 178.2 | 118.6 % | 368.5 | 27 / 27 | - |
+| W11 run 1 | 139.3 | 200.6 | 143.9 % | 233.6 | 20 / 25 | 18.9 / 29.4 |
+| W11 run 2 | 134.0 | 201.0 | 150.0 % | 234.5 | 20 / 25 | 18.8 / 38.0 |
+| W11 run 3 | 134.1 | 195.4 | 145.7 % | 228.8 | 20 / 25 | 18.8 / 29.4 |
+| W11 run 4 | 133.8 | 195.5 | 146.2 % | 229.2 | 20 / 23 | 18.8 / 38.0 |
+| W11 run 5 | 134.3 | 196.3 | 146.1 % | 229.0 | 20 / 25 | 18.8 / 29.4 |
+
+W9: settled +19 to +29 % over start (mean +23 %). W11: settled +44 to +50 % (mean +46 %); chora-mc settled +55 to +100 %. All 10 runs fail the +10 % bar. Each run's own log holds only the workflow's `rss grew` findings (5 W9, 5 W11); watchdog lines 0 in all 10.
+
+### Step 2: one core, rounds of W9 then W11 (MB)
+
+| round | W9 start | W9 settled | W11 start | W11 settled | fds settled (after W11) |
+|---|---|---|---|---|---|
+| 1 | 169.0 | 178.8 | 178.8 | 253.7 | 28 |
+| 2 | 253.7 | 251.4 | 251.4 | 265.9 | 32 |
+| 3 | 265.9 | 256.5 | 256.5 | 277.5 | 35 |
+| 4 | 277.5 | 272.4 | 272.4 | 290.3 | 39 |
+| 5 | 290.3 | 283.4 | 283.3 | 302.9 | 42 |
+
+Least-squares fit of the settled RSS across the 5 rounds: W9 settled +23.0 MB per round, W11 settled +12.3 MB per round (fds +3.5 per round, 28 to 45 at the last W11 settle). Windows 0 at every settle in all 10 passes, so open windows do not explain the rise. Within each pass the end is close to its start (W9 97 to 106 %, W11 106 to 142 %). Caveat: this is not the fresh-core setup. The shared core runs chora-mc and chora-tiling on two outputs; W11's hotplug step removes HEADLESS-1 (its `remove-output` fails from round 2 on), and the shared core logs 20 to 645 "frames are slow" lines (fresh runs: 0). W11 findings "mc lost its connection during panel.set floods" and "a long hud.say ends the connection of mc" appear in rounds 2 to 5 only. The rise is measured; its cause is not settled by this run.
+
+### Verdicts
+
+- **sl-1** (W9 growth): **open**. Settled +19 to +29 % over start in 5 fresh cores (bar +10 %); round-to-round +23 MB per round in one core.
+- **sl-2** (W11 growth): **open**. Settled +44 to +50 % in 5 fresh cores, chora-mc +55 to +100 %; round-to-round +12 MB per round in one core.
+- **sl-11** (new, W9, fresh cores): settled core RSS after close is 119 to 129 % of start. Look: W9 steps 1 to 7. Log: `/tmp/sim-long-r3/fresh-w9-N.run`, row in `settle.csv`.
+- **sl-12** (new, W11, fresh cores): settled core RSS 144 to 150 % of start, chora-mc 19 MB to 29 to 38 MB. Look: W11 steps 1 to 8. Log: `/tmp/sim-long-r3/fresh-w11-N.run`.
+- **sl-13** (new, one core, with the caveat above): round-to-round rise of settled core RSS (+23 MB W9, +12 MB W11 per round) and fds (+3.5 per round), with 0 windows at settle. Look: W9 then W11, 5 rounds. Log: `/tmp/sim-long-r3/keep-*.run` and `tests/battle/chora-sl3.log`. Not closed by r3: the shared-layout stalls are a second variable.
+
+Gate `tests/merge-gate.sh --only pre-commit,ci-check` on this branch: **FAIL**, one check. `sleep-ratchet`: sleep-all is 930, the list holds 929. The one extra sleep is the 30 s settle in `sl3_settle` (lib.sh); the ratchet has no exception and `--update` does not raise, so the list needs a decision (raise by one with a reason, or lower one sleep elsewhere). Shellcheck, typos and the other pre-commit and ci-check steps pass. The 0.2 s window poll in `sl3_settle` was removed after the measurements; every end row had 0 windows, and the 30 s settle is the only wait.

@@ -34,7 +34,9 @@ admin() { timeout 10 "$bin/choractl" "$@"; }
 # restart_plugin <name> ends a plugin that keep.sh runs with the pid file
 # /tmp/bt-$WF-<name>.pid; keep.sh starts it again.
 restart_plugin() {
-  local file=/tmp/bt-$WF-$1.pid old
+  local w=$WF file old
+  [ -n "${SL3_KEEP:-}" ] && w=sl3
+  file=/tmp/bt-$w-$1.pid
   old=$(cat "$file") && kill "$old" || return 1
   # wait for the new pid, so that the next restart ends the new plugin
   for _ in $(seq 50); do [ "$(cat "$file")" != "$old" ] && return 0; sleep 0.1; done
@@ -79,6 +81,14 @@ finding() {
 # session_start <outputs> [plugin args...]  -> hl.env sourced, $HLPID set
 session_start() {
   local outputs=$1; shift
+  if [ -n "${SL3_KEEP:-}" ] && [ -f "$SL3_KEEP" ]; then
+    : > "/tmp/bt-$WF.pids"
+    set -a
+    # shellcheck disable=SC1090
+    . "$SL3_KEEP"
+    set +a
+    return 0
+  fi
   # the sandbox shares a tight box: wait for memory instead of thrashing
   local waited=0 free
   while :; do
@@ -117,10 +127,13 @@ end_probes() {
 }
 
 session_stop() {
+  sl3_settle
   end_probes
-  [ -n "$HLPID" ] && kill "$HLPID" 2>/dev/null
-  wait "$HLPID" 2>/dev/null
-  HLPID=
+  if [ -z "${SL3_KEEP:-}" ]; then
+    [ -n "$HLPID" ] && kill "$HLPID" 2>/dev/null
+    wait "$HLPID" 2>/dev/null
+    HLPID=
+  fi
   # `choractl run` starts its programs in the process group of this
   # script (D42), outside the group of the core, so this script ends them. Their pids are
   # in a file because `$(open ...)` runs `open` in a subshell.
@@ -201,7 +214,33 @@ rss() {
     awk '/^VmRSS:/ {print $2}' "/proc/$p/status" 2>/dev/null
   done | tail -1
 }
-rss_note() { step "rss $1: chora=$(rss chora) tiling=$(rss chora-tiling) xp=$(rss chora-xp) mc=$(rss chora-mc)"; }
+rss_note() {
+  step "rss $1: chora=$(rss chora) tiling=$(rss chora-tiling) xp=$(rss chora-xp) mc=$(rss chora-mc)"
+  [ "$1" = start ] && sl3_mark start
+  return 0
+}
+sl3_kb() { [ -n "$1" ] && awk -v k="$2:" '$1 == k {print $2}' "/proc/$1/status" 2>/dev/null; }
+sl3_mark() {
+  [ -n "${SL3_CSV:-}" ] || return 0
+  local phase=$1 core mc til p
+  core=$(pgrep -P "$HLPID" -x chora) || return 0
+  mc=$(pgrep -s "$core" -x chora-mc | tail -1)
+  til=$(pgrep -s "$core" -x chora-tiling | tail -1)
+  if [ "$phase" = start ]; then
+    for p in "$core" "$mc" "$til"; do [ -n "$p" ] && echo 5 > "/proc/$p/clear_refs" 2>/dev/null; done
+  fi
+  printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' "${SL3_ID:-?}" "$WF" "$phase" "$(count_windows)" \
+    "$(sl3_kb "$core" VmRSS)" "$(sl3_kb "$core" VmHWM)" \
+    "$(find "/proc/$core/fd" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)" \
+    "$(sl3_kb "$mc" VmRSS)" "$(sl3_kb "$mc" VmHWM)" "$(sl3_kb "$til" VmRSS)" "$(date +%s)" >> "$SL3_CSV"
+}
+sl3_settle() {
+  [ -n "${SL3_CSV:-}" ] || return 0
+  pgrep -P "$HLPID" -x chora >/dev/null 2>&1 || return 0
+  end_probes
+  sleep 30
+  sl3_mark end
+}
 # rss_growth <start kB> <end kB> <what> -> a finding past +50 % and +30 MB
 rss_growth() {
   [ -n "$1" ] && [ -n "$2" ] || return 0
