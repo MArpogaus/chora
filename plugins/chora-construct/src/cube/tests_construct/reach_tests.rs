@@ -904,3 +904,25 @@ fn put_back_is_told_only_while_its_face_is_at_the_front() {
         "back on face 0"
     );
 }
+
+/// rcrr10-3 (review r10): a window that opened out of sight
+/// (`opened_aside`) and that the person flies into within its 3 s keeps
+/// the keyboard when the core focuses it: the fly-in is a deliberate act,
+/// and the window it ends in is in sight.
+#[test]
+fn a_fly_into_a_window_opened_aside_keeps_its_focus() {
+    let (mut construct, core, _lines) = in_a_face_beside_a_pane("aside-fly-in", true);
+    construct.opened_aside = Some(("s1".into(), std::time::Instant::now()));
+    construct.fly_in(0).unwrap();
+    if let Some(flown) = crate::camera::take_flight(&mut construct.glide) {
+        construct.snap(flown).unwrap();
+    }
+    core.model().lock().unwrap().focuses.clear();
+    core.model().lock().unwrap().scene.set_focused(Some("s1"));
+    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s1"))).unwrap();
+    let given = core.model().lock().unwrap().focuses.clone();
+    assert!(
+        !given.contains(&Some("s2".into())),
+        "the window flown into lost the keyboard to the face window out of sight: {given:?}"
+    );
+}
