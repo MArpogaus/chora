@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-11-28 23:46 UTC)
+## Now (2026-11-29 01:12 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 23:46 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 01:12 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 6c283081 (t168 green); 110 greens
 
-lanes: 4 of 6 (tour-v9-take-r6, review-co-reach-r11, flake-series-r11, mem-settle-r1); t168 6c283081 green 70 PASS (tour-rows r8)
+lanes: 3 of 6 (tour-v9-take-r6, flake-series-r11, mem-settle-r2); t169 1000c8fc (+ co-reach r11) gate since 23:52; t168 6c283081 green 70 PASS (tour-rows r8)
 burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; F7 open (take r5: 2 regr, 0 open; 12 red co-44)
 
 ## RC
@@ -24,13 +24,12 @@ burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; 
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| co-reach-r11 (Q 2) | 56ff70cb | DONE 23:25: rcrr10-1/2/3 red+fix, gate 70 PASS
-| review-co-reach-r11.md (0.4 %) | opus high, 56ff70cb | s..N9Ctu7MLapFfnWsFM
-| tour-v9-take-r6.md (F7, 1 %) | haiku high, 6c283081 | starting (r5 DONE: 2 regr t9 m9, 12 red co-44)
-| mem-settle-r1.md (rc 9, 1.2 %) | opus high, 0dee767d | s..QU3WqDmVyai98ht3i |
+| co-reach-r11 (Q 2) | 56ff70cb | review r11 MERGE-OK 23:50 (opus; rcrr11-1 MINOR drop on starting xp); t169 1000c8fc gate since 23:52
+| tour-v9-take-r6.md (F7, 1 %) | haiku high, 6c283081 | s..MT69TtzkegTrUNGos
+| mem-settle-r2.md (rc 9, 1.2 %) | opus high, 9dd8eb21 | review r1 FIX 01:12 (rmsr1-1 extra mc foot per W11 round hidden by ungated kill; rmsr1-2 W9 slope bound +1.3); row-9 bar: review proposes stricter |
 | flake-series-r11.md (Q 5, rc 3, 0.6 %) | haiku high, f0c322cb | s..NGPjQbaDZcCwQjddm |
 ## Queue (% week; 5 % reserve)
-2. (rc 2) P2 r16: co-79 fixed by hand 5/5, C2 0/8 persona: co-80 MAJOR (drag path), co-81 verify (lost window): CO-REACH r9 87a9edd3: 5 ids red+fix, stopped 250 k; r10 4b053fd6 review FIX (rcrr10-1 MAJOR); r11 fixes; co-reach r8, CO-MINOR r3 merged t166.
+2. (rc 2) P2 r16: co-79 fixed by hand 5/5, C2 0/8 persona: co-80 MAJOR (drag path), co-81 verify (lost window): CO-REACH r9, r10 (review FIX); r11 review MERGE-OK, t169; then CO persona r17 (C2) and rcrr11-1; co-reach r8, CO-MINOR r3 merged t166.
 3. (rc 2) tiling: pass r3 met; done for the week.
 4. (F7, rc 1, 11) TAKE r4: 7 new; TOUR-ROWS r7 463487de: 5 rowed, m9/t9 not reproduced (rtr7-1/2 MINOR), merged t167; r8 merged t168; TAKE r5: regr 7 -> 2 (t9 pre-r8, m9 rtr7-2); TAKE r6 on t168 traces m9, media as Artifact.
 4c. (rc 1b) mc pass r2 met; done for the week.
