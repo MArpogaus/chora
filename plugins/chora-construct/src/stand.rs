@@ -67,21 +67,15 @@ impl Stands {
 /// The way back of a window now at `now`, the top left and the size of its
 /// client area on its face: its stand moved by what the person moved it
 /// since; with no stand the point that fits a framed window there.
-#[allow(clippy::cast_possible_truncation, reason = "a point of an output")]
-pub(crate) fn way_back(stand: Option<&Stand>, now: Option<[f64; 4]>) -> Option<[i32; 2]> {
+pub(crate) fn way_back(stand: Option<&Stand>, now: Option<[f64; 4]>) -> Option<[f64; 2]> {
     match (stand, now) {
         (Some(stand), Some(now)) => {
             let [sx, sy] = stand.seen.unwrap_or([now[0], now[1]]);
-            Some([
-                stand.at[0] + (now[0] - sx).round() as i32,
-                stand.at[1] + (now[1] - sy).round() as i32,
-            ])
+            let [ax, ay] = stand.at.map(f64::from);
+            Some([ax + now[0] - sx, ay + now[1] - sy])
         }
-        (Some(stand), None) => Some(stand.at),
-        (None, Some([x, y, w, _])) => Some([
-            (x + w / 2.0).round() as i32,
-            (y - MIDDLE_ABOVE_CLIENT).round() as i32,
-        ]),
+        (Some(stand), None) => Some(stand.at.map(f64::from)),
+        (None, Some([x, y, w, _])) => Some([x + w / 2.0, y - MIDDLE_ABOVE_CLIENT]),
         (None, None) => None,
     }
 }
@@ -140,10 +134,14 @@ mod tests {
     fn the_way_back_follows_a_window_the_person_moved() {
         let kept = stand([640, 200], Some([540.0, 188.0]));
         let unmoved = Some([540.0, 188.0, 200.0, 200.0]);
-        assert_eq!(way_back(Some(&kept), unmoved), Some([640, 200]));
+        assert_eq!(way_back(Some(&kept), unmoved), Some([640.0, 200.0]));
         let moved = Some([600.0, 150.0, 200.0, 200.0]);
-        assert_eq!(way_back(Some(&kept), moved), Some([700, 162]));
-        assert_eq!(way_back(Some(&kept), None), Some([640, 200]), "pulled out");
+        assert_eq!(way_back(Some(&kept), moved), Some([700.0, 162.0]));
+        assert_eq!(
+            way_back(Some(&kept), None),
+            Some([640.0, 200.0]),
+            "pulled out"
+        );
     }
 
     /// With no stand a framed window goes back by the middle of its
@@ -151,7 +149,7 @@ mod tests {
     #[test]
     fn a_window_without_a_stand_goes_back_where_its_frame_fits() {
         let now = Some([100.0, 100.0, 200.0, 100.0]);
-        assert_eq!(way_back(None, now), Some([200, 87]));
+        assert_eq!(way_back(None, now), Some([200.0, 87.0]));
         assert_eq!(way_back(None, None), None);
     }
 

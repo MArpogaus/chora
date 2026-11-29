@@ -56,12 +56,17 @@ pub(crate) enum Back {
 /// (`TITLE_ROOM`) and the taskbar of the face (`BAR_ROOM`) to fit, so the
 /// window lands whole on the face where the hand let it go. A window
 /// larger than the face keeps its top left on the face.
-#[allow(clippy::cast_possible_truncation, reason = "a point of an output")]
 pub(crate) fn whole_on_face(point: [f64; 2], size: [f64; 2], face: [f64; 2]) -> [i32; 2] {
     let [w, h] = size;
     let x = point[0].min(face[0] - w / 2.0).max(w / 2.0);
     let low = face[1] - BAR_ROOM - h - TITLE_ROOM / 2.0;
     let y = point[1].min(low).max(TITLE_ROOM / 2.0);
+    point_on_face([x, y])
+}
+
+/// A point of a face, in whole pixels.
+#[allow(clippy::cast_possible_truncation, reason = "a point of an output")]
+pub(crate) fn point_on_face([x, y]: [f64; 2]) -> [i32; 2] {
     [x.round() as i32, y.round() as i32]
 }
 
@@ -546,7 +551,7 @@ impl Construct {
         } else {
             None
         };
-        let at = crate::stand::way_back(self.stands.of(surface, &output), now);
+        let at = crate::stand::way_back(self.stands.of(surface, &output), now).map(point_on_face);
         self.way_back = at.map(|at| crate::stand::Way {
             surface: surface.to_owned(),
             output,

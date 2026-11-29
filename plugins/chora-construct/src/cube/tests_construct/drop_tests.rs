@@ -414,7 +414,6 @@ fn a_refused_drop_snaps_the_pane_back() {
 /// window is placed at the drop point as soon as the manager answers, and
 /// nothing is told, as the window is where the hand let it go.
 #[test]
-#[allow(clippy::cast_possible_truncation, reason = "a point of a face")]
 fn a_drop_while_the_face_manager_starts_waits_and_lands_at_the_drop_point() {
     let (mut construct, core, lines) = dragging_stood_back("drop-late");
     construct.socket = Some(core.socket().to_owned());
@@ -451,7 +450,7 @@ fn a_drop_while_the_face_manager_starts_waits_and_lands_at_the_drop_point() {
     let expected = crate::pull::whole_on_face([640.0, 400.0], [w, h], [1280.0, 800.0]);
     let at = placed_at(&lines, "s1");
     assert_eq!(
-        [at[0].round() as i32, at[1].round() as i32],
+        crate::pull::point_on_face(at),
         expected,
         "placed at the drop point"
     );
