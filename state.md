@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-11-29 01:03 UTC)
+## Now (2026-11-29 01:12 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 01:03 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 01:12 PM only, week use UNMEASURED (lanes not summed); prior week: 100 %, 28 h early; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 6c283081 (t168 green); 110 greens
 
-lanes: 3 of 6 (tour-v9-take-r6, flake-series-r11, review-mem-settle-r1); t169 1000c8fc (+ co-reach r11) gate since 23:52; t168 6c283081 green 70 PASS (tour-rows r8)
+lanes: 3 of 6 (tour-v9-take-r6, flake-series-r11, mem-settle-r2); t169 1000c8fc (+ co-reach r11) gate since 23:52; t168 6c283081 green 70 PASS (tour-rows r8)
 burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; F7 open (take r5: 2 regr, 0 open; 12 red co-44)
 
 ## RC
@@ -26,7 +26,7 @@ burn-down: F1-4, F6, F8 met; F5 open (r10 4/5), flake-xp r2, flake-gate merged; 
 |---|---|---|
 | co-reach-r11 (Q 2) | 56ff70cb | review r11 MERGE-OK 23:50 (opus; rcrr11-1 MINOR drop on starting xp); t169 1000c8fc gate since 23:52
 | tour-v9-take-r6.md (F7, 1 %) | haiku high, 6c283081 | s..MT69TtzkegTrUNGos
-| mem-settle-r1 (rc 9) | 9dd8eb21 | DONE 01:02: no leak (fds flat, held back, +26 MB GL warm-up); sl-1/2/11/12 reclassified, sl-13 closed; bar proposal row 9; review-mem-settle-r1.md (opus high, 0.5 %) |
+| mem-settle-r2.md (rc 9, 1.2 %) | opus high, 9dd8eb21 | review r1 FIX 01:12 (rmsr1-1 extra mc foot per W11 round hidden by ungated kill; rmsr1-2 W9 slope bound +1.3); row-9 bar: review proposes stricter |
 | flake-series-r11.md (Q 5, rc 3, 0.6 %) | haiku high, f0c322cb | s..NGPjQbaDZcCwQjddm |
 ## Queue (% week; 5 % reserve)
 2. (rc 2) P2 r16: co-79 fixed by hand 5/5, C2 0/8 persona: co-80 MAJOR (drag path), co-81 verify (lost window): CO-REACH r9, r10 (review FIX); r11 review MERGE-OK, t169; then CO persona r17 (C2) and rcrr11-1; co-reach r8, CO-MINOR r3 merged t166.
