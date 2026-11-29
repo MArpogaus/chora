@@ -312,3 +312,45 @@ fn a_restart_counts_a_reused_pid_as_an_ended_app() {
         "the terminal scene starts its app: the pid is not its app"
     );
 }
+
+/// rmsr3-1: the app of the terminal scene runs at the restart of mc, its
+/// window is gone, and the app ends after the restart. The restart looks
+/// at its launched apps again (the timer of `mc-wait`), so a show of the
+/// terminal scene starts the app, once; before, nothing timed the look,
+/// the scene showed empty and started nothing. While the app runs, a
+/// show starts no second one. The first mc has no timer that outlives it
+/// (its animations end), so the only timer is the one that the restart sets.
+#[test]
+fn a_restored_app_that_ends_after_a_restart_starts_again_on_a_show() {
+    let (mut first, core) = with_terminal("restart-ends");
+    let mut child = std::process::Command::new("sleep")
+        .arg("30")
+        .spawn()
+        .unwrap();
+    first.pids.insert("terminal".into(), Some(child.id()));
+    let meta = first.app_meta("terminal");
+    first.apply(vec![meta]).unwrap();
+    drop(first);
+    let _ = core.model().lock().unwrap().scene.advance(100_000.0);
+    core.model().lock().unwrap().scene.remove_surface("s1");
+    let mut mc = restarted(&core, "restart-ends");
+    mc.start(Vec::new()).unwrap();
+    let log = core.record(|method, _| (method == "activation.token").then(String::new));
+    mc.show("terminal", true).unwrap();
+    assert!(
+        log.lock().unwrap().is_empty(),
+        "the app runs: a show starts no second one"
+    );
+    child.kill().unwrap();
+    child.wait().unwrap();
+    let done = core.model().lock().unwrap().scene.advance(1000.0);
+    for id in done.iter().filter(|id| *id == crate::WAIT) {
+        mc.timer(id).unwrap();
+    }
+    mc.show("terminal", true).unwrap();
+    assert_eq!(
+        log.lock().unwrap().len(),
+        1,
+        "the app ended: a show starts it once"
+    );
+}
