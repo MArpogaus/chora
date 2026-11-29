@@ -370,3 +370,60 @@ Core RSS: start 150.8, after one text node 152.7, one window shown 217.2, its of
 | 95 % bound <= 0.5 | not met at N=10 (+0.856), met at N=25 (+0.155) | met: +0.029 |
 | fds equal | met: 28 | not met: 29 or 30 |
 | cold <= +30 % once | met: RSS +26.3 % (fresh W9 core) | not met: +43.6 % (kept core with mc's scenes and the foot) |
+
+## mem-settle r3 2026-11-29
+
+Head `claude/mem-settle-r3` (on `cbd95989`, merged with the session head `68a14dad`). Raw data, not in git: `/tmp/sl3r3-w9`, `/tmp/sl3r3-w11` (`settle.csv`, `<id>.run`, `<id>.proc`); A/B of the W11 hotplug findings: `/tmp/ab-new`, `/tmp/ab-old`, `/tmp/ab-mc`. Tables: `tests/battle/sl3_slope.py <dir> w9|w11`.
+
+### rmsr2-2: held from round 2 (`WFS=w9 N=10` and `WFS=w11 N=10`, `sl3-runs.sh keep`)
+
+The headless `output.remove` now forgets the output in the scene: its default camera goes at once, and its overlay root goes once the clients removed their nodes on it. `HEADLESS-n` counts up and never comes back; a tty connector (replug) and a `VIRTUAL-n` slot can, and keep both (D43).
+
+W9, N=10:
+
+| round | core RSS MB | live heap MB | heap in use MB | heap mmap MB | fds | windows | held keys off round 2 |
+|---|---|---|---|---|---|---|---|
+| 1 | 189.2 | 93.0 | 58.9 | 34.0 | 28 | 0 |  |
+| 2 | 196.2 | 100.4 | 59.2 | 41.1 | 28 | 0 |  |
+| 3 | 191.7 | 94.7 | 59.6 | 35.1 | 28 | 0 | none |
+| 4 | 190.4 | 94.7 | 60.8 | 33.9 | 28 | 0 | none |
+| 5 | 195.1 | 95.7 | 60.8 | 34.9 | 28 | 0 | none |
+| 6 | 196.3 | 94.7 | 59.7 | 35.1 | 28 | 0 | none |
+| 7 | 198.3 | 94.7 | 59.6 | 35.1 | 28 | 0 | none |
+| 8 | 190.4 | 94.7 | 59.8 | 34.9 | 28 | 0 | none |
+| 9 | 194.2 | 94.6 | 59.7 | 34.9 | 28 | 0 | none |
+| 10 | 213.6 | 115.1 | 61.8 | 53.3 | 28 | 0 | none |
+
+live heap slope rounds 2..10: +0.966 MB/round, 95 % upper bound +3.013 MB/round (n=9). Round 10 holds one mapping of +18.4 MB (`heap.mmap_kb` 35748 → 54580) at its mark; round 2 one of +6 MB that is gone in round 3. `heap.in_use_kb` stays at 59.2 to 61.8 MB. As in r2 (single rounds +3 to +7 MB that fall back), a jump in the last round cannot fall back within N=10.
+
+W11, N=10 (mc + tiling, the foot of mc's terminal stays open):
+
+| round | core RSS MB | live heap MB | fds | windows | held keys off round 2 |
+|---|---|---|---|---|---|
+| 1 | 244.4 | 119.9 | 30 | 1 |  |
+| 2 | 240.5 | 119.9 | 30 | 1 |  |
+| 3 | 240.1 | 119.9 | 30 | 1 | none |
+| 4 | 240.9 | 119.9 | 30 | 1 | none |
+| 5 | 241.5 | 119.9 | 30 | 1 | none |
+| 6 | 241.8 | 119.9 | 30 | 1 | none |
+| 7 | 241.1 | 119.9 | 30 | 1 | none |
+| 8 | 243.2 | 119.9 | 30 | 1 | none |
+| 9 | 240.6 | 120.0 | 30 | 1 | none |
+| 10 | 240.3 | 120.0 | 30 | 1 | none |
+
+live heap slope rounds 2..10: +0.015 MB/round, 95 % upper bound +0.024 MB/round (n=9).
+
+Held minus heap/layers/texts: equal from round 2 in both (r2: `scene.default_cameras` 4 → 12 over W9 and 14 → 62 over W11).
+
+W11 findings in the kept core: `mc owns 0 of 8 app windows after 4 restarts` (10/10), `remove-output HEADLESS-1 failed` (rounds 2 to 10), as in r2. Also `scene.show refused with only HEADLESS-3` (round 1) and `output frozen: same picture after after-hotplug` (5 of 10 rounds). A/B with `WFS=w11 N=2`: both also show with the core fix taken out (`/tmp/ab-old`) and with the mc fix taken out (`/tmp/ab-mc`), so neither fix causes them. The refusal is a timeout: mc answers the call after 10 s (`chora-mc: no call 355 waits for this connection`), busy with its rebuild on the output that stays.
+
+### Target bar (review r1, not in rc.md)
+
+| item | W9 | W11 |
+|---|---|---|
+| >= 10 rounds | met (10) | met (10) |
+| held minus heap/layers/texts equal from round 2 | met | met |
+| live-heap slope <= 0.25 MB/round | not met at N=10: +0.966 (one +18.4 MB mapping in round 10; r2 N=25 +0.053) | met: +0.015 |
+| 95 % bound <= 0.5 | not met at N=10: +3.013 | met: +0.024 |
+| fds equal | met: 28 | met: 30 |
+| cold <= +30 % once | not rerun (r2: +26.3 % on a fresh W9 core) | not rerun (r2: +43.6 % kept, rmsr2-5) |
