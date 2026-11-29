@@ -262,3 +262,38 @@ Cause of the scene difference not found: the act captured a different page in th
 - rtr7-2 (m9): the trace above shows the page differs (Agenda with chat against Agents with keys), so the m9 still is not the same act state as v8. No row added.
 
 `pgrep -fa 'chora --headless'` checked before ending.
+
+## r7 (F7, RC 1b, 11): the t171 head, all five chapters; the v8 replay breaks in four chapters, so the r6 counts are not reproduced
+
+Head claude/tour-v9-take-r7 56ee05d5 (t171 head: tour-rows r9 dc1192cb9 is an ancestor). Step 0 green: `git fetch --unshallow`, `cargo check --workspace` and `cargo build --workspace` (both exit 0), foot ffmpeg waybar swaybg dbus-daemon present, PIL 13.0.0. No code, tool or intended.toml change.
+
+### 1 `run.py --check` (all chapters)
+`tour: check: 12 red, 0 broken`. xp 31 acts, 30 green, 1 known (ca-1 at act 18 and the known act 31 note from the run); **tiling 28 of 28 green** (t9 holds on the head); mc 22 of 22 green; handover 11 of 11 green; construct 18 acts, 6 green, 12 red: the co-44 gap check `I2: gaps: HEADLESS-1: construct-mode-step-in and construct-mode-turn-left/right are 9 apart` (known, not fixed).
+
+### 2 Full take (all five chapters, one process)
+`tour: record: 12 red, 0 broken`. Same construct reds only; no BROKE; tiling records 28 green. Joined `tour-all.mp4` 6 478 394 bytes (6.5 MB, under 19 MB). Media not committed (hooks).
+
+### 3 v8 baseline replay (733967aa) and counts: NOT reproduced
+Built the worktree (`cargo build --workspace` exit 0) and replayed each chapter with `TOUR_BASELINE=1`, `TOUR_REPO` on the worktree, one folder per chapter. Four of five chapters BROKE on the v8 build, not at a NO_METHOD line, so no `baseline: none` and no captures:
+- xp: `RuntimeError: no node id:hud-figure` (xp.py:148, aim).
+- tiling: `the exchange did not land in the chat in 30 s (it says '')` (tiling.py:168, from :268).
+- construct: `scene did not stand: ... scene-cube.sh: chora-xp shows no taskbar on the last face`.
+- handover: `TypeError: 'NoneType' object is not subscriptable`.
+- mc: ran all 22 acts (every check red on v8: `I1: mc answers no state.get`, `I3` focus), no BROKE.
+
+So the r6-style table (r5 vs r6 per chapter) cannot be produced from this run, and I did not re-derive it. `tests/tour-diff.py` on the mc captures alone (`base-mc/captures` vs the matching take captures): 22 `regression`, each with unnamed `added` scene nodes that exist only in the candidate (`hud-rows`, `mc-r0-right-chat-slot`, `mc-r0-right-chat-close*`, `mc-s-*-more`, plus HEADLESS-1 rect moves). This is not the r6 mc result (0 / 20 / 0 / 2 / 0) and I did not establish why: the baseline scene differs from r6's, and the intended rows do not absorb these added nodes for every act.
+
+**Verdicts (this run):**
+- **t9**: not decided against v8 (no tiling baseline capture). On the head the exchange lands: tiling check and record both 28 green, no break. rtr7-1 is closed by tour-rows r9.
+- **m9**: the mc diff lists it as a regression, but the cause is the unnamed candidate-only nodes above, not the r6 pixel blobs. No pixel or `--json` blob check was run, so the r6 blob verdict (six blobs) is undetermined here.
+- **m5b**: same as m9; undetermined.
+
+### 4 Not done
+- No per-blob crops (step 4), because the m9/m5b pixel verdict needs the baseline scene to match r6's, which it does not.
+- No contact sheet and no Artifact page (step 5). The Artifact page should be a Data type (counts table, metrics), started from its `type_url`, with the MP4 and sheet as assets. Not published yet.
+
+### Open
+- The v8 replay: xp, tiling, construct and handover break on the baseline build with the head's chapter scripts, which means the chapter scripts drive acts the old build cannot run. Next: check whether r6 ran the baseline with the head's `launch.py`/`tour.py` NO_METHOD path, or the baseline folder layout `captures/` (tour-diff globs `*.png` in the folder given, so pass `captures/`).
+- The mc regression set: the candidate-only nodes need rows (or the baseline scene needs to match r6's).
+
+`pgrep -fa 'chora --headless'` checked before ending.
