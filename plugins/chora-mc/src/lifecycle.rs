@@ -4,7 +4,8 @@ use crate::{Look, windows::Named};
 
 use super::{
     Action, CLOCK, ClientError, Command, EVENTS, ExportMethod, HUD, Mc, NAME, PARKED, PropsUpdate,
-    Query, Shaders, TICK, VOLUME, VOLUME_AGAIN, Value, WAIT, needs_claim, panel_id, volume_wait,
+    Query, Shaders, TICK, Target, VOLUME, VOLUME_AGAIN, Value, WAIT, needs_claim, panel_id,
+    volume_wait,
 };
 
 /// How long after its duration a fade keeps mc busy when the core does not
@@ -27,6 +28,15 @@ fn is_part_of(node: &str, id: &str) -> bool {
     matches!(rest, "panels" | "page" | "wheel" | "rule" | "more")
         || rest.starts_with("panels-")
         || rest.starts_with("chapter-")
+}
+
+/// The start of the tokens under which a restart notes the scene that held
+/// a kept surface; no activation token of the core starts so.
+const KEPT: &str = "kept:";
+
+/// The token under which a restart notes the scene of the kept `surface`.
+fn kept_token(surface: &str) -> String {
+    format!("{KEPT}{surface}")
 }
 
 /// After how many volume ticks the pill and the card are read again.
@@ -161,7 +171,9 @@ impl Mc {
     }
 
     /// The nodes that the core kept over a restart: the windows in them
-    /// become free and come back as scenes of their own.
+    /// become free and come back, each to the scene of the settings that
+    /// held it (the terminal that a scene started stays its window,
+    /// rmsr1-1), else as a scene of its own.
     /// After the removal: it detaches the kept windows, and those
     /// events would adopt them a second time.
     pub(crate) fn start(&mut self, methods: Vec<ExportMethod>) -> Result<(), ClientError> {
@@ -171,6 +183,7 @@ impl Mc {
             .rt
             .conn
             .call("scene.query", Query::new(format!("owner:{NAME}")))?;
+        self.remember_kept_scenes(&kept);
         let old = kept
             .iter()
             .filter_map(|n| n["id"].as_str())
@@ -202,19 +215,41 @@ impl Mc {
             .rt
             .conn
             .call("scene.query", Query::new("kind:surface"))?;
-        self.adopt_free(&free)
+        let adopted = self.adopt_free(&free);
+        self.starting.retain(|token, _| !token.starts_with(KEPT));
+        adopted
+    }
+
+    /// Notes, for each kept surface right in the group of a scene of the
+    /// settings, that scene as the one that waits for it, under its
+    /// [`kept_token`]: the adoption takes it back into that scene, and a
+    /// show of that scene before it starts no second app.
+    fn remember_kept_scenes(&mut self, kept: &[Value]) {
+        for node in kept.iter().filter(|n| n["kind"] == "surface") {
+            let (Some(id), Some(parent)) = (node["id"].as_str(), node["parent"].as_str()) else {
+                continue;
+            };
+            let Some(name) = parent.strip_prefix("mc-s-") else {
+                continue;
+            };
+            if self.scenes.contains_key(name) && !self.transient.contains(name) {
+                (self.starting).insert(kept_token(id), Target::Scene(name.into()));
+            }
+        }
     }
 
     /// Adopts the free surfaces among `nodes`, and those that the core
-    /// reserved for mc, as after a restart.
+    /// reserved for mc, as after a restart: a surface that a scene held
+    /// before the restart goes back to it.
     pub(crate) fn adopt_free(&mut self, nodes: &[Value]) -> Result<(), ClientError> {
         for node in nodes {
             let Some(id) = node["id"].as_str().filter(|_| node["owner"].is_null()) else {
                 continue;
             };
+            let token = kept_token(id);
             let named = Named::Is {
                 app_id: node["surface"]["app_id"].as_str().map(str::to_owned),
-                token: None,
+                token: self.starting.contains_key(&token).then_some(token),
             };
             let changes = self.book.claim(id, node["to"].as_str(), None);
             self.settle(changes, &named)?;

@@ -3,7 +3,8 @@
 # with huge, unicode and empty texts, overlapping hud.say, app.open of
 # many apps (some exit at once, some never map), scene.save with hostile
 # names and cells, settings changes while animating, plugin restarts with
-# app scenes kept, a small output and hotplug.
+# app scenes kept, a small output and hotplug. In a kept core (SL3_KEEP)
+# the session holds at most one foot after a round, mc's terminal (rmsr1-1).
 WF=w11; STOP_ON_DEATH=1; . "$(dirname "$0")/lib.sh"
 config_home
 scenes=$XDG_CONFIG_HOME/chora/mc/scenes
