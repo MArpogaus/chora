@@ -626,3 +626,62 @@ Base 463487de4 (tour-rows r7); head e5bb342b2 on claude/tour-rows-r8. Step 0 gre
 
 ## PM review r8 (2026-11-28 22:05 UTC)
 463487de..e5bb342b, 2 files +62 -1 (PM review: under 200 lines). Red first: 0182b978 before 929762d0, e5bb342b. wait_for_exchange polls with a 30 s bound and one failure line; ratchets sleep, size, lint pass on the merge. rtr4-4: cell LaunchOnTheBaseline exists (gate step acts). Gate red only in mc-sofa = sh-50, fixed by 350cdc74 on the session head; the train runs the full gate. No BLOCK or MAJOR: MERGE-OK, train t168.
+
+## r9 (F7, rc 1, 11): the t9 break is the transcript xp emptied (rtr7-1), m9 has the same cause (rtr7-2), m5b not reproduced
+
+Base 6c283081 (t168; origin/claude/autonomous-dev-session-3w-i33pg7 was already merged, `git merge` said up to date); head dc1192cb9 on claude/tour-rows-r9. Step 0 green (`git fetch --unshallow`, `cargo check --workspace`, `cargo build --workspace`). Product code: none. Tour code: demo/tour/launch.py (+5 -2), demo/tour/chapters/xp.py (+1 -2), tests/test_tour.py (+43).
+
+### 1 rtr7-1: the cause (evidence)
+
+Not timing and not a missing helper. `python3 demo/tour/run.py --check tiling`, instrumented (the poll of `wait_for_exchange` logged with the time since the key and the text of hud-chat; on a failure the files of the launcher dir):
+
+| run | order | t9 | hud-chat after the key | `entries.json` of the launcher |
+|---|---|---|---|---|
+| 1 | tiling alone | lands at 0.0 s | `Atlas · idle`, the 4 entries | 4 entries |
+| 2 | `xp tiling` | **BROKE at 30.0 s** | `Atlas · idle` only, the whole 30 s | **`[]`** |
+| (r6 take and check, r8's 3 of 3 was tiling alone) | all chapters | 2 of 2 broke | | |
+
+The fake voice agent (tests/fake-voice.py) answers `agent.read` from `entries.json`; the chat opened (`claims.chat` shows the `agent_list` call), the helper had nothing to say. The file is `[]` because demo/tour/chapters/xp.py:74 (`launch.ENTRIES[:] = []`, since 8b996cee0, 11-20) emptied the module list of demo/tour/launch.py in place, and `run.py` runs every chapter in one process (xp first), so tiling, mc and handover got `[]`. No commit between e5bb342b and the head changed it: e5bb342b added the wait, which turned the old silent miss (take r5: hud-chat without the exchange, a meta diff) into a break; take r4 showed `Atlas · idle` only for the same reason. The bound of 30 s is untouched.
+
+Fix, red first: **a98b09628** (red; tests/test_tour.py `ChaptersShareNoTranscript`, 3 tests: a Launcher after `chapters.xp.run` writes the 4 entries, xp's own Launcher writes `[]`, a Launcher writes the `entries` it is given; at a98b09628 2 fail) then **dc1192cb9** (`Launcher(name, size, entries=None)`, xp calls `Launcher("xp4", entries=[])`, no chapter changes the shared list). `python3 -m pytest tests/test_tour_diff.py tests/test_tour.py -q`: 250 passed, 19 subtests (tests/test_tour.py is run by tests/gate-acts.sh:22).
+
+### 2 rtr7-2: m9 and m5b (mc)
+
+**m9, same cause.** The six blobs of take r5/r6 ([201, 98, 1, 33], [204, 98, 1, 33], [884, 594, 2, 17], [888, 378, 336, 1], [913, 588, 87, 1], [1096, 588, 128, 1]) are the m9 of the mc chapter after xp with the emptied transcript (why an empty chat moves the composer rules in the column is not traced; the six blobs reappearing exactly with the empty transcript and not with the seeded one is the evidence). Same mc chapter (record, 22 acts), `launch.ENTRIES` seeded against emptied, each against 3 v8 replays (733967aa, `TOUR_BASELINE=1`, `TOUR_REPO` on a worktree): seeded 22 change; emptied 21 change and **m9 regression with exactly the six blobs**, 3 of 3. So no row: the page difference (Agenda in v9, Agents or the morning in v8) is the one that fa7faabd/80dbd0b4 rows name (m9 `Escape` row, m9 pixel row [201, 98, 4, 33]); the open composer is the chat in the column (675ebd55, mc-v2 item 6, the `added hud-chat` row). The m9 still of a chapter after xp now shows the same state as the v8 chapter taken alone.
+
+**m5b, not reproduced.** 3 takes on the head (`xp tiling mc` in one process, the order that broke), mc alone seeded and emptied, each against 3 v8 replays: m5b `change` with the two blobs [203, 98, 1, 33], [205, 98, 1, 33] (named by the rows of fa7faabd) in all 12 diffs. The take r6 listed also [888, 378, 336, 1], [937, 406, 287, 1] (named by the rtr1-2 row: whether the v8 column shows its notice depends on the take) and four small glyph boxes that I did not see again. m5b is before the chat opens, so the transcript does not reach it; no row for something not seen. **rtr7-2 m5b stays open (verify)**: if take r7 shows the glyph boxes again, tests/tour-diff.py `--json` of that take names their boxes.
+
+### 3 Takes (head dc1192cb9) and counts against v8
+
+The order of r6, one process each, `TOUR_OUT` per take, record mode, with the probe wrapper (not committed): `xp tiling mc` 3 times: **t9 exchange 3 of 3** (hud-chat holds `Atlas · idle`, `You`, `Please tidy the notes for Friday.`, the three further entries; found 0.0 s after the key). Per take xp 31 acts 30 green 1 known, tiling 28 green, mc 22 green, 0 red, 0 broken. tests/tour-diff.py against the v8 replay of tiling (28 acts) and mc (22), `--intended demo/tour/intended.toml`, each take: **50 acts, 1 same, 49 change, 0 open, 0 regression, 0 none**, exit 0, t9 `change`. (Take r6: tiling 1 / 22 / 0 / 5 / 0, mc 0 / 20 / 0 / 2 / 0; the 5 + 2 were t9, t9b, t10, t10b, t10c (missing captures), m9, m5b.) xp, construct, handover not retaken (no change of theirs in this lane except that xp no longer empties the list; construct 12 red is the co-44 gap check).
+
+`tiling.py` prints `known act 24 is green: drop known` (the ti-29 mark on t9 is stale; the act counts green, 28 green 0 known). Not changed: not asked, and it changes a status; for the next tour-rows lane.
+
+### Gate
+
+`CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` (no --push, no step filter, `setsid nohup`, run directory /tmp/merge-gate.YGaaq2, a venv with mkdocs-material in the scratchpad, only its `mkdocs` wrapper on PATH, as r7 and r8) on dc1192cb9: **70 steps PASS, no FAIL, no skip**, it ends "all steps passed; no --push, nothing is pushed" (acts 2305 s, includes the 3 new tests). Last 20 lines:
+
+```
+voice-acp  PASS    13s /tmp/merge-gate.YGaaq2/voice-acp.log
+voice-events PASS     2s /tmp/merge-gate.YGaaq2/voice-events.log
+agent      PASS    42s /tmp/merge-gate.YGaaq2/agent.log
+acts       PASS  2305s /tmp/merge-gate.YGaaq2/acts.log
+tiling-keys-more PASS    43s /tmp/merge-gate.YGaaq2/tiling-keys-more.log
+tiling-system PASS    17s /tmp/merge-gate.YGaaq2/tiling-system.log
+handover   PASS   121s /tmp/merge-gate.YGaaq2/handover.log
+mc-scale   PASS    18s /tmp/merge-gate.YGaaq2/mc-scale.log
+tiling-windows PASS   226s /tmp/merge-gate.YGaaq2/tiling-windows.log
+watchdog-starved PASS    57s /tmp/merge-gate.YGaaq2/watchdog-starved.log
+xp-run     PASS    15s /tmp/merge-gate.YGaaq2/xp-run.log
+demo       PASS   267s /tmp/merge-gate.YGaaq2/demo.log
+leak       PASS   484s /tmp/merge-gate.YGaaq2/leak.log
+tiling-bar PASS   207s /tmp/merge-gate.YGaaq2/tiling-bar.log
+tiling-theme PASS    19s /tmp/merge-gate.YGaaq2/tiling-theme.log
+mc-host    PASS    24s /tmp/merge-gate.YGaaq2/mc-host.log
+tiling-disc PASS    74s /tmp/merge-gate.YGaaq2/tiling-disc.log
+persona-selftest PASS   116s /tmp/merge-gate.YGaaq2/persona-selftest.log
+e2e        PASS   292s /tmp/merge-gate.YGaaq2/e2e.log
+all steps passed; no --push, nothing is pushed
+```
+
+`pgrep -fa 'chora --headless'` empty. The sleep ratchet is not raised (no .sh change).
