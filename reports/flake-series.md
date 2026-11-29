@@ -424,3 +424,27 @@ Environment notes (not counted as runs):
 F5 series: 4/5 green on f0c322cb
 
 Verdict: four of five full gates were green on f0c322cb (exit 0, 69 PASS each). Run 2 went red at layout with a new construct-HUD layout miss (dark-2560x1440@2 hint bar and pane-of-the-sunset cells), so this series does not earn the t165 head a clean F5 on its own. Next: a flake round on the construct layout audit (the hint-bar overlap and the sunset pane Return at dark-2560x1440@2), with the run 2 log in media/2026-11-28/flake-series-r11/.
+
+## r12
+
+Brief: flake-series-r12 (F5, rc 3): five full gates in a row on the t171 head 56ee05d5 (co-click r1, flake-busy r2, tour-rows r9 merged), run only (no product, test or harness change). Lane: cloud, branch claude/flake-series-r12 at 56ee05d5. Step 0: `git fetch --unshallow`, `cargo check --workspace` exit 0, `cargo build --workspace` exit 0.
+
+Gate: `tests/merge-gate.sh --jobs 2`, full, no --only, no rerun, one after the other, CARGO_BUILD_JOBS=2. Logs at /tmp/gate-1.log to /tmp/gate-5.log.
+
+| run | exit | PASS | red steps | minutes | log |
+|---|---|---|---|---|---|
+| 1 | 0 | 69 | none | 103 | /tmp/gate-1.log |
+| 2 | 0 | 69 | none | 94 | /tmp/gate-2.log |
+| 3 | 0 | 69 | none | 94 | /tmp/gate-3.log |
+| 4 | 0 | 69 | none | 96 | /tmp/gate-4.log |
+| 5 | 0 | 69 | none | 96 | /tmp/gate-5.log |
+
+F5 series: 5/5 green on 56ee05d5
+
+Red steps: none in any run, so nothing matched to sh-37..sh-53 and no media copies were needed. The known ids that r11 measured (sh-52 layout, sh-53 tiling-audit) did not come back in these five runs.
+
+Environment notes (not counted as runs):
+- Between runs: no `chora --headless` left (pgrep empty after each run), root disk 46-47 G free (above 5 G, so no sccache cleanup).
+- Nothing was rerun, no --only, no product, test or harness change.
+
+Verdict: five of five full gates green on 56ee05d5 (exit 0, 69 PASS each). The t171 head gets a clean F5 series. sh-52 and sh-53 stay open: five clean runs do not close them, and they remain flakes seen once each (r11 run 2, mem-settle r2).
