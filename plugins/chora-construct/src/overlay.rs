@@ -697,12 +697,18 @@ impl Construct {
     /// manager puts the window of a pane into the face at the front
     /// (`pane_to_face`, co-79): the one key into a face out of a pane.
     fn put_in_hint(&self, language: chora_kit::words::Language) -> Option<crate::hints::Item> {
-        use crate::hints::{HINT, Item, give_key_of, put_word};
-        self.pane_to_face()?;
+        use crate::hints::{HINT, Item, back_word, give_key_of, put_word};
+        let window = self.pane_to_face()?;
         let key = give_key_of(&self.face_manager())?;
+        let back = self.put_back_of(crate::pull::Back::Put) == Some(window.as_str());
         Some(Item {
             keys: crate::glass::chord(key),
-            word: put_word(language).into(),
+            word: if back {
+                back_word(language)
+            } else {
+                put_word(language)
+            }
+            .into(),
             keys_last: false,
             hit: format!("{HINT}put-in"),
             chip: false,
@@ -729,15 +735,16 @@ impl Construct {
     /// The window that the give key of the face manager puts into the
     /// face at the front: stood back, with every face up, the window with
     /// the keyboard, else the one noted at the step back, when it is the
-    /// window of a pane, which the pull key cannot give (co-68). The hint
-    /// and the key ask the same (co-79).
+    /// window of a pane, which the pull key cannot give (co-68). A pane is
+    /// on no face, so its window stays noted after a turn (co-80c r10).
+    /// The hint and the key ask the same (co-79).
     pub(crate) fn put_window(&self) -> Option<String> {
         let host = self.cube.as_ref()?;
         let stood_back = host.view().mode() == chora_kit::modes::Mode::Navigate;
         if !stood_back || !host.works() {
             return None;
         }
-        let noted = host.noted_focus();
+        let noted = host.noted_window().map(String::from);
         (self.core_focus.clone().or(noted)).filter(|window| self.own_window(window))
     }
 
@@ -806,10 +813,16 @@ impl Construct {
     /// (`pull_acts`): stood back (co-70) and stepped into a face with the
     /// keyboard in its window (co-79); never in a pane (co-68).
     fn pull_out_hint(&self, language: chora_kit::words::Language) -> Option<crate::hints::Item> {
-        use crate::hints::{HINT, Item, pull_key, pull_word};
+        use crate::hints::{HINT, Item, back_word, pull_key, pull_word};
+        let back = self.pull_back();
         self.pull_acts().then(|| Item {
             keys: crate::glass::chord(pull_key()),
-            word: pull_word(language).into(),
+            word: if back {
+                back_word(language)
+            } else {
+                pull_word(language)
+            }
+            .into(),
             keys_last: false,
             hit: format!("{HINT}pull-out"),
             chip: false,
@@ -821,8 +834,29 @@ impl Construct {
     /// and a pane window is the construct's already, so the key does
     /// nothing there; the hint is told only where it acts (co-68).
     pub(crate) fn pull_acts(&self) -> bool {
+        self.pull_window().is_some()
+    }
+
+    /// The window that the pull key gives to the construct: the one with
+    /// the keyboard, else the one noted at the step back, when it is no
+    /// pane's (`pull_acts`).
+    fn pull_window(&self) -> Option<String> {
         let noted = (self.cube.as_ref()).and_then(crate::cube::Host::noted_focus);
-        (self.core_focus.clone().or(noted)).is_some_and(|window| !self.own_window(&window))
+        (self.core_focus.clone().or(noted)).filter(|window| !self.own_window(window))
+    }
+
+    /// Whether the pull key puts back the window that the person just
+    /// moved from a pane into a face (co-80b): its hint reads `Put back`.
+    pub(crate) fn pull_back(&self) -> bool {
+        let window = self.pull_window();
+        window.is_some() && self.put_back_of(crate::pull::Back::Pull) == window.as_deref()
+    }
+
+    /// Whether the give key of the face manager puts back the window that
+    /// the person just pulled out of a face (co-80b).
+    fn put_back_told(&self) -> bool {
+        let window = self.pane_to_face();
+        window.is_some() && self.put_back_of(crate::pull::Back::Put) == window.as_deref()
     }
 
     /// The hints of the cube stood back: the turn keys, and Return, which
@@ -863,12 +897,15 @@ impl Construct {
                     + usize::from(self.face_manager_elsewhere())
             }
             _ => {
-                (((self.cube_stamp() * 2 + usize::from(self.pane_beside())) * 2
+                ((((self.cube_stamp() * 2 + usize::from(self.pane_beside())) * 2
                     + usize::from(self.pull_acts()))
                     * 2
                     + usize::from(self.pane_to_face().is_some()))
                     * 2
-                    + usize::from(self.pane_to_manager().is_some())
+                    + usize::from(self.pane_to_manager().is_some()))
+                    * 4
+                    + usize::from(self.pull_back()) * 2
+                    + usize::from(self.put_back_told())
             }
         }
     }

@@ -102,10 +102,11 @@ by the same rule as stood back: the hint is told wherever the key acts
 (`pull_acts`, co-79). A pane's window is the construct's own, so with
 the keyboard in a pane in front of the face the key is not told (co-68);
 the step out of the pane leads on, below. The same holds in a pane that the
-camera flew into from the cube stood back, as a program started from
-`Programs` opens: the hint bar shows `Alt Esc Step back`,
-`Super Alt 2 Into face` and `All keys`, never the hints of the cube,
-whose keys do not hold there. The
+camera flew into from the cube stood back, or that a window pulled out
+of a face by `Super Alt 4` takes the camera into: the hint bar shows
+`Alt Esc Step back`, `Super Alt 2 Into face` (`Put back` for the window
+just pulled, co-80b) and `All keys`, never the hints of the cube, whose
+keys do not hold there. The
 turn chips carry an arrow, `← TURN LEFT` and `TURN RIGHT →`. In
 navigate mode three chips show, and each face of the cube is a control
 of its own: the pointer over a face lights its edge, and a click steps
@@ -170,6 +171,7 @@ per face. Any other refusal shows in the HUD.
 | open a cube (hint) | Cube | Würfel |
 | put a pane into the face (hint) | Into face | In die Seite |
 | give a pane to the face manager that runs already (hint) | To XP | Zu XP |
+| put back the window just moved (hint) | Put back | Zurücklegen |
 
 The voice agent says what happened in the same words: "I stepped back",
 "I turned the cube to the left".
@@ -199,6 +201,10 @@ The four acts that complete the flows above. Each has a second path
 | step back with `Escape` alone | sets `fly_out: Escape` and grants `input.grab-any` to the construct | `Escape` steps back in use mode and closes the cube in navigate mode; the chip reads `STEP BACK  Esc` | the program on the face then never gets `Escape`, as in a pane; without the grant the chip names no key, and the click and the voice still work |
 
 ## Turning
+
+A turn keeps every window where it is (co-81a): each stays whole on its
+face, in a pane or in front; `Ctrl+Alt+Up` and `Ctrl+Alt+Down` turn
+nothing and move no window.
 
 A turn by `Ctrl+Alt+Left`, `Ctrl+Alt+Right` or a chip takes 360 ms,
 eased out; a second press during a turn queues one more turn, and a
@@ -268,6 +274,29 @@ keeps the keyboard, so no key reaches a window the person cannot see. A
 click on a pane stood back, a press that moves less than 8 px, flies
 into it, as `Tab` and `Return` do, and its window takes the keyboard.
 
+One rule decides where a dragged window ends (co-80a): what the drag
+shows is where it ends. A window dragged onto a face lands in that face,
+given to its face manager, at the point where the hand let it go, and
+moved in only as far as it takes to lie whole on the face, its title bar
+on the face and its bottom above the taskbar (`TITLE_ROOM` 32 px and
+`BAR_ROOM` 40 px of the face): it never hangs over an edge, floats in
+front of the cube stood back or shows as a sliver beside it after a
+turn. When the face manager refuses the window, the pane snaps back to
+where the drag took it, and the refusal is told; a window is never left
+loose in front of the cube. A drop beside the cube moves the pane there.
+
+Right after the person moved a window between a pane and a face, by a
+drag, by the give key or by the pull key, the bar tells the one key that
+puts it back, with the word `Put back` (co-80b): `Super Alt 4 Put back`
+in the face for a window that came from a pane, `Super Alt 2 Put back`
+in the pane, or stood back after it, for a window pulled out of a face,
+while that face is at the front: after a turn to another face the key
+puts the window into that face, and the bar says `Into face` (rcrr10-2).
+The hint is a click as well. It is told only while that key acts on that
+window, so a step to another window shows the plain words again; once
+the person put the window back, by the key, the click or a drag, the
+bar names `Pull out` and `Into face` again.
+
 A window that a title drag pulls out of a face becomes a pane under
 the pointer, a little in front of the face, so that the face never
 covers it; a pane behind the resting front face in use mode is in the
@@ -279,8 +308,20 @@ view when the cube stands back, and a drag drops it on a face again. A
 pane in front of the cube, placed or not, such as a terminal that stood
 where the cube opened, moves beside the cube while the cube stands back,
 so that the cube shows whole and no window is lost behind it, and goes
-home when the cube steps in or closes. A window that opens while the cube stands back, started from
-Programs or by its key, opens beside the cube in the same way, clear of
+home when the cube steps in or closes. A program started from `Programs` or the launcher while the cube stands
+back with every face up goes onto the desktop ahead (co-80c): its window
+is given to the face manager of the face at the front, the person steps
+into that face, the window has the keyboard there, and the bar names
+`Super Alt 4 Pull out` within 3 s, so the next step shows without the
+key list. It is no move of the person: the bar says `Pull out`, not `Put
+back`. This is the one rule for a program started stood back, and the
+window is never lost: after `Alt+Escape` it is on that face, ahead
+(co-67). Pulled out by the told key, the camera glides into its pane;
+`Alt+Escape` or `Step back`, also during that glide, leaves the pane and
+stands back, and the bar names `Super Alt 2` for the window of the pane
+after any turn, as a pane is on no face; the key sheet opened during the
+glide keeps the keyboard, so `Escape` closes it (co-80c r10). A window that opens stood back by its own key, or while the faces
+still start, opens beside the cube, clear of
 it and where the person sees it; it has no home inside the cube, so it
 stays there after `Alt+Escape` and after a step in, and `Tab` lists it. A pane that nobody placed and that
 still covers the cube that stands back gives way to it. A saved construct file keeps `placed: true` of a pane, so it stays in view after a restart.

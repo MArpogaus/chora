@@ -245,6 +245,16 @@ pub fn give_word(language: chora_kit::words::Language, name: &str) -> String {
     }
 }
 
+/// The word of the hint of the key that puts back the window that the
+/// person just moved between a pane and a face (co-80b).
+#[must_use]
+pub const fn back_word(language: chora_kit::words::Language) -> &'static str {
+    match language {
+        chora_kit::words::Language::De => "Zurücklegen",
+        chora_kit::words::Language::En => "Put back",
+    }
+}
+
 /// The word of the hint of the pull key.
 #[must_use]
 pub const fn pull_word(language: chora_kit::words::Language) -> &'static str {
