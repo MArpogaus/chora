@@ -122,6 +122,17 @@ impl State {
         self.output_management.update(&self.outputs);
     }
 
+    /// Forgets the scene state of an output that went and whose name never
+    /// comes back: a virtual output of the headless backend, whose
+    /// `HEADLESS-n` counts up (rmsr2-2). Its default camera goes, and its
+    /// overlay root once the clients removed their nodes on it
+    /// ([`chora_scene::Scene::forget_output`]). An output whose name can
+    /// return keeps both (D43): a connector that comes back on a replug,
+    /// a `VIRTUAL-n` whose slot is free again.
+    pub(crate) fn forget_output(&mut self, name: &str) {
+        self.scene.forget_output(name);
+    }
+
     /// Takes an output out of the layout and announces it. A client can
     /// turn it on again through output configuration.
     pub(crate) fn leave_layout(&mut self, output: &Output) {

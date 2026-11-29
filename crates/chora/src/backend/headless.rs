@@ -279,6 +279,7 @@ impl State {
         let gone = headless.outputs.remove(index);
         super::tty::retire_global(&self.display_handle, &self.loop_handle, gone.global);
         self.remove_output(gone.texture.output());
+        self.forget_output(&name);
         self.outputs_configured();
         Ok(Value::Null)
     }
@@ -441,8 +442,9 @@ mod tests {
 
     /// rmsr2-2: a virtual output of the headless backend gets a name that
     /// never comes back (`HEADLESS-n` counts up). Its removal leaves no
-    /// overlay root, no node of a client on it and no default camera:
-    /// the scene holds what it held before, after any number of them.
+    /// default camera, and no overlay root once the client removed its
+    /// node there, which stays its own until then: the scene holds what
+    /// it held before, after any number of them.
     #[test]
     fn a_removed_output_whose_name_never_returns_leaves_nothing_held() {
         let mut core = Core::with_renderer();
@@ -457,6 +459,11 @@ mod tests {
             let commands = json!({"commands": [{"create": badge}]});
             wm.ok(&mut core, "scene.apply", commands);
             wm.ok(&mut core, "output.remove", json!({"output": name}));
+            let id = format!("badge-{name}");
+            let moved = json!({"commands": [{"move": {"id": id, "index": 0}}]});
+            wm.ok(&mut core, "scene.apply", moved);
+            let gone = json!({"commands": [{"remove": {"id": id}}]});
+            wm.ok(&mut core, "scene.apply", gone);
         }
         assert_eq!(core.state.scene.held(), start);
     }
