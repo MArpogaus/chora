@@ -116,6 +116,38 @@ fn a_start_after_a_restart_shows_a_scene_of_its_own() {
     );
 }
 
+/// rmsr1-1: the terminal that mc started for its scene stays the window
+/// of that scene over a restart of mc. Before, the restart took it as a
+/// free window into a scene `foot` of its own, and the next show of the
+/// terminal scene started a second foot: one more per W11 round.
+#[test]
+fn a_restart_gives_a_scene_back_the_window_it_started() {
+    let core = FakeCore::start().selecting();
+    core.outputs(serde_json::json!([chora_kit::testing::output("test")]));
+    let mut first = testing::mc_on(&core, "restart-terminal", [800, 600]);
+    chora_kit::testing::surface(&core.model(), "s1");
+    first
+        .starting
+        .insert("t1".into(), crate::Target::Scene("terminal".into()));
+    assert!(first.adopt("s1", Some("foot"), Some("t1"), true).unwrap());
+    assert_eq!(
+        first.windows.get("terminal").map(String::as_str),
+        Some("s1")
+    );
+    drop(first);
+    let mut mc = testing::unbuilt_on(&core, "restart-terminal", [800, 600]);
+    mc.start(Vec::new()).unwrap();
+    assert_eq!(
+        mc.windows.get("terminal").map(String::as_str),
+        Some("s1"),
+        "the terminal scene has its window back: {:?}",
+        mc.windows
+    );
+    assert!(!mc.scenes.contains_key("probe"), "no scene of its own");
+    mc.show("terminal", true).unwrap();
+    assert!(mc.starting.is_empty(), "no second terminal starts");
+}
+
 /// mc-60 (rpx1-8): a Super chord that mc binds to nothing is grabbed, so
 /// no window page gets it; the chords that mc binds keep their action and
 /// another modifier is left to the programs.
