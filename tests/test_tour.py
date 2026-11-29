@@ -1486,7 +1486,7 @@ class BaselineGaps(unittest.TestCase):
         at = tour.aim(t, "id:hud-figure", "HEADLESS-1")
         self.assertEqual(at, (t.px, t.py))
         t.act("pointer", "Clicks the paperclip", "The chat opens", scene="x5", capture="Q", lead=0.0, tail=0.0, expect=Expect(open=[]))
-        t.reach(100, 100)
+        t.move(100, 100)
         t.click()
         t.done()
         t.flush()

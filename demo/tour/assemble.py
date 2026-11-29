@@ -4,7 +4,8 @@
 The last column is the verdict of the act harness: `green` (an `expect` was given and held, and
 every invariant), `inv` (no `expect`: only the invariants I1 to I14 were checked), `RED: ...` (a
 mismatch of `expect` or a broken invariant), `known: ...` (a red of the invariant that the row
-names), `todo` (a stub that waits for xp-give) or `-` (never judged). `contract`, `cells` and
+names), `todo` (a stub that waits for xp-give), `none` (`baseline: none`: the act of a replay
+on an old build that could not do it) or `-` (never judged). `contract`, `cells` and
 `capture` say what the act stands for. `table(...)` is pure; `main()` reads TOUR_OUT.
 """
 
@@ -34,7 +35,7 @@ def verdict(row):
         return "RED: " + "; ".join(row["red"])
     if row.get("status") == "known":
         return f"known: {row['known'].split(': ', 1)[-1]}"
-    return {"todo": "todo", "green": "green", "inv": "inv"}.get(row.get("status"), "-")
+    return {"todo": "todo", "green": "green", "inv": "inv", "none": "none"}.get(row.get("status"), "-")
 
 
 def row_line(chapter, row, offset=0.0):

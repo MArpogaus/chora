@@ -4,7 +4,7 @@ import sys, time, os, json, subprocess, dataclasses, re, shutil, importlib.util
 from launch import *
 import launch
 from human import Quick
-from tour import Session, checker_for
+from tour import Session, checker_for, aim as tour_aim
 from harness import Expect
 from slides import slide
 from chapters.checks import *
@@ -87,11 +87,7 @@ def run(ctx):
     O = "HEADLESS-1"
     try:
         def aim(sel):
-            t.flush("aim")
-            c = S.centre(sel, O)
-            if c is None:
-                raise RuntimeError("no node " + sel)
-            return c
+            return tour_aim(t, sel, O)
 
         def item(text):
             t.flush("item")
@@ -154,7 +150,8 @@ def run(ctx):
             t.flush("field")
             r = S.rect("id:hud-chat-send", O)
             if r is None:
-                raise RuntimeError("no chat to type in")
+                t.lost("no chat to type in")
+                return t.px, t.py
             return r[0] - 100, r[1] + r[3] / 2
 
         fx, fy = field()

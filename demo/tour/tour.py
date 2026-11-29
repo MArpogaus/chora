@@ -40,6 +40,11 @@ def checking():
     return bool(os.environ.get("TOUR_CHECK"))
 
 
+def baseline():
+    """Whether this run is the replay of v8 (TOUR_BASELINE): a step that the old build cannot do is a gap, not a break."""
+    return bool(os.environ.get("TOUR_BASELINE"))
+
+
 SCRIPT_CLIENTS = {"choractl"}
 """The clients of the script itself (each `choractl` call connects and goes): not a client of the product, so its end is no disconnect (I14)."""
 KNOWN = re.compile(r"^((?:I\d+|expect)(?:,(?:I\d+|expect))*)(?::\s*(.*))?$", re.DOTALL)
@@ -170,6 +175,17 @@ class OldCore:
 
     def __getattr__(self, name):
         return getattr(self.core, name)
+
+
+def aim(t, selector, output):
+    """The centre of the first node that matches on `output`. A node that is not there is `t.lost`: an error on
+    the candidate, a gap of the act on the baseline (the point returned is where the pointer stands)."""
+    t.flush("aim")
+    centre = t.s.centre(selector, output)
+    if centre is None:
+        t.lost(f"no node {selector}")
+        return t.px, t.py
+    return centre
 
 
 class Session:
@@ -348,6 +364,27 @@ class Tour:
         self._act_segment = 0
         self.frames_wanted = []
         self.held = {}
+        self.gap_reason = None
+        self.is_open = False
+
+    def lost(self, what):
+        """A step that the build cannot do: a RuntimeError, as on the candidate, except on the baseline
+        (TOUR_BASELINE), where the act it belongs to becomes `baseline: none` with `what` as its reason."""
+        if not baseline():
+            raise RuntimeError(what)
+        self.gap(what)
+
+    def gap(self, reason):
+        """Mark the act that is open, or the next one when none is, as `baseline: none`: its steps are not played,
+        it is not judged and it takes no capture (tests/tour-diff.py reads its name from baseline-none.json)."""
+        self.gap_reason = reason
+        if self.is_open:
+            self.mark_none(self._open[0])
+
+    def mark_none(self, row):
+        row["status"] = "none"
+        row["baseline"] = self.gap_reason
+        self.expects.pop(id(row), None)
 
     def begin(self, chapter, slug):
         self.chapter = chapter
@@ -388,6 +425,8 @@ class Tour:
         return len(keep)
 
     def cue(self, method, params, frame=None):
+        if self.gap_reason:
+            return
         self.cues.append((self.frame if frame is None else frame, method, params))
 
     def inject(self, events):
@@ -421,6 +460,8 @@ class Tour:
         return e
 
     def cue_at(self, offset, method, params):
+        if self.gap_reason:
+            return
         self.cues.append((self.frame + offset, method, params))
 
     def click(self, button=272):
@@ -532,11 +573,20 @@ class Tour:
         self.rows.append(row)
         self._act_segment = self.segments
         self._open = (row, still, settle, tail)
+        self.is_open = True
+        if self.gap_reason:
+            self.mark_none(row)
         return row
 
     def done(self):
         row, still, settle, tail = self._open
+        self.is_open = False
         if row["status"] == "todo":
+            return
+        if row["status"] == "none":
+            self.gap_reason = None
+            self.wait(settle)
+            self.wait(tail)
             return
         if row["capture"] == "H50" and not checking():
             start = row["frame"] if self.segments == self._act_segment else 1

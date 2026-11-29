@@ -39,8 +39,8 @@ class Ctx:
 
 def tally(rows):
     """Counts by status: green (an `expect` held), inv (no `expect`, only the invariants held),
-    known, red, todo and unchecked."""
-    count = {"green": 0, "inv": 0, "known": 0, "red": 0, "todo": 0, "unchecked": 0}
+    known, red, todo, none (`baseline: none`) and unchecked."""
+    count = {"green": 0, "inv": 0, "known": 0, "red": 0, "todo": 0, "none": 0, "unchecked": 0}
     for r in rows:
         key = {"RED": "red"}.get(r.get("status"), r.get("status"))
         count[key if key in count else "unchecked"] += 1
@@ -107,9 +107,13 @@ def main(argv):
             print(f"chapter {name}: BROKE\n{traceback.format_exc()}")
             continue
         rows = rows_of(out, CHAPTERS[name])
+        for r in rows:
+            if r.get("status") == "none" and r.get("capture"):
+                none.append({"chapter": name, "reason": r["baseline"], "names": [f"{r['id']}.{r['capture']}"], "act": r["act"]})
+                print(f"chapter {name}: act {r['act']} {r['id']}: baseline: none: {r['baseline']}")
         c = tally(rows)
         red += c["red"]
-        print(f"chapter {name}: {len(rows)} acts, {c['green']} green, {c['inv']} inv, {c['known']} known, {c['red']} red, {c['todo']} todo, {c['unchecked']} unchecked")
+        print(f"chapter {name}: {len(rows)} acts, {c['green']} green, {c['inv']} inv, {c['known']} known, {c['red']} red, {c['todo']} todo, {c['none']} baseline: none, {c['unchecked']} unchecked")
         for r in rows:
             if r.get("status") == "RED":
                 print(f"  RED act {r['act']}: {r['description']}: {'; '.join(r['red'])}")
