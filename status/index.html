@@ -57,7 +57,7 @@ details summary:focus-visible { outline: 2px solid var(--accent); outline-offset
 <script>
 // The only part to update by hand. Time progress is computed from the clock.
 const S = {
-  updated: "2026-11-28T20:05:00Z",
+  updated: "2026-11-29T09:17:00Z",
   start: "2026-11-28T04:00:00Z",   // budget reset (owner)
   end: "2026-12-05T03:59:00Z",     // next reset; F5, F7 carried over
   budget: null,                     // % of the week used; null = not measured
@@ -72,11 +72,11 @@ const S = {
     ["F8", "Docs and decision records", "done", "met by audit r6 (01:40 UTC, 08:40 Bangkok): the kit log module is documented and decision record D120 exists; every decision named in a commit has its record"]
   ],
   now: [
-    "Train 171 is merged and green (70 steps): in the cube's use mode a click on another pane now flies into it. 113 green merges. Running: memory settle r3, construct drop r1, flake series r12, tour take r7.",
-    "Construct: the two majors (drag into the XP face, a window lost after a cube turn) are fixed by test; persona round 17 now checks them with simulated users.",
-    "Tour v9 take r6 (F7): the tiling chapter stops at the helper reply (2 of 2), so 7 regressions against v8 instead of 2; tour rows r9 diagnoses and fixes it. Media: claude.ai/artifact/E6ZdRuU4R5Q6yXU33JZhaM",
-    "Memory (RC 9): round 1 found no leak, but the review found a hidden extra terminal per round and too few rounds for a slope; mem settle r2 measures 10 rounds.",
-    "Running: tour rows r9, persona r17 construct, flake series r11, mem settle r2 (4 of 6 lanes)."
+    "Train 171 is merged and green (70 steps): in the cube's use mode a click on another pane now flies into it. 113 green merges.",
+    "Memory (RC 9): mem settle r3 fixed both majors by test (a closed app's scene is now forgotten; a removed headless output frees its camera). Terminal-churn memory is flat; the window-churn run has one 18 MB allocator jump, so its slope bound is not met yet. An independent review is judging it now.",
+    "Construct drop r1 fixes a late window drop and the 20 px shift when a window is put back (red test first).",
+    "Flake series r12 runs five full gates on the train 171 head (F5). Tour take r7 records v9 on the same head (F7).",
+    "Running: review memory settle r3, construct drop r1, flake series r12, tour take r7 (4 of 6 lanes)."
   ],
   needs: ["Delete branch <code>claude/release-rc4</code> in GitHub (the session may not)."]
 };
