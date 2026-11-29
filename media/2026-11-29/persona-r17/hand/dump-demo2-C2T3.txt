@@ -1,0 +1,6 @@
+mode/front: use 3
+panes []
+construct state: {"holder": null} null
+xp state: {"holder": "xp", "surface": "s1"} null
+core focus: ['s1']
+  surface s1 owner xp visible True rect None

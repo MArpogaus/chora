@@ -1,0 +1,63 @@
+run directory: /tmp/merge-gate.SRYfjD
+red-first  PASS   142s /tmp/merge-gate.SRYfjD/red-first.log
+identity   PASS     0s /tmp/merge-gate.SRYfjD/identity.log
+ratchets   PASS     2s /tmp/merge-gate.SRYfjD/ratchets.log
+pre-commit PASS   104s /tmp/merge-gate.SRYfjD/pre-commit.log
+docs       PASS     2s /tmp/merge-gate.SRYfjD/docs.log
+gate-lib   PASS   192s /tmp/merge-gate.SRYfjD/gate-lib.log
+ci-check   PASS    31s /tmp/merge-gate.SRYfjD/ci-check.log
+build      PASS    45s /tmp/merge-gate.SRYfjD/build.log
+test       PASS   206s /tmp/merge-gate.SRYfjD/test.log
+clippy     PASS    41s /tmp/merge-gate.SRYfjD/clippy.log
+2d-guard   PASS   183s /tmp/merge-gate.SRYfjD/2d-guard.log
+package-deps PASS     0s /tmp/merge-gate.SRYfjD/package-deps.log
+package-lists PASS     0s /tmp/merge-gate.SRYfjD/package-lists.log
+xp         PASS   100s /tmp/merge-gate.SRYfjD/xp.log
+virtual    PASS    68s /tmp/merge-gate.SRYfjD/virtual.log
+xp-faces   PASS    15s /tmp/merge-gate.SRYfjD/xp-faces.log
+xp-paperclip PASS     6s /tmp/merge-gate.SRYfjD/xp-paperclip.log
+xp-fields  PASS    76s /tmp/merge-gate.SRYfjD/xp-fields.log
+xp-readable PASS    66s /tmp/merge-gate.SRYfjD/xp-readable.log
+xp-question PASS    12s /tmp/merge-gate.SRYfjD/xp-question.log
+xp-chat-idle PASS    13s /tmp/merge-gate.SRYfjD/xp-chat-idle.log
+matrix     PASS   385s /tmp/merge-gate.SRYfjD/matrix.log
+xp-helper  PASS    44s /tmp/merge-gate.SRYfjD/xp-helper.log
+xp-notepad PASS    54s /tmp/merge-gate.SRYfjD/xp-notepad.log
+hud        PASS    81s /tmp/merge-gate.SRYfjD/hud.log
+tiling-audit PASS   299s /tmp/merge-gate.SRYfjD/tiling-audit.log
+tiling-look PASS   793s /tmp/merge-gate.SRYfjD/tiling-look.log
+tiling-empty PASS    20s /tmp/merge-gate.SRYfjD/tiling-empty.log
+chat-keys  PASS     6s /tmp/merge-gate.SRYfjD/chat-keys.log
+layout     PASS  1389s /tmp/merge-gate.SRYfjD/layout.log
+doors      FAIL   429s /tmp/merge-gate.SRYfjD/doors.log
+exit code 1; last 30 lines of /tmp/merge-gate.SRYfjD/doors.log:
+power-door       pass      pass      pass      pass
+screenshot-key   pass      pass      pass      pass
+screenshot-door  pass      pass      pass      pass
+volume-key       pass      pass      pass      pass
+volume-door      pass      pass      pass      pass
+clock-door       pass      pass      pass      pass
+--- xp: last lines of its log
+note: helper-door clicks 1
+check xp log-off pass
+--- tiling: last lines of its log
+note: panel [868.0,52.0,400.0,736.0] tiles [[442.0,54.0,412.0,732.0],[14.0,54.0,412.0,732.0]]
+check tiling helper-beside-tiles pass
+check tiling stray-hint pass
+check tiling looks-none pass
+check tiling looks-word-none pass
+check tiling looks-door pass
+check tiling looks-word pass
+check tiling looks-word-parallel pass
+--- mc: last lines of its log
+check mc header-1280x800 pass
+--- construct: last lines of its log
+jq: error (at <stdin>:1): null (null) has no keys
+jq: error (at <stdin>:1): null (null) has no keys
+jq: error (at <stdin>:1): null (null) has no keys
+jq: error (at <stdin>:1): null (null) has no keys
+check construct pane-corner pass
+ok: construct doors: layout audit: 29 nodes, no finding
+check construct layout-1280x800 pass
+check construct cube-doors pass
+FAIL: 1 cells or checks are not pass

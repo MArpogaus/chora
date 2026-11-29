@@ -1,0 +1,75 @@
+run 1 stood back: pane [17 283 383 233] face [416 255 375 290]
+mode navigate front 0, panes ['foot'], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [17, 283, 383, 233]}
+run 1 dropped at (503,480): s1:xp:VIRTUAL-1:290,29,700,500
+mode use front 0, panes [], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s1"}, core focus: ['s1']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+  bar [Super F1 All keys Super Alt 4 Put back Alt Esc Step back]
+  told Put back: yes
+ after Super+Alt+4 (Put back): s1:construct:HEADLESS-1:290,150,700,500
+mode use front 0, panes ['foot'], construct holder {"holder": "construct", "surface": "s1"}, xp holder {"holder": null}, core focus: ['s1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+  landed owner xp, told yes, put back pane
+  I3 breach lines (checker): 0
+  RESULT pass
+run 2 stood back: pane [17 283 383 233] face [416 255 375 290]
+mode navigate front 0, panes ['foot'], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [17, 283, 383, 233]}
+run 2 dropped at (503,480): s1:xp:VIRTUAL-1:290,29,700,500
+mode use front 0, panes [], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s1"}, core focus: ['s1']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+  bar [Super F1 All keys Super Alt 4 Put back Alt Esc Step back]
+  told Put back: yes
+ after Super+Alt+4 (Put back): s1:construct:HEADLESS-1:290,150,700,500
+mode use front 0, panes ['foot'], construct holder {"holder": "construct", "surface": "s1"}, xp holder {"holder": null}, core focus: ['s1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+  landed owner xp, told yes, put back pane
+  I3 breach lines (checker): 0
+  RESULT pass
+run 3 stood back: pane [17 283 383 233] face [416 255 375 290]
+mode navigate front 0, panes ['foot'], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [17, 283, 383, 233]}
+run 3 dropped at (503,480): s1:xp:VIRTUAL-1:290,29,700,500
+mode use front 0, panes [], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s1"}, core focus: ['s1']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+  bar [Super F1 All keys Super Alt 4 Put back Alt Esc Step back]
+  told Put back: yes
+ after Super+Alt+4 (Put back): s1:construct:HEADLESS-1:290,150,700,500
+mode use front 0, panes ['foot'], construct holder {"holder": "construct", "surface": "s1"}, xp holder {"holder": null}, core focus: ['s1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+  landed owner xp, told yes, put back pane
+  I3 breach lines (checker): 0
+  RESULT pass
+run 4 stood back: pane [17 283 383 233] face [416 255 375 290]
+mode navigate front 0, panes ['foot'], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [17, 283, 383, 233]}
+run 4 dropped at (503,480): s1:xp:VIRTUAL-1:290,29,700,500
+mode use front 0, panes [], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s1"}, core focus: ['s1']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+  bar [Super F1 All keys Super Alt 4 Put back Alt Esc Step back]
+  told Put back: yes
+ after Super+Alt+4 (Put back): s1:construct:HEADLESS-1:290,150,700,500
+mode use front 0, panes ['foot'], construct holder {"holder": "construct", "surface": "s1"}, xp holder {"holder": null}, core focus: ['s1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+  landed owner xp, told yes, put back pane
+  I3 breach lines (checker): 0
+  RESULT pass
+run 5 stood back: pane [17 283 383 233] face [416 255 375 290]
+mode navigate front 0, panes ['foot'], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [17, 283, 383, 233]}
+run 5 dropped at (503,480): s1:xp:VIRTUAL-1:290,29,700,500
+mode use front 0, panes [], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s1"}, core focus: ['s1']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+  bar [Super F1 All keys Super Alt 4 Put back Alt Esc Step back]
+  told Put back: yes
+ after Super+Alt+4 (Put back): s1:construct:HEADLESS-1:290,150,700,500
+mode use front 0, panes ['foot'], construct holder {"holder": "construct", "surface": "s1"}, xp holder {"holder": null}, core focus: ['s1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+  landed owner xp, told yes, put back pane
+  I3 breach lines (checker): 0
+  RESULT pass

@@ -1,0 +1,7 @@
+mode/front: use 0
+panes ['chora-probe']
+construct state: {"holder": null} null
+xp state: {"holder": "xp"} null
+core focus: ['xp-icons']
+  surface s1 owner xp visible True rect None
+  surface s2 owner construct visible True rect [938.8327035641568, 343.09338377376235, 190.4182532289111, 113.81323245247528]

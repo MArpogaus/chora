@@ -179,3 +179,68 @@ Note: a stop hook flags commit `47da935` (and `0e41f658` in r3) as Unverified be
 39283655..f0c45fcf, 2 files, +73 -2, test script and RESULTS only (no product code): PM review under 200 lines.
 Checks: per-round settled RSS only at 0 windows (round_rss), peak via VmHWM reset with clear_refs (refusal logged, not silent); 1008 rounds, 0 windows left, 0 deaths, 0 panics; core settled +1.7 %/h, peak -0.7 %/h, both under the 5 %/h bar.
 Findings: none. sh-36 CLOSED. Verdict (computed): MERGE-OK f0c45fcf, joins train123.
+
+## r3
+
+Head `claude/sim-long-r3` `0dee767d` (on `f0c322cb`, t166 green; the lane's only change is tests/battle). Build: `cargo check --workspace` and `cargo build --workspace` (debug) green on `f0c322cb`. Gate `tests/merge-gate.sh --only pre-commit,ci-check` on `0dee767d`: FAIL, one check: `sleep-ratchet`, sleep-all 930 against the list's 929. The extra sleep is the 30 s settle in `sl3_settle` (tests/battle/lib.sh); the ratchet has no exception and `--update` does not raise, so this needs a PM decision (raise by one with a reason, or lower one sleep elsewhere). Table and verdict in `tests/battle/RESULTS.md` "## sim-long r3 2026-11-28". Raw data, not in git: `/tmp/sim-long-r3/settle.csv`, the run logs `/tmp/sim-long-r3/fresh-w9-N.run`, `fresh-w11-N.run`, `keep-w9-N.run`, `keep-w11-N.run`, `driver.log`.
+
+**Measure:** core RSS after every probe window is closed and a 30 s settle, against its start (after the workflow's first `ready`). Bar (design/rc.md row 9): at most start + 10 %, and no rise from run to run in one core. Every end row has 0 windows open.
+
+**Step 1, fresh core per run:**
+
+| run | core start MB | core settled MB | end/start | core peak MB | fds start/end | chora-mc start / settled MB |
+|---|---|---|---|---|---|---|
+| W9, 5 runs | 149.6 to 153.1 | 178.2 to 194.0 | 118.6 to 129.1 % | 365 to 411 | 24 to 27 / 27 | - |
+| W11, 5 runs | 133.8 to 139.3 | 195.4 to 201.0 | 143.9 to 150.0 % | 229 to 235 | 20 / 23 to 25 | 18.8 to 18.9 / 29.4 to 38.0 |
+
+**Step 2, one core, 5 rounds of W9 then W11:** the settled core RSS rises per round: W9 +23.0 MB per round (178.8 to 283.4 MB), W11 +12.3 MB per round (253.7 to 302.9 MB). fds rise 28 to 45. Windows are 0 at every settle, so open windows do not explain it. The shared core is not the fresh-core setup: it logs 20 to 645 "frames are slow" lines (fresh: 0) and W11's findings on the shared core (mc connection, hotplug) appear in rounds 2 to 5 only. Step 2 measures the rise; it does not settle its cause.
+
+**Verdicts:**
+- **sl-1** (W9): **open**. Settled +19 to +29 % over start in 5 fresh cores (bar +10 %), and +23 MB per round in one core.
+- **sl-2** (W11): **open**. Settled +44 to +50 % in 5 fresh cores, chora-mc +55 to +100 %, and +12 MB per round in one core.
+- **sl-11** (new, W9, fresh cores): settled core RSS 119 to 129 % of start. Look: W9 steps 1 to 7. Log: `fresh-w9-N.run`.
+- **sl-12** (new, W11, fresh cores): settled core RSS 144 to 150 % of start; chora-mc grows too. Look: W11 steps 1 to 8. Log: `fresh-w11-N.run`.
+- **sl-13** (new, one core, with the layout caveat): round-to-round rise of settled core RSS and fds, with 0 windows at settle. Look: W9 then W11, 5 rounds. Log: `keep-*.run` and `tests/battle/chora-sl3.log` (git-ignored).
+
+## mem-settle r1
+
+Base `0dee767d` (claude/sim-long-r3), merged with the session head `96a54a72`. Head `claude/mem-settle-r1` `9dd8eb21`. Diffstat: 17 files, +361 −18. Core: `render.stats` answers `held`, the counts of what the core holds plus the `mallinfo2` heap split, with a fake-core test that the counts return to start after windows close. tests/battle: a polled settle replaces the 30 s sleep, so sleep-all falls 930 → 928 and the list is lowered to 928. Each mark writes `<id>.proc` (RSS anon/file, fds by kind, `held`). The settle ends foot as well as the probes. W11 in a kept core removes the output it added. `sl3-runs.sh keep` takes `WFS`. Tables: `tests/battle/RESULTS.md` "## mem-settle r1".
+
+**Split (fresh W9):** fds 27 → 27 with the same kinds. Every new fd seen in any run belongs to a live client: foot's socket, shm pools and cursor memfd, or a choractl connection still closing at the mark. Heap live (in use + mmap) is 66.0 → 91.9 MB. `MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=0` leaves +24.8 MB, so it is not allocator retention. The core's own objects are all back at start. The one exception is the D43 overlay root and default camera of each removed virtual output: +7 per W11 round, a few hundred bytes each.
+
+**Re-measure:** fresh W9 is 116.9 to 127.8 % with fds 27/27. Fresh W11 is 142.1 to 143.8 %. In one core over 5 rounds, W11 settles at 208.3 → 210.0 MB (+0.26 MB/round) with fds 27 and live heap 96.3 → 97.1 MB. W9 rounds 3 and 5 settle at 209.0 and 207.8 MB; rounds 2 and 4 settle at 240.8 and 248.0 MB because mc still shows its 300-panel scene there (49.7 MB of layer textures). A W9-only core settles at 191.5, 191.1, 190.2, 185.9, 188.7 MB with fds 28.
+
+**Verdicts:**
+- **sl-1** (W9): **reclassified**, not a leak. The cold-start rise of +17 to +28 % is a one-time GL and heap warm-up that does not repeat (flat over 5 rounds in one core).
+- **sl-2** (W11): **reclassified**. The settle compares unlike states: mc's 300-panel scene, a 1280x800 output instead of 640x480, and RssFile +20 MB of fonts. In one core: +0.26 MB/round.
+- **sl-11**: **reclassified** (as sl-1).
+- **sl-12**: **reclassified** (as sl-2). chora-mc is 35 to 38 MB fresh and flat at 34.2 to 34.5 MB over 5 rounds; it holds its saved scenes.
+- **sl-13**: **closed**. r3's rise per round came from one more foot window and one more output per W11 round (windows 0 → 3 and outputs 2 → 4 over 3 rounds, fds +3 to 4 each, all foot's). With the settle fixed, nothing piles up.
+- Open, for the PM: the D43 overlay root of a gone virtual output (small, unbounded per hotplug), and a bar change for design/rc.md row 9: measure in one core after round 1, slope ≤ 1 MB/round over 5 rounds, fds flat, `held` back at its round-1 values; allow at most +30 % once for the cold start. rc.md not edited.
+
+Gate: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` EXIT 0, all steps passed (69 PASS; docs skipped, mkdocs not installed). It ran on `92e50f29`; `9dd8eb21` adds only RESULTS.md.
+
+## Review mem-settle r1
+
+Reviewed `claude/mem-settle-r1` `9dd8eb21`: (a) `0dee767d` (sim-long r3, tests/battle) and (b) `f64f1ea8..9dd8eb21` (17 files, +361 −18). Step 0: `git fetch --unshallow`, `cargo check --workspace` green. Checks on `9dd8eb21`: `cargo test -p chora -p chora-scene` EXIT 0 (663 + 160 + 5 passed), `cargo clippy -p chora -p chora-scene` EXIT 0, `tools/lint-ratchet` ok (allow 361, no-reason 0, eprintln 46), `tools/sleep-ratchet` ok (sleep 778, sleep-all 928), `tools/size-ratchet` ok (0 files over 1500).
+
+**Checks:**
+1. Counters: `held` is built only when `render.stats` is asked (admin socket only, offscreen.rs:469). It is always on, has no cost per frame, and one `mallinfo2` call locks the arenas once per query. The counts are taken from the maps themselves, and no key is counted twice. Not counted: see rmsr1-3.
+2. No-leak claim: for W11 it holds (live heap 96.3 → 97.1 MB over 5 rounds, fds 27 flat). The fd split and the held counts back at start support "no core object outlives its window". The W9 slope does not support it, see rmsr1-2.
+3. sl-13: removing W11's output in a kept core is fine. It is gated on `SL3_KEEP`, and an output the user leaves is state, not a leak. Ending foot is not fine, see rmsr1-1. D43: rmsr1-4.
+4. Sleep ratchet 930 → 928: `poll` replaces two loop sleeps and the `sleep 30` with one sleep line. The budgets are unchanged (`wait_count` 100×0.2 s, `ready` 75×0.2 s, settle deadline 15×2 s = 30 s), and no wait or timeout was raised. The settle can now end after about 4 s, see rmsr1-5.
+5. Row-9 bar: not measurable as written, see rmsr1-6.
+6. Test hooks: `SL3_CSV` and `SL3_KEEP` gate every new hook (`sl3_mark`, `sl3_settle`, the heap note, `restart_plugin`'s pid file, W11's remove-output, the kept `session_start`/`session_stop`). The one exception is the foot kill in `end_probes` (rmsr1-1). A keep run ends with `session_stop` and then `kill-session.sh sl3 w9 w11`, so no core is left over.
+
+**Findings:**
+- rmsr1-1, MAJOR, tests/battle/lib.sh:125: To close sl-13, `end_probes` now kills every foot of the session. This is not gated, so it also runs in `session_stop` and in every soak round (soak-core.sh:127). Yet r3's own evidence is a product symptom: one more live, mc-launched app-scene foot per W11 round in one core. So mc started a new terminal while the old one was alive, or it orphaned the old one, and a user who repeats the steps gets the same extra window. That cause is not found. Fix: take foot out of `end_probes` (or gate it on `SL3_CSV`), add a kept-core W11 check that the session holds at most one mc-launched foot after round 2, then find out why mc relaunched it.
+- rmsr1-2, MAJOR, tests/battle/RESULTS.md "## mem-settle r1": The W9 no-leak verdict rests on 5 RSS rounds: 191.5, 191.1, 190.2, 185.9, 188.7 MB, with live heap ranging 92.2 to 100.7 MB. The fitted slope is −1.1 MB/round, but its 95 % upper bound is about +1.3 MB/round, so a leak below about 1 MB/round of a kind `held` does not count (rmsr1-3) is not excluded. The cold +25.9 MB of live heap is labelled "GL warm-up" without a breakdown (fonts load on the first text node, text.rs:78). Fix: run `WFS=w9 N=10` and report the slope of live heap (in_use + mmap) with its 95 % bound under 0.5 MB/round, and split the cold +25.9 MB by component.
+- rmsr1-3, MINOR, crates/chora/src/offscreen.rs:477: `held` leaves out `assets.orders` (space.rs:74), `ipc.uploads` files (uploads.rs:45), `grants` (grants.rs:29) and `image_capture.sessions` (image_capture.rs:46). It also has no count of popups, layer surfaces, lock surfaces or wl_surfaces and buffers other than toplevel windows. Their owners prune all of these today (render.rs:916, `drop_client`, `sessions.retain`), but a regression in any of them would not show. Fix: add their lengths and a smithay surface count to `held`.
+- rmsr1-4, MINOR, crates/chora/src/output.rs:158 (D43): A removed output keeps its overlay root, its default camera and any client nodes under the root. Virtual outputs get fresh names, so this grows by +7 counts per W11 round, without bound per hotplug. That is a few hundred bytes each, more if a plugin puts nodes on each output's overlay. It is bounded by the number of hotplugs, not by time or windows. Fix: when a virtual output is removed, drop its overlay subtree and default camera (its name never returns), and keep D43 for physical connectors.
+- rmsr1-5, MINOR, tests/battle/lib.sh:254: `sl3_still` can end the settle after about 4 s (3 tries 2 s apart). `RESERVATION` is 5 s (state.rs:169), so `held` at the mark can still include `waiting` and window entries. This inflates the counts rather than hiding anything, but it makes a "held back at round-1 values" bar flaky. Fix: also require two equal `held` snapshots without `heap.*`, or wait at least `RESERVATION` + 1 s.
+- rmsr1-6, MINOR, reports/sim-long.md "## mem-settle r1" (proposed row-9 bar): No cell in the gate measures it, since `sl3-runs.sh keep` is a manual script. The branch's own data fails its "held back at round-1 values": D43 adds +7 per W11 round, and W9 rounds 2 and 4 hold mc's 300-panel scene (texts and layer textures). Its RSS slope of ≤ 1 MB/round over 5 rounds is inside the noise. Fix: the stricter bar below.
+- rmsr1-7, nit, crates/chora/src/offscreen.rs:489 and text.rs:70: The key `popups.held` counts held keys and grabs (`State.held`), not popups. A poisoned text cache reports 0 nodes. Fix: rename it `keys.held`, and report the poison instead of 0.
+
+**Row-9 bar:** no, the proposed bar is not strict enough and no gate cell measures it. Stricter bar: in one core, run W9 and W11 for ≥ 10 rounds each, with mc reset to one fixed scene before each mark. From round 2 on, every `held` count except `heap.*`, `layers.*` and `texts.*` must equal its round-2 value exactly. The slope of live heap (in_use + mmap) must be ≤ 0.25 MB/round, with its 95 % upper bound ≤ 0.5. The fd count must stay equal. A cold start may rise at most +30 % once.
+
+**Verdict: FIX** (open MAJOR: rmsr1-1, rmsr1-2; no BLOCK).

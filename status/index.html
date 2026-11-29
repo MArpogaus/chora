@@ -67,15 +67,16 @@ const S = {
     ["F3", "Window-manager core, first slices", "done", "met by audit r2: wm parts and records D107-D116"],
     ["F4", "No file over 1,500 lines", "done", "met again by audit r6: 0 files over, debt 17 of 47; but sleep lines in tests are exactly at their limit (779), so a guard lane now freezes that count"],
     ["F5", "No flaky tests, coverage over 80 %", "risk", "coverage 91.76 % holds; five full gates in a row were green on c3c37c2e (series r9); the series reruns on the final head after train 140"],
-    ["F6", "Every change through the merge gate", "done", "108 green merges, all reviewed (one, 689bff45, without its test first: logged; a new gate step that runs each fix's test before the fix is in review); train 166 (construct small fixes r3, flake fixes for the XP chat and mc sofa, the persona self-test now runs in the gate) green at 19:23 UTC (02:23 Bangkok)"],
+    ["F6", "Every change through the merge gate", "done", "111 green merges, all reviewed (one, 689bff45, without its test first: logged); train 169 (construct reach r11: a cube turn no longer takes a dropped window off its face) green at 01:30 UTC (08:30 Bangkok)"],
     ["F7", "No visual regression vs tour v8", "behind", "new v9 take today on the session head, video below. Against v8: 1 act same, 10 regressions (6 in mc, 4 in the handover) and 88 differences whose cause is not yet proven; the stricter check no longer lets a broad reason cover a difference it does not name. Two reviews on the strongest model now judge each act by eye, then one fix lane per look"],
     ["F8", "Docs and decision records", "done", "met by audit r6 (01:40 UTC, 08:40 Bangkok): the kit log module is documented and decision record D120 exists; every decision named in a commit has its record"]
   ],
   now: [
-    "Train 166 is merged and green (70 steps): construct small fixes r3, two flake fixes (XP chat start, mc sofa chat) and the persona self-test as a gate step. Train 167 (tour rows r7: five tour regressions pinned) runs since 20:05 UTC (03:05 Bangkok)." ,
-    "Running: construct reach r10 (last construct majors co-80, co-81), tour rows r8 (one tour major gets its gate step), flake series r11 (five full gates in a row on the train 166 head, cheap model).",
-    "Next after train 167: tour take r5 on the new head (goal F7); then fill six lanes.",
-    "Open flake: sh-51 (XP busy test, 1 in 10 under load), for the next flake round."
+    "Train 169 is merged and green (70 steps): construct reach r11, so a cube turn keeps every dropped window whole. 111 green merges.",
+    "Construct: the two majors (drag into the XP face, a window lost after a cube turn) are fixed by test; persona round 17 now checks them with simulated users.",
+    "Tour v9 take r6 (F7): the tiling chapter stops at the helper reply (2 of 2), so 7 regressions against v8 instead of 2; tour rows r9 diagnoses and fixes it. Media: claude.ai/artifact/E6ZdRuU4R5Q6yXU33JZhaM",
+    "Memory (RC 9): round 1 found no leak, but the review found a hidden extra terminal per round and too few rounds for a slope; mem settle r2 measures 10 rounds.",
+    "Running: tour rows r9, persona r17 construct, flake series r11, mem settle r2 (4 of 6 lanes)."
   ],
   needs: ["Delete branch <code>claude/release-rc4</code> in GitHub (the session may not)."]
 };

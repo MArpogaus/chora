@@ -1,0 +1,40 @@
+run 1 stood back from the pane: bar [Super C Cube Return Fly in F1 All keys Super Alt 2 Into face Super T Terminal W A S D Walk]
+mode use front 0, panes ['foot'], construct holder {"holder": "construct", "surface": "s1"}, xp holder , core focus: ['construct-look', 's1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [374, 234, 532, 333]}
+ after Super+Alt+2: s1:xp:VIRTUAL-1:116,49,700,500 bar [Super F1 All keys Super Alt 4 Put back Alt Esc Step back]
+mode use front 0, panes [], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s1"}, core focus: ['s1']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [116, 49, 700, 500]}
+  I3 breach lines (checker): 0
+  RESULT pass
+run 2 stood back from the pane: bar [Super C Cube Return Fly in F1 All keys Super Alt 2 Into face Super T Terminal W A S D Walk]
+mode use front 0, panes ['foot'], construct holder {"holder": "construct", "surface": "s1"}, xp holder , core focus: ['construct-look', 's1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [374, 234, 532, 333]}
+ after Super+Alt+2: s1:xp:VIRTUAL-1:116,49,700,500 bar [Super F1 All keys Super Alt 4 Put back Alt Esc Step back]
+mode use front 0, panes [], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s1"}, core focus: ['s1']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [116, 49, 700, 500]}
+  I3 breach lines (checker): 0
+  RESULT pass
+run 3 stood back from the pane: bar [Super C Cube Return Fly in F1 All keys Super Alt 2 Into face Super T Terminal W A S D Walk]
+mode use front 0, panes ['foot'], construct holder {"holder": "construct", "surface": "s1"}, xp holder , core focus: ['construct-look', 's1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [374, 234, 532, 333]}
+ after Super+Alt+2: s1:xp:VIRTUAL-1:116,49,700,500 bar [Super F1 All keys Super Alt 4 Put back Alt Esc Step back]
+mode use front 0, panes [], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s1"}, core focus: ['s1']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [116, 49, 700, 500]}
+  I3 breach lines (checker): 0
+  RESULT pass
+run 4 stood back from the pane: bar [Super C Cube Return Fly in F1 All keys Super Alt 2 Into face Super T Terminal W A S D Walk]
+mode use front 0, panes ['foot'], construct holder {"holder": "construct", "surface": "s1"}, xp holder , core focus: ['construct-look', 's1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [374, 234, 532, 333]}
+ after Super+Alt+2: s1:xp:VIRTUAL-1:116,49,700,500 bar [Super F1 All keys Super Alt 4 Put back Alt Esc Step back]
+mode use front 0, panes [], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s1"}, core focus: ['s1']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [116, 49, 700, 500]}
+  I3 breach lines (checker): 0
+  RESULT pass
+run 5 stood back from the pane: bar [Super C Cube Return Fly in F1 All keys Super Alt 2 Into face Super T Terminal W A S D Walk]
+mode use front 0, panes ['foot'], construct holder {"holder": "construct", "surface": "s1"}, xp holder , core focus: ['construct-look', 's1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [374, 234, 532, 333]}
+ after Super+Alt+2: s1:xp:VIRTUAL-1:116,49,700,500 bar [Super F1 All keys Super Alt 4 Put back Alt Esc Step back]
+mode use front 0, panes [], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s1"}, core focus: ['s1']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [116, 49, 700, 500]}
+  I3 breach lines (checker): 0
+  RESULT pass
