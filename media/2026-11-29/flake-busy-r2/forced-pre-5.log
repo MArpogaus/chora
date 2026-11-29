@@ -1,0 +1,4 @@
+gate-xp-chat-idle.sh: waits for /tmp/chora-gate.lock
+ok: xp-28: the header says Idle after a finished answer that keeps its step
+ok: the header says Idle after the answer, with no step
+FAIL: xp-busy: the click on the field gave it no keyboard

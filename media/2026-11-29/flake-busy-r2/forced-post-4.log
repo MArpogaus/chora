@@ -1,0 +1,10 @@
+ok: xp-28: the header says Idle after a finished answer that keeps its step
+ok: the header says Idle after the answer, with no step
+grep: /tmp/gate-xp-chat-idle.3JMASx/keyboard.jsonl: No such file or directory
+grep: /tmp/gate-xp-chat-idle.3JMASx/keyboard.jsonl: No such file or directory
+grep: /tmp/gate-xp-chat-idle.3JMASx/keyboard.jsonl: No such file or directory
+grep: /tmp/gate-xp-chat-idle.3JMASx/keyboard.jsonl: No such file or directory
+grep: /tmp/gate-xp-chat-idle.3JMASx/keyboard.jsonl: No such file or directory
+xp-busy: 161 ms after the send, the helper has spoken: no, the Stop input is accept: [{"id":"hud","text":null},{"id":"hud-body","text":null},{"id":"hud-chat","text":"atlas — Working\nYou\nhi\nHi, I am your helper. Click me to ask for\nsomething. Click anywhere else to close this\nballoon."},{"id":"hud-chat-close","text":"Close"},{"id":"hud-chat-close-mark","text":null},{"id":"hud-chat-send","text":"Send"},{"id":"hud-chat-send-mark","text":null},{"id":"hud-chat-stop","text":"Stop"},{"id":"hud-chat-stop-mark","text":null},{"id":"hud-chat-tail","text":null},{"id":"hud-chat-view","text":null},{"id":"hud-figure","text":null},{"id":"hud-rows","text":null},{"id":"hud-state","text":"Idle"}]
+ok: xp-busy: the header says Working and Stop is on after a send, before the helper's first state
+ok: xp-busy: the header says Idle and Stop is grey after the answer
