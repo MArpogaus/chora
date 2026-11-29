@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-11-29 05:25 UTC)
+## Now (2026-11-29 05:35 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 05:25 PM only, week use UNMEASURED (lanes not summed); prior week 100 %; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 05:35 PM only, week use UNMEASURED (lanes not summed); prior week 100 %; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 1000c8fc (t169 green); 111 greens
 
-lanes: 1 of 6 (review-mem-settle-r2); co-click-r1 MERGE-OK for t171; train t170 (tour-rows-r9, flake-busy-r2) gate running; t169 1000c8fc green 70 PASS (co-reach r11)
+lanes: 1 of 6 (mem-settle-r3); co-click-r1 MERGE-OK for t171; train t170 (tour-rows-r9, flake-busy-r2) gate running; t169 1000c8fc green 70 PASS (co-reach r11)
 burn-down: F1-4, F6, F8 met; F5 open (r11 4/5, sh-52 new: layout click fly-in), flake-xp r2, flake-gate merged; F7 open (TOUR-ROWS r9 MERGE-OK: t9 = xp emptied transcript, fixed; t170; then TAKE r7)
 
 ## RC
@@ -18,14 +18,14 @@ burn-down: F1-4, F6, F8 met; F5 open (r11 4/5, sh-52 new: layout click fly-in), 
 | 6 | Review per area | r1 MERGE-OK (shas: reports/review-*.md) |
 | 7 | deny, machete; updates | GUARD-3 49f65382 (t118) |
 | 8 | Docs, CHANGELOG, known issues | DOCS-RC r2 MERGE-OK 37730187 |
-| 9 | Flakes, window loss | sl-1, sl-2 open (sim-long r3: settled RSS +19..50 %, fds rise): MEM-SETTLE r1 |
+| 9 | Flakes, window loss | sl-1, sl-2 open: live heap no leak (W9 bound +0.155 N=25); held cameras grow (rmsr2-2), closed app scene (rmsr2-1): MEM-SETTLE r3 |
 | 11 | Tour v9 | open = F7 |
 
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
 | co-click-r1.md (rc 1, 2, 0.8 %) | sonnet high, 5ea2af6e, done | rco17-1 fixed (red a5af8fc4, fix cb8b1195), cell 10/10; PM review MERGE-OK: train t171 after t170 |
-| mem-settle-r2.md (rc 9, 1.2 %) | opus high, cbd95989, done | rmsr1-1, rmsr1-2 closed; sl-1, sl-2 bar not met; review-mem-settle-r2.md (opus high, 0.5 %) running |
+| mem-settle-r3.md (rc 9, 1 %) | opus high, cbd95989 | r2 review FIX: rmsr2-1 (closed app window keeps scene meta), rmsr2-2 (held cameras grow, D43); red, fix, held N=10, gate |
 ## Queue (% week; 5 % reserve)
 2. (rc 2) P2 r17-co: C2 3/4, co-80 closed; rco17-1 fixed, CO-CLICK r1 MERGE-OK (t171); then rcrr11-1 (sonnet).
 3. (rc 2) tiling: pass r3 met; done for the week.
