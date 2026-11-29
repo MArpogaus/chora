@@ -207,3 +207,58 @@ Cause of m9 and t9 not found; no row added (a row for what I cannot see is not a
 The brief asks for `media/tour-v9.mp4` and `media/tour-v9-sheet.png` on claude/tour-v9-take-r5. The commit was refused by the hooks again, as in r1 to r4: `no-session-files` (media in the repository) and `check-added-large-files` (media/tour-v9.mp4 6715 KB over 500 KB). I did not bypass them (no --no-verify) and did not put media on claude/session-log (only this report). Nothing new was pushed to claude/tour-v9-take-r5 (stays at 96a54a72). The files are in the session scratchpad `/tmp/claude-0/-home-user-chora/517cba6d-78fc-508c-b5d6-2049cd3c1ba2/scratchpad/`: joined MP4 `take/tour-all.mp4`, sheet `tour-v9-sheet-r5.png` (in `tour-v9-sheet-r5-small.png`) and `tour-v9-sheet-r5.jpg`, tour-diff `tour-diff-r5.txt` and `.json`, the check and take logs `check-r5.log` and `take-r5.log`, timeline `take/timeline-table.md`.
 
 `pgrep -fa 'chora --headless'` checked before ending.
+
+## r6 (F7, RC 1b, 11)
+
+Head claude/tour-v9-take-r6 6c283081 (t168 head: t167 plus tour-rows r8). Step 0 green: `git fetch --unshallow`, `cargo check --workspace` and `cargo build --workspace` (both exit 0), foot ffmpeg waybar swaybg dbus-daemon present, PIL 13.0.0. The v8 baseline 733967aa built in a worktree (`cargo build --workspace` exit 0), replayed with `TOUR_BASELINE=1` and `TOUR_REPO` on the worktree, one folder per chapter, merged for tour-diff. No code, tool or intended.toml change.
+
+### 1 `run.py --check` (all chapters)
+`tour: check: 12 red, 1 broken`. xp 31 acts 30 green 1 known; mc 22 green; handover 11 green; construct 18 acts 6 green 12 red (the co-44 gap check HEADLESS-1, as in r3 to r5, open, not fixed).
+**tiling BROKE** at t9: `RuntimeError: tiling: the exchange did not land in the chat in 30 s (it says 'Atlas · idle')`, raised in `wait_for_exchange` (demo/tour/chapters/tiling.py:168), called from tiling.py:268. Not fixed.
+
+### 2 Full take
+`tour: record: 12 red, 1 broken`: the same tiling break at t9, so the tiling chapter wrote no rows and no clip. Construct 12 red (same co-44 check), handover 11 green, mc 22 green, xp 31 (30 green, 1 known). 105 stills. Joined `tour-all.mp4` 4 090 421 bytes (4.1 MB, under 19 MB, no tiling clip). Media is not committed (hooks); see 5.
+
+### 3 Counts, r5 against r6
+v8 baseline (733967aa replay) against take r6, `tests/tour-diff.py --intended demo/tour/intended.toml`. The r5 figures are from its section above (its raw files are not in this container).
+
+| chapter | acts | r5 same / change / open / regression / none | r6 same / change / open / regression / none |
+|---|---|---|---|
+| xp | 31 | 0 / 31 / 0 / 0 / 0 | 0 / 31 / 0 / 0 / 0 |
+| tiling | 28 | 1 / 26 / 0 / 1 / 0 | 1 / 22 / 0 / 5 / 0 |
+| mc | 22 | 0 / 21 / 0 / 1 / 0 | 0 / 20 / 0 / 2 / 0 |
+| construct | 18 | 0 / 12 / 0 / 0 / 6 | 0 / 12 / 0 / 0 / 6 |
+| handover | 11 | 0 / 4 / 0 / 0 / 7 | 0 / 4 / 0 / 0 / 7 |
+| **total** | 110 | **1 / 94 / 0 / 2 / 13** | **1 / 89 / 0 / 7 / 13** |
+
+Verdict: tour-diff exits 1 (regressions). Open 0 in both.
+
+**t9 is still a regression, and worse.** r5 had t9 as a meta diff (hud-chat without the exchange). In r6 the tiling chapter stops at t9: t9, t9b, t10, t10b and t10c are `missing capture` (all the tiling captures from t9 on). The fault is the exchange not landing within the 30 s bound of `wait_for_exchange` (rtr7-1; r8 had 3 of 3 takes land). It reproduced in the check and in the take.
+
+**m9 is still a regression.** Pixel diff, the same six blobs as r5: [201, 98, 1, 33], [204, 98, 1, 33], [884, 594, 2, 17], [888, 378, 336, 1], [913, 588, 87, 1], [1096, 588, 128, 1].
+
+**m5b is new** (mc light, Q, pixel): not a regression in r5. Blobs [203, 98, 1, 33], [205, 98, 1, 33], [888, 378, 336, 1], [937, 406, 287, 1] and four small glyph boxes: the same kind as m9. Not traced.
+
+### 4 m9 trace
+Kept in the lane scratchpad: `m9.Q.png` of this take and of the v8 replay, `tour-diff-r6.json` (its m9 entry in `m9-tour-diff-entry.json`), crops `m9-blob1..6.png` (box, 40 px margin, x4, v8 left, r6 right). The crops are published on the Artifact (section 5).
+
+The m9 still is **not only a pixel line**: this take shows the Agenda page with the chat composer open ("Write to Atlas"); the v8 replay shows the Agents page with the keys column. Per blob:
+1. (201, 98, 1, 33): position. The divider after the page number moves from x 204 (v8) to x 201 (r6), because the header glyph is 3 (AGENTS) in v8 and 1 (AGENDA) in r6.
+2. (204, 98, 1, 33): position. The v8 divider at x 204 is absent in r6 (same move as 1).
+3. (884, 594, 2, 17): text. r6 has the chat caret (light, mean 217,212,201) next to "Write to Atlas"; v8 has the keys column text there.
+4. (888, 378, 336, 1): presence. v8 has the grey rule above KEYS (mean 66,66,64); r6 has no keys section.
+5. (913, 588, 87, 1): presence. A grey rule at y 588 (mean 66,66,64) in r6 only: the top rule of the chat composer.
+6. (1096, 588, 128, 1): presence. The same composer rule, right part, in r6 only.
+
+Cause of the scene difference not found: the act captured a different page in this take. rtr7-2 stays open; the raw files of this take are now kept (lane scratchpad) and on the Artifact.
+
+### 5 Media (not committed)
+- Contact sheet: `tour-v9-r6-sheet.jpg`, 1600 x 1778, 105 stills, 8 columns of 200 x 113 with the still name on each, 372 KB. Not `demo/tour/sheet.sh` (its 2-column 640 x 360 layout would be about 19 000 px tall for 105 stills), the same deviation as r5.
+- Artifact, private, page "chora tour v9 r6": **https://claude.ai/artifact/E6ZdRuU4R5Q6yXU33JZhaM** (version 3). Assets: the joined MP4 (4.1 MB), the sheet and the six m9 crops, all 8 uploads accepted. The page holds the counts table, the regressions and the m9 trace.
+- Media pushes to branches are refused by the hooks (`no-session-files`, `check-added-large-files`), as in r1 to r5. Nothing was committed to claude/tour-v9-take-r6 or any media path. No `--no-verify`.
+
+### Open
+- rtr7-1 (t9): not fixed. The exchange did not land in 30 s in 2 of 2 runs here (check and take), against 3 of 3 in r8. Next: the latency of the helper answer versus the 30 s bound in `wait_for_exchange`.
+- rtr7-2 (m9): the trace above shows the page differs (Agenda with chat against Agents with keys), so the m9 still is not the same act state as v8. No row added.
+
+`pgrep -fa 'chora --headless'` checked before ending.
