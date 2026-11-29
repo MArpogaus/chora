@@ -166,7 +166,10 @@ FRIDAY = "# Friday\n\n- Release notes for 0.9 (Anna, by noon)\n- Review the cube
 
 
 class Launcher:
-    def __init__(self, name, size="1280x720"):
+    def __init__(self, name, size="1280x720", entries=None):
+        """`entries`: the transcript of the fake voice agent, `ENTRIES` unless the chapter says another (rtr7-1:
+        a chapter never changes the list itself, `run.py` runs them in one process)."""
+        self.entries = ENTRIES if entries is None else entries
         os.makedirs(SCRATCH, exist_ok=True)
         self.dir = tempfile.mkdtemp(prefix=f"{name}.", dir=SCRATCH)
         os.makedirs("/home/user/notes", exist_ok=True)
@@ -299,7 +302,7 @@ class Launcher:
     def start_voice(self, env):
         entries = f"{self.dir}/entries.json"
         with open(entries, "w") as f:
-            json.dump(ENTRIES, f)
+            json.dump(self.entries, f)
         fifo = f"{self.dir}/voice.in"
         os.mkfifo(fifo)
         venv = dict(env)

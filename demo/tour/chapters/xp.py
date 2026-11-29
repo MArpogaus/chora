@@ -71,8 +71,7 @@ def notice_says(word):
 
 def run(ctx):
     OUT = ctx.out
-    launch.ENTRIES[:] = []
-    L = Launcher("xp4")
+    L = Launcher("xp4", entries=[])
     stub = f"{L.dir}/stub"; os.makedirs(stub, exist_ok=True)
     yaml = open(f"{REPO}/plugins/chora-xp/xp.yaml").read().replace("sounds: true", "sounds: false").replace("test_accept_injected_keys: false", "test_accept_injected_keys: true")
     open(f"{L.dir}/xp.yaml", "w").write(yaml)
