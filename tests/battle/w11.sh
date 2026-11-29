@@ -169,6 +169,13 @@ OUT=$name alive_frames after-hotplug mc scene.show '{"name": "many"}'
 
 rss_note end
 [ -n "${SL3_KEEP:-}" ] && [ -n "$name" ] && admin remove-output "$name" >/dev/null 2>&1
+if [ -n "${SL3_KEEP:-}" ]; then
+  feet=$(session_pids foot | wc -l)
+  fwin=$(ctl query "app_id:foot kind:surface" | grep -c '"id"')
+  step "foot in the session: $feet processes, $fwin windows"
+  [ "$feet" -le 1 ] && [ "$fwin" -le 1 ] \
+    || finding "W11: $feet foot processes ($fwin windows) in one core, expected at most one" wrong "W11 rounds in one core: scene.show terminal, restarts of mc"
+fi
 rss_growth "$c0" "$(rss chora)" chora
 rss_growth "$m0" "$(rss chora-mc)" chora-mc
 health "end of W11"

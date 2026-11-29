@@ -5,8 +5,11 @@
 # in its environment, also one whose pid no array kept (W9 step 1 opens six
 # such); session_stop calls it, and a soak that keeps one core ends each
 # round with it, else the windows pile up (sh-33: 6 per round, 2 fds each).
-# It ends the foot of the session too: mc starts one for its app scenes,
-# and one per W11 round piled up in one core (mem-settle r1, sl-13).
+# It leaves foot alone: mc starts one for its terminal scene, and a foot
+# that piles up in one core is a finding (rmsr1-1), not something to end.
+# end_foot ends the foot of the session; only the settle of a fresh run
+# (SL3_CSV without SL3_KEEP) calls it, to compare like with like.
+# session_pids <name> prints the pids of that name in this session.
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$repo" || exit 1
 bin=${BIN:-$repo/target/debug}
@@ -119,13 +122,20 @@ session_start() {
   health "session started"
 }
 
-end_probes() {
-  local p left=()
+end_probes() { end_named chora-probe; }
+end_foot() { end_named foot; }
+end_named() {
+  local left
+  left=$(session_pids "$1")
+  # shellcheck disable=SC2086 # pids contain no blanks
+  [ -z "$left" ] || kill $left 2>/dev/null
+}
+session_pids() {
+  local p
   [ -n "${XDG_RUNTIME_DIR:-}" ] || return 0
-  for p in $(pgrep -x chora-probe; pgrep -x foot); do
-    grep -qzx "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" "/proc/$p/environ" 2>/dev/null && left+=("$p")
+  for p in $(pgrep -x "$1"); do
+    grep -qzx "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" "/proc/$p/environ" 2>/dev/null && echo "$p"
   done
-  [ "${#left[@]}" = 0 ] || kill "${left[@]}" 2>/dev/null
 }
 
 session_stop() {
@@ -247,6 +257,7 @@ sl3_settle() {
   [ -n "${SL3_CSV:-}" ] || return 0
   pgrep -P "$HLPID" -x chora >/dev/null 2>&1 || return 0
   end_probes
+  [ -n "${SL3_KEEP:-}" ] || end_foot
   SL3_PREV=0 SL3_TRIES=0
   poll 15 2 sl3_still || step "settle: core RSS still moving after 30 s"
   sl3_mark end
