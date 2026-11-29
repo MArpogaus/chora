@@ -145,6 +145,16 @@ def start_multi():
     return L, S, out_of
 
 
+def mid(t, S, selector, out):
+    """The middle of the rect of the node on `out`. A node that is not there is `t.lost` (a row that the build has no
+    menu for, the Send To row of v8): an error on the candidate, a gap of the act on the baseline."""
+    r = S.rect(selector, out)
+    if r is None:
+        t.lost(f"no node {selector}")
+        return t.px, t.py
+    return r[0] + r[2] / 2, r[1] + r[3] / 2
+
+
 def run(ctx):
     OUT = ctx.out
     os.environ.setdefault("TOUR_PAIR_FILTER", "[0][1]hstack=inputs=2,scale=1920:540,pad=1920:1080:0:270:0x20242c")
@@ -203,10 +213,6 @@ def run(ctx):
         t.observed[key] = w
         print(key, w, flush=True)
 
-    def mid(sel, out):
-        r = S.rect(sel, out)
-        return r[0] + r[2] / 2, r[1] + r[3] / 2
-
     try:
         calls = f"{L.dir}/calls.log"
         both_lines = LINE1 + "\n" + LINE2
@@ -224,14 +230,14 @@ def run(ctx):
         t.act("keys", "The nurse types the first line in the editor", "Ward 3: check bed 4 at 14:00 shows in the editor", scene="h1", settle=1.0, still="05-03b-typed-on-xp", contract="T1", cells=["gate-xp-notepad-fallback.sh"], capture="Q", expect=Expect(verify=letter_is(LINE1)))
         t.type_quick(LINE1 + "\n"); t.done()
         t.flush("menu")
-        tx, ty = mid("id:xp-title-s1", XP)
+        tx, ty = mid(t, S, "id:xp-title-s1", XP)
         t.act("pointer", "Title-bar right click, Send To, Tiling desktop", "The editor window moves to the tiling screen by the menu and tiles there", scene="h2", settle=1.0, still="05-04-send-to-tiling", contract="T7", cells=["gate-handover.sh 8b"], capture="Q", expect=Expect(focus="tiling", verify=both(owner_is("s1", "tiling"), no_task_button("s1"), windows_only("s1"))))
         goto(tx, ty, XP, 1.0); t.click(273); t.wait(0.4)
         t.flush("ctx")
-        sx, sy = mid("id:xp-ctx-0-6", XP)
+        sx, sy = mid(t, S, "id:xp-ctx-0-6", XP)
         goto(sx, sy, XP, 0.6); t.wait(0.5)
         t.flush("sub")
-        ux, uy = mid("id:xp-ctx-1-0", XP)
+        ux, uy = mid(t, S, "id:xp-ctx-1-0", XP)
         goto(ux, uy, XP, 0.4); t.click(); t.done()
         t.pair = [TI, MC]
         t.act("keys", "The nurse types a line in the editor on its new screen", "The text appears in the editor on the tiling screen", scene="h3", settle=1.0, still="05-05-typed-on-tiling", contract="T7", cells=["gate-handover-matrix.sh"], capture="Q", expect=Expect(verify=both(letter_is(both_lines), owner_is("s1", "tiling"))))
