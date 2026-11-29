@@ -1535,6 +1535,38 @@ class BaselineGaps(unittest.TestCase):
         waits = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "wait_for_exchange"]
         self.assertEqual([[k.arg for k in n.keywords] for n in waits], [["lost"]])
 
+    def test_the_send_to_row_v8_lacks_makes_h2_none(self):
+        """handover h2: v8 has no Send To row `xp-ctx-1-0`; `mid` took `None[0]` (TypeError) and broke the chapter."""
+        self.baseline()
+        handover = importlib.import_module("chapters.handover")
+        t = self.tour()
+        t.act("pointer", "Title-bar right click, Send To, Tiling desktop", "The window moves", scene="h2", capture="Q", lead=0.0, tail=0.0, expect=Expect(open=[]))
+        at = handover.mid(t, t.s, "id:xp-ctx-1-0", "HEADLESS-1")
+        self.assertEqual(at, (t.px, t.py))
+        t.click()
+        t.done()
+        t.flush()
+        (row,) = t.rows
+        self.assertEqual(row["status"], "none")
+        self.assertEqual(row["baseline"], "no node id:xp-ctx-1-0")
+        self.assertNotIn("h2.Q", tour.TAKEN)
+
+    def test_the_candidate_breaks_on_a_missing_row(self):
+        self.baseline(False)
+        handover = importlib.import_module("chapters.handover")
+        with self.assertRaises(RuntimeError) as err:
+            handover.mid(self.tour(), self.Lacking(), "id:xp-ctx-1-0", "HEADLESS-1")
+        self.assertEqual(str(err.exception), "no node id:xp-ctx-1-0")
+
+    def test_the_middle_of_a_row_is_its_rect_middle(self):
+        handover = importlib.import_module("chapters.handover")
+
+        class Row(self.Lacking):
+            def rect(self, selector, output=None):
+                return [10, 20, 100, 40]
+
+        self.assertEqual(handover.mid(self.tour(), Row(), "id:xp-ctx-0-6", "HEADLESS-1"), (60, 40))
+
 
 if __name__ == "__main__":
     unittest.main()
