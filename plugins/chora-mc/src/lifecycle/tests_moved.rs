@@ -148,6 +148,38 @@ fn a_restart_gives_a_scene_back_the_window_it_started() {
     assert!(mc.starting.is_empty(), "no second terminal starts");
 }
 
+/// rmsr1-1: a restart detaches the kept windows of mc for mc alone (D55)
+/// before it removes its root, so that another window manager, as tiling
+/// in the kept core of W11, cannot take the terminal of a scene first;
+/// it took it, and the next show of the terminal started a second foot.
+#[test]
+fn a_restart_keeps_its_windows_from_another_window_manager() {
+    let core = FakeCore::start().selecting();
+    core.outputs(serde_json::json!([chora_kit::testing::output("test")]));
+    let mut first = testing::mc_on(&core, "restart-reserve", [800, 600]);
+    chora_kit::testing::surface(&core.model(), "s1");
+    first
+        .starting
+        .insert("t1".into(), crate::Target::Scene("terminal".into()));
+    assert!(first.adopt("s1", Some("foot"), Some("t1"), true).unwrap());
+    drop(first);
+    let log = core.record(|method, params| {
+        let text = params.to_string();
+        let reserved = text.contains(r#"{"remove":{"id":"s1","to":"mc"}}"#);
+        let root = text.contains(r#"{"remove":{"id":"mc"}}"#);
+        (method == "scene.apply" && (reserved || root))
+            .then(|| if reserved { "reserved" } else { "root" }.to_owned())
+    });
+    let mut mc = testing::unbuilt_on(&core, "restart-reserve", [800, 600]);
+    mc.start(Vec::new()).unwrap();
+    let log = log.lock().unwrap().clone();
+    assert_eq!(
+        log.first().map(String::as_str),
+        Some("reserved"),
+        "s1 is detached for mc before the root goes: {log:?}"
+    );
+}
+
 /// mc-60 (rpx1-8): a Super chord that mc binds to nothing is grabbed, so
 /// no window page gets it; the chords that mc binds keep their action and
 /// another modifier is left to the programs.
