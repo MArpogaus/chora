@@ -65,6 +65,9 @@ for t in pre-commit vale git-filter-repo; do
     command -v "$t" >/dev/null 2>&1 || { log "uv tool: $t"; uv tool install -q "$t"; }
 done
 command -v cz >/dev/null 2>&1 || { log "uv tool: commitizen"; uv tool install -q commitizen; }
+# the gate's docs step needs mkdocs-material, ci-check needs Pillow (friction 2026-11-29: lanes built venvs)
+python3 -c "import material, PIL" 2>/dev/null || { log "pip --user: mkdocs-material mike pillow";
+    python3 -m pip install -q --user "mkdocs-material>=9.6" "mike>=2.1" pillow || log "FAILED pip docs tools"; }
 
 if ! command -v lychee >/dev/null 2>&1; then
     log "lychee 0.24.2"
