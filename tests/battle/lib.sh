@@ -10,6 +10,10 @@
 # end_foot ends the foot of the session; only the settle of a fresh run
 # (SL3_CSV without SL3_KEEP) calls it, to compare like with like.
 # session_pids <name> prints the pids of that name in this session.
+# The settle (SL3_CSV) ends after 6 s at the least, past RESERVATION (5 s),
+# once two held snapshots without heap.* are equal and RSS moves < 1 %; in
+# a kept core it shows mc's agenda first, one fixed scene for every mark.
+# cold_mark <phase> settles so and marks <phase> (sl3-runs.sh cold).
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$repo" || exit 1
 bin=${BIN:-$repo/target/debug}
@@ -258,17 +262,24 @@ sl3_settle() {
   pgrep -P "$HLPID" -x chora >/dev/null 2>&1 || return 0
   end_probes
   [ -n "${SL3_KEEP:-}" ] || end_foot
-  SL3_PREV=0 SL3_TRIES=0
-  poll 15 2 sl3_still || step "settle: core RSS still moving after 30 s"
-  sl3_mark end
+  [ -z "${SL3_KEEP:-}" ] || ctl call mc scene.show '{"name": "agenda"}' >/dev/null 2>&1
+  cold_mark end
+}
+cold_mark() {
+  SL3_PREV=0 SL3_TRIES=0 SL3_HELD=
+  poll 15 2 sl3_still || step "settle: core RSS or held still moving after 30 s"
+  sl3_mark "$1"
 }
 sl3_still() {
-  local core kb
+  local core kb held same=0
   core=$(pgrep -P "$HLPID" -x chora) || return 0
   kb=$(sl3_kb "$core" VmRSS); SL3_TRIES=$((SL3_TRIES + 1))
+  held=$(ctl render-stats 2>/dev/null | python3 -c 'import json,sys; h=json.load(sys.stdin)["held"]; print(json.dumps({k: v for k, v in h.items() if not k.startswith("heap.")}, sort_keys=True))' 2>/dev/null)
+  [ -n "$held" ] && [ "$held" = "$SL3_HELD" ] && same=1
+  SL3_HELD=$held
   [ "$(count_windows)" = 0 ] || { SL3_PREV=$kb; return 1; }
   local d=$((kb - SL3_PREV)); d=${d#-}; SL3_PREV=$kb
-  [ "$SL3_TRIES" -ge 3 ] && [ $((d * 100)) -le "$kb" ]
+  [ "$SL3_TRIES" -ge 4 ] && [ "$same" = 1 ] && [ $((d * 100)) -le "$kb" ]
 }
 # rss_growth <start kB> <end kB> <what> -> a finding past +50 % and +30 MB
 rss_growth() {
