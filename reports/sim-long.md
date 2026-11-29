@@ -201,3 +201,21 @@ Head `claude/sim-long-r3` `0dee767d` (on `f0c322cb`, t166 green; the lane's only
 - **sl-11** (new, W9, fresh cores): settled core RSS 119 to 129 % of start. Look: W9 steps 1 to 7. Log: `fresh-w9-N.run`.
 - **sl-12** (new, W11, fresh cores): settled core RSS 144 to 150 % of start; chora-mc grows too. Look: W11 steps 1 to 8. Log: `fresh-w11-N.run`.
 - **sl-13** (new, one core, with the layout caveat): round-to-round rise of settled core RSS and fds, with 0 windows at settle. Look: W9 then W11, 5 rounds. Log: `keep-*.run` and `tests/battle/chora-sl3.log` (git-ignored).
+
+## mem-settle r1
+
+Base `0dee767d` (claude/sim-long-r3), merged with the session head `96a54a72`. Head `claude/mem-settle-r1` `9dd8eb21`. Diffstat: 17 files, +361 −18. Core: `render.stats` answers `held`, the counts of what the core holds plus the `mallinfo2` heap split, with a fake-core test that the counts return to start after windows close. tests/battle: a polled settle replaces the 30 s sleep, so sleep-all falls 930 → 928 and the list is lowered to 928. Each mark writes `<id>.proc` (RSS anon/file, fds by kind, `held`). The settle ends foot as well as the probes. W11 in a kept core removes the output it added. `sl3-runs.sh keep` takes `WFS`. Tables: `tests/battle/RESULTS.md` "## mem-settle r1".
+
+**Split (fresh W9):** fds 27 → 27 with the same kinds. Every new fd seen in any run belongs to a live client: foot's socket, shm pools and cursor memfd, or a choractl connection still closing at the mark. Heap live (in use + mmap) is 66.0 → 91.9 MB. `MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=0` leaves +24.8 MB, so it is not allocator retention. The core's own objects are all back at start. The one exception is the D43 overlay root and default camera of each removed virtual output: +7 per W11 round, a few hundred bytes each.
+
+**Re-measure:** fresh W9 is 116.9 to 127.8 % with fds 27/27. Fresh W11 is 142.1 to 143.8 %. In one core over 5 rounds, W11 settles at 208.3 → 210.0 MB (+0.26 MB/round) with fds 27 and live heap 96.3 → 97.1 MB. W9 rounds 3 and 5 settle at 209.0 and 207.8 MB; rounds 2 and 4 settle at 240.8 and 248.0 MB because mc still shows its 300-panel scene there (49.7 MB of layer textures). A W9-only core settles at 191.5, 191.1, 190.2, 185.9, 188.7 MB with fds 28.
+
+**Verdicts:**
+- **sl-1** (W9): **reclassified**, not a leak. The cold-start rise of +17 to +28 % is a one-time GL and heap warm-up that does not repeat (flat over 5 rounds in one core).
+- **sl-2** (W11): **reclassified**. The settle compares unlike states: mc's 300-panel scene, a 1280x800 output instead of 640x480, and RssFile +20 MB of fonts. In one core: +0.26 MB/round.
+- **sl-11**: **reclassified** (as sl-1).
+- **sl-12**: **reclassified** (as sl-2). chora-mc is 35 to 38 MB fresh and flat at 34.2 to 34.5 MB over 5 rounds; it holds its saved scenes.
+- **sl-13**: **closed**. r3's rise per round came from one more foot window and one more output per W11 round (windows 0 → 3 and outputs 2 → 4 over 3 rounds, fds +3 to 4 each, all foot's). With the settle fixed, nothing piles up.
+- Open, for the PM: the D43 overlay root of a gone virtual output (small, unbounded per hotplug), and a bar change for design/rc.md row 9: measure in one core after round 1, slope ≤ 1 MB/round over 5 rounds, fds flat, `held` back at its round-1 values; allow at most +30 % once for the cold start. rc.md not edited.
+
+Gate: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` EXIT 0, all steps passed (69 PASS; docs skipped, mkdocs not installed). It ran on `92e50f29`; `9dd8eb21` adds only RESULTS.md.
