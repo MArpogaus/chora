@@ -30,3 +30,7 @@ Gate (`CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2`, no --push, detached wit
 All 58 steps of the list PASS in the runs above (build, test, clippy, 2d-guard, package-*, xp*, matrix, virtual, hud, layout, tiling-*, chat-keys, doors, acts, last-words, cube, pull, placed, construct-*, out, winit, wm-pane, pane-keys, walk, keys, pixels, mc-*, launcher-*, voice-*, agent, handover, watchdog-starved, leak, xp-run, demo, persona-selftest, e2e). Last lines of the final run: `... persona-selftest PASS 91s; e2e PASS 270s; partial run: nothing is pushed` (`--only` runs print that; no --push was asked).
 
 `pgrep -fa 'chora --headless'` empty at the end.
+
+## PM review r1
+
+Base `1000c8fc`, head `5ea2af6e` (3 files, +141 −1; under 200 lines: PM review). Red first: `a5af8fc4` (test only, gate-construct-i3.sh part 2) before the fix `cb8b1195`. Fix (input.rs): a press on the window of another attached pane while the camera is in a pane flies out and into that pane; the camera in no pane, or a press in its own pane, keeps `focus::give` as before, so navigate mode and faces are unchanged. POLS: the keyboard follows the camera, as a pane click does in navigate mode; docs/cube-modes.md row says so. Done when met: cell 3/3 red on old code, 10/10 green; gate without a single EXIT 0 but each foreign red named (mkdocs/PIL in the container, doors helper-none flake, layout terminated by it) and every step passed in a rerun. The merge train runs the full gate. No findings. Verdict: MERGE-OK, train t171.

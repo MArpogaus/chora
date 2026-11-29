@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-11-29 05:20 UTC)
+## Now (2026-11-29 05:25 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 05:20 PM only, week use UNMEASURED (lanes not summed); prior week 100 %; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 05:25 PM only, week use UNMEASURED (lanes not summed); prior week 100 %; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 1000c8fc (t169 green); 111 greens
 
-lanes: 2 of 6 (review-mem-settle-r2, co-click-r1); train t170 (tour-rows-r9, flake-busy-r2) gate running; t169 1000c8fc green 70 PASS (co-reach r11)
+lanes: 1 of 6 (review-mem-settle-r2); co-click-r1 MERGE-OK for t171; train t170 (tour-rows-r9, flake-busy-r2) gate running; t169 1000c8fc green 70 PASS (co-reach r11)
 burn-down: F1-4, F6, F8 met; F5 open (r11 4/5, sh-52 new: layout click fly-in), flake-xp r2, flake-gate merged; F7 open (TOUR-ROWS r9 MERGE-OK: t9 = xp emptied transcript, fixed; t170; then TAKE r7)
 
 ## RC
@@ -24,10 +24,10 @@ burn-down: F1-4, F6, F8 met; F5 open (r11 4/5, sh-52 new: layout click fly-in), 
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| co-click-r1.md (rc 1, 2, 0.8 %) | sonnet high, 1000c8fc, s..PupndeSHnoSTRjTRY | rco17-1 MAJOR (I3, click at side pane in use mode): red cell, fix, gate |
+| co-click-r1.md (rc 1, 2, 0.8 %) | sonnet high, 5ea2af6e, done | rco17-1 fixed (red a5af8fc4, fix cb8b1195), cell 10/10; PM review MERGE-OK: train t171 after t170 |
 | mem-settle-r2.md (rc 9, 1.2 %) | opus high, cbd95989, done | rmsr1-1, rmsr1-2 closed; sl-1, sl-2 bar not met; review-mem-settle-r2.md (opus high, 0.5 %) running |
 ## Queue (% week; 5 % reserve)
-2. (rc 2) P2 r17-co: C2 3/4, co-80 closed; rco17-1 MAJOR (I3): CO-CLICK r1 running; then rcrr11-1 (rule 6).
+2. (rc 2) P2 r17-co: C2 3/4, co-80 closed; rco17-1 fixed, CO-CLICK r1 MERGE-OK (t171); then rcrr11-1 (sonnet).
 3. (rc 2) tiling: pass r3 met; done for the week.
 4. (F7, rc 1, 11) TOUR-ROWS r9 MERGE-OK (PM review, 51 lines; rtr7-1 red a98b0962, fix dc1192cb; m9 same cause; m5b open): t170. Then TOUR-V9 TAKE r7 (sonnet, 1 %).
 4c. (rc 1b) mc pass r2 met; done for the week.
