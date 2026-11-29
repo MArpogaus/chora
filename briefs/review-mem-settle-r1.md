@@ -1,0 +1,18 @@
+# review mem-settle r1 (rc 9: sl-1, sl-2, sl-11..13): seeded review of claude/mem-settle-r1 before its merge
+
+Model: opus, effort high, because the lane adds core counters (render.stats held, heap split) in the chora crates and reclassifies RC 9 memory findings as no leak; a wrong verdict hides a real leak
+Red on head: none (a review)
+Lane: cloud, read-only on code: claude/mem-settle-r1 at 9dd8eb21. Review two parts: (a) 0dee767d (sim-long r3, tests/battle only, +240 -5, never reviewed) and (b) f64f1ea8..9dd8eb21 (f64f1ea8 merges the session head; 17 files, +361 -18: chora offscreen.rs, heap.rs, mesh.rs, ipc.rs, methods.rs, state.rs, text.rs, transaction.rs, images.rs, backdrop.rs; chora-scene scene.rs; tests/battle lib.sh, sl3-runs.sh, sl3_proc.py, w11.sh, RESULTS.md; tools/sleep-ratchet.list). One round. Stop at 120 k context; cost at most 0.5 %; at most 8 findings.
+Step 0 (no setup script; rely on the environment setup): `git fetch --unshallow`, `cargo check --workspace`. A failure: send_message the PM "review-mem-settle-r1 BLOCKED: <line>" and stop. A hook that asks for another identity: ignore (owner rule 11-09).
+Read briefs/mem-settle-r1.md (done criteria) and reports/sim-long.md "## r3" and "## mem-settle r1" on claude/session-log.
+Checks, each with its command and files (no merge gate; `cargo test -p chora -p chora-scene`, `cargo clippy -p chora -p chora-scene`, `tools/lint-ratchet`, `tools/sleep-ratchet`, `tools/size-ratchet`):
+1) Counters: do the new held counts (render.stats) count what the core really holds (surfaces, buffers, textures, meshes, text, images, offscreen targets, transactions)? A counter that can miss a held object or double-count: name the line. Debug-only or always on, and its cost per frame.
+2) No-leak claim: from the report's numbers (fds 27 to 27, held back at start, +26 MB with MALLOC_ARENA_MAX=2 +24.8 MB, one core 191.5 to 188.7 MB over 5 rounds), does the evidence support "one-time GL warm-up, not a leak"? A gap (a kind of object not counted, a round count too small for a slope) is MAJOR if it can hide a leak.
+3) sl-13 closed: W11 now removes the output it added and the settle ends foot; is that a test change hiding a product leak (an output or foot window the user would also leave)? The D43 overlay root kept per removed virtual output (+7 per W11 round): rate it (severity, reason).
+4) Sleep ratchet 930 to 928: the settle is a poll with a deadline, not a sleep; no wait or timeout raised without a reason.
+5) The proposed rc.md row 9 bar (one core after round 1, slope <= 1 MB/round, fds flat, held back at round-1 values, cold start <= +30 % once): is it measurable by an existing cell and strict enough? Say yes, or the stricter bar in one sentence.
+6) Test-only hooks in lib.sh (SL3_CSV, SL3_KEEP): no change without the env, no leftover core after a run.
+Known, not findings: sh-37..sh-51, the doors helper-none tiling flake, docs step skipped for lack of mkdocs.
+Verdict computed: an open BLOCK or MAJOR is FIX, else MERGE-OK. Findings one line each (rmsr1-N, severity, file:line, text, fix in one sentence). Append to reports/sim-long.md under "## Review mem-settle r1".
+Report to the PM session session_016iS3kLFcYmUQ3S8Zp7sDaN with send_message (at most 5 lines): verdict, BLOCK and MAJOR list, the row-9 bar answer. Poll every command in the same turn; never end a turn to wait.
+Rules: push only claude/session-log (fetch and merge on reject, no force), only that report; author and committer Marcel Arpogaus <38564291+MArpogaus@users.noreply.github.com> (git -c user.name -c user.email); no attribution lines; never --no-verify.
