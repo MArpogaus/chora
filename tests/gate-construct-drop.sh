@@ -132,7 +132,7 @@ PY
 dx=$((rx - want_x)); dy=$((ry - want_y))
 [ "${dx#-}" -le 2 ] && [ "${dy#-}" -le 2 ] ||
     fail "rcrr11-1: the window dropped while xp starts is at $rx,$ry ${rw}x$rh, not at the drop point $want_x,$want_y: $(probe)"
-! notices | grep -q 'did not place' || fail "rcrr11-1: a window that lands at the drop is told '$(notices)'"
+! notices | grep -q 'not onto that face' || fail "rcrr11-1: a window that lands at the drop is told '$(notices)'"
 ok "rcrr11-1: a window dropped while xp starts lands at the drop point: $rx,$ry (wanted $want_x,$want_y), nothing told"
 
 until_ok 'test "$(call cube.list | jq -r .mode)" = use' 40 || fail "after the drop the cube did not step in: $(call cube.list | jq -c .mode)"
