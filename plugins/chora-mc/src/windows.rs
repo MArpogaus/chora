@@ -341,7 +341,10 @@ impl Mc {
         self.windows.remove(&name);
         self.leave(&name, true);
         if !self.transient.contains(&name) {
-            return Ok(());
+            self.pids.remove(&name);
+            self.launched.retain(|(n, _)| *n != name);
+            let meta = self.app_meta(&name);
+            return self.apply(vec![meta]);
         }
         let pid = self.pids.get(&name).copied().flatten();
         if pid.is_some_and(chora_kit::launch::alive) {

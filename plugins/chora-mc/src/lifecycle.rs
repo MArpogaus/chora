@@ -44,6 +44,17 @@ pub(crate) const RUNNING: &str = "running:";
 /// The meta keys of a scene group for [`Mc::app_meta`].
 const APP_PID: &str = "app.pid";
 const APP_WINDOW: &str = "app.window";
+const APP_START: &str = "app.start";
+
+/// The start time of process `pid`, in clock ticks after boot (field 22
+/// of `/proc/<pid>/stat`): with the pid it names one process, as a pid
+/// alone can name another one after the first ended.
+fn started_at(pid: u32) -> Option<String> {
+    let path = format!("/proc/{pid}/stat");
+    let stat = chora_kit::read_text(std::path::Path::new(&path), 4096).ok()?;
+    let rest = &stat[stat.rfind(')')? + 1..];
+    rest.split_whitespace().nth(19).map(str::to_owned)
+}
 
 /// The token under which a restart notes the scene of the kept `surface`.
 fn kept_token(surface: &str) -> String {
@@ -194,7 +205,9 @@ impl Mc {
             .rt
             .conn
             .call("scene.query", Query::new(format!("owner:{NAME}")))?;
-        self.restore_apps(&kept);
+        let surfaces: Vec<Value> =
+            (self.rt.conn).call("scene.query", Query::new("kind:surface"))?;
+        self.restore_apps(&kept, &surfaces);
         let old = kept
             .iter()
             .filter_map(|n| n["id"].as_str())
@@ -235,12 +248,17 @@ impl Mc {
     /// the pid of the app that the scene started and its window. The core
     /// keeps the groups of mc over a restart, but detaches its windows and
     /// may hand them to another window manager (D55).
-    /// The build of a scene creates its group with it too.
+    /// The build of a scene creates its group with it too. A key without
+    /// a value goes empty, which removes it from the group (rmsr2-1).
     pub(crate) fn app_meta(&self, name: &str) -> Command {
+        let mut meta = self.app_notes(name);
+        for key in [APP_PID, APP_START, APP_WINDOW] {
+            meta.entry(key.into()).or_default();
+        }
         Command::Update {
             id: scene_id(name),
             props: PropsUpdate {
-                meta: Some(self.app_notes(name)),
+                meta: Some(meta),
                 ..PropsUpdate::default()
             },
         }
@@ -251,6 +269,9 @@ impl Mc {
         let mut meta = BTreeMap::new();
         if let Some(Some(pid)) = self.pids.get(name) {
             meta.insert(APP_PID.into(), pid.to_string());
+            if let Some(start) = started_at(*pid) {
+                meta.insert(APP_START.into(), start);
+            }
         }
         if let Some(window) = self.windows.get(name) {
             meta.insert(APP_WINDOW.into(), window.clone());
@@ -259,25 +280,30 @@ impl Mc {
     }
 
     /// Reads back what [`Self::app_meta`] wrote on the kept groups of the
-    /// scenes of the settings: a window that comes back free goes to its
-    /// scene, under its [`kept_token`]; an app that still runs counts as
-    /// started, so that a show of its scene starts no second one, as
-    /// before the restart, until it ends.
-    fn restore_apps(&mut self, kept: &[Value]) {
+    /// scenes of the settings: a window that the core still has and that
+    /// comes back free goes to its scene, under its [`kept_token`]; an app
+    /// that still runs counts as started, so that a show of its scene
+    /// starts no second one, as before the restart, until it ends. A pid
+    /// whose process started at another time than the noted one is
+    /// another process (pid reuse), and the app counts as ended
+    /// (rmsr2-1).
+    fn restore_apps(&mut self, kept: &[Value], surfaces: &[Value]) {
         for node in kept {
             let Some(name) = node["id"].as_str().and_then(|id| id.strip_prefix("mc-s-")) else {
                 continue;
             };
-            let app = self.scenes.get(name).is_some_and(|s| s.app.is_some());
-            if !app || self.transient.contains(name) {
+            if self.scenes.get(name).is_none_or(|s| s.app.is_none()) {
                 continue;
             }
             let target = Target::Scene(name.into());
-            if let Some(window) = node["meta"][APP_WINDOW].as_str() {
+            let listed = |w: &str| surfaces.iter().any(|s| s["id"].as_str() == Some(w));
+            if let Some(window) = node["meta"][APP_WINDOW].as_str().filter(|w| listed(w)) {
                 self.starting.insert(kept_token(window), target.clone());
             }
+            let noted = node["meta"][APP_START].as_str();
+            let same = |p: u32| noted.is_none_or(|t| started_at(p).as_deref() == Some(t));
             let pid = node["meta"][APP_PID].as_str().and_then(|p| p.parse().ok());
-            if let Some(pid) = pid.filter(|p| launch::alive(*p)) {
+            if let Some(pid) = pid.filter(|p| launch::alive(*p) && same(*p)) {
                 self.pids.insert(name.into(), Some(pid));
                 self.launched.push((name.into(), Some(pid)));
                 self.starting.insert(format!("{RUNNING}{name}"), target);
