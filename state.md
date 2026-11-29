@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 open (r11 4/5, sh-52 new: layout click fly-in), 
 | Lane | Model, branch | State |
 |---|---|---|
 | co-click-r1.md (rc 1, 2, 0.8 %) | sonnet high, 1000c8fc, s..PupndeSHnoSTRjTRY | rco17-1 MAJOR (I3, click at side pane in use mode): red cell, fix, gate |
-| mem-settle-r2.md (rc 9, 1.2 %) | opus high, cbd95989, done | rmsr1-1, rmsr1-2 closed; sl-1, sl-2 bar not met; seeded review review-mem-settle-r2 (opus high, 0.5 %) running |
+| mem-settle-r2.md (rc 9, 1.2 %) | opus high, cbd95989, done | rmsr1-1, rmsr1-2 closed; sl-1, sl-2 bar not met; review-mem-settle-r2.md (opus high, 0.5 %) running |
 ## Queue (% week; 5 % reserve)
 2. (rc 2) P2 r17-co: C2 3/4, co-80 closed; rco17-1 MAJOR (I3): CO-CLICK r1 running; then rcrr11-1 (rule 6).
 3. (rc 2) tiling: pass r3 met; done for the week.
