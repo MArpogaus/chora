@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-11-29 09:05 UTC)
+## Now (2026-11-29 09:15 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 09:05 PM only, week use UNMEASURED (lanes not summed); prior week 100 %; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 09:15 PM only, week use UNMEASURED (lanes not summed); prior week 100 %; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 56ee05d5 (t171 green); 113 greens
 
 lanes: 4 of 6 (review-mem-settle-r3, co-drop-r1, flake-series-r12, tour-v9-take-r7); t171 56ee05d5 green 70 PASS (co-click-r1)
@@ -28,7 +28,7 @@ burn-down: F1-4, F6, F8 met; F5 open (r11 4/5, sh-52 new: layout click fly-in), 
 | flake-series-r12.md (F5, rc 3, 0.6 %) | haiku high, 56ee05d5, session_016iS3kMedvCHZbC7NScXFUJ | 5 gates on t171 head |
 | tour-v9-take-r7.md (F7, rc 1b, 11, 1 %) | haiku high, 56ee05d5, session_016iS3kMF279bHNR6ZdmmuPZ | take on t171: t9, m9, m5b |
 | mem-settle-r3.md (rc 9, 1 %) | opus high, fdc894e0, done | rmsr2-1 red 31fb6541 fix fd2b55ed; rmsr2-2 red 3048daf6 fix 5696ef07; held N=10 equal W9, W11; W9 slope bound +3.0 unmet (mmap); gate 70 PASS |
-| review-mem-settle-r3.md (rc 9, 0.5 %) | opus high, fdc894e0 | seeded review |
+| review-mem-settle-r3.md (rc 9, 0.5 %) | opus high, fdc894e0, session_016iS3kPcidxyze4jRkd6xUk | seeded review, running (start check 09:15) |
 ## Queue (% week; 5 % reserve)
 2. (rc 2) P2 r17-co: C2 3/4, co-80 closed; rco17-1 fixed, CO-CLICK r1 merged t171; CO-DROP r1 running (rcrr11-1, 20 px).
 3. (rc 2) tiling: pass r3 met; done for the week.
