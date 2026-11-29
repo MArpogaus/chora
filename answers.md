@@ -2,6 +2,10 @@
 
 Newest first. The PM reads this file at the start of each run.
 
+## 2026-11-29 11:16 UTC
+"Wir haben nicht mehr genügend Tokens übrig. Ich schließe die Arbeit ab, notiere die nächsten Schritte und schätze ab, wie schnell wir zu einem funktionierenden Ding nächste Woche eventuell auch die Arbeit aufnehmen."
+Class: order (stop) plus question (estimate). Done: 3 running lanes interrupted and told to push WIP; PM triggers disabled; HANDOFF.md written with next steps and estimate (minimal demo 1-2 days, full playbook beats 2-6 and 9 about 4-5 days at full pace).
+
 ## 2026-11-29 11:07 UTC
 "Ich glaube nicht, dass du das neue Drehbuch berücksichtigt hast, so wie ich deine Beschreibung lese. Erklär mir, wie das Drehbuch auszusehen hat und was davon umgesetzt ist."
 "Das ist nicht das neue Drehbuch, das wir vor etwa 10 Tagen definiert haben. Suche danach und suche danach, was schiefgelaufen ist."
