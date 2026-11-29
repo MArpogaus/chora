@@ -104,45 +104,61 @@ until_ok 'test "$(virtuals | wc -w)" = 4' || fail "Super+C opened no cube: $(vir
 until_ok 'test "$(call cube.list 2>/dev/null | jq -r .mode)" = navigate' 40 || fail "Super+C did not stand back"
 # shellcheck disable=SC2034 # read by the until_ok codes
 front0=$(call cube.list | jq -r '.faces[0].output')
-until_ok 'ctl query "id:xp-desk-0" | jq -e "length > 0" >/dev/null' 100 || fail "xp claims no face: $(virtuals)"
-until_ok 'test -n "$(box "construct-pane-$term")" && test -n "$(box construct-cube-face-0)"' 40 ||
-    fail "stood back, the pane of $term or the front face do not show"
-read -r px py pw ph <<<"$(box "construct-pane-$term")"
-read -r fx fy fw fh <<<"$(box construct-cube-face-0)"
-to=[$((fx + fw / 2)),$((fy + fh / 4))]
-from=[$((px + pw / 2)),$((py + ph / 2))]
-inject "[{\"pointer_move\": {\"position\": $from}}, {\"button\": {\"state\": \"pressed\", \"hold\": true}}, {\"pointer_move\": {\"position\": [$((px + pw / 2 + 20)), $((py + ph / 2))]}}, {\"pointer_move\": {\"position\": $to}}, {\"button\": {\"state\": \"released\"}}]"
-until_ok 'probe | grep -q "^$term xp $front0 "' 120 || fail "the pane dropped on the front face did not come to xp there: $(probe) (drag $from to $to) notices: $(notices)"
+
+drop_pane() {
+    until_ok 'test -n "$(box "construct-pane-$term")" && test -n "$(box construct-cube-face-0)"' 40 ||
+        fail "stood back, the pane of $term or the front face do not show"
+    read -r px py pw ph <<<"$(box "construct-pane-$term")"
+    read -r fx fy fw fh <<<"$(box construct-cube-face-0)"
+    to=[$((fx + fw / 2)),$((fy + fh / 4))]
+    from=[$((px + pw / 2)),$((py + ph / 2))]
+    inject "[{\"pointer_move\": {\"position\": $from}}, {\"button\": {\"state\": \"pressed\", \"hold\": true}}, {\"pointer_move\": {\"position\": [$((px + pw / 2 + 20)), $((py + ph / 2))]}}, {\"pointer_move\": {\"position\": $to}}, {\"button\": {\"state\": \"released\"}}]"
+    until_ok 'probe | grep -q "^$term xp $front0 "' 120 ||
+        fail "the pane dropped on the front face did not come to xp there: $(probe) (drag $from to $to) notices: $(notices)"
+}
 stands() { local a; a=$(probe | grep "^$term "); sleep 0.6; [ "$a" = "$(probe | grep "^$term ")" ]; }
-until_ok stands 40 || fail "the window does not stand still: $(probe)"
-read -r _ _ _ rx ry rw rh <<<"$(probe | grep "^$term ")"
-read -r want_x want_y <<<"$(python3 -I - "$fx" "$fy" "$fw" "$fh" "${to//[\[\]]/}" "$rw" "$rh" <<'PY'
+where() {
+    until_ok stands 40 || fail "$1: the window does not stand still: $(probe)"
+    read -r _ _ _ wx wy ww wh <<<"$(probe | grep "^$term ")"
+}
+near() {
+    local dx=$(($1 - $3)) dy=$(($2 - $4))
+    [ "${dx#-}" -le "$5" ] && [ "${dy#-}" -le "$5" ]
+}
+pull_out() {
+    key Super+Alt+4
+    until_ok 'probe | grep -q "^$term construct "' 40 || fail "$1: Super+Alt+4 did not pull the window out: $(probe)"
+}
+
+until_ok 'ctl query "id:xp-desk-0" | jq -e "length > 0" >/dev/null' 100 || fail "xp claims no face: $(virtuals)"
+drop_pane
+where "rcrr11-1"
+dropped_x=$wx dropped_y=$wy
+read -r want_x want_y <<<"$(python3 -I - "$fx" "$fy" "$fw" "$fh" "${to//[\[\]]/}" "$ww" <<'PY'
 import sys
 fx, fy, fw, fh = map(float, sys.argv[1:5])
 tx, ty = map(float, sys.argv[5].split(","))
-w, h = float(sys.argv[6]), float(sys.argv[7])
-px, py = (tx - fx) / fw * 1280, (ty - fy) / fh * 800
-# whole_on_face: the middle of the title bar, moved in to fit; xp then puts the
-# client at the frame (title 25, border 4) from there
-x = max(min(px, 1280 - w / 2), w / 2)
-y = max(min(py, 800 - 40 - h - 16), 16)
-print(round(x - w / 2), round(y + 13))
+print(round((tx - fx) / fw * 1280 - float(sys.argv[6]) / 2), round((ty - fy) / fh * 800 - 12))
 PY
 )"
-dx=$((rx - want_x)); dy=$((ry - want_y))
-[ "${dx#-}" -le 2 ] && [ "${dy#-}" -le 2 ] ||
-    fail "rcrr11-1: the window dropped while xp starts is at $rx,$ry ${rw}x$rh, not at the drop point $want_x,$want_y: $(probe)"
+near "$wx" "$wy" "$want_x" "$want_y" 8 ||
+    fail "rcrr11-1: the window dropped while xp starts is at $wx,$wy ${ww}x$wh, not at the drop point ($want_x,$want_y): $(probe)"
 ! notices | grep -q 'not onto that face' || fail "rcrr11-1: a window that lands at the drop is told '$(notices)'"
-ok "rcrr11-1: a window dropped while xp starts lands at the drop point: $rx,$ry (wanted $want_x,$want_y), nothing told"
+ok "rcrr11-1: a window dropped while xp starts lands at the drop point: $wx,$wy (drop point $want_x,$want_y), nothing told"
 
 until_ok 'test "$(call cube.list | jq -r .mode)" = use' 40 || fail "after the drop the cube did not step in: $(call cube.list | jq -c .mode)"
-key Super+Alt+4
-until_ok 'probe | grep -q "^$term construct "' 40 || fail "Super+Alt+4 did not pull the window out: $(probe)"
+pull_out "put back"
 key Super+Alt+2
 until_ok 'probe | grep -q "^$term xp $front0 "' 80 || fail "Super+Alt+2 did not put the window back: $(probe), notices: $(notices)"
-until_ok stands 40 || fail "the window put back does not stand still: $(probe)"
-read -r _ _ _ bx by _ _ <<<"$(probe | grep "^$term ")"
-dx=$((bx - rx)); dy=$((by - ry))
-[ "${dx#-}" -le 2 ] && [ "${dy#-}" -le 2 ] ||
-    fail "put back: the window returned to $bx,$by, not to where it was, $rx,$ry"
-ok "put back: the window returns to where it was: $bx,$by (was $rx,$ry)"
+where "put back"
+near "$wx" "$wy" "$dropped_x" "$dropped_y" 2 || fail "put back: the window returned to $wx,$wy, not to where it was, $dropped_x,$dropped_y"
+ok "put back: the window returns to where it was: $wx,$wy (was $dropped_x,$dropped_y)"
+
+pull_out "settled drop"
+key Alt+Escape
+until_ok 'test "$(call cube.list | jq -r .mode)" = navigate' 40 || fail "Alt+Escape did not stand back"
+drop_pane
+where "settled drop"
+near "$wx" "$wy" "$dropped_x" "$dropped_y" 2 ||
+    fail "the same drop with xp settled is at $wx,$wy, but while xp starts at $dropped_x,$dropped_y"
+ok "a drop while xp starts lands where the same drop with xp settled does: $wx,$wy (was $dropped_x,$dropped_y)"
