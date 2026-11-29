@@ -1452,5 +1452,59 @@ class ChaptersShareNoTranscript(unittest.TestCase):
             self.assertEqual(self.seed_of(launch.Launcher("t")), launch.ENTRIES)
 
 
+class BaselineGaps(unittest.TestCase):
+    """F7 tour-baseline r1: on the replay of v8 (TOUR_BASELINE) a step that the old build cannot do records
+    the act as `baseline: none` with its reason and goes on; it never raises. Without TOUR_BASELINE the
+    same step breaks as before (design/tour-v9.md section 6)."""
+
+    class Lacking(Shooter):
+        """A session in which no node is found."""
+
+        def centre(self, selector, output=None):
+            return None
+
+    def tour(self):
+        work = tempfile.mkdtemp(prefix="tour-gap-")
+        t = tour.Tour(self.Lacking(), work, work + "/w", checker=tour.Checker(lambda: snap()))
+        t.begin("1 xp", "01-xp")
+        t.run_segment = lambda label="": None
+        return t
+
+    def baseline(self, on=True):
+        import os
+
+        patch = mock.patch.dict(os.environ, {"TOUR_BASELINE": "1"} if on else {})
+        patch.start()
+        self.addCleanup(patch.stop)
+        if not on:
+            os.environ.pop("TOUR_BASELINE", None)
+
+    def test_a_node_the_old_build_lacks_makes_the_act_none(self):
+        """xp x5: `aim("id:hud-figure")` raised `no node id:hud-figure` and broke the chapter."""
+        self.baseline()
+        t = self.tour()
+        at = tour.aim(t, "id:hud-figure", "HEADLESS-1")
+        self.assertEqual(at, (t.px, t.py))
+        t.act("pointer", "Clicks the paperclip", "The chat opens", scene="x5", capture="Q", lead=0.0, tail=0.0, expect=Expect(open=[]))
+        t.reach(100, 100)
+        t.click()
+        t.done()
+        t.flush()
+        (row,) = t.rows
+        self.assertEqual(row["status"], "none")
+        self.assertEqual(row["baseline"], "no node id:hud-figure")
+        self.assertEqual(t.cues, [], "a step of an act that the old build cannot do is not played")
+        self.assertNotIn("x5.Q", tour.TAKEN)
+        self.assertEqual(row["red"], [])
+        self.assertEqual(run.tally(t.rows)["none"], 1)
+
+    def test_the_candidate_breaks_on_a_missing_node(self):
+        self.baseline(False)
+        t = self.tour()
+        with self.assertRaises(RuntimeError) as err:
+            tour.aim(t, "id:hud-figure", "HEADLESS-1")
+        self.assertEqual(str(err.exception), "no node id:hud-figure")
+
+
 if __name__ == "__main__":
     unittest.main()
