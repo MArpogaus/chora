@@ -122,11 +122,16 @@ busy_cell() {
     inject() { printf '%s' "$1" | ctl inject >/dev/null || fail "xp-busy: inject $1"; }
     (
         [ -z "${XP_BUSY_EVENTS_LATE:-}" ] || read -r -t "$XP_BUSY_EVENTS_LATE" <> <(:) || true
-        exec "$bin/choractl" --name agent events assistant.chat.keyboard >"$shots/keyboard.jsonl" 2>/dev/null
+        exec "$bin/choractl" --name agent events assistant.chat.keyboard client.connected >"$shots/keyboard.jsonl" 2>/dev/null
     ) &
     pids+=($!)
+    subscribed() {
+        timeout 10 "$bin/choractl" --name probe query id:hud-chat >/dev/null 2>&1
+        grep -q client.connected "$shots/keyboard.jsonl"
+    }
+    wait_until subscribed || fail "xp-busy: the event subscriber never saw a client connect"
     inject "[{\"pointer_move\": {\"position\": [$((sx - 60)), $((sy + 14))]}}, {\"click\": {}}]"
-    wait_until "[ -s \"$shots/keyboard.jsonl\" ]" || fail "xp-busy: the click on the field gave it no keyboard"
+    wait_until "grep -q assistant.chat.keyboard \"$shots/keyboard.jsonl\"" || fail "xp-busy: the click on the field gave it no keyboard"
     inject '[{"shortcut": {"keys": "h"}}]'
     inject '[{"shortcut": {"keys": "i"}}]'
     works=$shots/claims-busy.works
