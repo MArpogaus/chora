@@ -1,0 +1,8 @@
+mode/front: navigate 2
+panes ['foot', 'chora-probe', 'foot-2']
+construct state: {"holder": "construct", "surface": "s3"} null
+xp state: {"holder": null} null
+core focus: ['s3']
+  surface s1 owner construct visible True rect [-31.11700898026395, 5.860118752944062, 1250.8406284297268, 788.2797624941114]
+  surface s2 owner construct visible True rect None
+  surface s3 owner construct visible True rect [0.0, 0.0, 1280.0, 800.0]

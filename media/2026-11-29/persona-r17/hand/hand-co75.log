@@ -1,0 +1,50 @@
+run 1 before Super+x: s1:construct:HEADLESS-1:374,234,532,333 s2:xp:VIRTUAL-1:116,49,700,500
+mode use front 0, panes ['foot'], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s2"}, core focus: ['s2']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [374, 234, 532, 333]}
+    surface s2 owner xp visible True rects {'VIRTUAL-1': [116, 49, 700, 500]}
+ after Super+x: s1:construct:HEADLESS-1:374,234,532,333
+mode use front 0, panes ['foot'], construct holder {"holder": null}, xp holder {"holder": "xp"}, core focus: ['xp-icons']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [374, 234, 532, 333]}
+  surfaces 2 -> 1, panes 1
+  I3 breach lines (checker): 0
+  RESULT pass
+run 2 before Super+x: s1:construct:HEADLESS-1:374,234,532,333 s2:xp:VIRTUAL-1:116,49,700,500
+mode use front 0, panes ['foot'], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s2"}, core focus: ['s2']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [374, 234, 532, 333]}
+    surface s2 owner xp visible True rects {'VIRTUAL-1': [116, 49, 700, 500]}
+ after Super+x: s1:construct:HEADLESS-1:374,234,532,333
+mode use front 0, panes ['foot'], construct holder {"holder": null}, xp holder {"holder": "xp"}, core focus: ['xp-icons']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [374, 234, 532, 333]}
+  surfaces 2 -> 1, panes 1
+  I3 breach lines (checker): 0
+  RESULT pass
+run 3 before Super+x: s1:construct:HEADLESS-1:374,234,532,333 s2:xp:VIRTUAL-1:116,49,700,500
+mode use front 0, panes ['foot'], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s2"}, core focus: ['s2']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [374, 234, 532, 333]}
+    surface s2 owner xp visible True rects {'VIRTUAL-1': [116, 49, 700, 500]}
+ after Super+x: s1:construct:HEADLESS-1:374,234,532,333
+mode use front 0, panes ['foot'], construct holder {"holder": null}, xp holder {"holder": "xp"}, core focus: ['xp-icons']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [374, 234, 532, 333]}
+  surfaces 2 -> 1, panes 1
+  I3 breach lines (checker): 0
+  RESULT pass
+run 4 before Super+x: s1:construct:HEADLESS-1:374,234,532,333 s2:xp:VIRTUAL-1:116,49,700,500
+mode use front 0, panes ['foot'], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s2"}, core focus: ['s2']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [374, 234, 532, 333]}
+    surface s2 owner xp visible True rects {'VIRTUAL-1': [116, 49, 700, 500]}
+ after Super+x: s1:construct:HEADLESS-1:374,234,532,333
+mode use front 0, panes ['foot'], construct holder {"holder": null}, xp holder {"holder": "xp"}, core focus: ['xp-icons']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [374, 234, 532, 333]}
+  surfaces 2 -> 1, panes 1
+  I3 breach lines (checker): 0
+  RESULT pass
+run 5 before Super+x: s1:construct:HEADLESS-1:374,234,532,333 s2:xp:VIRTUAL-1:116,49,700,500
+mode use front 0, panes ['foot'], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s2"}, core focus: ['s2']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [374, 234, 532, 333]}
+    surface s2 owner xp visible True rects {'VIRTUAL-1': [116, 49, 700, 500]}
+ after Super+x: s1:construct:HEADLESS-1:374,234,532,333
+mode use front 0, panes ['foot'], construct holder {"holder": null}, xp holder {"holder": "xp"}, core focus: ['xp-icons']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [374, 234, 532, 333]}
+  surfaces 2 -> 1, panes 1
+  I3 breach lines (checker): 0
+  RESULT pass

@@ -1,0 +1,34 @@
+task T5 pass [scene: cube in a face, face 2, pane room yes, walk no]
+breach I6 in look: on VIRTUAL-1 '1:54 AM' (xp-tray-VIRTUAL-1) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in look: on VIRTUAL-2 '1:54 AM' (xp-tray-VIRTUAL-2) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in look: on VIRTUAL-3 '1:54 AM' (xp-tray-VIRTUAL-3) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in look: on VIRTUAL-4 '1:54 AM' (xp-tray-VIRTUAL-4) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I3 in click: the focused s2 is no shown window of construct
+breach I6 in click: on VIRTUAL-1 '1:54 AM' (xp-tray-VIRTUAL-1) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in click: on VIRTUAL-2 '1:54 AM' (xp-tray-VIRTUAL-2) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in click: on VIRTUAL-3 '1:54 AM' (xp-tray-VIRTUAL-3) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in click: on VIRTUAL-4 '1:54 AM' (xp-tray-VIRTUAL-4) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I3 in look: the focused s2 is no shown window of construct
+breach I6 in look: on VIRTUAL-1 '1:54 AM' (xp-tray-VIRTUAL-1) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in look: on VIRTUAL-2 '1:54 AM' (xp-tray-VIRTUAL-2) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in look: on VIRTUAL-3 '1:54 AM' (xp-tray-VIRTUAL-3) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in look: on VIRTUAL-4 '1:54 AM' (xp-tray-VIRTUAL-4) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I3 in key: the focused s2 is no shown window of construct
+breach I6 in key: on VIRTUAL-1 '1:54 AM' (xp-tray-VIRTUAL-1) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in key: on VIRTUAL-2 '1:54 AM' (xp-tray-VIRTUAL-2) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in key: on VIRTUAL-3 '1:54 AM' (xp-tray-VIRTUAL-3) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in key: on VIRTUAL-4 '1:54 AM' (xp-tray-VIRTUAL-4) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I3 in look: the focused s2 is no shown window of construct
+breach I6 in look: on VIRTUAL-1 '1:54 AM' (xp-tray-VIRTUAL-1) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in look: on VIRTUAL-2 '1:54 AM' (xp-tray-VIRTUAL-2) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in look: on VIRTUAL-3 '1:54 AM' (xp-tray-VIRTUAL-3) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in look: on VIRTUAL-4 '1:54 AM' (xp-tray-VIRTUAL-4) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in drag: on VIRTUAL-1 '1:55 AM' (xp-tray-VIRTUAL-1) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in drag: on VIRTUAL-2 '1:55 AM' (xp-tray-VIRTUAL-2) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in drag: on VIRTUAL-3 '1:55 AM' (xp-tray-VIRTUAL-3) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in drag: on VIRTUAL-4 '1:55 AM' (xp-tray-VIRTUAL-4) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in look: on VIRTUAL-1 '1:55 AM' (xp-tray-VIRTUAL-1) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in look: on VIRTUAL-2 '1:55 AM' (xp-tray-VIRTUAL-2) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in look: on VIRTUAL-3 '1:55 AM' (xp-tray-VIRTUAL-3) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breach I6 in look: on VIRTUAL-4 '1:55 AM' (xp-tray-VIRTUAL-4) has the contrast 3.43:1 ((255, 255, 255) on (17, 143, 233)), the guide wants 4.5:1
+breaches 32

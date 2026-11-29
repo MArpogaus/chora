@@ -1,0 +1,80 @@
+run 1 before the click: s1:construct:HEADLESS-1:290,150,700,500 s2:construct:HEADLESS-1:1004,329,247,142
+mode use front 0, panes ['foot', 'chora-probe'], construct holder {"holder": "construct", "surface": "s1"}, xp holder {"holder": null}, core focus: ['s1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [1004, 329, 247, 142]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after the click on the probe pane (s2 at 1004 329 247 142, click 1127,400): s1:construct:HEADLESS-1:290,150,700,500 s2:construct:HEADLESS-1:1004,329,247,142
+mode use front 0, panes ['foot', 'chora-probe'], construct holder {"holder": "construct", "surface": "s2"}, xp holder {"holder": null}, core focus: ['s2']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [1004, 329, 247, 142]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after Alt+Tab, Ctrl+Alt+Left: s1:construct:HEADLESS-1:290,150,700,500 s2:construct:HEADLESS-1:1004,329,247,142
+mode use front 3, panes ['foot', 'chora-probe'], construct holder {"holder": "construct", "surface": "s2"}, xp holder {"holder": null}, core focus: ['s2']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [1004, 329, 247, 142]}
+  I3 breach lines (checker): 2
+  RESULT pass
+run 2 before the click: s1:construct:HEADLESS-1:290,150,700,500 s2:construct:HEADLESS-1:1004,329,247,142
+mode use front 0, panes ['foot', 'chora-probe'], construct holder {"holder": "construct", "surface": "s1"}, xp holder {"holder": null}, core focus: ['s1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [1004, 329, 247, 142]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after the click on the probe pane (s2 at 1004 329 247 142, click 1127,400): s1:construct:HEADLESS-1:290,150,700,500 s2:construct:HEADLESS-1:1004,329,247,142
+mode use front 0, panes ['foot', 'chora-probe'], construct holder {"holder": "construct", "surface": "s2"}, xp holder {"holder": null}, core focus: ['s2']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [1004, 329, 247, 142]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after Alt+Tab, Ctrl+Alt+Left: s1:construct:HEADLESS-1:290,150,700,500 s2:construct:HEADLESS-1:1004,329,247,142
+mode use front 3, panes ['foot', 'chora-probe'], construct holder {"holder": "construct", "surface": "s2"}, xp holder {"holder": null}, core focus: ['s2']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [1004, 329, 247, 142]}
+  I3 breach lines (checker): 2
+  RESULT pass
+run 3 before the click: s1:construct:HEADLESS-1:290,150,700,500 s2:construct:HEADLESS-1:1004,329,247,142
+mode use front 0, panes ['foot', 'chora-probe'], construct holder {"holder": "construct", "surface": "s1"}, xp holder {"holder": null}, core focus: ['s1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [1004, 329, 247, 142]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after the click on the probe pane (s2 at 1004 329 247 142, click 1127,400): s1:construct:HEADLESS-1:290,150,700,500 s2:construct:HEADLESS-1:1004,329,247,142
+mode use front 0, panes ['foot', 'chora-probe'], construct holder {"holder": "construct", "surface": "s2"}, xp holder {"holder": null}, core focus: ['s2']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [1004, 329, 247, 142]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after Alt+Tab, Ctrl+Alt+Left: s1:construct:HEADLESS-1:290,150,700,500 s2:construct:HEADLESS-1:1004,329,247,142
+mode use front 3, panes ['foot', 'chora-probe'], construct holder {"holder": "construct", "surface": "s2"}, xp holder {"holder": null}, core focus: ['s2']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [1004, 329, 247, 142]}
+  I3 breach lines (checker): 2
+  RESULT pass
+run 4 before the click: s1:construct:HEADLESS-1:290,150,700,500 s2:construct:HEADLESS-1:1004,329,247,142
+mode use front 0, panes ['foot', 'chora-probe'], construct holder {"holder": "construct", "surface": "s1"}, xp holder {"holder": null}, core focus: ['s1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [1004, 329, 247, 142]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after the click on the probe pane (s2 at 1004 329 247 142, click 1127,400): s1:construct:HEADLESS-1:290,150,700,500 s2:construct:HEADLESS-1:1004,329,247,142
+mode use front 0, panes ['foot', 'chora-probe'], construct holder {"holder": "construct", "surface": "s2"}, xp holder {"holder": null}, core focus: ['s2']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [1004, 329, 247, 142]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after Alt+Tab, Ctrl+Alt+Left: s1:construct:HEADLESS-1:290,150,700,500 s2:construct:HEADLESS-1:1004,329,247,142
+mode use front 3, panes ['foot', 'chora-probe'], construct holder {"holder": "construct", "surface": "s2"}, xp holder {"holder": null}, core focus: ['s2']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [1004, 329, 247, 142]}
+  I3 breach lines (checker): 2
+  RESULT pass
+run 5 before the click: s1:construct:HEADLESS-1:290,150,700,500 s2:construct:HEADLESS-1:1004,329,247,142
+mode use front 0, panes ['foot', 'chora-probe'], construct holder {"holder": "construct", "surface": "s1"}, xp holder {"holder": null}, core focus: ['s1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [1004, 329, 247, 142]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after the click on the probe pane (s2 at 1004 329 247 142, click 1127,400): s1:construct:HEADLESS-1:290,150,700,500 s2:construct:HEADLESS-1:1004,329,247,142
+mode use front 0, panes ['foot', 'chora-probe'], construct holder {"holder": "construct", "surface": "s2"}, xp holder {"holder": null}, core focus: ['s2']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [1004, 329, 247, 142]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after Alt+Tab, Ctrl+Alt+Left: s1:construct:HEADLESS-1:290,150,700,500 s2:construct:HEADLESS-1:1004,329,247,142
+mode use front 3, panes ['foot', 'chora-probe'], construct holder {"holder": "construct", "surface": "s2"}, xp holder {"holder": null}, core focus: ['s2']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [290, 150, 700, 500]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [1004, 329, 247, 142]}
+  I3 breach lines (checker): 2
+  RESULT pass

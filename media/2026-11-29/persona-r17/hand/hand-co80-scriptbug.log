@@ -1,0 +1,32 @@
+run 1 stood back: pane [17 283 383 233] face [416 255 375 290]
+mode navigate front 0, panes ['foot'], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [17, 283, 383, 233]}
+run 1 dropped at (503,550): s1:construct:HEADLESS-1:274,265,422,271
+mode navigate front 0, panes ['foot'], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [274, 265, 422, 271]}
+  bar [Return Ctrl Alt ← Ctrl Alt → Super F1 All keys]
+  told Put back: NO
+ after Super+Alt+4 (Put back): s1:construct:HEADLESS-1:274,265,422,271
+mode navigate front 0, panes ['foot'], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [274, 265, 422, 271]}
+  bar [Return Ctrl Alt ← Ctrl Alt → Super F1 All keys]
+  landed owner NOT-xp, told NO, put back pane
+  I3 breach lines (checker): 0
+0
+  RESULT FAIL
+run 2 stood back: pane [17 283 383 233] face [416 255 375 290]
+mode navigate front 0, panes ['foot'], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [17, 283, 383, 233]}
+run 2 dropped at (503,550): s1:construct:HEADLESS-1:274,265,422,271
+mode navigate front 0, panes ['foot'], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [274, 265, 422, 271]}
+  bar [Return Ctrl Alt ← Ctrl Alt → Super F1 All keys]
+  told Put back: NO
+ after Super+Alt+4 (Put back): s1:construct:HEADLESS-1:274,265,422,271
+mode navigate front 0, panes ['foot'], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [274, 265, 422, 271]}
+  bar [Return Ctrl Alt ← Ctrl Alt → Super F1 All keys]
+  landed owner NOT-xp, told NO, put back pane
+  I3 breach lines (checker): 0
+0
+  RESULT FAIL

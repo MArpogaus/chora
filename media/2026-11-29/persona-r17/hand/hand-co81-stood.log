@@ -1,0 +1,165 @@
+run 1 two faces: s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500
+mode use front 1, panes [], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s2"}, core focus: ['s2']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+  bar [Super F1 All keys Super Alt 4 Pull out Alt Esc Step back]
+  windows 2, owners: xp
+ stood back (Alt+Escape): s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500
+mode navigate front 1, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+  bar [Return Ctrl Alt ← Ctrl Alt → Super F1 All keys Super Alt 4 Pull out]
+ Ctrl+Alt+Left: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 0, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Left: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 3, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Right: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 0, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Right: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 1, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Left: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 0, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+  I3 breach lines (checker): 0
+  RESULT pass
+run 2 two faces: s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500
+mode use front 1, panes [], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s2"}, core focus: ['s2']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+  bar [Super F1 All keys Super Alt 4 Pull out Alt Esc Step back]
+  windows 2, owners: xp
+ stood back (Alt+Escape): s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500
+mode navigate front 1, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+  bar [Return Ctrl Alt ← Ctrl Alt → Super F1 All keys Super Alt 4 Pull out]
+ Ctrl+Alt+Left: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 0, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Left: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 3, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Right: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 0, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Right: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 1, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Left: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 0, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+  I3 breach lines (checker): 0
+  RESULT pass
+run 3 two faces: s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500
+mode use front 1, panes [], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s2"}, core focus: ['s2']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+  bar [Super F1 All keys Super Alt 4 Pull out Alt Esc Step back]
+  windows 2, owners: xp
+ stood back (Alt+Escape): s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500
+mode navigate front 1, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+  bar [Return Ctrl Alt ← Ctrl Alt → Super F1 All keys Super Alt 4 Pull out]
+ Ctrl+Alt+Left: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 0, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Left: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 3, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Right: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 0, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Right: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 1, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Left: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 0, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+  I3 breach lines (checker): 0
+  RESULT pass
+run 4 two faces: s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500
+mode use front 1, panes [], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s2"}, core focus: ['s2']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+  bar [Super F1 All keys Super Alt 4 Pull out Alt Esc Step back]
+  windows 2, owners: xp
+ stood back (Alt+Escape): s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500
+mode navigate front 1, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+  bar [Return Ctrl Alt ← Ctrl Alt → Super F1 All keys Super Alt 4 Pull out]
+ Ctrl+Alt+Left: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 0, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Left: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 3, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Right: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 0, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Right: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 1, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Left: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 0, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+  I3 breach lines (checker): 0
+  RESULT pass
+run 5 two faces: s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500
+mode use front 1, panes [], construct holder {"holder": null}, xp holder {"holder": "xp", "surface": "s2"}, core focus: ['s2']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+  bar [Super F1 All keys Super Alt 4 Pull out Alt Esc Step back]
+  windows 2, owners: xp
+ stood back (Alt+Escape): s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500
+mode navigate front 1, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+  bar [Return Ctrl Alt ← Ctrl Alt → Super F1 All keys Super Alt 4 Pull out]
+ Ctrl+Alt+Left: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 0, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Left: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 3, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Right: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 0, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Right: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 1, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+ Ctrl+Alt+Left: before [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] after [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] +3s [s1:xp:VIRTUAL-1:290,29,700,500 s2:xp:VIRTUAL-2:58,79,700,500] lost: no
+mode navigate front 0, panes [], construct holder {"holder": "construct"}, xp holder {"holder": null}, core focus: ['construct-look']
+    surface s1 owner xp visible True rects {'VIRTUAL-1': [290, 29, 700, 500]}
+    surface s2 owner xp visible True rects {'VIRTUAL-2': [58, 79, 700, 500]}
+  I3 breach lines (checker): 0
+  RESULT pass

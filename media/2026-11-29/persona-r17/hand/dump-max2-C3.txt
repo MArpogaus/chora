@@ -1,0 +1,6 @@
+mode/front: use 2
+panes ['foot']
+construct state: {"holder": "construct", "surface": "s1"} null
+xp state: {"holder": null} null
+core focus: ['s1']
+  surface s1 owner construct visible True rect [290.0, 150.0, 700.0, 500.0]

@@ -1,0 +1,17 @@
+run 1 before the click: s1:construct:HEADLESS-1:0,0,1280,800 s2:construct:HEADLESS-1:0,0,200,200
+mode use front 0, panes ['foot'], construct holder {"holder": "construct", "surface": "s1"}, xp holder , core focus: ['s1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [0, 0, 1280, 800]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [0, 0, 200, 200]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+  no probe pane box
+ after the click on the probe pane (s2 at    ): s1:construct:HEADLESS-1:0,0,1280,800 s2:construct:HEADLESS-1:0,0,200,200
+mode use front 0, panes ['foot'], construct holder {"holder": "construct", "surface": "s1"}, xp holder , core focus: ['s1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [0, 0, 1280, 800]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [0, 0, 200, 200]}
+  bar [Super F1 All keys Super Alt 2 Into face Alt Esc Step back]
+ after Alt+Tab, Ctrl+Alt+Left: s1:construct:HEADLESS-1:0,0,1280,800 s2:construct:HEADLESS-1:0,0,200,200
+mode use front 0, panes ['foot'], construct holder {"holder": "construct", "surface": "s1"}, xp holder , core focus: ['s1']
+    surface s1 owner construct visible True rects {'HEADLESS-1': [0, 0, 1280, 800]}
+    surface s2 owner construct visible True rects {'HEADLESS-1': [0, 0, 200, 200]}
+  I3 breach lines (checker): 0
+  RESULT pass
