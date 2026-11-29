@@ -120,7 +120,10 @@ busy_cell() {
     [ "$(stop_input)" = pass ] || fail "xp-busy: Stop is not grey before the send: $(stop_input)"
     read -r sx sy <<<"$(ctl query id:hud-chat-send | jq -r '.[0].rects | to_entries[0].value | [.[0], .[1]] | map(floor) | join(" ")')"
     inject() { printf '%s' "$1" | ctl inject >/dev/null || fail "xp-busy: inject $1"; }
-    "$bin/choractl" --name agent events assistant.chat.keyboard >"$shots/keyboard.jsonl" 2>/dev/null &
+    (
+        [ -z "${XP_BUSY_EVENTS_LATE:-}" ] || read -r -t "$XP_BUSY_EVENTS_LATE" <> <(:) || true
+        exec "$bin/choractl" --name agent events assistant.chat.keyboard >"$shots/keyboard.jsonl" 2>/dev/null
+    ) &
     pids+=($!)
     inject "[{\"pointer_move\": {\"position\": [$((sx - 60)), $((sy + 14))]}}, {\"click\": {}}]"
     wait_until "[ -s \"$shots/keyboard.jsonl\" ]" || fail "xp-busy: the click on the field gave it no keyboard"
