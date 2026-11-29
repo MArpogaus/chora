@@ -400,3 +400,27 @@ Environment notes (not counted as runs):
 F5 series: 4/5 green on 4d8bbe36
 
 Verdict: four of five full gates were green on 4d8bbe36 (exit 0, 68 PASS each). Run 4 went red at handover with a new launcher-start failure, so this series does not re-earn rc 3 on its own. Next: a flake round on the Looks-door launcher wait (tests/gate-looks-move.sh:92), with the run 4 log in media/2026-11-26/flake-series-r10/.
+
+## r11
+
+Brief: flake-series-r11 (F5, rc 3): five full gates in a row on the t165 head f0c322cb, run only (no product, test or harness change). Lane: cloud, branch claude/flake-series-r11 at f0c322cb. Step 0: `git fetch --unshallow`, `cargo check --workspace` exit 0, `cargo build --workspace` exit 0.
+
+Gate: `tests/merge-gate.sh --jobs 2`, full, no --only, no rerun, one after the other, CARGO_BUILD_JOBS=2. The gate stops at its first red step, so a red run has fewer PASS lines.
+
+| run | exit | PASS | red steps | minutes | log |
+|---|---|---|---|---|---|
+| 1 | 0 | 69 | none | 102 | /tmp/gate-1.log |
+| 2 | 1 | 29 | layout: "FAIL: dark-2560x1440@2: Return after the click did not fly in" (first FAIL at layout.log:80; 1445 s in the step) | 39 | /tmp/gate-2.log; step log media/2026-11-28/flake-series-r11/run-2-layout.log |
+| 3 | 0 | 69 | none | 93 | /tmp/gate-3.log |
+| 4 | 0 | 69 | none | 93 | /tmp/gate-4.log |
+| 5 | 0 | 69 | none | 94 | /tmp/gate-5.log |
+
+Red step match: layout (run 2) is "new". The layout audit of the construct HUD is not in findings/shared.md sh-37..sh-51. The FAIL lines are a cell-by-cell miss, not a launcher or tiling wait: the construct's hint bar (122,648 1037x40, not centred, 32 from the bottom of 1280x720) and its help/chat/walk cells at dark-2560x1440@2 show overlaps with construct-mode-step-in, turn-left and turn-right, and "the construct has no pane of the sunset" with "Return did not fly into the pane of the sunset". Nothing was rerun to make it green. Not filed in findings/shared.md (this lane only reports).
+
+Environment notes (not counted as runs):
+- Between runs: no `chora --headless` left (pgrep empty after each run), root disk 45-47 G free (above 5 G, so no sccache cleanup).
+- The media copy is the layout step's log only (8 KB); the full run 2 gate log stops at layout with EXIT 1.
+
+F5 series: 4/5 green on f0c322cb
+
+Verdict: four of five full gates were green on f0c322cb (exit 0, 69 PASS each). Run 2 went red at layout with a new construct-HUD layout miss (dark-2560x1440@2 hint bar and pane-of-the-sunset cells), so this series does not earn the t165 head a clean F5 on its own. Next: a flake round on the construct layout audit (the hint-bar overlap and the sunset pane Return at dark-2560x1440@2), with the run 2 log in media/2026-11-28/flake-series-r11/.
