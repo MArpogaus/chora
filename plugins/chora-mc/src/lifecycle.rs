@@ -8,7 +8,7 @@ use crate::{Look, windows::Named};
 use super::{
     Action, CLOCK, ClientError, Command, EVENTS, ExportMethod, HUD, Mc, NAME, PARKED, PropsUpdate,
     Query, Shaders, TICK, Target, VOLUME, VOLUME_AGAIN, Value, WAIT, launch, needs_claim, panel_id,
-    scene_id, volume_wait, wait,
+    scene_id, volume_wait,
 };
 
 /// How long after its duration a fade keeps mc busy when the core does not
@@ -209,9 +209,6 @@ impl Mc {
         self.name_theme()?;
         self.grab_all()?;
         self.build()?;
-        if !self.launched.is_empty() {
-            self.apply(vec![wait()])?;
-        }
         self.grab_claimed()?;
         self.grab_swallowed()?;
         let first = self.order().into_iter().next();
@@ -238,7 +235,19 @@ impl Mc {
     /// the pid of the app that the scene started and its window. The core
     /// keeps the groups of mc over a restart, but detaches its windows and
     /// may hand them to another window manager (D55).
+    /// The build of a scene creates its group with it too.
     pub(crate) fn app_meta(&self, name: &str) -> Command {
+        Command::Update {
+            id: scene_id(name),
+            props: PropsUpdate {
+                meta: Some(self.app_notes(name)),
+                ..PropsUpdate::default()
+            },
+        }
+    }
+
+    /// The meta of [`Self::app_meta`].
+    pub(crate) fn app_notes(&self, name: &str) -> BTreeMap<String, String> {
         let mut meta = BTreeMap::new();
         if let Some(Some(pid)) = self.pids.get(name) {
             meta.insert(APP_PID.into(), pid.to_string());
@@ -246,13 +255,7 @@ impl Mc {
         if let Some(window) = self.windows.get(name) {
             meta.insert(APP_WINDOW.into(), window.clone());
         }
-        Command::Update {
-            id: scene_id(name),
-            props: PropsUpdate {
-                meta: Some(meta),
-                ..PropsUpdate::default()
-            },
-        }
+        meta
     }
 
     /// Reads back what [`Self::app_meta`] wrote on the kept groups of the
