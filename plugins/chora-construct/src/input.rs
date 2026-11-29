@@ -374,6 +374,9 @@ impl Construct {
                     return Ok(());
                 }
                 self.walk_keys = false;
+                if let Some(i) = self.pane_to_fly_into(&node) {
+                    return self.fly_in_from_pane(i);
+                }
                 return self.rt.conn.apply(vec![focus::give(node)]);
             }
             Event::PointerPressed {
@@ -459,6 +462,28 @@ impl Construct {
             });
         }
         Ok(())
+    }
+
+    /// The pane whose window `node` a press hit while the camera is in
+    /// another pane: the keyboard goes where the camera is, so the press
+    /// flies into that pane, as a click on a pane does in the other look
+    /// (co-click r1, rco17-1). None when the camera is in no pane, or in
+    /// the pane of `node`.
+    fn pane_to_fly_into(&self, node: &str) -> Option<usize> {
+        let inside = self.inside()?;
+        if inside == node {
+            return None;
+        }
+        (self.panes.iter()).position(|p| p.attached && p.window() == Some(node))
+    }
+
+    /// Flies from the pane that the camera is in into the pane `i`: the
+    /// camera leaves the first pane, which keeps the place to go back to.
+    fn fly_in_from_pane(&mut self, i: usize) -> Result<(), ClientError> {
+        if self.flown.is_some() {
+            self.fly_out()?;
+        }
+        self.fly_in(i)
     }
 
     /// The surface that the camera is in or on its way into.
