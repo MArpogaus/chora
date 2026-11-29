@@ -1505,6 +1505,36 @@ class BaselineGaps(unittest.TestCase):
             tour.aim(t, "id:hud-figure", "HEADLESS-1")
         self.assertEqual(str(err.exception), "no node id:hud-figure")
 
+    def lost_exchange(self, t):
+        wait = importlib.import_module("chapters.tiling").wait_for_exchange
+        clock = iter(range(0, 1000, 10))
+        wait(lambda: "", timeout=30, sleep=lambda s: None, now=lambda: next(clock), lost=t.lost)
+
+    def test_an_exchange_the_old_build_cannot_show_makes_t9_none(self):
+        """tiling t9: v8 has no text on hud-chat (`it says ''`), the wait raised after 30 s and broke the chapter."""
+        self.baseline()
+        t = self.tour()
+        t.act("key", "Super+a: the chat", "The chat opens", scene="t9", capture="Q", lead=0.0, tail=0.0, expect=Expect(open=[]))
+        self.lost_exchange(t)
+        t.done()
+        t.flush()
+        (row,) = t.rows
+        self.assertEqual(row["status"], "none")
+        self.assertEqual(row["baseline"], "tiling: the exchange did not land in the chat in 30 s (it says '')")
+        self.assertNotIn("t9.Q", tour.TAKEN)
+
+    def test_the_candidate_breaks_on_a_lost_exchange(self):
+        self.baseline(False)
+        t = self.tour()
+        with self.assertRaises(RuntimeError) as err:
+            self.lost_exchange(t)
+        self.assertEqual(str(err.exception), "tiling: the exchange did not land in the chat in 30 s (it says '')")
+
+    def test_the_chat_act_hands_its_wait_the_gap(self):
+        tree = ast.parse((ROOT / "demo" / "tour" / "chapters" / "tiling.py").read_text())
+        waits = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "wait_for_exchange"]
+        self.assertEqual([[k.arg for k in n.keywords] for n in waits], [["lost"]])
+
 
 if __name__ == "__main__":
     unittest.main()
