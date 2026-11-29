@@ -169,10 +169,12 @@ fn a_restart_gives_a_scene_back_the_window_it_started() {
 /// rmsr1-1: when another window manager took the terminal as the first
 /// mc went (D55, tiling in the kept core of W11), the app still runs: a
 /// show of the terminal scene after the restart starts no second one,
-/// as no show started one before the restart.
+/// as no show started one before the restart. A rebuild before it, as
+/// the settings changes of W11 make, keeps what the group notes.
 #[test]
 fn a_restart_starts_no_second_app_while_the_first_runs() {
-    let (first, core) = with_terminal("restart-running");
+    let (mut first, core) = with_terminal("restart-running");
+    first.build().unwrap();
     drop(first);
     core.model().lock().unwrap().scene.remove_surface("s1");
     let mut mc = restarted(&core, "restart-running");
