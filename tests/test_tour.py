@@ -1407,5 +1407,50 @@ class TilingWaitsForTheExchange(unittest.TestCase):
         self.assertIn("exchange", str(err.exception))
 
 
+class ChaptersShareNoTranscript(unittest.TestCase):
+    """rtr7-1 (cause): `run.py` runs the chapters in one process, and xp emptied `launch.ENTRIES` for itself, so the
+    tiling chapter after it opened a chat with no transcript and t9 never saw the exchange (take r6: entries.json
+    `[]`, "Atlas · idle" only). A chapter that wants another transcript says so to its Launcher."""
+
+    class Stop(Exception):
+        pass
+
+    def seed_of(self, L):
+        """What `L.start_voice` writes as the transcript of the fake voice agent."""
+        with mock.patch.object(launch.subprocess, "Popen", return_value=mock.Mock(pid=1)):
+            L.start_voice({})
+        return json.load(open(f"{L.dir}/entries.json"))
+
+    def xp_launcher(self):
+        """The Launcher that `chapters.xp.run` makes, stopped at its start."""
+        made = []
+
+        def start(this, *a, **kw):
+            made.append(this)
+            raise self.Stop
+
+        xp = importlib.import_module("chapters.xp")
+        with mock.patch.object(launch.Launcher, "start", start), self.assertRaises(self.Stop):
+            xp.run(run.Ctx("/nonexistent", True))
+        return made[0]
+
+    def test_xp_leaves_the_transcript_to_the_chapters_after_it(self):
+        with tempfile.TemporaryDirectory() as scratch, mock.patch.object(launch, "SCRATCH", scratch):
+            self.xp_launcher()
+            later = self.seed_of(launch.Launcher("tiling4"))
+        self.assertEqual(later, launch.ENTRIES)
+        self.assertEqual(len(later), 4, "a chapter after xp opens a chat with no transcript")
+
+    def test_xp_itself_still_runs_with_no_transcript(self):
+        with tempfile.TemporaryDirectory() as scratch, mock.patch.object(launch, "SCRATCH", scratch):
+            self.assertEqual(self.seed_of(self.xp_launcher()), [])
+
+    def test_a_launcher_writes_the_entries_it_is_given(self):
+        with tempfile.TemporaryDirectory() as scratch, mock.patch.object(launch, "SCRATCH", scratch):
+            mine = [{"seq": 1, "role": "user", "text": "hi"}]
+            self.assertEqual(self.seed_of(launch.Launcher("t", entries=mine)), mine)
+            self.assertEqual(self.seed_of(launch.Launcher("t")), launch.ENTRIES)
+
+
 if __name__ == "__main__":
     unittest.main()
