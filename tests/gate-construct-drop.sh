@@ -105,12 +105,15 @@ until_ok 'test "$(call cube.list 2>/dev/null | jq -r .mode)" = navigate' 40 || f
 # shellcheck disable=SC2034 # read by the until_ok codes
 front0=$(call cube.list | jq -r '.faces[0].output')
 
+to=
 drop_pane() {
     until_ok 'test -n "$(box "construct-pane-$term")" && test -n "$(box construct-cube-face-0)"' 40 ||
         fail "stood back, the pane of $term or the front face do not show"
+    until_ok 'a=$(box construct-cube-face-0); sleep 0.15; test "$a" = "$(box construct-cube-face-0)"' 40 ||
+        fail "the front face does not stand still"
     read -r px py pw ph <<<"$(box "construct-pane-$term")"
     read -r fx fy fw fh <<<"$(box construct-cube-face-0)"
-    to=[$((fx + fw / 2)),$((fy + fh / 4))]
+    to=${to:-[$((fx + fw / 2)),$((fy + fh / 4))]}
     from=[$((px + pw / 2)),$((py + ph / 2))]
     inject "[{\"pointer_move\": {\"position\": $from}}, {\"button\": {\"state\": \"pressed\", \"hold\": true}}, {\"pointer_move\": {\"position\": [$((px + pw / 2 + 20)), $((py + ph / 2))]}}, {\"pointer_move\": {\"position\": $to}}, {\"button\": {\"state\": \"released\"}}]"
     until_ok 'probe | grep -q "^$term xp $front0 "' 120 ||
