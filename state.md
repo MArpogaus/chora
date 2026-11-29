@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-11-29 05:18 UTC)
+## Now (2026-11-29 05:20 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 05:18 PM only, week use UNMEASURED (lanes not summed); prior week 100 %; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 05:20 PM only, week use UNMEASURED (lanes not summed); prior week 100 %; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 1000c8fc (t169 green); 111 greens
 
-lanes: 2 of 6 (mem-settle-r2, co-click-r1); train t170 (tour-rows-r9, flake-busy-r2) gate running; t169 1000c8fc green 70 PASS (co-reach r11)
+lanes: 2 of 6 (review-mem-settle-r2, co-click-r1); train t170 (tour-rows-r9, flake-busy-r2) gate running; t169 1000c8fc green 70 PASS (co-reach r11)
 burn-down: F1-4, F6, F8 met; F5 open (r11 4/5, sh-52 new: layout click fly-in), flake-xp r2, flake-gate merged; F7 open (TOUR-ROWS r9 MERGE-OK: t9 = xp emptied transcript, fixed; t170; then TAKE r7)
 
 ## RC
@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 open (r11 4/5, sh-52 new: layout click fly-in), 
 | Lane | Model, branch | State |
 |---|---|---|
 | co-click-r1.md (rc 1, 2, 0.8 %) | sonnet high, 1000c8fc, s..PupndeSHnoSTRjTRY | rco17-1 MAJOR (I3, click at side pane in use mode): red cell, fix, gate |
-| mem-settle-r2.md (rc 9, 1.2 %) | opus high, 9dd8eb21, s..Mu7p71KLvBDMJRFPP | fix 9468f6cd, W11/W9 rerun; r1 FIX (rmsr1-1, rmsr1-2); row-9 bar: stricter proposed |
+| mem-settle-r2.md (rc 9, 1.2 %) | opus high, cbd95989, done | rmsr1-1, rmsr1-2 closed; sl-1, sl-2 bar not met; seeded review review-mem-settle-r2 (opus high, 0.5 %) running |
 ## Queue (% week; 5 % reserve)
 2. (rc 2) P2 r17-co: C2 3/4, co-80 closed; rco17-1 MAJOR (I3): CO-CLICK r1 running; then rcrr11-1 (rule 6).
 3. (rc 2) tiling: pass r3 met; done for the week.
