@@ -21,7 +21,7 @@ demo/playbook.yaml (the playbook as an e2e test) was never written.
 | co-drop-r1 (rc 2) | claude/co-drop-r1 ed685915 | fix done, cell 10/10 at scale 1 and @2, co-43/50/80/81a/cube 12 green 3x; gate stopped before demo/e2e; no report |
 | mem-settle-r4 (rc 9) | claude/mem-settle-r4 caa5c813 | rmsr3-1 not reproducible (guard test green on head); W9 N=25 bound +0.026, no growth; gate: docs fail (mkdocs missing), rest PASS to construct-hud |
 | tour-baseline-r1 (F7) | claude/tour-baseline-r1 8d8d2f3c | 4 test-then-fix pairs, 259 pytest pass; clean replay breaks only handover (TypeError handover.py:208); replay, --check, gate, report open |
-| flake-series-r12 (F5, rc 3) | claude/flake-series-r12 | idle, review_ready; 5 gates on t171 |
+| flake-series-r12 (F5, rc 3) | claude/flake-series-r12 | DONE 17:02: 5/5 gates green on 56ee05d5 (69 PASS each, no red); reports/flake-series.md r12. F5/rc 3 likely met, pending an independent check (owner 11-17 10:59) |
 All trees clean and pushed (worker replies 11:18). None is reviewed or merged; co-drop and mem-settle are closest to merge (full gate, then review). Briefs: briefs/<lane>.md.
 
 ## Next steps, in order (when work resumes)
