@@ -174,6 +174,8 @@ impl Mc {
     /// become free and come back, each to the scene of the settings that
     /// held it (the terminal that a scene started stays its window,
     /// rmsr1-1), else as a scene of its own.
+    /// A window manager detaches the kept windows for itself first (D55),
+    /// so that no other window manager takes them before the adoption.
     /// After the removal: it detaches the kept windows, and those
     /// events would adopt them a second time.
     pub(crate) fn start(&mut self, methods: Vec<ExportMethod>) -> Result<(), ClientError> {
@@ -184,8 +186,21 @@ impl Mc {
             .conn
             .call("scene.query", Query::new(format!("owner:{NAME}")))?;
         self.remember_kept_scenes(&kept);
-        let old = kept
-            .iter()
+        let windows: Vec<Command> = (kept.iter())
+            .filter(|n| n["kind"] == "surface")
+            .filter_map(|n| n["id"].as_str())
+            .map(|id| Command::Remove {
+                id: id.into(),
+                to: Some(NAME.into()),
+            })
+            .collect();
+        if self.manage_windows
+            && !windows.is_empty()
+            && let Some(err) = self.try_apply(&windows)?
+        {
+            tracing::warn!("the kept windows stay free to any manager: {}", err.message);
+        }
+        let old = (kept.iter())
             .filter_map(|n| n["id"].as_str())
             .filter(|id| *id == NAME || *id == HUD)
             .map(|id| Command::Remove {

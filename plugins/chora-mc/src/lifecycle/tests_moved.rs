@@ -124,7 +124,9 @@ fn a_start_after_a_restart_shows_a_scene_of_its_own() {
 fn a_restart_gives_a_scene_back_the_window_it_started() {
     let core = FakeCore::start().selecting();
     core.outputs(serde_json::json!([chora_kit::testing::output("test")]));
-    let mut first = testing::mc_on(&core, "restart-terminal", [800, 600]);
+    let mut first = testing::unbuilt_on(&core, "restart-terminal", [800, 600]);
+    first.manage_windows = true;
+    first.build().unwrap();
     chora_kit::testing::surface(&core.model(), "s1");
     first
         .starting
@@ -136,6 +138,7 @@ fn a_restart_gives_a_scene_back_the_window_it_started() {
     );
     drop(first);
     let mut mc = testing::unbuilt_on(&core, "restart-terminal", [800, 600]);
+    mc.manage_windows = true;
     mc.start(Vec::new()).unwrap();
     assert_eq!(
         mc.windows.get("terminal").map(String::as_str),
@@ -156,7 +159,9 @@ fn a_restart_gives_a_scene_back_the_window_it_started() {
 fn a_restart_keeps_its_windows_from_another_window_manager() {
     let core = FakeCore::start().selecting();
     core.outputs(serde_json::json!([chora_kit::testing::output("test")]));
-    let mut first = testing::mc_on(&core, "restart-reserve", [800, 600]);
+    let mut first = testing::unbuilt_on(&core, "restart-reserve", [800, 600]);
+    first.manage_windows = true;
+    first.build().unwrap();
     chora_kit::testing::surface(&core.model(), "s1");
     first
         .starting
@@ -171,6 +176,7 @@ fn a_restart_keeps_its_windows_from_another_window_manager() {
             .then(|| if reserved { "reserved" } else { "root" }.to_owned())
     });
     let mut mc = testing::unbuilt_on(&core, "restart-reserve", [800, 600]);
+    mc.manage_windows = true;
     mc.start(Vec::new()).unwrap();
     let log = log.lock().unwrap().clone();
     assert_eq!(
