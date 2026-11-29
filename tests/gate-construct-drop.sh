@@ -39,13 +39,6 @@ work=$XDG_CONFIG_HOME
 export PATH=$bin:$PATH
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 call() { ctl call construct "$@"; }
 inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 key() { inject "[{\"shortcut\": {\"keys\": \"$1\"}}]"; }
@@ -109,8 +102,7 @@ to=
 drop_pane() {
     until_ok 'test -n "$(box "construct-pane-$term")" && test -n "$(box construct-cube-face-0)"' 40 ||
         fail "stood back, the pane of $term or the front face do not show"
-    until_ok 'a=$(box construct-cube-face-0); sleep 0.15; test "$a" = "$(box construct-cube-face-0)"' 40 ||
-        fail "the front face does not stand still"
+    settled 'box construct-cube-face-0' 40
     read -r px py pw ph <<<"$(box "construct-pane-$term")"
     read -r fx fy fw fh <<<"$(box construct-cube-face-0)"
     to=${to:-[$((fx + fw / 2)),$((fy + fh / 4))]}
@@ -119,9 +111,8 @@ drop_pane() {
     until_ok 'probe | grep -q "^$term xp $front0 "' 120 ||
         fail "the pane dropped on the front face did not come to xp there: $(probe) (drag $from to $to) notices: $(notices)"
 }
-stands() { local a; a=$(probe | grep "^$term "); sleep 0.6; [ "$a" = "$(probe | grep "^$term ")" ]; }
 where() {
-    until_ok stands 40 || fail "$1: the window does not stand still: $(probe)"
+    settled 'probe | grep "^$term "' 40
     read -r _ _ _ wx wy ww wh <<<"$(probe | grep "^$term ")"
 }
 near() {
