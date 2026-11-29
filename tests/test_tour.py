@@ -1488,12 +1488,12 @@ class BaselineGaps(unittest.TestCase):
         t.act("pointer", "Clicks the paperclip", "The chat opens", scene="x5", capture="Q", lead=0.0, tail=0.0, expect=Expect(open=[]))
         t.move(100, 100)
         t.click()
+        self.assertEqual(t.cues, [], "a step of an act that the old build cannot do is not played")
         t.done()
         t.flush()
         (row,) = t.rows
         self.assertEqual(row["status"], "none")
         self.assertEqual(row["baseline"], "no node id:hud-figure")
-        self.assertEqual(t.cues, [], "a step of an act that the old build cannot do is not played")
         self.assertNotIn("x5.Q", tour.TAKEN)
         self.assertEqual(row["red"], [])
         self.assertEqual(run.tally(t.rows)["none"], 1)
@@ -1566,6 +1566,22 @@ class BaselineGaps(unittest.TestCase):
                 return [10, 20, 100, 40]
 
         self.assertEqual(handover.mid(self.tour(), Row(), "id:xp-ctx-0-6", "HEADLESS-1"), (60, 40))
+
+    def test_an_act_that_is_none_ends_with_escape(self):
+        """handover after h2: the right-click menu that the act opened stayed up on v8, the next act typed into it,
+        Return took its hovered row (Close) and s1 was gone, so the chapter broke at `the node "s1" shows no point`."""
+        self.baseline()
+        t = self.tour()
+        t.act("pointer", "Title-bar right click, Send To", "The window moves", scene="h2", capture="Q", lead=0.0, tail=0.0, expect=Expect(open=[]))
+        t.click(273)
+        t.lost("no node id:xp-ctx-1-0")
+        t.click()
+        t.done()
+        self.assertEqual([cue[1:] for cue in t.cues[-1:]], [("input.inject", {"events": [{"shortcut": {"keys": "Escape"}}]})])
+        self.assertEqual(len(t.cues), 2, "the right click that was played, then the Escape")
+        t.act("keys", "The next act", "x", scene="h3", capture="Q", lead=0.0, tail=0.0)
+        t.key("Return")
+        self.assertEqual(len(t.cues), 3, "the act after a none act plays its own steps")
 
 
 if __name__ == "__main__":
