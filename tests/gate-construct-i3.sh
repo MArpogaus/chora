@@ -131,7 +131,8 @@ until_ok 'test "$(prop construct-hint-step-back visible)" = True' 40 || fail "co
 key Super+c
 until_ok 'test "$(mode)" = navigate' 40 || fail "co-click: Super+C did not stand back: $(call cube.list 2>&1 | head -c 300)"
 until_ok quiet 80 || fail "co-click: the cube is still busy after Super+C: $(call state.get '{}')"
-sleep 4
+steady() { local was=${seen:-}; seen=$(box construct-cube-face-0)$(box "construct-pane-$term"); [ -n "$seen" ] && [ "$seen" = "$was" ]; }
+until_ok steady 40 || fail "co-click: the faces and the pane do not rest after Super+C"
 front0=$(call cube.list | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["faces"][0]["output"])')
 until_ok 'test -n "$(box "construct-pane-$term")" && test -n "$(box construct-cube-face-0)"' 40 || fail "co-click: stood back, no pane of $term or no face 0"
 read -r px py pw ph <<<"$(box "construct-pane-$term")"
@@ -140,7 +141,6 @@ inject "[{\"pointer_move\": {\"position\": [$((px + pw / 2)), $((py + ph / 2))]}
 until_ok 'probe | grep -q "^$term xp $front0 "' 40 || fail "co-click: the pane dropped on the front face is no window of xp there: $(probe | grep "^$term ")"
 until_ok quiet 80 || fail "co-click: the cube is still busy after the drop: $(call state.get '{}')"
 until_ok 'test "$(mode)" = use' 40 || fail "co-click: the drop on the front face did not step into it: $(call cube.list | head -c 200)"
-sleep 2
 key Super+Alt+4
 until_ok 'probe | grep -q "^$term construct "' 40 || fail "co-click: Super+Alt+4 did not pull the window out of the face: $(probe | grep "^$term ")"
 until_ok 'test "$(prop construct-hint-step-back visible)" = True' 40 || fail "co-click: no Step back after the pull"
@@ -155,20 +155,20 @@ until_ok 'test -n "$(box "construct-pane-$side")"' 40 || fail "co-click: the win
 until_ok 'call state.get "{}" | python3 -I -c "import json, sys; sys.exit(1 if json.load(sys.stdin)[\"busy\"] else 0)"' 80 || fail "co-click: still busy"
 read -r qx qy qw qh <<<"$(box "construct-pane-$side")"
 cx=$((qx + qw / 2)); cy=$((qy + qh / 2))
-for _ in 1 2 3 4; do
+click_side() {
     inject "[{\"pointer_move\": {\"position\": [$((cx - 3)), $((cy - 3))]}}]"
-    sleep 0.3
     inject "[{\"pointer_move\": {\"position\": [$cx, $cy]}}]"
-    sleep 0.3
     inject '[{"click": {}}]'
-    sleep 2
-    [ "$(core_focus | head -n 1)" != "$term" ] && break
+    until_ok 'test "$(core_focus | head -n 1)" != "$term"' 8
+}
+for _ in 1 2 3 4; do
+    click_side && break
 done
 until_ok quiet 80 || fail "co-click: the camera is still moving after the click: $(call state.get '{}')"
 : >"$work/term.log"
 : >"$work/side.log"
 plain x
-sleep 1
+until_ok 'test $(($(keys_in "$work/term.log") + $(keys_in "$work/side.log"))) -ge 1' 20 || fail "co-click: a key typed after the click reached no window"
 told="focus: $(core_focus | tr '\n' ' '), term $term, side $side, windows $(probe | tr '\n' ';'), bar step-back $(prop construct-hint-step-back visible), click-pane $(prop construct-hint-click-pane visible)"
 shown_holder || fail "co-click rco17-1: a click on the pane at the side gave its window the keyboard while the camera shows another window ($told)"
 [ "$(keys_in "$work/term.log")$(keys_in "$work/side.log")" = 01 ] || [ "$(keys_in "$work/term.log")$(keys_in "$work/side.log")" = 10 ] || fail "co-click: the key reached no window or two ($told)"
