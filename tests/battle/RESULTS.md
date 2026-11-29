@@ -291,3 +291,82 @@ W11 rounds: +0.26 MB per round, live heap flat at 96.3 to 97.1 MB, fds flat at 2
 - W9 (sl-1, sl-11): the rise of a fresh core (+17 to +28 %) is a one-time warm-up of live heap outside the core's own objects (the GL stack). It does not repeat: flat over 5 rounds in one core. It is not allocator retention either: the arena settings leave it. Not a leak.
 - W11 (sl-2, sl-12): the settled state is not the start state. mc shows its 300-panel scene (1888 nodes, 996 text nodes), the output is 1280x800 rather than 640x480, and RssFile is +20 MB of mapped fonts. In one core: +0.26 MB per round.
 - Proposed bar (design/rc.md row 9, for the PM): compare a settled core to a settled core in the same state, not to the cold start. In one core, after round 1: settled RSS slope at most 1 MB per round over 5 rounds, fds flat, and `held` counts back at their values after round 1. The cold-start rise is a one-time allowance of at most +30 % (W9 max seen: 127.8 %).
+
+## mem-settle r2 2026-11-29
+
+Head `claude/mem-settle-r2` (on `9dd8eb21`, merged with the session head). Raw data, not in git: `/tmp/sl3-foot-red` (red, head before the fix), `/tmp/sl3-w11`, `/tmp/sl3-w9`, `/tmp/sl3-w9b`, `/tmp/sl3-cold` (`settle.csv`, `<id>.run`, `<id>.proc`). Tables: `tests/battle/sl3_slope.py <dir> w9|w11|cold`.
+
+### rmsr1-1: the extra foot per W11 round
+
+`end_probes` no longer ends foot; only the settle of a fresh run does (`SL3_CSV` without `SL3_KEEP`). W11 in a kept core counts the foot of the session; `sl3-foot.sh` runs N >= 3 kept rounds and fails on more than one.
+
+- Red on head (old mc): round 1 `foot in the session: 1 processes, 1 windows`, round 2 `2 processes, 2 windows`; held round 1 → 2: `windows 1->2 scene.surfaces 1->2 foreign_toplevels 1->2`.
+- Cause: `Mc::show` (plugins/chora-mc/src/show.rs, `launch_scene`) started the terminal again after a restart of mc (W11 step 7 restarts it 4 times). The restarted mc had lost `starting` and `launched`. The first foot was not its window. The core hands the windows of a client that goes to a connected window manager (D55, `execute_gone`), here tiling, and with the pointer on tiling's output a new window goes there in the first place (D72 pointer rule; token routing is planned for 0.10). Live (`choractl query app_id:foot`): both foot under `tc-s1` and `tc-s10`, owner tiling. Single-WM cores (fresh W11) lose it the same way: the free window comes back as a scene `foot` of its own.
+- Fix: the group of a scene of the settings carries `meta` `app.pid` and `app.window`. The core keeps mc's groups over a restart, and `scene_commands` writes the meta on every build. The start reads them back: a window that comes back free goes to its scene, and an app that still runs counts as started until it ends. Fake-core tests: `a_restart_gives_a_scene_back_the_window_it_started`, `a_restart_starts_no_second_app_while_the_first_runs` (with a rebuild before the restart). Two earlier fix commits modelled a fake core that keeps a gone client's windows; they did nothing live and were taken out (`5f811448`).
+- Green: `SL3_DIR=/tmp/sl3-w11 N=10 tests/battle/sl3-foot.sh`: `sl3-foot: PASS`, `1 processes, 1 windows` in all 10 rounds.
+
+### rmsr1-2: N rounds in one kept core, mc on `agenda` before each mark
+
+The settle waits at least 6 s (past `RESERVATION` 5 s) for two equal `held` snapshots without `heap.*` and RSS within 1 % (rmsr1-5). In a kept core it shows mc's `agenda` first. 0 `settle: ... still moving` lines in all runs.
+
+W11, N=10 (mc + tiling, the foot of mc's terminal stays open: windows 1):
+
+| round | core RSS MB | live heap MB | fds | windows | default cameras |
+|---|---|---|---|---|---|
+| 1 | 243.6 | 119.5 | 30 | 1 | - |
+| 2 | 240.6 | 119.5 | 30 | 1 | 14 |
+| 3 | 237.9 | 119.5 | 30 | 1 | 20 |
+| 4 | 238.9 | 119.5 | 29 | 1 | 26 |
+| 5 | 239.8 | 119.6 | 30 | 1 | 32 |
+| 6 | 238.6 | 119.6 | 29 | 1 | 38 |
+| 7 | 238.3 | 119.6 | 30 | 1 | 44 |
+| 8 | 241.0 | 119.6 | 30 | 1 | 50 |
+| 9 | 238.9 | 119.7 | 30 | 1 | 56 |
+| 10 | 239.4 | 119.7 | 30 | 1 | 62 |
+
+live heap slope rounds 2..10: +0.023 MB/round, 95 % upper bound +0.029 MB/round (n=9). fds 29 or 30 (rounds 4 and 6: 29).
+
+W9, N=10:
+
+| round | core RSS MB | live heap MB | fds | windows | default cameras |
+|---|---|---|---|---|---|
+| 1 | 185.4 | 92.8 | 28 | 0 | - |
+| 2 | 185.8 | 92.9 | 28 | 0 | 4 |
+| 3 | 187.5 | 92.9 | 28 | 0 | 5 |
+| 4 | 195.6 | 99.6 | 28 | 0 | 6 |
+| 5 | 187.9 | 94.2 | 28 | 0 | 7 |
+| 6 | 189.5 | 94.5 | 28 | 0 | 8 |
+| 7 | 188.8 | 95.0 | 28 | 0 | 9 |
+| 8 | 188.9 | 96.1 | 28 | 0 | 10 |
+| 9 | 190.4 | 95.1 | 28 | 0 | 11 |
+| 10 | 191.1 | 96.1 | 28 | 0 | 12 |
+
+live heap slope rounds 2..10: +0.219 MB/round, 95 % upper bound +0.856 MB/round (n=9). The bound is over 0.5 because single rounds jump +3 to +7 MB and fall back the next round (4, and 10 in the run below). W9, N=25 in a second kept core: live heap 92.7 to 100.2 MB, fds 28; live heap slope rounds 2..25: +0.053 MB/round, 95 % upper bound +0.155 MB/round (n=24). No trend: not a leak.
+
+Held counts from round 2: equal except `scene.default_cameras` and `scene.nodes`, +1 per W9 round and +6 per W11 round, one per removed virtual output (D43 overlay root and default camera, rmsr1-4, out of scope).
+
+### Cold rise split (`sl3-runs.sh cold`: a fresh core as W9, tiling alone)
+
+| mark | live heap MB | step MB | RssAnon MB | RssFile MB | texts.nodes | layers.texture_kb | fds |
+|---|---|---|---|---|---|---|---|
+| start | 65.5 |  | 51.4 | 91.2 | 0 | 0 | 27 |
+| text | 64.4 | -1.1 | 51.7 | 92.9 | 1 | 0 | 27 |
+| text-gone | 65.2 | +0.8 | 51.7 | 92.9 | 0 | 0 | 27 |
+| window | 128.8 | +63.6 | 112.4 | 93.1 | 0 | 37779 | 29 |
+| layer | 112.9 | -15.9 | 128.3 | 93.1 | 0 | 37779 | 29 |
+| window-gone | 69.5 | -43.4 | 56.2 | 93.2 | 0 | 0 | 27 |
+| W9 round 1 end | 99.3 | +29.8 | 86.2 | 96.2 | 0 | 0 | 27 |
+| W9 round 2 end | 95.8 | -3.6 | 92.1 | 96.2 | 0 | 0 | 27 |
+
+Core RSS: start 150.8, after one text node 152.7, one window shown 217.2, its offscreen layer 233.0, all closed 157.5, W9 round 1 end 190.5 (+26.3 %), round 2 196.5 MB. Fonts: about 0 MB of live heap on the first text node (the font database loads on its own thread at the core start, text.rs; RssFile +1.7 MB). GL: a shown window holds +63.6 MB of live heap (37.8 MB of layer textures). After it closes, +4.0 MB stays (GL state of the first frames). The rest of W9 round 1 adds +29.8 MB (12 windows at once, a third output, 5 tiling restarts), and round 2 takes back 3.6 MB. mc scene (kept W11 core, round 1): RSS 169.6 → 243.6 MB (+43.6 %). Of that, live heap +36 MB, layer textures 7.0 → 32.2 MB (4 → 14 layers: mc's scene and the foot window), RssFile +18 MB (fonts of mc's text).
+
+### Target bar (review r1, not in rc.md)
+
+| item | W9 | W11 |
+|---|---|---|
+| >= 10 rounds | met (10 and 25) | met (10) |
+| held minus heap/layers/texts equal from round 2 | not met: `scene.default_cameras`/`scene.nodes` +1 per round (D43, rmsr1-4) | not met: +6 per round (D43, rmsr1-4) |
+| live-heap slope <= 0.25 MB/round | met: +0.219 (N=10), +0.053 (N=25) | met: +0.023 |
+| 95 % bound <= 0.5 | not met at N=10 (+0.856), met at N=25 (+0.155) | met: +0.029 |
+| fds equal | met: 28 | not met: 29 or 30 |
+| cold <= +30 % once | met: RSS +26.3 % (fresh W9 core) | not met: +43.6 % (kept core with mc's scenes and the foot) |
