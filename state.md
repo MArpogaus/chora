@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-11-29 07:03 UTC)
+## Now (2026-11-29 08:47 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 07:03 PM only, week use UNMEASURED (lanes not summed); prior week 100 %; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
-session branch: d7e961bc (t170 green); 112 greens
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 08:47 PM only, week use UNMEASURED (lanes not summed); prior week 100 %; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+session branch: 56ee05d5 (t171 green); 113 greens
 
-lanes: 1 of 6 (mem-settle-r3); train t171 (co-click-r1) gate running on 56ee05d5; t170 d7e961bc green 70 PASS (tour-rows-r9, flake-busy-r2)
+lanes: 4 of 6 (mem-settle-r3, co-drop-r1, flake-series-r12, tour-v9-take-r7); t171 56ee05d5 green 70 PASS (co-click-r1)
 burn-down: F1-4, F6, F8 met; F5 open (r11 4/5, sh-52 new: layout click fly-in), flake-xp r2, flake-gate merged; F7 open (TOUR-ROWS r9 merged t170; next TAKE r7)
 
 ## RC
@@ -24,14 +24,16 @@ burn-down: F1-4, F6, F8 met; F5 open (r11 4/5, sh-52 new: layout click fly-in), 
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| co-click-r1.md (rc 1, 2, 0.8 %) | sonnet high, 5ea2af6e, done | rco17-1 fixed (red a5af8fc4, fix cb8b1195), cell 10/10; PM review MERGE-OK: train t171 gate running |
+| co-drop-r1.md (rc 2, 0.8 %) | sonnet high, 56ee05d5 | rcrr11-1 (late manager drop) + C2 20 px put-back shift; red first |
+| flake-series-r12.md (F5, rc 3, 0.6 %) | haiku high, 56ee05d5 | 5 gates on t171 head |
+| tour-v9-take-r7.md (F7, rc 1b, 11, 1 %) | haiku high, 56ee05d5 | take on t171: t9, m9, m5b |
 | mem-settle-r3.md (rc 9, 1 %) | opus high, cbd95989 | r2 review FIX: rmsr2-1 (closed app window keeps scene meta), rmsr2-2 (held cameras grow, D43); red, fix, held N=10, gate |
 ## Queue (% week; 5 % reserve)
-2. (rc 2) P2 r17-co: C2 3/4, co-80 closed; rco17-1 fixed, CO-CLICK r1 MERGE-OK (t171); then rcrr11-1 (sonnet).
+2. (rc 2) P2 r17-co: C2 3/4, co-80 closed; rco17-1 fixed, CO-CLICK r1 merged t171; CO-DROP r1 running (rcrr11-1, 20 px).
 3. (rc 2) tiling: pass r3 met; done for the week.
-4. (F7, rc 1, 11) TOUR-ROWS r9 merged (t170, d7e961bc; m5b open). Next TOUR-V9 TAKE r7 (sonnet, 1 %) after t171.
+4. (F7, rc 1, 11) TOUR-ROWS r9 merged (t170, d7e961bc; m5b open). TOUR-V9 TAKE r7 running (haiku, 1 %).
 4c. (rc 1b) mc pass r2 met; done for the week.
-5. (F5, rc 3) FLAKE-SERIES r11 4/5 on f0c322cb: run 2 layout red, sh-52 new (construct click fly-in, maybe rco17-1); sh-51: FLAKE-BUSY r2 merged t170. After CO-CLICK r1 merges: FLAKE-SERIES r12 (haiku, 0.6 %).
+5. (F5, rc 3) FLAKE-SERIES r11 4/5 on f0c322cb: run 2 layout red, sh-52 new (construct click fly-in, maybe rco17-1); sh-51: FLAKE-BUSY r2 merged t170. FLAKE-SERIES r12 running (haiku, 0.6 %).
 
 ## Needs owner
 - Delete claude/release-rc4 (403).
