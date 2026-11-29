@@ -1,5 +1,6 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-11-29T11:00:00Z
+screened-through: 2026-11-29T11:07:00Z
+- 11-29 11:07Z "Das ist nicht das neue Drehbuch, das wir vor etwa 10 Tagen definiert haben..." -> correction: the script is design/demo-playbook.md ("A morning with chora", owner 11-17 11:47/11:54 yes), not tour-v9.md; lost in the 11-17 14:24 re-plan
 - 11-29 11:00Z "Okay, das Ziel war eigentlich bis gestern fertig zu sein. Du hast keine Woche mehr Zeit. Die autonome Session war bis gestern angesetzt. Wo stehen wir? Und was ist mit der Tour? Hast du sie in dem Drehbuch aufgezeichnet? Und was fehlt noch, um sie komplett abzuschließen?" -> goal change: session end was 11-28, not 11-30/12-05; wrap up now; question: tour status
 - 11-29 10:53Z "Guten Morgen. Wir haben lange nicht mehr miteinander geredet. Gib mir ein Update, wo wir stehen. Ist die Demo abgeschlossen und sind die Ziele erreicht?" -> question: status; F7 and RC not met
 - 11-19 10:55Z "...at a glance... on plan or where we are behind..." -> order: status page at a glance, plan vs actual

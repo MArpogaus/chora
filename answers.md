@@ -2,6 +2,11 @@
 
 Newest first. The PM reads this file at the start of each run.
 
+## 2026-11-29 11:07 UTC
+"Ich glaube nicht, dass du das neue Drehbuch berücksichtigt hast, so wie ich deine Beschreibung lese. Erklär mir, wie das Drehbuch auszusehen hat und was davon umgesetzt ist."
+"Das ist nicht das neue Drehbuch, das wir vor etwa 10 Tagen definiert haben. Suche danach und suche danach, was schiefgelaufen ist."
+Class: question, then correction. Found: the agreed script is design/demo-playbook.md (owner 11-17 11:47 idea, 11:54 yes, plan-after-foundation P5). Lost: re-plan 14:24 read "new tour" as a rewrite of the v4 chapters; tour-plan r1 (11-20) did not list the playbook as input; decisions-now pruned the 11:54 line 11-17 23:59; demo/playbook.yaml never written; P3/P4 features (N2, DB12, S3 burn, voice look switch) never started.
+
 ## 2026-11-29 11:00 UTC
 "Okay, das Ziel war eigentlich bis gestern fertig zu sein. Du hast keine Woche mehr Zeit. Die autonome Session war bis gestern angesetzt. Wo stehen wir? Und was ist mit der Tour? Hast du sie in dem Drehbuch aufgezeichnet? Und was fehlt noch, um sie komplett abzuschließen?"
 Class: goal change (deadline 11-28, my plan said 11-30 and budget week to 12-05) plus question. Answer: tour recorded per script (take r7, all 5 chapters, construct 12 red co-44), MP4 lost (not published); missing: v8 comparison, take r8 published as artifact, co-44, fresh-eyes review. Proposed: re-record now and publish, then wrap up (HANDOFF.md).
