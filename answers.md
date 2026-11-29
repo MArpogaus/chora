@@ -2,6 +2,10 @@
 
 Newest first. The PM reads this file at the start of each run.
 
+## 2026-11-29 11:00 UTC
+"Okay, das Ziel war eigentlich bis gestern fertig zu sein. Du hast keine Woche mehr Zeit. Die autonome Session war bis gestern angesetzt. Wo stehen wir? Und was ist mit der Tour? Hast du sie in dem Drehbuch aufgezeichnet? Und was fehlt noch, um sie komplett abzuschließen?"
+Class: goal change (deadline 11-28, my plan said 11-30 and budget week to 12-05) plus question. Answer: tour recorded per script (take r7, all 5 chapters, construct 12 red co-44), MP4 lost (not published); missing: v8 comparison, take r8 published as artifact, co-44, fresh-eyes review. Proposed: re-record now and publish, then wrap up (HANDOFF.md).
+
 ## 2026-11-29 10:53 UTC
 "Guten Morgen. Wir haben lange nicht mehr miteinander geredet. Gib mir ein Update, wo wir stehen. Ist die Demo abgeschlossen und sind die Ziele erreicht?"
 Class: question. Answer: tour v9 (F7) not done (v8 comparison broken, construct 12 red co-44); RC not met (rc 2 co persona, rc 3 flakes, rc 9 memory, rc 11 tour); F1-4, F6, F8 met, F5 and F7 open.

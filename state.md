@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-11-29 10:53 UTC)
+## Now (2026-11-29 11:01 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 10:53 PM only, week use UNMEASURED (lanes not summed); prior week 100 %; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 11:01 PM only, week use UNMEASURED (lanes not summed); prior week 100 %; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
 session branch: 56ee05d5 (t171 green); 113 greens
 
 lanes: 4 of 6 (mem-settle-r4, co-drop-r1, flake-series-r12, tour-baseline-r1); t171 56ee05d5 green 70 PASS (co-click-r1)
