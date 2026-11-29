@@ -375,8 +375,9 @@ class Tour:
         self.gap(what)
 
     def gap(self, reason):
-        """Mark the act that is open, or the next one when none is, as `baseline: none`: its steps are not played,
-        it is not judged and it takes no capture (tests/tour-diff.py reads its name from baseline-none.json)."""
+        """Mark the act that is open, or the next one when none is, as `baseline: none`: its steps from here on are not
+        played, it is not judged and it takes no capture (tests/tour-diff.py reads its name from baseline-none.json).
+        `done` ends it with Escape, so a menu or card that its played steps opened does not take the keys of the next act."""
         self.gap_reason = reason
         if self.is_open:
             self.mark_none(self._open[0])
@@ -586,6 +587,7 @@ class Tour:
         if row["status"] == "none":
             self.gap_reason = None
             self.wait(settle)
+            self.key("Escape")
             self.wait(tail)
             return
         if row["capture"] == "H50" and not checking():
