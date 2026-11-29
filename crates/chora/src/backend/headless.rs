@@ -439,6 +439,51 @@ mod tests {
         render_all(&mut core.state);
     }
 
+    /// rmsr2-2: a virtual output of the headless backend gets a name that
+    /// never comes back (`HEADLESS-n` counts up). Its removal leaves no
+    /// overlay root, no node of a client on it and no default camera:
+    /// the scene holds what it held before, after any number of them.
+    #[test]
+    fn a_removed_output_whose_name_never_returns_leaves_nothing_held() {
+        let mut core = Core::with_renderer();
+        let mut wm = core.named("wm");
+        wm.ok(&mut core, "output.add", json!({"spec": "64x48"}));
+        let start = core.state.scene.held();
+        for _ in 0..5 {
+            let added = wm.ok(&mut core, "output.add", json!({"spec": "32x32+64+0"}));
+            let name = added["name"].as_str().unwrap().to_owned();
+            let badge = json!({"id": format!("badge-{name}"), "kind": "rect",
+                "parent": format!("screen:{name}"), "props": {"size": [8.0, 8.0]}});
+            let commands = json!({"commands": [{"create": badge}]});
+            wm.ok(&mut core, "scene.apply", commands);
+            wm.ok(&mut core, "output.remove", json!({"output": name}));
+        }
+        assert_eq!(core.state.scene.held(), start);
+    }
+
+    /// D43: an output whose name can come back (a replug of a connector)
+    /// keeps its overlay root, the nodes of the clients on it and its
+    /// default camera when it goes.
+    #[test]
+    fn a_removed_output_whose_name_can_return_keeps_its_overlay() {
+        let mut core = Core::new();
+        core.add_output("test-1", (64, 48));
+        let output = core.add_output("DP-1", (64, 48));
+        let mut wm = core.named("wm");
+        let badge = json!({"id": "badge", "kind": "rect", "parent": "screen:DP-1",
+            "props": {"size": [8.0, 8.0]}});
+        wm.ok(
+            &mut core,
+            "scene.apply",
+            json!({"commands": [{"create": badge}]}),
+        );
+        let start = core.state.scene.held();
+        core.state.remove_output(&output);
+        assert_eq!(core.state.scene.held(), start);
+        let found = wm.ok(&mut core, "scene.query", json!({"selector": "id:badge"}));
+        assert_eq!(found[0]["parent"], "screen:DP-1", "{found}");
+    }
+
     /// The display of smithay panics while it holds its global lock, and
     /// poisons it for every later renderer, when a thread finds a display
     /// whose last user just went. The display stays for the process.
