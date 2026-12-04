@@ -12,7 +12,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 
 ## Next
 - 23:45Z swarm-7 round 4 brief (harness: 1 s settle wait, max 2 personas, lock stand-in) on the t175 head (no new code on the session branch by 21:44) | PM
-- 22:50Z reports/week-3.md: sonnet sub-agent drafting to scratchpad, PM commits | PM
 
 ## Waiting
 - 23:45Z qc r4 after t175 ("qc go"); r3 MERGE-OK 6a92bd45 at 21:30 (qc3-1 MINOR, qc3-2 COSMETIC) | PM | pulse
