@@ -199,7 +199,7 @@ round() {
     sleep 1
     if [ -n "${BAR_FLIP-1}" ]; then
         kill -USR1 "$(cat "$XDG_RUNTIME_DIR/chora-tiling/waybar.pid")"
-        sleep 1
+        until_ok 'fullscreen_state | jq -e ".work_area[1] == 0" >/dev/null 2>&1' 40
     fi
     if [ -n "${BAR_STALL:-}" ]; then
         stalled=$(cat "$XDG_RUNTIME_DIR/chora-tiling/waybar.pid")
@@ -208,11 +208,7 @@ round() {
     fi
     ctl run "$bin/chora-tiling" --launch foot -F -T fullscreen sh -c 'printf "\\n\\n\\n\\n\\n\\n\\n\\n"; echo fullscreen; sleep 600' >/dev/null || fail "$tag: foot"
     if [ -n "${BAR_FLIP-1}" ]; then
-        end=$((SECONDS + 10))
-        while [ "$SECONDS" -lt "$end" ]; do
-            fullscreen_state | jq -e '.work_area[1] != 0' >/dev/null 2>&1 && break
-            sleep 0.25
-        done
+        until_ok 'fullscreen_state | jq -e ".work_area[1] != 0" >/dev/null 2>&1' 40
     fi
     if [[ fullscreen =~ ^(${CELLS:-.*})$ ]] && ! fullscreen_rests; then
         echo "FAIL: fullscreen $tag: the bar does not hide over the fullscreen window within 20 s: $(fullscreen_state)"

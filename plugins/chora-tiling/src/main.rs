@@ -588,7 +588,7 @@ const HINT_TIME: std::time::Duration = std::time::Duration::from_secs(8);
 const HINT_AGAIN: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// How long after a toggle of the panel the output must show it, and how
-/// often the toggle is sent again (sh-53).
+/// often it looks again (sh-53).
 const BAR_CHECK: std::time::Duration = std::time::Duration::from_secs(3);
 const BAR_TRIES: u8 = 3;
 

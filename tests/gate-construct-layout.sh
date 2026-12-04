@@ -107,11 +107,11 @@ hover_at() {
     echo "[{\"pointer_move\": {\"position\": [$((${x%.*} + ${w%.*} / 2)), $((${y%.*} + ${h%.*} / 2))]}}]" | ctl inject >/dev/null
 }
 still_at() {
-    local a b
-    a=$(rect_of "$1")
-    sleep 0.25
-    b=$(rect_of "$1")
-    [ -n "$a" ] && [ "$a" = "$b" ]
+    local now
+    now=$(rect_of "$1")
+    [ -n "$now" ] && [ "$now" = "${was_at:-}" ] && return 0
+    was_at=$now
+    return 1
 }
 filled() { ctl query "id:$1" | jq -e '.[0].color[3] > 0' >/dev/null 2>&1; }
 press_at() {
@@ -300,6 +300,7 @@ use_mode() {
     until_ok 'front_is 1' || { echo "FAIL: $tag: Return did not fly in again"; failed=1; return; }
     until_ok hint_up || { echo "FAIL: $tag: no hint after the second fly-in"; failed=1; return; }
     hover_at construct-hint-step-back || { echo "FAIL: $tag: the hint Step back is not on the screen"; failed=1; return; }
+    was_at=
     until_ok 'still_at construct-hint-step-back' || { echo "FAIL: $tag: the hint Step back does not rest under the pointer"; failed=1; return; }
     press_at construct-hint-step-back || { echo "FAIL: $tag: the hint Step back is not on the screen"; failed=1; return; }
     until_ok 'front_is 0' || { echo "FAIL: $tag: a click on the hint Step back did not step back"; failed=1; return; }

@@ -162,8 +162,10 @@ impl Tiling {
     }
 
     /// The check after a toggle of the panel: the output keeps the room of
-    /// the bar exactly while the bar shows. A toggle that did not take is
-    /// sent again, [`crate::BAR_TRIES`] times at most.
+    /// the bar exactly while the bar shows. It looks [`crate::BAR_TRIES`]
+    /// times, [`crate::BAR_CHECK`] apart, since a panel that is slow to
+    /// answer shows its change late; a toggle that did not take is sent
+    /// again.
     pub(super) fn check_bar(&mut self, now: std::time::Instant) {
         let Some((at, tries)) = self.bar_check else {
             return;
@@ -172,16 +174,10 @@ impl Tiling {
             return;
         }
         let (want, reserved) = (self.wm.fullscreen_shown(), self.wm.bar_reserved());
-        if want != reserved {
-            self.bar_check = None;
-            return;
-        }
         let panel = theme::companion("waybar", "waybar");
-        let Some(pid) = bar_retry(want, reserved, true, panel) else {
-            self.bar_check = None;
-            return;
-        };
-        theme::signal(pid, "USR1");
+        if let Some(pid) = bar_retry(want, reserved, true, panel) {
+            theme::signal(pid, "USR1");
+        }
         self.bar_check =
             (tries + 1 < crate::BAR_TRIES).then(|| (now + crate::BAR_CHECK, tries + 1));
     }
