@@ -14,12 +14,12 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
-- 17:30Z qc-r1 round 1 report (standing, opus high) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
+- 17:45Z qc-r1 r1 MERGE-OK 22edcc6a (t175); qc1-1, qc1-2 MINOR construct after co-majors; qc round 2 per qc.md | PM | pulse
 - 18:00Z beats24-r1 handback (beats 2, 4; started 15:30) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 18:00Z morning-r1 handback (beat 1, started 15:16) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 17:30Z gate-shard-r1 handback (started 14:50) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 16:42Z xp-minors-r1 start check, then 19:30Z handback | lane | send_later trig_01ErNxpZBJhMRKSnSRXCv4E4
-- 17:20Z t174 (gate 4 at --jobs 2, 17:04; gates 1-4 red on flakes sh-57, sh-58, sh-56, sh-59; gate 5 17:12) green and pushed, then t175 (swarm-7-r2 891058e9 first, screencast-r2 550dcb704 (co-81a = flake sh-56), settings-dark a46f7ce3, demo-playbook 89a169ac, one-cube 7f314781, cylinder 6104afd4, burn-effect-r2 f8141461, call-deadline db153353, tidy-s1 0f22d147, xp-drop e7aa02287; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
+- 17:20Z t174 (gate 4 at --jobs 2, 17:04; gates 1-4 red on flakes sh-57, sh-58, sh-56, sh-59; gate 5 17:12) green and pushed, then t175 (MERGE-OK list in state.md Now, swarm-7-r2 first; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
 - 17:30Z flake-hunt-r1 (sh-55 fixed; sh-52/53 reproduced, fixing bar_retry, 16:14) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 17:15Z cylinder-r2 (gate 12+ green 16:14), burn-effect-r3 (beat 9 green, gate 16:29) handbacks | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 17:00Z settings-dark-r4 (full gate 30 PASS 15:48) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
