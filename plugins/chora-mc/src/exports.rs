@@ -188,6 +188,9 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             &[],
         )),
         chora_kit::give::method(),
-        runtime::state_method(),
     ]
+    .into_iter()
+    .chain(chora_kit::screencast::methods())
+    .chain([runtime::state_method()])
+    .collect()
 }

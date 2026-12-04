@@ -37,6 +37,7 @@ mod minor;
 mod region;
 mod rooms;
 mod scene;
+mod screencast;
 mod show;
 mod state;
 mod windows;
@@ -417,6 +418,8 @@ struct Mc {
     notices: agent::Notices,
     /// The agents of `agent.set`, in the order of their first report.
     agents: Vec<agent::Agent>,
+    /// The screencast of the task card: whether the recorder runs.
+    recording: chora_kit::screencast::State,
     /// The names of the helpers that voice reported.
     voiced: Vec<String>,
     /// The agent that the agents scene shows alone, with its transcript.
@@ -601,6 +604,7 @@ impl Mc {
             texts: BTreeMap::new(),
             notices: agent::Notices::default(),
             agents: Vec::new(),
+            recording: chora_kit::screencast::State::default(),
             voiced: Vec::new(),
             agent_focus: None,
             solo: None,
@@ -2391,7 +2395,8 @@ mod tests {
                 "agent.set",
                 "notify.push",
                 "notify.clear",
-                "window.give"
+                "window.give",
+                "screencast.start"
             ]
         );
     }

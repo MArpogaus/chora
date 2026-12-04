@@ -128,7 +128,9 @@ impl Mc {
             Kind::Head | Kind::Clock => "running_head",
             Kind::Hud | Kind::Agents => "hud",
             Kind::Chat => "body",
-            Kind::State | Kind::Text | Kind::App | Kind::Keys | Kind::Doors => "margin",
+            Kind::State | Kind::Text | Kind::App | Kind::Keys | Kind::Doors | Kind::Screencast => {
+                "margin"
+            }
         };
         let style = content.style.as_ref().filter(|_| !title);
         let mut ty = self.ty(base, style);
@@ -163,7 +165,9 @@ impl Mc {
                 .get(name)
                 .map(|(title, lines)| (title.clone(), lines.join("\n")))
                 .unwrap_or_default(),
-            Kind::App | Kind::Keys | Kind::Chat | Kind::Doors => (String::new(), String::new()),
+            Kind::App | Kind::Keys | Kind::Chat | Kind::Doors | Kind::Screencast => {
+                (String::new(), String::new())
+            }
         }
     }
 
@@ -252,7 +256,8 @@ impl Mc {
             Kind::Chat if side => self.chat_items(slot, name, content, region),
             Kind::Keys if side => self.key_items(slot, name, content, region),
             Kind::Doors if side => self.door_items(slot, name, content, region),
-            Kind::App | Kind::Chat | Kind::Keys | Kind::Doors => Vec::new(),
+            Kind::Screencast if side => self.screencast_items(slot, name, content, region),
+            Kind::App | Kind::Chat | Kind::Keys | Kind::Doors | Kind::Screencast => Vec::new(),
             _ => self.text_items(region, slot, (name, scene)),
         }
     }
@@ -609,6 +614,53 @@ impl Mc {
             });
         }
         items
+    }
+
+    /// The task card of the screencast: the title of the task, the state
+    /// of the recording under it, and the door at the end of the state
+    /// line: Start while nothing records, Stop while it does. The state
+    /// line is the sign that the screen is recorded, so it is in the
+    /// accent while it records.
+    fn screencast_items(
+        &self,
+        slot: i32,
+        name: &str,
+        content: &Content,
+        region: Region,
+    ) -> Vec<Item> {
+        let id = format!("{}-{name}", self.region_id(region));
+        let title = if content.title.is_empty() {
+            "Record a chora screencast"
+        } else {
+            content.title.as_str()
+        };
+        let head = self.content_type(content, true).props(title);
+        let mut margin = self.content_type(content, false);
+        if self.recording().recording {
+            margin.color = (self.settings.value.colors())
+                .get("accent")
+                .copied()
+                .unwrap_or(margin.color);
+        }
+        let (door, hit) = if self.recording().recording {
+            ("Stop", "screencast:stop")
+        } else {
+            ("Start", "screencast:start")
+        };
+        vec![
+            Item::text(format!("{id}-title"), slot, head, true),
+            Item::text(
+                format!("{id}-state"),
+                slot,
+                margin.props(self.screencast_words()),
+                false,
+            ),
+            Item {
+                put: Put::End,
+                hit: Some(hit.into()),
+                ..Item::text(format!("{id}-door"), slot, margin.props(door), false)
+            },
+        ]
     }
 
     /// The words of the volume door: the level, or why there is none.

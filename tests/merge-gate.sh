@@ -319,6 +319,7 @@ keys|BIN=$repo/target/debug tests/gate-construct-keys.sh && BIN=$repo/target/deb
 pixels|tests/gate-construct-pixels.sh
 mc-paths|BIN=$repo/target/debug tests/gate-mc-paths.sh
 mc-sofa|BIN=$repo/target/debug tests/gate-mc-sofa.sh
+screencast|BIN=$repo/target/debug tests/gate-screencast.sh
 mc-column|BIN=$repo/target/debug tests/gate-mc-column.sh
 mc-handover|BIN=$repo/target/debug tests/gate-mc-handover.sh
 launcher-click|BIN=$repo/target/debug tests/gate-launcher-click.sh

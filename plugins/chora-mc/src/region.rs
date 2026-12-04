@@ -163,6 +163,10 @@ pub enum Kind {
     /// the power menu, the screenshot and the volume, in two lines at the
     /// foot of a side.
     Doors,
+    /// The task card "Record a chora screencast" in a side: its title, the
+    /// state of the recording, and the door Start or Stop. Start asks a
+    /// helper, which asks the person before it records.
+    Screencast,
 }
 
 /// A content of the regions.
@@ -318,6 +322,9 @@ fn check_rules(contents: &BTreeMap<String, Content>, rules: &[Rule]) -> Result<(
 pub fn put_check(content: &Content, region: Region) -> Result<(), String> {
     if content.kind == Kind::App && region.is_line() {
         return Err(format!("an app cannot go to the {}", region.name()));
+    }
+    if content.kind == Kind::Screencast && region.is_line() {
+        return Err(format!("a task card cannot go to the {}", region.name()));
     }
     Ok(())
 }
