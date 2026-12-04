@@ -47,7 +47,7 @@ virtuals() { ctl outputs | jq -r '[.[] | select(.virtual) | .name] | sort | join
 windows() { ctl query kind:surface | jq -r '[.[] | select(.surface.app_id == "term") | .owner] | group_by(.) | map("\(.[0]):\(length)") | join(" ")'; }
 count_of() { windows | tr ' ' '\n' | sed -n "s/^$1://p" | head -n 1 | grep . || echo 0; }
 on_faces() { ctl query kind:surface | jq -r '.[] | select(.surface.app_id == "term" and .owner == "xp") | (.rects | keys | join(","))'; }
-taskbar() { ctl state xp | jq -r '[.open[]?] | length'; }
+taskbar() { ctl query owner:xp | jq -r '[.[].id | capture("^xp-task-(?<s>s[0-9]+)") | .s] | unique | length'; }
 
 mkdir -p "$work/chora"
 cat >"$work/chora/chora-construct.yaml" <<CONFIG

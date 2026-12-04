@@ -174,6 +174,42 @@ impl Construct {
         self.asides.extend(asides);
     }
 
+    /// As the cube steps in: each pane that the front face covers once
+    /// the camera is home gives its window to the manager of the faces at
+    /// once, where it shows and has its entry in the taskbar (co-83). The
+    /// face shows at 1:1 from home, one focal length from the eye, so a
+    /// pane farther than that, at home for a pane that gave way, that
+    /// shows on the screen then, would stand on no face and show nowhere.
+    /// A pane in front of the face stays a pane and goes home, and so does
+    /// one off the screen. The windows that the manager cannot take, or
+    /// that no manager runs for, stay panes.
+    pub(crate) fn give_covered_asides(&mut self) {
+        let Some(host) = self.cube.as_ref().filter(|h| h.works()) else {
+            return;
+        };
+        let (home, focal, output) = (host.home(), self.lens.focal, host.front_output());
+        let screen = [0.0, 0.0, self.lens.w, self.lens.h];
+        let covered: Vec<String> = (self.panes.iter())
+            .filter(|p| {
+                let (at, yaw) = (self.asides.get(&p.name)).map_or((p.at, p.yaw), |a| a.home);
+                space::depth(&home, at) > focal
+                    && space::screen_box(&self.lens, &home, at, p.size, yaw)
+                        .is_some_and(|b| crate::frame::overlaps(screen, b))
+            })
+            .filter_map(|p| p.window().map(str::to_owned))
+            .collect();
+        let to = self.face_manager();
+        for surface in covered {
+            if let Err(err) = self.give(&surface, &to) {
+                crate::log::log_warn!("chora-construct: {surface} stays a pane: {err}");
+                continue;
+            }
+            if let Err(err) = self.place_on(&surface, &to, &output, None) {
+                crate::log::log_warn!("chora-construct: {surface} not placed on {output}: {err}");
+            }
+        }
+    }
+
     /// Shows the pane that just opened, the last one. While the cube
     /// stands back, a pane that lands where the cube covers it, or
     /// inside it, goes beside the cube first, as `make_way` places a pane

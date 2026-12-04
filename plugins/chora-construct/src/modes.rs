@@ -348,6 +348,7 @@ impl Construct {
             self.make_way();
         }
         if act == Act::StepIn {
+            self.give_covered_asides();
             if by == By::Person {
                 self.give_the_keyboard_back();
             }

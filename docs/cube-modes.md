@@ -323,7 +323,12 @@ view when the cube stands back, and a drag drops it on a face again. A
 pane in front of the cube, placed or not, such as a terminal that stood
 where the cube opened, moves beside the cube while the cube stands back,
 so that the cube shows whole and no window is lost behind it, and goes
-home when the cube steps in or closes. A program started from `Programs` or the launcher while the cube stands
+home when the cube steps in or closes. A pane that the front face would
+cover there, farther from the eye than the face and on the screen, gives
+its window to the face manager at the step in (co-83): it shows on the
+face at the front and has its entry in the taskbar, so none is lost behind
+the face. The key of the cube, `Super+C`, with a cube open steps back to
+its overview from a pane and from a face (co-84). A program started from `Programs` or the launcher while the cube stands
 back with every face up goes onto the desktop ahead (co-80c): its window
 is given to the face manager of the face at the front, the person steps
 into that face, the window has the keyboard there, and the bar names
