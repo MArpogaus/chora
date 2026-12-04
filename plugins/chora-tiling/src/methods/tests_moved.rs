@@ -89,6 +89,9 @@ fn the_exported_methods_are_named_once_each() {
             "focus_next",
             "focus_prev",
             "swap_master",
+            "screencast.start",
+            "screencast.stop",
+            "screencast.state",
         ]
     );
     let mut unique = names.clone();

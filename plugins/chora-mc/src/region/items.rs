@@ -629,8 +629,10 @@ impl Mc {
         region: Region,
     ) -> Vec<Item> {
         let id = format!("{}-{name}", self.region_id(region));
+        let language = chora_kit::words::Language::of_session();
+        let word = |w: chora_kit::words::Word| w.text(language);
         let title = if content.title.is_empty() {
-            "Record a chora screencast"
+            word(chora_kit::words::Word::ScreencastTitle)
         } else {
             content.title.as_str()
         };
@@ -643,9 +645,12 @@ impl Mc {
                 .unwrap_or(margin.color);
         }
         let (door, hit) = if self.recording().recording {
-            ("Stop", "screencast:stop")
+            (word(chora_kit::words::Word::Stop), "screencast:stop")
         } else {
-            ("Start", "screencast:start")
+            (
+                word(chora_kit::words::Word::ScreencastStart),
+                "screencast:start",
+            )
         };
         vec![
             Item::text(format!("{id}-title"), slot, head, true),

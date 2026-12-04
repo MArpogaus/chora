@@ -46,9 +46,6 @@ pub enum Look {
         content: String,
         region: Region,
     },
-    /// Stops the screencast while one records; else asks a helper to
-    /// start one, as the Start door of the task card does.
-    Screencast,
     /// Does nothing and keeps the key from the window: the action of
     /// every Super chord that no binding uses. It is not a setting.
     #[serde(skip)]

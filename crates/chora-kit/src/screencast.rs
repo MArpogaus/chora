@@ -16,6 +16,9 @@ use chora_scene::ipc::{ExportMethod, RpcError};
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::conn::Conn;
+use crate::notice::{self, Notice, Urgency};
+use crate::words::{Language, Word};
 use crate::{runtime, shared};
 
 /// The method that starts a recording.
@@ -131,6 +134,76 @@ pub fn call(method: &str) -> Result<State, RpcError> {
 /// See [`call`].
 pub fn answer(method: &str) -> Result<Value, RpcError> {
     Ok(serde_json::to_value(call(method)?).unwrap_or(Value::Null))
+}
+
+/// The voice agent, which sends the helper its task.
+const VOICE: &str = "voice";
+
+/// What a look asks a helper to do when the person starts the recording.
+fn task(client: &str) -> String {
+    format!(
+        "Please record a screencast of the screen: ask me first, then call the method \
+         screencast.start of the client {client} and tell me the file. I stop it with the key \
+         Super+Shift+Print or by voice."
+    )
+}
+
+/// The name of the first helper that the voice agent lists, if one runs.
+fn first_helper(conn: &mut Conn) -> Option<String> {
+    let listed: Value = conn
+        .call(
+            "methods.call",
+            json!({"client": VOICE, "method": "agent", "params": {"tool": "agent_list"}}),
+        )
+        .ok()?;
+    let text = listed.as_str()?;
+    let agents = text
+        .split(';')
+        .find_map(|part| part.trim().strip_prefix("agents:"))?;
+    let name = agents.split('(').next()?.trim();
+    (!name.is_empty() && name != "none").then(|| name.to_owned())
+}
+
+/// Asks a helper to record: it asks the person before it acts. `helper`
+/// is the helper the look knows, else the first the voice agent lists.
+/// A notice says what did not work.
+pub fn ask(conn: &mut Conn, helper: Option<String>) {
+    let Some(name) = helper.or_else(|| first_helper(conn)) else {
+        say(conn, Word::NoHelper.text(Language::of_session()));
+        return;
+    };
+    let call = json!({"client": VOICE, "method": "agent",
+        "params": {"tool": "agent_say", "name": name, "text": task(conn.name())}});
+    if let Err(err) = conn.call::<_, Value>("methods.call", call) {
+        tracing::warn!("screencast: agent_say {name}: {err}");
+        say(conn, Word::ScreencastNoAnswer.text(Language::of_session()));
+    }
+}
+
+/// The key of the screencast in every look: Stop ends a recording at once,
+/// else a helper is asked.
+pub fn key(conn: &mut Conn) {
+    match call(STATE) {
+        Ok(state) if state.recording => {
+            if let Err(err) = call(STOP) {
+                say(conn, &err.message);
+            }
+        }
+        _ => ask(conn, None),
+    }
+}
+
+/// A critical notice of the screencast.
+pub fn say(conn: &mut Conn, body: &str) {
+    let notice = Notice {
+        app: "screencast",
+        icon: "",
+        summary: Word::ScreencastNotice.text(Language::of_session()),
+        body,
+        expire_ms: 0,
+        urgency: Urgency::Critical,
+    };
+    notice::show_or_log(conn, None, &notice);
 }
 
 fn rejected(reason: &str) -> RpcError {

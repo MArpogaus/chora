@@ -72,7 +72,6 @@ impl Mc {
             Look::PreviousScene => names[(at + names.len() - 1) % names.len()].clone(),
             Look::Back => return self.step_back(),
             Look::Swallow => return,
-            Look::Screencast => return self.screencast_door("key"),
             Look::Scene(name) => name,
             Look::Toggle(region) => {
                 if let Err(err) = self.toggle(region, None, true) {
@@ -166,6 +165,12 @@ impl Host for Mc {
 
     fn volume(&mut self, change: chora_kit::volume::Change) -> Result<(), Infallible> {
         self.volume.change(change, true);
+        Ok(())
+    }
+
+    /// The key of the screencast: the door of the task card.
+    fn screencast(&mut self) -> Result<(), Infallible> {
+        self.screencast_door("key");
         Ok(())
     }
 

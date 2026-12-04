@@ -249,7 +249,7 @@ contents:
   # The task card of the screencast: Start asks a helper, which asks you
   # before it records; Stop ends it. No rule puts it on the screen; add
   # one, such as {content: screencast, region: right, slot: -3}.
-  screencast: {kind: screencast, title: Record a chora screencast}
+  screencast: {kind: screencast}
   notes: {kind: text, title: Notes}
   outline: {kind: text, title: Outline}
   # foot in the colors of the theme, also in the terminal scene, at 15
