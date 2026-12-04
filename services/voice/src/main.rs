@@ -2,9 +2,6 @@
 //! through a speech gate with Silero VAD; the agent is a chora client
 //! with methods, settings and a push-to-talk key.
 
-// Some modules still unwrap; they are cleaned in the follow-up package.
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 mod agents;
 mod asr;
 mod audio;

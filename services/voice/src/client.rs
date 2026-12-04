@@ -15,7 +15,7 @@ use chora_kit::{
     settings::{self, Store},
 };
 use chora_scene::{
-    Event,
+    Binding, BindingError, Event,
     ipc::{ClientError, Emit, ExportMethod, PressState, RpcError},
 };
 use serde::Deserialize;
@@ -646,12 +646,24 @@ fn exported_methods() -> Vec<ExportMethod> {
     ]
 }
 
+/// A key of the settings as a binding. The settings check the keys when they
+/// load, so a bad one is an error answer and no crash.
+fn binding(key: &str) -> Result<Binding, ClientError> {
+    key.parse().map_err(|e: BindingError| {
+        ClientError::Rpc(RpcError {
+            code: RpcError::INVALID_PARAMS,
+            message: e.to_string(),
+            data: None,
+        })
+    })
+}
+
 impl Client {
     /// Grabs the push-to-talk key; a key that another client holds only
     /// logs.
     fn grab(&mut self) -> Result<(), ClientError> {
         let key = &self.settings.value.ptt_key;
-        let binding = key.parse().expect("the settings check the key");
+        let binding = binding(key)?;
         if !self.rt.grab(binding, Key::Ptt)? {
             crate::log::warn(&format!("no push-to-talk key {key}"));
         }
@@ -675,7 +687,7 @@ impl Client {
             self.confirming = true;
             let keys = self.settings.value.confirm_keys.clone();
             for (key, yes) in [(&keys.yes, true), (&keys.no, false)] {
-                let binding = key.parse().expect("the settings check the keys");
+                let binding = binding(key)?;
                 if !self.rt.grab(binding, Key::Confirm(yes))? {
                     crate::log::warn(&format!("no confirm key {key}"));
                 }
@@ -908,9 +920,19 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        Claims, Held, RESEND, ask_key, chat_call, claim_indicator, confirm_answer, may_answer,
-        security_patch, without_headers,
+        Claims, Held, RESEND, ask_key, binding, chat_call, claim_indicator, confirm_answer,
+        may_answer, security_patch, without_headers,
     };
+
+    #[test]
+    fn a_bad_key_is_an_error_answer_and_no_panic() {
+        let Err(ClientError::Rpc(e)) = binding("Super+") else {
+            panic!("a key without a name must not parse");
+        };
+        assert_eq!(e.code, RpcError::INVALID_PARAMS);
+        assert!(binding("Super+v").is_ok());
+    }
+
     use crate::config::Config;
     use crate::core::Input;
     use std::sync::mpsc;
