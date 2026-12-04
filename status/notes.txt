@@ -34,3 +34,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 23:17Z ti-minors-r2 MERGE-OK b0cab8136 (ti-65 fixed; ti-61 not a chora fault; ti-62 MINOR: waybar GTK tooltip + pill placement -> known issues/backlog, PM decision: no placement change before rc) -> t176; worker archived
 23:41Z t175 GREEN 9be27cade (116 greens); t176 4 shas to runner; qc go; rebase-t175-r1 and swarm-7-r4 lane start (sonnet medium)
 23:43Z rebase-t175-r1 session_016iS3kNVeD8HuihRcrsYov1, swarm-7-r4 session_016iS3kNxWjeCv7A1uejbdi1; t176 sent to runner; qc go; lanes told to merge 9be27cade
+23:44Z qc-r4 MERGE-OK 9be27cad (ratchets fell; qc4-1 COSMETIC tiling poll)
