@@ -3,6 +3,7 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
+- sh-57, sh-58 (timing under --jobs 4) into flake-hunt round 2 brief; --jobs 4 load vs gate-shard numbers
 - swarm-7-r2 wave 2 rows xp-52, xp-53, ti-59, ti-60 (open: PM): triage into briefs
 - swarm-7 MINORs N3-N6, N7 cosmetic into findings ledgers (reports/swarm-7.md)
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
@@ -18,7 +19,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 18:00Z morning-r1 handback (beat 1, started 15:16) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 17:30Z gate-shard-r1 handback (started 14:50) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 16:45Z tiling-close-r1 handback (writing report 16:11) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 16:45Z t174 (rerun 15:31) green and pushed, then t175 (swarm-7-r2 891058e9 first, screencast-r2 550dcb704 (co-81a = flake sh-56), settings-dark a46f7ce3, demo-playbook 89a169ac, one-cube 7f314781, cylinder 6104afd4, burn-effect-r2 f8141461, call-deadline db153353, tidy-s1 0f22d147, xp-drop e7aa02287; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
+- 17:20Z t174 (gate 3 at --jobs 2, 16:18; gates 1-2 red on load flakes sh-57, sh-58) green and pushed, then t175 (swarm-7-r2 891058e9 first, screencast-r2 550dcb704 (co-81a = flake sh-56), settings-dark a46f7ce3, demo-playbook 89a169ac, one-cube 7f314781, cylinder 6104afd4, burn-effect-r2 f8141461, call-deadline db153353, tidy-s1 0f22d147, xp-drop e7aa02287; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
 - 16:30Z flake-hunt-r1 (sh-55 fixed; sh-52/53 bar_retry fix) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 16:30Z cylinder-r2, burn-effect-r3 handbacks (started 14:45) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 17:00Z settings-dark-r4 (full gate 30 PASS 15:48) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
