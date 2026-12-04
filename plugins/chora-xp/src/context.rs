@@ -930,6 +930,16 @@ impl Menu {
         self.down = self.part(node);
     }
 
+    /// Whether the button went down on the slider row, whose release sets
+    /// the level and leaves the popup open (xp-54).
+    pub fn slider_down(&self) -> bool {
+        self.down.is_some_and(|(level, index)| {
+            self.levels
+                .get(level)
+                .is_some_and(|l| l.entries[index].slider.is_some())
+        })
+    }
+
     /// The release of the button: the act of the row that went down, if
     /// the pointer is still on it and it is enabled.
     pub fn release(&mut self, [px, py]: [f64; 2]) -> Option<Act> {
@@ -1198,6 +1208,24 @@ mod tests {
             assert_eq!(act, Some(Act::Volume(Change::Set(want))), "at {at}");
         }
         drop((&mut theme, cache));
+    }
+
+    /// A press on the slider row is a slider press; one on a level is not.
+    #[test]
+    fn only_a_press_on_the_slider_row_keeps_the_popup() {
+        use chora_kit::volume::Volume;
+        let (theme, cache) = crate::dialog::tests::theme("slider-down");
+        let reading = Reading::Level(Volume {
+            percent: 40,
+            muted: false,
+        });
+        let mut menu = Menu::new(&theme, volume(reading), [10, 10], SCREEN, 0);
+        let last = menu.levels[0].entries.len() - 1;
+        menu.down = Some((0, last));
+        assert!(menu.slider_down());
+        menu.down = Some((0, 0));
+        assert!(!menu.slider_down());
+        drop(cache);
     }
 
     /// A press and release on the label of the slider row, off the track,
