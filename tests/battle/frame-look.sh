@@ -22,7 +22,8 @@ construct) cmd=("$bin/chora-construct") ;;
 *) echo "frame-look: unknown LOOK $LOOK" >&2; exit 2 ;;
 esac
 session_start "1280x800" tests/battle/keep.sh "/tmp/bt-$WF-$LOOK.pid" "${cmd[@]}" || exit 1
-sleep 3
+nap() { read -r -t "$1" <> <(:) || true; }
+nap 3
 for i in 1 2 3; do open $((i * 60)) $((255 - i * 60)) 90 --server-deco >/dev/null; done
 wait_count "app_id:chora-probe kind:surface" 3 || step "frame-look: $(count_windows) of 3 windows"
 keys() { inject "[{\"shortcut\": {\"keys\": \"$1\"}}]" >/dev/null 2>&1; }
@@ -35,10 +36,10 @@ workload() {
         case $LOOK in
         tiling) ctl call tiling set_layout "{\"layout\": \"${layouts[$((i % 6))]}\"}" >/dev/null 2>&1 ;;
         xp) ctl call xp start_menu "{\"open\": $([ $((i % 2)) = 0 ] && echo true || echo false)}" >/dev/null 2>&1 ;;
-        mc) keys Super+Space; sleep 0.3; keys Escape; keys Right ;;
-        construct) keys Super+Right; sleep 0.3; keys Super+Left ;;
+        mc) keys Super+Space; nap 0.3; keys Escape; keys Right ;;
+        construct) keys Super+Right; nap 0.3; keys Super+Left ;;
         esac
-        sleep 0.7
+        nap 0.7
     done
 }
 for r in $(seq "$RUNS"); do
@@ -46,7 +47,7 @@ for r in $(seq "$RUNS"); do
     out=$(mktemp)
     "$bin/chora-probe" live "$FRAMES" >"$out" 2>&1 &
     pp=$!
-    sleep 1.5
+    nap 1.5
     workload
     wait "$pp" 2>/dev/null
     line=$(grep -a "frames, mean" "$out" | tail -1)
