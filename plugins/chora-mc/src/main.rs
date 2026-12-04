@@ -479,10 +479,11 @@ fn launch(argv: &[String]) -> ExitCode {
 fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings::File::<Config>::path(args.config.clone(), "chora-mc")?;
     let settings = settings::File::<Config>::load(path, config::DEFAULT)?;
-    let dir = match args.scenes.clone() {
-        Some(dir) => dir,
-        None => chora_scene::paths::config_dir("chora/mc/scenes")?,
-    };
+    let dir = args
+        .scenes
+        .clone()
+        .or_else(|| chora_scene::paths::config_home().map(|d| d.join("chora/mc/scenes")))
+        .ok_or("no $XDG_CONFIG_HOME or $HOME")?;
     let mut methods = exported_methods();
     methods.extend(settings::File::<Config>::methods());
     // One file for all starts, written when it differs.
