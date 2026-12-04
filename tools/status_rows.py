@@ -2,7 +2,7 @@
 """Rewrite the sessions rows of status/index.html from the state.md Lanes table.
 
 Row: [lane, brief title (after the first colon), model, start HH:MM UTC, state].
-Start time: newest commit that added the brief. State: a note in
+Start time: "started HH:MM" in the note, else the newest commit that added the brief. State: a note in
 status/notes.txt ("<brief> | <state>"), else "running".
 Usage: tools/status_rows.py  (then commit and publish the status page)
 """
@@ -37,6 +37,9 @@ for line in lanes.splitlines():
         cwd=ROOT, capture_output=True, text=True, env={"TZ": "UTC", "PATH": "/usr/bin:/bin"},
     ).stdout.split()
     model = cells[1].split(",")[0]
+    m = re.search(r"started (\d\d:\d\d)", notes.get(brief, ""))
+    if m:
+        since = [m.group(1)]
     rows.append([brief[:-3], title, model, since[0] if since else "", notes.get(brief, "running")])
 html = ROOT / "status/index.html"
 text = html.read_text()
