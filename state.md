@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-04 12:53 UTC)
+## Now (2026-12-04 12:54 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC (05:00 German time); owner 58 % used at 12:04; 42 % over 15.9 h = 2.6 %/h; tokens.py 12:51 PM 1.1 % today (lanes not counted); 1 opus lane (cylinder)
 session branch: 670e79d0 (t172 green, co-drop + mem-settle r4); 114 greens
@@ -27,7 +27,7 @@ burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..55: flake-hunt-r1; kit cover
 | flake-hunt-r1.md (rc 3, sh-52..55) | sonnet high, 670e79d0 | running session_016iS3kQidNBFz3tiT93DGRF (12:10) |
 | swarm-7-r1.md (queue 2, haiku tests) | sonnet medium, standing | running session_016iS3kNLPLuEPiwxTCSooAM (12:14) |
 | call-deadline-r1.md (queue 3, ar-1) | sonnet medium, 56ee05d5 | r1b: agent 800 ms < voice 1 s; session_016iS3kMhoRSzQ6A8k2tqniA |
-| tidy-s1-r1.md (queue 3, sr-2, sr-1) | sonnet high, 043384c6 | starting |
+| tidy-s1-r1.md (queue 3, sr-2) | sonnet high, 043384c6 | running session_016iS3kNSRyy6zP5NmA9MNfA (12:54) |
 | cylinder-r1.md (queue 2, ar-6) | opus high, 7f314781 | running session_016iS3kNeRoMVJ6xcxQjFCjp (11:59); one-cube-r1 7f314781, screencast-r2 550dcb70 DONE, join t174 |
 | settings-dark-r2.md (queue 2, ar-4/12) | sonnet high, 5770989a | running session_016iS3kP2mTw66C5qQayVsEW (11:04) |
 | burn-effect-r2.md (queue 2, beat 9) | sonnet medium, ba2e3292 | running session_016iS3kLFi1UxkK8zR7GiwBv (11:13) |
