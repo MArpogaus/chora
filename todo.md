@@ -12,6 +12,8 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Next
 
 ## Waiting
+- 12-05 03:00Z flake-load-r2 and mc-volume-r1 handbacks (to t177/t178) | lanes | pulse
+- 12-05 00:07Z start check flake-load-r2, mc-volume-r1 | PM | send_later
 - 12-05 01:45Z qc r5 on t176 head (send "qc go" with the runner report) | qc | runner report
 - 12-05 01:45Z t176 (4 shas on 9be27cade) | train-runner | runner report
 - 12-05 01:30Z rebase-t175-r1 and swarm-7-r4 handbacks | lanes | pulse

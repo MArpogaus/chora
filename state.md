@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-04 23:58 UTC)
+## Now (2026-12-04 23:59 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 72 % 20:16 (2.0 %/h); 28 % / 7.7 h = 3.6 %/h; tokens.py 23:09 (PM 2.8 % today); 1 opus (qc)
 session branch: 9be27cade (t175 green 23:40); 116 greens
@@ -30,7 +30,7 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 62-66: flake-load-r2; 56, 58-60 fix
 | rebase-t175-r1.md (4 t175 OUT shas) | sonnet medium, 9be27cade | session_016iS3kNVeD8HuihRcrsYov1 |
 | swarm-7-r4.md (harness + waves) | sonnet medium, 9be27cade | session_016iS3kNxWjeCv7A1uejbdi1 |
 | flake-load-r2.md (sh-54, 62-66) | sonnet high, 9be27cade | session_016iS3kPJdCe6NNfv7mEHXre |
-| mc-volume-r1.md (mc-72 MAJOR, mc-74) | sonnet high, 9be27cade | starting |
+| mc-volume-r1.md (mc-72 MAJOR, mc-74) | sonnet high, 9be27cade | session_016iS3kNf9i4tz9gq54zUDob |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
 0. (rc 1) t176 holds co-83/84, mc-65, xp, ti-65 fixes; co-82-r1; mc-volume-r1 (mc-72).
