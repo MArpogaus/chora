@@ -27,7 +27,7 @@ burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..57: flake-hunt-r1; kit cov. 
 | flake-hunt-r1.md (rc 3) | sonnet high, 670e79d0 | session_016iS3kQidNBFz3tiT93DGRF |
 | xp-drop-r1.md (queue 3, xp-50) | sonnet high, 670e79d0 | session_016iS3kL6qxJfBXyAZ2oJ6Nz |
 | tiling-close-r1.md (queue 3, ti-58) | sonnet high, 670e79d0 | session_016iS3kMDPNmKxP5hg2E89dJ |
-| screencast-r3.md (queue 1, co-81a) | sonnet high, 57c9f587 | starting |
+| screencast-r3.md (co-81a) | sonnet high, 57c9f587 | session_016iS3kNZmkxFgNc7qpGCBiG |
 | settings-dark-r4.md (queue 2, beat 6) | sonnet high, 1d117e8f | session_016iS3kP4hJhxx8iWtnBxfbc |
 | cylinder-r2.md (queue 2, beat 7) | sonnet high, 6104afd4 | session_016iS3kNhZZos3VJotKmPhsT |
 | burn-effect-r3.md (queue 2, beat 9) | sonnet medium, f8141461 | session_016iS3kP7s3pYnsv7CCNf7ke |
