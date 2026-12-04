@@ -77,3 +77,24 @@ Hitches over 50 ms exist in every look (a finding by the brief). Worst moments: 
 New and confirmed: N1 to N7. Known and seen again: xp-20, co-57, co-58, sh-44, sh-47, mc-44.
 
 Stop line (wave 1): context of this lane near its 250 k limit after wave 1 and the probe contamination to fix; state for a next round: start a new lane from 670e79d0 or later; run the probe in a separate session, not inside the persona session; fewer goals per persona (2) and 25 free actions.
+
+## r2 harness and quiet re-measure (lane claude/swarm-7-r2, binaries 670e79d0 plus test-only commits)
+
+Harness (tests/persona and tests/battle only):
+- `round.sh smoke` on tiling: red cause found. The checker of an action is a process of its own (act.py `check`): it waits for a quiet scene (tiling's hint chip holds it 8 s) and writes check/history.jsonl, but the smoke read the file right after `act.py move`. Fix: the smoke waits on `checks.pending` (as the next input does) and then reads the history; since one `move` hands no window over, `check.py end T7` fails by its rule, so the smoke asks for a verdict line instead of a pass. Smoke now green on all four looks (xp prints its known I6 contrast breach 3.27:1, xp-tray clock).
+- Frame probe: `tests/battle/frame-look.sh` (new): LOOK=tiling|xp|mc|construct, a session of its own, 3 windows, scripted workload (Alt+Tab plus layout swaps / start menu / launcher / desktop keys, one step per 0.7 s) while `chora-probe live` is the only extra client; prints p-line and chora RSS per run. Red check `tests/persona/frame-look-check.sh` (red while the script is missing, green with it; also asserts no persona probe use). The persona session no longer needs a probe window; round.sh `probe` stays for T5 only.
+
+Quiet re-measure: one session alone on the container, 1280x800, 3 runs per look, 6000 frames (about 2 to 3 min) each, scripted workload above.
+
+| look | run 1 mean/p99/max ms | run 2 | run 3 | chora RSS start to end (MB) |
+|---|---|---|---|---|
+| tiling | 30.2 / 148 / 172 | 30.1 / 147 / 175 | 29.8 / 147 / 173 | 193 to 197 over 3 runs (169 to 202 inside) |
+| xp | 21.1 / 35 / 68 | 21.0 / 35 / 73 | 20.3 / 32 / 50 | 147 to 150 |
+| mc | 19.2 / 27 / 61 | 21.0 / 28 / 59 | 18.9 / 25 / 115 | 170 to 164 |
+| construct | 22.3 / 30 / 48 | 22.7 / 31 / 50 | 22.4 / 30 / 53 | 202 to 199 |
+
+Ratings of the three leads (quiet numbers):
+- tiling p99: MINOR. 147 ms p99 and 173 ms max, steady over 3 runs, mean 30 ms (others 19 to 23). The 1.0 s of wave 1 is gone without the second session and the probe window. The workload swaps the layout every 0.7 s (far beyond real use); the 10 ms extra per frame sit in the tiling session (waybar and swaybg are extra clients). No hitch over 175 ms.
+- mc max: MINOR to none. 59 to 61 ms in 5 of 6 runs, one 115 ms; the 520 to 700 ms of wave 1 did not reproduce (it was two sessions on 4 CPUs plus the probe window).
+- construct RSS: none. Flat at 198 to 202 MB over about 8 minutes of workload; the 55 to 170 MB growth of wave 1 does not reproduce with this workload (it came with persona actions: helper, windows, looks), so it stays a lead for the waves' RSS column.
+No MAJOR: no ledger row with `open: PM`.
