@@ -14,3 +14,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 - gate-shard-r1: done 21:10, MERGE-OK 320a5500e (harness; gate -14 %, 30 % not met: at the --jobs 4 floor), first in t175, archived.
 - ti-minors-r1: done 21:16, MERGE-OK 0176a9ccf (ti-59, 63, 64, 60 red then green; ti-61 open; cube co-81a flake only), t175, archived.
 - ti-minors-r2: started 21:20, ti-65 (Apps launcher outside click), ti-61, ti-62.
+- co-majors-r1: 21:16 co-83, co-84 fixed (4668322e7); full gate red at cube co-81a (2/3 alone); told to merge sh56 0a761f90c and rerun; else its own fault.
