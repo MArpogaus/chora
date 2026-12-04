@@ -3,7 +3,7 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
-- sh-57, sh-58 (timing under --jobs 4), sh-60 (construct-extra flav, t174 gate 6), sh-59 (tracing callsite race in a chora-scene unit test) into flake-hunt round 2 brief; --jobs 4 load vs gate-shard numbers
+- --jobs 4 load vs gate-shard numbers (sh-57..61 went to flake-load-r1 19:15)
 - swarm-7 MINORs N3-N6, N7; r3 rows mc-67/68, ti-61/63/64, xp-54/55, mc-69, ti-62 (open: PM) into lane briefs after the MAJORs
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
@@ -13,8 +13,8 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
+- 19:22Z flake-load-r1 start check; beats24 MERGE-OK d7d1627f 19:13 (sh-61 only), playbook rows 2, 4 applied | PM | send_later
 - 19:30Z qc r3 after t175 ("qc go"); r2 done 17:24, qc1-2 withdrawn, qc1-1 MINOR after co-majors | PM | pulse
-- 19:15Z beats24-r1 handback (beats 2, 4; started 15:30; demo gate 17:53) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 19:15Z gate-shard-r1 handback (started 14:50; run 2 at 60 % 17:15, still working 18:15) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 19:30Z xp-minors-r1 handback (full gate 17:16) | lane | send_later trig_01ErNxpZBJhMRKSnSRXCv4E4
 - 19:45Z t174 (gates 1-4 red on flakes sh-57, sh-58, sh-56, sh-59; gate 5 17:12, gate 5 red co-81a 17:55, gate 6 red sh-60 19:04, gate 7 running; 0/5 green, co-81a ~60 %; sh56-r1 4/10 green 18:34, sha goes onto t174; no bypass) green and pushed, then t175 (MERGE-OK list in state.md Now, swarm-7-r2 first; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report

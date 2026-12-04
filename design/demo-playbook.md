@@ -8,9 +8,9 @@ is only made from a green run. Target 3-4 min, 1080p60, real hardware (llvmpipe 
 | # | Beat | Look | Shows | Needs (backlog) | Exists today |
 |---|---|---|---|---|---|
 | 1 | Morning: agenda, mails, morning brief as cards; top task "record a chora screencast" | mc | content shapes the view, voice first | calendar and mail sources for the agent (C0), brief card | mc cards, voice chat; no mail/calendar source |
-| 2 | Start the screencast from the task card | mc | agent acts, asks before risk | screencast door with confirm | screenshot door; recorder is harness-only |
+| 2 | Start the screencast from the task card | mc | agent acts, asks before risk | none (C0 only for the task card of beat 1) | screencast door in every look (Super+Shift+Print, screencast.* methods), asks first through the question card; recorder is a gate stand-in (wf-recorder on hardware); stage beats24-r1 d7d1627f |
 | 3 | Fly out to construct | construct | handover, no lost window | DB12 one cube | handover works; seams co-21 open |
-| 4 | "Open a tiling desktop" by voice; show it | tiling | voice arranges the screen; Hyprland motion | voice tool for look switch | look switch by key; voice spawn not wired |
+| 4 | "Open a tiling desktop" by voice; show it | tiling | voice arranges the screen; Hyprland motion | none | voice tools switch_look and open_desktop (typed and spoken); returns by open_desktop construct; tiling motion not asserted; stage beats24-r1 d7d1627f |
 | 5 | Fly out, turn the cube to xp, play with it; show off xp (Start, tray, Control Panel, Notepad) | xp | pixel-perfect replica, windows move across | DB12, X10-X12, N2 | xp cube in xp; tray/menu partial |
 | 6 | Back in construct; switch to dark mode | construct | one setting, all looks | N2 settings service | construct theme in config only |
 | 7 | Spawn a cylinder geometry, blurred background | construct | programmable scene | A14 geometries | cube only |
