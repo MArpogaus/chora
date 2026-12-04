@@ -1,6 +1,6 @@
 # Conventions of the session (owner 11-14 17:02 UTC: agent_skills dev plus our overrides)
 
-Source: repo MArpogaus/agent_skills, branch `dev` (read at 53d7041). setup.sh puts it at
+Source: repo MArpogaus/agent_skills, branch `dev` (read at 2dc0ab3, 12-04). setup.sh puts it at
 /home/user/agent_skills; read a skill with `git -C /home/user/agent_skills show origin/dev:skills/<name>/SKILL.md`
 (and its reference.md where the skill says so). PM and every worker read the skills below once per
 container; this file lists only where the session differs. Order: decisions-now.md, rules.md,
@@ -27,9 +27,9 @@ this file, the skills, CONTRIBUTING.md.
 4. Records (charter, overrides): working files, handovers and findings are committed on
    `claude/session-log` (nothing else survives a container). Deferred items go to backlog.md, owner
    decisions to state.md "Needs owner"; no gtd agenda, no blocker issues.
-5. Reviews (rules.md 7, 8): the commit monitor of dev-conventions 4.1 is replaced by one independent
-   review per lane branch before its merge (builder never reviews itself) and the merge gate. The
-   final round of 4.4 (two clean rounds in a row) runs on the session branch before the rc tag.
+5. Reviews (owner 12-04 09:03): no per-lane review; a lane merges on a green merge gate and its
+   Done-when lines. One review loop (dev-conventions 4, views sonnet high, two clean rounds) runs on
+   the session branch at the end, before the demo recording and the rc tag; never by the builder.
 6. Release scope (dev-conventions 1) holds until the rc tag: bugs, security, wrong docs, and the
    BLOCK and MAJOR UX findings of design/rc.md (11-11 10:30: UX/UI clean before the rc).
 7. Autonomy (11-12 01:45, 11-14 17:17): decide, ask only what rules.md 3 lists; security
@@ -40,8 +40,9 @@ this file, the skills, CONTRIBUTING.md.
    is the owner's wish (overrides "no HTML page unless asked").
 9. Environment: the cloud container is disposable, not the user's host; setup.sh may use apt and
    cargo install there. Lanes do not install system packages; a missing tool is a blocker.
-10. Subagents (rules.md 5, 11-14 16:54): sonnet builds, haiku tests, Fable reviews and hard work
-    (Fable ended 11-15 03:32: opus). Haiku swarms only while they
+10. Subagents (owner 11-19 06:56; dev 2dc0ab3): sonnet builds (medium, high for looks), haiku tests,
+    opus only after sonnet failed or for planning; Fable by named need. Budget: the owner's full-week
+    spend overrides the 75 % cap. Haiku swarms only while they
     find new issues and below 85 % weekly use (owner 11-11 17:29). Each lane owns its worktree and target/.
 11. Visual checks (charter): pixel asserts and gate cells replace looking at every screenshot; each
     pixel pass and each keeper gets reviewed captures.
