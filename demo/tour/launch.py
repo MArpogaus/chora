@@ -162,6 +162,42 @@ def programs_yaml(stub):
     return out
 
 
+def without_writers(directory, path):
+    """PATH without the writers: every PATH entry that resolves to /usr/bin (/bin is a link
+    to it) is replaced by one link farm that lacks lowriter and mousepad. This container has
+    LibreOffice, which opens no window in the headless session, so Notepad would try it first
+    and say nothing (tour v7 F-1: /bin was left in PATH and leaked it). Without a GUI editor
+    Notepad shows its honest notice. Asserts the leak is gone."""
+    farm = f"{directory}/usrbin"
+    if not os.path.isdir(farm):
+        os.makedirs(farm)
+        for name in os.listdir("/usr/bin"):
+            if name not in ("lowriter", "mousepad", "soffice", "libreoffice"):
+                os.symlink(f"/usr/bin/{name}", f"{farm}/{name}")
+    real = os.path.realpath("/usr/bin")
+    out = []
+    for p in path.split(":"):
+        if p and os.path.isdir(p) and os.path.realpath(p) == real:
+            if farm not in out:
+                out.append(farm)
+        else:
+            out.append(p)
+    joined = ":".join(out)
+    if shutil.which("lowriter", path=joined):
+        raise RuntimeError("harness: lowriter still on PATH: " + joined)
+    return joined
+
+
+def notepad_stub(stub, letter="/home/user/notes/letter.txt"):
+    """The GUI editor that Notepad of xp finds (a `mousepad` on PATH): a foot window that appends what is typed to
+    `letter`, so a gate reads the text from a file. Returns the path of the stub."""
+    path = f"{stub}/mousepad"
+    with open(path, "w") as f:
+        f.write(f"#!/bin/sh\nexec foot --app-id=Notepad --title=Notepad -o pad=14x12 -o colors.background=ffffff -o colors.foreground=000000 -o 'font=DejaVu Sans Mono:size=11' -o cursor.blink=no -e sh -c \'cat >>{letter}\'\n")
+    os.chmod(path, 0o755)
+    return path
+
+
 FRIDAY = "# Friday\n\n- Release notes for 0.9 (Anna, by noon)\n- Review the cube merge request\n- Design review at 15:30\n"
 
 
@@ -206,29 +242,8 @@ class Launcher:
         return env
 
     def path_without_writer(self, path):
-        """PATH without the writers: every PATH entry that resolves to /usr/bin (/bin is a link
-        to it) is replaced by one link farm that lacks lowriter and mousepad. This container has
-        LibreOffice, which opens no window in the headless session, so Notepad would try it first
-        and say nothing (tour v7 F-1: /bin was left in PATH and leaked it). Without a GUI editor
-        Notepad shows its honest notice. Asserts the leak is gone."""
-        farm = f"{self.dir}/usrbin"
-        if not os.path.isdir(farm):
-            os.makedirs(farm)
-            for name in os.listdir("/usr/bin"):
-                if name not in ("lowriter", "mousepad", "soffice", "libreoffice"):
-                    os.symlink(f"/usr/bin/{name}", f"{farm}/{name}")
-        real = os.path.realpath("/usr/bin")
-        out = []
-        for p in path.split(":"):
-            if p and os.path.isdir(p) and os.path.realpath(p) == real:
-                if farm not in out:
-                    out.append(farm)
-            else:
-                out.append(p)
-        joined = ":".join(out)
-        if shutil.which("lowriter", path=joined):
-            raise RuntimeError("harness: lowriter still on PATH: " + joined)
-        return joined
+        """PATH without the writers: see `without_writers`."""
+        return without_writers(self.dir, path)
 
     def spawn(self, argv, env, log, **kw):
         out = open(os.path.join(self.dir, log), "w")
@@ -340,13 +355,18 @@ class Launcher:
 class SceneScript:
     """Runs one of demo/scene-*.sh and takes its session as the one of the tour."""
 
-    def __init__(self, name, script, theme="light"):
+    def __init__(self, name, script, theme="light", writers=True):
+        """`writers=False`: the PATH of the scene has no LibreOffice and no mousepad (`without_writers`), and the stand-in
+        editor of `notepad_stub` is first on it before the scene starts (xp looks for its editor once, at its start)."""
         os.makedirs(SCRATCH, exist_ok=True)
         self.dir = tempfile.mkdtemp(prefix=f"{name}.", dir=SCRATCH)
         os.makedirs(f"{self.dir}/stub", exist_ok=True)
         wpctl_stub(f"{self.dir}/stub")
         date_stub(f"{self.dir}/stub")
-        env = dict(os.environ, CHORA_BIN=BIN, PATH=f"{self.dir}/stub:{os.environ['PATH']}")
+        path = os.environ["PATH"] if writers else without_writers(self.dir, os.environ["PATH"])
+        if not writers:
+            notepad_stub(f"{self.dir}/stub")
+        env = dict(os.environ, CHORA_BIN=BIN, PATH=f"{self.dir}/stub:{path}")
         self.log = f"{self.dir}/scene.out"
         out = open(self.log, "w")
         self.proc = subprocess.Popen([f"{REPO}/demo/{script}", theme], env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)

@@ -1452,5 +1452,35 @@ class ChaptersShareNoTranscript(unittest.TestCase):
             self.assertEqual(self.seed_of(launch.Launcher("t")), launch.ENTRIES)
 
 
+class HandoverMidOfMissingNode(unittest.TestCase):
+    """rt-5 for handover: the chapter aimed at the middle of a node with `r = S.rect(...)` and `r[0] + r[2] / 2`, so a
+    menu row that the session does not show (the Send To row) was a `TypeError: 'NoneType' object is not subscriptable`
+    at handover.py:208 and said nothing of the row. Like `pane_and_face` of the construct chapter it names the node."""
+
+    class Gone:
+        def rect(self, selector, output=None):
+            return None
+
+    class Here:
+        def rect(self, selector, output=None):
+            return [10, 20, 100, 40]
+
+    def module(self):
+        return importlib.import_module("chapters.handover")
+
+    def test_a_node_that_is_not_there_is_named_not_a_type_error(self):
+        with self.assertRaises(RuntimeError) as caught:
+            self.module().mid(self.Gone(), "id:xp-ctx-0-6", "HEADLESS-1")
+        self.assertIn("id:xp-ctx-0-6", str(caught.exception))
+
+    def test_the_middle_of_a_node_that_is_there(self):
+        self.assertEqual(self.module().mid(self.Here(), "id:xp-title-s1", "HEADLESS-1"), (60, 40))
+
+    def test_the_chapter_aims_with_the_module_function(self):
+        text = (ROOT / "demo" / "tour" / "chapters" / "handover.py").read_text()
+        self.assertNotIn("    def mid(sel, out):", text)
+        self.assertNotIn("r[0] + r[2] / 2, r[1] + r[3] / 2\n\n    try:", text)
+
+
 if __name__ == "__main__":
     unittest.main()
