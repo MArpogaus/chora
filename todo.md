@@ -3,6 +3,7 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
+- swarm-7-r2 wave 2 rows xp-52, xp-53, ti-59, ti-60 (open: PM): triage into briefs
 - swarm-7 MINORs N3-N6, N7 cosmetic into findings ledgers (reports/swarm-7.md)
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
@@ -11,6 +12,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
+- 16:22Z swarm-7-r3 start check (r2 stopped 250 k 16:14) | lane | send_later
 - 17:30Z qc-r1 round 1 report (standing, opus high) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 18:00Z beats24-r1 handback (beats 2, 4; started 15:30) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 18:00Z morning-r1 handback (beat 1, started 15:16) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa

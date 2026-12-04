@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-04 16:02 UTC)
+## Now (2026-12-04 16:15 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC (05:00 German time); owner 65 % at 15:33; 35 % over 12.5 h = 2.8 %/h (did 2.0); tokens.py 14:43; 1 opus (qc)
 session branch: 670e79d0 (t172 green); 114 greens
@@ -33,7 +33,7 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-52..57 flake-hunt; kit cov.); F7 open (
 | cylinder-r2.md (beat 7) | sonnet high, 6104afd4 | session_016iS3kNhZZos3VJotKmPhsT |
 | burn-effect-r3.md (beat 9) | sonnet medium, f8141461 | session_016iS3kP7s3pYnsv7CCNf7ke |
 | gate-shard-r1.md (13:01 item 4) | sonnet high, 670e79d0 | session_016iS3kNbpXYNaE3PuiD2x7J |
-| swarm-7-r2.md | sonnet medium, standing | session_016iS3kLC9CK9NFZ4a7HusKh |
+| swarm-7-r3.md | sonnet medium, 891058e9 | starting 16:16 |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
 1. (F7) t174 = 043384c6: doors red, rerun; t175: swarm-7 harness, screencast-r2, settings-dark a46f7ce3, demo-playbook, one-cube, burn-effect, call-deadline, tidy-s1, xp-drop.
