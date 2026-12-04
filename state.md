@@ -33,7 +33,7 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-52..58); F7 open
 | burn-effect-r3.md | sonnet medium, f8141461 | session_016iS3kP7s3pYnsv7CCNf7ke |
 | gate-shard-r1.md | sonnet high, 670e79d0 | session_016iS3kNbpXYNaE3PuiD2x7J |
 | sh56-r1.md (swarm-7 slot) | sonnet high, 670e79d0 | session_016iS3kLKr3q6MTGdQ9pJNzS |
-| co-majors-r1.md (morning slot) | sonnet high, 670e79d0 | starting 17:23 |
+| co-majors-r1.md (morning slot) | sonnet high, 670e79d0 | session_016iS3kMkrUMtTK7xaXNFfkc |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
 0. (rc 1) co-majors-r1 running; next slot: mc lane mc-64..66 (rc 1 MAJOR), then MINORs.
