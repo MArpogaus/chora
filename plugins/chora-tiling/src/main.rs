@@ -1132,6 +1132,9 @@ impl Tiling {
         if method == give::METHOD {
             return self.give(params);
         }
+        if method.starts_with("screencast.") {
+            return chora_kit::screencast::answer(method);
+        }
         if method == "get_tags" {
             return Ok(json!({"outputs": self.wm.tags()}));
         }

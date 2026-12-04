@@ -153,6 +153,18 @@ pub enum Word {
     TurnRight,
     /// The control that opens a cube.
     OpenCube,
+    /// The title of the task card of the screencast.
+    ScreencastTitle,
+    /// The card of the screencast while nothing records.
+    ScreencastIdle,
+    /// The card of the screencast while the screen is recorded.
+    ScreencastOn,
+    /// The door that starts the screencast.
+    ScreencastStart,
+    /// The title of a notice about the screencast.
+    ScreencastNotice,
+    /// The helper does not answer the request to record.
+    ScreencastNoAnswer,
     /// The title of the volume indicator.
     Volume,
     /// The sound output is muted.
@@ -232,7 +244,7 @@ pub enum Word {
 }
 
 /// Every word, for the checks of the tests.
-pub const ALL: [Word; 89] = [
+pub const ALL: [Word; 95] = [
     Word::Asleep,
     Word::Listening,
     Word::Thinking,
@@ -286,6 +298,12 @@ pub const ALL: [Word; 89] = [
     Word::TurnLeft,
     Word::TurnRight,
     Word::OpenCube,
+    Word::ScreencastTitle,
+    Word::ScreencastIdle,
+    Word::ScreencastOn,
+    Word::ScreencastStart,
+    Word::ScreencastNotice,
+    Word::ScreencastNoAnswer,
     Word::Volume,
     Word::SoundMuted,
     Word::SoundUnavailable,
@@ -398,6 +416,12 @@ impl Word {
             Self::TurnLeft => "Turn left",
             Self::TurnRight => "Turn right",
             Self::OpenCube => "Open cube",
+            Self::ScreencastTitle => "Record a chora screencast",
+            Self::ScreencastIdle => "Not recording",
+            Self::ScreencastOn => "Recording the screen",
+            Self::ScreencastStart => "Start",
+            Self::ScreencastNotice => "Screencast",
+            Self::ScreencastNoAnswer => "The helper does not answer.",
             Self::Volume => "Volume",
             Self::SoundMuted => "Muted",
             Self::SoundUnavailable => "Sound unavailable",
@@ -503,6 +527,12 @@ impl Word {
             Self::TurnLeft => "Nach links drehen",
             Self::TurnRight => "Nach rechts drehen",
             Self::OpenCube => "Würfel öffnen",
+            Self::ScreencastTitle => "Chora-Bildschirmaufnahme erstellen",
+            Self::ScreencastIdle => "Keine Aufnahme",
+            Self::ScreencastOn => "Der Bildschirm wird aufgenommen",
+            Self::ScreencastStart => "Starten",
+            Self::ScreencastNotice => "Bildschirmaufnahme",
+            Self::ScreencastNoAnswer => "Der Helfer antwortet nicht.",
             Self::Volume => "Lautstärke",
             Self::SoundMuted => "Stumm",
             Self::SoundUnavailable => "Ton nicht verfügbar",

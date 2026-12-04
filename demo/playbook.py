@@ -14,24 +14,30 @@ recorded as one MP4 in PLAYBOOK_OUT (default /tmp/claude-0/playbook); the record
 The captions come from the file: `captions.json` in the output folder lists them per beat with the frames.
 """
 
+import glob
 import json
 import os
+import subprocess
 import sys
 import tempfile
+import time
 import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "tour"))
 
 import yaml  # noqa: E402
+from services import Services  # noqa: E402
 
 DEFAULT_FILE = os.path.join(HERE, "playbook.yaml")
 REPO = os.environ.get("TOUR_REPO") or os.path.dirname(HERE)
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice"}
-ASSERTS = {"cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus"}
+STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say"}
+ASSERTS = {"cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video"}
+SERVICES = {"screencast", "voice", "tiling"}
 FILES = {"letter": "/home/user/notes/letter.txt"}
 EDGE = "640x720+1280+0"
 FACE_OUTPUT = "VIRTUAL-{}"
@@ -73,6 +79,7 @@ def validate(doc):
             errors.append(f"{at}: pending {pending} says nothing under `needs`")
         if not pending and not stages:
             errors.append(f"{at}: no stages and not pending")
+        errors += [f"{at}: uses {u!r} is no service of {sorted(SERVICES)}" for u in beat.get("uses") or [] if u not in SERVICES]
         for n, stage in enumerate(stages or [], 1):
             where = f"{at} stage {n}"
             if stage.get("known") is not None:
@@ -204,11 +211,12 @@ def a_tooltip(take, arg):
 
 
 def a_capture(take, arg):
-    """`capture: {name, colours: N, differs_from: NAME}`: a PNG of the screen is taken and kept as NAME; it has at least N
-    colours (not a flat screen) and differs from the capture NAME in at least 1 percent of its pixels."""
+    """`capture: {name, colours: N, differs_from: NAME, output: tiling}`: a PNG of the screen (of the output of the tiling look
+    with `output: tiling`) is taken and kept as NAME; it has at least N colours (not a flat screen) and differs from the
+    capture NAME in at least 1 percent of its pixels."""
 
     def check(after):
-        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"))
+        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"), arg.get("output"))
 
     return check
 
@@ -224,7 +232,36 @@ def a_file(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
+def a_recording(take, arg):
+    """`recording: BOOL`: the door `screencast.state` of the look says whether a recording runs."""
+
+    def check(after):
+        got = take.recording()
+        return [] if got == arg else [f"screencast.state says recording {got}, expected {arg}"]
+
+    return check
+
+
+def a_notice(take, arg):
+    """`notice: TEXT`: a notice of chora-notify on the screen says the text (the sign of a recording)."""
+
+    def check(after):
+        got = take.notice_texts()
+        return [] if arg in got else [f"no notice {arg!r}: {got}"]
+
+    return check
+
+
+def a_video(take, arg):
+    """`video: {grows: true}`: the file of the recording is bigger a moment later; `{valid: true}`: ffprobe reads a length above zero."""
+
+    def check(after):
+        return take.video(bool(arg.get("grows")), bool(arg.get("valid")))
+
+    return check
+
+
+ASSERT_FUNCS = {"recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
 
 
 class Take:
@@ -245,11 +282,59 @@ class Take:
         self.edge = json.loads(self.S.ctl("add-output", EDGE))["name"]
         self.screen = "HEADLESS-1"
         self.t = Quick(self.S, out, f"{self.L.dir}/work", checker=checker_for(self.S, ["construct", "xp"], self.L.dir, wallpaper={self.screen}))
+        self.services = Services(self.S, self.L.dir, BIN)
         self.t.begin("playbook: a morning with chora", "playbook")
         self.t.jump(900, 330)
 
     def stop(self):
+        self.services.stop()
         self.L.stop()
+
+    def judge_looks(self, looks):
+        """A look that starts in the take (a voice sentence opens the tiling desktop) is a look of the invariants from then on:
+        the checker attaches again with the looks that run (I1 and I3 read the list of them)."""
+        from tour import checker_for
+
+        old = self.t.checker
+        if old is not None:
+            old.close()
+        self.t.checker = checker_for(self.S, looks, self.L.dir, wallpaper={self.screen})
+
+    def recording(self):
+        try:
+            return bool((self.S.call("construct", "screencast.state") or {}).get("recording"))
+        except Exception:  # noqa: BLE001
+            return None
+
+    def notice_texts(self):
+        try:
+            return [n.get("summary") for n in (self.S.call("notify", "state.get") or {}).get("shown", [])]
+        except Exception:  # noqa: BLE001
+            return []
+
+    def videos(self):
+        return sorted(glob.glob(os.path.join(self.L.videos, "**", "*.mp4"), recursive=True))
+
+    def video(self, grows, valid):
+        """The file of the recording: it grows (a second look, a second later) or it is a video of a length above zero."""
+        files = self.videos()
+        if not files:
+            return ["no video file in the videos folder"]
+        file = files[-1]
+        red = []
+        if grows:
+            first = os.path.getsize(file)
+            for _ in range(40):
+                time.sleep(0.25)
+                if os.path.getsize(file) > first:
+                    break
+            else:
+                red.append(f"{os.path.basename(file)} does not grow ({first} bytes)")
+        if valid:
+            out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], capture_output=True, text=True).stdout.strip()
+            if not out or float(out) <= 0:
+                red.append(f"{os.path.basename(file)} is no video of a length above zero (duration {out!r})")
+        return red
 
     def front(self):
         return (self.S.call("construct", "cube.list") or {}).get("front", 0)
@@ -267,11 +352,11 @@ class Take:
     def menu_rows(self, snap):
         return {str((n.get("meta") or {}).get("text")) for n in snap.nodes if str(n.get("id")).startswith("xp-item-")}
 
-    def capture(self, name, colours, differs_from):
+    def capture(self, name, colours, differs_from, output=None):
         from PIL import Image, ImageChops
 
         path = os.path.join(self.out, f"playbook-{name}.png")
-        self.S.capture(path, self.screen)
+        self.S.capture(path, self.services.tiling_output if output == "tiling" else self.screen)
         image = Image.open(path).convert("RGB")
         self.pngs[name] = image
         red = []
@@ -320,13 +405,22 @@ class Take:
         self.t.wait(1.0)
 
     def step(self, s):
-        """One step of a stage, as cues of the tour."""
+        """One step of a stage, as cues of the tour. `answer` takes a bare yes of the YAML file (it reads true) for yes; `say`
+        flushes the cues before it (a window.show) so that the voice hears the person after they acted."""
         t, do = self.t, s["do"]
         if do == "key":
             t.key(s["keys"])
             t.cut(0.5)
         elif do == "call":
             t.call(s["client"], s["method"], in_repo(s.get("params") or {}))
+        elif do == "click" and s.get("window"):
+            sid = self.surface(s["window"])
+            pane = self.S.rect(f"id:construct-pane-{sid}", self.screen)
+            t.flush("pane")
+            if not pane:
+                raise RuntimeError(f"no pane of {s['window']} to click")
+            t.reach(pane[0] + pane[2] / 2, pane[1] + pane[3] / 2, hesitate=False)
+            t.click()
         elif do == "click":
             t.reach(*self.centre(s["node"], self.screen if s.get("on") == "screen" else self.face_output()))
             t.click()
@@ -363,6 +457,20 @@ class Take:
             t.type_quick(s["text"])
         elif do == "wait":
             t.wait(float(s["seconds"]))
+        elif do == "answer":
+            self.t.flush("answer")
+            s = {**s, "button": {True: "yes", False: "no"}.get(s["button"], s["button"])}
+            out, rect = None, None
+            for node in self.S.query(f"id:hud-card-{s['button']}"):
+                for out, rect in (node.get("rects") or {}).items():
+                    break
+            if rect is None:
+                raise RuntimeError(f"no button hud-card-{s['button']} on the screen")
+            t.reach(rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
+            t.click()
+        elif do == "say":
+            self.t.flush("say")
+            self.services.say(s["text"], s["tool"], {"look": s["look"]})
         elif do == "voice":
             self.L.emit(s["event"], s.get("data") or {})
         else:
@@ -374,6 +482,8 @@ class Take:
 
         t = self.t
         stages = []
+        if "tiling" in self.services.need(beat.get("uses")):
+            self.judge_looks(["construct", "xp", "tiling"])
         for n, stage in enumerate(beat["stages"], 1):
             steps = stage.get("steps") or []
             kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys"}.get(steps[0]["do"] if steps else "", "look")

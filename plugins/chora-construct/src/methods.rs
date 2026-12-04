@@ -231,5 +231,6 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
         ),
     ];
     methods.extend(chora_kit::cube::methods());
+    methods.extend(chora_kit::screencast::methods());
     methods
 }

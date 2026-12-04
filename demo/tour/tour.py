@@ -278,7 +278,16 @@ class Checker:
         baseline = bool(os.environ.get("TOUR_BASELINE"))
         if baseline:
             h.core = OldCore(h.core)
-        return cls(h.snapshot, baseline)
+        checker = cls(h.snapshot, baseline)
+        checker.session = h
+        return checker
+
+    def close(self):
+        """Ends the two connections of the checker (the session and its looks stay), so that a checker that knows a look
+        which started later can attach under the same names."""
+        h = getattr(self, "session", None)
+        if h is not None:
+            h.__exit__(None, None, None)
 
     def snapshot(self):
         return self.source()

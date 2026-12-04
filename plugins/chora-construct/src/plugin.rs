@@ -54,6 +54,7 @@ impl Plugin for Construct {
                 Ok(Value::Null)
             }
             "construct.list" => Ok(self.list()),
+            m if m.starts_with("screencast.") => chora_kit::screencast::answer(m),
             chora_kit::clock::METHOD => {
                 chora_kit::clock::step(params)?;
                 self.animation_frame().map_err(rejected)?;

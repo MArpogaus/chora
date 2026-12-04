@@ -6,6 +6,8 @@
 # pace of the tour, then the invariants I1 to I14 of tests/acts and the stage's `assert` list are
 # judged. `demo/playbook.py` runs it (`--check` is the gate step `playbook`).
 #
+# uses    the services a beat needs on top of the cube scene: screencast (notify, voice with the stand-in helper, the HUD host), voice, tiling
+#
 # A beat whose feature is not shipped has `pending: <backlog id>` and no stages: it is reported
 # PENDING, never PASS and never FAIL. The day its feature lands the line is deleted and the stages
 # are written; a beat that is pending and has stages is an error of the file.
@@ -31,9 +33,34 @@ beats:
 - id: 2
   name: Start the screencast
   caption: {title: Agent asks first, line: 'the agent acts, and asks before it takes a risk'}
-  look: mc
-  pending: C0
-  needs: a screencast door with a confirm; today the screenshot door ships and the recorder is harness-only
+  look: construct
+  uses: [screencast]
+  stages:
+  - name: The helper is asked to record, and asks first
+    steps:
+    - {do: key, keys: Super+Shift+Print}
+    - {do: wait, seconds: 3.0}
+    assert:
+    - {node: {present: [hud-card, hud-card-yes, hud-card-no]}}
+    - {recording: false}
+    - {capture: {name: ask, colours: 40}}
+  - name: The person says yes
+    steps:
+    - {do: answer, button: yes}
+    - {do: wait, seconds: 3.0}
+    assert:
+    - {recording: true}
+    - {notice: Recording the screen}
+    - {video: {grows: true}}
+    - {node: {absent: [hud-card]}}
+  - name: Stop the recording
+    steps:
+    - {do: call, client: construct, method: screencast.stop}
+    - {do: wait, seconds: 2.0}
+    assert:
+    - {recording: false}
+    - {video: {valid: true}}
+    - {windows: {count: 8}}
 
 - id: 3
   name: Fly out to construct
@@ -67,8 +94,35 @@ beats:
   name: A tiling desktop by voice
   caption: {title: Voice arranges, line: one sentence and the screen is a tiling desktop}
   look: tiling
-  pending: C0
-  needs: a voice tool that switches the look; the look switch is a key today and the voice spawn is not wired
+  uses: [voice, tiling]
+  stages:
+  - name: Say "open a tiling desktop"
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
+    steps:
+    - {do: call, client: construct, method: window.show, params: {name: sunset}}
+    - {do: wait, seconds: 1.0}
+    - {do: say, text: open a tiling desktop, tool: open_desktop, look: tiling}
+    - {do: wait, seconds: 1.0}
+    assert:
+    - {owner: {window: sunset, look: tiling}}
+    - {windows: {same_as: take}}
+    - {capture: {name: tiling, colours: 40, differs_from: space, output: tiling}}
+  - name: Say it back, the window is whole
+    steps:
+    - {do: say, text: back to construct, tool: open_desktop, look: construct}
+    - {do: wait, seconds: 1.0}
+    assert:
+    - {owner: {window: sunset, look: construct}}
+    - {windows: {same_as: take}}
+  - name: Stand back from the pane
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
+    steps:
+    - {do: key, keys: Alt+Escape}
+    - {do: wait, seconds: 0.8}
+    assert:
+    - {cube: {faces: 4, mode: navigate}}
+    - {owner: {window: sunset, look: construct}}
+    - {windows: {same_as: take}}
 
 - id: 5
   name: Cube to xp

@@ -34,6 +34,7 @@ bindings:
   Super+Shift+Escape: lock
   Super+Shift+e: power
   Super+Print: screenshot
+  Super+Shift+Print: screencast
   Super+BTN_LEFT: cube
   Alt+F4: close
   Alt+Tab: {switch: next}

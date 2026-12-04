@@ -112,6 +112,16 @@ def date_stub(directory):
     os.chmod(path, 0o755)
 
 
+def recorder_stub(directory):
+    """A wf-recorder on PATH: the stand-in of tests/gate-screencast.sh that records the real screen (HEADLESS-1: the cube has virtual
+    outputs that grim cannot copy) with grim and ffmpeg
+    (the playbook beat 2 runs the shipped door, `screencast.sh`, which looks for `wf-recorder`)."""
+    path = os.path.join(directory, "wf-recorder")
+    with open(path, "w") as f:
+        f.write(f'#!/bin/sh\nFAKE_WF_OUTPUT=HEADLESS-1 exec python3 -I "{REPO}/tests/fake-wf-recorder.py" "$@"\n')
+    os.chmod(path, 0o755)
+
+
 def wpctl_stub(directory):
     path = os.path.join(directory, "wpctl")
     state = os.path.join(directory, "wpctl.state")
@@ -363,10 +373,12 @@ class SceneScript:
         os.makedirs(f"{self.dir}/stub", exist_ok=True)
         wpctl_stub(f"{self.dir}/stub")
         date_stub(f"{self.dir}/stub")
+        recorder_stub(f"{self.dir}/stub")
+        self.videos = f"{self.dir}/videos"
         path = os.environ["PATH"] if writers else without_writers(self.dir, os.environ["PATH"])
         if not writers:
             notepad_stub(f"{self.dir}/stub")
-        env = dict(os.environ, CHORA_BIN=BIN, PATH=f"{self.dir}/stub:{path}")
+        env = dict(os.environ, CHORA_BIN=BIN, PATH=f"{self.dir}/stub:{path}", XDG_VIDEOS_DIR=self.videos)
         self.log = f"{self.dir}/scene.out"
         out = open(self.log, "w")
         self.proc = subprocess.Popen([f"{REPO}/demo/{script}", theme], env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)

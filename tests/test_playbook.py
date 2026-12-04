@@ -52,15 +52,15 @@ class File(unittest.TestCase):
             self.assertTrue(2 <= len(b["caption"]["title"].split()) <= 3, b["caption"])
             self.assertTrue(b["caption"]["line"], b["id"])
 
-    def test_beats_3_5_7_and_8_are_not_pending(self):
+    def test_beats_2_3_4_5_7_and_8_are_not_pending(self):
         by_id = {b["id"]: b for b in self.doc["beats"]}
-        for n in (3, 5, 7, 8):
+        for n in (2, 3, 4, 5, 7, 8):
             self.assertFalse(by_id[n].get("pending"), n)
             self.assertTrue(by_id[n]["stages"], n)
 
     def test_the_rest_wait_for_a_backlog_item(self):
         pending = {b["id"]: b["pending"] for b in self.doc["beats"] if b.get("pending")}
-        self.assertEqual(sorted(pending), [1, 2, 4, 6, 9])
+        self.assertEqual(sorted(pending), [1, 6, 9])
         self.assertTrue(set(pending.values()) <= playbook.BACKLOG)
 
     def test_the_file_matches_the_design_table(self):
@@ -187,6 +187,29 @@ class Asserts(unittest.TestCase):
     def test_cube_open_and_new_window_are_fields_of_the_expect(self):
         expect = playbook.expect_of([{"cube": {"mode": "use"}}, {"open": ["xp-menu"]}, {"new_window": {"owner": "xp"}}], Take())
         self.assertEqual((expect.cube, expect.open, expect.new_window), ({"mode": "use"}, ["xp-menu"], {"owner": "xp"}))
+
+    def test_the_door_state_and_the_sign_of_a_recording(self):
+        take = Take()
+        take.recording = lambda: True
+        take.notice_texts = lambda: ["Recording the screen"]
+        self.assertEqual(self.check([{"recording": True}, {"notice": "Recording the screen"}], snap(), take), [])
+        self.assertTrue(self.check([{"recording": False}], snap(), take))
+        self.assertTrue(self.check([{"notice": "Something else"}], snap(), take))
+
+    def test_the_video_of_a_recording(self):
+        take = Take()
+        take.video = lambda grows, valid: ["the file does not grow"] if grows else []
+        self.assertTrue(self.check([{"video": {"grows": True}}], snap(), take))
+        self.assertEqual(self.check([{"video": {"valid": True}}], snap(), take), [])
+
+    def test_the_new_steps_and_services_are_in_the_vocabulary(self):
+        self.assertLessEqual({"answer", "say"}, playbook.STEPS)
+        self.assertLessEqual({"recording", "notice", "video"}, playbook.ASSERTS)
+        self.assertEqual(playbook.SERVICES, {"screencast", "voice", "tiling"})
+        doc = playbook.load()
+        by_id = {b["id"]: b for b in doc["beats"]}
+        by_id[2]["uses"] = ["nothing"]
+        self.assertTrue(any("beat 2: uses" in e for e in playbook.validate(doc)))
 
     def test_the_tooltip_of_the_tray(self):
         nodes = [{"id": "xp-tooltip", "meta": {"text": "Volume 40%"}}]

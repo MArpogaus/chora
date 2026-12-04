@@ -595,6 +595,7 @@ impl Config {
                     system(System::Lock),
                     system(System::Power),
                     system(System::Screenshot),
+                    system(System::Screencast),
                     system(System::Volume(Change::Up)),
                     system(System::Volume(Change::Down)),
                     system(System::Volume(Change::Mute)),
