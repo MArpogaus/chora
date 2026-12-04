@@ -1,17 +1,17 @@
 # State
 
-## Now (2026-12-04 21:17 UTC)
+## Now (2026-12-04 23:16 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 72 % 20:16 (2.0 %/h); 28 % / 7.7 h = 3.6 %/h; tokens.py 20:16 (PM 2.8 % today); 1 opus (qc)
-session branch: 670e79d0 (t172 green); 114 greens
+budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 72 % 20:16 (2.0 %/h); 28 % / 7.7 h = 3.6 %/h; tokens.py 23:09 (PM 2.8 % today); 1 opus (qc)
+session branch: 6a92bd45a (t174b green 21:21); 115 greens
 
-cap 8; t175: ti-min 0176a9ccf, shard 320a5500e, sh56 0a761f90c, xp-min 4b8204268, swarm-7 891058e9, cdl db153353, tidy-s1 0f22d147, xp-drop e7aa02287, cyl 607cb090, beats24 d7d1627f, fhunt 47be96c9e, sdark fcf6ae034, burn da7a8730, scast 550dcb704, ti-close c03d433f3, qc-r1 22edcc6a, morn e0acb981
+cap 8; t175 (9 shas; call-deadline dropped 21:55: mc/screencast.rs:75 breaches its row); t176: rebase lane + screencast-r4 (carries call-deadline)
 burn-down: F1-4, F6, F8 met; F5 open (sh-54, 56-62); F7 open
 
 ## RC
 | # | Criterion | State |
 |---|---|---|
-| 1, 1b | No BLOCK/MAJOR; owner sees v9 | xp met; co-83, co-84, mc-66 MAJOR open (swarm-7 r3); tiling met (pass r3; rpt2-1 fix in t159) |
+| 1, 1b | No BLOCK/MAJOR; owner sees v9 | xp met; co-83, co-84 fixed (co-majors-r1 3884f9ed3, t176); mc-66 not reproduced 21:49; tiling met (pass r3; rpt2-1 fix in t159) |
 | 2 | Persona r4 | xp, mc meet; co r17: rco17-1 MAJOR: CO-CLICK r1, co-drop r1 merged t172; tiling: ti-57, rpt2-1 fixed |
 | 3 | 3 greens, no flake | open: r12 5/5 green on 56ee05d5; rc 3 needs 3 greens on the candidate + opt-in gates once; sh-52, sh-53 open (seen once) |
 | 4, 5 | CI on a PR; packaging | CI PR at release |
@@ -26,14 +26,13 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 56-62); F7 open
 |---|---|---|
 | qc-r1.md | opus high, standing | session_016iS3kLjxsggFVEnG8Jd7ZN |
 | flake-load-r1.md | sonnet high, 670e79d0 | session_016iS3kMLJMF9sqnfVmwf4Wx |
-| xp-minors-r2.md (xp-54, 55) | sonnet medium, 4b8204268 | session_016iS3kNcVDsrHBGYRchudaz |
 | ti-minors-r2.md (ti-65, 61, 62) | sonnet medium, 0176a9ccf | session_016iS3kPvrJAzHTkze4Tedd8 |
-| mc-remote-r1.md | sonnet high, 670e79d0 | session_016iS3kMfxncA57uAQFEUYTx |
-| co-majors-r1.md (morning slot) | sonnet high, 670e79d0 | session_016iS3kMkrUMtTK7xaXNFfkc |
+| co-82-r1.md (co-82 after co-83 fix) | sonnet medium, 3884f9ed3 | session_016iS3kLvkGMecpvmeg6HtZF |
+| screencast-r4.md (t175 ci-check, qc3-1, qc3-2) | sonnet medium, 550dcb704 | session_016iS3kMEuA7yKjtmxjQp4A8 |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
-0. (rc 1) co-majors-r1, mc-remote-r1 (mc-66 MAJOR), xp-minors-r2 (xp-54/55) 20:30, ti-minors-r2 (ti-65/61/62) 21:20; free slot held for co-82 after co MAJORs (rule 5: one lane per look).
-1. (F7) t174 = 043384c6 (gate 3, --jobs 2); t175 = MERGE-OK list in Now; demo-playbook, one-cube.
+0. (rc 1) co-majors-r1 MERGE-OK 3884f9ed3 (t176), mc-remote-r2 MERGE-OK f1ee113f0 (t176; mc-65), xp-minors-r2 MERGE-OK d9475eef7 (t176), ti-minors-r2 (ti-65/61/62) 21:20; co-82-r1 started 23:08.
+1. (F7) t174b green 6a92bd45a; t175 head 9be27cade (9 in, ci-check pass 22:02, gate running); t176: xp-minors-r2 d9475eef7 + co-majors-r1 3884f9ed3 + mc-remote-r2 f1ee113f0 + rebase lane (beats24, morn-r1b, sdark-r4, burn-r3) on 9be27cade + screencast-r4 (carries call-deadline).
 2. (F7 demo) beat lanes; round 2 per handback; record when playbook green 3x.
 3. (rc 9, 1) swarm-7 waves; CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.

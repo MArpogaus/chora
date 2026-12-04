@@ -82,3 +82,44 @@ review and the ratchet numbers are those of r1. No code change, no gate.
   files: next round after their lanes merge.
 
 Next: r3 on the head after t175, with the diff of t175.
+
+## r3
+
+Base 6a92bd45 (t174b, green 21:21: screencast-r1, voice-look-r1, sh56-r1;
+diff 670e79d0..6a92bd45, 29 files, +1271). Branch claude/qc-r3 = the head,
+no commit. claude/qc-r1 (22edcc6a) still merges clean onto it.
+
+| Check | r1 (670e79d0) | r3 (6a92bd45) |
+|---|---|---|
+| size-ratchet | 0 over 1500 | 0 over 1500 |
+| sleep-ratchet | 778 / 928 | 778 / 928 |
+| lint-ratchet | allow 361, no-reason 0, eprintln 46 | same |
+| clippy -D warnings | clean | clean |
+
+No ratchet rose.
+
+### Findings in t174b
+
+- qc3-1 MINOR concurrency (ar-1 class) `crates/chora-kit/src/screencast.rs:123-131`
+  `call` runs `flavors/shared/screencast.sh` with `Command::output()` on the look
+  loop of mc (`plugins/chora-mc/src/screencast.rs:25,59`). `stop` waits up to
+  10 s for wf-recorder (50 x 0.2 s, screencast.sh:113-119), and `start` and
+  `stop` each run `choractl call notify ...` without a deadline; mc draws no
+  frame and takes no key meanwhile. Fix: run the script on a thread and post
+  the answer back to the loop (or a deadline on the script). M, screencast lane.
+- qc3-2 COSMETIC dead code `crates/chora-kit/src/screencast.rs:61` `State::word`
+  and `:132` `answer` have no caller in the workspace (nor in screencast-r2,
+  r3, beats24, morning-r1b, tidy-s1); `word` also mixes "Recording" with
+  "idle". Delete both, or use `word` where the card shows the state. S, after
+  screencast-r2 merges (it edits the file).
+- No unwrap/expect outside tests (the three in the diff are in tests), no new
+  `#[allow]`, no `#[cfg(test)]` item outside a tests module, no policy in the
+  core (the diff does not touch crates/chora).
+
+### Fixes
+
+None: the two findings are in kit/screencast.rs, which screencast-r2 (t175)
+edits. No gate run: no code change on the head that t174b gated green.
+
+Verdict: qc-r3 MERGE-OK 6a92bd45 (nothing to merge; findings for the
+screencast lane).

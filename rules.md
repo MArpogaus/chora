@@ -40,5 +40,5 @@ Routines: routines.md. Self-check: on the burn-down? branch unmerged > 12 h? run
 but not queued?
 Commits: by name; owner's identity; no attribution; never --no-verify; session
 files only on claude/session-log. Times: only from `date -u`, in UTC.
-Chat: two lines; end with done, running, next, blocked, budget.
+Chat: two lines, English; end with done, running, next, blocked, budget.
 After a compaction: run lanes.py; do the first Queue line.

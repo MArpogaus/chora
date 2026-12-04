@@ -20,3 +20,19 @@ Gate: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` EXIT 0 on 4b8204268.
 - First full run on the lane: `cube` red twice alone with my first xp-52 fix (a group made per output collided on the flat to cube switch); fixed in 4b8204268 by creating the group per menu.
 - Second run: `cube` co-81a "Alt+Escape did not stand back", the filed flake sh-56; cube alone green 3 of 3. Third run (full): EXIT 0.
 - The sleep ratchet refused the first form of the new cells (sleep lines); they wait on conditions now (b8dd4bf11).
+
+## r2
+
+Brief: briefs/xp-minors-r2.md. Lane branch claude/xp-minors-r2, base 4b8204268, head d9475eef7.
+Rows xp-54 (fixed) and xp-55 (harness) of findings/xp.md.
+
+| Row | Red sha | Fix sha | Cell | Capture (1280x800) |
+|-----|---------|---------|------|--------------------|
+| xp-54 slider drag closes the volume popup | cfd03206f | 1c9bd9973 | tests/gate-xp-popup-drag.sh (new, in the xp-readable step; red: the popup was gone after the drag) | media/2026-12-04/xp-minors-r2/xp-54-popup-after-drag.png |
+| xp-55 left border moves the window | none: not a product fault | none | tests/gate-xp-border.sh (new, 1170043c1, d9475eef7; green: each press 0 to 3 px inside the left border resizes) | media/2026-12-04/xp-minors-r2/xp-55-border-resized.png |
+
+What changed:
+- xp-54: a release on the slider row sets the level and leaves the popup open; it closes on a click outside or Escape. The thumb does not move after a set (the rows hold the level read at the opening).
+- xp-55: the product resizes from the whole 4 px border. The frame node of a window reaches 10 px of shadow beyond the frame, so a harness that presses at the node edge lands 10 px outside the border (the grip is 6). The cell takes the shadow into account.
+
+Gate: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` EXIT 0 on d9475eef7. The first run failed the sleep ratchet (a `sleep 900` in the border cell); the cell holds foot with `tail -f /dev/null` now.
