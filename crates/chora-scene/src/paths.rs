@@ -40,6 +40,17 @@ pub fn config_home() -> Option<PathBuf> {
     home_of("XDG_CONFIG_HOME", ".config")
 }
 
+/// `below` in the config home, for example `chora/mc/scenes`.
+///
+/// # Errors
+///
+/// Neither `$XDG_CONFIG_HOME` nor `$HOME` is an absolute path.
+pub fn config_dir(below: &str) -> Result<PathBuf, String> {
+    config_home()
+        .map(|d| d.join(below))
+        .ok_or_else(|| "no $XDG_CONFIG_HOME or $HOME".into())
+}
+
 /// `$XDG_STATE_HOME`, else `$HOME/.local/state`; `None` without an
 /// absolute one.
 #[must_use]

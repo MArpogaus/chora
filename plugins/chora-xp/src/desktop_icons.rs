@@ -953,7 +953,7 @@ fn parse_user_dir(text: &str, var: &str, home: &str) -> Option<PathBuf> {
 /// The files of the trash: `Trash/files` of `$XDG_DATA_HOME`; none
 /// without a data home.
 fn trash_dir() -> Option<PathBuf> {
-    chora_kit::xdg::data_home().map(|d| d.join("Trash/files"))
+    chora_scene::paths::data_home().map(|d| d.join("Trash/files"))
 }
 
 /// The folder that the Recycle Bin opens: the trash, made when it is
