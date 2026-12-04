@@ -1,12 +1,12 @@
 # State
 
-## Now (2026-12-04 23:50 UTC)
+## Now (2026-12-04 23:56 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 72 % 20:16 (2.0 %/h); 28 % / 7.7 h = 3.6 %/h; tokens.py 23:09 (PM 2.8 % today); 1 opus (qc)
 session branch: 9be27cade (t175 green 23:40); 116 greens
 
-cap 8; t176 (4 shas) started 23:41; t177: rebase-t175-r1 + screencast-r4 (carries call-deadline)
-burn-down: F1-4, F6, F8 met; F5 open (sh-54, 56-62); F7 open
+cap 8; t176 (4 shas) started 23:41; t177: f0fbe4df8 (flake-load-r1) first, + rebase-t175-r1 + screencast-r4
+burn-down: F1-4, F6, F8 met; F5 open (sh-54, 56, 62; 58-60 fixed in t177; 57, 61 not reproduced); F7 open
 
 ## RC
 | # | Criterion | State |
@@ -25,7 +25,6 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 56-62); F7 open
 | Lane | Model, branch | State |
 |---|---|---|
 | qc-r1.md | opus high, standing | session_016iS3kLjxsggFVEnG8Jd7ZN |
-| flake-load-r1.md | sonnet high, 670e79d0 | session_016iS3kMLJMF9sqnfVmwf4Wx |
 | co-82-r1.md (co-82 after co-83 fix) | sonnet medium, 3884f9ed3 | session_016iS3kLvkGMecpvmeg6HtZF |
 | screencast-r4.md (t175 ci-check, qc3-1, qc3-2) | sonnet medium, 550dcb704 | session_016iS3kMEuA7yKjtmxjQp4A8 |
 | rebase-t175-r1.md (4 t175 OUT shas) | sonnet medium, 9be27cade | session_016iS3kNVeD8HuihRcrsYov1 |
@@ -33,7 +32,7 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 56-62); F7 open
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
 0. (rc 1) co-majors-r1 MERGE-OK 3884f9ed3 (t176), mc-remote-r2 MERGE-OK f1ee113f0 (t176; mc-65), xp-minors-r2 MERGE-OK d9475eef7 (t176), ti-minors-r2 MERGE-OK b0cab8136 (t176; ti-65 fixed, ti-61 not chora, ti-62 to known issues); co-82-r1 started 23:08.
-1. (F7) t175 green 9be27cade 23:40; t176: d9475eef7 (xp-minors-r2), 3884f9ed3 (co-majors-r1), f1ee113f0 (mc-remote-r2), b0cab8136 (ti-minors-r2); t177: rebase-t175-r1 head + screencast-r4 (call-deadline).
+1. (F7) t175 green 9be27cade 23:40; t176: d9475eef7 (xp-minors-r2), 3884f9ed3 (co-majors-r1), f1ee113f0 (mc-remote-r2), b0cab8136 (ti-minors-r2); t177: f0fbe4df8 (flake-load-r1: sh-58/59/60 fixed), rebase-t175-r1 head, screencast-r4 (call-deadline).
 2. (F7 demo) beat lanes; round 2 per handback; record when playbook green 3x.
 3. (rc 9, 1) swarm-7-r4 waves (on t175 + t176 shas); CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
