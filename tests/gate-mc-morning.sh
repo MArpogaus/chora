@@ -30,13 +30,6 @@ temp_config
 work=$XDG_CONFIG_HOME
 mkdir -p "$work/chora"
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 shown='select(.visible and (.rects | length) > 0)'
 texts() { ctl query "owner:mc kind:text" | jq -r ".[] | $shown | .text"; }
 has_text() { texts | grep -qF -- "$1"; }
@@ -59,10 +52,10 @@ ctl call mc scene.show '{"name": "morning"}' >/dev/null || fail "no morning scen
 until_ok '[ "$(current)" = morning ]' 40 || fail "the page is not morning: $(current)"
 ctl call mc region.put '{"content": "screencast", "region": "right", "slot": -3}' >/dev/null ||
     fail "the task card cannot be put into the column"
-sleep 1
+until_ok 'has_line "RECORD A CHORA SCREENCAST"' 40 || fail "card: the card does not appear: $(texts | tr '\n' '|')"
 if [ -n "${SHOTS:-}" ]; then
     mkdir -p "$SHOTS"
-    sleep 1
+    settle
     ctl capture "$SHOTS/mc-morning.png" >/dev/null || fail "capture"
 fi
 
