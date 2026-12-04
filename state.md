@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-12-04 21:10 UTC)
+## Now (2026-12-04 21:16 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 72 % 20:16 (2.0 %/h); 28 % / 7.7 h = 3.6 %/h; tokens.py 20:16 (PM 2.8 % today); 1 opus (qc)
 session branch: 670e79d0 (t172 green); 114 greens
 
-cap 8; t175: shard 320a5500e, sh56 0a761f90c, xp-min 4b8204268, swarm-7 891058e9, cdl db153353, tidy-s1 0f22d147, xp-drop e7aa02287, cyl 607cb090, beats24 d7d1627f, fhunt 47be96c9e, sdark fcf6ae034, burn-r3 da7a8730, screencast 550dcb704, ti-close c03d433f3, qc-r1 22edcc6a, morn-r1b e0acb981
+cap 8; t175: ti-min 0176a9ccf, shard 320a5500e, sh56 0a761f90c, xp-min 4b8204268, swarm-7 891058e9, cdl db153353, tidy-s1 0f22d147, xp-drop e7aa02287, cyl 607cb090, beats24 d7d1627f, fhunt 47be96c9e, sdark fcf6ae034, burn da7a8730, scast 550dcb704, ti-close c03d433f3, qc-r1 22edcc6a, morn e0acb981
 burn-down: F1-4, F6, F8 met; F5 open (sh-54, 56-62); F7 open
 
 ## RC
@@ -27,12 +27,12 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 56-62); F7 open
 | qc-r1.md | opus high, standing | session_016iS3kLjxsggFVEnG8Jd7ZN |
 | flake-load-r1.md | sonnet high, 670e79d0 | session_016iS3kMLJMF9sqnfVmwf4Wx |
 | xp-minors-r2.md (xp-54, 55) | sonnet medium, 4b8204268 | session_016iS3kNcVDsrHBGYRchudaz |
-| ti-minors-r1.md | sonnet high, 670e79d0 | session_016iS3kNDQuH5FmUHdEyN39Z |
+| ti-minors-r2.md (ti-65, 61, 62) | sonnet medium, 0176a9ccf | starting |
 | mc-remote-r1.md | sonnet high, 670e79d0 | session_016iS3kMfxncA57uAQFEUYTx |
 | co-majors-r1.md (morning slot) | sonnet high, 670e79d0 | session_016iS3kMkrUMtTK7xaXNFfkc |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
-0. (rc 1) co-majors-r1, mc-remote-r1 (mc-66 MAJOR), ti-minors-r1 running; xp-minors-r2 (xp-54/55) 20:30; free slot held for co-82 after co MAJORs (rule 5: one lane per look).
+0. (rc 1) co-majors-r1, mc-remote-r1 (mc-66 MAJOR), xp-minors-r2 (xp-54/55) 20:30, ti-minors-r2 (ti-65/61/62) 21:20; free slot held for co-82 after co MAJORs (rule 5: one lane per look).
 1. (F7) t174 = 043384c6 (gate 3, --jobs 2); t175 = MERGE-OK list in Now; demo-playbook, one-cube.
 2. (F7 demo) beat lanes; round 2 per handback; record when playbook green 3x.
 3. (rc 9, 1) swarm-7 waves; CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
