@@ -1,12 +1,12 @@
 # State
 
-## Now (2026-12-04 12:07 UTC)
+## Now (2026-12-04 12:12 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week to 12-05 04:00 UTC (owner 12-04: reset 05:00 German time); owner 58 % used at 12:04; 42 % over 15.9 h = 2.6 %/h; tokens.py 11:13 PM 0.6 % today (lanes not counted); 1 opus lane (DB12)
+budget: week to 12-05 04:00 UTC (05:00 German time); owner 58 % used at 12:04; 42 % over 15.9 h = 2.6 %/h; tokens.py 11:13 PM 0.6 % today (lanes not counted); 1 opus lane (cylinder)
 session branch: 670e79d0 (t172 green, co-drop + mem-settle r4); 114 greens
 
-lanes: 6 of 6, resumed 12-04; reviews postponed to one end loop (owner 09:03)
-burn-down: F1-4, F6, F8 met; F5 open (flake part: r12 5/5 on 56ee05d5; kit coverage 80 % not measured), flake-xp r2, flake-gate merged; F7 open (TOUR-ROWS r9 merged t170; next TAKE r7)
+lanes: 6 build + swarm-7 (run only); cap 8 from t173b; one end review loop
+burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..55: flake-hunt-r1; kit coverage not measured); F7 open (TOUR-ROWS r9 merged t170; next TAKE r7)
 
 ## RC
 | # | Criterion | State |
@@ -24,7 +24,8 @@ burn-down: F1-4, F6, F8 met; F5 open (flake part: r12 5/5 on 56ee05d5; kit cover
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| flake-hunt-r1.md (rc 3, sh-52..55) | sonnet high, 670e79d0 | starting 12:10 |
+| flake-hunt-r1.md (rc 3, sh-52..55) | sonnet high, 670e79d0 | running session_016iS3kQidNBFz3tiT93DGRF (12:10) |
+| swarm-7-r1.md (owner: haiku user tests, run only) | sonnet medium + haiku, 670e79d0 | starting 12:12 |
 | call-deadline-r1.md (ar-1 MAJOR) | sonnet medium, 56ee05d5 | running session_016iS3kMhoRSzQ6A8k2tqniA (10:45); voice-look r1 in t173 |
 | screencast-r2.md (beat 2, all looks) | sonnet medium, a075b3ed0 | running session_016iS3kMxumg2nsfb4t3m76E (10:42); r1 in t173 |
 | cylinder-r1.md (ar-6, beat 7) | opus high, 7f314781 | running session_016iS3kNeRoMVJ6xcxQjFCjp (11:59); one-cube-r1 7f314781 DONE, joins t174 |
