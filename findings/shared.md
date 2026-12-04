@@ -75,3 +75,4 @@ sh-52 | FLAKE (rc 3) | flake-series r11 run 2 on f0c322cb (reports/flake-series.
 sh-53 | FLAKE (rc 3) | mem-settle r2 lane gate on cbd95989 (reports/sim-long.md "## mem-settle r2") | open; passed alone; recount in FLAKE-SERIES r12 | tiling-audit "paper@2 bar over fullscreen" after 20 s | lane gate log
 sh-54 | FLAKE (rc 3) | train 173 on 670e79d0 + 7 lanes | open; 3/3 green alone (--only) | wm-pane "the outputs of still panes draw: [(VIRTUAL-1, 7, 0), (VIRTUAL-2, 8, 10)]" | /tmp/claude-0/train173.log
 sh-55 | FLAKE (rc 3) | one-cube-r1 lane gate on 7f314781 (reports/one-cube-r1.md) | open; doors alone green | doors helper-none | lane gate log
+sh-56 | FLAKE (rc 3) | call-deadline-r1 lane gate on e365974ec: co-81a "Alt+Escape did not stand back" (cube.log:76) | open; cube alone green 194 s | cube co-81a | lane gate log

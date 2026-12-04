@@ -466,3 +466,14 @@ Rerun 64d: 250 s. Bisect 14:50: base 05878d2a and the wm7b merge both 235 s alon
 - 11-29 10:20 PM watchdog: lane containers lack mkdocs-material (docs step) and Pillow (ci-check); mem-settle r4 and co-drop r1 built venvs in /tmp and re-ran the rest with --only. Only the PM container had them (a pip --user from 11-26). Resolved 11-29: fixed: setup.sh installs mkdocs-material, mike, pillow with pip --user; the PM train still runs the full gate before any merge. Also: flake-series r12 (haiku) ended its turn to wait on gate 1 against its brief; checked at ~11:00.
 
 - 2026-11-29 11:08 owner script lost: design/demo-playbook.md (agreed 11-17 11:54) dropped from the plan at the 14:24 re-plan; the tour-plan brief listed inputs without it; decisions-now pruning removed the only standing line; the PM reported tour-v9 as "the script" twice. Fix: an agreed owner artifact gets a standing decisions-now line that pruning may not drop, and a plan brief lists every owner artifact of the area.
+
+## 12-04 12:53 UTC: under pace a fourth time; the owner had to say so (12:10 "mehr tokens als erwartet")
+Cause: lane spend is not measured, so the pace line rests on owner readings only; lanes held for a train boundary while slots stood free.
+resolved 12-04: tidy-s1-r1 started at once on the train 173 head instead of after t173b; a free build slot is filled in the turn it frees (selfcheck 12-04). Guard: lanes.py "rule 5" now counts build lanes only, so a free slot is visible.
+
+## 12-04 12:53 UTC: t173 red on a new flake (sh-54) and lane gates on sh-55, sh-56 without friction entries
+resolved 12-04: entries in findings/shared.md (sh-54..56); flake-hunt-r1 owns sh-52..56. Guard: manual (critic each close).
+
+## 12-04 13:05 trains treated as a fixed cost (owner 13:01: "warum bist du nicht selber darauf gekommen")
+What: trains took about 100 min wall time for 21 min of gate; the PM never measured wall time against gate time, ran --jobs 2 on a 4-core box, serialised trains, and ran them in the PM container (t173b died with it at 12:27, unseen for 30 min).
+Fix: train-runner-r1 (own cloud session, pipelined, --jobs 4, own log watchdog); PM send_later log-freshness checks while a local train runs. Process: at each daily selfcheck, measure the longest recurring wait (train wall time, lane idle) and act on it without asking (owner 13:01 "entscheide solche Dinge autonom"). Resolved.
