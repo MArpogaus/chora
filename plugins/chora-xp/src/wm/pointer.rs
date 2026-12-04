@@ -2,9 +2,9 @@
 
 use super::{
     Bar, Button, Command, DATETIME_TASK, DISPLAY_TASK, DOUBLE_CLICK, DesktopIcons, Drag, HELP_TASK,
-    Instant, LEFT_BUTTON, Menu, NAME, Panel, Part, RIGHT_BUTTON, RpcError, Value, Wm, apps, close,
-    context, control, decoration, dialog, dropped_on, launch, pulled_out, shared, speed, startmenu,
-    taskbar, wallpaper,
+    Instant, LEFT_BUTTON, Menu, NAME, Panel, Part, RIGHT_BUTTON, Rect, RpcError, Value, Wm, apps,
+    close, context, control, decoration, dialog, dropped_on, launch, pulled_out, shared, speed,
+    startmenu, taskbar, wallpaper,
 };
 
 impl Wm {
@@ -224,27 +224,20 @@ impl Wm {
             origin[1] + (py - start[1]).round() as i32,
         ];
         let top = self.bars.iter().map(|b| b.usable()[1]).min().unwrap_or(0);
-        let y = self.above_taskbar([px, py], pos[1].max(top), top);
-        self.windows[i].pos = [pos[0], y];
+        self.windows[i].pos = [pos[0], pos[1].max(top)];
+        self.windows[i].pos[1] = self.above_taskbar(self.windows[i].rect());
         let mut commands = vec![self.windows[i].place()];
         commands.extend(self.wobble_mesh(&surface));
         commands
     }
 
-    /// The top of a window dragged with the pointer at a point, held so
-    /// that its title bar stays above the taskbar of the output under the
-    /// pointer, as in XP, and not above `top`.
-    fn above_taskbar(&self, point: [f64; 2], y: i32, top: i32) -> i32 {
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a pointer position in pixels, floored"
-        )]
-        let point = point.map(|p| p.floor() as i32);
-        let bottom = self.bars.iter().find(|b| b.contains(point)).map(|b| {
-            let [_, y, _, h] = b.usable();
-            y + h - decoration::TITLE
-        });
-        bottom.map_or(y, |bottom| y.min(bottom.max(top)))
+    /// The top of a window at a place, held so that its title bar stays
+    /// above the taskbar of the output that shows most of it, as in XP.
+    fn above_taskbar(&self, frame: Rect) -> i32 {
+        self.bar_at(frame).map_or(frame[1], |bar| {
+            let [_, top, _, height] = bar.usable();
+            frame[1].min(top + height - decoration::TITLE)
+        })
     }
 
     /// The release of a button; after a drag of a window the task
