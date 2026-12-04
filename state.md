@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-04 23:41 UTC)
+## Now (2026-12-04 23:43 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 72 % 20:16 (2.0 %/h); 28 % / 7.7 h = 3.6 %/h; tokens.py 23:09 (PM 2.8 % today); 1 opus (qc)
 session branch: 9be27cade (t175 green 23:40); 116 greens
@@ -28,8 +28,8 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 56-62); F7 open
 | flake-load-r1.md | sonnet high, 670e79d0 | session_016iS3kMLJMF9sqnfVmwf4Wx |
 | co-82-r1.md (co-82 after co-83 fix) | sonnet medium, 3884f9ed3 | session_016iS3kLvkGMecpvmeg6HtZF |
 | screencast-r4.md (t175 ci-check, qc3-1, qc3-2) | sonnet medium, 550dcb704 | session_016iS3kMEuA7yKjtmxjQp4A8 |
-| rebase-t175-r1.md (4 t175 OUT shas) | sonnet medium, 9be27cade | starting |
-| swarm-7-r4.md (harness + waves) | sonnet medium, 9be27cade | starting |
+| rebase-t175-r1.md (4 t175 OUT shas) | sonnet medium, 9be27cade | session_016iS3kNVeD8HuihRcrsYov1 |
+| swarm-7-r4.md (harness + waves) | sonnet medium, 9be27cade | session_016iS3kNxWjeCv7A1uejbdi1 |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
 0. (rc 1) co-majors-r1 MERGE-OK 3884f9ed3 (t176), mc-remote-r2 MERGE-OK f1ee113f0 (t176; mc-65), xp-minors-r2 MERGE-OK d9475eef7 (t176), ti-minors-r2 MERGE-OK b0cab8136 (t176; ti-65 fixed, ti-61 not chora, ti-62 to known issues); co-82-r1 started 23:08.
