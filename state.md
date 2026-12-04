@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-12-04 15:09 UTC)
+## Now (2026-12-04 15:11 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC (05:00 German time); owner 61 % at 13:33; 39 % over 14.5 h = 2.7 %/h; tokens.py 14:43 PM 2.0 % today; 0 opus lanes
 session branch: 670e79d0 (t172 green); 114 greens
 
-lanes: 8 build + swarm-7, runner (standing); cap 8; MERGE-OK waiting: call-deadline db153353, tidy-s1 0f22d147, cylinder 6104afd4, burn-r2 f8141461 (t175)
+lanes: 8 build + swarm-7, runner (standing); cap 8; MERGE-OK waiting: call-deadline db153353, tidy-s1 0f22d147, xp-drop e7aa02287, cylinder 6104afd4, burn-r2 f8141461 (t175)
 burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..57: flake-hunt-r1; kit cov. unmeasured); F7 open (TOUR-ROWS r9 merged t170; next TAKE r7)
 
 ## RC
@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..57: flake-hunt-r1; kit cov. 
 | Lane | Model, branch | State |
 |---|---|---|
 | flake-hunt-r1.md (rc 3) | sonnet high, 670e79d0 | session_016iS3kQidNBFz3tiT93DGRF |
-| xp-drop-r1.md (queue 3, xp-50) | sonnet high, 670e79d0 | session_016iS3kL6qxJfBXyAZ2oJ6Nz |
+| morning-r1.md (beat 1) | sonnet high, 043384c6 | starting |
 | tiling-close-r1.md (queue 3, ti-58) | sonnet high, 670e79d0 | session_016iS3kMDPNmKxP5hg2E89dJ |
 | screencast-r3.md (co-81a) | sonnet high, 57c9f587 | session_016iS3kNZmkxFgNc7qpGCBiG |
 | settings-dark-r4.md (queue 2, beat 6) | sonnet high, 1d117e8f | session_016iS3kP4hJhxx8iWtnBxfbc |
@@ -35,7 +35,7 @@ burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..57: flake-hunt-r1; kit cov. 
 | swarm-7-r2.md (queue 3) | sonnet medium, standing | session_016iS3kLC9CK9NFZ4a7HusKh |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
-1. (F7) t174 = 043384c6 alone (screencast-r3 on co-81a); t175: settings-dark a46f7ce3, demo-playbook, one-cube, burn-effect, call-deadline, tidy-s1.
+1. (F7) t174 = 043384c6 alone (screencast-r3 on co-81a); t175: settings-dark a46f7ce3, demo-playbook, one-cube, burn-effect, call-deadline, tidy-s1, xp-drop.
 2. (F7 demo) beat lanes; round 2 per handback; record when playbook green 3x.
 3. (rc 9, 1) xp-50, ti-58; swarm-7-r2 (harness, quiet perf, waves); CALL-DEADLINE (ar-1); TIDY lane (owner 12:07); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop (dev-conventions 4) on the session branch after the demo trains; then rc 3: 3 greens on the candidate.
