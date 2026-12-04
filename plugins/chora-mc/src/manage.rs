@@ -629,9 +629,10 @@ mod tests {
             .insert("t1".into(), crate::Target::Scene("terminal".into()));
         mc.adopt("s1", Some("foot"), Some("t1"), true).unwrap();
         assert_eq!(last().as_deref(), Some("s1"));
-        // The launcher, without a token.
         surface("s2");
         mc.adopt("s2", Some("firefox"), None, true).unwrap();
+        assert_eq!(last(), None, "the page of the launcher window has it");
+        mc.page_key("Return", &[], false);
         assert_eq!(last().as_deref(), Some("s2"));
         // app.open of voice or an agent.
         let count = model.lock().unwrap().focuses.len();

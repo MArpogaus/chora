@@ -1513,6 +1513,7 @@ mod tests {
             .scene
             .add_surface("s1", chora_scene::SurfaceInfo::default());
         mc.adopt("s1", Some("foot"), None, true).unwrap();
+        mc.page_key("Return", &[], false);
         let focus = |mc: &super::Mc| mc.state_value()["focus"].clone();
         assert_eq!(
             focus(&mc),
@@ -1528,6 +1529,30 @@ mod tests {
             focus(&mc),
             serde_json::json!({"holder": "mc", "surface": "s1"}),
             "the core focuses s1 under the chat field"
+        );
+    }
+
+    /// mc-65: the window that the launcher started leaves the keyboard on
+    /// its page, as a plain turn does, so that the arrows and Escape of a
+    /// remote act on the page and never reach the program; Return gives the
+    /// window the keyboard.
+    #[test]
+    fn a_window_of_the_launcher_leaves_the_keyboard_on_its_page_until_return() {
+        let (mut mc, model) = crate::testing::mc("launcher-window", [1280, 800]);
+        mc.show("agenda", true).unwrap();
+        model
+            .lock()
+            .unwrap()
+            .scene
+            .add_surface("s1", chora_scene::SurfaceInfo::default());
+        mc.adopt("s1", Some("foot"), None, true).unwrap();
+        let holder = |mc: &super::Mc| mc.focus.holder(super::NAME, |s| s == "s1");
+        assert!(matches!(holder(&mc), super::Holder::Node(_)), "the page");
+        assert!(mc.page_keys_work(), "the arrows of the page work");
+        mc.page_key("Return", &[], false);
+        assert!(
+            matches!(holder(&mc), super::Holder::Window(_)),
+            "the window"
         );
     }
 
