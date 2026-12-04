@@ -106,6 +106,13 @@ hover_at() {
     [ -n "${x:-}" ] || return 1
     echo "[{\"pointer_move\": {\"position\": [$((${x%.*} + ${w%.*} / 2)), $((${y%.*} + ${h%.*} / 2))]}}]" | ctl inject >/dev/null
 }
+still_at() {
+    local a b
+    a=$(rect_of "$1")
+    sleep 0.25
+    b=$(rect_of "$1")
+    [ -n "$a" ] && [ "$a" = "$b" ]
+}
 filled() { ctl query "id:$1" | jq -e '.[0].color[3] > 0' >/dev/null 2>&1; }
 press_at() {
     local x y w h
@@ -292,9 +299,9 @@ use_mode() {
     key Return
     until_ok 'front_is 1' || { echo "FAIL: $tag: Return did not fly in again"; failed=1; return; }
     until_ok hint_up || { echo "FAIL: $tag: no hint after the second fly-in"; failed=1; return; }
-    read -r x y w h < <(rect_of construct-hint-step-back)
-    [ -n "${x:-}" ] || { echo "FAIL: $tag: the hint Step back is not on the screen"; failed=1; return; }
-    echo "[{\"pointer_move\": {\"position\": [$((${x%.*} + ${w%.*} / 2)), $((${y%.*} + ${h%.*} / 2))]}}, {\"click\": {}}]" | ctl inject >/dev/null
+    hover_at construct-hint-step-back || { echo "FAIL: $tag: the hint Step back is not on the screen"; failed=1; return; }
+    until_ok 'still_at construct-hint-step-back' || { echo "FAIL: $tag: the hint Step back does not rest under the pointer"; failed=1; return; }
+    press_at construct-hint-step-back || { echo "FAIL: $tag: the hint Step back is not on the screen"; failed=1; return; }
     until_ok 'front_is 0' || { echo "FAIL: $tag: a click on the hint Step back did not step back"; failed=1; return; }
     ok "$tag: a click on the hint Step back stepped back"
     echo '[{"pointer_move": {"position": [8, 8]}}]' | ctl inject >/dev/null
