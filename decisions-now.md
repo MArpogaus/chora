@@ -1,6 +1,6 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-04T12:57:00Z
-- 12-04 12:57Z "wann ist die demo und die daran hängende komponenten fertig und einsatzbereit?" -> question: ETA answered in chat (components merged ~17:30Z, demo headless recorded ~19:00Z, end review ~22:00Z, rc candidate ~03:00Z; hardware checks owner)
+screened-through: 2026-12-04T12:59:00Z
+- 12-04 12:59Z "warum brauchen trains 100 minuten? wie könne wir radikal beschleunigen ohen qualitsverlusst?" -> question + order: train runner moves to its own cloud session (survives PM restarts), pipelined trains (next train on the running train head), flakes fixed -> --jobs 4; same full gate
 - 12-04 12:13Z "update die statusseite mit überblcik über laufende sessions / teste etc, damit ich auch den überblcik behalten kann was wir tun" -> order: status page overview of sessions, trains, tests
 - 12-04 12:13Z "lass das eine anderen sonnet worker konstant koordinieren, er reported periodisch und du verwaltest nur das backlog und die statusseite und balancierst undere resourcens/fkus" -> order: swarm-7 is a standing sonnet coordinator (waves until stop rule, report per wave); PM: backlog, status, balance
 - 12-04 12:12Z "zusätzlich, paralle simulierte user tets mit viele haiku agenten um detan zu sammeln über perfomacne und glitche zu finden. diese müssen visuell valideiren ähnlich iwe mesnchen arbeiten und sollen gezielt probleme glitches frictions und unerwartete ei fehledne fetas findnedn" -> order: swarm-7 (haiku personas, 4 looks, visual, frame p99), run only

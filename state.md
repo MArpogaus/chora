@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-04 12:54 UTC)
+## Now (2026-12-04 12:59 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC (05:00 German time); owner 58 % used at 12:04; 42 % over 15.9 h = 2.6 %/h; tokens.py 12:51 PM 1.1 % today (lanes not counted); 1 opus lane (cylinder)
 session branch: 670e79d0 (t172 green, co-drop + mem-settle r4); 114 greens
@@ -32,7 +32,7 @@ burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..55: flake-hunt-r1; kit cover
 | settings-dark-r2.md (queue 2, ar-4/12) | sonnet high, 5770989a | running session_016iS3kP2mTw66C5qQayVsEW (11:04) |
 | burn-effect-r2.md (queue 2, beat 9) | sonnet medium, ba2e3292 | running session_016iS3kLFi1UxkK8zR7GiwBv (11:13) |
 ## Queue (% week; 5 % reserve)
-1. (F7 demo) t173 red: wm-pane flake (still panes draw), 3/3 green alone; t173b rerun since 12:04, ~100 min. Then t174.
+1. (F7 demo) t173 red: wm-pane flake (still panes draw), t173b died 12:27 (restart); t173c 12:59. Then t174.
 2. (F7 demo) six beat lanes running; round 2 per handback; record when playbook green 3x.
 3. (rc 9 code) CALL-DEADLINE (ar-1); rolling TIDY lane (owner 12:07), one round per train from t173b, 6th slot; ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop (dev-conventions 4) on the session branch after the demo trains; then rc 3: 3 greens on the candidate.
