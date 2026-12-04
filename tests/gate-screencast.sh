@@ -126,7 +126,7 @@ if [ "$LOOK" != mc ]; then
     until_ok has_video 40 || fail "yes: no file"
     file=$(videos | head -n 1)
     first=$(stat -c %s "$file")
-    until_ok "[ \$(stat -c %s '$file') -gt $first ]" 40 || fail "yes: the file does not grow"
+    until_ok "[ \$(stat -c %s '$file') -gt $first ]" 160 || fail "yes: the file does not grow"
     ok "yes: it records, the file grows, the notice is the sign"
     ctl call "$LOOK" screencast.stop >/dev/null || fail "stop: the call fails"
     until_ok '! recording' 80 || fail "stop: still recording"

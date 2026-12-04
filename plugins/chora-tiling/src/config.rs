@@ -132,6 +132,7 @@ pub const fn acts_in_tiling(system: &System) -> bool {
             | System::Drag
             | System::Volume(_)
             | System::Keys
+            | System::Screencast
     )
 }
 

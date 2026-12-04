@@ -51,6 +51,9 @@ pub enum System {
     Power,
     /// Takes a screenshot of the output.
     Screenshot,
+    /// Stops the screencast while one records; else asks a helper to
+    /// record the screen, which asks the person first.
+    Screencast,
     /// Changes the volume of the default sound output.
     Volume(Change),
     /// Asks the focused window to close.
@@ -80,6 +83,7 @@ impl System {
                 | Self::Lock
                 | Self::Power
                 | Self::Screenshot
+                | Self::Screencast
                 | Self::Volume(_)
         )
     }
@@ -110,7 +114,7 @@ pub enum Action<L> {
 
 /// The actions of the system that a binding spells as a plain name; `help`
 /// and `show_keys` are old spellings of `keys`.
-const NAMES: [&str; 11] = [
+const NAMES: [&str; 12] = [
     "terminal",
     "launcher",
     "keys",
@@ -120,6 +124,7 @@ const NAMES: [&str; 11] = [
     "lock",
     "power",
     "screenshot",
+    "screencast",
     "close",
     "drag",
 ];
