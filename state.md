@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-04 08:43 UTC)
+## Now (2026-12-04 08:46 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week to 12-05 04:00 UTC (owner 12-04: reset 05:00 German time); owner 52 % used at 08:3x; 48 % over 19.4 h = 2.5 %/h; tokens.py 08:43 PM; 2 opus build lanes because design (DB12, N2)
+budget: week to 12-05 04:00 UTC (owner 12-04: reset 05:00 German time); owner 52 % used at 08:3x; 48 % over 19.4 h = 2.5 %/h; tokens.py 08:46 PM; 2 opus build lanes because design (DB12, N2)
 session branch: 56ee05d5 (t171 green); 113 greens
 
 lanes: 6 of 6 + 1 review, resumed 12-04 (owner: full pace to demo); triggers on; t171 56ee05d5 green 70 PASS (co-click-r1)
@@ -24,13 +24,13 @@ burn-down: F1-4, F6, F8 met; F5 open (r11 4/5, sh-52 new: layout click fly-in), 
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| demo-playbook-r1.md (beats 3, 5, rc 11) | sonnet high, 56ee05d5 | starting 12-04 |
-| voice-look-r1.md (beat 4) | sonnet high, 56ee05d5 | starting 12-04 |
-| screencast-r1.md (beat 2) | sonnet high, 56ee05d5 | starting 12-04 |
-| one-cube-r1.md (DB12, beats 3, 5) | opus high, 56ee05d5 | starting 12-04 |
-| settings-dark-r1.md (N2, beat 6) | opus high, 56ee05d5 | starting 12-04 |
-| burn-effect-r1.md (S3, beat 9) | sonnet high, 56ee05d5 | starting 12-04 |
-| review-rc-r1.md (rc 2, 9) | opus medium, 56ee05d5 | starting 12-04 |
+| demo-playbook-r1.md (beats 3, 5, rc 11) | sonnet high, 56ee05d5 | running session_016iS3kMKmrJ9jQQ8qWkGzDE (08:45) |
+| voice-look-r1.md (beat 4) | sonnet high, 56ee05d5 | running session_016iS3kNjX8z8V7Ruh8RgUrq (08:45) |
+| screencast-r1.md (beat 2) | sonnet high, 56ee05d5 | running session_016iS3kNjtTmnbrFE7gTjzyw (08:45) |
+| one-cube-r1.md (DB12, beats 3, 5) | opus high, 56ee05d5 | running session_016iS3kQG1TxMrpQZeTefz7i (08:45) |
+| settings-dark-r1.md (N2, beat 6) | opus high, 56ee05d5 | running session_016iS3kM5cZQdixBxvoCU9fb (08:45) |
+| burn-effect-r1.md (S3, beat 9) | sonnet high, 56ee05d5 | running session_016iS3kLRGixPDQnsn94to6E (08:45) |
+| review-rc-r1.md (rc 2, 9) | opus medium, 56ee05d5 | running session_016iS3kPKWHhDAcMGbm4sN76 (08:45) |
 ## Queue (% week; 5 % reserve)
 1. (rc 2, 9) review-rc-r1, then train co-drop + mem-settle (F5/rc 3: flake-series r12 5/5 green, needs check).
 2. (demo) six beat lanes running; round 2 per handback; record when playbook green 3x.
