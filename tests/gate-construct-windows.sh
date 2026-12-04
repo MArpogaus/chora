@@ -336,8 +336,7 @@ until_ok 'test "$(panes)" = "chora-probe f1 f2 f3 f4 f5 f6"' || fail "flav: the 
 sleep 1
 no_lost "flavor load"
 call pane.move '{"name": "f1", "ahead": -6000}' >/dev/null || fail "pane.move f1"
-sleep 0.5
-[ "$(state f1)" = behind ] || fail "f1 far behind the camera is $(state f1)"
+until_ok 'test "$(state f1)" = behind' || fail "f1 far behind the camera is $(state f1)"
 open_at f1
 sleep 0.5
 shot "$shots/construct-windows-flavor.png"
