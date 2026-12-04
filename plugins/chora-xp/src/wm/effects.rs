@@ -1,6 +1,6 @@
 //! The effects of the window manager and the frames that drive them:
 //! wobbly windows while a title bar drags, and the magic lamp of minimize
-//! and restore. The cube lives in [`super::desktops`].
+//! and restore. xp draws no cube of its own (DB12).
 
 use std::time::{Duration, Instant};
 
@@ -9,18 +9,16 @@ use chora_scene::Command;
 
 use super::{Panel, Wm};
 use crate::window::Window;
-use crate::{control::Toggles, cube::Turn, decoration};
+use crate::{control::Toggles, decoration};
 
 /// How long the magic lamp takes, before slow motion.
 const LAMP_TIME: Duration = Duration::from_millis(400);
 
 /// The running effects: the shared driver of wobbly windows and the magic
-/// lamp, and the turn of the cube.
+/// lamp.
 pub struct Effects {
     /// Wobbles and lamps, by surface, and dialogs, by group.
     pub driver: Driver,
-    /// The turn of the cube.
-    pub turn: Option<Turn>,
     /// The effects that the Control Panel turned on.
     pub toggles: Toggles,
     /// The time of the last frame.
@@ -32,7 +30,6 @@ impl Effects {
     pub fn new(toggles: Toggles) -> Self {
         Self {
             driver: Driver::new(&toggles.kinds()),
-            turn: None,
             toggles,
             last: Instant::now(),
         }
@@ -54,11 +51,7 @@ impl Wm {
 
     /// Whether an effect needs frames.
     pub fn animating(&self) -> bool {
-        self.effects.driver.animating()
-            || self.effects.turn.is_some()
-            || self.fading()
-            || self.sliding()
-            || self.resize_due()
+        self.effects.driver.animating() || self.fading() || self.sliding() || self.resize_due()
     }
 
     /// Moves every effect one frame forward, in one transaction.
@@ -74,7 +67,6 @@ impl Wm {
         for surface in frame.lamps_done {
             commands.extend(self.end_lamp(&surface));
         }
-        commands.extend(self.cube_frame(now));
         commands.extend(self.fade_frame(now));
         commands.extend(self.slide_frame(now, dt));
         self.apply(commands)
@@ -182,9 +174,6 @@ impl Wm {
         let mut commands = Vec::new();
         for surface in self.effects.driver.dropped() {
             commands.extend(self.end_lamp(&surface));
-        }
-        if self.effects.turn.is_some() {
-            commands.extend(self.finish_turn());
         }
         commands
     }

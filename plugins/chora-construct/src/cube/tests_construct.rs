@@ -160,7 +160,7 @@ fn settled(construct: &mut Construct) {
 }
 
 /// A cube of two faces opened on a manager that runs.
-fn open_two(tag: &str) -> (Construct, FakeCore, Log) {
+pub(super) fn open_two(tag: &str) -> (Construct, FakeCore, Log) {
     let (mut construct, core, lines) = on_core(tag, cube_core(json!([])));
     construct.settings.value.cube_manager = RUNS.into();
     construct.open_cube(2).unwrap();
@@ -394,7 +394,7 @@ fn a_turn_ends_on_its_face_when_the_cube_steps() {
     assert!(host.turn.is_none(), "the turn ended");
     assert_eq!(host.front, 1, "the front is the next face");
     assert!(
-        (host.angle - Cube::turn_of(1)).abs() < 1e-9,
+        (host.angle - host.shape.turn_of(1)).abs() < 1e-9,
         "{}",
         host.angle
     );

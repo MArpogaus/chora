@@ -312,18 +312,6 @@ impl DesktopIcons {
         &self.places
     }
 
-    /// The icons as layers of a picture of the work area, for the faces
-    /// of the cube: XP has one desktop, so every face shows its icons.
-    pub fn paint(&self, theme: &mut Theme, icons: &mut Icons, mut face: Picture) -> Picture {
-        for (item, [x, y]) in self.items.iter().zip(&self.places) {
-            let picture = picture(theme, icons, item, false, false);
-            let [w, h] = picture.size;
-            let file = PathBuf::from(theme.render(&picture));
-            face = face.file(&file, [x - self.area[0], y - self.area[1], w, h]);
-        }
-        face
-    }
-
     /// The desktop gains or loses the focus: the selected labels show the
     /// dotted focus rectangle only while it has it.
     pub fn focus(&mut self, theme: &mut Theme, icons: &mut Icons, focused: bool) -> Vec<Command> {

@@ -7,7 +7,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chora_kit::{geometry::Cube, modes::View, words::Language};
+use chora_kit::{
+    geometry::{Cube, Geometry},
+    modes::View,
+    words::Language,
+};
 use chora_scene::{Border, Event, InputMode, NodeKind, OutputInfo, OutputTexture};
 use serde_json::{Value, json};
 
@@ -60,15 +64,14 @@ impl Construct {
         };
         self.glide = None;
         self.pose.pitch = 0.0;
-        let cube = Cube { size, caps: false };
         let mut host = self.host(
             outputs.clone(),
             Some((child, tail)),
             (&manager, &command),
-            cube,
+            Box::new(Cube { size, caps: false }),
         );
         let mut commands = vec![create(CUBE, NodeKind::Group, PANES, PropsUpdate::default())];
-        commands.extend(self.face_nodes(&outputs, &cube));
+        commands.extend(self.face_nodes(&outputs, &*host.shape));
         commands.extend(self.edge_nodes());
         commands.extend(host.faces([self.pose.x, self.pose.z], self.lens.ground));
         if let Some(err) = self.rt.conn.try_apply(commands)? {
@@ -89,10 +92,10 @@ impl Construct {
         outputs: Vec<String>,
         started: Option<(Child, Tail)>,
         (manager, command): (&str, &str),
-        cube: Cube,
+        shape: Box<dyn Geometry>,
     ) -> Host {
         let [fx, fz] = self.pose.forward();
-        let reach = self.lens.focal + cube.size[0] / 2.0;
+        let reach = self.lens.focal + shape.reach();
         let faces = outputs.len();
         let (child, tail) = started.unzip();
         let mut host = Host {
@@ -107,7 +110,10 @@ impl Construct {
             since: Instant::now(),
             tail: tail.unwrap_or_default(),
             health: vec![Health::Starting; faces],
-            cube,
+            shape,
+            slots: faces,
+            blur: None,
+            panes: Vec::new(),
             at: [self.pose.x + fx * reach, self.pose.z + fz * reach],
             yaw: self.pose.yaw,
             front: 0,
@@ -318,7 +324,7 @@ impl Construct {
 
     /// The shader nodes of the faces, hidden until the first frame: each
     /// reads its output.
-    pub(super) fn face_nodes(&self, outputs: &[String], cube: &Cube) -> Vec<Command> {
+    pub(super) fn face_nodes(&self, outputs: &[String], shape: &dyn Geometry) -> Vec<Command> {
         let [r, g, b, _] = self.styled().glass.strong;
         let look = self.current_look();
         (outputs.iter().enumerate())
@@ -332,7 +338,7 @@ impl Construct {
                         NodeKind::Shader,
                         crate::MIRRORS,
                         PropsUpdate {
-                            size: Some(crate::panes::mirror_size(cube.size_of(i))),
+                            size: Some(crate::panes::mirror_size(shape.size_of(i))),
                             shader: Some(self.mirror_shader.clone()),
                             uniforms: Some(crate::panes::mirror_uniforms(
                                 win.clone(),
@@ -348,7 +354,7 @@ impl Construct {
                         NodeKind::Shader,
                         CUBE,
                         PropsUpdate {
-                            size: Some(cube.size_of(i)),
+                            size: Some(shape.size_of(i)),
                             shader: Some(self.source_shader.clone()),
                             uniforms: Some(BTreeMap::from([("win".into(), win)])),
                             visible: Some(false),
@@ -360,7 +366,7 @@ impl Construct {
                         NodeKind::Rect,
                         CUBE,
                         PropsUpdate {
-                            size: Some(cube.size_of(i)),
+                            size: Some(shape.size_of(i)),
                             color: Some([r, g, b, 1.0]),
                             visible: Some(false),
                             input: Some(InputMode::Pass),
@@ -415,7 +421,7 @@ impl Construct {
     fn lit_edge(&self, host: &Host, face: usize, scale: f64) -> Vec<Command> {
         let style = &self.settings.value.style;
         let [r, g, b] = style.accent;
-        let size = host.cube.size_of(face);
+        let size = host.size_of(face);
         let angle = host.drawn_angle();
         let lit = PropsUpdate {
             visible: Some(true),

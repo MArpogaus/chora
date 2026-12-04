@@ -1,39 +1,44 @@
-//! Four desktops on the faces of a cube. Each desktop is a group with its
-//! windows; one shows at a time. A turn shows the faces as layers in
-//! perspective, and the windows fly off their faces as layers of their
-//! own. After the turn the new desktop is flat again.
+//! Four desktops. Each desktop is a group with its windows; one shows at
+//! a time, flat. xp draws no cube of its own (DB12): the one cube is the
+//! construct's, which xp drives through the cube role on its faces
+//! (`super::hosted`); on a screen a turn key or a Super drag shows the
+//! next or the previous desktop at once.
 
-use std::time::{Duration, Instant};
+use chora_scene::{Command, PropsUpdate};
 
-use chora_scene::{Command, NodeKind, PropsUpdate, Transform};
-
-use super::{WALLPAPERS, Wm};
+use super::Wm;
 use crate::{
-    cube::{self, DESKTOPS, Face, Turn, View},
     decoration, desktop_icons,
-    taskbar::Bar,
-    theme::Rect,
-    wallpaper,
+    taskbar::{Bar, DESKTOPS},
 };
-
-/// How long a quarter turn takes, before slow motion.
-const TURN_TIME: Duration = Duration::from_millis(800);
-/// The color behind the cube: the background of the XP desktop without a
-/// wallpaper.
-const BACKGROUND: [f64; 4] = [0.227, 0.431, 0.647, 1.0];
-const CUBE_BACKGROUND: &str = "xp-cube-bg";
 
 /// The group of a desktop.
 pub fn desk_id(desktop: usize) -> String {
     format!("xp-desk-{desktop}")
 }
 
-fn face_id(desktop: usize) -> String {
-    format!("xp-face-{desktop}")
+/// The desktop some steps away, around the four.
+pub fn offset(desktop: usize, steps: i32) -> usize {
+    let n = i32::try_from(DESKTOPS).unwrap_or(1);
+    let at = i32::try_from(desktop).unwrap_or(0);
+    usize::try_from((at + steps).rem_euclid(n)).unwrap_or(0)
+}
+
+/// The desktops that a Super drag of `dx` pixels to the right over a work
+/// area `width` wide steps: a quarter of the width is one, and a drag to
+/// the left shows the next desktop, as a turn of a cube would.
+pub fn drag_steps(dx: f64, width: f64) -> i32 {
+    if dx.abs() * 4.0 < width {
+        0
+    } else if dx < 0.0 {
+        1
+    } else {
+        -1
+    }
 }
 
 impl Wm {
-    /// Turns the cube to a desktop the short way round.
+    /// Shows a desktop the short way round.
     pub(super) fn turn_to(&mut self, desktop: usize) -> Vec<Command> {
         self.turn(chora_kit::cube::quarters_to(
             self.desktop,
@@ -42,13 +47,13 @@ impl Wm {
         ))
     }
 
-    /// Moves the focused window to the next desktop and turns the cube
-    /// with it.
+    /// Moves the focused window to the desktop some steps away and shows
+    /// that desktop with it.
     pub(super) fn carry(&mut self, steps: i32) -> Vec<Command> {
-        if self.effects.turn.is_some() || self.cube_off() {
+        if self.cube_off() {
             return Vec::new();
         }
-        let target = cube::offset(self.desktop, steps);
+        let target = offset(self.desktop, steps);
         let Some(i) = self.focused.as_deref().and_then(|s| self.index(s)) else {
             return self.turn(steps);
         };
@@ -62,207 +67,43 @@ impl Wm {
         commands
     }
 
-    /// Starts a turn of the cube by some quarter turns.
+    /// Shows the desktop some steps away, on a screen. On virtual outputs
+    /// alone the desktops are the faces of the cube of their host.
     pub(super) fn turn(&mut self, steps: i32) -> Vec<Command> {
-        if self.effects.turn.is_some() || steps == 0 || self.cube_off() {
+        if steps == 0 || self.cube_off() {
             return Vec::new();
         }
-        let Some(area) = self.bars.first().map(Bar::area) else {
-            return Vec::new();
-        };
-        if !self.effects_on() || !self.effects.toggles.cube {
-            return self.show_desktop(cube::offset(self.desktop, steps));
-        }
-        let duration = self
-            .slow(TURN_TIME)
-            .mul_f64(f64::from(steps.unsigned_abs()));
-        self.begin_turn(
-            Turn::new(self.desktop, steps, View::of(area), duration),
-            area,
-        )
+        self.show_desktop(offset(self.desktop, steps))
     }
 
-    /// Super and the left button down: the pointer turns the cube, from
-    /// a point of the scene.
+    /// Super and the left button down on a screen: the drag starts at a
+    /// point of the scene.
     pub(super) fn grab_cube(&mut self, [x, _]: [f64; 2]) -> Vec<Command> {
-        let Some(area) = self.bars.first().map(Bar::area) else {
-            return Vec::new();
-        };
-        let off = !self.effects_on() || !self.effects.toggles.cube || self.cube_off();
-        if self.effects.turn.is_some() || off {
-            return Vec::new();
+        if !self.cube_off() {
+            self.cube_grab = Some((x, x));
         }
-        self.cube_grab = Some(x);
-        self.begin_turn(Turn::held(self.desktop, View::of(area)), area)
+        Vec::new()
     }
 
     /// The pointer moved with Super and the left button down.
     pub(super) fn drag_cube(&mut self, [x, _]: [f64; 2]) -> Vec<Command> {
-        let (Some(start), Some(turn)) = (self.cube_grab, self.effects.turn.as_mut()) else {
-            return Vec::new();
-        };
-        turn.hold(x - start);
-        // The frames of the effects draw it.
+        if let Some((_, at)) = &mut self.cube_grab {
+            *at = x;
+        }
         Vec::new()
     }
 
-    /// The left button went up: the cube turns on to the nearest face.
-    pub(super) fn release_cube(&mut self) {
-        self.cube_grab = None;
-        let quarter = self.slow(TURN_TIME);
-        if let Some(turn) = &mut self.effects.turn {
-            turn.release(quarter);
-        }
-    }
-
-    /// Shows the faces of the cube for a turn: the faces with the
-    /// wallpaper go below the windows of each desktop.
-    fn begin_turn(&mut self, turn: Turn, area: Rect) -> Vec<Command> {
-        let mut commands = self.settle_for_turn();
-        self.effects.turn = Some(turn);
-        let [x, y, w, h] = area;
-        let size = [f64::from(w), f64::from(h)];
-        // XP has one desktop: every face shows the wallpaper with the
-        // icons, and the icons themselves hide until the turn ends.
-        let face = wallpaper::picture(&self.theme, &self.settings.value.wallpaper, [w, h], [w, h]);
-        let face = self.desk.paint(&mut self.theme, &mut self.icons, face);
-        let image = self.theme.render(&face);
-        commands.push(visible(desktop_icons::GROUP, false));
-        commands.push(Command::Create {
-            id: CUBE_BACKGROUND.into(),
-            kind: NodeKind::Rect,
-            parent: WALLPAPERS.into(),
-            props: PropsUpdate {
-                size: Some(size),
-                color: Some(BACKGROUND),
-                transform: Some(Transform::translate(f64::from(x), f64::from(y), 0.0)),
-                ..PropsUpdate::default()
-            },
-        });
-        for desktop in 0..DESKTOPS {
-            commands.push(Command::Create {
-                id: face_id(desktop),
-                kind: NodeKind::Image,
-                parent: desk_id(desktop),
-                props: PropsUpdate {
-                    image: Some(image.clone()),
-                    size: Some(size),
-                    visible: Some(false),
-                    ..PropsUpdate::default()
-                },
-            });
-            commands.push(Command::Move {
-                id: face_id(desktop),
-                parent: None,
-                index: Some(0),
-            });
-        }
-        commands.extend(self.cube_frame(Instant::now()));
-        commands
-    }
-
-    /// Ends the drags, wobbles and lamps before a turn: the windows fly flat.
-    fn settle_for_turn(&mut self) -> Vec<Command> {
-        self.drag = None;
-        let mut commands = Vec::new();
-        for surface in self.effects.driver.take_wobbles() {
-            if let Some(i) = self.index(&surface) {
-                commands.push(self.windows[i].unmesh());
-            }
-        }
-        let lamps = self.effects.driver.take_lamps();
-        for surface in lamps {
-            commands.extend(self.end_lamp(&surface));
-        }
-        for w in &mut self.windows {
-            w.held = true;
-        }
-        commands
-    }
-
-    /// One frame of the turn: the faces toward the viewer in their
-    /// perspective, the farthest first, and their windows above them.
-    pub(super) fn cube_frame(&mut self, now: Instant) -> Vec<Command> {
-        let Some(turn) = &self.effects.turn else {
+    /// The left button went up: a drag over a quarter of the width shows
+    /// the next desktop (to the left) or the previous one (to the right).
+    pub(super) fn release_cube(&mut self) -> Vec<Command> {
+        let Some((start, at)) = self.cube_grab.take() else {
             return Vec::new();
         };
-        let t = turn.time(now);
-        let faces = turn.faces(t);
-        let (view, push) = (turn.view, turn.push(t));
-        let origin = self.bars.first().map_or([0, 0, 0, 0], Bar::area);
-        let mut commands: Vec<Command> = (0..DESKTOPS)
-            .map(|d| visible(&desk_id(d), faces.iter().any(|f| f.desktop == d)))
-            .collect();
-        for face in &faces {
-            commands.push(Command::Move {
-                id: desk_id(face.desktop),
-                parent: None,
-                index: None,
-            });
-            let at = Transform::translate(f64::from(origin[0]), f64::from(origin[1]), 0.0);
-            let flat = cube::transform(&view, face.angle, push, 0.0).then(&at);
-            commands.push(Command::Update {
-                id: face_id(face.desktop),
-                props: PropsUpdate {
-                    transform: Some(flat),
-                    visible: Some(true),
-                    ..PropsUpdate::default()
-                },
-            });
-            commands.extend(self.fly(face, t));
-        }
-        if turn.done(t) {
-            commands.extend(self.finish_turn());
-        }
-        commands
-    }
-
-    /// The windows of a desktop, lifted off its face toward the viewer.
-    fn fly(&self, face: &Face, t: f64) -> Vec<Command> {
-        let Some(turn) = &self.effects.turn else {
-            return Vec::new();
-        };
-        let (view, push) = (turn.view, turn.push(t));
-        let flying: Vec<_> = self
-            .windows
-            .iter()
-            .filter(|w| w.desktop == face.desktop && w.shown && !w.minimized)
-            .collect();
-        let count = flying.len();
-        flying
-            .iter()
-            .enumerate()
-            .map(|(i, w)| {
-                let lift = Turn::lift(turn.phase(t), i, count);
-                let transform = cube::transform(&view, face.angle, push, lift).then(&w.transform());
-                Command::Update {
-                    id: decoration::group_id(&w.surface),
-                    props: PropsUpdate {
-                        transform: Some(transform),
-                        size: Some(w.area()),
-                        ..PropsUpdate::default()
-                    },
-                }
-            })
-            .collect()
-    }
-
-    /// The end of a turn: the new desktop shows flat, its topmost window
-    /// gets the focus, and the taskbar lists its windows.
-    pub(super) fn finish_turn(&mut self) -> Vec<Command> {
-        let Some(turn) = self.effects.turn.take() else {
-            return Vec::new();
-        };
-        let mut commands = vec![Command::Remove {
-            id: CUBE_BACKGROUND.into(),
-            to: None,
-        }];
-        commands.extend((0..DESKTOPS).map(|d| Command::Remove {
-            id: face_id(d),
-            to: None,
-        }));
-        commands.extend(self.show_desktop(turn.target()));
-        commands
+        let width = self
+            .bars
+            .first()
+            .map_or(0.0, |b| f64::from(Bar::area(b)[2]));
+        self.turn(drag_steps(at - start, width))
     }
 
     /// Shows a desktop flat, without a turn.
@@ -291,5 +132,25 @@ fn visible(id: &str, visible: bool) -> Command {
             visible: Some(visible),
             ..PropsUpdate::default()
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_desktops_go_round() {
+        assert_eq!(offset(3, 1), 0);
+        assert_eq!(offset(0, -1), 3);
+        assert_eq!(offset(1, 2), 3);
+    }
+
+    #[test]
+    fn a_drag_over_a_quarter_of_the_width_steps_one_desktop() {
+        assert_eq!(drag_steps(-400.0, 1280.0), 1, "to the left: the next");
+        assert_eq!(drag_steps(400.0, 1280.0), -1, "to the right: the previous");
+        assert_eq!(drag_steps(-200.0, 1280.0), 0, "a short drag stays");
+        assert_eq!(drag_steps(0.0, 1280.0), 0, "a click stays");
     }
 }

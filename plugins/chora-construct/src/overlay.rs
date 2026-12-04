@@ -1150,6 +1150,7 @@ impl Construct {
         let faces = host.front_face().1;
         let (named, language) = (host.label_face(), Language::of_session());
         let manager = host.manager_name().to_owned();
+        let pane = host.slot_title(named).map(str::to_owned);
         let failed = |i: usize| matches!(host.health_of(i), crate::faces::Health::Failed(_));
         let hollow: Vec<bool> = (0..faces).map(failed).collect();
         let (face, count) = ((named + 1).to_string(), faces.to_string());
@@ -1161,7 +1162,9 @@ impl Construct {
         let at = [anchor[0] - hx, anchor[1] - hy];
         let (commands, width) = self.fitted(|s| {
             let look = s.styled();
-            let title = crate::names::face_title(&manager, named, faces);
+            let title = pane
+                .clone()
+                .unwrap_or_else(|| crate::names::face_title(&manager, named, faces));
             let said = (title.as_str(), format!("\u{b7} {words}"));
             let width = crate::hints::face_label_width(&look, (said.0, &said.1), faces);
             let drawn =

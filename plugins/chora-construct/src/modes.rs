@@ -23,7 +23,7 @@ use super::{
 /// The group of the chips, and the prefix of a chip.
 pub(crate) const MODES: &str = "construct-modes";
 const CHIP: &str = "construct-mode-";
-/// The turn keys of a cube, as on the cube of xp on a screen.
+/// The turn keys of the cube, the one cube of chora (DB12).
 const TURN_KEYS: [(&str, i32); 2] = [("Ctrl+Alt+Left", -1), ("Ctrl+Alt+Right", 1)];
 /// The event of the window manager of the cube while its window
 /// switcher shows; the switcher needs the binding of the step back.
@@ -738,6 +738,9 @@ impl Construct {
         let by = self.cube.as_ref().map_or(0, |c| c.turns_to(face));
         if by != 0 {
             self.turn_cube(by, None, false)?;
+        }
+        if self.cube.as_ref().is_some_and(|c| !c.has_face(face)) {
+            return Ok(());
         }
         self.mode_act(Act::StepIn, By::Person)
     }

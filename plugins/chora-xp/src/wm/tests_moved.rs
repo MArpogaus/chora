@@ -93,7 +93,7 @@ mod dispatch {
     fn turn_to_takes_a_desktop_of_the_four() {
         let (mut wm, _methods) = wm_on_fake_core("calls-turn");
         assert_eq!(wm.method("turn_to", json!({"desktop": 2})), Ok(Value::Null));
-        assert!(wm.effects.turn.is_some(), "the cube turns to desktop 2");
+        assert_eq!(wm.desktop, 2, "desktop 2 shows, flat");
         let err = wm.method("turn_to", json!({"desktop": 4})).unwrap_err();
         assert_eq!(err.code, RpcError::INVALID_PARAMS);
     }
@@ -609,7 +609,7 @@ mod keys {
             "local": [100.0, 100.0]}),
         ))
         .unwrap();
-        assert_eq!(wm.cube_grab, Some(100.0), "the cube is grabbed");
+        assert_eq!(wm.cube_grab, Some((100.0, 100.0)), "the drag began");
         wm.event(wire(
             json!({"event": "input.moved", "binding": "Super+BTN_LEFT",
             "position": [150.0, 100.0], "output": "X", "local": [150.0, 100.0]}),
@@ -621,7 +621,8 @@ mod keys {
             "local": [150.0, 100.0]}),
         ))
         .unwrap();
-        assert_eq!(wm.cube_grab, None, "the release lets the cube go");
+        assert_eq!(wm.cube_grab, None, "the release ends the drag");
+        assert_eq!(wm.desktop, 0, "a drag of 50 px shows no other desktop");
     }
 
     /// The bindings of the look and the cube are as the defaults say.
@@ -1283,12 +1284,38 @@ mod press {
         );
     }
 
-    /// A pager button of the taskbar turns the cube to its desktop.
+    /// A pager button of the taskbar shows its desktop, flat: xp has no
+    /// cube of its own (DB12).
     #[test]
-    fn the_pager_turns_the_cube_to_its_desktop() {
+    fn the_pager_shows_its_desktop() {
         let (mut wm, _methods) = wm_on_fake_core("pager");
         wm.press_taskbar(taskbar::Part::Pager(2));
-        assert!(wm.effects.turn.is_some(), "the cube turns");
+        assert_eq!(wm.desktop, 2, "desktop 2 shows");
+    }
+
+    /// A Super drag over a quarter of the screen to the left shows the
+    /// next desktop on a screen; one to the right the previous one.
+    #[test]
+    fn a_super_drag_on_a_screen_steps_one_desktop() {
+        let (mut wm, _methods) = wm_on_fake_core("super-drag");
+        let button = |state: &str, x: f64| {
+            wire(json!({"event": "input.button", "binding": "Super+BTN_LEFT",
+                "state": state, "position": [x, 100.0], "output": "X",
+                "local": [x, 100.0]}))
+        };
+        let moved = |x: f64| {
+            wire(json!({"event": "input.moved", "binding": "Super+BTN_LEFT",
+                "position": [x, 100.0], "output": "X", "local": [x, 100.0]}))
+        };
+        let width = f64::from(wm.bars[0].area()[2]);
+        wm.event(button("pressed", width * 0.9)).unwrap();
+        wm.event(moved(width * 0.5)).unwrap();
+        wm.event(button("released", width * 0.5)).unwrap();
+        assert_eq!(wm.desktop, 1, "a drag to the left shows the next desktop");
+        wm.event(button("pressed", width * 0.1)).unwrap();
+        wm.event(moved(width * 0.6)).unwrap();
+        wm.event(button("released", width * 0.6)).unwrap();
+        assert_eq!(wm.desktop, 0, "a drag to the right shows the previous one");
     }
 }
 

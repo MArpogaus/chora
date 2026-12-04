@@ -1,0 +1,192 @@
+# "A morning with chora": the demo script of design/demo-playbook.md as an end-to-end test.
+#
+# One headless session (the cube scene of demo/scene-cube.sh: chora-construct with chora-xp on the
+# faces of its cube), one take: the beats run in order and the session is never restarted. Each beat
+# is a list of stages; a stage is one act of the tour harness (demo/tour): its steps run with the
+# pace of the tour, then the invariants I1 to I14 of tests/acts and the stage's `assert` list are
+# judged. `demo/playbook.py` runs it (`--check` is the gate step `playbook`).
+#
+# A beat whose feature is not shipped has `pending: <backlog id>` and no stages: it is reported
+# PENDING, never PASS and never FAIL. The day its feature lands the line is deleted and the stages
+# are written; a beat that is pending and has stages is an error of the file.
+#
+# caption   what the recorder overlays: a title of two or three words and one line on the specific
+# steps     what the person (or the voice) does: key, call, click, menu, pull, drag_pull, wait, voice
+# assert    what the gate demands of the scene afterwards: cube, windows, owner, node, open, capture,
+#           file, look, new_window (vocabulary: ASSERTS in demo/playbook.py)
+
+take:
+  look: construct
+  output: 1280x720
+  theme: light
+
+beats:
+- id: 1
+  name: Morning
+  caption: {title: Morning brief, line: 'the content shapes the view, voice first'}
+  look: mc
+  pending: C0
+  needs: calendar and mail sources for the agent, the brief card; today mc shows cards and voice chat, no mail or calendar source
+
+- id: 2
+  name: Start the screencast
+  caption: {title: Agent asks first, line: 'the agent acts, and asks before it takes a risk'}
+  look: mc
+  pending: C0
+  needs: a screencast door with a confirm; today the screenshot door ships and the recorder is harness-only
+
+- id: 3
+  name: Fly out to construct
+  caption: {title: Fly out, line: a window keeps its state when the look changes}
+  look: construct
+  stages:
+  - name: A window is in a face, the person stands in front of it
+    steps:
+    - {do: wait, seconds: 0.5}
+    assert:
+    - {cube: {faces: 4, front: 0, mode: use}}
+    - {windows: {remember: take}}
+  - name: Pull the window out of its face
+    steps:
+    - {do: pull, window: sunset}
+    assert:
+    - {owner: {window: sunset, look: construct}}
+    - {windows: {same_as: take}}
+  - name: Fly out of the pane to the space
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
+    steps:
+    - {do: key, keys: Alt+Escape}
+    - {do: wait, seconds: 0.8}
+    assert:
+    - {cube: {faces: 4, mode: navigate}}
+    - {owner: {window: sunset, look: construct}}
+    - {windows: {same_as: take}}
+    - {capture: {name: space, colours: 40}}
+
+- id: 4
+  name: A tiling desktop by voice
+  caption: {title: Voice arranges, line: one sentence and the screen is a tiling desktop}
+  look: tiling
+  pending: C0
+  needs: a voice tool that switches the look; the look switch is a key today and the voice spawn is not wired
+
+- id: 5
+  name: Cube to xp
+  caption: {title: Pixel-perfect xp, line: a replica of the old desktop; its windows move across the cube}
+  look: xp
+  stages:
+  - name: Turn the cube to an xp face and step into it
+    steps:
+    - {do: drag_pull_back, window: sunset}
+    - {do: key, keys: Alt+Escape}
+    - {do: key, keys: Ctrl+Alt+Right}
+    - {do: wait, seconds: 1.0}
+    - {do: key, keys: Return}
+    - {do: wait, seconds: 0.8}
+    assert:
+    - {cube: {mode: use, turning: false}}
+    - {node: {present: ['xp-start-{face}', 'xp-tray-{face}']}}
+    - {windows: {same_as: take}}
+  - name: Open the Start menu
+    opens: [xp-menu]
+    steps:
+    - {do: click, node: 'xp-start-{face}'}
+    - {do: wait, seconds: 0.6}
+    assert:
+    - {open: [xp-menu]}
+    - {menu: {has: [Control Panel, Notepad]}}
+  - name: Open the Control Panel
+    steps:
+    - {do: menu, item: Control Panel}
+    - {do: wait, seconds: 0.8}
+    assert:
+    - {open: [xp-menu]}
+    - {capture: {name: control-panel, differs_from: space}}
+  - name: Start the Notepad
+    closes: [xp-menu]
+    steps:
+    - {do: menu, item: Notepad}
+    - {do: wait, seconds: 1.5}
+    assert:
+    - {new_window: {owner: xp, focused: true}}
+    - {open: []}
+  - name: Type in the Notepad
+    steps:
+    - {do: type, text: "A morning with chora\n"}
+    - {do: wait, seconds: 0.5}
+    assert:
+    - {file: {path: letter, text: A morning with chora}}
+    - {capture: {name: notepad, differs_from: control-panel}}
+  - name: Rest on the speaker in the tray
+    steps:
+    - {do: hover, node: 'xp-speaker-{face}'}
+    assert:
+    - {tooltip: Volume 40%}
+
+- id: 6
+  name: Dark mode
+  caption: {title: One setting, line: dark mode switches every look at once}
+  look: construct
+  pending: N2
+  needs: the settings service (one setting applied to every look); the construct theme is in its config only
+
+- id: 7
+  name: A cylinder
+  caption: {title: Programmable scene, line: 'the scene is data: a cylinder over a blurred background'}
+  look: construct
+  stages:
+  - name: Stand back from the cube
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
+    steps:
+    - {do: key, keys: Alt+Escape}
+    - {do: wait, seconds: 0.8}
+    assert:
+    - {cube: {faces: 4, mode: navigate, turning: false}}
+    - {node: {absent: [construct-cube-blur]}}
+  - name: Lay the faces on a cylinder
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
+    steps:
+    - {do: key, keys: Super+y}
+    - {do: wait, seconds: 1.0}
+    assert:
+    - {cube: {faces: 4, mode: navigate, turning: false}}
+    - {node: {present: [construct-cube-blur]}}
+    - {capture: {name: cylinder, colours: 40}}
+
+- id: 8
+  name: Facts on panes
+  caption: {title: Panes as content, line: panes slide over the cylinder with facts about chora}
+  look: construct
+  stages:
+  - name: Lay the facts on the free slots
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
+    steps:
+    - {do: call, client: construct, method: geometry.spawn, params: {shape: cylinder, slots: 8, panes: '{repo}/demo/facts.yaml'}}
+    - {do: wait, seconds: 1.0}
+    assert:
+    - {node: {present: [construct-cube-blur]}}
+    - {capture: {name: panes, colours: 40}}
+  - name: Slide to the first pane
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
+    steps:
+    - {do: call, client: construct, method: cube.turn, params: {to: 7}}
+    - {do: wait, seconds: 1.5}
+    assert:
+    - {cube: {front: 7, turning: false}}
+    - {node: {present: [construct-cube-pane-6, construct-cube-pane-7]}}
+    - {capture: {name: first-pane, colours: 40, differs_from: panes}}
+  - name: Click the pane beside it
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
+    steps:
+    - {do: click, node: construct-cube-fill-6, on: screen}
+    - {do: wait, seconds: 1.2}
+    assert:
+    - {cube: {front: 6, turning: false}}
+    - {capture: {name: clicked-pane, colours: 40, differs_from: first-pane}}
+
+- id: 9
+  name: Ashes
+  caption: {title: Effects as plugins, line: 'everything burns down to ashes, from a plugin'}
+  look: construct
+  pending: S3
+  needs: the effects pack on a scene effect API (cut 11-10 to after 1.0; owner reopened 11-17 11:54)

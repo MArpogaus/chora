@@ -7,14 +7,18 @@
 # of tests/gate-lock.sh, and a second one prints a line and waits.
 #
 # Steps: red-first, identity, ratchets, pre-commit, gate-lib, selftests, ci-check, build, test, clippy, 2d-guard, package-deps, package-lists, xp, matrix, virtual, xp-faces, xp-paperclip, xp-fields, xp-question, hud,
-# layout, tiling-audit, tiling-look, tiling-empty, chat-keys, doors, acts, last-words, cube, pull, placed, construct-hud, construct-extra, out, winit, wm-pane, pane-keys, walk, keys, pixels, mc-paths, mc-sofa, mc-column, mc-handover, launcher-click, launcher-mc, voice-acp, voice-events, voice-look, agent, e2e. `layout` audits
+# layout, tiling-audit, tiling-look, tiling-empty, chat-keys, doors, acts, last-words, cube, one-cube, cylinder, pull, placed, construct-hud, construct-extra, out, winit, wm-pane, pane-keys, walk, keys, pixels, mc-paths, mc-sofa, mc-column, mc-handover, launcher-click, launcher-mc, voice-acp, voice-events, voice-look, agent, e2e. `layout` audits
 # the layout of the construct HUD in each state. `tiling-empty` shows that an output and a pane of tiling with no window have the bar and the wallpaper. `chat-keys` opens the
 # chat in tiling with Super+a and types into its field. `doors` asks every
 # look for the shared keys and one visible door per action. `acts` runs the act contracts of
 # tests/acts with the invariants I1 to I14 (no I11 yet) on state.get and scene.boxes against tests/acts/known-red.toml. `matrix` runs tiling and xp on one output too (gate-handover-shared.sh), a look that joins and leaves the keyboard with the one there (gate-join-keys.sh), the Super tap of xp beside tiling on two outputs (gate-start-tap.sh) and ends with the click that
 # chooses a window manager for a new window; `virtual` hands a window over between window
 # managers on a screen and on virtual outputs, and a chord of the screen manager chooses it over a face window (gate-keys-route.sh); `xp-faces` runs one xp on
-# four virtual outputs; `cube` shows that xp on the faces of a cube in the
+# four virtual outputs; `one-cube` shows that the cube of the construct is the one cube (DB12): the
+# turn keys and a Super+drag turn it from inside an xp face, the turn keys from inside a tiling face, 20
+# turns lose no window, beat 5 of the playbook steps out, turns and steps into an xp face that answers,
+# and xp on a screen switches its desktops flat with no cube of its own; `cylinder` spawns the
+# cylinder geometry of 8 slots on that cube (beat 7: turn keys, blurred space, 20 turns, despawn); `cube` shows that xp on the faces of a cube in the
 # construct; `pull` drags a window out of a face of that cube and back; `out` turns the stood-back cube by a drag on a window, shows its keys and closes it.
 # `winit` runs a virtual output with xp in a chora nested on the winit
 # backend; `wm-pane` runs xp and tiling each in a pane of the construct; `pane-keys` gives the keys to the pane that a click chose; `walk` taps the walk keys of the
@@ -24,7 +28,7 @@
 # beside a cube and the 2x step-in from captures. `mc-paths` runs the cells of the main paths of chora-mc. `mc-sofa` runs the cells of the sofa and kitchen scenarios of chora-mc. `mc-column` runs the margin column of chora-mc at 1280x720 and 1920x1080. `mc-handover` runs the cells of a window that goes to mc. `launcher-click` clicks a row of the Apps launcher of tiling and of the Programs launcher of the construct with the hands of a persona (act.py) and asks for the program of that row. `launcher-mc` opens the launcher of mc by a click on Programs and by Super+Space, light and dark, with the fuzzel of the machine and with one that is 1.9.2 to the config of mc (rtr1-3). `construct-extra` runs the construct gates K1 (a pane at 1:1), mcpane, nested, k2a, windows, 3d (K5, direct input on the 3D base), i3 (one focus holder after a click in the xp face of the cube), focus and close (co-75, co-76: Super+x in a face closes only the focused face window; a pane keeps its way out) and drop (co-drop r1: a window dropped onto a face lands at the drop point, also while xp starts, and a put back returns it there, at scale 1 and 2). `e2e` runs the scripts of the e2e job of
 # .github/workflows/ci.yaml in its order (tests/e2e-sequence.sh); a skip fails the step unless tests/e2e-skips.txt lists it.
 # The long steps are cut into shards that run side by side: `acts-tiling` (with the selftests), `acts-xp`, `acts-construct`, `acts-mc`; `layout-THEME-s` and `-l` (1280x720, 2560x1440@2); `tiling-look-1` to `-3`; `construct-hud-light` and `-dark`; `doors-a` and `doors-b`; `e2e-1` and `e2e-2` (tests/e2e-sequence.sh --shard K/N). `--only acts` (the old name) runs all the shards of acts, and so for each alias: line below the steps; tests/shard-selftest.sh holds that the cells of all steps stay the list of tests/cells-all.txt. `acts-construct`, `pull` and `leak` (one script each, 8 to 17 minutes) start first, so that they do not end the run.
-# `tiling-bar`, `tiling-keys-more`, `tiling-windows` and `tiling-system` run the tiling gates that the other tiling steps do not (bar look, spacing, screenshot and launch notices; key list, keycaps, bar Keys, chip, programs; focus, follow, doors, swallow, the swallowed chords of Super with every modifier, gaps, motion; reload, system), `tiling-theme` the theme gate (Ink, Paper, accent of the focus border); `handover` the handover between window managers (D55) and the keyboard after "Move window to the xp desktop" in tiling+xp (D119), `mc-scale` the 300-panel scene of mc, `watchdog-starved` the frame watchdog on a starved host, `leak` one core through rounds of look switches and window churn, with the RSS slope, fds, windows and clients per round (sh-33), `xp-run` the Run box of xp, `xp-drop` a window dropped on the taskbar of xp keeps its title bar above it (xp-50), `demo` the demo scenes. A step `known-red-NAME` is a gate script whose red is filed in findings/: --list shows it, a full run leaves it out, `--only known-red-NAME` runs it.
+# `tiling-bar`, `tiling-keys-more`, `tiling-windows` and `tiling-system` run the tiling gates that the other tiling steps do not (bar look, spacing, screenshot and launch notices; key list, keycaps, bar Keys, chip, programs; focus, follow, doors, swallow, the swallowed chords of Super with every modifier, gaps, motion; reload, system), `tiling-theme` the theme gate (Ink, Paper, accent of the focus border); `handover` the handover between window managers (D55) and the keyboard after "Move window to the xp desktop" in tiling+xp (D119), `mc-scale` the 300-panel scene of mc, `watchdog-starved` the frame watchdog on a starved host, `leak` one core through rounds of look switches and window churn, with the RSS slope, fds, windows and clients per round (sh-33), `xp-run` the Run box of xp, `xp-drop` a window dropped on the taskbar of xp keeps its title bar above it (xp-50), `demo` the demo scenes, `playbook` the nine beats of design/demo-playbook.md in one session (demo/playbook.yaml: every beat that is not pending is green, the pending ones are listed). A step `known-red-NAME` is a gate script whose red is filed in findings/: --list shows it, a full run leaves it out, `--only known-red-NAME` runs it.
 # `voice-acp` runs the ACP sub-agent smoke test (a question that edits a file is answered by a HUD button, not by a spoken yes), `voice-events` the voice.state events, `voice-look` the four spoken and typed utterances that switch the look (tests/gate-voice-look.sh), and `agent` the agent interface in a headless sway (tests/agent.sh).
 # `selftests` runs gate-ratchets-selftest and gate-leak-selftest, `persona-selftest` the persona session selftest.
 # `ratchets` runs tools/sleep-ratchet, tools/size-ratchet and tools/lint-ratchet in turn, each output in the log, and
@@ -320,6 +324,8 @@ doors-a|BIN=$repo/target/debug tests/gate-doors.sh xp tiling
 doors-b|BIN=$repo/target/debug tests/gate-doors.sh mc construct
 last-words|CHORA_BIN=$repo/target/debug tests/last-words.sh
 cube|BIN=$repo/target/debug tests/gate-construct-cube.sh
+one-cube|BIN=$repo/target/debug tests/gate-one-cube.sh
+cylinder|BIN=$repo/target/debug tests/gate-cylinder.sh
 placed|BIN=$repo/target/debug tests/gate-construct-placed.sh
 construct-hud-light|THEMES=light BIN=$repo/target/debug tests/gate-construct-hud.sh
 construct-hud-dark|THEMES=dark BIN=$repo/target/debug tests/gate-construct-hud.sh
@@ -351,6 +357,7 @@ watchdog-starved|BIN=$repo/target/debug tests/gate-watchdog-starved.sh
 xp-run|BIN=$repo/target/debug tests/gate-xp-run.sh
 xp-drop|BIN=$repo/target/debug tests/gate-xp-drop.sh
 demo|BIN=$repo/target/debug tests/gate-demo.sh
+playbook|BIN=$repo/target/debug tests/gate-playbook.sh
 tiling-bar|BIN=$repo/target/debug tests/gate-tiling-bar.sh && BIN=$repo/target/debug tests/gate-tiling-spacing.sh && BIN=$repo/target/debug tests/gate-tiling-notice.sh && BIN=$repo/target/debug tests/gate-tiling-one-bar.sh
 tiling-theme|BIN=$repo/target/debug tests/gate-tiling-theme.sh
 tiling-disc|BIN=$repo/target/debug tests/gate-tiling-focus-key.sh && BIN=$repo/target/debug tests/gate-tiling-settings.sh && BIN=$repo/target/debug tests/gate-persona-keep.sh

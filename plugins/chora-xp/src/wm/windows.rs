@@ -399,8 +399,8 @@ impl Wm {
         commands
     }
 
-    /// Whether the plugin has no desktop cube: all its outputs are virtual
-    /// ones, which a construct shows on a cube of its own.
+    /// Whether the plugin has no desktops of its own: all its outputs are
+    /// virtual ones, which a construct shows on its cube.
     pub(crate) fn cube_off(&self) -> bool {
         cube_off_of(self.bars.iter().map(Bar::is_virtual))
     }
@@ -794,7 +794,7 @@ impl Wm {
     }
 }
 
-/// Whether there is no desktop cube for outputs, given for each whether it
+/// Whether there are no desktops of xp for outputs, given for each whether it
 /// is a virtual one: they are all virtual, and there is one. The one rule
 /// of the early grab (`grab_without_claim`) and of the late one.
 pub(super) fn cube_off_of(virtuals: impl IntoIterator<Item = bool>) -> bool {

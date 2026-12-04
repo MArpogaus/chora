@@ -153,10 +153,10 @@ impl Wm {
         }
     }
 
-    /// A grabbed pointer button: the pointer turns the cube for `cube`,
-    /// and any other action runs at the press. A press while Super is held
-    /// makes the release of Super no tap (ca-4): a Super drag on the
-    /// desktop turns the cube and opens no Start menu.
+    /// A grabbed pointer button: the pointer drags to the next desktop
+    /// for `cube`, and any other action runs at the press. A press while
+    /// Super is held makes the release of Super no tap (ca-4): a Super drag
+    /// on the desktop opens no Start menu.
     pub(super) fn button(
         &mut self,
         binding: &str,
@@ -168,10 +168,7 @@ impl Wm {
         }
         match (self.rt.action(binding), state) {
             (Some(KeyAction::Look(Look::Cube)), PressState::Pressed) => self.grab_cube(position),
-            (Some(KeyAction::Look(Look::Cube)), PressState::Released) => {
-                self.release_cube();
-                Vec::new()
-            }
+            (Some(KeyAction::Look(Look::Cube)), PressState::Released) => self.release_cube(),
             (Some(_), PressState::Pressed) => self.key(binding),
             (_, PressState::Released) | (None, _) => Vec::new(),
         }

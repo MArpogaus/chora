@@ -52,8 +52,6 @@ pub enum Effect {
     Wobbly,
     /// The magic lamp.
     Lamp,
-    /// The desktop cube.
-    Cube,
     /// XP's sounds.
     Sounds,
 }
@@ -69,7 +67,10 @@ pub struct Toggles {
     pub wobbly: bool,
     /// The magic lamp.
     pub lamp: bool,
-    /// The desktop cube.
+    /// Read and kept for settings files of before DB12: xp draws no cube
+    /// of its own, the one cube is the construct's.
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
     pub cube: bool,
     /// XP's sounds.
     pub sounds: bool,
@@ -80,7 +81,6 @@ impl Toggles {
         match effect {
             Effect::Wobbly => self.wobbly,
             Effect::Lamp => self.lamp,
-            Effect::Cube => self.cube,
             Effect::Sounds => self.sounds,
         }
     }
@@ -99,7 +99,6 @@ impl Toggles {
         let on = match effect {
             Effect::Wobbly => &mut self.wobbly,
             Effect::Lamp => &mut self.lamp,
-            Effect::Cube => &mut self.cube,
             Effect::Sounds => &mut self.sounds,
         };
         *on = !*on;
@@ -159,7 +158,6 @@ pub fn menu(
     let effects = [
         ("Wobbly Windows", Effect::Wobbly),
         ("Magic Lamp", Effect::Lamp),
-        ("Desktop Cube", Effect::Cube),
         ("Sounds", Effect::Sounds),
     ]
     .into_iter()
@@ -339,7 +337,6 @@ mod tests {
             [
                 ("Wobbly Windows", true),
                 ("Magic Lamp", false),
-                ("Desktop Cube", true),
                 ("Sounds", true)
             ]
         );

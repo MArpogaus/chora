@@ -75,6 +75,14 @@ impl Plugin for Construct {
             }
             "view.step_back" => self.mode_method(chora_kit::modes::Act::StepBack),
             "view.step_in" => self.mode_method(chora_kit::modes::Act::StepIn),
+            "geometry.spawn" => {
+                let spawn: crate::cube::Spawn = runtime::params(params)?;
+                self.spawn_geometry(&spawn).map_err(rejected)
+            }
+            "geometry.despawn" => {
+                let cube = crate::cube::Spawn::cube();
+                self.spawn_geometry(&cube).map_err(rejected)
+            }
             "cube.close" => {
                 self.close_cube().map_err(rejected)?;
                 Ok(Value::Null)

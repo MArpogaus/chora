@@ -319,3 +319,12 @@ allow = ["crates/chora-kit/src/wcag.rs"]
 max = 0
 name = "WCAG luminance outside chora_kit::wcag (sr-1)"
 pattern = 'powf\(2\.4\)'
+
+# One geometry abstraction (ar-6, D76): the construct reaches the cube through
+# `chora_kit::geometry::Geometry`; only the geometry module and the cube module
+# of the construct, which builds one, name the concrete `Cube`.
+[[row]]
+allow = ["crates/chora-kit/src/geometry.rs", "plugins/chora-construct/src/cube"]
+max = 0
+name = "the concrete Cube outside kit::geometry and the cube module (ar-6)"
+pattern = 'geometry::(\{[^}]*)?\bCube\b|\bCube \{ size|\bCube::'

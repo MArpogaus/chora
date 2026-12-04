@@ -60,7 +60,6 @@ use crate::{
     config::{Config, KeyAction, Look, Picture, Wallpaper},
     context::{self, Act},
     control::{self, Setting},
-    cube::DESKTOPS,
     datetime::{Click, DateDialog},
     decoration::{self, Button, Part},
     desktop_icons::{self, DesktopIcons},
@@ -72,7 +71,7 @@ use crate::{
     sound::{self, Sound},
     startmenu::{self, Action, Menu},
     switcher::{self, Switcher},
-    taskbar::{self, Bar, Task},
+    taskbar::{self, Bar, DESKTOPS, Task},
     taskbar_dialog::{Outcome, TaskbarDialog},
     theme::{Rect, Theme},
     tooltip::Tooltip,
@@ -390,9 +389,9 @@ pub struct Wm {
     tap: Option<bool>,
     /// The windows that Super+d put away, which it brings back.
     hidden: Vec<String>,
-    /// Where the pointer took the cube, while Super and the left button
-    /// are down.
-    cube_grab: Option<f64>,
+    /// Where a Super drag on a screen began and where the pointer is,
+    /// while Super and the left button are down.
+    cube_grab: Option<(f64, f64)>,
     /// The windows of clients before a restart, by surface, until they
     /// show again.
     kept: HashMap<String, restart::KeptWindow>,
@@ -1137,7 +1136,11 @@ mod tests {
         wm.event(press(true)).unwrap();
         assert_eq!(wm.cube_grab, None, "an injected press");
         wm.event(press(false)).unwrap();
-        assert_eq!(wm.cube_grab, Some(100.0), "the press of the person");
+        assert_eq!(
+            wm.cube_grab,
+            Some((100.0, 100.0)),
+            "the press of the person"
+        );
     }
 
     /// On virtual outputs alone without a cube host, as in a pane, xp
@@ -1224,15 +1227,14 @@ mod tests {
         };
         let seen = methods.lock().unwrap().len();
         wm.event(press("pressed")).unwrap();
-        assert_eq!(wm.cube_grab, None, "no turn of the cube");
-        assert!(wm.effects.turn.is_none(), "no turn of the cube");
+        assert_eq!(wm.cube_grab, None, "no drag to a desktop");
         let sent = methods.lock().unwrap()[seen..].to_vec();
         assert!(
             sent.iter().any(|m| m.starts_with("scene.")),
             "the close went out: {sent:?}"
         );
         wm.event(press("released")).unwrap();
-        assert!(wm.effects.turn.is_none(), "the release turns nothing");
+        assert_eq!(wm.desktop, 0, "the release shows no other desktop");
     }
 
     /// A key that `bindings` moves to a stand-in-less action gets no

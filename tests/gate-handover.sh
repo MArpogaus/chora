@@ -10,9 +10,9 @@
 #    button from tiling to the xp output: xp owns it;
 # 5. a give to a client that does not exist is refused, and the window
 #    stays with xp;
-# 6. Super and the left button on the xp output turn the cube of xp: both
-#    window managers grab the binding, and the claim under the pointer
-#    picks one;
+# 6. Super and the left button on the xp output drag to the next desktop
+#    of xp and back, flat, with no cube of xp (DB12): both window managers
+#    grab the binding, and the claim under the pointer picks one;
 # 7. a Super drag moves a floating window of tiling, and a drop on the xp
 #    output gives it to xp;
 # 8. a foot with client-side decorations drags its title bar
@@ -150,27 +150,25 @@ super_drag() {
       {\"key\": {\"key\": \"Super_L\", \"state\": \"released\"}}]"
 }
 
-# 6. The cube of xp: its faces show while Super and the button are down.
 faces() { ctl query owner:xp | jq '[.[] | select(.id | startswith("xp-face"))] | length'; }
-inject "[{\"pointer_move\": {\"position\": [1000, 150], \"output\": \"$xp_out\"}},
-  {\"key\": {\"key\": \"Super_L\", \"state\": \"pressed\"}},
-  {\"button\": {\"state\": \"pressed\", \"hold\": true}},
-  {\"pointer_move\": {\"position\": [700, 150], \"output\": \"$xp_out\"}}]"
-for _ in $(seq 50); do
-    [ "$(faces)" -gt 0 ] && break
-    sleep 0.2
-done
-[ "$(faces)" -gt 0 ] || fail "Super and the button on the xp output turn no cube"
-shot 6-cube
-inject "[{\"button\": {\"state\": \"released\"}},
-  {\"key\": {\"key\": \"Super_L\", \"state\": \"released\"}}]"
-for _ in $(seq 100); do
-    [ "$(faces)" = 0 ] && break
-    sleep 0.2
-done
-[ "$(faces)" = 0 ] || fail "the cube does not end"
+desk() { ctl call xp state.get | jq -c --arg o "$xp_out" '[.desks[] | select(.output == $o) | .shown[]]'; }
+xp_drag() {
+    inject "[{\"pointer_move\": {\"position\": [$1, 150], \"output\": \"$xp_out\"}},
+      {\"key\": {\"key\": \"Super_L\", \"state\": \"pressed\"}},
+      {\"button\": {\"state\": \"pressed\", \"hold\": true}},
+      {\"pointer_move\": {\"position\": [$2, 150], \"output\": \"$xp_out\"}},
+      {\"button\": {\"state\": \"released\"}},
+      {\"key\": {\"key\": \"Super_L\", \"state\": \"released\"}}]"
+}
+first=$(desk)
+xp_drag 1100 200
+until_ok "test \"\$(desk)\" != '$first'" 20 || fail "a Super drag on the xp output shows no other desktop: $(desk)"
+[ "$(faces)" = 0 ] || fail "xp drew a cube of its own"
+shot 6-desktop
+xp_drag 200 1100
+until_ok "test \"\$(desk)\" = '$first'" 20 || fail "a Super drag back does not show the first desktop: $(desk)"
 settled xp
-ok "6. Super and the left button on the xp output turn the cube of xp"
+ok "6. a Super drag on the xp output shows the next desktop of xp and back, with no cube of xp"
 
 # 7. tiling floats its windows; a Super drag moves $w on the tiling
 # output, a second one to the xp output gives it to xp.

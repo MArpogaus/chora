@@ -1,0 +1,26 @@
+#!/bin/bash
+# The playbook of the demo, "A morning with chora" (design/demo-playbook.md), as an end-to-end test: the selftest
+# of demo/playbook.py (the file has the nine beats, each with a caption, a beat without its feature is pending), then
+# demo/playbook.yaml in one headless session, one take (demo/playbook.py --check): every beat that is not pending
+# must be green, the pending beats are listed with their backlog id and neither pass nor fail.
+#
+# Usage: tests/gate-playbook.sh
+#   BIN  the directory with the binaries (default: target/debug)
+#   PLAYBOOK_BEATS  the beats to run, as `3,5` (default: all)
+set -u
+. "$(dirname "$0")/gate-lib.sh"
+need foot
+python3 -I -c 'import PIL, yaml' 2>/dev/null || skip "python3 has no Pillow or PyYAML"
+
+python3 -I "$repo/tests/test_playbook.py" || fail "the selftest of the playbook"
+ok "the playbook file has nine beats with captions and the selftest of its runner passes"
+
+log=$(mktemp /tmp/gate-playbook.XXXXXX)
+tmp_dirs+=("$log")
+trap gate_cleanup EXIT
+TOUR_REPO=$repo CHORA_BIN=$bin python3 -I "$repo/demo/playbook.py" --check ${PLAYBOOK_BEATS:+--beats "$PLAYBOOK_BEATS"} >"$log" 2>&1
+status=$?
+grep -E '^(beat |  stage |    RED |playbook:)' "$log"
+[ "$status" = 0 ] || fail "the playbook has a red stage (exit $status): $(grep -E 'RED|BROKE|playbook:' "$log" | tail -n 5)"
+grep -q '^playbook: [0-9]* PASS, 0 FAIL' "$log" || fail "the playbook gave no summary line: $(tail -n 3 "$log")"
+ok "$(grep '^playbook:' "$log")"

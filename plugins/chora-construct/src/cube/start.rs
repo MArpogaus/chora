@@ -179,14 +179,14 @@ impl Construct {
             return Ok(());
         }
         let size = [self.lens.w, self.lens.h];
-        let cube = Cube { size, caps: false };
         let manager = self.settings.value.cube_manager.clone();
         let flags: Vec<String> = left.iter().map(|o| format!("--output {o}")).collect();
         let command = format!("exec {manager} {}", flags.join(" "));
-        let mut host = self.host(left.clone(), None, (&manager, &command), cube);
+        let shape = Box::new(Cube { size, caps: false });
+        let mut host = self.host(left.clone(), None, (&manager, &command), shape);
         host.health.fill(Health::Up);
         let mut commands = vec![create(CUBE, NodeKind::Group, PANES, PropsUpdate::default())];
-        commands.extend(self.face_nodes(&left, &cube));
+        commands.extend(self.face_nodes(&left, &*host.shape));
         commands.extend(self.edge_nodes());
         commands.extend(host.faces([self.pose.x, self.pose.z], self.lens.ground));
         if let Some(err) = self.rt.conn.try_apply(commands)? {

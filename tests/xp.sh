@@ -6,7 +6,7 @@
 # mesh, the minimize button sends the window through the magic lamp and
 # the task button brings it back, the start menu opens and starts a
 # terminal, the buttons of the title bar maximize and close a window, and
-# the desktop buttons turn the cube to another desktop and back, My
+# the desktop buttons show another desktop and back, flat (DB12), My
 # Documents of the start menu starts the file manager, and the exported
 # methods do what the clicks do. A notification of a private session bus
 # shows as the balloon of XP and a click closes it, and the paperclip shows
@@ -17,7 +17,7 @@
 # coordinates are those of the 1280x800 output, which shows the scene
 # from its origin. The effects run five times slower, so that screenshots
 # catch them half way; they go to OUT_DIR as wobbly.png, lamp.png,
-# restore.png, cube.png and cube-back.png. The software renderer of the
+# restore.png and desktop2.png. The software renderer of the
 # host is slow, so a frame budget keeps the watchdog of the core calm.
 #
 # The layout audit of tests/hud-audit.py runs on the nodes of xp, the
@@ -327,16 +327,8 @@ step "10. the close button closes the window"
 title_button 0 0 0 1280
 wait_for count_is 2
 
-step "11. the desktop buttons turn the cube to the second desktop and back"
+step "11. the desktop buttons show the second desktop and back, flat, with no cube of xp"
 desk_visible() { test "$(query "id:xp-desk-$1" | jq '.[0].visible')" = "$2"; }
-# Succeeds while two faces show and one of them turned far enough that
-# its matrix divides by the depth along x: about 30 degrees.
-turning() {
-    query "id:xp-face-$1" | jq -e '.[0] | .visible and
-        (.transform.matrix | (.[3] / .[15]) | fabs > 2.5e-4)' >/dev/null &&
-        query "id:xp-face-$2" | jq -e '.[0].visible' >/dev/null
-}
-background='r > 45 && r < 70 && g > 98 && g < 122 && b > 152 && b < 178'
 pager_at() {
     query kind:image | jq -r --arg id "xp-pager-$(($1 - 1))-" '.[] | select(.id | startswith($id))
         | .rects | to_entries[0].value | "\((.[0] + .[2] / 2) | floor) \((.[1] + .[3] / 2) | floor)"' | head -n 1
@@ -348,28 +340,13 @@ pager() {
 
     click "$x" "$y" || fail "the click failed"
 }
-pager 2 &
-job=$!
-wait_for turning 0 1
-# Half way the cube moved back: the corner shows the background, no
-# wallpaper.
-wait_for pixel_is 5 5 "$background"
-grim "$out/cube.png"
-query "id:xp-face-0" >"$out/cube.json"
-wait "$job" || fail "the click failed"
+pager 2
 wait_for desk_visible 1 true
-wait_for has_node_count 0 id:xp-face-0
 desk_visible 0 false || fail "the first desktop still shows"
+has_node_count 0 id:xp-face-1 || fail "xp drew a cube of its own"
 grim "$out/desktop2.png"
-# The second desktop has no windows; the wallpaper shows at the corner.
-pixel_is 5 5 "$background" && fail "the cube stayed: $(pixel 5 5)"
-pager 1 &
-job=$!
-wait_for turning 1 0
-grim "$out/cube-back.png"
-wait "$job" || fail "the click failed"
+pager 1
 wait_for desk_visible 0 true
-wait_for has_node_count 0 id:xp-face-1
 
 step "11b. a tooltip names the desktop button that the pointer rests on, and goes with it"
 read -r px py <<<"$(pager_at 3)"
@@ -386,17 +363,15 @@ wait "$job" || fail "the pointer failed: $out/probe.log"
 timeout 20 "$bin/chora-probe" point 640 300 600 >>"$out/probe.log" 2>&1 || fail "the pointer failed"
 wait_for has_node_count 0 id:xp-tooltip
 
-step "12. Ctrl+Alt+Right turns the cube, and Ctrl+Alt+Left turns it back"
+step "12. Ctrl+Alt+Right shows the next desktop, and Ctrl+Alt+Left the one before"
 # A virtual keyboard of the host with its keymap: left Ctrl 29, left Alt
 # 56, Right 106, Left 105.
 keys() { timeout 20 "$bin/chora-probe" keys "$1" >>"$out/probe.log" 2>&1; }
 keys 29+56+106 || fail "the keys failed: $out/probe.log"
 wait_for desk_visible 1 true
-wait_for has_node_count 0 id:xp-face-0
 desk_visible 0 false || fail "the first desktop still shows"
 keys 29+56+105 || fail "the keys failed: $out/probe.log"
 wait_for desk_visible 0 true
-wait_for has_node_count 0 id:xp-face-1
 
 step "12b. Super+F1 opens Help with a task button, Escape closes both, Display Properties has one too"
 keys 125+59 || fail "the keys failed: $out/probe.log"
@@ -478,7 +453,6 @@ xp minimize "{\"surface\": \"$win\"}" >/dev/null
 wait_for poured false
 xp activate "{\"surface\": \"$win\"}" >/dev/null
 wait_for poured true
-# The cube turns to a desktop and back.
 xp turn_to '{"desktop": 1}' >/dev/null
 wait_for desk_visible 1 true
 xp turn_to '{"desktop": 0}' >/dev/null

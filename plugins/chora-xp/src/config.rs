@@ -109,9 +109,11 @@ pub enum Look {
     Start,
     /// XP's Alt+Tab: opens the switcher or moves its choice.
     Switch(Step),
-    /// Moves the focused window along with a turn of the cube.
+    /// Moves the focused window to the next or previous desktop with it.
     Carry(Turn),
-    /// With a pointer button: the pointer turns the cube.
+    /// With a pointer button: a drag over a quarter of the screen shows the
+    /// next or previous desktop. On the faces of a cube the construct holds
+    /// the drag and turns its cube (DB12).
     Cube,
     /// Does nothing and keeps the key from the window: the action of
     /// every Super chord that no binding uses. It is not a setting.
@@ -129,7 +131,7 @@ impl From<Look> for KeyAction {
 }
 
 /// Whether xp does something for a system action. A step through the desks
-/// is no key of xp (the desktops are the faces of its cube), the terminal
+/// is no key of xp (the turn keys show its desktops), the terminal
 /// is a row of the Start menu, a drag belongs to the flavors that claim
 /// windows, and a run or a give is no feature of xp (yet): a binding to
 /// one is dropped with a warning.

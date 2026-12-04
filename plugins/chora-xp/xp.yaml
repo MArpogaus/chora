@@ -10,12 +10,14 @@
 test_accept_injected_keys: false
 # The keys: a binding and its action. An action is one of every look
 # (terminal, launcher, keys, chat, lock, power, screenshot, close,
-# {volume: up|down|mute|{set: N}}, {cube: left|right} for a quarter turn of
-# the cube) or one of xp: files (the file manager), desktop (show the
+# {volume: up|down|mute|{set: N}}, {cube: left|right}: on a screen the next
+# or the previous desktop; on the faces of the cube of the construct the
+# construct holds the turn) or one of xp: files (the file manager), desktop (show the
 # desktop), tap (a key pressed and released alone opens the Start menu),
 # start (opens the Start menu), {switch: next|previous} (Alt+Tab),
-# {carry: left|right} (moves the focused window along with a turn of the
-# cube) and cube (with a pointer button: the pointer turns the cube). A
+# {carry: left|right} (moves the focused window to the next or previous
+# desktop with it) and cube (with a pointer button: a drag over a quarter of
+# the screen shows the next or previous desktop). A
 # binding to an action that xp does not have (terminal, run, give, drag,
 # desk) is dropped with a warning. When another client holds Ctrl+Alt+Left,
 # Ctrl+Alt+Right, Ctrl+Alt+Shift+Left or Ctrl+Alt+Shift+Right, xp binds
@@ -87,7 +89,6 @@ taskbar:
 effects:
   wobbly: true
   lamp: true
-  cube: true
   sounds: true
 # The shell commands of the buttons of Turn Off and Log Off. Without a
 # command (null), a button runs the shared power script, and Stand By is
