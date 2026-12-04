@@ -171,7 +171,8 @@ pub enum Change {
     /// The values are picked again from the folder, and the figure is built
     /// again if they differ.
     Pick,
-    /// The figure is built again on another output.
+    /// The figure is built again on another output, with the values that
+    /// the context picks (the theme may change with the output).
     Move,
     /// Another folder loads.
     Reload,
@@ -524,6 +525,12 @@ impl Agent {
         })
     }
 
+    /// The values that the folder picks in a context.
+    fn repicked(&self, context: &Context) -> Option<crate::config::Values> {
+        let theme = &self.theme;
+        self.values.repick(context, |sheet| theme.sheet_size(sheet))
+    }
+
     /// The commands that show the context: the look of the folder of the
     /// rules when the folder changed, the values picked again when a field
     /// that a panel reads changed, the figure on the output of the focus. A
@@ -546,15 +553,15 @@ impl Agent {
         self.look_context = context.clone();
         match how {
             Change::Keep => return Ok(Vec::new()),
-            Change::Move => {}
-            Change::Pick => {
-                let theme = &self.theme;
-                let picked = self.values.repick(context, |sheet| theme.sheet_size(sheet));
-                match picked.filter(|picked| *picked != self.values) {
-                    Some(picked) => self.values = picked,
-                    None => return Ok(Vec::new()),
+            Change::Move => {
+                if let Some(picked) = self.repicked(context) {
+                    self.values = picked;
                 }
             }
+            Change::Pick => match self.repicked(context).filter(|p| *p != self.values) {
+                Some(picked) => self.values = picked,
+                None => return Ok(Vec::new()),
+            },
             Change::Reload => match self.source.load(&wanted, context) {
                 Ok((theme, values, cache)) => {
                     self.theme = theme;
