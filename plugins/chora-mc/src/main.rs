@@ -306,6 +306,10 @@ struct Mc {
     /// the window that comes keeps no keyboard from the page, as when the
     /// program already ran (mc-42).
     plain_start: Option<String>,
+    /// The door of the column that Up and Down reached, by its place in
+    /// [`region::DOORS`]: Return acts on it, and Left and Right set the
+    /// volume on the volume door (mc-68).
+    door_focus: Option<usize>,
     settings: settings::File<Config>,
     /// The directory of the scene files.
     dir: PathBuf,
@@ -549,6 +553,7 @@ impl Mc {
             page_keys: keys::PageKeys::Plain,
             plain_turn: false,
             plain_start: None,
+            door_focus: None,
             appeared: scenes.keys().cloned().collect(),
             scenes,
             settings,
@@ -1576,6 +1581,30 @@ mod tests {
         assert_eq!(focused, Some(mc.page_node("morning")), "the page holds it");
         press_key(&mut mc, "Escape", &[]);
         assert_eq!(mc.current.as_deref(), Some("morning"), "no page back");
+    }
+
+    /// mc-68: with arrows, Return and Escape only, Down reaches the doors
+    /// of the column one after the other, Up goes back, Escape leaves, and
+    /// a turn of the page leaves them too.
+    #[test]
+    fn down_and_up_walk_the_doors_of_the_column_and_escape_leaves_them() {
+        let (mut mc, _model) = crate::testing::mc("door-keys", [1280, 800]);
+        mc.show("overview", true).unwrap();
+        press_key(&mut mc, "Down", &[]);
+        assert_eq!(mc.door_hit().as_deref(), Some("door:programs"));
+        for _ in 0..6 {
+            press_key(&mut mc, "Down", &[]);
+        }
+        assert_eq!(mc.door_hit().as_deref(), Some("door:volume"), "the last");
+        press_key(&mut mc, "Up", &[]);
+        assert_eq!(mc.door_hit().as_deref(), Some("door:screenshot"));
+        press_key(&mut mc, "Escape", &[]);
+        assert_eq!(mc.door_hit(), None);
+        assert_eq!(mc.current.as_deref(), Some("overview"), "no page back");
+        press_key(&mut mc, "Down", &[]);
+        assert!(mc.door_hit().is_some());
+        mc.show("agenda", true).unwrap();
+        assert_eq!(mc.door_hit(), None, "a new page leaves the doors");
     }
 
     /// The default file binds the keys of a remote, and mc grabs them

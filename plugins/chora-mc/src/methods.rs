@@ -247,6 +247,7 @@ impl Mc {
     pub(crate) fn page_key(&mut self, key: &str, modifiers: &[String], injected: bool) {
         let look = match key {
             _ if !modifiers.is_empty() || !self.by_person(injected) => return,
+            _ if self.door_key(key) => return,
             "Home" | "XF86HomePage" => Look::Scene(self.settings.value.default_scene.clone()),
             "Right" => Look::NextScene,
             "Left" => Look::PreviousScene,

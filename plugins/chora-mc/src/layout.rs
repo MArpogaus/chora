@@ -158,7 +158,7 @@ impl Mc {
             return Vec::new();
         }
         let ink = (self.settings.value.colors().get("text").copied()).unwrap_or([0.0; 4]);
-        region::hit_nodes(&chapter_id(name, "head"), &panels_id(name), ink).to_vec()
+        region::hit_nodes(&chapter_id(name, "head"), &panels_id(name), ink, false).to_vec()
     }
 
     /// Moves the bar and the title of the head after the number, which is
@@ -602,7 +602,7 @@ impl Mc {
         let [x, y, w, h] = at;
         let ink = (self.settings.value.colors().get("text").copied()).unwrap_or([0.0; 4]);
         let base = format!("{panel}-row-{row}");
-        let mut commands = region::hit_nodes(&base, panel, ink).to_vec();
+        let mut commands = region::hit_nodes(&base, panel, ink, false).to_vec();
         commands.extend(region::hit_place(&base, [0.0, y, x + w, h], x, caps));
         commands
     }

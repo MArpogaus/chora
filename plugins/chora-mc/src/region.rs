@@ -32,8 +32,8 @@ mod items;
 use fit::{clock_gives_way, fit, lines_of, park, props_ink, shed_updates, shorten, trailing};
 pub use fit::{column_width, lines, place, rect};
 use hits::{close_nodes, close_place, lead, left_of};
-pub use hits::{hit_nodes, hit_place};
-pub use items::{Item, Plan, Put};
+pub use hits::{hit_nodes, hit_place, mark_shown};
+pub use items::{DOORS, Item, Plan, Put};
 
 /// The group of all regions, over the scenes. It holds the parked apps and
 /// the regions of the last two renders, which cross-fade.
@@ -926,7 +926,8 @@ impl Mc {
             commands.extend(close_nodes(item, &id, faint));
             if item.hit.is_some() {
                 let ink = colors.get("text").copied().unwrap_or(faint);
-                commands.extend(hit_nodes(&item.id, &id, ink));
+                let marked = item.hit == self.door_hit();
+                commands.extend(hit_nodes(&item.id, &id, ink, marked));
             }
             if item.put == Put::FootRule {
                 commands.push(rect(
@@ -1082,7 +1083,7 @@ impl Mc {
     }
 
     /// What a click on a door does: the action of its key.
-    fn door(&mut self, what: &str) {
+    pub(crate) fn door(&mut self, what: &str) {
         let action = match what {
             "programs" => System::Run("fuzzel".into()).into(),
             "lock" => System::Lock.into(),

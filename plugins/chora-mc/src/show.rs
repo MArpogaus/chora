@@ -218,6 +218,7 @@ impl Mc {
         if self.current.as_deref() == Some(name) {
             return;
         }
+        self.door_focus = None;
         self.previous = self.current.replace(name.into());
         self.trail.extend(self.previous.clone());
         let extra = self.trail.len().saturating_sub(TRAIL);
