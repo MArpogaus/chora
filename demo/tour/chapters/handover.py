@@ -129,9 +129,7 @@ def start_multi():
         open(f"{L.dir}/stub/{what}", "w").write(f"#!/bin/sh\necho {what} \"$@\" >>{L.dir}/calls.log\n")
         os.chmod(f"{L.dir}/stub/{what}", 0o755)
     open(LETTER, "w").write("")
-    note_stub = f"{L.dir}/stub/mousepad"
-    open(note_stub, "w").write("#!/bin/sh\nexec foot --app-id=Notepad --title=Notepad -o pad=14x12 -o colors.background=ffffff -o colors.foreground=000000 -o 'font=DejaVu Sans Mono:size=11' -o cursor.blink=no -e sh -c \'cat >>/home/user/notes/letter.txt\'\n")
-    os.chmod(note_stub, 0o755)
+    notepad_stub(f"{L.dir}/stub", LETTER)
     xp_yaml = open(f"{REPO}/plugins/chora-xp/xp.yaml").read().replace("sounds: true", "sounds: false").replace("test_accept_injected_keys: false", "test_accept_injected_keys: true")
     open(f"{L.dir}/xp.yaml", "w").write(xp_yaml)
     L.spawn([f"{BIN}/chora-xp", "--theme", f"{REPO}/flavors/xp/theme", "--config", f"{L.dir}/xp.yaml", "--output", out_of["xp"]], env, "xp.log")
