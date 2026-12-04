@@ -285,6 +285,21 @@ turn. When the face manager refuses the window, the pane snaps back to
 where the drag took it, and the refusal is told; a window is never left
 loose in front of the cube. A drop beside the cube moves the pane there.
 
+The drop waits for its face manager (co-drop r1, rcrr11-1): a manager
+that just started lists `window.move` before it adopts windows and
+answers no call, so the construct does not ask it at once and be told
+`not placed` after 2 s, with the window left where the manager's start
+put it. The drop is queued like the put of the give key: once the manager
+lists `window.move` and answered a call that a thread asked, the window
+goes to the drop point, fitted by the size the manager shows for it, not
+by the size of the pane, which is as large as the screen. Only a wait of
+20 s that runs out is told. The same rule holds for the way back: the
+construct keeps where a window stood on its face (the point it asked for,
+and where the window showed then), and the key that puts a pulled window
+back, or a drag, returns it to where it stood before it was pulled out,
+also after the person moved it, not to where the face manager places a
+new window.
+
 Right after the person moved a window between a pane and a face, by a
 drag, by the give key or by the pull key, the bar tells the one key that
 puts it back, with the word `Put back` (co-80b): `Super Alt 4 Put back`

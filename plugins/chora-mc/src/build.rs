@@ -30,7 +30,8 @@ impl Mc {
         Ok(refused)
     }
 
-    /// Creates the group of a scene with its panels and its window.
+    /// Creates the group of a scene with its panels, its window and the
+    /// notes of its app for a restart (rmsr1-1).
     pub(crate) fn scene_commands(&self, name: &str) -> Vec<Command> {
         let shown = self.current.as_deref() == Some(name);
         let mut commands = vec![create(
@@ -40,6 +41,7 @@ impl Mc {
             PropsUpdate {
                 visible: Some(shown),
                 opacity: Some(if shown { 1.0 } else { 0.0 }),
+                meta: Some(self.app_notes(name)),
                 ..PropsUpdate::default()
             },
         )];

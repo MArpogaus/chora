@@ -233,7 +233,8 @@ impl Mc {
         self.starting.insert(token, Target::Scene(name.into()));
         self.pids.insert(name.into(), pid);
         self.launched.push((name.into(), pid));
-        self.apply(vec![wait()])
+        let meta = self.app_meta(name);
+        self.apply(vec![wait(), meta])
     }
 
     /// An app of a scene that ended without a window leaves its scene
@@ -262,6 +263,9 @@ impl Mc {
             if self.transient.contains(&name) {
                 self.remove_scene(&name)?;
             } else {
+                self.pids.remove(&name);
+                let meta = self.app_meta(&name);
+                self.apply(vec![meta])?;
                 self.leave(&name, true);
             }
         }

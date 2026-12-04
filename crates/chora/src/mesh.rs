@@ -206,6 +206,25 @@ pub struct Layers {
 }
 
 impl Layers {
+    /// The counts of what the layers hold, for `render.stats` "held".
+    pub fn held(&self) -> Vec<(&'static str, usize)> {
+        let bytes: i64 = self
+            .textures
+            .keys()
+            .map(|k| i64::from(k.2) * i64::from(k.3) * 4)
+            .sum();
+        vec![
+            ("layers.textures", self.textures.len()),
+            (
+                "layers.texture_kb",
+                usize::try_from(bytes / 1024).unwrap_or(0),
+            ),
+            ("layers.ids", self.ids.len()),
+            ("layers.passed", self.passed.len()),
+            ("layers.steps", self.steps.len()),
+        ]
+    }
+
     /// Drops the layers of nodes that are gone, and textures that no frame
     /// used for a while; starts the budget of a new frame.
     pub fn retain(&mut self, mut keep: impl FnMut(&str) -> bool) {

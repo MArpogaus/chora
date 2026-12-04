@@ -61,6 +61,7 @@ mod pull;
 mod put;
 mod scene;
 mod space;
+mod stand;
 mod start;
 mod state;
 mod stride;
@@ -529,6 +530,10 @@ struct Construct {
     /// person acts, and the output of the face at the front at the move,
     /// the face a pulled window came from (rcrr10-2).
     put_back: Option<(String, crate::pull::Back, Option<String>)>,
+    /// The windows that the construct put on a face with a point, and the
+    /// way back of the window the person pulled out of one (co-drop r1).
+    stands: stand::Stands,
+    way_back: Option<stand::Way>,
     /// A window that opened out of sight, while the camera was in another
     /// pane or in a face, and when: the core's focus of it goes back to
     /// the window that had the keyboard (co-81b).
@@ -703,6 +708,8 @@ impl Construct {
             launcher_window: None,
             launched: None,
             put_back: None,
+            stands: stand::Stands::default(),
+            way_back: None,
             opened_aside: None,
             keys_walked: None,
             output: None,

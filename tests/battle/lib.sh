@@ -5,6 +5,15 @@
 # in its environment, also one whose pid no array kept (W9 step 1 opens six
 # such); session_stop calls it, and a soak that keeps one core ends each
 # round with it, else the windows pile up (sh-33: 6 per round, 2 fds each).
+# It leaves foot alone: mc starts one for its terminal scene, and a foot
+# that piles up in one core is a finding (rmsr1-1), not something to end.
+# end_foot ends the foot of the session; only the settle of a fresh run
+# (SL3_CSV without SL3_KEEP) calls it, to compare like with like.
+# session_pids <name> prints the pids of that name in this session.
+# The settle (SL3_CSV) ends after 6 s at the least, past RESERVATION (5 s),
+# once two held snapshots without heap.* are equal and RSS moves < 1 %; in
+# a kept core it shows mc's agenda first, one fixed scene for every mark.
+# cold_mark <phase> settles so and marks <phase> (sl3-runs.sh cold).
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$repo" || exit 1
 bin=${BIN:-$repo/target/debug}
@@ -34,7 +43,9 @@ admin() { timeout 10 "$bin/choractl" "$@"; }
 # restart_plugin <name> ends a plugin that keep.sh runs with the pid file
 # /tmp/bt-$WF-<name>.pid; keep.sh starts it again.
 restart_plugin() {
-  local file=/tmp/bt-$WF-$1.pid old
+  local w=$WF file old
+  [ -n "${SL3_KEEP:-}" ] && w=sl3
+  file=/tmp/bt-$w-$1.pid
   old=$(cat "$file") && kill "$old" || return 1
   # wait for the new pid, so that the next restart ends the new plugin
   for _ in $(seq 50); do [ "$(cat "$file")" != "$old" ] && return 0; sleep 0.1; done
@@ -79,6 +90,14 @@ finding() {
 # session_start <outputs> [plugin args...]  -> hl.env sourced, $HLPID set
 session_start() {
   local outputs=$1; shift
+  if [ -n "${SL3_KEEP:-}" ] && [ -f "$SL3_KEEP" ]; then
+    : > "/tmp/bt-$WF.pids"
+    set -a
+    # shellcheck disable=SC1090
+    . "$SL3_KEEP"
+    set +a
+    return 0
+  fi
   # the sandbox shares a tight box: wait for memory instead of thrashing
   local waited=0 free
   while :; do
@@ -107,20 +126,30 @@ session_start() {
   health "session started"
 }
 
-end_probes() {
-  local p left=()
+end_probes() { end_named chora-probe; }
+end_foot() { end_named foot; }
+end_named() {
+  local left
+  left=$(session_pids "$1")
+  # shellcheck disable=SC2086 # pids contain no blanks
+  [ -z "$left" ] || kill $left 2>/dev/null
+}
+session_pids() {
+  local p
   [ -n "${XDG_RUNTIME_DIR:-}" ] || return 0
-  for p in $(pgrep -x chora-probe); do
-    grep -qzx "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" "/proc/$p/environ" 2>/dev/null && left+=("$p")
+  for p in $(pgrep -x "$1"); do
+    grep -qzx "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" "/proc/$p/environ" 2>/dev/null && echo "$p"
   done
-  [ "${#left[@]}" = 0 ] || kill "${left[@]}" 2>/dev/null
 }
 
 session_stop() {
+  sl3_settle
   end_probes
-  [ -n "$HLPID" ] && kill "$HLPID" 2>/dev/null
-  wait "$HLPID" 2>/dev/null
-  HLPID=
+  if [ -z "${SL3_KEEP:-}" ]; then
+    [ -n "$HLPID" ] && kill "$HLPID" 2>/dev/null
+    wait "$HLPID" 2>/dev/null
+    HLPID=
+  fi
   # `choractl run` starts its programs in the process group of this
   # script (D42), outside the group of the core, so this script ends them. Their pids are
   # in a file because `$(open ...)` runs `open` in a subshell.
@@ -150,10 +179,14 @@ wait_sel() {
 }
 
 # wait_count <selector> <n>  -> wait until at least n nodes match
-wait_count() {
-  for _ in $(seq 100); do
-    [ "$(ctl query "$1" | grep -c '"id"')" -ge "$2" ] && return 0
-    sleep 0.2
+wait_count() { poll 100 0.2 count_ge "$1" "$2"; }
+count_ge() { [ "$(ctl query "$1" | grep -c '"id"')" -ge "$2" ]; }
+
+poll() {
+  local n=$1 secs=$2 i; shift 2
+  for ((i = 0; i < n; i++)); do
+    "$@" && return 0
+    [ $((i + 1)) -lt "$n" ] && sleep "$secs"
   done
   return 1
 }
@@ -162,12 +195,9 @@ wait_count() {
 # to one of its methods again; the core rejects them while a restart runs
 ready() {
   local client=$1; shift
-  for _ in $(seq 75); do
-    ctl call "$client" "$@" >/dev/null 2>&1 && return 0
-    sleep 0.2
-  done
-  return 1
+  poll 75 0.2 calls "$client" "$@"
 }
+calls() { ctl call "$@" >/dev/null 2>&1; }
 
 # inject <json>
 inject() { echo "$1" | timeout 10 "$bin/choractl" --name agent inject; }
@@ -201,7 +231,56 @@ rss() {
     awk '/^VmRSS:/ {print $2}' "/proc/$p/status" 2>/dev/null
   done | tail -1
 }
-rss_note() { step "rss $1: chora=$(rss chora) tiling=$(rss chora-tiling) xp=$(rss chora-xp) mc=$(rss chora-mc)"; }
+rss_note() {
+  step "rss $1: chora=$(rss chora) tiling=$(rss chora-tiling) xp=$(rss chora-xp) mc=$(rss chora-mc)"
+  [ "$1" = start ] && sl3_mark start
+  [ -n "${SL3_CSV:-}" ] && step "heap $1: $(ctl render-stats 2>/dev/null | python3 -c 'import json,sys; h=json.load(sys.stdin)["held"]; print("live_kb=%d free_kb=%d" % (h["heap.in_use_kb"] + h["heap.mmap_kb"], h["heap.free_kb"]))' 2>/dev/null)"
+  return 0
+}
+sl3_kb() { [ -n "$1" ] && awk -v k="$2:" '$1 == k {print $2}' "/proc/$1/status" 2>/dev/null; }
+sl3_mark() {
+  [ -n "${SL3_CSV:-}" ] || return 0
+  local phase=$1 core mc til p
+  core=$(pgrep -P "$HLPID" -x chora) || return 0
+  mc=$(pgrep -s "$core" -x chora-mc | tail -1)
+  til=$(pgrep -s "$core" -x chora-tiling | tail -1)
+  if [ "$phase" = start ]; then
+    for p in "$core" "$mc" "$til"; do [ -n "$p" ] && echo 5 > "/proc/$p/clear_refs" 2>/dev/null; done
+  fi
+  printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' "${SL3_ID:-?}" "$WF" "$phase" "$(count_windows)" \
+    "$(sl3_kb "$core" VmRSS)" "$(sl3_kb "$core" VmHWM)" \
+    "$(find "/proc/$core/fd" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)" \
+    "$(sl3_kb "$mc" VmRSS)" "$(sl3_kb "$mc" VmHWM)" "$(sl3_kb "$til" VmRSS)" "$(date +%s)" >> "$SL3_CSV"
+  {
+    echo "== ${SL3_ID:-?} $WF $phase windows=$(count_windows)"
+    python3 "$repo/tests/battle/sl3_proc.py" "$core" "$mc" "$til"
+    ctl render-stats 2>/dev/null | python3 -c 'import json,sys; print("held", json.dumps(json.load(sys.stdin).get("held"), sort_keys=True))' 2>/dev/null
+  } >> "${SL3_CSV%/*}/${SL3_ID:-x}.proc"
+}
+sl3_settle() {
+  [ -n "${SL3_CSV:-}" ] || return 0
+  pgrep -P "$HLPID" -x chora >/dev/null 2>&1 || return 0
+  end_probes
+  [ -n "${SL3_KEEP:-}" ] || end_foot
+  [ -z "${SL3_KEEP:-}" ] || ctl call mc scene.show '{"name": "agenda"}' >/dev/null 2>&1
+  cold_mark end
+}
+cold_mark() {
+  SL3_PREV=0 SL3_TRIES=0 SL3_HELD=
+  poll 15 2 sl3_still || step "settle: core RSS or held still moving after 30 s"
+  sl3_mark "$1"
+}
+sl3_still() {
+  local core kb held same=0
+  core=$(pgrep -P "$HLPID" -x chora) || return 0
+  kb=$(sl3_kb "$core" VmRSS); SL3_TRIES=$((SL3_TRIES + 1))
+  held=$(ctl render-stats 2>/dev/null | python3 -c 'import json,sys; h=json.load(sys.stdin)["held"]; print(json.dumps({k: v for k, v in h.items() if not k.startswith("heap.")}, sort_keys=True))' 2>/dev/null)
+  [ -n "$held" ] && [ "$held" = "$SL3_HELD" ] && same=1
+  SL3_HELD=$held
+  [ "$(count_windows)" = 0 ] || { SL3_PREV=$kb; return 1; }
+  local d=$((kb - SL3_PREV)); d=${d#-}; SL3_PREV=$kb
+  [ "$SL3_TRIES" -ge 4 ] && [ "$same" = 1 ] && [ $((d * 100)) -le "$kb" ]
+}
 # rss_growth <start kB> <end kB> <what> -> a finding past +50 % and +30 MB
 rss_growth() {
   [ -n "$1" ] && [ -n "$2" ] || return 0

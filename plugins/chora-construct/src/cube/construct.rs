@@ -134,6 +134,7 @@ impl Construct {
             denied: BTreeSet::new(),
             told: None,
             put_later: None,
+            drops_later: Vec::new(),
         };
         host.seen_from = host.eye([self.pose.x, self.pose.z]);
         host
@@ -159,7 +160,9 @@ impl Construct {
             .and_then(|c| c.start_deadline(Instant::now()));
         let panes = self.manager_deadline();
         let put = (self.cube.as_ref()).and_then(|c| c.put_later.as_ref().map(|put| put.at));
-        cube.into_iter().chain(panes).chain(put).min()
+        let drops =
+            (self.cube.as_ref()).and_then(|c| c.drops_later.iter().map(|d| d.wait.at).min());
+        cube.into_iter().chain(panes).chain(put).chain(drops).min()
     }
 
     /// The faces fail when their window manager exited or did not connect
@@ -167,6 +170,7 @@ impl Construct {
     pub(crate) fn check_cube(&mut self) -> Result<(), ClientError> {
         self.check_managers()?;
         self.put_when_ready()?;
+        self.drops_when_ready()?;
         let language = Language::of_session();
         let failed = (self.cube.as_mut()).and_then(|c| c.check_start(language, Instant::now()));
         if let Some(reason) = failed {

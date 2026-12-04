@@ -118,6 +118,17 @@ pub struct Backdrops {
     passes: Arc<AtomicU64>,
 }
 
+impl Backdrops {
+    /// The counts of what it holds, for `render.stats` "held".
+    pub fn held(&self) -> Vec<(&'static str, usize)> {
+        vec![
+            ("backdrops.entries", self.entries.len()),
+            ("backdrops.frames", self.frames.len()),
+            ("backdrops.shown", self.shown.len()),
+        ]
+    }
+}
+
 /// The number of halvings and the offset of the taps of a dual Kawase
 /// blur of a radius in pixels, for a box of a size: each halving doubles
 /// the reach of the taps, so the radius is about `offset * 2^(n + 1)`.

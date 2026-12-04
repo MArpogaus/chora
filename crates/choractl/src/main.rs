@@ -11,6 +11,7 @@
 #[cfg(test)]
 mod docs;
 mod events;
+mod look;
 mod mcp;
 mod record;
 mod schema;

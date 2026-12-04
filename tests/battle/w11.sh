@@ -3,7 +3,8 @@
 # with huge, unicode and empty texts, overlapping hud.say, app.open of
 # many apps (some exit at once, some never map), scene.save with hostile
 # names and cells, settings changes while animating, plugin restarts with
-# app scenes kept, a small output and hotplug.
+# app scenes kept, a small output and hotplug. In a kept core (SL3_KEEP)
+# the session holds at most one foot after a round, mc's terminal (rmsr1-1).
 WF=w11; STOP_ON_DEATH=1; . "$(dirname "$0")/lib.sh"
 config_home
 scenes=$XDG_CONFIG_HOME/chora/mc/scenes
@@ -168,6 +169,14 @@ done
 OUT=$name alive_frames after-hotplug mc scene.show '{"name": "many"}'
 
 rss_note end
+[ -n "${SL3_KEEP:-}" ] && [ -n "$name" ] && admin remove-output "$name" >/dev/null 2>&1
+if [ -n "${SL3_KEEP:-}" ]; then
+  feet=$(session_pids foot | wc -l)
+  fwin=$(ctl query "app_id:foot kind:surface" | grep -c '"id"')
+  step "foot in the session: $feet processes, $fwin windows"
+  [ "$feet" -le 1 ] && [ "$fwin" -le 1 ] \
+    || finding "W11: $feet foot processes ($fwin windows) in one core, expected at most one" wrong "W11 rounds in one core: scene.show terminal, restarts of mc"
+fi
 rss_growth "$c0" "$(rss chora)" chora
 rss_growth "$m0" "$(rss chora-mc)" chora-mc
 health "end of W11"

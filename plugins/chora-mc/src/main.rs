@@ -3161,6 +3161,14 @@ mod testing {
 
     /// As [`mc`], on a fake core of the test.
     pub fn mc_on(core: &FakeCore, dir: &str, size: [i32; 2]) -> Mc {
+        let mut mc = unbuilt_on(core, dir, size);
+        mc.build().unwrap();
+        mc
+    }
+
+    /// As [`mc_on`], without the build: a second mc on a core that kept
+    /// the nodes of the first, as after a restart, builds in `start`.
+    pub fn unbuilt_on(core: &FakeCore, dir: &str, size: [i32; 2]) -> Mc {
         let mut rt = core.runtime(NAME);
         rt.pin_accepts_injected(false);
         let dir = chora_kit::testing::TempDir::unmade(&format!("chora-mc-{dir}")).keep();
@@ -3183,7 +3191,6 @@ mod testing {
             is_virtual: None,
             owner: None,
         });
-        mc.build().unwrap();
         mc
     }
 }

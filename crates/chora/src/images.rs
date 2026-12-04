@@ -75,6 +75,13 @@ pub struct Images {
     worker: Option<mpsc::Sender<Job>>,
 }
 
+impl Images {
+    /// The counts of what it holds, for `render.stats` "held".
+    pub fn held(&self) -> Vec<(&'static str, usize)> {
+        vec![("images.cache", self.cache.len())]
+    }
+}
+
 /// A file for the worker to decode, for the transaction of a ticket.
 struct Job {
     ticket: u64,

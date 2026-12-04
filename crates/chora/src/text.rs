@@ -64,6 +64,14 @@ pub struct Texts {
     cache: Mutex<Cache>,
 }
 
+impl Texts {
+    /// The counts of what it holds, for `render.stats` "held".
+    pub fn held(&self) -> Vec<(&'static str, usize)> {
+        let n = self.cache.lock().map_or(0, |c| c.nodes.len());
+        vec![("texts.nodes", n)]
+    }
+}
+
 struct Cache {
     /// The font database, loaded on its own thread from the start, so
     /// that the first text node does not stall the event loop as long.

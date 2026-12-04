@@ -1,6 +1,6 @@
 //! The scene tree and the rules that change it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use imbl::OrdMap;
 
@@ -205,9 +205,31 @@ pub struct Scene {
     focused: Option<String>,
     /// The surface that had the focus when a client cleared it, by client.
     focus_returns: OrdMap<String, String>,
+    /// The outputs that went and whose name does not come back, while
+    /// nodes of clients are left on their overlay roots: a root goes
+    /// when its last node goes (rmsr2-2).
+    forgotten: BTreeSet<String>,
     /// The node of a client with the keyboard focus, above the focus of the
     /// surface.
     focused_node: Option<String>,
+}
+
+impl Scene {
+    /// The counts of what the scene holds, for `render.stats` "held" (sim-long
+    /// sl-11..13): a count that grows with 0 windows open is a leak.
+    #[must_use]
+    pub fn held(&self) -> Vec<(&'static str, usize)> {
+        vec![
+            ("scene.nodes", self.nodes.len()),
+            ("scene.cameras", self.cameras.len()),
+            ("scene.surfaces", self.surfaces),
+            ("scene.animations", self.animations.len()),
+            ("scene.camera_moves", self.camera_moves.len()),
+            ("scene.default_cameras", self.default_cameras.len()),
+            ("scene.output_owners", self.output_owners.len()),
+            ("scene.focus_returns", self.focus_returns.len()),
+        ]
+    }
 }
 
 impl Default for Scene {
@@ -232,6 +254,7 @@ impl Default for Scene {
             output_owners: OrdMap::new(),
             focused: None,
             focus_returns: OrdMap::new(),
+            forgotten: BTreeSet::new(),
             focused_node: None,
         }
     }
@@ -389,6 +412,7 @@ impl Scene {
         self.unlink(id);
         let existed = self.nodes.remove(id).is_some();
         self.surfaces -= usize::from(existed);
+        self.sweep_forgotten();
         existed
     }
 
@@ -436,6 +460,7 @@ impl Scene {
         if had && !self.holds_claim(owner) {
             effects.extend(self.unreserve(owner));
         }
+        self.sweep_forgotten();
         Ok(effects)
     }
 
@@ -552,6 +577,35 @@ impl Scene {
             to: None,
         };
         self.nodes.insert(id, node);
+    }
+
+    /// Forgets an output whose name does not come back: its default
+    /// camera, the camera that a client set for it and its move go now,
+    /// and its overlay root goes when no node of a client is left on it:
+    /// a client removes its nodes on a removed output itself, and finds
+    /// each one there until it does. The overlay root of an output whose
+    /// name can return stays with its default camera (D43).
+    pub fn forget_output(&mut self, output: &str) {
+        self.default_cameras.remove(output);
+        self.cameras.remove(output);
+        self.camera_moves.remove(output);
+        self.forgotten.insert(output.into());
+        self.sweep_forgotten();
+    }
+
+    /// Removes the overlay roots of the forgotten outputs that hold no
+    /// node any more. It runs after a change, never inside one: a move
+    /// of the last node of a root unlinks it before it links it again.
+    fn sweep_forgotten(&mut self) {
+        let nodes = &mut self.nodes;
+        self.forgotten.retain(|output| {
+            let id = overlay_id(output);
+            let empty = nodes.get(&id).is_none_or(|n| n.children.is_empty());
+            if empty {
+                nodes.remove(&id);
+            }
+            !empty
+        });
     }
 
     /// Shows the injection mark of the core: a small yellow rect without

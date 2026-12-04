@@ -30,8 +30,13 @@
 # construct Tab, g and Return of the window list on a window behind the
 # camera, after Alt+Escape gave the walk the keyboard while the construct
 # stood still for 1 s), voice (the real chora-voice with the fakes of
-# tests/battle/w16.sh, a tool call `call_method` of the fake LLM). A voice
-# turn takes about 7 s; all 12 pairs run, and the whole matrix takes about
+# tests/battle/w16.sh, a tool call `call_method` of the fake LLM). The path
+# vlook runs only with ONLY naming it (tests/gate-voice-look.sh does): the
+# same voice, and the spoken look switch of the playbook, beat 4: "open a
+# tiling desktop" (the tool open_desktop), "switch to xp", "back to
+# construct" and "go to mission control" (switch_look); the window must
+# arrive in the look and none may be lost. tlook is the same by text, the
+# typed question `chora-voice ask`. A voice turn takes about 7 s; all 12 pairs run, and the whole matrix takes about
 # 215 to 230 s on a quiet box, and up to 250 s beside two other gates (about
 # 80 s of it the 12 voice turns, which run in real time). The table can mark
 # a cell `skip`, which runs nothing; no cell is one now.
@@ -165,6 +170,14 @@ construct mc cgive pass
 construct mc cgive-s pass
 construct mc mcp pass
 construct mc voice pass
+mc tiling vlook pass
+tiling xp vlook pass
+xp construct vlook pass
+construct mc vlook pass
+construct tiling tlook pass
+tiling xp tlook pass
+xp mc tlook pass
+mc construct tlook pass
 '
 
 . "$(dirname "$0")/gate-lib.sh"
@@ -500,6 +513,40 @@ voice_give() {
     echo speech >>"$work/mic.cmd"
 }
 
+look_words() {
+    look_tool=switch_look
+    case $1 in
+    tiling) look_tool=open_desktop look_say="open a tiling desktop" ;;
+    xp) look_say="switch to xp" ;;
+    construct) look_say="back to construct" ;;
+    mc) look_say="go to mission control" ;;
+    esac
+}
+
+voice_look() {
+    local look_tool look_say
+    look_words "$1"
+    [ "$voice_ready" = 1 ] || voice_start
+    voice_idle
+    voice_l0=$(wc -l <"$vlog")
+    voice_turn=1
+    push _llm "{\"tool\": \"$look_tool\", \"args\": {\"look\": \"$1\"}}"
+    push _llm '{"text": "Done."}'
+    push _asr "{\"text\": \"$look_say\"}"
+    echo speech >>"$work/mic.cmd"
+}
+
+text_look() {
+    local look_tool look_say
+    look_words "$1"
+    [ "$voice_ready" = 1 ] || voice_start
+    voice_idle
+    push _llm "{\"tool\": \"$look_tool\", \"args\": {\"look\": \"$1\"}}"
+    push _llm '{"text": "Done."}'
+    "$bin/choractl" grant vtext-mcp methods.call methods.privileged >/dev/null || fail "grant vtext-mcp"
+    timeout 60 "$bin/chora-voice" --name vtext ask "$look_say" >"$work/ask.out" 2>&1
+}
+
 give_key() {
     case $1 in tiling) echo 1 ;; xp) echo 2 ;; mc) echo 3 ;; construct) echo 4 ;; esac
 }
@@ -517,6 +564,8 @@ path_run() {
         if [ "$2" = construct ]; then construct_key "$3"; else key "Super+Alt+$(give_key "$3")"; fi
         ;;
     voice) voice_give "$2" "$3" ;;
+    vlook) voice_look "$3" ;;
+    tlook) text_look "$3" ;;
     esac
     return 0
 }
@@ -534,10 +583,11 @@ cell() {
     if [ "$injected_keys" = 0 ] && [ "$path" = key ] && [ "$src" != construct ]; then
         want=gap
     fi
-    case $path in drag | key) owner_s=1.5 ;; voice) owner_s=12 ;; *) owner_s=0.8 ;; esac
+    case $path in drag | key) owner_s=1.5 ;; voice | vlook) owner_s=12 ;;
+    tlook) owner_s=6 ;; *) owner_s=0.8 ;; esac
     if [ "$want" = pass ] || [ "$want" = kept ]; then
         settle_s=10
-        [ "$path" = voice ] || owner_s=5
+        [ "$path" = voice ] || [ "$path" = vlook ] || [ "$path" = tlook ] || owner_s=5
     fi
     if [ "$want" = skip ]; then
         got["$src $dst $path"]=skip
@@ -630,6 +680,7 @@ for s in tiling xp construct mc; do
     done
 done
 paths=(give cgive cgive-s mcp voice drag key)
+[[ ${ONLY:-} != *vlook* ]] || paths+=(vlook tlook)
 for path in "${paths[@]}"; do
     for pair in "${pairs[@]}"; do
         # shellcheck disable=SC2086

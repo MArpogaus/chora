@@ -467,7 +467,54 @@ impl State {
                 "a client socket or a confined connection reads no render stats",
             ));
         }
-        Ok(serde_json::json!({"outputs": self.assets.stats.by_output}))
+        Ok(serde_json::json!({"outputs": self.assets.stats.by_output, "held": self.held()}))
+    }
+
+    /// The counts of what the core holds: nodes, windows, textures,
+    /// connections and the maps keyed by them (sim-long sl-11..13). After
+    /// every window of a test closed, each count is back at its start; a
+    /// count that grows round by round is a leak.
+    pub fn held(&self) -> std::collections::BTreeMap<&'static str, usize> {
+        let a = &self.assets;
+        let mut held: std::collections::BTreeMap<&'static str, usize> = [
+            ("windows", self.windows.len()),
+            ("outputs", self.outputs.len()),
+            ("foreign_toplevels", self.foreign_toplevels.len()),
+            ("early_requests", self.early_requests.len()),
+            ("unannounced", self.unannounced.len()),
+            ("given_by", self.given_by.len()),
+            ("stranded", self.stranded.len()),
+            ("pending_activations", self.pending_activations.len()),
+            ("idle_inhibitors", self.idle_inhibitors.len()),
+            ("popups.held", self.held.grabs.len() + self.held.keys.len()),
+            ("assets.rects", a.rects.len()),
+            ("assets.cells", a.cells.len()),
+            ("assets.checked_effects", a.checked_effects.len()),
+            ("assets.left_out", a.left_out.len()),
+            ("assets.frame_left_out", a.frame_left_out.len()),
+            ("assets.frame_dark", a.frame_dark.len()),
+            ("assets.effect_errors", a.effect_errors.len()),
+            ("assets.virtuals", a.virtuals.len()),
+            ("assets.rendered_virtuals", a.rendered_virtuals.len()),
+            ("assets.by_output", a.stats.by_output.len()),
+            ("copies", self.copies.wlr.len() + self.copies.ext.len()),
+        ]
+        .into_iter()
+        .collect();
+        let parts = [
+            self.scene.held(),
+            a.layers.held(),
+            a.images.held(),
+            a.texts.held(),
+            a.backdrops.held(),
+            self.ipc.held(),
+            self.methods.held(),
+            self.transactions.held(),
+        ];
+        held.extend(self.configured_len());
+        held.extend(parts.into_iter().flatten());
+        held.extend(crate::heap::usage());
+        held
     }
 
     /// Whether an output is a virtual one.
@@ -1474,5 +1521,39 @@ mod tests {
         let start = faced.stats();
         faced.frames(3);
         assert_eq!(faced.stats().frames - start.frames, 3, "the screen only");
+    }
+
+    /// What the core holds after windows open and close, from a fresh
+    /// client and a disconnected one: every count of `render.stats`
+    /// "held" is back at its start (mem-settle r1, sl-11..13), once the
+    /// free windows passed the deadline of their wait for a window
+    /// manager. The heap counts are the allocator's and are left out.
+    #[test]
+    fn held_counts_return_to_start_after_the_windows_close() {
+        let mut core = Core::new();
+        core.add_output("screen", (64, 48));
+        let mut agent = core.named("agent");
+        let counts = |core: &mut Core, agent: &mut crate::testing::Client| {
+            let stats = agent.ok(core, "render.stats", json!({}));
+            let held = stats["held"].as_object().cloned().unwrap_or_default();
+            held.into_iter()
+                .filter(|(k, _)| !k.starts_with("heap."))
+                .collect::<std::collections::BTreeMap<_, _>>()
+        };
+        let start = counts(&mut core, &mut agent);
+        assert!(start.contains_key("windows"), "{start:?}");
+        for round in 0..3 {
+            let mut wayland = Wayland::connect(&mut core);
+            let kept = wayland.toplevel(&mut core, "kept");
+            let gone = wayland.toplevel(&mut core, "gone");
+            wayland.attach(&mut core, &kept, (16, 16));
+            wayland.attach(&mut core, &gone, (16, 16));
+            assert_eq!(counts(&mut core, &mut agent)["windows"], 2, "round {round}");
+            wayland.destroy(&mut core, &gone);
+            drop(wayland);
+            core.dispatch();
+            core.advance(crate::state::RESERVATION + Duration::from_secs(1));
+            assert_eq!(counts(&mut core, &mut agent), start, "round {round}");
+        }
     }
 }

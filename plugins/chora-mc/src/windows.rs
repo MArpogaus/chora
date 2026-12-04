@@ -197,6 +197,7 @@ impl Mc {
             return Ok(false);
         }
         self.windows.insert(name.clone(), surface.into());
+        self.note_window(&name)?;
         self.plain_turn = self.take_plain_start(&name);
         if let Err(err) = self.show(&name, user) {
             chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", name, err.message));
@@ -206,6 +207,19 @@ impl Mc {
             self.renumber()?;
         }
         Ok(true)
+    }
+
+    /// Scene `name` has its window: an app that a restart counted as
+    /// running waits no more, and the group of a scene of the settings
+    /// notes the window for the next restart (rmsr1-1).
+    fn note_window(&mut self, name: &str) -> Result<(), ClientError> {
+        let running = format!("{}{name}", crate::lifecycle::RUNNING);
+        self.starting.remove(&running);
+        if self.transient.contains(name) {
+            return Ok(());
+        }
+        let meta = self.app_meta(name);
+        self.apply(vec![meta])
     }
 
     /// Whether a plain turn started the program of scene `name` and that
@@ -327,7 +341,10 @@ impl Mc {
         self.windows.remove(&name);
         self.leave(&name, true);
         if !self.transient.contains(&name) {
-            return Ok(());
+            self.pids.remove(&name);
+            self.launched.retain(|(n, _)| *n != name);
+            let meta = self.app_meta(&name);
+            return self.apply(vec![meta]);
         }
         let pid = self.pids.get(&name).copied().flatten();
         if pid.is_some_and(chora_kit::launch::alive) {

@@ -188,6 +188,7 @@ impl Construct {
             (None, Some(surface)) => self.rt.conn.query(&format!("id:{surface}"))?.pop(),
             (None, None) => None,
         };
+        self.mark_the_way_back(node.as_ref(), to);
         let language = Language::of_session();
         let words = match node {
             None => say(language, Word::NoWindowToGive, &[]),
@@ -197,6 +198,8 @@ impl Construct {
                 Ok(_) => {
                     if to == crate::NAME {
                         self.moved_by_hand(&node.id, crate::pull::Back::Put);
+                    } else if to == self.face_manager() {
+                        self.placed_back(&node.id, to);
                     }
                     return Ok(());
                 }

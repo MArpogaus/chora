@@ -35,7 +35,7 @@ fn dragging_stood_back_on(tag: &str, faces: usize) -> (Construct, FakeCore, Log)
         construct.cube = Some(host);
     }
     construct.cube.as_mut().unwrap().program = "xp".into();
-    core.model().lock().unwrap().selects = true;
+    lists_window_move(&core);
     let output = |name: &str, x: i32| {
         json!({"name": name, "position": [x, 0], "size": [1280, 800], "scale": 1.0,
             "camera": chora_scene::Transform::IDENTITY, "work_area": [0, 0, 1280, 800],
@@ -86,6 +86,15 @@ fn dragging_stood_back_on(tag: &str, faces: usize) -> (Construct, FakeCore, Log)
     });
     lines.lock().unwrap().clear();
     (construct, core, lines)
+}
+
+/// xp lists `window.move` among its methods, as the core does for a
+/// manager that runs.
+fn lists_window_move(core: &FakeCore) {
+    core.model().lock().unwrap().selects = true;
+    core.respond(|method, _| {
+        (method == "methods.list").then(|| json!([{"name": "window.move", "client": "xp"}]))
+    });
 }
 
 /// The methods that the construct called on other clients, by
@@ -396,5 +405,58 @@ fn a_refused_drop_snaps_the_pane_back() {
         !told(&lines).is_empty(),
         "the refusal is told: {:?}",
         called(&lines)
+    );
+}
+
+/// rcrr11-1 (co-drop r1): a drop onto a face whose manager is still
+/// starting (it lists `window.move` but answers no call for 2.5 s) is
+/// queued like the put of the give key: the drop returns at once, the
+/// window is placed at the drop point as soon as the manager answers, and
+/// nothing is told, as the window is where the hand let it go.
+#[test]
+fn a_drop_while_the_face_manager_starts_waits_and_lands_at_the_drop_point() {
+    let (mut construct, core, lines) = dragging_stood_back("drop-late");
+    construct.socket = Some(core.socket().to_owned());
+    let ready = std::time::Instant::now() + std::time::Duration::from_millis(2500);
+    core.respond(move |method, params| {
+        let asks = params["method"] == "state.get" || params["method"] == "window.move";
+        if method == "methods.call" && asks {
+            std::thread::sleep(ready.saturating_duration_since(std::time::Instant::now()));
+        }
+        None
+    });
+    let began = std::time::Instant::now();
+    let went = construct
+        .drop_on_a_face("VIRTUAL-1", [640.0, 400.0])
+        .unwrap();
+    let took = began.elapsed();
+    assert!(went, "the window goes to xp");
+    assert!(
+        took < std::time::Duration::from_millis(500),
+        "the drop waited {took:?} on a manager that starts"
+    );
+    let until = began + std::time::Duration::from_secs(10);
+    while std::time::Instant::now() < until
+        && !called(&lines).iter().any(|(m, _)| m == "window.move")
+    {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        construct.check_cube().unwrap();
+    }
+    let ok = called(&lines)
+        .iter()
+        .any(|(m, p)| m == "window.move" && p["params"]["surface"] == "s1");
+    assert!(ok, "the drop was never placed: {:?}", called(&lines));
+    let [w, h] = super::PANE;
+    let expected = crate::pull::whole_on_face([640.0, 400.0], [w, h], [1280.0, 800.0]);
+    let at = placed_at(&lines, "s1");
+    assert_eq!(
+        crate::pull::point_on_face(at),
+        expected,
+        "placed at the drop point"
+    );
+    assert!(
+        told(&lines).is_empty(),
+        "a window that lands at the drop point is told nothing: {:?}",
+        told(&lines)
     );
 }
