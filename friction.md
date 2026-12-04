@@ -477,3 +477,6 @@ resolved 12-04: entries in findings/shared.md (sh-54..56); flake-hunt-r1 owns sh
 ## 12-04 13:05 trains treated as a fixed cost (owner 13:01: "warum bist du nicht selber darauf gekommen")
 What: trains took about 100 min wall time for 21 min of gate; the PM never measured wall time against gate time, ran --jobs 2 on a 4-core box, serialised trains, and ran them in the PM container (t173b died with it at 12:27, unseen for 30 min).
 Fix: train-runner-r1 (own cloud session, pipelined, --jobs 4, own log watchdog); PM send_later log-freshness checks while a local train runs. Process: at each daily selfcheck, measure the longest recurring wait (train wall time, lane idle) and act on it without asking (owner 13:01 "entscheide solche Dinge autonom"). Resolved.
+
+## 12-04 13:30 a local train died with the PM container a second time (t173b 12:27, t173c 13:21)
+Cause: the PM container restarts (resume) and kills setsid children. Fix: trains run only in the train-runner cloud session; t174 carries t173. Resolved.
