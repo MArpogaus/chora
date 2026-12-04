@@ -50,6 +50,8 @@ ctl call effects settings.set '{"enabled": true}' >/dev/null || fail "enable the
 
 opacities() { ctl query 'kind:surface' | jq -r '[.[].opacity] | map(if . == 0 then "0" elif . == 1 then "1" else tostring end) | join(",")'; }
 effect_nodes() { ctl query 'owner:effects' | jq 'length'; }
+progress() { ctl query 'owner:effects' | jq -r '[.[].uniforms.progress // 0] | max'; }
+progress_over() { awk -v p="$(progress)" -v at="$1" 'BEGIN { exit !(p > at) }'; }
 effect_nodes_are() { [ "$(effect_nodes)" = "$1" ]; }
 opacities_are() { [ "$(opacities)" = "$1" ]; }
 shot() { ctl capture --output HEADLESS-1 "$shots/$1.png" >/dev/null || fail "the capture $1"; }
@@ -69,7 +71,7 @@ burn_cell() {
     shot "$name-start"
     reply=$(ctl effect burn --all --duration 4000 "$@") || fail "$name: the burn failed: $reply"
     [ "$(jq '.burned | length' <<<"$reply")" = 3 ] || fail "$name: not three windows burned: $reply"
-    sleep 2
+    until_ok 'progress_over 0.4' 40 || fail "$name: the burn did not reach its middle: $(progress)"
     shot "$name-middle"
     [ "$(effect_nodes)" -gt 0 ] || fail "$name: no snapshot node in the middle of the burn"
     until_ok 'effect_nodes_are 0' 40 || fail "$name: the snapshots did not end: $(effect_nodes)"
@@ -103,7 +105,7 @@ settle
 before=$(ctl render-stats | jq '[.outputs[].frames] | add')
 t0=$SECONDS
 ctl effect burn --all --dry-run --duration 4000 >/dev/null || fail "budget: the burn failed"
-sleep 4.5
+until_ok 'effect_nodes_are 0' 60 || fail "budget: the burn did not end"
 after=$(ctl render-stats | jq '[.outputs[].frames] | add')
 seconds=$((SECONDS - t0))
 frames=$((after - before))
