@@ -588,21 +588,9 @@ mod tests {
 
     use super::*;
 
-    /// The relative luminance of a color, as WCAG 2 has it.
-    fn luminance([r, g, b, _]: [f64; 4]) -> f64 {
-        let lin = |c: f64| {
-            if c <= 0.039_28 {
-                c / 12.92
-            } else {
-                ((c + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-    }
-
-    fn contrast(a: [f64; 4], b: [f64; 4]) -> f64 {
-        let (x, y) = (luminance(a), luminance(b));
-        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    /// The contrast of two colors, as WCAG 2 has it; the alpha does not count.
+    fn contrast([r, g, b, _]: [f64; 4], [r2, g2, b2, _]: [f64; 4]) -> f64 {
+        chora_kit::wcag::contrast([r, g, b], [r2, g2, b2])
     }
 
     /// The colors that carry text read on the paper at 7:1 in both themes.

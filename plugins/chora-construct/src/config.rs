@@ -4,6 +4,7 @@
 use chora_kit::actions::System;
 use chora_kit::settings::{Common, Settings};
 use chora_kit::volume::Change;
+use chora_kit::wcag::contrast;
 use chora_scene::Binding;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -211,25 +212,6 @@ impl Style {
         }
         Ok(())
     }
-}
-
-/// The relative luminance of an sRGB colour (WCAG 2).
-fn luminance(c: [f64; 3]) -> f64 {
-    let lin = |v: f64| {
-        if v <= 0.040_45 {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    0.0722f64.mul_add(lin(c[2]), 0.2126f64.mul_add(lin(c[0]), 0.7152 * lin(c[1])))
-}
-
-/// The contrast ratio of two colours, from 1 to 21.
-#[must_use]
-pub fn contrast(a: [f64; 3], b: [f64; 3]) -> f64 {
-    let (a, b) = (luminance(a), luminance(b));
-    (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize, JsonSchema)]

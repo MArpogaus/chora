@@ -196,26 +196,11 @@ pub fn channels(text: &str) -> [f64; 3] {
     rgb(text).unwrap_or_default()
 }
 
-/// The relative luminance of WCAG 2.
-#[must_use]
-#[cfg(test)]
-pub fn luminance(text: &str) -> f64 {
-    let [r, g, b] = channels(text).map(|c| {
-        if c <= 0.039_28 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    });
-    0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-/// The contrast ratio of two colours, from 1 to 21.
+/// The contrast ratio of two `#rrggbb` colours, from 1 to 21 (WCAG 2).
 #[must_use]
 #[cfg(test)]
 pub fn contrast(a: &str, b: &str) -> f64 {
-    let (a, b) = (luminance(a), luminance(b));
-    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    chora_kit::wcag::contrast(channels(a), channels(b))
 }
 
 /// The colour scheme that the system asks for, from the answer of the

@@ -313,3 +313,9 @@ max = 0
 name = "a crate-wide unwrap/expect allow in choractl or voice (sr-2)"
 paths = ["crates/choractl", "services/voice"]
 pattern = 'allow\(clippy::unwrap_used, clippy::expect_used\)'
+
+[[row]]
+allow = ["crates/chora-kit/src/wcag.rs"]
+max = 0
+name = "WCAG luminance outside chora_kit::wcag (sr-1)"
+pattern = 'powf\(2\.4\)'
