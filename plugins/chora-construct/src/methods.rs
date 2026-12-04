@@ -90,6 +90,27 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             &[],
         )),
         runtime::method(
+            "geometry.spawn",
+            "Lays the faces of the open cube on another geometry (D76): SHAPE cylinder, \
+             a ring of SLOTS flat slots, 8 by default and at least one per face, with the \
+             space behind it blurred by BLUR logical pixels, 24 by default, 0 for none; or \
+             cube. The faces keep their windows; the turn keys and cube.turn go round the \
+             slots. Answers the shape and its slots.",
+            json!({
+                "shape": {"type": "string", "enum": ["cube", "cylinder"]},
+                "slots": {"type": "integer", "minimum": 3, "maximum": 12},
+                "blur": {"type": "number", "minimum": 0, "maximum": 128},
+            }),
+            &["shape"],
+        ),
+        runtime::method(
+            "geometry.despawn",
+            "Gives the faces of a spawned geometry back to the cube, without its blur; \
+             answers the shape and its slots.",
+            json!({}),
+            &[],
+        ),
+        runtime::method(
             "cube.close",
             "Closes the cube: its xp ends, and its outputs and faces go.",
             json!({}),

@@ -160,7 +160,7 @@ fn settled(construct: &mut Construct) {
 }
 
 /// A cube of two faces opened on a manager that runs.
-fn open_two(tag: &str) -> (Construct, FakeCore, Log) {
+pub(super) fn open_two(tag: &str) -> (Construct, FakeCore, Log) {
     let (mut construct, core, lines) = on_core(tag, cube_core(json!([])));
     construct.settings.value.cube_manager = RUNS.into();
     construct.open_cube(2).unwrap();

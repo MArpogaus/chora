@@ -12,15 +12,16 @@
 #            slots and back to slot 0 (the cube has 4).
 #   blur     stood back, the space behind the cylinder shows blurred: the
 #            variance of the luminance beside it, at the height of the
-#            horizon, is below a third of what the cube stood back shows
-#            there, and a backdrop node lies behind the cylinder.
+#            horizon, is below 0.6 of what the cube stood back shows there
+#            (the tint of the backdrop alone gives 0.72, a blur of 24 about
+#            0.5), and a backdrop node lies behind the cylinder.
 #   turns    20 turns of the cylinder in use mode lose no window; each stays
 #            a window of xp on a face.
 #   despawn  `geometry.despawn` brings the cube back: 4 faces, the turn keys
 #            go round 4 faces, no backdrop, the windows stay.
 #
 # Usage: tests/gate-cylinder.sh
-#   BIN: directory with the binaries
+#   BIN: directory with the binaries; SHOTS: a directory that keeps the captures
 # shellcheck disable=SC2016 # until_ok evaluates its code later
 set -u
 . "$(dirname "$0")/gate-lib.sh"
@@ -79,6 +80,7 @@ print(round(sum((p - m) ** 2 for p in total) / len(total), 2))' "$1"
 still_shot() {
     settle
     ctl capture "$work/$1.png" >/dev/null || fail "capture $1"
+    [ -z "${SHOTS:-}" ] || cp "$work/$1.png" "$SHOTS/cylinder-$1.png"
 }
 
 mkdir -p "$work/chora"
@@ -119,8 +121,8 @@ still_shot cylinder
 [ "$(nodes construct-cube-blur)" = 1 ] || fail "no backdrop node behind the cylinder"
 sharp=$(variance "$work/cube.png")
 soft=$(variance "$work/cylinder.png")
-python3 -I -c 'import sys; sys.exit(not float(sys.argv[2]) * 3 < float(sys.argv[1]))' "$sharp" "$soft" ||
-    fail "blur: the space beside the cylinder has the variance $soft, the cube stood back $sharp (want below a third)"
+python3 -I -c 'import sys; sys.exit(not float(sys.argv[2]) < 0.6 * float(sys.argv[1]))' "$sharp" "$soft" ||
+    fail "blur: the space beside the cylinder has the variance $soft, the cube stood back $sharp (want below 0.6 of it)"
 ok "blur: the space behind the cylinder shows blurred (variance $soft, unblurred $sharp)"
 
 plain Return

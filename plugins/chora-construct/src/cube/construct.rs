@@ -112,6 +112,7 @@ impl Construct {
             health: vec![Health::Starting; faces],
             shape,
             slots: faces,
+            blur: None,
             at: [self.pose.x + fx * reach, self.pose.z + fz * reach],
             yaw: self.pose.yaw,
             front: 0,

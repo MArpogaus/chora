@@ -234,6 +234,20 @@ at 1:1: a 1 px line of the face is 1 px on the screen. The cube has the
 floor shadow and the mirror image in the floor that every pane has; a
 face that looks away has no mirror image, and none shows in use mode.
 
+## Other geometries
+
+`geometry.spawn` with `shape: cylinder` lays the faces of the open cube on
+a cylinder (D76, beat 7 of the demo playbook): a ring of flat slots, 8 by
+default, a small gap apart. The front slot stands where the front face
+stood, so a step in shows it at 1:1 as before. The turn keys, the chips,
+the drag and `cube.turn` go round the slots as they go round the faces,
+the label counts the slots, and the slots without a face show the plain
+fill until a pane comes on them. The space behind the cylinder shows
+blurred: a backdrop of the core faces the eye behind the farthest slot.
+`geometry.despawn` gives the faces back to the cube; no window leaves its
+face either way. The kit holds the shapes behind one trait,
+`chora_kit::geometry::Geometry`, which the construct uses.
+
 ## Starting and failed faces
 
 A face whose window manager is starting shows its plain fill, never a

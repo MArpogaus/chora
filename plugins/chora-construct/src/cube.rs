@@ -11,6 +11,7 @@ mod aside;
 mod construct;
 mod hand;
 mod role;
+mod shape;
 mod start;
 
 use std::{
@@ -30,6 +31,7 @@ use chora_kit::{
 use chora_scene::NodeKind;
 
 pub(crate) use self::aside::Aside;
+pub(crate) use self::shape::Spawn;
 use self::start::{Tail, launch};
 use super::{
     ClientError, Command, Construct, FLY_MS, PANES, Pose, PropsUpdate, RpcError, Transform, create,
@@ -106,6 +108,9 @@ pub(crate) struct Host {
     /// per face of the cube, one per slot of another shape.
     shape: Box<dyn Geometry>,
     slots: usize,
+    /// The blur of the space behind the geometry, in logical pixels: the
+    /// backdrop of a cylinder.
+    blur: Option<f64>,
     /// The centre on the ground, (x, z), and the yaw of the cube: face 0
     /// looks back along it.
     at: [f64; 2],
@@ -672,6 +677,7 @@ impl Host {
             commands.push(self.mirror(i, shows && self.stand > 0.0, ground));
             commands.extend(self.planes(i, shows));
         }
+        commands.extend(self.slot_updates(eye));
         commands
     }
 
@@ -1307,6 +1313,7 @@ mod tests {
             health: vec![Health::Up; faces],
             shape: Box::new(cube),
             slots: faces,
+            blur: None,
             at: [0.0, 832.0 + 640.0],
             yaw: 0.0,
             front: 0,
@@ -1570,7 +1577,7 @@ mod tests {
         );
     }
 
-    fn lens_of(host: &Host) -> super::super::space::Lens {
+    pub(super) fn lens_of(host: &Host) -> super::super::space::Lens {
         super::super::space::Lens::new(host.width(), host.size_of(0)[1])
     }
 

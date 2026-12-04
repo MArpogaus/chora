@@ -157,6 +157,49 @@ impl Geometry for Cube {
     }
 }
 
+/// A cylinder of `slots` flat slots of `size` around the y axis (D76):
+/// the ring of a cube with more sides, [`GAP`] of a slot apart at their
+/// edges, so that the eye sees a ring of panes. Slot 0 looks at the eye
+/// at turn 0, and a turn goes round all the slots.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cylinder {
+    /// The width and height of a slot.
+    pub size: [f64; 2],
+    /// The number of slots, 3 or more.
+    pub slots: usize,
+}
+
+/// The gap between two neighbour slots of a cylinder, in widths of a slot.
+pub const GAP: f64 = 0.04;
+
+impl Geometry for Cylinder {
+    fn name(&self) -> &'static str {
+        "cylinder"
+    }
+
+    fn slots(&self) -> usize {
+        self.slots
+    }
+
+    fn ring(&self) -> usize {
+        self.slots
+    }
+
+    fn size_of(&self, _: usize) -> [f64; 2] {
+        self.size
+    }
+
+    /// The apothem of the polygon whose sides are the slots and the gaps.
+    fn reach(&self) -> f64 {
+        self.size[0] * (1.0 + GAP) / 2.0 / (self.step() / 2.0).tan()
+    }
+
+    fn slot(&self, i: usize, turn: f64) -> Matrix {
+        let a = -self.turn_of(i % self.slots.max(1));
+        times(&yaw(turn), &ring_slot(self.size, self.reach(), a))
+    }
+}
+
 /// The slot of a ring at turn 0 that stands at the angle `a` about the y
 /// axis: a plane of `size` at `reach` from the centre, which looks at
 /// the centre's eye at a = 0.
@@ -322,6 +365,56 @@ mod tests {
         assert!(caps.faces_eye(TOP, 0.0, [0.0, -3000.0, -3000.0]));
         assert!(!caps.faces_eye(BOTTOM, 0.0, [0.0, -3000.0, -3000.0]));
         assert!(caps.faces_eye(BOTTOM, 0.0, [0.0, 3000.0, -3000.0]));
+    }
+
+    #[test]
+    fn the_slots_of_a_cylinder_ring_the_centre_a_gap_apart() {
+        let cylinder = Cylinder {
+            size: [1280.0, 800.0],
+            slots: 8,
+        };
+        assert_eq!((cylinder.slots(), cylinder.ring()), (8, 8));
+        let reach = cylinder.reach();
+        let step = TAU / 8.0;
+        assert!((cylinder.step() - step).abs() < 1e-12);
+        for i in 0..8 {
+            let m = cylinder.slot(i, 0.0);
+            let centre = apply(&m, [640.0, 400.0, 0.0]);
+            let far = centre[0].hypot(centre[2]);
+            assert!((far - reach).abs() < 1e-6, "slot {i} at {far}, not {reach}");
+            assert!(centre[1].abs() < 1e-9);
+            let next = apply(&cylinder.slot((i + 1) % 8, 0.0), [1280.0, 400.0, 0.0]);
+            let edge = apply(&m, [0.0, 400.0, 0.0]);
+            let gap = (0..3)
+                .map(|k| (next[k] - edge[k]).powi(2))
+                .sum::<f64>()
+                .sqrt();
+            let want = GAP * 1280.0 * (step / 2.0).cos();
+            assert!((gap - want).abs() < 1e-6, "gap {gap} after slot {i}");
+        }
+        let front = apply(&cylinder.slot(0, 0.0), [640.0, 400.0, 0.0]);
+        assert!(close(front, [0.0, 0.0, -reach]), "slot 0 looks at the eye");
+    }
+
+    #[test]
+    fn a_turn_of_a_slot_brings_it_to_the_front_and_the_back_looks_away() {
+        let cylinder = Cylinder {
+            size: [1280.0, 800.0],
+            slots: 6,
+        };
+        let front = cylinder.slot(0, 0.0);
+        for i in 0..6 {
+            let at = cylinder.slot(i, cylinder.turn_of(i));
+            for p in [[0.0, 0.0, 0.0], [1280.0, 800.0, 0.0]] {
+                assert!(close(apply(&at, p), apply(&front, p)), "slot {i}");
+            }
+        }
+        let eye = [0.0, 0.0, -cylinder.reach() - 3000.0];
+        let shown: Vec<usize> = (0..6)
+            .filter(|&i| cylinder.faces_eye(i, 0.0, eye))
+            .collect();
+        assert_eq!(shown, vec![0, 1, 5], "the front and its neighbours");
+        assert!((cylinder.facing(0, 0.0, eye) - 1.0).abs() < 1e-9);
     }
 
     #[test]
