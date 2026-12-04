@@ -5,11 +5,12 @@
 # it.
 #
 # 1. A window shows. Its title bar is dragged with the pointer onto the
-#    taskbar and released there. The window is still mapped, the whole
-#    title bar lies in the work area above the taskbar, and the window
-#    is not minimized.
-# 2. Pressed and held, the same drag keeps the title bar above the taskbar
-#    also while the button is down (no frame of a lost window).
+#    top edge of the taskbar and released there, where the title bar
+#    ends half under the taskbar. The window is still mapped and the
+#    whole title bar lies in the work area above the taskbar.
+# 2. The same drag onto the middle of the taskbar keeps the title bar
+#    above the taskbar also while the button is down, and after the
+#    release.
 # 3. The button of the window on the taskbar minimizes it and a second press
 #    on the button brings it back to a title bar inside the work area.
 #
@@ -60,16 +61,29 @@ title_ok() {
 }
 state() { echo "title '$(frame_title)' taskbar at y=$by visible=$(prop "xp-win-$surf" visible)"; }
 
-read -r tx ty tw th <<<"$(frame_title)"
-from=[$((tx + 40)),$((ty + th / 2))]
-to=[$((tx + 40)),$((by + bh / 2))]
-inject "[{\"pointer_move\": {\"position\": $from}}, {\"button\": {\"state\": \"pressed\", \"hold\": true}}, {\"pointer_move\": {\"position\": [$((tx + 50)), $((ty + th / 2 + 20))]}}, {\"pointer_move\": {\"position\": $to}}]"
-settled frame_title 40
+drop() {
+    local tx ty tw th
+    read -r tx ty tw th <<<"$(frame_title)"
+    inject "[{\"pointer_move\": {\"position\": [$((tx + 40)), $((ty + th / 2))]}}, {\"button\": {\"state\": \"pressed\", \"hold\": true}}, {\"pointer_move\": {\"position\": [$((tx + 50)), $((ty + th / 2 + 20))]}}, {\"pointer_move\": {\"position\": [$((tx + 40)), $1]}}]"
+    settled frame_title 40
+}
+let_go() {
+    inject '[{"button": {"state": "released"}}]'
+    settled frame_title 40
+}
+mapped() { [ "$(prop "xp-win-$surf" visible)" = True ]; }
+
+drop $((by + 4))
+let_go
+mapped || fail "1: the window dropped on the top edge of the taskbar is not mapped: $(state)"
+title_ok || fail "1: the window dropped on the top edge of the taskbar has its title bar under it: $(state)"
+ok "a window dropped on the top edge of the taskbar has its title bar above it"
+
+drop $((by + bh / 2))
 title_ok || fail "2: with the button held on the taskbar the title bar of the window left the work area: $(state)"
-inject '[{"button": {"state": "released"}}]'
-settled frame_title 40
-[ "$(prop "xp-win-$surf" visible)" = True ] || fail "1: the window dropped on the taskbar is not mapped: $(state)"
-title_ok || fail "1: the window dropped on the taskbar has its title bar outside the work area: $(state)"
+let_go
+mapped || fail "2: the window dropped on the taskbar is not mapped: $(state)"
+title_ok || fail "2: the window dropped on the taskbar has its title bar outside the work area: $(state)"
 ok "a window dropped on the taskbar keeps its title bar above it"
 
 task=xp-task-$surf-HEADLESS-1
