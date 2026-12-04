@@ -479,7 +479,7 @@ fn launch(argv: &[String]) -> ExitCode {
 fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings::File::<Config>::path(args.config.clone(), "chora-mc")?;
     let mut settings = settings::File::<Config>::load(path, config::DEFAULT)?;
-    settings.value.dark = methods::system_dark();
+    settings.follow_system();
     let dir = args
         .scenes
         .clone()
@@ -865,7 +865,7 @@ impl Plugin for Mc {
     }
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
-        self.settings.value.dark = methods::system_dark();
+        self.settings.follow_system();
         let plain = std::mem::replace(&mut self.shaders, Shaders::On) == Shaders::Dropped;
         self.keep_texts();
         let contents = &self.settings.value.contents;
@@ -1936,7 +1936,12 @@ mod tests {
     #[test]
     fn mc_names_its_theme_to_the_hud_host() {
         let (mut mc, model) = crate::testing::mc("theme", [1920, 1080]);
-        mc.settings.value.theme = crate::config::Theme::Light;
+        let file = mc.settings.file().with_file_name("settings.yaml");
+        let dark = |value: &str| {
+            std::fs::write(&file, format!("appearance:\n  dark: {value}\n")).unwrap();
+        };
+        dark("false");
+        mc.settings.follow_system();
         let ready = |client: &str| chora_scene::Event::Emitted {
             event: "assistant.ready".into(),
             client: client.into(),
@@ -1945,14 +1950,14 @@ mod tests {
         chora_kit::runtime::Plugin::event(&mut mc, ready("evil")).unwrap();
         let last = || {
             let emits = model.lock().unwrap().emits.clone();
-            emits.into_iter().rev().find(|e| e["event"] == "mc.theme")
+            emits.into_iter().rev().find(|e| e["event"] == "look.theme")
         };
         assert_eq!(last(), None, "only the host");
         chora_kit::runtime::Plugin::event(&mut mc, ready("assistant")).unwrap();
-        assert_eq!(last(), Some(chora_kit::hud::theme_event("mc", false)));
-        mc.settings.value.theme = crate::config::Theme::Dark;
+        assert_eq!(last(), Some(chora_kit::hud::look_theme_event(false)));
+        dark("true");
         chora_kit::runtime::Plugin::settings_changed(&mut mc).unwrap();
-        assert_eq!(last(), Some(chora_kit::hud::theme_event("mc", true)));
+        assert_eq!(last(), Some(chora_kit::hud::look_theme_event(true)));
     }
 
     use serde_json::{Value, json};

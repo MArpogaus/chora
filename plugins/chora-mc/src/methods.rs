@@ -359,7 +359,7 @@ impl Mc {
     /// to the other theme.
     pub(crate) fn system_changed(&mut self) {
         use chora_kit::runtime::Plugin as _;
-        if system_dark() == self.settings.value.dark {
+        if !self.settings.follow_system() {
             return;
         }
         if let Err(err) = self.settings_changed() {
@@ -369,8 +369,8 @@ impl Mc {
 
     /// Names the theme of mc to the HUD host, which colours its look by it.
     pub(crate) fn name_theme(&mut self) -> Result<(), ClientError> {
-        let dark = self.settings.value.shown_theme() == config::Theme::Dark;
-        let emit = chora_kit::hud::theme_event(NAME, dark);
+        let dark = self.settings.value.theme() == config::Theme::Dark;
+        let emit = chora_kit::hud::look_theme_event(dark);
         self.rt.conn.call::<_, Value>("events.emit", emit).map(drop)
     }
 
@@ -394,15 +394,5 @@ impl Mc {
             _ => Err(RpcError::new(RpcError::METHOD_NOT_FOUND, method)),
         }
         .map(|()| Value::Null)
-    }
-}
-
-/// Dark mode of the settings of the system; unset in the unit tests,
-/// which read no file of the person.
-pub(crate) fn system_dark() -> Option<bool> {
-    if cfg!(test) {
-        None
-    } else {
-        chora_kit::system::load().appearance.dark
     }
 }

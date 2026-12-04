@@ -200,7 +200,7 @@ impl Mc {
 
     /// The theme that the look shows.
     pub(crate) fn theme_of(&self) -> Value {
-        serde_json::to_value(self.settings.value.shown_theme()).unwrap_or_default()
+        serde_json::to_value(self.settings.value.theme()).unwrap_or_default()
     }
 
     /// After a change of the theme alone: the nodes fade to their new

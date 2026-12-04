@@ -5,7 +5,7 @@ use chora_scene::{Command, PropsUpdate, ipc::ClientError};
 use serde_json::Value;
 
 use crate::{
-    ANSWER_CHECK, Action, CHIP_TIME, HINT_AGAIN, HINT_TIME, NAME, PANEL_UNIT, THEME_CHECK, Tiling,
+    ANSWER_CHECK, Action, CHIP_TIME, HINT_AGAIN, HINT_TIME, PANEL_UNIT, THEME_CHECK, Tiling,
     WALLPAPER_UNIT, dress, keys, theme,
 };
 
@@ -28,17 +28,14 @@ impl Tiling {
     /// reloaded or restarted; without a user manager there is nothing
     /// to do.
     pub(super) fn apply_theme(&mut self, reload: bool) {
-        let look = &self.settings.value.look;
-        let scheme = look.theme.scheme(
-            (look.theme == theme::Theme::System)
-                .then_some(self.system)
-                .flatten(),
-        );
-        let colors = look.palette.over(scheme);
+        let dark = self.settings.value.common.dark;
+        let scheme = theme::scheme(dark, self.system);
+        let colors = self.settings.value.look.palette.over(scheme);
         let changed = colors != self.colors;
         let new_scheme = scheme != self.scheme;
-        self.theme_check =
-            (look.theme == theme::Theme::System).then(|| std::time::Instant::now() + THEME_CHECK);
+        self.theme_check = dark
+            .is_none()
+            .then(|| std::time::Instant::now() + THEME_CHECK);
         self.scheme = scheme;
         self.colors = colors;
         let _ = self.name_theme();
@@ -71,12 +68,12 @@ impl Tiling {
         }
     }
 
-    /// A change of the settings of the system (backlog N2): a theme that
-    /// follows the system asks it again now, and so takes dark mode at
-    /// once; a question on the way may have read the file before the
-    /// change, so its answer is dropped. A fixed theme stays.
+    /// A change of the settings of the system (backlog N2): the look
+    /// takes dark mode at once, or asks the desktop again while it is
+    /// unset; a question on the way may have started before the change,
+    /// so its answer is dropped.
     pub(super) fn system_changed(&mut self, now: std::time::Instant) {
-        if self.settings.value.look.theme == theme::Theme::System {
+        if self.settings.follow_system() {
             self.theme_query = None;
             self.theme_check = Some(now);
         }
@@ -87,6 +84,13 @@ impl Tiling {
     /// colours of the theme when the answer changed them.
     pub(super) fn follow_system(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
         use std::sync::mpsc::TryRecvError;
+        if self.settings.value.common.dark.is_some() {
+            if self.theme_check.is_none_or(|at| now < at) {
+                return Ok(());
+            }
+            self.theme_check = None;
+            return self.retheme();
+        }
         let Some(query) = &self.theme_query else {
             if self.theme_check.is_none_or(|at| now < at) {
                 return Ok(());
@@ -109,6 +113,12 @@ impl Tiling {
             Err(TryRecvError::Disconnected) => {}
         }
         self.theme_query = None;
+        self.retheme()
+    }
+
+    /// Takes the colours of the theme again and, when they changed, draws
+    /// the windows and the key list anew.
+    fn retheme(&mut self) -> Result<(), ClientError> {
         let before = self.colors.clone();
         self.apply_theme(true);
         if self.colors != before {
@@ -151,8 +161,6 @@ impl Tiling {
     /// question card by it.
     pub(super) fn name_theme(&mut self) -> Result<(), ClientError> {
         let dark = self.scheme == theme::Scheme::Ink;
-        let emit = chora_kit::hud::theme_event(NAME, dark);
-        self.rt.conn.call::<_, Value>("events.emit", emit)?;
         let look = chora_kit::hud::look_theme_event(dark);
         self.rt.conn.call::<_, Value>("events.emit", look).map(drop)
     }

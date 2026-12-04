@@ -100,6 +100,15 @@ pub fn set(key: &str, value: Value) -> Result<Value, String> {
     set_at(path()?, key, value)
 }
 
+/// The settings of the file `settings.yaml` in the folder of `file`, which
+/// is the settings file of a look: a look follows the system settings of
+/// its own config folder, so that a test with a folder of its own reads
+/// no file of the person.
+#[must_use]
+pub fn load_beside(file: &std::path::Path) -> System {
+    load_at(file.with_file_name(format!("{NAME}.yaml")))
+}
+
 fn load_at(path: PathBuf) -> System {
     File::<System>::load(path, DEFAULT)
         .map(|f| f.value)

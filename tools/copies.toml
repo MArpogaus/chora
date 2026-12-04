@@ -315,13 +315,13 @@ paths = ["demo/tour"]
 allow = ["crates/chora-kit/src/system.rs"]
 max = 0
 name = "theme: a name of its own per look (CLIENT.theme, theme_event)"
-pattern = '\b(construct|mc|tiling|xp)\.theme\b|\{client\}\.theme|theme_event\('
+pattern = '\b(construct|mc|tiling|xp)\.theme\b|\{client\}\.theme|\btheme_event\('
 
 [[row]]
 max = 0
-name = "theme: a key of its own per look (theme, shown_theme, look.theme)"
+name = "theme: a key of its own per look (theme, shown_theme)"
 paths = ["plugins/chora-construct", "plugins/chora-mc", "plugins/chora-tiling", "plugins/chora-assistant"]
-pattern = '^\s*pub theme: (Theme|String),|shown_theme|\blook\.theme\b'
+pattern = '^\s*pub theme: (Theme|String),|shown_theme'
 
 [[row]]
 max = 0

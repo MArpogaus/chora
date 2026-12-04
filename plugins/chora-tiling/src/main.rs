@@ -486,9 +486,11 @@ fn apply_theme(args: &Args) -> ExitCode {
     let result = settings::File::<Config>::path(args.config.clone(), "chora-tiling")
         .and_then(|path| settings::File::<Config>::load(path, config::DEFAULT))
         .map_err(|e| e.clone())
-        .and_then(|settings| {
+        .and_then(|mut settings| {
+            settings.follow_system();
             let look = &settings.value.look;
-            let scheme = look.theme.scheme(system_for(look.theme));
+            let dark = settings.value.common.dark;
+            let scheme = theme::scheme(dark, dark.is_none().then(theme::desktop_scheme).flatten());
             let dir = args.theme_dir.clone().or_else(theme::default_dir);
             let dir = dir.ok_or("no directory: give --theme-dir")?;
             theme::apply(&dir, &look.palette.over(scheme), scheme).map_err(|e| e.to_string())
@@ -500,13 +502,6 @@ fn apply_theme(args: &Args) -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-/// What the system asks for, when the theme follows it.
-fn system_for(theme: theme::Theme) -> Option<theme::Scheme> {
-    (theme == theme::Theme::System)
-        .then(theme::system_scheme)
-        .flatten()
 }
 
 /// One connection to the core: window management until it goes away.
@@ -553,9 +548,17 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         theme_check: None,
         system: None,
         theme_query: None,
-        ask_system: theme::system_scheme,
+        ask_system: theme::desktop_scheme,
     };
-    tiling.system = system_for(tiling.settings.value.look.theme);
+    tiling.settings.follow_system();
+    tiling.system = tiling
+        .settings
+        .value
+        .common
+        .dark
+        .is_none()
+        .then(theme::desktop_scheme)
+        .flatten();
     tiling.apply_theme(false);
     tiling.start()?;
     if !args.no_companions {
@@ -881,6 +884,7 @@ impl Tiling {
 
     /// Applies the settings and grabs their bindings.
     fn reconfigure(&mut self) -> Result<(), ClientError> {
+        self.settings.follow_system();
         self.check_shaders()?;
         self.rt.start_grabs();
         self.apply_theme(true);
