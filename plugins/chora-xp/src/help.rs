@@ -197,6 +197,7 @@ fn lines(topic: usize) -> &'static [&'static str] {
             "Every open window has a button on the taskbar. Click it to bring the window",
             "forward, or click it again to put the window away.",
             "Alt+Tab shows all windows and takes you to the one you pick.",
+            "With the mouse, click the button of the window on the taskbar.",
         ],
         2 => &[
             "The paperclip in the bottom right corner is your helper. Click it to open the",
