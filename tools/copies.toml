@@ -307,3 +307,12 @@ files = '(^|/)(v[0-9]+_[a-z0-9]+|tour[0-9]+|assemble[0-9]+|ch[0-9]+b?)[.]py$'
 max = 0
 name = "tour: a versioned copy of a tour script"
 paths = ["demo/tour"]
+
+# One geometry abstraction (ar-6, D76): the construct reaches the cube through
+# `chora_kit::geometry::Geometry`; only the geometry module and the cube module
+# of the construct, which builds one, name the concrete `Cube`.
+[[row]]
+allow = ["crates/chora-kit/src/geometry.rs", "plugins/chora-construct/src/cube"]
+max = 0
+name = "the concrete Cube outside kit::geometry and the cube module (ar-6)"
+pattern = 'geometry::(\{[^}]*)?\bCube\b|\bCube \{ size|\bCube::'

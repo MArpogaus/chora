@@ -6,8 +6,6 @@
 //! the cube steps in or closes. A pane that the person moves meanwhile
 //! stays where they put it.
 
-use std::f64::consts::SQRT_2;
-
 use super::Host;
 use crate::{ClientError, Command, Construct, Pose, space};
 
@@ -56,7 +54,7 @@ impl Host {
     /// How far the inner edge of the first pane beside the cube lies from
     /// its centre, across the view: clear of the cube in every turn.
     fn clearance(&self) -> f64 {
-        self.cube.size[0] * (SQRT_2 / 2.0 + GAP)
+        self.shape.reach() / (self.step() / 2.0).cos() + GAP * self.width()
     }
 
     /// How far the centre of a pane `width` wide lies from the centre of
@@ -164,7 +162,7 @@ impl Construct {
             let pane = &self.panes[i];
             let sides = if across < 0.0 { [0, 1] } else { [1, 0] };
             let (k, to) = self.place_beside(host, centre, (sides, taken), pane.size);
-            taken[k] += pane.size[0] + GAP * host.cube.size[0];
+            taken[k] += pane.size[0] + GAP * host.width();
             let aside = Aside {
                 home: (pane.at, pane.yaw),
                 beside: (to, space::facing(eye, to)),
@@ -216,7 +214,7 @@ impl Construct {
         for other in self.panes.iter().filter(|p| p.name != name) {
             let across = host.across(centre, other.at);
             if across.abs() >= host.clearance() {
-                taken[usize::from(across > 0.0)] += other.size[0] + GAP * host.cube.size[0];
+                taken[usize::from(across > 0.0)] += other.size[0] + GAP * host.width();
             }
         }
         let across = host.across(centre, pane.at);
