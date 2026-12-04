@@ -51,7 +51,7 @@ taskbar() { ctl query owner:xp | jq -r '[.[].id | capture("^xp-task-(?<s>s[0-9]+
 
 mkdir -p "$work/chora"
 cat >"$work/chora/chora-construct.yaml" <<CONFIG
-terminal: foot -a term -o pad=12x12 sh -c 'stty -icanon -echo; cat >>$work/typed; sleep 600'
+terminal: foot -a term -o pad=12x12 sh -c 'stty -icanon -echo; cat >>$work/typed'
 CONFIG
 start() {
     session_start "$HANDOVER_SIZE" -- "$bin/chora-construct"
@@ -89,7 +89,7 @@ typed() { od -An -c "$work/typed" 2>/dev/null | tr -d ' \n'; }
 if [ "$HANDOVER_CELL" = co84 ]; then
     key Super+t
     until_ok 'test "$(count_of construct)" = 1' 80 || fail "co-84: Super+T started no pane: $(windows)"
-    sleep 2
+    settle
     key Super+c
     until_ok 'test "$(mode)" = navigate' 80 || fail "co-84: Super+C opened no cube stood back: $(mode)"
     until_ok 'ctl query "id:xp-desk-0" | jq -e "length > 0" >/dev/null' 100 || fail "co-84: xp claims no face"
@@ -109,10 +109,10 @@ if [ "$HANDOVER_CELL" = co84 ]; then
     [ "$(typed)" = "$base" ] || fail "co-84: Super+T reached the terminal: '$base' became '$(typed)'"
     key Super+c
     until_ok 'look_shown' 40 || fail "co-84: Super+C in the second full-screen pane did nothing"
-    sleep 3
+    settle
     key Return
     until_ok 'test "$(mode)" = use' 40 || fail "co-84: Return did not step in: $(mode)"
-    sleep 2
+    settle
     key Super+c
     until_ok 'test "$(mode)" = navigate' 40 || fail "co-84: Super+C in a face with the cube open did nothing (mode $(mode))"
     [ "$(typed)" = "$base" ] || fail "co-84: a key reached the terminal: '$base' became '$(typed)'"
@@ -128,7 +128,7 @@ key Super+c
 until_ok 'test "$(virtuals | wc -w)" = 4' 80 || fail "co-83: Super+C opened no cube: $(virtuals)"
 until_ok 'test "$(call cube.list 2>/dev/null | jq -r .mode)" = navigate' 40 || fail "co-83: Super+C did not stand back"
 until_ok 'ctl query "id:xp-desk-0" | jq -e "length > 0" >/dev/null' 100 || fail "co-83: xp claims no face: $(virtuals)"
-sleep 1
+settle
 before=$(windows)
 key Return
 until_ok 'test "$(call cube.list 2>/dev/null | jq -r .mode)" = use' 40 || fail "co-83: Return did not step in"
