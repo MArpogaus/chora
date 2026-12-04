@@ -50,6 +50,7 @@ driver here gives it exactly that.
   of tiling) stay with it, and the desktop of the look that joined last does
   not hold the keyboard. The click chooses a look only with
   `CHORA_TEST_FLAGS=--test-injected-press-is-real` (`round.sh` sets it).
+- A `look` waits until two captures 100 ms apart are equal (at most 1.5 s), so the animation that follows an action is not read as the result. The `swaylock` stand-in takes no keyboard grab and covers no output, so personas do not judge lock goals (say so in the feedback file).
 - `act.py` is the only command of the persona: `look`, `click`, `move`,
   `drag`, `type`, `key`, `scroll`. It logs every action.
 - `smoke.sh` checks the driver on a tiling session and that each of the four
