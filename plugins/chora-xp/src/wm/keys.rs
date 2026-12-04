@@ -101,6 +101,12 @@ impl Host for Acting<'_> {
     }
 
     fn close(&mut self) -> Result<(), Infallible> {
+        if self.wm.help_active() || self.wm.clock_active() {
+            let last = self.wm.panels.len() - 1;
+            let closing = self.wm.close_panel(last);
+            self.commands.extend(closing);
+            return Ok(());
+        }
         let closing = self.wm.focused.as_deref().map(close).unwrap_or_default();
         self.commands.extend(closing);
         Ok(())

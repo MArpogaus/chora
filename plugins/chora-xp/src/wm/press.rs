@@ -220,7 +220,7 @@ impl Wm {
         if key == "Escape" {
             match self.escape_target() {
                 Some(Escape::Dialog) => return self.close_dialog(),
-                Some(Escape::Help(i)) => return self.close_panel(i),
+                Some(Escape::Panel(i)) => return self.close_panel(i),
                 Some(Escape::Menu) | None => {}
             }
         }
