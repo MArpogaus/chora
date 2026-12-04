@@ -15,7 +15,7 @@ mkdir -p "$shots"
 temp_config
 session_start "1280x800@1" -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
 grant screen.capture input.inject
-foot -f "DejaVu Sans Mono:size=10" -a probe sh -c 'sleep 900' >"$shots/foot.log" 2>&1 &
+foot -f "DejaVu Sans Mono:size=10" -a probe sh -c 'tail -f /dev/null' >"$shots/foot.log" 2>&1 &
 pids+=($!)
 w=$(ctl wait "app_id:probe kind:surface" --timeout 20 | jq -r '.[0].id') || fail "foot does not show"
 frame() { ctl query "id:xp-frame-$w" | jq -r '(.[0].rects // {}) | to_entries[0].value // [] | map(floor) | join(" ")'; }
