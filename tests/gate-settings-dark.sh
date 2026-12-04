@@ -103,15 +103,14 @@ variant() {
         *) shade "$2" "${p[@]}" ;;
     esac
 }
+shows() {
+    file=$(shot "$1" "$2")
+    got=$(variant "$1" "$file")
+    [ "$got" = "$3" ]
+}
 expect() {
-    local file got
-    for _ in $(seq 20); do
-        file=$(shot "$1" "$2")
-        got=$(variant "$1" "$file")
-        [ "$got" = "$3" ] && return 0
-        sleep 0.5
-    done
-    fail "$1: $2 shows $got, want $3 ($file)"
+    file='' got=''
+    until_ok "shows '$1' '$2' '$3'" 20 || fail "$1: $2 shows $got, want $3 ($file)"
 }
 set_dark() {
     ctl set appearance.dark "$2" >/dev/null || fail "$1: choractl set appearance.dark $2"
@@ -128,7 +127,6 @@ for look in "${looks[@]}"; do
     if [ "$look" = xp ]; then
         luna=$(variant xp "$(shot xp before)")
         set_dark xp true
-        sleep 1
         expect xp dark "$luna"
         set_dark xp false
         expect xp light "$luna"
