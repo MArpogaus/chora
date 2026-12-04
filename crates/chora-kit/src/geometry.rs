@@ -46,16 +46,12 @@ pub trait Geometry: std::fmt::Debug + Send + Sync {
 
     /// The angle between two neighbour slots of the ring.
     fn step(&self) -> f64 {
-        #[allow(clippy::cast_precision_loss, reason = "a few slots")]
-        let ring = self.ring().max(1) as f64;
-        TAU / ring
+        TAU / f64::from(u32::try_from(self.ring()).unwrap_or(u32::MAX).max(1))
     }
 
     /// The turn that brings slot `i` of the ring to the front.
     fn turn_of(&self, i: usize) -> f64 {
-        #[allow(clippy::cast_precision_loss, reason = "a slot index")]
-        let i = i as f64;
-        -i * self.step()
+        -f64::from(u32::try_from(i).unwrap_or(u32::MAX)) * self.step()
     }
 
     /// The transform of a plane that lies over slot `i` at `turn`, with
