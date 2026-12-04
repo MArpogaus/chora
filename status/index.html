@@ -57,7 +57,7 @@ details summary:focus-visible { outline: 2px solid var(--accent); outline-offset
 <script>
 // The only part to update by hand. Time progress is computed from the clock.
 const S = {
-  updated: "2026-12-04T10:49:00Z",
+  updated: "2026-12-04T10:46:00Z",
   start: "2026-11-28T04:00:00Z",   // budget reset (owner)
   end: "2026-12-05T03:59:00Z",     // next reset; F5, F7 carried over
   budget: 52,                       // % of the week used (owner 12-04 08:38 UTC)
@@ -67,7 +67,7 @@ const S = {
     ["F3", "Window-manager core, first slices", "done", "met by audit r2: wm parts and records D107-D116"],
     ["F4", "No file over 1,500 lines", "done", "met again by audit r6: 0 files over, debt 17 of 47; but sleep lines in tests are exactly at their limit (779), so a guard lane now freezes that count"],
     ["F5", "No flaky tests, coverage over 80 %", "risk", "five full gates in a row green on 56ee05d5 (series r12, 29 Nov); the RC needs three greens on the final candidate, after the demo merges; two flakes seen once each stay open"],
-    ["F6", "Every change through the merge gate", "done", "114 green merges (one, 689bff45, without its test first: logged); train 172 (construct drop, memory settle r4) green at 10:44 UTC (11:44 German time); train 173 (screencast, voice switches looks) running since 10:47 UTC (11:47 German time). Reviews now in one loop at the end (owner 09:03)"],
+    ["F6", "Every change through the merge gate", "done", "114 green merges (one, 689bff45, without its test first: logged); train 172 (construct drop, memory settle r4) green at 10:44 UTC (11:44 German time); train 173 (screencast, voice switches looks) running since 10:45 UTC (11:45 German time). Reviews now in one loop at the end (owner 09:03)"],
     ["F7", "No visual regression vs tour v8", "behind", "new v9 take today on the session head, video below. Against v8: 1 act same, 10 regressions (6 in mc, 4 in the handover) and 88 differences whose cause is not yet proven; the stricter check no longer lets a broad reason cover a difference it does not name. Two reviews on the strongest model now judge each act by eye, then one fix lane per look"],
     ["F8", "Docs and decision records", "done", "met by audit r6 (01:40 UTC, 02:40 German time): the kit log module is documented and decision record D120 exists; every decision named in a commit has its record"]
   ],

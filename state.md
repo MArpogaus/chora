@@ -31,7 +31,7 @@ burn-down: F1-4, F6, F8 met; F5 open (flake part: r12 5/5 on 56ee05d5; kit cover
 | settings-dark-r1.md (N2, beat 6) | opus high, 56ee05d5 | running session_016iS3kM5cZQdixBxvoCU9fb (08:45) |
 | burn-effect-r1.md (S3, beat 9) | sonnet high, 56ee05d5 | running session_016iS3kLRGixPDQnsn94to6E (08:45) |
 ## Queue (% week; 5 % reserve)
-1. (demo) train t173 (screencast-r1 a075b3ed + voice-look-r1 56f9d63c) running since 10:47 on 670e79d0, ~100 min.
+1. (demo) train t173 (screencast-r1 a075b3ed + voice-look-r1 56f9d63c) running since 10:45 on 670e79d0, ~100 min.
 2. (demo) six beat lanes running; round 2 per handback; record when playbook green 3x.
 3. (code) CALL-DEADLINE (ar-1), then TIDY-S1 after voice-look r1; ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop (dev-conventions 4) on the session branch after the demo trains; then rc 3: 3 greens on the candidate.
