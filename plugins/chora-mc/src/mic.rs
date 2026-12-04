@@ -82,8 +82,8 @@ impl Mc {
         self.mic = if injected {
             Mic::Refused
         } else {
-            let call = json!({"client": crate::VOICE, "method": "mute", "params": {"mic": true}});
-            match self.rt.conn.call::<_, Value>("methods.call", call) {
+            let params = json!({"mic": true});
+            match (self.rt.conn).call_method::<Value>(crate::VOICE, "mute", params) {
                 Ok(_) => Mic::Off,
                 Err(err) => {
                     tracing::warn!("voice.mute: {err}");
