@@ -14,7 +14,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
-- 17:45Z qc-r1 r1 MERGE-OK 22edcc6a (t175); qc1-1, qc1-2 MINOR construct after co-majors; qc round 2 per qc.md | PM | pulse
+- 19:30Z qc r3 after t175 ("qc go"); r2 done 17:24, qc1-2 withdrawn, qc1-1 MINOR after co-majors | PM | pulse
 - 18:00Z beats24-r1 handback (beats 2, 4; started 15:30) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 17:30Z gate-shard-r1 handback (started 14:50) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 16:42Z xp-minors-r1 start check, then 19:30Z handback | lane | send_later trig_01ErNxpZBJhMRKSnSRXCv4E4
