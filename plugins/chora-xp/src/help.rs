@@ -596,6 +596,21 @@ mod tests {
         crate::config::defaults().common.bindings
     }
 
+    /// xp-53: the page that promises the mouse for everything names the
+    /// taskbar button, the mouse way, with the line that gives Alt+Tab.
+    #[test]
+    fn a_line_with_alt_tab_names_the_mouse_way() {
+        for topic in 0..TOPICS.len() {
+            let page = lines(topic).join(" ");
+            if page.contains("Alt+Tab") {
+                assert!(
+                    page.contains("With the mouse") && page.contains("taskbar"),
+                    "topic {topic} gives Alt+Tab with no mouse way: {page}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn two_chords_of_one_binding_stand_apart_by_the_word_or() {
         let (theme, cache) = crate::sheets::tests::theme("help-or");
