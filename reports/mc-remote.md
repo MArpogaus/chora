@@ -40,3 +40,24 @@ Checks: red 7b40a523 (gate-mc-sofa remote-back) first; `step_back` takes the key
 - rv-3 NOTE: +1 eprintln (main.rs step_back), house style of mc; the lint-down list must count it (lint-down train after t85).
 Core change is two keysyms in a whitelist with a test; a PM review suffices (no new IPC, no security surface beyond the media-key rule D-record already covers).
 Verdict (computed): no open MAJOR: MERGE-OK dac835dd (contains 17d9a798); train 85.
+
+## mc-remote-r1 (swarm-7 rows mc-65 to mc-68; lane claude/mc-remote-r1 from 670e79d0)
+
+Gate cells: the new `mc-remote` step (tests/gate-mc-remote.sh, persona hands, a private session each). Captures: media/2026-12-04/mc-remote-r1/.
+
+| id | red | fix | cell | capture |
+|----|-----|-----|------|---------|
+| mc-66 | none: green on head (3afbbbf33) | none | programs-click at 1280x800 and 2560x1440@2 | mc-66-programs-click-2560x1440at2.png |
+| mc-65 | 7a3585941 | b25063086, 3607104b2 (give key keeps the keyboard), 6ce205526 (not beside `--output`) | foot-keys | mc-65-foot-page-plain-arrows.png, mc-65-after-left-overview.png |
+| mc-67 | 61f4458f9 | 00053bb5f | chat-esc | mc-67-chat-after-page-click.png, mc-67-chat-closed-by-escape.png |
+| mc-68 | 14a28066d | 22d322d9b | doors-keys | mc-68-down-programs-marked.png, mc-68-volume-marked.png |
+
+mc-66 not reproduced: a real pointer click on Programs (look, then act.py click in capture pixels) opens the fuzzel at 1280x800, 2560x1440 scale 1, 2560x1440@2 and `--max-side` 800 and 1280, at the centre and both corners of the hit; the door hit is exactly the word. The process stands 0.3 s after the click, and the box is drawn within about 1 to 3 s on llvmpipe with two sessions, so a persona that looks 0.27 s after the click (act.py has no settle wait, swarm-7 state note) sees the page unchanged. Not harness scale. Cause left open: harness timing; the cell guards the path.
+
+mc-65: the page of a window that the launcher started (no scene started it) now keeps the keyboard as after a plain turn: Left, Escape, Up and Down act on the page and never reach the program, the key list names the plain arrows, Return gives the window the keyboard. Cost: typing into a program right after a launcher start needs one Return first (a keyboard user loses the first keys); for the PM to confirm or to narrow (e.g. only a start by the Programs door). The Right arrival of the terminal page (r3 kitchen) was already right (terminal-turn green). Follow-ups on the full gate: the give key keeps the keyboard with mc for the window that the core focuses (`gate-handover-virtual` mc key cells), beside `--output` the page keeps no keyboard (mc-first of gate-join-keys), cells of mc-sofa remote-back, doors f1-free and acts "a window opens" now press Return or expect no focus on the window first.
+
+mc-67: a click on the page took the keyboard from the chat field, nobody held it; the page now takes it on that click and Escape with the chat open asks the host to close it.
+
+mc-68: Down goes to the first door when the page has nothing more to scroll, then on; Up back; Return acts like a click; Left and Right set the volume on the Volume door; Escape or a page turn leaves; the door shows the hover mark.
+
+Gate: the full gate run on the final lane head did not complete in one run: runs on 6ce205526 and before stopped at red steps that were then fixed (virtual mc key cells, mc-first, doors f1-free, acts a window opens); then --only red-first,identity,pre-commit,doors,virtual,matrix,mc-paths,mc-sofa,mc-column,mc-handover,launcher-mc,mc-remote all PASS on 9897cfb84, acts PASS alone on 39d9d52fc (238 pass, 1 known red). The steps from cube to e2e did not run on this head (not a flake: not run). Lane head 39d9d52fc.
