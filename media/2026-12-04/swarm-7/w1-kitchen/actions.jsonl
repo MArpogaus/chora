@@ -1,0 +1,44 @@
+{"time": 1796388282.008, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.049, "result": {"path": "/tmp/persona.9wD3iJ/shots/001.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388284.64, "action": "key", "args": {"combo": "Super+space"}, "ok": true, "seconds": 0.007, "result": "ok"}
+{"time": 1796388284.718, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.054, "result": {"path": "/tmp/persona.9wD3iJ/shots/002.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388288.942, "action": "click", "args": {"x": 575.0, "y": 462.0, "button": "left", "double": false}, "ok": true, "seconds": 0.225, "result": "ok"}
+{"time": 1796388289.23, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.034, "result": {"path": "/tmp/persona.9wD3iJ/shots/003.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388293.029, "action": "click", "args": {"x": 345.0, "y": 185.0, "button": "left", "double": false}, "ok": true, "seconds": 0.219, "result": "ok"}
+{"time": 1796388293.322, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.042, "result": {"path": "/tmp/persona.9wD3iJ/shots/004.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388295.864, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.022, "result": {"path": "/tmp/persona.9wD3iJ/shots/005.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388299.423, "action": "key", "args": {"combo": "Super+Right"}, "ok": true, "seconds": 0.006, "result": "ok"}
+{"time": 1796388299.54, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.042, "result": {"path": "/tmp/persona.9wD3iJ/shots/006.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388301.39, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.035, "result": {"path": "/tmp/persona.9wD3iJ/shots/007.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388305.576, "action": "key", "args": {"combo": "Escape"}, "ok": true, "seconds": 0.009, "result": "ok"}
+{"time": 1796388305.661, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.055, "result": {"path": "/tmp/persona.9wD3iJ/shots/008.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388308.76, "action": "key", "args": {"combo": "Super+Left"}, "ok": true, "seconds": 0.006, "result": "ok"}
+{"time": 1796388308.829, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.091, "result": {"path": "/tmp/persona.9wD3iJ/shots/009.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388312.69, "action": "click", "args": {"x": 575.0, "y": 462.0, "button": "left", "double": false}, "ok": true, "seconds": 0.225, "result": "ok"}
+{"time": 1796388312.976, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.053, "result": {"path": "/tmp/persona.9wD3iJ/shots/010.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388320.451, "action": "click", "args": {"x": 146.0, "y": 181.0, "button": "left", "double": false}, "ok": true, "seconds": 0.231, "result": "ok"}
+{"time": 1796388320.744, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.055, "result": {"path": "/tmp/persona.9wD3iJ/shots/011.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388326.171, "action": "click", "args": {"x": 348.0, "y": 340.0, "button": "left", "double": false}, "ok": true, "seconds": 0.23, "result": "ok"}
+{"time": 1796388326.484, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.044, "result": {"path": "/tmp/persona.9wD3iJ/shots/012.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388331.333, "action": "key", "args": {"combo": "Super+a"}, "ok": true, "seconds": 0.009, "result": "ok"}
+{"time": 1796388331.402, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.036, "result": {"path": "/tmp/persona.9wD3iJ/shots/013.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388334.732, "action": "type", "args": {"text": "What time is it?"}, "ok": true, "seconds": 0.007, "result": "ok"}
+{"time": 1796388337.192, "action": "key", "args": {"combo": "Return"}, "ok": true, "seconds": 0.007, "result": "ok"}
+{"time": 1796388338.272, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.045, "result": {"path": "/tmp/persona.9wD3iJ/shots/014.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388341.031, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.027, "result": {"path": "/tmp/persona.9wD3iJ/shots/015.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388345.745, "action": "key", "args": {"combo": "Escape"}, "ok": true, "seconds": 0.009, "result": "ok"}
+{"time": 1796388347.561, "action": "click", "args": {"x": 585.0, "y": 480.0, "button": "left", "double": false}, "ok": true, "seconds": 0.228, "result": "ok"}
+{"time": 1796388348.928, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.029, "result": {"path": "/tmp/persona.9wD3iJ/shots/016.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388352.203, "action": "click", "args": {"x": 648.0, "y": 480.0, "button": "left", "double": false}, "ok": true, "seconds": 0.229, "result": "ok"}
+{"time": 1796388353.647, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.032, "result": {"path": "/tmp/persona.9wD3iJ/shots/017.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388356.727, "action": "click", "args": {"x": 628.0, "y": 462.0, "button": "left", "double": false}, "ok": true, "seconds": 0.225, "result": "ok"}
+{"time": 1796388358.03, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.031, "result": {"path": "/tmp/persona.9wD3iJ/shots/018.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388363.359, "action": "key", "args": {"combo": "Super+n"}, "ok": true, "seconds": 0.007, "result": "ok"}
+{"time": 1796388364.774, "action": "key", "args": {"combo": "Super+F1"}, "ok": true, "seconds": 0.007, "result": "ok"}
+{"time": 1796388366.382, "action": "key", "args": {"combo": "Super+Left"}, "ok": true, "seconds": 0.007, "result": "ok"}
+{"time": 1796388368.603, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.037, "result": {"path": "/tmp/persona.9wD3iJ/shots/019.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
+{"time": 1796388375.723, "action": "key", "args": {"combo": "Super+n"}, "ok": true, "seconds": 0.01, "result": "ok"}
+{"time": 1796388377.538, "action": "key", "args": {"combo": "Escape"}, "ok": true, "seconds": 0.006, "result": "ok"}
+{"time": 1796388379.297, "action": "key", "args": {"combo": "Super+Right"}, "ok": true, "seconds": 0.006, "result": "ok"}
+{"time": 1796388380.903, "action": "click", "args": {"x": 300.0, "y": 300.0, "button": "left", "double": true}, "ok": true, "seconds": 0.227, "result": "ok"}
+{"time": 1796388383.631, "action": "key", "args": {"combo": "Super+Right"}, "ok": true, "seconds": 0.008, "result": "ok"}
+{"time": 1796388385.531, "action": "look", "args": {"max_side": 800}, "ok": true, "seconds": 0.071, "result": {"path": "/tmp/persona.9wD3iJ/shots/020.png", "info": {"height": 500, "origin": [0.0, 0.0], "scale": 0.625, "width": 800}}}
