@@ -4,7 +4,18 @@ One line per item: id | source date | `rc` or `later` | text. `rc` = needed for 
 `later` = not before the tag. Done items are deleted (git has them). Fix lanes take UX findings from the
 reports (reports/swarm-6.md, ux-deep-*.md, ux-cross-look.md) until the findings ledgers exist.
 
+## Code review 12-04 (reports/arch-review-r1.md, style-review-r1.md; ranked)
+0. CALL-DEADLINE (sonnet medium, ~1 %, first free slot after round 1 merges): ar-1 MAJOR one kit call_method with a deadline < 5 s reservation for the 11 cross-plugin calls (freeze, handover race; beats 3, 5). S.
+0b. Into round-2 briefs, not a new lane: ar-4 + ar-12 shared theme in settings::Common (settings-dark r2, beat 6); ar-5 playbook.yaml, screencast door, beats 1, 2, 4 (demo-playbook, screencast, voice-look r2); ar-6 Geometry trait before the cylinder (beat 7/8 brief); ar-9 construct nested managers (one-cube r2).
+0c. After the tag: ar-2 claim-scoped grabs (M), ar-3 one arbitration module (M); MINOR ar-7..ar-23 to the end loop.
+1. TIDY-S1 (sonnet medium, ~1 %, after voice-look r1 merges: same files): sr-2 MAJOR unwrap/expect allows in choractl and voice (16 sites; voice crash risks demo beat 4), sr-1 MAJOR one contrast fn in chora-draw (6 copies, 3 thresholds), sr-8 kit::xdg forwarders. All S.
+2. sr-3 MAJOR typed errors (thiserror) for kit, draw, scene public API only. M; after the rc tag.
+3. sr-5, sr-6 inline tests to tests.rs, rename tests_moved. M; after the tag.
+4. sr-4 RPC schemas from param structs (schemars). L; 1.0.
+5. MINOR rest: sr-7, sr-9..sr-15 (comments, logging, gate sleeps and heredocs, too_many_lines, arg parsing, casts, cfg(test) items): end loop or 1.0.
+
 ## Flakes and gates (rc 3, 9)
+- rrc-1 MINOR co-drop: drop-point check widened 2 -> 8 px; rrc-2 MINOR drag out ignores moves, doc overstates; rrc-4 MINOR sl-1/sl-2 open until W9 N=25 sl3_slope table committed (review r1 12-04). End loop.
 F4 | 11-10 | rc | gate-hud waits 5 s for the HUD figure and timed out at load 8.8: serialise load tests with merge gates, make the waits name the load.
 F5 | 11-10 | rc | a 2D guard run failed once with "no core" and passed on the rerun: collect the core log of such a run.
 F6 | 11-10 | rc | gate-hud cell card-stays-on-focus-move flaked once in a full gate: find the race, do not raise the wait.

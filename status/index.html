@@ -57,34 +57,34 @@ details summary:focus-visible { outline: 2px solid var(--accent); outline-offset
 <script>
 // The only part to update by hand. Time progress is computed from the clock.
 const S = {
-  updated: "2026-11-29T09:17:00Z",
+  updated: "2026-12-04T10:46:00Z",
   start: "2026-11-28T04:00:00Z",   // budget reset (owner)
   end: "2026-12-05T03:59:00Z",     // next reset; F5, F7 carried over
-  budget: null,                     // % of the week used; null = not measured
+  budget: 52,                       // % of the week used (owner 12-04 08:38 UTC)
   goals: [
     ["F1", "Plan in merge-sized slices", "done", "reviewed plan"],
     ["F2", "Shared code in one kit, no copies", "done", "met by audit r2 (19:13): 0 copies; kit-report keeps it after debt-down"],
     ["F3", "Window-manager core, first slices", "done", "met by audit r2: wm parts and records D107-D116"],
     ["F4", "No file over 1,500 lines", "done", "met again by audit r6: 0 files over, debt 17 of 47; but sleep lines in tests are exactly at their limit (779), so a guard lane now freezes that count"],
-    ["F5", "No flaky tests, coverage over 80 %", "risk", "coverage 91.76 % holds; five full gates in a row were green on c3c37c2e (series r9); the series reruns on the final head after train 140"],
-    ["F6", "Every change through the merge gate", "done", "113 green merges, all reviewed (one, 689bff45, without its test first: logged); train 170 (tour rows r9, flake busy r2) green at 06:16 UTC (13:16 Bangkok); train 171 (construct click: a click on another pane flies into it) green at 08:47 UTC (15:47 Bangkok)"],
+    ["F5", "No flaky tests, coverage over 80 %", "risk", "five full gates in a row green on 56ee05d5 (series r12, 29 Nov); the RC needs three greens on the final candidate, after the demo merges; two flakes seen once each stay open"],
+    ["F6", "Every change through the merge gate", "done", "114 green merges (one, 689bff45, without its test first: logged); train 172 (construct drop, memory settle r4) green at 10:44 UTC (11:44 German time); train 173 (screencast, voice switches looks) running since 10:45 UTC (11:45 German time). Reviews now in one loop at the end (owner 09:03)"],
     ["F7", "No visual regression vs tour v8", "behind", "new v9 take today on the session head, video below. Against v8: 1 act same, 10 regressions (6 in mc, 4 in the handover) and 88 differences whose cause is not yet proven; the stricter check no longer lets a broad reason cover a difference it does not name. Two reviews on the strongest model now judge each act by eye, then one fix lane per look"],
-    ["F8", "Docs and decision records", "done", "met by audit r6 (01:40 UTC, 08:40 Bangkok): the kit log module is documented and decision record D120 exists; every decision named in a commit has its record"]
+    ["F8", "Docs and decision records", "done", "met by audit r6 (01:40 UTC, 02:40 German time): the kit log module is documented and decision record D120 exists; every decision named in a commit has its record"]
   ],
   now: [
-    "Train 171 is merged and green (70 steps): in the cube's use mode a click on another pane now flies into it. 113 green merges.",
-    "Memory (RC 9): mem settle r3 fixed both majors by test (a closed app's scene is now forgotten; a removed headless output frees its camera). Terminal-churn memory is flat; the window-churn run has one 18 MB allocator jump, so its slope bound is not met yet. An independent review is judging it now.",
-    "Construct drop r1 fixes a late window drop and the 20 px shift when a window is put back (red test first).",
-    "Flake series r12 runs five full gates on the train 171 head (F5). Tour take r7 records v9 on the same head (F7).",
-    "Running: review memory settle r3, construct drop r1, flake series r12, tour take r7 (4 of 6 lanes)."
+    "Resumed 4 Dec 08:45 UTC (09:45 German time) at full pace towards the demo (design/demo-playbook.md, nine beats).",
+    "Done in round 1: screencast from the task card (beat 2, mc) and voice switches looks (beat 4); both in train 173.",
+    "Six lanes: demo playbook as an end-to-end test (beats 3, 5), one shared cube (beats 3, 5), dark mode in all four looks (beat 6), burn-to-ashes effect (beat 9), screencast in every look (round 2), and a 1 s deadline on calls between looks (architecture review ar-1, prevents a freeze in the handover).",
+    "Architecture and style reviews (12-04): 0 BLOCK, 9 MAJOR, ranked in the backlog; urgent ones go into round 2; one review loop at the end before the recording.",
+    "Beats 1, 7, 8 (morning cards, cylinder, slide panes) come after these.",
   ],
-  needs: ["Delete branch <code>claude/release-rc4</code> in GitHub (the session may not)."]
+  needs: ["Delete the stale branches: 537 merged <code>claude/*</code> branches plus <code>claude/release-rc4</code>; the command is in reports/stale-branches.md (the session may not delete)."]
 };
 </script>
 
 <div class="wrap">
   <header>
-    <p class="meta">chora · new week · F5 and F7 carried over · until Sat 5 Dec 03:59 UTC (10:59 Bangkok)</p>
+    <p class="meta">chora · new week · F5 and F7 carried over · until Sat 5 Dec 04:00 UTC (05:00 German time) · focus: demo "A morning with chora"</p>
     <h1>Are we on plan?</h1>
   </header>
 
@@ -136,7 +136,7 @@ const S = {
 <script>
 (function () {
   const t = s => new Date(s).getTime();
-  const fmt = d => d.toISOString().slice(11, 16) + " UTC (" + new Date(d.getTime() + 7 * 3600e3).toISOString().slice(11, 16) + " Bangkok)";
+  const fmt = d => d.toISOString().slice(11, 16) + " UTC (" + new Date(d.getTime() + 1 * 3600e3).toISOString().slice(11, 16) + " German time)";
   const now = Date.now();
   const timePct = Math.max(0, Math.min(100, Math.round(100 * (now - t(S.start)) / (t(S.end) - t(S.start)))));
   const hoursLeft = Math.max(0, Math.round((t(S.end) - now) / 3600e3));

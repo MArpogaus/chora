@@ -23,7 +23,7 @@ Guard: start_lane.sh, lanes.py, post-checkout.
 6. Severity first. No MINOR or COSMETIC work on a look with an open BLOCK or MAJOR. At most two pixel rounds per look per week. Guard: manual.
 7. Evidence. Each claim in a report names its gate cell and capture; without a
 passing cell it is open. The verdict is computed: an open MAJOR is FIX, else
-MERGE-OK. The builder never reviews itself. Guard: manual.
+MERGE-OK. End review loop (12-04). Guard: manual.
 8. Merge. Only through tests/merge-gate.sh. A fix has its red test commit first. A
 MERGE-OK branch merges within 12 h. Before a budget stop: merge first, start
 nothing. Guard: merge-gate.sh (lock, steps); lanes.py (12 h).
