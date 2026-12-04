@@ -16,7 +16,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Waiting
 - 23:45Z qc r4 after t175 ("qc go"); r3 MERGE-OK 6a92bd45 at 21:30 (qc3-1 MINOR, qc3-2 COSMETIC) | PM | pulse
 - 23:45Z t175 head 9be27cade (9 shas, gate since 22:02) on 6a92bd45a; then 116 greens, tell lanes, "qc go", rebase lane | train-runner | runner report
-- 22:45Z co-majors-r1 full gate (cube 3/3 green 21:28, gate since 21:28); 22:45Z flake-load-r1 full gate (sh-59 fixed); 23:00Z mc-remote-r2 (round 2 sent 21:52) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
+- 23:30Z flake-load-r1 full gate (sh-59 fixed); 23:30Z mc-remote-r2 (round 2 sent 21:52) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
 ## Scheduled
 
