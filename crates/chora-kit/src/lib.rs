@@ -31,6 +31,7 @@ pub mod log;
 pub mod modes;
 pub mod notice;
 pub mod runtime;
+pub mod screencast;
 pub mod settings;
 pub mod shared;
 pub mod swallow;

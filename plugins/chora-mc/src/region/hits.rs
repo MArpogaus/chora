@@ -174,6 +174,7 @@ impl Mc {
             Some(("chat", "open")) => self.chat_with(None),
             Some(("chat", "close")) => self.chat_close(),
             Some(("door", what)) => self.door(what),
+            Some(("screencast", what)) => self.screencast_door(what),
             _ => return self.click_row(base),
         }
         true

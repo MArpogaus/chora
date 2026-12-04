@@ -94,6 +94,7 @@ fn sheet(config: &Config) -> Vec<keysheet::Row<Look>> {
             Look::Toggle(crate::region::Region::Right) => "Hide this column".to_owned(),
             Look::Toggle(region) => format!("Show or hide the {}", region.name()),
             Look::Solo { content, .. } => format!("Show the {content}"),
+            Look::Screencast => "Stop the screencast".to_owned(),
             Look::Swallow => return None,
         })
     })
@@ -140,7 +141,9 @@ pub fn short(config: &Config, plain: bool) -> Vec<Row> {
 /// row, as in the short list, and only the first key of a task has a row:
 /// the others are aliases. The key list has none, as it shows: the column
 /// holds 21 rows at 720 pixels. The give keys, which no file binds, are
-/// one row: `Super+Alt+1-4`, and the drag follows it.
+/// one row: `Super+Alt+1-4`, and the drag follows it. The key of the
+/// screencast has no row, since the list holds 21 rows at 720 pixels: the
+/// task card and the notice of the recording name it.
 pub fn all(config: &Config, plain: bool) -> Vec<Row> {
     let scene_at = |name: &str| config.order.iter().position(|n| n == name);
     let mut found: Vec<(u8, usize, Row)> = Vec::new();
@@ -161,7 +164,7 @@ pub fn all(config: &Config, plain: bool) -> Vec<Row> {
             Action::System(System::Power) => (9, 1),
             Action::System(System::Screenshot) => (9, 2),
             Action::System(System::Volume(_)) => (9, 3 + place),
-            Action::Look(Look::PreviousScene | Look::Back | Look::Swallow)
+            Action::Look(Look::PreviousScene | Look::Back | Look::Swallow | Look::Screencast)
             | Action::System(
                 System::Keys
                 | System::Terminal
@@ -237,7 +240,7 @@ mod tests {
      {
         let config = config();
         let rows = all(&config, false);
-        assert_eq!(rows.len(), config.common.bindings.len() - 3, "{rows:?}");
+        assert_eq!(rows.len(), config.common.bindings.len() - 4, "{rows:?}");
     }
 
     #[test]

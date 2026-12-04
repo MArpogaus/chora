@@ -378,6 +378,7 @@ impl Mc {
                 self.learn_card();
                 cleared
             }
+            m if m.starts_with("screencast.") => return self.screencast_method(m),
             _ => Err(RpcError::new(RpcError::METHOD_NOT_FOUND, method)),
         }
         .map(|()| Value::Null)
