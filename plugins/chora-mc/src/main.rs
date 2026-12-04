@@ -310,6 +310,10 @@ struct Mc {
     /// [`region::DOORS`]: Return acts on it, and Left and Right set the
     /// volume on the volume door (mc-68).
     door_focus: Option<usize>,
+    /// When the Programs door started the launcher: the window that comes
+    /// within a minute leaves the keyboard on its page, as a plain turn does
+    /// (mc-65); a start by key gives the window the keyboard at once.
+    door_start: Option<std::time::Instant>,
     settings: settings::File<Config>,
     /// The directory of the scene files.
     dir: PathBuf,
@@ -554,6 +558,7 @@ impl Mc {
             plain_turn: false,
             plain_start: None,
             door_focus: None,
+            door_start: None,
             appeared: scenes.keys().cloned().collect(),
             scenes,
             settings,
@@ -1518,7 +1523,6 @@ mod tests {
             .scene
             .add_surface("s1", chora_scene::SurfaceInfo::default());
         mc.adopt("s1", Some("foot"), None, true).unwrap();
-        mc.page_key("Return", &[], false);
         let focus = |mc: &super::Mc| mc.state_value()["focus"].clone();
         assert_eq!(
             focus(&mc),
@@ -1537,10 +1541,10 @@ mod tests {
         );
     }
 
-    /// mc-65: the window that the launcher started leaves the keyboard on
+    /// mc-65: the window that the Programs door started leaves the keyboard on
     /// its page, as a plain turn does, so that the arrows and Escape of a
     /// remote act on the page and never reach the program; Return gives the
-    /// window the keyboard.
+    /// window the keyboard. A window of a start by key has it at once.
     #[test]
     fn a_window_of_the_launcher_leaves_the_keyboard_on_its_page_until_return() {
         let (mut mc, model) = crate::testing::mc("launcher-window", [1280, 800]);
@@ -1550,6 +1554,7 @@ mod tests {
             .unwrap()
             .scene
             .add_surface("s1", chora_scene::SurfaceInfo::default());
+        mc.door_start = Some(std::time::Instant::now());
         mc.adopt("s1", Some("foot"), None, true).unwrap();
         let holder = |mc: &super::Mc| mc.focus.holder(super::NAME, |s| s == "s1");
         assert!(matches!(holder(&mc), super::Holder::Node(_)), "the page");
@@ -1558,6 +1563,19 @@ mod tests {
         assert!(
             matches!(holder(&mc), super::Holder::Window(_)),
             "the window"
+        );
+        model
+            .lock()
+            .unwrap()
+            .scene
+            .add_surface("s2", chora_scene::SurfaceInfo::default());
+        mc.adopt("s2", Some("firefox"), None, true).unwrap();
+        assert!(
+            matches!(
+                mc.focus.holder(super::NAME, |s| s == "s2"),
+                super::Holder::Window(_)
+            ),
+            "a start by key gives the window the keyboard"
         );
     }
 

@@ -276,7 +276,7 @@ def run(results):
         s.act(
             "a window opens",
             [program("chora-probe", "window", "40", "120", "200")],
-            expect=Expect(new_window={"app_id": "chora-probe", "owner": "mc", "focused": False}),
+            expect=Expect(new_window={"app_id": "chora-probe", "owner": "mc", "focused": True}),
         )
         sound = dict(s.results)
         sound_keys = ("I1", "I2", "I3", "I4", "I5", "I6", "I7", "I8", "I10", "I12", "I14")

@@ -10,7 +10,7 @@
 #                   swarm-7), opens the launcher: a fuzzel on the screen
 #                   (mc-66)
 #
-#   foot-keys       a program that the launcher started has a page that holds
+#   foot-keys       a program that the Programs door started has a page that holds
 #                   the keyboard as the page of a plain turn does: Up and Down
 #                   never reach the program as raw escapes, Left and Escape go
 #                   back, the key list names the plain arrows, and Return
@@ -136,7 +136,7 @@ cell_foot_keys() {
     keycat
     keys=$dir/keys.out
     run_session 1280x800 "$what"
-    act key Super+space >/dev/null || fail "$what: Super+space"
+    click_door doors-programs || fail "$what: click on Programs"
     until_ok launcher_up 80 || fail "$what: no launcher"
     pace 1
     act type Keycat >/dev/null || fail "$what: type"

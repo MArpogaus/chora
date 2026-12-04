@@ -444,10 +444,9 @@ cell_remote_back() {
     key Super+space
     until_ok 'remote_alive && [ "$(current)" = mcremote ]' 40 || { remote_end; fail "the window of the launcher has no page: $(current)"; }
     sleep 2
-    texts | grep -qE '^←.*→$' || { remote_end; fail "the page of the launcher window has the keys, the key list names no plain arrows (mc-65): $(texts | grep -F '←' | tr '\n' '|')"; }
-    key Return
+    key Escape
     sleep 1
-    texts | grep -qE '^Super\+.*←' || { remote_end; fail "after Return the window has the keys, the key list names no Super: $(texts | grep -F '←' | tr '\n' '|')"; }
+    texts | grep -qE '^Super\+.*←' || { remote_end; fail "the window has the keys, the key list names no Super: $(texts | grep -F '←' | tr '\n' '|')"; }
     key XF86Back
     sleep 2
     texts | grep -qE '^←.*→$' || { remote_end; fail "after one XF86Back the key list does not name the plain arrows: $(texts | grep -F '←' | tr '\n' '|')"; }

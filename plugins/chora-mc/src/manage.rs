@@ -633,8 +633,6 @@ mod tests {
         assert_eq!(last().as_deref(), Some("s1"));
         surface("s2");
         mc.adopt("s2", Some("firefox"), None, true).unwrap();
-        assert_eq!(last(), None, "the page of the launcher window has it");
-        mc.page_key("Return", &[], false);
         assert_eq!(last().as_deref(), Some("s2"));
         // app.open of voice or an agent.
         let count = model.lock().unwrap().focuses.len();

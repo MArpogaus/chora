@@ -253,6 +253,7 @@ impl Host for Mc {
     /// text that matches nothing; the real fuzzel closes without a word
     /// (mc-44). Another command runs as it is.
     fn run(&mut self, command: &str) -> Result<(), Infallible> {
+        self.door_start = None;
         let command = match command.trim() {
             "fuzzel" if self.menu.is_none() => "chora-mc --launch fuzzel".to_owned(),
             other => self.themed(other),

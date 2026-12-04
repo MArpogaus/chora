@@ -1,6 +1,9 @@
 use chora_kit::wm::{Book, Change, Created, Origin, Phase, Why, focus::Policy};
 use chora_scene::Event;
 
+/// How long after a click on the Programs door a new window counts as its start.
+const DOOR_START: std::time::Duration = std::time::Duration::from_secs(60);
+
 use super::{
     ClientError, Command, Easing, FIT_MS, Mc, NAME, NodeKind, PARKED, PropsUpdate, Query, Scene,
     Target, ToplevelState, Value, create, name_of, regions_on_top, scene_id, wait,
@@ -139,12 +142,12 @@ impl Mc {
     /// Takes a new window into the scene that started it, or into a new
     /// scene of its own, and shows it. True when it is mc's now.
     /// The start adopts the free surfaces that events then announce too.
-    /// A new window of a program that nobody started for a page of its own
-    /// (the launcher) leaves the keyboard on its page, as a plain turn does:
-    /// the arrows and Escape of a remote act on the page and never reach the
-    /// program, and Return gives the keyboard to the window (mc-65). A
-    /// window of a scene that mc started takes the keyboard, except one of
-    /// app.open, or one without `keys`.
+    /// A new window of a program that the Programs door started (a click or
+    /// the keys of a remote) leaves the keyboard on its page, as a plain turn
+    /// does: the arrows and Escape of a remote act on the page and never reach
+    /// the program, and Return gives the keyboard to the window (mc-65). Any
+    /// other new window takes the keyboard, except one of app.open, or one
+    /// without `keys`.
     /// Another window manager took it first; the new scene goes.
     /// The overview lists the new scene.
     pub(crate) fn adopt(
@@ -202,8 +205,7 @@ impl Mc {
         }
         self.windows.insert(name.clone(), surface.into());
         self.note_window(&name)?;
-        let launched = new && user && self.page_keys == crate::keys::PageKeys::Plain;
-        self.plain_turn = self.take_plain_start(&name) || launched;
+        self.plain_turn = self.take_plain_start(&name) || self.door_started(new && user);
         if let Err(err) = self.show(&name, user) {
             chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", name, err.message));
         }
@@ -225,6 +227,16 @@ impl Mc {
         }
         let meta = self.app_meta(name);
         self.apply(vec![meta])
+    }
+
+    /// Whether the window that comes is the start of the Programs door
+    /// (`fresh`: a new window that the person shows): the start counts once
+    /// and only where plain keys turn the page (mc-65).
+    fn door_started(&mut self, fresh: bool) -> bool {
+        let at = self.door_start.take();
+        fresh
+            && self.page_keys == crate::keys::PageKeys::Plain
+            && at.is_some_and(|at| at.elapsed() < DOOR_START)
     }
 
     /// Whether a plain turn started the program of scene `name` and that
@@ -471,8 +483,7 @@ mod tests {
 
     /// mc on 0,0 800x600 beside the look `other` on the output right of
     /// it, with the windows `apps` of the apps of these ids, in order (the
-    /// last shows and holds the keyboard, which Return gave it: the page of a
-    /// launcher window keeps it first, mc-65); and the log of the commands.
+    /// last shows and holds the keyboard); and the log of the commands.
     fn beside(
         tag: &str,
         other: &str,
@@ -495,7 +506,6 @@ mod tests {
         for (id, app_id) in apps {
             surface(&core.model(), id);
             mc.event(created_by(id, app_id, None, None)).unwrap();
-            mc.page_key("Return", &[], false);
         }
         let methods = core.record(|method, params| {
             (method == "scene.apply").then(|| params["commands"].to_string())
