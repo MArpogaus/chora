@@ -1,10 +1,20 @@
 [ $b = 0 ]
+acts construct
+acts live-selftest
+acts mc
+acts tiling
+acts unit
+acts xp
 bad=0; for r in sleep-ratchet "size-ratchet --base <merge-base>" lint-ratchet; do n=${r%% *}; tools/$r >"${TMPDIR:-/tmp}/ratchets.$$" 2>&1 || { bad=1; echo "FAIL: $n: $(tail -1 "${TMPDIR:-/tmp}/ratchets.$$")"; }; cat "${TMPDIR:-/tmp}/ratchets.$$"; rm -f "${TMPDIR:-/tmp}/ratchets.$$"; done; exit $bad
 cargo build --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 command -v mkdocs >/dev/null || { if git diff --quiet "$(git merge-base "origin/claude/autonomous-dev-session-3w-i33pg7" HEAD)" -- docs mkdocs.yml; then echo "SKIP: mkdocs is not installed (docs unchanged)"; exit 0; fi; echo "FAIL: mkdocs is not installed and docs changed"; exit 1; }; site=$(mktemp -d /tmp/chora-docs.XXXXXX)
 command -v pre-commit >/dev/null || { echo "FAIL: pre-commit is not installed"; exit 1; }; SKIP=cargo-clippy,lychee,vale pre-commit run --all-files
+doors construct
+doors mc
+doors tiling
+doors xp
 e2e: tests/agent.sh target/debug e2e/agent
 e2e: tests/e2e-fonts.sh
 e2e: tests/gate-0.7-10.sh
@@ -34,6 +44,12 @@ e2e: tests/gate-tiling-bar-early-signal.sh
 e2e: tests/nested.sh target/debug e2e
 e2e: tests/settings-docs.sh target/debug
 e2e: tests/xp.sh target/debug e2e/xp
+hud dark
+hud light
+layout dark 1280x720
+layout dark 2560x1440@2
+layout light 1280x720
+layout light 2560x1440@2
 mkdocs build --strict --quiet --site-dir "$site"; rc=$?; rm -rf "$site"; exit $rc
 out=$(mktemp -d /tmp/chora-agent-gate.XXXXXX)
 rm -rf "$out"
@@ -47,7 +63,6 @@ tests/gate-0.7-9.sh
 tests/gate-0.8-5.sh
 tests/gate-0.8-8.sh
 tests/gate-0.8-plugin-runtime.sh
-tests/gate-acts.sh
 tests/gate-chat-keys.sh
 tests/gate-click-routes.sh
 tests/gate-construct-3d.sh
@@ -55,13 +70,11 @@ tests/gate-construct-close.sh
 tests/gate-construct-cube.sh
 tests/gate-construct-drop.sh
 tests/gate-construct-focus.sh
-tests/gate-construct-hud.sh
 tests/gate-construct-i3.sh
 tests/gate-construct-k1.sh
 tests/gate-construct-k2a.sh
 tests/gate-construct-keys-persona.sh
 tests/gate-construct-keys.sh
-tests/gate-construct-layout.sh
 tests/gate-construct-mcpane.sh
 tests/gate-construct-nested.sh
 tests/gate-construct-out.sh
@@ -73,7 +86,6 @@ tests/gate-construct-walk.sh
 tests/gate-construct-windows.sh
 tests/gate-construct-wm-pane.sh
 tests/gate-demo.sh
-tests/gate-doors.sh
 tests/gate-give-holders.sh
 tests/gate-handover-matrix.sh
 tests/gate-handover-shared.sh
@@ -156,9 +168,10 @@ tests/packaging-files-selftest.sh
 tests/packaging-files.py
 tests/persona-selftest.sh
 tests/ratchet-raise-selftest.sh
-tests/red-first-selftest.sh; } & a=$!; [ x${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=$?; wait $a
+tests/red-first-selftest.sh
 tests/runtime-dir-selftest.sh
 tests/screenshot-notice.sh
+tests/shard-selftest.sh; } & a=$!; [ x${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=$?; wait $a
 tests/size-ratchet-selftest.sh
 tests/sleep-ratchet-selftest.sh
 tests/tiling-scripts-selftest.sh

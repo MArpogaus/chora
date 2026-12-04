@@ -11,16 +11,25 @@
 # session. The live selftest also plants a breach in a persona session and
 # must see it in breaches.jsonl.
 #
-# Usage: tests/gate-acts.sh [--no-selftest] [LOOK...]   BIN: the binaries
+# Usage: tests/gate-acts.sh [--no-unit] [--no-selftest] [LOOK...]   BIN: the binaries
 #   LOOK  xp, tiling, mc, construct (default all)
+#   --no-unit      leave out the selftests of the harness, the tour and the persona session
+#   --no-selftest  leave out the live selftest (tests/acts/run.py)
 set -u
 . "$(dirname "$0")/gate-lib.sh"
 need python3
 command -v ffmpeg >/dev/null 2>&1 || fail "ffmpeg is missing: the video checker tests would skip (tests/tour-video-check.py)"
 need_bins chora choractl chora-xp chora-mc chora-tiling chora-construct chora-probe
-python3 -I "$repo/tests/test_acts.py" || fail "the selftest of the harness"
-python3 -I "$repo/tests/test_tour.py" || fail "the selftest of the tour rows (demo/tour)"
-python3 -I "$repo/tests/test_tour_diff.py" || fail "the selftest of the tour comparison and video checker"
-"$repo/tests/persona-selftest.sh" || fail "the selftest of the persona session"
-python3 -I "$repo/tests/acts/run.py" "$@" || fail "acts: a cell blocks (see the FAIL lines)"
+unit=1
+args=()
+for arg in "$@"; do
+    if [ "$arg" = --no-unit ]; then unit=""; else args+=("$arg"); fi
+done
+if [ -n "$unit" ]; then
+    python3 -I "$repo/tests/test_acts.py" || fail "the selftest of the harness"
+    python3 -I "$repo/tests/test_tour.py" || fail "the selftest of the tour rows (demo/tour)"
+    python3 -I "$repo/tests/test_tour_diff.py" || fail "the selftest of the tour comparison and video checker"
+    "$repo/tests/persona-selftest.sh" || fail "the selftest of the persona session"
+fi
+python3 -I "$repo/tests/acts/run.py" "${args[@]}" || fail "acts: a cell blocks (see the FAIL lines)"
 ok "every act and invariant passes or is listed as known red"
