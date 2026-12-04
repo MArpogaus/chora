@@ -11,3 +11,4 @@ sh56-r1.md | done 19:43, MERGE-OK 0a761f90c, archived
 co-majors-r1.md | started 17:23, co-83/84 red cells green, full gate
 train-runner-r1.md | train 174 gate run 6 (34 pass, 0 fail at 18:45)
 flake-load-r1.md | started 19:16, sh-57..61 under load
+- gate-shard-r1: done 21:10, MERGE-OK 320a5500e (harness; gate -14 %, 30 % not met: at the --jobs 4 floor), first in t175, archived.
