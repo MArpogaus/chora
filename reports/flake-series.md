@@ -448,3 +448,82 @@ Environment notes (not counted as runs):
 - Nothing was rerun, no --only, no product, test or harness change.
 
 Verdict: five of five full gates green on 56ee05d5 (exit 0, 69 PASS each). The t171 head gets a clean F5 series. sh-52 and sh-53 stay open: five clean runs do not close them, and they remain flakes seen once each (r11 run 2, mem-settle r2).
+
+## flake-hunt r1
+
+Brief: briefs/flake-hunt-r1.md. Lane: cloud, branch claude/flake-hunt-r1, base 670e79d09 (session head), head 47be96c9e. Open gate flakes sh-52 (layout), sh-53 (tiling-audit), sh-54 (wm-pane), sh-55 (doors helper-none). Step 0: `git fetch --unshallow`, merge of claude/autonomous-dev-session-3w-i33pg7 (already up to date), `cargo check --workspace` and `cargo build --workspace` exit 0, `tests/merge-gate.sh --only ci-check` PASS (97 s).
+
+### Counts, before (head 670e79d09; each cell run alone as `BIN=$PWD/target/debug bash tests/gate-<step>.sh` under load: 8 busy loops, two or three gate cells beside each other, load average 6 to 14 on 4 cores)
+
+| cell | runs | red | what |
+|---|---|---|---|
+| doors helper-none (tests/doors/tiling.sh, ONLY=helper-key\|helper-door\|helper-none) | 40 | 1 (run 21) | tiling helper-none missing: "the chat does not say No helper whole: A question is waiting." (sh-55) |
+| doors, the whole gate (4 looks) | 10 | 1 (run 4) | mc keys-names missing, not helper-none (new, sh-60); mc keys-names alone (ONLY=keys-key\|keys-alias\|keys-names) 0 red in 75 runs, not reproduced |
+| tiling-audit (whole script) | 27 valid | 1 (run 12) | "fullscreen ink-2560x1600@2: the bar does not hide over the fullscreen window within 20 s", the window at 0,0,1280,800, the work area still 0,40,1280,760, waybar with the handler of SIGUSR1 (SigCgt 0xa02): sh-53 (one more run is void: the script was edited under it) |
+| wm-pane | 30 | 0 | sh-54 not reproduced |
+| layout, the failing round only (SIZES=2560x1440@2 THEMES=dark; the whole script is 25 min) | 10 | 1 (run 5) | "dark-2560x1440@2: Return after the click did not fly in" and the cascade of r11: sh-52; instrumented copies of the cell: two more reds in about 18 runs, 0 in 41 runs on a trace build |
+
+### sh-55: the product keeps a question of an agent that left (fixed)
+
+The fake helper asks a question after each prompt. When the question arrives after the chat was closed (a loaded host), its card stands on the figure (`Where::Figure`). When voice then goes (the next cell restarts it without a project), `voice_gone` takes the assistant away, and `drop_top` set `card = None` without telling the chat session: its `card` stayed `Figure`, and a chat opened afterwards had the header "A question is waiting." where it had to say that no helper is set up. A product bug that a late question shows, not a cell bound.
+
+- Red: e0fd3a8df unit test `the_question_of_a_voice_that_left_ends_with_it_sh_55` (deterministic, red on base: `card_place` stays `Some(Figure)`).
+- Fix: 6fedfc118 `drop_top` ends the question of the card it takes away.
+- Cell: 46726cf81 tests/doors/tiling.sh holds the question of the fake agent (FAKE_ACP_ASK_AFTER) until the chat of helper-door is closed, so it arrives on the figure: the old binary fails helper-none 10 of 10 (3 + 7 runs), the fixed one passes 10 of 10.
+- After: the same 40-run loop 0 red.
+
+### sh-53: a lost or doubled SIGUSR1 leaves the bar over the window (fixed, product)
+
+tiling hides the bar with `SIGUSR1` (a toggle) once and records the panel as hidden. Standard signals that wait together are one, so two toggles that wait at a slow panel (or one that another client sends) leave the bar in the state the record does not know; the record is never looked at again. waybar had its handler (not the start race of waybar.sh). Fix: the output tells whether the bar keeps its room (`Wm::bar_reserved`, the layout area is smaller than the output); after each toggle tiling looks three times, 3 s apart (`check_bar`), and sends the toggle again when the room is not what the window wants.
+
+- Red: 8ff8bc196 unit test `a_toggle_that_did_not_take_is_sent_again_sh_53` (stub, red).
+- Fix: 986b17461, 4aa3c3004 (judge only when due), 47be96c9e (three looks: a panel that shows its change late is looked at again).
+- Cell: tests/gate-tiling-audit.sh (BAR_FLIP, on by default): a toggle of the bar before the fullscreen window, as a doubled signal leaves it; the cell waits for the bar to hide, then for it to show, then 20 s for it to hide again. The old binary (a worktree at 46726cf81) fails 6 of 6 runs; the fixed one passes 10 of 10 runs of the fullscreen cell (4 rounds each) and 10 of 10 whole audits.
+- After: tiling-audit 10 of 10 whole runs green under the same load (the last commit adds the third look; 3 runs of the fullscreen cell on it are green).
+
+### sh-52: the hint click lands on another hint (cell fixed, not forced)
+
+State at the red (cell copy that dumps `cube.list`, hints and focus): right after "a click on the hint Step back stepped back" a cube is open in navigate mode with the hints `click-pane keys put-in` (the walk keys of a cube), the camera at home; the cell's Return then steps into that cube (mode use, hints `keys step-back`), so no pane flies in and the cascade of r11 follows (the cube chips overlap the hint bar). In the passing runs the cube list is empty after the click. The press of the click went to another hint of the bar (`cube`, `put-in`: both open a cube) than the one that the cell measured: the cell reads the rect of the hint, then moves the pointer and clicks in one inject, and the pointer that comes low re-lays out the bar of hints (`hint_pointer`). Not forced: a trace of `cube_key` caught no red in 41 runs.
+
+- Cell: ce5185e72 hovers the hint, waits until its rect is the same in two reads (no sleep added), and presses at the rect it then has.
+- After: 20 of 20 runs of the failing round green (before: 1 of 10, and 2 more in about 18 runs of instrumented copies). The cause is read from the state dump, not proven by a forced red; if it comes back, the next step is the trace of `cube_key` (backtrace of the caller).
+
+### sh-54: not reproduced
+
+wm-pane 30 of 30 green before (10 + 20 under 8 busy loops with two other cells beside), 10 of 10 after (nothing changed in it). The red of train 173 (both virtual outputs damaged for 4 s after the click and key into xp) was not seen again.
+
+### New: sh-60 doors mc keys-names (not reproduced)
+
+One red in 10 whole doors runs (`cell mc keys-names missing`, the other 79 cells pass; the cell prints no cause); 0 in 75 alone. The cell reads each chord once right after the list opens (`shows`), so a list that shows its rows over two frames would fail it; not proven.
+
+### Gate
+
+`CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 47be96c9e, no step filter (no --push):
+
+Run 1 (full, no step filter, `--jobs 2`): 33 steps PASS (red-first .. clippy .. xp .. hud, layout, tiling-audit, tiling-look, tiling-empty, chat-keys, doors, last-words), then `cube` FAIL "co-81a: Alt+Escape did not stand back" (cube.log:76): the known sh-56 flake of call-deadline-r1, not one of the four cells. The gate ended there.
+Run 2: the 37 steps that run 1 had not passed (`--only` with that list, `cube` first, no --push): `cube` PASS and all 37 PASS, 0 FAIL. Together all 70 steps of the gate passed on 47be96c9e. The last 20 lines of run 2:
+
+```
+launcher-mc PASS    35s /tmp/merge-gate.AAY5sT/launcher-mc.log
+voice-events PASS     1s /tmp/merge-gate.AAY5sT/voice-events.log
+voice-acp  PASS    11s /tmp/merge-gate.AAY5sT/voice-acp.log
+agent      PASS    38s /tmp/merge-gate.AAY5sT/agent.log
+tiling-keys-more PASS    41s /tmp/merge-gate.AAY5sT/tiling-keys-more.log
+tiling-system PASS    14s /tmp/merge-gate.AAY5sT/tiling-system.log
+handover   PASS    94s /tmp/merge-gate.AAY5sT/handover.log
+mc-scale   PASS    12s /tmp/merge-gate.AAY5sT/mc-scale.log
+watchdog-starved PASS    46s /tmp/merge-gate.AAY5sT/watchdog-starved.log
+tiling-windows PASS   184s /tmp/merge-gate.AAY5sT/tiling-windows.log
+xp-run     PASS    13s /tmp/merge-gate.AAY5sT/xp-run.log
+demo       PASS   207s /tmp/merge-gate.AAY5sT/demo.log
+tiling-bar PASS   168s /tmp/merge-gate.AAY5sT/tiling-bar.log
+tiling-theme PASS    19s /tmp/merge-gate.AAY5sT/tiling-theme.log
+leak       PASS   467s /tmp/merge-gate.AAY5sT/leak.log
+mc-host    PASS    21s /tmp/merge-gate.AAY5sT/mc-host.log
+tiling-disc PASS    71s /tmp/merge-gate.AAY5sT/tiling-disc.log
+persona-selftest PASS    92s /tmp/merge-gate.AAY5sT/persona-selftest.log
+e2e        PASS   272s /tmp/merge-gate.AAY5sT/e2e.log
+partial run: nothing is pushed
+```
+
+`pgrep -fa 'chora --headless'` empty at the end.
