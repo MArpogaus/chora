@@ -17,7 +17,10 @@ The captions come from the file: `captions.json` in the output folder lists them
 import json
 import os
 import sys
+import signal
+import subprocess
 import tempfile
+import time
 import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,12 +28,13 @@ sys.path.insert(0, os.path.join(HERE, "tour"))
 
 import yaml  # noqa: E402
 
+ROOT = os.path.dirname(HERE)
 DEFAULT_FILE = os.path.join(HERE, "playbook.yaml")
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice"}
-ASSERTS = {"cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus"}
+STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "start"}
+ASSERTS = {"cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "faded", "answered"}
 FILES = {"letter": "/home/user/notes/letter.txt"}
 EDGE = "640x720+1280+0"
 FACE_OUTPUT = "VIRTUAL-{}"
@@ -214,7 +218,33 @@ def a_file(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
+def a_faded(take, arg):
+    """`faded: N|all`: N surfaces (all of them) are hidden (opacity 0 of the window or of the group of its look), as a burn leaves them."""
+
+    def check(after):
+        by_id = after.by_id()
+        n = sum(1 for node in after.nodes if node.get("kind") == "surface" and 0 in (node.get("opacity", 1.0), (by_id.get(node.get("parent")) or {}).get("opacity", 1.0)))
+        want = sum(1 for node in after.nodes if node.get("kind") == "surface") if arg == "all" else arg
+        return [] if n == want else [f"{n} windows are hidden, expected {want}"]
+
+    return check
+
+
+def a_answered(take, arg):
+    """`answered: yes|no`: the helper got that answer to its question (the fake voice agent keeps them)."""
+
+    def check(after):
+        try:
+            with open(f"{take.L.dir}/claims.answers", encoding="utf-8") as f:
+                last = [line for line in f.read().splitlines() if line.strip()][-1]
+        except (OSError, IndexError):
+            return ["the helper got no answer"]
+        return [] if f'"{arg}": true' in last or (arg == "no" and '"yes": false' in last) else [f"the answer was {last}, expected {arg}"]
+
+    return check
+
+
+ASSERT_FUNCS = {"faded": a_faded, "answered": a_answered, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
 
 
 class Take:
@@ -228,8 +258,11 @@ class Take:
         self.out = out
         self.remembered = {}
         self.pngs = {}
+        self.voice = None
+        self.started = []
         self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False)
         self.S = Session(self.L.env, [self.L.proc.pid], BIN)
+        os.makedirs(os.path.dirname(FILES["letter"]), exist_ok=True)
         open(FILES["letter"], "w").close()
         self.edge = json.loads(self.S.ctl("add-output", EDGE))["name"]
         self.screen = "HEADLESS-1"
@@ -238,6 +271,11 @@ class Take:
         self.t.jump(900, 330)
 
     def stop(self):
+        for pid in self.started:
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
         self.L.stop()
 
     def front(self):
@@ -299,6 +337,39 @@ class Take:
                     return r[0] + r[2] / 2, r[1] + r[3] / 2
         raise RuntimeError(f"no menu item {text}")
 
+    def emit(self, event, data):
+        """An event of the fake voice agent (tests/fake-voice.py), which starts with the first one; it answers the
+        questions that it emits to the keys Alt+y and Alt+n."""
+        if self.voice is None:
+            fifo = f"{self.L.dir}/voice.in"
+            os.mkfifo(fifo)
+            env = dict(self.L.env, FAKE_VOICE_KEYS="1")
+            self.voice = subprocess.Popen(
+                ["python3", "-I", f"{ROOT}/tests/fake-voice.py", f"{self.L.dir}/claims"],
+                env=env, stdin=os.open(fifo, os.O_RDWR), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, start_new_session=True,
+            )
+            self.started.append(self.voice.pid)
+            self.fifo = os.open(fifo, os.O_RDWR)
+            self.t.wait(1.0)
+        os.write(self.fifo, f"{event} {json.dumps(data)}\n".encode())
+
+    def start(self, client):
+        """Starts a client of the scene that no flavor starts (`effects`: the burn effect, turned on)."""
+        from launch import BIN
+
+        proc = subprocess.Popen([f"{BIN}/chora-{client}"], env=self.L.env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, start_new_session=True)
+        self.started.append(proc.pid)
+        for _ in range(80):
+            try:
+                self.S.call(client, "state.get", {})
+                break
+            except Exception:  # noqa: BLE001
+                time.sleep(0.25)
+        else:
+            raise RuntimeError(f"chora-{client} did not start")
+        if client == "effects":
+            self.S.call("effects", "settings.set", {"enabled": True})
+
     def press(self):
         self.t.inject([{"button": {"button": 272, "state": "pressed", "hold": True}}])
         self.t.wait(0.3)
@@ -353,7 +424,9 @@ class Take:
         elif do == "wait":
             t.wait(float(s["seconds"]))
         elif do == "voice":
-            self.L.emit(s["event"], s.get("data") or {})
+            self.emit(s["event"], s.get("data") or {})
+        elif do == "start":
+            self.start(s["client"])
         else:
             raise ValueError(f"no step {do}")
 
@@ -365,7 +438,7 @@ class Take:
         stages = []
         for n, stage in enumerate(beat["stages"], 1):
             steps = stage.get("steps") or []
-            kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys"}.get(steps[0]["do"] if steps else "", "look")
+            kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys", "voice": "look"}.get(steps[0]["do"] if steps else "", "look")
             row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=expect_of(stage["assert"], self), known=stage.get("known"), opens=stage.get("opens") or (), closes=stage.get("closes") or ())
             for s in steps:
                 self.step(s)

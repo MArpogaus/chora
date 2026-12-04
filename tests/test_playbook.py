@@ -52,15 +52,15 @@ class File(unittest.TestCase):
             self.assertTrue(2 <= len(b["caption"]["title"].split()) <= 3, b["caption"])
             self.assertTrue(b["caption"]["line"], b["id"])
 
-    def test_beats_3_and_5_are_not_pending(self):
+    def test_beats_3_5_and_9_are_not_pending(self):
         by_id = {b["id"]: b for b in self.doc["beats"]}
-        for n in (3, 5):
+        for n in (3, 5, 9):
             self.assertFalse(by_id[n].get("pending"), n)
             self.assertTrue(by_id[n]["stages"], n)
 
     def test_the_rest_wait_for_a_backlog_item(self):
         pending = {b["id"]: b["pending"] for b in self.doc["beats"] if b.get("pending")}
-        self.assertEqual(sorted(pending), [1, 2, 4, 6, 7, 8, 9])
+        self.assertEqual(sorted(pending), [1, 2, 4, 6, 7, 8])
         self.assertTrue(set(pending.values()) <= playbook.BACKLOG)
 
     def test_the_file_matches_the_design_table(self):
