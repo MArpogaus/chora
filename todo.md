@@ -3,7 +3,7 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
-- tidy-s1 0f22d147 skipped in t175 (config.rs tests conflict: wcag::contrast vs head luminance+dark test): rebase in a lane round | PM
+- on t175 green: one sonnet-medium rebase lane for beats24 d7d1627f, settings-dark-r4 fcf6ae03, burn-effect-r3 da7a8730, morning-r1b e0acb981 (stacked, in that order) onto the t175 head; MERGE-OK shas to t176 | PM
 - new reds from gate-shard r1 (layout refused give notice, mc-paths core closed, e2e xp timeout: shown; mc-scale at --jobs 6) into flake ledger as sh-63..66 for the next flake lane | PM
 - lever: --jobs 5 trial after flake-load-r1 (shard floor 2626 s at --jobs 4; CPU 45 % idle) | PM
 - --jobs 4 load vs gate-shard numbers (sh-57..61 went to flake-load-r1 19:15)

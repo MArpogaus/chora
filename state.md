@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-04 21:36 UTC)
+## Now (2026-12-04 21:39 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 72 % 20:16 (2.0 %/h); 28 % / 7.7 h = 3.6 %/h; tokens.py 21:26 (PM 2.8 % today); 1 opus (qc)
 session branch: 6a92bd45a (t174b green 21:21); 115 greens
@@ -34,7 +34,7 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 56-62); F7 open
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
 0. (rc 1) co-majors-r1, mc-remote-r1 (mc-66 MAJOR), xp-minors-r2 (xp-54/55) 20:30, ti-minors-r2 (ti-65/61/62) 21:20; free slot held for co-82 after co MAJORs (rule 5: one lane per look).
-1. (F7) t174b green 6a92bd45a; t175 running on 767c29cd1 (10 merged, tidy-s1 skipped; 21:27 asked runner for missing shas -> t176); demo-playbook, one-cube.
+1. (F7) t174b green 6a92bd45a; t175 rebuilt 21:38 on 6a92bd45a (10 in, tidy-s1 clean); t176 needs rebase: beats24, sdark-r4, burn-r3, morn-r1b; scast via r4; demo-playbook, one-cube.
 2. (F7 demo) beat lanes; round 2 per handback; record when playbook green 3x.
 3. (rc 9, 1) swarm-7 waves; CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
