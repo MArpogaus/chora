@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-04 19:14 UTC)
+## Now (2026-12-04 19:15 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 69.5 % 17:48; 30.5 % / 10.2 h = 3.0 %/h (did 2.0); tokens.py 17:48; 1 opus (qc)
 session branch: 670e79d0 (t172 green); 114 greens
@@ -26,7 +26,7 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-52..61); F7 open
 |---|---|---|
 | flake-hunt-r1.md | sonnet high, 670e79d0 | session_016iS3kQidNBFz3tiT93DGRF |
 | qc-r1.md | opus high, standing | session_016iS3kLjxsggFVEnG8Jd7ZN |
-| flake-load-r1.md (sh-57..61) | sonnet high, 670e79d0 | starting |
+| flake-load-r1.md | sonnet high, 670e79d0 | session_016iS3kMLJMF9sqnfVmwf4Wx |
 | xp-minors-r1.md (xp-51..53) | sonnet medium, 670e79d0 | session_016iS3kQ5u1D4qCVbfvo28EU |
 | settings-dark-r4.md | sonnet high, 1d117e8f | session_016iS3kP4hJhxx8iWtnBxfbc |
 | ti-minors-r1.md | sonnet high, 670e79d0 | session_016iS3kNDQuH5FmUHdEyN39Z |
