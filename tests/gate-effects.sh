@@ -30,6 +30,8 @@ settle
 shot empty
 windows() { ctl query 'kind:surface' | jq 'length'; }
 windows_are() { [ "$(windows)" = "$1" ]; }
+tiles() { ctl query 'kind:surface' | jq '[.[] | select((.rects["HEADLESS-1"] // empty | length) == 4)] | length'; }
+tiles_are() { [ "$(tiles)" = "$1" ]; }
 for color in "255 0 0" "0 255 0" "0 0 255"; do
     # shellcheck disable=SC2086 # the three numbers are separate arguments
     pid=$(ctl run "$bin/chora-probe" window $color --exit-on-close | sed -n 's/.*"pid":[[:space:]]*\([0-9]*\).*/\1/p')
@@ -91,6 +93,8 @@ PY
 burn_cell() {
     local name=$1 reply
     shift
+    until_ok 'tiles_are 3' 40 || fail "$name: the windows have no tiles: $(tiles)"
+    settle
     shot "$name-start"
     reply=$(ctl effect burn --all --duration 4000 "$@") || fail "$name: the burn failed: $reply"
     [ "$(jq '.burned | length' <<<"$reply")" = 3 ] || fail "$name: not three windows burned: $reply"
@@ -123,7 +127,11 @@ awk -v l="$left" 'BEGIN { exit !(l < 2) }' || fail "hide: $left % of the rects o
 ok "hide: the rects of the hidden windows are as with no window ($left % differ)"
 restored=$(ctl effect restore) || fail "restore: $restored"
 until_ok 'opacities_are 1,1,1' 40 || fail "restore: $(opacities)"
-ok "restore: the windows show again"
+settle
+shot restored
+back=$(ink hide-start restored)
+awk -v b="$back" 'BEGIN { exit !(b < 2) }' || fail "restore: the tiles differ from before by $back %"
+ok "restore: the windows show again in their tiles ($back % differ)"
 
 "$bin/choractl" events effects.dropped layers.dropped >"$config/dropped.log" 2>&1 &
 pids+=($!)
@@ -141,8 +149,9 @@ floor=$((seconds * 4))
 ok "frame budget: $frames frames in $seconds s at 1920x1080, nothing dropped"
 until_ok 'effect_nodes_are 0' 40 || fail "budget: snapshots left"
 
+until_ok 'tiles_are 3' 40 || fail "close: the windows have no tiles: $(tiles)"
 ctl effect burn --all --close --duration 1500 >/dev/null || fail "close: the burn failed"
-until_ok 'windows_are 0' 80 || fail "close: $(windows) windows left"
+until_ok 'windows_are 0' 80 || fail "close: $(windows) windows left: $(ctl query kind:surface | jq -c "[.[] | {id, visible, opacity, focused}]")"
 until_ok 'effect_nodes_are 0' 40 || fail "close: snapshots left"
 ok "close: the windows closed and the snapshots ended"
 ok "burn effect: off by default, dry run, hide, restore, close, captures, frame budget"

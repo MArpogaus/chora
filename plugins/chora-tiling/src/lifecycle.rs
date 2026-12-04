@@ -28,6 +28,18 @@ impl Tiling {
             Event::OutputRemoved { name } => self.wm.remove_output(name),
             _ => {}
         }
+        if let Event::NodeRequested {
+            node, action, args, ..
+        } = event
+        {
+            let hidden = args
+                .get("opacity")
+                .and_then(Value::as_f64)
+                .map(|o| o <= 0.0);
+            if action == "update" && hidden.is_some_and(|hidden| self.wm.vanish(node, hidden)) {
+                self.focus.take();
+            }
+        }
         let changes = self.book.apply(event);
         self.settle(changes)?;
         self.relayout()
