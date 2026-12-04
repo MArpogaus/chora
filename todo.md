@@ -16,7 +16,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 15:30Z xp-drop-r1, tiling-close-r1 handback (running 13:16) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 15:10Z t174 (screencast-r2 only, run 3 started 14:23) green and pushed, then t175 (settings-dark a46f7ce3, demo-playbook 89a169ac, one-cube 7f314781, cylinder 6104afd4, burn-effect ba2e3292, call-deadline db153353; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
 - 15:00Z flake-hunt-r1 sh-52..55 | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 15:00Z tidy-s1, burn-effect-r2 handbacks; settings-dark-r3 (13:40) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
+- 15:00Z tidy-s1, burn-effect-r2 handbacks; settings-dark-r4 (14:40) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
 ## Scheduled
 
