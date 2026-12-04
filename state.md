@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-04 10:41 UTC)
+## Now (2026-12-04 10:44 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC (owner 12-04: reset 05:00 German time); owner 52 % used at 08:3x; 48 % over 19.4 h = 2.5 %/h; tokens.py 09:09 PM 0.3 % today (lanes not counted); 2 opus build lanes because design (DB12, N2)
 session branch: 56ee05d5 (t171 green); 113 greens
@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 open (flake part: r12 5/5 on 56ee05d5; kit cover
 | Lane | Model, branch | State |
 |---|---|---|
 | demo-playbook-r1.md (beats 3, 5, rc 11) | sonnet high, 56ee05d5 | running session_016iS3kMKmrJ9jQQ8qWkGzDE (08:45) |
-| voice-look-r1.md (beat 4) | sonnet high, 56ee05d5 | running session_016iS3kNjX8z8V7Ruh8RgUrq (08:45) |
+| call-deadline-r1.md (ar-1 MAJOR) | sonnet medium, 56ee05d5 | starting 10:4x; voice-look r1 56f9d63c done, joins t173 |
 | screencast-r2.md (beat 2, all looks) | sonnet medium, a075b3ed0 | starting 10:4x; r1 a075b3ed0 done, joins t173 |
 | one-cube-r1.md (DB12, beats 3, 5) | opus high, 56ee05d5 | running session_016iS3kQG1TxMrpQZeTefz7i (08:45) |
 | settings-dark-r1.md (N2, beat 6) | opus high, 56ee05d5 | running session_016iS3kM5cZQdixBxvoCU9fb (08:45) |
