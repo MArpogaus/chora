@@ -109,6 +109,10 @@ pub fn call(method: &str) -> Result<State, RpcError> {
     run(&command, action)
 }
 
+/// The action that ends a recording: its signal is sent at once, the file
+/// is closed by the script a moment later.
+const STOP_ACTION: &str = "stop";
+
 /// How long a call waits for the script. A look serves frames and keys on
 /// one thread, so a script that takes longer is left to finish by itself.
 const WAIT: Duration = Duration::from_millis(900);
@@ -128,6 +132,9 @@ fn run(command: &str, action: &str) -> Result<State, RpcError> {
             Ok(None) if Instant::now() < until => std::thread::sleep(Duration::from_millis(10)),
             Ok(None) => {
                 std::thread::spawn(move || child.wait());
+                if action == STOP_ACTION {
+                    return Ok(State::default());
+                }
                 return Err(rejected(&format!(
                     "screencast.sh {action} is still working; ask for the state again"
                 )));
@@ -240,7 +247,8 @@ mod tests {
             "{:?}",
             start.elapsed()
         );
-        assert!(answer.is_err(), "{answer:?}");
+        assert_eq!(answer, Ok(State::default()));
+        assert!(run("sleep 3", "start").is_err());
     }
 
     #[test]
