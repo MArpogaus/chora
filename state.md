@@ -24,14 +24,14 @@ burn-down: F1-4, F6, F8 met; F5 open (flake part: r12 5/5 on 56ee05d5; kit cover
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| demo-playbook-r1.md (beats 3, 5, rc 11) | sonnet high, 56ee05d5 | running session_016iS3kMKmrJ9jQQ8qWkGzDE (08:45) |
+| demo-playbook-r1.md (beats 3, 5) | sonnet high | DONE 89a169ac, gate 71 PASS; archived; joins t174 |
 | call-deadline-r1.md (ar-1 MAJOR) | sonnet medium, 56ee05d5 | running session_016iS3kMhoRSzQ6A8k2tqniA (10:45); voice-look r1 in t173 |
 | screencast-r2.md (beat 2, all looks) | sonnet medium, a075b3ed0 | running session_016iS3kMxumg2nsfb4t3m76E (10:42); r1 in t173 |
 | one-cube-r1.md (DB12, beats 3, 5) | opus high, 56ee05d5 | running session_016iS3kQG1TxMrpQZeTefz7i (08:45) |
 | settings-dark-r2.md (ar-4, ar-12, beat 6) | sonnet high, 5770989a | running session_016iS3kP2mTw66C5qQayVsEW (11:04) |
-| burn-effect-r2.md (beat 9, all looks) | sonnet medium, ba2e3292 | starting; r1 ba2e3292 joins t174 |
+| burn-effect-r2.md (beat 9, all looks) | sonnet medium, ba2e3292 | running session_016iS3kLFi1UxkK8zR7GiwBv (11:13) |
 ## Queue (% week; 5 % reserve)
-1. (demo) train t173 (screencast-r1 a075b3ed + voice-look-r1 56f9d63c) running since 10:45 on 670e79d0, ~100 min. Then t174: settings-dark-r1 5770989a + burn-effect-r1 ba2e3292.
+1. (demo) train t173 (screencast-r1 a075b3ed + voice-look-r1 56f9d63c) running since 10:45 on 670e79d0, ~100 min. Then t174: settings-dark-r1 5770989a + burn-effect-r1 ba2e3292 + demo-playbook-r1 89a169ac.
 2. (demo) six beat lanes running; round 2 per handback; record when playbook green 3x.
 3. (code) CALL-DEADLINE (ar-1), then TIDY-S1 after voice-look r1; ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop (dev-conventions 4) on the session branch after the demo trains; then rc 3: 3 greens on the candidate.
