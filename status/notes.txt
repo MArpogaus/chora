@@ -30,3 +30,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 22:20 reports/week-3.md committed (sonnet draft; F5 partly, F7 open; rc 1,2,3,9,11 open)
 23:08Z co-majors-r1 MERGE-OK 3884f9ed3 (co-83, co-84 fixed, gate 63/63) -> t176; worker archived
 23:08Z co-82-r1 lane start (sonnet medium, 3884f9ed3)
+23:16Z mc-remote-r2 MERGE-OK f1ee113f0 (mc-65, gate EXIT 0) -> t176; worker archived. Pulse: co-82-r1 running (step 0 ok), ti-minors-r2/flake-load-r1/screencast-r4 gates running

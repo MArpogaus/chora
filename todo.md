@@ -16,10 +16,10 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Waiting
 - 23:45Z qc r4 after t175 ("qc go"); r3 MERGE-OK 6a92bd45 at 21:30 (qc3-1 MINOR, qc3-2 COSMETIC) | PM | pulse
 - 23:45Z t175 head 9be27cade (9 shas, gate since 22:02) on 6a92bd45a; then 116 greens, tell lanes, "qc go", rebase lane | train-runner | runner report
-- 23:30Z flake-load-r1 full gate (sh-59 fixed); 23:30Z mc-remote-r2 (round 2 sent 21:52) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
+- 23:30Z flake-load-r1 full gate (sh-59 fixed) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
 ## Scheduled
 
 ## Self-optimize
-- 23:15Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 12-05 00:15Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
 - 12-05 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM
