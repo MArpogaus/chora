@@ -1,0 +1,153 @@
+#!/bin/bash
+# The settings service (backlog N2, beat 6 of design/demo-playbook.md):
+# one setting, appearance.dark in chora/settings.yaml, switches every look
+# live and survives a restart. For each look:
+# 1. `choractl set appearance.dark false` shows the light variant and
+#    `true` the dark one, at once, in a capture: construct its dark sky
+#    and glass, tiling its palette Ink (the focus border of a window), mc
+#    its dark background; xp keeps Luna, since XP has no dark theme
+#    (docs/configuration.md#system-settings).
+# 2. `choractl get appearance.dark` answers the value, and the file has it.
+# 3. After a restart of the session the look starts in the value of the
+#    file: the value other than the default of the look.
+# Last, the MCP tool set_setting, which the assistant calls after the
+# person confirmed it, changes the setting the same way.
+#
+# A probe is a pixel that the theme of the look colours: the sky of
+# construct, the focus border of tiling, the background of mc and the
+# taskbar of xp. `expect LOOK CASE WANT` waits up to 10 s for WANT, light
+# or dark, or for xp the colour of the probe that dark mode keeps.
+#
+# Usage: tests/gate-settings-dark.sh [LOOK...]   BIN: directory with the binaries
+#   LOOK   construct, tiling, mc or xp (default: all four)
+#   SHOTS  a directory that keeps the captures as settings-dark-LOOK-CASE.png
+set -u
+. "$(dirname "$0")/gate-lib.sh"
+need_bins chora choractl chora-construct chora-tiling chora-mc chora-xp chora-probe
+need jq
+need python3
+export PATH=$bin:$PATH
+unset DBUS_SESSION_BUS_ADDRESS
+looks=("$@")
+[ ${#looks[@]} -gt 0 ] || looks=(construct tiling mc xp)
+
+start() {
+    case $1 in
+        construct) session_start 1280x800 -- "$bin/chora-construct" ;;
+        tiling) session_start 1280x800 -- "$bin/chora-tiling" --no-companions ;;
+        mc) session_start 1280x800 -- "$bin/chora-mc" ;;
+        xp) session_start 1280x800 -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme" ;;
+    esac
+    grant screen.capture
+    if [ "$1" = tiling ]; then
+        local started
+        started=$(ctl run "$bin/chora-probe" window 0 0 0) || fail "tiling: the run of a window"
+        run_pid "$(sed -n 's/.*"pid":[[:space:]]*\([0-9]*\).*/\1/p' <<<"$started")"
+        until_ok "ctl query 'kind:surface' | jq -e 'length > 0' >/dev/null" 40 || fail "tiling: no window"
+    fi
+    settle
+}
+stop() {
+    ctl quit >/dev/null 2>&1
+    wait "${pids[-1]}" 2>/dev/null
+    unset 'pids[-1]'
+}
+shot() {
+    local file=$shots/settings-dark-$1-$2.png
+    settle
+    ctl capture --output HEADLESS-1 "$file" >/dev/null || fail "$1: the capture $2"
+    echo "$file"
+}
+probe() {
+    case $1 in
+        construct) echo "640 40" ;;
+        tiling) echo "12 400" ;;
+        mc) echo "4 796" ;;
+        xp) echo "640 790" ;;
+    esac
+}
+luma() {
+    local r g b
+    read -r r g b _ < <(pixel "$@")
+    echo $(((r * 299 + g * 587 + b * 114) / 1000))
+}
+variant() {
+    local p rgb
+    read -r -a p < <(probe "$1")
+    case $1 in
+        tiling)
+            rgb=$(pixel "$2" "${p[@]}" | cut -d' ' -f1-3)
+            case $rgb in
+                "167 139 250") echo dark ;;
+                "109 74 255") echo light ;;
+                *) echo "unknown($rgb)" ;;
+            esac
+            ;;
+        xp) pixel "$2" "${p[@]}" | cut -d' ' -f1-3 ;;
+        *) if [ "$(luma "$2" "${p[@]}")" -lt 90 ]; then echo dark; else echo light; fi ;;
+    esac
+}
+expect() {
+    local file got
+    for _ in $(seq 20); do
+        file=$(shot "$1" "$2")
+        got=$(variant "$1" "$file")
+        [ "$got" = "$3" ] && return 0
+        sleep 0.5
+    done
+    fail "$1: $2 shows $got, want $3 ($file)"
+}
+set_dark() {
+    ctl set appearance.dark "$2" >/dev/null || fail "$1: choractl set appearance.dark $2"
+    [ "$(ctl get appearance.dark)" = "$2" ] || fail "$1: choractl get appearance.dark answers $(ctl get appearance.dark), want $2"
+    grep -qx "  dark: $2" "$XDG_CONFIG_HOME/chora/settings.yaml" ||
+        fail "$1: settings.yaml lacks dark: $2: $(cat "$XDG_CONFIG_HOME/chora/settings.yaml" 2>&1)"
+}
+
+for look in "${looks[@]}"; do
+    temp_config
+    shots=${SHOTS:-$XDG_CONFIG_HOME}
+    mkdir -p "$shots"
+    start "$look"
+    if [ "$look" = xp ]; then
+        luna=$(variant xp "$(shot xp before)")
+        set_dark xp true
+        sleep 1
+        expect xp dark "$luna"
+        set_dark xp false
+        expect xp light "$luna"
+        ok "xp: dark mode keeps Luna, XP has no dark theme"
+        stop
+        continue
+    fi
+    set_dark "$look" false
+    expect "$look" light light
+    set_dark "$look" true
+    expect "$look" dark dark
+    ok "$look: appearance.dark switches the look live, light and dark"
+    case $look in
+        construct) kept=true want=dark ;;
+        *) kept=false want=light ;;
+    esac
+    set_dark "$look" "$kept"
+    stop
+    start "$look"
+    expect "$look" restart "$want"
+    ok "$look: appearance.dark $kept survives a restart"
+    if [ "$look" = construct ]; then
+        out=$(mcp_py <<'PY' 2>&1
+from gate_mcp import Mcp
+
+mcp = Mcp()
+answer = mcp.json("set_setting", {"key": "appearance.dark", "value": False})
+if answer.get("value") is not False:
+    raise SystemExit(f"set_setting answered {answer}")
+print("set_setting set appearance.dark false")
+PY
+        ) || fail "construct: the MCP tool set_setting: $out"
+        expect construct mcp light
+        ok "construct: the MCP tool set_setting switches the look"
+    fi
+    stop
+done
+ok "appearance.dark: ${looks[*]}"
