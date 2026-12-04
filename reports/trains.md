@@ -1,0 +1,1 @@
+t174 | base 043384c6 | screencast-r2 550dcb704 merged (head 42278151); settings-dark 5770989, burn-effect ba2e329, demo-playbook 89a169a, one-cube 7f31478 conflict, dropped | gate red x3: cube co-81a (cube.log:76) 3/3 on head, base green 2/2 alone; agent #23 probe flake once | no push
