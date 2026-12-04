@@ -27,6 +27,9 @@
 #                   Left raise and lower it, Up goes back up the doors and
 #                   Escape leaves them (mc-68)
 #
+#   foot-typing     a program that Super+Space started has the keyboard at once:
+#                   text typed right after the start reaches it (mc-65, r2)
+#
 # Usage: tests/gate-mc-remote.sh   BIN: directory with the binaries
 #   CELLS  a regex of the cells (default all)
 # shellcheck disable=SC2016
@@ -235,7 +238,27 @@ cell_doors_keys() {
     stop_session
 }
 
-cells="programs_click foot_keys chat_esc doors_keys"
+cell_foot_typing() {
+    local what=foot-typing keys
+    start_session
+    keycat
+    keys=$dir/keys.out
+    run_session 1280x800 "$what"
+    act key Super+space >/dev/null || fail "$what: Super+space"
+    until_ok launcher_up 80 || fail "$what: no launcher"
+    pace 1
+    act type Keycat >/dev/null || fail "$what: type"
+    pace 1
+    act key Return >/dev/null || fail "$what: Return"
+    until_ok '[ "$(current)" = keycat ] && window_of keycat' 120 || fail "$what: the program of the launcher has no page: $(current)"
+    pace 2
+    act type "echo ok" >/dev/null || fail "$what: type into the program"
+    until_ok 'grep -q "echo ok" "$keys"' 40 || fail "$what: the text typed after a Super+Space start does not reach the program (mc-65): $(od -An -c "$keys" | tr -s ' ' | tr '\n' ' ')"
+    ok "$what: a keyboard start gives the program the keyboard at once"
+    stop_session
+}
+
+cells="programs_click foot_keys foot_typing chat_esc doors_keys"
 for cell in $cells; do
     [[ "${cell//_/-}" =~ ${CELLS:-.} ]] || continue
     "cell_$cell"
