@@ -168,16 +168,17 @@ impl Tiling {
         let Some((at, tries)) = self.bar_check else {
             return;
         };
+        if at > now {
+            return;
+        }
         let (want, reserved) = (self.wm.fullscreen_shown(), self.wm.bar_reserved());
         if want != reserved {
             self.bar_check = None;
             return;
         }
         let panel = theme::companion("waybar", "waybar");
-        let Some(pid) = bar_retry(want, reserved, at <= now, panel) else {
-            self.bar_check = panel
-                .map(|_| (at, tries))
-                .filter(|_| tries < crate::BAR_TRIES);
+        let Some(pid) = bar_retry(want, reserved, true, panel) else {
+            self.bar_check = None;
             return;
         };
         theme::signal(pid, "USR1");

@@ -26,6 +26,9 @@
 #   CELLS   a regular expression of the cells that run (default all)
 #   SHOTS   a directory that keeps a capture and the nodes of each cell,
 #           and the logs of waybar and of the core of each round
+#   BAR_FLIP  a toggle of the bar before the fullscreen window, as a
+#           doubled or lost SIGUSR1 leaves it (sh-53): the bar must hide
+#           all the same (default 1; empty leaves it out)
 #   BAR_STALL  seconds that waybar stands stopped from the start of the
 #           fullscreen window: the reproducer of F29, a panel that hides
 #           late under load
@@ -194,6 +197,10 @@ round() {
     echo '[{"shortcut": {"keys": "Escape"}}]' | ctl inject - >/dev/null
     [ -z "$launcher" ] || kill "$launcher" 2>/dev/null
     sleep 1
+    if [ -n "${BAR_FLIP-1}" ]; then
+        kill -USR1 "$(cat "$XDG_RUNTIME_DIR/chora-tiling/waybar.pid")"
+        sleep 1
+    fi
     if [ -n "${BAR_STALL:-}" ]; then
         stalled=$(cat "$XDG_RUNTIME_DIR/chora-tiling/waybar.pid")
         kill -STOP "$stalled"
