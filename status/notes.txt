@@ -39,3 +39,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 23:52Z swarm-7-r4: -X ours conflicts were merge-gate.sh only; test-build c802b2d52 accepted; wave 1 (xp Erika, mc Murat) running
 23:56Z flake-load-r1 MERGE-OK f0fbe4df8 (sh-58/59/60 fixed, 57/61 not reproduced; gate 70 PASS); t177 first; archived
 23:57Z flake-load-r2 brief (sh-54, 62-66); sh-63..66 into ledger
+23:58Z flake-load-r2 started; mc-volume-r1 brief (mc-72 MAJOR from swarm r4 w1)
