@@ -19,3 +19,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 21:26Z ti-minors-r2 start check ok (running, on ti-65)
 21:27Z train t175 gate running (head 767c29cd1, 10 merged, tidy-s1 skipped)
 21:31Z qc r3 MERGE-OK on 6a92bd45 (qc3-1 MINOR, qc3-2 COSMETIC)
+21:35Z t175 red at ci-check (screencast-r2 vs call-deadline); rebuild without screencast-r2; screencast-r3 lane starting
