@@ -183,3 +183,20 @@ LEAD (not rated): screenshot via power menu: grim and notify-send fired but no t
 
 New check-backed: 2 (ti-63, ti-64; both MINOR; no BLOCK/MAJOR). Wave 2 had 8 (with 2 MAJOR), so the stop rule (two waves in a row under 3) has not triggered.
 Performance: not measured in persona runs. Binary sha 891058e9.
+
+## r3 wave 4 (erika4 and pixel4, xp 1280x800, binary 891058e9 = product 670e79d0; at most 2 agents at once, foreground slot wait)
+
+Feedback: feedback/2026-12-04-swarm7-r3-w4-*.md. Re-check: one sonnet pass (captures taken within 0.3 s of an action do not count).
+
+| # | Look | Finding | Rating | Row |
+|---|---|---|---|---|
+| X1 | xp | tray volume slider drag closes the popup (erika4 010-012) | MINOR | xp-54 |
+| X2 | xp | drag on the 1-3 px left border moves the window instead of resizing (pixel4 009/010), maybe harness edge pixel | MINOR | xp-55 |
+
+Known again: LibreOffice "ended without a window" (erika4 003-005: mc-64/xp-49 family), Screenshot balloon is the only feedback (LEAD MINOR, shows the saved path). COSMETIC, as on real XP, no row: window dragged partly off-screen has no buttons, window under Clippy, window under the taskbar. NOT SEEN: "3 s" tray popup and workspace switch (the capture came 0.27 s after the click, the next one 5 to 7 s later: latency not bounded). Tray clock contrast I6 breach: known.
+
+New check-backed: 2.
+
+## r3 stop line
+Stop rule reached: waves 3 and 4 gave 2 and 2 new check-backed findings (under 3 twice in a row; wave 2 gave 8). Wave 2 of the r2 round is complete (7 of its 8 unrun personas ran in r3 wave 2; mc, construct, tiling all run; xp pixel ran in wave 4). Product unchanged since 670e79d0 (only test commits 891058e9 and older), so the same sha was used throughout.
+State for a next round: (1) harness: act.py has no frame-settle wait, so captures 0.27 s after an action read animation frames as defects; a persona rule "wait 1 s before the look" worked in wave 4; round.sh queues cost a lost wave when 6 starts run at once (never more than 2 persona agents). (2) The lock stand-in covers nothing and takes no keyboard grab, so lock leads cannot be judged (HARNESS). (3) Open for the PM: co-83, co-84, mc-66 (MAJOR), plus 13 MINOR/COSMETIC rows with `open: PM`. (4) Performance not re-measured; quiet numbers in "## r2 harness and quiet re-measure".

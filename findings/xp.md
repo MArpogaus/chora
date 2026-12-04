@@ -55,3 +55,5 @@ xp-50 | MAJOR | swarm-7:44 (murat/021, sonnet re-check) | fixed 185232f22 (tests
 xp-51 | MINOR | swarm-7 r2 w1:cricer/015-020 (sonnet re-check; the opening click was a harness mis-click) | open: PM | Date and Time Properties window stays after Escape and Alt+F4 (keys only; mouse not tested after the pointer fix)
 xp-52 | MINOR | swarm-7 r2 w2:murat/024 (sonnet re-check) | open: PM | tray volume popup: the helper chat bubble covers its first rows (only 75%, 50%, 25%, Mute and the slider show)
 xp-53 | COSMETIC | swarm-7 r2 w2:erika/023 (sonnet re-check) | open: PM | Help text says everything also works with the mouse, then gives Alt+Tab with no mouse way
+xp-54 | MINOR | swarm-7 r3 w4:erika4/010-012 (sonnet re-check) | open: PM | dragging the tray volume slider closes the whole popup after the drag (the volume does change); the person must reopen it to check
+xp-55 | MINOR (may be the harness landing on the outermost pixel) | swarm-7 r3 w4:pixel4/009,010 (sonnet re-check) | open: PM | a drag starting on the 1-3 px left border of a window moves the window instead of resizing it (narrow resize grip)
