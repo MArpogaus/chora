@@ -10,9 +10,9 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
-- 13:16Z start check xp-drop-r1, tiling-close-r1 | lanes | trig_01Donpv1LNfFS77x8t14RnY9
+- 15:30Z xp-drop-r1, tiling-close-r1 handback (running 13:16) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 13:55Z t173c gate EXIT (log /tmp/claude-0/train173c.log); green: 115 greens, tell runner + lanes, rules 1/5/9 cap 8 | PM local | trig_0168rbhhiE8wcfCfAkU6BRwS
-- 14:30Z t174 (5 shas) pushed after t173c | train-runner | runner report
+- 14:45Z t174 rebuilt with additive conflicts resolved, pushed after t173c | train-runner | runner report
 - 15:00Z flake-hunt-r1 sh-52..55 | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 15:00Z call-deadline r1b, tidy-s1, cylinder, settings-dark-r2, burn-effect-r2 handbacks | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
