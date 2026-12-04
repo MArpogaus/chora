@@ -48,7 +48,7 @@ work=$XDG_CONFIG_HOME
 export XDG_DATA_HOME=$work/data XDG_STATE_HOME=$work/state
 mkdir -p "$work/demo"
 cat >"$work/chora/chora-voice.yaml" <<YAML
-capture_cmd: [sh, -c, exec sleep 1000]
+capture_cmd: [tail, -f, /dev/null]
 playback_cmd: [sh, -c, exec cat >/dev/null]
 asr_url: ws://127.0.0.1:9
 tts_url: ws://127.0.0.1:9
@@ -92,19 +92,17 @@ ok "offer: the card Record a chora screencast offers Start"
 
 click_text "Start" || fail "ask: no click on Start"
 until_ok 'node_exists hud-card' 80 || fail "ask: no question card after Start: $(tail -n 5 "$work/voice.log")"
-sleep 1
-idle || fail "ask: it records before the answer: recorder $(recorders && echo runs), files $(videos), sign $(sign && echo yes)"
+holds idle 1 || fail "ask: it records before the answer: recorder $(recorders && echo runs), files $(videos), sign $(sign && echo yes)"
 ok "ask: the question stands on the screen and nothing records"
 
 click_node hud-card-no || fail "no: no click on No"
 until_ok '! node_exists hud-card' 40 || fail "no: the card stays after No"
-sleep 1
-idle || fail "no: it records after a No"
+holds idle 1 || fail "no: it records after a No"
 ok "no: nothing records after No"
 
 click_text "Start" || fail "yes: no click on Start"
 until_ok 'node_exists hud-card' 80 || fail "yes: no question card"
-sleep 1
+holds 'node_exists hud-card' 1
 click_node hud-card-yes || fail "yes: no click on Yes"
 until_ok recording 80 || fail "yes: no recording after Yes: $(tail -n 5 "$work/voice.log")"
 until_ok 'shows "Recording the screen" && shows "Stop"' 40 ||
@@ -126,7 +124,7 @@ ok "stop: $file is a video of $duration s, and the sign is gone"
 
 click_text "Start" || fail "key: no click on Start"
 until_ok 'node_exists hud-card' 80 || fail "key: no question card"
-sleep 1
+holds 'node_exists hud-card' 1
 click_node hud-card-yes || fail "key: no click on Yes"
 until_ok recording 80 || fail "key: no recording after Yes"
 key Super+Shift+Print
