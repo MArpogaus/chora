@@ -1,5 +1,5 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-04T13:33:00Z
+screened-through: 2026-12-04T13:48:00Z
 - 12-04 13:33Z "61%. komntextverlusst, du sollst auf englsich antworten. nachschärfen" -> order: chat in English always (11-08 order; 11-14 "chat in German" void); budget 61 % at 13:33; guard: prompt hook, conventions 8
 - 12-04 13:07Z "ok, bookeeping so weit möglich aktualiseren, mit remindern. implemenitere ienen gtd oder andern wokflow um diene aktuellen aufgaben im blick zu behalten. automatisiere so viel wie möglich um dich zu disziplinieren und kontextverlust weiter zu reduzieren. drei kern kompoentezn, planen, deligieren, selbstoptimieren. verstanden?" -> order: todo.md (GTD lists, each waiting item with a reminder), tools/todo.py, injected after compaction, checked on commit; plan, delegate, self-optimize
 - 12-04 13:01Z "ok, mach 1 und 2 und 3 sofort, 4 später. entscheide solche dineg autonom, warum bist du nicht selber daruf gekommen. brauchen wi wahcthdog damit du gestroben sessions bemerkst?" -> order: train runner lane, pipelined trains, --jobs 4 now; sharding later; decide such process changes alone; questions answered in chat
