@@ -1,12 +1,24 @@
 flake-hunt-r1.md | done 47be96c9e, archived
 qc-r1.md | idle until train 175
 beats24-r1.md | done d7d1627f, archived
-xp-minors-r1.md | full gate
+xp-minors-r1.md | done 20:26, MERGE-OK 4b8204268, archived
+xp-minors-r2.md | started 20:30, xp-54, xp-55
 settings-dark-r4.md | done fcf6ae034, archived
 ti-minors-r1.md | started 18:55, reading code
 mc-remote-r1.md | started 18:47, reproducing mc-66
 gate-shard-r1.md | timing runs
-sh56-r1.md | testing its fix, 4 of 10 green
+sh56-r1.md | done 19:43, MERGE-OK 0a761f90c, archived
 co-majors-r1.md | started 17:23, co-83/84 red cells green, full gate
 train-runner-r1.md | train 174 gate run 6 (34 pass, 0 fail at 18:45)
 flake-load-r1.md | started 19:16, sh-57..61 under load
+- gate-shard-r1: done 21:10, MERGE-OK 320a5500e (harness; gate -14 %, 30 % not met: at the --jobs 4 floor), first in t175, archived.
+- ti-minors-r1: done 21:16, MERGE-OK 0176a9ccf (ti-59, 63, 64, 60 red then green; ti-61 open; cube co-81a flake only), t175, archived.
+- ti-minors-r2: started 21:20, ti-65 (Apps launcher outside click), ti-61, ti-62.
+- co-majors-r1: 21:16 co-83, co-84 fixed (4668322e7); full gate red at cube co-81a (2/3 alone); told to merge sh56 0a761f90c and rerun; else its own fault.
+- train t174b: green 21:21, pushed 6a92bd45a (043384c6 + sh56 0a761f90c), 72 PASS, 58 min; 115 greens. t175 sent 21:22 (16 shas).
+21:26Z ti-minors-r2 start check ok (running, on ti-65)
+21:27Z train t175 gate running (head 767c29cd1, 10 merged, tidy-s1 skipped)
+21:31Z qc r3 MERGE-OK on 6a92bd45 (qc3-1 MINOR, qc3-2 COSMETIC)
+21:35Z t175 red at ci-check (screencast-r2 vs call-deadline); rebuild without screencast-r2; screencast-r4 lane starting (r3 name used)
+21:39Z t175 rebuilt on 6a92bd45a (10 shas in, gate running); 4 shas need a rebase for t176
+21:44Z screencast-r4 start check ok (running)
