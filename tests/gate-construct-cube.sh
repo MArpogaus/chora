@@ -1297,6 +1297,7 @@ for n in json.load(sys.stdin):
 print("; ".join(bad))'; }
 until_ok 'test -z "$(unwhole)"' 20 || fail "co-81a/co-80a: the window dropped low hangs out of its face: $(unwhole)"
 ok "co-80a: a pane dropped low on the front face lands whole on it"
+until_ok 'test "$(call cube.list | jq -r .mode)" = use' 40 || fail "co-81a: after the drop the cube did not step in: $(call cube.list | jq -c .mode)"
 key Alt+Escape
 until_ok 'test "$(call cube.list | jq -r .mode)" = navigate' 40 || fail "co-81a: Alt+Escape did not stand back"
 where() { probe | awk '{ if ($2 == "construct" || ($2 == "xp" && $3 ~ /^VIRTUAL-/)) print $1, "kept"; else print $1, "LOST", $2, $3 }' | sort; }
