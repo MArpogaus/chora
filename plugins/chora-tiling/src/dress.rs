@@ -9,7 +9,10 @@ use std::collections::BTreeMap;
 
 use chora_scene::{Command, Easing, NodeKind, PropsUpdate, Transform, Uniform};
 
-use crate::wm::{Mark, Placement};
+use crate::{
+    closer,
+    wm::{Mark, Placement},
+};
 
 /// The text of the shader of the shadows.
 pub const SHADOW_SHADER: &str = include_str!("../shadow.frag");
@@ -35,6 +38,9 @@ pub struct Dress<'a> {
     /// The colours of the border: accent, accent 2, line and urgent; none
     /// when the borders have no shader.
     pub colors: Option<&'a [[f64; 3]; 4]>,
+    /// The colours of the close button of the focused tile; none leaves it
+    /// hidden.
+    pub button: Option<&'a closer::Look>,
     /// Whether the windows have shadows (`look.shadows`).
     pub shadows: bool,
     /// Whether changes move over time (`look.animations`).
@@ -256,6 +262,7 @@ mod tests {
 
     const ON: Dress<'static> = Dress {
         colors: None,
+        button: None,
         shadows: true,
         animate: true,
         slide: 0.0,

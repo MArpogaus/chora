@@ -3,10 +3,10 @@
 use std::collections::{BTreeMap, HashMap};
 
 use chora_kit::wm::{Why, kept, stack::Rules};
-use chora_scene::{Command, NodeKind, PropsUpdate, ipc::ClientError};
+use chora_scene::{Command, Event, NodeKind, PropsUpdate, ipc::ClientError};
 
 use crate::{
-    NAME, Tiling,
+    NAME, Tiling, closer,
     commands::{changes, clip_of, frame_nodes, group_of, meta_change, styled},
     dress::Dress,
     theme,
@@ -152,10 +152,12 @@ impl Tiling {
         let c = &self.colors;
         let colors = [&c.accent, &c.accent_2, &c.line, &c.urgent].map(|h| theme::channels(h));
         let look = &self.wm.config.look;
+        let button = self.close_look();
         let width = self.wm.current_output().map_or(0.0, |(_, size)| size[0]);
         let tag = self.wm.current_tag_index();
         let dress = Dress {
             colors: self.border.is_some().then_some(&colors),
+            button: Some(&button),
             shadows: look.shadows,
             animate: look.animations && !self.still,
             slide: match tag.cmp(&self.last_tag) {
@@ -168,6 +170,77 @@ impl Tiling {
             .iter()
             .flat_map(|p| changes(self.sent.get(&p.id), p, &dress))
             .collect()
+    }
+
+    /// The colours of the close button in the palette of the theme.
+    pub(super) fn close_look(&self) -> closer::Look {
+        let c = &self.colors;
+        let [fill, line, cross, hot] =
+            [&c.surface, &c.line, &c.muted, &c.urgent].map(|h| theme::channels(h));
+        closer::Look {
+            fill,
+            line,
+            cross,
+            hot,
+        }
+    }
+
+    /// The events of the close button: a click of the left button closes
+    /// the window, and the pointer over it turns its cross to the urgent
+    /// colour. `None` for any other event.
+    pub(super) fn button_event(&mut self, event: &Event) -> Option<Result<(), ClientError>> {
+        if let Some(done) = self.grip_event(event) {
+            return Some(done);
+        }
+        let (node, over) = match event {
+            Event::PointerPressed {
+                node,
+                button: 272,
+                .. // injected: hears drops an injected press unless tiling accepts them
+            } => (node, None),
+            Event::PointerEntered { node, .. } => (node, Some(true)), // injected: hears drops an injected entry unless tiling accepts them
+            Event::PointerLeft { node } => (node, Some(false)),
+            _ => return None,
+        };
+        let surface = closer::window_of(node).filter(|id| self.wm.has(id))?;
+        let commands = match over {
+            None => vec![Command::Close {
+                surface: surface.into(),
+            }],
+            Some(over) => closer::hover(surface, &self.close_look(), over),
+        };
+        Some(self.apply(commands))
+    }
+
+    /// The events of the grip beside the close button: a press of the left
+    /// button on it holds the window, and where the button goes up over
+    /// another tile the two swap places (ti-60). `None` for any other event.
+    fn grip_event(&mut self, event: &Event) -> Option<Result<(), ClientError>> {
+        match event {
+            Event::PointerPressed {
+                node,
+                button: 272,
+                .. // injected: hears drops an injected press unless tiling accepts them
+            } => {
+                let surface = closer::grip_window_of(node).filter(|id| self.wm.has(id))?;
+                self.gripped = Some(surface.into());
+                Some(Ok(()))
+            }
+            Event::PointerReleased {
+                node,
+                button: 272,
+                position,
+                .. // injected: hears drops an injected release unless tiling accepts them
+            } if closer::grip_window_of(node).is_some() => {
+                let held = self.gripped.take()?;
+                let under = self.window_at(*position).filter(|id| *id != held)?;
+                if !self.wm.swap_windows(&held, &under) {
+                    return Some(Ok(()));
+                }
+                Some(self.relayout())
+            }
+            _ => None,
+        }
     }
 
     /// The meta of the group and of each window, by node, under the

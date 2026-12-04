@@ -9,6 +9,7 @@
     reason = "a plugin logs to stderr, which the session keeps"
 )]
 
+mod closer;
 mod commands;
 mod config;
 mod drag;
@@ -171,6 +172,9 @@ struct Tiling {
     /// The window that the binding of `drag` or a move of its client
     /// holds, and the pointer relative to the window.
     dragged: Option<(String, [f64; 2])>,
+    /// The window whose grip is held down: it swaps with the tile under the
+    /// pointer where the button goes up (ti-60).
+    gripped: Option<String>,
     /// The springs of a window that came with its drag from another
     /// window manager, until its first move bends it.
     springs: Option<(String, Value)>,
@@ -427,6 +431,49 @@ fn looks_seen(language: chora_kit::words::Language) -> Result<(Vec<&'static str>
     Ok((looks::running(&clients), window))
 }
 
+/// Waits for the picker to end and closes it when it is left: a press
+/// anywhere on the screen outside it (a clear rect over each output, below
+/// the layers, takes the press as the scrim of the key list does) or a
+/// switch to another workspace. Escape and a row end it as before. The
+/// rects go with the connection. Without a connection it only waits
+/// (ti-63).
+fn close_when_left(child: &mut std::process::Child) {
+    let Ok(mut conn) = launch_conn() else {
+        return;
+    };
+    if conn.listen(&["pointer.pressed"]).is_err() {
+        return;
+    }
+    let outputs = conn.outputs().unwrap_or_default();
+    let scrims = outputs.iter().map(|output| Command::Create {
+        id: format!("looks-scrim-{}", output.name),
+        kind: NodeKind::Rect,
+        parent: format!("screen:{}", output.name),
+        props: PropsUpdate {
+            size: Some(output.size.map(f64::from)),
+            color: Some([0.0, 0.0, 0.0, 0.0]),
+            ..PropsUpdate::default()
+        },
+    });
+    let _ = conn.apply(scrims.collect());
+    let view = |conn: &mut Conn| {
+        let params = json!({"client": NAME, "method": "get_tags", "params": {}});
+        conn.call_within::<_, Value>("methods.call", params, std::time::Duration::from_secs(1))
+            .map(|tags| looks::view(&tags))
+            .unwrap_or_default()
+    };
+    let shown = view(&mut conn);
+    while child.try_wait().is_ok_and(|ended| ended.is_none()) {
+        let pressed = matches!(
+            conn.next_event_timeout(std::time::Duration::from_millis(150)),
+            Ok(Some(Event::PointerPressed { .. })) // injected: any press leaves the picker, a test's too
+        );
+        if pressed || view(&mut conn) != shown {
+            let _ = child.kill();
+        }
+    }
+}
+
 /// `--launch looks`: the menu of the Looks word of the bar. It lists the
 /// other looks that run (the clients of the core) as the rows that move the
 /// focused window there, under the prompt "Move this window to ", or says
@@ -450,7 +497,11 @@ fn launch_looks(dirs: &[std::path::PathBuf]) -> ExitCode {
     let rows = looks::rows(&running, window, language);
     let spawned = std::process::Command::new(&fuzzel[0])
         .args(&fuzzel[1..])
-        .args(["--dmenu", "--prompt", looks::prompt(language)])
+        .args([
+            "--dmenu",
+            "--prompt",
+            looks::prompt(looks::chosen_rows(&running, window), language),
+        ])
         .args(["--lines", &rows.len().to_string()])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
@@ -462,6 +513,7 @@ fn launch_looks(dirs: &[std::path::PathBuf]) -> ExitCode {
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(rows.join("\n").as_bytes());
     }
+    close_when_left(&mut child);
     let Ok(out) = child.wait_with_output() else {
         return ExitCode::FAILURE;
     };
@@ -530,6 +582,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         saved: HashMap::new(),
         claimed: None,
         dragged: None,
+        gripped: None,
         springs: None,
         effects: Driver::new(&settings_effects),
         bent: HashMap::new(),
@@ -617,7 +670,7 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
 }
 
 /// The events that tiling handles.
-const EVENTS: [&str; 23] = [
+const EVENTS: [&str; 24] = [
     "voice.state",
     "voice.say",
     "voice.remove",
@@ -636,6 +689,7 @@ const EVENTS: [&str; 23] = [
     "output.removed",
     "pointer.entered",
     "pointer.pressed",
+    "pointer.released",
     "focus.changed",
     "focus.node",
     "input.button",
@@ -926,7 +980,7 @@ impl Tiling {
         {
             return self.helper_panel(data);
         }
-        match self.overlay_event(&event) {
+        match (self.overlay_event(&event)).or_else(|| self.button_event(&event)) {
             Some(done) => done,
             None => self.handle_scene(event),
         }
@@ -1453,6 +1507,7 @@ mod tests {
             saved: HashMap::new(),
             claimed: None,
             dragged: None,
+            gripped: None,
             springs: None,
             effects: Driver::new(effects),
             bent: HashMap::new(),
@@ -2983,6 +3038,7 @@ mod tests {
         let colors = [[0.5; 3]; 4];
         let dress = Dress {
             colors: Some(&colors),
+            button: None,
             shadows: true,
             animate: true,
             slide: 0.0,

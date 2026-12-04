@@ -286,7 +286,7 @@ margin is 24 px left of the keycaps and right of the words, and as high as
 its rows and 24 px more, centred on the current output, with the heading "Keys", the line
 "Super+F1 shows this list again. Esc closes it.", a line **Mouse** with the
 basics of the pointer (the Apps button starts a program, a click on a tag shows it,
-`Super+drag` moves a window, the power icon locks or ends the session) and the rows of every
+the cross on the top edge of a window closes it, `Super+drag` moves a window, the power icon locks or ends the session) and the rows of every
 binding of the file in the groups Windows (the first row is Move focus:
 `Super+J`, `Super+K` and `Alt+Tab`), Other desktops (titled "Other desktops: xp, media center, construct"; the give keys in one row, `Super+Alt+2-4` Move window to another desktop), Layouts, Tags,
 Programs and System: the keys on a keycap in JetBrains Mono, then the words of the
@@ -328,6 +328,25 @@ focus and `0 8 28` at 45 % for the focused one. The group of a window
 holds, from the bottom, `ts-ID` and `tf-ID` (the two shadows), `tb-ID`
 (the border in the line colour), `tg-ID` (the gradient) and `tc-ID`. The
 mark cross-fades by the opacity of `tf` and `tg`.
+
+The focused window also wears a close button, so that the mouse reaches
+what `MOD+Shift+c` does (a beginner finds no other way): a round button of
+20 px in the `surface` colour with a `line` hairline and a cross in `muted`,
+on the top edge of the window, 16 px from its right corner, half of it over
+the edge. A click of the left button closes the window; under the pointer
+the cross turns `urgent`. It fades in with the focus, shows on no other
+window. In fullscreen it sits inside the top right corner of the screen, 8 px
+down, since half of it would be off the screen. It is the group `tx-ID` after `tc-ID`, with
+the disc `txd-ID` that takes the click and the two strokes `txa-ID` and
+`txb-ID` of the cross. `tests/gate-tiling-close.sh` and
+`tests/gate-tiling-close-full.sh` check it.
+
+Left of the close button the focused window wears a grip, a pill of 36 by 20
+px in the same colours with two bars in it, so that the mouse moves a tile
+as the keys that swap a window do: press on the grip, move over another
+tile and let go, and the two swap their places. A drag in the window itself
+is the client's (a terminal selects text). The grip is `txg-ID` with the
+bars `txh-ID` and `txi-ID`; `tests/gate-tiling-drag.sh` checks it.
 
 With `look.animations` (on by default) a new window opens in 180 ms from
 94 % and transparent, about its centre; a window that a layout change,
@@ -1699,7 +1718,9 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   construct), in the words of the key list: `Move window to the xp desktop`.
   A row hands the focused window over with `give.sh`, as `Super+Alt+2` to `4`
   do. While no other look runs the menu has the one row `No other look is
-  running`, and Enter or Escape closes it (`chora-tiling --launch looks`).
+  running` under the prompt `Looks `, not `Move this window to `, and Enter or
+  Escape closes it. The menu also closes by itself on a click outside it and on
+  a switch to another workspace (`chora-tiling --launch looks`).
   Digits are tabular, so a number sits in the middle of its pill.
   `waybar.sh` copies the style, the colours and the icons into the runtime
   directory, from `chora-tiling/theme/` when `chora-tiling` wrote it; a

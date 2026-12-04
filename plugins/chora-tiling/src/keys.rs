@@ -752,16 +752,16 @@ fn header(body: &str, colors: &Colors, lang: Language) -> Vec<Command> {
             "Tasten",
             "Super+F1 zeigt diese Liste wieder. Esc schließt sie.",
             "Maus",
-            "Apps startet Programme · Tag anklicken zeigt ihn · Super+ziehen verschiebt · \
-             Ein/Aus-Symbol: Sitzung, Bildschirmfoto",
+            "Apps startet Programme · Tag anklicken zeigt ihn · × schließt ein Fenster · \
+             Super+ziehen verschiebt · Ein/Aus: Sitzung, Bildschirmfoto",
         )
     } else {
         (
             "Keys",
             "Super+F1 shows this list again. Esc closes it.",
             "Mouse",
-            "Apps starts a program · click a tag to show it · Super+drag moves a window · \
-             power icon: lock, log out, screenshot",
+            "Apps starts a program · click a tag to show it · × closes a window · \
+             Super+drag moves it · power icon: lock, log out, screenshot",
         )
     };
     let muted = channels(&colors.text);
@@ -1245,7 +1245,13 @@ mod tests {
         let en = drawn(Language::En);
         assert!(en.contains(&"Mouse".to_owned()), "{en:?}");
         let line = en.iter().find(|w| w.starts_with("Apps")).expect("a line");
-        for part in ["Apps", "click a tag", "Super+drag", "power icon"] {
+        for part in [
+            "Apps",
+            "click a tag",
+            "× closes a window",
+            "Super+drag",
+            "power icon",
+        ] {
             assert!(line.contains(part), "{part} in {line}");
         }
         let de = drawn(Language::De);

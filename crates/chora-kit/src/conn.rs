@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use chora_scene::{
-    Command, Event, Node,
+    Command, Event, Node, OutputInfo,
     ipc::{Client, ClientError, Hello, Query, RpcError},
 };
 use serde_json::Value;
@@ -76,6 +76,27 @@ impl Conn {
         }
         let answer: Value = self.call("activation.token", Value::Null).ok()?;
         answer["token"].as_str().map(str::to_owned)
+    }
+
+    /// Subscribes the connection to events of the core, for a short-lived
+    /// client (a launch) that reads them with [`Self::next_event_timeout`];
+    /// a plugin subscribes with its runtime.
+    ///
+    /// # Errors
+    ///
+    /// The socket fails, or the core answers with an error.
+    pub fn listen(&mut self, events: &[&str]) -> Result<(), ClientError> {
+        self.call::<_, Value>("events.subscribe", serde_json::json!({ "events": events }))
+            .map(drop)
+    }
+
+    /// The outputs of the core.
+    ///
+    /// # Errors
+    ///
+    /// The socket fails, or the core answers with an error.
+    pub fn outputs(&mut self) -> Result<Vec<OutputInfo>, ClientError> {
+        self.call("output.list", Value::Null)
     }
 
     /// Sends a request and waits for its response.
