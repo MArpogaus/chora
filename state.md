@@ -5,7 +5,7 @@ pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC (05:00 German time); owner 61 % at 13:33; 39 % over 14.5 h = 2.7 %/h; tokens.py 12:51 PM 1.1 % today; 1 opus lane
 session branch: 670e79d0 (t172 green, co-drop + mem-settle r4); 114 greens
 
-lanes: 6 build + swarm-7, runner (standing); cap 8; MERGE-OK waiting: call-deadline db153353, cylinder 6104afd4 (t175)
+lanes: 5 build + swarm-7, runner (standing); cap 8; MERGE-OK waiting: call-deadline db153353, cylinder 6104afd4, burn-r2 f8141461 (t175)
 burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..55: flake-hunt-r1; kit coverage not measured); F7 open (TOUR-ROWS r9 merged t170; next TAKE r7)
 
 ## RC
@@ -31,7 +31,6 @@ burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..55: flake-hunt-r1; kit cover
 | settings-dark-r4.md (queue 2, beat 6) | sonnet high, 1d117e8f | session_016iS3kP4hJhxx8iWtnBxfbc |
 | swarm-7-r2.md (queue 3, swarm leads) | sonnet medium, standing | session_016iS3kLC9CK9NFZ4a7HusKh |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
-| burn-effect-r2.md (queue 2, beat 9) | sonnet medium, ba2e3292 | session_016iS3kLFi1UxkK8zR7GiwBv |
 ## Queue (% week; 5 % reserve)
 1. (F7 demo) t174 = screencast-r2 only; run 3 14:23 (1, 2 red: sh-56, sh-57); t175: settings-dark a46f7ce3, demo-playbook, one-cube, burn-effect, call-deadline.
 2. (F7 demo) beat lanes; round 2 per handback; record when playbook green 3x.
