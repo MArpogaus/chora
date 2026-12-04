@@ -473,3 +473,4 @@ first, the cube and the pull-out when D69, cube geometry and E3 land.
 
 - 12-04 08:47Z "was muss ich machen?" -> question: owner tasks; answer: run the branch-delete command of reports/stale-branches.md (incl. claude/release-rc4); nothing else needed now
 - 12-04 08:47Z "kein bankok mehr. de zeit" -> order: chat and status page times in UTC and German time (CET), no Bangkok
+- 12-04 08:49Z "was ist deine zeitplanung für die nächste stunde. prio und fokus?" -> question: plan for the next hour; answered in chat
