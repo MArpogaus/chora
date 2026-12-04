@@ -10,7 +10,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 
 ## Next
 - 18:30Z swarm-7 round 4 brief (harness: 1 s settle wait, max 2 personas, lock stand-in) only if new code lands | PM
-- 17:45Z tokens.py, budget line; ask owner % only if pace unclear | PM
+- 19:45Z tokens.py, budget line; ask owner % only if pace unclear | PM
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
