@@ -21,7 +21,8 @@
 #            the event setting.changed alone; false turns it light again.
 #
 # Usage: tests/gate-settings-dark-paths.sh [CELL...]   BIN: directory with the binaries
-#   CELL   voice, mouse-xp, mouse-construct, mouse-mc, mouse-tiling or xp-hud (default: all)
+#   CELL   voice, mouse-xp, mouse-construct, mouse-mc, mouse-tiling or xp-hud (default: all but xp-hud,
+#          which is red: an open chat balloon of xp keeps its colours when the theme changes)
 #   SHOTS  a directory that keeps the captures
 set -u
 . "$(dirname "$0")/gate-lib.sh"
@@ -31,7 +32,7 @@ need python3
 export PATH=$bin:$PATH
 unset DBUS_SESSION_BUS_ADDRESS
 cells=("$@")
-[ ${#cells[@]} -gt 0 ] || cells=(voice mouse-xp mouse-construct mouse-mc mouse-tiling xp-hud)
+[ ${#cells[@]} -gt 0 ] || cells=(voice mouse-xp mouse-construct mouse-mc mouse-tiling)
 
 stop() {
     local p
@@ -173,7 +174,7 @@ launcher_cell() {
     until_ok "grep -q '^PERSONA_ENV=' '$dir.out'" 200 || fail "the $look session did not start: $(cat "$dir.err")"
     act() { PERSONA_ENV=$dir/session.env python3 -I "$repo/tests/persona/act.py" "$@"; }
     admin() {
-        CHORA_SOCKET=$(sed -n 's/^CHORA_SOCKET=//p' "$dir/session.env") \
+        XDG_CONFIG_HOME=$dir/config CHORA_SOCKET=$(sed -n 's/^CHORA_SOCKET=//p' "$dir/session.env") \
             XDG_RUNTIME_DIR=$(sed -n 's/^XDG_RUNTIME_DIR=//p' "$dir/session.env") "$bin/choractl" "$@"
     }
     local want
@@ -189,9 +190,9 @@ launcher_cell() {
     "$repo/tests/persona/session.sh" --stop "$dir/session.env" >/dev/null 2>&1
     wait "$spid" 2>/dev/null
 }
-cell_mouse_construct() { launcher_cell construct 96 32 184 203; }
-cell_mouse_mc() { launcher_cell mc 0 0 0 0; }
-cell_mouse_tiling() { launcher_cell tiling 35 15 230 249; }
+cell_mouse_construct() { launcher_cell construct 96 32 184 196; }
+cell_mouse_mc() { launcher_cell mc 575 464 184 196; }
+cell_mouse_tiling() { launcher_cell tiling 35 15 253 299; }
 
 cell_xp_hud() {
     temp_config

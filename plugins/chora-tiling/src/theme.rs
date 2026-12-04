@@ -1078,7 +1078,7 @@ mod tests {
             ("chora-look-dark.desktop", "Dark theme", "dark"),
             ("chora-look-system.desktop", "System theme", "system"),
         ] {
-            let apps = flavors.join("tiling/applications");
+            let apps = flavors.join("shared/applications");
             let entry = std::fs::read_to_string(apps.join(file)).unwrap();
             assert!(entry.contains(&format!("\nName={name}\n")), "{file}");
             assert!(
@@ -1158,7 +1158,7 @@ mod tests {
 
     #[test]
     fn the_checkout_of_the_binary_is_a_flavor_directory() {
-        let dirs = flavor_dirs();
+        let dirs = config_dirs();
         assert!(dirs.iter().any(|d| d.join("look.sh").is_file()), "{dirs:?}");
     }
 

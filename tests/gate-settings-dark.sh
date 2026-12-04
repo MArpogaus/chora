@@ -134,7 +134,7 @@ own_theme() {
         plugins/chora-construct/src/*.rs plugins/chora-mc/src/*.rs plugins/chora-tiling/src/*.rs \
         plugins/chora-assistant/src/*.rs
     grep -rnE --include='*.rs' '== "own"|\("keys", "bindings"\)' plugins crates
-    grep -nE '\btheme\b' flavors/tiling/look.sh | grep -E 'settings\.set|\\"theme\\"'
+    grep -nE '\btheme\b' flavors/shared/look.sh | grep -E 'settings\.set|\\"theme\\"'
 }
 for look in "${looks[@]}"; do
     if [ "$look" = names ]; then
