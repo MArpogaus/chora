@@ -1,19 +1,19 @@
 # State
 
-## Now (2026-12-04 08:46 UTC)
+## Now (2026-12-04 08:55 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week to 12-05 04:00 UTC (owner 12-04: reset 05:00 German time); owner 52 % used at 08:3x; 48 % over 19.4 h = 2.5 %/h; tokens.py 08:46 PM; 2 opus build lanes because design (DB12, N2)
+budget: week to 12-05 04:00 UTC (owner 12-04: reset 05:00 German time); owner 52 % used at 08:3x; 48 % over 19.4 h = 2.5 %/h; tokens.py 08:55 PM; 2 opus build lanes because design (DB12, N2)
 session branch: 56ee05d5 (t171 green); 113 greens
 
 lanes: 6 of 6 + 1 review, resumed 12-04 (owner: full pace to demo); triggers on; t171 56ee05d5 green 70 PASS (co-click-r1)
-burn-down: F1-4, F6, F8 met; F5 open (r11 4/5, sh-52 new: layout click fly-in), flake-xp r2, flake-gate merged; F7 open (TOUR-ROWS r9 merged t170; next TAKE r7)
+burn-down: F1-4, F6, F8 met; F5 open (flake part: r12 5/5 on 56ee05d5; kit coverage 80 % not measured), flake-xp r2, flake-gate merged; F7 open (TOUR-ROWS r9 merged t170; next TAKE r7)
 
 ## RC
 | # | Criterion | State |
 |---|---|---|
 | 1, 1b | No BLOCK/MAJOR; owner sees v9 | xp, mc, co met; tiling met (pass r3; rpt2-1 fix in t159) |
 | 2 | Persona r4 | xp, mc meet; co r17 not met: C2 3/4 (co-80 closed), co-81 lost-window closed; rco17-1 MAJOR (I3): CO-CLICK r1; tiling: ti-57, rpt2-1 fixed (pass r3) |
-| 3 | 3 greens, no flake | open: reds t141, t142, t148, t153 (sh-37); FLAKE-SERIES r10 reruns |
+| 3 | 3 greens, no flake | open: r12 5/5 green on 56ee05d5 (PM check 12-04: logs gone, report only); rc 3 needs 3 greens on the candidate + opt-in gates once; sh-52, sh-53 open (seen once) |
 | 4, 5 | CI on a PR; packaging | CI PR at release |
 | 6 | Review per area | r1 MERGE-OK (shas: reports/review-*.md) |
 | 7 | deny, machete; updates | GUARD-3 49f65382 (t118) |
@@ -32,7 +32,7 @@ burn-down: F1-4, F6, F8 met; F5 open (r11 4/5, sh-52 new: layout click fly-in), 
 | burn-effect-r1.md (S3, beat 9) | sonnet high, 56ee05d5 | running session_016iS3kLRGixPDQnsn94to6E (08:45) |
 | review-rc-r1.md (rc 2, 9) | opus medium, 56ee05d5 | running session_016iS3kPKWHhDAcMGbm4sN76 (08:45) |
 ## Queue (% week; 5 % reserve)
-1. (rc 2, 9) review-rc-r1, then train co-drop + mem-settle (F5/rc 3: flake-series r12 5/5 green, needs check).
+1. (rc 2, 9) review-rc-r1, then train co-drop + mem-settle; rc 3: 3 greens on the candidate after the demo trains.
 2. (demo) six beat lanes running; round 2 per handback; record when playbook green 3x.
 ## Needs owner
 - Delete claude/release-rc4 (403).
