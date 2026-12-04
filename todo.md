@@ -19,13 +19,12 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 19:30Z xp-minors-r1 handback (full gate 17:16) | lane | send_later trig_01ErNxpZBJhMRKSnSRXCv4E4
 - 19:15Z t174 (gates 1-4 red on flakes sh-57, sh-58, sh-56, sh-59; gate 5 17:12, gate 5 red co-81a 17:55, gate 6 34 PASS 0 FAIL 18:45; 0/5 green, co-81a ~60 %; sh56-r1 4/10 green 18:34, sha goes onto t174; no bypass) green and pushed, then t175 (MERGE-OK list in state.md Now, swarm-7-r2 first; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
 - 19:15Z flake-hunt-r1 (sh-55 fixed; sh-52/53 open, full gate 17:58) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 19:20Z ti-minors-r1 start check (started 18:55; mc-remote-r1 checked ok 18:55, building); cylinder-r2 MERGE-OK 607cb090 18:53, burn-r3 da7a8730 18:46 | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
+- 19:20Z ti-minors-r1 running (checked 19:02); cylinder-r2 MERGE-OK 607cb090 18:53, burn-r3 da7a8730 18:46 | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 19:15Z settings-dark-r4 (full gate 20 PASS 17:52) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
 ## Scheduled
 
 ## Self-optimize
 - 19:50Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
-- 19:00Z tools/status_rows.py: sessions rows from state.md Lanes (rows hand-set 17:21) | PM
 - 19:15Z rules.md chat line: English (owner 13:33), at the t174 merge boundary (t174 red, gate 6) | PM
 - 12-05 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM
