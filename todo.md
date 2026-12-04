@@ -7,7 +7,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 MINORs N3-N6, N7 cosmetic into findings ledgers (reports/swarm-7.md)
 
 ## Next
-- 14:45Z tokens.py, budget line in state.md | PM
+- 16:45Z tokens.py, budget line; ask owner % only if pace unclear | PM
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
