@@ -7,8 +7,11 @@ Usage: python3 -I tests/test_morning.py [-v]
 import importlib.util
 import mailbox
 import pathlib
+import sys
 import tempfile
 import unittest
+
+sys.dont_write_bytecode = True
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("morning", ROOT / "plugins/chora-mc/collectors/morning.py")
