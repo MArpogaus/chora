@@ -53,3 +53,25 @@ Note: in tiling the capture is slow (grim over llvmpipe); the "file grows" wait 
 3. The card is on no default rule; beat 1's demo config must place it. State is read at click and method time, not polled (r1 item 5).
 4. No clickable door in tiling, xp, construct (key and methods only; the card is mc's). Not needed for beat 2, which starts from the mc card.
 5. The playbook runner (demo-playbook lane) must call `screencast.start` of the look that has the focus; the helper stand-in names the client from the task text.
+
+## r3 (co-81a red after the screencast door: not reproduced)
+
+Base 57c9f587 (merge of claude/screencast-r2 550dcb704 into 043384c6), head 57c9f587 on claude/screencast-r3: no code change, no diffstat. Cloud lane, 4 cores, load 2.3 at the start (one lane alone).
+
+Step 0: `git fetch --unshallow`, `cargo check --workspace` and `cargo build --workspace` green.
+
+### Reproduction
+`tests/gate-construct-cube.sh` 3x on 57c9f587, fresh compositor each, `CARGO_BUILD_JOBS=2`: **3 of 3 EXIT 0**, 82 ok each, and in each `ok: co-81a: every turn key stood back keeps every window whole on a face or in a pane (1 windows)` (lines 76, 77, 77). No `FAIL`, no `Alt+Escape did not stand back`. Logs: media/2026-12-04/screencast-r3/head-1.log, head-2.log, head-3.log (rc in the names of the runs: all 0).
+The 3x on 043384c6 was not run: the brief stops at "green 3/3 on 57c9f587".
+
+### What the diff does and does not touch (043384c6..57c9f587, read, not run)
+In construct and xp the screencast door is: the key row `Super+Shift+Print: screencast` (construct.yaml, xp.yaml, config.rs), `System::Screencast` in `in_every_look` and the keysheet, and the exported methods `screencast.*` answered by `chora_kit::screencast::answer`. The core refuses a duplicate export only for one client name on two connections (`methods.rs` export), and construct and xp are two names, so the cube's two exporters do not collide. Nothing in the diff reads, binds or grabs Alt+Escape, a turn key or the window rects; the door acts only on its own key.
+
+### Other evidence
+- sh-56 (findings/shared.md) is the same text, `co-81a "Alt+Escape did not stand back"` (cube.log:76), seen on call-deadline-r1 e365974ec, a head without the screencast door (cube alone green 194 s). So the red predates the door; the t174 bisect (3/3 red on the merge, 2/2 green on 043384c6) is small and was run on a loaded train runner.
+- co-reach r10 and r11 note the co-81a cell as a 1-in-5 flake that was a real xp/construct race (fixed 9492c5e8). "Alt+Escape did not stand back" is the 40-poll wait on `cube.list .mode = navigate` after the key (gate-construct-cube.sh:1298): a key lost or late on a loaded host would show as exactly this.
+
+### Not done
+No red check and no fix: with no reproduction there is no cause to name, and the cube cell and the screencast code are untouched. Needs the t174 log of a red run (the `cube.list` and the compositor log around line 76) to look further; if the train's red repeats on its runner with the same host load, run the cube gate there with `RUST_LOG` of the construct's key path and look at whether the Alt+Escape key reached `fly_out` at all.
+
+Gate: not run (no code change; the head is the merge that r2 gated at 71 PASS, EXIT 0). `pgrep -fa 'chora --headless'` empty.
