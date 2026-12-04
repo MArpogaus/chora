@@ -98,3 +98,105 @@ Ratings of the three leads (quiet numbers):
 - mc max: MINOR to none. 59 to 61 ms in 5 of 6 runs, one 115 ms; the 520 to 700 ms of wave 1 did not reproduce (it was two sessions on 4 CPUs plus the probe window).
 - construct RSS: none. Flat at 198 to 202 MB over about 8 minutes of workload; the 55 to 170 MB growth of wave 1 does not reproduce with this workload (it came with persona actions: helper, windows, looks), so it stays a lead for the waves' RSS column.
 No MAJOR: no ledger row with `open: PM`.
+
+## r2 wave 1 (12 haiku personas, binary 0e7a2dcb = product 670e79d0, round.sh sessions, probe not in the persona session)
+
+Aim: xp-50/ti-58 neighbours (taskbar, drag, mouse close), 2 goals plus 25 free actions per persona. Feedback: feedback/2026-12-04-swarm7-r2-w1-*.md (12 files, 94 haiku findings, all status new).
+
+HARNESS FAULT FOUND BY THE RE-CHECK (this wave's pointer leads are void): act.py reads click/move/drag positions as pixels of the LAST CAPTURE and scales them by 1/scale. The personas looked at the default 800 px capture (scale 0.625) but gave logical coordinates (y=784 on a 500 px image), so every pointer action landed 1.6x off or was clamped to the screen edge. That produced the "dead" Start rows, the taskbar/tray clicks that opened Date and Time, the bar clicks on the wrong tag, the dead drags and the dead Keys/Apps clicks (checked in hacker 009-011, cricer 014-015, pixel 004-005, explorer/demo drags; I reproduced Start > Terminal "doing nothing" by hand with the same mis-scaled click). The first re-check rows that called Start/Run/Apps/Keys clicks CONFIRMED were taken at face value and are withdrawn; ti-1/ti-3/xp-6/xp-36 stay fixed. Fix pushed (891058e9, test-only, red test first): act.py now stores the capture size and refuses a point outside it ("outside the last capture WxH ... use look --max-side 1280"); test tests/test_act_pointer.py. Wave 2 personas look at `--max-side 1280`.
+
+### Re-check (sonnet, capture by capture) of what survives
+| lead | run/capture | verdict | known/new |
+|---|---|---|---|
+| Start/Run/Apps/Keys/taskbar/tray/drag/bar-tag clicks (about 25 leads, 9 runs) | many | HARNESS (mis-scaled pointer) | void |
+| Notepad opens a black terminal "Untitled - Notepad" | pixel/014 | HARNESS (stand-in) | xp-4 family |
+| "Cannot open thunar" balloon on My Computer / My Documents | pixel/012 | CONFIRMED (thunar absent on host) | known xp-49 |
+| Date and Time window ignores Escape and Alt+F4 | cricer/015-020 | CONFIRMED (keys) | new xp-51 MINOR |
+| mc Foot page swallows Left/Escape, hint row gone | kitchen/004-007 | CONFIRMED | new mc-65 MINOR |
+| mc launcher entry that fails starts nothing, no message | lowtech/006-012 | CONFIRMED | new mc-64 MINOR (cf mc-44) |
+| terminal typing lost after a page turn | kitchen/013-015 | LEAD (click before it was mis-scaled; not rated) | - |
+| overview terminals on no face when stepping in | explorer/004-018 | CONFIRMED | new co-82 MINOR |
+| black first cube frame | demo/002 | CONFIRMED | known co-9 |
+| cube turn invisible | explorer, demo | NOT SEEN (4 faces share one wallpaper) | nit |
+| launcher text small | lowtech/003 | CONFIRMED | known N6 |
+| yellow square | demo/006 | HARNESS pointer marker | co-14 family |
+
+New check-backed findings: 3 (xp-51, mc-64, mc-65, co-82 = 4 rows; all MINOR; no BLOCK/MAJOR). Rows in findings/*.md with `open: PM`.
+
+Performance: not measured in the persona runs by design (probe moved to tests/battle/frame-look.sh, quiet numbers above).
+Binary sha for the persona runs: 0e7a2dcb1 (HEAD before the act.py fix).
+
+## r2 wave 2 (4 of 12 personas run, binary 0e7a2dcb = product 670e79d0; act.py fix 891058e9 in the persona tool; looks at --max-side 1280)
+
+Run: erika and murat (xp 1280x800), beginner (tiling 1280x800), ricer (tiling 2560x1440@2). With valid pointer coordinates the xp-50/ti-58 neighbours behave: title-bar drag, minimise/restore, X close, taskbar right-click close and taskbar-edge drop all worked (xp-50 not reproduced: the window stays visible above the taskbar). The mc personas (kitchen, nurse) were prepared but not run: the lane reached its context limit (stop rule, see below). Feedback: feedback/2026-12-04-swarm7-r2-w2-{erika,murat,beginner,ricer}.md.
+
+### Re-check (sonnet) summary
+HARNESS: ricer first Keys/Apps clicks on the empty HiDPI desktop (later clicks work, beginner's work), murat's "double-clicks" (two single clicks 3 s apart). NOT SEEN: ricer "ghost panel" (it is the magnified window), taskbar-edge window loss (xp-50). Known again: mc-64 family (LibreOffice Calc starts nothing: murat 009/010, erika 004-006, beginner 004-006; the Calc VM cause), xp-49 thunar balloon, ti-7 fullscreen hides bar (by design), ti-54 small grey foot and key list clipped at 1280x720, xp-4/xp-25 Notepad is a terminal.
+
+| # | Look | Finding | Rating | Row |
+|---|---|---|---|---|
+| W1 | xp | tray volume popup covered by the helper chat bubble (murat/024) | MINOR | xp-52 |
+| W2 | xp | Help says "also works with the mouse", then Alt+Tab (erika/023) | COSMETIC | xp-53 |
+| W3 | tiling | Looks button: picker "Move this window to", one row "No other look is running" (beginner/013) | MINOR | ti-59 |
+| W4 | tiling | drag in a terminal selects text, only Super+drag moves (beginner/015) | MINOR | ti-60 |
+
+New check-backed: 4 (wave 1: 4, wave 2: 4; all MINOR or COSMETIC, no BLOCK/MAJOR). Rows in findings/*.md with `open: PM`.
+
+## r2 stop line
+Context limit of the lane (about 250 k) reached after wave 2 with 4 of its 12 personas; the stop rule "two waves in a row under 3 new" did not trigger (4 and 4). State for a next round: new lane from claude/swarm-7-r2 (891058e9 or later; merge-gate EXIT 0 was for 0e7a2dcb1, the act.py commit 891058e9 is test-only and not gated); run waves with the fixed act.py and `look --max-side 1280` in every persona prompt; the mc, construct and remaining tiling personas of wave 2 are unrun. Perf: use tests/battle/frame-look.sh (own session), numbers above; construct RSS growth stays a lead for persona runs.
+
+## r3 wave 2 (finish of r2 wave 2: 8 haiku personas, binary 891058e9 = product 670e79d0, round.sh sessions, `look --max-side 1280`, fixed act.py)
+
+Run: mc kitchen (1280x800), nurse (2560x1440), lowtech (1280x800); construct explorer, demo (1280x800), cricer (2560x1440@2); tiling hacker (1280x800). Feedback: feedback/2026-12-04-swarm7-r3-w2-*.md (7 files; xp pixel not run). Re-check: one sonnet pass over the captures (leads 1-9).
+
+| # | Look | Finding | Rating | Row |
+|---|---|---|---|---|
+| R1 | mc | Programs click opens nothing (lowtech 002/003/009, nurse 002); gate mc-2 says it works, so harness pointer is suspected | MAJOR (unconfirmed) | mc-66 |
+| R2 | mc | Escape does not close the Atlas chat (lowtech 005-008) | MINOR | mc-67 |
+| R3 | mc | arrows-only user cannot reach launcher or volume (kitchen 001-003, 007, 009) | MINOR | mc-68 |
+| R4 | mc | ghost text for about 40 ms after a page turn / Super+N (nurse 012, lowtech 022) | COSMETIC | mc-69 |
+| R5 | construct | terminals vanish after stepping into the cube at 2560x1440@2 (cricer 003/005/006) | MAJOR | co-83 |
+| R6 | construct | Super+C / Super+T do nothing with a full-screen terminal focused (demo 004/005/023, explorer 004/005) | MAJOR | co-84 |
+| R7 | tiling | narrow panes after layout swaps show a split duplicated prompt (hacker 023-025) | MINOR | ti-61 |
+| R8 | tiling | "Next layout" tooltip stays over editor line 1; Listening pill over a pane (hacker 014/023/025) | COSMETIC | ti-62 |
+
+Known again (not counted): Writer/XTerm/launcher entry starts nothing, no message (nurse 004-007, lowtech 011, demo 015-018: mc-64 family); Terminal page raw "[B[A", Escape stuck (kitchen 017-021, MAJOR: mc-65 family, Up/Down reach the shell as raw escapes); cube face 1 black (cricer 004: co-9); drag steps into a face (explorer, demo: co-34 design); helper answers "Hello" = HARNESS stand-in voice; "lowtech chat lost on reopen" NOT SEEN.
+LEAD, not rated: nurse lock page (009/010, 021-023): a navy "CHORA-PROBE" page, the capture cannot show a lock layer, so "keys pass through the lock" is not established (check T4:lock passed).
+
+New check-backed: 8 (mc-66..69, co-83, co-84, ti-61, ti-62; 2 MAJOR, 3 MINOR, 3 COSMETIC...). Rows in findings/*.md with `open: PM`.
+Performance: not measured in persona runs (see r2 quiet numbers).
+Binary sha: 891058e9 (persona tool), product 670e79d0.
+
+## r3 wave 3 (4 of 6 personas ran, binary 891058e9 = product 670e79d0)
+
+Run: murat3 (xp 2560x1440), nurse3 (mc), beginner3 (tiling), explorer3 (construct 2560x1440). erika3 (xp) and pixel3 (xp) were queued on the 2 session slots by 6 simultaneous starts and their subagents gave up the wait: not run (next wave starts them first, at most 2 agents at once). Feedback: feedback/2026-12-04-swarm7-r3-w3-*.md. Re-check: one sonnet pass over the captures.
+
+| # | Look | Finding | Rating | Row |
+|---|---|---|---|---|
+| S1 | tiling | Looks picker stays open after outside click / workspace switch (beginner3 016-018) | MINOR | ti-63 |
+| S2 | tiling | full-screen tiled terminal has no close control, right-click shows nothing (beginner3 014/015) | MINOR | ti-64 |
+
+Known again: construct terminals 2 and 3 on no face, only in Tab switcher (explorer3 011/012/022, MAJOR: co-83/co-82), Super+T / Super+C no visible effect with a terminal focused (explorer3 005-010, 014/015: co-84), UXTerm from the launcher opens nothing (nurse3 021/022: mc-64).
+HARNESS: lock stand-in covers nothing and takes no keyboard grab (murat3 009-011, nurse3 004: the r3 wave 2 lock lead is explained); helper "Hello".
+NOT SEEN: murat3 skewed outline / ghost on restore (mid-animation frames 0.25 s after the click, settled frames clean), "closed Notepad stays in taskbar" (never closed), "right-click removes the window" (the preceding minimise).
+LEAD (not rated): screenshot via power menu: grim and notify-send fired but no toast in 011 (no notification daemon on tiling?); lock click lands on page 2 with no panel in nurse3 005 (may be harness focus).
+
+New check-backed: 2 (ti-63, ti-64; both MINOR; no BLOCK/MAJOR). Wave 2 had 8 (with 2 MAJOR), so the stop rule (two waves in a row under 3) has not triggered.
+Performance: not measured in persona runs. Binary sha 891058e9.
+
+## r3 wave 4 (erika4 and pixel4, xp 1280x800, binary 891058e9 = product 670e79d0; at most 2 agents at once, foreground slot wait)
+
+Feedback: feedback/2026-12-04-swarm7-r3-w4-*.md. Re-check: one sonnet pass (captures taken within 0.3 s of an action do not count).
+
+| # | Look | Finding | Rating | Row |
+|---|---|---|---|---|
+| X1 | xp | tray volume slider drag closes the popup (erika4 010-012) | MINOR | xp-54 |
+| X2 | xp | drag on the 1-3 px left border moves the window instead of resizing (pixel4 009/010), maybe harness edge pixel | MINOR | xp-55 |
+
+Known again: LibreOffice "ended without a window" (erika4 003-005: mc-64/xp-49 family), Screenshot balloon is the only feedback (LEAD MINOR, shows the saved path). COSMETIC, as on real XP, no row: window dragged partly off-screen has no buttons, window under Clippy, window under the taskbar. NOT SEEN: "3 s" tray popup and workspace switch (the capture came 0.27 s after the click, the next one 5 to 7 s later: latency not bounded). Tray clock contrast I6 breach: known.
+
+New check-backed: 2.
+
+## r3 stop line
+Stop rule reached: waves 3 and 4 gave 2 and 2 new check-backed findings (under 3 twice in a row; wave 2 gave 8). Wave 2 of the r2 round is complete (7 of its 8 unrun personas ran in r3 wave 2; mc, construct, tiling all run; xp pixel ran in wave 4). Product unchanged since 670e79d0 (only test commits 891058e9 and older), so the same sha was used throughout.
+State for a next round: (1) harness: act.py has no frame-settle wait, so captures 0.27 s after an action read animation frames as defects; a persona rule "wait 1 s before the look" worked in wave 4; round.sh queues cost a lost wave when 6 starts run at once (never more than 2 persona agents). (2) The lock stand-in covers nothing and takes no keyboard grab, so lock leads cannot be judged (HARNESS). (3) Open for the PM: co-83, co-84, mc-66 (MAJOR), plus 13 MINOR/COSMETIC rows with `open: PM`. (4) Performance not re-measured; quiet numbers in "## r2 harness and quiet re-measure".
