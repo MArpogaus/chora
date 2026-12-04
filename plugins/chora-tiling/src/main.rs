@@ -441,11 +441,10 @@ fn close_when_left(child: &mut std::process::Child) {
     let Ok(mut conn) = launch_conn() else {
         return;
     };
-    let events = json!({"events": ["pointer.pressed"]});
-    if conn.call::<_, Value>("events.subscribe", events).is_err() {
+    if conn.listen(&["pointer.pressed"]).is_err() {
         return;
     }
-    let outputs: Vec<OutputInfo> = conn.call("output.list", Value::Null).unwrap_or_default();
+    let outputs = conn.outputs().unwrap_or_default();
     let scrims = outputs.iter().map(|output| Command::Create {
         id: format!("looks-scrim-{}", output.name),
         kind: NodeKind::Rect,
