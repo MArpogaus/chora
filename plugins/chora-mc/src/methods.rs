@@ -359,11 +359,11 @@ impl Mc {
     /// to the other theme.
     pub(crate) fn system_changed(&mut self) {
         use chora_kit::runtime::Plugin as _;
-        if chora_kit::system::load().appearance.dark == self.settings.value.dark {
+        if system_dark() == self.settings.value.dark {
             return;
         }
         if let Err(err) = self.settings_changed() {
-            eprintln!("chora-mc: dark mode of the system: {}", err.message);
+            tracing::warn!("dark mode of the system: {}", err.message);
         }
     }
 
@@ -394,5 +394,15 @@ impl Mc {
             _ => Err(RpcError::new(RpcError::METHOD_NOT_FOUND, method)),
         }
         .map(|()| Value::Null)
+    }
+}
+
+/// Dark mode of the settings of the system; unset in the unit tests,
+/// which read no file of the person.
+pub(crate) fn system_dark() -> Option<bool> {
+    if cfg!(test) {
+        None
+    } else {
+        chora_kit::system::load().appearance.dark
     }
 }

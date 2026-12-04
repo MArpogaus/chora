@@ -479,7 +479,7 @@ fn launch(argv: &[String]) -> ExitCode {
 fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings::File::<Config>::path(args.config.clone(), "chora-mc")?;
     let mut settings = settings::File::<Config>::load(path, config::DEFAULT)?;
-    settings.value.dark = chora_kit::system::load().appearance.dark;
+    settings.value.dark = methods::system_dark();
     let dir = args
         .scenes
         .clone()
@@ -865,7 +865,7 @@ impl Plugin for Mc {
     }
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
-        self.settings.value.dark = chora_kit::system::load().appearance.dark;
+        self.settings.value.dark = methods::system_dark();
         let plain = std::mem::replace(&mut self.shaders, Shaders::On) == Shaders::Dropped;
         self.keep_texts();
         let contents = &self.settings.value.contents;

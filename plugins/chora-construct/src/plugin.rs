@@ -186,7 +186,7 @@ impl Plugin for Construct {
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
         let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
-        self.settings.value.dark = chora_kit::system::load().appearance.dark;
+        self.settings.value.dark = system_dark();
         self.glass.plain = false;
         crate::config::log_warnings(&self.settings.value);
         self.effects.set(&self.settings.value.effects);
@@ -202,11 +202,11 @@ impl Construct {
     /// once, by the path of a change of the own settings: the sky, the
     /// glass and the theme that the HUD host hears.
     fn system_changed(&mut self) {
-        if chora_kit::system::load().appearance.dark == self.settings.value.dark {
+        if system_dark() == self.settings.value.dark {
             return;
         }
         if let Err(err) = self.settings_changed() {
-            eprintln!("chora-construct: dark mode of the system: {}", err.message);
+            tracing::warn!("dark mode of the system: {}", err.message);
         }
     }
 }
@@ -320,5 +320,15 @@ impl Construct {
             event if chat_closed(&event) => self.keyboard_back(),
             event => self.other(event),
         }
+    }
+}
+
+/// Dark mode of the settings of the system; unset in the unit tests,
+/// which read no file of the person.
+pub(crate) fn system_dark() -> Option<bool> {
+    if cfg!(test) {
+        None
+    } else {
+        chora_kit::system::load().appearance.dark
     }
 }
