@@ -2,7 +2,7 @@
 
 ## Now (2026-12-04 21:26 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 72 % 20:16 (2.0 %/h); 28 % / 7.7 h = 3.6 %/h; tokens.py 20:16 (PM 2.8 % today); 1 opus (qc)
+budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 72 % 20:16 (2.0 %/h); 28 % / 7.7 h = 3.6 %/h; tokens.py 21:26 (PM 2.8 % today); 1 opus (qc)
 session branch: 6a92bd45a (t174b green 21:21); 115 greens
 
 cap 8; t175: ti-min 0176a9ccf, shard 320a5500e, xp-min 4b8204268, swarm-7 891058e9, cdl db153353, tidy-s1 0f22d147, xp-drop e7aa02287, cyl 607cb090, beats24 d7d1627f, fhunt 47be96c9e, sdark fcf6ae034, burn da7a8730, scast 550dcb704, ti-close c03d433f3, qc-r1 22edcc6a, morn e0acb981
