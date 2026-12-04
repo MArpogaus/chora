@@ -16,6 +16,7 @@
 mod bus;
 mod card;
 mod config;
+mod log;
 
 use std::{
     path::{Path, PathBuf},
@@ -252,8 +253,8 @@ impl Notify {
         let mut rt = match Runtime::start(NAME, Vec::new(), EVENTS, Self::methods()) {
             Ok(rt) => rt,
             Err(err) if another_serves(&err) => {
-                eprintln!(
-                    "chora-notify: the name {NAME} is taken, another chora-notify serves the session"
+                crate::log::log_warn!(
+                    "the name {NAME} is taken, another chora-notify serves the session"
                 );
                 return Ok(None);
             }
@@ -261,7 +262,7 @@ impl Notify {
         };
         let ready = json!({"event": READY, "data": {}});
         if let Err(err) = rt.conn.call::<_, Value>("events.emit", ready) {
-            eprintln!("chora-notify: {READY}: {err}");
+            crate::log::log_warn!("{READY}: {err}");
         }
         Ok(Some(Self::on(rt, bus, ids, (theme, values), settings)))
     }
@@ -281,13 +282,11 @@ impl Notify {
         let bus = match bus {
             Ok(bus) => Some(bus),
             Err(err @ StartError::Taken) => {
-                eprintln!(
-                    "chora-notify: {err}, which stays its owner; only the plugins are served"
-                );
+                crate::log::log_warn!("{err}, which stays its owner; only the plugins are served");
                 None
             }
             Err(err) => {
-                eprintln!("chora-notify: no session bus ({err}); only the plugins are served");
+                crate::log::log_warn!("no session bus ({err}); only the plugins are served");
                 None
             }
         };

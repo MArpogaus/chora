@@ -177,8 +177,10 @@ impl<S: Settings> File<S> {
     ///
     /// Neither `$XDG_CONFIG_HOME` nor `$HOME` is an absolute path.
     pub fn path(arg: Option<PathBuf>, name: &str) -> Result<PathBuf, String> {
-        arg.or_else(|| crate::xdg::config_home().map(|d| d.join(format!("chora/{name}.yaml"))))
-            .ok_or_else(|| "no $XDG_CONFIG_HOME or $HOME".into())
+        arg.map_or_else(
+            || chora_scene::paths::config_dir(&format!("chora/{name}.yaml")),
+            Ok,
+        )
     }
 
     /// The file of the settings.

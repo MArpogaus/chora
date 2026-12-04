@@ -13,6 +13,8 @@ mod look;
 mod mcp;
 mod record;
 mod schema;
+#[cfg(test)]
+mod testing;
 mod view;
 
 use std::{

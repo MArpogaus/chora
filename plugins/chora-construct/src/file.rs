@@ -72,9 +72,7 @@ pub struct File {
 
 /// The directory of the construct files.
 pub fn dir() -> Result<PathBuf, String> {
-    chora_kit::xdg::config_home()
-        .map(|d| d.join("chora/constructs"))
-        .ok_or_else(|| "no $XDG_CONFIG_HOME or $HOME".into())
+    chora_scene::paths::config_dir("chora/constructs")
 }
 
 /// A name of a construct, a plugin or a scene: 1 to 64 letters, digits,

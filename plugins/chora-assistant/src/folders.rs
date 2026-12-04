@@ -7,8 +7,6 @@
 
 use std::path::{Path, PathBuf};
 
-use chora_kit::xdg;
-
 /// The folders of HUDs below a data directory.
 const BELOW: &str = "chora/huds";
 
@@ -45,7 +43,7 @@ pub fn good_name(name: &str) -> bool {
 #[must_use]
 pub fn roots(exe: Option<&Path>) -> Vec<PathBuf> {
     let dirs = std::env::var("XDG_DATA_DIRS").unwrap_or_default();
-    roots_in(exe, xdg::data_home().as_deref(), &dirs)
+    roots_in(exe, chora_scene::paths::data_home().as_deref(), &dirs)
 }
 
 /// [`roots`] for a folder of the user and the list `$XDG_DATA_DIRS`.

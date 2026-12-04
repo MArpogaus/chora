@@ -485,7 +485,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let dir = args
         .scenes
         .clone()
-        .or_else(|| chora_kit::xdg::config_home().map(|d| d.join("chora/mc/scenes")))
+        .or_else(|| chora_scene::paths::config_home().map(|d| d.join("chora/mc/scenes")))
         .ok_or("no $XDG_CONFIG_HOME or $HOME")?;
     let mut methods = exported_methods();
     methods.extend(settings::File::<Config>::methods());
