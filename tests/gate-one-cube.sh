@@ -127,12 +127,7 @@ xp)
   {"key": {"key": "Super_L", "state": "released"}}]'
     until_ok 'rests_on 1 use' 40 || fail "xp: a Super+drag to the left on the front face did not turn the cube of the construct to face 1: $(listing)"
     [ "$(owners)" = "$before" ] || fail "the Super+drag lost a window: $before -> $(owners)"
-    tapped=0
-    for _ in $(seq 10); do
-        menu_open && tapped=1
-        sleep 0.1
-    done
-    [ "$tapped" = 0 ] || fail "xp: the release of Super after the Super+drag that turned the cube opened the Start menu (ca-4)"
+    ! until_ok menu_open 2 || fail "xp: the release of Super after the Super+drag that turned the cube opened the Start menu (ca-4)"
     ok "xp: a Super+drag on the front face turns the cube of the construct, in use mode"
     front=1
     for i in $(seq 20); do
@@ -187,13 +182,14 @@ screen)
     [ "$(desk)" = "[1]" ] || fail "xp starts on the desktops $(desk)"
     key Ctrl+Alt+Right
     faces=0
-    for _ in $(seq 40); do
+    shown_flat() {
+        local f
         for f in 0 1; do
             [ "$(ctl query "id:xp-face-$f" | python3 -I -c 'import json, sys; print(len(json.load(sys.stdin)))')" = 0 ] || faces=1
         done
-        [ "$(desk)" = "[2]" ] && break
-        sleep 0.05
-    done
+        [ "$(desk)" = "[2]" ]
+    }
+    until_ok shown_flat 20
     [ "$(desk)" = "[2]" ] || fail "screen: Ctrl+Alt+Right did not show desktop 2: $(desk)"
     [ "$faces" = 0 ] || fail "screen: xp drew a cube of its own (xp-face nodes) on Ctrl+Alt+Right"
     key Ctrl+Alt+Left
