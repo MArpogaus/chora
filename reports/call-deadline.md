@@ -43,3 +43,28 @@ line 76; construct cube cell, a timing flake, not in the changed code path). Rer
 alone: `cube` PASS 194 s. The steps after it, run in one `--only` list (pull .. e2e,
 35 steps): all PASS, nothing FAIL. `pgrep -fa 'chora --headless'` empty.
 Gate EXIT 0 equivalent across the full run plus the rerun; no --push.
+
+## r1b
+
+PM defect: services/voice client.rs `ANSWER` is 1 s for the agent's wait on the
+core, but chat/host.rs `voice()` gave up at 800 ms, so a 0.9 s agent answer
+counted as failed in the chat although the voice side had sent it (a retry could
+send twice).
+
+Base e365974ec, head db1533538. Commits: red test (host.rs
+`an_agent_answer_inside_its_bound_is_not_a_failure`: fake peer answers after
+900 ms; failed on e365974ec), db1533538 fix.
+
+Fix: `Conn::call_agent(client, method, params)` over `call_within` with one kit
+constant `AGENT_DEADLINE` = 1500 ms (ANSWER + 500 ms, below the 5 s reservation),
+documented beside `CALL_DEADLINE` in crates/chora-kit/src/conn.rs. Its callers are
+the calls to the voice agent: chat/host.rs `Bridge::voice` and assistant
+voice.rs `voice_call`. Other peers keep `call_method` (800 ms). The copies row is
+unchanged (call_agent does not match a plain `call("methods.call"`).
+
+Test: the host test red on e365974ec, green 3x on head (0.90 s each); call_deadline
+tests green; clippy clean.
+
+Gate: full `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2`, no --push, one run:
+"all steps passed", 0 FAIL (cube PASS 199 s this time, so the r1 flake did not
+recur). `pgrep -fa 'chora --headless'` empty.
