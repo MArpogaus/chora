@@ -144,3 +144,25 @@ New check-backed: 4 (wave 1: 4, wave 2: 4; all MINOR or COSMETIC, no BLOCK/MAJOR
 
 ## r2 stop line
 Context limit of the lane (about 250 k) reached after wave 2 with 4 of its 12 personas; the stop rule "two waves in a row under 3 new" did not trigger (4 and 4). State for a next round: new lane from claude/swarm-7-r2 (891058e9 or later; merge-gate EXIT 0 was for 0e7a2dcb1, the act.py commit 891058e9 is test-only and not gated); run waves with the fixed act.py and `look --max-side 1280` in every persona prompt; the mc, construct and remaining tiling personas of wave 2 are unrun. Perf: use tests/battle/frame-look.sh (own session), numbers above; construct RSS growth stays a lead for persona runs.
+
+## r3 wave 2 (finish of r2 wave 2: 8 haiku personas, binary 891058e9 = product 670e79d0, round.sh sessions, `look --max-side 1280`, fixed act.py)
+
+Run: mc kitchen (1280x800), nurse (2560x1440), lowtech (1280x800); construct explorer, demo (1280x800), cricer (2560x1440@2); tiling hacker (1280x800). Feedback: feedback/2026-12-04-swarm7-r3-w2-*.md (7 files; xp pixel not run). Re-check: one sonnet pass over the captures (leads 1-9).
+
+| # | Look | Finding | Rating | Row |
+|---|---|---|---|---|
+| R1 | mc | Programs click opens nothing (lowtech 002/003/009, nurse 002); gate mc-2 says it works, so harness pointer is suspected | MAJOR (unconfirmed) | mc-66 |
+| R2 | mc | Escape does not close the Atlas chat (lowtech 005-008) | MINOR | mc-67 |
+| R3 | mc | arrows-only user cannot reach launcher or volume (kitchen 001-003, 007, 009) | MINOR | mc-68 |
+| R4 | mc | ghost text for about 40 ms after a page turn / Super+N (nurse 012, lowtech 022) | COSMETIC | mc-69 |
+| R5 | construct | terminals vanish after stepping into the cube at 2560x1440@2 (cricer 003/005/006) | MAJOR | co-83 |
+| R6 | construct | Super+C / Super+T do nothing with a full-screen terminal focused (demo 004/005/023, explorer 004/005) | MAJOR | co-84 |
+| R7 | tiling | narrow panes after layout swaps show a split duplicated prompt (hacker 023-025) | MINOR | ti-61 |
+| R8 | tiling | "Next layout" tooltip stays over editor line 1; Listening pill over a pane (hacker 014/023/025) | COSMETIC | ti-62 |
+
+Known again (not counted): Writer/XTerm/launcher entry starts nothing, no message (nurse 004-007, lowtech 011, demo 015-018: mc-64 family); Terminal page raw "[B[A", Escape stuck (kitchen 017-021, MAJOR: mc-65 family, Up/Down reach the shell as raw escapes); cube face 1 black (cricer 004: co-9); drag steps into a face (explorer, demo: co-34 design); helper answers "Hello" = HARNESS stand-in voice; "lowtech chat lost on reopen" NOT SEEN.
+LEAD, not rated: nurse lock page (009/010, 021-023): a navy "CHORA-PROBE" page, the capture cannot show a lock layer, so "keys pass through the lock" is not established (check T4:lock passed).
+
+New check-backed: 8 (mc-66..69, co-83, co-84, ti-61, ti-62; 2 MAJOR, 3 MINOR, 3 COSMETIC...). Rows in findings/*.md with `open: PM`.
+Performance: not measured in persona runs (see r2 quiet numbers).
+Binary sha: 891058e9 (persona tool), product 670e79d0.

@@ -82,3 +82,5 @@ rtr7-1 | MAJOR (F7, tour; reopened 11-29 take r6) | tour-rows r7 (reports/tour-r
 ti-58 | MAJOR | swarm-7:45 (beginner/005, sonnet re-check) | open: tiling-close-r1 | No mouse way to close a tile (no title bar button, no menu); only Super+Shift+C in the key list (shared RC bar: mouse path)
 ti-59 | MINOR | swarm-7 r2 w2:beginner/013 (sonnet re-check) | open: PM | bar Looks button opens a picker titled "Move this window to" whose only row is "No other look is running" (confusing for a beginner)
 ti-60 | MINOR | swarm-7 r2 w2:beginner/015 (sonnet re-check) | open: PM | dragging in a terminal selects text; only Super+drag moves a window, no mouse-only way (ti-58 class)
+ti-61 | MINOR | swarm-7 r3 w2:hacker/023-025 (sonnet re-check) | open: PM | after layout swaps (Tile bottom) the narrow terminal panes show a duplicated, split prompt line ("root@vm:/home/usroot") that stays
+ti-62 | COSMETIC | swarm-7 r3 w2:hacker/014,023,025 (sonnet re-check) | open: PM | the "Next layout" tooltip stays and covers editor line 1; the Listening pill sits over the bottom-right pane
