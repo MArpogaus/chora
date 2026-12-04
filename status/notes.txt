@@ -22,3 +22,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 21:35Z t175 red at ci-check (screencast-r2 vs call-deadline); rebuild without screencast-r2; screencast-r4 lane starting (r3 name used)
 21:39Z t175 rebuilt on 6a92bd45a (10 shas in, gate running); 4 shas need a rebase for t176
 21:44Z screencast-r4 start check ok (running)
+21:50Z mc-remote-r1 handback: mc-65/67/68 fixed, mc-66 not reproduced (cell guards); round 2: keyboard hold only for Programs-door starts, full gate
