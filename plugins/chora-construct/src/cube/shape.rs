@@ -301,9 +301,8 @@ mod tests {
         }
     }
 
-    fn facts(name: &str, text: &str) -> String {
-        let path =
-            std::env::temp_dir().join(format!("chora-facts-{}-{name}.yaml", std::process::id()));
+    fn facts(dir: &chora_kit::testing::TempDir, name: &str, text: &str) -> String {
+        let path = dir.path().join(format!("{name}.yaml"));
         std::fs::write(&path, text).unwrap();
         path.to_string_lossy().into_owned()
     }
@@ -311,7 +310,9 @@ mod tests {
     #[test]
     fn panes_of_a_file_lie_on_the_slots_after_the_faces() {
         let (mut construct, _core, _lines) = super::super::tests_construct::open_two("panes");
+        let dir = chora_kit::testing::TempDir::new("chora-construct-facts");
         let file = facts(
+            &dir,
             "two",
             "- {title: One, text: First}\n- {title: Two}\n- {title: Three}\n",
         );
@@ -343,9 +344,10 @@ mod tests {
     #[test]
     fn a_file_of_panes_that_is_missing_or_wrong_is_refused() {
         let (mut construct, _core, _lines) = super::super::tests_construct::open_two("refuse");
+        let dir = chora_kit::testing::TempDir::new("chora-construct-facts");
         for path in [
             "/nonexistent/facts.yaml".to_owned(),
-            facts("bad", "title: One\n"),
+            facts(&dir, "bad", "title: One\n"),
         ] {
             let mut with = spawn(Shape::Cylinder, Some(4));
             with.panes = Some(path);
