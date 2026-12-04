@@ -188,6 +188,12 @@ class Asserts(unittest.TestCase):
         expect = playbook.expect_of([{"cube": {"mode": "use"}}, {"open": ["xp-menu"]}, {"new_window": {"owner": "xp"}}], Take())
         self.assertEqual((expect.cube, expect.open, expect.new_window), ({"mode": "use"}, ["xp-menu"], {"owner": "xp"}))
 
+    def test_the_tooltip_of_the_tray(self):
+        nodes = [{"id": "xp-tooltip", "meta": {"text": "Volume 40%"}}]
+        self.assertEqual(self.check([{"tooltip": "Volume 40%"}], snap(nodes=nodes)), [])
+        self.assertTrue(self.check([{"tooltip": "Volume 75%"}], snap(nodes=nodes)))
+        self.assertTrue(self.check([{"tooltip": "Volume 40%"}], snap(nodes=[])))
+
     def test_the_file_of_the_stand_in_editor(self):
         import tempfile
 

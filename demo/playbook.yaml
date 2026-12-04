@@ -117,6 +117,11 @@ beats:
     assert:
     - {file: {path: letter, text: A morning with chora}}
     - {capture: {name: notepad, differs_from: control-panel}}
+  - name: Rest on the speaker in the tray
+    steps:
+    - {do: hover, node: 'xp-speaker-{face}'}
+    assert:
+    - {tooltip: Volume 40%}
 
 - id: 6
   name: Dark mode

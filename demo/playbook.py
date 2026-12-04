@@ -29,8 +29,8 @@ DEFAULT_FILE = os.path.join(HERE, "playbook.yaml")
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"key", "call", "click", "menu", "pull", "drag_pull_back", "type", "wait", "voice"}
-ASSERTS = {"cube", "windows", "owner", "node", "open", "menu", "capture", "file", "new_window", "focus"}
+STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice"}
+ASSERTS = {"cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus"}
 FILES = {"letter": "/home/user/notes/letter.txt"}
 EDGE = "640x720+1280+0"
 FACE_OUTPUT = "VIRTUAL-{}"
@@ -183,6 +183,16 @@ def a_menu(take, arg):
     return check
 
 
+def a_tooltip(take, arg):
+    """`tooltip: TEXT`: the tooltip on screen says the text (the speaker of the tray: the level of the mixer)."""
+
+    def check(after):
+        text = ((after.by_id().get("xp-tooltip") or {}).get("meta") or {}).get("text")
+        return [] if text == arg else [f"the tooltip says {text!r}, expected {arg!r}"]
+
+    return check
+
+
 def a_capture(take, arg):
     """`capture: {name, colours: N, differs_from: NAME}`: a PNG of the screen is taken and kept as NAME; it has at least N
     colours (not a flat screen) and differs from the capture NAME in at least 1 percent of its pixels."""
@@ -204,7 +214,7 @@ def a_file(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "capture": a_capture, "file": a_file}
+ASSERT_FUNCS = {"windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
 
 
 class Take:
@@ -309,6 +319,9 @@ class Take:
         elif do == "click":
             t.reach(*self.centre(s["node"], self.face_output()))
             t.click()
+        elif do == "hover":
+            t.reach(*self.centre(s["node"], self.face_output()))
+            t.wait(float(s.get("seconds", 1.4)))
         elif do == "menu":
             t.reach(*self.item(s["item"]))
             t.click()
@@ -352,7 +365,7 @@ class Take:
         stages = []
         for n, stage in enumerate(beat["stages"], 1):
             steps = stage.get("steps") or []
-            kind = {"key": "key", "click": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys"}.get(steps[0]["do"] if steps else "", "look")
+            kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys"}.get(steps[0]["do"] if steps else "", "look")
             row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=expect_of(stage["assert"], self), known=stage.get("known"), opens=stage.get("opens") or (), closes=stage.get("closes") or ())
             for s in steps:
                 self.step(s)
