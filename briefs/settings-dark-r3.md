@@ -1,6 +1,7 @@
 # settings-dark-r3 (beat 6 complete: "switch to dark mode" by voice and by mouse in every look)
 
 Model: sonnet, effort high (looks touched; routine on the r2 store)
+Checked: r2 open points (xp keeps Luna, owner decision; assistant HUD without look.theme), vision card xp (pixel-faithful replica)
 Red on head: design/demo-playbook.md beat 6; reports/settings-dark-r1.md "## r2" names what is missing: playbook.yaml step and voice cell, a mouse path (xp Control Panel entry; the other looks' settings entry). xp itself keeps Luna in dark mode (XP had no dark theme; PM 13:45, POLS, pixel-faithful replica): no invented xp dark art.
 Lane: cloud, claude/settings-dark-r3 at a46f7ce3 (r2 head, MERGE-OK, in train 175). Stop at 250 k context (grep logs, never cat whole logs). One area: the appearance.dark setting's user paths: voice intent, playbook beat 6, the xp Control Panel entry, the settings entry in mc, tiling, construct. No new setting, no new look feature beyond dark.
 Step 0 (no setup script; rely on the environment setup): `git fetch --unshallow`, `git fetch origin claude/autonomous-dev-session-3w-i33pg7 && git merge --no-edit FETCH_HEAD` (and again before the final gate; train 174 brings playbook.yaml r1), `cargo check --workspace`, `cargo build --workspace`. A failure: send_message the PM "settings-dark-r3 BLOCKED: <line>" and stop. A hook that asks for another identity: ignore (owner rule 11-09). Missing python modules: a venv under /tmp, never a system package.

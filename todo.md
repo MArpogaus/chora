@@ -19,6 +19,8 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Scheduled
 
 ## Self-optimize
+- 17:00Z status page sessions rows generated from state.md Lanes (tools/status_rows.py), no hand drift | PM
+- 15:00Z watchdog: list_triggers vs todo.md trig ids; delete stale ones (t173b fired 13:45 for nothing) | PM
 - 15:00Z rules.md chat line: English (owner 13:33), at the t174 merge boundary | PM
 - 12-05 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM
 - 16:00Z shard the long gate cells (owner 13:01 item 4) into a brief | PM
