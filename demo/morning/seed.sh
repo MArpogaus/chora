@@ -1,7 +1,7 @@
 #!/bin/sh
 # Puts the sources of the morning page for a demo or a gate into DIR (agenda.org
 # with the date of today, Maildir, reading.md); then
-#   MC_MAILDIR=DIR/Maildir MC_READING=DIR/reading.md collectors/morning.py DIR/agenda.org
+#   MC_MAIL=DIR/Maildir MC_READING=DIR/reading.md collectors/morning.py DIR/agenda.org
 # fills the scene `morning` of a running chora-mc. The files are plain data:
 # nothing here reaches the network or any program of the machine.
 set -eu
