@@ -100,6 +100,15 @@ def companions_running(output, alive=alive):
     return lambda after: companions_missing(output, alive)
 
 
+def mid(S, selector, out):
+    """The middle of the rect of a node on an output. A node that is not there (a menu row the session does not show) is an
+    error that names it, as `pane_and_face` of the construct chapter does, not a TypeError on `None` (rt-5)."""
+    r = S.rect(selector, out)
+    if r is None:
+        raise RuntimeError(f"no node {selector} on {out}")
+    return r[0] + r[2] / 2, r[1] + r[3] / 2
+
+
 def start_multi():
     L = Launcher("multi")
     os.makedirs(f"{L.dir}/stub", exist_ok=True)
@@ -120,9 +129,7 @@ def start_multi():
         open(f"{L.dir}/stub/{what}", "w").write(f"#!/bin/sh\necho {what} \"$@\" >>{L.dir}/calls.log\n")
         os.chmod(f"{L.dir}/stub/{what}", 0o755)
     open(LETTER, "w").write("")
-    note_stub = f"{L.dir}/stub/mousepad"
-    open(note_stub, "w").write("#!/bin/sh\nexec foot --app-id=Notepad --title=Notepad -o pad=14x12 -o colors.background=ffffff -o colors.foreground=000000 -o 'font=DejaVu Sans Mono:size=11' -o cursor.blink=no -e sh -c \'cat >>/home/user/notes/letter.txt\'\n")
-    os.chmod(note_stub, 0o755)
+    notepad_stub(f"{L.dir}/stub", LETTER)
     xp_yaml = open(f"{REPO}/plugins/chora-xp/xp.yaml").read().replace("sounds: true", "sounds: false").replace("test_accept_injected_keys: false", "test_accept_injected_keys: true")
     open(f"{L.dir}/xp.yaml", "w").write(xp_yaml)
     L.spawn([f"{BIN}/chora-xp", "--theme", f"{REPO}/flavors/xp/theme", "--config", f"{L.dir}/xp.yaml", "--output", out_of["xp"]], env, "xp.log")
@@ -203,10 +210,6 @@ def run(ctx):
         t.observed[key] = w
         print(key, w, flush=True)
 
-    def mid(sel, out):
-        r = S.rect(sel, out)
-        return r[0] + r[2] / 2, r[1] + r[3] / 2
-
     try:
         calls = f"{L.dir}/calls.log"
         both_lines = LINE1 + "\n" + LINE2
@@ -224,14 +227,14 @@ def run(ctx):
         t.act("keys", "The nurse types the first line in the editor", "Ward 3: check bed 4 at 14:00 shows in the editor", scene="h1", settle=1.0, still="05-03b-typed-on-xp", contract="T1", cells=["gate-xp-notepad-fallback.sh"], capture="Q", expect=Expect(verify=letter_is(LINE1)))
         t.type_quick(LINE1 + "\n"); t.done()
         t.flush("menu")
-        tx, ty = mid("id:xp-title-s1", XP)
+        tx, ty = mid(S, "id:xp-title-s1", XP)
         t.act("pointer", "Title-bar right click, Send To, Tiling desktop", "The editor window moves to the tiling screen by the menu and tiles there", scene="h2", settle=1.0, still="05-04-send-to-tiling", contract="T7", cells=["gate-handover.sh 8b"], capture="Q", expect=Expect(focus="tiling", verify=both(owner_is("s1", "tiling"), no_task_button("s1"), windows_only("s1"))))
         goto(tx, ty, XP, 1.0); t.click(273); t.wait(0.4)
         t.flush("ctx")
-        sx, sy = mid("id:xp-ctx-0-6", XP)
+        sx, sy = mid(S, "id:xp-ctx-0-6", XP)
         goto(sx, sy, XP, 0.6); t.wait(0.5)
         t.flush("sub")
-        ux, uy = mid("id:xp-ctx-1-0", XP)
+        ux, uy = mid(S, "id:xp-ctx-1-0", XP)
         goto(ux, uy, XP, 0.4); t.click(); t.done()
         t.pair = [TI, MC]
         t.act("keys", "The nurse types a line in the editor on its new screen", "The text appears in the editor on the tiling screen", scene="h3", settle=1.0, still="05-05-typed-on-tiling", contract="T7", cells=["gate-handover-matrix.sh"], capture="Q", expect=Expect(verify=both(letter_is(both_lines), owner_is("s1", "tiling"))))
