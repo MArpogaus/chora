@@ -171,7 +171,6 @@ quit() {
 # chora-probe refuses to close; `choractl run` starts it outside the
 # session, so it writes its pid for end_foots, as foot.sh does.
 printf 'echo $$ >"%s/probe.pid"\nexec "%s/chora-probe" window 200 40 40\n' "$work" "$bin" >"$work/probe.sh"
-probe="sh $work/probe.sh"
 printf 'panes: []\n' >"$work/chora/constructs/empty.yaml"
 cat >"$work/chora/constructs/own.yaml" <<EOF
 panes:
@@ -185,8 +184,6 @@ cat >"$work/chora/constructs/flav.yaml" <<EOF
 radius: 6000
 panes:
 $(for f in f1 f2 f3 f4 f5 f6; do printf -- '- kind: program\n  command: sh %s/foot.sh %s\n  size: [640, 400]\n' "$work" "$f"; done)
-- kind: program
-  command: $probe
 EOF
 
 # 1. Overlay over tiling.
@@ -328,6 +325,7 @@ construct flavor
 ctl wait --timeout 10 id:construct-look >/dev/null || fail "no space: $(tail -n 5 "$work/construct-flavor.log")"
 call construct.load '{"name": "flav"}' >/dev/null || fail "construct.load flav"
 until_ok 'test "$(panes)" = "f1 f2 f3 f4 f5 f6"' 80 || fail "flav: the panes are $(panes); windows: $(geometry)"
+ctl run sh "$work/probe.sh" >/dev/null || fail "the run of the probe"
 # The probe comes without the token of the file, as a free window; the
 # view is full, so it waits in the window list (C7) until a choice.
 until_ok 'test "$(state chora-probe)" = none' || fail "the probe is $(state chora-probe), not in the list"
