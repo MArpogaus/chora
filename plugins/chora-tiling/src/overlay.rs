@@ -422,8 +422,7 @@ pub(super) fn bar_step(
 /// The pid that gets `SIGUSR1` again: the check after a toggle is due and
 /// the room of the bar is not what the window wants (sh-53).
 pub(super) fn bar_retry(want: bool, reserved: bool, due: bool, panel: Option<u32>) -> Option<u32> {
-    let _ = (want, reserved, due, panel);
-    None
+    panel.filter(|_| due && want == reserved)
 }
 
 #[cfg(test)]
