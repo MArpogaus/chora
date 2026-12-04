@@ -1,5 +1,6 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-04T15:33:00Z
+screened-through: 2026-12-04T15:38:00Z
+- 12-04 15:38Z "How can we incteas progress speed?" -> question: levers in chat
 - 12-04 15:33Z "65. Still on track. Running on full pace?" -> reading: 65 %; under pace (2.0 vs 2.8 %/h): add QC lane
 - 12-04 13:33Z "61%. komntextverlusst, du sollst auf englsich antworten. nachschärfen" -> order: chat in English always; budget 61 % at 13:33
 - 12-04 13:07Z "ok, bookeeping so weit möglich aktualiseren, mit remindern. implemenitere ienen gtd oder andern wokflow um diene aktuellen aufgaben im blick zu behalten. automatisiere so viel wie möglich um dich zu disziplinieren und kontextverlust weiter zu reduzieren. drei kern kompoentezn, planen, deligieren, selbstoptimieren. verstanden?" -> order: todo.md (GTD lists, each waiting item with a reminder), tools/todo.py, injected after compaction, checked on commit; plan, delegate, self-optimize
