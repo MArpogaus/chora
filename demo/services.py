@@ -47,10 +47,14 @@ class Services:
         self.env.pop("DBUS_SESSION_BUS_ADDRESS", None)
 
     def need(self, names):
+        """Starts the services that are not up; answers the names it started."""
+        new = []
         for name in names or []:
             if name not in self.started:
                 getattr(self, f"start_{name}")()
                 self.started.add(name)
+                new.append(name)
+        return new
 
     def spawn(self, argv, log):
         proc = subprocess.Popen(argv, env=self.env, stdout=open(os.path.join(self.dir, log), "w"), stderr=subprocess.STDOUT, start_new_session=True)

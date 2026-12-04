@@ -113,11 +113,12 @@ def date_stub(directory):
 
 
 def recorder_stub(directory):
-    """A wf-recorder on PATH: the stand-in of tests/gate-screencast.sh that records the real screen with grim and ffmpeg
+    """A wf-recorder on PATH: the stand-in of tests/gate-screencast.sh that records the real screen (HEADLESS-1: the cube has virtual
+    outputs that grim cannot copy) with grim and ffmpeg
     (the playbook beat 2 runs the shipped door, `screencast.sh`, which looks for `wf-recorder`)."""
     path = os.path.join(directory, "wf-recorder")
     with open(path, "w") as f:
-        f.write(f'#!/bin/sh\nexec python3 -I "{REPO}/tests/fake-wf-recorder.py" "$@"\n')
+        f.write(f'#!/bin/sh\nFAKE_WF_OUTPUT=HEADLESS-1 exec python3 -I "{REPO}/tests/fake-wf-recorder.py" "$@"\n')
     os.chmod(path, 0o755)
 
 

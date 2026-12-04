@@ -37,7 +37,6 @@ beats:
   uses: [screencast]
   stages:
   - name: The helper is asked to record, and asks first
-    opens: [hud-card]
     steps:
     - {do: key, keys: Super+Shift+Print}
     - {do: wait, seconds: 3.0}
@@ -46,7 +45,6 @@ beats:
     - {recording: false}
     - {capture: {name: ask, colours: 40}}
   - name: The person says yes
-    closes: [hud-card]
     steps:
     - {do: answer, button: yes}
     - {do: wait, seconds: 3.0}
@@ -99,7 +97,10 @@ beats:
   uses: [voice, tiling]
   stages:
   - name: Say "open a tiling desktop"
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
     steps:
+    - {do: call, client: construct, method: window.show, params: {name: sunset}}
+    - {do: wait, seconds: 1.0}
     - {do: say, text: open a tiling desktop, tool: open_desktop, look: tiling}
     - {do: wait, seconds: 1.0}
     assert:

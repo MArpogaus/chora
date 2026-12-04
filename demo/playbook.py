@@ -278,6 +278,16 @@ class Take:
         self.services.stop()
         self.L.stop()
 
+    def judge_looks(self, looks):
+        """A look that starts in the take (a voice sentence opens the tiling desktop) is a look of the invariants from then on:
+        the checker attaches again with the looks that run (I1 and I3 read the list of them)."""
+        from tour import checker_for
+
+        old = self.t.checker
+        if old is not None:
+            old.close()
+        self.t.checker = checker_for(self.S, looks, self.L.dir, wallpaper={self.screen})
+
     def recording(self):
         try:
             return bool((self.S.call("construct", "screencast.state") or {}).get("recording"))
@@ -383,13 +393,22 @@ class Take:
         self.t.wait(1.0)
 
     def step(self, s):
-        """One step of a stage, as cues of the tour."""
+        """One step of a stage, as cues of the tour. `answer` takes a bare yes of the YAML file (it reads true) for yes; `say`
+        flushes the cues before it (a window.show) so that the voice hears the person after they acted."""
         t, do = self.t, s["do"]
         if do == "key":
             t.key(s["keys"])
             t.cut(0.5)
         elif do == "call":
             t.call(s["client"], s["method"], s.get("params") or {})
+        elif do == "click" and s.get("window"):
+            sid = self.surface(s["window"])
+            pane = self.S.rect(f"id:construct-pane-{sid}", self.screen)
+            t.flush("pane")
+            if not pane:
+                raise RuntimeError(f"no pane of {s['window']} to click")
+            t.reach(pane[0] + pane[2] / 2, pane[1] + pane[3] / 2, hesitate=False)
+            t.click()
         elif do == "click":
             t.reach(*self.centre(s["node"], self.face_output()))
             t.click()
@@ -428,6 +447,7 @@ class Take:
             t.wait(float(s["seconds"]))
         elif do == "answer":
             self.t.flush("answer")
+            s = {**s, "button": {True: "yes", False: "no"}.get(s["button"], s["button"])}
             out, rect = None, None
             for node in self.S.query(f"id:hud-card-{s['button']}"):
                 for out, rect in (node.get("rects") or {}).items():
@@ -437,6 +457,7 @@ class Take:
             t.reach(rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
             t.click()
         elif do == "say":
+            self.t.flush("say")
             self.services.say(s["text"], s["tool"], {"look": s["look"]})
         elif do == "voice":
             self.L.emit(s["event"], s.get("data") or {})
@@ -449,7 +470,8 @@ class Take:
 
         t = self.t
         stages = []
-        self.services.need(beat.get("uses"))
+        if "tiling" in self.services.need(beat.get("uses")):
+            self.judge_looks(["construct", "xp", "tiling"])
         for n, stage in enumerate(beat["stages"], 1):
             steps = stage.get("steps") or []
             kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys"}.get(steps[0]["do"] if steps else "", "look")
