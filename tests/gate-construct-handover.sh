@@ -18,6 +18,9 @@
 #    client sees neither key (the terminal reports its keys to a file and
 #    holds no Super+C and no Super+T).
 #
+# 3. co-82: terminals started with Super+T while the cube stands back (the
+#    overview) are on faces and in the taskbar after the step in (cell co82).
+#
 # Both at 1280x800 and at 2560x1440@2, the size of the swarm (SIZES).
 #
 # Usage: tests/gate-construct-handover.sh   BIN: directory with the binaries
@@ -29,7 +32,7 @@ need foot
 need jq
 if [ -z "${HANDOVER_SIZE:-}" ]; then
     for size in ${SIZES:-1280x800 2560x1440@2}; do
-        for cell in co83 co84; do
+        for cell in co83 co84 co82; do
             HANDOVER_SIZE=$size HANDOVER_CELL=$cell "$0" || fail "cell $cell at $size"
         done
     done
@@ -117,6 +120,27 @@ if [ "$HANDOVER_CELL" = co84 ]; then
     until_ok 'test "$(mode)" = navigate' 40 || fail "co-84: Super+C in a face with the cube open did nothing (mode $(mode))"
     [ "$(typed)" = "$base" ] || fail "co-84: a key reached the terminal: '$base' became '$(typed)'"
     ok "co-84: Super+C stands back and Super+T starts a terminal with a full-screen client focused, and no key reaches it"
+    exit 0
+fi
+
+if [ "$HANDOVER_CELL" = co82 ]; then
+    key Super+c
+    until_ok 'test "$(mode)" = navigate' 80 || fail "co-82: Super+C opened no cube stood back: $(mode)"
+    until_ok 'ctl query "id:xp-desk-0" | jq -e "length > 0" >/dev/null' 100 || fail "co-82: xp claims no face"
+    key Super+t
+    until_ok 'test "$(count_of construct)" = 1' 80 || fail "co-82: the first Super+T in the overview started no pane: $(windows)"
+    key Super+t
+    want_two co-82
+    key Super+c
+    until_ok 'look_shown' 40 || fail "co-82: Super+C did not bring the camera back to the overview (mode $(mode))"
+    settle
+    before=$(windows)
+    key Return
+    until_ok 'test "$(mode)" = use' 40 || fail "co-82: Return did not step in: $(mode)"
+    until_ok 'test "$(on_faces | wc -l)" = 2 && test "$(taskbar)" = 2' 120 ||
+        fail "co-82: two terminals in the overview ($before), after the step in $(windows) on faces [$(on_faces | tr '\n' ' ')] and $(taskbar) in the taskbar of xp"
+    [ "$(count_of construct)" = 0 ] || fail "co-82: a pane stays behind the face: $(windows)"
+    ok "co-82: two terminals of the overview are on faces and in the taskbar after the step in (before: $before)"
     exit 0
 fi
 
