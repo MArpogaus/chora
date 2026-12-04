@@ -9,7 +9,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 16:45Z tokens.py, budget line; ask owner % only if pace unclear | PM
+- 17:45Z tokens.py, budget line; ask owner % only if pace unclear | PM
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
