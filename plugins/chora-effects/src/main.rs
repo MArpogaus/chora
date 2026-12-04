@@ -220,7 +220,7 @@ impl Effects {
                 std::fs::write(&path, burn::kept(&self.hidden, &session_key()).to_string())
             });
         if let Err(err) = written {
-            eprintln!("chora-effects: {}: {err}", path.display());
+            chora_kit::runtime::report(NAME, &format_args!("{}: {err}", path.display()));
         }
     }
 
