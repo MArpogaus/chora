@@ -1153,6 +1153,32 @@ fn a_shader_node_reads_other_nodes_but_not_itself() {
 }
 
 #[test]
+fn only_a_shader_node_takes_the_snapshot_flag() {
+    let mut scene = Scene::default();
+    let props = serde_json::json!({
+        "size": [100, 100], "shader": "/s.frag", "snapshot": true,
+        "uniforms": {"picture": {"node": "other"}}
+    });
+    scene
+        .apply("fx", &[create("shot", "shader", &props)])
+        .unwrap();
+    let json = serde_json::to_value(&scene.node("shot").unwrap().props).unwrap();
+    assert_eq!(json["snapshot"], true);
+    let off: Command = serde_json::from_value(serde_json::json!({
+        "update": {"id": "shot", "props": {"snapshot": false}}
+    }))
+    .unwrap();
+    scene.apply("fx", &[off]).unwrap();
+    let json = serde_json::to_value(&scene.node("shot").unwrap().props).unwrap();
+    assert!(
+        json.get("snapshot").is_none(),
+        "false stays out of the JSON"
+    );
+    let group = serde_json::json!({"size": [1, 1], "snapshot": true});
+    assert!(scene.apply("fx", &[create("g", "group", &group)]).is_err());
+}
+
+#[test]
 fn a_clip_needs_no_surface_and_makes_a_layer() {
     let mut scene = scene_with_surface();
     let clip = serde_json::json!({"size": [50, 50], "clip": {"radius": 10}});
