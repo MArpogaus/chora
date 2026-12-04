@@ -26,7 +26,7 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 56-62); F7 open
 |---|---|---|
 | qc-r1.md | opus high, standing | session_016iS3kLjxsggFVEnG8Jd7ZN |
 | flake-load-r1.md | sonnet high, 670e79d0 | session_016iS3kMLJMF9sqnfVmwf4Wx |
-| xp-minors-r2.md (xp-54, 55) | sonnet medium, 4b8204268 | starting
+| xp-minors-r2.md (xp-54, 55) | sonnet medium, 4b8204268 | session_016iS3kNcVDsrHBGYRchudaz
 | ti-minors-r1.md | sonnet high, 670e79d0 | session_016iS3kNDQuH5FmUHdEyN39Z |
 | mc-remote-r1.md | sonnet high, 670e79d0 | session_016iS3kMfxncA57uAQFEUYTx |
 | gate-shard-r1.md | sonnet high, 670e79d0 | session_016iS3kNbpXYNaE3PuiD2x7J |

@@ -12,6 +12,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
+- 20:36Z xp-minors-r2 start check (session_016iS3kNcVDsrHBGYRchudaz) | PM | send_later
 - 22:30Z qc r3 after t175 ("qc go"); r2 done 17:24, qc1-2 withdrawn, qc1-1 MINOR after co-majors | PM | pulse
 - 21:00Z gate-shard-r1 handback (after-run 7 of 8 at 20:05) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 21:30Z t174b = 043384c6 + sh56 0a761f90c gating (t174 0/7 green); then t175 (Now list), 115 greens, tell lanes | train-runner | runner report
