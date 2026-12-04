@@ -108,3 +108,25 @@ all steps passed; no --push, nothing is pushed
 - A burn started right after a restore or a dry run can find no rect yet (the look lays the windows out again first); the cells wait for the tiles. mc burns only the window that shows (one page), the others stay.
 - The construct cell masks the "Nothing is open yet" card of the empty look; no burn in a nested or cube view.
 - playbook.yaml beat (demo-playbook lane); no flavor unit starts chora-effects; ember particles stay procedural.
+
+## r3
+
+- Branch: claude/burn-effect-r3 (origin), base f8141461 (r2 head), head da7a87305. Merged claude/autonomous-dev-session-3w-i33pg7 (already up to date) and claude/demo-playbook-r1 (one conflict, tests/merge-gate.sh: the effects and playbook step lines and comment kept both). Commits of mine: 46fd7b2ef (mc cell red and burn-all fix, one commit: the first red commit was refused by the subject length hook, the red was seen first: "1 of the three windows burned"), f000e8086 xp, cf7ed8034 beat 9, da7a87305 cell fixes.
+- Diffstat of my four commits: plugins/chora-effects (burn.rs, main.rs), plugins/chora-xp/src/wm (float.rs, state.rs, windows.rs), tests/gate-effects-looks.sh, tests/test_playbook.py, demo/playbook.py, demo/playbook.yaml (about 250 lines). The rest of the 1100 lines of `git diff f8141461..HEAD` is the merged demo-playbook-r1.
+
+### What changed
+
+- (a) mc: burn all took one window (the shown card): the cards behind it have a hidden scene group and no box, and the plugin asked only for visible surfaces with a box. Now chora-effects takes every window (no visible filter): one with a box gets a flame, one without hides, closes and restores with the rest; a window at opacity 0 (hidden already) is left out so a second burn does not hide it twice. Unit test a_window_with_no_box_hides_but_burns_no_flame. Cell: gate-effects-looks.sh wants all three windows burned in each look, and in mc the opacity of all three at 0 after hide and back after restore.
+- (b) beat 9 of demo/playbook.yaml (no longer pending S3), three stages in the one take, after beats 3 and 5: the voice step emits voice.state "Burn everything down" and voice.confirm "Atlas wants to burn every window to ashes." (fake voice agent, started on the first voice step); Alt+y answers yes (assert answered: true, the answer the agent got); then effects burn --all: every window hidden (assert faded: all, capture differs from before); then effects restore: none hidden, the windows are the ones of before. New steps start (chora-effects, turned on) and voice, new asserts faded and answered, in demo/playbook.py; test_playbook.py updated (beat 9 not pending). playbook.py also creates the folder of the letter file (/home/user/notes missing on this host made the first take break).
+- Found by the beat and fixed in xp (honest states): a window that was asked opacity 0 (D58) still said shown and held the focus (I2, I3 red). Now the state says shown false and the focus moves to the topmost window that shows, as a minimize does. Unit test a_window_asked_to_opacity_0_is_vanished_until_it_is_asked_again.
+
+### Cells
+
+- Alone 3 times each, all green: gate-effects-looks.sh mc, xp, construct; gate-effects.sh (tiling); PLAYBOOK_BEATS=9 gate-playbook.sh. The full playbook (beats 3, 5, 9, 6 PENDING) green too: "3 PASS, 0 FAIL, 6 PENDING (1:C0 2:C0 4:C0 6:N2 7:A14 8:A14), 1 stage known" (the known one is the I2 of beat 3).
+- The question is judged by the answer the helper got and by the state of the scene; construct draws no question card (plans/construct-hud.md K3 names construct-ask, it is not in the code: the hints only hide), so the playbook cannot assert a card in the construct look. Said here, not built.
+
+### Gate
+
+- CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2 on da7a87305, no step filter: the first start stopped at the step cube, the second start too, both with `FAIL: co-81a: Alt+Escape did not stand back` (/tmp/merge-gate.*/cube.log, the last line). That cell is not in my change set (no burn, no effects, no opacity request in it); alone tests/gate-construct-cube.sh passes (exit 0, "ok: co-81a: every turn key stood back keeps every window whole on a face or in a pane (1 windows)"), and in the third run it passed. It is red under the load of the full run, twice in a row: a finding for the PM (flaky or a load-sensitive wait).
+- Second start: 33 steps PASS before cube (red-first to xp-notepad, hud, layout, tiling-audit, tiling-look, tiling-empty, chat-keys, doors, last-words). Third start, `--only` the steps from acts on (the 40 steps the second start did not run, cube included): all PASS, no FAIL, "partial run: nothing is pushed", with effects 422 s, playbook 289 s, demo 256 s, leak 477 s, e2e 285 s. So every step passed, none in one unbroken run; I did not do a fourth full run.
+- pgrep -fa 'chora --headless' empty after the runs.
