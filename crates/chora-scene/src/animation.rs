@@ -7,6 +7,8 @@
 //! The other properties, for example `visible`, change at the end,
 //! so that a node can fade out and then hide.
 
+use std::collections::BTreeMap;
+
 use glam::DQuat;
 use serde::{Deserialize, Serialize};
 
@@ -95,9 +97,7 @@ impl Animation {
         if let Some(to) = self.to.radius {
             props.radius = lerp(self.from.radius, to);
         }
-        if let Some(to) = &self.to.effects {
-            lerp_uniforms(&mut props.effects, to, e);
-        }
+        lerp_shaders(&mut props, &self.to, e);
         if let (Some(from), Some(to)) = (&self.from.mesh, &self.to.mesh)
             && (from.cols, from.rows) == (to.cols, to.rows)
             && from.points.len() == to.points.len()
@@ -121,23 +121,39 @@ impl Animation {
     }
 }
 
+/// Moves the numeric uniforms of the effects and of a shader node toward
+/// their targets.
+fn lerp_shaders(props: &mut Props, to: &PropsUpdate, t: f64) {
+    if let Some(to) = &to.effects {
+        lerp_effects(&mut props.effects, to, t);
+    }
+    if let Some(to) = &to.uniforms {
+        lerp_uniforms(&mut props.uniforms, to, t);
+    }
+}
+
 /// Moves the numeric uniforms of each effect toward the target of the
 /// same index and shader; the list itself and the other uniforms change at
 /// the end.
-fn lerp_uniforms(effects: &mut [ShaderEffect], to: &[ShaderEffect], t: f64) {
-    let lerp = |a: &mut f64, b: f64| *a += (b - *a) * t;
+fn lerp_effects(effects: &mut [ShaderEffect], to: &[ShaderEffect], t: f64) {
     for (effect, to) in effects.iter_mut().zip(to) {
-        if effect.shader != to.shader {
-            continue;
+        if effect.shader == to.shader {
+            lerp_uniforms(&mut effect.uniforms, &to.uniforms, t);
         }
-        for (name, value) in &mut effect.uniforms {
-            match (value, to.uniforms.get(name)) {
-                (Uniform::Float(a), Some(Uniform::Float(b))) => lerp(a, *b),
-                (Uniform::Vector(a), Some(Uniform::Vector(b))) if a.len() == b.len() => {
-                    a.iter_mut().zip(b).for_each(|(a, b)| lerp(a, *b));
-                }
-                _ => {}
+    }
+}
+
+/// Moves the numeric uniforms toward the target of the same name; the
+/// others change at the end.
+fn lerp_uniforms(uniforms: &mut BTreeMap<String, Uniform>, to: &BTreeMap<String, Uniform>, t: f64) {
+    let lerp = |a: &mut f64, b: f64| *a += (b - *a) * t;
+    for (name, value) in uniforms {
+        match (value, to.get(name)) {
+            (Uniform::Float(a), Some(Uniform::Float(b))) => lerp(a, *b),
+            (Uniform::Vector(a), Some(Uniform::Vector(b))) if a.len() == b.len() => {
+                a.iter_mut().zip(b).for_each(|(a, b)| lerp(a, *b));
             }
+            _ => {}
         }
     }
 }
@@ -238,6 +254,35 @@ mod tests {
         let end = animation.props();
         assert_eq!(end.transform.translation_2d(), (100.0, 0.0));
         assert!(!end.visible);
+    }
+
+    #[test]
+    fn numeric_uniforms_of_a_shader_node_move_and_the_textures_stay() {
+        let uniforms = |p: f64| {
+            BTreeMap::from([
+                ("progress".to_owned(), Uniform::Float(p)),
+                (
+                    "win".to_owned(),
+                    Uniform::Texture(crate::NodeTexture { node: "s1".into() }),
+                ),
+            ])
+        };
+        let mut animation = Animation {
+            from: Props {
+                uniforms: uniforms(0.0),
+                ..Props::default()
+            },
+            to: PropsUpdate {
+                uniforms: Some(uniforms(1.0)),
+                ..PropsUpdate::default()
+            },
+            duration: 400.0,
+            elapsed: 100.0,
+            easing: Easing::Linear,
+        };
+        assert_eq!(animation.props().uniforms, uniforms(0.25));
+        animation.elapsed = 400.0;
+        assert_eq!(animation.props().uniforms, uniforms(1.0));
     }
 
     #[test]

@@ -20,6 +20,7 @@ tmp_dirs+=("$config")
 export XDG_CONFIG_HOME=$config
 shots=${EFFECTS_CAPTURES:-$config/shots}
 mkdir -p "$shots"
+export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-100000}
 session_start 1920x1080 -- "$bin/chora-tiling"
 grant screen.capture
 "$bin/choractl" grant choractl methods.call >/dev/null || fail "the grant"
@@ -28,7 +29,7 @@ windows() { ctl query 'kind:surface' | jq 'length'; }
 windows_are() { [ "$(windows)" = "$1" ]; }
 for color in "255 0 0" "0 255 0" "0 0 255"; do
     # shellcheck disable=SC2086 # the three numbers are separate arguments
-    pid=$(ctl run "$bin/chora-probe" window $color | sed -n 's/.*"pid":[[:space:]]*\([0-9]*\).*/\1/p')
+    pid=$(ctl run "$bin/chora-probe" window $color --exit-on-close | sed -n 's/.*"pid":[[:space:]]*\([0-9]*\).*/\1/p')
     [ -n "$pid" ] || fail "the run of a window"
     run_pid "$pid"
 done
@@ -47,7 +48,7 @@ grep -qi 'off' <<<"$off" || fail "the refusal does not say off: $off"
 ok "off by default: the burn is refused and touches nothing: $off"
 ctl call effects settings.set '{"enabled": true}' >/dev/null || fail "enable the effect"
 
-opacities() { ctl query 'kind:surface' | jq -r '[.[].opacity] | map(tostring) | join(",")'; }
+opacities() { ctl query 'kind:surface' | jq -r '[.[].opacity] | map(if . == 0 then "0" elif . == 1 then "1" else tostring end) | join(",")'; }
 effect_nodes() { ctl query 'owner:effects' | jq 'length'; }
 effect_nodes_are() { [ "$(effect_nodes)" = "$1" ]; }
 opacities_are() { [ "$(opacities)" = "$1" ]; }

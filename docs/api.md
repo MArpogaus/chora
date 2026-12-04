@@ -346,6 +346,19 @@ runs from 0 to 1:
 - animate: {id: title, props: {effects: [{shader: /home/me/write.frag, uniforms: {progress: 1}}]}, duration: 900}
 ```
 
+`uniforms` of a shader node in `animate` is the full set of the end. A
+number or 2 to 4 numbers of the node now moves toward the target of the
+same name, and a node texture or another change comes at the end. A
+snapshot of a window that burns over its place is one shader node with
+`snapshot: true`, a node texture uniform `win` and an animated
+`progress`:
+
+<!-- parses: commands -->
+```yaml
+- create: {id: ash, kind: shader, parent: root, props: {size: [400, 300], shader: /home/me/burn.frag, snapshot: true, uniforms: {win: {node: s1}, progress: 0}}}
+- animate: {id: ash, props: {uniforms: {win: {node: s1}, progress: 1}}, duration: 1800}
+```
+
 The duration is in milliseconds, at
 most one minute. A later `animate` or `update` of the node ends the
 animation where it is. The end sends `animation.done`.
