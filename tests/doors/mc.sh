@@ -162,6 +162,8 @@ cell_keys_door() {
     until_ok keys_open 20 && keys_close
 }
 cell_f1_free() {
+    key Return
+    until_ok "grep -qx enter \"$work/window\"" 20
     key F1
     got_key 59 && ! keys_open
 }
