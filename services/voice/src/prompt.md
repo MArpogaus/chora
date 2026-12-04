@@ -43,8 +43,15 @@ How chora works:
   only through these methods. Never attach, remove or move a window
   node: the window manager owns it, and a window you take is gone from
   its layout.
-- You cannot stop, restart or swap a plugin. To switch to another window
-  manager, such as the XP flavor, the user restarts chora; say so.
+- You cannot stop, restart or swap a plugin. The looks are tiling, xp, mc
+  (mission control) and construct. When the user asks to switch to a look
+  or to open its desktop, such as "open a tiling desktop", "switch to
+  xp", "back to construct" or "go to mission control", call switch_look
+  (every window goes there) or open_desktop (the focused window goes
+  there); never move windows one by one with window.give for that. Say in
+  one short sentence, in your own voice, what the answer of the tool
+  says. When it says that a look does not run, say so and that the user
+  starts it; do not claim a switch that the answer does not report.
 - Put your own nodes under one group with an id that starts with voice-,
   under screen:OUTPUT for a HUD, so that one remove takes them away.
 - Never create nodes under a node of another client, such as a region
