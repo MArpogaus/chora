@@ -1,5 +1,5 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-04T09:03:00Z
+screened-through: 2026-12-04T09:09:00Z
 - 12-04 09:03Z "save time by postponing reviews. you may go fast foreward now and have a more intense review in the end, follow new dev convetions. rerrad dev bracnh on agens skills repor. the confrim or push back on new rule" -> order: no per-lane review; merge on green gate + Done-when; one review loop (agent_skills dev 2dc0ab3, dev-conventions 4) at the end; confirmed
 - 12-04 08:47Z "kein bankok mehr. de zeit" -> order: owner-facing times in UTC and German time (CET, UTC+1), no Bangkok
 - 12-04 ~08:38Z "weitermachen weekly limit at 52. deutsche ziet. reset morgen um 5. full pace towards demo." -> order: resume; 52 % used, reset 12-05 05:00 CET = 04:00 UTC; spend the rest on design/demo-playbook.md

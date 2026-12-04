@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-04 09:04 UTC)
+## Now (2026-12-04 09:09 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week to 12-05 04:00 UTC (owner 12-04: reset 05:00 German time); owner 52 % used at 08:3x; 48 % over 19.4 h = 2.5 %/h; tokens.py 08:55 PM; 2 opus build lanes because design (DB12, N2)
+budget: week to 12-05 04:00 UTC (owner 12-04: reset 05:00 German time); owner 52 % used at 08:3x; 48 % over 19.4 h = 2.5 %/h; tokens.py 09:09 PM 0.3 % today (lanes not counted); 2 opus build lanes because design (DB12, N2)
 session branch: 56ee05d5 (t171 green); 113 greens
 
 lanes: 6 of 6, resumed 12-04; reviews postponed to one end loop (owner 09:03) (owner: full pace to demo); triggers on; t171 56ee05d5 green 70 PASS (co-click-r1)
