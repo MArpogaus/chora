@@ -3,6 +3,7 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
+- qc3-1 MINOR (screencast::call blocks mc loop up to 10 s, ar-1 class) and qc3-2 COSMETIC (dead State::word, answer()) into the next screencast round brief | PM
 - tidy-s1 0f22d147 skipped in t175 (config.rs tests conflict: wcag::contrast vs head luminance+dark test): rebase in a lane round | PM
 - new reds from gate-shard r1 (layout refused give notice, mc-paths core closed, e2e xp timeout: shown; mc-scale at --jobs 6) into flake ledger as sh-63..66 for the next flake lane | PM
 - lever: --jobs 5 trial after flake-load-r1 (shard floor 2626 s at --jobs 4; CPU 45 % idle) | PM
@@ -15,7 +16,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
-- 23:45Z qc r3 after t175 ("qc go"); r2 done 17:24, qc1-2 withdrawn, qc1-1 MINOR after co-majors | PM | pulse
+- 23:45Z qc r4 after t175 ("qc go"); r3 MERGE-OK 6a92bd45 at 21:30 (qc3-1 MINOR, qc3-2 COSMETIC) | PM | pulse
 - 23:30Z t175 (16 shas, sent 21:22) on 6a92bd45a; then 116 greens, tell lanes, "qc go" | train-runner | runner report
 - 22:15Z co-majors-r1 cube rerun with sh56 fix; 21:45Z mc-remote-r1, flake-load-r1 full gates running (20:15) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
