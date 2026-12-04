@@ -19,7 +19,7 @@ def run(s):
     """A window opens and closes; the key list opens and shuts by
     Super+F1. mc reports no `open` yet, so its ids are the ones `kit::wm::open`
     (WM3) gives."""
-    window_acts(s)
+    window_acts(s, focused=False)
     door_acts(s, "mc-keys", "Super+F1")
     keysheet_acts(s, "mc-keys", "Super+F1")
     notice_acts(s, REPO / "plugins/chora-mc/notify")
