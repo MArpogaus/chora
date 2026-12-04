@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-04 14:48 UTC)
+## Now (2026-12-04 14:55 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC (05:00 German time); owner 61 % at 13:33; 39 % over 14.5 h = 2.7 %/h; tokens.py 14:43 PM 2.0 % today; 0 opus lanes
 session branch: 670e79d0 (t172 green); 114 greens
@@ -24,15 +24,15 @@ burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..57: flake-hunt-r1; kit cov. 
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| flake-hunt-r1.md (rc 3, sh-52..55) | sonnet high, 670e79d0 | session_016iS3kQidNBFz3tiT93DGRF |
+| flake-hunt-r1.md (rc 3) | sonnet high, 670e79d0 | session_016iS3kQidNBFz3tiT93DGRF |
 | xp-drop-r1.md (queue 3, xp-50) | sonnet high, 670e79d0 | session_016iS3kL6qxJfBXyAZ2oJ6Nz |
 | tiling-close-r1.md (queue 3, ti-58) | sonnet high, 670e79d0 | session_016iS3kMDPNmKxP5hg2E89dJ |
 | tidy-s1-r1.md (queue 3, sr-2) | sonnet high, 043384c6 | session_016iS3kNSRyy6zP5NmA9MNfA |
 | settings-dark-r4.md (queue 2, beat 6) | sonnet high, 1d117e8f | session_016iS3kP4hJhxx8iWtnBxfbc |
 | cylinder-r2.md (queue 2, beat 7) | sonnet high, 6104afd4 | session_016iS3kNhZZos3VJotKmPhsT |
 | burn-effect-r3.md (queue 2, beat 9) | sonnet medium, f8141461 | session_016iS3kP7s3pYnsv7CCNf7ke |
-| gate-shard-r1.md (13:01 item 4) | sonnet high, 670e79d0 | starting |
-| swarm-7-r2.md (queue 3, swarm leads) | sonnet medium, standing | session_016iS3kLC9CK9NFZ4a7HusKh |
+| gate-shard-r1.md (13:01 item 4) | sonnet high, 670e79d0 | session_016iS3kNbpXYNaE3PuiD2x7J |
+| swarm-7-r2.md (queue 3) | sonnet medium, standing | session_016iS3kLC9CK9NFZ4a7HusKh |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
 1. (F7) t174 screencast-r2 run 3 14:23 (sh-56, sh-57 red before); t175: settings-dark a46f7ce3, demo-playbook, one-cube, burn-effect, call-deadline.
