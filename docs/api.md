@@ -1838,6 +1838,8 @@ nodes that it does not need (D61).
 | `run_program` | start a program as `choractl run` does, on the machine of the MCP server; answers pid, unit and token, or the error of the start; the output of the program never comes back |
 | `reserve_space` | space at the edges of an output, as `output.reserve`, while the server runs |
 | `configure_output` | the scale or the transform of an output, as `output.configure` |
+| `switch_look` | switch the screen to a look (`tiling`, `xp`, `mc` or `construct`): every window of the other looks goes there through the `window.give` of its owner, as the keys `Super+Alt+1` to `4` do for one window; answers what moved, or that the look does not run; no window is lost, a window that does not arrive is an error |
+| `open_desktop` | open the desktop of a look with the focused window alone, the same switch for one window; the other windows stay |
 | `put_asset` | a file for image nodes, shader nodes and effects, as `assets.put`: `name`, and `text` for a shader or `base64` for a PNG; returns the path |
 | `subscribe_events` | start to collect events, and grab keys and buttons; `events` and `keys` as in `events.subscribe` and `input.grab`; replaces the current subscription, which stays if the new one fails |
 | `wait_events` | the collected events: waits up to `timeout_ms` (5000 by default, at most 30000) for the first one, and returns at most `max` (50 by default, at most 500, 0 takes nothing) |
@@ -1856,7 +1858,10 @@ socket, `call_method` and the tools of plugin methods need the capability
 `methods.call`, and privileged methods, such as `settings.set` and
 `settings.reload`, also `methods.privileged`. `reserve_space` and
 `configure_output` need `methods.privileged` too, and their tools carry
-`"privileged": true` in `_meta`. `run_program` needs the grant `activation.token` on
+`"privileged": true` in `_meta`. `switch_look` and `open_desktop` need
+`methods.call` and `methods.privileged` for the `window.give` that they
+call, and carry no flag: the person who says "open a tiling desktop"
+asked for it, so the voice agent asks no question. `run_program` needs the grant `activation.token` on
 every socket, because a started program can do all that the user can.
 On the main socket, `choractl grant agent activation.token` gives it; a
 client socket lists it in `clients.yaml`. The program starts where the
