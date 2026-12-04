@@ -43,8 +43,8 @@
 #               for ..." and does not close without a word, as in xp and
 #               tiling (mc-44)
 #
-#   launcher-click-row  the real fuzzel lists Chat with a helper, Foot and
-#               Screenshot, 19 px apart from y 237 on 1280x720; a click on the
+#   launcher-click-row  the real fuzzel lists Chat with a helper, Dark theme, Foot and
+#               more, 19 px apart from y 237 on 1280x720 (Foot is the third); a click on the
 #               row Foot starts that program as Return does, and its window
 #               has a page (mc-47)
 #
@@ -479,7 +479,7 @@ click_end() {
     : >/dev/null
 }
 foot_row_x=540
-foot_row_y=256
+foot_row_y=275
 cell_launcher_click_row() {
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
