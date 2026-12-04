@@ -6,7 +6,7 @@ settings-dark-r4.md | done fcf6ae034, archived
 ti-minors-r1.md | started 18:55, reading code
 mc-remote-r1.md | started 18:47, reproducing mc-66
 gate-shard-r1.md | timing runs
-sh56-r1.md | testing its fix, 4 of 10 green
+sh56-r1.md | done 19:43, MERGE-OK 0a761f90c, archived
 co-majors-r1.md | started 17:23, co-83/84 red cells green, full gate
 train-runner-r1.md | train 174 gate run 6 (34 pass, 0 fail at 18:45)
 flake-load-r1.md | started 19:16, sh-57..61 under load
