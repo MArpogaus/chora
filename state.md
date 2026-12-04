@@ -33,7 +33,7 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-52..58); F7 open
 | cylinder-r2.md (beat 7) | sonnet high, 6104afd4 | session_016iS3kNhZZos3VJotKmPhsT |
 | burn-effect-r3.md (beat 9) | sonnet medium, f8141461 | session_016iS3kP7s3pYnsv7CCNf7ke |
 | gate-shard-r1.md (13:01 item 4) | sonnet high, 670e79d0 | session_016iS3kNbpXYNaE3PuiD2x7J |
-| swarm-7-r3.md | sonnet medium, 891058e9 | session_016iS3kM78MJQ6FxRek98SCX |
+| sh56-r1.md (swarm-7 slot; swarm stop rule 17:06) | sonnet high, 670e79d0 | starting |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
 0. (rc 3) sh56-r1 (co-81a 4/6 red, blocks trains) at next free slot; then (rc 1) co-majors-r1; mc-64..66.
