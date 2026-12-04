@@ -17,7 +17,7 @@ done
 python3 -I -c 'import PIL' 2>/dev/null || skip "python3 has no Pillow"
 config=$(mktemp -d /tmp/gate-effects.XXXXXX)
 tmp_dirs+=("$config")
-export XDG_CONFIG_HOME=$config
+export XDG_CONFIG_HOME=$config XDG_STATE_HOME=$config/state
 shots=${EFFECTS_CAPTURES:-$config/shots}
 mkdir -p "$shots"
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-100000}
@@ -41,10 +41,14 @@ done
 until_ok 'windows_are 3' 60 || fail "three windows did not show: $(windows)"
 settle
 
-"$bin/chora-effects" >"$GATE_ENV.effects" 2>&1 &
-pids+=($!)
-until_ok 'ctl call effects state.get >/dev/null 2>&1' 80 ||
-    fail "no chora-effects: $(tail -n 3 "$GATE_ENV.effects")"
+start_effects() {
+    "$bin/chora-effects" >>"$GATE_ENV.effects" 2>&1 &
+    effects_pid=$!
+    pids+=("$effects_pid")
+    until_ok 'ctl call effects state.get >/dev/null 2>&1' 80 ||
+        fail "no chora-effects: $(tail -n 3 "$GATE_ENV.effects")"
+}
+start_effects
 
 rect_file=$config/rects
 ctl query 'kind:surface' | jq -r '.[] | .rects["HEADLESS-1"] // empty | map(floor) | @tsv' >"$rect_file"
@@ -125,6 +129,13 @@ ok "hide: three windows hidden and listed; the middle differs by $middle %, the 
 left=$(ink empty hide-end)
 awk -v l="$left" 'BEGIN { exit !(l < 2) }' || fail "hide: $left % of the rects of the hidden windows stay drawn (tile frame, focus fill)"
 ok "hide: the rects of the hidden windows are as with no window ($left % differ)"
+kill "$effects_pid"
+wait "$effects_pid" 2>/dev/null
+until_ok '! ctl call effects state.get >/dev/null 2>&1' 40 || fail "restart: the plugin still answers"
+start_effects
+until_ok 'ctl call effects state.get | jq -e "(.hidden | length) == 3" >/dev/null' 40 ||
+    fail "restart: the hidden windows are forgotten: $(ctl call effects state.get)"
+ok "restart: the plugin lists the three hidden windows again"
 restored=$(ctl effect restore) || fail "restore: $restored"
 until_ok 'opacities_are 1,1,1' 40 || fail "restore: $(opacities)"
 settle

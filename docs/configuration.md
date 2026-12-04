@@ -1485,13 +1485,19 @@ with an animated `progress`, and at the end removes the snapshot. Then:
 
 - `hide`: the windows stay in the scene with opacity 0. `choractl state
   effects` lists them under `hidden`, and `restore` shows them again. A
-  look keeps drawing its own frames around a hidden window.
+  look drops what it draws for a hidden window: tiling its tile and focus
+  fill, the construct its pane, mirror image, shadow and label, mc the
+  window on its page, xp the frame of the group. `chora-mc` and
+  `chora-construct` also close a window that `close` asks for.
 - `close`: the windows are asked to close, as by their close button.
 - `keep`, the dry run: the windows show again with the opacity they had.
 
 A burn closes or deletes no window unless `close` says so. The plugin
-keeps the list of hidden windows in memory, so a restart of `chora-effects`
-forgets it; the windows then show again through a `update` of their opacity.
+keeps the list of hidden windows in
+`$XDG_STATE_HOME/chora/effects-hidden.json` (by default under
+`~/.local/state`), with the socket of the core, so a restart of
+`chora-effects` finds it again and `restore` works; a file of another core
+or a window that is gone counts for nothing.
 The cost of a burn is one shader pass over each window, which the frame
 budget of the core watches like every effect (`effects.dropped`).
 

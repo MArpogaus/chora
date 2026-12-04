@@ -124,6 +124,24 @@ impl Plugin for Effects {
     }
 }
 
+/// The file that keeps the hidden windows across a restart of the plugin:
+/// `$XDG_STATE_HOME/chora/effects-hidden.json`.
+fn kept_path() -> Option<std::path::PathBuf> {
+    chora_scene::paths::state_home().map(|state| state.join("chora/effects-hidden.json"))
+}
+
+/// Names the core that the plugin talks to: its socket and the time that
+/// the socket was made.
+fn session_key() -> String {
+    let socket = std::env::var("CHORA_SOCKET").unwrap_or_default();
+    let made = std::fs::metadata(&socket)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs());
+    format!("{socket}:{made}")
+}
+
 fn rejected(err: &ClientError) -> RpcError {
     RpcError::new(RpcError::REJECTED, err.to_string())
 }
@@ -191,13 +209,45 @@ impl Effects {
         Ok(json!({"burned": ids, "after": call.after, "duration_ms": duration_ms}))
     }
 
+    fn keep(&self) {
+        let Some(path) = kept_path() else {
+            return;
+        };
+        let written = path
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| {
+                std::fs::write(&path, burn::kept(&self.hidden, &session_key()).to_string())
+            });
+        if let Err(err) = written {
+            eprintln!("chora-effects: {}: {err}", path.display());
+        }
+    }
+
+    fn present(&mut self, windows: Vec<Window>) -> Vec<Window> {
+        let query = json!({"selector": "kind:surface"});
+        let nodes: Vec<Value> = (self.rt.conn)
+            .call("scene.query", query)
+            .unwrap_or_default();
+        windows
+            .into_iter()
+            .filter(|w| {
+                nodes
+                    .iter()
+                    .any(|n| n["id"].as_str() == Some(w.id.as_str()))
+            })
+            .collect()
+    }
+
     fn restore(&mut self) -> Result<Value, RpcError> {
-        let windows = std::mem::take(&mut self.hidden);
+        let hidden = std::mem::take(&mut self.hidden);
+        let windows = self.present(hidden);
         let ids: Vec<String> = windows.iter().map(|w| w.id.clone()).collect();
         if let Err(err) = self.rt.conn.apply(burn::opacity(&windows, false)) {
             self.hidden = windows;
             return Err(rejected(&err));
         }
+        self.keep();
         Ok(json!({"restored": ids}))
     }
 
@@ -218,7 +268,10 @@ impl Effects {
         for burn in done {
             self.rt.conn.apply(burn::end(&burn.nodes))?;
             match burn.after {
-                After::Hide => self.hidden.extend(burn.windows),
+                After::Hide => {
+                    self.hidden.extend(burn.windows);
+                    self.keep();
+                }
                 After::Keep => self.rt.conn.apply(burn::opacity(&burn.windows, false))?,
                 After::Close => {
                     self.rt.conn.apply(burn::close(&burn.windows))?;
@@ -246,6 +299,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
             .into_owned(),
     };
     let rt = Runtime::start(NAME, Vec::new(), &[], Effects::methods())?;
+    let kept = kept_path().and_then(|p| std::fs::read_to_string(p).ok());
     let mut effects = Effects {
         rt,
         settings,
@@ -254,6 +308,8 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         hidden: Vec::new(),
         burns: 0,
     };
+    let kept = kept.map_or_else(Vec::new, |text| burn::unkept(&text, &session_key()));
+    effects.hidden = effects.present(kept);
     loop {
         let wait = effects.due(Instant::now());
         if let Some(event) = effects.rt.conn.next_event_timeout(wait)? {

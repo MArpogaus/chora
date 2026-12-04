@@ -34,6 +34,43 @@ pub struct Window {
     pub opacity: f64,
 }
 
+/// The hidden windows as the state file keeps them: the id and the opacity
+/// to show again, with the `session` of the core that has them (the ids
+/// start again with a new core).
+#[must_use]
+pub fn kept(windows: &[Window], session: &str) -> Value {
+    let windows: Vec<Value> = (windows.iter())
+        .map(|w| serde_json::json!({"id": w.id, "opacity": w.opacity}))
+        .collect();
+    serde_json::json!({"session": session, "windows": windows})
+}
+
+/// The windows of a state file of the same `session`; what is not a
+/// window of it is left out.
+#[must_use]
+pub fn unkept(text: &str, session: &str) -> Vec<Window> {
+    let Ok(file) = serde_json::from_str::<Value>(text) else {
+        return Vec::new();
+    };
+    if file["session"].as_str() != Some(session) {
+        return Vec::new();
+    }
+    let Some(items) = file["windows"].as_array() else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .filter_map(|item| {
+            Some(Window {
+                id: item["id"].as_str()?.to_owned(),
+                output: String::new(),
+                rect: [0.0; 4],
+                opacity: item["opacity"].as_f64().unwrap_or(1.0),
+            })
+        })
+        .collect()
+}
+
 /// The path of the shader of a burn: it reads the snapshot `win` of a
 /// window and burns it to ashes by `progress`.
 #[derive(Clone, Debug)]
@@ -189,6 +226,18 @@ mod tests {
             json!({"id": "s3", "rects": {}}),
             json!({"id": "s4", "rects": {"HEADLESS-1": [0, 0, 0, 40]}}),
         ]
+    }
+
+    #[test]
+    fn the_hidden_windows_come_back_from_the_state_file() {
+        let windows = windows(&nodes(), &[]);
+        let text = kept(&windows, "core-1").to_string();
+        let back = unkept(&text, "core-1");
+        let ids = |list: &[Window]| list.iter().map(|w| w.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&back), ids(&windows));
+        assert!((back[1].opacity - 0.5).abs() < 1e-9, "s2 keeps its opacity");
+        assert_eq!(unkept("not json", "core-1").len(), 0);
+        assert_eq!(unkept(&text, "core-2").len(), 0, "another core");
     }
 
     #[test]
