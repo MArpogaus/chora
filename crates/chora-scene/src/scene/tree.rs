@@ -126,6 +126,7 @@ impl Scene {
             self.camera_moves.remove(output);
         }
         self.focus_returns.remove(owner);
+        self.sweep_forgotten();
         let detached = detached.into_iter().map(Effect::Detached);
         detached
             .chain(self.unreserve(owner))

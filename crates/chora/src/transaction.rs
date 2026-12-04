@@ -60,6 +60,17 @@ pub struct Transactions {
     late: HashMap<String, Serial>,
 }
 
+impl Transactions {
+    /// The counts of what it holds, for `render.stats` "held".
+    pub fn held(&self) -> Vec<(&'static str, usize)> {
+        vec![
+            ("transactions.queue", self.queue.len()),
+            ("transactions.staged", self.staged.len()),
+            ("transactions.late", self.late.len()),
+        ]
+    }
+}
+
 struct Pending {
     conn: u64,
     id: Value,
