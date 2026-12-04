@@ -1,0 +1,59 @@
+# QC lane (qc-r1, standing)
+
+One round per train: ratchets and clippy on the newest session head, a
+review of the last train against reports/arch-review-r1.md and
+reports/style-review-r1.md, at most 3 S fixes, the full gate.
+
+## r1
+
+Base 670e79d0 (t172 head; t172 = d7e961bc..670e79d0: co-click r1,
+co-drop r1, mem-settle r4). Branch claude/qc-r1, head 22edcc6a.
+
+### Monitor (on 670e79d0; first round, no earlier numbers)
+
+| Check | r1 |
+|---|---|
+| size-ratchet | 0 files over 1500 |
+| sleep-ratchet | sleep 778, sleep-all 928 |
+| lint-ratchet | allow 361, no-reason 0, eprintln 46 (40 after qc-r1) |
+| clippy -D warnings | clean |
+
+### Findings in t172 (d7e961bc..670e79d0)
+
+- qc1-1 MINOR consistency `plugins/chora-construct/src/pull.rs` (drops_when_ready,
+  the `log_warn!` of a late drop): the message starts with a typed
+  "chora-construct: " although the log target already names the crate (sr-9
+  pattern, new line).
+- qc1-2 MINOR error handling `plugins/chora-construct/src/pull.rs` placed_back:
+  `let _ = self.place_on(..)` drops the error of the put back without a log
+  line; a refused put back is silent.
+- qc1-3 COSMETIC duplication: chora-notify now has a log module like the one of
+  chora-construct (log.rs, a function behind a macro so tracing does not count
+  in the complexity lint). A third look would copy it again; a kit macro that
+  writes the module with a literal target would keep one copy. After the tag.
+- No new unwrap/expect in non-test code; the new `#[allow]`s (heap.rs unsafe,
+  pull.rs cast) have reasons; no look policy entered the core
+  (headless.rs `forget_output` is lifecycle, not policy).
+
+### Fixes
+
+| Item | Commit | What |
+|---|---|---|
+| sr-8 | 00df19a6, b53a354d | `chora_kit::xdg::{config_home, data_home}` forwarders deleted; callers use `chora_scene::paths`; `paths::config_dir(below)` owns the one "no $XDG_CONFIG_HOME or $HOME" text (settings, construct files). mc keeps its own text for now: its lines are next to the settings-dark-r4 hunk (would conflict). |
+| sr-15 (part) | 1ff1e3de | the 5 `#[cfg(test)]` fns of choractl schema.rs (the schema check) move to a test-only `choractl/src/testing.rs`. 54 items stay; most are in files of running lanes (mesh, mc, tiling, xp config, capture for `text::fonts_present`). |
+| sr-9 (part) | 22edcc6a | chora-notify: 6 eprintln after log::init become `log_warn!` (target chora_notify, RUST_LOG filters); red test `a_size_outside_the_bounds_is_a_warning_of_the_log` failed first; eprintln ratchet 46 to 40. |
+
+Lane check: every branch in state.md merges clean onto claude/qc-r1
+(`git merge-tree`), except one-cube-r1, which conflicts on 670e79d0 already.
+Files of running lanes touched: kit/settings.rs (one line, settings-dark adds
+far above), xp/desktop_icons.rs (one line, cylinder removes 315-326),
+mc/main.rs (one line), choractl/main.rs (two lines); all merge clean.
+
+Next rounds: sr-9 rest (tiling, assistant after their lanes), sr-15 rest,
+sr-12 (too_many_lines allows on non-data fns).
+
+### Gate
+
+`CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 22edcc6a: 70 of 70 steps PASS, EXIT 0 (no red cell, no rerun). `pgrep -fa "chora --headless"` empty after.
+
+Verdict: qc-r1 MERGE-OK 22edcc6a.
