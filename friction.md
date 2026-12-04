@@ -473,3 +473,7 @@ resolved 12-04: tidy-s1-r1 started at once on the train 173 head instead of afte
 
 ## 12-04 12:53 UTC: t173 red on a new flake (sh-54) and lane gates on sh-55, sh-56 without friction entries
 resolved 12-04: entries in findings/shared.md (sh-54..56); flake-hunt-r1 owns sh-52..56. Guard: manual (critic each close).
+
+## 12-04 13:05 trains treated as a fixed cost (owner 13:01: "warum bist du nicht selber darauf gekommen")
+What: trains took about 100 min wall time for 21 min of gate; the PM never measured wall time against gate time, ran --jobs 2 on a 4-core box, serialised trains, and ran them in the PM container (t173b died with it at 12:27, unseen for 30 min).
+Fix: train-runner-r1 (own cloud session, pipelined, --jobs 4, own log watchdog); PM send_later log-freshness checks while a local train runs. Process: at each daily selfcheck, measure the longest recurring wait (train wall time, lane idle) and act on it without asking (owner 13:01 "entscheide solche Dinge autonom"). Resolved.
