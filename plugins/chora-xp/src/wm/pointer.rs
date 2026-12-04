@@ -2,9 +2,9 @@
 
 use super::{
     Bar, Button, Command, DATETIME_TASK, DISPLAY_TASK, DOUBLE_CLICK, DesktopIcons, Drag, HELP_TASK,
-    Instant, LEFT_BUTTON, Menu, NAME, Panel, Part, RIGHT_BUTTON, RpcError, Value, Wm, apps, close,
-    context, control, decoration, dialog, dropped_on, launch, pulled_out, shared, speed, startmenu,
-    taskbar, wallpaper,
+    Instant, LEFT_BUTTON, Menu, NAME, Panel, Part, RIGHT_BUTTON, Rect, RpcError, Value, Wm, apps,
+    close, context, control, decoration, dialog, dropped_on, launch, pulled_out, shared, speed,
+    startmenu, taskbar, wallpaper,
 };
 
 impl Wm {
@@ -225,17 +225,28 @@ impl Wm {
         ];
         let top = self.bars.iter().map(|b| b.usable()[1]).min().unwrap_or(0);
         self.windows[i].pos = [pos[0], pos[1].max(top)];
+        self.windows[i].pos[1] = self.above_taskbar(self.windows[i].rect());
         let mut commands = vec![self.windows[i].place()];
         commands.extend(self.wobble_mesh(&surface));
         commands
     }
 
+    /// The top of a window at a place, held so that its title bar stays
+    /// above the taskbar of the output that shows most of it, as in XP.
+    fn above_taskbar(&self, frame: Rect) -> i32 {
+        self.bar_at(frame).map_or(frame[1], |bar| {
+            let [_, top, _, height] = bar.usable();
+            frame[1].min(top + height - decoration::TITLE)
+        })
+    }
+
     /// The release of a button; after a drag of a window the task
     /// buttons follow the window to the output where it lies now.
     pub(super) fn released(&mut self, node: &str, position: [f64; 2]) -> Vec<Command> {
-        let dragged = self.drag.is_some();
+        let dragged = self.drag.as_ref().map(|d| d.surface.clone());
         let mut commands = self.release(node, position);
-        if dragged {
+        if let Some(surface) = dragged {
+            commands.extend(self.keep_title(&surface));
             commands.extend(self.sync_tasks());
         }
         commands
