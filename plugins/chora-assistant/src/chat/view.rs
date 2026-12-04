@@ -77,6 +77,9 @@ const XP_CLOSE: i32 = 21;
 const XP_GAP: i32 = 8;
 const XP_RULE: [u8; 3] = [216, 213, 176];
 const XP_GREY: [u8; 3] = [77, 77, 77];
+/// The same two in the flat dark palette of the helper.
+const XP_RULE_DARK: [u8; 3] = [80, 80, 90];
+const XP_GREY_DARK: [u8; 3] = [170, 170, 180];
 const XP_HOVER: [u8; 3] = [248, 179, 48];
 
 /// How far below the top of a glass chat a card stands: where it stands
@@ -461,6 +464,8 @@ struct XpParts {
     stop: bool,
     field: i32,
     waits: bool,
+    /// The flat dark palette of the shared helper.
+    dark: bool,
 }
 
 /// The width of a character in the text of the view, a little over what
@@ -710,6 +715,7 @@ impl Session {
             stop: matches!(self.mode, Mode::Chat(_)),
             field: frame.field,
             waits: self.question_waits(),
+            dark: frame.dark,
         }
     }
 
@@ -935,27 +941,65 @@ fn xp_header(
         picture = picture.text(Text::new(
             &xp.sub,
             Font::Body,
-            rgba(XP_GREY),
+            rgba(if xp.dark { XP_GREY_DARK } else { XP_GREY }),
             [PAD, XP_HEAD_Y + LINE, room, LINE],
         ));
     }
-    let [r, g, b] = XP_RULE;
+    let [r, g, b] = if xp.dark { XP_RULE_DARK } else { XP_RULE };
     picture.svg(format!(
         r#"<rect x="{PAD}" y="{XP_RULE_Y}" width="{}" height="1" fill="rgb({r},{g},{b})"/>"#,
         w - 2 * PAD
     ))
 }
 
+/// The colours of XP's push button and close box: the top and the bottom
+/// of the face, the rim, the cross and the words; the flat dark palette of
+/// the helper has its own.
+struct XpFace {
+    top: &'static str,
+    bottom: &'static str,
+    rim: &'static str,
+    cross: &'static str,
+    ink: [u8; 3],
+}
+
+const XP_FACE: XpFace = XpFace {
+    top: "#FFFFFF",
+    bottom: "#E3E1D7",
+    rim: "#003C74",
+    cross: "#1B3B7A",
+    ink: [0, 0, 0],
+};
+
+const XP_FACE_DARK: XpFace = XpFace {
+    top: "#4A4A52",
+    bottom: "#36363C",
+    rim: "#8CB4EB",
+    cross: "#EBEBF0",
+    ink: [235, 235, 240],
+};
+
+const fn xp_face(dark: bool) -> &'static XpFace {
+    if dark { &XP_FACE_DARK } else { &XP_FACE }
+}
+
 /// XP's push button: white to `#E3E1D7` with a rim of `#003C74`; greyed it
 /// is flat, with a pale rim and grey words.
-fn xp_push(theme: &mut Theme, label: &str, [w, h]: [i32; 2], enabled: bool) -> String {
-    let (fill, rim, ink) = if enabled {
-        ("url(#face)", "#003C74", [0, 0, 0])
-    } else {
-        ("#F5F4EA", "#C9C7BA", [172, 168, 153])
+fn xp_push(
+    theme: &mut Theme,
+    label: &str,
+    [w, h]: [i32; 2],
+    (enabled, dark): (bool, bool),
+) -> String {
+    let face = xp_face(dark);
+    let (fill, rim, ink) = match (enabled, dark) {
+        (true, _) => ("url(#face)", face.rim, face.ink),
+        (false, false) => ("#F5F4EA", "#C9C7BA", [172, 168, 153]),
+        (false, true) => ("#2B2B2F", "#55555C", [120, 120, 128]),
     };
+    let (top, bottom) = (face.top, face.bottom);
     let shape = format!(
-        r##"<defs><linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E3E1D7"/></linearGradient></defs><rect x="0.5" y="0.5" width="{}" height="{}" rx="3" fill="{fill}" stroke="{rim}"/>"##,
+        r#"<defs><linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{top}"/><stop offset="1" stop-color="{bottom}"/></linearGradient></defs><rect x="0.5" y="0.5" width="{}" height="{}" rx="3" fill="{fill}" stroke="{rim}"/>"#,
         w - 1,
         h - 1
     );
@@ -967,10 +1011,17 @@ fn xp_push(theme: &mut Theme, label: &str, [w, h]: [i32; 2], enabled: bool) -> S
 
 /// The close box of the XP form: a small square with a rim of `#003C74`
 /// and a cross.
-fn xp_close(theme: &mut Theme) -> String {
+fn xp_close(theme: &mut Theme, dark: bool) -> String {
     let size = XP_CLOSE;
+    let XpFace {
+        top,
+        bottom,
+        rim,
+        cross,
+        ..
+    } = *xp_face(dark);
     let shape = format!(
-        r##"<defs><linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E3E1D7"/></linearGradient></defs><rect x="0.5" y="0.5" width="{}" height="{}" rx="2" fill="url(#face)" stroke="#003C74"/><path d="M6.5 6.5L14.5 14.5M14.5 6.5L6.5 14.5" stroke="#1B3B7A" stroke-width="1.6"/>"##,
+        r#"<defs><linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{top}"/><stop offset="1" stop-color="{bottom}"/></linearGradient></defs><rect x="0.5" y="0.5" width="{}" height="{}" rx="2" fill="url(#face)" stroke="{rim}"/><path d="M6.5 6.5L14.5 14.5M14.5 6.5L6.5 14.5" stroke="{cross}" stroke-width="1.6"/>"#,
         size - 1,
         size - 1
     );
@@ -998,7 +1049,7 @@ fn xp_extras(theme: &mut Theme, parts: &Parts, xp: &XpParts, language: Language)
     let close_at = [w - PAD - XP_CLOSE, XP_HEAD_Y];
     add(
         CLOSE,
-        xp_close(theme),
+        xp_close(theme, xp.dark),
         close_at,
         [XP_CLOSE, XP_CLOSE],
         Word::Close,
@@ -1007,7 +1058,7 @@ fn xp_extras(theme: &mut Theme, parts: &Parts, xp: &XpParts, language: Language)
     if parts.buttons.iter().any(|(id, _)| *id == STOP) && (parts.running || parts.grey_stop) {
         let live = parts.running;
         let at = [close_at[0] - XP_GAP - XP_STOP[0], parts.top_row];
-        let path = xp_push(theme, Word::Stop.text(language), XP_STOP, live);
+        let path = xp_push(theme, Word::Stop.text(language), XP_STOP, (live, xp.dark));
         add(STOP, path, at, XP_STOP, Word::Stop, live);
     }
     if parts.buttons.iter().any(|(id, _)| *id == STOP) {
@@ -1016,7 +1067,7 @@ fn xp_extras(theme: &mut Theme, parts: &Parts, xp: &XpParts, language: Language)
             w - PAD - XP_SEND[0],
             h - PAD - xp.field + (xp.field - XP_SEND[1]) / 2,
         ];
-        let path = xp_push(theme, Word::Send.text(language), XP_SEND, live);
+        let path = xp_push(theme, Word::Send.text(language), XP_SEND, (live, xp.dark));
         add(SEND, path, at, XP_SEND, Word::Send, live);
     }
     commands

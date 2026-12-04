@@ -579,7 +579,12 @@ impl Agent {
     fn card_ink(&self) -> (card::Ink, Option<chat::Face>) {
         let look = self.values.chat();
         if look.form == ChatForm::Xp {
-            return (card::Ink::XP, chat::Face::of(&look));
+            let ink = if self.values.dark {
+                card::Ink::XP_DARK
+            } else {
+                card::Ink::XP
+            };
+            return (ink, chat::Face::of(&look));
         }
         if !self.values.slot {
             if look.card == chora_kit::hud::CardLook::Chat {

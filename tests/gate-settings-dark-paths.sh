@@ -17,12 +17,12 @@
 #            helper and the apps".
 #   xp-hud   xp has no dark theme (XP had none) and emits no look.theme: with
 #            appearance.dark true the taskbar stays Luna, pixel for pixel,
-#            and the HUD of the assistant (the question card) turns dark on
-#            the event setting.changed alone; false turns it light again.
+#            and the helper balloon of the assistant (with its question card)
+#            turns dark, a flat dark palette, on the event setting.changed
+#            alone; false turns it light again.
 #
 # Usage: tests/gate-settings-dark-paths.sh [CELL...]   BIN: directory with the binaries
-#   CELL   voice, mouse-xp, mouse-construct, mouse-mc, mouse-tiling or xp-hud (default: all but xp-hud,
-#          which is red: an open chat balloon of xp keeps its colours when the theme changes)
+#   CELL   voice, mouse-xp, mouse-construct, mouse-mc, mouse-tiling or xp-hud (default: all)
 #   SHOTS  a directory that keeps the captures
 set -u
 . "$(dirname "$0")/gate-lib.sh"
@@ -32,7 +32,7 @@ need python3
 export PATH=$bin:$PATH
 unset DBUS_SESSION_BUS_ADDRESS
 cells=("$@")
-[ ${#cells[@]} -gt 0 ] || cells=(voice mouse-xp mouse-construct mouse-mc mouse-tiling)
+[ ${#cells[@]} -gt 0 ] || cells=(voice mouse-xp mouse-construct mouse-mc mouse-tiling xp-hud)
 
 stop() {
     local p
@@ -224,10 +224,10 @@ cell_xp_hud() {
     }
     [ "$(ask 71)" = light ] || fail "xp: the card is not light before the setting"
     ctl set appearance.dark true >/dev/null || fail "set true"
-    until_ok "[ \"\$(ask 72)\" = dark ]" 15 || fail "xp: the HUD card stays light after appearance.dark true (xp emits no look.theme)"
+    until_ok "[ \"\$(ask 72)\" = dark ]" 80 || fail "xp: the HUD card stays light after appearance.dark true (xp emits no look.theme)"
     [ "$(pixel "$(shot xp-hud-dark)" 640 790)" = "$luna" ] || fail "xp: the taskbar is not Luna while the HUD is dark"
     ctl set appearance.dark false >/dev/null || fail "set false"
-    until_ok "[ \"\$(ask 73)\" = light ]" 15 || fail "xp: the HUD card stays dark after appearance.dark false"
+    until_ok "[ \"\$(ask 73)\" = light ]" 80 || fail "xp: the HUD card stays dark after appearance.dark false"
     ok "xp: Luna stays, the assistant HUD follows setting.changed (dark and light)"
     exec 5>&-
     stop

@@ -75,6 +75,9 @@ pub struct Ink {
     pub page: Option<[u8; 3]>,
     /// The card is XP's: a white group box, push buttons.
     pub xp: bool,
+    /// The flat dark palette of the shared helper (XP's card in the dark
+    /// theme).
+    pub dark: bool,
 }
 
 impl Ink {
@@ -87,6 +90,7 @@ impl Ink {
         radius: 8,
         page: None,
         xp: false,
+        dark: false,
     };
 
     /// The card of the XP balloon: a white group box with a 1 px rule of
@@ -99,6 +103,21 @@ impl Ink {
         radius: 3,
         page: Some([77, 77, 77]),
         xp: true,
+        dark: false,
+    };
+
+    /// The card of the XP balloon in the dark theme: the flat dark palette
+    /// of the shared helper; the taskbar, the Start menu and the windows
+    /// stay Luna.
+    pub const XP_DARK: Self = Self {
+        fill: [43, 43, 47],
+        border: [120, 120, 130],
+        text: [235, 235, 240],
+        button: [60, 60, 66],
+        radius: 3,
+        page: Some([170, 170, 180]),
+        xp: true,
+        dark: true,
     };
 
     /// A card in the page of a look: the fill of its page, one rule in the
@@ -114,6 +133,7 @@ impl Ink {
             radius: 0,
             page: Some(muted),
             xp: false,
+            dark: false,
         }
     }
 
@@ -135,6 +155,7 @@ impl Ink {
             radius,
             page: None,
             xp: false,
+            dark: false,
         }
     }
 
@@ -668,18 +689,23 @@ fn image(path: String, at: [i32; 2], text: &str, input: InputMode) -> PropsUpdat
 
 /// XP's push button: white to `#E3E1D7`, a rim of `#003C74`, the label in
 /// the face of the balloon.
-fn xp_button(theme: &mut Theme, label: &str, face: &Face) -> String {
+fn xp_button(theme: &mut Theme, label: &str, (face, ink): (&Face, Ink)) -> String {
     let [w, h] = XP_BUTTON;
     let width = theme.svg_width(&face.element(label, [0, 0], [0; 3]));
     let x = (f64::from(w) - width) / 2.0;
     let top = (h - face.line()) / 2;
+    let (from, to, rim) = if ink.dark {
+        ("#4A4A52", "#36363C", "#8CB4EB")
+    } else {
+        ("#FFFFFF", "#E3E1D7", "#003C74")
+    };
     let shape = format!(
-        r##"<defs><linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E3E1D7"/></linearGradient></defs><rect x="0.5" y="0.5" width="{}" height="{}" rx="3" fill="url(#face)" stroke="#003C74"/>"##,
+        r#"<defs><linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{from}"/><stop offset="1" stop-color="{to}"/></linearGradient></defs><rect x="0.5" y="0.5" width="{}" height="{}" rx="3" fill="url(#face)" stroke="{rim}"/>"#,
         w - 1,
         h - 1
     );
     #[allow(clippy::cast_possible_truncation, reason = "a pixel position")]
-    let label = face.element(label, [x.round() as i32, top], [0, 0, 0]);
+    let label = face.element(label, [x.round() as i32, top], ink.text);
     theme.render(&Picture::new(w, h).svg(shape).svg(label))
 }
 
@@ -690,7 +716,7 @@ const XP_HOVER: [u8; 3] = [248, 179, 48];
 fn button(theme: &mut Theme, label: &str, shown: &Shown) -> String {
     let ink = shown.ink;
     if let (true, Some(face)) = (ink.xp, shown.face.as_ref()) {
-        return xp_button(theme, label, face);
+        return xp_button(theme, label, (face, ink));
     }
     let flat = Style {
         fill: ink.button,

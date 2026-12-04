@@ -71,12 +71,15 @@ How each look shows dark mode:
 | construct | the dark sky, floor and glass | the light ones |
 | tiling | the palette Ink | Paper |
 | mc | the dark colors | the light colors |
-| xp | Luna, unchanged | Luna |
+| xp | Luna, unchanged; the helper balloon is dark | Luna |
 
 Unset, construct is light and mc dark; tiling asks the desktop (the
 settings portal, else `gsettings`) and takes Ink when it says nothing.
-XP had no dark theme, so the xp look keeps Luna; whether it gets a
-dark-ish variant is open.
+XP had no dark theme, so the xp look keeps Luna: the taskbar, Start menu
+and windows do not change. Only the shared helper (the balloon of the
+assistant and its question card) takes a flat dark palette. In xp the
+setting is the check box "Use dark mode for the helper and the apps" under
+Start, Control Panel, Display, Appearance, Effects.
 
 ## Views
 
