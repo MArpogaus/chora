@@ -2,7 +2,7 @@
 //! edge, near the right corner, with a cross in it. A click closes the tile
 //! (ti-58: the mouse reaches everything that the keys do). It shows on the
 //! tile that has the focus and nowhere else, so that the desktop stays calm,
-//! and hides in fullscreen.
+//! and shows in fullscreen too, inside the corner of the screen (ti-64).
 //!
 //! The nodes of a window, in its group above the clip: the group `tx-ID`,
 //! which shows, hides and fades the button, and in it the disc `txd-ID`,
@@ -59,10 +59,9 @@ pub fn window_of(node: &str) -> Option<&str> {
     node.strip_prefix(DISC)
 }
 
-/// Whether a placement shows the button: the window with the focus, placed,
-/// not in fullscreen.
+/// Whether a placement shows the button: the window with the focus, placed.
 fn shows(placement: &Placement) -> bool {
-    placement.at.is_some() && placement.mark == Mark::Focus && !placement.states.fullscreen
+    placement.at.is_some() && placement.mark == Mark::Focus
 }
 
 fn rgba(rgb: [f64; 3]) -> [f64; 4] {
@@ -129,6 +128,18 @@ fn cross(second: bool) -> Transform {
     ))
 }
 
+/// Where the button sits in the frame of the window: at the top right, half
+/// over the top edge, or 8 px down in fullscreen, where the edge is the
+/// screen's.
+fn place(placement: &Placement) -> Transform {
+    let top = if placement.states.fullscreen {
+        INSET / 2.0
+    } else {
+        -SIZE / 2.0
+    };
+    Transform::translate(f64::from(placement.frame[0]) - SIZE - INSET, top, 0.0)
+}
+
 /// The updates that bring the button from what was sent to the placement:
 /// it shows on a focused tile, at the top right of its frame, and fades in
 /// when the focus comes to a tile that showed before.
@@ -155,22 +166,19 @@ pub fn updates(
             },
         }];
     }
-    let reshaped = sent.is_none_or(|s| s.frame != placement.frame);
+    let reshaped = sent.is_none_or(|s| {
+        s.frame != placement.frame || s.states.fullscreen != placement.states.fullscreen
+    });
     if was && !reshaped {
         return Vec::new();
     }
     let fade = !was && animate && sent.is_some_and(|s| s.at.is_some());
-    let at = Transform::translate(
-        f64::from(placement.frame[0]) - SIZE - INSET,
-        -SIZE / 2.0,
-        0.0,
-    );
     let mut commands = vec![Command::Update {
         id: id.clone(),
         props: PropsUpdate {
             visible: Some(true),
             opacity: Some(if fade { 0.0 } else { 1.0 }),
-            transform: Some(at),
+            transform: Some(place(placement)),
             ..PropsUpdate::default()
         },
     }];
@@ -277,10 +285,16 @@ mod tests {
     }
 
     #[test]
-    fn a_fullscreen_tile_has_no_button() {
+    fn a_fullscreen_tile_has_the_button_inside_its_corner_ti_64() {
         let mut full = placed(Mark::Focus);
         full.states.fullscreen = true;
-        assert_eq!(updates(None, &full, &LOOK, true), []);
+        let commands = updates(None, &full, &LOOK, true);
+        let Command::Update { props, .. } = &commands[0] else {
+            panic!("{commands:?}")
+        };
+        let at = props.transform.as_ref().expect("a place").translation_2d();
+        assert_eq!(at, (300.0 - 20.0 - 16.0, 8.0));
+        assert_eq!(props.visible, Some(true));
     }
 
     #[test]

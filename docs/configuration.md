@@ -335,9 +335,11 @@ what `MOD+Shift+c` does (a beginner finds no other way): a round button of
 on the top edge of the window, 16 px from its right corner, half of it over
 the edge. A click of the left button closes the window; under the pointer
 the cross turns `urgent`. It fades in with the focus, shows on no other
-window and hides in fullscreen. It is the group `tx-ID` after `tc-ID`, with
+window. In fullscreen it sits inside the top right corner of the screen, 8 px
+down, since half of it would be off the screen. It is the group `tx-ID` after `tc-ID`, with
 the disc `txd-ID` that takes the click and the two strokes `txa-ID` and
-`txb-ID` of the cross. `tests/gate-tiling-close.sh` checks it.
+`txb-ID` of the cross. `tests/gate-tiling-close.sh` and
+`tests/gate-tiling-close-full.sh` check it.
 
 With `look.animations` (on by default) a new window opens in 180 ms from
 94 % and transparent, about its centre; a window that a layout change,
