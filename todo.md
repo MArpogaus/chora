@@ -7,6 +7,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 MINORs N3-N6, N7 cosmetic into findings ledgers (reports/swarm-7.md)
 
 ## Next
+- 15:30Z screencast-r3 brief (co-81a Alt+Escape red on 42278151, /tmp/t174-cube-red.log of runner); start at first free slot | PM
 - 16:45Z tokens.py, budget line; ask owner % only if pace unclear | PM
 - 22:30Z reports/week-3.md (Friday) | PM
 
@@ -14,7 +15,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 17:30Z gate-shard-r1 handback (started 14:50) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 16:00Z swarm-7-r2 harness sha + quiet perf numbers (running 13:20) | lane | lane report
 - 15:30Z xp-drop-r1, tiling-close-r1 handback (running 13:16) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 15:10Z t174 (screencast-r2 only, run 3 started 14:23) green and pushed, then t175 (settings-dark a46f7ce3, demo-playbook 89a169ac, one-cube 7f314781, cylinder 6104afd4, burn-effect-r2 f8141461, call-deadline db153353; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
+- 16:00Z t174 (043384c6 alone, 15:02) green and pushed, then t175 (settings-dark a46f7ce3, demo-playbook 89a169ac, one-cube 7f314781, cylinder 6104afd4, burn-effect-r2 f8141461, call-deadline db153353; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
 - 15:00Z flake-hunt-r1 sh-52..55 | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 16:30Z cylinder-r2, burn-effect-r3 handbacks (started 14:45) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 15:00Z tidy-s1 handback; settings-dark-r4 (14:40) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
