@@ -2,9 +2,9 @@
 
 use super::surfaces::Escape;
 use super::{
-    Act, Action, Command, DesktopIcons, LEFT_BUTTON, MENU_KEY, MENUS, Menu, Panel, Part, Plan,
-    RIGHT_BUTTON, Rect, Wm, close, context, desktop_icons, desktop_plan, json, taskbar, wallpaper,
-    window,
+    Act, Action, Command, DesktopIcons, LEFT_BUTTON, MENU_KEY, MENUS, Menu, POPUPS, Panel, Part,
+    Plan, RIGHT_BUTTON, Rect, Wm, close, context, desktop_icons, desktop_plan, json, taskbar,
+    wallpaper, window,
 };
 
 impl Wm {
@@ -203,9 +203,22 @@ impl Wm {
         }
     }
 
+    /// The group of the context menus on the output of a work area.
+    pub(super) fn popups_of(&self, area: Rect) -> String {
+        let center = [area[0] + area[2] / 2, area[1] + area[3] / 2];
+        let bar = (self.bars.iter().find(|b| b.contains(center))).or(self.bars.first());
+        format!("{POPUPS}{}", bar.map_or("", |b| b.output.as_str()))
+    }
+
     /// Shows a context menu, which takes the keyboard.
     pub(super) fn show_context(&mut self, menu: context::Menu, area: Rect) -> Vec<Command> {
-        let mut commands = menu.create(&mut self.theme, MENUS);
+        let parent = self.popups_of(area);
+        let mut commands = vec![Command::Move {
+            id: parent.clone(),
+            parent: None,
+            index: None,
+        }];
+        commands.extend(menu.create(&mut self.theme, &parent));
         commands.push(Command::FocusNode {
             node: Some(context::FOCUS.into()),
         });
@@ -224,9 +237,10 @@ impl Wm {
                 Some(Escape::Menu) | None => {}
             }
         }
+        let parent = self.context.as_ref().map(|(_, area)| self.popups_of(*area));
         if let Some((menu, area)) = &mut self.context {
             let area = *area;
-            return match menu.key(&mut self.theme, MENUS, key) {
+            return match menu.key(&mut self.theme, parent.as_deref().unwrap_or(MENUS), key) {
                 context::Key::Commands(commands) => commands,
                 context::Key::Act(act) => self.close_and_act(act, area),
                 context::Key::Close => self.close_context(),

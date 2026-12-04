@@ -1,6 +1,6 @@
 //! Outputs coming, changing and going, and the windows that follow them.
 
-use super::{Bar, Command, OutputInfo, Rect, Wm, moved, wallpaper, window};
+use super::{Bar, Command, OutputInfo, POPUPS, Rect, Wm, moved, wallpaper, window};
 
 impl Wm {
     pub(super) fn output_changed(&mut self, output: &OutputInfo) -> Vec<Command> {
@@ -74,6 +74,10 @@ impl Wm {
         if let Some(i) = self.bars.iter().position(|b| b.output == name) {
             let bar = self.bars.remove(i);
             commands.push(bar.remove());
+            commands.push(Command::Remove {
+                id: format!("{POPUPS}{name}"),
+                to: None,
+            });
             commands.push(Command::Remove {
                 id: wallpaper::id(name),
                 to: None,

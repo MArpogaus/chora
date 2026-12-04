@@ -310,6 +310,18 @@ fn admit(
     Ok(core.responders.clone())
 }
 
+/// The overlay roots of the outputs that the commands put nodes on, as
+/// the core keeps one for each output.
+fn add_overlays(scene: &mut chora_scene::Scene, commands: &[Command]) {
+    for command in commands {
+        if let Command::Create { parent, .. } = command
+            && let Some(output) = parent.strip_prefix("screen:")
+        {
+            scene.add_overlay(output);
+        }
+    }
+}
+
 fn answer(model: &Model, owner: &str, request: &Value) -> Result<Value, (i64, String)> {
     let params = &request["params"];
     let method = request["method"].as_str().unwrap_or_default();
@@ -329,6 +341,7 @@ fn answer(model: &Model, owner: &str, request: &Value) -> Result<Value, (i64, St
                 Command::Focus { surface } => Some(surface.clone()),
                 _ => None,
             }));
+            add_overlays(&mut core.scene, &commands);
             match core.scene.apply(owner, &commands) {
                 Ok(_) => Ok(Value::Null),
                 Err(e) => Err((

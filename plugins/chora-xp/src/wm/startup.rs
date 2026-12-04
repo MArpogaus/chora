@@ -6,9 +6,9 @@ use super::windows::cube_off_of;
 use super::{
     BARS, Bar, ClientError, Command, Config, DESKTOP, DESKTOPS, DIALOGS, DesktopIcons, EVENTS,
     Effects, ExportMethod, HashMap, Icons, Instant, KeyAction, Launches, MENUS, METHODS, Menu,
-    Mixer, NAME, NodeKind, OutputInfo, PropsUpdate, ROOT, RpcError, Runtime, Sound, Theme, Tooltip,
-    WALLPAPERS, WINDOWS, Wm, apps, decoration, desk_id, desktop_icons, float, give, grab_keys,
-    grab_keys_of, hosted::CubeKeys, max_scale, move_method, settings, wallpaper, window,
+    Mixer, NAME, NodeKind, OutputInfo, POPUPS, PropsUpdate, ROOT, RpcError, Runtime, Sound, Theme,
+    Tooltip, WALLPAPERS, WINDOWS, Wm, apps, decoration, desk_id, desktop_icons, float, give,
+    grab_keys, grab_keys_of, hosted::CubeKeys, max_scale, move_method, settings, wallpaper, window,
     without_reserve,
 };
 use chora_scene::Order;
@@ -332,6 +332,20 @@ impl Wm {
         let tray = (self.clock.as_str(), self.icons());
         commands.extend(bar.create(&mut self.theme, BARS, tray, self.desktop));
         self.bars.push(bar);
+        let [x, y] = output.position;
+        commands.push(Command::Create {
+            id: format!("{POPUPS}{}", output.name),
+            kind: NodeKind::Group,
+            parent: format!("screen:{}", output.name),
+            props: PropsUpdate {
+                transform: Some(chora_scene::Transform::translate(
+                    -f64::from(x),
+                    -f64::from(y),
+                    0.0,
+                )),
+                ..PropsUpdate::default()
+            },
+        });
         commands
     }
 
