@@ -148,6 +148,9 @@ impl Mc {
         injected: bool,
     ) -> Result<(), ClientError> {
         let person = self.by_person(injected);
+        if person && let Err(err) = self.keys_to_page_over_chat(node) {
+            tracing::warn!("keys to the page: {err}");
+        }
         if (person && self.click_agent(node, at))
             || self.click_mic(node, injected)
             || (person && self.click_hit(node))
@@ -185,6 +188,20 @@ impl Mc {
         }
         let commands = self.keyboard_back();
         self.apply(commands)
+    }
+
+    /// A click on the page while the chat shows takes the keyboard from the
+    /// field of the chat: the page holds it, so that Escape closes the chat,
+    /// as its head says (mc-67). A click on a window of mc closes the chat.
+    fn keys_to_page_over_chat(&mut self, node: &str) -> Result<(), ClientError> {
+        let ours = self.windows.values().chain(self.docks.values());
+        let Some(name) = (self.current.clone())
+            .filter(|_| self.chat == Chat::Open && !ours.into_iter().any(|s| s == node))
+        else {
+            return Ok(());
+        };
+        let focus = self.focus.to_node(Some(self.page_node(&name)));
+        self.apply(vec![focus])
     }
 
     /// Gives the keyboard to the page that shows, when no window and no
@@ -225,13 +242,15 @@ impl Mc {
     /// A key without a modifier while a page has the keyboard: Right and
     /// Left turn the page, Home and `XF86HomePage` go to the first page,
     /// Up and Down scroll a long page by a line, Page Up and Page Down
-    /// (`Prior`, `Next`) by a screen, Escape goes back one step.
+    /// (`Prior`, `Next`) by a screen, Escape goes back one step, or closes the
+    /// chat that shows (mc-67).
     pub(crate) fn page_key(&mut self, key: &str, modifiers: &[String], injected: bool) {
         let look = match key {
             _ if !modifiers.is_empty() || !self.by_person(injected) => return,
             "Home" | "XF86HomePage" => Look::Scene(self.settings.value.default_scene.clone()),
             "Right" => Look::NextScene,
             "Left" => Look::PreviousScene,
+            "Escape" if self.chat == Chat::Open => return self.chat_close(),
             "Escape" => {
                 self.plain_turn = true;
                 self.back();

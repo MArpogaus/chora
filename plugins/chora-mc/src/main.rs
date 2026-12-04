@@ -1556,6 +1556,28 @@ mod tests {
         );
     }
 
+    /// mc-67: a click on the page takes the keyboard from the field of the
+    /// chat: the page holds it, and Escape asks the host to close the chat
+    /// instead of going back one page.
+    #[test]
+    fn escape_closes_the_chat_after_a_click_on_the_page_took_the_keyboard() {
+        let (mut mc, model) = crate::testing::mc("chat-escape", [1280, 800]);
+        mc.show("agenda", true).unwrap();
+        mc.show("morning", true).unwrap();
+        mc.chat = super::Chat::Open;
+        mc.press(&super::page_id("morning"), [100.0, 100.0], false)
+            .unwrap();
+        let focused = model
+            .lock()
+            .unwrap()
+            .scene
+            .focused_node()
+            .map(str::to_owned);
+        assert_eq!(focused, Some(mc.page_node("morning")), "the page holds it");
+        press_key(&mut mc, "Escape", &[]);
+        assert_eq!(mc.current.as_deref(), Some("morning"), "no page back");
+    }
+
     /// The default file binds the keys of a remote, and mc grabs them
     /// only with a claim, as the media keys.
     #[test]

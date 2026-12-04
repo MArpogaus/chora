@@ -67,12 +67,12 @@ run_session() {
     spid=$!
     until_ok "grep -q '^PERSONA_ENV=' '$dir.out'" 200 || fail "$what: the session did not start: $(cat "$dir.err")"
     admin grant choractl screen.capture >/dev/null || fail "$what: grant of the capture"
-    until_ok 'door programs >/dev/null' 120 || fail "$what: the column shows no Programs door"
+    until_ok 'door doors-programs >/dev/null' 120 || fail "$what: the column shows no Programs door"
     pace 1
 }
 
 door() {
-    admin query "owner:mc kind:rect" | jq -er --arg s "-doors-$1-hit" '[.[] | select(.visible and (.id | endswith($s))
+    admin query "owner:mc kind:rect" | jq -er --arg s "-$1-hit" '[.[] | select(.visible and (.id | endswith($s))
         and (.rects | length) > 0) | .rects | to_entries[0].value][0] // empty | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"'
 }
 
@@ -102,7 +102,7 @@ cell_programs_click() {
         run_session "$size" "$what"
         base=$dir/base.png
         admin capture "$base" >/dev/null || fail "$what: capture before"
-        click_door programs || fail "$what: click on Programs"
+        click_door doors-programs || fail "$what: click on Programs"
         until_ok launcher_up 80 || fail "$what: no launcher after a click on Programs (mc-66)"
         until_ok 'on_screen "$base"' 40 || fail "$what: the launcher process runs but nothing is drawn (mc-66)"
         act key Escape >/dev/null || fail "$what: Escape"
