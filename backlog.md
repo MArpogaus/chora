@@ -494,3 +494,4 @@ The assistant pill drop under the header is unbounded and can leave the output i
 - (process) Generate the status page sessions/trains tables from state.md (critic 12-04 #9).
 
 - xp-schemes (12-04 13:45, owner question): Luna Olive Green and Silver colour schemes; today only "Default (blue)", the Display > Appearance "Color scheme" combo is disabled. Needs recoloured fallback art (winxp.svg, tasks.svg, Exposé frame) per scheme; no Microsoft assets. Post-rc unless the owner pulls it in (cost ~2-3 % week, one sonnet high lane + pixel cells).
+- ti-62 (MINOR, tiling): waybar GTK tooltip has no timeout; assistant pill placement needs a decision; after rc (PM 12-04 23:18)
