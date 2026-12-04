@@ -2,9 +2,9 @@
 
 use super::surfaces::Escape;
 use super::{
-    Act, Action, Command, DesktopIcons, LEFT_BUTTON, MENU_KEY, MENUS, Menu, Panel, Part, Plan,
-    RIGHT_BUTTON, Rect, Wm, close, context, desktop_icons, desktop_plan, json, taskbar, wallpaper,
-    window,
+    Act, Action, Command, DesktopIcons, LEFT_BUTTON, MENU_KEY, MENUS, Menu, NodeKind, POPUPS,
+    Panel, Part, Plan, PropsUpdate, RIGHT_BUTTON, Rect, Transform, Wm, close, context,
+    desktop_icons, desktop_plan, json, taskbar, wallpaper, window,
 };
 
 impl Wm {
@@ -203,9 +203,37 @@ impl Wm {
         }
     }
 
+    /// The group of the context menus on the output of a work area: one
+    /// under the screen root, where they draw above the helper bubble
+    /// (xp-52); the menus on the face of a cube stay in the menu group.
+    pub(super) fn popups_of(&self, area: Rect) -> String {
+        let center = [area[0] + area[2] / 2, area[1] + area[3] / 2];
+        let bar = (self.bars.iter().find(|b| b.contains(center))).or(self.bars.first());
+        match bar {
+            Some(bar) if !bar.is_virtual() => format!("{POPUPS}{}", bar.output),
+            _ => MENUS.into(),
+        }
+    }
+
     /// Shows a context menu, which takes the keyboard.
     pub(super) fn show_context(&mut self, menu: context::Menu, area: Rect) -> Vec<Command> {
-        let mut commands = menu.create(&mut self.theme, MENUS);
+        let mut commands = self.close_context();
+        let parent = self.popups_of(area);
+        if let Some(output) = parent.strip_prefix(POPUPS) {
+            let [x, y] = (self.outputs().into_iter())
+                .find(|o| o.name == output)
+                .map_or([0, 0], |o| o.position);
+            commands.push(Command::Create {
+                id: parent.clone(),
+                kind: NodeKind::Group,
+                parent: format!("screen:{output}"),
+                props: PropsUpdate {
+                    transform: Some(Transform::translate(-f64::from(x), -f64::from(y), 0.0)),
+                    ..PropsUpdate::default()
+                },
+            });
+        }
+        commands.extend(menu.create(&mut self.theme, &parent));
         commands.push(Command::FocusNode {
             node: Some(context::FOCUS.into()),
         });
@@ -220,13 +248,14 @@ impl Wm {
         if key == "Escape" {
             match self.escape_target() {
                 Some(Escape::Dialog) => return self.close_dialog(),
-                Some(Escape::Help(i)) => return self.close_panel(i),
+                Some(Escape::Panel(i)) => return self.close_panel(i),
                 Some(Escape::Menu) | None => {}
             }
         }
+        let parent = self.context.as_ref().map(|(_, area)| self.popups_of(*area));
         if let Some((menu, area)) = &mut self.context {
             let area = *area;
-            return match menu.key(&mut self.theme, MENUS, key) {
+            return match menu.key(&mut self.theme, parent.as_deref().unwrap_or(MENUS), key) {
                 context::Key::Commands(commands) => commands,
                 context::Key::Act(act) => self.close_and_act(act, area),
                 context::Key::Close => self.close_context(),
@@ -295,11 +324,18 @@ impl Wm {
     }
 
     pub(super) fn close_context(&mut self) -> Vec<Command> {
-        let Some((menu, _)) = self.context.take() else {
+        let Some((menu, area)) = self.context.take() else {
             return Vec::new();
         };
         self.open.shut(super::surfaces::CONTEXT);
         let mut commands = menu.remove();
+        let parent = self.popups_of(area);
+        if parent != MENUS {
+            commands.push(Command::Remove {
+                id: parent,
+                to: None,
+            });
+        }
         commands.extend(self.menu.hold(&mut self.theme, None));
         commands.push(self.desktop_keys());
         commands

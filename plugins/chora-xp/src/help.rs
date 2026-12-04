@@ -197,6 +197,7 @@ fn lines(topic: usize) -> &'static [&'static str] {
             "Every open window has a button on the taskbar. Click it to bring the window",
             "forward, or click it again to put the window away.",
             "Alt+Tab shows all windows and takes you to the one you pick.",
+            "With the mouse, click the button of the window on the taskbar.",
         ],
         2 => &[
             "The paperclip in the bottom right corner is your helper. Click it to open the",
@@ -594,6 +595,21 @@ mod tests {
 
     fn defaults() -> BTreeMap<String, KeyAction> {
         crate::config::defaults().common.bindings
+    }
+
+    /// xp-53: the page that promises the mouse for everything names the
+    /// taskbar button, the mouse way, with the line that gives Alt+Tab.
+    #[test]
+    fn a_line_with_alt_tab_names_the_mouse_way() {
+        for topic in 0..TOPICS.len() {
+            let page = lines(topic).join(" ");
+            if page.contains("Alt+Tab") {
+                assert!(
+                    page.contains("With the mouse") && page.contains("taskbar"),
+                    "topic {topic} gives Alt+Tab with no mouse way: {page}"
+                );
+            }
+        }
     }
 
     #[test]

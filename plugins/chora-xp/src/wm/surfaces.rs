@@ -12,8 +12,8 @@ use super::{Command, Panel, Wm};
 pub(super) enum Escape {
     /// The Turn Off or Log Off dialog.
     Dialog,
-    /// The Help panel at this place of the panel list.
-    Help(usize),
+    /// The Help or Date and Time panel at this place of the panel list.
+    Panel(usize),
     /// A context menu or the Start menu, which close their cascades first.
     Menu,
 }
@@ -88,9 +88,13 @@ impl Wm {
             SESSION if self.dialog.is_some() => Some(Escape::Dialog),
             CONTEXT | MENU => Some(Escape::Menu),
             group => {
-                let help =
-                    |p: &&Panel| matches!(p, Panel::Help(_)) && p.window_ref().group() == group;
-                self.panels.iter().position(|p| help(&p)).map(Escape::Help)
+                let shuts = |p: &&Panel| {
+                    matches!(p, Panel::Help(_) | Panel::Clock(_)) && p.window_ref().group() == group
+                };
+                self.panels
+                    .iter()
+                    .position(|p| shuts(&p))
+                    .map(Escape::Panel)
             }
         })
     }

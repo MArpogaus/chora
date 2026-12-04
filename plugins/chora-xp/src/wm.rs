@@ -95,6 +95,10 @@ const BARS: &str = "xp-bars";
 /// The settings dialogs, above the taskbar and below the menus.
 const DIALOGS: &str = "xp-dialogs";
 const MENUS: &str = "xp-menus";
+/// The start of the id of the group of an output that holds its context
+/// menus under the screen root, where they draw above the helper bubble
+/// (xp-52).
+const POPUPS: &str = "xp-popups-";
 
 /// The key that Shift+F10 and the Menu key stand for.
 const MENU_KEY: &str = "ContextMenu";
