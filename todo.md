@@ -3,7 +3,6 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
-- on t175 green: one sonnet-medium rebase lane for beats24 d7d1627f, settings-dark-r4 fcf6ae03, burn-effect-r3 da7a8730, morning-r1b e0acb981 (stacked, in that order) onto the t175 head; MERGE-OK shas to t176 | PM
 - new reds from gate-shard r1 (layout refused give notice, mc-paths core closed, e2e xp timeout: shown; mc-scale at --jobs 6) into flake ledger as sh-63..66 for the next flake lane | PM
 - lever: --jobs 5 trial after flake-load-r1 (shard floor 2626 s at --jobs 4; CPU 45 % idle) | PM
 - --jobs 4 load vs gate-shard numbers (sh-57..61 went to flake-load-r1 19:15)
@@ -11,11 +10,11 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 23:45Z swarm-7 round 4 brief (harness: 1 s settle wait, max 2 personas, lock stand-in) on the t175 head (no new code on the session branch by 21:44) | PM
 
 ## Waiting
-- 23:45Z qc r4 after t175 ("qc go"); r3 MERGE-OK 6a92bd45 at 21:30 (qc3-1 MINOR, qc3-2 COSMETIC) | PM | pulse
-- 23:45Z t175 head 9be27cade (9 shas, gate since 22:02) on 6a92bd45a; then 116 greens, tell lanes, "qc go", rebase lane | train-runner | runner report
+- 12-05 01:30Z qc r4 report ("qc go" sent 23:41 on 9be27cade) | qc | pulse
+- 12-05 01:45Z t176 (4 shas on 9be27cade) | train-runner | runner report
+- 12-05 01:30Z rebase-t175-r1 and swarm-7-r4 handbacks | lanes | pulse
 - 23:30Z flake-load-r1 full gate (sh-59 fixed) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
 ## Scheduled

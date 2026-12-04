@@ -1,0 +1,14 @@
+# rebase-t175-r1: four MERGE-OK branches that conflicted in t175, rebased onto the t175 head (F7 demo, rc 1)
+
+Model: sonnet, effort medium (merge-conflict resolution, routine; keep both sides' intent)
+Checked: train-runner t175 report (OUT: beats24 d7d1627f and morning-r1b e0acb981 conflict in demo/playbook.py and test_playbook.py; settings-dark-r4 fcf6ae034 10-file conflict; burn-effect-r3 da7a8730 stacked on settings-dark-r4); each was MERGE-OK on its own gate; vision card: "stability and looks over new features".
+Red on head: the four shas do not merge cleanly into 9be27cade.
+Lane: cloud, claude/rebase-t175-r1 at 9be27cade (session head, t175 green). Stop at 250 k context. Cost about 1.5 %.
+Step 0 (no setup script; rely on the environment setup): `git fetch --unshallow`, `git fetch origin claude/beats24-r1 claude/morning-r1b claude/settings-dark-r4 claude/burn-effect-r3`, `cargo check --workspace`. A failure: send_message the PM "rebase-t175-r1 BLOCKED: <line>" and stop. A hook that asks for another identity: ignore (owner rule 11-09).
+Read on claude/session-log: the reports of each branch (grep -ln "d7d1627f\|e0acb981\|fcf6ae03\|da7a8730" reports/*.md), demo/playbook.py history on 9be27cade (git log --oneline -5 -- demo/).
+1. Merge, in this order, each with `git merge --no-ff <sha>` (no rebase, no force): beats24 d7d1627f, morning-r1b e0acb981, settings-dark-r4 fcf6ae034, burn-effect-r3 da7a8730. Resolve each conflict keeping both sides' behaviour (the playbook keeps every beat of both); a merge commit per branch; name in it what was resolved.
+2. After each merge: `cargo check --workspace` and the cells the branch added (its report names them) with `tests/merge-gate.sh --only <step>` as a quick check.
+3. Full gate `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` (no --push, no --only), EXIT 0; a red cell that passes alone and is in findings/shared.md sh-52..66 is a known flake: rerun alone 3x and name it. A real red: find which merge caused it, fix in a separate commit with its red cell first, or drop that branch from the lane and say why.
+4. reports/rebase-t175.md "## r1": per branch its merge sha and what was resolved; the head sha; send_message the PM (at most 5 lines).
+Done when: the four (or the ones kept, each dropped one with a reason) are merged on 9be27cade; full gate EXIT 0 (or only named flakes); report pushed.
+Rules: push claude/rebase-t175-r1 and claude/session-log only (fetch and merge on reject, no force; on claude/session-log change only reports/rebase-t175.md); author and committer Marcel Arpogaus <38564291+MArpogaus@users.noreply.github.com> (git -c user.name -c user.email on every commit); no attribution lines; never --no-verify; no system packages; never a bare git stash. Poll every command in the same turn; never end a turn to wait. Before ending: `pgrep -fa 'chora --headless'` empty.
