@@ -15,8 +15,8 @@ Brief: briefs/tidy-s1-r1.md. Lane claude/tidy-s1-r1 (cloud, sonnet high).
   (`grep -rn 'allow(clippy::unwrap_used' choractl services/voice` finds only the two test
   files' `allow(.., reason = "a test ...")`, which `tests/*.rs` need and keep).
 - Sites before: clippy with the allows removed named 14 production sites (5 choractl, 9 voice),
-  not the 16 of sr-2 (the finding counted 3 and 13; 2 voice sites sit in the call-deadline lane
-  files or are `#[cfg(test)]`). After: 0.
+  not the 16 of sr-2 (the finding counted 3 and 13; I did not find the two missing sites,
+  clippy with the allows removed is the authority). After: 0.
 - Fixes (no behaviour change except error instead of panic):
   - choractl: `print`, `print_line`, `json_text` format the `Value` (`{value:#}` / `to_string`),
     which cannot fail; `object()` gives an empty schema for a non-object; `Core::connected`
@@ -43,7 +43,7 @@ Brief: briefs/tidy-s1-r1.md. Lane claude/tidy-s1-r1 (cloud, sonnet high).
   converts; construct imports it; mc, tiling theme, xp decoration, xp taskbar keep a
   one-line adapter for their input type). A seventh copy, a closure in
   `tiling/keys.rs` test (outside the six), is folded in too.
-- `grep -rn 'fn luminance' crates plugins services`: 2 hits before this lane were 7+; now
+- `grep -rn 'fn luminance' crates plugins services`: 7 hits before, 2 now:
   `wcag.rs` and `crates/chora/src/render/marble.rs:93`. The marble one is a different
   quantity (mean 8-bit luma of a patch, no gamma), not WCAG; left alone (outside the lane).
 - Tests (kit): black on white 21.0 and its reverse, white on white 1.0, the primaries
@@ -79,8 +79,8 @@ success line. Run dir /tmp/merge-gate.NDe6cD (container-local). Last lines:
 ### Quality line
 - clippy warnings (`cargo clippy --workspace --all-targets`): 0 before and after (the 14
   appeared only with the allows removed, then fixed).
-- `#![allow` in .rs files: 49 before, 45 after (the two crate-wide allows of this lane,
-  plus the lint ratchet counts unchanged: allow 361, no-reason 0, eprintln 46).
+- `#![allow` lines in .rs files (git grep, all of the tree): 49 before, 47 after (the two
+  crate-wide allows of this lane). Lint ratchet unchanged: allow 361, no-reason 0, eprintln 46.
 - copies.toml rows: 43 before, 45 after (+2 guard rows, 2 new mechanisms held at 0).
 - Lines of code changed: +184 / -133 over 16 files; production code (excluding tests and
   copies.toml): about +60 / -50; the 7 contrast copies (~110 lines) are 1 module of 28
