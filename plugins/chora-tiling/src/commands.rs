@@ -8,7 +8,7 @@ use chora_scene::{
 use serde_json::Value;
 
 use crate::{
-    NAME, config,
+    NAME, closer, config,
     dress::{self, Dress},
     wm::{Mark, Placement, States, Wm},
 };
@@ -99,6 +99,7 @@ pub(super) fn frame_nodes(
             ..PropsUpdate::default()
         },
     ));
+    nodes.extend(closer::nodes(surface, &group_of(surface)));
     nodes
 }
 
@@ -201,6 +202,9 @@ pub(super) fn changes(
             }));
         }
         commands.push(update(clip_of(id), props));
+    }
+    if let Some(look) = dress.button {
+        commands.extend(closer::updates(sent, placement, look, dress.animate));
     }
     if let Some(colors) = dress.colors {
         let restyled = sent.is_none_or(|s| {

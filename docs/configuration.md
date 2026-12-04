@@ -286,7 +286,7 @@ margin is 24 px left of the keycaps and right of the words, and as high as
 its rows and 24 px more, centred on the current output, with the heading "Keys", the line
 "Super+F1 shows this list again. Esc closes it.", a line **Mouse** with the
 basics of the pointer (the Apps button starts a program, a click on a tag shows it,
-`Super+drag` moves a window, the power icon locks or ends the session) and the rows of every
+the cross on the top edge of a window closes it, `Super+drag` moves a window, the power icon locks or ends the session) and the rows of every
 binding of the file in the groups Windows (the first row is Move focus:
 `Super+J`, `Super+K` and `Alt+Tab`), Other desktops (titled "Other desktops: xp, media center, construct"; the give keys in one row, `Super+Alt+2-4` Move window to another desktop), Layouts, Tags,
 Programs and System: the keys on a keycap in JetBrains Mono, then the words of the
@@ -328,6 +328,16 @@ focus and `0 8 28` at 45 % for the focused one. The group of a window
 holds, from the bottom, `ts-ID` and `tf-ID` (the two shadows), `tb-ID`
 (the border in the line colour), `tg-ID` (the gradient) and `tc-ID`. The
 mark cross-fades by the opacity of `tf` and `tg`.
+
+The focused window also wears a close button, so that the mouse reaches
+what `MOD+Shift+c` does (a beginner finds no other way): a round button of
+20 px in the `surface` colour with a `line` hairline and a cross in `muted`,
+on the top edge of the window, 16 px from its right corner, half of it over
+the edge. A click of the left button closes the window; under the pointer
+the cross turns `urgent`. It fades in with the focus, shows on no other
+window and hides in fullscreen. It is the group `tx-ID` after `tc-ID`, with
+the disc `txd-ID` that takes the click and the two strokes `txa-ID` and
+`txb-ID` of the cross. `tests/gate-tiling-close.sh` checks it.
 
 With `look.animations` (on by default) a new window opens in 180 ms from
 94 % and transparent, about its centre; a window that a layout change,

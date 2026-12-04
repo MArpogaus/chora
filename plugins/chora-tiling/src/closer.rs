@@ -1,0 +1,331 @@
+//! The close button of the focused tile: a small round button on the top
+//! edge, near the right corner, with a cross in it. A click closes the tile
+//! (ti-58: the mouse reaches everything that the keys do). It shows on the
+//! tile that has the focus and nowhere else, so that the desktop stays calm,
+//! and hides in fullscreen.
+//!
+//! The nodes of a window, in its group above the clip: the group `tx-ID`,
+//! which shows, hides and fades the button, and in it the disc `txd-ID`,
+//! which takes the click, and the strokes `txa-ID` and `txb-ID` of the
+//! cross, which let input through to the disc.
+
+use chora_scene::{Border, Command, Easing, InputMode, NodeKind, PropsUpdate, Transform};
+
+use crate::{
+    dress::FOCUS,
+    wm::{Mark, Placement},
+};
+
+/// The id prefix of the disc of the button of a window.
+const DISC: &str = "txd-";
+
+/// The diameter of the button, on the grid of 4.
+const SIZE: f64 = 20.0;
+
+/// How far the button sits from the right edge of the frame, and how far
+/// it reaches over the top edge: half its height, so that it straddles the
+/// border and takes 10 px of the gap, which is 12.
+const INSET: f64 = 16.0;
+
+/// The length and the thickness of a stroke of the cross.
+const STROKE: [f64; 2] = [10.0, 2.0];
+
+/// The colours of the button: its fill and hairline, the cross, and the
+/// cross under the pointer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    pub fill: [f64; 3],
+    pub line: [f64; 3],
+    pub cross: [f64; 3],
+    pub hot: [f64; 3],
+}
+
+/// The id of the group of the button of a window.
+fn button_of(surface: &str) -> String {
+    format!("tx-{surface}")
+}
+
+fn disc_of(surface: &str) -> String {
+    format!("{DISC}{surface}")
+}
+
+fn stroke_of(surface: &str, second: bool) -> String {
+    format!("tx{}-{surface}", if second { 'b' } else { 'a' })
+}
+
+/// The window that the disc `node` closes.
+#[must_use]
+pub fn window_of(node: &str) -> Option<&str> {
+    node.strip_prefix(DISC)
+}
+
+/// Whether a placement shows the button: the window with the focus, placed,
+/// not in fullscreen.
+fn shows(placement: &Placement) -> bool {
+    placement.at.is_some() && placement.mark == Mark::Focus && !placement.states.fullscreen
+}
+
+fn rgba(rgb: [f64; 3]) -> [f64; 4] {
+    [rgb[0], rgb[1], rgb[2], 1.0]
+}
+
+/// The nodes of a new window's button, hidden until the window has the
+/// focus.
+#[must_use]
+pub fn nodes(surface: &str, parent: &str) -> Vec<Command> {
+    let create = |id: String, kind, parent: &str, props: PropsUpdate| Command::Create {
+        id,
+        kind,
+        parent: parent.into(),
+        props,
+    };
+    let button = button_of(surface);
+    let mut commands = vec![
+        create(
+            button.clone(),
+            NodeKind::Group,
+            parent,
+            PropsUpdate {
+                size: Some([SIZE, SIZE]),
+                opacity: Some(0.0),
+                visible: Some(false),
+                ..PropsUpdate::default()
+            },
+        ),
+        create(
+            disc_of(surface),
+            NodeKind::Rect,
+            &button,
+            PropsUpdate {
+                size: Some([SIZE, SIZE]),
+                radius: Some(SIZE / 2.0),
+                ..PropsUpdate::default()
+            },
+        ),
+    ];
+    for second in [false, true] {
+        commands.push(create(
+            stroke_of(surface, second),
+            NodeKind::Rect,
+            &button,
+            PropsUpdate {
+                size: Some(STROKE),
+                radius: Some(STROKE[1] / 2.0),
+                input: Some(InputMode::Pass),
+                transform: Some(cross(second)),
+                ..PropsUpdate::default()
+            },
+        ));
+    }
+    commands
+}
+
+/// A stroke of the cross: turned 45 degrees about the middle of the button,
+/// one way for the first, the other for the second.
+fn cross(second: bool) -> Transform {
+    let turn = if second { -45.0 } else { 45.0 };
+    Transform::translate(SIZE / 2.0, SIZE / 2.0, 0.0).then(&Transform::rotate_z(turn).then(
+        &Transform::translate(-STROKE[0] / 2.0, -STROKE[1] / 2.0, 0.0),
+    ))
+}
+
+/// The updates that bring the button from what was sent to the placement:
+/// it shows on a focused tile, at the top right of its frame, and fades in
+/// when the focus comes to a tile that showed before.
+#[must_use]
+pub fn updates(
+    sent: Option<&Placement>,
+    placement: &Placement,
+    look: &Look,
+    animate: bool,
+) -> Vec<Command> {
+    let id = button_of(&placement.id);
+    let on = shows(placement);
+    let was = sent.is_some_and(shows);
+    if !on {
+        if !was {
+            return Vec::new();
+        }
+        return vec![Command::Update {
+            id,
+            props: PropsUpdate {
+                visible: Some(false),
+                opacity: Some(0.0),
+                ..PropsUpdate::default()
+            },
+        }];
+    }
+    let reshaped = sent.is_none_or(|s| s.frame != placement.frame);
+    if was && !reshaped {
+        return Vec::new();
+    }
+    let fade = !was && animate && sent.is_some_and(|s| s.at.is_some());
+    let at = Transform::translate(
+        f64::from(placement.frame[0]) - SIZE - INSET,
+        -SIZE / 2.0,
+        0.0,
+    );
+    let mut commands = vec![Command::Update {
+        id: id.clone(),
+        props: PropsUpdate {
+            visible: Some(true),
+            opacity: Some(if fade { 0.0 } else { 1.0 }),
+            transform: Some(at),
+            ..PropsUpdate::default()
+        },
+    }];
+    commands.push(Command::Update {
+        id: disc_of(&placement.id),
+        props: PropsUpdate {
+            color: Some(rgba(look.fill)),
+            border: Some(Some(Border {
+                width: 1.0,
+                color: rgba(look.line),
+            })),
+            ..PropsUpdate::default()
+        },
+    });
+    commands.extend(strokes(&placement.id, look.cross));
+    if fade {
+        commands.push(Command::Animate {
+            id,
+            props: PropsUpdate {
+                opacity: Some(1.0),
+                ..PropsUpdate::default()
+            },
+            duration: FOCUS,
+            easing: Easing::EaseOut,
+        });
+    }
+    commands
+}
+
+/// The two strokes of the cross in a colour.
+fn strokes(surface: &str, rgb: [f64; 3]) -> impl Iterator<Item = Command> {
+    let id = surface.to_owned();
+    [false, true]
+        .into_iter()
+        .map(move |second| Command::Update {
+            id: stroke_of(&id, second),
+            props: PropsUpdate {
+                color: Some(rgba(rgb)),
+                ..PropsUpdate::default()
+            },
+        })
+}
+
+/// The pointer comes over the button or leaves it: the cross turns to the
+/// urgent colour, which says that this closes, and back.
+#[must_use]
+pub fn hover(surface: &str, look: &Look, over: bool) -> Vec<Command> {
+    strokes(surface, if over { look.hot } else { look.cross }).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::wm::States;
+
+    const LOOK: Look = Look {
+        fill: [0.1; 3],
+        line: [0.2; 3],
+        cross: [0.5; 3],
+        hot: [0.9, 0.2, 0.2],
+    };
+
+    fn placed(mark: Mark) -> Placement {
+        Placement {
+            id: "s1".into(),
+            at: Some([20, 20]),
+            size: Some([300, 200]),
+            states: States::default(),
+            radius: 10,
+            frame: [300, 200],
+            border: 2,
+            mark,
+        }
+    }
+
+    fn visible(commands: &[Command]) -> Option<bool> {
+        commands.iter().find_map(|c| match c {
+            Command::Update { id, props } if id == "tx-s1" => props.visible,
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn only_the_focused_tile_shows_the_button() {
+        let line = placed(Mark::Line);
+        assert_eq!(updates(None, &line, &LOOK, true), []);
+        let focus = placed(Mark::Focus);
+        assert_eq!(visible(&updates(None, &focus, &LOOK, true)), Some(true));
+        assert_eq!(
+            visible(&updates(Some(&focus), &line, &LOOK, true)),
+            Some(false)
+        );
+        assert_eq!(updates(Some(&focus), &focus, &LOOK, true), []);
+    }
+
+    #[test]
+    fn the_button_sits_on_the_top_edge_near_the_right_corner() {
+        let commands = updates(None, &placed(Mark::Focus), &LOOK, true);
+        let Command::Update { props, .. } = &commands[0] else {
+            panic!("{commands:?}")
+        };
+        let at = props.transform.as_ref().expect("a place").translation_2d();
+        assert_eq!(at, (300.0 - 20.0 - 16.0, -10.0));
+    }
+
+    #[test]
+    fn a_fullscreen_tile_has_no_button() {
+        let mut full = placed(Mark::Focus);
+        full.states.fullscreen = true;
+        assert_eq!(updates(None, &full, &LOOK, true), []);
+    }
+
+    #[test]
+    fn the_focus_fades_the_button_in_only_on_a_tile_that_showed_before() {
+        let line = placed(Mark::Line);
+        let focus = placed(Mark::Focus);
+        let fades = |sent| {
+            updates(sent, &focus, &LOOK, true)
+                .iter()
+                .any(|c| matches!(c, Command::Animate { id, .. } if id == "tx-s1"))
+        };
+        assert!(fades(Some(&line)));
+        assert!(!fades(None));
+    }
+
+    #[test]
+    fn a_reshaped_focused_tile_moves_the_button() {
+        let focus = placed(Mark::Focus);
+        let mut wide = focus.clone();
+        wide.frame = [600, 200];
+        assert_eq!(
+            visible(&updates(Some(&focus), &wide, &LOOK, true)),
+            Some(true)
+        );
+    }
+
+    #[test]
+    fn the_cross_turns_urgent_under_the_pointer_and_back() {
+        let colors = |over| -> Vec<Option<[f64; 4]>> {
+            hover("s1", &LOOK, over)
+                .iter()
+                .map(|c| match c {
+                    Command::Update { props, .. } => props.color,
+                    _ => None,
+                })
+                .collect()
+        };
+        assert_eq!(colors(true), [Some(rgba(LOOK.hot)); 2]);
+        assert_eq!(colors(false), [Some(rgba(LOOK.cross)); 2]);
+    }
+
+    #[test]
+    fn the_button_is_found_by_its_id() {
+        assert_eq!(window_of(&disc_of("s7")), Some("s7"));
+        assert_eq!(window_of(&button_of("s7")), None);
+        assert_eq!(window_of("txa-s7"), None);
+    }
+}

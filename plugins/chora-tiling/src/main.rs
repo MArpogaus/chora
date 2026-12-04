@@ -9,6 +9,7 @@
     reason = "a plugin logs to stderr, which the session keeps"
 )]
 
+mod closer;
 mod commands;
 mod config;
 mod drag;
@@ -926,7 +927,7 @@ impl Tiling {
         {
             return self.helper_panel(data);
         }
-        match self.overlay_event(&event) {
+        match (self.overlay_event(&event)).or_else(|| self.button_event(&event)) {
             Some(done) => done,
             None => self.handle_scene(event),
         }
@@ -2983,6 +2984,7 @@ mod tests {
         let colors = [[0.5; 3]; 4];
         let dress = Dress {
             colors: Some(&colors),
+            button: None,
             shadows: true,
             animate: true,
             slide: 0.0,

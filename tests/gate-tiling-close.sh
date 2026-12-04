@@ -18,7 +18,7 @@ grant screen.capture input.inject
 
 for color in "255 255 255" "0 0 0"; do
     # shellcheck disable=SC2086 # the three channels
-    started=$(ctl run "$bin/chora-probe" window $color) || fail "the run of a window"
+    started=$(ctl run "$bin/chora-probe" window $color --exit-on-close) || fail "the run of a window"
     run_pid "$(sed -n 's/.*"pid":[[:space:]]*\([0-9]*\).*/\1/p' <<<"$started")"
 done
 until_ok '[ "$(ctl query "app_id:chora-probe kind:surface" | jq "[.[] | select(.owner == \"tiling\")] | length")" = 2 ]' 120 ||
@@ -26,7 +26,7 @@ until_ok '[ "$(ctl query "app_id:chora-probe kind:surface" | jq "[.[] | select(.
 
 buttons() {
     ctl query 'owner:tiling kind:rect' |
-        jq -c '[.[] | select((.id | startswith("tx-")) and (.id | endswith("-x") | not) and .visible and .opacity > 0.5)
+        jq -c '[.[] | select((.id | startswith("txd-")) and .rects["HEADLESS-1"] != null)
                 | {id, r: .rects["HEADLESS-1"]}]'
 }
 settled buttons
