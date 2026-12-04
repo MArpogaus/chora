@@ -16,3 +16,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 - ti-minors-r2: started 21:20, ti-65 (Apps launcher outside click), ti-61, ti-62.
 - co-majors-r1: 21:16 co-83, co-84 fixed (4668322e7); full gate red at cube co-81a (2/3 alone); told to merge sh56 0a761f90c and rerun; else its own fault.
 - train t174b: green 21:21, pushed 6a92bd45a (043384c6 + sh56 0a761f90c), 72 PASS, 58 min; 115 greens. t175 sent 21:22 (16 shas).
+21:26Z ti-minors-r2 start check ok (running, on ti-65)
