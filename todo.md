@@ -13,13 +13,14 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Waiting
 - 16:00Z swarm-7-r2 harness sha + quiet perf numbers (running 13:20) | lane | lane report
 - 15:30Z xp-drop-r1, tiling-close-r1 handback (running 13:16) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 15:00Z t174 (contains t173) green and pushed, then t175 (settings-dark-r2 a46f7ce3, call-deadline r1b db153353); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
+- 15:10Z t174 (screencast-r2 only, run 3 started 14:23) green and pushed, then t175 (settings-dark a46f7ce3, demo-playbook 89a169ac, one-cube 7f314781, burn-effect ba2e3292, call-deadline db153353; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
 - 15:00Z flake-hunt-r1 sh-52..55 | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 15:00Z tidy-s1, cylinder, burn-effect-r2 handbacks; settings-dark-r3 (13:40) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
 ## Scheduled
 
 ## Self-optimize
+- 14:50Z pulse also reads list_events of train-runner (missed 13:13 message, friction 12-04 14:24) | PM
 - 14:50Z hourly lane pulse: list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
 - 17:00Z status page sessions rows generated from state.md Lanes (tools/status_rows.py), no hand drift | PM
 - 15:00Z watchdog: list_triggers vs todo.md trig ids; delete stale ones (t173b fired 13:45 for nothing) | PM
