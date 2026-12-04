@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..55: flake-hunt-r1; kit cover
 | Lane | Model, branch | State |
 |---|---|---|
 | flake-hunt-r1.md (rc 3, sh-52..55) | sonnet high, 670e79d0 | running session_016iS3kQidNBFz3tiT93DGRF (12:10) |
-| swarm-7-r1.md (owner: haiku user tests, run only) | sonnet medium, standing, 670e79d0 | starting 12:12 |
+| swarm-7-r1.md (owner: haiku user tests) | sonnet medium, standing | running session_016iS3kNLPLuEPiwxTCSooAM (12:14) |
 | call-deadline-r1.md (ar-1 MAJOR) | sonnet medium, 56ee05d5 | running session_016iS3kMhoRSzQ6A8k2tqniA (10:45); voice-look r1 in t173 |
 | screencast-r2.md (beat 2, all looks) | sonnet medium, a075b3ed0 | running session_016iS3kMxumg2nsfb4t3m76E (10:42); r1 in t173 |
 | cylinder-r1.md (ar-6, beat 7) | opus high, 7f314781 | running session_016iS3kNeRoMVJ6xcxQjFCjp (11:59); one-cube-r1 7f314781 DONE, joins t174 |

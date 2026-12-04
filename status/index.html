@@ -51,16 +51,19 @@ ul { margin: 0; padding-left: 20px; }
 code { font-family: var(--font-data); font-size: 13px; }
 video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); display: block; }
 details summary { cursor: pointer; font-weight: 700; }
+.tbl { border-collapse: collapse; width: 100%; font-size: 13px; }
+.tbl th, .tbl td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tbl th { color: var(--muted); font-weight: 600; }
 details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>
 
 <script>
 // The only part to update by hand. Time progress is computed from the clock.
 const S = {
-  updated: "2026-12-04T10:46:00Z",
+  updated: "2026-12-04T12:16:00Z",
   start: "2026-11-28T04:00:00Z",   // budget reset (owner)
   end: "2026-12-05T03:59:00Z",     // next reset; F5, F7 carried over
-  budget: 52,                       // % of the week used (owner 12-04 08:38 UTC)
+  budget: 58,                       // % of the week used (owner 12-04 12:04 UTC)
   goals: [
     ["F1", "Plan in merge-sized slices", "done", "reviewed plan"],
     ["F2", "Shared code in one kit, no copies", "done", "met by audit r2 (19:13): 0 copies; kit-report keeps it after debt-down"],
@@ -71,10 +74,26 @@ const S = {
     ["F7", "No visual regression vs tour v8", "behind", "new v9 take today on the session head, video below. Against v8: 1 act same, 10 regressions (6 in mc, 4 in the handover) and 88 differences whose cause is not yet proven; the stricter check no longer lets a broad reason cover a difference it does not name. Two reviews on the strongest model now judge each act by eye, then one fix lane per look"],
     ["F8", "Docs and decision records", "done", "met by audit r6 (01:40 UTC, 02:40 German time): the kit log module is documented and decision record D120 exists; every decision named in a commit has its record"]
   ],
+  // [lane, what for, model and effort, started (UTC), state]
+  sessions: [
+    ["screencast r2", "beat 2: screencast door in every look", "sonnet medium", "10:42", "building"],
+    ["call deadline r1", "architecture ar-1: 1 s deadline between looks", "sonnet medium", "10:45", "building"],
+    ["settings dark r2", "beat 6: dark mode in all four looks", "sonnet high", "11:04", "building"],
+    ["burn effect r2", "beat 9: burn-to-ashes in every look", "sonnet medium", "11:13", "building"],
+    ["cylinder r1", "beat 7: cylinder of desktops (ar-6)", "opus high", "11:59", "building"],
+    ["flake hunt r1", "rc 3: four flaky gate cells, 10x under load each", "sonnet high", "12:10", "counting"],
+    ["swarm 7 (coordinator)", "simulated users: haiku personas, 3 per look, visual checks and frame timing; reports per wave", "sonnet medium + haiku", "12:14", "wave 1"]
+  ],
+  // [name, content, state]
+  trains: [
+    ["train 173b", "screencast r1, voice switches looks; rerun after one flaky cell", "gate running since 12:04, about 100 min"],
+    ["train 174", "dark mode r1, burn r1, demo playbook r1, one cube r1", "queued after 173b"],
+    ["tidy / QC lane", "opus high with sonnet and haiku helpers: tidy after each merge, quality line per train", "starts after 173b (lane cap 8)"]
+  ],
   now: [
     "Resumed 4 Dec 08:45 UTC (09:45 German time) at full pace towards the demo (design/demo-playbook.md, nine beats).",
     "Done in round 1: screencast from the task card (beat 2, mc) and voice switches looks (beat 4); both in train 173.",
-    "Six lanes: demo playbook as an end-to-end test (beats 3, 5), one shared cube (beats 3, 5), dark mode in all four looks (beat 6), burn-to-ashes effect (beat 9), screencast in every look (round 2), and a 1 s deadline on calls between looks (architecture review ar-1, prevents a freeze in the handover).",
+    "Times in the tables: UTC (German time in brackets). The PM keeps the backlog, this page and the balance of lanes; the swarm coordinator runs the user tests on its own.",
     "Architecture and style reviews (12-04): 0 BLOCK, 9 MAJOR, ranked in the backlog; urgent ones go into round 2; one review loop at the end before the recording.",
     "Beats 1, 7, 8 (morning cards, cylinder, slide panes) come after these.",
   ],
@@ -108,6 +127,10 @@ const S = {
 
   <section class="card" aria-label="Running now">
     <h2>Running now</h2>
+    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Session</th><th>For</th><th>Model</th><th>Since</th><th>State</th></tr></thead><tbody id="sessions"></tbody></table></div>
+    <h2 style="margin-top:14px">Trains and tests</h2>
+    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>What</th><th>Content</th><th>State</th></tr></thead><tbody id="trains"></tbody></table></div>
+    <h2 style="margin-top:14px">Notes</h2>
     <ul id="now"></ul>
   </section>
 
@@ -170,6 +193,9 @@ const S = {
 
   document.getElementById("goals").innerHTML = g.map(x =>
     '<div class="goal ' + x[2] + '"><i class="dot"></i><b>' + x[0] + " " + x[1] + "</b><span>" + x[3] + "</span></div>").join("");
+  const cet = h => { const [a, b] = h.split(":"); return h + " UTC (" + String((+a + 1) % 24).padStart(2, "0") + ":" + b + ")"; };
+  document.getElementById("sessions").innerHTML = S.sessions.map(x => "<tr><td><b>" + x[0] + "</b></td><td>" + x[1] + "</td><td>" + x[2] + "</td><td>" + cet(x[3]) + "</td><td>" + x[4] + "</td></tr>").join("");
+  document.getElementById("trains").innerHTML = S.trains.map(x => "<tr><td><b>" + x[0] + "</b></td><td>" + x[1] + "</td><td>" + x[2] + "</td></tr>").join("");
   document.getElementById("now").innerHTML = S.now.map(x => "<li>" + x + "</li>").join("");
   document.getElementById("needs").innerHTML = S.needs.map(x => "<li>" + x + "</li>").join("");
 })();
