@@ -151,10 +151,7 @@ fn task(client: &str) -> String {
 /// The name of the first helper that the voice agent lists, if one runs.
 fn first_helper(conn: &mut Conn) -> Option<String> {
     let listed: Value = conn
-        .call(
-            "methods.call",
-            json!({"client": VOICE, "method": "agent", "params": {"tool": "agent_list"}}),
-        )
+        .call_agent(VOICE, "agent", json!({"tool": "agent_list"}))
         .ok()?;
     let text = listed.as_str()?;
     let agents = text
@@ -172,9 +169,8 @@ pub fn ask(conn: &mut Conn, helper: Option<String>) {
         say(conn, Word::NoHelper.text(Language::of_session()));
         return;
     };
-    let call = json!({"client": VOICE, "method": "agent",
-        "params": {"tool": "agent_say", "name": name, "text": task(conn.name())}});
-    if let Err(err) = conn.call::<_, Value>("methods.call", call) {
+    let say_task = json!({"tool": "agent_say", "name": name, "text": task(conn.name())});
+    if let Err(err) = conn.call_agent::<Value>(VOICE, "agent", say_task) {
         tracing::warn!("screencast: agent_say {name}: {err}");
         say(conn, Word::ScreencastNoAnswer.text(Language::of_session()));
     }
