@@ -756,13 +756,23 @@ fn dropped_on(frame: Rect, area: Rect, point: [i32; 2], grab: [i32; 2]) -> Optio
 /// The place of a frame of a width whose title bar was dropped at a point
 /// of an output with the area `area`: the middle of the title bar under
 /// the point, and at least a part of the title bar inside the area.
-fn dropped_at([ax, ay, aw, ah]: Rect, width: i32, [px, py]: [i32; 2]) -> [i32; 2] {
+fn dropped_at(area: Rect, width: i32, [px, py]: [i32; 2]) -> [i32; 2] {
+    let [ax, ay, ..] = area;
+    reachable(
+        [ax + px - width / 2, ay + py - decoration::TITLE / 2],
+        width,
+        area,
+    )
+}
+
+/// The place of a frame of a width that XP keeps in reach: at least a
+/// part of the title bar inside the area, and the title bar above the
+/// bottom edge of the area, which is the top of the taskbar.
+fn reachable([x, y]: [i32; 2], width: i32, [ax, ay, aw, ah]: Rect) -> [i32; 2] {
     let keep = 64;
-    let x = ax + px - width / 2;
-    let y = ay + py - decoration::TITLE / 2;
     [
-        x.clamp(ax + keep - width, ax + (aw - keep).max(0)),
-        y.clamp(ay, ay + (ah - decoration::TITLE).max(0)),
+        x.max(ax + keep - width).min(ax + (aw - keep).max(0)),
+        y.max(ay).min(ay + (ah - decoration::TITLE).max(0)),
     ]
 }
 
@@ -1348,6 +1358,20 @@ mod tests {
         assert_eq!(corner, [-262_144 + 64 - 228, -262_144]);
         let far = dropped_at(area, 228, [5000, 5000]);
         assert_eq!(far, [-262_144 + 1280 - 64, -262_144 + 770 - title]);
+    }
+
+    /// A title bar that a drag left on the taskbar or off the area comes
+    /// back above the taskbar, as in XP (xp-50); one in reach stays.
+    #[test]
+    fn a_title_bar_out_of_reach_comes_back_above_the_taskbar() {
+        let area = [0, 0, 1280, 770];
+        let title = decoration::TITLE;
+        assert_eq!(reachable([100, 773], 228, area), [100, 770 - title]);
+        assert_eq!(reachable([100, 5000], 228, area), [100, 770 - title]);
+        assert_eq!(reachable([100, -40], 228, area), [100, 0]);
+        assert_eq!(reachable([-900, 300], 228, area), [64 - 228, 300]);
+        assert_eq!(reachable([2000, 300], 228, area), [1280 - 64, 300]);
+        assert_eq!(reachable([100, 300], 228, area), [100, 300]);
     }
 
     /// The drag that goes with a window carries the speed of the pointer:

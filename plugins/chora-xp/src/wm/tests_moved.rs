@@ -962,6 +962,25 @@ mod press {
         );
     }
 
+    /// A title bar dragged onto the taskbar stays above it (xp-50), and the
+    /// task button of a window that lies out of reach brings it back there.
+    #[test]
+    fn a_title_bar_dropped_on_the_taskbar_stays_above_it() {
+        let (mut wm, _methods) = wm_on_fake_core("drop-taskbar");
+        placed(&mut wm, "s1", [100, 100], [300, 200]);
+        let above = wm.work_area()[3] - decoration::TITLE;
+        wm.press_node("xp-title-s1", LEFT_BUTTON, [150.0, 110.0]);
+        wm.dragged([150.0, 790.0]);
+        assert_eq!(wm.windows[0].pos[1], above, "held on the taskbar");
+        wm.released("xp-title-s1", [150.0, 790.0]);
+        assert_eq!(wm.windows[0].pos[1], above, "dropped on the taskbar");
+        wm.windows[0].pos = [100, 5000];
+        wm.pressed("xp-task-s1-X", LEFT_BUTTON, [0.0, 0.0]);
+        assert!(wm.windows[0].minimized, "the active window minimizes");
+        wm.pressed("xp-task-s1-X", LEFT_BUTTON, [0.0, 0.0]);
+        assert_eq!(wm.windows[0].pos[1], above, "brought back by its button");
+    }
+
     /// The second press of a double click on a title bar maximizes the
     /// window, and the third restores nothing that was not maximized.
     #[test]
