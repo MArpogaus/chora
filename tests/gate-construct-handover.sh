@@ -109,6 +109,7 @@ if [ "$HANDOVER_CELL" = co84 ]; then
     [ "$(typed)" = "$base" ] || fail "co-84: Super+T reached the terminal: '$base' became '$(typed)'"
     key Super+c
     until_ok 'look_shown' 40 || fail "co-84: Super+C in the second full-screen pane did nothing"
+    sleep 3
     key Return
     until_ok 'test "$(mode)" = use' 40 || fail "co-84: Return did not step in: $(mode)"
     sleep 2
