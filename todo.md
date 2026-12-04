@@ -17,6 +17,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 15:00Z call-deadline r1b, tidy-s1, cylinder, settings-dark-r2, burn-effect-r2 handbacks | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
 ## Scheduled
+- 13:20Z start check swarm-7-r2 | PM | trig_01XZBC9hWh6ZDZHyUpeMPR1E
 - 13:30Z t173c log freshness | PM | trig_01DkLncG7eVJ5m4Z8YZNggZv
 
 ## Self-optimize

@@ -31,13 +31,13 @@ burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..55: flake-hunt-r1; kit cover
 | tidy-s1-r1.md (queue 3, sr-2) | sonnet high, 043384c6 | session_016iS3kNSRyy6zP5NmA9MNfA |
 | cylinder-r1.md (queue 2, ar-6) | opus high, 7f314781 | session_016iS3kNeRoMVJ6xcxQjFCjp |
 | settings-dark-r2.md (queue 2, ar-4/12) | sonnet high, 5770989a | session_016iS3kP2mTw66C5qQayVsEW |
-| swarm-7-r2.md (queue 3, swarm leads) | sonnet medium, standing | starting |
+| swarm-7-r2.md (queue 3, swarm leads) | sonnet medium, standing | session_016iS3kLC9CK9NFZ4a7HusKh |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 | burn-effect-r2.md (queue 2, beat 9) | sonnet medium, ba2e3292 | session_016iS3kLFi1UxkK8zR7GiwBv |
 ## Queue (% week; 5 % reserve)
 1. (F7 demo) t173c 12:59 (PM, ends ~13:50); t174 in train-runner (pipelined).
 2. (F7 demo) beat lanes; round 2 per handback; record when playbook green 3x.
-3. (rc 9, rc 1) swarm-7 MAJORs xp-50, ti-58; swarm-7-r2 (harness, quiet perf, waves); CALL-DEADLINE (ar-1); TIDY lane (owner 12:07); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
+3. (rc 9, 1) xp-50, ti-58; swarm-7-r2 (harness, quiet perf, waves); CALL-DEADLINE (ar-1); TIDY lane (owner 12:07); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop (dev-conventions 4) on the session branch after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
 - Delete claude/release-rc4 (403).
