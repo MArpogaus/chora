@@ -130,3 +130,27 @@ all steps passed; no --push, nothing is pushed
 - No Control Panel entry (X10-X12): not this lane.
 - xp keeps Luna (owner decision open); the portal does not serve `appearance.dark` to GTK/Qt apps yet.
 - No cell yet that the assistant HUD turns dark on `setting.changed` with a look that does not emit `look.theme` (xp); the unit test covers the switcher only.
+
+## r3
+
+Brief: briefs/settings-dark-r3.md (corrected 13:45: xp keeps Luna, no invented dark art). Lane: cloud, branch claude/settings-dark-r3. Base a46f7ce3 (r2 head), step 0 green (cargo check and build). Head 1d117e8f4. Model sonnet.
+STATUS: NOT DONE. Items (a), (b), (c) are green; item (d) is red (diagnosis below); the full gate was not run (stopped at the context limit). Needs a follow-up lane for (d) and the gate.
+
+Deviations: (1) demo/playbook.yaml is not on claude/autonomous-dev-session-3w-i33pg7 yet, so I merged origin/claude/demo-playbook-r1 into my branch (merge commit ba5b5057); the diffstat a46f7ce3..1d117e8f4 (21 files, +1268 -57) therefore holds that branch too. (2) The repository hook refuses Co-Authored-By and Claude-Session lines, so the commits carry none (the brief says the same). Author and committer are the configured Marcel Arpogaus noreply identity.
+
+### Commits
+- 1e1f16977 test(settings): red cells (tests/gate-settings-dark-paths.sh, playbook beat 6 with stages, no runner support yet).
+- 6dc1e1d1b feat(settings): xp Display Properties > Appearance > Effects has the check box "Use dark mode for the helper and the apps": OK sets appearance.dark through `chora_kit::system::set` and emits `setting.changed`; Luna stays. Playbook runner: step `setting`, assert `setting`; beat 6 stages (back in construct, switch to dark mode, capture differs); `demo/scene-cube.sh` prints XDG_CONFIG_HOME so the runner sets the setting of the scene (before, `choractl set` wrote ~/.config/chora/settings.yaml of the person: found and removed).
+- 1d117e8f4 feat(settings): the entries Light, Dark and System theme and look.sh move from flavors/tiling to flavors/shared, so the launchers of construct and mc list them (the way for a mouse, as Screenshot is); the gate step `settings-dark-paths` in merge-gate.sh.
+
+### Cells (tests/gate-settings-dark-paths.sh)
+- (a) voice: green on head, no code needed: the real chora-voice with tests/battle/w16-fakes.py, "switch to dark mode", question "Shall I change the setting appearance.dark to true?", spoken yes, setting true; then false. (It was missing as a cell only.) The spoken question names the key, not "dark mode": not changed.
+- (b) playbook beat 6: `PLAYBOOK_BEATS=3,5,6 tests/gate-playbook.sh`: 3 PASS, 0 FAIL (stages KNOWN for I2 gaps, 9 px, as beat 3 in known-red.toml). Needs /home/user/notes to exist on the machine (the runner opens letter.txt there; not mine).
+- (c) mouse: xp: Start, Control Panel, Display, Appearance, Effects, check box, OK, twice (true, false), taskbar pixel unchanged; construct, mc, tiling: a click on the door and on the launcher rows Dark theme and Light theme (act.py, coordinates of a capture with the longest side 800: construct 96,32 rows 184 and 196; mc 575,464 rows 184 and 196; tiling 35,15 rows 253 and 299). All green once; not yet 3x.
+- (d) xp HUD: RED, cell `xp-hud` (not in the default cells). Finding: the assistant does follow `setting.changed` in xp (a debug print showed `follow_system Some(true)` and a Pick with theme=dark), but nothing visible turns dark: the xp folder (flavors/xp/assets/assistant/hud.yaml) has no `dark:` block, and with one the open chat balloon keeps its old colours, since `chat::Session::restyle` only moves the field and the view is not drawn again. A try with `Ink::XP_DARK` and a `dark:` block was reverted (not proven). Next step: draw the chat view again in restyle, give the xp folder a flat dark palette, then the cell asks again after each change.
+- r1 and r2: `tests/gate-settings-dark.sh` alone EXIT 0 on 1d117e8f4 (names construct tiling mc xp).
+- Unit tests: chora-xp display (16), chora-tiling theme (22), chora-kit shared (8) and give_notice (3): ok.
+
+### Not done
+- (d) above. Full gate `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2`: not run. The new cells 3x alone: not run. Captures per look light/dark in the report: not made. Docs: configuration.md updated for the theme rows only; no note yet for the xp check box (docs/configuration.md xp section).
+- Merge claude/autonomous-dev-session-3w-i33pg7 again before the final gate (train 174).
