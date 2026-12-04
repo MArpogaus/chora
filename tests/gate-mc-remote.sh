@@ -10,6 +10,12 @@
 #                   swarm-7), opens the launcher: a fuzzel on the screen
 #                   (mc-66)
 #
+#   foot-keys       a program that the launcher started has a page that holds
+#                   the keyboard as the page of a plain turn does: Up and Down
+#                   never reach the program as raw escapes, Left and Escape go
+#                   back, the key list names the plain arrows, and Return
+#                   gives the keyboard to the program (mc-65)
+#
 # Usage: tests/gate-mc-remote.sh   BIN: directory with the binaries
 #   CELLS  a regex of the cells (default all)
 # shellcheck disable=SC2016
@@ -101,7 +107,53 @@ cell_programs_click() {
     done
 }
 
-cells="programs_click"
+keycat() {
+    local keys=$dir/keys.out
+    : >"$keys"
+    printf '#!/bin/sh\nstty raw -echo\nexec cat >"%s"\n' "$keys" >"$dir/keycat.sh"
+    printf '[Desktop Entry]\nType=Application\nName=Keycat\nExec=foot --app-id=keycat sh %s\n' "$dir/keycat.sh" >"$dir/data/applications/keycat.desktop"
+}
+window_of() { admin call mc state.get '{}' | jq -e --arg s "$1" '.windows[] | select(.scene == $s)' >/dev/null; }
+plain_list() { texts | grep -qE '^←.*→$'; }
+
+cell_foot_keys() {
+    local what=foot-keys keys
+    start_session
+    keycat
+    keys=$dir/keys.out
+    run_session 1280x800 "$what"
+    act key Super+space >/dev/null || fail "$what: Super+space"
+    until_ok launcher_up 80 || fail "$what: no launcher"
+    pace 1
+    act type Keycat >/dev/null || fail "$what: type"
+    pace 1
+    act key Return >/dev/null || fail "$what: Return"
+    until_ok '[ "$(current)" = keycat ] && window_of keycat' 120 || fail "$what: the program of the launcher has no page: $(current)"
+    pace 2
+    until_ok plain_list 40 || fail "$what: the page of the program does not name the plain arrows (mc-65): $(texts | grep -F '←' | tr '\n' '|')"
+    act key Up >/dev/null
+    act key Down >/dev/null
+    pace 1
+    [ ! -s "$keys" ] || fail "$what: Up and Down reached the program as raw escapes (mc-65): $(od -An -c "$keys" | tr -s ' ' | tr '\n' ' ')"
+    act key Left >/dev/null
+    until_ok '[ "$(current)" != keycat ]' 40 || fail "$what: Left does nothing on the page of the program (mc-65)"
+    [ ! -s "$keys" ] || fail "$what: Left reached the program (mc-65): $(od -An -c "$keys" | tr -s ' ')"
+    act key Right >/dev/null
+    until_ok '[ "$(current)" = keycat ]' 40 || fail "$what: Right does not come back to the page of the program: $(current)"
+    act key Escape >/dev/null
+    until_ok '[ "$(current)" != keycat ]' 40 || fail "$what: Escape does nothing on the page of the program (mc-65)"
+    [ ! -s "$keys" ] || fail "$what: Escape reached the program (mc-65): $(od -An -c "$keys" | tr -s ' ')"
+    act key Right >/dev/null
+    until_ok '[ "$(current)" = keycat ]' 40 || fail "$what: no page of the program for Return: $(current)"
+    act key Return >/dev/null
+    pace 1
+    act type x >/dev/null
+    until_ok 'grep -q x "$keys"' 40 || fail "$what: after Return the program gets no key (mc-42)"
+    ok "$what: the arrows and Escape act on the page, the program gets keys after Return"
+    stop_session
+}
+
+cells="programs_click foot_keys"
 for cell in $cells; do
     [[ "${cell//_/-}" =~ ${CELLS:-.} ]] || continue
     "cell_$cell"
