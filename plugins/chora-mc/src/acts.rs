@@ -282,6 +282,30 @@ impl Host for Mc {
         Ok(started.is_some())
     }
 
+    /// Gives the focused window to the look `to`, or, while the page holds
+    /// the keyboard (mc-65), the window of the page that shows: the keyboard
+    /// stays with mc, as a give of the person keeps it (D119).
+    fn give(&mut self, to: &str) -> Result<(), Infallible> {
+        let focused = self.rt.conn.focused_surface().ok().flatten();
+        let page = (self.current.as_ref()).and_then(|name| self.windows.get(name).cloned());
+        let node = focused.or_else(|| {
+            let id = page?;
+            self.rt
+                .conn
+                .query(&format!("id:{id}"))
+                .ok()?
+                .into_iter()
+                .next()
+        });
+        match chora_kit::give::window(self, node.as_ref(), to) {
+            Ok(_) => Ok(()),
+            Err(err) => self.failed(Failure::NotGiven {
+                to: to.to_owned(),
+                why: err.message,
+            }),
+        }
+    }
+
     fn keys(&mut self) -> Result<(), Infallible> {
         self.keys = self.keys.flip();
         if let Err(err) = self.render() {
