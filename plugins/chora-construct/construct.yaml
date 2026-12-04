@@ -62,6 +62,7 @@ bindings:
   F1: keys
   Super+slash: keys
   Super+c: cube
+  Super+y: cylinder
   Super+a: chat
   Super+Shift+Escape: lock
   Super+Shift+e: power

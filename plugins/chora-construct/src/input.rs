@@ -105,6 +105,7 @@ impl Construct {
             Some(Action::System(system)) => return perform(self, &system),
             Some(Action::Look(Own::Windows)) => return self.open_list(),
             Some(Action::Look(Own::Cube)) => self.cube_key(),
+            Some(Action::Look(Own::Cylinder)) => self.cylinder_key(),
             Some(Action::Look(own @ (Own::Forward | Own::Back | Own::Left | Own::Right))) => {
                 self.stride_press(key, own);
             }
@@ -336,6 +337,10 @@ impl Construct {
                     Some(Grab::Give(to)) => self.give_key(to),
                     Some(Grab::Swallow) => Ok(()),
                     Some(Grab::Own(Own::Windows)) => self.open_list(),
+                    Some(Grab::Own(Own::Cylinder)) => {
+                        self.cylinder_key();
+                        Ok(())
+                    }
                     Some(Grab::Own(_)) => {
                         self.cube_key();
                         Ok(())
@@ -739,6 +744,26 @@ impl Construct {
         }
         if let Err(err) = self.draw_hints() {
             crate::log::log_warn!("chora-construct: the hints after the cube opened: {err}");
+        }
+    }
+
+    /// The key of the cylinder lays the faces of the cube on a cylinder, and
+    /// the faces of a cylinder back on the cube; with no cube open it opens
+    /// one first, as the key of the cube does. A refusal is a notice.
+    pub(crate) fn cylinder_key(&mut self) {
+        if self.cube.is_none() {
+            self.cube_key();
+        }
+        let Some(host) = &self.cube else {
+            return;
+        };
+        let spawn = if host.is_cube() {
+            cube::Spawn::cylinder()
+        } else {
+            cube::Spawn::cube()
+        };
+        if let Err(err) = self.spawn_geometry(&spawn) {
+            self.tell(&err.to_string());
         }
     }
 

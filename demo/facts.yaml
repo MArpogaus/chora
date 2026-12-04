@@ -7,7 +7,7 @@
   text: Tiling, XP, mc and the construct are separate programs that place the windows.
 - title: Windows keep state
   text: A window stays itself when the look changes; only its place and its frame change.
-- title: Voice is an API client
-  text: The voice agent has no private door; it calls the same methods as choractl.
+- title: Voice uses the same API
+  text: Speaking to chora calls the same methods that a script calls; there is no private way in.
 - title: Geometries are data
   text: A cube or a cylinder is a list of slots; a pane is an ordinary node with text.

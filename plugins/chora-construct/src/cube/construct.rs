@@ -113,6 +113,7 @@ impl Construct {
             shape,
             slots: faces,
             blur: None,
+            panes: Vec::new(),
             at: [self.pose.x + fx * reach, self.pose.z + fz * reach],
             yaw: self.pose.yaw,
             front: 0,

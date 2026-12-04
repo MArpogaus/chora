@@ -9,11 +9,11 @@
 //! centre moves back by the difference of their reach.
 
 use chora_kit::geometry::{Cube, Cylinder, Geometry};
-use chora_scene::{Backdrop, InputMode, NodeKind};
+use chora_scene::{Backdrop, InputMode, Mesh, NodeKind};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{CUBE, Host, Matrix, fill_id};
+use super::{CUBE, Host, Matrix, fill_id, slots};
 use crate::{ClientError, Command, Construct, PropsUpdate, RpcError, Transform, create, update};
 
 /// The backdrop node behind a cylinder.
@@ -49,15 +49,28 @@ pub(crate) struct Spawn {
     pub(crate) slots: Option<usize>,
     #[serde(default)]
     pub(crate) blur: Option<f64>,
+    #[serde(default)]
+    pub(crate) panes: Option<String>,
 }
 
 impl Spawn {
+    /// The spawn of a cylinder of the default slots and blur.
+    pub(crate) fn cylinder() -> Self {
+        Self {
+            shape: Shape::Cylinder,
+            slots: None,
+            blur: None,
+            panes: None,
+        }
+    }
+
     /// The spawn of the cube: `geometry.despawn`.
     pub(crate) fn cube() -> Self {
         Self {
             shape: Shape::Cube,
             slots: None,
             blur: None,
+            panes: None,
         }
     }
 }
@@ -98,12 +111,18 @@ impl Construct {
             }
         };
         let name = shape.name();
-        let commands = self.reshape(shape, slots, blur);
+        let panes = match (&spawn.panes, spawn.shape) {
+            (Some(path), Shape::Cylinder) => slots::read(path).map_err(refuse)?,
+            (Some(_), Shape::Cube) => return Err(refuse("panes: a cube has no free slots".into())),
+            (None, _) => Vec::new(),
+        };
+        let commands = self.reshape(shape, slots, (blur, panes));
         self.rt.conn.apply(commands)?;
         self.tell_cube();
         self.draw_modes()?;
         self.frame()?;
-        Ok(json!({"shape": name, "slots": slots}))
+        let shown = self.cube.as_ref().map_or(0, |c| c.paned().count());
+        Ok(json!({"shape": name, "slots": slots, "panes": shown}))
     }
 
     /// Puts the faces of the cube onto `shape` of `slots`, with a backdrop
@@ -113,15 +132,17 @@ impl Construct {
         &mut self,
         shape: Box<dyn Geometry>,
         slots: usize,
-        blur: Option<f64>,
+        (blur, panes): (Option<f64>, Vec<slots::SlotPane>),
     ) -> Vec<Command> {
         let [r, g, b, _] = self.styled().glass.strong;
+        let gone = self.slot_pane_ids();
         let Some(host) = self.cube.as_mut() else {
             return Vec::new();
         };
         let faces = host.outputs.len();
         let mut commands: Vec<Command> = (faces..host.slots)
             .map(fill_id)
+            .chain(gone)
             .chain(host.blur.map(|_| BLUR.to_owned()))
             .map(|id| Command::Remove { id, to: None })
             .collect();
@@ -136,6 +157,7 @@ impl Construct {
         host.shape = shape;
         host.slots = slots;
         host.blur = blur;
+        host.panes = panes;
         commands.extend((faces..slots).map(|i| {
             create(
                 &fill_id(i),
@@ -145,34 +167,49 @@ impl Construct {
                     size: Some(host.size_of(i)),
                     color: Some([r, g, b, 1.0]),
                     visible: Some(false),
-                    input: Some(InputMode::Pass),
+                    input: Some(InputMode::Accept),
                     ..PropsUpdate::default()
                 },
             )
         }));
-        if let Some(blur) = blur {
-            let size = host.size_of(0);
-            commands.push(create(
-                BLUR,
-                NodeKind::Rect,
-                CUBE,
-                PropsUpdate {
-                    size: Some([BLUR_NODE, BLUR_NODE * size[1] / size[0]]),
-                    color: Some(BLUR_TINT),
-                    backdrop: Some(Some(Backdrop {
-                        blur,
-                        saturation: 1.0,
-                    })),
-                    input: Some(InputMode::Pass),
-                    ..PropsUpdate::default()
-                },
-            ));
-        }
+        commands.extend(self.slot_pane_nodes());
+        let backdrop = (self.cube.as_ref())
+            .zip(blur)
+            .map(|(host, blur)| host.blur_node(blur));
+        commands.extend(backdrop);
         commands
     }
 }
 
 impl Host {
+    /// The backdrop node of a blur: a flat mesh of one cell, which the core
+    /// draws whole, never in pieces with a seam between them.
+    fn blur_node(&self, blur: f64) -> Command {
+        let size = self.size_of(0);
+        let node = [BLUR_NODE, BLUR_NODE * size[1] / size[0]];
+        create(
+            BLUR,
+            NodeKind::Rect,
+            CUBE,
+            PropsUpdate {
+                size: Some(node),
+                mesh: Some(Mesh::flat(1, 1, node)),
+                color: Some(BLUR_TINT),
+                backdrop: Some(Some(Backdrop {
+                    blur,
+                    saturation: 1.0,
+                })),
+                input: Some(InputMode::Pass),
+                ..PropsUpdate::default()
+            },
+        )
+    }
+
+    /// Whether the faces lie on the cube, not on another geometry.
+    pub(crate) fn is_cube(&self) -> bool {
+        self.shape.name() == "cube"
+    }
+
     /// The updates of the slots without a face and of the backdrop, for
     /// an eye at `eye` in the space of the cube: each slot in its place,
     /// shown while it looks at the eye.
@@ -198,7 +235,8 @@ impl Host {
             )
         });
         (self.outputs.len()..self.slots)
-            .map(slot)
+            .flat_map(|i| [Some(slot(i)), self.pane_update(i, eye)])
+            .flatten()
             .chain(blur)
             .collect()
     }
@@ -259,7 +297,62 @@ mod tests {
             shape,
             slots,
             blur: None,
+            panes: None,
         }
+    }
+
+    fn facts(name: &str, text: &str) -> String {
+        let path =
+            std::env::temp_dir().join(format!("chora-facts-{}-{name}.yaml", std::process::id()));
+        std::fs::write(&path, text).unwrap();
+        path.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn panes_of_a_file_lie_on_the_slots_after_the_faces() {
+        let (mut construct, _core, _lines) = super::super::tests_construct::open_two("panes");
+        let file = facts(
+            "two",
+            "- {title: One, text: First}\n- {title: Two}\n- {title: Three}\n",
+        );
+        let mut with = spawn(Shape::Cylinder, Some(3));
+        with.panes = Some(file.clone());
+        let answer = construct.spawn_geometry(&with).unwrap();
+        assert_eq!(answer, json!({"shape": "cylinder", "slots": 3, "panes": 1}));
+        let host = construct.cube.as_ref().unwrap();
+        assert_eq!(
+            host.slot_title(2),
+            Some("One"),
+            "the first pane is on slot 2"
+        );
+        assert_eq!(host.slot_title(1), None, "a face has no pane");
+        assert_eq!(construct.slot_pane_ids(), ["construct-cube-pane-2"]);
+        let again = construct
+            .spawn_geometry(&spawn(Shape::Cylinder, Some(3)))
+            .unwrap();
+        assert_eq!(again["panes"], 0, "a spawn without panes takes them away");
+        let mut cube = Spawn::cube();
+        cube.panes = Some(file);
+        assert!(
+            construct.spawn_geometry(&cube).is_err(),
+            "a cube has no free slots"
+        );
+        construct.close_cube().unwrap();
+    }
+
+    #[test]
+    fn a_file_of_panes_that_is_missing_or_wrong_is_refused() {
+        let (mut construct, _core, _lines) = super::super::tests_construct::open_two("refuse");
+        for path in [
+            "/nonexistent/facts.yaml".to_owned(),
+            facts("bad", "title: One\n"),
+        ] {
+            let mut with = spawn(Shape::Cylinder, Some(4));
+            with.panes = Some(path);
+            assert!(construct.spawn_geometry(&with).is_err());
+        }
+        assert_eq!(construct.cube.as_ref().unwrap().slots, 2, "the cube stays");
+        construct.close_cube().unwrap();
     }
 
     /// The front after a turn to the right that ends at once.
@@ -281,7 +374,7 @@ mod tests {
         let answer = construct
             .spawn_geometry(&spawn(Shape::Cylinder, Some(6)))
             .unwrap();
-        assert_eq!(answer, json!({"shape": "cylinder", "slots": 6}));
+        assert_eq!(answer, json!({"shape": "cylinder", "slots": 6, "panes": 0}));
         let host = construct.cube.as_ref().unwrap();
         assert_eq!((host.slots, host.front, host.blur), (6, 1, Some(BLUR_PX)));
         assert!(
@@ -304,7 +397,7 @@ mod tests {
         let fronts: Vec<usize> = (1..=5).map(|_| turned(&mut construct)).collect();
         assert_eq!(fronts, [2, 3, 4, 5, 0], "a turn goes round the 6 slots");
         let back = construct.spawn_geometry(&Spawn::cube()).unwrap();
-        assert_eq!(back, json!({"shape": "cube", "slots": 2}));
+        assert_eq!(back, json!({"shape": "cube", "slots": 2, "panes": 0}));
         let host = construct.cube.as_ref().unwrap();
         assert_eq!((host.slots, host.front, host.blur), (2, 0, None));
         let moved = (host.at[0] - at[0]).hypot(host.at[1] - at[1]);

@@ -1183,6 +1183,8 @@ mod tests {
             "hineingehen",
             "\"turn left\" or \"nach links drehen\" is cube.turn with by -1",
             "\"turn right\" or \"nach rechts drehen\" is cube.turn with by 1",
+            "\"show me a cylinder\" or \"zeig mir einen Zylinder\" is geometry.spawn",
+            "\"back to the cube\" or \"zurück zum Würfel\" is geometry.despawn",
         ] {
             assert!(SYSTEM.contains(needed), "the prompt lacks {needed:?}");
         }

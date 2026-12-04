@@ -12,6 +12,7 @@ mod construct;
 mod hand;
 mod role;
 mod shape;
+mod slots;
 mod start;
 
 use std::{
@@ -111,6 +112,8 @@ pub(crate) struct Host {
     /// The blur of the space behind the geometry, in logical pixels: the
     /// backdrop of a cylinder.
     blur: Option<f64>,
+    /// The panes on the slots after the faces, from `geometry.spawn`.
+    panes: Vec<slots::SlotPane>,
     /// The centre on the ground, (x, z), and the yaw of the cube: face 0
     /// looks back along it.
     at: [f64; 2],
@@ -325,7 +328,9 @@ pub(crate) fn face_index(node: &str) -> Option<usize> {
 
 /// The face of a node id of a face or of a floating plane on it.
 pub(crate) fn face_of(node: &str) -> Option<usize> {
-    face_index(node).or_else(|| super::float::plane_face(node))
+    face_index(node)
+        .or_else(|| super::float::plane_face(node))
+        .or_else(|| node.strip_prefix(FILL)?.parse().ok())
 }
 
 /// The transform of the cube group in the camera group: the space of the
@@ -1314,6 +1319,7 @@ mod tests {
             shape: Box::new(cube),
             slots: faces,
             blur: None,
+            panes: Vec::new(),
             at: [0.0, 832.0 + 640.0],
             yaw: 0.0,
             front: 0,

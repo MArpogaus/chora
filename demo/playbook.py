@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.join(HERE, "tour"))
 import yaml  # noqa: E402
 
 DEFAULT_FILE = os.path.join(HERE, "playbook.yaml")
+REPO = os.environ.get("TOUR_REPO") or os.path.dirname(HERE)
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
@@ -90,6 +91,15 @@ def validate(doc):
                 if len(check) != 1 or next(iter(check)) not in ASSERTS:
                     errors.append(f"{where}: assert {check!r} is not one of {sorted(ASSERTS)}")
     return errors
+
+
+def in_repo(value):
+    """A param of a call step with `{repo}` (the tree of the take) in its strings: the facts file of the panes."""
+    if isinstance(value, str):
+        return value.replace("{repo}", REPO)
+    if isinstance(value, dict):
+        return {k: in_repo(v) for k, v in value.items()}
+    return value
 
 
 def verdict(row):
@@ -315,9 +325,9 @@ class Take:
             t.key(s["keys"])
             t.cut(0.5)
         elif do == "call":
-            t.call(s["client"], s["method"], s.get("params") or {})
+            t.call(s["client"], s["method"], in_repo(s.get("params") or {}))
         elif do == "click":
-            t.reach(*self.centre(s["node"], self.face_output()))
+            t.reach(*self.centre(s["node"], self.screen if s.get("on") == "screen" else self.face_output()))
             t.click()
         elif do == "hover":
             t.reach(*self.centre(s["node"], self.face_output()))

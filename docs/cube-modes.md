@@ -242,8 +242,13 @@ default, a small gap apart. The front slot stands where the front face
 stood, so a step in shows it at 1:1 as before. The turn keys, the chips,
 the drag and `cube.turn` go round the slots as they go round the faces,
 the label counts the slots, and the slots without a face show the plain
-fill until a pane comes on them. The space behind the cylinder shows
-blurred: a backdrop of the core faces the eye behind the farthest slot.
+fill or, with `panes`, a pane of a file of titles and texts (beat 8): text
+nodes over the fill, which takes the click, so a click turns the cylinder to
+the slot. The key `Super+y` lays the cube on a cylinder and back, and the
+voice agent has the words "show me a cylinder" and "back to the cube". The
+space behind the cylinder shows blurred: a backdrop of the core faces the
+eye behind the farthest slot; it has a mesh so that the core draws it
+whole and not in pieces with a seam between them.
 `geometry.despawn` gives the faces back to the cube; no window leaves its
 face either way. The kit holds the shapes behind one trait,
 `chora_kit::geometry::Geometry`, which the construct uses.

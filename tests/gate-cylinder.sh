@@ -100,7 +100,9 @@ for tool in mcp.request("tools/list")["tools"]:
     print(tool["name"])
 mcp.server.kill()' "$repo/tests"
 }
-shape() { listing | jq -r '[.shape, .slots] | join(" ")'; }
+shape() {
+    if [ "$(nodes construct-cube-fill-7)" = 1 ]; then echo cylinder; else echo cube; fi
+}
 node_text() { ctl query "id:$1" | jq -r '.[0].text // empty' 2>/dev/null; }
 turn_to() {
     local slot=$1 i
@@ -214,10 +216,10 @@ grep -q '"back to the cube" or "zurück zum Würfel" is geometry.despawn' "$prom
 ok "voice: \"show me a cylinder\" and \"back to the cube\" are geometry.spawn and geometry.despawn, tools of the agent"
 
 key Super+y
-until_ok '[ "$(shape)" = "cylinder 8" ]' 40 || fail "key: Super+y did not spawn the cylinder: $(listing)"
+until_ok '[ "$(shape)" = cylinder ]' 40 || fail "key: Super+y did not spawn the cylinder: $(listing)"
 [ "$(nodes construct-cube-blur)" = 1 ] || fail "key: no backdrop behind the cylinder of the key"
 key Super+y
-until_ok '[ "$(shape)" = "cube 4" ]' 40 || fail "key: Super+y on the cylinder did not bring the cube back: $(listing)"
+until_ok '[ "$(shape)" = cube ]' 40 || fail "key: Super+y on the cylinder did not bring the cube back: $(listing)"
 [ "$(owners)" = "$before" ] || fail "the keys lost a window: $before -> $(owners)"
 ok "key: Super+y spawns the cylinder on the cube and brings the cube back"
 

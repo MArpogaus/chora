@@ -94,12 +94,15 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             "Lays the faces of the open cube on another geometry (D76): SHAPE cylinder, \
              a ring of SLOTS flat slots, 8 by default and at least one per face, with the \
              space behind it blurred by BLUR logical pixels, 24 by default, 0 for none; or \
-             cube. The faces keep their windows; the turn keys and cube.turn go round the \
-             slots. Answers the shape and its slots.",
+             cube. PANES names a YAML file of titles and texts for the slots without a face, \
+             one pane for each. The faces keep their windows; the turn keys and cube.turn go \
+             round the slots, and a click on a pane turns to it. Answers the shape, its slots \
+             and the panes.",
             json!({
                 "shape": {"type": "string", "enum": ["cube", "cylinder"]},
                 "slots": {"type": "integer", "minimum": 3, "maximum": 12},
                 "blur": {"type": "number", "minimum": 0, "maximum": 128},
+                "panes": {"type": "string"},
             }),
             &["shape"],
         ),

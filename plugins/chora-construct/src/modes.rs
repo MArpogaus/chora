@@ -739,6 +739,9 @@ impl Construct {
         if by != 0 {
             self.turn_cube(by, None, false)?;
         }
+        if self.cube.as_ref().is_some_and(|c| !c.has_face(face)) {
+            return Ok(());
+        }
         self.mode_act(Act::StepIn, By::Person)
     }
 }

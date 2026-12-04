@@ -946,6 +946,12 @@ class I13(unittest.TestCase):
         nodes = snap().nodes + [face(0, self.FRONT), face(1, side)]
         self.assertTrue(breaches("I13", snap(), snap(nodes=nodes)))
 
+    def test_the_slots_of_a_cylinder_stand_a_gap_apart_by_design(self):
+        side = [[705, 214], [830, 240], [830, 560], [705, 586]]
+        blur = {"id": "construct-cube-blur", "kind": "rect", "owner": "construct", "rects": {OUT: [0, 0, 1280, 800]}}
+        nodes = snap().nodes + [face(0, self.FRONT), face(1, side), blur]
+        self.assertEqual(breaches("I13", snap(), snap(nodes=nodes)), [])
+
     def test_the_last_face_meets_the_first(self):
         self.assertEqual(breaches("I13", snap(), self.ring(0, 1, 2, 3)), [])
         after = self.ring(0, 1, 2, 3)

@@ -819,15 +819,22 @@ def ring_breaches(output, owner, faces, count, held):
 def i13(_before, after, act):
     """Neighbouring cube faces that show share an edge within 1 px; in an
     act that holds the cube in a turn, a face next to one that shows has
-    a box with corners too."""
+    a box with corners too. The slots of a cylinder (it has a backdrop
+    node, `-cube-blur`) stand a gap apart by design, so they are no ring
+    of faces that meet."""
     out = []
     for output, boxes in sorted(boxes_on(after).items()):
         cubes = {}
+        cylinders = set()
         for b in boxes:
             found = FACE.search(b.get("node") or "")
             if found:
                 cubes.setdefault(b.get("owner"), {})[int(found.group(1))] = b
+            if (b.get("node") or "").endswith("-cube-blur"):
+                cylinders.add(b.get("owner"))
         for owner, faces in sorted(cubes.items(), key=lambda c: str(c[0])):
+            if owner in cylinders:
+                continue
             out += ring_breaches(output, owner, faces, max(4, 1 + max(faces)), act.held)
     return out
 
