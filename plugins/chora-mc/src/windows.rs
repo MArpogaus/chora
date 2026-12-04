@@ -202,7 +202,8 @@ impl Mc {
         }
         self.windows.insert(name.clone(), surface.into());
         self.note_window(&name)?;
-        self.plain_turn = self.take_plain_start(&name) || (new && user);
+        let launched = new && user && self.page_keys == crate::keys::PageKeys::Plain;
+        self.plain_turn = self.take_plain_start(&name) || launched;
         if let Err(err) = self.show(&name, user) {
             chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", name, err.message));
         }
