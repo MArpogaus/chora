@@ -17,7 +17,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 15:00Z call-deadline r1b, tidy-s1, cylinder, burn-effect-r2 handbacks; settings-dark-r3 (13:40) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
 ## Scheduled
-- 13:46Z settings-dark-r3 start check | PM | trig_01W2raBrC3Qwmvia3byyGcGA
 
 ## Self-optimize
 - 15:00Z rules.md chat line: English (owner 13:33), at the t174 merge boundary | PM
