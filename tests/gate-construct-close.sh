@@ -5,9 +5,10 @@
 # 0. Flown into a pane in the walk, after its 3 s of hints, the hint
 #    `Step back` stays on the screen, and a click on it steps out (no key
 #    known, no pointer rest at the bottom).
-# 1. That window is a pane in the walk; the cube opens beside it
-#    (Super+c, it stands back) and Return steps into face 0, so the pane
-#    waits at home in front of the cube, out of view.
+# 1. That window is a pane in the walk, moved far to the right so that the
+#    front face would not cover it (a pane that it covers goes to the faces
+#    at the step in, co-83); the cube opens (Super+c, it stands back) and
+#    Return steps into face 0, so the pane waits at home, out of view.
 # 2. A window of the xp of face 0 has the keys; Super+x closes it, and the
 #    pane, its window and its process stay.
 # 3. With no window focused in the face, Super+x closes nothing: the pane
@@ -57,6 +58,9 @@ read -r _ _ _ kh < <(rect_of construct-hint-keys)
 echo "[{\"pointer_move\": {\"position\": [$((${x%.*} + ${w%.*} / 2)), $((${y%.*} + ${h%.*} / 2))]}}, {\"click\": {}}]" | ctl inject >/dev/null
 until_ok 'ctl query id:construct-look | jq -e ".[0].focused == true" >/dev/null' 40 || fail "co-76: a click on the hint Step back did not step out of the pane: $(dump)"
 ok "flown into a pane, after the 3 s of its hints, Step back and All keys stay, and a click on Step back steps out"
+until_ok quiet 40 || true
+pane_name=$(ctl call construct construct.list | jq -r '.panes[0].name')
+ctl call construct pane.move "{\"name\": \"$pane_name\", \"right\": 3000}" >/dev/null || fail "pane.move $pane_name"
 until_ok quiet 40 || true
 key Super+c
 until_ok 'ctl query id:xp-bar-VIRTUAL-1 | grep -q xp-bar' 80 || fail "Super+c opened no cube with xp: $(dump)"
