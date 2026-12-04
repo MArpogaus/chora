@@ -3,8 +3,6 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
-- burn-effect gaps for beat 9: playbook.yaml beat; mc burns only the shown window -> round-3 brief after t175 | PM
-- cylinder-r1 gaps for beats 7/8: spawn has no key/voice door, empty slots without input, 1 px core seam -> round-2 brief or backlog | PM
 - swarm-7 r2 quiet numbers: tiling p99 147 ms MINOR, no MAJOR; status page row | PM
 - swarm-7 MINORs N3-N6, N7 cosmetic into findings ledgers (reports/swarm-7.md)
 
@@ -17,6 +15,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 15:30Z xp-drop-r1, tiling-close-r1 handback (running 13:16) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 15:10Z t174 (screencast-r2 only, run 3 started 14:23) green and pushed, then t175 (settings-dark a46f7ce3, demo-playbook 89a169ac, one-cube 7f314781, cylinder 6104afd4, burn-effect-r2 f8141461, call-deadline db153353; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
 - 15:00Z flake-hunt-r1 sh-52..55 | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
+- 16:30Z cylinder-r2, burn-effect-r3 handbacks (started 14:45) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 15:00Z tidy-s1 handback; settings-dark-r4 (14:40) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
 ## Scheduled
