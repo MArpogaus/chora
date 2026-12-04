@@ -5,6 +5,7 @@ One line per item: id | source date | `rc` or `later` | text. `rc` = needed for 
 reports (reports/swarm-6.md, ux-deep-*.md, ux-cross-look.md) until the findings ledgers exist.
 
 ## Flakes and gates (rc 3, 9)
+- rrc-1 MINOR co-drop: drop-point check widened 2 -> 8 px; rrc-2 MINOR drag out ignores moves, doc overstates; rrc-4 MINOR sl-1/sl-2 open until W9 N=25 sl3_slope table committed (review r1 12-04). End loop.
 F4 | 11-10 | rc | gate-hud waits 5 s for the HUD figure and timed out at load 8.8: serialise load tests with merge gates, make the waits name the load.
 F5 | 11-10 | rc | a 2D guard run failed once with "no core" and passed on the rerun: collect the core log of such a run.
 F6 | 11-10 | rc | gate-hud cell card-stays-on-focus-move flaked once in a full gate: find the race, do not raise the wait.

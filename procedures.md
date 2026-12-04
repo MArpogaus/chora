@@ -26,10 +26,8 @@ claude/session-log; its full text is below. Follow it exactly, in this same turn
 -> send_later 6-7 min
 start check; session id into Lanes at the next hourly commit. Step 0: no setup.sh; env setup. Handback: archive the worker. Product code: the lane runs the full gate, no --only (t99b).
 
-## Seeded review (06:12)
-Base..head and diffstat; the brief's done criteria as checks; known findings by id; a command and files per check;
-no gate (cargo test -p, tools/*-ratchet); a failed Done-when line (gate incomplete, red): INCOMPLETE, not MERGE-OK; a fix with no red test commit before it is MAJOR; PM review only under 200 lines or a pure move; <= 120 k, <= 0.5 %, <= 8 findings; computed verdict.
-Opus high for look, core, design, security reviews; sonnet for ports; PM review for small diffs.
+## Review (owner 12-04 09:03)
+No per-lane review: a lane merges when its gate is green and its Done-when lines hold (PM checks the report). One review loop (agent_skills dev, dev-conventions 4: sonnet high views, two clean rounds) at the end, before demo record and rc.
 
 ## Ids
 Status page: status/index.html -> publish with url=https://claude.ai/artifact/GXmcSEwuzRMXF1QiyUXHFe (always pass url).

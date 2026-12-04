@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-12-04 08:55 UTC)
+## Now (2026-12-04 09:04 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC (owner 12-04: reset 05:00 German time); owner 52 % used at 08:3x; 48 % over 19.4 h = 2.5 %/h; tokens.py 08:55 PM; 2 opus build lanes because design (DB12, N2)
 session branch: 56ee05d5 (t171 green); 113 greens
 
-lanes: 6 of 6 + 1 review, resumed 12-04 (owner: full pace to demo); triggers on; t171 56ee05d5 green 70 PASS (co-click-r1)
+lanes: 6 of 6, resumed 12-04; reviews postponed to one end loop (owner 09:03) (owner: full pace to demo); triggers on; t171 56ee05d5 green 70 PASS (co-click-r1)
 burn-down: F1-4, F6, F8 met; F5 open (flake part: r12 5/5 on 56ee05d5; kit coverage 80 % not measured), flake-xp r2, flake-gate merged; F7 open (TOUR-ROWS r9 merged t170; next TAKE r7)
 
 ## RC
@@ -30,10 +30,10 @@ burn-down: F1-4, F6, F8 met; F5 open (flake part: r12 5/5 on 56ee05d5; kit cover
 | one-cube-r1.md (DB12, beats 3, 5) | opus high, 56ee05d5 | running session_016iS3kQG1TxMrpQZeTefz7i (08:45) |
 | settings-dark-r1.md (N2, beat 6) | opus high, 56ee05d5 | running session_016iS3kM5cZQdixBxvoCU9fb (08:45) |
 | burn-effect-r1.md (S3, beat 9) | sonnet high, 56ee05d5 | running session_016iS3kLRGixPDQnsn94to6E (08:45) |
-| review-rc-r1.md (rc 2, 9) | opus medium, 56ee05d5 | running session_016iS3kPKWHhDAcMGbm4sN76 (08:45) |
 ## Queue (% week; 5 % reserve)
-1. (rc 2, 9) review-rc-r1, then train co-drop + mem-settle; rc 3: 3 greens on the candidate after the demo trains.
+1. (rc 2, 9) train t172 (co-drop ed685915 + mem-settle caa5c813, review r1 MERGE-OK) running since 09:03, ~100 min.
 2. (demo) six beat lanes running; round 2 per handback; record when playbook green 3x.
+3. (rc 6) end review loop (dev-conventions 4) on the session branch after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
 - Delete claude/release-rc4 (403).
 - rc.4 tag: kept local (owner).
