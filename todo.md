@@ -10,11 +10,11 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
+- 18:00Z beats24-r1 handback (beats 2, 4; started 15:4x) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 18:00Z morning-r1 handback (beat 1, started 15:16) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 17:30Z screencast-r3 handback (co-81a, started 15:10) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 17:30Z gate-shard-r1 handback (started 14:50) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 15:30Z tiling-close-r1 handback (running 13:16) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 16:00Z t174 (043384c6 alone, 15:02) green and pushed, then t175 (swarm-7-r2 0e7a2dcb1 first, settings-dark a46f7ce3, demo-playbook 89a169ac, one-cube 7f314781, cylinder 6104afd4, burn-effect-r2 f8141461, call-deadline db153353, tidy-s1 0f22d147, xp-drop e7aa02287; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
+- 16:00Z t174 (043384c6 alone, 15:02) green and pushed, then t175 (swarm-7-r2 0e7a2dcb1 first, screencast-r2 550dcb704 (co-81a = flake sh-56), settings-dark a46f7ce3, demo-playbook 89a169ac, one-cube 7f314781, cylinder 6104afd4, burn-effect-r2 f8141461, call-deadline db153353, tidy-s1 0f22d147, xp-drop e7aa02287; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
 - 16:30Z flake-hunt-r1 (sh-55 fixed; sh-52/53 bar_retry fix) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 16:30Z cylinder-r2, burn-effect-r3 handbacks (started 14:45) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 15:30Z settings-dark-r4 (14:40) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
