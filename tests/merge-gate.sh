@@ -112,7 +112,9 @@
 #   MERGE_GATE_NESTED  set by the self-test's own gate-lib run: the gate-lib
 #                     step then skips merge-gate-selftest.sh (no recursion)
 #   MERGE_GATE_STEPS  file with one `name|command` per line, instead of the
-#                     steps above (the self-test uses it)
+#                     steps above (the self-test uses it). A line `alias:OLD|A,B,C`
+#                     is no step: `--only OLD` runs the steps A, B and C (the
+#                     shards of a step that was cut into parts).
 #   MERGE_GATE_RUNS   directory for the run directories (default: /tmp)
 #   CHORA_GATE_LOCK   the lock file of the gates (see tests/gate-lock.sh)
 # A run that starts has at least 6 GB free on / (D90): under that the gate prints df and exits 1.
@@ -350,6 +352,9 @@ else
     steps=$(default_steps)
 fi
 
+aliases=$(grep '^alias:' <<<"$steps")
+steps=$(grep -v '^alias:' <<<"$steps")
+
 step_names=()
 step_commands=()
 while IFS='|' read -r name command; do
@@ -394,6 +399,12 @@ if [ -n "$worker_mode" ]; then
 fi
 
 if [ -n "$only" ]; then
+    expanded=""
+    IFS=',' read -ra wanted <<<"$only"
+    for want in "${wanted[@]}"; do
+        expanded+=",$(sed -n "s/^alias:$want|//p" <<<"$aliases" | grep . || echo "$want")"
+    done
+    only=${expanded#,}
     IFS=',' read -ra wanted <<<"$only"
     for want in "${wanted[@]}"; do
         found=0
