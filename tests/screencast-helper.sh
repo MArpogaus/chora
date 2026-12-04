@@ -15,12 +15,13 @@ echo '{"jsonrpc":"2.0","id":2,"result":{"sessionId":"s1"}}'
 id=3
 while read -r prompt; do
     case "$prompt" in *session/prompt*) ;; *) continue ;; esac
+    client=$(printf '%s' "$prompt" | sed -n 's/.*screencast\.start of the client \([a-z-]*\).*/\1/p')
     say '{"sessionUpdate":"tool_call","toolCallId":"t1","title":"Record the screen","kind":"execute","status":"pending"}'
     echo '{"jsonrpc":"2.0","id":"p1","method":"session/request_permission","params":{"sessionId":"s1","toolCall":{"toolCallId":"t1","title":"Record the screen (screencast.start of mc)","kind":"execute"},"options":[{"optionId":"yes","name":"Allow","kind":"allow_once"},{"optionId":"no","name":"Reject","kind":"reject_once"}]}}'
     read -r answer || exit 0
     case "$answer" in
     *'"yes"'*)
-        if "${CHORA_BIN:?}/choractl" --name agent call mc screencast.start >/dev/null 2>&1; then
+        if "${CHORA_BIN:?}/choractl" --name agent call "${client:-mc}" screencast.start >/dev/null 2>&1; then
             word="The screen is recorded."
         else
             word="The recorder did not start."
