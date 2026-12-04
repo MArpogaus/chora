@@ -13,7 +13,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
-- 19:22Z flake-load-r1 start check; beats24 MERGE-OK d7d1627f 19:13 (sh-61 only), playbook rows 2, 4 applied | PM | send_later
 - 19:30Z qc r3 after t175 ("qc go"); r2 done 17:24, qc1-2 withdrawn, qc1-1 MINOR after co-majors | PM | pulse
 - 19:15Z gate-shard-r1 handback (started 14:50; run 2 at 60 % 17:15, still working 18:15) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 19:30Z xp-minors-r1 handback (full gate 17:16) | lane | send_later trig_01ErNxpZBJhMRKSnSRXCv4E4
