@@ -11,11 +11,10 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 21:30Z swarm-7 round 4 brief (harness: 1 s settle wait, max 2 personas, lock stand-in) only if new code lands (none by 18:38) | PM
+- 23:45Z swarm-7 round 4 brief (harness: 1 s settle wait, max 2 personas, lock stand-in) on the t175 head (no new code on the session branch by 21:44) | PM
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
-- 21:44Z screencast-r4 start check (session_016iS3kMEuA7yKjtmxjQp4A8) | PM | send_later
 - 23:45Z qc r4 after t175 ("qc go"); r3 MERGE-OK 6a92bd45 at 21:30 (qc3-1 MINOR, qc3-2 COSMETIC) | PM | pulse
 - 23:30Z t175 (16 shas, sent 21:22) on 6a92bd45a; then 116 greens, tell lanes, "qc go" | train-runner | runner report
 - 22:15Z co-majors-r1 cube rerun with sh56 fix; 21:45Z mc-remote-r1, flake-load-r1 full gates running (20:15) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
