@@ -391,6 +391,10 @@ fn default_confirm() -> Vec<Confirm> {
         rule("run_program", "Shall I start the program {program}?"),
         rule("configure_output", "Shall I change the screen to {args}?"),
         rule(
+            "set_setting",
+            "Shall I change the setting {key} to {value}?",
+        ),
+        rule(
             "reserve_space",
             "Shall I keep space free on the screen: {args}?",
         ),
@@ -739,7 +743,7 @@ pub fn security_key(key: &str) -> bool {
 }
 
 /// The default phrases and confirm prompts, and their German.
-const GERMAN: [(&str, &str); 28] = [
+const GERMAN: [(&str, &str); 29] = [
     ("One moment.", "Moment."),
     ("Allowed for this session.", "Für diese Sitzung erlaubt."),
     ("Ready.", "Bereit."),
@@ -812,6 +816,10 @@ const GERMAN: [(&str, &str); 28] = [
     (
         "Shall I change the screen to {args}?",
         "Soll ich den Bildschirm auf {args} ändern?",
+    ),
+    (
+        "Shall I change the setting {key} to {value}?",
+        "Soll ich die Einstellung {key} auf {value} setzen?",
     ),
     (
         "Shall I keep space free on the screen: {args}?",
@@ -1497,6 +1505,23 @@ mod tests {
         assert_eq!(
             config.code_said("The coding task in demo-1 is done. All good."),
             "Die Programmieraufgabe in demo-1 ist fertig. All good."
+        );
+    }
+
+    /// Dark mode and every other setting of the system ask first: the
+    /// person confirms the change of `set_setting` (backlog N2).
+    #[test]
+    fn a_setting_of_the_system_asks_first() {
+        let config = Config::default();
+        let rule = config
+            .confirm
+            .iter()
+            .find(|r| r.tool == "set_setting")
+            .unwrap();
+        let dark = serde_json::json!({"key": "appearance.dark", "value": true});
+        assert_eq!(
+            rule.question("", &dark),
+            "Shall I change the setting appearance.dark to true?"
         );
     }
 

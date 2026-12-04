@@ -1,5 +1,6 @@
 [dependencies]
 base64.workspace = true
+chora-kit.workspace = true
 chora-scene = { workspace = true, features = ["schema"] }
 clap.workspace = true
 rmcp.workspace = true

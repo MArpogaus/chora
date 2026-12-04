@@ -20,6 +20,7 @@ chora -- chora-flavor tiling
 ├── plugins/            # plugin manifests
 ├── shaders/            # GLSL ES shaders
 ├── clients.yaml        # the names and capabilities of `clients up`
+├── settings.yaml       # the settings of the system, for every look
 ├── chora-tiling.yaml   # the options and bindings of chora-tiling
 ├── chora-notify.yaml   # the options of chora-notify
 └── chora-assistant.yaml # the options of chora-assistant
@@ -31,6 +32,48 @@ installs the reference flavors to `/usr/share/chora/`.
 Fonts are not there: the core draws text with the system fonts and with
 every directory listed in `CHORA_FONT_DIRS`, separated by `:`. A user
 font in `~/.local/share/fonts` needs no setting at all.
+
+## System settings
+
+`chora/settings.yaml` holds what is the same in every look (backlog N2).
+Today it has one setting:
+
+| Setting | Values | Effect |
+|---------|--------|--------|
+| `appearance.dark` | `true`, `false`, `null` (default) | dark mode: `true` shows the dark variant of every look and `false` the light one, at once; `null` leaves each look to the `theme` of its own settings |
+
+```yaml
+# ~/.config/chora/settings.yaml
+appearance:
+  dark: true
+```
+
+`choractl set appearance.dark true` is the one door of a change: it
+checks the value by the schema, saves the file and emits
+`setting.changed` ([API](api.md#events)). Each look then reads the file
+again and switches with the path of its own theme change, and it reads
+the file at its start, so the value survives a restart. The voice agent
+changes it with the MCP tool `set_setting` after the person confirmed
+it ([Voice](voice.md)). `choractl get [KEY]` prints the settings. A
+value that is no JSON is a string, and `null` unsets a setting. An edit
+by hand applies at the next start of a look or the next change. A file
+that does not parse takes the defaults and `choractl set` refuses until
+it is fixed, as for the settings of a plugin.
+
+How each look shows dark mode:
+
+| Look | `true` | `false` |
+|------|--------|---------|
+| construct | the dark sky, floor and glass (`theme: dark`) | `theme: light` |
+| tiling | the palette Ink | Paper |
+| mc | the dark colors (`theme: dark`) | `theme: light` |
+| xp | Luna, unchanged | Luna |
+
+In construct and mc, a set `appearance.dark` beats the `theme` of the
+look's file. tiling follows it with `look.theme: system`, its default,
+before the colour scheme of the portal; a fixed `ink` or `paper` in its
+plain-text configuration stays. XP had no dark theme, so the xp look
+keeps Luna; whether it gets a dark-ish variant is open.
 
 ## Views
 

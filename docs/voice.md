@@ -303,7 +303,8 @@ chora ends all of them, so a stricter `confirm` applies at once. Then the agent 
 the same full argv of `run_program`, or the same method `CLIENT.METHOD`
 with the same parameters (as canonical JSON, keys sorted). For every
 other call, an always word is a single yes: `inject_input`,
-`apply_commands`, `code_task`, `agent_start`, `configure_output`, the
+`apply_commands`, `code_task`, `agent_start`, `configure_output`,
+`set_setting`, the
 other built-in tools, each `settings.set` and `settings.reload`, and
 each change of the agent's own settings. A question of a sub-agent
 takes no always word: it answers nothing, because the agent has no
@@ -654,6 +655,7 @@ confirm:
   - {tool: agent_start, prompt: "Shall I start a helper for {project}?"}
   - {tool: run_program, prompt: "Shall I start the program {program}?"}
   - {tool: configure_output, prompt: "Shall I change the screen to {args}?"}
+  - {tool: set_setting, prompt: "Shall I change the setting {key} to {value}?"}
   - {tool: reserve_space, prompt: "Shall I keep space free on the screen: {args}?"}
   - {tool: "*.restart", prompt: "Shall I restart the plugin?"}
   - {tool: call_method, method: "*restart", prompt: "Shall I restart the plugin {client}?"}
