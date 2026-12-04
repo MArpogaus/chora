@@ -29,12 +29,11 @@ burn-down: F1-4, F6, F8 met; F5 open (flake part: r12 5/5 on 56ee05d5; kit cover
 | screencast-r1.md (beat 2) | sonnet high, 56ee05d5 | running session_016iS3kNjtTmnbrFE7gTjzyw (08:45) |
 | one-cube-r1.md (DB12, beats 3, 5) | opus high, 56ee05d5 | running session_016iS3kQG1TxMrpQZeTefz7i (08:45) |
 | settings-dark-r1.md (N2, beat 6) | opus high, 56ee05d5 | running session_016iS3kM5cZQdixBxvoCU9fb (08:45) |
-| arch-review-r1.md | opus high, 56ee05d5 | running ...6GX (09:11) |
 | burn-effect-r1.md (S3, beat 9) | sonnet high, 56ee05d5 | running session_016iS3kLRGixPDQnsn94to6E (08:45) |
 ## Queue (% week; 5 % reserve)
 1. (rc 2, 9) train t172 (co-drop ed685915 + mem-settle caa5c813, review r1 MERGE-OK) running since 09:03, ~100 min.
 2. (demo) six beat lanes running; round 2 per handback; record when playbook green 3x.
-3. (code) TIDY-S1 lane after voice-look r1 merges (backlog: Code review 12-04).
+3. (code) CALL-DEADLINE (ar-1), then TIDY-S1 after voice-look r1; ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop (dev-conventions 4) on the session branch after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
 - Delete claude/release-rc4 (403).
