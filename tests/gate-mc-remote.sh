@@ -1,0 +1,108 @@
+#!/bin/bash
+# Gate of the remote and mouse path of chora-mc (RC bar: remote and mouse are a
+# full second path; no stray keys into clients), run with the hands of a persona
+# (tests/persona/act.py: a look, then keys and clicks in the pixels of that
+# look) on a private headless session of the mc look, where an injected press
+# is an act of the person. Each cell starts a session of its own.
+#
+#   programs-click  a click on the Programs door of the column, in the pixels
+#                   of a look at 1280x800 and at 2560x1440@2 (the scales of
+#                   swarm-7), opens the launcher: a fuzzel on the screen
+#                   (mc-66)
+#
+# Usage: tests/gate-mc-remote.sh   BIN: directory with the binaries
+#   CELLS  a regex of the cells (default all)
+# shellcheck disable=SC2016
+set -u
+. "$(dirname "$0")/gate-lib.sh"
+need python3
+need_fuzzel 1.11
+need jq
+need foot
+need_bins chora choractl chora-mc chora-assistant chora-probe
+
+act() { PERSONA_ENV=$dir/session.env python3 -I "$repo/tests/persona/act.py" "$@"; }
+env_of() { sed -n "s/^$1=//p" "$dir/session.env"; }
+admin() {
+    CHORA_SOCKET=$(env_of CHORA_SOCKET) XDG_RUNTIME_DIR=$(env_of XDG_RUNTIME_DIR) "$bin/choractl" "$@"
+}
+launcher_up() { XDG_RUNTIME_DIR=$(env_of XDG_RUNTIME_DIR) session_pids -x fuzzel >/dev/null; }
+launcher_down() { ! launcher_up; }
+current() { admin call mc scene.list '{}' | jq -r '.current'; }
+texts() { admin query "owner:mc kind:text" | jq -r '.[] | select(.visible and (.rects | length) > 0) | .text'; }
+spid=
+dir=
+stop_session() {
+    [ -z "$spid" ] || {
+        "$repo/tests/persona/session.sh" --stop "$dir/session.env" >/dev/null 2>&1
+        wait "$spid" 2>/dev/null
+        spid=
+    }
+}
+trap 'status=$?; stop_session; gate_cleanup $status' EXIT
+
+start_session() {
+    dir=$(mktemp -d /tmp/mc-remote.XXXXXX)
+    tmp_dirs+=("$dir")
+    mkdir -p "$dir/data/applications" "$dir/config/chora"
+    printf 'theme: dark\ntest_accept_injected_keys: true\n' >"$dir/config/chora/chora-mc.yaml"
+}
+run_session() {
+    local size=$1 what=$2
+    (
+        export XDG_CACHE_HOME=$dir/cache
+        PERSONA_DIR=$dir CHORA_BIN=$bin CHORA_TEST_FLAGS=--test-injected-press-is-real exec "$repo/tests/persona/session.sh" mc "$size" >"$dir.out" 2>"$dir.err"
+    ) &
+    spid=$!
+    until_ok "grep -q '^PERSONA_ENV=' '$dir.out'" 200 || fail "$what: the session did not start: $(cat "$dir.err")"
+    admin grant choractl screen.capture >/dev/null || fail "$what: grant of the capture"
+    until_ok 'door programs >/dev/null' 120 || fail "$what: the column shows no Programs door"
+    pace 1
+}
+
+door() {
+    admin query "owner:mc kind:rect" | jq -er --arg s "-doors-$1-hit" '[.[] | select(.visible and (.id | endswith($s))
+        and (.rects | length) > 0) | .rects | to_entries[0].value][0] // empty | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"'
+}
+
+click_door() {
+    local at x y scale
+    at=$(door "$1") || return 1
+    act look --max-side 1280 >/dev/null || return 1
+    scale=$(jq -r .scale "$dir/last_look.json")
+    read -r x y <<<"$at"
+    act click "$(python3 -c "print($x * $scale)")" "$(python3 -c "print($y * $scale)")" >/dev/null
+}
+
+on_screen() {
+    local after=$dir/after.png n info w h
+    info=$(admin capture "$after") || return 1
+    w=$(jq -r .width <<<"$info")
+    h=$(jq -r .height <<<"$info")
+    n=$(python3 -I "$repo/tests/capture-diff.py" "$1" "$after" $((w * 3 / 10)) $((h / 5)) $((w * 6 / 10)) $((h * 6 / 10)))
+    [ "$n" != 0 ] && [ "$n" != size ]
+}
+
+cell_programs_click() {
+    local size what base
+    for size in 1280x800 2560x1440@2; do
+        what="programs-click at $size"
+        start_session
+        run_session "$size" "$what"
+        base=$dir/base.png
+        admin capture "$base" >/dev/null || fail "$what: capture before"
+        click_door programs || fail "$what: click on Programs"
+        until_ok launcher_up 80 || fail "$what: no launcher after a click on Programs (mc-66)"
+        until_ok 'on_screen "$base"' 40 || fail "$what: the launcher process runs but nothing is drawn (mc-66)"
+        act key Escape >/dev/null || fail "$what: Escape"
+        until_ok launcher_down 40 || fail "$what: the launcher stays open after Escape"
+        ok "$what: a click on Programs opens the launcher, Escape closes it"
+        stop_session
+    done
+}
+
+cells="programs_click"
+for cell in $cells; do
+    [[ "${cell//_/-}" =~ ${CELLS:-.} ]] || continue
+    "cell_$cell"
+done
