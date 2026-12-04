@@ -60,7 +60,7 @@ details summary:focus-visible { outline: 2px solid var(--accent); outline-offset
 <script>
 // The only part to update by hand. Time progress is computed from the clock.
 const S = {
-  updated: "2026-12-04T13:32:00Z",
+  updated: "2026-12-04T14:25:00Z",
   start: "2026-11-28T04:00:00Z",   // budget reset (owner)
   end: "2026-12-05T03:59:00Z",     // next reset; F5, F7 carried over
   budget: 58,                       // % of the week used (owner 12-04 12:04 UTC)
@@ -78,8 +78,8 @@ const S = {
   sessions: [
     ["screencast r2", "beat 2: screencast door in every look", "sonnet medium", "10:42", "done 12:51, gate green; joins train 174"],
     ["tidy QC s1", "code quality: no hidden crashes in voice, one contrast function", "sonnet high", "12:54", "building"],
-    ["call deadline r1b", "architecture ar-1: helper waits less than voice (800 ms < 1 s)", "sonnet medium", "10:45", "done 14:07: helper waits 1.5 s, gate green; rides after train 175"],
-    ["train runner", "runs the merge trains in its own cloud session, 4 jobs, next train starts on the running one", "sonnet medium", "13:04", "building t174 (contains t173; t173c died with the PM container 13:21)"],
+    ["call deadline r1b", "architecture ar-1: helper waits less than voice (800 ms < 1 s)", "sonnet medium", "10:45", "done 14:07: helper waits 1.5 s, gate green; rides in train 175"],
+    ["train runner", "runs the merge trains in its own cloud session, 4 jobs, next train starts on the running one", "sonnet medium", "13:04", "t174 gate run 3 (runs 1, 2 red on two known-type flakes); resolving merge conflicts for t175"],
     ["xp drop r1", "xp-50: a window dragged onto the taskbar is lost (found by swarm 7)", "sonnet high", "13:16", "running"],
     ["tiling close r1", "ti-58: no mouse way to close a tile (found by swarm 7)", "sonnet high", "13:16", "running"],
     ["settings dark r3", "beat 6: dark mode by voice and by mouse (assistant toggle; xp Display > Effects); xp keeps Luna (XP had no dark theme); r2 (one setting for all looks) green, in train 175", "sonnet high", "13:45", "building"],
@@ -91,8 +91,8 @@ const S = {
   // [name, content, state]
   trains: [
     ["train 173c", "screencast r1, voice switches looks", "died with the PM container 13:21 (14:21 German); its content rides in train 174"],
-    ["train 174", "train 173 + dark mode r1, burn r1, demo playbook r1, one cube r1, screencast r2", "train runner: merge conflicts resolved, full gate with 4 jobs; lands all six together, expected about 15:00 (16:00)"],
-    ["train 175", "settings dark r2 (one dark setting for all looks)", "queued in the train runner, starts on the t174 head"],
+    ["train 174", "screencast r2 only (the other four had merge conflicts)", "third full gate started 14:23 (15:23 German), expected about 15:10 (16:10); runs 1 and 2 red on flakes"],
+    ["train 175", "dark mode r2, demo playbook r1, one cube r1, burn r1, call deadline r1b", "queued: runner resolves the conflicts, then a full gate on the t174 head"],
   ],
   now: [
     "Resumed 4 Dec 08:45 UTC (09:45 German time) at full pace towards the demo (design/demo-playbook.md, nine beats).",

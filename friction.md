@@ -480,3 +480,6 @@ Fix: train-runner-r1 (own cloud session, pipelined, --jobs 4, own log watchdog);
 
 ## 12-04 13:30 a local train died with the PM container a second time (t173b 12:27, t173c 13:21)
 Cause: the PM container restarts (resume) and kills setsid children. Fix: trains run only in the train-runner cloud session; t174 carries t173. Resolved.
+
+## 12-04 14:24 UTC: the train runner's 13:13 message (4 of 5 shas conflict) went unanswered 70 min
+Effect: state, todo and status said t174 carried all five shas; t174 is screencast-r2 only. Cause: the PM never read the runner's events; a session message arrives as a turn only when the PM is idle. Guard: the hourly pulse reads list_events of the runner (todo.md). Answered 14:24.
