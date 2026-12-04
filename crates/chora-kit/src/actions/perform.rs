@@ -67,6 +67,18 @@ pub trait Host: Windows {
         Ok(false)
     }
 
+    /// Stops the screencast, or asks a helper to start it. The default is
+    /// the shared path of [`crate::screencast::key`]; a look that shows
+    /// the state itself does it and then calls it.
+    ///
+    /// # Errors
+    ///
+    /// The look's own.
+    fn screencast(&mut self) -> Result<(), Self::Error> {
+        crate::screencast::key(self.conn());
+        Ok(())
+    }
+
     /// Starts the terminal of the look.
     ///
     /// # Errors
@@ -182,6 +194,7 @@ pub fn perform<H: Host>(host: &mut H, system: &System) -> Result<(), H::Error> {
         System::Close => host.close(),
         System::Desk(step) => host.desk(*step),
         System::Cube(turn) => host.cube(*turn),
+        System::Screencast => host.screencast(),
         System::Drag | System::Lock | System::Power | System::Screenshot => Ok(()),
     }
 }

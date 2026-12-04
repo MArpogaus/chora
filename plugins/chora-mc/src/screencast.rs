@@ -9,14 +9,9 @@
 
 use chora_kit::screencast::{self, State};
 use chora_scene::ipc::RpcError;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::Mc;
-
-/// What mc asks a helper to do when the person starts the task.
-const TASK: &str = "Please record a screencast of the screen: ask me first, then call the \
-                    method screencast.start of the client mc and tell me the file. I stop it \
-                    with the key Super+Shift+Print, the Stop door of mc or by voice.";
 
 impl Mc {
     /// A method of the screencast door: the shared script runs, and the
@@ -50,7 +45,11 @@ impl Mc {
     fn screencast_run(&mut self, method: &str) {
         if let Err(err) = self.screencast_method(method) {
             tracing::warn!("{method}: {}", err.message);
-            self.notice("Screencast", &err.message);
+            self.notice(
+                chora_kit::words::Word::ScreencastNotice
+                    .text(chora_kit::words::Language::of_session()),
+                &err.message,
+            );
         }
     }
 
@@ -63,28 +62,19 @@ impl Mc {
             let _ = self.render();
             return;
         }
-        let Some(name) = self.agents.first().map(|a| a.name.clone()) else {
-            self.notice(
-                "Screencast",
-                "No helper is set up to start the recording. Ask the person who set up this computer.",
-            );
-            return;
-        };
-        let call = json!({"client": crate::VOICE, "method": "agent",
-            "params": {"tool": "agent_say", "name": name, "text": TASK}});
-        if let Err(err) = self.rt.conn.call::<_, Value>("methods.call", call) {
-            tracing::warn!("screencast: agent_say {name}: {err}");
-            self.notice("Screencast", "The helper does not answer.");
-        }
+        let helper = self.agents.first().map(|a| a.name.clone());
+        screencast::ask(&mut self.rt.conn, helper);
     }
 
     /// The words of the state line of the card.
     pub(crate) fn screencast_words(&self) -> &'static str {
-        if self.recording.recording {
-            "Recording the screen"
+        use chora_kit::words::{Language, Word};
+        let word = if self.recording.recording {
+            Word::ScreencastOn
         } else {
-            "Not recording"
-        }
+            Word::ScreencastIdle
+        };
+        word.text(Language::of_session())
     }
 
     /// The state that the card shows.

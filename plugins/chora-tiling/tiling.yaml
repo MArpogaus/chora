@@ -177,6 +177,7 @@ bindings:
   # on the clipboard. Print alone needs a grant that the core does not give
   # yet, so these are the keys with MOD.
   MOD+Print: {run: chora-tiling --launch screenshot}
+  MOD+Shift+Print: screencast
   MOD+Shift+s: {run: chora-tiling --launch screenshot area}
   # Sound: the media keys need no modifier, as they type nothing.
   XF86AudioRaiseVolume: {volume: up}
@@ -199,4 +200,5 @@ labels:
   MOD+Shift+Escape: Lock the screen
   MOD+Shift+e: Power menu
   MOD+Print: Take a screenshot
+  MOD+Shift+Print: Record the screen
   MOD+Shift+s: Screenshot of an area
