@@ -30,7 +30,7 @@ burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..55: flake-hunt-r1; kit cover
 | tidy-s1-r1.md (queue 3, sr-2) | sonnet high, 043384c6 | running session_016iS3kNSRyy6zP5NmA9MNfA (12:54) |
 | cylinder-r1.md (queue 2, ar-6) | opus high, 7f314781 | running session_016iS3kNeRoMVJ6xcxQjFCjp |
 | settings-dark-r2.md (queue 2, ar-4/12) | sonnet high, 5770989a | running session_016iS3kP2mTw66C5qQayVsEW (11:04) |
-| train-runner-r1.md (queue 1, trains) | sonnet medium, standing | starting: t174 on 043384c6 |
+| train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 | burn-effect-r2.md (queue 2, beat 9) | sonnet medium, ba2e3292 | running session_016iS3kLFi1UxkK8zR7GiwBv (11:13) |
 ## Queue (% week; 5 % reserve)
 1. (F7 demo) t173 red: wm-pane flake (still panes draw), t173b died 12:27 (restart); t173c 12:59 (PM); t174 in train-runner (pipelined).
