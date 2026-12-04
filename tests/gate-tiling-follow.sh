@@ -9,6 +9,8 @@
 # is the hang guard. TILING_LOAD=4 runs it on a loaded host.
 #
 # Usage: tests/gate-tiling-follow.sh   BIN: directory with the binaries
+#   BAR_SPAWN_DELAY  seconds that every jq of the panel scripts waits
+#          (default 0): the spawn chain of a loaded host on demand (sh-58)
 set -u
 . "$(dirname "$0")/gate-lib.sh"
 need waybar
@@ -17,8 +19,15 @@ need_bins chora choractl chora-tiling
 flavor=$repo/flavors/tiling
 export PATH=$bin:$PATH
 temp_config
+bar_path=$PATH
+if [ -n "${BAR_SPAWN_DELAY:-}" ]; then
+    mkdir -p "$XDG_CONFIG_HOME/slow"
+    printf '#!/bin/sh\nsleep %s\nexec %s "$@"\n' "$BAR_SPAWN_DELAY" "$(command -v jq)" >"$XDG_CONFIG_HOME/slow/jq"
+    chmod +x "$XDG_CONFIG_HOME/slow/jq"
+    bar_path=$XDG_CONFIG_HOME/slow:$PATH
+fi
 session_start 1280x800 -- "$bin/chora-tiling" --no-companions
-CHORA_FLAVOR_DIR=$flavor setsid dbus-run-session -- sh "$flavor/waybar/waybar.sh" "$flavor/waybar" >/dev/null 2>&1 &
+PATH=$bar_path CHORA_FLAVOR_DIR=$flavor setsid dbus-run-session -- sh "$flavor/waybar/waybar.sh" "$flavor/waybar" >/dev/null 2>&1 &
 run_pid $!
 grant screen.capture
 shot=$XDG_CONFIG_HOME/follow.png
