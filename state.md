@@ -24,12 +24,12 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-52..57 flake-hunt; kit cov.); F7 open (
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| flake-hunt-r1.md (rc 3) | sonnet high, 670e79d0 | session_016iS3kQidNBFz3tiT93DGRF |
-| qc-r1.md | opus high, standing | starting |
+| flake-hunt-r1.md | sonnet high, 670e79d0 | session_016iS3kQidNBFz3tiT93DGRF |
+| qc-r1.md | opus high, standing | session_016iS3kLjxsggFVEnG8Jd7ZN |
 | beats24-r1.md | sonnet medium, 043384c6 | session_016iS3kMr2XLBXxQaurjG7Er |
 | morning-r1.md | sonnet high, 043384c6, r1b | session_016iS3kNXWKiYzQMmgTUt1TW |
 | tiling-close-r1.md | sonnet high, 670e79d0 | session_016iS3kMDPNmKxP5hg2E89dJ |
-| settings-dark-r4.md (beat 6) | sonnet high, 1d117e8f | session_016iS3kP4hJhxx8iWtnBxfbc |
+| settings-dark-r4.md | sonnet high, 1d117e8f | session_016iS3kP4hJhxx8iWtnBxfbc |
 | cylinder-r2.md (beat 7) | sonnet high, 6104afd4 | session_016iS3kNhZZos3VJotKmPhsT |
 | burn-effect-r3.md (beat 9) | sonnet medium, f8141461 | session_016iS3kP7s3pYnsv7CCNf7ke |
 | gate-shard-r1.md (13:01 item 4) | sonnet high, 670e79d0 | session_016iS3kNbpXYNaE3PuiD2x7J |
