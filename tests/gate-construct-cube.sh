@@ -984,6 +984,8 @@ until_ok 'test -z "$(virtuals)"' || fail "cube.close left $(virtuals)"
 [ "$(ctl query kind:surface | jq length)" = "$surfaces_before" ] || fail "a window is lost or left: $surfaces_before surfaces before, $(ctl query kind:surface | jq length) after"
 ok "window audit: no window lost or left by the failed faces"
 call settings.set '{"cube_manager": "chora-xp"}' >/dev/null || fail "settings.set cube_manager back"
+until_ok '! ctl query kind:surface | jq -e "any(.owner == \"xp\")" >/dev/null' 80 ||
+    fail "the windows of the ended xp stay its own: $(ctl query kind:surface | jq -c "[.[] | {id, owner}]")"
 key Super+c
 until_ok 'test "$(virtuals | wc -w)" = 4' || fail "Super+C opened no cube: $(virtuals)"
 ok "Super+C opens the cube"
