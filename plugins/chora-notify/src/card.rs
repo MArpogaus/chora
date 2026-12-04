@@ -50,6 +50,15 @@ pub fn bounded(size: Option<u32>) -> (Option<u32>, Option<String>) {
     (Some(kept), message)
 }
 
+/// [`bounded`], and a warning when the size of the settings is outside.
+fn kept_size(size: Option<u32>) -> Option<u32> {
+    let (size, message) = bounded(size);
+    if let Some(message) = message {
+        crate::log::log_warn!("{message}");
+    }
+    size
+}
+
 /// The most lines of the body that a card shows.
 const MAX_LINES: usize = 8;
 /// The most bytes of the body that are laid out.
@@ -438,10 +447,7 @@ impl Card {
         (output, corner, chat): (&OutputInfo, Corner, Option<[i32; 4]>),
     ) -> Self {
         let style = &values.card;
-        let (size, message) = bounded(style.size);
-        if let Some(message) = message {
-            eprintln!("chora-notify: {message}");
-        }
+        let size = kept_size(style.size);
         let metrics = Metrics::of(size);
         let sized = size.map(|size| (family_of(&values.font), size, metrics.line));
         let width = |s: &str| match sized {
@@ -632,6 +638,38 @@ mod tests {
         );
         let low = Some([100, 60, 1180, 450]);
         assert_eq!(aside([964, 16], size, low, corner(true), out), [964, 526]);
+    }
+
+    /// The log of a test: what a subscriber writes, kept in memory.
+    #[derive(Clone, Default)]
+    struct Log(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Log {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().expect("the log").extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// sr-9: a size outside the bounds is a warning of the log of the
+    /// plugin, which `RUST_LOG` filters, not a line on stderr.
+    #[test]
+    fn a_size_outside_the_bounds_is_a_warning_of_the_log() {
+        let log = Log::default();
+        let writer = log.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(move || writer.clone())
+            .with_ansi(false)
+            .finish();
+        let kept = tracing::subscriber::with_default(subscriber, || kept_size(Some(1000)));
+        assert_eq!(kept, Some(*SIZES.end()));
+        let text = String::from_utf8(log.0.lock().expect("the log").clone()).expect("text");
+        assert!(text.contains("WARN"), "{text}");
+        assert!(text.contains("card.size 1000"), "{text}");
     }
 
     #[test]

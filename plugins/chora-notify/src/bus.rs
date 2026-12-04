@@ -236,7 +236,7 @@ impl Bus {
             }
         };
         if let Err(err) = sent {
-            eprintln!("chora-notify: {err}");
+            crate::log::log_warn!("{err}");
         }
     }
 }
