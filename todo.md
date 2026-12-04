@@ -10,6 +10,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
+- 17:30Z qc-r1 round 1 report (standing, opus high) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 18:00Z beats24-r1 handback (beats 2, 4; started 15:30) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 18:00Z morning-r1 handback (beat 1, started 15:16) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 17:30Z gate-shard-r1 handback (started 14:50) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
