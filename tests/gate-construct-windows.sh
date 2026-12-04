@@ -27,6 +27,9 @@
 #    space only moves the pane; a refused give leaves the pane.
 # Usage: tests/gate-construct-windows.sh   BIN: directory with the binaries
 #   SHOTS  a directory that keeps the captures as construct-windows-*.png
+#   FLAV_FOOT_DELAY  seconds that the foots f1 to f6 of the flavor wait
+#          before they start (default 0): the order of a loaded host in
+#          which the probe maps before them (sh-60)
 # shellcheck disable=SC2016 # until_ok evaluates its code later
 set -u
 . "$(dirname "$0")/gate-lib.sh"
@@ -57,8 +60,10 @@ until_ok() {
 }
 # sh $work/foot.sh NAME: a foot with the app id NAME that writes its pid
 # to $work/NAME.pid and a typed line to $work/NAME.typed.
+foot_delay=${FLAV_FOOT_DELAY:-0}
 cat >"$work/foot.sh" <<EOF
 echo \$\$ >"$work/\$1.pid"
+case \$1 in f[1-6]) sleep $foot_delay ;; esac
 exec "$foot" -a "\$1" -f "DejaVu Sans Mono:size=10" sh -c 'echo \$0; read l; printf %s "\$l" >"$work/\$0.typed"; sleep 600' "\$1"
 EOF
 foot_bg() {
