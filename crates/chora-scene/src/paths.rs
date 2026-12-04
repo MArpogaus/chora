@@ -529,23 +529,50 @@ mod tests {
         }
     }
 
+    /// Forces the race of sh-59: other threads refuse a dir at the same
+    /// callsite while this test scopes its subscriber.
     #[test]
     fn the_refusal_of_a_runtime_dir_is_logged_with_path_and_mode() {
         let base = scratch("runtime-log");
         let dir = dir_with(&base, "run", 0o777);
-        let log = Log::default();
-        let writer = log.clone();
-        let subscriber = tracing_subscriber::fmt()
-            .with_writer(move || writer.clone())
-            .with_ansi(false)
-            .finish();
-        tracing::subscriber::with_default(subscriber, || {
-            assert!(runtime_subdir_in(Some(dir.clone()), "chora").is_err());
-        });
-        let text = String::from_utf8(log.0.lock().expect("the log").clone()).expect("text");
-        assert!(text.contains("WARN"), "{text}");
-        assert!(text.contains(&dir.display().to_string()), "{text}");
-        assert!(text.contains("0777"), "{text}");
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let start = std::sync::Arc::new(std::sync::Barrier::new(16));
+        let hammers: Vec<_> = (0..16)
+            .map(|_| {
+                let start = start.clone();
+                let stop = stop.clone();
+                let dir = dir.clone();
+                std::thread::spawn(move || {
+                    start.wait();
+                    while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                        let _ = runtime_subdir_in(Some(dir.clone()), "chora");
+                    }
+                })
+            })
+            .collect();
+        let mut texts = Vec::new();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        for _ in 0..1 {
+            let log = Log::default();
+            let writer = log.clone();
+            let subscriber = tracing_subscriber::fmt()
+                .with_writer(move || writer.clone())
+                .with_ansi(false)
+                .finish();
+            tracing::subscriber::with_default(subscriber, || {
+                assert!(runtime_subdir_in(Some(dir.clone()), "chora").is_err());
+            });
+            texts.push(String::from_utf8(log.0.lock().expect("the log").clone()).expect("text"));
+        }
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        for hammer in hammers {
+            hammer.join().expect("hammer");
+        }
+        for (round, text) in texts.into_iter().enumerate() {
+            assert!(text.contains("WARN"), "round {round}: {text}");
+            assert!(text.contains(&dir.display().to_string()), "{text}");
+            assert!(text.contains("0777"), "{text}");
+        }
         fs::remove_dir_all(&base).expect("cleanup");
     }
 
