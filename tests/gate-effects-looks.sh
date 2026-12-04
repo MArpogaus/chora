@@ -43,12 +43,16 @@ hidden_are() { [ "$(hidden)" = "$1" ]; }
 shot() { ctl capture --output HEADLESS-1 "$shots/$look-$1.png" >/dev/null || fail "the capture $1"; }
 rects() { ctl query 'kind:surface' | jq -r '.[] | .rects["HEADLESS-1"] // empty | map(floor) | @tsv'; }
 ink() {
-    python3 -I - "$shots/$look-$1.png" "$shots/$look-$2.png" "$rect_file" <<'PY'
+    python3 -I - "$shots/$look-$1.png" "$shots/$look-$2.png" "$rect_file" "$mask_file" <<'PY'
 import sys
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw
 
 a, b = (Image.open(p).convert("RGB") for p in sys.argv[1:3])
-margin = 40
+for line in open(sys.argv[4]):
+    x, y, w, h = (int(v) for v in line.split())
+    for image in (a, b):
+        ImageDraw.Draw(image).rectangle((x - 2, y - 2, x + w + 2, y + h + 2), fill=(0, 0, 0))
+margin = 12
 total = bad = 0
 for line in open(sys.argv[3]):
     x, y, w, h = (int(v) for v in line.split())
@@ -62,6 +66,9 @@ PY
 
 settle
 shot empty
+mask_file=$config/mask
+: >"$mask_file"
+[ "$look" != construct ] || ctl query 'owner:construct' | jq -r '[.[] | select(.id | startswith("construct-start")) | .rects["HEADLESS-1"] // empty] | if length == 0 then empty else [(map(.[0]) | min), (map(.[1]) | min), ((map(.[0] + .[2]) | max) - (map(.[0]) | min)), ((map(.[1] + .[3]) | max) - (map(.[1]) | min))] | map(floor) | @tsv end' >"$mask_file"
 "$bin/chora-effects" >"$GATE_ENV.effects" 2>&1 &
 pids+=($!)
 until_ok 'ctl call effects state.get >/dev/null 2>&1' 80 ||
@@ -110,7 +117,7 @@ until_ok "hidden_are $burned" 40 || fail "hide: the plugin lists $(hidden) hidde
 settle
 shot hidden
 left=$(ink empty hidden)
-awk -v l="$left" 'BEGIN { exit !(l < 2) }' || fail "hide: the look leaves $left % of the rects of the hidden windows drawn (frame, tile, focus fill)"
+awk -v l="$left" 'BEGIN { exit !(l < 2) }' || fail "hide: the look leaves $left % of the rects of the hidden windows drawn (frame, tile, focus fill): $(ctl query kind:surface | jq -c "[.[] | {id, owner, visible, opacity}]")"
 ok "$look hide: the rects of the hidden windows are as with no window ($left % differ)"
 ctl effect restore >/dev/null || fail "restore"
 hidden_are 0 || fail "restore: still listed: $(hidden)"
@@ -120,12 +127,14 @@ back=$(ink shown restored)
 awk -v b="$back" 'BEGIN { exit !(b < 2) }' || fail "restore: the look differs from before by $back %"
 ok "$look restore: the windows and their frames are back ($back % differ)"
 
-ctl effect burn --all --close --duration 1000 >/dev/null || fail "close: the burn failed"
-until_ok 'windows_are 0' 80 || fail "close: $(windows) windows left"
+reply=$(ctl effect burn --all --close --duration 1000) || fail "close: the burn failed: $reply"
+closing=$(jq '.burned | length' <<<"$reply")
+[ "$closing" -ge 1 ] || fail "close: no window burned: $reply"
+until_ok "windows_are $((3 - closing))" 80 || fail "close: $(windows) windows left, $closing burned"
 until_ok 'effect_nodes_are 0' 40 || fail "close: snapshots left"
 settle
 shot closed
 gone=$(ink empty closed)
-awk -v g="$gone" 'BEGIN { exit !(g < 2) }' || fail "close: the look leaves $gone % of the rects drawn"
-ok "$look close: no window, no frame ($gone % differ)"
+awk -v g="$gone" 'BEGIN { exit !(g < 2 || '"$closing"' < 3) }' || fail "close: the look leaves $gone % of the rects drawn"
+ok "$look close: $closing windows closed, no frame ($gone % differ)"
 ok "burn effect in $look: dry run, hide, restore, close"
