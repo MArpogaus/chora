@@ -10,6 +10,12 @@ use chora_scene::{
 };
 use serde_json::Value;
 
+/// How long [`Conn::call_agent`] waits for the voice agent: its own bound
+/// for the core is one second (`ANSWER` in services/voice client.rs) and
+/// an answer inside it must not count as failed, so this is that bound
+/// plus half a second; still below the five seconds of a reservation.
+pub const AGENT_DEADLINE: Duration = Duration::from_millis(1500);
+
 /// How long [`Conn::call_method`] waits for a peer: well below the five
 /// seconds of a handover reservation (state.rs `RESERVATION`).
 pub const CALL_DEADLINE: Duration = Duration::from_millis(800);
@@ -128,6 +134,23 @@ impl Conn {
     ) -> Result<R, ClientError> {
         let call = serde_json::json!({"client": client, "method": method, "params": params});
         self.call_within("methods.call", call, CALL_DEADLINE)
+    }
+
+    /// Calls `method` of the voice agent `client` as [`Self::call_method`]
+    /// does, but waits [`AGENT_DEADLINE`]: the agent has its own answer
+    /// bound, and an answer inside it must reach the caller.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::call_method`], with the longer wait.
+    pub fn call_agent<R: serde::de::DeserializeOwned>(
+        &mut self,
+        client: &str,
+        method: &str,
+        params: impl serde::Serialize,
+    ) -> Result<R, ClientError> {
+        let call = serde_json::json!({"client": client, "method": method, "params": params});
+        self.call_within("methods.call", call, AGENT_DEADLINE)
     }
 
     /// Sends all calls at once and waits for their answers in one round

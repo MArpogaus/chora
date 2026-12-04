@@ -154,7 +154,7 @@ struct Bridge<'a> {
 impl Outside for Bridge<'_> {
     fn voice(&mut self, method: &str, params: Value) -> Result<Value, String> {
         (self.conn)
-            .call_method(&self.client, method, params)
+            .call_agent(&self.client, method, params)
             .map_err(|err| format!("{}.{method}: {err}", self.client))
     }
 
