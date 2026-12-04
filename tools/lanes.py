@@ -99,8 +99,9 @@ def flags(state, now, recent_commits, in_base, report_time):
         room = 100 - float(week.group(1)) - RESERVE
         if planned > room:
             out.append(f"budget: Queue plans {planned:g} %, room is {room:g} % (week {week.group(1)} % used, {RESERVE} % reserve)")
-    if len(rows) > MAX_LANES:
-        out.append(f"rule 5: {len(rows)} lanes, limit {MAX_LANES}")
+    build = [r for r in rows if "standing" not in " ".join(r)]  # run-only coordinators (swarm) are not build lanes
+    if len(build) > MAX_LANES:
+        out.append(f"rule 5: {len(build)} build lanes, limit {MAX_LANES}")
     return out
 
 
