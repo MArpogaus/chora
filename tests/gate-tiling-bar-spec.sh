@@ -43,7 +43,7 @@ round() {
     [[ $size == *@* ]] && scale=${size##*@}
     local tag=$theme-$size
     "$bin/chora-tiling" --print-config >"$XDG_CONFIG_HOME/chora/chora-tiling.yaml"
-    sed -i "s/^  theme: system/  theme: $theme/" "$XDG_CONFIG_HOME/chora/chora-tiling.yaml"
+    write_dark "$XDG_CONFIG_HOME/chora" "$theme"
     env_file=$XDG_CONFIG_HOME/$tag.env session_start "$size" -- "$bin/chora-tiling" --no-companions
     grant screen.capture
     PATH=$bin:$PATH CHORA_FLAVOR_DIR=$flavor setsid dbus-run-session -- sh "$flavor/waybar/waybar.sh" "$flavor/waybar" >"$XDG_CONFIG_HOME/wb-$tag.log" 2>&1 &

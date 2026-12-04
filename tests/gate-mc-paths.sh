@@ -146,7 +146,8 @@ small_texts() {
     ctl query "owner:mc kind:text" | jq -r '[.[] | select(.visible and (.rects | length) > 0 and .font_size < 14) | "\(.text):\(.font_size)"] | join(" ")'
 }
 
-printf 'theme: dark\ntest_accept_injected_keys: true\nvoice_hud: host\n' >"$work/chora/chora-mc.yaml"
+write_dark "$work/chora" dark
+printf 'test_accept_injected_keys: true\nvoice_hud: host\n' >"$work/chora/chora-mc.yaml"
 printf 'enabled: true\nposition: null\nhud: mc\n' >"$work/chora/chora-assistant.yaml"
 cat >"$work/entries.json" <<'JSON'
 [{"seq": 1, "role": "user", "text": "Tidy my notes."},

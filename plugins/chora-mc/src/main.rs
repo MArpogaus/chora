@@ -1938,6 +1938,7 @@ mod tests {
         let (mut mc, model) = crate::testing::mc("theme", [1920, 1080]);
         let file = mc.settings.file().with_file_name("settings.yaml");
         let dark = |value: &str| {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
             std::fs::write(&file, format!("appearance:\n  dark: {value}\n")).unwrap();
         };
         dark("false");

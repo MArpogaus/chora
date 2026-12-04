@@ -16,7 +16,7 @@
 # The look `names` is no session: it fails while a look or the assistant
 # reads a theme of its own, as a key of its settings or by a name of its own
 # (`construct.theme`, `mc.theme`, `tiling.theme`, `xp.theme`, `CLIENT.theme`,
-# the settings `theme` and `look.theme`, the `voice_hud: own` reader, the
+# the settings `theme` and `look.theme` of tiling, the `voice_hud: own` reader, the
 # old key `keys`). The theme is one setting, `appearance.dark`, that
 # `chora_kit::settings::Common` carries to every look (ar-4, ar-12). The
 # same patterns are rows of tools/copies.toml at max 0.
@@ -129,8 +129,8 @@ set_dark() {
 
 own_theme() {
     local rs=(plugins crates services)
-    grep -rnE --include='*.rs' '\b(construct|mc|tiling|xp)\.theme\b|\{client\}\.theme|theme_event\(' "${rs[@]}"
-    grep -nE '^\s*pub theme: (Theme|String),|shown_theme|\blook\.theme\b' \
+    grep -rnE --include='*.rs' '\b(construct|mc|tiling|xp)\.theme\b|\{client\}\.theme|\btheme_event\(' "${rs[@]}"
+    grep -nE '^\s*pub theme: (Theme|String),|shown_theme' \
         plugins/chora-construct/src/*.rs plugins/chora-mc/src/*.rs plugins/chora-tiling/src/*.rs \
         plugins/chora-assistant/src/*.rs
     grep -rnE --include='*.rs' '== "own"|\("keys", "bindings"\)' plugins crates

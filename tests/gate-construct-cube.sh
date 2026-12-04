@@ -932,7 +932,7 @@ sleep 2
 exit 1
 SH
 chmod +x "$work/fail/chora-xp"
-call settings.set "{\"cube_manager\": \"$work/fail/chora-xp\", \"theme\": \"light\"}" >/dev/null || fail "settings.set cube_manager to a manager that fails"
+call settings.set "{\"cube_manager\": \"$work/fail/chora-xp\"}" >/dev/null || fail "settings.set cube_manager to a manager that fails"
 call_ms() {
     local start=${EPOCHREALTIME/./}
     call "$@" >/dev/null || return 1

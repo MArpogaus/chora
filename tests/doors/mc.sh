@@ -35,7 +35,8 @@ fuzzel_stand_in
 export CHORA_BIN=$bin HOME=$fakes/home XDG_PICTURES_DIR=$fakes/pictures
 unset DBUS_SESSION_BUS_ADDRESS
 mkdir -p "$HOME" "$XDG_CONFIG_HOME/chora" "$XDG_CONFIG_HOME/data/chora/huds"
-printf 'theme: light\ntest_accept_injected_keys: true\nvoice_hud: host\n' >"$XDG_CONFIG_HOME/chora/chora-mc.yaml"
+write_dark "$XDG_CONFIG_HOME/chora" light
+printf 'test_accept_injected_keys: true\nvoice_hud: host\n' >"$XDG_CONFIG_HOME/chora/chora-mc.yaml"
 printf 'enabled: true\nposition: null\nhud: mc\n' >"$XDG_CONFIG_HOME/chora/chora-assistant.yaml"
 cp -rL "$repo/plugins/chora-mc/hud" "$XDG_CONFIG_HOME/data/chora/huds/mc"
 CHORA_TEST_FLAGS=--test-injected-press-is-real session_start "$size" -- "$bin/chora-mc" --manage-windows

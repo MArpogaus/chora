@@ -163,7 +163,7 @@ rule 5. `plans/construct-hud.md` adds the section.
 
 This section replaces rules 2, 3, 6, 7, 12 and 13 where they differ.
 The own voice HUD of `voice_hud: own` is gone: the HUD host draws the
-voice HUD, and `own` loads as `host` for one release. The tokens are
+voice HUD, and `own` is refused. The tokens are
 `chora_kit::glass`, which the construct and the host share. A surface
 is a rect with the `backdrop` of the core, a blur of 40 and the
 saturation of its theme, whose colour is the tint; the host lays its

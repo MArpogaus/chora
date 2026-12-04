@@ -319,10 +319,12 @@ A window manager names its theme with the event `look.theme {theme:
 light|dark}`, at its start, when its settings change and on the event
 `assistant.ready`, which the host emits once it listens. Any client emits
 `look.theme` and `look.view {pane}`; the core adds the name of the emitter
-as `look`. The host listens to `look.*` and, for the looks that still
-emit the old names, to `construct.theme`, `construct.view`, `mc.theme`,
-`tiling.theme` and `xp.theme`. The context field `theme` is the theme of
-the client of `space`, else of `wm`, else `light`.
+as `look`. The host listens to `look.*` and, for the view of the
+construct, to `construct.view`. It listens to `setting.changed` too: a set
+`appearance.dark` of the [system settings](configuration.md#system-settings)
+is the theme of every look, whatever the looks named. The context field
+`theme` is that dark mode, else the theme of the client of `space`, else
+of `wm`, else `light`.
 
 A look that names itself needs no rule for its folder: the folder name
 `@look` in a rule stands for the folder that has the name of the `space`

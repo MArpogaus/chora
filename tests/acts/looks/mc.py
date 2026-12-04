@@ -1,5 +1,7 @@
 """The acts of mc. The door acts: the key list (tests/doors keys-key, keys-alias)."""
 
+import subprocess
+
 from common import (
     closed,
     door_acts,
@@ -62,6 +64,17 @@ def remote(name):
     )
 
 
+def set_dark(s, value):
+    """A cue: `choractl set appearance.dark VALUE`, the one setting of
+    the system that every look follows."""
+    subprocess.run(
+        [str(s.bin / "choractl"), "set", "appearance.dark", value],
+        env=s.env,
+        check=True,
+        capture_output=True,
+    )
+
+
 def page_is(s, scene):
     """A check: mc shows the page `scene` (`scene.list` of mc names it)."""
 
@@ -75,12 +88,10 @@ def page_is(s, scene):
 def remote_acts(s):
     """mc-32: in dark mc the keys of a remote turn the page: Right and
     Left alone turn it, and so do Home and XF86HomePage alone (mc-38: a
-    remote has no Super). The theme is set back at the end (rw-2)."""
-    was = {}
+    remote has no Super). Dark mode is set back at the end (rw-2)."""
 
     def dark(s):
-        was["theme"] = s.call("mc", "settings.get").get("theme", "light")
-        s.call("mc", "settings.set", {"theme": "dark"})
+        set_dark(s, "true")
 
     s.act("mc turns dark", [dark])
     s.act(
@@ -121,5 +132,5 @@ def remote_acts(s):
     )
     s.act(
         "the theme is set back",
-        [lambda s: s.call("mc", "settings.set", {"theme": was["theme"]})],
+        [lambda s: set_dark(s, "null")],
     )

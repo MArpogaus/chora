@@ -108,7 +108,8 @@ cell() {
     dir=$(mktemp -d /tmp/launcher-mc.XXXXXX)
     tmp_dirs+=("$dir")
     mkdir -p "$dir/data/applications" "$dir/config/chora"
-    printf 'theme: %s\ntest_accept_injected_keys: true\n' "$theme" >"$dir/config/chora/chora-mc.yaml"
+    write_dark "$dir/config/chora" "$theme"
+    printf 'test_accept_injected_keys: true\n' >"$dir/config/chora/chora-mc.yaml"
     printf '[Desktop Entry]\nType=Application\nName=Aa Alpha\nExec=foot -a alpha\n' >"$dir/data/applications/alpha.desktop"
     local front=$PATH
     if [ "$fuzzel" = old ]; then

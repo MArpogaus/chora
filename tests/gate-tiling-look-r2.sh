@@ -74,7 +74,7 @@ bar_shows() {
 start_round() {
     local theme=$1
     "$bin/chora-tiling" --print-config >"$work/chora/chora-tiling.yaml"
-    sed -i "s/^  theme: system/  theme: $theme/" "$work/chora/chora-tiling.yaml"
+    write_dark "$work/chora" "$theme"
     printf 'enabled: true\nposition: null\nhud: neutral\nhuds:\n- {when: {space: tiling}, folder: tiling}\n' >"$work/chora/chora-assistant.yaml"
     session_start 1280x800 -- "$bin/chora-tiling" --no-companions
     grant screen.capture input.inject methods.call
