@@ -4,7 +4,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 
 ## Inbox
 - sh-57, sh-58 (timing under --jobs 4) into flake-hunt round 2 brief; --jobs 4 load vs gate-shard numbers
-- ti-59, ti-60, mc-64, mc-65, co-82 (open: PM): next lane per look (xp-51..53 in xp-minors-r1)
+- 17:15Z co-majors-r1 (briefs/co-majors-r1.md) at the first free slot; then mc lane mc-64, mc-65, mc-66 (rule 6: MAJOR first); ti-59, ti-60, co-82 after | PM | 17:19 send_later
 - swarm-7 MINORs N3-N6, N7 cosmetic into findings ledgers (reports/swarm-7.md)
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 

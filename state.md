@@ -1,17 +1,17 @@
 # State
 
-## Now (2026-12-04 16:43 UTC)
+## Now (2026-12-04 16:49 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week to 12-05 04:00 UTC (05:00 CET); owner 65 % at 15:33; 35 % over 12.5 h = 2.8 %/h (did 2.0); tokens.py 16:42 (PM 2.7 % today); 11 lanes; 1 opus (qc)
+budget: week to 12-05 04:00 UTC (05:00 CET); owner 65 % at 15:33; 35 % over 12.5 h = 2.8 %/h (did 2.0); tokens.py 16:42 (PM 2.7 %); 1 opus (qc)
 session branch: 670e79d0 (t172 green); 114 greens
 
 lanes: 8 build + swarm-7, runner (standing); cap 8; MERGE-OK waiting: swarm-7 891058e9, call-deadline db153353, tidy-s1 0f22d147, xp-drop e7aa02287, cylinder 6104afd4, burn-r2 f8141461, screencast-r2 550dcb704, tiling-close c03d433f3 (t175)
-burn-down: F1-4, F6, F8 met; F5 open (sh-52..57 flake-hunt; kit cov.); F7 open (TOUR-ROWS r9 t170; next TAKE r7)
+burn-down: F1-4, F6, F8 met; F5 open (sh-52..58 flake-hunt); F7 open (TAKE r7 next)
 
 ## RC
 | # | Criterion | State |
 |---|---|---|
-| 1, 1b | No BLOCK/MAJOR; owner sees v9 | xp, mc, co met; tiling met (pass r3; rpt2-1 fix in t159) |
+| 1, 1b | No BLOCK/MAJOR; owner sees v9 | xp met; co-83, co-84, mc-66 MAJOR open (swarm-7 r3); tiling met (pass r3; rpt2-1 fix in t159) |
 | 2 | Persona r4 | xp, mc meet; co r17: rco17-1 MAJOR: CO-CLICK r1, co-drop r1 merged t172; tiling: ti-57, rpt2-1 fixed |
 | 3 | 3 greens, no flake | open: r12 5/5 green on 56ee05d5; rc 3 needs 3 greens on the candidate + opt-in gates once; sh-52, sh-53 open (seen once) |
 | 4, 5 | CI on a PR; packaging | CI PR at release |
@@ -36,10 +36,11 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-52..57 flake-hunt; kit cov.); F7 open (
 | swarm-7-r3.md | sonnet medium, 891058e9 | session_016iS3kM78MJQ6FxRek98SCX |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
+0. (rc 1) co-majors-r1 at next free slot; then mc-64..66.
 1. (F7) t174 = 043384c6 (gate 3, --jobs 2); t175 = MERGE-OK list in Now; settings-dark a46f7ce3, demo-playbook, one-cube.
 2. (F7 demo) beat lanes; round 2 per handback; record when playbook green 3x.
-3. (rc 9, 1) ti-58; swarm-7-r2 (harness, quiet perf, waves); CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
-4. (rc 6) end review loop (dev-conventions 4) on the session branch after the demo trains; then rc 3: 3 greens on the candidate.
+3. (rc 9, 1) swarm-7 waves; CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
+4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
 - Delete claude/release-rc4, claude/morning-r1 (bad identity).
-- rc.4 tag: kept local (owner).
+- rc.4 tag: local (owner).
