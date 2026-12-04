@@ -3,26 +3,31 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
-- swarm-7 MINORs N3-N6, N7 cosmetic into findings ledgers (reports/swarm-7.md)
+- sh-57, sh-58 (timing under --jobs 4), sh-59 (tracing callsite race in a chora-scene unit test) into flake-hunt round 2 brief; --jobs 4 load vs gate-shard numbers
+- 17:15Z sh56-r1 (briefs/sh56-r1.md, trains blocked) at the first free slot, then co-majors-r1 (briefs/co-majors-r1.md); then mc lane mc-64, mc-65, mc-66 (rule 6: MAJOR first); ti-59, ti-60, co-82 after | PM | 17:19 send_later
+- swarm-7 MINORs N3-N6, N7; r3 rows mc-67/68, ti-61/63/64, xp-54/55, mc-69, ti-62 (open: PM) into lane briefs after the MAJORs
+- swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 16:45Z tokens.py, budget line; ask owner % only if pace unclear | PM
+- 18:30Z swarm-7 round 4 brief (harness: 1 s settle wait, max 2 personas, lock stand-in) only if new code lands | PM
+- 17:45Z tokens.py, budget line; ask owner % only if pace unclear | PM
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
+- 17:45Z qc-r1 r1 MERGE-OK 22edcc6a (t175); qc1-1, qc1-2 MINOR construct after co-majors; qc round 2 per qc.md | PM | pulse
+- 18:00Z beats24-r1 handback (beats 2, 4; started 15:30) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 18:00Z morning-r1 handback (beat 1, started 15:16) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 17:30Z screencast-r3 handback (co-81a, started 15:10) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 17:30Z gate-shard-r1 handback (started 14:50) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 15:30Z tiling-close-r1 handback (running 13:16) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 16:00Z t174 (043384c6 alone, 15:02) green and pushed, then t175 (swarm-7-r2 0e7a2dcb1 first, settings-dark a46f7ce3, demo-playbook 89a169ac, one-cube 7f314781, cylinder 6104afd4, burn-effect-r2 f8141461, call-deadline db153353, tidy-s1 0f22d147, xp-drop e7aa02287; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
-- 16:30Z flake-hunt-r1 (sh-55 fixed; sh-52/53 bar_retry fix) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 16:30Z cylinder-r2, burn-effect-r3 handbacks (started 14:45) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 15:30Z settings-dark-r4 (14:40) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
+- 16:42Z xp-minors-r1 start check, then 19:30Z handback | lane | send_later trig_01ErNxpZBJhMRKSnSRXCv4E4
+- 17:50Z t174 (gates 1-4 red on flakes sh-57, sh-58, sh-56, sh-59; gate 5 17:12) green and pushed, then t175 (MERGE-OK list in state.md Now, swarm-7-r2 first; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
+- 17:30Z flake-hunt-r1 (sh-55 fixed; sh-52/53 reproduced, fixing bar_retry, 16:14) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
+- 18:00Z cylinder-r2, burn-effect-r3 (full gates running 17:20) handbacks | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
+- 18:00Z settings-dark-r4 (full gate running 17:20) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
 ## Scheduled
 
 ## Self-optimize
-- 15:50Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
-- 17:00Z status page sessions rows generated from state.md Lanes (tools/status_rows.py), no hand drift | PM
-- 16:00Z rules.md chat line: English (owner 13:33), at the t174 merge boundary | PM
+- 17:50Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 19:00Z tools/status_rows.py: sessions rows from state.md Lanes (rows hand-set 17:21) | PM
+- 18:30Z rules.md chat line: English (owner 13:33), at the t174 merge boundary (t174 still red) | PM
 - 12-05 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM
