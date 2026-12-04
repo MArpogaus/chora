@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CODE = Path("/home/user/chora")
 BASE_BRANCH = "claude/autonomous-dev-session-3w-i33pg7"
 LOG_BRANCH = "claude/session-log"
-MAX_LANES = 6
+MAX_LANES = 8  # owner 12-04 12:10 (cap 8 from t173b)
 RESERVE = 5
 MAX_COMMITS_HOUR = 3
 REVIEW_MAX_AGE = timedelta(hours=12)
@@ -99,8 +99,9 @@ def flags(state, now, recent_commits, in_base, report_time):
         room = 100 - float(week.group(1)) - RESERVE
         if planned > room:
             out.append(f"budget: Queue plans {planned:g} %, room is {room:g} % (week {week.group(1)} % used, {RESERVE} % reserve)")
-    if len(rows) > MAX_LANES:
-        out.append(f"rule 5: {len(rows)} lanes, limit {MAX_LANES}")
+    build = [r for r in rows if "standing" not in " ".join(r)]  # run-only coordinators (swarm) are not build lanes
+    if len(build) > MAX_LANES:
+        out.append(f"rule 5: {len(build)} build lanes, limit {MAX_LANES}")
     return out
 
 

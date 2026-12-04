@@ -105,6 +105,12 @@ def capped(text):
     return text
 
 
+def mode_todo():
+    import subprocess
+    due = subprocess.run([sys.executable, str(LOG / "tools/todo.py"), "due", str(LOG / "todo.md")], capture_output=True, text=True).stdout
+    return "TODO (hook; GTD list, owner 12-04 13:07; do what is due first, then update todo.md):\nDUE NOW:\n" + due + "\n" + read("todo.md")
+
+
 def mode_card():
     return "PM RULES (hook; read before acting):\n" + read("rules.md") + "\nROUTINES:\n" + read("routines.md") + "\nSTATE:\n" + read("state.md")
 
@@ -146,8 +152,9 @@ def main():
             " spend the week by Sat 03:59 UTC (10:59 Bangkok); model and effort per lane (owner 11-19 06:56): haiku tests,"
             " sonnet routine, opus only complex and planning, Fable only by named need; 2) RC first (design/rc.md), every Queue line names its criterion;"
             " 3) vision card: four looks, KISS, POLS, stability and looks over new features. A user decision in this"
-            " prompt goes verbatim into decisions-now.md and answers.md this turn; reply in 1-2 lines."
+            " prompt goes verbatim into decisions-now.md and answers.md this turn; reply in 1-2 lines, ALWAYS IN ENGLISH (owner 12-04 13:33)."
         )
+        print(mode_todo().split("\n\n")[0])
         return
     if mode in ("decisions2", "decisions3"):
         return
@@ -158,6 +165,7 @@ def main():
         "conventions": lambda: "CONVENTIONS (hook; skills of agent_skills dev plus overrides):\n" + read("conventions.md")
         + "\nPROCEDURES (hook):\n" + read("procedures.md"),
         "decisions": lambda: mode_decisions(transcript),
+        "todo": mode_todo,
         "precompact": lambda: mode_precompact(transcript),
     }
     if mode not in builders:

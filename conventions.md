@@ -35,8 +35,8 @@ this file, the skills, CONTRIBUTING.md.
 7. Autonomy (11-12 01:45, 11-14 17:17): decide, ask only what rules.md 3 lists; security
    policy and licensing stay the owner's (charter); outward text stays a draft (skill).
    Watchdog every 2 h plus the heartbeat, not every 30 min.
-8. Chat (11-08, 11-10, 11-14 16:47): two lines plus done, running, next, blocked, budget; German
-   while the owner writes German. Files, commits and reports stay English. The status page artifact
+8. Chat (11-08, 11-10, 11-14 16:47): two lines plus done, running, next, blocked, budget; always
+   English (owner 11-08, restated 12-04 13:33), whatever language the owner writes. Files, commits and reports stay English. The status page artifact
    is the owner's wish (overrides "no HTML page unless asked").
 9. Environment: the cloud container is disposable, not the user's host; setup.sh may use apt and
    cargo install there. Lanes do not install system packages; a missing tool is a blocker.

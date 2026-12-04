@@ -16,6 +16,9 @@ name="$(basename "$rel")"
 awk '/^## /{on=($0 ~ /^## Lanes/)} on && /^\|/' "$root/state.md" | grep -qF -- "$name" \
   || die "no row of the Lanes table in state.md names $name"
 # Model line (owner 11-15 09:2x: cheaper models run tests and builds; the PM owns model, effort, budget).
+# Checked line (12-04 13:50: brief settings-dark-r3 contradicted the r2 report and the vision card):
+# the PM names the predecessor report's open points and the vision-card line it checked.
+grep -qE '^Checked: .{20,}' "$root/$rel" || die "$rel has no 'Checked: <predecessor report open points, vision-card line>' line"
 model="$(grep -m1 -E '^Model: (haiku|sonnet|opus|Fable)' "$root/$rel" || true)"
 [ -n "$model" ] || die "$rel has no 'Model: haiku|sonnet|opus|Fable, effort low|medium|high (reason)' line"
 case "$model" in

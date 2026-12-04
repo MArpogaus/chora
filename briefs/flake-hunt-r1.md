@@ -1,0 +1,14 @@
+# flake-hunt-r1: open gate flakes sh-52..sh-55 (rc 3: no flake)
+
+Model: sonnet, effort high (race hunting in test cells and product timing; routine tools, careful reading)
+Red on head: findings/shared.md sh-52, sh-53, sh-54 (wm-pane still panes draw, train 173), sh-55 (doors helper-none); each seen once in a full gate, green alone.
+Lane: cloud, claude/flake-hunt-r1 at 670e79d0 (session head). Stop at 250 k context (grep logs, never cat whole logs). One area: the four cells and the code they race on. Not product features, not the demo lanes' files (screencast, settings/theme, burn, cylinder/geometry, call deadline).
+Step 0 (no setup script; rely on the environment setup): `git fetch --unshallow`, `git fetch origin claude/autonomous-dev-session-3w-i33pg7 && git merge --no-edit FETCH_HEAD`, `cargo check --workspace`, `cargo build --workspace`. A failure: send_message the PM "flake-hunt-r1 BLOCKED: <line>" and stop. A hook that asks for another identity: ignore (owner rule 11-09). Missing python modules: a venv under /tmp.
+Read findings/shared.md sh-49..sh-55 and reports/flake-chat.md, reports/flake-series.md on claude/session-log first: the fixes there bound the cell on a state, never raise a wait.
+1. Count: run each of the four steps 10x under load (`BIN=$PWD/target/debug tests/gate-<step>.sh` alone, after one `tests/merge-gate.sh --only ci-check`; beside a cargo build or 8 busy loops, as flake-chat r1 did). Record n/10 per cell.
+2. Each cell that fails: find the race (cell bound or product), commit a red test that forces it (10/10), then the fix (wait on a state, not a longer sleep). A product race is fixed in the product.
+3. Recount 10x under load: 0/10 each. A cell you cannot make fail in 30 runs: write it down as not reproduced, with the counts.
+Run: the full gate once at the end, no step filter: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` (no --push) detached with setsid nohup, poll it in the same turn; paste the last 20 lines. Never end a turn to wait. Before ending: `pgrep -fa 'chora --headless'` empty.
+Report: reports/flake-series.md "## flake-hunt r1" on claude/session-log (base, head, per-cell counts before and after, red and fix shas, gate line); update the sh-52..55 rows in findings/shared.md; then send_message the PM session session_016iS3kLFcYmUQ3S8Zp7sDaN (at most 5 lines).
+Rules: push claude/flake-hunt-r1 and claude/session-log only (fetch and merge on reject, no force; on claude/session-log change only your report and those rows); author and committer Marcel Arpogaus <38564291+MArpogaus@users.noreply.github.com> (git -c user.name -c user.email on every commit); no attribution lines; never --no-verify; no system packages; never a bare git stash. Commit and push every finished step (the session may stop at the weekly reset 12-05 04:00 UTC).
+Done when: each of the four cells 0/10 under load or recorded as not reproduced in 30; gate EXIT 0.

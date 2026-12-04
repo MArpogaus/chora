@@ -18,7 +18,7 @@ Now <= `date -u`; a session-branch change needs a status/ change; the budget lin
    rm -rf ~/.cache/sccache, df -h /; state.md, status page, Queue realigned.
 
 ## Lane start (first: the finding is open and its cell red on the session head; briefs name only shas on origin)
-Brief (Model line `^Model: (haiku|sonnet|opus|Fable)`, opus/Fable "because <reason>") -> Lanes row naming the brief
+Brief (Model line `^Model: (haiku|sonnet|opus|Fable)`, opus/Fable "because <reason>"; `Checked:` line: predecessor report's open points + vision-card line) -> Lanes row naming the brief
 -> commit, push -> git push origin <fullsha>:refs/heads/claude/X -> tools/start_lane.sh
 -> create_session(source_url https://github.com/MArpogaus/chora, source_revision claude/X, model claude-sonnet-5-5 |
 claude-opus-5-5 | claude-haiku-5-5, effort, tags ["chora-lane"], prompt "You are a build lane of the chora session (PM <pm id>, your parent). Your brief is briefs/X.md on

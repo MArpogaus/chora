@@ -1,18 +1,18 @@
 # State
 
-## Now (2026-12-04 11:13 UTC)
+## Now (2026-12-04 14:25 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week to 12-05 04:00 UTC (owner 12-04: reset 05:00 German time); owner 52 % used at 08:3x; 48 % over 19.4 h = 2.5 %/h; tokens.py 11:13 PM 0.6 % today (lanes not counted); 1 opus lane (DB12)
+budget: week to 12-05 04:00 UTC (05:00 German time); owner 61 % at 13:33; 39 % over 14.5 h = 2.7 %/h; tokens.py 12:51 PM 1.1 % today; 1 opus lane
 session branch: 670e79d0 (t172 green, co-drop + mem-settle r4); 114 greens
 
-lanes: 6 of 6, resumed 12-04; reviews postponed to one end loop (owner 09:03); triggers on; t171 56ee05d5 green 70 PASS (co-click-r1)
-burn-down: F1-4, F6, F8 met; F5 open (flake part: r12 5/5 on 56ee05d5; kit coverage 80 % not measured), flake-xp r2, flake-gate merged; F7 open (TOUR-ROWS r9 merged t170; next TAKE r7)
+lanes: 6 build + swarm-7, runner (standing); cap 8; MERGE-OK waiting: call-deadline db153353, cylinder 6104afd4 (t175)
+burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..55: flake-hunt-r1; kit coverage not measured); F7 open (TOUR-ROWS r9 merged t170; next TAKE r7)
 
 ## RC
 | # | Criterion | State |
 |---|---|---|
 | 1, 1b | No BLOCK/MAJOR; owner sees v9 | xp, mc, co met; tiling met (pass r3; rpt2-1 fix in t159) |
-| 2 | Persona r4 | xp, mc meet; co r17 not met: C2 3/4 (co-80 closed), co-81 lost-window closed; rco17-1 MAJOR (I3): CO-CLICK r1, co-drop r1 merged t172; tiling: ti-57, rpt2-1 fixed (pass r3) |
+| 2 | Persona r4 | xp, mc meet; co r17 not met: rco17-1 MAJOR (I3): CO-CLICK r1, co-drop r1 merged t172; tiling: ti-57, rpt2-1 fixed (pass r3) |
 | 3 | 3 greens, no flake | open: r12 5/5 green on 56ee05d5; rc 3 needs 3 greens on the candidate + opt-in gates once; sh-52, sh-53 open (seen once) |
 | 4, 5 | CI on a PR; packaging | CI PR at release |
 | 6 | Review per area | r1 MERGE-OK (shas: reports/review-*.md) |
@@ -24,16 +24,18 @@ burn-down: F1-4, F6, F8 met; F5 open (flake part: r12 5/5 on 56ee05d5; kit cover
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| demo-playbook-r1.md (beats 3, 5) | sonnet high | DONE 89a169ac, gate 71 PASS; archived; joins t174 |
-| call-deadline-r1.md (ar-1 MAJOR) | sonnet medium, 56ee05d5 | running session_016iS3kMhoRSzQ6A8k2tqniA (10:45); voice-look r1 in t173 |
-| screencast-r2.md (beat 2, all looks) | sonnet medium, a075b3ed0 | running session_016iS3kMxumg2nsfb4t3m76E (10:42); r1 in t173 |
-| one-cube-r1.md (DB12, beats 3, 5) | opus high, 56ee05d5 | running session_016iS3kQG1TxMrpQZeTefz7i (08:45) |
-| settings-dark-r2.md (ar-4, ar-12, beat 6) | sonnet high, 5770989a | running session_016iS3kP2mTw66C5qQayVsEW (11:04) |
-| burn-effect-r2.md (beat 9, all looks) | sonnet medium, ba2e3292 | running session_016iS3kLFi1UxkK8zR7GiwBv (11:13) |
+| flake-hunt-r1.md (rc 3, sh-52..55) | sonnet high, 670e79d0 | session_016iS3kQidNBFz3tiT93DGRF |
+| xp-drop-r1.md (queue 3, xp-50) | sonnet high, 670e79d0 | session_016iS3kL6qxJfBXyAZ2oJ6Nz |
+| tiling-close-r1.md (queue 3, ti-58) | sonnet high, 670e79d0 | session_016iS3kMDPNmKxP5hg2E89dJ |
+| tidy-s1-r1.md (queue 3, sr-2) | sonnet high, 043384c6 | session_016iS3kNSRyy6zP5NmA9MNfA |
+| settings-dark-r4.md (queue 2, beat 6) | sonnet high, 1d117e8f | session_016iS3kP4hJhxx8iWtnBxfbc |
+| swarm-7-r2.md (queue 3, swarm leads) | sonnet medium, standing | session_016iS3kLC9CK9NFZ4a7HusKh |
+| train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
+| burn-effect-r2.md (queue 2, beat 9) | sonnet medium, ba2e3292 | session_016iS3kLFi1UxkK8zR7GiwBv |
 ## Queue (% week; 5 % reserve)
-1. (demo) train t173 (screencast-r1 a075b3ed + voice-look-r1 56f9d63c) running since 10:45 on 670e79d0, ~100 min. Then t174: settings-dark-r1 5770989a + burn-effect-r1 ba2e3292 + demo-playbook-r1 89a169ac.
-2. (demo) six beat lanes running; round 2 per handback; record when playbook green 3x.
-3. (code) CALL-DEADLINE (ar-1), then TIDY-S1 after voice-look r1; ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
+1. (F7 demo) t174 = screencast-r2 only; run 3 14:23 (1, 2 red: sh-56, sh-57); t175: settings-dark a46f7ce3, demo-playbook, one-cube, burn-effect, call-deadline.
+2. (F7 demo) beat lanes; round 2 per handback; record when playbook green 3x.
+3. (rc 9, 1) xp-50, ti-58; swarm-7-r2 (harness, quiet perf, waves); CALL-DEADLINE (ar-1); TIDY lane (owner 12:07); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop (dev-conventions 4) on the session branch after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
 - Delete claude/release-rc4 (403).

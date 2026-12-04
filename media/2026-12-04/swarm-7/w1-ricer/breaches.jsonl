@@ -1,0 +1,11 @@
+{"time": 1796386965.555, "action": "key", "look": "tiling", "invariant": "I1", "breach": "the toplevel s4 of tiling is in the windows of no look"}
+{"time": 1796386965.555, "action": "key", "look": "tiling", "invariant": "I2", "breach": "tiling shows s2 on HEADLESS-1, which has no box of a size there"}
+{"time": 1796386965.555, "action": "key", "look": "tiling", "invariant": "I3", "breach": "the focused s4 is no shown window of tiling"}
+{"time": 1796386977.673, "action": "click", "look": "tiling", "invariant": "I1", "breach": "the toplevel s6 of tiling is in the windows of no look"}
+{"time": 1796386977.673, "action": "click", "look": "tiling", "invariant": "I2", "breach": "tiling shows s4 on HEADLESS-1, which has no box of a size there"}
+{"time": 1796386977.673, "action": "click", "look": "tiling", "invariant": "I3", "breach": "the focused s6 is no shown window of tiling"}
+{"time": 1796386994.366, "action": "click", "look": "tiling", "invariant": "I1", "breach": "the toplevel s7 of tiling is in the windows of no look"}
+{"time": 1796386994.366, "action": "click", "look": "tiling", "invariant": "I2", "breach": "tiling shows s6 on HEADLESS-1, which has no box of a size there"}
+{"time": 1796386994.366, "action": "click", "look": "tiling", "invariant": "I3", "breach": "the focused s7 is no shown window of tiling"}
+{"time": 1796387040.849, "action": "look", "look": "tiling", "invariant": "I2", "breach": "tiling shows s10 on HEADLESS-1, which has no box of a size there"}
+{"time": 1796387040.849, "action": "look", "look": "tiling", "invariant": "I3", "breach": "tiling says it focuses s10, the core focuses s5"}

@@ -1,0 +1,63 @@
+systemctl --user is-system-running
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+systemctl --user is-system-running
+fuzzel --config /tmp/chora-hl.JG2GRU/chora-mc/fuzzel.ini --dmenu
+fuzzel-first-row Chat with a helper
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+systemctl --user is-system-running
+fuzzel --config /tmp/chora-hl.JG2GRU/chora-mc/fuzzel.ini --dmenu
+fuzzel-first-row Chat with a helper
+fuzzel --dmenu
+fuzzel-first-row Chat with a helper
+systemctl --user is-system-running
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+systemctl --user is-system-running
+fuzzel --config /tmp/chora-hl.JG2GRU/chora-mc/fuzzel.ini --dmenu
+fuzzel-first-row Chat with a helper
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+systemctl --user is-system-running
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+systemctl --user is-system-running
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+systemctl --user is-system-running
+grim /tmp/persona.9wD3iJ/pictures/Screenshots/2026-12-04_12-45-47.png
+notify-send -a Screenshot Screenshot saved /tmp/persona.9wD3iJ/pictures/Screenshots/2026-12-04_12-45-47.png
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+systemctl --user is-system-running
+swaylock -f
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+wpctl get-volume @DEFAULT_AUDIO_SINK@
