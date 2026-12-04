@@ -405,6 +405,17 @@ fn new_seat(dh: &DisplayHandle) -> (SeatState<State>, Seat<State>) {
 }
 
 impl State {
+    /// The counts of the windows with a configure that the core keeps and
+    /// of those that wait for a window manager, for [`Self::held`].
+    pub fn configured_len(&self) -> [(&'static str, usize); 2] {
+        [
+            ("configured", self.configured.len()),
+            ("waiting", self.waiting.len()),
+        ]
+    }
+}
+
+impl State {
     #[allow(clippy::too_many_lines, reason = "one field after the other")]
     pub fn new(
         display: Display<State>,

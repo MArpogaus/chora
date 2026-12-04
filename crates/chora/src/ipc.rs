@@ -100,6 +100,19 @@ pub struct Ipc {
     emits: HashMap<String, (Instant, u32)>,
 }
 
+impl Ipc {
+    /// The counts of what the IPC holds, for `render.stats` "held".
+    pub fn held(&self) -> Vec<(&'static str, usize)> {
+        vec![
+            ("ipc.conns", self.conns.len()),
+            ("ipc.grabs", self.grabs.len()),
+            ("ipc.graces", self.graces.len()),
+            ("ipc.clients", self.clients.len()),
+            ("ipc.emits", self.emits.len()),
+        ]
+    }
+}
+
 /// What a grab waits for: a key or a pointer button.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Trigger {
