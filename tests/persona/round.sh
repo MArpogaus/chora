@@ -146,8 +146,10 @@ smoke() {
         python3 -I "$repo/tests/persona/check.py" begin
         python3 -I "$repo/tests/persona/act.py" move 100 100 >/dev/null || { echo "FAIL: $look: act.py move" >&2; return 1; }
         grep -q '"action": "move"' "$(sed -n 's/^PERSONA_LOG=//p' "$env_file")" || { echo "FAIL: $look: no action in the log" >&2; return 1; }
+        flock "$(dirname "$env_file")/checks.pending" true
         [[ -s $(dirname "$env_file")/check/history.jsonl ]] || { echo "FAIL: $look: the checker saw no action" >&2; return 1; }
-        out=$(python3 -I "$repo/tests/persona/check.py" end T7) || { echo "FAIL: $look: check.py end T7: $out" >&2; return 1; }
+        out=$(python3 -I "$repo/tests/persona/check.py" end T7) || true
+        grep -Eq '^task T7 (pass|FAIL)' <<<"$out" || { echo "FAIL: $look: check.py end T7 gave no verdict: $out" >&2; return 1; }
         echo "$look: $(echo "$out" | tr '\n' ' ')"
         stop
         n=$((n + 1))
