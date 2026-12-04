@@ -21,6 +21,12 @@
 #                   opened by Super+a and by a click on the Chat door; the
 #                   page then holds the keyboard (mc-67)
 #
+#   doors-keys      from the overview, with arrows, Return and Escape only, Down
+#                   reaches the Programs door (its mark shows), Return opens the
+#                   launcher, Down four more times reaches Volume, Right and
+#                   Left raise and lower it, Up goes back up the doors and
+#                   Escape leaves them (mc-68)
+#
 # Usage: tests/gate-mc-remote.sh   BIN: directory with the binaries
 #   CELLS  a regex of the cells (default all)
 # shellcheck disable=SC2016
@@ -185,7 +191,51 @@ cell_chat_esc() {
     stop_session
 }
 
-cells="programs_click foot_keys chat_esc"
+mark_on() {
+    admin query "owner:mc kind:rect" | jq -e --arg s "-doors-$1-mark" '[.[] | select((.id | endswith($s))
+        and .opacity == 1 and (.rects | length) > 0)] | length > 0' >/dev/null
+}
+no_mark() { ! admin query "owner:mc kind:rect" | jq -e '[.[] | select((.id | test("-doors-.*-mark$")) and .opacity == 1 and (.rects | length) > 0)] | length > 0' >/dev/null; }
+volume_calls() { grep -c "wpctl set-volume .*$1" "$(env_of PERSONA_CALLS)"; }
+
+cell_doors_keys() {
+    local what=doors-keys door raised
+    start_session
+    run_session 1280x800 "$what"
+    act key Left >/dev/null || fail "$what: Left"
+    until_ok '[ "$(current)" = overview ]' 40 || fail "$what: no overview by Left from the agenda: $(current)"
+    pace 1
+    act key Down >/dev/null || fail "$what: Down"
+    until_ok 'mark_on programs' 40 || fail "$what: Down on the overview does not reach the Programs door (mc-68)"
+    act key Return >/dev/null || fail "$what: Return"
+    until_ok launcher_up 80 || fail "$what: Return on the Programs door does not open the launcher (mc-68)"
+    pace 1
+    act key Escape >/dev/null || fail "$what: Escape"
+    until_ok launcher_down 40 || fail "$what: the launcher stays open after Escape"
+    pace 1
+    mark_on programs || fail "$what: the Programs door lost its mark with the launcher"
+    for door in lock power screenshot volume; do
+        act key Down >/dev/null || fail "$what: Down to $door"
+        until_ok "mark_on $door" 40 || fail "$what: Down does not reach the $door door (mc-68)"
+    done
+    raised=$(volume_calls '%+')
+    act key Right >/dev/null || fail "$what: Right"
+    until_ok "[ \"\$(volume_calls '%+')\" -gt $raised ]" 40 || fail "$what: Right on the Volume door does not raise the volume (mc-68): $(cat "$(env_of PERSONA_CALLS)" | tr '\n' '|')"
+    act key Left >/dev/null || fail "$what: Left"
+    until_ok "[ \"\$(volume_calls '%-')\" -ge 1 ]" 40 || fail "$what: Left on the Volume door does not lower the volume (mc-68)"
+    [ "$(current)" = overview ] || fail "$what: Left and Right on the Volume door turned the page: $(current)"
+    act key Up >/dev/null || fail "$what: Up"
+    until_ok 'mark_on screenshot' 40 || fail "$what: Up does not go back up the doors (mc-68)"
+    act key Escape >/dev/null || fail "$what: Escape"
+    until_ok no_mark 40 || fail "$what: Escape does not leave the doors (mc-68)"
+    [ "$(current)" = overview ] || fail "$what: the Escape that left the doors went back a page: $(current)"
+    act key Right >/dev/null || fail "$what: Right"
+    until_ok '[ "$(current)" = agenda ]' 40 || fail "$what: after the doors Right does not turn the page: $(current)"
+    ok "$what: the arrows reach the doors, Return acts, Left and Right set the volume, Escape leaves"
+    stop_session
+}
+
+cells="programs_click foot_keys chat_esc doors_keys"
 for cell in $cells; do
     [[ "${cell//_/-}" =~ ${CELLS:-.} ]] || continue
     "cell_$cell"
