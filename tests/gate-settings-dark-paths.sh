@@ -124,7 +124,7 @@ EOF
         until_ok "grep -q 'Shall I change the setting appearance.dark to $value' '$work/tts.log'" 100 ||
             fail "voice: no question before the change to $value: $(tail -n 3 "$work/tts.log" 2>&1)"
         dark_is "$value" && fail "voice: appearance.dark is $value before the person said yes"
-        sleep 3
+        pace 3
         say "yes"
         until_ok "dark_is $value" 100 || fail "voice: after yes, appearance.dark is $(ctl get appearance.dark 2>&1), want $value"
         until_ok "tail -n +$((l0 + 1)) '$work/voice.log' | grep -q 'llm: stop'" 100 || fail "voice: the turn did not end"
@@ -181,7 +181,7 @@ launcher_cell() {
     for want in "$dark_y:true" "$light_y:false"; do
         act look >/dev/null || fail "$look: look"
         act click "$door_x" "$door_y" >/dev/null || fail "$look: click on the door"
-        sleep 3
+        pace 3
         act click "$row_x" "${want%%:*}" >/dev/null || fail "$look: click on the row"
         until_ok "[ \"\$(admin get appearance.dark 2>/dev/null)\" = '${want#*:}' ]" 60 ||
             fail "$look: a click on the launcher row at y ${want%%:*} left appearance.dark $(admin get appearance.dark 2>&1), want ${want#*:}"
