@@ -30,7 +30,7 @@ burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..55: flake-hunt-r1; kit cover
 | call-deadline-r1.md (queue 3, ar-1) | sonnet medium, 56ee05d5 | r1b; session_016iS3kMhoRSzQ6A8k2tqniA |
 | tidy-s1-r1.md (queue 3, sr-2) | sonnet high, 043384c6 | session_016iS3kNSRyy6zP5NmA9MNfA |
 | cylinder-r1.md (queue 2, ar-6) | opus high, 7f314781 | session_016iS3kNeRoMVJ6xcxQjFCjp |
-| settings-dark-r3.md (queue 2, beat 6) | sonnet high, a46f7ce3 | starting (r2 MERGE-OK, t175) |
+| settings-dark-r3.md (queue 2, beat 6) | sonnet high, a46f7ce3 | session_016iS3kLtXZQ9XysPKs6v8SQ |
 | swarm-7-r2.md (queue 3, swarm leads) | sonnet medium, standing | session_016iS3kLC9CK9NFZ4a7HusKh |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 | burn-effect-r2.md (queue 2, beat 9) | sonnet medium, ba2e3292 | session_016iS3kLFi1UxkK8zR7GiwBv |
