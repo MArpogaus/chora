@@ -201,11 +201,12 @@ def a_tooltip(take, arg):
 
 
 def a_capture(take, arg):
-    """`capture: {name, colours: N, differs_from: NAME}`: a PNG of the screen is taken and kept as NAME; it has at least N
-    colours (not a flat screen) and differs from the capture NAME in at least 1 percent of its pixels."""
+    """`capture: {name, colours: N, differs_from: NAME, output: tiling}`: a PNG of the screen (of the output of the tiling look
+    with `output: tiling`) is taken and kept as NAME; it has at least N colours (not a flat screen) and differs from the
+    capture NAME in at least 1 percent of its pixels."""
 
     def check(after):
-        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"))
+        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"), arg.get("output"))
 
     return check
 
@@ -340,11 +341,11 @@ class Take:
     def menu_rows(self, snap):
         return {str((n.get("meta") or {}).get("text")) for n in snap.nodes if str(n.get("id")).startswith("xp-item-")}
 
-    def capture(self, name, colours, differs_from):
+    def capture(self, name, colours, differs_from, output=None):
         from PIL import Image, ImageChops
 
         path = os.path.join(self.out, f"playbook-{name}.png")
-        self.S.capture(path, self.screen)
+        self.S.capture(path, self.services.tiling_output if output == "tiling" else self.screen)
         image = Image.open(path).convert("RGB")
         self.pngs[name] = image
         red = []

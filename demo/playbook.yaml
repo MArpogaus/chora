@@ -106,7 +106,7 @@ beats:
     assert:
     - {owner: {window: sunset, look: tiling}}
     - {windows: {same_as: take}}
-    - {capture: {name: tiling, colours: 40}}
+    - {capture: {name: tiling, colours: 40, differs_from: space, output: tiling}}
   - name: Say it back, the window is whole
     steps:
     - {do: say, text: back to construct, tool: open_desktop, look: construct}
