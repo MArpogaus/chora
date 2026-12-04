@@ -8,20 +8,19 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 20:00Z swarm-7 round 4 brief (harness: 1 s settle wait, max 2 personas, lock stand-in) only if new code lands (none by 18:38) | PM
-- 19:45Z tokens.py, budget line; ask owner % only if pace unclear | PM
+- 21:30Z swarm-7 round 4 brief (harness: 1 s settle wait, max 2 personas, lock stand-in) only if new code lands (none by 18:38) | PM
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
-- 19:30Z qc r3 after t175 ("qc go"); r2 done 17:24, qc1-2 withdrawn, qc1-1 MINOR after co-majors | PM | pulse
-- 19:15Z gate-shard-r1 handback (started 14:50; run 2 at 60 % 17:15, still working 18:15) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 19:30Z xp-minors-r1 handback (full gate 17:16) | lane | send_later trig_01ErNxpZBJhMRKSnSRXCv4E4
-- 19:45Z t174 (gates 1-4 red on flakes sh-57, sh-58, sh-56, sh-59; gate 5 17:12, gate 5 red co-81a 17:55, gate 6 red sh-60 19:04, gate 7 running; 0/5 green, co-81a ~60 %; sh56-r1 4/10 green 18:34, sha goes onto t174; no bypass) green and pushed, then t175 (MERGE-OK list in state.md Now, swarm-7-r2 first; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
-- 19:20Z ti-minors-r1 running (checked 19:02); cylinder-r2 MERGE-OK 607cb090 18:53, burn-r3 da7a8730 18:46 | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
+- 22:30Z qc r3 after t175 ("qc go"); r2 done 17:24, qc1-2 withdrawn, qc1-1 MINOR after co-majors | PM | pulse
+- 21:00Z gate-shard-r1 handback (after-run 7 of 8 at 20:05) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
+- 21:00Z xp-minors-r1 handback (full gate running 20:15) | lane | send_later trig_01ErNxpZBJhMRKSnSRXCv4E4
+- 21:30Z t174b = 043384c6 + sh56 0a761f90c gating (t174 0/7 green); then t175 (Now list), 115 greens, tell lanes | train-runner | runner report
+- 21:00Z ti-minors-r1, mc-remote-r1, co-majors-r1, flake-load-r1 full gates running (20:15) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
 ## Scheduled
 
 ## Self-optimize
-- 19:50Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
-- 19:15Z rules.md chat line: English (owner 13:33), at the t174 merge boundary (t174 red, gate 6) | PM
+- 21:15Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 21:30Z rules.md chat line: English (owner 13:33), at the t174b merge boundary | PM
 - 12-05 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM

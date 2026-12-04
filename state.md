@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-04 19:43 UTC)
+## Now (2026-12-04 20:16 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 69.5 % 17:48; 30.5 % / 10.2 h = 3.0 %/h (did 2.0); tokens.py 17:48; 1 opus (qc)
+budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 72 % 20:16 (2.0 %/h); 28 % / 7.7 h = 3.6 %/h; tokens.py 20:16 (PM 2.8 % today); 1 opus (qc)
 session branch: 670e79d0 (t172 green); 114 greens
 
 lanes: cap 8; t175: sh56 0a761f90c, swarm-7 891058e9, call-deadline db153353, tidy-s1 0f22d147, xp-drop e7aa02287, cylinder-r2 607cb090, beats24 d7d1627f, flake-hunt 47be96c9e, sdark fcf6ae034, burn-r3 da7a8730, screencast 550dcb704, tiling-close c03d433f3, qc-r1 22edcc6a, morning-r1b e0acb981
