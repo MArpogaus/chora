@@ -20,6 +20,10 @@ impl Plugin for Construct {
     /// pane has the keyboard (`keys_with_pane`): a press on a pane in the
     /// walk, a `focus.changed`, or the walk that takes the keyboard back.
     fn event(&mut self, event: Event) -> Result<(), ClientError> {
+        if chora_kit::system::changed(&event) {
+            self.system_changed();
+            return Ok(());
+        }
         let held = self.keys_with_pane();
         self.on_event(event)?;
         if held != self.keys_with_pane() {
@@ -182,6 +186,7 @@ impl Plugin for Construct {
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
         let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
+        self.settings.value.dark = chora_kit::system::load().appearance.dark;
         self.glass.plain = false;
         crate::config::log_warnings(&self.settings.value);
         self.effects.set(&self.settings.value.effects);
@@ -189,6 +194,20 @@ impl Plugin for Construct {
         self.restyle().map_err(rejected)?;
         self.name_theme().map_err(rejected)?;
         self.frame().map_err(rejected)
+    }
+}
+
+impl Construct {
+    /// Applies a change of the settings of the system (backlog N2) at
+    /// once, by the path of a change of the own settings: the sky, the
+    /// glass and the theme that the HUD host hears.
+    fn system_changed(&mut self) {
+        if chora_kit::system::load().appearance.dark == self.settings.value.dark {
+            return;
+        }
+        if let Err(err) = self.settings_changed() {
+            eprintln!("chora-construct: dark mode of the system: {}", err.message);
+        }
     }
 }
 

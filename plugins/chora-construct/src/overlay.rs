@@ -187,12 +187,12 @@ impl Construct {
         let style = &self.settings.value.style;
         Look {
             style,
-            colors: style.colors(self.settings.value.theme),
+            colors: style.colors(self.settings.value.shown_theme()),
             plain: self.glass.plain,
             shader: &self.glass_shader,
             shadow: &self.shadow_shader,
             glass: chora_kit::glass::Material::of(
-                self.settings.value.theme == crate::config::Theme::Dark,
+                self.settings.value.shown_theme() == crate::config::Theme::Dark,
             ),
             metrics: &self.metrics,
         }

@@ -617,7 +617,8 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
 }
 
 /// The events that tiling handles.
-const EVENTS: [&str; 23] = [
+const EVENTS: [&str; 24] = [
+    chora_kit::system::EVENT,
     "voice.state",
     "voice.say",
     "voice.remove",
@@ -663,6 +664,10 @@ impl Plugin for Tiling {
         }
         if matches!(&event, Event::EffectsDropped { client } if client == NAME) {
             return self.effects_dropped();
+        }
+        if chora_kit::system::changed(&event) {
+            self.system_changed(std::time::Instant::now());
+            return Ok(());
         }
         self.handle(event)
     }

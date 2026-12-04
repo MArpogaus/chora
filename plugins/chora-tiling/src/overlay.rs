@@ -71,6 +71,17 @@ impl Tiling {
         }
     }
 
+    /// A change of the settings of the system (backlog N2): a theme that
+    /// follows the system asks it again now, and so takes dark mode at
+    /// once; a question on the way may have read the file before the
+    /// change, so its answer is dropped. A fixed theme stays.
+    pub(super) fn system_changed(&mut self, now: std::time::Instant) {
+        if self.settings.value.look.theme == theme::Theme::System {
+            self.theme_query = None;
+            self.theme_check = Some(now);
+        }
+    }
+
     /// Asks the system for its colour scheme when it is time, in a thread
     /// so that the loop never waits for the answer, and takes the new
     /// colours of the theme when the answer changed them.

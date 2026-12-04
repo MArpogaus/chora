@@ -478,7 +478,8 @@ fn launch(argv: &[String]) -> ExitCode {
 
 fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings::File::<Config>::path(args.config.clone(), "chora-mc")?;
-    let settings = settings::File::<Config>::load(path, config::DEFAULT)?;
+    let mut settings = settings::File::<Config>::load(path, config::DEFAULT)?;
+    settings.value.dark = chora_kit::system::load().appearance.dark;
     let dir = args
         .scenes
         .clone()
@@ -626,7 +627,8 @@ const ASSISTANT: &str = "assistant";
 /// The events; `voice.*` are those of the voice agent (D65),
 /// `assistant.chat` says where the HUD host shows its chat, and
 /// `assistant.chat.keyboard` when its field takes the keyboard.
-const EVENTS: [&str; 22] = [
+const EVENTS: [&str; 23] = [
+    chora_kit::system::EVENT,
     "voice.*",
     "focus.changed",
     "focus.node",
@@ -700,6 +702,10 @@ impl Plugin for Mc {
     #[allow(clippy::too_many_lines, reason = "one arm per event")]
     fn event(&mut self, event: Event) -> Result<(), ClientError> {
         if !chora_kit::runtime::hears_pointer(&event, self.rt.accepts_injected()) {
+            return Ok(());
+        }
+        if chora_kit::system::changed(&event) {
+            self.system_changed();
             return Ok(());
         }
         self.voiced_word.hear_asking(&event, &mut self.rt.conn);
@@ -859,6 +865,7 @@ impl Plugin for Mc {
     }
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
+        self.settings.value.dark = chora_kit::system::load().appearance.dark;
         let plain = std::mem::replace(&mut self.shaders, Shaders::On) == Shaders::Dropped;
         self.keep_texts();
         let contents = &self.settings.value.contents;

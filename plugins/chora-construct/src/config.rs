@@ -97,6 +97,19 @@ pub struct Palette {
     pub marble: [f64; 4],
 }
 
+impl Config {
+    /// The theme that the look shows: dark mode of the system when it is
+    /// set, else `theme`.
+    #[must_use]
+    pub fn shown_theme(&self) -> Theme {
+        match self.dark {
+            Some(true) => Theme::Dark,
+            Some(false) => Theme::Light,
+            None => self.theme,
+        }
+    }
+}
+
 impl Theme {
     /// The strength of the mirror images in the glossy floor.
     #[must_use]
@@ -238,6 +251,11 @@ pub struct Config {
     /// The construct of the flavor's start; empty for an empty space.
     pub start: String,
     pub theme: Theme,
+    /// Dark mode of the settings of the system (`appearance.dark` of
+    /// [`chora_kit::system`]): when set it beats `theme`. Not in the file;
+    /// the look reads it at each apply of its settings.
+    #[serde(skip)]
+    pub dark: Option<bool>,
     /// The leash radius R in logical pixels.
     pub radius: f64,
     /// The distance of a new pane in logical pixels.
@@ -679,6 +697,22 @@ pub fn log_warnings(config: &Config) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Dark mode of the system beats the theme of the file, and the file
+    /// never holds it (backlog N2).
+    #[test]
+    fn dark_mode_of_the_system_beats_the_theme_and_stays_out_of_the_file() {
+        let mut config = chora_kit::settings::parse::<Config>(DEFAULT).unwrap();
+        assert_eq!(config.shown_theme(), Theme::Light);
+        config.dark = Some(true);
+        assert_eq!(config.shown_theme(), Theme::Dark);
+        config.theme = Theme::Dark;
+        config.dark = Some(false);
+        assert_eq!(config.shown_theme(), Theme::Light);
+        let saved = serde_json::to_value(&config).unwrap();
+        assert!(saved.get("dark").is_none(), "{saved}");
+        assert_eq!(saved["theme"], "dark");
+    }
 
     /// An action as the head 29e2cd77 spelled it.
     fn old_spelling(action: &Action) -> String {

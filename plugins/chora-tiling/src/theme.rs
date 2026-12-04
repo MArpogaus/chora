@@ -274,12 +274,16 @@ pub fn run_within(program: &str, args: &[&str], limit: std::time::Duration) -> O
     status.success().then_some(text)
 }
 
-/// What the system asks for: the settings portal, else gsettings, each
-/// within two seconds; `None` when neither answers or the person has no
-/// preference. It blocks, so the loop of the window manager runs it in a
-/// thread of its own.
+/// What the system asks for: dark mode of the settings of chora
+/// (`appearance.dark` of [`chora_kit::system`]) when it is set, else the
+/// settings portal, else gsettings, each within two seconds; `None` when
+/// none answers or the person has no preference. It blocks, so the loop
+/// of the window manager runs it in a thread of its own.
 #[must_use]
 pub fn system_scheme() -> Option<Scheme> {
+    if let Some(dark) = chora_kit::system::load().appearance.dark {
+        return Some(if dark { Scheme::Ink } else { Scheme::Paper });
+    }
     let portal = run_within(
         "busctl",
         &[

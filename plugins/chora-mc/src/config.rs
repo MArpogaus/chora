@@ -375,6 +375,11 @@ impl<'de> Deserialize<'de> for VoiceHud {
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub theme: Theme,
+    /// Dark mode of the settings of the system (`appearance.dark` of
+    /// [`chora_kit::system`]): when set it beats `theme`. Not in the file;
+    /// the look reads it at each apply of its settings.
+    #[serde(skip)]
+    pub dark: Option<bool>,
     /// Who draws the voice HUD: only `host`; read for one release, never
     /// written.
     #[serde(default, skip_serializing)]
@@ -415,9 +420,20 @@ pub struct Config {
 }
 
 impl Config {
-    /// The colors of the current theme.
+    /// The theme that the look shows: dark mode of the system when it is
+    /// set, else `theme`.
+    #[must_use]
+    pub fn shown_theme(&self) -> Theme {
+        match self.dark {
+            Some(true) => Theme::Dark,
+            Some(false) => Theme::Light,
+            None => self.theme,
+        }
+    }
+
+    /// The colors of the shown theme.
     pub fn colors(&self) -> &BTreeMap<String, [f64; 4]> {
-        match self.theme {
+        match self.shown_theme() {
             Theme::Light => &self.themes.light,
             Theme::Dark => &self.themes.dark,
         }
@@ -584,6 +600,21 @@ mod tests {
     use chora_kit::settings::parse;
 
     use super::*;
+
+    /// Dark mode of the system beats the theme of the file in the colors,
+    /// and the file never holds it (backlog N2).
+    #[test]
+    fn dark_mode_of_the_system_gives_the_colors_and_stays_out_of_the_file() {
+        let mut config = parse::<Config>(DEFAULT).unwrap();
+        config.theme = Theme::Dark;
+        config.dark = Some(false);
+        assert_eq!(config.shown_theme(), Theme::Light);
+        assert_eq!(config.background(), config.themes.light["background"]);
+        config.dark = None;
+        assert_eq!(config.background(), config.themes.dark["background"]);
+        let saved = serde_json::to_value(&config).unwrap();
+        assert!(saved.get("dark").is_none(), "{saved}");
+    }
 
     /// The relative luminance of a color, as WCAG 2 has it.
     fn luminance([r, g, b, _]: [f64; 4]) -> f64 {
