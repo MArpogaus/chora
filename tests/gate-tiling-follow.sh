@@ -1,12 +1,16 @@
 #!/bin/bash
 # The bar follows the tiling: after a change of
-# the tag or of the layout, the pill and the layout word change within
-# 250 ms, because the plugin pushes the change to waybar with a signal
-# and the bar does not wait for its next poll. The time runs from the return
-# of the call to the start of the last capture that still shows the old
-# state, a lower bound of the delay that a slow capture or a slow ctl on a
-# loaded host cannot inflate; a burst of captures that never shows the change
-# is the hang guard. TILING_LOAD=4 runs it on a loaded host.
+# the tag or of the layout, the pill and the layout word change because the
+# plugin pushes the change to waybar with a signal and the bar does not
+# wait for its next poll. The panel of the gate polls once an hour, so
+# nothing but the push can change them; the gate waits on that state, with
+# a hang guard of 10 s. How long the word takes is the spawn chain of the
+# scripts of the panel (sh, choractl, jq) and of the capture, about 60 ms
+# on a quiet host and several times that on a loaded one; the gate
+# prints it and asks no budget of it (sh-58): the first number is the
+# start of the last capture that still shows the old state, the second
+# the start of the first that shows the new one, both after the return
+# of the call. TILING_LOAD=4 runs it on a loaded host.
 #
 # Usage: tests/gate-tiling-follow.sh   BIN: directory with the binaries
 #   BAR_SPAWN_DELAY  seconds that every jq of the panel scripts waits
@@ -27,7 +31,10 @@ if [ -n "${BAR_SPAWN_DELAY:-}" ]; then
     bar_path=$XDG_CONFIG_HOME/slow:$PATH
 fi
 session_start 1280x800 -- "$bin/chora-tiling" --no-companions
-PATH=$bar_path CHORA_FLAVOR_DIR=$flavor setsid dbus-run-session -- sh "$flavor/waybar/waybar.sh" "$flavor/waybar" >/dev/null 2>&1 &
+still_bar=$XDG_CONFIG_HOME/still-bar
+cp -r "$flavor/waybar" "$still_bar"
+sed -i 's/"interval": [2-9],/"interval": 3600,/' "$still_bar/config.jsonc"
+PATH=$bar_path CHORA_FLAVOR_DIR=$flavor setsid dbus-run-session -- sh "$flavor/waybar/waybar.sh" "$still_bar" >/dev/null 2>&1 &
 run_pid $!
 grant screen.capture
 shot=$XDG_CONFIG_HOME/follow.png
@@ -60,18 +67,29 @@ for item in sys.argv[4:]:
     frames.append((int(at) - start, key))
 first = frames[0][1]
 seen = next((i for i, (at, key) in enumerate(frames) if key is not None and key != first), None)
-print(9999 if seen is None else max(frames[seen - 1][0], 0) if seen else 0)
+print(9999 if seen is None else "%d to %d" % (max(frames[seen - 1][0], 0), frames[seen][0]))
 PY
 }
 
 burst() {
-    local kind=$1 start=$2 list=() i at
-    for i in $(seq 1 12); do
+    local kind=$1 start=$2 list=() i at ms deadline last=$XDG_CONFIG_HOME/follow.png file
+    deadline=$(($(now_ms) + 10000))
+    for i in $(seq 1 400); do
+        file=$XDG_CONFIG_HOME/burst$i.png
         at=$(now_ms)
-        ctl capture --output HEADLESS-1 "$XDG_CONFIG_HOME/burst$i.png" >/dev/null 2>&1 || fail "the capture"
-        list+=("$XDG_CONFIG_HOME/burst$i.png@$at")
+        ctl capture --output HEADLESS-1 "$file" >/dev/null 2>&1 || fail "the capture"
+        list+=("$file@$at")
+        if ! cmp -s "$file" "$last"; then
+            last=$file
+            ms=$(changes "$kind" "$start" "$XDG_CONFIG_HOME/follow.png@$start" "${list[@]}")
+            [ "$ms" = 9999 ] || {
+                echo "$ms"
+                return
+            }
+        fi
+        [ "$at" -lt "$deadline" ] || break
     done
-    changes "$kind" "$start" "$XDG_CONFIG_HOME/follow.png@$start" "${list[@]}"
+    echo 9999
 }
 
 for tag in 2 3 1; do
@@ -80,9 +98,9 @@ for tag in 2 3 1; do
     start=$(now_ms)
     ms=$(burst pill "$start")
     echo "tag $tag: ${ms} ms"
-    [ "$ms" -le 250 ] || fail "the pill took ${ms} ms to follow the switch to tag $tag"
+    [ "$ms" != 9999 ] || fail "the pill did not follow the switch to tag $tag within 10 s, with the poll off"
 done
-ok "the pill follows a tag switch within 250 ms"
+ok "the pill follows a tag switch without the poll"
 
 for _ in 1 2 3; do
     snap
@@ -90,6 +108,6 @@ for _ in 1 2 3; do
     start=$(now_ms)
     ms=$(burst word "$start")
     echo "layout: ${ms} ms"
-    [ "$ms" -le 250 ] || fail "the layout word took ${ms} ms to follow the change"
+    [ "$ms" != 9999 ] || fail "the layout word did not follow the change within 10 s, with the poll off"
 done
-ok "the layout word follows a change within 250 ms"
+ok "the layout word follows a change without the poll"
