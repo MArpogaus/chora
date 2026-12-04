@@ -527,3 +527,44 @@ partial run: nothing is pushed
 ```
 
 `pgrep -fa 'chora --headless'` empty at the end.
+
+## flake-load r1
+
+Brief: briefs/flake-load-r1.md (rc 3, five train-blocking flakes sh-57..61 seen once each in the t174 gates). Lane: cloud, branch claude/flake-load-r1, base 670e79d09, head f0fbe4df8. Step 0: `git fetch --unshallow`, `cargo check --workspace` and `cargo build --workspace` exit 0.
+
+Load: 8 busy shell loops (4 cores), the gate cells of the other steps beside each other (up to four at once), and for one cohort a `cargo test --workspace` loop in a second target dir (load average 16). Counts are red runs of the gate script of the cell.
+
+| sh | cell (script) | before, plain or under load | forced | red / fix | after | verdict |
+|---|---|---|---|---|---|---|
+| sh-59 | chora-scene paths log test (`cargo test -p chora-scene -- --test-threads 16`) | 3 of 30 red | 17 of 20 red (16 threads refuse the dir, the test scopes its subscriber) | red 3b41d2eb9, fix 3f51cf410 | 0 of 20 alone, 0 of 20 full suite | test race: a scoped subscriber of one test thread races the callsite interest the other threads cache; the test now runs in a child process with a global subscriber (the in_child helper of the file) |
+| sh-58 | tiling-windows follow (tests/gate-tiling-follow.sh) | 1 of 7 red alone (295 ms, the first run), 0 of 30 under load | 10 of 10 red (BAR_SPAWN_DELAY=0.5: every jq of the panel scripts sleeps) | red 9bfc45182, fix fd04b060c | 0 of 10 forced, 0 of 10 plain under load | cell: the product delay is the spawn chain waybar runs on the signal (sh layout.sh, choractl, jq), about 60 ms quiet and several times that loaded; the product guarantees the push (no poll), not a frame. The gate sets the panel poll to once an hour and waits on the state with a hang guard of 10 s, printing the first and last capture time around the change |
+| sh-60 | construct-extra flav (tests/gate-construct-windows.sh) | 0 of 20 under load | 11 of 11 red (FLAV_FOOT_DELAY=3: f1..f6 start late) | red dc3b956ff, fix fa98c4990, cleanup f0fbe4df8 | 0 of 10 forced under load | cell race: the probe was the seventh program of flav.yaml, mapped before the slow foots and took a pane of the empty view (the product is right: a free window takes a free place); the cell runs the probe once f1..f6 are panes. The forcing knob added one sleep line, so a fixed 0.5 s wait before the check of f1 became an until_ok (sleep ratchet stays 778) |
+| sh-57 | doors mc header-1280x800 (tests/gate-doors.sh mc) | 0 of 30 under load | none | none | not applicable | not reproduced; header_clear asks two equal readings within 6 s and then a one-second overlap scan; stays watched |
+| sh-61 | tiling-windows ":end" typed chord (tests/gate-swallow-chords.sh) | 0 of 40 under load | late `stty raw` of the typing foot: mc typed a leading newline, tiling and xp passed | none | not applicable | not reproduced; not the symptom ':end' alone, so the late shell is not the cause; stays watched with sh-45 (the first injected text of a session is the one that was lost, both times) |
+
+Full gate: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on f0fbe4df8, no --push, no --only: 70 steps PASS, 0 FAIL (a first run on fd04b060c went red at ratchets, "sleep is 779, the list holds 778": the sh-60 knob; fixed in f0fbe4df8 and the gate started again). doors, construct-extra, tiling-windows, cube and co-81a all PASS in it. Last 20 lines:
+
+```
+voice-acp  PASS    12s /tmp/merge-gate.yXJ5pg/voice-acp.log
+voice-events PASS     2s /tmp/merge-gate.yXJ5pg/voice-events.log
+launcher-mc PASS    41s /tmp/merge-gate.yXJ5pg/launcher-mc.log
+agent      PASS    39s /tmp/merge-gate.yXJ5pg/agent.log
+tiling-keys-more PASS    42s /tmp/merge-gate.yXJ5pg/tiling-keys-more.log
+tiling-system PASS    16s /tmp/merge-gate.yXJ5pg/tiling-system.log
+handover   PASS   106s /tmp/merge-gate.yXJ5pg/handover.log
+mc-scale   PASS    16s /tmp/merge-gate.yXJ5pg/mc-scale.log
+tiling-windows PASS   154s /tmp/merge-gate.yXJ5pg/tiling-windows.log
+watchdog-starved PASS    56s /tmp/merge-gate.yXJ5pg/watchdog-starved.log
+xp-run     PASS    14s /tmp/merge-gate.yXJ5pg/xp-run.log
+demo       PASS   245s /tmp/merge-gate.yXJ5pg/demo.log
+leak       PASS   480s /tmp/merge-gate.yXJ5pg/leak.log
+tiling-theme PASS    18s /tmp/merge-gate.yXJ5pg/tiling-theme.log
+tiling-bar PASS   194s /tmp/merge-gate.yXJ5pg/tiling-bar.log
+mc-host    PASS    21s /tmp/merge-gate.yXJ5pg/mc-host.log
+tiling-disc PASS    73s /tmp/merge-gate.yXJ5pg/tiling-disc.log
+persona-selftest PASS   105s /tmp/merge-gate.yXJ5pg/persona-selftest.log
+e2e        PASS   286s /tmp/merge-gate.yXJ5pg/e2e.log
+all steps passed; no --push, nothing is pushed
+```
+
+Done when: sh-58, sh-59, sh-60 have a fix with 0 of 10 under load; sh-57 and sh-61 are not reproduced (30 and 40 counts, above); full gate 70 PASS. `pgrep -fa 'chora --headless'` empty at the end. The brief asked red 10 of 10 for sh-59: the forcing test is red 17 of 20 (the race is a registration window, not every run), the original loop was 3 of 30.
