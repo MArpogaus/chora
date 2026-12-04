@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-12-04 13:39 UTC)
+## Now (2026-12-04 14:08 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC (05:00 German time); owner 61 % at 13:33; 39 % over 14.5 h = 2.7 %/h; tokens.py 12:51 PM 1.1 % today; 1 opus lane
 session branch: 670e79d0 (t172 green, co-drop + mem-settle r4); 114 greens
 
-lanes: 8 build + swarm-7, runner (standing); cap 8
+lanes: 7 build + swarm-7, runner (standing); cap 8; MERGE-OK waiting: call-deadline r1b db153353 (after t175)
 burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..55: flake-hunt-r1; kit coverage not measured); F7 open (TOUR-ROWS r9 merged t170; next TAKE r7)
 
 ## RC
@@ -27,7 +27,6 @@ burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..55: flake-hunt-r1; kit cover
 | flake-hunt-r1.md (rc 3, sh-52..55) | sonnet high, 670e79d0 | session_016iS3kQidNBFz3tiT93DGRF |
 | xp-drop-r1.md (queue 3, xp-50) | sonnet high, 670e79d0 | session_016iS3kL6qxJfBXyAZ2oJ6Nz |
 | tiling-close-r1.md (queue 3, ti-58) | sonnet high, 670e79d0 | session_016iS3kMDPNmKxP5hg2E89dJ |
-| call-deadline-r1.md (queue 3, ar-1) | sonnet medium, 56ee05d5 | r1b; session_016iS3kMhoRSzQ6A8k2tqniA |
 | tidy-s1-r1.md (queue 3, sr-2) | sonnet high, 043384c6 | session_016iS3kNSRyy6zP5NmA9MNfA |
 | cylinder-r1.md (queue 2, ar-6) | opus high, 7f314781 | session_016iS3kNeRoMVJ6xcxQjFCjp |
 | settings-dark-r3.md (queue 2, beat 6) | sonnet high, a46f7ce3 | session_016iS3kLtXZQ9XysPKs6v8SQ |
