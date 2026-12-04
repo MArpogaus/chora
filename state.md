@@ -27,7 +27,7 @@ burn-down: F1-4, F6, F8 met; F5 open (flake part: r12 5/5 on 56ee05d5; kit cover
 | demo-playbook-r1.md (beats 3, 5) | sonnet high | DONE 89a169ac, gate 71 PASS; archived; joins t174 |
 | call-deadline-r1.md (ar-1 MAJOR) | sonnet medium, 56ee05d5 | running session_016iS3kMhoRSzQ6A8k2tqniA (10:45); voice-look r1 in t173 |
 | screencast-r2.md (beat 2, all looks) | sonnet medium, a075b3ed0 | running session_016iS3kMxumg2nsfb4t3m76E (10:42); r1 in t173 |
-| cylinder-r1.md (ar-6, beat 7) | opus high, 7f314781 | starting; one-cube-r1 7f314781 DONE, joins t174 |
+| cylinder-r1.md (ar-6, beat 7) | opus high, 7f314781 | running session_016iS3kNeRoMVJ6xcxQjFCjp (11:59); one-cube-r1 7f314781 DONE, joins t174 |
 | settings-dark-r2.md (ar-4, ar-12, beat 6) | sonnet high, 5770989a | running session_016iS3kP2mTw66C5qQayVsEW (11:04) |
 | burn-effect-r2.md (beat 9, all looks) | sonnet medium, ba2e3292 | running session_016iS3kLFi1UxkK8zR7GiwBv (11:13) |
 ## Queue (% week; 5 % reserve)
