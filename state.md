@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-04 11:01 UTC)
+## Now (2026-12-04 11:04 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC (owner 12-04: reset 05:00 German time); owner 52 % used at 08:3x; 48 % over 19.4 h = 2.5 %/h; tokens.py 09:09 PM 0.3 % today (lanes not counted); 2 opus build lanes because design (DB12, N2)
 session branch: 670e79d0 (t172 green, co-drop + mem-settle r4); 114 greens
@@ -28,10 +28,10 @@ burn-down: F1-4, F6, F8 met; F5 open (flake part: r12 5/5 on 56ee05d5; kit cover
 | call-deadline-r1.md (ar-1 MAJOR) | sonnet medium, 56ee05d5 | running session_016iS3kMhoRSzQ6A8k2tqniA (10:45); voice-look r1 in t173 |
 | screencast-r2.md (beat 2, all looks) | sonnet medium, a075b3ed0 | running session_016iS3kMxumg2nsfb4t3m76E (10:42); r1 in t173 |
 | one-cube-r1.md (DB12, beats 3, 5) | opus high, 56ee05d5 | running session_016iS3kQG1TxMrpQZeTefz7i (08:45) |
-| settings-dark-r1.md (N2, beat 6) | opus high | DONE 5770989a, gate 71 PASS; xp keeps Luna; archived; joins t174 |
-| burn-effect-r1.md (S3, beat 9) | sonnet high, 56ee05d5 | running session_016iS3kLRGixPDQnsn94to6E (08:45) |
+| settings-dark-r2.md (ar-4, ar-12, beat 6) | sonnet high, 5770989a | starting; r1 5770989a joins t174 |
+| burn-effect-r1.md (S3, beat 9) | sonnet high | DONE ba2e3292, gate 71 PASS; archived; joins t174 |
 ## Queue (% week; 5 % reserve)
-1. (demo) train t173 (screencast-r1 a075b3ed + voice-look-r1 56f9d63c) running since 10:45 on 670e79d0, ~100 min. Then t174: settings-dark-r1 5770989a.
+1. (demo) train t173 (screencast-r1 a075b3ed + voice-look-r1 56f9d63c) running since 10:45 on 670e79d0, ~100 min. Then t174: settings-dark-r1 5770989a + burn-effect-r1 ba2e3292.
 2. (demo) six beat lanes running; round 2 per handback; record when playbook green 3x.
 3. (code) CALL-DEADLINE (ar-1), then TIDY-S1 after voice-look r1; ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop (dev-conventions 4) on the session branch after the demo trains; then rc 3: 3 greens on the candidate.
