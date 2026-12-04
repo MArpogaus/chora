@@ -1,0 +1,33 @@
+.............................
+----------------------------------------------------------------------
+Ran 29 tests in 0.229s
+
+OK
+ok: the playbook file has nine beats with captions and the selftest of its runner passes
+beat 1 Morning: PENDING (C0: calendar and mail sources for the agent, the brief card; today mc shows cards and voice chat, no mail or calendar source)
+beat 2 Start the screencast: PASS
+  stage 1 The helper is asked to record, and asks first: PASS
+  stage 2 The person says yes: PASS
+  stage 3 Stop the recording: PASS
+beat 3 Fly out to construct: PASS
+  stage 1 A window is in a face, the person stands in front of it: PASS
+  stage 2 Pull the window out of its face: PASS
+  stage 3 Fly out of the pane to the space: KNOWN (I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too))
+beat 4 A tiling desktop by voice: PASS
+  stage 1 Say "open a tiling desktop": KNOWN (I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too))
+  stage 2 Say it back, the window is whole: PASS
+  stage 3 Stand back from the pane: KNOWN (I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too))
+beat 5 Cube to xp: PASS
+  stage 1 Turn the cube to an xp face and step into it: PASS
+  stage 2 Open the Start menu: PASS
+  stage 3 Open the Control Panel: PASS
+  stage 4 Start the Notepad: PASS
+  stage 5 Type in the Notepad: PASS
+  stage 6 Rest on the speaker in the tray: PASS
+beat 6 Dark mode: PENDING (N2: the settings service (one setting applied to every look); the construct theme is in its config only)
+beat 7 A cylinder: PENDING (A14: geometries beside the cube (cylinder, wall, slider))
+beat 8 Facts on panes: PENDING (A14: several panes per source on a geometry)
+beat 9 Ashes: PENDING (S3: the effects pack on a scene effect API (cut 11-10 to after 1.0; owner reopened 11-17 11:54))
+playbook: 4 PASS, 0 FAIL, 5 PENDING (1:C0 6:N2 7:A14 8:A14 9:S3), 3 stage known
+ok: playbook: 4 PASS, 0 FAIL, 5 PENDING (1:C0 6:N2 7:A14 8:A14 9:S3), 3 stage known
+rc=0

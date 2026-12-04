@@ -458,7 +458,7 @@ Brief: briefs/flake-hunt-r1.md. Lane: cloud, branch claude/flake-hunt-r1, base 6
 | cell | runs | red | what |
 |---|---|---|---|
 | doors helper-none (tests/doors/tiling.sh, ONLY=helper-key\|helper-door\|helper-none) | 40 | 1 (run 21) | tiling helper-none missing: "the chat does not say No helper whole: A question is waiting." (sh-55) |
-| doors, the whole gate (4 looks) | 10 | 1 (run 4) | mc keys-names missing, not helper-none (new, sh-60); mc keys-names alone (ONLY=keys-key\|keys-alias\|keys-names) 0 red in 75 runs, not reproduced |
+| doors, the whole gate (4 looks) | 10 | 1 (run 4) | mc keys-names missing, not helper-none (new, sh-62); mc keys-names alone (ONLY=keys-key\|keys-alias\|keys-names) 0 red in 75 runs, not reproduced |
 | tiling-audit (whole script) | 27 valid | 1 (run 12) | "fullscreen ink-2560x1600@2: the bar does not hide over the fullscreen window within 20 s", the window at 0,0,1280,800, the work area still 0,40,1280,760, waybar with the handler of SIGUSR1 (SigCgt 0xa02): sh-53 (one more run is void: the script was edited under it) |
 | wm-pane | 30 | 0 | sh-54 not reproduced |
 | layout, the failing round only (SIZES=2560x1440@2 THEMES=dark; the whole script is 25 min) | 10 | 1 (run 5) | "dark-2560x1440@2: Return after the click did not fly in" and the cascade of r11: sh-52; instrumented copies of the cell: two more reds in about 18 runs, 0 in 41 runs on a trace build |
@@ -492,7 +492,7 @@ State at the red (cell copy that dumps `cube.list`, hints and focus): right afte
 
 wm-pane 30 of 30 green before (10 + 20 under 8 busy loops with two other cells beside), 10 of 10 after (nothing changed in it). The red of train 173 (both virtual outputs damaged for 4 s after the click and key into xp) was not seen again.
 
-### New: sh-60 doors mc keys-names (not reproduced)
+### New: sh-62 doors mc keys-names (not reproduced)
 
 One red in 10 whole doors runs (`cell mc keys-names missing`, the other 79 cells pass; the cell prints no cause); 0 in 75 alone. The cell reads each chord once right after the list opens (`shows`), so a list that shows its rows over two frames would fail it; not proven.
 
