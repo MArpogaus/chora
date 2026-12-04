@@ -31,6 +31,7 @@ temp_config
 doors_fakes
 fuzzel_stand_in
 export CHORA_FLAVOR_DIR=$flavor HOME=$fakes/home XDG_PICTURES_DIR=$fakes/pictures
+export FAKE_ACP_ASK_AFTER=$fakes/ask
 mkdir -p "$HOME"
 CHORA_TEST_FLAGS=--test-injected-press-is-real session_start 1280x800 -- "$bin/chora-tiling" --no-companions
 setsid dbus-run-session -- sh "$flavor/waybar/waybar.sh" "$flavor/waybar" >"$fakes/waybar.log" 2>&1 &
@@ -162,6 +163,8 @@ cell_helper_door() {
     [ "$(grep -c '^key ' "$work/window")" = "$keys_before" ] || why "typed text reached the window after the click" || return 1
     click_node hud-chat-close
     until_ok '! chat_open' || why "Close did not close the chat"
+    : >"$FAKE_ACP_ASK_AFTER"
+    until_ok 'ctl query id:hud-card | jq -e "length > 0" >/dev/null' 40 || why "the question of the helper did not show on the figure" || return 1
 }
 cell_helper_none() {
     voice_stop

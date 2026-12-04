@@ -604,6 +604,14 @@ impl Wm {
         (layout && !shown.is_empty()) || shown.iter().any(|&i| self.windows[i].fullscreen)
     }
 
+    /// Whether the current output keeps room for a bar: its area for tiles
+    /// is smaller than the output.
+    pub fn bar_reserved(&self) -> bool {
+        self.outputs
+            .get(self.current)
+            .is_some_and(|output| output.area != output.full)
+    }
+
     /// The tags of each output, for a panel.
     pub fn tags(&self) -> Vec<OutputTags> {
         self.outputs

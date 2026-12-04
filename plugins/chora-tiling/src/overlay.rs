@@ -14,7 +14,8 @@ impl Tiling {
     /// effect, or the end of the layout chip.
     pub(super) fn wake(&self, frame: std::time::Instant) -> Option<std::time::Instant> {
         let frame = self.effects.animating().then_some(frame);
-        [frame, self.chip_until, self.theme_check]
+        let bar = self.bar_check.map(|(at, _)| at);
+        [frame, self.chip_until, self.theme_check, bar]
             .into_iter()
             .flatten()
             .min()
@@ -156,7 +157,29 @@ impl Tiling {
         self.bar_hidden = record;
         if let Some(pid) = toggle {
             theme::signal(pid, "USR1");
+            self.bar_check = Some((std::time::Instant::now() + crate::BAR_CHECK, 0));
         }
+    }
+
+    /// The check after a toggle of the panel: the output keeps the room of
+    /// the bar exactly while the bar shows. It looks [`crate::BAR_TRIES`]
+    /// times, [`crate::BAR_CHECK`] apart, since a panel that is slow to
+    /// answer shows its change late; a toggle that did not take is sent
+    /// again.
+    pub(super) fn check_bar(&mut self, now: std::time::Instant) {
+        let Some((at, tries)) = self.bar_check else {
+            return;
+        };
+        if at > now {
+            return;
+        }
+        let (want, reserved) = (self.wm.fullscreen_shown(), self.wm.bar_reserved());
+        let panel = theme::companion("waybar", "waybar");
+        if let Some(pid) = bar_retry(want, reserved, true, panel) {
+            theme::signal(pid, "USR1");
+        }
+        self.bar_check =
+            (tries + 1 < crate::BAR_TRIES).then(|| (now + crate::BAR_CHECK, tries + 1));
     }
 
     /// Whether the layout or the tags differ from what the panel was last
@@ -391,6 +414,12 @@ pub(super) fn bar_step(
         .filter(|(old, _)| *old == pid)
         .is_some_and(|(_, hidden)| hidden);
     (want.then_some((pid, true)), (hidden != want).then_some(pid))
+}
+
+/// The pid that gets `SIGUSR1` again: the check after a toggle is due and
+/// the room of the bar is not what the window wants (sh-53).
+pub(super) fn bar_retry(want: bool, reserved: bool, due: bool, panel: Option<u32>) -> Option<u32> {
+    panel.filter(|_| due && want == reserved)
 }
 
 #[cfg(test)]

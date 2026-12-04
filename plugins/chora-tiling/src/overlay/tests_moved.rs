@@ -315,3 +315,42 @@ fn a_panel_that_ends_under_a_fullscreen_window_is_forgotten() {
     let (_, toggle) = super::bar_step(record, true, || Some(12));
     assert_eq!(toggle, Some(12), "the successor is hidden");
 }
+
+/// sh-53: `SIGUSR1` toggles, and two of them that wait at a slow panel are
+/// one, so a hide can fail to take. The output that still keeps the room of
+/// the bar under a fullscreen window says so: once the check is due, the
+/// panel gets the toggle again, and not before.
+#[test]
+fn a_toggle_that_did_not_take_is_sent_again_sh_53() {
+    let pid = Some(10);
+    assert_eq!(
+        super::bar_retry(true, true, true, pid),
+        Some(10),
+        "a bar over the window"
+    );
+    assert_eq!(
+        super::bar_retry(true, true, false, pid),
+        None,
+        "the check is not due"
+    );
+    assert_eq!(
+        super::bar_retry(true, false, true, pid),
+        None,
+        "the bar hid"
+    );
+    assert_eq!(
+        super::bar_retry(false, false, true, pid),
+        Some(10),
+        "no bar after the window"
+    );
+    assert_eq!(
+        super::bar_retry(false, true, true, pid),
+        None,
+        "the bar shows"
+    );
+    assert_eq!(
+        super::bar_retry(true, true, true, None),
+        None,
+        "no panel to tell"
+    );
+}
