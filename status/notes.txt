@@ -1,4 +1,4 @@
-flake-hunt-r1.md | fixing sh-52, sh-53
+flake-hunt-r1.md | done 47be96c9e, archived
 qc-r1.md | idle until train 175
 beats24-r1.md | done d7d1627f, archived
 xp-minors-r1.md | full gate
