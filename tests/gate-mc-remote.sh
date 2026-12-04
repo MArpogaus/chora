@@ -16,6 +16,11 @@
 #                   back, the key list names the plain arrows, and Return
 #                   gives the keyboard to the program (mc-65)
 #
+#   chat-esc        the chat that shows "Esc Close" closes by Escape also after
+#                   a click on the page took the keyboard from its field,
+#                   opened by Super+a and by a click on the Chat door; the
+#                   page then holds the keyboard (mc-67)
+#
 # Usage: tests/gate-mc-remote.sh   BIN: directory with the binaries
 #   CELLS  a regex of the cells (default all)
 # shellcheck disable=SC2016
@@ -153,7 +158,34 @@ cell_foot_keys() {
     stop_session
 }
 
-cells="programs_click foot_keys"
+chat_open() { admin query "id:hud-chat" | jq -e '[.[] | select(.visible and (.rects | length) > 0)] | length > 0' >/dev/null; }
+chat_closed() { ! chat_open; }
+
+cell_chat_esc() {
+    local what=chat-esc how
+    start_session
+    run_session 1280x800 "$what"
+    for how in keys door; do
+        case $how in
+        keys) act key Super+a >/dev/null || fail "$what: Super+a" ;;
+        door) click_door chat-door || fail "$what: click on the Chat door" ;;
+        esac
+        until_ok chat_open 40 || fail "$what: the chat does not open by $how"
+        pace 1
+        act click 400 400 >/dev/null || fail "$what: click on the page"
+        pace 1
+        act key Escape >/dev/null || fail "$what: Escape"
+        until_ok chat_closed 40 || fail "$what: Escape does not close the chat after a click on the page, opened by $how (mc-67)"
+        act key Right >/dev/null || fail "$what: Right"
+        until_ok '[ "$(current)" != agenda ]' 40 || fail "$what: after Escape the page does not hold the keyboard, opened by $how"
+        act key Left >/dev/null || fail "$what: Left"
+        until_ok '[ "$(current)" = agenda ]' 40 || fail "$what: Left does not come back to the agenda: $(current)"
+    done
+    ok "$what: Escape closes the chat after a click on the page, opened by keys and by the door"
+    stop_session
+}
+
+cells="programs_click foot_keys chat_esc"
 for cell in $cells; do
     [[ "${cell//_/-}" =~ ${CELLS:-.} ]] || continue
     "cell_$cell"
