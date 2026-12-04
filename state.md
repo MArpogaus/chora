@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-12-04 15:42 UTC)
+## Now (2026-12-04 16:02 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC (05:00 German time); owner 65 % at 15:33; 35 % over 12.5 h = 2.8 %/h (did 2.0); tokens.py 14:43; 1 opus (qc)
 session branch: 670e79d0 (t172 green); 114 greens
 
-lanes: 8 build + swarm-7, runner (standing); cap 8; MERGE-OK waiting: swarm-7 0e7a2dcb1, call-deadline db153353, tidy-s1 0f22d147, xp-drop e7aa02287, cylinder 6104afd4, burn-r2 f8141461, screencast-r2 550dcb704 (t175)
+lanes: 8 build + swarm-7, runner (standing); cap 8; MERGE-OK waiting: swarm-7 891058e9, call-deadline db153353, tidy-s1 0f22d147, xp-drop e7aa02287, cylinder 6104afd4, burn-r2 f8141461, screencast-r2 550dcb704 (t175)
 burn-down: F1-4, F6, F8 met; F5 open (sh-52..57 flake-hunt; kit cov.); F7 open (TOUR-ROWS r9 t170; next TAKE r7)
 
 ## RC

@@ -4,6 +4,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 
 ## Inbox
 - swarm-7 MINORs N3-N6, N7 cosmetic into findings ledgers (reports/swarm-7.md)
+- swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
 - 16:45Z tokens.py, budget line; ask owner % only if pace unclear | PM
@@ -15,7 +16,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 18:00Z morning-r1 handback (beat 1, started 15:16) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 17:30Z gate-shard-r1 handback (started 14:50) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 15:30Z tiling-close-r1 handback (running 13:16) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 16:00Z t174 (043384c6 alone, 15:02) green and pushed, then t175 (swarm-7-r2 0e7a2dcb1 first, screencast-r2 550dcb704 (co-81a = flake sh-56), settings-dark a46f7ce3, demo-playbook 89a169ac, one-cube 7f314781, cylinder 6104afd4, burn-effect-r2 f8141461, call-deadline db153353, tidy-s1 0f22d147, xp-drop e7aa02287; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
+- 16:00Z t174 (043384c6 alone, 15:02) green and pushed, then t175 (swarm-7-r2 891058e9 first, screencast-r2 550dcb704 (co-81a = flake sh-56), settings-dark a46f7ce3, demo-playbook 89a169ac, one-cube 7f314781, cylinder 6104afd4, burn-effect-r2 f8141461, call-deadline db153353, tidy-s1 0f22d147, xp-drop e7aa02287; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
 - 16:30Z flake-hunt-r1 (sh-55 fixed; sh-52/53 bar_retry fix) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 16:30Z cylinder-r2, burn-effect-r3 handbacks (started 14:45) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 15:30Z settings-dark-r4 (14:40) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
