@@ -143,5 +143,6 @@ for face in 1 2 3 0; do
     sleep 1.5
 done
 cat "$env_file"
+echo "XDG_CONFIG_HOME=$config"
 echo "DEMO_READY=1"
 wait "$session"

@@ -208,24 +208,25 @@ cell_xp_hud() {
     pids+=($!)
     exec 5>"$shots/voice.in"
     until_ok "ctl call assistant state.get >/dev/null 2>&1" 100 || fail "the assistant never linked: $(tail -n 3 "$shots/assistant.log")"
-    echo 'voice.confirm {"id": "71", "prompt": "Write notes.txt?", "physical": true, "keys": {"yes": "Alt+y", "no": "Alt+n"}, "buttons": true}' >&5
-    ctl wait id:hud-card --timeout 10 >/dev/null || fail "no question card"
-    local rect x y
-    rect=$(ctl query id:hud-card | jq -r '.[0].rects | to_entries[0].value | "\(.[0] | floor) \(.[1] | floor) \(.[2] | floor) \(.[3] | floor)"')
-    read -r x y _ <<<"$rect"
-    card() {
-        local file
-        file=$(shot "xp-hud-$1")
-        shade "$file" $((x + 12)) $((y + 12))
-    }
     local luna
     luna=$(pixel "$(shot xp-hud-before)" 640 790)
-    until_ok "[ \"\$(card light)\" = light ]" 20 || fail "xp: the card is not light before the setting: $(card light) at $x $y"
+    ask() {
+        echo "voice.confirm {\"id\": \"$1\", \"prompt\": \"Write notes.txt?\", \"physical\": true, \"keys\": {\"yes\": \"Alt+y\", \"no\": \"Alt+n\"}, \"buttons\": true}" >&5
+        ctl wait id:hud-card --timeout 10 >/dev/null || fail "no question card"
+        local rect x y file
+        rect=$(ctl query id:hud-card | jq -r '.[0].rects | to_entries[0].value | "\(.[0] | floor) \(.[1] | floor)"')
+        read -r x y <<<"$rect"
+        file=$(shot "xp-hud-$1")
+        shade "$file" $((x + 12)) $((y + 12))
+        echo "voice.confirm {\"id\": \"$1\", \"done\": true}" >&5
+        until_ok "[ -z \"\$(ctl query id:hud-card | jq -r '.[0].id // empty')\" ]" 40
+    }
+    [ "$(ask 71)" = light ] || fail "xp: the card is not light before the setting"
     ctl set appearance.dark true >/dev/null || fail "set true"
-    until_ok "[ \"\$(card dark)\" = dark ]" 40 || fail "xp: the HUD card stays light after appearance.dark true (xp emits no look.theme)"
+    until_ok "[ \"\$(ask 72)\" = dark ]" 15 || fail "xp: the HUD card stays light after appearance.dark true (xp emits no look.theme)"
     [ "$(pixel "$(shot xp-hud-dark)" 640 790)" = "$luna" ] || fail "xp: the taskbar is not Luna while the HUD is dark"
     ctl set appearance.dark false >/dev/null || fail "set false"
-    until_ok "[ \"\$(card light2)\" = light ]" 40 || fail "xp: the HUD card stays dark after appearance.dark false"
+    until_ok "[ \"\$(ask 73)\" = light ]" 15 || fail "xp: the HUD card stays dark after appearance.dark false"
     ok "xp: Luna stays, the assistant HUD follows setting.changed (dark and light)"
     exec 5>&-
     stop

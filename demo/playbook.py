@@ -29,8 +29,8 @@ DEFAULT_FILE = os.path.join(HERE, "playbook.yaml")
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice"}
-ASSERTS = {"cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus"}
+STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "setting"}
+ASSERTS = {"cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "setting"}
 FILES = {"letter": "/home/user/notes/letter.txt"}
 EDGE = "640x720+1280+0"
 FACE_OUTPUT = "VIRTUAL-{}"
@@ -214,7 +214,18 @@ def a_file(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
+def a_setting(take, arg):
+    """`setting: {key, value}`: `choractl get KEY` answers the value (the settings of the system, `appearance.dark`)."""
+
+    def check(after):
+        got = take.S.ctl("get", arg["key"]).strip()
+        want = json.dumps(arg["value"])
+        return [] if got == want else [f"{arg['key']} is {got}, expected {want}"]
+
+    return check
+
+
+ASSERT_FUNCS = {"setting": a_setting, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
 
 
 class Take:
@@ -354,6 +365,8 @@ class Take:
             t.wait(float(s["seconds"]))
         elif do == "voice":
             self.L.emit(s["event"], s.get("data") or {})
+        elif do == "setting":
+            self.S.ctl("set", s["key"], json.dumps(s["value"]))
         else:
             raise ValueError(f"no step {do}")
 
