@@ -1124,7 +1124,7 @@ windows of the other flavor.
 | `pane.remove` | `name`; the window of the pane gets a close request, through its owner |
 | `pane.fly` | `name`: flies into the pane |
 | `cube.open` | privileged. `faces`, 1 to 4, 4 by default; no params at all take the defaults: adds that many virtual outputs of the size and scale of the view, starts `cube_manager` on them as a child with `--output NAME` for each, and shows each output on a face of a cube ahead; the camera levels, and the front face shows its output at 1:1 pixels. A face passes the pointer into its output while the cube rests (D69), and hides while it looks away. The cube goes when the window manager ends after it connected. A window manager that exits or does not connect within 10 s leaves the cube open: its faces show a card that says what failed, and a click on the face, `Return` or the hint `Try again` starts it again (see [cube modes](cube-modes.md#starting-and-failed-faces)). Refused while a cube is open or the client of `cube_manager` runs. Answers the `outputs` in face order |
-| `cube.turn` | `by`: turns the cube by quarter turns, positive to the right, or `to`: to a face, the short way; in `ms` milliseconds, 360 a quarter turn by default, eased out; a half turn always goes the same way; ignored while a turn runs. The cube steps back during a turn, so that its edge stays in view. While the cube turns or stands back, each window on a face floats in front of it on a plane of its own, the higher ones of the stack farther, up to 160 px, as on the desktop cube of xp: the construct asks the window manager with `windows.float` (`chora_kit::float`), which hides the windows in the output for that time, and reads each window as a node texture. Only the faces that show float. At rest in use mode the windows are in the face again, with exact pixels and input. The planes of a face go only after the window manager answered that its windows show again; it has 400 ms for an answer, and the construct asks again every 500 ms. A face whose planes the core refuses or leaves out of a frame lands at once and stays flat until the cube rests. A window manager without `windows.float` keeps its windows flat. Answers whether the cube took the turn: `false` when the turn is ignored, because one runs or `to` names the front face |
+| `cube.turn` | `by`: turns the cube by quarter turns, positive to the right, or `to`: to a face, the short way; in `ms` milliseconds, 360 a quarter turn by default, eased out; a half turn always goes the same way; ignored while a turn runs. The cube steps back during a turn, so that its edge stays in view. While the cube turns or stands back, each window on a face floats in front of it on a plane of its own, the higher ones of the stack farther, up to 160 px: the construct asks the window manager with `windows.float` (`chora_kit::float`), which hides the windows in the output for that time, and reads each window as a node texture. Only the faces that show float. At rest in use mode the windows are in the face again, with exact pixels and input. The planes of a face go only after the window manager answered that its windows show again; it has 400 ms for an answer, and the construct asks again every 500 ms. A face whose planes the core refuses or leaves out of a frame lands at once and stays flat until the cube rests. A window manager without `windows.float` keeps its windows flat. Answers whether the cube took the turn: `false` when the turn is ignored, because one runs or `to` names the front face |
 | `cube.list` | none; answers the faces with their output, manager and health, the front face, whether the cube turns and the mode, as the cube role of the [API](api.md#plugin-methods) says; no faces without a cube |
 | `cube.pull` | `surface`: the window on a face of the cube becomes a pane in the space, where the camera stays; it goes back to the window manager of the faces when the pane or the construct goes. Answers `{pane}`, the name of the new pane, which `pane.remove` takes. Refused for a window that is not on a face, and while no cube is open |
 | `view.step_back` | none; with a cube open, stands back from the front face into navigate mode ([cube modes](cube-modes.md)): the cube shows whole, no face takes the pointer, and the chips `TURN LEFT`, `TURN RIGHT` and `STEP IN` show at the bottom right, above the taskbar of the face. The method leaves the keyboard where it is; the key and the chip of a person move it to the construct. From inside a pane, the camera flies out first. Answers the `mode`, `use` or `navigate`. Refused without a cube |
@@ -1954,10 +1954,15 @@ window yet, it leaves the keyboard where it is, with the client that
 shows the outputs. A title bar
 dropped on an output of `chora-xp` that shows no part of the window, as
 on another virtual output, puts the window there, under the pointer. When
-all outputs of `chora-xp` are virtual ones, it has no desktop cube of
-its own: the taskbars show no desktop buttons, the keys and Super with
-the left button turn nothing, and `turn_to` does nothing. A construct
-shows such outputs on a cube of its own. `chora-xp` grabs these bindings
+all outputs of `chora-xp` are virtual ones, it has no desktops of its
+own: the taskbars show no desktop buttons, the keys and Super with the
+left button turn nothing, and `turn_to` does nothing. A construct shows
+such outputs on its cube, the one cube of chora (DB12), and holds the
+turn keys and the Super drag that turn it. On a screen `chora-xp` has four
+desktops and draws no cube: a desktop button, `turn_to`, `Ctrl+Alt+Left`
+and `Ctrl+Alt+Right` show a desktop at once, and a Super drag over a
+quarter of the screen shows the next desktop (to the left) or the one
+before (to the right). `chora-xp` grabs these bindings
 again when a screen joins its outputs, and lets them go when the last
 screen leaves. A drag of the border of the frame
 resizes the window: the 4 pixel border and 6 pixels of the shadow outside
@@ -2086,8 +2091,8 @@ settings, as `settings.set` does:
   `theme/wallpaper/` and `/usr/share/backgrounds`, without their
   subdirectories and at most 20 of each directory;
 - **Display**: opens Display Properties;
-- **Effects**: wobbly windows, the magic lamp, the desktop cube and XP's
-  sounds, on or off;
+- **Effects**: wobbly windows, the magic lamp and XP's sounds, on or
+  off (`effects.cube` of an older settings file is read and ignored);
 - **Keyboard Shortcuts**: the keys that every window manager shares and
   that `chora-xp` holds: `Super+Alt+1` to `Super+Alt+4`, which give the
   focused window to tiling, xp, mc or construct, and `Super+a`, which
@@ -2188,8 +2193,8 @@ core. Cancel and the close button close it without a change:
 - **Appearance** shows a sample with an inactive window, an active
   window and a message box on the color of the desktop. The style, the
   color scheme and the font size are gray, as is Advanced. Effects opens
-  a small dialog with check boxes for the wobbly windows, the magic lamp,
-  the desktop cube and the sounds, as Control Panel > Effects; OK changes
+  a small dialog with check boxes for the wobbly windows, the magic lamp
+  and the sounds, as Control Panel > Effects; OK changes
   the setting `effects`.
 - **Settings** shows the monitor with the desktop and a taskbar, and the
   name of the output. The slider of Screen resolution chooses the scale
@@ -2379,8 +2384,8 @@ existed:
 When another client holds one of the four arrow keys of the cube, chora-xp binds
 `Super+Ctrl` with the same arrow instead; a key that `bindings` moves has no such
 stand-in. `Super+Alt+1` to `4` give the focused window to another window manager
-and are not in the list. The keys of the cube are grabbed only while xp has a
-desktop cube.
+and are not in the list. The keys of the desktops are grabbed only while xp has a
+screen; on the faces of the cube of the construct the construct holds them.
 
 To try the flavor from a source tree, start it nested:
 

@@ -145,7 +145,6 @@ impl Wm {
     fn busy_value(&self) -> Vec<String> {
         let running = [
             (self.effects.driver.animating(), "effects"),
-            (self.effects.turn.is_some(), "cube"),
             (self.fading(), "fade"),
             (self.sliding(), "slide"),
             (self.resize_due(), "resize"),

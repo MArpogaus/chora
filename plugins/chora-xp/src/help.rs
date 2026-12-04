@@ -94,7 +94,7 @@ fn own_words(look: Look) -> Option<String> {
         match look {
             Look::Start | Look::Tap => "Open or close the Start menu",
             Look::Desktop => "Show the desktop; press again for the windows",
-            Look::Cube => "Turn the desktop cube with the pointer",
+            Look::Cube => "Drag to the next desktop with the pointer",
             Look::Switch(Step::Next) => "Switch between windows",
             Look::Switch(Step::Previous) | Look::Swallow => return None,
             Look::Files => "Open the file manager",

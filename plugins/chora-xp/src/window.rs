@@ -105,9 +105,9 @@ pub struct Window {
     pub restore: Option<Rect>,
     /// The window is minimized.
     pub minimized: bool,
-    /// The desktop of the window, a face of the cube.
+    /// The desktop of the window.
     pub desktop: usize,
-    /// An effect moves the group: the magic lamp or the cube.
+    /// An effect moves the group: the magic lamp.
     pub held: bool,
     /// The plugin draws the frame; false for a client that draws its own.
     pub framed: bool,

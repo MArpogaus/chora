@@ -61,9 +61,11 @@ turns the view to the left and a drag down tilts it up. A press that
 lands on the window of a pane gives that window the keyboard and starts
 no look.
 
-`Ctrl+Alt+Left` and `Ctrl+Alt+Right` are the turn keys of the cube of
-xp on a screen. On virtual outputs xp does not grab them, so the cube of
-the construct is the one cube that they turn.
+`Ctrl+Alt+Left` and `Ctrl+Alt+Right` turn the cube of the construct, the
+one cube of chora (DB12): on virtual outputs xp does not grab them, and
+on a screen, where xp has no cube, they show its next and previous
+desktop. From inside a face of any manager, xp or tiling, the keys and
+the Super drag on the front face turn the cube without a step out.
 
 `Escape` backs out of the current step (principle 1). In use mode the
 window on the face has the keyboard, and a program needs `Escape` for
@@ -327,8 +329,7 @@ stays there after `Alt+Escape` and after a step in, and `Tab` lists it. A pane t
 still covers the cube that stands back gives way to it. A saved construct file keeps `placed: true` of a pane, so it stays in view after a restart.
 
 While the cube stands back or turns, the windows on its faces float in
-front of them, the higher ones of the stack farther, as on the desktop
-cube of xp; in use mode at rest they lie in the face. A window that
+front of them, the higher ones of the stack farther; in use mode at rest they lie in the face. A window that
 hangs over an edge of its face shows in full: the overhang reaches out
 into the space in the plane of the face, never clipped and never
 wrapped onto the next face. Where the windows of two faces would meet

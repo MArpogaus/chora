@@ -7,11 +7,13 @@ use std::{collections::HashMap, fmt::Write as _, path::PathBuf};
 use chora_scene::{Command, NodeKind, OutputInfo, PropsUpdate, Transform};
 
 use crate::{
-    cube::DESKTOPS,
     sheets,
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
+
+/// The number of desktops, one per button of the pager.
+pub const DESKTOPS: usize = 4;
 
 /// The height of the taskbar.
 pub const HEIGHT: i32 = 30;

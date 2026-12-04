@@ -1,7 +1,7 @@
 //! Floating windows on the cube (`chora_kit::float`): while the cube
 //! stands back or turns, each window of the window manager on a face
 //! that shows floats in front of the face on a plane of its own, the
-//! higher ones of the stack farther, as on the desktop cube of xp. The
+//! higher ones of the stack farther. The
 //! window manager hides the windows in the output for that time
 //! (`windows.float`), and each plane reads the node of a window as a
 //! node texture. At rest in use mode the planes lie in the face, the

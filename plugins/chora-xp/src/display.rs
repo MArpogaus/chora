@@ -815,7 +815,7 @@ pub enum Effects {
 }
 
 /// XP's Effects of Appearance, with the effects of chora-xp: wobbly
-/// windows, the magic lamp, the desktop cube and the sounds.
+/// windows, the magic lamp and the sounds.
 pub struct EffectsDialog {
     /// The window.
     pub dialog: Dialog,
@@ -853,8 +853,7 @@ impl EffectsDialog {
                     row(1),
                     t.lamp,
                 ),
-                Control::check("cube", "Turn between desktops on a cube", row(2), t.cube),
-                Control::check("sounds", "Play Windows XP's sounds", row(3), t.sounds),
+                Control::check("sounds", "Play Windows XP's sounds", row(2), t.sounds),
                 Control::push("ok", "OK", [w - 2 * BUTTON[0] - 6 - 11, h - 34]).default(),
                 Control::push("cancel", "Cancel", [w - BUTTON[0] - 11, h - 34]),
             ],
@@ -871,7 +870,6 @@ impl EffectsDialog {
         match name.as_str() {
             "wobbly" => t.wobbly = !t.wobbly,
             "lamp" => t.lamp = !t.lamp,
-            "cube" => t.cube = !t.cube,
             "sounds" => t.sounds = !t.sounds,
             "ok" => return Effects::Take(self.toggles),
             "cancel" => return Effects::Close,
@@ -978,11 +976,11 @@ mod tests {
     fn the_effects_change_on_ok() {
         let mut e = EffectsDialog::new(crate::config::defaults().effects, [0, 0, 800, 600]);
         let hit = |n: &str| Hit::Control(n.into(), [1, 1]);
-        assert_eq!(e.click(&hit("cube")), Effects::Redraw);
+        assert_eq!(e.click(&hit("lamp")), Effects::Redraw);
         let Effects::Take(t) = e.click(&hit("ok")) else {
             panic!("ok");
         };
-        assert!(!t.cube && t.wobbly);
+        assert!(!t.lamp && t.wobbly);
         assert_eq!(e.click(&Hit::Close), Effects::Close);
     }
 

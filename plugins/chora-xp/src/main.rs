@@ -2,7 +2,8 @@
 //! showroom flavor of chora. Window frames, the taskbar and the start menu
 //! are image nodes that the plugin rasterizes from the SVG files of the
 //! Exposé theme and of the Windows XP pack. Windows wobble, minimize
-//! through a magic lamp, and live on the four faces of a desktop cube.
+//! through a magic lamp, and live on four desktops; the one cube is the
+//! construct's (DB12).
 
 #![allow(
     clippy::print_stderr,
@@ -14,7 +15,6 @@ mod cascade;
 mod config;
 mod context;
 mod control;
-mod cube;
 mod datetime;
 mod decoration;
 mod desktop_icons;
