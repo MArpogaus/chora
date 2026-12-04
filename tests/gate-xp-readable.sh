@@ -23,6 +23,7 @@
 #                      any other desktop icon (xp-13)
 #   datetime-click     one click on the clock of the tray opens Date and Time, which shows a taskbar button (xp-10)
 #   datetime-metrics   the push buttons of Date and Time are the 75 x 23 of XP
+#   datetime-keys      Escape and Alt+F4 close Date and Time (xp-51)
 #
 # Every cell runs and prints; the gate fails when one is red.
 # The captions have a shadow, so the own ones are measured as white (--text=FFFFFF), not as the
@@ -193,6 +194,18 @@ for b in ok cancel apply; do
     read -r x y w h <<<"$(rect "xp-dlg-datetime-content-c-$b")"
     { [ "${w:-0}" = 75 ] && [ "${h:-0}" = 23 ]; } || red "datetime-metrics: $b is ${w:-?} x ${h:-?}, XP has 75 x 23"
 done
+datetime_open() { [ "$(ctl query 'id:xp-dlg-datetime-content-c-ok' | jq length)" = 1 ]; }
+key Escape
+sleep 1
+datetime_open && red "datetime-keys: Date and Time stays after Escape (xp-51)"
+inj '[{"pointer_move": {"position": [1250, 788]}}, {"click": {}}]'
+sleep 1.5
+datetime_open || red "datetime-keys: the clock does not open Date and Time again"
+key Alt+F4
+sleep 1
+datetime_open && red "datetime-keys: Date and Time stays after Alt+F4 (xp-51)"
+inj '[{"pointer_move": {"position": [1250, 788]}}, {"click": {}}]'
+sleep 1.5
 read -r x y w h <<<"$(rect xp-dlg-datetime-close)"
 inj '[{"pointer_move": {"position": ['"$((x + 10)), $((y + 10))"']}}, {"click": {}}]'
 sleep 1
