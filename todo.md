@@ -5,15 +5,15 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Inbox
 - sh-57, sh-58 (timing under --jobs 4) into flake-hunt round 2 brief; --jobs 4 load vs gate-shard numbers
 - 17:15Z sh56-r1 (briefs/sh56-r1.md, trains blocked) at the first free slot, then co-majors-r1 (briefs/co-majors-r1.md); then mc lane mc-64, mc-65, mc-66 (rule 6: MAJOR first); ti-59, ti-60, co-82 after | PM | 17:19 send_later
-- swarm-7 MINORs N3-N6, N7 cosmetic into findings ledgers (reports/swarm-7.md)
+- swarm-7 MINORs N3-N6, N7; r3 rows mc-67/68, ti-61/63/64, xp-54/55, mc-69, ti-62 (open: PM) into lane briefs after the MAJORs
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
+- 18:30Z swarm-7 round 4 brief (harness: 1 s settle wait, max 2 personas, lock stand-in) only if new code lands | PM
 - 17:45Z tokens.py, budget line; ask owner % only if pace unclear | PM
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
-- 17:30Z swarm-7-r3 wave report (start ok 16:23, mc personas running, 101 k context) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 17:30Z qc-r1 round 1 report (standing, opus high) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 18:00Z beats24-r1 handback (beats 2, 4; started 15:30) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 18:00Z morning-r1 handback (beat 1, started 15:16) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
