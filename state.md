@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-04 23:08 UTC)
+## Now (2026-12-04 23:09 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 72 % 20:16 (2.0 %/h); 28 % / 7.7 h = 3.6 %/h; tokens.py 21:26 (PM 2.8 % today); 1 opus (qc)
+budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 72 % 20:16 (2.0 %/h); 28 % / 7.7 h = 3.6 %/h; tokens.py 23:09 (PM 2.8 % today); 1 opus (qc)
 session branch: 6a92bd45a (t174b green 21:21); 115 greens
 
 cap 8; t175 (9 shas; call-deadline dropped 21:55: mc/screencast.rs:75 breaches its row); t176: rebase lane + screencast-r4 (carries call-deadline)
@@ -28,7 +28,7 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 56-62); F7 open
 | flake-load-r1.md | sonnet high, 670e79d0 | session_016iS3kMLJMF9sqnfVmwf4Wx |
 | ti-minors-r2.md (ti-65, 61, 62) | sonnet medium, 0176a9ccf | session_016iS3kPvrJAzHTkze4Tedd8 |
 | mc-remote-r2.md (mc-65 narrow, gate) | sonnet high, 39d9d52fc | session_016iS3kMfxncA57uAQFEUYTx |
-| co-82-r1.md (co-82 after co-83 fix) | sonnet medium, 3884f9ed3 | starting |
+| co-82-r1.md (co-82 after co-83 fix) | sonnet medium, 3884f9ed3 | session_016iS3kLvkGMecpvmeg6HtZF |
 | screencast-r4.md (t175 ci-check, qc3-1, qc3-2) | sonnet medium, 550dcb704 | session_016iS3kMEuA7yKjtmxjQp4A8 |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
