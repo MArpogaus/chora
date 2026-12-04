@@ -15,7 +15,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
-- 21:45Z screencast-r3 start check | PM | send_later
+- 21:50Z screencast-r4 start check | PM | send_later
 - 23:45Z qc r4 after t175 ("qc go"); r3 MERGE-OK 6a92bd45 at 21:30 (qc3-1 MINOR, qc3-2 COSMETIC) | PM | pulse
 - 23:30Z t175 (16 shas, sent 21:22) on 6a92bd45a; then 116 greens, tell lanes, "qc go" | train-runner | runner report
 - 22:15Z co-majors-r1 cube rerun with sh56 fix; 21:45Z mc-remote-r1, flake-load-r1 full gates running (20:15) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa

@@ -30,7 +30,7 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 56-62); F7 open
 | ti-minors-r2.md (ti-65, 61, 62) | sonnet medium, 0176a9ccf | session_016iS3kPvrJAzHTkze4Tedd8 |
 | mc-remote-r1.md | sonnet high, 670e79d0 | session_016iS3kMfxncA57uAQFEUYTx |
 | co-majors-r1.md (morning slot) | sonnet high, 670e79d0 | session_016iS3kMkrUMtTK7xaXNFfkc |
-| screencast-r3.md (t175 ci-check, qc3-1, qc3-2) | sonnet medium, 550dcb704 | starting |
+| screencast-r4.md (t175 ci-check, qc3-1, qc3-2) | sonnet medium, 550dcb704 | starting |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
 0. (rc 1) co-majors-r1, mc-remote-r1 (mc-66 MAJOR), xp-minors-r2 (xp-54/55) 20:30, ti-minors-r2 (ti-65/61/62) 21:20; free slot held for co-82 after co MAJORs (rule 5: one lane per look).
