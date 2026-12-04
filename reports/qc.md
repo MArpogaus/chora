@@ -57,3 +57,28 @@ sr-12 (too_many_lines allows on non-data fns).
 `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 22edcc6a: 70 of 70 steps PASS, EXIT 0 (no red cell, no rerun). `pgrep -fa "chora --headless"` empty after.
 
 Verdict: qc-r1 MERGE-OK 22edcc6a.
+
+## r2
+
+Base 670e79d0 again: no train merged since r1 (t175 waits), so no diff to
+review and the ratchet numbers are those of r1. No code change, no gate.
+
+- r1 correction: qc1-2 is withdrawn. `placed_back` drops the result of
+  `place_on`, but `place_on` (pull.rs:404) logs its own refusal; nothing is
+  silent. qc1-1 is the convention of the whole construct (49 `log_*!` lines
+  with a typed "chora-construct: "), not new in t172: one sweep after the
+  tag, when the construct lanes are done.
+- sr-15 rest, in files no lane holds: `Time::stop`/`advance` (time.rs:24-35),
+  `Backdrop::passes`, `Images::forget`, the offscreen texture and damage are
+  test seams beside the private state they set; moving them into the tests
+  modules changes no line of behaviour and makes the seam harder to find
+  (POLS). Kept; sr-15 closes at the 54 that remain, minus the mc, tiling and
+  mesh items, which get one look when their lanes merge.
+- sr-12 in free files: state.rs:419 `State::new` (one field after the
+  other), xp wm/dispatch.rs:21 (one match over every event), voice tools.rs:320
+  (one early return per tool), construct command.rs and hud.rs (node
+  builders) have reasons that hold. The real targets (construct
+  `help_groups`, kit words `en`/`de`, voice config `default`) are in lane
+  files: next round after their lanes merge.
+
+Next: r3 on the head after t175, with the diff of t175.
