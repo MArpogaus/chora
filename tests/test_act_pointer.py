@@ -93,7 +93,9 @@ class ActPointer(unittest.TestCase):
         for x, y in positions:
             self.assertLessEqual(abs(x - target[0]), NEAR, f"{positions}: a move leaves the target")
             self.assertLessEqual(abs(y - target[1]), NEAR, f"{positions}: a move leaves the target")
-        self.assertGreater(len({tuple(p) for p in positions}), 1, "the moves differ, else they are no motion")
+        self.assertGreater(
+            len({tuple(p) for p in positions}), 1, "the moves differ, else they are no motion"
+        )
 
     def test_click_moves_as_a_hand_then_presses(self):
         events = self.act("click", "400", "300")
@@ -124,6 +126,22 @@ class ActPointer(unittest.TestCase):
     def test_scroll_takes_no_position_and_sends_no_move(self):
         events = self.act("scroll", "0", "-3")
         self.assertEqual([self.kind(e) for e in events], ["scroll"])
+
+    def test_a_point_outside_the_last_capture_is_refused(self):
+        with open(os.path.join(self.dir, "last_look.json"), "w", encoding="utf-8") as f:
+            json.dump({"scale": 0.625, "origin": [0, 0], "width": 800, "height": 500}, f)
+        env = {k: v for k, v in os.environ.items() if k != "PERSONA_CHECK"}
+        env["PERSONA_ENV"] = self.env_file
+        p = subprocess.run(
+            [sys.executable, "-I", ACT, "click", "60", "784"],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(p.returncode, 0, "a click at y=784 on a capture of 500 px was sent")
+        self.assertIn("800x500", p.stderr)
+        self.assertFalse(os.path.exists(self.sent), "no event went out")
 
 
 if __name__ == "__main__":

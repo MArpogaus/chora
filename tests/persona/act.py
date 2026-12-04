@@ -104,6 +104,14 @@ def to_screen(env, x, y):
             last = json.load(f)
     except FileNotFoundError:
         return x, y
+    width, height = last.get("width"), last.get("height")
+    if width and height and not (0 <= x <= width and 0 <= y <= height):
+        msg = (
+            f"the point ({x:g}, {y:g}) is outside the last capture ({width}x{height}): "
+            "positions are pixels of that capture, not of the screen; "
+            "`look --max-side 1280` gives a capture of the logical size"
+        )
+        raise ValueError(msg)
     ox, oy = last["origin"]
     return ox + x / last["scale"], oy + y / last["scale"]
 
@@ -126,7 +134,15 @@ def look(env, args):
         return False, text
     info = json.loads(text)
     with open(last_look_path(env), "w", encoding="utf-8") as f:
-        json.dump({"scale": info["scale"], "origin": info["origin"]}, f)
+        json.dump(
+            {
+                "scale": info["scale"],
+                "origin": info["origin"],
+                "width": info["width"],
+                "height": info["height"],
+            },
+            f,
+        )
     return True, {"path": path, "info": info}
 
 
