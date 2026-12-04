@@ -853,9 +853,12 @@ impl Agent {
         }
     }
 
-    /// Takes the card, the badge and their group away.
+    /// Takes the card, the badge and their group away. The question of the
+    /// card ends with it: the chat then no longer waits on it.
     fn drop_top(&mut self) -> Vec<Command> {
-        self.card = None;
+        if self.card.take().is_some() {
+            self.chat.question_ended();
+        }
         self.badge = false;
         if self.top.take().is_none() {
             return Vec::new();
