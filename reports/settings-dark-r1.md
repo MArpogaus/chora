@@ -154,3 +154,50 @@ Deviations: (1) demo/playbook.yaml is not on claude/autonomous-dev-session-3w-i3
 ### Not done
 - (d) above. Full gate `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2`: not run. The new cells 3x alone: not run. Captures per look light/dark in the report: not made. Docs: configuration.md updated for the theme rows only; no note yet for the xp check box (docs/configuration.md xp section).
 - Merge claude/autonomous-dev-session-3w-i33pg7 again before the final gate (train 174).
+
+## r4
+
+Brief: briefs/settings-dark-r4.md (finish beat 6: the xp helper balloon turns dark). Lane: cloud, branch claude/settings-dark-r4. Base 1d117e8f4 (r3 head), merged with claude/autonomous-dev-session-3w-i33pg7 first and again before the final gate (both "Already up to date"); step 0 green (cargo check, cargo build). Head fcf6ae034. Model sonnet.
+
+Diffstat 1d117e8f4..fcf6ae034: 10 files changed, 154 insertions(+), 42 deletions(-).
+
+### Commits
+- 728d98b0a feat(xp): the helper balloon turns dark with appearance.dark.
+- 00f7df449 test(settings): the two waits of 3 s in gate-settings-dark-paths.sh go through `pace`, so the sleep ratchet stays at 778 and 928 (the r3 cells had raised it by 2: the first full gate was red in `ratchets`).
+- b322ec9ce, fcf6ae034 test: the rows Dark theme, Light theme and System theme that r3 put into the launcher of every look moved the Foot row of fuzzel down by one row; the cells that click it (`gate-construct-keys-persona.sh` 344 184 -> 196, `gate-mc-sofa.sh launcher-click-row` y 256 -> 275) were red in the full gate (steps `keys`, `mc-sofa`; caused by r3, never gated there). Both green after the fix.
+
+### What it does
+- The cause of the red cell was not the redraw: `Host::chat_restyle` already draws the view again after `Session::restyle` (the balloon was redrawn with the old colours because there was nothing dark to draw). `Session::restyle` stays as it is: the least code.
+- Two things were missing: (1) the xp folder had no `dark:` block, now it has a flat palette (fill 43,43,47; text 235,235,240; name 140,180,235; border 120,120,130; the line panel the same); (2) the XP form hard-coded white parts: the question card (`Ink::XP`), the field of the chat, the push buttons Stop and Send, the close box, the rule and the grey lines. New: `Ink::XP_DARK` (`dark: bool` on `Ink`), `xp_field_look(dark)`, `XpFace` for push button and close box in view.rs, `dark` on `XpParts`. `card_ink` picks `XP_DARK` while `values.dark`. Taskbar, Start menu and windows stay Luna.
+- Cell `xp-hud` of `tests/gate-settings-dark-paths.sh` is a default cell now; its two asks wait up to 40 s (until_ok 80) because the context re-evaluates 150 ms after the event and not at all while a question stays up (before: one 7 s try, which the first ask alone used up).
+- docs/configuration.md (xp row of the table and the xp paragraph name Start > Control Panel > Display > Appearance > Effects, check box "Use dark mode for the helper and the apps"), docs/hud.md (`form: xp` row).
+
+### Cells
+- `tests/gate-settings-dark-paths.sh` (all six cells: voice, mouse-xp, mouse-construct, mouse-mc, mouse-tiling, xp-hud) 3 x EXIT 0 alone on 728d98b0a; xp-hud 3 x EXIT 0 alone before that; in the full gate too (step settings-dark-paths PASS).
+- `tests/gate-settings-dark.sh` alone EXIT 0 (names construct tiling mc xp), and in the gate (settings-dark PASS).
+- chora-assistant unit tests ok (276), clippy (assistant, all targets) no warning, the pre-commit hooks of each commit pass.
+
+### Captures (captures/settings-dark-r4/ on claude/session-log, 1280x800)
+- construct, mc, tiling: `settings-dark-LOOK-light.png`, `settings-dark-LOOK-dark.png` (cell settings-dark).
+- xp Luna in both, taskbar pixel equal: `settings-dark-xp-light.png`, `settings-dark-xp-dark.png`; the helper balloon with its question card: `xp-balloon-light.png` (cream balloon, white card) and `xp-balloon-dark.png` (dark balloon, dark field, push buttons and card, Luna taskbar and Start below).
+
+### Gate
+`CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` (no --push, no step filter) on fcf6ae034: 73 PASS, 0 FAIL, "all steps passed; no --push, nothing is pushed", EXIT 0. `pgrep -fa 'chora --headless'` empty afterwards.
+
+Reds met on the way (each rerun alone and the steps after it, then the final full run above):
+- `ratchets` (first run): sleep-ratchet 780/930 against 778/928: the two `sleep 3` of the r3 paths cells; fixed with `pace 3` (mine to fix, caused in r3).
+- `doors` (first run, 418 s): cell helper-none, tiling `missing` (the row of the table of the log `doors.log`, tiling column); the same step alone PASS (393 s): a flake of that cell, not in my area.
+- `keys` (the Foot row of Programs started no foot) and `mc-sofa` (a click on the row Foot starts no program): r3 rows in the launcher moved Foot; fixed in the cells (see Commits).
+
+Last lines of the final run:
+
+```
+tiling-disc PASS    71s
+persona-selftest PASS    98s
+e2e        PASS   282s
+all steps passed; no --push, nothing is pushed
+```
+
+### Choices to confirm
+- The dark palette of the xp helper is flat and generic (grey-blue), no art; the owner may want other colours: they live in flavors/xp/assets/assistant/hud.yaml (`dark:`), `Ink::XP_DARK` and `XP_FACE_DARK` (the buttons).
+- The xp desktop shell is Luna in both themes, by the owner's rule; the check box under Effects is the only entry.
