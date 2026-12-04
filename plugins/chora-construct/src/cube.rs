@@ -160,6 +160,9 @@ pub(crate) struct Host {
     /// into the face at the front once that manager can place it (co-79
     /// r7, `put`).
     pub(crate) put_later: Option<crate::put::Put>,
+    /// The drops onto a face whose manager cannot place the window yet
+    /// (rcrr11-1).
+    pub(crate) drops_later: Vec<crate::stand::LateDrop>,
 }
 
 /// The face of the geometry of the kit that shows face `i`: the four sides
@@ -1306,6 +1309,7 @@ mod tests {
             denied: BTreeSet::new(),
             told: None,
             put_later: None,
+            drops_later: Vec::new(),
         }
     }
 
