@@ -13,8 +13,10 @@
 # Last, the MCP tool set_setting, which the assistant calls after the
 # person confirmed it, changes the setting the same way.
 #
-# A probe is a pixel that the theme of the look colours: the sky of
-# construct, the focus border of tiling, the background of mc and the
+# A probe is a pixel that the theme of the look colours: the sky and a
+# glass panel of construct (light or dark by their brightness), the focus
+# border of tiling near its top, where its gradient starts at the accent
+# of Ink (#a78bfa) or Paper (#6d4aff), the background of mc and the
 # taskbar of xp. `expect LOOK CASE WANT` waits up to 10 s for WANT, light
 # or dark, or for xp the colour of the probe that dark mode keeps.
 #
@@ -60,8 +62,8 @@ shot() {
 }
 probe() {
     case $1 in
-        construct) echo "640 40" ;;
-        tiling) echo "12 400" ;;
+        construct) echo "640 40 600 500" ;;
+        tiling) echo "12 60" ;;
         mc) echo "4 796" ;;
         xp) echo "640 790" ;;
     esac
@@ -71,20 +73,34 @@ luma() {
     read -r r g b _ < <(pixel "$@")
     echo $(((r * 299 + g * 587 + b * 114) / 1000))
 }
+shade() {
+    if [ "$(luma "$@")" -lt 90 ]; then echo dark; else echo light; fi
+}
+nearest_accent() {
+    local r g b
+    read -r r g b _ < <(pixel "$@")
+    local ink=$(((r - 167) ** 2 + (g - 139) ** 2 + (b - 250) ** 2))
+    local paper=$(((r - 109) ** 2 + (g - 74) ** 2 + (b - 255) ** 2))
+    if [ "$ink" -lt 400 ] && [ "$ink" -lt "$paper" ]; then
+        echo dark
+    elif [ "$paper" -lt 400 ]; then
+        echo light
+    else
+        echo "unknown($r $g $b)"
+    fi
+}
 variant() {
-    local p rgb
+    local p sky glass
     read -r -a p < <(probe "$1")
     case $1 in
-        tiling)
-            rgb=$(pixel "$2" "${p[@]}" | cut -d' ' -f1-3)
-            case $rgb in
-                "167 139 250") echo dark ;;
-                "109 74 255") echo light ;;
-                *) echo "unknown($rgb)" ;;
-            esac
+        construct)
+            sky=$(shade "$2" "${p[0]}" "${p[1]}")
+            glass=$(shade "$2" "${p[2]}" "${p[3]}")
+            if [ "$sky" = "$glass" ]; then echo "$sky"; else echo "sky $sky, glass $glass"; fi
             ;;
+        tiling) nearest_accent "$2" "${p[@]}" ;;
         xp) pixel "$2" "${p[@]}" | cut -d' ' -f1-3 ;;
-        *) if [ "$(luma "$2" "${p[@]}")" -lt 90 ]; then echo dark; else echo light; fi ;;
+        *) shade "$2" "${p[@]}" ;;
     esac
 }
 expect() {
