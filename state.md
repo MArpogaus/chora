@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-12-04 21:50 UTC)
+## Now (2026-12-04 21:54 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 72 % 20:16 (2.0 %/h); 28 % / 7.7 h = 3.6 %/h; tokens.py 21:26 (PM 2.8 % today); 1 opus (qc)
 session branch: 6a92bd45a (t174b green 21:21); 115 greens
 
-cap 8; t175 (10 shas, gate since 21:38); t176 after rebase lane + screencast-r4
+cap 8; t175 (9 shas; call-deadline dropped 21:55: mc/screencast.rs:75 breaches its row); t176: rebase lane + screencast-r4 (carries call-deadline)
 burn-down: F1-4, F6, F8 met; F5 open (sh-54, 56-62); F7 open
 
 ## RC
