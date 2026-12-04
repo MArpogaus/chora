@@ -356,14 +356,16 @@ class SceneScript:
     """Runs one of demo/scene-*.sh and takes its session as the one of the tour."""
 
     def __init__(self, name, script, theme="light", writers=True):
-        """`writers=False`: the PATH of the scene has no LibreOffice and no mousepad (`without_writers`), so Notepad finds
-        the stand-in editor of `notepad_stub` or none."""
+        """`writers=False`: the PATH of the scene has no LibreOffice and no mousepad (`without_writers`), and the stand-in
+        editor of `notepad_stub` is first on it before the scene starts (xp looks for its editor once, at its start)."""
         os.makedirs(SCRATCH, exist_ok=True)
         self.dir = tempfile.mkdtemp(prefix=f"{name}.", dir=SCRATCH)
         os.makedirs(f"{self.dir}/stub", exist_ok=True)
         wpctl_stub(f"{self.dir}/stub")
         date_stub(f"{self.dir}/stub")
         path = os.environ["PATH"] if writers else without_writers(self.dir, os.environ["PATH"])
+        if not writers:
+            notepad_stub(f"{self.dir}/stub")
         env = dict(os.environ, CHORA_BIN=BIN, PATH=f"{self.dir}/stub:{path}")
         self.log = f"{self.dir}/scene.out"
         out = open(self.log, "w")

@@ -88,6 +88,7 @@ beats:
     - {node: {present: ['xp-start-{face}', 'xp-tray-{face}']}}
     - {windows: {same_as: take}}
   - name: Open the Start menu
+    opens: [xp-menu]
     steps:
     - {do: click, node: 'xp-start-{face}'}
     - {do: wait, seconds: 0.6}
@@ -102,15 +103,16 @@ beats:
     - {open: [xp-menu]}
     - {capture: {name: control-panel, differs_from: space}}
   - name: Start the Notepad
+    closes: [xp-menu]
     steps:
-    - {do: menu, item: Notepad, from: Start}
+    - {do: menu, item: Notepad}
     - {do: wait, seconds: 1.5}
     assert:
     - {new_window: {owner: xp, focused: true}}
     - {open: []}
   - name: Type in the Notepad
     steps:
-    - {do: type, text: A morning with chora}
+    - {do: type, text: "A morning with chora\n"}
     - {do: wait, seconds: 0.5}
     assert:
     - {file: {path: letter, text: A morning with chora}}

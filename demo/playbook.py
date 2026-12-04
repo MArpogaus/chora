@@ -211,7 +211,7 @@ class Take:
     """The live part: the one session, the tour harness on it, and what the steps and asserts need to look at."""
 
     def __init__(self, out):
-        from launch import BIN, SceneScript, notepad_stub
+        from launch import BIN, SceneScript
         from human import Quick
         from tour import Session, checker_for
 
@@ -220,7 +220,6 @@ class Take:
         self.pngs = {}
         self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False)
         self.S = Session(self.L.env, [self.L.proc.pid], BIN)
-        notepad_stub(f"{self.L.dir}/stub", FILES["letter"])
         open(FILES["letter"], "w").close()
         self.edge = json.loads(self.S.ctl("add-output", EDGE))["name"]
         self.screen = "HEADLESS-1"
@@ -354,7 +353,7 @@ class Take:
         for n, stage in enumerate(beat["stages"], 1):
             steps = stage.get("steps") or []
             kind = {"key": "key", "click": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys"}.get(steps[0]["do"] if steps else "", "look")
-            row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=expect_of(stage["assert"], self), known=stage.get("known"))
+            row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=expect_of(stage["assert"], self), known=stage.get("known"), opens=stage.get("opens") or (), closes=stage.get("closes") or ())
             for s in steps:
                 self.step(s)
             t.done()
