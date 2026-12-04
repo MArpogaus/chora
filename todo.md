@@ -12,9 +12,9 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Waiting
 - 16:00Z swarm-7-r2 harness sha + quiet perf numbers (running 13:20) | lane | lane report
 - 15:30Z xp-drop-r1, tiling-close-r1 handback (running 13:16) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 15:00Z t174 (contains t173) green and pushed; then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
+- 15:00Z t174 (contains t173) green and pushed, then t175 (settings-dark-r2 a46f7ce3); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
 - 15:00Z flake-hunt-r1 sh-52..55 | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 15:00Z call-deadline r1b, tidy-s1, cylinder, settings-dark-r2, burn-effect-r2 handbacks | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
+- 15:00Z call-deadline r1b, tidy-s1, cylinder, burn-effect-r2 handbacks; settings-dark-r3 (13:40) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
 ## Scheduled
 
