@@ -1,6 +1,6 @@
 #!/bin/bash
 # The burn effect in a look (S3, beat 9): in xp, mc and construct a burn
-# with --all leaves no window and no frame of the look behind. Per look:
+# with --all takes every window (in mc the cards behind the shown one too) and leaves no window and no frame of the look behind. Per look:
 # a dry run restores the windows; a hide leaves the rect of every hidden
 # window (with a margin for the frame) as it is with no window at all
 # (pixel check against a capture of the look without windows); restore
@@ -40,6 +40,8 @@ effect_nodes() { ctl query 'owner:effects' | jq 'length'; }
 effect_nodes_are() { [ "$(effect_nodes)" = "$1" ]; }
 hidden() { ctl call effects state.get | jq '.hidden | length'; }
 hidden_are() { [ "$(hidden)" = "$1" ]; }
+faded() { ctl query 'kind:surface' | jq '[.[] | select(.opacity == 0)] | length'; }
+faded_are() { [ "$(faded)" = "$1" ]; }
 shot() { ctl capture --output HEADLESS-1 "$shots/$look-$1.png" >/dev/null || fail "the capture $1"; }
 rects() { ctl query 'kind:surface' | jq -r '.[] | .rects["HEADLESS-1"] // empty | map(floor) | @tsv'; }
 ink() {
@@ -102,7 +104,7 @@ ok "$look: three windows show ($shown % of their rects differ from the empty loo
 
 reply=$(ctl effect burn --all --dry-run --duration 1500) || fail "dry: $reply"
 burned=$(jq '.burned | length' <<<"$reply")
-[ "$burned" -ge 1 ] || fail "dry: no window burned: $reply"
+[ "$burned" = 3 ] || fail "dry: $burned of the three windows burned, burn all takes every window of the look: $reply"
 until_ok 'effect_nodes_are 0' 60 || fail "dry: the snapshots did not end"
 hidden_are 0 || fail "dry: the plugin lists hidden windows: $(hidden)"
 settle
@@ -114,6 +116,7 @@ ok "$look dry run: the windows show again as before ($dry % differ)"
 ctl effect burn --all --duration 1500 >/dev/null || fail "hide: the burn failed"
 until_ok 'effect_nodes_are 0' 60 || fail "hide: the snapshots did not end"
 until_ok "hidden_are $burned" 40 || fail "hide: the plugin lists $(hidden) hidden windows"
+faded_are 3 || fail "hide: $(faded) of the three windows are hidden"
 settle
 shot hidden
 left=$(ink empty hidden)
@@ -121,6 +124,7 @@ awk -v l="$left" 'BEGIN { exit !(l < 2) }' || fail "hide: the look leaves $left 
 ok "$look hide: the rects of the hidden windows are as with no window ($left % differ)"
 ctl effect restore >/dev/null || fail "restore"
 hidden_are 0 || fail "restore: still listed: $(hidden)"
+until_ok 'faded_are 0' 40 || fail "restore: $(faded) windows are still hidden"
 settle
 shot restored
 back=$(ink shown restored)
@@ -129,12 +133,12 @@ ok "$look restore: the windows and their frames are back ($back % differ)"
 
 reply=$(ctl effect burn --all --close --duration 1000) || fail "close: the burn failed: $reply"
 closing=$(jq '.burned | length' <<<"$reply")
-[ "$closing" -ge 1 ] || fail "close: no window burned: $reply"
-until_ok "windows_are $((3 - closing))" 80 || fail "close: $(windows) windows left, $closing burned"
+[ "$closing" = 3 ] || fail "close: $closing of the three windows burned: $reply"
+until_ok 'windows_are 0' 80 || fail "close: $(windows) windows left, $closing burned"
 until_ok 'effect_nodes_are 0' 40 || fail "close: snapshots left"
 settle
 shot closed
 gone=$(ink empty closed)
-awk -v g="$gone" 'BEGIN { exit !(g < 2 || '"$closing"' < 3) }' || fail "close: the look leaves $gone % of the rects drawn"
+awk -v g="$gone" 'BEGIN { exit !(g < 2) }' || fail "close: the look leaves $gone % of the rects drawn"
 ok "$look close: $closing windows closed, no frame ($gone % differ)"
 ok "burn effect in $look: dry run, hide, restore, close"

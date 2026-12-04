@@ -79,9 +79,10 @@ pub struct Shaders {
     pub burn: String,
 }
 
-/// The visible windows of the nodes of a `scene.query`, the named ones
-/// only when `only` is not empty. A window that shows on no output has
-/// no box and does not burn.
+/// The windows of the nodes of a `scene.query`, the named ones only when
+/// `only` is not empty. A window that shows on no output (a card of mc
+/// behind the shown one) has no box: it burns no flame, but it hides and
+/// closes with the others. A window at opacity 0 is hidden already.
 #[must_use]
 pub fn windows(nodes: &[Value], only: &[String]) -> Vec<Window> {
     let mut found = Vec::new();
@@ -92,23 +93,37 @@ pub fn windows(nodes: &[Value], only: &[String]) -> Vec<Window> {
         if !only.is_empty() && !only.iter().any(|name| name == id) {
             continue;
         }
-        let Some((output, rect)) = node["rects"].as_object().and_then(|rects| {
-            rects.iter().find_map(|(output, rect)| {
-                let rect: Vec<f64> = rect.as_array()?.iter().filter_map(Value::as_f64).collect();
-                let rect: [f64; 4] = rect.try_into().ok()?;
-                (rect[2] > 0.0 && rect[3] > 0.0).then(|| (output.clone(), rect))
-            })
-        }) else {
+        let opacity = node["opacity"].as_f64().unwrap_or(1.0);
+        if opacity <= 0.0 {
             continue;
-        };
+        }
+        let (output, rect) = node["rects"]
+            .as_object()
+            .and_then(|rects| {
+                rects.iter().find_map(|(output, rect)| {
+                    let rect: Vec<f64> =
+                        rect.as_array()?.iter().filter_map(Value::as_f64).collect();
+                    let rect: [f64; 4] = rect.try_into().ok()?;
+                    (rect[2] > 0.0 && rect[3] > 0.0).then(|| (output.clone(), rect))
+                })
+            })
+            .unwrap_or_default();
         found.push(Window {
             id: id.to_owned(),
             output,
             rect,
-            opacity: node["opacity"].as_f64().unwrap_or(1.0),
+            opacity,
         });
     }
     found
+}
+
+impl Window {
+    /// It has a box on an output, so a flame burns over it.
+    #[must_use]
+    pub fn seen(&self) -> bool {
+        self.rect[2] > 0.0 && self.rect[3] > 0.0
+    }
 }
 
 /// The id of the node over the window `index` of burn `burn`.
@@ -139,6 +154,7 @@ pub fn start(
     shaders: &Shaders,
     duration_ms: u64,
 ) -> (Vec<Command>, Vec<String>) {
+    let windows: Vec<&Window> = windows.iter().filter(|w| w.seen()).collect();
     let mut commands = Vec::new();
     let mut nodes = Vec::new();
     for (index, window) in windows.iter().enumerate() {
@@ -159,7 +175,7 @@ pub fn start(
         });
         nodes.push(id);
     }
-    for (id, window) in nodes.iter().zip(windows) {
+    for (id, window) in nodes.iter().zip(&windows) {
         commands.push(Command::Animate {
             id: id.clone(),
             props: PropsUpdate {
@@ -241,10 +257,19 @@ mod tests {
     }
 
     #[test]
-    fn only_windows_with_a_box_burn() {
+    fn a_window_with_no_box_hides_but_burns_no_flame() {
         let found = windows(&nodes(), &[]);
         let ids: Vec<_> = found.iter().map(|w| w.id.as_str()).collect();
-        assert_eq!(ids, ["s1", "s2"]);
+        assert_eq!(ids, ["s1", "s2", "s3", "s4"]);
+        let seen: Vec<_> = found.iter().map(Window::seen).collect();
+        assert_eq!(seen, [true, true, false, false]);
+        let shaders = Shaders {
+            burn: "/b.frag".into(),
+        };
+        assert_eq!(start(1, &found, &shaders, 900).1.len(), 2);
+        assert_eq!(opacity(&found, true).len(), 4);
+        let hidden = windows(&[json!({"id": "s5", "opacity": 0, "rects": {}})], &[]);
+        assert!(hidden.is_empty(), "a hidden window does not burn again");
         assert_eq!(found[1].opacity, 0.5);
         assert_eq!(found[0].rect, [10.0, 20.0, 300.0, 200.0]);
     }

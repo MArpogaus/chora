@@ -152,7 +152,7 @@ impl Effects {
         methods.push(runtime::state_method());
         methods.push(runtime::method(
             "burn",
-            "Burns windows to ashes on a snapshot. `all` burns every visible window, `windows` names some. `after`: hide (the default; they stay hidden until restore), close, or keep (a dry run: they show again). Refused while the effects are off.",
+            "Burns windows to ashes on a snapshot. `all` burns every window, `windows` names some. `after`: hide (the default; they stay hidden until restore), close, or keep (a dry run: they show again). Refused while the effects are off.",
             json!({
                 "all": {"type": "boolean"},
                 "windows": {"type": "array", "items": {"type": "string"}},
@@ -184,7 +184,7 @@ impl Effects {
             ));
         }
         let duration_ms = call.duration_ms.unwrap_or(self.settings.value.duration_ms);
-        let query = json!({"selector": "kind:surface", "filter": {"visible": true}});
+        let query = json!({"selector": "kind:surface"});
         let nodes: Vec<Value> = (self.rt.conn)
             .call("scene.query", query)
             .map_err(|e| rejected(&e))?;
