@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-04 15:29 UTC)
+## Now (2026-12-04 15:30 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC (05:00 German time); owner 61 % at 13:33; 39 % over 14.5 h = 2.7 %/h; tokens.py 14:43 PM 2.0 % today; 0 opus lanes
 session branch: 670e79d0 (t172 green); 114 greens
@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 open (flakes sh-52..57: flake-hunt-r1; kit cov. 
 | Lane | Model, branch | State |
 |---|---|---|
 | flake-hunt-r1.md (rc 3) | sonnet high, 670e79d0 | session_016iS3kQidNBFz3tiT93DGRF |
-| beats24-r1.md | sonnet medium, 043384c6 | starting |
+| beats24-r1.md | sonnet medium, 043384c6 | session_016iS3kMr2XLBXxQaurjG7Er |
 | morning-r1.md | sonnet high, 043384c6, r1b | session_016iS3kNXWKiYzQMmgTUt1TW |
 | tiling-close-r1.md | sonnet high, 670e79d0 | session_016iS3kMDPNmKxP5hg2E89dJ |
 | settings-dark-r4.md (beat 6) | sonnet high, 1d117e8f | session_016iS3kP4hJhxx8iWtnBxfbc |

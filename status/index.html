@@ -76,8 +76,9 @@ const S = {
   ],
   // [lane, what for, model and effort, started (UTC), state]
   sessions: [
-    ["screencast r2", "beat 2: screencast door in every look", "sonnet medium", "10:42", "done 12:51, gate green; joins train 174"],
-    ["screencast r3", "fix: the record key broke cube stand-back (Alt+Escape) after merge", "sonnet high", "15:10", "building"],
+    ["screencast r2", "beat 2: screencast door in every look", "sonnet medium", "10:42", "done 12:51, gate green; rides in train 175"],
+    ["screencast r3", "check: does the record key break cube stand-back (Alt+Escape)?", "sonnet high", "15:10", "done 15:29: no, 3/3 green; the red was a known test flake"],
+    ["beats 2 and 4", "demo beats 2 (screencast, helper asks first) and 4 (tiling by voice) as playbook steps", "sonnet medium", "15:30", "building"],
     ["call deadline r1b", "architecture ar-1: helper waits less than voice (800 ms < 1 s)", "sonnet medium", "10:45", "done 14:07: helper waits 1.5 s, gate green; rides in train 175"],
     ["train runner", "runs the merge trains in its own cloud session, 4 jobs, next train starts on the running one", "sonnet medium", "13:04", "t174 gate run 3 (runs 1, 2 red on two known-type flakes); resolving merge conflicts for t175"],
     ["morning r1", "beat 1: the mc morning page with agenda, mail and the top task, live in the demo playbook", "sonnet high", "15:16", "building"],
@@ -93,7 +94,7 @@ const S = {
   // [name, content, state]
   trains: [
     ["train 173c", "screencast r1, voice switches looks", "died with the PM container 13:21 (14:21 German); its content rides in train 174"],
-    ["train 174", "screencast r2 only (the other four had merge conflicts)", "third full gate started 14:23 (15:23 German), expected about 15:10 (16:10); runs 1 and 2 red on flakes"],
+    ["train 174", "voice look r1 base (043384c6) alone", "gate red 15:25 (16:25 German) at the doors test, a known flake; rerunning that test"],
     ["train 175", "dark mode r2, demo playbook r1, one cube r1, burn r1, call deadline r1b", "queued: runner resolves the conflicts, then a full gate on the t174 head"],
   ],
   now: [
