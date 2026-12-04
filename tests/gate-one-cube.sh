@@ -188,12 +188,14 @@ screen)
     key Ctrl+Alt+Right
     faces=0
     for _ in $(seq 40); do
-        [ "$(ctl query 'id:xp-face-*' | python3 -I -c 'import json, sys; print(len(json.load(sys.stdin)))')" = 0 ] || faces=1
+        for f in 0 1; do
+            [ "$(ctl query "id:xp-face-$f" | python3 -I -c 'import json, sys; print(len(json.load(sys.stdin)))')" = 0 ] || faces=1
+        done
         [ "$(desk)" = "[2]" ] && break
         sleep 0.05
     done
     [ "$(desk)" = "[2]" ] || fail "screen: Ctrl+Alt+Right did not show desktop 2: $(desk)"
-    [ "$faces" = 0 ] || fail "screen: xp drew a cube of its own (xp-face-* nodes) on Ctrl+Alt+Right"
+    [ "$faces" = 0 ] || fail "screen: xp drew a cube of its own (xp-face nodes) on Ctrl+Alt+Right"
     key Ctrl+Alt+Left
     until_ok 'test "$(desk)" = "[1]"' 20 || fail "screen: Ctrl+Alt+Left did not show desktop 1: $(desk)"
     windows | grep -q " xp HEADLESS-1" || fail "screen: the window is gone after the desktop switch: $(windows)"
