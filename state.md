@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-04 13:31 UTC)
+## Now (2026-12-04 13:33 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week to 12-05 04:00 UTC (05:00 German time); owner 58 % used at 12:04; 42 % over 15.9 h = 2.6 %/h; tokens.py 12:51 PM 1.1 % today; 1 opus lane
+budget: week to 12-05 04:00 UTC (05:00 German time); owner 61 % at 13:33; 39 % over 14.5 h = 2.7 %/h; tokens.py 12:51 PM 1.1 % today; 1 opus lane
 session branch: 670e79d0 (t172 green, co-drop + mem-settle r4); 114 greens
 
 lanes: 8 build + swarm-7, runner (standing); cap 8

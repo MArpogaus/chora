@@ -152,7 +152,7 @@ def main():
             " spend the week by Sat 03:59 UTC (10:59 Bangkok); model and effort per lane (owner 11-19 06:56): haiku tests,"
             " sonnet routine, opus only complex and planning, Fable only by named need; 2) RC first (design/rc.md), every Queue line names its criterion;"
             " 3) vision card: four looks, KISS, POLS, stability and looks over new features. A user decision in this"
-            " prompt goes verbatim into decisions-now.md and answers.md this turn; reply in 1-2 lines."
+            " prompt goes verbatim into decisions-now.md and answers.md this turn; reply in 1-2 lines, ALWAYS IN ENGLISH (owner 12-04 13:33)."
         )
         print(mode_todo().split("\n\n")[0])
         return
