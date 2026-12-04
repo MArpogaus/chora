@@ -98,3 +98,30 @@ Ratings of the three leads (quiet numbers):
 - mc max: MINOR to none. 59 to 61 ms in 5 of 6 runs, one 115 ms; the 520 to 700 ms of wave 1 did not reproduce (it was two sessions on 4 CPUs plus the probe window).
 - construct RSS: none. Flat at 198 to 202 MB over about 8 minutes of workload; the 55 to 170 MB growth of wave 1 does not reproduce with this workload (it came with persona actions: helper, windows, looks), so it stays a lead for the waves' RSS column.
 No MAJOR: no ledger row with `open: PM`.
+
+## r2 wave 1 (12 haiku personas, binary 0e7a2dcb = product 670e79d0, round.sh sessions, probe not in the persona session)
+
+Aim: xp-50/ti-58 neighbours (taskbar, drag, mouse close), 2 goals plus 25 free actions per persona. Feedback: feedback/2026-12-04-swarm7-r2-w1-*.md (12 files, 94 haiku findings, all status new).
+
+HARNESS FAULT FOUND BY THE RE-CHECK (this wave's pointer leads are void): act.py reads click/move/drag positions as pixels of the LAST CAPTURE and scales them by 1/scale. The personas looked at the default 800 px capture (scale 0.625) but gave logical coordinates (y=784 on a 500 px image), so every pointer action landed 1.6x off or was clamped to the screen edge. That produced the "dead" Start rows, the taskbar/tray clicks that opened Date and Time, the bar clicks on the wrong tag, the dead drags and the dead Keys/Apps clicks (checked in hacker 009-011, cricer 014-015, pixel 004-005, explorer/demo drags; I reproduced Start > Terminal "doing nothing" by hand with the same mis-scaled click). The first re-check rows that called Start/Run/Apps/Keys clicks CONFIRMED were taken at face value and are withdrawn; ti-1/ti-3/xp-6/xp-36 stay fixed. Fix pushed (891058e9, test-only, red test first): act.py now stores the capture size and refuses a point outside it ("outside the last capture WxH ... use look --max-side 1280"); test tests/test_act_pointer.py. Wave 2 personas look at `--max-side 1280`.
+
+### Re-check (sonnet, capture by capture) of what survives
+| lead | run/capture | verdict | known/new |
+|---|---|---|---|
+| Start/Run/Apps/Keys/taskbar/tray/drag/bar-tag clicks (about 25 leads, 9 runs) | many | HARNESS (mis-scaled pointer) | void |
+| Notepad opens a black terminal "Untitled - Notepad" | pixel/014 | HARNESS (stand-in) | xp-4 family |
+| "Cannot open thunar" balloon on My Computer / My Documents | pixel/012 | CONFIRMED (thunar absent on host) | known xp-49 |
+| Date and Time window ignores Escape and Alt+F4 | cricer/015-020 | CONFIRMED (keys) | new xp-51 MINOR |
+| mc Foot page swallows Left/Escape, hint row gone | kitchen/004-007 | CONFIRMED | new mc-65 MINOR |
+| mc launcher entry that fails starts nothing, no message | lowtech/006-012 | CONFIRMED | new mc-64 MINOR (cf mc-44) |
+| terminal typing lost after a page turn | kitchen/013-015 | LEAD (click before it was mis-scaled; not rated) | - |
+| overview terminals on no face when stepping in | explorer/004-018 | CONFIRMED | new co-82 MINOR |
+| black first cube frame | demo/002 | CONFIRMED | known co-9 |
+| cube turn invisible | explorer, demo | NOT SEEN (4 faces share one wallpaper) | nit |
+| launcher text small | lowtech/003 | CONFIRMED | known N6 |
+| yellow square | demo/006 | HARNESS pointer marker | co-14 family |
+
+New check-backed findings: 3 (xp-51, mc-64, mc-65, co-82 = 4 rows; all MINOR; no BLOCK/MAJOR). Rows in findings/*.md with `open: PM`.
+
+Performance: not measured in the persona runs by design (probe moved to tests/battle/frame-look.sh, quiet numbers above).
+Binary sha for the persona runs: 0e7a2dcb1 (HEAD before the act.py fix).
