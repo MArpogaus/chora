@@ -2,6 +2,8 @@
 //! looks that run as the rows that move the focused window there, in the
 //! words of the key list and the Apps rows, or says that none runs.
 
+use std::fmt::Write as _;
+
 use chora_kit::{
     give,
     words::{Language, Word},
@@ -48,6 +50,11 @@ pub fn chosen<'a>(running: &[&'a str], language: Language, line: &str) -> Option
         .find(|look| give::move_words(look, language) == line)
 }
 
+/// Whether the rows of the menu move the window (the prompt says so).
+pub fn chosen_rows(running: &[&str], window: bool) -> bool {
+    !running.is_empty() && window
+}
+
 /// The word of the bar: "Looks" when no other look runs, else "Looks: " and
 /// the names of the running ones, so that the word says where it leads.
 pub fn word(running: &[&str]) -> String {
@@ -57,9 +64,31 @@ pub fn word(running: &[&str]) -> String {
     format!("Looks: {}", running.join(", "))
 }
 
-/// The prompt of the menu.
-pub fn prompt(language: Language) -> &'static str {
-    Word::MoveThisWindowTo.text(language)
+/// What the tags show, as the answer of `get_tags` says it: the numbers of
+/// the tags that each output shows. The picker closes when this changes: a
+/// switch to another workspace (ti-63).
+pub fn view(tags: &Value) -> String {
+    let mut seen = String::new();
+    for output in tags["outputs"].as_array().into_iter().flatten() {
+        seen.push_str(output["name"].as_str().unwrap_or_default());
+        for tag in output["tags"].as_array().into_iter().flatten() {
+            if tag["shown"] == true {
+                let _ = write!(seen, " {}", tag["tag"]);
+            }
+        }
+        seen.push(';');
+    }
+    seen
+}
+
+/// The prompt of the menu: "Move this window to " only over rows that move
+/// the window; over the one row that says that there is nothing to move to
+/// it is the name of the door (ti-59).
+pub fn prompt(rows_move: bool, language: Language) -> &'static str {
+    if rows_move {
+        return Word::MoveThisWindowTo.text(language);
+    }
+    "Looks "
 }
 
 /// The title and the text of the notice for a click on the Looks door
@@ -98,6 +127,24 @@ mod tests {
         assert_eq!(running(&clients), ["xp", "construct"]);
         assert_eq!(running(&json!([{"name": "tiling"}])), Vec::<&str>::new());
         assert_eq!(running(&Value::Null), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn the_view_changes_with_the_tag_that_shows_ti_63() {
+        let on = |tag: u32| {
+            json!({"outputs": [{"name": "A", "focused": true, "tags": [
+                {"tag": 1, "shown": tag == 1}, {"tag": 2, "shown": tag == 2}]}]})
+        };
+        assert_eq!(view(&on(1)), "A 1;");
+        assert_ne!(view(&on(1)), view(&on(2)));
+        assert_eq!(view(&Value::Null), "");
+    }
+
+    #[test]
+    fn the_prompt_promises_a_move_only_over_rows_that_move_ti_59() {
+        assert_eq!(prompt(true, Language::En), "Move this window to ");
+        assert_eq!(prompt(false, Language::En), "Looks ");
+        assert_eq!(prompt(false, Language::De), "Looks ");
     }
 
     #[test]
@@ -145,7 +192,9 @@ mod tests {
         assert_eq!(rows(&[], true, Language::En), ["No other look is running"]);
         assert_eq!(rows(&[], true, Language::De), ["Kein anderer Look läuft"]);
         assert_eq!(chosen(&[], Language::En, "No other look is running"), None);
-        assert_eq!(prompt(Language::En), "Move this window to ");
-        assert_eq!(prompt(Language::De), "Dieses Fenster verschieben nach ");
+        assert_eq!(
+            prompt(true, Language::De),
+            "Dieses Fenster verschieben nach "
+        );
     }
 }

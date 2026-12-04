@@ -1708,7 +1708,9 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   construct), in the words of the key list: `Move window to the xp desktop`.
   A row hands the focused window over with `give.sh`, as `Super+Alt+2` to `4`
   do. While no other look runs the menu has the one row `No other look is
-  running`, and Enter or Escape closes it (`chora-tiling --launch looks`).
+  running` under the prompt `Looks `, not `Move this window to `, and Enter or
+  Escape closes it. The menu also closes by itself on a click outside it and on
+  a switch to another workspace (`chora-tiling --launch looks`).
   Digits are tabular, so a number sits in the middle of its pill.
   `waybar.sh` copies the style, the colours and the icons into the runtime
   directory, from `chora-tiling/theme/` when `chora-tiling` wrote it; a
