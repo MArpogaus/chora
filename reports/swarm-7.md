@@ -166,3 +166,20 @@ LEAD, not rated: nurse lock page (009/010, 021-023): a navy "CHORA-PROBE" page, 
 New check-backed: 8 (mc-66..69, co-83, co-84, ti-61, ti-62; 2 MAJOR, 3 MINOR, 3 COSMETIC...). Rows in findings/*.md with `open: PM`.
 Performance: not measured in persona runs (see r2 quiet numbers).
 Binary sha: 891058e9 (persona tool), product 670e79d0.
+
+## r3 wave 3 (4 of 6 personas ran, binary 891058e9 = product 670e79d0)
+
+Run: murat3 (xp 2560x1440), nurse3 (mc), beginner3 (tiling), explorer3 (construct 2560x1440). erika3 (xp) and pixel3 (xp) were queued on the 2 session slots by 6 simultaneous starts and their subagents gave up the wait: not run (next wave starts them first, at most 2 agents at once). Feedback: feedback/2026-12-04-swarm7-r3-w3-*.md. Re-check: one sonnet pass over the captures.
+
+| # | Look | Finding | Rating | Row |
+|---|---|---|---|---|
+| S1 | tiling | Looks picker stays open after outside click / workspace switch (beginner3 016-018) | MINOR | ti-63 |
+| S2 | tiling | full-screen tiled terminal has no close control, right-click shows nothing (beginner3 014/015) | MINOR | ti-64 |
+
+Known again: construct terminals 2 and 3 on no face, only in Tab switcher (explorer3 011/012/022, MAJOR: co-83/co-82), Super+T / Super+C no visible effect with a terminal focused (explorer3 005-010, 014/015: co-84), UXTerm from the launcher opens nothing (nurse3 021/022: mc-64).
+HARNESS: lock stand-in covers nothing and takes no keyboard grab (murat3 009-011, nurse3 004: the r3 wave 2 lock lead is explained); helper "Hello".
+NOT SEEN: murat3 skewed outline / ghost on restore (mid-animation frames 0.25 s after the click, settled frames clean), "closed Notepad stays in taskbar" (never closed), "right-click removes the window" (the preceding minimise).
+LEAD (not rated): screenshot via power menu: grim and notify-send fired but no toast in 011 (no notification daemon on tiling?); lock click lands on page 2 with no panel in nurse3 005 (may be harness focus).
+
+New check-backed: 2 (ti-63, ti-64; both MINOR; no BLOCK/MAJOR). Wave 2 had 8 (with 2 MAJOR), so the stop rule (two waves in a row under 3) has not triggered.
+Performance: not measured in persona runs. Binary sha 891058e9.

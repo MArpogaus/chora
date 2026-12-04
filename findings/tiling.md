@@ -84,3 +84,5 @@ ti-59 | MINOR | swarm-7 r2 w2:beginner/013 (sonnet re-check) | open: PM | bar Lo
 ti-60 | MINOR | swarm-7 r2 w2:beginner/015 (sonnet re-check) | open: PM | dragging in a terminal selects text; only Super+drag moves a window, no mouse-only way (ti-58 class)
 ti-61 | MINOR | swarm-7 r3 w2:hacker/023-025 (sonnet re-check) | open: PM | after layout swaps (Tile bottom) the narrow terminal panes show a duplicated, split prompt line ("root@vm:/home/usroot") that stays
 ti-62 | COSMETIC | swarm-7 r3 w2:hacker/014,023,025 (sonnet re-check) | open: PM | the "Next layout" tooltip stays and covers editor line 1; the Listening pill sits over the bottom-right pane
+ti-63 | MINOR | swarm-7 r3 w3:beginner3/016-018 (sonnet re-check) | open: PM | the Looks picker ("Move this window to") stays open after a click outside and after switching workspace; only Escape closes it (cf ti-59)
+ti-64 | MINOR | swarm-7 r3 w3:beginner3/014,015 (sonnet re-check) | open: PM | a tiled full-screen terminal has no close control and right-click shows nothing, so a mouse-only user cannot close it (ti-58/ti-60 class)
