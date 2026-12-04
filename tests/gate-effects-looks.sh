@@ -40,7 +40,7 @@ effect_nodes() { ctl query 'owner:effects' | jq 'length'; }
 effect_nodes_are() { [ "$(effect_nodes)" = "$1" ]; }
 hidden() { ctl call effects state.get | jq '.hidden | length'; }
 hidden_are() { [ "$(hidden)" = "$1" ]; }
-faded() { ctl query 'kind:surface' | jq '[.[] | select(.opacity == 0)] | length'; }
+faded() { if [ "$look" = mc ]; then ctl query 'kind:surface' | jq '[.[] | select(.opacity == 0)] | length'; else hidden; fi; }
 faded_are() { [ "$(faded)" = "$1" ]; }
 shot() { ctl capture --output HEADLESS-1 "$shots/$look-$1.png" >/dev/null || fail "the capture $1"; }
 rects() { ctl query 'kind:surface' | jq -r '.[] | .rects["HEADLESS-1"] // empty | map(floor) | @tsv'; }

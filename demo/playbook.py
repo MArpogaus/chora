@@ -231,15 +231,15 @@ def a_faded(take, arg):
 
 
 def a_answered(take, arg):
-    """`answered: yes|no`: the helper got that answer to its question (the fake voice agent keeps them)."""
+    """`answered: true|false`: the helper got a yes (true) or a no (false) to its question (the fake voice agent keeps them)."""
 
     def check(after):
         try:
             with open(f"{take.L.dir}/claims.answers", encoding="utf-8") as f:
-                last = [line for line in f.read().splitlines() if line.strip()][-1]
-        except (OSError, IndexError):
+                last = json.loads([line for line in f.read().splitlines() if line.strip()][-1])
+        except (OSError, IndexError, ValueError):
             return ["the helper got no answer"]
-        return [] if f'"{arg}": true' in last or (arg == "no" and '"yes": false' in last) else [f"the answer was {last}, expected {arg}"]
+        return [] if last.get("yes") is bool(arg) else [f"the answer was {last}, expected yes: {bool(arg)}"]
 
     return check
 

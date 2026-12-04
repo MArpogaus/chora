@@ -165,7 +165,7 @@ beats:
     - {do: call, client: effects, method: burn, params: {all: true, duration_ms: 1500}}
     - {do: wait, seconds: 2.5}
     assert:
-    - {answered: yes}
+    - {answered: true}
     - {faded: all}
     - {windows: {same_as: before}}
     - {capture: {name: ashes, differs_from: before-burn}}
