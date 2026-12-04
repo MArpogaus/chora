@@ -23,6 +23,7 @@
 # checks the grabs after a flight into a pane.  `pixels` reads the labels, a pane
 # beside a cube and the 2x step-in from captures. `mc-paths` runs the cells of the main paths of chora-mc. `mc-sofa` runs the cells of the sofa and kitchen scenarios of chora-mc. `mc-column` runs the margin column of chora-mc at 1280x720 and 1920x1080. `mc-handover` runs the cells of a window that goes to mc. `launcher-click` clicks a row of the Apps launcher of tiling and of the Programs launcher of the construct with the hands of a persona (act.py) and asks for the program of that row. `launcher-mc` opens the launcher of mc by a click on Programs and by Super+Space, light and dark, with the fuzzel of the machine and with one that is 1.9.2 to the config of mc (rtr1-3). `construct-extra` runs the construct gates K1 (a pane at 1:1), mcpane, nested, k2a, windows, 3d (K5, direct input on the 3D base), i3 (one focus holder after a click in the xp face of the cube), focus and close (co-75, co-76: Super+x in a face closes only the focused face window; a pane keeps its way out) and drop (co-drop r1: a window dropped onto a face lands at the drop point, also while xp starts, and a put back returns it there, at scale 1 and 2). `e2e` runs the scripts of the e2e job of
 # .github/workflows/ci.yaml in its order (tests/e2e-sequence.sh); a skip fails the step unless tests/e2e-skips.txt lists it.
+# The long steps are cut into shards that run side by side: `acts-tiling` (with the selftests), `acts-xp`, `acts-construct`, `acts-mc`; `layout-THEME-s` and `-l` (1280x720, 2560x1440@2); `tiling-look-1` to `-3`; `construct-hud-light` and `-dark`; `doors-a` and `doors-b`; `e2e-1` and `e2e-2` (tests/e2e-sequence.sh --shard K/N). `--only acts` (the old name) runs all the shards of acts, and so for each alias: line below the steps; tests/shard-selftest.sh holds that the cells of all steps stay the list of tests/cells-all.txt. `acts-construct`, `pull` and `leak` (one script each, 8 to 17 minutes) start first, so that they do not end the run.
 # `tiling-bar`, `tiling-keys-more`, `tiling-windows` and `tiling-system` run the tiling gates that the other tiling steps do not (bar look, spacing, screenshot and launch notices; key list, keycaps, bar Keys, chip, programs; focus, follow, doors, swallow, the swallowed chords of Super with every modifier, gaps, motion; reload, system), `tiling-theme` the theme gate (Ink, Paper, accent of the focus border); `handover` the handover between window managers (D55) and the keyboard after "Move window to the xp desktop" in tiling+xp (D119), `mc-scale` the 300-panel scene of mc, `watchdog-starved` the frame watchdog on a starved host, `leak` one core through rounds of look switches and window churn, with the RSS slope, fds, windows and clients per round (sh-33), `xp-run` the Run box of xp, `demo` the demo scenes. A step `known-red-NAME` is a gate script whose red is filed in findings/: --list shows it, a full run leaves it out, `--only known-red-NAME` runs it.
 # `voice-acp` runs the ACP sub-agent smoke test (a question that edits a file is answered by a HUD button, not by a spoken yes), `voice-events` the voice.state events, `voice-look` the four spoken and typed utterances that switch the look (tests/gate-voice-look.sh), and `agent` the agent interface in a headless sway (tests/agent.sh).
 # `selftests` runs gate-ratchets-selftest and gate-leak-selftest, `persona-selftest` the persona session selftest.
@@ -83,7 +84,7 @@
 # script has its own sockets and runtime directory and judges its
 # programs by pid (the hook no-foreign-kill), and the steps mostly wait,
 # so N=3 on 4 CPUs keeps their times. red-first to clippy and 2d-guard (a
-# cold cargo build of its base) run one at a time. A line is printed when
+# cold cargo build of its base) run one at a time, and gate-lib too (its self-test runs a gate that refuses while a compositor lives); pre-commit and docs wait for little CPU and run with the others. A line is printed when
 # a step ends; after a failed step no further step starts and the running
 # ones are stopped: each step runs in its own process group, and the gate ends
 # the whole group of each running step on exit (TERM, KILL after 5 s) and waits.
@@ -112,7 +113,9 @@
 #   MERGE_GATE_NESTED  set by the self-test's own gate-lib run: the gate-lib
 #                     step then skips merge-gate-selftest.sh (no recursion)
 #   MERGE_GATE_STEPS  file with one `name|command` per line, instead of the
-#                     steps above (the self-test uses it)
+#                     steps above (the self-test uses it). A line `alias:OLD|A,B,C`
+#                     is no step: `--only OLD` runs the steps A, B and C (the
+#                     shards of a step that was cut into parts).
 #   MERGE_GATE_RUNS   directory for the run directories (default: /tmp)
 #   CHORA_GATE_LOCK   the lock file of the gates (see tests/gate-lock.sh)
 # A run that starts has at least 6 GB free on / (D90): under that the gate prints df and exits 1.
@@ -274,9 +277,7 @@ default_steps() {
 red-first|tests/merge-gate.sh --red-first-check --red-first-run --base "$base"
 identity|tests/merge-gate.sh --identity-check --base "$base"
 ratchets|bad=0; for r in sleep-ratchet "size-ratchet --base $(git merge-base "$base" HEAD)" lint-ratchet; do n=\${r%% *}; tools/\$r >"\${TMPDIR:-/tmp}/ratchets.\$\$" 2>&1 || { bad=1; echo "FAIL: \$n: \$(tail -1 "\${TMPDIR:-/tmp}/ratchets.\$\$")"; }; cat "\${TMPDIR:-/tmp}/ratchets.\$\$"; rm -f "\${TMPDIR:-/tmp}/ratchets.\$\$"; done; exit \$bad
-pre-commit|command -v pre-commit >/dev/null || { echo "FAIL: pre-commit is not installed"; exit 1; }; SKIP=cargo-clippy,lychee,vale pre-commit run --all-files
-docs|command -v mkdocs >/dev/null || { if git diff --quiet "\$(git merge-base "$base" HEAD)" -- docs mkdocs.yml; then echo "SKIP: mkdocs is not installed (docs unchanged)"; exit 0; fi; echo "FAIL: mkdocs is not installed and docs changed"; exit 1; }; site=\$(mktemp -d /tmp/chora-docs.XXXXXX) && mkdocs build --strict --quiet --site-dir "\$site"; rc=\$?; rm -rf "\$site"; exit \$rc
-gate-lib|{ tests/gate-lib-selftest.sh && tests/under-load-selftest.sh && tests/cells-for-selftest.sh && tests/nested-diag-selftest.sh && tests/matrix-cap-selftest.sh && tests/red-first-selftest.sh; } & a=\$!; [ x\${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=\$?; wait \$a && [ \$b = 0 ]
+gate-lib|{ tests/gate-lib-selftest.sh && tests/under-load-selftest.sh && tests/cells-for-selftest.sh && tests/nested-diag-selftest.sh && tests/matrix-cap-selftest.sh && tests/red-first-selftest.sh && tests/shard-selftest.sh; } & a=\$!; [ x\${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=\$?; wait \$a && [ \$b = 0 ]
 selftests|tests/gate-ratchets-selftest.sh && tests/gate-leak-selftest.sh
 ci-check|tools/cut-check --base "$(git merge-base "$base" HEAD)" && tests/cut-check-selftest.sh && tests/grab-gap-check.py && tests/grab-gap-check-selftest.sh && tests/agent-sandbox.sh && tests/gate-0.7-9.sh && tests/gate-0.8-5.sh && tests/gate-0.8-8.sh && tests/gate-0.8-plugin-runtime.sh && tests/packaging-files.py && tests/flavor-notify.py && tests/screenshot-notice.sh && tests/tiling-scripts-selftest.sh && tests/runtime-dir-selftest.sh && tests/packaging-files-selftest.sh && tools/size-ratchet --base "$(git merge-base "$base" HEAD)" && tests/size-ratchet-selftest.sh && tools/lint-ratchet && tests/lint-ratchet-selftest.sh && tools/sleep-ratchet && tests/sleep-ratchet-selftest.sh && tests/ratchet-raise-selftest.sh
 build|cargo build --workspace --locked
@@ -285,8 +286,13 @@ clippy|cargo clippy --workspace --all-targets --locked -- -D warnings
 2d-guard|tests/2d-guard.sh 8742dee
 package-deps|tests/gate-package-deps.sh
 package-lists|tests/gate-package-lists.sh
-xp|tests/xp.sh "$repo/target/debug"
+acts-construct|BIN=$repo/target/debug tests/gate-acts.sh --no-unit --no-selftest construct
+pull|BIN=$repo/target/debug tests/gate-construct-pull.sh
+leak|tests/leak-verdict-selftest.sh && BIN=$repo/target/debug tests/gate-leak.sh
+pre-commit|command -v pre-commit >/dev/null || { echo "FAIL: pre-commit is not installed"; exit 1; }; SKIP=cargo-clippy,lychee,vale pre-commit run --all-files
+docs|command -v mkdocs >/dev/null || { if git diff --quiet "\$(git merge-base "$base" HEAD)" -- docs mkdocs.yml; then echo "SKIP: mkdocs is not installed (docs unchanged)"; exit 0; fi; echo "FAIL: mkdocs is not installed and docs changed"; exit 1; }; site=\$(mktemp -d /tmp/chora-docs.XXXXXX) && mkdocs build --strict --quiet --site-dir "\$site"; rc=\$?; rm -rf "\$site"; exit \$rc
 matrix|tests/gate-handover-matrix.sh && tests/gate-give-holders.sh && tests/gate-handover-shared.sh && BIN=$repo/target/debug tests/gate-join-keys.sh && BIN=$repo/target/debug tests/gate-click-routes.sh && BIN=$repo/target/debug tests/gate-injected-presses.sh && BIN=$repo/target/debug tests/gate-start-tap.sh
+xp|tests/xp.sh "$repo/target/debug"
 virtual|BIN=$repo/target/debug tests/gate-handover-virtual.sh && BIN=$repo/target/debug tests/gate-keys-route.sh
 xp-faces|BIN=$repo/target/debug tests/gate-xp-faces.sh
 xp-paperclip|BIN=$repo/target/debug tests/gate-xp-paperclip.sh
@@ -297,18 +303,26 @@ xp-chat-idle|BIN=$repo/target/debug tests/gate-xp-chat-idle.sh
 xp-helper|BIN=$repo/target/debug tests/gate-xp-helper.sh
 xp-notepad|BIN=$repo/target/debug tests/gate-xp-notepad.sh && BIN=$repo/target/debug tests/gate-xp-notepad-fallback.sh && BIN=$repo/target/debug tests/gate-xp-notepad-gui-only.sh
 hud|BIN=$repo/target/debug tests/gate-hud.sh
-layout|BIN=$repo/target/debug tests/gate-construct-layout.sh
+layout-light-s|THEMES=light SIZES=1280x720 BIN=$repo/target/debug tests/gate-construct-layout.sh
+layout-light-l|THEMES=light SIZES=2560x1440@2 BIN=$repo/target/debug tests/gate-construct-layout.sh
+layout-dark-s|THEMES=dark SIZES=1280x720 BIN=$repo/target/debug tests/gate-construct-layout.sh
+layout-dark-l|THEMES=dark SIZES=2560x1440@2 BIN=$repo/target/debug tests/gate-construct-layout.sh
 tiling-audit|BIN=$repo/target/debug tests/gate-tiling-audit.sh
-tiling-look|BIN=$repo/target/debug tests/gate-tiling-wobbly.sh && BIN=$repo/target/debug tests/gate-tiling-bar-palette.sh && BIN=$repo/target/debug tests/gate-tiling-bar-spec.sh && BIN=$repo/target/debug tests/gate-tiling-look-r2.sh && BIN=$repo/target/debug tests/gate-tiling-power.sh && BIN=$repo/target/debug tests/gate-tiling-print-notice.sh
+tiling-look-1|BIN=$repo/target/debug tests/gate-tiling-wobbly.sh && BIN=$repo/target/debug tests/gate-tiling-bar-palette.sh
+tiling-look-2|BIN=$repo/target/debug tests/gate-tiling-bar-spec.sh && BIN=$repo/target/debug tests/gate-tiling-look-r2.sh
+tiling-look-3|BIN=$repo/target/debug tests/gate-tiling-power.sh && BIN=$repo/target/debug tests/gate-tiling-print-notice.sh
 tiling-empty|BIN=$repo/target/debug tests/gate-tiling-empty-output.sh
 chat-keys|BIN=$repo/target/debug tests/gate-chat-keys.sh
-doors|BIN=$repo/target/debug tests/gate-doors.sh
-acts|BIN=$repo/target/debug tests/gate-acts.sh
+acts-tiling|BIN=$repo/target/debug tests/gate-acts.sh tiling
+acts-xp|BIN=$repo/target/debug tests/gate-acts.sh --no-unit --no-selftest xp
+acts-mc|BIN=$repo/target/debug tests/gate-acts.sh --no-unit --no-selftest mc
+doors-a|BIN=$repo/target/debug tests/gate-doors.sh xp tiling
+doors-b|BIN=$repo/target/debug tests/gate-doors.sh mc construct
 last-words|CHORA_BIN=$repo/target/debug tests/last-words.sh
 cube|BIN=$repo/target/debug tests/gate-construct-cube.sh
-pull|BIN=$repo/target/debug tests/gate-construct-pull.sh
 placed|BIN=$repo/target/debug tests/gate-construct-placed.sh
-construct-hud|BIN=$repo/target/debug tests/gate-construct-hud.sh
+construct-hud-light|THEMES=light BIN=$repo/target/debug tests/gate-construct-hud.sh
+construct-hud-dark|THEMES=dark BIN=$repo/target/debug tests/gate-construct-hud.sh
 construct-extra|BIN=$repo/target/debug tests/gate-construct-k1.sh && BIN=$repo/target/debug tests/gate-construct-mcpane.sh && BIN=$repo/target/debug tests/gate-construct-nested.sh && BIN=$repo/target/debug tests/gate-construct-k2a.sh && BIN=$repo/target/debug tests/gate-construct-windows.sh && BIN=$repo/target/debug tests/gate-construct-3d.sh && BIN=$repo/target/debug tests/gate-construct-i3.sh && BIN=$repo/target/debug tests/gate-construct-focus.sh && BIN=$repo/target/debug tests/gate-construct-close.sh && BIN=$repo/target/debug tests/gate-construct-drop.sh
 out|BIN=$repo/target/debug tests/gate-construct-out.sh
 winit|BIN=$repo/target/debug tests/gate-virtual-winit.sh
@@ -334,7 +348,6 @@ tiling-system|BIN=$repo/target/debug tests/gate-tiling-reload.sh && BIN=$repo/ta
 handover|BIN=$repo/target/debug tests/gate-handover.sh && BIN=$repo/target/debug tests/gate-looks-move.sh
 mc-scale|BIN=$repo/target/debug tests/gate-mc-scale.sh
 watchdog-starved|BIN=$repo/target/debug tests/gate-watchdog-starved.sh
-leak|tests/leak-verdict-selftest.sh && BIN=$repo/target/debug tests/gate-leak.sh
 xp-run|BIN=$repo/target/debug tests/gate-xp-run.sh
 demo|BIN=$repo/target/debug tests/gate-demo.sh
 tiling-bar|BIN=$repo/target/debug tests/gate-tiling-bar.sh && BIN=$repo/target/debug tests/gate-tiling-spacing.sh && BIN=$repo/target/debug tests/gate-tiling-notice.sh && BIN=$repo/target/debug tests/gate-tiling-one-bar.sh
@@ -342,7 +355,14 @@ tiling-theme|BIN=$repo/target/debug tests/gate-tiling-theme.sh
 tiling-disc|BIN=$repo/target/debug tests/gate-tiling-focus-key.sh && BIN=$repo/target/debug tests/gate-tiling-settings.sh && BIN=$repo/target/debug tests/gate-persona-keep.sh
 mc-host|BIN=$repo/target/debug tests/gate-mc-host.sh
 persona-selftest|BIN=$repo/target/debug tests/persona-selftest.sh
-e2e|tests/e2e-sequence.sh "$repo/target/debug"
+alias:acts|acts-tiling,acts-xp,acts-mc,acts-construct
+alias:layout|layout-light-s,layout-light-l,layout-dark-s,layout-dark-l
+alias:construct-hud|construct-hud-light,construct-hud-dark
+alias:doors|doors-a,doors-b
+alias:tiling-look|tiling-look-1,tiling-look-2,tiling-look-3
+alias:e2e|e2e-1,e2e-2
+e2e-1|tests/e2e-sequence.sh --shard 1/2 "$repo/target/debug"
+e2e-2|tests/e2e-sequence.sh --shard 2/2 "$repo/target/debug"
 STEPS
 }
 
@@ -351,6 +371,9 @@ if [ -n "${MERGE_GATE_STEPS:-}" ]; then
 else
     steps=$(default_steps)
 fi
+
+aliases=$(grep '^alias:' <<<"$steps")
+steps=$(grep -v '^alias:' <<<"$steps")
 
 step_names=()
 step_commands=()
@@ -396,6 +419,12 @@ if [ -n "$worker_mode" ]; then
 fi
 
 if [ -n "$only" ]; then
+    expanded=""
+    IFS=',' read -ra wanted <<<"$only"
+    for want in "${wanted[@]}"; do
+        expanded+=",$(sed -n "s/^alias:$want|//p" <<<"$aliases" | grep . || echo "$want")"
+    done
+    only=${expanded#,}
     IFS=',' read -ra wanted <<<"$only"
     for want in "${wanted[@]}"; do
         found=0
@@ -617,7 +646,7 @@ wait_step() {
     fi
 }
 
-serial_steps=",red-first,identity,ratchets,pre-commit,gate-lib,build,test,clippy,2d-guard,"
+serial_steps=",red-first,identity,ratchets,gate-lib,build,test,clippy,2d-guard,"
 for i in "${!step_names[@]}"; do
     selected "${step_names[$i]}" || continue
     if [ "$jobs_max" = 1 ] || [[ $serial_steps == *",${step_names[$i]},"* ]]; then
@@ -635,6 +664,7 @@ for i in "${!skipped_steps[@]}"; do
     echo "skipped: ${skipped_steps[$i]} (${skipped_reasons[$i]})"
 done
 
+echo "gate wall: $SECONDS s"
 if [ -n "$only" ]; then
     echo "partial run: nothing is pushed"
     exit 0

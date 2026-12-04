@@ -11,16 +11,39 @@
 # with CI set it is ignored, so that no skip passes in CI. The summary
 # names every skip.
 #
-# Usage: tests/e2e-sequence.sh [BIN_DIR [OUT_DIR]]
+# Usage: tests/e2e-sequence.sh [--shard K/N] [--list] [BIN_DIR [OUT_DIR]]
 #   BIN_DIR  holds the built binaries (default target/debug)
 #   OUT_DIR  receives the logs of each script (default: a temp dir that
 #            this script removes when the run passed)
+#   --shard K/N  run only the commands whose number is K modulo N (K from 1
+#            to N), so that the N shards together run each command once
+#   --list   print the commands of the job (of the shard), one per line,
+#            as written in the workflow, and exit
 #   E2E_KEEP_GOING=1  run every script and list the failed ones at the end
 # Exit status: 0 every script passed and every skip is listed, 1 else.
 set -u
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 cd "$repo" || exit 2
+shard=""
+list=""
+while [ $# -gt 0 ]; do
+    case $1 in
+    --shard)
+        shard=${2:-}
+        shift 2
+        ;;
+    --list)
+        list=1
+        shift
+        ;;
+    *) break ;;
+    esac
+done
+if [ -n "$shard" ] && ! [[ $shard =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ && ${BASH_REMATCH[1]} -le ${BASH_REMATCH[2]} ]]; then
+    echo "e2e-sequence: --shard needs K/N with 1 <= K <= N" >&2
+    exit 2
+fi
 bin=${1:-target/debug}
 temp_out=""
 if [ -n "${2:-}" ]; then
@@ -47,6 +70,16 @@ if [ -z "$commands" ]; then
     echo "FAIL: no tests/ command in the e2e job of $workflow"
     exit 1
 fi
+if [ -n "$list" ]; then
+    n=0
+    while read -r command; do
+        [ -n "$command" ] || continue
+        n=$((n + 1))
+        [ -z "$shard" ] || [ $((n % ${shard#*/})) = $((${shard%/*} % ${shard#*/})) ] || continue
+        echo "$command"
+    done <<<"$commands"
+    exit 0
+fi
 failed=""
 skipped=""
 unlisted=""
@@ -54,16 +87,19 @@ number=0
 while read -r command; do
     [ -n "$command" ] || continue
     number=$((number + 1))
+    [ -z "$shard" ] || [ $((number % ${shard#*/})) = $((${shard%/*} % ${shard#*/})) ] || continue
     command=$(sed -E "s#(^| )e2e( |/|\$)#\\1$out\\2#g; s#target/debug#$bin#g" <<<"$command")
     name=$(basename "${command%% *}" .sh)
     log="$out/$number-$name.log"
     echo "== $number. $command"
+    began=$SECONDS
     if ! sh -c "$command" >"$log" 2>&1; then
         tail -n 5 "$log"
         failed="$failed $name"
         [ -n "${E2E_KEEP_GOING:-}" ] || break
         continue
     fi
+    echo "   $name took $((SECONDS - began)) s"
     reason=$(sed -n 's/^SKIP: //p' "$log" | head -n 1)
     [ -n "$reason" ] || continue
     skipped="$skipped $name"
