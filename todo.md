@@ -14,7 +14,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
-- 21:28Z ti-minors-r2 start check | PM | send_later
+- 21:26Z ti-minors-r2 start check (session_016iS3kPvrJAzHTkze4Tedd8) | PM | send_later
 - 22:30Z qc r3 after t175 ("qc go"); r2 done 17:24, qc1-2 withdrawn, qc1-1 MINOR after co-majors | PM | pulse
 - 21:30Z t174b = 043384c6 + sh56 0a761f90c gating (t174 0/7 green); then t175 (Now list), 115 greens, tell lanes | train-runner | runner report
 - 21:45Z mc-remote-r1, co-majors-r1, flake-load-r1 full gates running (20:15) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
@@ -22,6 +22,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Scheduled
 
 ## Self-optimize
-- 21:15Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 22:15Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
 - 21:30Z rules.md chat line: English (owner 13:33), at the t174b merge boundary | PM
 - 12-05 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM

@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-04 21:16 UTC)
+## Now (2026-12-04 21:17 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 72 % 20:16 (2.0 %/h); 28 % / 7.7 h = 3.6 %/h; tokens.py 20:16 (PM 2.8 % today); 1 opus (qc)
 session branch: 670e79d0 (t172 green); 114 greens
@@ -27,7 +27,7 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 56-62); F7 open
 | qc-r1.md | opus high, standing | session_016iS3kLjxsggFVEnG8Jd7ZN |
 | flake-load-r1.md | sonnet high, 670e79d0 | session_016iS3kMLJMF9sqnfVmwf4Wx |
 | xp-minors-r2.md (xp-54, 55) | sonnet medium, 4b8204268 | session_016iS3kNcVDsrHBGYRchudaz |
-| ti-minors-r2.md (ti-65, 61, 62) | sonnet medium, 0176a9ccf | starting |
+| ti-minors-r2.md (ti-65, 61, 62) | sonnet medium, 0176a9ccf | session_016iS3kPvrJAzHTkze4Tedd8 |
 | mc-remote-r1.md | sonnet high, 670e79d0 | session_016iS3kMfxncA57uAQFEUYTx |
 | co-majors-r1.md (morning slot) | sonnet high, 670e79d0 | session_016iS3kMkrUMtTK7xaXNFfkc |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
