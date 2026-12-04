@@ -2,8 +2,10 @@
 # Gate of the morning page of chora-mc (playbook beat 1, "Morning"): the scene
 # `morning` filled by the shipped collector collectors/morning.py from sources
 # that are plain files (demo/morning: an org agenda of today, a Maildir, a reading
-# list), no network, no emacs, no notmuch. The weather has no source here and
-# shows nothing, as it does offline.
+# list), no network (MC_WEATHER=off), no emacs, no notmuch. The weather shows
+# nothing, as it does offline. The page is checked at 1920x1080, the size of the
+# demo: at 1280 pixels the sheet is one column that scrolls, and only the lead
+# is on the first screen (SIZE=1280x720 shows it).
 #
 #   agenda   the day shows the entries with a time of today
 #   mail     the mail panel shows the unread mails and not the one that is read
@@ -18,6 +20,8 @@
 need_bins chora choractl chora-mc
 need jq
 need python3
+python3 -I "$repo/tests/test_morning.py" || fail "the selftest of the plain-file readers of morning.py"
+ok "selftest: the org and mail readers of morning.py"
 export PATH=$bin:$PATH
 export CHORA_BIN=$bin
 export LANG=C.UTF-8 LC_ALL=C.UTF-8
@@ -41,10 +45,10 @@ current() { ctl call mc scene.list '{}' | jq -r '.current'; }
 
 "$repo/demo/morning/seed.sh" "$work/sources"
 export HOME=$work/home XDG_CACHE_HOME=$work/cache
-export MC_MAILDIR=$work/sources/Maildir MC_READING=$work/sources/reading.md
+export MC_WEATHER=off MC_MAIL=$work/sources/Maildir MC_READING=$work/sources/reading.md
 mkdir -p "$HOME"
 printf 'theme: light\n' >"$work/chora/chora-mc.yaml"
-session_start 1280x720 -- "$bin/chora-mc" --manage-windows
+session_start "${SIZE:-1920x1080}" -- "$bin/chora-mc" --manage-windows
 grant screen.capture methods.call methods.privileged
 ctl wait owner:mc --timeout 20 >/dev/null || fail "mc does not start"
 until_ok 'ctl call mc scene.list "{}" >/dev/null 2>&1' 80 || fail "mc does not answer"
@@ -56,6 +60,11 @@ until_ok '[ "$(current)" = morning ]' 40 || fail "the page is not morning: $(cur
 ctl call mc region.put '{"content": "screencast", "region": "right", "slot": -3}' >/dev/null ||
     fail "the task card cannot be put into the column"
 sleep 1
+if [ -n "${SHOTS:-}" ]; then
+    mkdir -p "$SHOTS"
+    sleep 1
+    ctl capture "$SHOTS/mc-morning.png" >/dev/null || fail "capture"
+fi
 
 until_ok 'has_text "Standup with the team"' 40 ||
     fail "agenda: no Standup entry on the page: $(texts | tr '\n' '|')"
@@ -77,9 +86,3 @@ has_line "RECORD A CHORA SCREENCAST" || fail "card: no task card beside the lead
 has_line "Start" || fail "card: the card has no Start: $(texts | tr '\n' '|')"
 has_text "Not recording" || fail "card: the card does not say Not recording"
 ok "card: the task card of the screencast offers Start beside the lead"
-
-if [ -n "${SHOTS:-}" ]; then
-    mkdir -p "$SHOTS"
-    sleep 1
-    ctl capture "$SHOTS/mc-morning.png" >/dev/null || fail "capture"
-fi
