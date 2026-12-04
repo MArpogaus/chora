@@ -6,8 +6,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 MINORs N3-N6, N7 cosmetic into findings ledgers (reports/swarm-7.md)
 
 ## Next
-- 13:20Z status page rows xp-drop, tiling-close, swarm r1 done (2 MAJOR); republish | PM
-- 13:40Z swarm-7-r2 brief (probe outside persona session, round.sh tiling smoke, quiet p99 re-measure) | PM
 - 14:45Z tokens.py, budget line in state.md | PM
 - 22:30Z reports/week-3.md (Friday) | PM
 
