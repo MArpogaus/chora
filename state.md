@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-04 12:04 UTC)
+## Now (2026-12-04 12:07 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC (owner 12-04: reset 05:00 German time); owner 58 % used at 12:04; 42 % over 15.9 h = 2.6 %/h; tokens.py 11:13 PM 0.6 % today (lanes not counted); 1 opus lane (DB12)
 session branch: 670e79d0 (t172 green, co-drop + mem-settle r4); 114 greens
@@ -33,7 +33,7 @@ burn-down: F1-4, F6, F8 met; F5 open (flake part: r12 5/5 on 56ee05d5; kit cover
 ## Queue (% week; 5 % reserve)
 1. (demo) t173 red: wm-pane flake (still panes draw), 3/3 green alone; t173b rerun since 12:04, ~100 min. Then t174.
 2. (demo) six beat lanes running; round 2 per handback; record when playbook green 3x.
-3. (code) CALL-DEADLINE (ar-1), then TIDY-S1 after voice-look r1; ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
+3. (code) CALL-DEADLINE (ar-1); rolling TIDY lane (owner 12:07), one round per train from t173b, 6th slot; ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop (dev-conventions 4) on the session branch after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
 - Delete claude/release-rc4 (403).
