@@ -36,3 +36,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 23:43Z rebase-t175-r1 session_016iS3kNVeD8HuihRcrsYov1, swarm-7-r4 session_016iS3kNxWjeCv7A1uejbdi1; t176 sent to runner; qc go; lanes told to merge 9be27cade
 23:44Z qc-r4 MERGE-OK 9be27cad (ratchets fell; qc4-1 COSMETIC tiling poll)
 23:50Z start check: rebase-t175-r1 merged beats24, running playbook cell; swarm-7-r4 harness c27493414 pushed; told it to drop -X ours merges (brief: skip and name)
+23:52Z swarm-7-r4: -X ours conflicts were merge-gate.sh only; test-build c802b2d52 accepted; wave 1 (xp Erika, mc Murat) running
