@@ -60,3 +60,5 @@ mc-66 | MAJOR (unconfirmed vs harness: gate mc-2 says the click works) | swarm-7
 mc-67 | MINOR | swarm-7 r3 w2:lowtech/005-008 (sonnet re-check) | open: PM | Escape does not close the Atlas chat panel although it shows "Esc Close"
 mc-68 | MINOR | swarm-7 r3 w2:kitchen/001-003,007,009 (sonnet re-check) | open: PM | with arrows, Enter and Escape only: no focus lands on Programs and Volume is static text, so launcher and volume are unreachable for a remote-only user (cf mc-2, mc-65)
 mc-69 | COSMETIC | swarm-7 r3 w2:nurse/012 and lowtech/022 (sonnet re-check) | open: PM | ghost text of the previous page for about 40 ms after a page turn or Super+N
+mc-70 | MINOR | morning-r1 report (reports/morning.md r1) | open: PM | at 1280 px the morning page shows only the lead, agenda and mail below the fold
+mc-71 | MINOR | morning-r1 report | open: PM | the task card reaches the morning page only by region.put in the cell, no default rule; no link from the lead to the card

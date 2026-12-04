@@ -4,7 +4,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 
 ## Inbox
 - sh-57, sh-58 (timing under --jobs 4), sh-59 (tracing callsite race in a chora-scene unit test) into flake-hunt round 2 brief; --jobs 4 load vs gate-shard numbers
-- 17:15Z sh56-r1 (briefs/sh56-r1.md, trains blocked) at the first free slot, then co-majors-r1 (briefs/co-majors-r1.md); then mc lane mc-64, mc-65, mc-66 (rule 6: MAJOR first); ti-59, ti-60, co-82 after | PM | 17:19 send_later
+- next slot: mc lane mc-64, mc-65, mc-66 (rule 6: MAJOR first); ti-59, ti-60, co-82 after | PM | 17:19 send_later
 - swarm-7 MINORs N3-N6, N7; r3 rows mc-67/68, ti-61/63/64, xp-54/55, mc-69, ti-62 (open: PM) into lane briefs after the MAJORs
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
@@ -16,7 +16,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Waiting
 - 17:45Z qc-r1 r1 MERGE-OK 22edcc6a (t175); qc1-1, qc1-2 MINOR construct after co-majors; qc round 2 per qc.md | PM | pulse
 - 18:00Z beats24-r1 handback (beats 2, 4; started 15:30) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 18:00Z morning-r1 handback (beat 1, started 15:16) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 17:30Z gate-shard-r1 handback (started 14:50) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 16:42Z xp-minors-r1 start check, then 19:30Z handback | lane | send_later trig_01ErNxpZBJhMRKSnSRXCv4E4
 - 17:50Z t174 (gates 1-4 red on flakes sh-57, sh-58, sh-56, sh-59; gate 5 17:12) green and pushed, then t175 (MERGE-OK list in state.md Now, swarm-7-r2 first; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
