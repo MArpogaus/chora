@@ -1402,16 +1402,6 @@ mod tests {
 
     #[test]
     fn the_titles_and_the_header_read_at_7_to_1_on_the_panel() {
-        let luminance = |rgb: [f64; 3]| {
-            let [r, g, b] = rgb.map(|c| {
-                if c <= 0.039_28 {
-                    c / 12.92
-                } else {
-                    ((c + 0.055) / 1.055).powf(2.4)
-                }
-            });
-            0.2126 * r + 0.7152 * g + 0.0722 * b
-        };
         for scheme in [Scheme::Ink, Scheme::Paper] {
             let colors = Colors::of(scheme);
             let list = key_list(
@@ -1433,11 +1423,10 @@ mod tests {
                         _ => None,
                     })
                     .expect("a text");
-                let (a, b) = (
-                    luminance([title[0], title[1], title[2]]),
-                    luminance(channels(&colors.surface)),
+                let ratio = chora_kit::wcag::contrast(
+                    [title[0], title[1], title[2]],
+                    channels(&colors.surface),
                 );
-                let ratio = (a.max(b) + 0.05) / (a.min(b) + 0.05);
                 assert!(ratio >= 7.0, "{scheme:?} {want}: {ratio:.2}");
             }
         }

@@ -574,18 +574,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(cache);
     }
 
-    fn luminance([r, g, b]: [u8; 3]) -> f64 {
-        let lin = |c: u8| {
-            let c = f64::from(c) / 255.0;
-            if c <= 0.03928 {
-                c / 12.92
-            } else {
-                ((c + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-    }
-
     /// The contrast the act checks measure (tests/png-contrast.py): the
     /// commonest colour of the box is the back, the colour farthest from it
     /// the text.
@@ -605,8 +593,10 @@ mod tests {
                 .sum()
         };
         let fore = *pixels.iter().max_by_key(|p| far(p)).expect("pixels");
-        let (back, fore) = (luminance(back), luminance(fore));
-        (back.max(fore) + 0.05) / (back.min(fore) + 0.05)
+        chora_kit::wcag::contrast(
+            back.map(|c| f64::from(c) / 255.0),
+            fore.map(|c| f64::from(c) / 255.0),
+        )
     }
 
     /// The capture of a face of the cube scales the title and takes 5 %

@@ -569,23 +569,13 @@ pub const MIN_TEXT_CONTRAST: f64 = 4.5;
 /// check against it; the host uses this for its own colours.
 pub const MIN_KEY_CONTRAST: f64 = 7.0;
 
-fn luminance(colour: [u8; 3]) -> f64 {
-    let [r, g, b] = colour.map(|c| {
-        let c = f64::from(c) / 255.0;
-        if c <= 0.03928 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    });
-    0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-/// The contrast ratio of two colours, from 1 to 21 (WCAG 2).
+/// The contrast ratio of two colours of 8 bits, from 1 to 21 (WCAG 2).
 #[must_use]
 pub fn contrast(a: [u8; 3], b: [u8; 3]) -> f64 {
-    let (a, b) = (luminance(a), luminance(b));
-    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    crate::wcag::contrast(
+        a.map(|c| f64::from(c) / 255.0),
+        b.map(|c| f64::from(c) / 255.0),
+    )
 }
 
 impl Chat {

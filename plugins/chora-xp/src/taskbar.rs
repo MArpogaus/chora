@@ -1316,22 +1316,14 @@ mod tests {
         assert!(rects[DESKTOPS - 1][0] + 22 <= 1280 - bar.tray_width());
     }
 
-    /// The WCAG 2 relative luminance of a `#RRGGBB` color.
-    fn luminance(hex: &str) -> f64 {
-        let channel = |i: usize| {
-            let c = f64::from(u8::from_str_radix(&hex[1 + 2 * i..3 + 2 * i], 16).unwrap()) / 255.0;
-            if c <= 0.04045 {
-                c / 12.92
-            } else {
-                ((c + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2)
-    }
-
+    /// The WCAG 2 contrast of two `#RRGGBB` colors.
     fn ratio(a: &str, b: &str) -> f64 {
-        let (a, b) = (luminance(a), luminance(b));
-        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+        let channels = |hex: &str| {
+            std::array::from_fn(|i| {
+                f64::from(u8::from_str_radix(&hex[1 + 2 * i..3 + 2 * i], 16).unwrap()) / 255.0
+            })
+        };
+        chora_kit::wcag::contrast(channels(a), channels(b))
     }
 
     #[test]

@@ -127,7 +127,7 @@ impl Core {
             }
             self.client = Some(client);
         }
-        Ok(self.client.as_mut().expect("connected above"))
+        self.client.as_mut().ok_or(ClientError::Closed)
     }
 }
 
@@ -409,7 +409,7 @@ fn typed_tool<T: schemars::JsonSchema>(name: &'static str, description: &'static
 }
 
 fn object(schema: &Value) -> JsonObject {
-    schema.as_object().expect("a JSON object").clone()
+    schema.as_object().cloned().unwrap_or_default()
 }
 
 /// One tool per exported plugin method: the name `client.method`, the
@@ -651,7 +651,7 @@ fn tool_error(message: impl Into<String>) -> CallToolResponse {
 }
 
 fn json_text(value: &Value) -> ContentBlock {
-    ContentBlock::text(serde_json::to_string_pretty(value).expect("values always serialize"))
+    ContentBlock::text(format!("{value:#}"))
 }
 
 fn image(picture: &Picture) -> ContentBlock {
@@ -972,6 +972,12 @@ mod tests {
 
     fn names(tools: &[Tool]) -> Vec<&str> {
         tools.iter().map(|t| t.name.as_ref()).collect()
+    }
+
+    #[test]
+    fn a_schema_that_is_no_object_gives_no_fields_and_no_panic() {
+        assert!(object(&json!(3)).is_empty());
+        assert_eq!(object(&json!({"type": "object"})).len(), 1);
     }
 
     #[test]

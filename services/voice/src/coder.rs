@@ -99,7 +99,9 @@ impl Coder {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner.lock().expect("no panic with the lock")
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// A new harness; an empty one turns the tools off. A running task
@@ -229,9 +231,10 @@ impl Coder {
         }
         let stem = project.map(|p| format!("{p}-")).unwrap_or_default();
         let worktrees = self.data.join("worktrees");
-        let number = (1..=u32::MAX)
-            .find(|n| !worktrees.join(format!("{stem}{n}")).exists())
-            .expect("a free number");
+        let Some(number) = (1..=u32::MAX).find(|n| !worktrees.join(format!("{stem}{n}")).exists())
+        else {
+            return "no free worktree number".into();
+        };
         let dir = worktrees.join(format!("{stem}{number}"));
         let (stop, stopped) = oneshot::channel();
         inner.job = Some(Job {
@@ -322,7 +325,12 @@ impl Coder {
         crate::config::without_keys(command.as_std_mut(), keys);
         let mut child = command.spawn().map_err(|e| format!("{program}: {e}"))?;
         let group = Group::new(child.id());
-        let out = BufReader::new(child.stdout.take().expect("piped"));
+        let out = BufReader::new(
+            child
+                .stdout
+                .take()
+                .ok_or_else(|| format!("{program}: no stdout pipe"))?,
+        );
         let result = self.read(out, tokio::fs::File::from_std(log)).await?;
         let status = child.wait().await.map_err(|e| e.to_string())?;
         drop(group);

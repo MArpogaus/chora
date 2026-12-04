@@ -307,3 +307,15 @@ files = '(^|/)(v[0-9]+_[a-z0-9]+|tour[0-9]+|assemble[0-9]+|ch[0-9]+b?)[.]py$'
 max = 0
 name = "tour: a versioned copy of a tour script"
 paths = ["demo/tour"]
+
+[[row]]
+max = 0
+name = "a crate-wide unwrap/expect allow in choractl or voice (sr-2)"
+paths = ["crates/choractl", "services/voice"]
+pattern = 'allow\(clippy::unwrap_used, clippy::expect_used\)'
+
+[[row]]
+allow = ["crates/chora-kit/src/wcag.rs"]
+max = 0
+name = "WCAG luminance outside chora_kit::wcag (sr-1)"
+pattern = 'powf\(2\.4\)'

@@ -1,7 +1,5 @@
 //! Command line client for the chora IPC socket.
 
-// Some modules still unwrap; they are cleaned in the follow-up package.
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 #![allow(
     clippy::print_stdout,
     clippy::print_stderr,
@@ -1221,7 +1219,7 @@ fn read_json<T: serde::de::DeserializeOwned>(file: Option<&str>) -> Result<T, St
 }
 
 fn print(value: &Value) {
-    let text = serde_json::to_string_pretty(value).expect("values always serialize");
+    let text = format!("{value:#}");
     // A closed stdout, for example after `| head`, is no error.
     let _ = writeln!(std::io::stdout(), "{text}");
 }
@@ -1229,7 +1227,7 @@ fn print(value: &Value) {
 /// Prints a value as one JSON line, for the answers scripts read. Takes the
 /// writer so that a test can read the line.
 fn print_line<W: Write>(mut out: W, value: &Value) {
-    let line = serde_json::to_string(value).expect("values always serialize");
+    let line = value.to_string();
     // A closed stdout, for example after `| head`, is no error.
     let _ = writeln!(out, "{line}");
 }

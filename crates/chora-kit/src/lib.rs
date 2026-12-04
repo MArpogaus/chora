@@ -38,6 +38,7 @@ pub mod swallow;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 pub mod volume;
+pub mod wcag;
 pub mod wm;
 pub mod wobbly;
 pub mod words;

@@ -298,7 +298,9 @@ impl Agents {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner.lock().expect("no panic with the lock")
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// New settings; running agents go on.
@@ -805,7 +807,7 @@ impl Actor {
         let _group = Group::new(child.id());
         let pid = child.id();
         self.agents.update(&self.name, self.id, |s| s.pid = pid);
-        let mut lines = read_lines(child.stdout.take().expect("piped"));
+        let mut lines = read_lines(child.stdout.take().ok_or("the agent has no stdout pipe")?);
         let mut session = Session::default();
         let mut sweep = tokio::time::interval(CHAT_SWEEP);
         loop {
@@ -848,7 +850,10 @@ impl Actor {
         session: &mut Session,
         yes: bool,
     ) -> Result<(), String> {
-        let question = session.question.take().expect("a question");
+        let question = session
+            .question
+            .take()
+            .ok_or("an answer without a question")?;
         rpc.respond(question.id, outcome(&question.options, yes))
             .await?;
         self.agents.update(&self.name, self.id, |s| {
@@ -1150,7 +1155,10 @@ async fn spawn(
     crate::config::without_keys(command.as_std_mut(), keys);
     let mut child = command.spawn().map_err(|e| format!("{program}: {e}"))?;
     let mut rpc = Rpc {
-        stdin: child.stdin.take().expect("piped"),
+        stdin: child
+            .stdin
+            .take()
+            .ok_or_else(|| format!("{program}: no stdin pipe"))?,
         log: tokio::fs::File::from_std(file),
         next: 0,
         pending: HashMap::new(),
