@@ -24,17 +24,26 @@ session_start "1280x800@1" -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
 pids+=($!)
 "$bin/chora-notify" --assets "$repo/flavors/xp/assets/notify" >"$shots/notify.log" 2>&1 &
 pids+=($!)
-grant screen.capture input.inject
-sleep 3
-
 rect() { ctl query "id:$1" | jq -r '(.[0].rects // {}) | to_entries[0].value // [] | map(floor) | join(" ")'; }
+speaker() { ctl query kind:image | jq -r '[.[] | select(.id | startswith("xp-speaker-"))][0].id'; }
+grant screen.capture input.inject
+speaker_ready() { [ -n "$(rect "$(speaker)")" ]; }
+chat_shown() { [ -n "$(rect hud-chat)" ]; }
+until_ok speaker_ready 60 || fail "no speaker in the tray"
+
 ctl call assistant chat.show '{"name": "atlas"}' >/dev/null || fail "chat.show failed"
-sleep 2
+until_ok chat_shown 20 || fail "the chat bubble does not show"
 read -r cx cy cw ch <<<"$(rect hud-chat)"
-read -r sx sy sw sh <<<"$(rect "$(ctl query kind:image | jq -r '[.[] | select(.id | startswith("xp-speaker-"))][0].id')")"
+read -r sx sy sw sh <<<"$(rect "$(speaker)")"
 [ "${sw:-0}" -gt 0 ] || fail "no speaker in the tray"
-echo "[{\"pointer_move\": {\"position\": [$((sx + sw / 2)), $((sy + sh / 2))]}}, {\"click\": {}}]" | ctl inject >/dev/null || fail "inject"
-sleep 1.5
+popup_rows() { [ -n "$(rect xp-ctx-0-7)" ]; }
+click_speaker() { echo "[{\"pointer_move\": {\"position\": [$((sx + sw / 2)), $((sy + sh / 2))]}}, {\"click\": {}}]" | ctl inject >/dev/null || fail "inject"; }
+for _ in 1 2 3 4 5; do
+    click_speaker
+    until_ok popup_rows 8 && break
+    echo '[{"shortcut": {"keys": "Escape"}}]' | ctl inject >/dev/null
+done
+popup_rows || fail "the volume popup does not open with its levels"
 ctl capture "$shots/popup.png" >/dev/null || fail "no capture"
 rows=0
 reds=0
