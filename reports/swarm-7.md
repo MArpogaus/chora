@@ -200,3 +200,21 @@ New check-backed: 2.
 ## r3 stop line
 Stop rule reached: waves 3 and 4 gave 2 and 2 new check-backed findings (under 3 twice in a row; wave 2 gave 8). Wave 2 of the r2 round is complete (7 of its 8 unrun personas ran in r3 wave 2; mc, construct, tiling all run; xp pixel ran in wave 4). Product unchanged since 670e79d0 (only test commits 891058e9 and older), so the same sha was used throughout.
 State for a next round: (1) harness: act.py has no frame-settle wait, so captures 0.27 s after an action read animation frames as defects; a persona rule "wait 1 s before the look" worked in wave 4; round.sh queues cost a lost wave when 6 starts run at once (never more than 2 persona agents). (2) The lock stand-in covers nothing and takes no keyboard grab, so lock leads cannot be judged (HARNESS). (3) Open for the PM: co-83, co-84, mc-66 (MAJOR), plus 13 MINOR/COSMETIC rows with `open: PM`. (4) Performance not re-measured; quiet numbers in "## r2 harness and quiet re-measure".
+
+## r4 wave 1 (Erika xp, Murat mc, haiku, 1280x800, `look --max-side 1280`, settle wait in act.py)
+Build: test-build c802b2d52 = session head 9be27cade + t176 shas d9475eef7, 3884f9ed3, f1ee113f0, b0cab8136, local only. 3884f9ed3 and f1ee113f0 conflicted in tests/merge-gate.sh only and were merged with `-X ours` (no product hunk touched; PM accepted). Harness: c27493414 on claude/swarm-7-r4 (look waits for two equal frames 100 ms apart, max 1.5 s; lock goals not judged). Feedback: feedback/2026-12-05-swarm7-r4-w1-{erika,murat}.md (7 and 10 haiku findings). Each persona did 2 goals and a partial free batch (Erika about 45 actions, Murat 21; not the full 25 free actions).
+
+| lead | look | haiku | sonnet re-check of the capture | row |
+|---|---|---|---|---|
+| volume only toggles mute, no level by mouse | mc | high | CONFIRMED (008, 010, 011) | mc-72 MAJOR |
+| LibreOffice Writer: no window, no sign, no message | mc | high | CONFIRMED feedback gap, start failure not visible | mc-73 MINOR |
+| no mouse way back from the terminal window | mc | high | PARTLY: not full screen, Programs still works | mc-74 MINOR |
+| no sign a clicked program is starting | mc | medium | CONFIRMED, minor (capture at 1.2 s) | folded in mc-73 |
+| Calc "Starting libreoffice" balloon over 20 s | xp | high | CONFIRMED as observed, cause unproven | xp-56 MINOR |
+| drag of maximised title does nothing | xp | medium | not a defect from the capture, XP restores | xp-57 COSMETIC |
+| Notepad black terminal, no menus, no Save | xp | high | HARNESS (stand-in foot window) | none |
+| taskbar button looks pressed; Clippy over maximised | xp | low | NOT CONFIRMED / minor, nothing covered | none |
+t176 fixes seen: mc-65 typed text: Murat's goal 1 ran in foot; typed text was not judged separately (not covered this wave). co-83, co-84, ti-65: not aimed at yet (construct and tiling in wave 2).
+
+Performance (tests/battle/frame-look.sh, own session, 1 run, 3000 frames, build c802b2d5): xp mean 19.8 / p99 29.1 / max 73.9 ms, RSS 150 to 152 MB; mc mean 19.1 / p99 25.4 / max 56.8 ms, RSS 172 to 166 MB. Same as r2 quiet numbers; no hitch over 74 ms.
+New check-backed findings this wave: 5 (mc-72 MAJOR, mc-73, mc-74, xp-56 MINOR, xp-57 COSMETIC).
