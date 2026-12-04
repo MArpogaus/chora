@@ -16,6 +16,12 @@ use serde_json::{Map, Value, json};
 use super::{NAME, Wm};
 
 impl Wm {
+    /// A window shows: on this desktop, not minimized, not hidden by a
+    /// client that asked for an opacity of 0.
+    fn shows(&self, w: &super::Window) -> bool {
+        w.shown && !w.minimized && w.desktop == self.desktop && !self.floats.vanished(&w.surface)
+    }
+
     /// The client windows bottom first, the desktops, the focus, the open
     /// menus and dialogs, and the effects that still run.
     pub(super) fn state_value(&self) -> Value {
@@ -28,7 +34,7 @@ impl Wm {
                 output: self.output_of(&w.surface).unwrap_or_default(),
                 desks: vec![w.desktop + 1],
                 rect: Some(w.rect().map(f64::from)),
-                shown: w.shown && !w.minimized && w.desktop == self.desktop,
+                shown: self.shows(w),
                 minimized: w.minimized,
                 maximized: w.maximized(),
                 fullscreen: false,
