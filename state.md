@@ -29,8 +29,8 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-52..58); F7 open
 | beats24-r1.md | sonnet medium, 043384c6 | session_016iS3kMr2XLBXxQaurjG7Er |
 | xp-minors-r1.md (xp-51..53) | sonnet medium, 670e79d0 | session_016iS3kQ5u1D4qCVbfvo28EU |
 | settings-dark-r4.md | sonnet high, 1d117e8f | session_016iS3kP4hJhxx8iWtnBxfbc |
-| ti-minors-r1.md (cylinder slot) | sonnet high, 670e79d0 | starting |
-| mc-remote-r1.md (burn slot) | sonnet high, 670e79d0 | session_016iS3kMfxncA57uAQFEUYTx |
+| ti-minors-r1.md | sonnet high, 670e79d0 | session_016iS3kNDQuH5FmUHdEyN39Z |
+| mc-remote-r1.md | sonnet high, 670e79d0 | session_016iS3kMfxncA57uAQFEUYTx |
 | gate-shard-r1.md | sonnet high, 670e79d0 | session_016iS3kNbpXYNaE3PuiD2x7J |
 | sh56-r1.md (swarm-7 slot) | sonnet high, 670e79d0 | session_016iS3kLKr3q6MTGdQ9pJNzS |
 | co-majors-r1.md (morning slot) | sonnet high, 670e79d0 | session_016iS3kMkrUMtTK7xaXNFfkc |
