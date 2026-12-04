@@ -472,3 +472,4 @@ first, the cube and the pull-out when D69, cube geometry and E3 land.
 - 2026-11-20 14:39 UTC owner: "65 %" -> reading. PM: 65 % used at 71 % of the time (Thu 05:55 to Sat 03:59); only 4 % since 09:13 (0.75 %/h shared), so under-spending. 35 % left over 13.3 h is 2.6 %/h: go to 6 lanes now (gate-silent added), FLAKE-SERIES and mc persona r4 next.
 
 - 12-04 08:47Z "was muss ich machen?" -> question: owner tasks; answer: run the branch-delete command of reports/stale-branches.md (incl. claude/release-rc4); nothing else needed now
+- 12-04 08:47Z "kein bankok mehr. de zeit" -> order: chat and status page times in UTC and German time (CET), no Bangkok

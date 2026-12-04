@@ -1,5 +1,6 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-04T08:44:00Z
+screened-through: 2026-12-04T08:47:00Z
+- 12-04 08:47Z "kein bankok mehr. de zeit" -> order: owner-facing times in UTC and German time (CET, UTC+1), no Bangkok
 - 12-04 ~08:38Z "weitermachen weekly limit at 52. deutsche ziet. reset morgen um 5. full pace towards demo." -> order: resume; 52 % used, reset 12-05 05:00 CET = 04:00 UTC; spend the rest on design/demo-playbook.md
 - 12-04 ~08:40Z "kannst du stal branchen aufräaumen?" -> order: delete stale branches (git proxy refuses deletes; list for the owner)
 - 11-29 11:16Z "Wir haben nicht mehr genügend Tokens übrig. Ich schließe die Arbeit ab, notiere die nächsten Schritte und schätze ab, wie schnell wir zu einem funktionierenden Ding nächste Woche eventuell auch die Arbeit aufnehmen." -> order: stop now; HANDOFF.md with next steps and estimate; script = design/demo-playbook.md (standing, never prune)
