@@ -548,6 +548,25 @@ impl Wm {
         true
     }
 
+    /// Swaps two windows that show on the same output, so that each takes
+    /// the place of the other in the layout. False for a window that shows
+    /// nowhere, or the two on different outputs.
+    pub fn swap_windows(&mut self, a: &str, b: &str) -> bool {
+        let Some(output) = self.window(a).map(|w| w.output.clone()) else {
+            return false;
+        };
+        let Some(index) = self.outputs.iter().position(|o| o.name == output) else {
+            return false;
+        };
+        let shown = self.shown_on(index);
+        let at = |id: &str| shown.iter().copied().find(|&i| self.windows[i].id == id);
+        let (Some(first), Some(second)) = (at(a), at(b)) else {
+            return false;
+        };
+        self.windows.swap(first, second);
+        true
+    }
+
     /// The layout and the parameters of the current tag.
     pub fn current(&self) -> Option<(Layout, Params)> {
         self.current_tag().map(|t| (t.layout, t.params))
@@ -1495,6 +1514,20 @@ mod tests {
         assert_eq!(wm.focused(), Some("c"));
         wm.focus_prev();
         assert_eq!(wm.focused(), Some("a"), "stepping wraps around");
+    }
+
+    #[test]
+    fn swap_windows_exchanges_the_places_of_two_shown_windows_ti_60() {
+        let mut wm = wm(&["a", "b", "c"]);
+        let before = wm.shown_windows();
+        assert!(wm.swap_windows("a", "c"));
+        let swapped = wm.shown_windows();
+        let at = |list: &[String], id: &str| list.iter().position(|w| w == id);
+        assert_eq!(at(&swapped, "a"), at(&before, "c"));
+        assert_eq!(at(&swapped, "c"), at(&before, "a"));
+        assert!(wm.swap_windows("a", "c"));
+        assert_eq!(wm.shown_windows(), before);
+        assert!(!wm.swap_windows("a", "nope"));
     }
 
     #[test]

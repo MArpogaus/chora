@@ -7,7 +7,9 @@
 //! The nodes of a window, in its group above the clip: the group `tx-ID`,
 //! which shows, hides and fades the button, and in it the disc `txd-ID`,
 //! which takes the click, and the strokes `txa-ID` and `txb-ID` of the
-//! cross, which let input through to the disc.
+//! cross, which let input through to the disc. Left of the button sits the
+//! grip `txg-ID`, a pill with two bars `txh-ID` and `txi-ID`: a drag from it
+//! onto another tile swaps the two (ti-60, the mouse's way to move a tile).
 
 use chora_scene::{Border, Command, Easing, InputMode, NodeKind, PropsUpdate, Transform};
 
@@ -18,6 +20,17 @@ use crate::{
 
 /// The id prefix of the disc of the button of a window.
 const DISC: &str = "txd-";
+
+/// The id prefix of the grip of a window.
+const GRIP: &str = "txg-";
+
+/// The size of the grip, and the gap between it and the button.
+const GRIP_SIZE: [f64; 2] = [36.0, 20.0];
+const GRIP_GAP: f64 = 4.0;
+
+/// The length and the thickness of a bar of the grip, which sit one over
+/// the other in its middle.
+const BARS: [f64; 2] = [14.0, 2.0];
 
 /// The diameter of the button, on the grid of 4.
 const SIZE: f64 = 20.0;
@@ -57,6 +70,30 @@ fn stroke_of(surface: &str, second: bool) -> String {
 #[must_use]
 pub fn window_of(node: &str) -> Option<&str> {
     node.strip_prefix(DISC)
+}
+
+/// The window whose grip is the node `node`.
+#[must_use]
+pub fn grip_window_of(node: &str) -> Option<&str> {
+    node.strip_prefix(GRIP)
+}
+
+fn grip_of(surface: &str) -> String {
+    format!("{GRIP}{surface}")
+}
+
+fn bar_of(surface: &str, second: bool) -> String {
+    format!("tx{}-{surface}", if second { 'i' } else { 'h' })
+}
+
+/// The place of a bar of the grip, relative to the button.
+fn bar_at(second: bool) -> Transform {
+    let middle = GRIP_SIZE[1] / 2.0;
+    Transform::translate(
+        -GRIP_GAP - GRIP_SIZE[0] / 2.0 - BARS[0] / 2.0,
+        middle + if second { 2.0 } else { -4.0 },
+        0.0,
+    )
 }
 
 /// Whether a placement shows the button: the window with the focus, placed.
@@ -112,6 +149,40 @@ pub fn nodes(surface: &str, parent: &str) -> Vec<Command> {
                 radius: Some(STROKE[1] / 2.0),
                 input: Some(InputMode::Pass),
                 transform: Some(cross(second)),
+                ..PropsUpdate::default()
+            },
+        ));
+    }
+    commands.extend(grip_nodes(surface, &button));
+    commands
+}
+
+/// The nodes of the grip in the group of the button: the pill and its two
+/// bars.
+fn grip_nodes(surface: &str, button: &str) -> Vec<Command> {
+    let create = |id: String, props: PropsUpdate| Command::Create {
+        id,
+        kind: NodeKind::Rect,
+        parent: button.into(),
+        props,
+    };
+    let mut commands = vec![create(
+        grip_of(surface),
+        PropsUpdate {
+            size: Some(GRIP_SIZE),
+            radius: Some(GRIP_SIZE[1] / 2.0),
+            transform: Some(Transform::translate(-GRIP_SIZE[0] - GRIP_GAP, 0.0, 0.0)),
+            ..PropsUpdate::default()
+        },
+    )];
+    for second in [false, true] {
+        commands.push(create(
+            bar_of(surface, second),
+            PropsUpdate {
+                size: Some(BARS),
+                radius: Some(BARS[1] / 2.0),
+                input: Some(InputMode::Pass),
+                transform: Some(bar_at(second)),
                 ..PropsUpdate::default()
             },
         ));
@@ -182,18 +253,7 @@ pub fn updates(
             ..PropsUpdate::default()
         },
     }];
-    commands.push(Command::Update {
-        id: disc_of(&placement.id),
-        props: PropsUpdate {
-            color: Some(rgba(look.fill)),
-            border: Some(Some(Border {
-                width: 1.0,
-                color: rgba(look.line),
-            })),
-            ..PropsUpdate::default()
-        },
-    });
-    commands.extend(strokes(&placement.id, look.cross));
+    commands.extend(colours(&placement.id, look));
     if fade {
         commands.push(Command::Animate {
             id,
@@ -205,6 +265,32 @@ pub fn updates(
             easing: Easing::EaseOut,
         });
     }
+    commands
+}
+
+/// The fill, hairline and marks of the button and of the grip.
+fn colours(surface: &str, look: &Look) -> Vec<Command> {
+    let pill = |id: String| Command::Update {
+        id,
+        props: PropsUpdate {
+            color: Some(rgba(look.fill)),
+            border: Some(Some(Border {
+                width: 1.0,
+                color: rgba(look.line),
+            })),
+            ..PropsUpdate::default()
+        },
+    };
+    let bars = [false, true].map(|second| Command::Update {
+        id: bar_of(surface, second),
+        props: PropsUpdate {
+            color: Some(rgba(look.cross)),
+            ..PropsUpdate::default()
+        },
+    });
+    let mut commands = vec![pill(disc_of(surface)), pill(grip_of(surface))];
+    commands.extend(strokes(surface, look.cross));
+    commands.extend(bars);
     commands
 }
 
@@ -282,6 +368,20 @@ mod tests {
         };
         let at = props.transform.as_ref().expect("a place").translation_2d();
         assert_eq!(at, (300.0 - 20.0 - 16.0, -10.0));
+    }
+
+    #[test]
+    fn a_window_has_a_grip_that_is_named_by_its_node_ti_60() {
+        let ids: Vec<_> = nodes("s1", "g")
+            .into_iter()
+            .filter_map(|c| match c {
+                Command::Create { id, .. } => Some(id),
+                _ => None,
+            })
+            .collect();
+        assert!(ids.contains(&"txg-s1".to_owned()), "{ids:?}");
+        assert_eq!(grip_window_of("txg-s1"), Some("s1"));
+        assert_eq!(grip_window_of("txd-s1"), None);
     }
 
     #[test]

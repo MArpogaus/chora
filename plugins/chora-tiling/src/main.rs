@@ -172,6 +172,9 @@ struct Tiling {
     /// The window that the binding of `drag` or a move of its client
     /// holds, and the pointer relative to the window.
     dragged: Option<(String, [f64; 2])>,
+    /// The window whose grip is held down: it swaps with the tile under the
+    /// pointer where the button goes up (ti-60).
+    gripped: Option<String>,
     /// The springs of a window that came with its drag from another
     /// window manager, until its first move bends it.
     springs: Option<(String, Value)>,
@@ -580,6 +583,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         saved: HashMap::new(),
         claimed: None,
         dragged: None,
+        gripped: None,
         springs: None,
         effects: Driver::new(&settings_effects),
         bent: HashMap::new(),
@@ -667,7 +671,7 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
 }
 
 /// The events that tiling handles.
-const EVENTS: [&str; 23] = [
+const EVENTS: [&str; 24] = [
     "voice.state",
     "voice.say",
     "voice.remove",
@@ -686,6 +690,7 @@ const EVENTS: [&str; 23] = [
     "output.removed",
     "pointer.entered",
     "pointer.pressed",
+    "pointer.released",
     "focus.changed",
     "focus.node",
     "input.button",
@@ -1503,6 +1508,7 @@ mod tests {
             saved: HashMap::new(),
             claimed: None,
             dragged: None,
+            gripped: None,
             springs: None,
             effects: Driver::new(effects),
             bent: HashMap::new(),

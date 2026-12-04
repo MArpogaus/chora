@@ -341,6 +341,13 @@ the disc `txd-ID` that takes the click and the two strokes `txa-ID` and
 `txb-ID` of the cross. `tests/gate-tiling-close.sh` and
 `tests/gate-tiling-close-full.sh` check it.
 
+Left of the close button the focused window wears a grip, a pill of 36 by 20
+px in the same colours with two bars in it, so that the mouse moves a tile
+as the keys that swap a window do: press on the grip, move over another
+tile and let go, and the two swap their places. A drag in the window itself
+is the client's (a terminal selects text). The grip is `txg-ID` with the
+bars `txh-ID` and `txi-ID`; `tests/gate-tiling-drag.sh` checks it.
+
 With `look.animations` (on by default) a new window opens in 180 ms from
 94 % and transparent, about its centre; a window that a layout change,
 a swap or a change of the master width moves slides to its tile in 200 ms

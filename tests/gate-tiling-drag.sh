@@ -1,9 +1,9 @@
 #!/bin/bash
 # A tile moves by mouse (ti-60, swarm-7 r2 beginner/015): the focused tile
 # wears a grip beside its close button, and a drag from the grip to another
-# tile swaps the two. Two probe windows open, the second on the right and
-# focused; the pointer takes its grip, moves over the left tile in steps and
-# lets go: the second window is now on the left.
+# tile swaps the two. Two probe windows open, the second, focused, is
+# the master; the pointer takes its grip, moves over the other tile in steps
+# and lets go: the two have changed places.
 #
 # Usage: tests/gate-tiling-drag.sh   BIN: directory with the binaries
 # shellcheck disable=SC2016,SC2034
@@ -35,7 +35,9 @@ grip=$(grips)
 read -r x y w h < <(jq -r '.[0] | map(floor) | @tsv' <<<"$grip")
 gx=$((x + w / 2))
 gy=$((y + h / 2))
-echo "[{\"pointer_move\": {\"position\": [$gx, $gy]}}, {\"button\": {\"state\": \"pressed\", \"hold\": true}}, {\"pointer_move\": {\"position\": [$((gx - 150)), $((gy + 150))]}}, {\"pointer_move\": {\"position\": [$((gx - 400)), $((gy + 250))]}}, {\"pointer_move\": {\"position\": [300, 400]}}, {\"button\": {\"state\": \"released\"}}]" |
+over=320
+[ "$gx" -ge 640 ] || over=960
+echo "[{\"pointer_move\": {\"position\": [$gx, $gy]}}, {\"button\": {\"state\": \"pressed\", \"hold\": true}}, {\"pointer_move\": {\"position\": [$(((gx + over) / 2)), $((gy + 150))]}}, {\"pointer_move\": {\"position\": [$over, 400]}}, {\"button\": {\"state\": \"released\"}}]" |
     ctl inject - >/dev/null || fail "inject the drag"
 want=$(jq -c 'reverse' <<<"$before")
 until_ok '[ "$(lefts)" = "$want" ]' 40 || fail "the drag from the grip to the left tile did not swap them: before $before, after $(lefts)"
