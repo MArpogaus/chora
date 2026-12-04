@@ -1,12 +1,12 @@
 # State
 
-## Now (2026-12-04 16:49 UTC)
+## Now (2026-12-04 17:06 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC (05:00 CET); owner 65 % at 15:33; 35 % over 12.5 h = 2.8 %/h (did 2.0); tokens.py 16:42 (PM 2.7 %); 1 opus (qc)
 session branch: 670e79d0 (t172 green); 114 greens
 
 lanes: 8 build + swarm-7, runner (standing); cap 8; MERGE-OK waiting: swarm-7 891058e9, call-deadline db153353, tidy-s1 0f22d147, xp-drop e7aa02287, cylinder 6104afd4, burn-r2 f8141461, screencast-r2 550dcb704, tiling-close c03d433f3 (t175)
-burn-down: F1-4, F6, F8 met; F5 open (sh-52..58 flake-hunt); F7 open (TAKE r7 next)
+burn-down: F1-4, F6, F8 met; F5 open (sh-52..58); F7 open
 
 ## RC
 | # | Criterion | State |
@@ -36,7 +36,7 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-52..58 flake-hunt); F7 open (TAKE r7 ne
 | swarm-7-r3.md | sonnet medium, 891058e9 | session_016iS3kM78MJQ6FxRek98SCX |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
-0. (rc 1) co-majors-r1 at next free slot; then mc-64..66.
+0. (rc 3) sh56-r1 (co-81a 4/6 red, blocks trains) at next free slot; then (rc 1) co-majors-r1; mc-64..66.
 1. (F7) t174 = 043384c6 (gate 3, --jobs 2); t175 = MERGE-OK list in Now; settings-dark a46f7ce3, demo-playbook, one-cube.
 2. (F7 demo) beat lanes; round 2 per handback; record when playbook green 3x.
 3. (rc 9, 1) swarm-7 waves; CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
