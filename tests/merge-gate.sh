@@ -84,7 +84,7 @@
 # script has its own sockets and runtime directory and judges its
 # programs by pid (the hook no-foreign-kill), and the steps mostly wait,
 # so N=3 on 4 CPUs keeps their times. red-first to clippy and 2d-guard (a
-# cold cargo build of its base) run one at a time; pre-commit, docs and gate-lib wait for little CPU and run with the others. A line is printed when
+# cold cargo build of its base) run one at a time, and gate-lib too (its self-test runs a gate that refuses while a compositor lives); pre-commit and docs wait for little CPU and run with the others. A line is printed when
 # a step ends; after a failed step no further step starts and the running
 # ones are stopped: each step runs in its own process group, and the gate ends
 # the whole group of each running step on exit (TERM, KILL after 5 s) and waits.
@@ -277,6 +277,7 @@ default_steps() {
 red-first|tests/merge-gate.sh --red-first-check --red-first-run --base "$base"
 identity|tests/merge-gate.sh --identity-check --base "$base"
 ratchets|bad=0; for r in sleep-ratchet "size-ratchet --base $(git merge-base "$base" HEAD)" lint-ratchet; do n=\${r%% *}; tools/\$r >"\${TMPDIR:-/tmp}/ratchets.\$\$" 2>&1 || { bad=1; echo "FAIL: \$n: \$(tail -1 "\${TMPDIR:-/tmp}/ratchets.\$\$")"; }; cat "\${TMPDIR:-/tmp}/ratchets.\$\$"; rm -f "\${TMPDIR:-/tmp}/ratchets.\$\$"; done; exit \$bad
+gate-lib|{ tests/gate-lib-selftest.sh && tests/under-load-selftest.sh && tests/cells-for-selftest.sh && tests/nested-diag-selftest.sh && tests/matrix-cap-selftest.sh && tests/red-first-selftest.sh && tests/shard-selftest.sh; } & a=\$!; [ x\${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=\$?; wait \$a && [ \$b = 0 ]
 selftests|tests/gate-ratchets-selftest.sh && tests/gate-leak-selftest.sh
 ci-check|tools/cut-check --base "$(git merge-base "$base" HEAD)" && tests/cut-check-selftest.sh && tests/grab-gap-check.py && tests/grab-gap-check-selftest.sh && tests/agent-sandbox.sh && tests/gate-0.7-9.sh && tests/gate-0.8-5.sh && tests/gate-0.8-8.sh && tests/gate-0.8-plugin-runtime.sh && tests/packaging-files.py && tests/flavor-notify.py && tests/screenshot-notice.sh && tests/tiling-scripts-selftest.sh && tests/runtime-dir-selftest.sh && tests/packaging-files-selftest.sh && tools/size-ratchet --base "$(git merge-base "$base" HEAD)" && tests/size-ratchet-selftest.sh && tools/lint-ratchet && tests/lint-ratchet-selftest.sh && tools/sleep-ratchet && tests/sleep-ratchet-selftest.sh && tests/ratchet-raise-selftest.sh
 build|cargo build --workspace --locked
@@ -285,7 +286,6 @@ clippy|cargo clippy --workspace --all-targets --locked -- -D warnings
 2d-guard|tests/2d-guard.sh 8742dee
 package-deps|tests/gate-package-deps.sh
 package-lists|tests/gate-package-lists.sh
-gate-lib|{ tests/gate-lib-selftest.sh && tests/under-load-selftest.sh && tests/cells-for-selftest.sh && tests/nested-diag-selftest.sh && tests/matrix-cap-selftest.sh && tests/red-first-selftest.sh && tests/shard-selftest.sh; } & a=\$!; [ x\${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=\$?; wait \$a && [ \$b = 0 ]
 pre-commit|command -v pre-commit >/dev/null || { echo "FAIL: pre-commit is not installed"; exit 1; }; SKIP=cargo-clippy,lychee,vale pre-commit run --all-files
 docs|command -v mkdocs >/dev/null || { if git diff --quiet "\$(git merge-base "$base" HEAD)" -- docs mkdocs.yml; then echo "SKIP: mkdocs is not installed (docs unchanged)"; exit 0; fi; echo "FAIL: mkdocs is not installed and docs changed"; exit 1; }; site=\$(mktemp -d /tmp/chora-docs.XXXXXX) && mkdocs build --strict --quiet --site-dir "\$site"; rc=\$?; rm -rf "\$site"; exit \$rc
 acts-tiling|BIN=$repo/target/debug tests/gate-acts.sh tiling
@@ -644,7 +644,7 @@ wait_step() {
     fi
 }
 
-serial_steps=",red-first,identity,ratchets,build,test,clippy,2d-guard,"
+serial_steps=",red-first,identity,ratchets,gate-lib,build,test,clippy,2d-guard,"
 for i in "${!step_names[@]}"; do
     selected "${step_names[$i]}" || continue
     if [ "$jobs_max" = 1 ] || [[ $serial_steps == *",${step_names[$i]},"* ]]; then
