@@ -15,7 +15,7 @@ export CHORA_FLAVOR_DIR=$repo/flavors/tiling
 temp_config
 session_start 1280x800 -- "$bin/chora-tiling" --no-companions
 grant screen.capture input.inject
-ctl run "$bin/chora-tiling" --launch foot -F -T fullscreen sleep 600 >/dev/null || fail "the run of foot"
+ctl run "$bin/chora-tiling" --launch foot -F -T fullscreen tail -f /dev/null >/dev/null || fail "the run of foot"
 window() { ctl query 'kind:surface' | jq -c '[.[] | select(.surface.title == "fullscreen") | .rects["HEADLESS-1"]][0]'; }
 until_ok '[ "$(window)" = "[0.0,0.0,1280.0,800.0]" ]' 120 || fail "the terminal does not fill the output: $(window)"
 

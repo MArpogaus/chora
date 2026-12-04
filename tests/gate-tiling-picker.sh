@@ -27,7 +27,7 @@ open_picker() {
     launcher=$!
     pids+=("$launcher")
     until_ok picker 80 || fail "the Looks picker did not open"
-    sleep 1
+    until_ok '[ "$(ctl query id:looks-scrim-HEADLESS-1 | jq length)" = 1 ]' 40 || fail "the picker holds no scrim"
 }
 gone() { ! picker; }
 
