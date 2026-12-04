@@ -1,7 +1,8 @@
 flake-hunt-r1.md | done 47be96c9e, archived
 qc-r1.md | idle until train 175
 beats24-r1.md | done d7d1627f, archived
-xp-minors-r1.md | full gate
+xp-minors-r1.md | done 20:26, MERGE-OK 4b8204268, archived
+xp-minors-r2.md | started 20:30, xp-54, xp-55
 settings-dark-r4.md | done fcf6ae034, archived
 ti-minors-r1.md | started 18:55, reading code
 mc-remote-r1.md | started 18:47, reproducing mc-66

@@ -14,7 +14,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Waiting
 - 22:30Z qc r3 after t175 ("qc go"); r2 done 17:24, qc1-2 withdrawn, qc1-1 MINOR after co-majors | PM | pulse
 - 21:00Z gate-shard-r1 handback (after-run 7 of 8 at 20:05) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 21:00Z xp-minors-r1 handback (full gate running 20:15) | lane | send_later trig_01ErNxpZBJhMRKSnSRXCv4E4
 - 21:30Z t174b = 043384c6 + sh56 0a761f90c gating (t174 0/7 green); then t175 (Now list), 115 greens, tell lanes | train-runner | runner report
 - 21:00Z ti-minors-r1, mc-remote-r1, co-majors-r1, flake-load-r1 full gates running (20:15) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
