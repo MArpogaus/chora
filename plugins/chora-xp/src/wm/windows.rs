@@ -4,7 +4,7 @@ use super::{
     Bar, ClientError, Command, DATETIME_TASK, DESKTOPS, DISPLAY_TASK, Decoration, Dialog,
     HELP_TASK, Instant, MENUS, Menu, NAME, Panel, Part, PropsUpdate, Rect, RpcError,
     SurfaceRequest, Task, Value, Window, Wm, change_keys, close, context, decoration, desk_id,
-    dropped_at, help, home_bar, restart, taskbar, window, window_icon,
+    dropped_at, help, home_bar, reachable, restart, taskbar, window, window_icon,
 };
 use chora_kit::wm::focus;
 
@@ -171,6 +171,7 @@ impl Wm {
         } else {
             self.turn_to(desktop)
         };
+        commands.extend(self.keep_title(surface));
         if minimized {
             let button = self.task_button(surface);
             commands.extend(self.lamp_in(surface, button));
@@ -183,6 +184,25 @@ impl Wm {
         commands.extend(self.focus(Some(surface)));
         commands.extend(self.sync_tasks());
         commands
+    }
+
+    /// Moves a window whose title bar lies out of reach, as one dropped on
+    /// the taskbar or left behind by an output, to where its title bar
+    /// shows above the taskbar of its output.
+    pub(super) fn keep_title(&mut self, surface: &str) -> Vec<Command> {
+        let Some(i) = self.index(surface) else {
+            return Vec::new();
+        };
+        let [x, y, width, _] = self.windows[i].rect();
+        let Some(bar) = self.bar_at(self.windows[i].rect()) else {
+            return Vec::new();
+        };
+        let at = reachable([x, y], width, bar.usable());
+        if self.windows[i].maximized() || at == [x, y] {
+            return Vec::new();
+        }
+        self.windows[i].pos = at;
+        vec![self.windows[i].place()]
     }
 
     /// The topmost window of the desktop that shows, other than one; on

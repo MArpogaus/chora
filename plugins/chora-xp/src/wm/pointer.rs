@@ -224,18 +224,36 @@ impl Wm {
             origin[1] + (py - start[1]).round() as i32,
         ];
         let top = self.bars.iter().map(|b| b.usable()[1]).min().unwrap_or(0);
-        self.windows[i].pos = [pos[0], pos[1].max(top)];
+        let y = self.above_taskbar([px, py], pos[1].max(top), top);
+        self.windows[i].pos = [pos[0], y];
         let mut commands = vec![self.windows[i].place()];
         commands.extend(self.wobble_mesh(&surface));
         commands
     }
 
+    /// The top of a window dragged with the pointer at a point, held so
+    /// that its title bar stays above the taskbar of the output under the
+    /// pointer, as in XP, and not above `top`.
+    fn above_taskbar(&self, point: [f64; 2], y: i32, top: i32) -> i32 {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a pointer position in pixels, floored"
+        )]
+        let point = point.map(|p| p.floor() as i32);
+        let bottom = self.bars.iter().find(|b| b.contains(point)).map(|b| {
+            let [_, y, _, h] = b.usable();
+            y + h - decoration::TITLE
+        });
+        bottom.map_or(y, |bottom| y.min(bottom.max(top)))
+    }
+
     /// The release of a button; after a drag of a window the task
     /// buttons follow the window to the output where it lies now.
     pub(super) fn released(&mut self, node: &str, position: [f64; 2]) -> Vec<Command> {
-        let dragged = self.drag.is_some();
+        let dragged = self.drag.as_ref().map(|d| d.surface.clone());
         let mut commands = self.release(node, position);
-        if dragged {
+        if let Some(surface) = dragged {
+            commands.extend(self.keep_title(&surface));
             commands.extend(self.sync_tasks());
         }
         commands
