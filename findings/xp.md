@@ -53,3 +53,5 @@ xp-49 | MINOR | rc1-pass r2 rpx2-1..rpx2-5 (reports/rc1-pass.md "## r2 xp", b07f
 rv9j-1 | MINOR (F7) | tour-v9-judge r1 (reports/tour-v9-judge.md, 6ae0d041) | open; after xp-46 (rules.md 6) | taskbar pager current desktop #164EB8 vs #1E54BE about 1.07:1 (d78fc4bb; taskbar.rs:94 pager_colors); also on cube xp faces | x7-tray.jpg, x7.jpg
 xp-50 | MAJOR | swarm-7:44 (murat/021, sonnet re-check) | fixed 185232f22 (tests/gate-xp-drop.sh) | Window dragged onto the taskbar disappears; its taskbar button stays; not recoverable within the persona cap (lost window, rc 1/9; xp-31 covers Super+D only)
 xp-51 | MINOR | swarm-7 r2 w1:cricer/015-020 (sonnet re-check; the opening click was a harness mis-click) | open: PM | Date and Time Properties window stays after Escape and Alt+F4 (keys only; mouse not tested after the pointer fix)
+xp-52 | MINOR | swarm-7 r2 w2:murat/024 (sonnet re-check) | open: PM | tray volume popup: the helper chat bubble covers its first rows (only 75%, 50%, 25%, Mute and the slider show)
+xp-53 | COSMETIC | swarm-7 r2 w2:erika/023 (sonnet re-check) | open: PM | Help text says everything also works with the mouse, then gives Alt+Tab with no mouse way

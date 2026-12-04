@@ -125,3 +125,22 @@ New check-backed findings: 3 (xp-51, mc-64, mc-65, co-82 = 4 rows; all MINOR; no
 
 Performance: not measured in the persona runs by design (probe moved to tests/battle/frame-look.sh, quiet numbers above).
 Binary sha for the persona runs: 0e7a2dcb1 (HEAD before the act.py fix).
+
+## r2 wave 2 (4 of 12 personas run, binary 0e7a2dcb = product 670e79d0; act.py fix 891058e9 in the persona tool; looks at --max-side 1280)
+
+Run: erika and murat (xp 1280x800), beginner (tiling 1280x800), ricer (tiling 2560x1440@2). With valid pointer coordinates the xp-50/ti-58 neighbours behave: title-bar drag, minimise/restore, X close, taskbar right-click close and taskbar-edge drop all worked (xp-50 not reproduced: the window stays visible above the taskbar). The mc personas (kitchen, nurse) were prepared but not run: the lane reached its context limit (stop rule, see below). Feedback: feedback/2026-12-04-swarm7-r2-w2-{erika,murat,beginner,ricer}.md.
+
+### Re-check (sonnet) summary
+HARNESS: ricer first Keys/Apps clicks on the empty HiDPI desktop (later clicks work, beginner's work), murat's "double-clicks" (two single clicks 3 s apart). NOT SEEN: ricer "ghost panel" (it is the magnified window), taskbar-edge window loss (xp-50). Known again: mc-64 family (LibreOffice Calc starts nothing: murat 009/010, erika 004-006, beginner 004-006; the Calc VM cause), xp-49 thunar balloon, ti-7 fullscreen hides bar (by design), ti-54 small grey foot and key list clipped at 1280x720, xp-4/xp-25 Notepad is a terminal.
+
+| # | Look | Finding | Rating | Row |
+|---|---|---|---|---|
+| W1 | xp | tray volume popup covered by the helper chat bubble (murat/024) | MINOR | xp-52 |
+| W2 | xp | Help says "also works with the mouse", then Alt+Tab (erika/023) | COSMETIC | xp-53 |
+| W3 | tiling | Looks button: picker "Move this window to", one row "No other look is running" (beginner/013) | MINOR | ti-59 |
+| W4 | tiling | drag in a terminal selects text, only Super+drag moves (beginner/015) | MINOR | ti-60 |
+
+New check-backed: 4 (wave 1: 4, wave 2: 4; all MINOR or COSMETIC, no BLOCK/MAJOR). Rows in findings/*.md with `open: PM`.
+
+## r2 stop line
+Context limit of the lane (about 250 k) reached after wave 2 with 4 of its 12 personas; the stop rule "two waves in a row under 3 new" did not trigger (4 and 4). State for a next round: new lane from claude/swarm-7-r2 (891058e9 or later; merge-gate EXIT 0 was for 0e7a2dcb1, the act.py commit 891058e9 is test-only and not gated); run waves with the fixed act.py and `look --max-side 1280` in every persona prompt; the mc, construct and remaining tiling personas of wave 2 are unrun. Perf: use tests/battle/frame-look.sh (own session), numbers above; construct RSS growth stays a lead for persona runs.
