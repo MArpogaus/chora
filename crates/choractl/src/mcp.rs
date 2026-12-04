@@ -975,6 +975,12 @@ mod tests {
     }
 
     #[test]
+    fn a_schema_that_is_no_object_gives_no_fields_and_no_panic() {
+        assert!(object(&json!(3)).is_empty());
+        assert_eq!(object(&json!({"type": "object"})).len(), 1);
+    }
+
+    #[test]
     fn the_builtins_keep_their_names_and_take_no_grant() {
         let builtins = tools();
         let names = names(&builtins);
