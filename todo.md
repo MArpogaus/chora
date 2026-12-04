@@ -13,7 +13,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 22:30Z reports/week-3.md (Friday) | PM
 
 ## Waiting
-- 16:23Z swarm-7-r3 start check (session_016iS3kM78MJQ6FxRek98SCX) | lane | trig_01HPY7hfnNssoJizAzhkfvaT
+- 17:30Z swarm-7-r3 wave report (start ok 16:23, mc personas running, 101 k context) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 17:30Z qc-r1 round 1 report (standing, opus high) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 18:00Z beats24-r1 handback (beats 2, 4; started 15:30) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 18:00Z morning-r1 handback (beat 1, started 15:16) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
