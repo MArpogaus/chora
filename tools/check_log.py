@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 SECTIONS = ("Now", "RC", "Lanes", "Queue", "Needs owner")
-MAX_BYTES = {"vision-card.md": 2500, "rules.md": 3000, "state.md": 3000, "decisions-now.md": 4000, "conventions.md": 6000, "routines.md": 3000}
+MAX_BYTES = {"vision-card.md": 2500, "rules.md": 3000, "state.md": 3000, "decisions-now.md": 4000, "conventions.md": 6000, "routines.md": 3000, "todo.md": 3000}
 STATE_MAX_LINE = 300
 RULES_MAX = 10
 STAMPED = ("state.md", "decisions-now.md", "answers.md", "rules.md", "vision-card.md")
@@ -225,6 +225,10 @@ def run(root, now):
         problems += check_rules(rules.read_text())
         problems += check_rules_growth(root, rules.read_text())
     problems += check_merge_has_status(root)
+    if (root / "todo.md").exists():
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import todo
+        problems += list(todo.check((root / "todo.md").read_text(), now))
     for name in STAMPED:
         for line in added_lines(root, name):
             problems += check_added_line(name, line, now)
