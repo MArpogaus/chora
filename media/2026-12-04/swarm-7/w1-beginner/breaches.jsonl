@@ -1,0 +1,3 @@
+{"time": 1796387605.241, "action": "key", "look": "tiling", "invariant": "I1", "breach": "the toplevel s6 of tiling is in the windows of no look"}
+{"time": 1796387605.241, "action": "key", "look": "tiling", "invariant": "I2", "breach": "tiling shows s4 on HEADLESS-1, which has no box of a size there"}
+{"time": 1796387605.241, "action": "key", "look": "tiling", "invariant": "I3", "breach": "the focused s6 is no shown window of tiling"}
