@@ -175,8 +175,7 @@ fn exporter_in(listed: &Value) -> Option<String> {
 ///
 /// The call fails or the answer is no listing.
 pub fn list(conn: &mut Conn, client: &str) -> Result<Listing, ClientError> {
-    let call = json!({"client": client, "method": LIST, "params": {}});
-    let answer: Value = conn.call("methods.call", call)?;
+    let answer: Value = conn.call_method(client, LIST, json!({}))?;
     serde_json::from_value(answer).map_err(ClientError::Json)
 }
 
@@ -186,8 +185,7 @@ pub fn list(conn: &mut Conn, client: &str) -> Result<Listing, ClientError> {
 ///
 /// The call fails or the host refuses it.
 pub fn turn(conn: &mut Conn, client: &str, turn: Turn) -> Result<bool, ClientError> {
-    let call = json!({"client": client, "method": TURN, "params": turn});
-    let answer: Value = conn.call("methods.call", call)?;
+    let answer: Value = conn.call_method(client, TURN, turn)?;
     Ok(answer.as_bool().unwrap_or(false))
 }
 

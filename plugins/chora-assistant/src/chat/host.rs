@@ -153,10 +153,9 @@ struct Bridge<'a> {
 
 impl Outside for Bridge<'_> {
     fn voice(&mut self, method: &str, params: Value) -> Result<Value, String> {
-        let call = json!({"client": self.client, "method": method, "params": params});
-        self.conn
-            .call("methods.call", call)
-            .map_err(|err| err.to_string())
+        (self.conn)
+            .call_method(&self.client, method, params)
+            .map_err(|err| format!("{}.{method}: {err}", self.client))
     }
 
     fn token(&mut self) -> Option<String> {

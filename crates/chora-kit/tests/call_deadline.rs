@@ -36,3 +36,15 @@ fn a_silent_peer_fails_the_call_within_a_second() {
         start.elapsed()
     );
 }
+
+/// The late answer is skipped; a later call gets its own answer.
+#[test]
+fn the_caller_keeps_serving_after_the_deadline() {
+    let core = core_with_slow_peer();
+    let mut conn = core.connect("caller");
+    let start = Instant::now();
+    let late = conn.call_method::<serde_json::Value>("xp", "cube.turn", json!({"by": 1}));
+    assert!(late.is_err() && start.elapsed() < Duration::from_secs(1));
+    let listed: serde_json::Value = conn.call("output.list", serde_json::Value::Null).unwrap();
+    assert!(listed.is_array(), "{listed}");
+}
