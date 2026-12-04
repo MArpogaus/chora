@@ -13,6 +13,14 @@
 # Last, the MCP tool set_setting, which the assistant calls after the
 # person confirmed it, changes the setting the same way.
 #
+# The look `names` is no session: it fails while a look or the assistant
+# reads a theme of its own, as a key of its settings or by a name of its own
+# (`construct.theme`, `mc.theme`, `tiling.theme`, `xp.theme`, `CLIENT.theme`,
+# the settings `theme` and `look.theme`, the `voice_hud: own` reader, the
+# old key `keys`). The theme is one setting, `appearance.dark`, that
+# `chora_kit::settings::Common` carries to every look (ar-4, ar-12). The
+# same patterns are rows of tools/copies.toml at max 0.
+#
 # A probe is a pixel that the theme of the look colours: the sky and a
 # glass panel of construct (light or dark by their brightness), the focus
 # border of tiling near its top, where its gradient starts at the accent
@@ -21,7 +29,7 @@
 # or dark, or for xp the colour of the probe that dark mode keeps.
 #
 # Usage: tests/gate-settings-dark.sh [LOOK...]   BIN: directory with the binaries
-#   LOOK   construct, tiling, mc or xp (default: all four)
+#   LOOK   names, construct, tiling, mc or xp (default: all five)
 #   SHOTS  a directory that keeps the captures as settings-dark-LOOK-CASE.png
 set -u
 . "$(dirname "$0")/gate-lib.sh"
@@ -31,7 +39,7 @@ need python3
 export PATH=$bin:$PATH
 unset DBUS_SESSION_BUS_ADDRESS
 looks=("$@")
-[ ${#looks[@]} -gt 0 ] || looks=(construct tiling mc xp)
+[ ${#looks[@]} -gt 0 ] || looks=(names construct tiling mc xp)
 
 start() {
     case $1 in
@@ -119,7 +127,22 @@ set_dark() {
         fail "$1: settings.yaml lacks dark: $2: $(cat "$XDG_CONFIG_HOME/chora/settings.yaml" 2>&1)"
 }
 
+own_theme() {
+    local rs=(plugins crates services)
+    grep -rnE --include='*.rs' '\b(construct|mc|tiling|xp)\.theme\b|\{client\}\.theme|theme_event\(' "${rs[@]}"
+    grep -nE '^\s*pub theme: (Theme|String),|shown_theme|\blook\.theme\b' \
+        plugins/chora-construct/src/*.rs plugins/chora-mc/src/*.rs plugins/chora-tiling/src/*.rs \
+        plugins/chora-assistant/src/*.rs
+    grep -rnE --include='*.rs' '== "own"|\("keys", "bindings"\)' plugins crates
+    grep -nE '\btheme\b' flavors/tiling/look.sh | grep -E 'settings\.set|\\"theme\\"'
+}
 for look in "${looks[@]}"; do
+    if [ "$look" = names ]; then
+        found=$(own_theme)
+        [ -z "$found" ] || fail "a theme or a name of its own, appearance.dark is the one: $(wc -l <<<"$found") lines: $(head -8 <<<"$found")"
+        ok "names: no look and no assistant reads a theme of its own"
+        continue
+    fi
     temp_config
     shots=${SHOTS:-$XDG_CONFIG_HOME}
     mkdir -p "$shots"

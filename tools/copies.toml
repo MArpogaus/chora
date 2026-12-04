@@ -307,3 +307,23 @@ files = '(^|/)(v[0-9]+_[a-z0-9]+|tour[0-9]+|assemble[0-9]+|ch[0-9]+b?)[.]py$'
 max = 0
 name = "tour: a versioned copy of a tour script"
 paths = ["demo/tour"]
+
+# The theme is one setting, appearance.dark (kit::system), that
+# kit::settings::Common carries to every look (ar-4, ar-12); no look and no
+# assistant reads a theme of its own or a name of an earlier version.
+[[row]]
+allow = ["crates/chora-kit/src/system.rs"]
+max = 0
+name = "theme: a name of its own per look (CLIENT.theme, theme_event)"
+pattern = '\b(construct|mc|tiling|xp)\.theme\b|\{client\}\.theme|theme_event\('
+
+[[row]]
+max = 0
+name = "theme: a key of its own per look (theme, shown_theme, look.theme)"
+paths = ["plugins/chora-construct", "plugins/chora-mc", "plugins/chora-tiling", "plugins/chora-assistant"]
+pattern = '^\s*pub theme: (Theme|String),|shown_theme|\blook\.theme\b'
+
+[[row]]
+max = 0
+name = "settings of an earlier version (voice_hud own, keys)"
+pattern = '== "own"|\("keys", "bindings"\)'
