@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-04 17:13 UTC)
+## Now (2026-12-04 17:21 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC (05:00 CET); owner 65 % at 15:33; 35 % over 12.5 h = 2.8 %/h (did 2.0); tokens.py 16:42 (PM 2.7 %); 1 opus (qc)
 session branch: 670e79d0 (t172 green); 114 greens

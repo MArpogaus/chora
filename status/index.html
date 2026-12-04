@@ -60,10 +60,10 @@ details summary:focus-visible { outline: 2px solid var(--accent); outline-offset
 <script>
 // The only part to update by hand. Time progress is computed from the clock.
 const S = {
-  updated: "2026-12-04T14:40:00Z",
+  updated: "2026-12-04T17:21:00Z",
   start: "2026-11-28T04:00:00Z",   // budget reset (owner)
   end: "2026-12-05T03:59:00Z",     // next reset; F5, F7 carried over
-  budget: 58,                       // % of the week used (owner 12-04 12:04 UTC)
+  budget: 65,                       // % of the week used (owner 12-04 15:33 UTC)
   goals: [
     ["F1", "Plan in merge-sized slices", "done", "reviewed plan"],
     ["F2", "Shared code in one kit, no copies", "done", "met by audit r2 (19:13): 0 copies; kit-report keeps it after debt-down"],
@@ -76,27 +76,23 @@ const S = {
   ],
   // [lane, what for, model and effort, started (UTC), state]
   sessions: [
-    ["screencast r2", "beat 2: screencast door in every look", "sonnet medium", "10:42", "done 12:51, gate green; rides in train 175"],
-    ["screencast r3", "check: does the record key break cube stand-back (Alt+Escape)?", "sonnet high", "15:10", "done 15:29: no, 3/3 green; the red was a known test flake"],
-    ["beats 2 and 4", "demo beats 2 (screencast, helper asks first) and 4 (tiling by voice) as playbook steps", "sonnet medium", "15:30", "building"],
-    ["quality check (standing)", "cleans up after each train and watches the quality numbers; the first round removes small code duplication", "opus high", "15:34", "building"],
-    ["call deadline r1b", "architecture ar-1: helper waits less than voice (800 ms < 1 s)", "sonnet medium", "10:45", "done 14:07: helper waits 1.5 s, gate green; rides in train 175"],
-    ["train runner", "runs the merge trains in its own cloud session, 4 jobs, next train starts on the running one", "sonnet medium", "13:04", "t174 gate run 3 (runs 1, 2 red on two known-type flakes); resolving merge conflicts for t175"],
-    ["morning r1", "beat 1: the mc morning page with agenda, mail and the top task, live in the demo playbook", "sonnet high", "15:16", "building"],
-    ["tiling close r1", "ti-58: no mouse way to close a tile (found by swarm 7)", "sonnet high", "13:16", "running"],
-    ["settings dark r4", "beat 6: r3 made voice, demo step and mouse path green in every look; r4: xp helper balloon turns dark (Luna stays) and the full gate", "sonnet high", "14:35", "building"],
-    ["burn effect r2", "beat 9: burn-to-ashes in every look", "sonnet medium", "11:13", "done 14:37: burn works in all four looks, hidden windows restore, gate green; rides in train 175"],
-    ["cylinder r2", "beats 7, 8: cylinder by voice and key, panes with facts about chora on its slots, demo steps", "sonnet high", "14:39", "building"],
-    ["burn effect r3", "beat 9: burn every window in mc too, demo step with the helper asking first", "sonnet medium", "14:39", "building"],
-    ["cylinder r1", "beat 7: cylinder of desktops (ar-6)", "opus high", "11:59", "done 14:26: geometry API, cylinder spins 8 slots with blur, no lost window, gate green; rides in train 175"],
-    ["flake hunt r1", "rc 3: four flaky gate cells, 10x under load each", "sonnet high", "12:10", "counting"],
-    ["swarm 7 (coordinator)", "simulated users: haiku personas, 3 per look, visual checks and frame timing; reports per wave", "sonnet medium + haiku", "13:20", "round 2: harness fixed (smoke green, 4 looks); quiet timing: no MAJOR, tiling p99 147 ms MINOR; waves next; harness 0e7a2dcb1 rides first in train 175"]
+    ["train runner", "runs the merge trains in its own cloud session", "sonnet medium", "13:04", "train 174 gate run 5 (runs 1-4 red on four flaky tests, none from the new code)"],
+    ["cube flake sh-56", "rc 3: cube stand-back test fails 4 of 6 runs under load; find and fix the cause", "sonnet high", "17:07", "building"],
+    ["flake hunt r1", "rc 3: flaky gate cells, 10x under load each", "sonnet high", "12:10", "fixing sh-52, sh-53"],
+    ["gate shard r1", "split the merge gate so trains run faster", "sonnet high", "14:48", "second timing run, no failures"],
+    ["quality check (standing)", "cleans up after each train; round 1 done (22edcc6a rides in train 175)", "opus high", "15:34", "round 2"],
+    ["beats 2 and 4", "demo beats 2 and 4 as playbook steps", "sonnet medium", "15:30", "3/3 takes green; full gate"],
+    ["morning r1", "beat 1: the mc morning page", "sonnet high", "15:16", "full gate"],
+    ["xp minors r1", "xp-51..53 small xp fixes", "sonnet medium", "16:35", "full gate"],
+    ["settings dark r4", "beat 6: xp helper balloon turns dark, full gate", "sonnet high", "14:35", "full gate"],
+    ["cylinder r2", "beats 7, 8: cylinder by voice and key, fact panes", "sonnet high", "14:39", "full gate"],
+    ["burn effect r3", "beat 9: burn in mc too, helper asks first", "sonnet medium", "14:39", "full gate"],
+    ["swarm 7 (coordinator)", "simulated users, haiku personas", "sonnet medium + haiku", "13:20", "stopped 17:06 (few new findings); MAJOR co-83, co-84, mc-66 queued"],
   ],
   // [name, content, state]
   trains: [
-    ["train 173c", "screencast r1, voice switches looks", "died with the PM container 13:21 (14:21 German); its content rides in train 174"],
-    ["train 174", "voice look r1 base (043384c6) alone", "gate red 15:25 (16:25 German) at the doors test, a known flake; rerunning that test"],
-    ["train 175", "dark mode r2, demo playbook r1, one cube r1, burn r1, call deadline r1b", "queued: runner resolves the conflicts, then a full gate on the t174 head"],
+    ["train 174", "voice look r1 base (043384c6) alone", "gate run 5 since 17:12 (18:12 German); runs 1-4 red on flakes sh-56..59"],
+    ["train 175", "screencast r2, call deadline, tidy s1, xp drop, cylinder r1, burn r2, tiling close, swarm 7, quality r1, dark mode, playbook, one cube", "queued after train 174"],
   ],
   now: [
     "Resumed 4 Dec 08:45 UTC (09:45 German time) at full pace towards the demo (design/demo-playbook.md, nine beats).",

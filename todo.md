@@ -19,15 +19,15 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 18:00Z morning-r1 handback (beat 1, started 15:16) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 17:30Z gate-shard-r1 handback (started 14:50) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 - 16:42Z xp-minors-r1 start check, then 19:30Z handback | lane | send_later trig_01ErNxpZBJhMRKSnSRXCv4E4
-- 17:20Z t174 (gate 4 at --jobs 2, 17:04; gates 1-4 red on flakes sh-57, sh-58, sh-56, sh-59; gate 5 17:12) green and pushed, then t175 (MERGE-OK list in state.md Now, swarm-7-r2 first; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
+- 17:50Z t174 (gates 1-4 red on flakes sh-57, sh-58, sh-56, sh-59; gate 5 17:12) green and pushed, then t175 (MERGE-OK list in state.md Now, swarm-7-r2 first; runner resolves conflicts); then 115 greens, tell lanes, rules 1/5/9 cap 8 | train-runner | runner report
 - 17:30Z flake-hunt-r1 (sh-55 fixed; sh-52/53 reproduced, fixing bar_retry, 16:14) | lane | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 17:15Z cylinder-r2 (gate 12+ green 16:14), burn-effect-r3 (beat 9 green, gate 16:29) handbacks | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
-- 17:00Z settings-dark-r4 (full gate 30 PASS 15:48) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
+- 18:00Z cylinder-r2, burn-effect-r3 (full gates running 17:20) handbacks | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
+- 18:00Z settings-dark-r4 (full gate running 17:20) | lanes | watchdog trig_011UMxwYQRqwjHmDdYnz6mQa
 
 ## Scheduled
 
 ## Self-optimize
 - 17:50Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
-- 17:00Z status page sessions rows generated from state.md Lanes (tools/status_rows.py), no hand drift | PM
+- 19:00Z tools/status_rows.py: sessions rows from state.md Lanes (rows hand-set 17:21) | PM
 - 18:30Z rules.md chat line: English (owner 13:33), at the t174 merge boundary (t174 still red) | PM
 - 12-05 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM
