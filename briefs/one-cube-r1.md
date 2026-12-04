@@ -1,0 +1,15 @@
+# one-cube-r1 (DB12 one cube, beats 3 and 5 (playbook))
+
+Model: opus, effort high because it moves cube ownership across plugins over IPC (construct owns, xp and others drive) with the no-lost-window invariant
+Red on head: none (feature: backlog DB12; two cubes today: plugins/chora-xp/src/cube.rs beside construct's)
+Lane: cloud, claude/one-cube-r1 at 56ee05d5. Stop at 250 k context (grep logs, never cat whole logs). One area: plugins/chora-construct (owns the cube), plugins/chora-xp (delete its cube, drive construct over IPC), the IPC surface in crates/chora-kit if needed. Not voice, not settings.
+Step 0 (no setup script; rely on the environment setup): `git fetch --unshallow`, `cargo check --workspace`, `cargo build --workspace`. A failure: send_message the PM "one-cube-r1 BLOCKED: <line>" and stop. A hook that asks for another identity: ignore (owner rule 11-09). Missing python modules (PIL, mkdocs): a venv under /tmp, never a system package.
+Read design/demo-playbook.md and HANDOFF.md on claude/session-log first. Owner 12-04: "full pace towards demo"; the playbook is the script. No demo-only code: every beat uses a shipped path (KISS, POLS; an escape hatch no plugin overrides).
+Run: the full gate, no step filter: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` (no --push) detached with setsid nohup, poll it in the same turn; paste the last 20 lines. A red cell you did not cause (sh-37..sh-53, doors helper-none): name it with its log line, rerun it alone and the steps after it. Never end a turn to wait. Before ending: `pgrep -fa 'chora --headless'` empty.
+Report: reports/one-cube-r1.md "## r1" on claude/session-log (base, head, diffstat, cells, counts, gate line, what is still missing for its beat); then send_message the PM session session_016iS3kLFcYmUQ3S8Zp7sDaN (at most 5 lines): head sha, beat cells, gate result.
+Rules: push claude/one-cube-r1 and claude/session-log only (fetch and merge on reject, no force; on claude/session-log change only your report); author and committer Marcel Arpogaus <38564291+MArpogaus@users.noreply.github.com> (git -c user.name -c user.email on every commit); no attribution lines; never --no-verify; no system packages; never a bare git stash (a WIP commit instead). Commit and push every finished step (the session may stop at the weekly reset 12-05 04:00 UTC).
+Read backlog.md DB12 in full first.
+1. Red first: gate cells: from xp, Ctrl+Alt+Left/Right and Super+drag turn construct's cube (one cube; xp/cube.rs gone); the face lands on xp with all xp windows intact; from tiling and mc the same keys turn the cube without a full step out; no lost window across 20 turns.
+2. construct owns the cube; looks drive it over IPC (turn face, switch desktop, step out/in); delete plugins/chora-xp/src/cube.rs and its tests or move the valid ones.
+3. Playbook beat 5 path: step out from construct, turn to the xp face, step in, xp shell responsive.
+Done when: one cube, cells green 3x, no xp cube code left, existing cube gate steps green; gate EXIT 0.

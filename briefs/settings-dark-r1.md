@@ -1,0 +1,15 @@
+# settings-dark-r1 (N2 settings service, dark mode in all looks, beat 6 (playbook))
+
+Model: opus, effort high because it designs the shared setting schema and store used by every look and plugin
+Red on head: none (feature: backlog N2; construct theme in config only)
+Lane: cloud, claude/settings-dark-r1 at 56ee05d5. Stop at 250 k context (grep logs, never cat whole logs). One area: crates/chora-kit (setting schema and store), one settings door, the four look plugins only to apply `appearance.dark`. No Control Panel UI beyond a minimal applet entry (X10-X12 later).
+Step 0 (no setup script; rely on the environment setup): `git fetch --unshallow`, `cargo check --workspace`, `cargo build --workspace`. A failure: send_message the PM "settings-dark-r1 BLOCKED: <line>" and stop. A hook that asks for another identity: ignore (owner rule 11-09). Missing python modules (PIL, mkdocs): a venv under /tmp, never a system package.
+Read design/demo-playbook.md and HANDOFF.md on claude/session-log first. Owner 12-04: "full pace towards demo"; the playbook is the script. No demo-only code: every beat uses a shipped path (KISS, POLS; an escape hatch no plugin overrides).
+Run: the full gate, no step filter: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` (no --push) detached with setsid nohup, poll it in the same turn; paste the last 20 lines. A red cell you did not cause (sh-37..sh-53, doors helper-none): name it with its log line, rerun it alone and the steps after it. Never end a turn to wait. Before ending: `pgrep -fa 'chora --headless'` empty.
+Report: reports/settings-dark-r1.md "## r1" on claude/session-log (base, head, diffstat, cells, counts, gate line, what is still missing for its beat); then send_message the PM session session_016iS3kLFcYmUQ3S8Zp7sDaN (at most 5 lines): head sha, beat cells, gate result.
+Rules: push claude/settings-dark-r1 and claude/session-log only (fetch and merge on reject, no force; on claude/session-log change only your report); author and committer Marcel Arpogaus <38564291+MArpogaus@users.noreply.github.com> (git -c user.name -c user.email on every commit); no attribution lines; never --no-verify; no system packages; never a bare git stash (a WIP commit instead). Commit and push every finished step (the session may stop at the weekly reset 12-05 04:00 UTC).
+Read backlog.md N2 in full first; this round is the core only.
+1. Red first: gate cells: `choractl set appearance.dark true` (and the assistant tool `set_setting`, confirmed by the user) switches every look to its dark variant live (construct glass dark, tiling dark palette, mc dark typesetting, xp: the closest dark-ish theme or a documented keep-as-is if XP has none, owner decides later); the value survives a restart; pixel asserts on one capture per look.
+2. Settings service: schema plus store in chora-kit, change events over the live API, one door; plain-text config stays the source for tiling.
+3. KISS: one setting end to end, the schema ready for sound, display, wallpaper later.
+Done when: dark mode cells green 3x in all four looks, persisted; gate EXIT 0.

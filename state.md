@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-11-29 11:18 UTC)
+## Now (2026-12-04 08:43 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 11-28 04:00 to 12-05 03:59 UTC, no day cap; tokens.py 11:18 PM only, week use UNMEASURED (lanes not summed); prior week 100 %; need 95 %/168 h = 0.57 %/h; lanes 5, opus only reviews
+budget: week to 12-05 04:00 UTC (owner 12-04: reset 05:00 German time); owner 52 % used at 08:3x; 48 % over 19.4 h = 2.5 %/h; tokens.py 08:43 PM; 2 opus build lanes because design (DB12, N2)
 session branch: 56ee05d5 (t171 green); 113 greens
 
-lanes: 0 of 6, session stopped 11-29 11:16 (HANDOFF.md); PM triggers disabled; t171 56ee05d5 green 70 PASS (co-click-r1)
+lanes: 6 of 6 + 1 review, resumed 12-04 (owner: full pace to demo); triggers on; t171 56ee05d5 green 70 PASS (co-click-r1)
 burn-down: F1-4, F6, F8 met; F5 open (r11 4/5, sh-52 new: layout click fly-in), flake-xp r2, flake-gate merged; F7 open (TOUR-ROWS r9 merged t170; next TAKE r7)
 
 ## RC
@@ -22,9 +22,18 @@ burn-down: F1-4, F6, F8 met; F5 open (r11 4/5, sh-52 new: layout click fly-in), 
 | 11 | Tour v9 | open = F7 |
 
 ## Lanes
-STOPPED 11-29 11:16 (owner: tokens out). co-drop-r1, mem-settle-r4, tour-baseline-r1 interrupted, told to push WIP; flake-series-r12 idle. None merged. See HANDOFF.md.
+| Lane | Model, branch | State |
+|---|---|---|
+| demo-playbook-r1.md (beats 3, 5, rc 11) | sonnet high, 56ee05d5 | starting 12-04 |
+| voice-look-r1.md (beat 4) | sonnet high, 56ee05d5 | starting 12-04 |
+| screencast-r1.md (beat 2) | sonnet high, 56ee05d5 | starting 12-04 |
+| one-cube-r1.md (DB12, beats 3, 5) | opus high, 56ee05d5 | starting 12-04 |
+| settings-dark-r1.md (N2, beat 6) | opus high, 56ee05d5 | starting 12-04 |
+| burn-effect-r1.md (S3, beat 9) | sonnet high, 56ee05d5 | starting 12-04 |
+| review-rc-r1.md (rc 2, 9) | opus medium, 56ee05d5 | starting 12-04 |
 ## Queue (% week; 5 % reserve)
-Stopped. Next steps and estimate: HANDOFF.md. Script: design/demo-playbook.md.
+1. (rc 2, 9) review-rc-r1, then train co-drop + mem-settle (F5/rc 3: flake-series r12 5/5 green, needs check).
+2. (demo) six beat lanes running; round 2 per handback; record when playbook green 3x.
 ## Needs owner
 - Delete claude/release-rc4 (403).
 - rc.4 tag: kept local (owner).

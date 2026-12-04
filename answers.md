@@ -2,6 +2,11 @@
 
 Newest first. The PM reads this file at the start of each run.
 
+## 2026-12-04 08:38 UTC
+"weitermachen weekly limit at 52. deutsche ziet. reset morgen um 5. full pace towards demo."
+"kannst du stal branchen aufräaumen?"
+Class: order (resume, budget 48 % to 12-05 04:00 UTC), order (branch cleanup). Done: six beat lanes (playbook e2e, voice look, screencast, one cube, settings/dark, burn) plus one review of co-drop and mem-settle; triggers on. Branches: 537 claude/* fully merged into the session branch; the session git proxy refuses deletes (push --delete hangs up), so the list and a one-line command are in reports/stale-branches.md for the owner.
+
 ## 2026-11-29 11:16 UTC
 "Wir haben nicht mehr genügend Tokens übrig. Ich schließe die Arbeit ab, notiere die nächsten Schritte und schätze ab, wie schnell wir zu einem funktionierenden Ding nächste Woche eventuell auch die Arbeit aufnehmen."
 Class: order (stop) plus question (estimate). Done: 3 running lanes interrupted and told to push WIP; PM triggers disabled; HANDOFF.md written with next steps and estimate (minimal demo 1-2 days, full playbook beats 2-6 and 9 about 4-5 days at full pace).
