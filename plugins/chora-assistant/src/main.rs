@@ -1225,6 +1225,34 @@ mod tests {
         assert!(agent.flash.is_none(), "the guard of the card ran out");
     }
 
+    /// sh-55 (flake-hunt r1): a question that waits on the figure when the
+    /// voice agent goes can no longer be answered, so it ends with the
+    /// agent. It stood on, and a chat that opened after it said "A question
+    /// is waiting." where it had to say that no helper is set up.
+    #[test]
+    fn the_question_of_a_voice_that_left_ends_with_it_sh_55() {
+        let (mut agent, _dirs) = on_fake_core("sh55-gone", true);
+        agent.voice_connected("voice");
+        agent
+            .voice_event(
+                "voice.state",
+                "voice",
+                &serde_json::json!({"state": "idle"}),
+            )
+            .unwrap();
+        let data = serde_json::json!({"id": "1", "prompt": "Write notes.txt?", "buttons": true});
+        agent.confirm(&data).unwrap();
+        assert!(agent.card.is_some(), "the card shows");
+        assert_eq!(agent.chat.card_place(), Some(chat::Where::Figure));
+        agent.voice_gone("voice").unwrap();
+        assert!(agent.card.is_none(), "the card went with the agent");
+        assert_eq!(
+            agent.chat.card_place(),
+            None,
+            "the chat still counts the question as waiting"
+        );
+    }
+
     #[test]
     fn a_held_clock_leaves_the_ask_retries_xp_blink_r2() {
         let (mut agent, _dirs) = xp_agent("ask-real");
