@@ -4,6 +4,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 
 ## Inbox
 - mc-remote chat-enter 1920x1080 flake (t180 run 1 step 69 "no field with a send label"; 3/3 alone; load) to flakes ledger | PM
+- sh-63 3rd sighting: layout-light-s RED t180 run 2 17:28 (refused-give notice ''); bisect sha -> fix lane (sonnet high) if real | PM
 - layout-dark-s flake (dark twin of sh-63, refused-give notice reads ''; xp-61-r1 gate, 3/3 alone) to flakes ledger | PM
 - chora-kit volume::tests mixer test flaked once in co-majors-r2 run 3 (NoOutput for Level 30; 3/3 alone) to flakes ledger | PM
 - ti-66 residual (press on bar strip leaves launcher open; needs core layer-press event) to backlog | PM
