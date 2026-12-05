@@ -1,12 +1,12 @@
 # State
 
-## Now (2026-12-05 04:06 UTC)
+## Now (2026-12-05 04:19 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; ~0 % at 04:00 (new week); pace 0.6 %/h; tokens.py 04:06 (PM 2.0 % today); 1 opus (co-majors-r2); qc-r2 and swarm-7-r5 on t176b head
 session branch: 9be27cade (t175 green 23:40); 116 greens
 
-cap 8; t176 red co83 (load); t176b = 9be27cade + xp-minors-r2, mc-remote-r2, ti-minors-r2 gating 02:40; co-majors-r1 waits for r2; t177: f0fbe4df8 (flake-load-r1) first, + rebase-t175-r1 + 71dd6203d + 08e67ece9 (ti-majors-r1) + 80c00dfd1 (xp-minors-r3) + 4dd478c86 (mc-volume-r1)
-burn-down: F1-4, F6, F8 met; F5 open (sh-54, 62-66: flake-load-r2; 56, 58-60 fixed; 57, 61 not reproduced); F7 open
+cap 8; t176 red co83 (load); t176b = 9be27cade + xp-minors-r2, mc-remote-r2, ti-minors-r2 gating 02:40; co-majors-r1 waits for r2; t177: 74a278132 (flake-load-r2, holds r1) first, + c27493414 (swarm harness) + rebase-t175-r1 + 71dd6203d + 08e67ece9 + 80c00dfd1 + 4dd478c86
+burn-down: F1-4, F6, F8 met; F5 open until t177 (62, 65, 66 fixed 74a278132; 54, 63, 64 not reproduced 0/30+; 56, 58-60 fixed; 57, 61 not reproduced); F7 open
 
 ## RC
 | # | Criterion | State |
@@ -26,12 +26,11 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 62-66: flake-load-r2; 56, 58-60 fix
 |---|---|---|
 | co-majors-r2.md (co-83..86) | opus high, cabb84c28 | session_016iS3kNEJUK4j61qqxwMboP |
 | rebase-t175-r1.md (4 t175 OUT shas) | sonnet medium, 9be27cade | session_016iS3kNVeD8HuihRcrsYov1 |
-| flake-load-r2.md (sh-54, 62-66) | sonnet high, 9be27cade | session_016iS3kPJdCe6NNfv7mEHXre |
 | mc-chat-r1.md (mc-75 MAJOR) | sonnet high, 4dd478c86 | session_016iS3kP9KryNPUFPXvqzJ79 |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
 0. (rc 1) t176 holds co-83/84, mc-65, xp, ti-65 fixes; co-majors-r2 (co-83..86); mc-chat-r1 (mc-75).
-1. (F7) t175 green 9be27cade 23:40; t176b: d9475eef7, f1ee113f0, b0cab8136; t177: f0fbe4df8 (flake-load-r1), rebase-t175-r1 head, 71dd6203d (screencast-r4), 08e67ece9 (ti-majors-r1), 80c00dfd1 (xp-minors-r3), 4dd478c86 (mc-volume-r1).
+1. (F7) t175 green 9be27cade 23:40; t176b: d9475eef7, f1ee113f0, b0cab8136; t177: 74a278132 (flake-load-r2 MERGE-OK 87/87), c27493414 (swarm harness), rebase-t175-r1 head, 71dd6203d (screencast-r4), 08e67ece9 (ti-majors-r1), 80c00dfd1 (xp-minors-r3), 4dd478c86 (mc-volume-r1).
 2. (F7 demo) beat lanes; round 2 per handback; record when playbook green 3x.
 3. (rc 9, 1) swarm-7-r5 (fresh) on t177 head after 04:00 reset; CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.

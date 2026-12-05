@@ -16,7 +16,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Waiting
 - 12-05 05:30Z mc-chat-r1 handback (mc-75 MAJOR) | lane | pulse
 - 12-05 04:35Z train-runner at 211 k context (stop 250 k): after t176b start train-runner-r2 for t177 (same brief, fresh) | PM | runner report
-- 12-05 04:20Z flake-load-r2 handback (to t177/t178) | lanes | pulse
 - 12-05 04:30Z co-majors-r2 handback (opus; co-83..86 MAJOR) | lane | pulse
 - 12-05 04:35Z qc-r2 (brief 09ae8558, fresh, opus high) on t176b head; qc-r1 stopped 03:48, open: reports/qc.md ## r4 | PM | runner report
 - 12-05 04:35Z t176b gate (no co-majors; 59+ passed, still running 04:17) | train-runner | runner report

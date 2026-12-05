@@ -58,3 +58,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 03:28Z mc-volume-r1 captures b44ecae97 (10 PNGs); worker archived
 03:48Z qc-r1 stopped (no new head since r4), archived; qc-r2 on t176b head
 04:06Z week reset: new pace line; t176b 59 passed, no fail; swarm-7-r5 and qc-r2 on t176b head
+04:19 flake-load-r2 MERGE-OK 74a278132 (87/87; sh-62, 65, 66 fixed), to t177; worker archived
