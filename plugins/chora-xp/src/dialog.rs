@@ -1063,6 +1063,12 @@ impl Dialog {
         self.content.press(theme, node).unwrap_or_default()
     }
 
+    /// The frame of the dialog in the scene.
+    pub fn frame(&self) -> Rect {
+        let [w, h] = outer(self.size);
+        [self.origin[0], self.origin[1], w, h]
+    }
+
     /// Whether the title bar is down.
     pub fn dragging(&self) -> bool {
         matches!(self.down, Some(Down::Title(..)))

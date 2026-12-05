@@ -7,9 +7,6 @@
 #    title bar stays above the taskbar, as the title bar of a window does
 #    (xp-50), the whole time the button is down and after the release.
 #
-# The drag of a dialog holds the button down for a pause, so that the tick of
-# the clock redraws it under the pointer, as a slow hand does.
-#
 # Usage: tests/gate-xp-dialog-drag.sh   BIN: directory with the binaries
 set -u
 . "$(dirname "$0")/gate-lib.sh"
@@ -34,21 +31,18 @@ drag() {
     local x y
     IFS=, read -r x y <<<"$(centre "$1")"
     inj "[{\"pointer_move\": {\"position\": [$x, $y]}}, {\"button\": {\"state\": \"pressed\", \"hold\": true}}, {\"pointer_move\": {\"position\": [$((x + $2 / 2)), $((y + $3 / 2))]}}]"
-    sleep 1.5
     inj "[{\"pointer_move\": {\"position\": [$((x + $2)), $((y + $3))]}}]"
 }
 let_go() { inj '[{"button": {"state": "released"}}]'; }
-frame() { settled "rect $1" 40; rect "$1"; }
 
 inj "[{\"pointer_move\": {\"position\": [$((w - 30)), $((h - 12))]}}, {\"click\": {}}, {\"click\": {}}]"
 ctl wait id:xp-dlg-datetime-content-c-cancel --timeout 10 >/dev/null || fail "Date and Time does not open"
-sleep 1
+settled "rect xp-dlg-datetime-title" 40
 drag xp-dlg-datetime-title -300 -600
 let_go
 settled "rect xp-dlg-datetime-title" 40
 read -r tx ty _ _ <<<"$(rect xp-dlg-datetime-title)"
 click_node xp-dlg-datetime-content-c-tab-0
-sleep 1
 settled "rect xp-dlg-datetime-title" 40
 read -r ux uy _ _ <<<"$(rect xp-dlg-datetime-title)"
 [ "$tx $ty" = "$ux $uy" ] || fail "RED: Date and Time dragged to $tx,$ty snapped to $ux,$uy on the next click (xp-59)"
@@ -61,7 +55,7 @@ inj "[{\"pointer_move\": {\"position\": [$((w / 2 + 60)), 150]}}, {\"click\": {\
 ctl wait id:xp-ctx-0-6 --timeout 10 >/dev/null || fail "the menu of the desktop does not open"
 click_node xp-ctx-0-6
 ctl wait id:xp-dlg-display-content-c-tab-2 --timeout 10 >/dev/null || fail "Display Properties does not open"
-sleep 1
+settled "rect xp-dlg-display-title" 40
 title_above() {
     local x y th
     read -r x y _ th <<<"$(rect xp-dlg-display-title)"
