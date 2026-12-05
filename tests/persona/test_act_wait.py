@@ -47,7 +47,7 @@ class Base(unittest.TestCase):
         bin_dir = self.dir / "bin"
         bin_dir.mkdir()
         choractl = bin_dir / "choractl"
-        choractl.write_text('#!/bin/sh\necho \'{"scale":1,"origin":[0,0],"width":1,"height":1}\'\n')
+        choractl.write_text('#!/bin/sh\necho x >"$4"\necho \'{"scale":1,"origin":[0,0],"width":1,"height":1}\'\n')
         choractl.chmod(0o755)
         (self.dir / "shots").mkdir()
         env = self.dir / "session.env"
@@ -95,6 +95,43 @@ class ActWait(Base):
         self.act("key", "Super+q")
         self.act("key", "Super+w")
         self.assertEqual(self.checked(), ["key"], "the second input ran before the first check ended")
+
+
+class LookSettles(Base):
+    """A look waits for the frame to settle: two captures 100 ms apart that
+    are equal (at most 1.5 s), so an animation is not read as a defect."""
+
+    check_sleep = 0
+    changing = 5
+
+    def setUp(self):
+        super().setUp()
+        counter = self.dir / "counter"
+        fake = self.dir / "bin" / "choractl"
+        fake.write_text(
+            "#!/bin/sh\n"
+            f"c={counter}\n"
+            "n=$(cat $c 2>/dev/null || echo 0); n=$((n+1)); echo $n >$c\n"
+            f"if [ $n -gt {self.changing} ]; then n=stable; fi\n"
+            'echo "frame-$n" >"$4"\n'
+            'echo \'{"scale":1,"origin":[0,0],"width":1,"height":1}\'\n'
+        )
+
+    def test_a_look_saves_the_settled_frame(self):
+        self.act("look")
+        self.assertEqual((self.dir / "shots" / "001.png").read_text().strip(), "frame-stable")
+
+    def test_a_never_settling_look_ends_within_the_limit(self):
+        self.changing = 10**6
+        self.setUp()
+        took = self.act("look")
+        self.assertLess(took, 4, f"a look of a screen that never settles took {took:.1f} s")
+
+    def test_a_still_screen_costs_one_pause(self):
+        self.changing = 0
+        self.setUp()
+        took = self.act("look")
+        self.assertLess(took, 1, f"a look of a still screen took {took:.1f} s")
 
 
 class CheckOrder(Base):
