@@ -29,7 +29,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | demo-hang-r1.md (settings-dark-paths hang on ff7a87630) | sonnet high, ff7a87630 | session_016iS3kLLGbbxktKj5EikzWv |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
-0. (DEMO, top, owner 12-05) all 9 beats built: 3, 5, 7, 8 on head; 1, 2, 4, 6, 9 in ff7a87630 (rebase-t175-r1 done 07:19, archived) -> demo-hang-r1 (hang fix) -> t180 -> playbook 3x green -> record.
+0. (DEMO, top, owner 12-05) all 9 beats built: 3, 5, 7, 8 on head; 1, 2, 4, 6, 9 in ff7a87630 (rebase-t175-r1 done 07:19, archived) -> demo-hang-r1 (hang fix) -> playbook 3x + record on its head, t180 in parallel (selfcheck 12-05).
 1. (rc 1) t178 green c6a72cf06 07:32: co-majors-r2, mc-chat-r1, xp-61-r1 merged; xp-61, mc-75, co-83..86, 88 closed.
 2. (F7) t177 green 5fbae54cb 05:59 (6 branches).
 3. (rc 9, 1) swarm-7-r5 stopped 04:42 (xp-61 new); next swarm on the t177 head; CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
