@@ -19,7 +19,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 12-06 03:00Z qc lane r8 (opus high, fresh) after the demo train on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
-- 12-05 23:30Z demo train after demo-hang-r2 on dc6834319 (t180 then t181 gates + playbook 3x; video to replace draft artifact 5BbuP6FmdectwKwALxquiA) | train-runner | pulse
+- 12-06 03:30Z demo train on the demo-merge-r1 head (t180 then t181 gates + playbook 3x; video to replace draft artifact 5BbuP6FmdectwKwALxquiA) | train-runner | pulse
 
 ## Scheduled
 

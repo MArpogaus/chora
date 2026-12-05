@@ -120,3 +120,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 21:20Z t182 GREEN dc6834319 (88/88, 5558 s): co-89, co-93, ti-72..76 merged. flake-sh63-r2 deferred after demo judge.
 23:13Z demo-polish-r4 PARTIAL 82f7a7b8b: rice, dark fade, ending, stretches closed; gate red acts-construct; archived.
 23:14Z demo-hang-r2 DONE bb11f515f: settings-dark-paths clicks the row by label (foot.desktop moved it); archived.
+23:50Z demo-scene-r1 stopped 36fada4f1 (cylinder morph, blur); start demo-merge-r1 on dc6834319.
