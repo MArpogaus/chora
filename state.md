@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-12-05 18:55 UTC)
+## Now (2026-12-05 19:04 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 6 % at 17:02; tokens.py 18:55 MISSING (never built, H-BUD; no measure); 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 6 % at 17:02; tokens.py 19:04 MISSING (never built, H-BUD; no measure); 0 opus lanes
 session branch: 127be1e14 (t179b green 13:30); 120 greens
 
-t180 = 127be1e14 + demo-hang-r1: run 1 RED (mc-remote flake); run 2 RED layout-light-s (sh-63 load race -> flake-sh63-r1); run 3. Pipelined: t181 + demo-polish-r1 4ec92e9ce (playbook 3x), t182 + co-89-r1, t183 + ti-majors-r2, t184 + ti-majors-r3 f8a7f1a94 (ti-74/76), t185 + co-93-r1 f1217bc63
+t180 = 127be1e14 + demo-hang-r1: runs 1, 2 RED (flakes; sh-63 -> flake-sh63-r1); run 3 73 PASS 19:04. Pipelined: t181 + demo-polish-r1 4ec92e9ce (playbook 3x), t182 + co-89-r1, t183 + ti-majors-r2, t184 + ti-majors-r3 f8a7f1a94 (ti-74/76), t185 + co-93-r1 f1217bc63
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
 
 ## RC
@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | Lane | Model, branch | State |
 |---|---|---|
 | train-runner-r2.md (t180 demo, running) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
-| demo-polish-r3.md (dm-18 BLOCK, drag-out, pacing) | sonnet high, 430960cf5 | starting |
+| demo-polish-r3.md (dm-18 BLOCK, drag-out, pacing) | sonnet high, 430960cf5 | session_016iS3kQVdmASBMEG8L8eHr9 |
 | flake-sh63-r1.md (rc 3; notice empty under load) | sonnet high, 127be1e14 | session_016iS3kMpE8FKK9TQkpbeEjC |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
