@@ -36,3 +36,19 @@ What changed:
 - xp-55: the product resizes from the whole 4 px border. The frame node of a window reaches 10 px of shadow beyond the frame, so a harness that presses at the node edge lands 10 px outside the border (the grip is 6). The cell takes the shadow into account.
 
 Gate: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` EXIT 0 on d9475eef7. The first run failed the sleep ratchet (a `sleep 900` in the border cell); the cell holds foot with `tail -f /dev/null` now.
+
+## r3
+
+Brief: briefs/xp-minors-r3.md. Lane branch claude/xp-minors-r3, base d9475eef7, head 80c00dfd1. Rows xp-56 to xp-60 of findings/xp.md.
+The lane base lacked the xp-50 clamp, so the four commits of xp-drop-r1 were cherry-picked first (f32930c4a, a9e086f68, ef05cdee5, ea9d98b70).
+
+| Row | Red sha | Fix sha | Cell | Capture (1280x800) |
+|-----|---------|---------|------|--------------------|
+| xp-60 dialog dragged to the bottom edge | caf148e2a (title bar at y 787, taskbar at 770, also at 1920x1080@1.5) | ee23b55b2 (Dialog::drag takes the work area and uses reachable, the helper of xp-50; 80c00dfd1 finds the output by the frame, no new lint allow) | tests/gate-xp-dialog-drag.sh part 2 (xp-readable step) | media/2026-12-05/xp-minors-r3/xp-60-dragged-down.png |
+| xp-59 Date and Time snaps back, Cancel dead | none: not reproduced | none | tests/gate-xp-dialog-drag.sh part 1 (green: drag to the top, click, Cancel closes on one click; 1280x800, 1920x1080, 1920x1080@1.5) | media/2026-12-05/xp-minors-r3/xp-59-dragged.png |
+| xp-58 no file manager toast | f1f87f20e (unit test of the text) | c0be02938 (the icon double-click shows the notice of Start and Super+E: "No file manager is installed. Install one, or set file_manager in chora-xp.yaml.") | unit test the_notice_without_a_file_manager_says_what_to_do; tests/xp.sh step 13 green | none (text) |
+| xp-56 Calc balloon 20 s | none | none | none new | none |
+
+xp-56 stays open: launch.rs already fails a start that ends with a failure at once, and keeps "Please wait" for a program that runs (unit tests a_program_that_ended_without_a_window_is_a_failure_at_once, a_program_that_runs_shows_a_message_only_after_a_moment). A launcher that exits 0 without a window waits 30 s by design. Which case Calc was stays unproven without the real program.
+
+Gate: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 80c00dfd1: all steps passed. The first run failed the ratchets (4 sleeps in the new cell, one new lint allow); both removed. No flake.
