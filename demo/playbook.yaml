@@ -271,7 +271,16 @@ beats:
   caption: {title: Effects as plugins, line: 'everything burns down to ashes, from a plugin'}
   look: construct
   stages:
+  - name: The cylinder goes, the cube comes back
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
+    steps:
+    - {do: call, client: construct, method: geometry.despawn}
+    - {do: wait, seconds: 1.0}
+    assert:
+    - {cube: {faces: 4}}
+    - {node: {absent: [construct-cube-blur]}}
   - name: Say burn everything down, the helper asks first
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
     steps:
     - {do: start, client: effects}
     - {do: voice, event: voice.state, data: {name: Atlas, state: question, task: Burn everything down, seq: 1}}
@@ -282,6 +291,7 @@ beats:
     - {faded: 0}
     - {capture: {name: before-burn, colours: 40}}
   - name: Yes, and every window burns
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
     steps:
     - {do: key, keys: Alt+y}
     - {do: call, client: effects, method: burn, params: {all: true, duration_ms: 1500}}
@@ -292,6 +302,7 @@ beats:
     - {windows: {same_as: before}}
     - {capture: {name: ashes, differs_from: before-burn}}
   - name: Restore brings every window back
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
     steps:
     - {do: call, client: effects, method: restore}
     - {do: wait, seconds: 1.0}
