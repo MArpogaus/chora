@@ -20,7 +20,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 12-05 03:50Z qc r5 on t176b head (send "qc go" with the runner report) | qc | runner report
 - 12-05 03:50Z t176b gate (no co-majors) | train-runner | runner report
 - 12-05 02:45Z rebase-t175-r1 handback (gate 33 steps green 02:14) | lanes | pulse
-- 12-05 03:00Z xp-minors-r3 handback | lane | pulse
 
 ## Scheduled
 - 12-05 04:05Z week reset: swarm-7-r5 (fresh, sonnet medium, haiku subs) on t177 head; new pace line | PM | send_later 04:05Z
