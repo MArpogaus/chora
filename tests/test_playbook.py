@@ -364,7 +364,7 @@ class Asserts(unittest.TestCase):
     def test_the_new_steps_and_services_are_in_the_vocabulary(self):
         self.assertLessEqual({"answer", "say"}, playbook.STEPS)
         self.assertLessEqual({"recording", "notice", "video"}, playbook.ASSERTS)
-        self.assertEqual(playbook.SERVICES, {"screencast", "voice", "tiling"})
+        self.assertEqual(playbook.SERVICES, {"screencast", "voice", "tiling", "mc"})
         doc = playbook.load()
         by_id = {b["id"]: b for b in doc["beats"]}
         by_id[2]["uses"] = ["nothing"]
@@ -504,6 +504,23 @@ class Pace(unittest.TestCase):
         self.assertTrue(playbook.pace_red(86, doc))
         self.assertEqual(playbook.pace_red(200, doc), [])
         self.assertTrue(playbook.pace_red(300, doc))
+
+
+class OneSystem(unittest.TestCase):
+    """Every program of the take reads the one file of the system settings (chora/settings.yaml), also the looks and
+    services that the take starts with a config folder of their own: dark mode switches every look at once."""
+
+    def test_the_services_read_the_settings_of_the_session(self):
+        import services
+
+        with tempfile.TemporaryDirectory() as config, tempfile.TemporaryDirectory() as scene:
+            os.makedirs(f"{config}/chora")
+            with open(f"{config}/chora/settings.yaml", "w") as f:
+                f.write("appearance:\n  dark: false\n")
+            session = types.SimpleNamespace(env={"XDG_CONFIG_HOME": config, "CHORA_SOCKET": "x"})
+            s = services.Services(session, scene, "/bin")
+            with open(os.path.join(s.env["XDG_CONFIG_HOME"], "chora", "settings.yaml")) as f:
+                self.assertIn("dark: false", f.read())
 
 
 class Content(unittest.TestCase):
