@@ -245,17 +245,38 @@ cell_volume_key() {
     key XF86AudioRaiseVolume
     marked '^wpctl set-volume'
 }
+click_suffix() {
+    local at
+    at=$(ctl query "owner:mc kind:text" | jq -r --arg s "$1" \
+        "[.[] | $shown | select(.id | endswith(\$s))][0].rects | to_entries[0].value | \"\\(.[0] + .[2] / 2 | floor) \\(.[1] + .[3] / 2 | floor)\"") || return 1
+    # shellcheck disable=SC2086 # two words, X and Y
+    click $at
+}
+level_shows() { ctl query "owner:mc kind:text" | jq -e "[.[] | $shown | select(.id == \"mc-volume-ctl-mute\")] | length > 0" >/dev/null; }
 cell_volume_door() {
     until_ok 'shows "Volume 50%"' 20 || {
         echo "volume-door: the words of mc are $(texts | tr '\n' '|')" >&2
         return 1
     }
     unmark
-    click_text "Volume 50%"
-    marked '^wpctl set-mute' && return 0
-    echo "volume-door: no set-mute after the click" >&2
-    door_state
-    return 1
+    click_suffix -doors-volume
+    until_ok level_shows 20 || {
+        echo "volume-door: the click opens no level control (mc-72)" >&2
+        door_state
+        return 1
+    }
+    ! grep -Eq '^wpctl set-mute' "$marks" || {
+        echo "volume-door: the click on the door muted (mc-72)" >&2
+        return 1
+    }
+    click_suffix -volume-ctl-mute
+    marked '^wpctl set-mute' || {
+        echo "volume-door: no set-mute after a click on Mute in the level control" >&2
+        door_state
+        return 1
+    }
+    click_suffix -doors-volume
+    until_ok '! level_shows' 20
 }
 cell_clock_door() {
     ctl query "owner:mc kind:text" |

@@ -223,7 +223,7 @@ impl Mc {
         discrete: [f64; 2],
         source: chora_scene::ScrollSource,
     ) -> Result<(), ClientError> {
-        if !node.ends_with("-doors-volume-hit") {
+        if !node.ends_with("-doors-volume-hit") && !node.starts_with(crate::level::LEVEL) {
             return self.scroll_page(node, dy);
         }
         let steps = self.wheel_steps(dy, discrete, source, std::time::Instant::now());

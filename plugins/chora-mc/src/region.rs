@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use chora_kit::{actions::System, volume::Change};
+use chora_kit::actions::System;
 use chora_scene::{
     Command, Easing, NodeKind, PropsUpdate, ToplevelState, Transform, ipc::ClientError,
 };
@@ -617,6 +617,16 @@ impl Mc {
             .unwrap_or_default()
     }
 
+    /// The box of the margin column in the current scene, while it shows.
+    pub(crate) fn column_box(&self) -> Option<[f64; 4]> {
+        let name = self.current.clone()?;
+        let visible = self.visible_in(&name, &self.items(&name));
+        let boxes = self.boxes(&name, &visible)?;
+        visible
+            .contains(&Region::Right)
+            .then(|| boxes.regions.get(&Region::Right).copied())?
+    }
+
     /// The box of the chat in the margin column, while it is open and the
     /// column shows.
     pub fn chat_slot(&self) -> Option<[f64; 4]> {
@@ -666,6 +676,7 @@ impl Mc {
     pub fn render(&mut self) -> Result<(), ClientError> {
         let commands = self.regions()?;
         self.apply(commands)?;
+        self.level_sync()?;
         self.send_slot()
     }
 
@@ -1096,7 +1107,7 @@ impl Mc {
             "lock" => System::Lock.into(),
             "power" => System::Power.into(),
             "screenshot" => System::Screenshot.into(),
-            "volume" => System::Volume(Change::Mute).into(),
+            "volume" => return self.level_toggle(),
             _ => return,
         };
         self.perform(action);
@@ -1377,9 +1388,10 @@ mod tests {
             names(&app, Region::Header),
             ["head", "hud", "agents", "clock"]
         );
-        assert!(
-            !app.contains_key(&Region::Footer),
-            "no footer line in an app"
+        assert_eq!(
+            names(&app, Region::Footer),
+            ["prev"],
+            "the Back of a page stands under a window too (mc-74)"
         );
         assert_eq!(names(&app, Region::Right)[..2], ["state", "notes"]);
     }
