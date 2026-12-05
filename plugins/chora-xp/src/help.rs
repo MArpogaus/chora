@@ -130,7 +130,9 @@ const fn place(action: &KeyAction) -> (&'static str, u8) {
         KeyAction::System(System::Volume(volume::Change::Up)) => (GROUPS[3], 12),
         KeyAction::System(System::Volume(volume::Change::Down)) => (GROUPS[3], 13),
         KeyAction::System(System::Volume(volume::Change::Mute)) => (GROUPS[3], 14),
-        KeyAction::System(System::Volume(volume::Change::Set(_))) => (GROUPS[3], 20),
+        KeyAction::System(System::Screencast | System::Volume(volume::Change::Set(_))) => {
+            (GROUPS[3], 20)
+        }
     }
 }
 

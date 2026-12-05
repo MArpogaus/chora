@@ -1077,8 +1077,7 @@ impl Agent {
     /// Calls a method of the voice agent.
     pub fn voice_call(&mut self, method: &str, params: &Value) -> Result<Value, ClientError> {
         let client = self.voice.as_ref().map_or(VOICE, |(c, _)| c.as_str());
-        let call = json!({"client": client, "method": method, "params": params});
-        self.rt.conn.call("methods.call", call)
+        self.rt.conn.call_agent(client, method, params)
     }
 }
 

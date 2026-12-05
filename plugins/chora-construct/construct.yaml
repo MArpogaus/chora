@@ -67,6 +67,7 @@ bindings:
   Super+Shift+Escape: lock
   Super+Shift+e: power
   Super+Print: screenshot
+  Super+Shift+Print: screencast
   XF86AudioRaiseVolume: {volume: up}
   XF86AudioLowerVolume: {volume: down}
   XF86AudioMute: {volume: mute}

@@ -434,6 +434,9 @@ impl Plugin for Wm {
     }
 
     fn method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
+        if method.starts_with("screencast.") {
+            return chora_kit::screencast::answer(method);
+        }
         parse_call(method, params).and_then(|call| self.call(call))
     }
 

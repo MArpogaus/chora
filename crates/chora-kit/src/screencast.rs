@@ -10,12 +10,17 @@
 //! `screencast.stop` and `screencast.state` are not: ending a recording
 //! is always safe, and by voice it must work without a question.
 
+use std::io::Read;
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 use chora_scene::ipc::{ExportMethod, RpcError};
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::conn::Conn;
+use crate::notice::{self, Notice, Urgency};
+use crate::words::{Language, Word};
 use crate::{runtime, shared};
 
 /// The method that starts a recording.
@@ -24,9 +29,6 @@ pub const START: &str = "screencast.start";
 pub const STOP: &str = "screencast.stop";
 /// The method that tells whether a recording runs.
 pub const STATE: &str = "screencast.state";
-
-/// The words of a recording that the script has not started or has ended.
-const IDLE: &str = "idle";
 
 /// What a recording is: whether one runs, and its file.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -54,12 +56,6 @@ impl State {
             },
             _ => Self::default(),
         }
-    }
-
-    /// The words of a line of mc for a recording that runs.
-    #[must_use]
-    pub fn word(&self) -> &'static str {
-        if self.recording { "Recording" } else { IDLE }
     }
 }
 
@@ -110,18 +106,53 @@ pub fn call(method: &str) -> Result<State, RpcError> {
     };
     let command = shared::command("screencast", &[action])
         .ok_or_else(|| rejected("the shared script screencast.sh is not installed"))?;
-    let out = Command::new("sh")
-        .args(["-c", &command])
+    run(&command, action)
+}
+
+/// The action that ends a recording: its signal is sent at once, the file
+/// is closed by the script a moment later.
+const STOP_ACTION: &str = "stop";
+
+/// How long a call waits for the script. A look serves frames and keys on
+/// one thread, so a script that takes longer is left to finish by itself.
+const WAIT: Duration = Duration::from_millis(900);
+
+fn run(command: &str, action: &str) -> Result<State, RpcError> {
+    let mut child = Command::new("sh")
+        .args(["-c", command])
         .stdin(Stdio::null())
-        .output()
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .map_err(|e| rejected(&format!("screencast.sh: {e}")))?;
-    let line = String::from_utf8_lossy(&out.stdout);
-    let line = line.lines().last().unwrap_or_default();
-    if !out.status.success() && action != "state" {
-        let reason = String::from_utf8_lossy(&out.stderr);
-        return Err(rejected(reason.trim()));
+    let until = Instant::now() + WAIT;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if Instant::now() < until => std::thread::sleep(Duration::from_millis(10)),
+            Ok(None) => {
+                std::thread::spawn(move || child.wait());
+                if action == STOP_ACTION {
+                    return Ok(State::default());
+                }
+                return Err(rejected(&format!(
+                    "screencast.sh {action} is still working; ask for the state again"
+                )));
+            }
+            Err(e) => return Err(rejected(&format!("screencast.sh: {e}"))),
+        }
+    };
+    let (mut out, mut err) = (String::new(), String::new());
+    if let Some(mut pipe) = child.stdout.take() {
+        let _ = pipe.read_to_string(&mut out);
     }
-    Ok(State::of_line(line))
+    if let Some(mut pipe) = child.stderr.take() {
+        let _ = pipe.read_to_string(&mut err);
+    }
+    if !status.success() && action != "state" {
+        return Err(rejected(err.trim()));
+    }
+    Ok(State::of_line(out.lines().last().unwrap_or_default()))
 }
 
 /// The answer of a call, for a method of a look.
@@ -133,6 +164,72 @@ pub fn answer(method: &str) -> Result<Value, RpcError> {
     Ok(serde_json::to_value(call(method)?).unwrap_or(Value::Null))
 }
 
+/// The voice agent, which sends the helper its task.
+const VOICE: &str = "voice";
+
+/// What a look asks a helper to do when the person starts the recording.
+fn task(client: &str) -> String {
+    format!(
+        "Please record a screencast of the screen: ask me first, then call the method \
+         screencast.start of the client {client} and tell me the file. I stop it with the key \
+         Super+Shift+Print or by voice."
+    )
+}
+
+/// The name of the first helper that the voice agent lists, if one runs.
+fn first_helper(conn: &mut Conn) -> Option<String> {
+    let listed: Value = conn
+        .call_agent(VOICE, "agent", json!({"tool": "agent_list"}))
+        .ok()?;
+    let text = listed.as_str()?;
+    let agents = text
+        .split(';')
+        .find_map(|part| part.trim().strip_prefix("agents:"))?;
+    let name = agents.split('(').next()?.trim();
+    (!name.is_empty() && name != "none").then(|| name.to_owned())
+}
+
+/// Asks a helper to record: it asks the person before it acts. `helper`
+/// is the helper the look knows, else the first the voice agent lists.
+/// A notice says what did not work.
+pub fn ask(conn: &mut Conn, helper: Option<String>) {
+    let Some(name) = helper.or_else(|| first_helper(conn)) else {
+        say(conn, Word::NoHelper.text(Language::of_session()));
+        return;
+    };
+    let say_task = json!({"tool": "agent_say", "name": name, "text": task(conn.name())});
+    if let Err(err) = conn.call_agent::<Value>(VOICE, "agent", say_task) {
+        tracing::warn!("screencast: agent_say {name}: {err}");
+        say(conn, Word::ScreencastNoAnswer.text(Language::of_session()));
+    }
+}
+
+/// The key of the screencast in every look: Stop ends a recording at once,
+/// else a helper is asked.
+pub fn key(conn: &mut Conn) {
+    match call(STATE) {
+        Ok(state) if state.recording => {
+            if let Err(err) = call(STOP) {
+                say(conn, &err.message);
+            }
+        }
+        _ => ask(conn, None),
+    }
+}
+
+/// A critical notice of the screencast.
+pub fn say(conn: &mut Conn, body: &str) {
+    let notice = Notice {
+        app: "screencast",
+        icon: "",
+        summary: Word::ScreencastNotice.text(Language::of_session()),
+        body,
+        expire_ms: 0,
+        urgency: Urgency::Critical,
+    };
+    notice::show_or_log(conn, None, &notice);
+}
+
 fn rejected(reason: &str) -> RpcError {
     RpcError::new(RpcError::REJECTED, reason)
 }
@@ -140,6 +237,19 @@ fn rejected(reason: &str) -> RpcError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_script_that_sleeps_does_not_hold_the_caller() {
+        let start = std::time::Instant::now();
+        let answer = run("sleep 3; echo idle", "stop");
+        assert!(
+            start.elapsed() < Duration::from_secs(1),
+            "{:?}",
+            start.elapsed()
+        );
+        assert_eq!(answer, Ok(State::default()));
+        assert!(run("sleep 3", "start").is_err());
+    }
 
     #[test]
     fn the_lines_of_the_script_are_states() {

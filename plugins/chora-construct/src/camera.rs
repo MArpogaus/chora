@@ -480,8 +480,8 @@ impl Construct {
     /// (D31).
     pub(crate) fn snap(&mut self, flown: Flown) -> Result<(), ClientError> {
         if let Some((plugin, scene)) = &flown.plugin {
-            let call = json!({"client": plugin, "method": "pane.focus", "params": {"name": scene}});
-            if let Err(err) = self.rt.conn.call::<_, Value>("methods.call", call) {
+            let params = json!({"name": scene});
+            if let Err(err) = (self.rt.conn).call_method::<Value>(plugin, "pane.focus", params) {
                 crate::log::log_warn!("chora-construct: {plugin} pane.focus: {err}");
             }
             self.flown = Some(flown);
