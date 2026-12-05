@@ -1,0 +1,52 @@
+run directory: /tmp/merge-gate.dCSfVC
+red-first  PASS    59s /tmp/merge-gate.dCSfVC/red-first.log
+identity   PASS     1s /tmp/merge-gate.dCSfVC/identity.log
+ratchets   PASS     1s /tmp/merge-gate.dCSfVC/ratchets.log
+gate-lib   PASS   197s /tmp/merge-gate.dCSfVC/gate-lib.log
+selftests  PASS    11s /tmp/merge-gate.dCSfVC/selftests.log
+ci-check   PASS   146s /tmp/merge-gate.dCSfVC/ci-check.log
+build      PASS    43s /tmp/merge-gate.dCSfVC/build.log
+test       PASS   215s /tmp/merge-gate.dCSfVC/test.log
+clippy     PASS    41s /tmp/merge-gate.dCSfVC/clippy.log
+2d-guard   PASS   190s /tmp/merge-gate.dCSfVC/2d-guard.log
+package-deps PASS     1s /tmp/merge-gate.dCSfVC/package-deps.log
+package-lists PASS     1s /tmp/merge-gate.dCSfVC/package-lists.log
+pull       PASS   531s /tmp/merge-gate.dCSfVC/pull.log
+leak       PASS   484s /tmp/merge-gate.dCSfVC/leak.log
+pre-commit PASS   126s /tmp/merge-gate.dCSfVC/pre-commit.log
+docs       PASS     3s /tmp/merge-gate.dCSfVC/docs.log
+matrix     PASS   396s /tmp/merge-gate.dCSfVC/matrix.log
+xp         PASS    86s /tmp/merge-gate.dCSfVC/xp.log
+acts-construct FAIL  1664s /tmp/merge-gate.dCSfVC/acts-construct.log
+exit code 1; last 30 lines of /tmp/merge-gate.dCSfVC/acts-construct.log:
+cell construct act:the cube opens with one xp on four faces pass
+cell construct act:the cube stands back pass
+cell construct act:the grant input.grab-any is revoked again pass
+cell construct act:the helper answers pass
+cell construct act:the helper asks pass
+cell construct act:the helper presenter starts pass
+cell construct act:the helper stops pass
+cell construct act:the helper works pass
+cell construct act:the hint Keys of a face names a key that opens the key list FAIL
+cell construct act:the hint Keys of a face opens the key list by a click FAIL
+cell construct act:the hint Keys of the stood back cube names a key that opens the key list pass
+cell construct act:the key list of construct speaks the keysheet pass
+cell construct act:the key of the step back stands back pass
+cell construct act:the keys alias key opens the key list pass
+cell construct act:the keys key opens the key list pass
+cell construct act:the pager turns the cube pass
+cell construct act:the pane goes back to its face while the cube stands back pass
+cell construct act:the turn key turns the cube pass
+cell construct act:the window closes pass
+cell construct act:the windows of the list close pass
+cell construct act:without construct the pager of xp switches the desk pass
+cell construct act:xp gives the window of a face the keyboard pass
+cell construct act:xp gives the window the keyboard pass
+acts: evidence kept in /tmp/acts-run-of7j8mgo
+acts: 81 pass, 0 known red, 4 blocking
+FAIL: construct I2: in act 'the key of the step back stands back': gaps: HEADLESS-1: construct-face-label-glass and construct-mode-turn-right are 12 apart, no whole number of 8 (evidence /tmp/acts-run-of7j8mgo/construct-I2)
+FAIL: construct act:co-42: the hint Keys of a face stays after 3 s and opens the key list by a click: in act 'co-42: the hint Keys of a face stays after 3 s and opens the key list by a click': RuntimeError: no the hint construct-hint-keys after 5 s within 5 s (evidence /tmp/acts-run-of7j8mgo/construct-act-co-42-_the_hint_Keys_of_a_face_stays_after_3_s_and_opens_the_key_list_by_a_click)
+FAIL: construct act:the hint Keys of a face names a key that opens the key list: in act 'the hint Keys of a face names a key that opens the key list': RuntimeError: no the hint construct-hint-keys at rest on the screen within 10 s (evidence /tmp/acts-run-of7j8mgo/construct-act-the_hint_Keys_of_a_face_names_a_key_that_opens_the_key_list)
+FAIL: construct act:the hint Keys of a face opens the key list by a click: in act 'the hint Keys of a face opens the key list by a click': RuntimeError: no the hint construct-hint-keys at rest on the screen within 10 s (evidence /tmp/acts-run-of7j8mgo/construct-act-the_hint_Keys_of_a_face_opens_the_key_list_by_a_click)
+FAIL: acts: a cell blocks (see the FAIL lines)
+EXIT 1
