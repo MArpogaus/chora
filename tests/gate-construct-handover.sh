@@ -31,6 +31,21 @@
 # 6. co-88: on the start card, a click on its row Terminal starts a
 #    terminal, and Super+Return starts one as Super+T does.
 #
+# 7. co-89: a window given to xp with Super+Alt+2 while xp runs on an
+#    output of its own (the persona session construct+xp: two screens, the
+#    construct on the first, xp on the second) is not lost: it exists, xp
+#    owns it and shows it on its screen, and the construct, where the person
+#    looks, says where it went (a notice), instead of the start card
+#    "Nothing is open yet" and no word. A xp on the same screen needs no
+#    notice (the window shows in front). The Terminal is a foot that starts
+#    on its own: beside xp the injected Super+T of the walk starts none.
+#
+# 8. co-93: with xp beside the construct on the other screen (the same
+#    session), the keys of the person at the construct, Super+F1 (the key
+#    list), Super+T (a terminal) and Super+C (the cube), act in the
+#    construct. Xp grabs them for its own screen; they must not open its
+#    Help or a terminal there while the person looks at the construct.
+#
 # Every key goes the way of a person's key (`choractl inject` of the
 # chord), not through a method of the construct. co-83 presses the second
 # Super+T the moment the core gives the first terminal the keyboard, and
@@ -43,7 +58,7 @@
 # shellcheck disable=SC2016 # until_ok evaluates its code later
 set -u
 . "$(dirname "$0")/gate-lib.sh"
-need_bins chora choractl chora-construct chora-xp chora-probe
+need_bins chora choractl chora-construct chora-xp chora-probe chora-notify
 need foot
 need jq
 need_fuzzel 1.11
@@ -53,6 +68,8 @@ if [ -z "${HANDOVER_SIZE:-}" ]; then
             HANDOVER_SIZE=$size HANDOVER_CELL=$cell "$0" || fail "cell $cell at $size"
         done
     done
+    HANDOVER_SIZE=1280x800 HANDOVER_CELL=co89 HANDOVER_SESSION=1280x800,1280x800+1280+0 "$0" || fail "cell co89"
+    HANDOVER_SIZE=1280x800 HANDOVER_CELL=co93 HANDOVER_SESSION=1280x800,1280x800+1280+0 "$0" || fail "cell co93"
     ok "no window is lost into the cube and no key reaches a full-screen client"
     exit 0
 fi
@@ -74,7 +91,7 @@ cat >"$work/chora/chora-construct.yaml" <<CONFIG
 terminal: foot -a term -o pad=12x12 sh -c 'stty -icanon -echo; cat >>$work/typed.\$\$'
 CONFIG
 start() {
-    session_start "$HANDOVER_SIZE" -- "$bin/chora-construct"
+    session_start "${HANDOVER_SESSION:-$HANDOVER_SIZE}" -- "$bin/chora-construct"
     trap 'status=$?; end_cube_xp; gate_cleanup $status' EXIT
     grant input.inject screen.capture
     ctl wait id:construct-look >/dev/null || fail "no space: $(tail -n 5 "$GATE_ENV")"
@@ -110,6 +127,52 @@ typed_in() { grep -l -F "$1" "$work"/typed.* 2>/dev/null | head -n 1; }
 terms() { ctl query kind:surface | jq -r '[.[] | select(.surface.app_id == "term")] | length'; }
 own_windows() { ctl query kind:surface | jq -r '[.[] | select(.owner == "construct")] | length'; }
 at_front() { ctl query kind:surface | jq -r '[.[] | select(.parent == "construct-front") | .id] | join(" ")'; }
+
+if [ "$HANDOVER_CELL" = co93 ]; then
+    start_notify
+    "$bin/chora-xp" --theme "$repo/flavors/xp/theme" --output HEADLESS-2 >"$work/xp.log" 2>&1 &
+    pids+=($!)
+    ctl wait id:xp-icons --timeout 20 >/dev/null || fail "co-93: xp does not start on HEADLESS-2: $(tail -n 3 "$work/xp.log")"
+    settle
+    help_shown() { ctl query id:construct-help | jq -e '.[0].opacity == 1' >/dev/null; }
+    xp_help() { ctl query id:xp-dlg-help | jq -e 'length > 0' >/dev/null; }
+    key Super+F1
+    until_ok 'help_shown || xp_help' 60
+    xp_help && fail "co-93: Super+F1 at the construct opened the Help of xp on the other screen and no key list here"
+    help_shown || fail "co-93: Super+F1 at the construct shows no key list: [$(notices)]"
+    key Escape
+    until_ok '! help_shown' 40 || fail "co-93: Escape keeps the key list"
+    key Super+c
+    until_ok 'notices | grep -q .' 60 || fail "co-93: Super+C at the construct says nothing and opens no cube: mode [$(mode)]"
+    before=$(terms)
+    key Super+t
+    until_ok "test \"\$(terms)\" -gt $before" 80 || fail "co-93: Super+T at the construct started no terminal of the construct: $(ctl query kind:surface | jq -c '[.[] | {id, owner}]')"
+    [ "$(count_of construct)" = 1 ] || fail "co-93: the terminal of Super+T is not a pane of the construct: $(windows)"
+    ok "co-93: Super+F1, Super+T and Super+C at the construct act at the construct with xp beside it, Super+C says: $(notices | head -n 1)"
+    exit 0
+fi
+
+if [ "$HANDOVER_CELL" = co89 ]; then
+    start_notify
+    "$bin/chora-xp" --theme "$repo/flavors/xp/theme" --output HEADLESS-2 >"$work/xp.log" 2>&1 &
+    pids+=($!)
+    ctl wait id:xp-icons --timeout 20 >/dev/null || fail "co-89: xp does not start on HEADLESS-2: $(tail -n 3 "$work/xp.log")"
+    foot -a term -o pad=12x12 cat >/dev/null 2>&1 &
+    pids+=($!)
+    until_ok 'test "$(count_of construct)" = 1' 80 || fail "co-89: the Terminal did not come to a pane: $(windows)"
+    settle
+    before=$(terms)
+    key Super+Alt+2
+    until_ok 'test "$(count_of xp)" = 1' 80 || fail "co-89: Super+Alt+2 gave the Terminal to no xp: $(windows)"
+    [ "$(terms)" = "$before" ] || fail "co-89: a window is lost: $before before the give, $(terms) after"
+    until_ok 'test "$(ctl query kind:surface | jq -r "[.[] | select(.owner == \"xp\" and .surface.app_id == \"term\" and (.rects.\"HEADLESS-2\" | length > 0))] | length")" = 1' 80 ||
+        fail "co-89: the window of xp is not shown on its screen: $(ctl query kind:surface | jq -c '[.[] | {id, owner, rects}]')"
+    until_ok 'notices | grep -q XP' 60 ||
+        fail "co-89: the Terminal went to xp on the other screen and the construct, where the person looks, says nothing (start card and no notice): [$(notices)]"
+    ! notices | grep -qi 'did not' || fail "co-89: the notice reads as a refusal: [$(notices)]"
+    ok "co-89: the Terminal is with xp on its screen and the construct says so: $(notices | head -n 1)"
+    exit 0
+fi
 
 if [ "$HANDOVER_CELL" = co84 ]; then
     key Super+t

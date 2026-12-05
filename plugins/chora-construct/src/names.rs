@@ -146,6 +146,18 @@ pub fn refused(language: Language, manager: &str, reason: &str) -> String {
     }
 }
 
+/// The notice that a window the person gave went to a window manager
+/// whose screen is not the one of the construct: it is there, not in
+/// front of the person (co-89).
+#[must_use]
+pub fn went_to(language: Language, manager: &str) -> String {
+    let name = manager_name(manager);
+    match language {
+        Language::En => format!("The window went to {name}, on the other screen."),
+        Language::De => format!("Das Fenster ging zu {name}, auf den anderen Bildschirm."),
+    }
+}
+
 /// The notice that a window manager took a window but could not put it
 /// on the face it was meant for, with the reason: it is where that
 /// manager put it.
@@ -218,6 +230,21 @@ mod tests {
     use super::*;
 
     const EN: Language = Language::En;
+
+    /// co-89: the notice of a give to another screen names the manager and
+    /// the screen, in both languages, and reads as no refusal.
+    #[test]
+    fn a_give_to_another_screen_says_where_the_window_went() {
+        assert_eq!(
+            went_to(EN, "xp"),
+            "The window went to XP, on the other screen."
+        );
+        assert_eq!(
+            went_to(Language::De, "xp"),
+            "Das Fenster ging zu XP, auf den anderen Bildschirm."
+        );
+        assert!(!went_to(EN, "mc").contains("not"));
+    }
 
     #[test]
     fn the_client_of_a_manager_is_its_program_without_chora() {

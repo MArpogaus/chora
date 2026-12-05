@@ -2745,6 +2745,76 @@ pub(crate) mod tests {
         );
     }
 
+    fn super_key(
+        core: &Core,
+        mods_alt: bool,
+        sym: smithay::input::keyboard::Keysym,
+    ) -> Option<super::KeyAction> {
+        let mods = smithay::input::keyboard::ModifiersState {
+            logo: true,
+            alt: mods_alt,
+            ..Default::default()
+        };
+        super::grab_action(&core.state, &mods, &[sym], false)
+    }
+
+    /// The walk of one look on the first screen, with the keyboard on a
+    /// node of it, and xp on the second screen holding Super+t and the
+    /// give key Super+Alt+2 for its own screen (co-93).
+    fn walk_beside_xp() -> (Core, Client, Client) {
+        let mut core = Core::new();
+        core.add_output("screen", (64, 48));
+        core.add_output("other", (64, 48));
+        let mut walk = claimer(&mut core, "walk", [0.0, 0.0, 64.0, 48.0]);
+        let mut xp = claimer(&mut core, "xp", [64.0, 0.0, 64.0, 48.0]);
+        xp.ok(&mut core, "input.grab", json!({"binding": "Super+t"}));
+        xp.ok(&mut core, "input.grab", json!({"binding": "Super+Alt+2"}));
+        apply(&mut walk, &mut core, &focus_node(Some("walk")));
+        (core, walk, xp)
+    }
+
+    #[test]
+    fn a_key_of_another_screen_goes_to_the_walk_with_the_keyboard() {
+        let (core, _walk, _xp) = walk_beside_xp();
+        assert!(
+            super_key(&core, false, smithay::input::keyboard::Keysym::t).is_none(),
+            "Super+t at the walk is a key of the walk, not the grab of xp"
+        );
+    }
+
+    #[test]
+    fn a_give_key_goes_to_its_grab_wherever_the_keyboard_is() {
+        let (core, _walk, _xp) = walk_beside_xp();
+        assert!(matches!(
+            super_key(&core, true, smithay::input::keyboard::Keysym::_2),
+            Some(super::KeyAction::Grab(..))
+        ));
+    }
+
+    #[test]
+    fn a_key_of_a_look_on_the_same_screen_stays_with_its_grab() {
+        let mut core = Core::new();
+        core.add_output("screen", (64, 48));
+        let mut walk = claimer(&mut core, "walk", [0.0, 0.0, 64.0, 48.0]);
+        let mut xp = claimer(&mut core, "xp", [0.0, 0.0, 64.0, 48.0]);
+        xp.ok(&mut core, "input.grab", json!({"binding": "Super+t"}));
+        apply(&mut walk, &mut core, &focus_node(Some("walk")));
+        assert!(matches!(
+            super_key(&core, false, smithay::input::keyboard::Keysym::t),
+            Some(super::KeyAction::Grab(..))
+        ));
+    }
+
+    #[test]
+    fn a_key_goes_to_xp_while_the_keyboard_is_with_xp() {
+        let (mut core, _walk, mut xp) = walk_beside_xp();
+        apply(&mut xp, &mut core, &focus_node(Some("xp")));
+        assert!(matches!(
+            super_key(&core, false, smithay::input::keyboard::Keysym::t),
+            Some(super::KeyAction::Grab(..))
+        ));
+    }
+
     const Y: u32 = 21;
 
     /// The `input.key` presses that a client got.
