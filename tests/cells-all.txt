@@ -105,6 +105,7 @@ tests/gate-mc-column.sh
 tests/gate-mc-handover.sh
 tests/gate-mc-host.sh
 tests/gate-mc-paths.sh
+tests/gate-mc-remote.sh
 tests/gate-mc-scale.sh
 tests/gate-mc-sofa.sh
 tests/gate-one-cube.sh
@@ -153,6 +154,7 @@ tests/gate-tiling-wobbly.sh
 tests/gate-virtual-winit.sh
 tests/gate-voice-look.sh
 tests/gate-watchdog-starved.sh
+tests/gate-xp-border.sh
 tests/gate-xp-chat-idle.sh
 tests/gate-xp-drop.sh
 tests/gate-xp-faces.sh
@@ -163,6 +165,7 @@ tests/gate-xp-notepad-gui-only.sh
 tests/gate-xp-notepad.sh
 tests/gate-xp-paperclip.sh
 tests/gate-xp-popup-bubble.sh
+tests/gate-xp-popup-drag.sh
 tests/gate-xp-question.sh
 tests/gate-xp-readable.sh
 tests/gate-xp-run.sh
