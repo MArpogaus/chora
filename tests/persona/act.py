@@ -55,6 +55,8 @@ TURN_POLL = 0.05
 TURN_LIMIT = 4 * CHECK_TIMEOUT
 APPROACH_STEPS = 3
 APPROACH_PAUSE = 0.05
+SETTLE_PAUSE = 0.1
+SETTLE_LIMIT = 1.5
 
 
 def load_env(path):
@@ -121,15 +123,41 @@ def inject(env, events):
     return choractl(env, "inject", "-", stdin=json.dumps(events))
 
 
+def settled_capture(env, path, max_side):
+    """Capture until two frames SETTLE_PAUSE apart are equal (at most
+    SETTLE_LIMIT s): a capture right after an action reads animation frames
+    that a person would not see as the result. The last frame is kept."""
+    cmd = ["capture", path]
+    if max_side:
+        cmd += ["--max-side", str(max_side)]
+    ok, text = choractl(env, *cmd)
+    if not ok:
+        return False, text
+    tmp = path + ".settle"
+    deadline = time.monotonic() + SETTLE_LIMIT
+    while True:
+        time.sleep(SETTLE_PAUSE)
+        cmd[1] = tmp
+        ok2, text2 = choractl(env, *cmd)
+        if not ok2:
+            break
+        with open(path, "rb") as a, open(tmp, "rb") as b:
+            same = a.read() == b.read()
+        os.replace(tmp, path)
+        text = text2
+        if same or time.monotonic() >= deadline:
+            break
+    with contextlib.suppress(OSError):
+        os.remove(tmp)
+    return True, text
+
+
 def look(env, args):
     """Capture the screen to a numbered PNG file."""
     shots = env["PERSONA_SHOTS"]
     n = len([f for f in os.listdir(shots) if f.endswith(".png")]) + 1
     path = os.path.join(shots, f"{n:03d}.png")
-    cmd = ["capture", path]
-    if args.max_side:
-        cmd += ["--max-side", str(args.max_side)]
-    ok, text = choractl(env, *cmd)
+    ok, text = settled_capture(env, path, args.max_side)
     if not ok:
         return False, text
     info = json.loads(text)
