@@ -504,3 +504,4 @@ first, the cube and the pull-out when D69, cube geometry and E3 land.
 - 05:28Z owner: "Ok. Keep testing and improving afterwards. Don't go beyond budget" -> order. Replaces the 05:18 wind-down: demo first; then haiku swarm tests on the demo head and sonnet fix lanes for what they find; stop at 20 % of the week (tokens.py each hour; start nothing above 17 %).
 
 - 12-05 13:24Z "3%, still running?" -> reading + question: owner reads 3 % weekly use (PM estimate ~9 % was high); yes, 2 lanes running
+- 12-05 13:26Z "Great. Use more budget, run swarm tests in parallel and ploish demo to perfection" -> order: swarm-8-r1 (haiku) and demo-polish-r1 (opus high) on the demo head now; cap 20 % today holds

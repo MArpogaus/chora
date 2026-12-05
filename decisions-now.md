@@ -1,5 +1,6 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-05T13:24:00Z
+screened-through: 2026-12-05T13:26:00Z
+- 12-05 13:26Z "Great. Use more budget, run swarm tests in parallel and ploish demo to perfection" -> order: swarm-8-r1 (haiku) and demo-polish-r1 (opus high) on the demo head now; cap 20 % today holds
 - 12-05 13:24Z "3%, still running?" -> reading + question: owner reads 3 % weekly use (PM estimate ~9 % was high); yes, 2 lanes running
 - 12-05 05:28Z "Ok. Keep testing and improving afterwards. Don't go beyond budget" -> order: after the demo, swarm tests and fixes; hard cap 20 % today
 - 12-05 05:27Z "Can you finish the demo today with 20% budget?" -> question: yes; cap 20 %, est. 3-6 %
