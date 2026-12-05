@@ -237,3 +237,21 @@ Feedback: feedback/2026-12-05-swarm7-r4-w2-{ricer,explorer}.md (6 and 9 haiku fi
 co-84: on c802b2d5 (3884f9ed3 merged) Super+C, sent as lowercase "super+c", shows the cube, no helper, and a second press does not close it. Next round: repeat with the key as "Super+C" and check which key the shipped binding is before the PM calls co-84 failed.
 Performance: not re-measured (construct and tiling frame-look not run this wave; r2 quiet numbers stand).
 New check-backed findings this wave: 5 (co-85, co-86 MAJOR; ti-66, ti-67 MINOR; ti-68 COSMETIC). Wave 1 gave 5 too, so the stop rule does not hold yet.
+
+## r4 wave 3 (Erika xp, Murat mc, haiku, 1920x1080, build c802b2d5)
+Feedback: feedback/2026-12-05-swarm7-r4-w3-{erika,murat}.md (6 and 7 haiku findings; both about 50 actions, 18 looks).
+
+| lead | look | haiku | sonnet re-check | row |
+|---|---|---|---|---|
+| chat: click on "Enter" label sends nothing | mc | high | CONFIRMED (004, 005, 007) | mc-75 MAJOR |
+| Date and Time snaps back after a drag, Cancel dead | xp | high | CONFIRMED (013-015) | xp-59 MINOR |
+| My Computer: toast names thunar / a yaml file | xp | high | CONFIRMED wording only; missing file manager is the harness | xp-58 MINOR |
+| dialog dragged to the bottom drawn over the taskbar | xp | low | CONFIRMED (018) | xp-60 MINOR |
+| Clippy answers "Hello" | xp | high | HARNESS (stand-in atlas) | none |
+| chat stays open after Escape | xp | medium | NOT CONFIRMED (log cannot tell Escape from reopen) | none |
+| no mouse way back to home from a started program | mc | high | known family (mc-3 fixed, mc-74), not a new path | none |
+| Esc Close drops typed text | mc | low | inferred, reopened field not captured | none |
+| small text at 3 m, double start, key hint wording | mc | medium/low | not re-checked | not rows |
+mc-65 (typed text stays on the page): the chat field took the typed text (004) and Murat's program text went to the program, so no stray key was seen; not a full check of the fix.
+Performance: not re-measured (r4 wave 1 numbers stand).
+New check-backed findings this wave: 4 (mc-75 MAJOR; xp-58, xp-59, xp-60 MINOR). Waves 1 to 3: 5, 5, 4.
