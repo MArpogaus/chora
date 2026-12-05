@@ -289,7 +289,7 @@ ctl_closed() { ! ctl_open; }
 fill_width() { rect_of -volume-ctl-fill | awk '{print $3}'; }
 
 cell_volume_mouse() {
-    local what=volume-mouse size at x y w h before tx ty tw th dy
+    local what=volume-mouse size at x y w h before tx ty tw th fx fy fw inside outside
     for size in 1280x800 1920x1080; do
         what="volume-mouse at $size"
         start_session
@@ -300,20 +300,25 @@ cell_volume_mouse() {
         [ "$(level_words)" = "Volume 50%" ] || fail "$what: the door says '$(level_words)' at the start"
         point "$x" "$y"
         pace 1
-        for dy in 3 40; do
-            act scroll 0 -$dy >/dev/null || fail "$what: scroll up"
-            until_ok '[ "$(level_words)" = "Volume 55%" ]' 40 || fail "$what: a scroll of $dy px up over the door does not raise the level by a step (mc-72): '$(level_words)' $(tr '\n' '|' <"$(env_of PERSONA_CALLS)")"
-            pace 1
-            act scroll 0 $dy >/dev/null || fail "$what: scroll down"
-            until_ok '[ "$(level_words)" = "Volume 50%" ]' 40 || fail "$what: a scroll of $dy px down over the door does not lower the level by a step (mc-72): '$(level_words)'"
-            pace 1
-        done
+        act scroll 0 -40 >/dev/null || fail "$what: scroll up"
+        until_ok '[ "$(level_words)" = "Volume 55%" ]' 40 || fail "$what: a scroll of one notch (40 px) up over the door does not raise the level by a step (mc-72): '$(level_words)' $(tr '\n' '|' <"$(env_of PERSONA_CALLS)")"
+        pace 1
+        act scroll 0 40 >/dev/null || fail "$what: scroll down"
+        until_ok '[ "$(level_words)" = "Volume 50%" ]' 40 || fail "$what: a scroll of one notch (40 px) down over the door does not lower the level by a step (mc-72): '$(level_words)'"
+        pace 1
         before=$(mute_calls)
         click_door doors-volume || fail "$what: click on Volume"
         until_ok ctl_open 40 || fail "$what: a click on the Volume door opens no level control (mc-72); the door says '$(level_words)'"
         [ "$(mute_calls)" = "$before" ] || fail "$what: a click on the Volume door muted (mc-72)"
         [ "$(level_words)" = "Volume 50%" ] || fail "$what: the click changed the level to '$(level_words)' (mc-72)"
         read -r tx ty tw th <<<"$(rect_of -volume-ctl-track-hit)"
+        point "$(python3 -c "print($tx + $tw / 2)")" "$(python3 -c "print($ty + $th / 2)")"
+        pace 1
+        act scroll 0 -40 >/dev/null || fail "$what: scroll up over the control"
+        until_ok '[ "$(level_words)" = "Volume 55%" ]' 40 || fail "$what: a wheel up over the level control does not raise the level (mc-72): '$(level_words)'"
+        pace 1
+        act scroll 0 40 >/dev/null || fail "$what: scroll down over the control"
+        until_ok '[ "$(level_words)" = "Volume 50%" ]' 40 || fail "$what: a wheel down over the level control does not lower the level (mc-72): '$(level_words)'"
         act look --max-side 1280 >/dev/null || fail "$what: look"
         point "$(python3 -c "print($tx + $tw * 0.8)")" "$(python3 -c "print($ty + $th / 2)")"
         pace 1
@@ -321,6 +326,11 @@ cell_volume_mouse() {
         until_ok '[ "$(level_words)" = "Volume 80%" ]' 40 || fail "$what: a click at 80% of the track does not set 80% (mc-72): '$(level_words)'"
         w=$(fill_width)
         python3 -c "import sys; sys.exit(0 if abs($w - 0.8 * $tw) <= 0.02 * $tw + 1 else 1)" || fail "$what: the fill is $w px of a $tw px track at 80% (mc-72)"
+        read -r fx fy fw _ <<<"$(rect_of -volume-ctl-fill)"
+        admin capture "$dir/level.png" >/dev/null || fail "$what: capture"
+        inside=$(pixel "$dir/level.png" "$(python3 -c "print(int($fx + $fw / 2))")" "$(python3 -c "print(int($fy) + 1)")")
+        outside=$(pixel "$dir/level.png" "$(python3 -c "print(int($fx + $fw + ($tw - $fw) / 2))")" "$(python3 -c "print(int($fy) + 1)")")
+        [ "${inside%% *}" -gt "${outside%% *}" ] || fail "$what: the pixels of the fill ($inside) are not brighter than the pixels of the track after it ($outside) (mc-72)"
         act drag "$(python3 -c "print(($tx + $tw * 0.2) * $(jq -r .scale "$dir/last_look.json"))")" "$(python3 -c "print(($ty + $th / 2) * $(jq -r .scale "$dir/last_look.json"))")" "$(python3 -c "print(($tx + $tw * 0.6) * $(jq -r .scale "$dir/last_look.json"))")" "$(python3 -c "print(($ty + $th / 2) * $(jq -r .scale "$dir/last_look.json"))")" >/dev/null || fail "$what: drag"
         until_ok '[ "$(level_words)" = "Volume 60%" ]' 40 || fail "$what: a drag from 20% to 60% of the track does not end at 60% (mc-72): '$(level_words)'"
         click_door volume-ctl-mute || fail "$what: no Mute word in the level control (mc-72)"

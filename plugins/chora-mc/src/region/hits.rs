@@ -155,7 +155,7 @@ impl Mc {
     pub fn mark(&mut self, node: &str, on: bool) -> Result<(), ClientError> {
         let Some(base) = node
             .strip_suffix("-hit")
-            .filter(|_| node.starts_with("mc-"))
+            .filter(|_| node.starts_with("mc-") && !node.ends_with("-track-hit"))
         else {
             return Ok(());
         };

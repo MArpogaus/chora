@@ -27,6 +27,7 @@ mod exports;
 mod fonts;
 mod keys;
 mod layout;
+mod level;
 mod lifecycle;
 mod manage;
 mod menus;
@@ -420,6 +421,11 @@ struct Mc {
     volume_reading: Option<chora_kit::volume::Reading>,
     /// How often the volume timer ran.
     volume_ticks: u32,
+    /// The level control of the Volume door, while it shows.
+    level: Option<level::Level>,
+    /// The level that a click or a drag on the control asked for, until
+    /// the mixer answers.
+    level_pending: Option<u32>,
     /// The title and the lines of each text content.
     texts: BTreeMap<String, (String, Vec<String>)>,
     /// The ids that the notification server gave the notices of mc, for `notify.clear`.
@@ -611,6 +617,8 @@ impl Mc {
             volume: chora_kit::volume::Mixer::new(NAME),
             volume_reading: None,
             volume_ticks: 0,
+            level: None,
+            level_pending: None,
             texts: BTreeMap::new(),
             notices: agent::Notices::default(),
             agents: Vec::new(),
@@ -640,7 +648,7 @@ const ASSISTANT: &str = "assistant";
 /// The events; `voice.*` are those of the voice agent (D65),
 /// `assistant.chat` says where the HUD host shows its chat, and
 /// `assistant.chat.keyboard` when its field takes the keyboard.
-const EVENTS: [&str; 22] = [
+const EVENTS: [&str; 23] = [
     "voice.*",
     "focus.changed",
     "focus.node",
@@ -654,6 +662,7 @@ const EVENTS: [&str; 22] = [
     "input.ungrabbed",
     "pointer.scroll",
     "pointer.pressed",
+    "pointer.moved",
     "pointer.entered",
     "pointer.left",
     "animation.done",
@@ -800,9 +809,21 @@ impl Plugin for Mc {
             Event::PointerPressed {
                 node,
                 position,
+                local,
                 injected,
                 ..
-            } => self.press(&node, position, injected),
+            } => self.press(&node, [position, local], injected),
+            Event::PointerMoved {
+                node,
+                local,
+                injected,
+                ..
+            } => {
+                if self.by_person(injected) {
+                    self.level_moved(&node, local);
+                }
+                Ok(())
+            }
             Event::PointerEntered { node, .. } => self.mark(&node, true), // injected: Plugin::event drops an injected pointer event first
             Event::PointerLeft { node } => self.mark(&node, false),
             _ => Ok(()),
@@ -1592,7 +1613,7 @@ mod tests {
         mc.show("agenda", true).unwrap();
         mc.show("morning", true).unwrap();
         mc.chat = super::Chat::Open;
-        mc.press(&super::page_id("morning"), [100.0, 100.0], false)
+        mc.press(&super::page_id("morning"), [[100.0, 100.0]; 2], false)
             .unwrap();
         let focused = model
             .lock()

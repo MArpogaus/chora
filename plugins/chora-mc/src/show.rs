@@ -219,6 +219,7 @@ impl Mc {
             return;
         }
         self.door_focus = None;
+        self.level_close();
         self.previous = self.current.replace(name.into());
         self.trail.extend(self.previous.clone());
         let extra = self.trail.len().saturating_sub(TRAIL);

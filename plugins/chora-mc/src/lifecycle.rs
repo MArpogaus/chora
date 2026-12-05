@@ -102,6 +102,10 @@ impl Mc {
             self.volume_reading = reading;
             self.render()?;
         }
+        if reading.is_some() {
+            self.level_pending = None;
+            self.level_refresh()?;
+        }
         Ok(())
     }
 
