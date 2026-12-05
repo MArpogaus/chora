@@ -91,3 +91,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 12-05 13:30 t179b GREEN 127be1e14 (qc-r6); 120 greens
 12-05 13:35 start check: swarm-8-r1, demo-polish-r1 running; demo-hang-r1 gate, beat 4 flake under check
 12-05 13:45 swarm-8 w1: co-89 MAJOR (lost Terminal on To XP), co-90 MINOR, ti-71 COSMETIC; co-89-r1 starts
+12-05 13:59 swarm-8 w2: ti-72, ti-73 MAJOR, co-91 MINOR; ti-majors-r2 starts
