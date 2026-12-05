@@ -70,6 +70,7 @@ tests/gate-construct-close.sh
 tests/gate-construct-cube.sh
 tests/gate-construct-drop.sh
 tests/gate-construct-focus.sh
+tests/gate-construct-handover.sh
 tests/gate-construct-i3.sh
 tests/gate-construct-k1.sh
 tests/gate-construct-k2a.sh
