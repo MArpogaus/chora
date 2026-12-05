@@ -45,8 +45,20 @@
 #                   it shows the page before, the window stays; Escape still goes
 #                   back; at 1280x800 and 1920x1080
 #
+#   chat-enter      the "Enter" label of the chat field in the column (its ink
+#                   box is found in a capture, by the hairline of the field and
+#                   the rightmost word of its first line) is a
+#                   button (mc-75): a line typed into the field is sent by a
+#                   click on the ink of the label, found in a capture (the
+#                   field is empty, the helper works, the helper got the line),
+#                   Return still sends, and the pointer over the label shows
+#                   the hover mark of the other buttons, 12 px left of the
+#                   word, as high as its capitals; pixel asserts, at 1280x800
+#                   and 1920x1080
+#
 # Usage: tests/gate-mc-remote.sh   BIN: directory with the binaries
 #   CELLS  a regex of the cells (default all)
+#   CHAT_CAPTURES  a directory that gets the captures of chat-enter
 # shellcheck disable=SC2016
 set -u
 . "$(dirname "$0")/gate-lib.sh"
@@ -391,7 +403,69 @@ cell_window_back() {
     done
 }
 
-cells="programs_click foot_keys foot_typing chat_esc doors_keys volume_mouse window_back"
+chat_ink() { python3 -I "$repo/tests/chat-ink.py" "$@"; }
+said() { grep -c '"tool": "agent_say"' "$(env_of PERSONA_VOICE)/claims.chat" 2>/dev/null || true; }
+helper_state() { admin query "owner:mc kind:text" | jq -r '[.[] | select(.visible and (.id | endswith("-agents-0-state"))) | .text][0] // ""'; }
+keep_shot() { [ -z "${CHAT_CAPTURES:-}" ] || { mkdir -p "$CHAT_CAPTURES" && cp "$1" "$CHAT_CAPTURES/$2.png"; }; }
+
+label_box() {
+    admin capture "$1" >/dev/null || return 1
+    chat_ink label "$1"
+}
+field_text() { [ "$(chat_ink bright "$1" "$2" "$3" "$4" "$5")" -gt 20 ]; }
+
+cell_chat_enter() {
+    local what size shot scale x0 y0 x1 y1 left top n told w h mx cx cy outside
+    for size in 1280x800 1920x1080; do
+        what="chat-enter at $size"
+        start_session
+        run_session "$size" "$what"
+        act key Super+a >/dev/null || fail "$what: Super+a"
+        until_ok chat_open 40 || fail "$what: the chat does not open"
+        pace 1
+        act type "first line" >/dev/null || fail "$what: type"
+        shot=$dir/typed.png
+        until_ok 'label_box "$shot" >/dev/null' 40 || fail "$what: no field with a send label in the capture"
+        read -r x0 y0 x1 y1 left top <<<"$(label_box "$shot")"
+        w=$((x1 - x0 + 1))
+        h=$((y1 - y0 + 1))
+        [ "$w" -ge 20 ] && [ "$h" -ge 8 ] || fail "$what: the send label has no ink to speak of: $x0 $y0 $x1 $y1"
+        until_ok 'admin capture "$shot" >/dev/null; field_text "$shot" "$left" "$top" $((x0 - left - 12)) 28' 40 || fail "$what: the typed line does not show in the field"
+        keep_shot "$shot" "before-$size"
+        told=$(said)
+        act look --max-side 1280 >/dev/null || fail "$what: look"
+        scale=$(jq -r .scale "$dir/last_look.json")
+        cx=$(((x0 + x1) / 2))
+        cy=$(((y0 + y1) / 2))
+        act click "$(python3 -c "print($cx * $scale)")" "$(python3 -c "print($cy * $scale)")" >/dev/null || fail "$what: click on the label"
+        until_ok "[ \"\$(said)\" -gt $told ]" 40 || fail "$what: a click on the Enter label sends nothing, the helper got no line (mc-75)"
+        until_ok '[ "$(helper_state)" = working ]' 40 || fail "$what: the helper does not work after a click on the Enter label (mc-75): $(helper_state)"
+        admin capture "$shot" >/dev/null || fail "$what: capture after the click"
+        n=$(chat_ink bright "$shot" "$left" "$top" $((x0 - left - 12)) 28)
+        [ "$n" -le 20 ] || fail "$what: the typed line stays in the field after a click on Enter (mc-75): $n bright pixels"
+        keep_shot "$shot" "sent-$size"
+        act type "second line" >/dev/null || fail "$what: type again"
+        told=$(said)
+        act key Return >/dev/null || fail "$what: Return"
+        until_ok "[ \"\$(said)\" -gt $told ]" 40 || fail "$what: Return no longer sends"
+        until_ok '[ "$(helper_state)" != working ]' 120 || fail "$what: the helper does not finish"
+        act type "third line" >/dev/null || fail "$what: type a third time"
+        until_ok 'label_box "$shot" >/dev/null && field_text "$shot" "$left" "$top" $((x0 - left - 12)) 28' 40 || fail "$what: the third line does not show"
+        outside=$(chat_ink bright "$shot" $((x0 - 14)) "$((y0 - 2))" 8 14)
+        [ "$outside" = 0 ] || fail "$what: a mark stands left of the label before the pointer is there: $outside"
+        act move "$(python3 -c "print($cx * $scale)")" "$(python3 -c "print($cy * $scale)")" >/dev/null || fail "$what: move onto the label"
+        until_ok 'admin capture "$shot" >/dev/null; [ "$(chat_ink bright "$shot" $((x0 - 14)) "$((y0 - 2))" 8 14)" -ge 6 ]' 40 || fail "$what: no hover mark 12 px left of the Enter label"
+        keep_shot "$shot" "hover-$size"
+        mx=$(chat_ink bright "$shot" $((x0 - 13)) "$((y0 - 2))" 1 14)
+        [ "$mx" = 0 ] || fail "$what: the hover mark is wider than 2 px: $mx at 13 px"
+        act move "$(python3 -c "print(($x0 - 120) * $scale)")" "$(python3 -c "print($cy * $scale)")" >/dev/null || fail "$what: move away"
+        until_ok 'admin capture "$shot" >/dev/null; [ "$(chat_ink bright "$shot" $((x0 - 14)) "$((y0 - 2))" 8 14)" = 0 ]' 40 || fail "$what: the hover mark stays after the pointer left"
+        ok "$what: a click on the Enter label sends the line, Return too, the label has a hover mark"
+        stop_session
+    done
+}
+
+cells="programs_click foot_keys foot_typing chat_esc doors_keys volume_mouse window_back chat_enter"
 for cell in $cells; do
     [[ "${cell//_/-}" =~ ${CELLS:-.} ]] || continue
     "cell_$cell"
