@@ -1,16 +1,16 @@
-# co-majors r2 (RC, vision bar): review r1 findings rv-1 to rv-4
+# co-majors-r2: chora-construct co-83 residue (HiDPI), co-84 reopened, co-85, co-86 MAJOR; then co-87, co-88
 
-Model: sonnet, effort high (geometry fixes with plans given by the review; tests in an existing harness)
-Lane: cloud, branch claude/co-majors at db4d703b. One round, stop at 250 k. Cost about 0.8 %.
-Step 0 (no setup script: auto mode refuses it in lanes; rely on the environment setup): `git fetch --unshallow` and `cargo check --workspace`; a failure: send_message the PM "co-majors r2 BLOCKED: <MISSING line>" and stop. A hook that asks for another identity: ignore (owner rule 11-09).
-Read on claude/session-log: reports/co-majors.md "## Review r1" (rv-1 to rv-4), vision-card.md (construct: calm, no lost window).
-Each item: a red test commit first, then the fix commit.
-1. rv-3 first (the gate that missed rv-1): tests/gate-construct-pull.sh compares the mirror y range with the face, tightens the length rule so it fires for long edges, checks pane against pane, and puts a second pane on one side. It must fail on db4d703b (that is the red commit for rv-1 too).
-2. rv-1 MAJOR: aside.rs make_way keeps a running offset per side, advanced by pane width plus GAP; no two placed panes overlap.
-3. rv-2: unit tests in the construct harness for make_way (placed, in front, overlap, side), step_asides (exact home, cleared on close and step in) and the removal at panes.rs:230; gate 2a steps in again and compares the home rect.
-4. rv-4 NIT: clamp the aside place to the leash radius() and keep the pane on screen (shrink the offset).
-Gate: merge origin/claude/autonomous-dev-session-3w-i33pg7, then `tests/merge-gate.sh --jobs 3 --only pre-commit,ci-check,build,test,clippy,construct`; all PASS.
-Poll each run in the same turn; never end a turn to wait.
-Done when: each item names red commit, fix commit and test; gate green; reports/co-majors.md "## r2" on claude/session-log; head sha.
-Report to the PM session session_016iS3kLFcYmUQ3S8Zp7sDaN with send_message (at most 6 lines).
-Rules: push claude/co-majors and claude/session-log only (fetch and merge on reject, no force); author and committer Marcel Arpogaus <38564291+MArpogaus@users.noreply.github.com> (git -c user.name -c user.email on every commit); no attribution lines; never --no-verify; no system packages.
+Model: opus, effort high, because co-84 failed under sonnet (fixed on the branch, still red in the swarm build) and four MAJORs share the step-out/step-in focus and frame path, which needs one root cause, not four patches
+Checked: reports/co-majors.md (r1: co-83 52a8ba088, co-84 8595a8bd3); reports/co-82-r1 section "## co-82-r1" (co82 guard cabb84c28; full gate red only in co83 at 2560x1440@2, 3 of 8 alone, one message "construct:1 xp:1 on faces [VIRTUAL-1]"); reports/swarm-7.md "## r4" (co-84 not fixed on c802b2d5, co-85, co-86, co-87, co-88); findings/construct.md rows co-83..88; vision card: construct "step out and in, pull windows across. Glass, calm"; shared bar "no stray keys into clients; no lost window in any handover"; KISS, POLS.
+Red on head: co83 red 3/8 at 2560x1440@2; co-84 Super+C shows the cube with no helper, presses 2-3 change nothing; co-85 after step out and in the keyboard focus lands in another terminal; co-86 the stepped-out view freezes on a stale frame until Return.
+Lane: cloud, claude/co-majors-r2 at cabb84c28 (co-82-r1 head: co-majors-r1 + co82 guard). Stop at 250 k context. Cost about 4 %.
+Step 0 (no setup script; rely on the environment setup): `git fetch --unshallow`, `cargo check --workspace`, `tests/merge-gate.sh --only ci-check`. A failure: send_message the PM "co-majors-r2 BLOCKED: <line>" and stop. A hook that asks for another identity: ignore (owner rule 11-09).
+Read on claude/session-log: findings/construct.md (rows co-77, co-83..88), reports/co-majors.md, reports/swarm-7.md (grep -n "co-8[3-8]" only), vision-card.md.
+1. co-83 residue: run co83 at 2560x1440@2 10x; name the cause (a pane left behind a face: scale rounding, a race at step in). Real: red commit (10x loop or a tighter assert), fix, 10/10 green. Not product: harness fix, 10/10 green, a findings/shared.md row.
+2. co-84: reproduce on this head as the swarm did (full-screen terminal focused, Super+C then Super+T, by the real key path, not a choractl call). Why the r1 cell passed and the swarm build did not: name it in the report. Red cell on the real path, fix, green.
+3. co-85, co-86: red cells (focus returns to the window used before step out; the stepped-out view redraws within 500 ms of step out and on a pointer move), fix, green. One focus-restore and one redraw path, no special case per key.
+4. co-87, co-88 (MINOR/COSMETIC, only after 1-3 are green and under 150 k context): co-87 text typed while stepped out is either kept for the focused window or a visible sign says keys go nowhere; co-88 Super+Return and the menu Terminal row open a terminal like Super+T. Red cell first. Else leave open with a reason.
+5. Full gate `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` (no --push, no --only), EXIT 0; poll it in the same turn, never end a turn to wait; a red cell that passes alone and is in findings/shared.md sh-52..66 or is cube co-81a is a known flake: rerun alone 3x and name it. co83 is not a known flake. Captures per fix at 1280x800 and 2560x1440@2 in media/co-majors-r2/.
+6. reports/co-majors.md "## r2": per finding red sha, fix sha, cell, capture; rows to fixed with sha; send_message the PM (at most 5 lines) with the head sha.
+Done when: co83 10/10 green at 2560x1440@2; co-84, co-85, co-86 each red-then-green on the real key path; co-87, co-88 fixed or open with a reason; full gate EXIT 0 (or only named flakes); report and rows pushed.
+Rules: push claude/co-majors-r2 and claude/session-log only (fetch and merge on reject, no force; on claude/session-log change only reports/co-majors.md, findings/construct.md rows co-83..88, findings/shared.md new rows and media/co-majors-r2/); author and committer Marcel Arpogaus <38564291+MArpogaus@users.noreply.github.com> (git -c user.name=... -c user.email=...); no attribution lines; never --no-verify; no git stash.

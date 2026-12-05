@@ -47,3 +47,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 00:19 swarm-7-r4 stopped (context); ti-69 MAJOR -> ti-majors-r1; co-84 reopened
 00:20 ti-majors-r1 started (sonnet high)
 00:46 screencast-r4 MERGE-OK 71dd6203d -> t177; xp-minors-r3 starting
+01:02 co-82-r1 done (co-82 covered; co83 HiDPI red 3/8) -> co-majors-r2 opus high
