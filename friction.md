@@ -486,3 +486,6 @@ Effect: state, todo and status said t174 carried all five shas; t174 is screenca
 
 ## 12-05 05:24 UTC: the demo fell off the top a second time (owner 05:21, 05:24)
 Effect: at 05:19 the PM answered "demo ready?" with rc MAJORs and wrong beat states (said 1, 6, 9 unbuilt; they are in rebase-t175-r1). Cause: state.md kept tour v9 as RC 11 and F7 after 11-29; the 12-04 08:38 order (full pace to demo) lived only in a decisions-now line, and rc items stood at Queue 0. Guard: RC 11 and F7 name the demo; decisions-now has a never-prune demo line injected after every compaction; Queue 0 is the demo until it is recorded and published.
+
+## 12-05 12:50 UTC: the demo waited on full trains held by unrelated flakes (keys 08:47, layout-dark-s 11:58)
+resolved 12-05: the demo is recorded on the lane head once its own full gate is green, in parallel with the train (selfcheck 12-05); flakes go to a flake lane after the demo.
