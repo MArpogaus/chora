@@ -116,3 +116,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 19:35 demo-hang-r2 start OK (merge conflicts); pulse: 3 lanes working
 19:47Z t180 bisect: culprit ti-majors-r1 08e67ece9 with demo-polish-r1 (launcher row moved); runner told: one combined t182 (ti-majors-r3 + co-93-r1), no --no-verify (friction).
 20:34Z owner demo spec 20:31-20:34 recorded in design/demo-playbook.md; budget: stop at 20 % weekly, tidy up.
+20:36Z demo-polish-r3 handback ($5.8; dm-18 BLOCK, dm-6/7, 2/9, pacing fixed at cb62d4456; gate+judge left); start demo-scene-r1 (opus) + demo-polish-r4 (sonnet); owner 9 %.

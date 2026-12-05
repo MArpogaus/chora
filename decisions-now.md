@@ -1,5 +1,6 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-05T20:34:00Z
+screened-through: 2026-12-05T20:35:00Z
+- 12-05 20:35Z "9% used" -> reading: 9 % weekly use; 11 % left to the 20 % stop
 - 12-05 20:34Z owner answers: tiling beat = "Rice showcase" (3 windows tile in with motion and gaps, plus a live config edit: gaps/colors change on save); dark mode = XP stays Luna, the other looks and shared parts crossfade to dark; after the demo = rc tag, then polish; budget = "You work until 20% are used up. Tity up in the end. Week pick up again by the end pf the week" -> order: stop at 20 % weekly use, tidy up (merge, push, HANDOFF), resume near week end
 - 12-05 20:31Z owner answers: recording, beats 1-2, 7-8, 9 -> order (demo spec; text in design/demo-playbook.md 'Owner spec 12-05', answers.md)
 - 12-05 20:28Z owner: what was fixed; reread prompts, ask unclear requirements -> question + order: fixes in chat; questions asked
