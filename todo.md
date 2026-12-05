@@ -3,6 +3,7 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
+- mc-75 MAJOR (chat Enter label click sends nothing) into mc round 2 after mc-volume-r1; xp-58/59/60 MINOR into an xp round when a slot frees | PM
 - swarm r4 w2 MINORs ti-66/67/68 into a ti round after the MAJORs; co-84 recheck in wave 3 | PM
 - qc4-1 COSMETIC (tiling close_when_left polls get_tags 150 ms) to known issues / backlog after rc | PM
 - lever: --jobs 5 trial after flake-load-r1 (shard floor 2626 s at --jobs 4; CPU 45 % idle) | PM

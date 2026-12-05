@@ -42,3 +42,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 23:58Z flake-load-r2 started; mc-volume-r1 brief (mc-72 MAJOR from swarm r4 w1)
 23:59Z mc-volume-r1 started (mc-72 MAJOR)
 00:05Z start check ok (flake-load-r2, mc-volume-r1 running); swarm w2: co-85, co-86 MAJOR
+00:11Z swarm w3: mc-75 MAJOR queued for mc round 2; xp-58..60 MINOR inbox
