@@ -63,7 +63,7 @@ impl Tiling {
                 self.style(surface).map(|()| true)
             }
             Err(ClientError::Rpc(err)) => {
-                eprintln!("chora-tiling: {surface}: {err}");
+                crate::log::log_warn!("chora-tiling: {surface}: {err}");
                 Ok(false)
             }
             Err(err) => Err(err),
@@ -332,7 +332,7 @@ impl Tiling {
         match self.call_apply(commands) {
             Err(ClientError::Rpc(err)) => {
                 if !err.is_gone_surface() {
-                    eprintln!("chora-tiling: {err}");
+                    crate::log::log_warn!("chora-tiling: {err}");
                 }
                 self.forget();
                 Ok(false)
