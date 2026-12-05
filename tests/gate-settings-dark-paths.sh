@@ -21,6 +21,11 @@
 #            turns dark, a flat dark palette, on the event setting.changed
 #            alone; false turns it light again.
 #
+# The persona session of a launcher cell is a job of the gate, so that
+# gate_cleanup ends it when the cell fails; each click on a door waits until
+# fuzzel, the launcher, runs in that session, and the next one until it is
+# gone. A cell that fails ends the step red (tests/gate-settings-dark-paths-selftest.sh).
+#
 # Usage: tests/gate-settings-dark-paths.sh [CELL...]   BIN: directory with the binaries
 #   CELL   voice, mouse-xp, mouse-construct, mouse-mc, mouse-tiling or xp-hud (default: all)
 #   SHOTS  a directory that keeps the captures
@@ -171,20 +176,27 @@ launcher_cell() {
         PERSONA_DIR=$dir CHORA_BIN=$bin exec "$repo/tests/persona/session.sh" "$look" >"$dir.out" 2>"$dir.err"
     ) &
     spid=$!
+    pids+=("$spid")
+    trap gate_cleanup EXIT
     until_ok "grep -q '^PERSONA_ENV=' '$dir.out'" 200 || fail "the $look session did not start: $(cat "$dir.err")"
     act() { PERSONA_ENV=$dir/session.env python3 -I "$repo/tests/persona/act.py" "$@"; }
     admin() {
         XDG_CONFIG_HOME=$dir/config CHORA_SOCKET=$(sed -n 's/^CHORA_SOCKET=//p' "$dir/session.env") \
             XDG_RUNTIME_DIR=$(sed -n 's/^XDG_RUNTIME_DIR=//p' "$dir/session.env") "$bin/choractl" "$@"
     }
+    launcher_up() {
+        XDG_RUNTIME_DIR=$(sed -n 's/^XDG_RUNTIME_DIR=//p' "$dir/session.env") session_pids -x fuzzel >/dev/null
+    }
     local want
     for want in "$dark_y:true" "$light_y:false"; do
         act look >/dev/null || fail "$look: look"
         act click "$door_x" "$door_y" >/dev/null || fail "$look: click on the door"
+        until_ok launcher_up 120 || fail "$look: the launcher did not start after a click on its door"
         pace 3
         act click "$row_x" "${want%%:*}" >/dev/null || fail "$look: click on the row"
         until_ok "[ \"\$(admin get appearance.dark 2>/dev/null)\" = '${want#*:}' ]" 60 ||
             fail "$look: a click on the launcher row at y ${want%%:*} left appearance.dark $(admin get appearance.dark 2>&1), want ${want#*:}"
+        until_ok '! launcher_up' 80 || fail "$look: the launcher stays after the click on its row"
     done
     ok "$look: two clicks on the launcher rows Dark theme and Light theme set appearance.dark true and false"
     "$repo/tests/persona/session.sh" --stop "$dir/session.env" >/dev/null 2>&1

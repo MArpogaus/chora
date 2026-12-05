@@ -363,7 +363,7 @@ playbook|BIN=$repo/target/debug tests/gate-playbook.sh
 tiling-bar|BIN=$repo/target/debug tests/gate-tiling-bar.sh && BIN=$repo/target/debug tests/gate-tiling-spacing.sh && BIN=$repo/target/debug tests/gate-tiling-notice.sh && BIN=$repo/target/debug tests/gate-tiling-one-bar.sh
 tiling-theme|BIN=$repo/target/debug tests/gate-tiling-theme.sh
 settings-dark|BIN=$repo/target/debug tests/gate-settings-dark.sh
-settings-dark-paths|BIN=$repo/target/debug tests/gate-settings-dark-paths.sh
+settings-dark-paths|BIN=$repo/target/debug tests/gate-settings-dark-paths.sh && BIN=$repo/target/debug tests/gate-settings-dark-paths-selftest.sh
 tiling-disc|BIN=$repo/target/debug tests/gate-tiling-focus-key.sh && BIN=$repo/target/debug tests/gate-tiling-settings.sh && BIN=$repo/target/debug tests/gate-persona-keep.sh
 mc-host|BIN=$repo/target/debug tests/gate-mc-host.sh
 persona-selftest|BIN=$repo/target/debug tests/persona-selftest.sh
