@@ -35,3 +35,37 @@ Run notes (limits stated plainly):
 Leads not re-checked (haiku only, in feedback/2026-12-05-swarm8-w1-*.md): mc page transition ghosting (mc, medium), mc first page-link click missed, construct Escape on the start card sends the Terminal fullscreen, construct Programs menu needs two clicks, tiling first look after a key one frame stale (capture timing), xp My Documents/My Computer "Cannot open thunar" (host program missing; honest message, no way forward), xp no dark-mode setting found, tiling Super+h/l resize the master pane (by design).
 
 New check-backed: 3. Known ids hit again: none matched by id.
+
+## r1 wave 2 (looks: Erika xp, Murat mc, Lena tiling ricer, Ravi construct explorer; haiku; binary acfe672e; 2 at once)
+
+Goals as briefed (2 to 3 goals + free actions); all four did their 25 free actions (Erika about 35 in all). Perf: `tests/battle/frame-look.sh`, 1 run per look, 60 s (3000 frames), a session of its own, no persona running.
+
+### Perf (1280x800, llvmpipe)
+
+| look | frames | mean ms | p99 ms | max ms | RSS start to end (MB) | vs swarm-7 r2 |
+|---|---|---|---|---|---|---|
+| tiling | 3000 | 29.8 | 150 | 176 | 190 to 205 | same (147 p99, 173 max) |
+| xp | 3000 | 20.4 | 32.9 | 68.6 | 147 to 150 | same (35 / 50-73) |
+| mc | 3000 | 19.4 | 28.1 | 62.2 | 170 to 164 | same (25-28 / 59-115) |
+| construct | 3000 | 23.7 | 33.1 | 51.3 | 203 to 200 | no earlier row read |
+
+Hitches over 50 ms: tiling (p99 150, max 176, in the layout swaps), xp max 68.6, mc max 62.2, construct max 51.3. CPU not recorded by the script.
+
+### Findings
+
+| id | look | rating | check | state |
+|---|---|---|---|---|
+| ti-72 | tiling | MAJOR | CONFIRMED (010 and actions): Esc does not close the key list | new |
+| ti-73 | tiling | MAJOR | CONFIRMED (016): one window on tag 2 runs past the right edge | new |
+| co-91 | construct | MINOR | CONFIRMED (026): finder says "foot / behind you" for all six | new |
+
+Rejected or known:
+- mc volume only toggles mute (Murat) and no mouse way back from foot: mc-72 and mc-74, FIXED on other branches (9ac63c9dc, 3da9b485b, 4e5867d4f), NOT in the demo head acfe672e (`merge-base --is-ancestor`): the demo head lacks those fixes. Same for co-88 (1ff6aaa6f): the construct start card row click does nothing, Super+T works (Ravi), and for mc-75 (0be953614) chat Enter label (Murat, Erika "hint says Enter"). Not new ids.
+- Writer or Foot late with no feedback (Murat, Ravi): mc-73 / mc-64 family, known.
+- tiling "Super+Shift+Esc does not lock" (Lena): REJECTED, `loginctl lock-session` is in the calls.log; the stand-in draws nothing on tiling.
+- xp Notepad is the stand-in terminal, no save prompt (Erika): harness. Calculator request got "Hello": harness helper.
+- construct Escape leaves a ghost of the key help (Ravi): the capture (021) is mid-fade, REJECTED as timing.
+- Pointer drawn off the click point, yellow square: the persona harness marker, harness.
+Leads not re-checked: tiling launcher text cut to one letter, launcher and key list overlap, terminal text size drifts after tag moves, xp helper bubble vanishes when dragged, xp Recycle Bin right-click without a menu, construct scroll does nothing then drag leaves windows out of view, typing while stepped out gives no feedback (co-87 family), mc Power menu opens with Lock pre-highlighted and cannot be closed by mouse, mc ghosted labels after Lock.
+
+New check-backed: 3 (waves: 3, 3).
