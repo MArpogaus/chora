@@ -1191,6 +1191,17 @@ mod tests {
     }
 
     #[test]
+    fn the_key_list_has_no_desktop_beside_its_tags() {
+        for language in [Language::En, Language::De] {
+            for (title, rows) in rows(&parse::<Config>(DEFAULT).unwrap(), language) {
+                let words: Vec<&str> = rows.iter().map(|(_, w)| w.as_str()).collect();
+                let text = format!("{title} {}", words.join(" ")).to_lowercase();
+                assert!(!text.contains("desktop"), "{text}");
+            }
+        }
+    }
+
+    #[test]
     fn the_title_of_the_give_keys_names_each_other_desktop() {
         for (language, de) in [(Language::En, false), (Language::De, true)] {
             let title = title(LOOKS, de);
