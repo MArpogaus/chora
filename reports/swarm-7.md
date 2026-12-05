@@ -300,3 +300,24 @@ Performance (tests/battle/frame-look.sh, own session after the personas stopped,
 
 Same as r2 quiet numbers (construct 22.3/30/48, tiling 30/147/173). Construct and tiling perf now measured on this head; no new hitch.
 New check-backed findings this wave: 0 (co-84 repeated, known).
+
+## r5 wave 2 (Erika xp, Murat mc, haiku, mouse only, 1280x800, build 16e55cb7)
+Feedback: feedback/2026-12-05-swarm7-r5-w2-{erika,murat}.md (6 and 7 haiku findings, 19 looks each).
+
+| lead | look | haiku | sonnet re-check | row |
+|---|---|---|---|---|
+| volume slider ignores drag / track click jumps to zero | xp | high | CONFIRMED as stale display: set-volume 82%, 11%, 82% reached wpctl, knob shows the previous level (re-run with 3 clicks, shots 020-022) | xp-61 MAJOR (new) |
+| popup stays open after the drag | xp | n/a | holds (xp-54) | none |
+| Notepad is a black terminal | xp | high | HARNESS (stand-in foot window) | none |
+| Calc stays on "Starting libreoffice" | xp | medium | known | xp-56 |
+| Vim listed under Accessories; desktop right-click shows no menu | xp | medium, low | not re-checked | lead only |
+| title-bar move, left-border resize, minimise/restore | xp | n/a | work (xp-55 holds) | none |
+| typed text in a clicked terminal shows (mc-65) | mc | n/a | holds for `echo murat` (typed text lands in foot on Programs start) | none |
+| no mouse way back from a program page | mc | high | known | mc-74 |
+| volume: no level by mouse | mc | high | known | mc-72 |
+| chat answers "Hello" to anything | mc | medium | HARNESS (the atlas stand-in) | none |
+| chat history cleared on close; stray focus marks; keys label flicker | mc | low | not re-checked | lead only |
+New check-backed findings this wave: 1 (xp-61 MAJOR). mc-65 typed text: CHECKED, holds.
+
+## r5 stop line
+Stop rule holds: waves gave 0 and 1 new check-backed findings (two in a row under 3). Build 16e55cb7 (head 56e5528d7 + harness c27493414, pushed on claude/swarm-7-r5). Open for the PM (`open: PM`): xp-61 MAJOR (new); co-84 still open on the head (Super+C in a focused full-screen terminal after a step in); known and unchanged: mc-72, mc-74, co-85/co-86 not reproduced in 3 step cycles (not fixed by evidence, one sequence only). Performance: construct 22.4/30.4/35.0 ms, tiling 28.0/148.8/170.8 ms (p99 MINOR as r2), xp and mc as r4, no hitch. t176b persona-checked: xp-54, xp-55, ti-65, mc-65 hold. State for a next round: free action batches were skipped by budget; leads not re-checked: construct cube faces do not visibly rotate, tiling foot padding, xp Vim in Accessories, xp desktop right-click, mc chat history cleared on close.
