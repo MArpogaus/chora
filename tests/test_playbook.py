@@ -429,6 +429,22 @@ class Asserts(unittest.TestCase):
         self.assertEqual(len(playbook.static_red([(6.0, 19.3)], spans, said)), 0)
         self.assertEqual(playbook.static_red([(10.0, 13.9)], [], []), [])
 
+    def test_a_change_of_screen_is_a_dissolve_and_no_cut(self):
+        from PIL import Image
+
+        import tour
+
+        with tempfile.TemporaryDirectory() as work:
+            tail = os.path.join(work, "tail.png")
+            Image.new("RGB", (8, 8), (240, 230, 200)).save(tail)
+            for k in range(1, 21):
+                Image.new("RGB", (8, 8), (40, 100, 200)).save(os.path.join(work, f"frame-{k:05d}.png"))
+            tour.dissolve(work, 20, tail, frames=10)
+            reds = [Image.open(os.path.join(work, f"frame-{k:05d}.png")).getpixel((0, 0))[0] for k in range(1, 22 - 1)]
+        steps = [abs(a - b) for a, b in zip([240] + reds, reds)]
+        self.assertLess(max(steps), 25, steps)
+        self.assertEqual(reds[10:], [40] * 10)
+
     def test_the_video_of_a_recording(self):
         take = Take()
         take.video = lambda grows, valid: ["the file does not grow"] if grows else []
