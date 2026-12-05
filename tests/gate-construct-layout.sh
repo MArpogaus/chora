@@ -57,6 +57,8 @@
 #   SIZES   the outputs (default "1280x720 2560x1440@2")
 #   THEMES  the themes (default "light dark")
 #   CELLS   a regular expression of the cells that run (default all)
+#   FAST_GIVE  skips the audits between the first pane and the three panes
+#           (the quick way to the refused give of sh-63: 3 minutes)
 #   SHOTS   a directory that keeps a capture and the nodes of each cell
 #           as layout-CELL-THEME-SIZE.png and .json
 set -u
@@ -123,6 +125,12 @@ press_at() {
 label_is() { [ "$(ctl query id:construct-label-body-text | jq -r '.[0].text // empty')" = "$1" ]; }
 label_gone() { ctl query id:construct-label-body | jq -e 'length == 0 or .[0].visible == false or (.[0].opacity // 1) < 0.05' >/dev/null 2>&1; }
 notice_is() { [ "$(notices)" = "$1" ]; }
+notice_seen() {
+    local n
+    n=$(notices)
+    [ -z "$n" ] || case "$seen" in *"[$n]"*) ;; *) seen="$seen [$n]@$SECONDS" ;; esac
+    [ "$n" = "$1" ]
+}
 has_node() { ctl query "id:$1" | jq -e 'length > 0' >/dev/null 2>&1; }
 frame_is_buffer() {
     local s=$1
@@ -360,6 +368,27 @@ hint_bar() {
     }' || { echo "FAIL: $tag: the hint bar $x,$y ${bw}x$bh is not centred and 32 from the bottom of ${w}x$h"; failed=1; }
 }
 
+refused_give() {
+    local tag=$1 t0
+    echo '[{"pointer_move": {"position": [24, 700]}}, {"click": {}}]' | ctl inject >/dev/null
+    until_ok '! hints_are "fly-in keys put-in terminal walk windows"' ||
+        { echo "FAIL: $tag: a press on the floor left the keyboard in the window of the pane: $(hint_ids)"; failed=1; }
+    seen=""
+    t0=$SECONDS
+    key Super+Alt+2
+    until_ok 'notice_seen "XP did not take the window: it is not running."' ||
+        { echo "FAIL: $tag: give: the notice of a refused give reads '$(notices)', seen: $seen"
+          echo "DIAG state: $(ctl call notify state.get 2>&1 | jq -c 'del(.texts)' 2>&1)"
+          echo "DIAG env: $(tail -n 12 "$GATE_ENV" 2>&1)"
+          echo "DIAG notify: $(tail -n 12 "$GATE_ENV.notify" 2>&1)"
+          echo "DIAG log: $(grep -i 'construct\|give\|notice' "$XDG_RUNTIME_DIR/chora.log" 2>&1 | tail -n 15 | cut -c1-300)"
+          failed=1; }
+    echo "give: notice after $((SECONDS - t0)) s, seen: $seen; put into a face: $(grep -c 'goes into the face' "$XDG_RUNTIME_DIR/chora.log" 2>/dev/null)"
+    key Alt+Escape
+    ctl query 'kind:surface' | jq -e 'length == 4' >/dev/null ||
+        { echo "FAIL: $tag: a refused give lost a window: $(ctl query 'kind:surface' | jq -c '[.[].surface.app_id]')"; failed=1; }
+}
+
 more_panes() {
     local tag=$1 size=$2 n
     for n in 1 2; do
@@ -401,15 +430,7 @@ more_panes() {
     until_ok '! any_front' || { echo "FAIL: $tag: Alt+Escape after the hint did not step back"; failed=1; return; }
     ctl query 'kind:surface' | jq -e 'length == 4' >/dev/null ||
         { echo "FAIL: $tag: a window is lost: $(ctl query 'kind:surface' | jq -c '[.[].surface.app_id]')"; failed=1; }
-    echo '[{"pointer_move": {"position": [24, 700]}}, {"click": {}}]' | ctl inject >/dev/null
-    until_ok '! hints_are "fly-in keys put-in terminal walk windows"' ||
-        { echo "FAIL: $tag: a press on the floor left the keyboard in the window of the pane: $(hint_ids)"; failed=1; }
-    key Super+Alt+2
-    until_ok 'notice_is "XP did not take the window: it is not running."' ||
-        { echo "FAIL: $tag: the notice of a refused give reads '$(notices)'"; failed=1; }
-    key Alt+Escape
-    ctl query 'kind:surface' | jq -e 'length == 4' >/dev/null ||
-        { echo "FAIL: $tag: a refused give lost a window: $(ctl query 'kind:surface' | jq -c '[.[].surface.app_id]')"; failed=1; }
+    refused_give "$tag"
 }
 
 round() {
@@ -464,51 +485,53 @@ SCRIPT
     settle
     audit walk "$tag"
 
-    ask
-    until_shows hud-card || echo "FAIL: $tag: no question card"
-    audit question "$tag"
+    if [ -z "${FAST_GIVE:-}" ]; then
+        ask
+        until_shows hud-card || echo "FAIL: $tag: no question card"
+        audit question "$tag"
 
-    ctl call assistant chat.show '{"name": "atlas"}' >/dev/null 2>&1
-    until_shows hud-chat || echo "FAIL: $tag: no chat"
-    audit chat-ask "$tag"
-    answered
-    settle
-    audit chat "$tag"
-    ctl call assistant chat.hide '{}' >/dev/null 2>&1
-    settle
+        ctl call assistant chat.show '{"name": "atlas"}' >/dev/null 2>&1
+        until_shows hud-chat || echo "FAIL: $tag: no chat"
+        audit chat-ask "$tag"
+        answered
+        settle
+        audit chat "$tag"
+        ctl call assistant chat.hide '{}' >/dev/null 2>&1
+        settle
 
-    key Tab
-    settle
-    audit list "$tag"
-    typed sun
-    audit list-search "$tag"
-    key Escape
-    key Escape
-    settle
+        key Tab
+        settle
+        audit list "$tag"
+        typed sun
+        audit list-search "$tag"
+        key Escape
+        key Escape
+        settle
 
-    key Super+F1
-    settle
-    audit help "$tag"
-    help_contrast "$tag" "$size"
-    typed pane
-    audit help-search "$tag"
-    key Escape
-    key Escape
-    key Super+slash
-    if until_ok 'help_shown'; then
+        key Super+F1
+        settle
+        audit help "$tag"
+        help_contrast "$tag" "$size"
+        typed pane
+        audit help-search "$tag"
+        key Escape
+        key Escape
         key Super+slash
-        if until_ok '! help_shown'; then
-            ok "$tag: Super+slash shows and hides the help"
+        if until_ok 'help_shown'; then
+            key Super+slash
+            if until_ok '! help_shown'; then
+                ok "$tag: Super+slash shows and hides the help"
+            else
+                echo "FAIL: $tag: Super+slash does not hide the help"
+                failed=1
+            fi
         else
-            echo "FAIL: $tag: Super+slash does not hide the help"
+            echo "FAIL: $tag: Super+slash shows no help"
             failed=1
         fi
-    else
-        echo "FAIL: $tag: Super+slash shows no help"
-        failed=1
+        ctl query 'app_id:sunset kind:surface' | jq -e 'length == 1' >/dev/null ||
+            echo "FAIL: $tag: the window of the pane is lost"
     fi
-    ctl query 'app_id:sunset kind:surface' | jq -e 'length == 1' >/dev/null ||
-        echo "FAIL: $tag: the window of the pane is lost"
     more_panes "$tag" "$size"
 
     exec 3>&-
