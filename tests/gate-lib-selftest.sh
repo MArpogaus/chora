@@ -359,7 +359,7 @@ out=$(CHORA_GATE_LOCK_HELD=x bash -c '. "$1/tests/gate-lib.sh"; until_ok false 2
     echo "FAIL: until_ok does not give up on a state that never comes: $out"
     failures=$((failures + 1))
 }
-lsl() { CHORA_GATE_LOCK_HELD=x bash -c '. "$1/tests/gate-lib.sh"; load_scaled_limit "$2" "$3" "$4"' gate "$repo" "$@" 2>&1; }
+lsl() { CHORA_GATE_LOCK_HELD=x CHORA_LOAD_PER_CPU=${LOAD:-0} bash -c '. "$1/tests/gate-lib.sh"; load_scaled_limit "$2" "$3" "$4"' gate "$repo" "$@" 2>&1; }
 idle=$(lsl 5000 69 44)
 [ "$idle" = 5000 ] || {
     echo "FAIL: load_scaled_limit 5000 69 44 gives '$idle', want 5000 (idle probe jitter keeps the floor)"
@@ -377,6 +377,31 @@ loaded=$(lsl 5000 600 200)
 capped=$(lsl 5000 4000 100)
 [ "$capped" = 9000 ] || {
     echo "FAIL: load_scaled_limit 5000 4000 100 gives '$capped', want 9000 (cap below the core's 10 s)"
+    failures=$((failures + 1))
+}
+dead=$work/dead.env
+printf 'CHORA_SOCKET=/x/chora/wayland-1.sock\nthe core ended with 134; last lines of the log:\nthe main loop hangs; the watchdog aborts chora\n' >"$dead"
+said=$(CHORA_GATE_LOCK=$work/dead.lock bash -c '. "$1/tests/gate-lib.sh"; GATE_ENV=$2; fail "the core closed the connection"' gate "$repo" "$dead" 2>&1)
+case $said in
+*"the main loop hangs"*) ;;
+*)
+    echo "FAIL: fail does not print the last lines of a core that ended: $said"
+    failures=$((failures + 1))
+    ;;
+esac
+busy_host=$(LOAD=1500 lsl 5000 50 50)
+[ "$busy_host" = 7500 ] || {
+    echo "FAIL: load_scaled_limit 5000 50 50 at 1.5 load per CPU gives '$busy_host', want 7500 (a host loaded from the start has a loaded baseline too, sh-66)"
+    failures=$((failures + 1))
+}
+stub=$work/probe-stub
+mkdir -p "$stub"
+printf '#!/bin/sh\necho run >>"%s/runs"\n' "$stub" >"$stub/python3"
+chmod +x "$stub/python3"
+PATH=$stub:$PATH CHORA_GATE_LOCK=$work/probe.lock bash -c '. "$1/tests/gate-lib.sh"; cpu_probe_ms >/dev/null' gate "$repo"
+probes=$(wc -l <"$stub/runs" 2>/dev/null || echo 0)
+[ "$probes" = 4 ] || {
+    echo "FAIL: cpu_probe_ms ran $probes workers, want 4 (one process understates the slowdown of the 4 threads of the renderer, sh-66)"
     failures=$((failures + 1))
 }
 [ "$failures" = 0 ] || exit 1
