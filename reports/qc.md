@@ -299,3 +299,50 @@ construct cube/HUD files (co-majors-r2).
 Gate: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 4cb187d99: EXIT 0, 88/88 PASS, wall 5726 s; `pgrep -fa 'chora --headless'` empty.
 
 Verdict: qc-r6 MERGE-OK 4cb187d99 (holds qc-r5; merges clean on t177).
+
+## r7
+
+Base c6a72cf06 (t178: co-majors-r2, mc-chat-r1, xp-61-r1; diff
+5fbae54cb..c6a72cf06, 24 files, +926 -51). Branch claude/qc-r7 = the
+head, no commit. qc-r6 (4cb187d99, holds qc-r5) merges clean on it
+(`git merge-tree`).
+
+| Check | t177 (5fbae54c) | t178 (c6a72cf0) | with qc-r6 |
+|---|---|---|---|
+| size-ratchet | 0 over 1500 | 0 over 1500 | 0 over 1500 |
+| sleep-ratchet | 776 / 926 | 776 / 926 | 776 / 926 |
+| lint-ratchet | allow 356, no-reason 0, eprintln 40 | the same | eprintln 17 |
+| clippy -D warnings | clean | clean | clean |
+
+t178 raised no count.
+
+### Findings in t178
+
+- Good: co-majors-r2 folds the three copies of "the pose to go back to"
+  in camera.rs into `Camera::stand` (camera.rs), and the fly-out takes the
+  flight once (`take_flight`) instead of reading `flown` and `glide` in
+  two places; xp-61's `Menu::show_volume` (context.rs:647) relooks the open
+  popup from the one `volume(reading)` that builds it, and refuses a popup
+  of another shape.
+- No unwrap/expect outside tests (the hits are in context.rs and draw.rs
+  tests), no new `#[allow]`, no `#[cfg(test)]` item outside a tests
+  module, no core change.
+- qc7-1 COSMETIC `services/voice/chat/src/draw.rs:319` `paint` takes
+  `(focused, hover): (bool, bool)`, so its callers read
+  `paint(&layout, &look, (336, 1), (false, true))`; a tuple of two bools
+  keeps clippy's argument count but not the meaning at the call site. A
+  small `Marks { focused, hover }` would say it. Chat lane, S.
+- qc7-2 COSMETIC `plugins/chora-construct/src/cube/aside.rs:184`
+  `give_covered_asides` adds two more `"chora-construct: "` prefixes to
+  `log_warn!` lines whose target already names the plugin (qc1-1, the
+  convention of the whole construct; one sweep after the tag).
+
+### Fixes
+
+None: no S item in free files worth a change; qc-r6 is the round's diff
+for the train. No gate: no code change on top of qc-r6, which gated green
+(r6, EXIT 0 88/88), and t178 has its own train gate.
+
+Verdict: qc-r7 MERGE-OK c6a72cf06 (nothing new to merge; merge qc-r6).
+Context near the 250 k stop: this worker stops after r7; the PM restarts
+the lane for r8.
