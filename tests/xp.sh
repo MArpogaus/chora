@@ -527,8 +527,12 @@ bin_rect() {
     query kind:image | jq -c '[.[] | select(.id | startswith("xp-icon-"))]
         | sort_by(.id[8:] | tonumber) | last | .rects | to_entries[0].value | map(floor)'
 }
-read -r fx fy fw fh < <(figure_rect | jq -r 'join(" ")')
 near() { test $(($1 - $2)) -le 3 && test $(($2 - $1)) -le 3; }
+figure_placed() {
+    read -r fx fy fw fh < <(figure_rect | jq -r 'join(" ")')
+    near $((fx + fw)) 1272 && test $((fy + fh)) = 762
+}
+wait_for figure_placed
 near $((fx + fw)) 1272 || fail "the paperclip is not 8 pixels from the right edge: $fx $fw"
 test $((fy + fh)) = 762 || fail "the paperclip is not 8 pixels above the taskbar: $fy $fh"
 read -r bx _ bw _ < <(bin_rect | jq -r 'join(" ")')
