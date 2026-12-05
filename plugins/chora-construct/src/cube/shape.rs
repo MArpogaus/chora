@@ -35,6 +35,11 @@ const COLS: u32 = 24;
 pub(crate) const AMBIENT: &str = "construct-cube-ambient";
 /// How much of the wallpaper shows through the dark of the space.
 const AMBIENT_OPACITY: f64 = 0.7;
+/// The node of the wallpaper is this much smaller than a face: its blur
+/// takes few taps, and the scene stretches it smoothly.
+const AMBIENT_SHRINK: f64 = 8.0;
+/// The reach of the blur of the wallpaper, in widths of the face.
+const AMBIENT_SPREAD: f64 = 0.05;
 
 /// An eased change of the bend of the faces, or of the fade of the panes,
 /// from one value to another.
@@ -252,7 +257,7 @@ impl Construct {
             )
         }));
         commands.extend(self.slot_pane_nodes());
-        let source = self.source_shader.clone();
+        let source = self.ambient_shader.clone();
         let backdrop = (self.cube.as_ref())
             .zip(blur)
             .map(|(host, blur)| [host.ambient_node(source), host.blur_node(blur)]);
@@ -377,9 +382,12 @@ impl Host {
             NodeKind::Shader,
             CUBE,
             PropsUpdate {
-                size: Some(self.size_of(0)),
+                size: Some(self.size_of(0).map(|s| (s / AMBIENT_SHRINK).ceil())),
                 shader: Some(shader),
-                uniforms: Some(BTreeMap::from([("win".into(), win)])),
+                uniforms: Some(BTreeMap::from([
+                    ("win".into(), win),
+                    ("spread".into(), Uniform::Float(AMBIENT_SPREAD)),
+                ])),
                 opacity: Some(AMBIENT_OPACITY * self.bend),
                 input: Some(InputMode::Pass),
                 ..PropsUpdate::default()
@@ -391,7 +399,7 @@ impl Host {
     /// farther, its node scaled to the width of the backdrop.
     fn ambient_place(&self) -> Matrix {
         let mut m = self.blur_place();
-        let k = m[0] * BLUR_NODE / self.width();
+        let k = m[0] * BLUR_NODE / (self.width() / AMBIENT_SHRINK).ceil();
         m[0] = k;
         m[5] = k;
         m[14] += 0.05 * self.width();
