@@ -123,6 +123,7 @@ tests/gate-screencast.sh
 tests/gate-screencast.sh construct
 tests/gate-screencast.sh tiling
 tests/gate-screencast.sh xp
+tests/gate-settings-dark-paths-selftest.sh
 tests/gate-settings-dark-paths.sh
 tests/gate-settings-dark.sh
 tests/gate-start-tap.sh
