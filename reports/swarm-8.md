@@ -69,3 +69,16 @@ Rejected or known:
 Leads not re-checked: tiling launcher text cut to one letter, launcher and key list overlap, terminal text size drifts after tag moves, xp helper bubble vanishes when dragged, xp Recycle Bin right-click without a menu, construct scroll does nothing then drag leaves windows out of view, typing while stepped out gives no feedback (co-87 family), mc Power menu opens with Lock pre-highlighted and cannot be closed by mouse, mc ghosted labels after Lock.
 
 New check-backed: 3 (waves: 3, 3).
+
+## r1 wave 3 (Tim tiling beginner, Mira construct dark mode (beat 6); haiku; binary acfe672e)
+
+All 25 free actions done by both. New check-backed: 3 (waves: 3, 3, 3).
+
+| id | look | rating | beat | check | state |
+|---|---|---|---|---|---|
+| co-92 | construct | MINOR | 6 | CONFIRMED (016): launcher list stays cream in dark mode | new |
+| ti-74 | tiling | MINOR | 4 | CONFIRMED (028): Escape does not close the clock calendar | new |
+| ti-75 | tiling | COSMETIC | 4 | CONFIRMED (017): tiled terminals differ in text size and background | new |
+
+Rejected or known: Super+S opens the config in a vim-style editor with ":q" to leave (Tim): the key list says "Edit settings"; by design, a ux lead only. "Hello" from the helper: harness stand-in. Typed letters move the camera when no pane has focus, Super+S not opening while a terminal is focused: co-87 family (walk keys by design). Looks menu without dark option, no Settings window in construct: feature leads. Leads not re-checked: construct LISTENING pill grey with unreadable label after a theme switch (Mira), window-finder thumbnail nearly invisible in dark mode, tiling Full screen hides the bar with no hint, assistant chat column on every tag.
+Beat 6 (dark mode): works through Programs > Dark theme (waves 1 and 3); settings-dark fix holds except the launcher (co-92).
