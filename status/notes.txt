@@ -83,3 +83,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-05T08:09Z qc-r7 MERGE-OK c6a72cf06 (COSMETIC only); qc-r2 at 250k, archived; r8 fresh after t180
 2026-12-05T08:47Z t179 run 1 red at keys (grab left after flight; 3/3 alone); rerun
 2026-12-05T11:20Z t179 red: settings-dark-paths hangs on demo head; t179b qc-r6 alone; demo-hang-r1 fix lane
+12-05 12:37 pulse: t179b red once layout-dark-s (flake), rerun; demo-hang-r1 keys loop green so far
