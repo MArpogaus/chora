@@ -328,7 +328,17 @@ cover there, farther from the eye than the face and on the screen, gives
 its window to the face manager at the step in (co-83): it shows on the
 face at the front and has its entry in the taskbar, so none is lost behind
 the face. The key of the cube, `Super+C`, with a cube open steps back to
-its overview from a pane and from a face (co-84). A program started from `Programs` or the launcher while the cube stands
+its overview from a pane and from a face (co-84), and stood back it steps
+in as `Return` does: one key toggles the cube (co-84 r2). `Alt+Escape` out
+of a pane in the space glides back to where the person stood before the
+first fly-in, turned to the pane left when another pane is ahead there,
+so that `Return` flies back into the window used before the step out
+(co-85). A fly from one pane into another, as a program started from the
+launcher in a pane does, puts the window of the pane left back into its
+pane first, so that no window stays flat in front of the space after the
+step out (co-86); the new pane stands beside the others, placed from where
+the person stood. The window flown into gets the keyboard after the chords
+of the construct are held, so that no chord reaches it (co-83 r2). A program started from `Programs` or the launcher while the cube stands
 back with every face up goes onto the desktop ahead (co-80c): its window
 is given to the face manager of the face at the front, the person steps
 into that face, the window has the keyboard there, and the bar names

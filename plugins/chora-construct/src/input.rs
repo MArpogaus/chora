@@ -724,12 +724,18 @@ impl Construct {
     /// With a cube open the key steps back to its overview, from a pane
     /// that the camera flew into and from a face alike, so that it never
     /// does nothing with a full-screen window focused (co-84); stood back
-    /// already, the overview shows and the key has nothing to do.
+    /// already, it steps in as `Return` does, so that one key toggles the
+    /// cube (co-84 r2).
     pub(crate) fn cube_key(&mut self) {
-        if self.cube.is_some() {
-            if let Err(err) =
-                self.mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)
-            {
+        if let Some(host) = &self.cube {
+            let stood_back =
+                !self.in_pane() && host.view().mode() == chora_kit::modes::Mode::Navigate;
+            let act = if stood_back {
+                chora_kit::modes::Act::StepIn
+            } else {
+                chora_kit::modes::Act::StepBack
+            };
+            if let Err(err) = self.mode_act(act, crate::modes::By::Person) {
                 self.tell(&err.to_string());
             }
             return;
