@@ -469,6 +469,30 @@ impl Wayland {
         }
     }
 
+    /// A popup of a layer surface that takes no grab, as the tooltip of a
+    /// bar, after its first commit.
+    pub fn layer_popup(&mut self, core: &mut Core, parent: &LayerSurface) -> Popup {
+        let qh = self.queue.handle();
+        let index = self.app.surfaces.len();
+        self.app.surfaces.push(Configures::default());
+        let compositor = self.app.compositor.as_ref().expect("wl_compositor");
+        let surface = compositor.create_surface(&qh, ());
+        let wm_base = self.app.wm_base.as_ref().expect("xdg_wm_base");
+        let positioner = wm_base.create_positioner(&qh, ());
+        positioner.set_size(50, 50);
+        positioner.set_anchor_rect(0, 0, 1, 1);
+        let xdg = wm_base.get_xdg_surface(&surface, &qh, index);
+        let popup = xdg.get_popup(None, &positioner, &qh, index);
+        parent.layer.get_popup(&popup);
+        surface.commit();
+        self.roundtrip(core);
+        Popup {
+            index,
+            surface,
+            xdg,
+        }
+    }
+
     /// Binds the data device of the client, so that drags can enter its
     /// surfaces.
     pub fn listen_for_drags(&mut self, core: &mut Core) {

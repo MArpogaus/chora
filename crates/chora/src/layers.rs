@@ -9,7 +9,7 @@
 use std::sync::PoisonError;
 
 use smithay::{
-    desktop::{LayerSurface, WindowSurfaceType, layer_map_for_output},
+    desktop::{LayerSurface, PopupKind, PopupManager, WindowSurfaceType, layer_map_for_output},
     output::Output,
     reexports::wayland_server::protocol::{wl_output::WlOutput, wl_surface::WlSurface},
     utils::{Logical, Point, Rectangle},
@@ -200,6 +200,33 @@ impl State {
         } else {
             wanted
         }
+    }
+
+    /// Closes the popups of the layer surfaces, as the tooltip of the clock
+    /// of a bar that shows the calendar, and tells whether one was open. A
+    /// tooltip owns no keyboard: the Escape of a person who wants it gone
+    /// would reach the window under it (ti-76). A popup that grabbed the
+    /// input has the keys and ends by itself.
+    pub fn dismiss_layer_popups(&mut self) -> bool {
+        let open: Vec<PopupSurface> = self
+            .all_outputs()
+            .iter()
+            .flat_map(|output| {
+                let map = layer_map_for_output(output);
+                map.layers()
+                    .flat_map(|layer| PopupManager::popups_for_surface(layer.wl_surface()))
+                    .filter_map(|(popup, _)| match popup {
+                        PopupKind::Xdg(popup) => Some(popup),
+                        PopupKind::InputMethod(_) => None,
+                    })
+                    .filter(|popup| popup.alive() && popup.is_initial_configure_sent())
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        for popup in &open {
+            popup.send_popup_done();
+        }
+        !open.is_empty()
     }
 
     /// The topmost layer surface that takes the keyboard as long as it is
