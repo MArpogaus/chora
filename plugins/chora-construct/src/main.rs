@@ -474,21 +474,30 @@ struct Moving {
 const THEME_FADE_MS: f64 = 700.0;
 
 /// The cross-fade of the sky, the floor and the haze from the theme that
-/// showed to the theme of the settings.
+/// showed to the theme of the settings. It starts with the first frame
+/// that draws it, not with the change: a recording that steps the clock
+/// begins its frames some time after the setting changed.
 struct ThemeFade {
     from: config::Theme,
-    start: Instant,
+    start: std::cell::Cell<Option<Instant>>,
 }
 
 impl ThemeFade {
+    fn since(&self, now: Instant) -> f64 {
+        let start = self.start.get().unwrap_or_else(|| {
+            self.start.set(Some(now));
+            now
+        });
+        now.saturating_duration_since(start).as_secs_f64() * 1000.0
+    }
+
     /// The eased share of the fade at `now`, from 0 to 1.
     fn share(&self, now: Instant) -> f64 {
-        let k = now.saturating_duration_since(self.start).as_secs_f64() * 1000.0 / THEME_FADE_MS;
-        camera::ease_in_out(k.clamp(0.0, 1.0))
+        camera::ease_in_out((self.since(now) / THEME_FADE_MS).clamp(0.0, 1.0))
     }
 
     fn done(&self, now: Instant) -> bool {
-        now.saturating_duration_since(self.start).as_secs_f64() * 1000.0 >= THEME_FADE_MS
+        self.since(now) >= THEME_FADE_MS
     }
 }
 

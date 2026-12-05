@@ -58,7 +58,7 @@ impl Construct {
         }
         self.theme_fade = Some(crate::ThemeFade {
             from: self.shown_theme,
-            start: chora_kit::clock::now(),
+            start: std::cell::Cell::new(None),
         });
         self.shown_theme = theme;
     }
