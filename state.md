@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-05 04:42 UTC)
+## Now (2026-12-05 04:50 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; ~0 % at 04:00 (new week); pace 0.6 %/h; tokens.py 04:06 (PM 2.0 % today); 2 opus (co-majors-r2, qc-r2)
 session branch: 56e5528d7 (t176b green 04:21, 88/88); 117 greens
@@ -29,12 +29,12 @@ burn-down: F1-4, F6, F8 met; F5 open until t177 (62, 65, 66 fixed 74a278132; 54,
 | mc-chat-r1.md (mc-75 MAJOR) | sonnet high, 4dd478c86 | session_016iS3kP9KryNPUFPXvqzJ79 |
 | train-runner-r2.md (t177) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
 | qc-r2.md (r5: t176b diff, qc1-3) | opus high, 56e5528d7 | session_016iS3kLK4RPdmo8PogUpkEm |
-| xp-61-r1.md (xp-61 MAJOR slider knob) | sonnet high, 56e5528d7 | starting |
+| xp-61-r1.md (xp-61 MAJOR slider knob) | sonnet high, 56e5528d7 | session_016iS3kQ34cRUbotRzu2iAhP |
 ## Queue (% week; 5 % reserve)
-0. (rc 1) t176 holds co-83/84, mc-65, xp, ti-65 fixes; co-majors-r2 (co-83..86); mc-chat-r1 (mc-75).
+0. (rc 1) co-majors-r2 (co-83..86); mc-chat-r1 (mc-75); xp-61-r1.
 1. (F7) t175 green 9be27cade 23:40; t176b green 56e5528d7 04:21; t177: 74a278132 (flake-load-r2 MERGE-OK 87/87), c27493414 (swarm harness), rebase-t175-r1 head, 71dd6203d (screencast-r4), 08e67ece9 (ti-majors-r1), 80c00dfd1 (xp-minors-r3), 4dd478c86 (mc-volume-r1).
 2. (F7 demo) beat lanes; round 2 per handback; record when playbook green 3x.
-3. (rc 9, 1) swarm-7-r5 (fresh) on t177 head after 04:00 reset; CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
+3. (rc 9, 1) swarm-7-r5 stopped 04:42 (xp-61 new); next swarm on the t177 head; CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
 - Delete claude/release-rc4, claude/morning-r1 (bad identity).
