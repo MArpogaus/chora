@@ -143,6 +143,7 @@ const LIST_ROW: &str = "construct-list-row-";
 const FOG_SHADER: &str = include_str!("../fog.frag");
 const PANE_SHADER: &str = include_str!("../pane.frag");
 const SOURCE_SHADER: &str = include_str!("../source.frag");
+const AMBIENT_SHADER: &str = include_str!("../ambient.frag");
 const MIRROR_SHADER: &str = include_str!("../mirror.frag");
 const GLASS_SHADER: &str = include_str!("../glass.frag");
 /// The focus glow: the glow of `glass.frag` alone, without time.
@@ -552,6 +553,7 @@ struct Construct {
     fog_shader: String,
     pane_shader: String,
     source_shader: String,
+    ambient_shader: String,
     mirror_shader: String,
     glass_shader: String,
     glow_shader: String,
@@ -753,6 +755,7 @@ impl Construct {
             fog_shader: shaders("fog.frag", FOG_SHADER)?,
             pane_shader: shaders("pane.frag", PANE_SHADER)?,
             source_shader: shaders("source.frag", SOURCE_SHADER)?,
+            ambient_shader: shaders("ambient.frag", AMBIENT_SHADER)?,
             mirror_shader: shaders("mirror.frag", MIRROR_SHADER)?,
             glass_shader: shaders("glass.frag", GLASS_SHADER)?,
             glow_shader: shaders("glow.frag", GLOW_SHADER)?,

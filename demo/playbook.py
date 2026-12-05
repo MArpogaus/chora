@@ -39,7 +39,7 @@ BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
 STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "focus"}
-ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling"}
+ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 CAPTION_SECONDS = 6.0
@@ -258,11 +258,20 @@ def a_owner(take, arg):
 
 
 def a_node(take, arg):
-    """`node: {present: [IDS], absent: [IDS]}`; `{face}` in an id is the output of the front face."""
+    """`node: {present: [IDS], absent: [IDS], curved: [IDS]}`; `{face}` in an id is the output of the front face.
+    `curved` (dm-14): each node lies on a bent surface, a mesh whose points have a depth that is not all 0, never a flat
+    plane."""
 
     def check(after):
         have = {n.get("id") for n in after.nodes if n.get("visible", True)}
         out = [f"no node {i}" for i in map(take.fill, arg.get("present") or []) if i not in have]
+        by_id = after.by_id()
+
+        def bent(node):
+            mesh = node.get("mesh") or (node.get("props") or {}).get("mesh") or {}
+            return any(abs(z) > 0.5 for z in mesh.get("depth") or [])
+
+        out += [f"node {i} is flat, not on a curved surface" for i in map(take.fill, arg.get("curved") or []) if not bent(by_id.get(i) or {})]
         return out + [f"node {i} is still there" for i in map(take.fill, arg.get("absent") or []) if i in have]
 
     return check
@@ -469,7 +478,23 @@ def a_video(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling}
+def a_slid(take, arg):
+    """`slid: SECONDS` (dm-16): the last turn of the cube by a key or a method took at least SECONDS (`turn_ms` of
+    `cube.list`, in the time of the scene), a slide and no whip turn."""
+
+    def check(after):
+        try:
+            ms = (take.S.call("construct", "cube.list") or {}).get("turn_ms")
+        except Exception as err:  # noqa: BLE001
+            return [f"cube.list: {err}"]
+        if ms is None:
+            return ["cube.list tells no turn"]
+        return [] if ms >= arg * 1000 else [f"the last turn of the cube took {ms} ms, expected at least {arg} s"]
+
+    return check
+
+
+ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling}
 
 
 class Take:

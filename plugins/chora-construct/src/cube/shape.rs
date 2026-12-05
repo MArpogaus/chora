@@ -8,13 +8,83 @@
 //! them (beat 8). The front slot stays where the front face was: the
 //! centre moves back by the difference of their reach.
 
-use chora_kit::geometry::{Cube, Cylinder, Geometry};
-use chora_scene::{Backdrop, InputMode, Mesh, NodeKind};
+use std::{
+    collections::BTreeMap,
+    time::{Duration, Instant},
+};
+
+use chora_kit::geometry::{Cube, Cylinder, Geometry, Turn};
+use chora_scene::{Backdrop, InputMode, Mesh, NodeKind, OutputTexture, Uniform};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{CUBE, Host, Matrix, fill_id, slots};
+use super::{CUBE, Host, Matrix, fill_id, mirrored, slots};
 use crate::{ClientError, Command, Construct, PropsUpdate, RpcError, Transform, create, update};
+
+/// How long the cube takes to bend into a cylinder (dm-13), and to come
+/// back.
+pub(crate) const MORPH: Duration = Duration::from_millis(1600);
+const MORPH_BACK: Duration = Duration::from_millis(1200);
+/// How long the panes of a spawn take to fade in.
+const FADE: Duration = Duration::from_millis(700);
+/// The columns of the grid of a bent slot: a slot of a cylinder of 8
+/// bends by 45 degrees, under 2 degrees a column.
+const COLS: u32 = 24;
+/// The wallpaper behind the blur of a cylinder (dm-14): the desktop of
+/// the first face, as wide as the backdrop, a little farther.
+pub(crate) const AMBIENT: &str = "construct-cube-ambient";
+/// How much of the wallpaper shows through the dark of the space.
+const AMBIENT_OPACITY: f64 = 0.7;
+/// The node of the wallpaper is this much smaller than a face: its blur
+/// takes few taps, and the scene stretches it smoothly.
+const AMBIENT_SHRINK: f64 = 8.0;
+/// The reach of the blur of the wallpaper, in widths of the face.
+const AMBIENT_SPREAD: f64 = 0.05;
+
+/// An eased change of the bend of the faces, or of the fade of the panes,
+/// from one value to another.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Morph {
+    from: f64,
+    to: f64,
+    start: Instant,
+    duration: Duration,
+}
+
+impl Morph {
+    fn new(from: f64, to: f64, start: Instant, duration: Duration) -> Self {
+        Self {
+            from,
+            to,
+            start,
+            duration,
+        }
+    }
+
+    /// The value at `now`, eased in and out: it starts and ends at rest,
+    /// so that no frame jumps.
+    pub(crate) fn at(&self, now: Instant) -> f64 {
+        let k = self.share(now);
+        let eased = if k < 0.5 {
+            4.0 * k.powi(3)
+        } else {
+            1.0 - (2.0 - 2.0 * k).powi(3) / 2.0
+        };
+        self.from + (self.to - self.from) * eased
+    }
+
+    pub(crate) fn done(&self, now: Instant) -> bool {
+        self.share(now) >= 1.0
+    }
+
+    fn share(&self, now: Instant) -> f64 {
+        let total = self.duration.as_secs_f64();
+        if total <= 0.0 {
+            return 1.0;
+        }
+        (now.saturating_duration_since(self.start).as_secs_f64() / total).min(1.0)
+    }
+}
 
 /// The backdrop node behind a cylinder.
 pub(crate) const BLUR: &str = "construct-cube-blur";
@@ -92,6 +162,10 @@ impl Construct {
         };
         let faces = host.outputs.len();
         let size = host.size_of(0);
+        let bend = host.bend;
+        if spawn.shape == Shape::Cube && bend > 0.0 {
+            return self.unbend();
+        }
         let (shape, slots, blur): (Box<dyn Geometry>, usize, Option<f64>) = match spawn.shape {
             Shape::Cube => (Box::new(Cube { size, caps: false }), faces, None),
             Shape::Cylinder => {
@@ -106,7 +180,7 @@ impl Construct {
                 if !(blur == 0.0 || (2.0..=128.0).contains(&blur)) {
                     return Err(refuse(format!("blur: {blur} is not 0 or 2 to 128")));
                 }
-                let shape = Box::new(Cylinder { size, slots });
+                let shape = Box::new(Cylinder { size, slots, bend });
                 (shape, slots, (blur > 0.0).then_some(blur))
             }
         };
@@ -116,7 +190,15 @@ impl Construct {
             (Some(_), Shape::Cube) => return Err(refuse("panes: a cube has no free slots".into())),
             (None, _) => Vec::new(),
         };
+        let fade_in = !panes.is_empty();
         let commands = self.reshape(shape, slots, (blur, panes));
+        if let Some(host) = self.cube.as_mut() {
+            let now = chora_kit::clock::now();
+            if spawn.shape == Shape::Cylinder && bend < 1.0 {
+                host.morph = Some(Morph::new(bend, 1.0, now, MORPH));
+            }
+            host.fade = fade_in.then(|| Morph::new(0.0, 1.0, now, FADE));
+        }
         self.rt.conn.apply(commands)?;
         self.tell_cube();
         self.draw_modes()?;
@@ -144,17 +226,19 @@ impl Construct {
             .map(fill_id)
             .chain(gone)
             .chain(host.blur.map(|_| BLUR.to_owned()))
+            .chain(host.blur.map(|_| AMBIENT.to_owned()))
             .map(|id| Command::Remove { id, to: None })
             .collect();
         if host.front >= slots {
             host.front = 0;
         }
-        host.angle = shape.turn_of(host.front);
         let deeper = shape.reach() - host.shape.reach();
         let (sin, cos) = host.yaw.sin_cos();
         host.at = [host.at[0] + sin * deeper, host.at[1] + cos * deeper];
         (host.turn, host.live, host.press, host.queued) = (None, None, None, false);
+        (host.morph, host.fade) = (None, None);
         host.shape = shape;
+        host.angle = host.rest_angle(host.front);
         host.slots = slots;
         host.blur = blur;
         host.panes = panes;
@@ -173,15 +257,155 @@ impl Construct {
             )
         }));
         commands.extend(self.slot_pane_nodes());
+        let source = self.ambient_shader.clone();
         let backdrop = (self.cube.as_ref())
             .zip(blur)
-            .map(|(host, blur)| host.blur_node(blur));
-        commands.extend(backdrop);
+            .map(|(host, blur)| [host.ambient_node(source), host.blur_node(blur)]);
+        commands.extend(backdrop.into_iter().flatten());
         commands
+    }
+
+    /// One frame of the morph of the faces and of the fade of the panes;
+    /// gives the faces back to the cube when they bent back. Answers
+    /// whether the morph ended in this frame.
+    pub(crate) fn step_morph(&mut self, now: Instant) -> Result<bool, ClientError> {
+        let Some(host) = self.cube.as_mut() else {
+            return Ok(false);
+        };
+        if host.fade.is_some_and(|f| f.done(now)) {
+            host.fade = None;
+        }
+        let Some(morph) = host.morph else {
+            return Ok(false);
+        };
+        host.bend_to(morph.at(now));
+        if !morph.done(now) {
+            return Ok(false);
+        }
+        host.morph = None;
+        if host.bend <= 0.0 {
+            let size = host.size_of(0);
+            let faces = host.outputs.len();
+            let commands = self.reshape(
+                Box::new(Cube { size, caps: false }),
+                faces,
+                (None, Vec::new()),
+            );
+            self.rt.conn.apply(commands)?;
+            self.tell_cube();
+        }
+        Ok(true)
+    }
+
+    /// `geometry.despawn` of a bent geometry: the faces bend back into
+    /// the cube, and a pane at the front turns back to the first face on
+    /// the way; the cube takes them when the morph ends.
+    fn unbend(&mut self) -> Result<Value, ClientError> {
+        let Some(host) = self.cube.as_mut() else {
+            return Err(crate::modes::no_cube());
+        };
+        let now = chora_kit::clock::now();
+        (host.live, host.press, host.queued) = (None, None, false);
+        if host.front >= host.outputs.len() {
+            host.front = 0;
+            host.turn = Some(Turn::new(host.angle, 0.0, now, MORPH_BACK));
+        }
+        host.morph = Some(Morph::new(host.bend, 0.0, now, MORPH_BACK));
+        let faces = host.outputs.len();
+        self.tell_cube();
+        self.draw_modes()?;
+        self.frame()?;
+        Ok(json!({"shape": "cube", "slots": faces, "panes": 0}))
     }
 }
 
 impl Host {
+    /// Bends the faces to `bend`, 0 the cube and 1 the cylinder of the
+    /// slots: the front slot stays where it is, and the front face at the
+    /// front while no turn runs.
+    pub(crate) fn bend_to(&mut self, bend: f64) {
+        let bend = bend.clamp(0.0, 1.0);
+        let shape = Cylinder {
+            size: self.size_of(0),
+            slots: self.slots,
+            bend,
+        };
+        let deeper = shape.reach() - self.shape.reach();
+        let (sin, cos) = self.yaw.sin_cos();
+        self.at = [self.at[0] + sin * deeper, self.at[1] + cos * deeper];
+        self.shape = Box::new(shape);
+        self.bend = bend;
+        if self.turn.is_none() {
+            self.angle = self.rest_angle(self.front);
+        }
+    }
+
+    /// The mesh of the node of slot `i` for an eye at `eye`, its points
+    /// over `scale` (the scale of a mirror image): the bend of the slot,
+    /// a mesh without points to take a bend away once the slots are
+    /// flat again, or `None` when nothing changes.
+    pub(crate) fn mesh_of(&self, i: usize, eye: [f64; 3], scale: f64) -> Option<Mesh> {
+        let ring = self.shape.ring();
+        let curve = self
+            .shape
+            .curve(mirrored(i, ring), -self.drawn_angle(), eye, COLS);
+        let Some(curve) = curve else {
+            return self.curved.then(|| Mesh {
+                cols: 1,
+                rows: 1,
+                points: Vec::new(),
+                depth: Vec::new(),
+            });
+        };
+        let h = self.size_of(i)[1] / scale;
+        let points = [0.0, h]
+            .iter()
+            .flat_map(|y| curve.iter().map(move |[x, _]| [x / scale, *y]))
+            .collect();
+        let depth = (0..2).flat_map(|_| curve.iter().map(|[_, z]| *z)).collect();
+        Some(Mesh {
+            cols: COLS,
+            rows: 1,
+            points,
+            depth,
+        })
+    }
+
+    /// The node of the wallpaper behind the blur: the first face, drawn
+    /// again as wide as the backdrop.
+    fn ambient_node(&self, shader: String) -> Command {
+        let win = Uniform::Output(OutputTexture {
+            output: self.outputs.first().cloned().unwrap_or_default(),
+        });
+        create(
+            AMBIENT,
+            NodeKind::Shader,
+            CUBE,
+            PropsUpdate {
+                size: Some(self.size_of(0).map(|s| (s / AMBIENT_SHRINK).ceil())),
+                shader: Some(shader),
+                uniforms: Some(BTreeMap::from([
+                    ("win".into(), win),
+                    ("spread".into(), Uniform::Float(AMBIENT_SPREAD)),
+                ])),
+                opacity: Some(AMBIENT_OPACITY * self.bend),
+                input: Some(InputMode::Pass),
+                ..PropsUpdate::default()
+            },
+        )
+    }
+
+    /// The place of the wallpaper: the place of the backdrop, a little
+    /// farther, its node scaled to the width of the backdrop.
+    fn ambient_place(&self) -> Matrix {
+        let mut m = self.blur_place();
+        let k = m[0] * BLUR_NODE / (self.width() / AMBIENT_SHRINK).ceil();
+        m[0] = k;
+        m[5] = k;
+        m[14] += 0.05 * self.width();
+        m
+    }
+
     /// The backdrop node of a blur: a flat mesh of one cell, which the core
     /// draws whole, never in pieces with a seam between them.
     fn blur_node(&self, blur: f64) -> Command {
@@ -195,6 +419,7 @@ impl Host {
                 size: Some(node),
                 mesh: Some(Mesh::flat(1, 1, node)),
                 color: Some(BLUR_TINT),
+                opacity: Some(self.bend),
                 backdrop: Some(Some(Backdrop {
                     blur,
                     saturation: 1.0,
@@ -221,23 +446,35 @@ impl Host {
                 PropsUpdate {
                     transform: Some(Transform::from_matrix(self.face_at(i, angle))),
                     visible: Some(self.faces_eye_at(i, angle, eye)),
+                    mesh: self.mesh_of(i, eye, 1.0),
                     ..PropsUpdate::default()
                 },
             )
         };
         let blur = self.blur.map(|_| {
-            update(
-                BLUR,
-                PropsUpdate {
-                    transform: Some(Transform::from_matrix(self.blur_place())),
-                    ..PropsUpdate::default()
-                },
-            )
+            [
+                update(
+                    AMBIENT,
+                    PropsUpdate {
+                        transform: Some(Transform::from_matrix(self.ambient_place())),
+                        opacity: Some(AMBIENT_OPACITY * self.bend),
+                        ..PropsUpdate::default()
+                    },
+                ),
+                update(
+                    BLUR,
+                    PropsUpdate {
+                        transform: Some(Transform::from_matrix(self.blur_place())),
+                        opacity: Some(self.bend),
+                        ..PropsUpdate::default()
+                    },
+                ),
+            ]
         });
         (self.outputs.len()..self.slots)
             .flat_map(|i| [Some(slot(i)), self.pane_update(i, eye)])
             .flatten()
-            .chain(blur)
+            .chain(blur.into_iter().flatten())
             .collect()
     }
 
@@ -282,11 +519,9 @@ mod tests {
 
     fn cylinder(stand: f64) -> Host {
         let mut host = super::super::tests::host_of(4);
-        host.shape = Box::new(Cylinder {
-            size: host.size_of(0),
-            slots: 8,
-        });
+        host.shape = Box::new(Cylinder::round(host.size_of(0), 8));
         host.slots = 8;
+        host.bend = 1.0;
         host.blur = Some(BLUR_PX);
         host.stand = stand;
         host
@@ -305,6 +540,80 @@ mod tests {
         let path = dir.path().join(format!("{name}.yaml"));
         std::fs::write(&path, text).unwrap();
         path.to_string_lossy().into_owned()
+    }
+
+    /// dm-13: the faces do not jump onto the cylinder in one frame; they
+    /// start where they stood on the cube, and a morph runs.
+    #[test]
+    fn a_spawned_cylinder_grows_out_of_the_cube_without_a_jump() {
+        let (mut construct, _core, _lines) = super::super::tests_construct::open_two("morph");
+        let host = construct.cube.as_ref().unwrap();
+        let before: Vec<Matrix> = (0..2).map(|i| host.world(i)).collect();
+        construct
+            .spawn_geometry(&spawn(Shape::Cylinder, Some(8)))
+            .unwrap();
+        let host = construct.cube.as_ref().unwrap();
+        for (i, was) in before.iter().enumerate() {
+            let now = host.world(i);
+            let off = (0..16).map(|k| (now[k] - was[k]).abs()).fold(0.0, f64::max);
+            assert!(
+                off < 1e-6,
+                "face {i} starts where it stood on the cube: {off}"
+            );
+        }
+        assert!(construct.cube_turns(), "the morph runs");
+        let frames = morph_frames(&mut construct, before);
+        assert!(frames >= 72, "{frames} frames: under 1.2 s");
+        let host = construct.cube.as_ref().unwrap();
+        assert!(
+            (host.bend - 1.0).abs() < 1e-12,
+            "a round cylinder at the end"
+        );
+        let eye = host.seen_from;
+        let bent = host.mesh_of(0, eye, 1.0);
+        assert!(
+            bent.is_some_and(|m| m.depth.iter().any(|z| *z > 1.0)),
+            "the front face bends"
+        );
+        construct.close_cube().unwrap();
+    }
+
+    /// Steps the morph of `construct` at 60 frames a second to its end:
+    /// no face moves by more than a tenth of a face in a frame. Answers
+    /// the frames.
+    fn morph_frames(construct: &mut Construct, mut last: Vec<Matrix>) -> u64 {
+        let start = construct.cube.as_ref().unwrap().morph.unwrap().start;
+        let mut frames = 0;
+        while construct.cube.as_ref().unwrap().morph.is_some() {
+            frames += 1;
+            let now = start + Duration::from_micros(16_667 * frames);
+            construct.step_morph(now).unwrap();
+            let host = construct.cube.as_ref().unwrap();
+            for (i, was) in last.iter_mut().enumerate() {
+                let now = host.world(i);
+                let moved = (12..15)
+                    .map(|k| (now[k] - was[k]).abs())
+                    .fold(0.0, f64::max);
+                assert!(moved < 128.0, "frame {frames}: face {i} jumps by {moved}");
+                *was = now;
+            }
+            assert!(frames < 600, "the morph ends");
+        }
+        frames
+    }
+
+    /// The end of the running morph of `construct`.
+    fn morphed(construct: &mut Construct) {
+        let start = construct
+            .cube
+            .as_ref()
+            .and_then(|h| h.morph)
+            .map(|m| m.start);
+        if let Some(start) = start {
+            construct
+                .step_morph(start + Duration::from_secs(5))
+                .unwrap();
+        }
     }
 
     #[test]
@@ -377,10 +686,11 @@ mod tests {
             .spawn_geometry(&spawn(Shape::Cylinder, Some(6)))
             .unwrap();
         assert_eq!(answer, json!({"shape": "cylinder", "slots": 6, "panes": 0}));
+        morphed(&mut construct);
         let host = construct.cube.as_ref().unwrap();
         assert_eq!((host.slots, host.front, host.blur), (6, 1, Some(BLUR_PX)));
         assert!(
-            (host.angle - host.shape.turn_of(1)).abs() < 1e-9,
+            (host.angle - host.rest_angle(1)).abs() < 1e-9,
             "rests on the front face"
         );
         let deeper = host.shape.reach() - before.1;
@@ -400,7 +710,13 @@ mod tests {
         assert_eq!(fronts, [2, 3, 4, 5, 0], "a turn goes round the 6 slots");
         let back = construct.spawn_geometry(&Spawn::cube()).unwrap();
         assert_eq!(back, json!({"shape": "cube", "slots": 2, "panes": 0}));
+        assert!(
+            construct.cube.as_ref().unwrap().morph.is_some(),
+            "the cylinder bends back"
+        );
+        morphed(&mut construct);
         let host = construct.cube.as_ref().unwrap();
+        assert!(host.is_cube(), "the cube takes the faces");
         assert_eq!((host.slots, host.front, host.blur), (2, 0, None));
         let moved = (host.at[0] - at[0]).hypot(host.at[1] - at[1]);
         assert!(moved < 1e-6, "the cube stands where it stood");

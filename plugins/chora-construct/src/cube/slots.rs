@@ -17,8 +17,11 @@ const PANE: &str = "construct-cube-pane-";
 const MOST_BYTES: u64 = 64 << 10;
 /// The font sizes of the title and the text, and the edge around them, in
 /// units of a hundredth of the width of a slot.
-const TITLE_SIZE: f64 = 4.8;
-const TEXT_SIZE: f64 = 2.6;
+const TITLE_SIZE: f64 = 6.4;
+const TEXT_SIZE: f64 = 4.0;
+/// The width of a character of the title, in its size, at most: a long
+/// title takes more lines, and the text starts under the last.
+const CHAR_WIDTH: f64 = 0.6;
 const EDGE: f64 = 6.0;
 
 /// A pane as the source file has it: the file is a list of these.
@@ -115,12 +118,19 @@ impl Construct {
                     NodeKind::Group,
                     CUBE,
                     PropsUpdate {
+                        size: Some(host.size_of(i)),
                         visible: Some(false),
+                        opacity: Some(0.0),
                         ..PropsUpdate::default()
                     },
                 );
                 let title_at = edge * 1.6;
-                let text_at = title_at + title * 1.3 + edge * 0.6;
+                let chars =
+                    f64::from(u32::try_from(pane.title.chars().count()).unwrap_or(u32::MAX));
+                let lines = (chars * CHAR_WIDTH * title / (width - 2.0 * edge))
+                    .ceil()
+                    .max(1.0);
+                let text_at = title_at + lines * title * 1.3 + edge * 0.6;
                 [
                     group,
                     line(&id, "title", (title, 600), (&pane.title, title_at)),
@@ -145,11 +155,14 @@ impl Host {
     pub(super) fn pane_update(&self, i: usize, eye: [f64; 3]) -> Option<Command> {
         self.pane_of(i)?;
         let angle = self.drawn_angle();
+        let now = chora_kit::clock::now();
         Some(crate::update(
             &pane_id(i),
             PropsUpdate {
                 transform: Some(Transform::from_matrix(self.face_at(i, angle))),
                 visible: Some(self.faces_eye_at(i, angle, eye)),
+                mesh: self.mesh_of(i, eye, 1.0),
+                opacity: Some(self.fade.map_or(1.0, |f| f.at(now))),
                 ..PropsUpdate::default()
             },
         ))

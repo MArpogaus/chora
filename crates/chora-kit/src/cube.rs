@@ -46,6 +46,10 @@ pub struct Listing {
     pub turning: bool,
     /// `use` or `navigate`.
     pub mode: String,
+    /// How long the last turn by a key or a method takes, in
+    /// milliseconds; none before the first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn_ms: Option<u64>,
 }
 
 /// The data of the event `NAME.cube`.

@@ -12,7 +12,7 @@
 #![allow(clippy::many_single_char_names, reason = "the names of the math")]
 
 use std::{
-    f64::consts::{PI, TAU},
+    f64::consts::{FRAC_PI_2, PI, TAU},
     time::{Duration, Instant},
 };
 
@@ -86,6 +86,16 @@ pub trait Geometry: std::fmt::Debug + Send + Sync {
     fn faces_eye(&self, i: usize, turn: f64, eye: [f64; 3]) -> bool {
         self.facing(i, turn, eye) > 0.0
     }
+
+    /// The bend of slot `i` at `turn` for an eye at `eye`: for each of
+    /// `cols` + 1 columns of a grid over its node, from left to right,
+    /// the x of the column in the node and its depth behind the plane of
+    /// [`Geometry::slot`]. The part of the slot that looks away from the
+    /// eye folds onto the edge that it sees, so that it draws nothing.
+    /// `None` for a flat slot, which its node draws as it is.
+    fn curve(&self, _i: usize, _turn: f64, _eye: [f64; 3], _cols: u32) -> Option<Vec<[f64; 2]>> {
+        None
+    }
 }
 
 /// A cube of faces of `size`: the side faces have this size, so the cube
@@ -153,20 +163,157 @@ impl Geometry for Cube {
     }
 }
 
-/// A cylinder of `slots` flat slots of `size` around the y axis (D76):
-/// the ring of a cube with more sides, [`GAP`] of a slot apart at their
-/// edges, so that the eye sees a ring of panes. Slot 0 looks at the eye
-/// at turn 0, and a turn goes round all the slots.
+/// A cylinder of `slots` curved slots of `size` around the y axis (D76,
+/// dm-14): each slot is a part of the mantle, as wide as a face along it,
+/// and the slots meet at their edges with no gap, so that the eye sees
+/// one round surface. `bend` morphs it out of the cube (dm-13): at 0 it
+/// is the cube, whose four sides are the first slots of the ring (slot
+/// 0 and the last three), flat and a quarter turn apart, and the other
+/// slots have no width between the sides at the corner; at 1 it is the
+/// cylinder. In between, the sides close up and bend, the reach grows,
+/// and the other slots open between them, so that the ring stays closed.
+/// Slot 0 looks at the eye at turn 0, and a turn goes round all the
+/// slots. A slot that bends draws through [`Geometry::curve`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cylinder {
     /// The width and height of a slot.
     pub size: [f64; 2],
     /// The number of slots, 3 or more.
     pub slots: usize,
+    /// From the cube (0) to the cylinder (1).
+    pub bend: f64,
 }
 
-/// The gap between two neighbour slots of a cylinder, in widths of a slot.
-pub const GAP: f64 = 0.04;
+/// The sides of the cube that a cylinder grows out of.
+const SIDES: usize = 4;
+/// Below this bend of a slot (its width over its radius) it draws flat.
+const FLAT: f64 = 1e-6;
+
+/// The place of a slot of a [`Cylinder`]: the angle of its middle about
+/// the y axis, how far its middle is from the axis, its width along the
+/// mantle and its curvature (one over the radius of its bend).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Arc {
+    angle: f64,
+    reach: f64,
+    width: f64,
+    curvature: f64,
+}
+
+impl Cylinder {
+    /// The cylinder of `slots` slots of `size`, fully bent.
+    #[must_use]
+    pub fn round(size: [f64; 2], slots: usize) -> Self {
+        Self {
+            size,
+            slots,
+            bend: 1.0,
+        }
+    }
+
+    fn count(&self) -> f64 {
+        f64::from(u32::try_from(self.slots.max(1)).unwrap_or(u32::MAX))
+    }
+
+    /// How many slots are sides of the cube.
+    fn sides(&self) -> usize {
+        self.slots.min(SIDES)
+    }
+
+    /// The angle between the middles of two sides, and of two of the
+    /// other slots.
+    fn pitches(&self) -> (f64, f64) {
+        let b = self.bend.clamp(0.0, 1.0);
+        let side = FRAC_PI_2 + (TAU / self.count() - FRAC_PI_2) * b;
+        let others = self.slots - self.sides();
+        let other = if others == 0 {
+            0.0
+        } else {
+            let sides = f64::from(u32::try_from(self.sides()).unwrap_or(4));
+            ((TAU - sides * side) / f64::from(u32::try_from(others).unwrap_or(1))).max(0.0)
+        };
+        (side, other)
+    }
+
+    /// The curvature of every slot: none on the cube, one over the
+    /// radius of the cylinder whose mantle is `slots` widths around.
+    fn curvature(&self) -> f64 {
+        self.bend.clamp(0.0, 1.0) * TAU / (self.count() * self.size[0])
+    }
+
+    /// How far the edges of the slots are from the axis: a side of a
+    /// face's width bends between two of them.
+    fn edge_reach(&self) -> f64 {
+        let (side, _) = self.pitches();
+        let k = self.curvature();
+        let w = self.size[0];
+        let chord = if k * w < FLAT {
+            w
+        } else {
+            2.0 * (w * k / 2.0).sin() / k
+        };
+        chord / 2.0 / (side / 2.0).sin()
+    }
+
+    /// The place of slot `i` of the ring.
+    fn arc(&self, i: usize) -> Arc {
+        let n = self.slots.max(1);
+        let i = i % n;
+        let (side, other) = self.pitches();
+        let k = self.curvature();
+        let edge = self.edge_reach();
+        let from_end = n - i;
+        let (angle, pitch) = if i == 0 {
+            (0.0, side)
+        } else if from_end < self.sides() {
+            (
+                -f64::from(u32::try_from(from_end).unwrap_or(0)) * side,
+                side,
+            )
+        } else {
+            let k = f64::from(u32::try_from(i - 1).unwrap_or(0));
+            (side / 2.0 + other / 2.0 + k * other, other)
+        };
+        let chord = 2.0 * edge * (pitch / 2.0).sin();
+        let width = if k * chord < FLAT {
+            chord
+        } else {
+            2.0 / k * (chord * k / 2.0).min(1.0).asin()
+        };
+        let sag = if k * width < FLAT {
+            0.0
+        } else {
+            (1.0 - (width * k / 2.0).cos()) / k
+        };
+        Arc {
+            angle,
+            reach: edge * (pitch / 2.0).cos() + sag,
+            width,
+            curvature: k,
+        }
+    }
+
+    /// The range of the angle along slot `i` at `turn` that shows to an
+    /// eye at `eye`, from its middle; `None` when none of it does. The
+    /// angle runs from -1/2 to 1/2 of its width times its curvature.
+    fn seen(&self, i: usize, turn: f64, eye: [f64; 3]) -> Option<[f64; 2]> {
+        let arc = self.arc(i);
+        let half = arc.width * arc.curvature / 2.0;
+        let (s, c) = (turn + arc.angle).sin_cos();
+        let x = c * eye[0] - s * eye[2];
+        let z = s * eye[0] + c * eye[2];
+        let k = arc.curvature;
+        let d = [x, z + arc.reach - 1.0 / k];
+        let far = d[0].hypot(d[1]);
+        if far * k <= 1.0 {
+            return None;
+        }
+        let middle = d[0].atan2(-d[1]);
+        let open = (1.0 / (far * k)).acos();
+        let range = [(middle - open).max(-half), (middle + open).min(half)];
+        (range[1] > range[0]).then_some(range)
+    }
+}
 
 impl Geometry for Cylinder {
     fn name(&self) -> &'static str {
@@ -185,14 +332,68 @@ impl Geometry for Cylinder {
         self.size
     }
 
-    /// The apothem of the polygon whose sides are the slots and the gaps.
+    /// How far the middle of a side is from the axis.
     fn reach(&self) -> f64 {
-        self.size[0] * (1.0 + GAP) / 2.0 / (self.step() / 2.0).tan()
+        self.arc(0).reach
     }
 
+    /// The angle between two neighbour sides.
+    fn step(&self) -> f64 {
+        self.pitches().0
+    }
+
+    fn turn_of(&self, i: usize) -> f64 {
+        -self.arc(i).angle
+    }
+
+    /// The plane that touches slot `i` at its middle, squeezed across to
+    /// the width of the slot: the node of the slot fills it from edge to
+    /// edge, and its curve bends it back from there.
     fn slot(&self, i: usize, turn: f64) -> Matrix {
-        let a = -self.turn_of(i % self.slots.max(1));
-        times(&yaw(turn), &ring_slot(self.size, self.reach(), a))
+        let arc = self.arc(i);
+        let [w, h] = self.size;
+        let front = columns(
+            [arc.width / w, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [-arc.width / 2.0, -h / 2.0, -arc.reach],
+        );
+        times(&yaw(turn + arc.angle), &front)
+    }
+
+    /// A slot shows while a part of it looks at the eye, and while it is
+    /// wider than a pixel.
+    fn faces_eye(&self, i: usize, turn: f64, eye: [f64; 3]) -> bool {
+        let arc = self.arc(i);
+        if arc.width < 1.0 {
+            return false;
+        }
+        if arc.width * arc.curvature < FLAT {
+            return self.facing(i, turn, eye) > 0.0;
+        }
+        self.seen(i, turn, eye).is_some()
+    }
+
+    fn curve(&self, i: usize, turn: f64, eye: [f64; 3], cols: u32) -> Option<Vec<[f64; 2]>> {
+        let arc = self.arc(i);
+        let k = arc.curvature;
+        if arc.width * k < FLAT || arc.width < 1.0 {
+            return None;
+        }
+        let half = arc.width * k / 2.0;
+        let [lo, hi] = self.seen(i, turn, eye).unwrap_or([-half, half]);
+        let w = self.size[0];
+        let cols = cols.max(1);
+        Some(
+            (0..=cols)
+                .map(|c| {
+                    let t = f64::from(c) / f64::from(cols);
+                    let a = (-half + 2.0 * half * t).clamp(lo, hi);
+                    let x = a.sin() / k + arc.width / 2.0;
+                    [x * w / arc.width, (1.0 - a.cos()) / k]
+                })
+                .collect(),
+        )
     }
 }
 
@@ -244,6 +445,8 @@ pub struct Turn {
     by: f64,
     start: Instant,
     duration: Duration,
+    /// Eased in too: a slide that starts at rest.
+    slide: bool,
 }
 
 impl Turn {
@@ -258,14 +461,32 @@ impl Turn {
             by,
             start,
             duration,
+            slide: false,
         }
     }
 
-    /// The angle at `now`, eased out.
+    /// A slow turn, as [`Turn::new`] but eased in and out, so that it
+    /// starts and ends at rest (dm-16: panes slide, they do not whip).
+    #[must_use]
+    pub fn slide(from: f64, to: f64, start: Instant, duration: Duration) -> Self {
+        Self {
+            slide: true,
+            ..Self::new(from, to, start, duration)
+        }
+    }
+
+    /// The angle at `now`, eased out, or in and out for a slide.
     #[must_use]
     pub fn at(&self, now: Instant) -> f64 {
         let k = self.share(now);
-        self.from + self.by * (1.0 - (1.0 - k).powi(3))
+        let eased = if !self.slide {
+            1.0 - (1.0 - k).powi(3)
+        } else if k < 0.5 {
+            4.0 * k.powi(3)
+        } else {
+            1.0 - (2.0 - 2.0 * k).powi(3) / 2.0
+        };
+        self.from + self.by * eased
     }
 
     /// Whether the turn reached its end at `now`.
@@ -363,41 +584,143 @@ mod tests {
         assert!(caps.faces_eye(BOTTOM, 0.0, [0.0, 3000.0, -3000.0]));
     }
 
+    fn close2(a: [f64; 2], b: [f64; 2]) -> bool {
+        (a[0] - b[0]).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9
+    }
+
+    /// An eye far out in front of the middle of slot `i` of `cylinder`,
+    /// which sees the whole slot.
+    fn far_eye(cylinder: &Cylinder, i: usize) -> [f64; 3] {
+        let a = -cylinder.turn_of(i);
+        [-a.sin() * 1e7, 0.0, -a.cos() * 1e7]
+    }
+
+    /// The left and the right edge of slot `i` at half height, in the
+    /// space of the cylinder.
+    fn edges(cylinder: &Cylinder, i: usize) -> [[f64; 3]; 2] {
+        let m = cylinder.slot(i, 0.0);
+        let [w, h] = cylinder.size;
+        match cylinder.curve(i, 0.0, far_eye(cylinder, i), 16) {
+            Some(curve) => {
+                let [x0, z0] = curve[0];
+                let [x1, z1] = curve[16];
+                [apply(&m, [x0, h / 2.0, z0]), apply(&m, [x1, h / 2.0, z1])]
+            }
+            None => [apply(&m, [0.0, h / 2.0, 0.0]), apply(&m, [w, h / 2.0, 0.0])],
+        }
+    }
+
+    /// Each edge of a slot of `cylinder` that is wider than a pixel meets
+    /// an edge of another slot: the ring is closed.
+    fn ring_is_closed(cylinder: &Cylinder) {
+        let all: Vec<[[f64; 3]; 2]> = (0..cylinder.slots).map(|i| edges(cylinder, i)).collect();
+        for (i, [_, right]) in all.iter().enumerate() {
+            let gap = (all.iter().enumerate())
+                .filter(|(j, _)| *j != i)
+                .map(|(_, [left, _])| {
+                    (0..3)
+                        .map(|k| (left[k] - right[k]).powi(2))
+                        .sum::<f64>()
+                        .sqrt()
+                })
+                .fold(f64::MAX, f64::min);
+            assert!(
+                gap < 1e-6,
+                "bend {}: a gap of {gap} after slot {i}",
+                cylinder.bend
+            );
+        }
+    }
+
     #[test]
-    fn the_slots_of_a_cylinder_ring_the_centre_a_gap_apart() {
-        let cylinder = Cylinder {
-            size: [1280.0, 800.0],
-            slots: 8,
-        };
+    fn the_slots_of_a_cylinder_lie_on_one_round_mantle_with_no_gap() {
+        let cylinder = Cylinder::round([1280.0, 800.0], 8);
         assert_eq!((cylinder.slots(), cylinder.ring()), (8, 8));
-        let reach = cylinder.reach();
-        let step = TAU / 8.0;
-        assert!((cylinder.step() - step).abs() < 1e-12);
+        let radius = 8.0 * 1280.0 / TAU;
+        assert!((cylinder.reach() - radius).abs() < 1e-6);
+        assert!((cylinder.step() - TAU / 8.0).abs() < 1e-12);
         for i in 0..8 {
             let m = cylinder.slot(i, 0.0);
-            let centre = apply(&m, [640.0, 400.0, 0.0]);
-            let far = centre[0].hypot(centre[2]);
-            assert!((far - reach).abs() < 1e-6, "slot {i} at {far}, not {reach}");
-            assert!(centre[1].abs() < 1e-9);
-            let next = apply(&cylinder.slot((i + 1) % 8, 0.0), [1280.0, 400.0, 0.0]);
-            let edge = apply(&m, [0.0, 400.0, 0.0]);
-            let gap = (0..3)
-                .map(|k| (next[k] - edge[k]).powi(2))
-                .sum::<f64>()
-                .sqrt();
-            let want = GAP * 1280.0 * (step / 2.0).cos();
-            assert!((gap - want).abs() < 1e-6, "gap {gap} after slot {i}");
+            let curve = cylinder
+                .curve(i, 0.0, far_eye(&cylinder, i), 16)
+                .expect("a bent slot");
+            assert_eq!(curve.len(), 17);
+            for [x, z] in curve {
+                let p = apply(&m, [x, 400.0, z]);
+                let far = p[0].hypot(p[2]);
+                assert!(
+                    (far - radius).abs() < 1e-6,
+                    "slot {i}: a point at {far}, not {radius}"
+                );
+            }
         }
+        ring_is_closed(&cylinder);
         let front = apply(&cylinder.slot(0, 0.0), [640.0, 400.0, 0.0]);
-        assert!(close(front, [0.0, 0.0, -reach]), "slot 0 looks at the eye");
+        assert!(close(front, [0.0, 0.0, -radius]), "slot 0 looks at the eye");
+    }
+
+    #[test]
+    fn a_cylinder_of_no_bend_is_the_cube_and_its_ring_stays_closed_as_it_bends() {
+        let size = [1280.0, 800.0];
+        let cube = Cube { size, caps: false };
+        let flat = Cylinder {
+            size,
+            slots: 8,
+            bend: 0.0,
+        };
+        for (slot, side) in [(0, 0), (7, 3), (6, 2), (5, 1)] {
+            let (a, b) = (flat.slot(slot, 0.3), cube.slot(side, 0.3));
+            assert!(
+                (0..16).all(|k| (a[k] - b[k]).abs() < 1e-9),
+                "slot {slot} is side {side}"
+            );
+            assert!(
+                flat.curve(slot, 0.3, [0.0, 0.0, -5000.0], 8).is_none(),
+                "flat"
+            );
+        }
+        let eye = [0.0, 0.0, -5000.0];
+        assert!(
+            (1..5).all(|i| !flat.faces_eye(i, 0.0, eye)),
+            "the slots between the sides have no width"
+        );
+        assert!((flat.reach() - 640.0).abs() < 1e-9);
+        for bend in [0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0] {
+            for slots in [5, 8, 12] {
+                ring_is_closed(&Cylinder { size, slots, bend });
+            }
+        }
+    }
+
+    /// Slot 2 stands at 90 degrees: the eye sees its front part only.
+    #[test]
+    fn the_part_of_a_slot_that_looks_away_folds_onto_the_edge_it_sees() {
+        let cylinder = Cylinder::round([1280.0, 800.0], 8);
+        let eye = [0.0, 0.0, -cylinder.reach() - 6000.0];
+        let curve = cylinder.curve(2, 0.0, eye, 16).unwrap();
+        let m = cylinder.slot(2, 0.0);
+        let seen = |[x, z]: [f64; 2]| {
+            let p = apply(&m, [x, 400.0, z]);
+            let (n, way) = ([p[0], p[2]], [eye[0] - p[0], eye[2] - p[2]]);
+            (way[0] * n[0] + way[1] * n[1]) / n[0].hypot(n[1]) / way[0].hypot(way[1])
+        };
+        let all: Vec<f64> = curve.iter().map(|c| seen(*c)).collect();
+        assert!(
+            all.iter().all(|v| *v > -1e-9),
+            "no point looks away: {all:?}"
+        );
+        assert!(all.iter().any(|v| *v > 0.01), "a part looks at the eye");
+        assert!(
+            close2(curve[0], curve[1]) || close2(curve[15], curve[16]),
+            "the back part folds onto one edge"
+        );
+        assert!(cylinder.faces_eye(2, 0.0, eye));
+        assert!(!cylinder.faces_eye(4, 0.0, eye), "the back slot");
     }
 
     #[test]
     fn a_turn_of_a_slot_brings_it_to_the_front_and_the_back_looks_away() {
-        let cylinder = Cylinder {
-            size: [1280.0, 800.0],
-            slots: 6,
-        };
+        let cylinder = Cylinder::round([1280.0, 800.0], 6);
         let front = cylinder.slot(0, 0.0);
         for i in 0..6 {
             let at = cylinder.slot(i, cylinder.turn_of(i));
@@ -424,5 +747,13 @@ mod tests {
         assert!(half < 0.0 && half > -0.1, "eased past the middle: {half}");
         assert!(!turn.done(start + Duration::from_millis(100)));
         assert!(turn.done(start + Duration::from_millis(400)));
+        let slide = Turn::slide(0.0, 1.0, start, Duration::from_millis(2000));
+        let first = slide.at(start + Duration::from_millis(100));
+        assert!(
+            first > 0.0 && first < 0.01,
+            "a slide starts at rest: {first}"
+        );
+        assert!((slide.at(start + Duration::from_millis(1000)) - 0.5).abs() < 1e-9);
+        assert!((slide.at(start + Duration::from_millis(2000)) - 1.0).abs() < 1e-9);
     }
 }
