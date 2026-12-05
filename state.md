@@ -1,17 +1,17 @@
 # State
 
-## Now (2026-12-05 02:47 UTC)
+## Now (2026-12-05 04:06 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est ~84 % 01:05; 16 % / 2.9 h; tokens.py 01:03 (PM 1.7 % today); 2 opus (qc, co-majors-r2)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; ~0 % at 04:00 (new week); pace 0.6 %/h; tokens.py 04:06 (PM 2.0 % today); 1 opus (co-majors-r2); qc-r2 and swarm-7-r5 on t176b head
 session branch: 9be27cade (t175 green 23:40); 116 greens
 
-cap 8; t176 red co83 in both gates (load); t176b = 9be27cade + xp-minors-r2, mc-remote-r2, ti-minors-r2 gating 02:40; co-majors-r1 rides with co-majors-r2; t177: f0fbe4df8 (flake-load-r1) first, + rebase-t175-r1 + 71dd6203d + 08e67ece9 (ti-majors-r1) + 80c00dfd1 (xp-minors-r3)
+cap 8; t176 red co83 (load); t176b = 9be27cade + xp-minors-r2, mc-remote-r2, ti-minors-r2 gating 02:40; co-majors-r1 waits for r2; t177: f0fbe4df8 (flake-load-r1) first, + rebase-t175-r1 + 71dd6203d + 08e67ece9 (ti-majors-r1) + 80c00dfd1 (xp-minors-r3) + 4dd478c86 (mc-volume-r1)
 burn-down: F1-4, F6, F8 met; F5 open (sh-54, 62-66: flake-load-r2; 56, 58-60 fixed; 57, 61 not reproduced); F7 open
 
 ## RC
 | # | Criterion | State |
 |---|---|---|
-| 1, 1b | No BLOCK/MAJOR; owner sees v9 | xp met; mc-72 MAJOR: mc-volume-r1; mc-75 MAJOR: next mc round; co-83 HiDPI residue, co-84 reopened, co-85, co-86 MAJOR: co-majors-r2; ti-69 not reproduced, MERGE-OK 08e67ece9; ti-66: core, backlog |
+| 1, 1b | No BLOCK/MAJOR; owner sees v9 | xp met; mc-72 fixed 4dd478c86 (t177); mc-75 MAJOR: mc-chat-r1; co-83 HiDPI residue, co-84 reopened, co-85, co-86 MAJOR: co-majors-r2; ti-69 not reproduced, MERGE-OK 08e67ece9; ti-66: core, backlog |
 | 2 | Persona r4 | xp, mc meet; co r17: rco17-1 MAJOR: CO-CLICK r1, co-drop r1 merged t172; tiling: ti-57, rpt2-1 fixed |
 | 3 | 3 greens, no flake | open: r12 5/5 green on 56ee05d5; rc 3 needs 3 greens on the candidate + opt-in gates once; sh-52, 53 open |
 | 4, 5 | CI on a PR; packaging | CI PR at release |
@@ -24,15 +24,14 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 62-66: flake-load-r2; 56, 58-60 fix
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| qc-r1.md | opus high, standing | session_016iS3kLjxsggFVEnG8Jd7ZN |
 | co-majors-r2.md (co-83..86) | opus high, cabb84c28 | session_016iS3kNEJUK4j61qqxwMboP |
 | rebase-t175-r1.md (4 t175 OUT shas) | sonnet medium, 9be27cade | session_016iS3kNVeD8HuihRcrsYov1 |
 | flake-load-r2.md (sh-54, 62-66) | sonnet high, 9be27cade | session_016iS3kPJdCe6NNfv7mEHXre |
-| mc-volume-r1.md (mc-72 MAJOR, mc-74) | sonnet high, 9be27cade | session_016iS3kNf9i4tz9gq54zUDob |
+| mc-chat-r1.md (mc-75 MAJOR) | sonnet high, 4dd478c86 | session_016iS3kP9KryNPUFPXvqzJ79 |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
-0. (rc 1) t176 holds co-83/84, mc-65, xp, ti-65 fixes; co-majors-r2 (co-83..86); mc-volume-r1 (mc-72).
-1. (F7) t175 green 9be27cade 23:40; t176b: d9475eef7, f1ee113f0, b0cab8136; t177: f0fbe4df8 (flake-load-r1), rebase-t175-r1 head, 71dd6203d (screencast-r4), 08e67ece9 (ti-majors-r1), 80c00dfd1 (xp-minors-r3).
+0. (rc 1) t176 holds co-83/84, mc-65, xp, ti-65 fixes; co-majors-r2 (co-83..86); mc-chat-r1 (mc-75).
+1. (F7) t175 green 9be27cade 23:40; t176b: d9475eef7, f1ee113f0, b0cab8136; t177: f0fbe4df8 (flake-load-r1), rebase-t175-r1 head, 71dd6203d (screencast-r4), 08e67ece9 (ti-majors-r1), 80c00dfd1 (xp-minors-r3), 4dd478c86 (mc-volume-r1).
 2. (F7 demo) beat lanes; round 2 per handback; record when playbook green 3x.
 3. (rc 9, 1) swarm-7-r5 (fresh) on t177 head after 04:00 reset; CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
