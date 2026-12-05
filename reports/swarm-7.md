@@ -218,3 +218,22 @@ t176 fixes seen: mc-65 typed text: Murat's goal 1 ran in foot; typed text was no
 
 Performance (tests/battle/frame-look.sh, own session, 1 run, 3000 frames, build c802b2d5): xp mean 19.8 / p99 29.1 / max 73.9 ms, RSS 150 to 152 MB; mc mean 19.1 / p99 25.4 / max 56.8 ms, RSS 172 to 166 MB. Same as r2 quiet numbers; no hitch over 74 ms.
 New check-backed findings this wave: 5 (mc-72 MAJOR, mc-73, mc-74, xp-56 MINOR, xp-57 COSMETIC).
+
+## r4 wave 2 (ricer tiling, explorer construct, haiku, 1280x800, same build c802b2d5 = test-build c802b2d52)
+Feedback: feedback/2026-12-05-swarm7-r4-w2-{ricer,explorer}.md (6 and 9 haiku findings; both personas used up the look budget, the free batch was partial).
+
+| lead | look | haiku | sonnet re-check | row |
+|---|---|---|---|---|
+| keyboard focus after step out/in goes to another terminal | construct | high | CONFIRMED (007, 012, 013) | co-85 MAJOR |
+| stepped-out view frozen on a stale frame | construct | medium | CONFIRMED (008 = 011) | co-86 MAJOR |
+| windows lost after step in (co-83) | construct | high | NOT CONFIRMED: both windows and taskbar entries present (019); face 4 is an empty desktop by the cube mapping | fix holds |
+| Super+C opens the cube, does not close (co-84) | construct | low | CONFIRMED on this build (017 = 018); the persona sent lowercase "super+c", so a key-name effect is not ruled out | co-84 not shown fixed, see below |
+| click outside the launcher does not close it | tiling | medium | CONFIRMED as behaviour | ti-66 MINOR |
+| launcher open with stale query after a tag switch | tiling | medium | CONFIRMED, sequence unclear | ti-67 MINOR |
+| launcher-started foot drawn flat, Super+Return foot padded | tiling | medium | CONFIRMED (persona named the wrong window) | ti-68 COSMETIC |
+| keys after launcher close reach the wrong window (ti-65) | tiling | low | NOT CONFIRMED: keys reached the terminal (009) | ti-65 holds |
+| layout label / focus move, Super+d, XTerm click, cube faint strip | both | low to medium | not re-checked | not rows |
+
+co-84: on c802b2d5 (3884f9ed3 merged) Super+C, sent as lowercase "super+c", shows the cube, no helper, and a second press does not close it. Next round: repeat with the key as "Super+C" and check which key the shipped binding is before the PM calls co-84 failed.
+Performance: not re-measured (construct and tiling frame-look not run this wave; r2 quiet numbers stand).
+New check-backed findings this wave: 5 (co-85, co-86 MAJOR; ti-66, ti-67 MINOR; ti-68 COSMETIC). Wave 1 gave 5 too, so the stop rule does not hold yet.
