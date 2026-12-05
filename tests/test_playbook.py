@@ -490,6 +490,83 @@ class Asserts(unittest.TestCase):
         self.assertTrue(bad)
 
 
+class Showcase(unittest.TestCase):
+    """dm-10, dm-12, dm-17: the rice showcase of beat 4, the dark crossfade of beat 6, the ending of beat 9."""
+
+    def beats(self):
+        return {b["id"]: b for b in playbook.load()["beats"]}
+
+    def steps(self, beat):
+        return [s for stage in self.beats()[beat]["stages"] for s in stage.get("steps") or []]
+
+    def test_the_tiling_assert_reads_the_gaps_the_border_and_the_accent_of_the_windows(self):
+        take = Take()
+        take.services = types.SimpleNamespace(tiling_output="HEADLESS-3")
+
+        def window(sid, rect):
+            return {"id": sid, "kind": "surface", "owner": "tiling", "rects": {"HEADLESS-3": rect}}
+
+        def border(sid, width, accent):
+            return {"id": f"tg-{sid}", "kind": "shader", "owner": "tiling", "uniforms": {"width": width, "from": accent + [1.0]}}
+
+        orange = [0.961, 0.620, 0.043]
+        nodes = [window("s2", [14, 14, 618, 692]), window("s3", [648, 14, 618, 338]), window("s1", [648, 368, 618, 338])]
+        nodes += [border(s, 2.0, orange) for s in ("s1", "s2", "s3")]
+        want = [{"tiling": {"windows": 3, "outer": 12, "inner": 12, "border": 2, "accent": "#f59e0b"}}]
+        self.assertEqual(Asserts.check(self, want, snap(nodes=nodes), take), [])
+        wide = [{"tiling": {"windows": 3, "outer": 32, "inner": 24, "border": 6, "accent": "#f59e0b"}}]
+        red = Asserts.check(self, wide, snap(nodes=nodes), take)
+        self.assertTrue(any("outer gap" in m for m in red) and any("inner gap" in m for m in red) and any("border" in m for m in red), red)
+        self.assertTrue(Asserts.check(self, [{"tiling": {"windows": 4}}], snap(nodes=nodes), take))
+
+    def test_beat_4_tiles_three_windows_in_one_by_one_and_edits_the_config(self):
+        steps = self.steps(4)
+        gives = [s for s in steps if s["do"] == "give"]
+        self.assertGreaterEqual(len(gives), 2, "the voice gives the first window, two more tile in")
+        edits = [s for s in steps if s["do"] == "config"]
+        self.assertEqual(len(edits), 1, "one live edit of the plain-text config")
+        stages = self.beats()[4]["stages"]
+        counts = [c["tiling"]["windows"] for st in stages for c in st["assert"] if "tiling" in c and "windows" in c["tiling"]]
+        self.assertEqual(sorted(set(counts)), [1, 2, 3])
+        edited = [c["tiling"] for st in stages for c in st["assert"] if "tiling" in c and c["tiling"].get("border", 2) != 2]
+        self.assertTrue(edited and edited[0]["outer"] != 12 and edited[0]["accent"], edited)
+
+    def test_a_dark_switch_fades_over_half_a_second_and_never_jumps(self):
+        fade = [(5.0 + k / 30, 9.0) for k in range(21)]
+        self.assertEqual(playbook.fade_red(fade, 5.0), [])
+        jump = [(5.0, 160.0)] + [(5.0 + k / 30, 0.0) for k in range(1, 21)]
+        self.assertTrue(any("jump" in m for m in playbook.fade_red(jump, 5.0)))
+        short = [(5.0 + k / 30, 9.0) for k in range(6)] + [(5.0 + k / 30, 0.0) for k in range(6, 21)]
+        self.assertTrue(any("0.5 s" in m for m in playbook.fade_red(short, 5.0)))
+
+    def test_beat_6_shows_construct_tiling_and_mc_dark_and_xp_in_luna(self):
+        beat = self.beats()[6]
+        self.assertLessEqual({"mc", "tiling"}, set(beat.get("uses") or []))
+        outputs = {st.get("output") for st in beat["stages"]}
+        self.assertLessEqual({"mc", "tiling"}, outputs)
+        names = {c["capture"]["name"]: c["capture"] for st in beat["stages"] for c in st["assert"] if "capture" in c}
+        self.assertTrue(any("dark" in n and c.get("luma", {}).get("max") for n, c in names.items()), names)
+        self.assertTrue(any("luna" in n and c.get("luma", {}).get("min") for n, c in names.items()), names)
+
+    def test_the_burn_ends_the_take_with_ashes_a_closing_caption_and_no_restore(self):
+        text = (ROOT / "demo" / "playbook.yaml").read_text()
+        self.assertNotIn("method: restore", text)
+        steps = self.steps(9)
+        self.assertTrue(any(s.get("closing") == "That was a morning with chora." for s in steps), steps)
+        self.assertEqual(playbook.closing_cover([{"text": "x", "start": 10.0}], 14.0), [(10.0, 14.0)])
+
+    def test_the_four_static_stretches_of_the_r3_take_wait_one_second_less(self):
+        stages = {st["name"]: st for beat in playbook.load()["beats"] for st in beat["stages"]}
+
+        def waits(name):
+            return sum(float(s["seconds"]) for s in stages[name]["steps"] if s["do"] == "wait")
+
+        self.assertLessEqual(waits("The person says yes"), 2.0)
+        self.assertLessEqual(waits("Stop the recording"), 0.6)
+        self.assertLessEqual(waits("Open the Start menu"), 1.0)
+        self.assertLessEqual(waits("Open the Control Panel"), 1.2)
+
+
 class Recorder:
     """A tour harness that only notes the names of the calls."""
 
