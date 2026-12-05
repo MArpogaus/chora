@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-05 05:17 UTC)
+## Now (2026-12-05 05:18 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; ~0 % at 04:00 (new week); pace 0.6 %/h; tokens.py 04:06 (PM 2.0 % today); 1 opus (qc-r2)
 session branch: 56e5528d7 (t176b green 04:21, 88/88); 117 greens
@@ -30,6 +30,7 @@ burn-down: F1-4, F6, F8 met; F5 open until t177 (62, 65, 66 fixed 74a278132; 54,
 | qc-r2.md (r5: t176b diff, qc1-3) | opus high, 56e5528d7 | session_016iS3kLK4RPdmo8PogUpkEm |
 | xp-61-r1.md (xp-61 MAJOR slider knob) | sonnet high, 56e5528d7 | session_016iS3kQ34cRUbotRzu2iAhP |
 ## Queue (% week; 5 % reserve)
+WIND-DOWN (owner 12-05 05:18): no new lanes; finish running, merge t177/t178, HANDOFF, stop.
 0. (rc 1) mc-chat-r1 (mc-75); xp-61-r1; t178: 1ff6aaa6f (co-majors-r2) + rebase-t175-r1 head.
 1. (F7) t175 green 9be27cade 23:40; t176b green 56e5528d7 04:21; t177: 74a278132 (flake-load-r2 MERGE-OK 87/87), c27493414 (swarm harness), rebase-t175-r1 head, 71dd6203d (screencast-r4), 08e67ece9 (ti-majors-r1), 80c00dfd1 (xp-minors-r3), 4dd478c86 (mc-volume-r1).
 2. (F7 demo) beat lanes; round 2 per handback; record when playbook green 3x.
