@@ -359,7 +359,7 @@ out=$(CHORA_GATE_LOCK_HELD=x bash -c '. "$1/tests/gate-lib.sh"; until_ok false 2
     echo "FAIL: until_ok does not give up on a state that never comes: $out"
     failures=$((failures + 1))
 }
-lsl() { CHORA_GATE_LOCK_HELD=x bash -c '. "$1/tests/gate-lib.sh"; load_scaled_limit "$2" "$3" "$4"' gate "$repo" "$@" 2>&1; }
+lsl() { CHORA_GATE_LOCK_HELD=x CHORA_LOAD_PER_CPU=${LOAD:-0} bash -c '. "$1/tests/gate-lib.sh"; load_scaled_limit "$2" "$3" "$4"' gate "$repo" "$@" 2>&1; }
 idle=$(lsl 5000 69 44)
 [ "$idle" = 5000 ] || {
     echo "FAIL: load_scaled_limit 5000 69 44 gives '$idle', want 5000 (idle probe jitter keeps the floor)"
@@ -389,6 +389,11 @@ case $said in
     failures=$((failures + 1))
     ;;
 esac
+busy_host=$(LOAD=1500 lsl 5000 50 50)
+[ "$busy_host" = 7500 ] || {
+    echo "FAIL: load_scaled_limit 5000 50 50 at 1.5 load per CPU gives '$busy_host', want 7500 (a host loaded from the start has a loaded baseline too, sh-66)"
+    failures=$((failures + 1))
+}
 stub=$work/probe-stub
 mkdir -p "$stub"
 printf '#!/bin/sh\necho run >>"%s/runs"\n' "$stub" >"$stub/python3"
