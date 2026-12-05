@@ -552,7 +552,7 @@ impl Construct {
     }
 
     /// Answers a request of another client for the opacity of a pane of
-    /// the scene (D58, dm-3: the burn of chora-effects): a face of the
+    /// the scene (D58, dm-3: a burn of an effects plugin): a face of the
     /// cube with its mirror image and, for the first face, the edges; a
     /// window that floats on a face; a pane on a slot; a pane of a window
     /// in the space as its window would. 0 hides, any other value shows.
