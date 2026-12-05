@@ -11,15 +11,29 @@
 #    xp (`open` of its state); no pane of the construct stays covered by
 #    the face. The cell counts the windows before and after: two panes
 #    before, two windows on faces after.
-# 2. co-84: a terminal that fills the screen has the keyboard (the camera
-#    flew into its pane). Super+C opens the cube stood back with the pane
-#    beside it and Super+T starts a second terminal, whichever of the two
-#    is the one in focus: the construct binds both, so a full-screen
-#    client sees neither key (the terminal reports its keys to a file and
-#    holds no Super+C and no Super+T).
+# 2. co-84: a terminal that fills the screen has the keyboard (Super+T
+#    flew the camera into its pane, as the swarm did it). Super+C three
+#    times is one toggle: stood back, into the face ahead, stood back
+#    again; Super+T in the face starts a terminal. The construct binds
+#    both, so a full-screen client sees neither key (the terminal reports
+#    its keys to a file and holds no Super+C and no Super+T).
 #
 # 3. co-82: terminals started with Super+T while the cube stands back (the
 #    overview) are on faces and in the taskbar after the step in (cell co82).
+# 4. co-85: a step out of a pane and a step in again bring the keyboard back
+#    to the window used before the step out: Super+T starts A, Super+T
+#    starts B beside it, Alt+Escape and Return, and typed text lands in B.
+# 5. co-86: a terminal started from the launcher while the camera is in
+#    the pane of another one: within 500 ms of Alt+Escape no window stays
+#    flat in front of the space (the view shows the space and its panes),
+#    a pointer move changes nothing of that, and Return flies back into
+#    the pane of the launched window.
+#
+# Every key goes the way of a person's key (`choractl inject` of the
+# chord), not through a method of the construct. co-83 presses the second
+# Super+T the moment the core gives the first terminal the keyboard, and
+# no key may reach a terminal (each terminal writes its keys to a file of
+# its own).
 #
 # Both at 1280x800 and at 2560x1440@2, the size of the swarm (SIZES).
 #
@@ -30,9 +44,10 @@ set -u
 need_bins chora choractl chora-construct chora-xp chora-probe
 need foot
 need jq
+need_fuzzel 1.11
 if [ -z "${HANDOVER_SIZE:-}" ]; then
     for size in ${SIZES:-1280x800 2560x1440@2}; do
-        for cell in co83 co84 co82; do
+        for cell in co83 co84 co82 co85 co86; do
             HANDOVER_SIZE=$size HANDOVER_CELL=$cell "$0" || fail "cell $cell at $size"
         done
     done
@@ -54,7 +69,7 @@ taskbar() { ctl query owner:xp | jq -r '[.[].id | capture("^xp-task-(?<s>s[0-9]+
 
 mkdir -p "$work/chora"
 cat >"$work/chora/chora-construct.yaml" <<CONFIG
-terminal: foot -a term -o pad=12x12 sh -c 'stty -icanon -echo; cat >>$work/typed'
+terminal: foot -a term -o pad=12x12 sh -c 'stty -icanon -echo; cat >>$work/typed.\$\$'
 CONFIG
 start() {
     session_start "$HANDOVER_SIZE" -- "$bin/chora-construct"
@@ -87,39 +102,100 @@ want_two() {
 
 mode() { call cube.list 2>/dev/null | jq -r .mode; }
 look_shown() { ctl query id:construct-look | jq -e '.[0].visible' >/dev/null; }
-typed() { od -An -c "$work/typed" 2>/dev/null | tr -d ' \n'; }
+typed() { cat "$work"/typed.* 2>/dev/null | od -An -c | tr -d ' \n'; }
+text() { echo "[{\"text\": {\"text\": \"$1\"}}]" | ctl inject >/dev/null || fail "inject text $1"; }
+typed_in() { grep -l -F "$1" "$work"/typed.* 2>/dev/null | head -n 1; }
+terms() { ctl query kind:surface | jq -r '[.[] | select(.surface.app_id == "term")] | length'; }
+own_windows() { ctl query kind:surface | jq -r '[.[] | select(.owner == "construct")] | length'; }
+at_front() { ctl query kind:surface | jq -r '[.[] | select(.parent == "construct-front") | .id] | join(" ")'; }
 
 if [ "$HANDOVER_CELL" = co84 ]; then
     key Super+t
-    until_ok 'test "$(count_of construct)" = 1' 80 || fail "co-84: Super+T started no pane: $(windows)"
+    until_ok 'test "$(count_of construct)" = 1 && ! look_shown' 80 || fail "co-84: Super+T flew into no full-screen pane: $(windows)"
     settle
-    key Super+c
-    until_ok 'test "$(mode)" = navigate' 80 || fail "co-84: Super+C opened no cube stood back: $(mode)"
-    until_ok 'ctl query "id:xp-desk-0" | jq -e "length > 0" >/dev/null' 100 || fail "co-84: xp claims no face"
-    call pane.fly '{"name": "term"}' >/dev/null || fail "co-84: pane.fly"
-    until_ok '! look_shown' 40 || fail "co-84: the camera did not fly into the full-screen pane"
-    echo '[{"text": {"text": "k"}}]' | ctl inject >/dev/null
+    text k
     until_ok 'test -n "$(typed)"' 40 || fail "co-84: the terminal of the pane takes no typed text"
     base=$(typed)
     key Super+c
-    until_ok 'look_shown' 40 ||
-        fail "co-84: Super+C with a full-screen terminal focused and the cube open did nothing (the camera stays in the pane, cube $(mode))"
-    [ "$(typed)" = "$base" ] || fail "co-84: Super+C reached the terminal: '$base' became '$(typed)'"
-    call pane.fly '{"name": "term"}' >/dev/null || fail "co-84: pane.fly again"
-    until_ok '! look_shown' 40 || fail "co-84: the camera did not fly into the pane again"
-    key Super+t
-    until_ok 'test "$(count_of construct)" = 2' 80 || fail "co-84: Super+T with a full-screen terminal focused started no terminal: $(windows)"
-    [ "$(typed)" = "$base" ] || fail "co-84: Super+T reached the terminal: '$base' became '$(typed)'"
+    until_ok 'test "$(mode)" = navigate && look_shown' 80 ||
+        fail "co-84: Super+C with a full-screen terminal focused opened no cube stood back (mode $(mode))"
+    until_ok 'ctl query "id:xp-desk-0" | jq -e "length > 0" >/dev/null' 100 || fail "co-84: xp claims no face"
+    settle
     key Super+c
-    until_ok 'look_shown' 40 || fail "co-84: Super+C in the second full-screen pane did nothing"
+    until_ok 'test "$(mode)" = use' 40 || fail "co-84: a second Super+C, stood back, changed nothing (mode $(mode)); it steps in as Return does"
+    settle
+    key Super+c
+    until_ok 'test "$(mode)" = navigate' 40 || fail "co-84: a third Super+C, in the face, did not stand back (mode $(mode))"
     settle
     key Return
     until_ok 'test "$(mode)" = use' 40 || fail "co-84: Return did not step in: $(mode)"
     settle
-    key Super+c
-    until_ok 'test "$(mode)" = navigate' 40 || fail "co-84: Super+C in a face with the cube open did nothing (mode $(mode))"
-    [ "$(typed)" = "$base" ] || fail "co-84: a key reached the terminal: '$base' became '$(typed)'"
-    ok "co-84: Super+C stands back and Super+T starts a terminal with a full-screen client focused, and no key reaches it"
+    started=$(terms)
+    key Super+t
+    until_ok "test \"\$(terms)\" -gt $started" 80 || fail "co-84: Super+T in the face started no terminal: $(windows)"
+    [ "$(typed)" = "$base" ] || fail "co-84: a key reached a terminal: '$base' became '$(typed)'"
+    ok "co-84: Super+C toggles the cube from a full-screen terminal (stood back, in, back) and Super+T works, no key reaches a client"
+    exit 0
+fi
+
+if [ "$HANDOVER_CELL" = co85 ]; then
+    key Super+t
+    until_ok 'test "$(count_of construct)" = 1 && ! look_shown' 80 || fail "co-85: Super+T flew into no pane: $(windows)"
+    settle
+    text a
+    until_ok 'test -n "$(typed_in a)"' 40 || fail "co-85: terminal A takes no typed text"
+    a=$(typed_in a)
+    key Super+t
+    until_ok 'test "$(count_of construct)" = 2 && ! look_shown' 80 || fail "co-85: the second Super+T flew into no second pane: $(windows)"
+    settle
+    text b
+    until_ok 'test -n "$(typed_in b)"' 40 || fail "co-85: no terminal takes the text after the second Super+T"
+    b=$(typed_in b)
+    [ "$b" != "$a" ] || fail "co-85: the text typed after the second Super+T went into A"
+    key Alt+Escape
+    until_ok 'look_shown' 40 || fail "co-85: Alt+Escape did not step out of the pane"
+    settle
+    key Return
+    until_ok '! look_shown' 40 || fail "co-85: Return did not step in again"
+    settle
+    text c
+    until_ok 'test -n "$(typed_in c)"' 40 || fail "co-85: no terminal takes the text after the step in"
+    [ "$(typed_in c)" = "$b" ] ||
+        fail "co-85: after a step out of B and in again the text went into A, not into B, the window used before the step out"
+    ok "co-85: after step out and in the keyboard is with the window used before"
+    exit 0
+fi
+
+if [ "$HANDOVER_CELL" = co86 ]; then
+    key Super+t
+    until_ok 'test "$(count_of construct)" = 1 && ! look_shown' 80 || fail "co-86: Super+T flew into no pane: $(windows)"
+    settle
+    key Super+space
+    until_ok 'test -n "$(pid_of fuzzel)"' 60 || fail "co-86: Super+Space opened no launcher"
+    sleep 1
+    text Foot
+    sleep 0.3
+    key Return
+    until_ok 'test "$(own_windows)" = 2 && ! look_shown' 100 || fail "co-86: the launcher started no Foot in a pane: $(own_windows)"
+    until_ok 'test -n "$(at_front)"' 40 || fail "co-86: the camera did not fly into the Foot of the launcher"
+    launched=$(ctl query kind:surface | jq -r '.[] | select(.owner == "construct" and .surface.app_id != "term") | .id' | head -n 1)
+    settle
+    key Alt+Escape
+    t0=$(date +%s%3N)
+    until_ok 'look_shown && test -z "$(at_front)"' 40 ||
+        fail "co-86: after the step out [$(at_front)] stays flat in front of the space, look shown: $(look_shown && echo yes || echo no)"
+    took=$(($(date +%s%3N) - t0))
+    [ "$took" -le 500 ] || fail "co-86: the stepped-out view came after $took ms (over 500)"
+    echo '[{"pointer_move": {"position": [300, 300]}}, {"pointer_move": {"position": [700, 420]}}]' | ctl inject >/dev/null
+    sleep 0.5
+    if [ -n "$(at_front)" ] || ! look_shown; then
+        fail "co-86: a pointer move brought back [$(at_front)] in front of the space"
+    fi
+    settle
+    key Return
+    until_ok 'test "$(at_front)" = "$launched"' 40 ||
+        fail "co-86: Return after the step out flew into [$(at_front)], not into $launched, the window used before"
+    ok "co-86: the stepped-out view shows the space within $took ms, a pointer move keeps it, Return goes back into $launched"
     exit 0
 fi
 
@@ -144,10 +220,13 @@ if [ "$HANDOVER_CELL" = co82 ]; then
     exit 0
 fi
 
+(ctl events | grep -m 1 -q '"event":"focus.changed","surface":"s' && key Super+t) &
+watcher=$!
 key Super+t
 until_ok 'test "$(count_of construct)" = 1' 80 || fail "co-83: the first Super+T started no pane: $(windows)"
-key Super+t
+wait "$watcher" || fail "co-83: no terminal got the keyboard after the first Super+T"
 want_two co-83
+[ -z "$(typed)" ] || fail "co-83: the second Super+T reached the first terminal: '$(typed)'"
 key Super+c
 until_ok 'test "$(virtuals | wc -w)" = 4' 80 || fail "co-83: Super+C opened no cube: $(virtuals)"
 until_ok 'test "$(call cube.list 2>/dev/null | jq -r .mode)" = navigate' 40 || fail "co-83: Super+C did not stand back"
@@ -159,4 +238,5 @@ until_ok 'test "$(call cube.list 2>/dev/null | jq -r .mode)" = use' 40 || fail "
 until_ok 'test "$(on_faces | wc -l)" = 2 && test "$(taskbar)" = 2' 120 ||
     fail "co-83: two windows before the step in ($before), after it $(windows) on faces [$(on_faces | tr '\n' ' ')] and $(taskbar) in the taskbar of xp (a window is lost behind the face)"
 [ "$(count_of construct)" = 0 ] || fail "co-83: a pane of the construct stays behind the face: $(windows)"
+[ -z "$(typed)" ] || fail "co-83: a key reached a terminal: '$(typed)'"
 ok "co-83: two windows before the step in, two on faces and two in the taskbar after (before: $before)"
