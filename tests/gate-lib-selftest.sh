@@ -379,5 +379,15 @@ capped=$(lsl 5000 4000 100)
     echo "FAIL: load_scaled_limit 5000 4000 100 gives '$capped', want 9000 (cap below the core's 10 s)"
     failures=$((failures + 1))
 }
+dead=$work/dead.env
+printf 'CHORA_SOCKET=/x/chora/wayland-1.sock\nthe core ended with 134; last lines of the log:\nthe main loop hangs; the watchdog aborts chora\n' >"$dead"
+said=$(CHORA_GATE_LOCK=$work/dead.lock bash -c '. "$1/tests/gate-lib.sh"; GATE_ENV=$2; fail "the core closed the connection"' gate "$repo" "$dead" 2>&1)
+case $said in
+*"the main loop hangs"*) ;;
+*)
+    echo "FAIL: fail does not print the last lines of a core that ended: $said"
+    failures=$((failures + 1))
+    ;;
+esac
 [ "$failures" = 0 ] || exit 1
 echo "ok: gate-lib-selftest"
