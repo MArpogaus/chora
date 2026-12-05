@@ -256,11 +256,20 @@ def a_owner(take, arg):
 
 
 def a_node(take, arg):
-    """`node: {present: [IDS], absent: [IDS]}`; `{face}` in an id is the output of the front face."""
+    """`node: {present: [IDS], absent: [IDS], curved: [IDS]}`; `{face}` in an id is the output of the front face.
+    `curved` (dm-14): each node lies on a bent surface, a mesh whose points have a depth that is not all 0, never a flat
+    plane."""
 
     def check(after):
         have = {n.get("id") for n in after.nodes if n.get("visible", True)}
         out = [f"no node {i}" for i in map(take.fill, arg.get("present") or []) if i not in have]
+        by_id = after.by_id()
+
+        def bent(node):
+            mesh = node.get("mesh") or (node.get("props") or {}).get("mesh") or {}
+            return any(abs(z) > 0.5 for z in mesh.get("depth") or [])
+
+        out += [f"node {i} is flat, not on a curved surface" for i in map(take.fill, arg.get("curved") or []) if not bent(by_id.get(i) or {})]
         return out + [f"node {i} is still there" for i in map(take.fill, arg.get("absent") or []) if i in have]
 
     return check

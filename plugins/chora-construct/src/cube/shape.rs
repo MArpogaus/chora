@@ -307,6 +307,29 @@ mod tests {
         path.to_string_lossy().into_owned()
     }
 
+    /// dm-13: the faces do not jump onto the cylinder in one frame; they
+    /// start where they stood on the cube, and a morph runs.
+    #[test]
+    fn a_spawned_cylinder_grows_out_of_the_cube_without_a_jump() {
+        let (mut construct, _core, _lines) = super::super::tests_construct::open_two("morph");
+        let host = construct.cube.as_ref().unwrap();
+        let before: Vec<Matrix> = (0..2).map(|i| host.world(i)).collect();
+        construct
+            .spawn_geometry(&spawn(Shape::Cylinder, Some(8)))
+            .unwrap();
+        let host = construct.cube.as_ref().unwrap();
+        for (i, was) in before.iter().enumerate() {
+            let now = host.world(i);
+            let off = (0..16).map(|k| (now[k] - was[k]).abs()).fold(0.0, f64::max);
+            assert!(
+                off < 1e-6,
+                "face {i} starts where it stood on the cube: {off}"
+            );
+        }
+        assert!(construct.cube_turns(), "the morph runs");
+        construct.close_cube().unwrap();
+    }
+
     #[test]
     fn panes_of_a_file_lie_on_the_slots_after_the_faces() {
         let (mut construct, _core, _lines) = super::super::tests_construct::open_two("panes");

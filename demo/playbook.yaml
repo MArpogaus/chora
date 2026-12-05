@@ -279,7 +279,7 @@ beats:
     - {do: wait, seconds: 3.5}
     assert:
     - {cube: {faces: 4, mode: navigate, turning: false}}
-    - {node: {present: [construct-cube-blur]}}
+    - {node: {present: [construct-cube-blur, construct-cube-ambient], curved: [construct-cube-face-0, construct-cube-face-1]}}
     - {capture: {name: cylinder, colours: 40}}
 
 - id: 8
@@ -293,13 +293,19 @@ beats:
     - {do: call, client: construct, method: geometry.spawn, params: {shape: cylinder, slots: 8, panes: '{repo}/demo/facts.yaml'}}
     - {do: wait, seconds: 3.0}
     assert:
-    - {node: {present: [construct-cube-blur]}}
+    - {node: {present: [construct-cube-blur, construct-cube-ambient], curved: [construct-cube-face-0, construct-cube-pane-7]}}
     - {capture: {name: panes, colours: 40}}
-  - name: Slide to the first pane
+  - name: The first pane slides in
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: call, client: construct, method: cube.turn, params: {to: 7}}
-    - {do: wait, seconds: 3.0}
+    - {do: wait, seconds: 1.2}
+    assert:
+    - {cube: {turning: true}}
+  - name: The first pane comes to rest
+    known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
+    steps:
+    - {do: wait, seconds: 1.8}
     assert:
     - {cube: {front: 7, turning: false}}
     - {node: {present: [construct-cube-pane-6, construct-cube-pane-7]}}
