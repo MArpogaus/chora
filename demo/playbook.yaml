@@ -40,7 +40,7 @@ beats:
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     output: mc
     steps:
-    - {do: wait, seconds: 1.0, said: Good morning. What is on today?}
+    - {do: wait, seconds: 1.0, said: Good morning. What is on my day.}
     - {do: move, x: 360, y: 220, seconds: 2.5}
     - {do: move, x: 760, y: 300, seconds: 3.0}
     - {do: move, x: 900, y: 460, seconds: 2.5}
