@@ -27,7 +27,7 @@ take:
   look: construct
   output: 1280x720
   theme: light
-  seconds: [150, 240]
+  seconds: [140, 240]
 
 beats:
 - id: 1
