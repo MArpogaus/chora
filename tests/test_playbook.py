@@ -454,6 +454,8 @@ class Asserts(unittest.TestCase):
         flash = playbook.flash_red(steps, spans)
         self.assertEqual(len(flash), 1, flash)
         self.assertEqual(playbook.flash_red([(26.9, 140.0), (31.0, 90.0)], spans), [])
+        ramp = [(16.87, 44.0), (16.9, 69.0), (16.93, 82.0), (16.97, 13.0)]
+        self.assertEqual(playbook.flash_red(ramp, spans), [])
 
     def test_the_video_of_a_recording(self):
         take = Take()

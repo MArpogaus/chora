@@ -35,8 +35,8 @@ pub(crate) use self::aside::Aside;
 pub(crate) use self::shape::Spawn;
 use self::start::{Tail, launch};
 use super::{
-    ClientError, Command, Construct, FLY_MS, PANES, Pose, PropsUpdate, RpcError, Transform, create,
-    faces::Health, update,
+    ClientError, Command, Construct, FLY_MS, FLY_OUT_MS, PANES, Pose, PropsUpdate, RpcError,
+    Transform, create, faces::Health, update,
 };
 
 /// The group of the cube in the camera group, and the prefix of a face.
@@ -1099,12 +1099,12 @@ impl Host {
             self.press = None;
             self.settle(now, None);
             let to = if act == Act::StepBack { 1.0 } else { 0.0 };
-            #[allow(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "380 ms"
-            )]
-            let time = Duration::from_millis(FLY_MS as u64);
+            let ms = if act == Act::StepBack {
+                FLY_OUT_MS
+            } else {
+                FLY_MS
+            };
+            let time = Duration::from_secs_f64(ms / 1000.0);
             self.step = Some(Turn::new(self.stand, to, now, time));
         }
         changed

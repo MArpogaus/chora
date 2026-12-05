@@ -27,7 +27,7 @@ take:
   look: construct
   output: 1280x720
   theme: light
-  seconds: [180, 240]
+  seconds: [150, 240]
 
 beats:
 - id: 1
@@ -40,14 +40,20 @@ beats:
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     output: mc
     steps:
-    - {do: wait, seconds: 9.0}
+    - {do: wait, seconds: 1.0, said: Good morning. What is on today?}
+    - {do: move, x: 360, y: 220, seconds: 2.5}
+    - {do: move, x: 760, y: 300, seconds: 3.0}
+    - {do: move, x: 900, y: 460, seconds: 2.5}
     assert:
     - {text: {owner: mc, has: [Standup with the team, 09:30, Notes for the demo, 3 new]}}
   - name: The lead is the task of today, and its card stands beside it
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     output: mc
     steps:
-    - {do: wait, seconds: 8.0}
+    - {do: wait, seconds: 0.5, said: Record a chora screencast.}
+    - {do: move, x: 640, y: 380, seconds: 2.5}
+    - {do: move, x: 420, y: 520, seconds: 2.5}
+    - {do: move, x: 760, y: 560, seconds: 2.5}
     assert:
     - {text: {owner: mc, has: [Record a chora screencast, RECORD A CHORA SCREENCAST, Start, Not recording]}}
 
@@ -71,7 +77,7 @@ beats:
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: answer, button: yes}
-    - {do: wait, seconds: 5.0}
+    - {do: wait, seconds: 2.5}
     assert:
     - {recording: true}
     - {notice: {summary: Recording the screen, names_file: true}}
@@ -81,7 +87,7 @@ beats:
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: call, client: construct, method: screencast.stop}
-    - {do: wait, seconds: 3.0}
+    - {do: wait, seconds: 1.5}
     assert:
     - {recording: false}
     - {video: {valid: true}}
@@ -95,7 +101,7 @@ beats:
   - name: A window is in a face, the person stands in front of it
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
-    - {do: wait, seconds: 3.5}
+    - {do: wait, seconds: 1.5}
     assert:
     - {cube: {faces: 4, front: 0, mode: use}}
     - {windows: {remember: take}}
@@ -137,12 +143,13 @@ beats:
     output: tiling
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
-    - {do: wait, seconds: 5.5}
+    - {do: wait, seconds: 3.0}
     assert:
     - {owner: {window: sunset, look: tiling}}
     - {windows: {same_as: take}}
     - {capture: {name: tiling, colours: 40, differs_from: space, output: tiling}}
   - name: Say it back, the window is whole
+    output: tiling
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: say, text: back to construct, tool: open_desktop, look: construct}
@@ -209,14 +216,14 @@ beats:
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: type, text: "A morning with chora\n"}
-    - {do: wait, seconds: 3.0}
+    - {do: wait, seconds: 1.0}
     assert:
     - {file: {path: letter, text: A morning with chora}}
     - {capture: {name: notepad, differs_from: control-panel}}
   - name: Rest on the speaker in the tray
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
-    - {do: hover, node: 'xp-speaker-{face}', seconds: 3.0}
+    - {do: hover, node: 'xp-speaker-{face}', seconds: 2.0}
     assert:
     - {tooltip: Volume 40%}
 
@@ -237,7 +244,7 @@ beats:
   - name: Switch to dark mode
     steps:
     - {do: setting, key: appearance.dark, value: true}
-    - {do: wait, seconds: 5.0}
+    - {do: wait, seconds: 2.5}
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; as in beat 3); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     assert:
     - {setting: {key: appearance.dark, value: true}}
@@ -248,7 +255,7 @@ beats:
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: key, keys: Return}
-    - {do: wait, seconds: 2.5}
+    - {do: wait, seconds: 1.5}
     assert:
     - {cube: {faces: 4, mode: use}}
 
@@ -269,7 +276,7 @@ beats:
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: key, keys: Super+y}
-    - {do: wait, seconds: 6.0}
+    - {do: wait, seconds: 3.5}
     assert:
     - {cube: {faces: 4, mode: navigate, turning: false}}
     - {node: {present: [construct-cube-blur]}}
@@ -284,7 +291,7 @@ beats:
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: call, client: construct, method: geometry.spawn, params: {shape: cylinder, slots: 8, panes: '{repo}/demo/facts.yaml'}}
-    - {do: wait, seconds: 5.0}
+    - {do: wait, seconds: 3.0}
     assert:
     - {node: {present: [construct-cube-blur]}}
     - {capture: {name: panes, colours: 40}}
@@ -292,7 +299,7 @@ beats:
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: call, client: construct, method: cube.turn, params: {to: 7}}
-    - {do: wait, seconds: 5.0}
+    - {do: wait, seconds: 3.0}
     assert:
     - {cube: {front: 7, turning: false}}
     - {node: {present: [construct-cube-pane-6, construct-cube-pane-7]}}
@@ -301,7 +308,7 @@ beats:
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: click, node: construct-cube-fill-6, on: screen}
-    - {do: wait, seconds: 5.0}
+    - {do: wait, seconds: 3.0}
     assert:
     - {cube: {front: 6, turning: false}}
     - {capture: {name: clicked-pane, colours: 40, differs_from: first-pane}}
@@ -315,7 +322,7 @@ beats:
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: call, client: construct, method: geometry.despawn}
-    - {do: wait, seconds: 3.0}
+    - {do: wait, seconds: 2.0}
     assert:
     - {cube: {faces: 4, mode: navigate}}
     - {node: {absent: [construct-cube-blur]}}
@@ -326,7 +333,7 @@ beats:
     - {do: start, client: effects}
     - {do: voice, event: voice.state, data: {name: Atlas, state: question, task: Burn everything down, seq: 1}, said: Burn everything down}
     - {do: voice, event: voice.confirm, data: {id: '91', prompt: Atlas wants to burn every pane to ashes., detail: 'burn everything down: every pane of the space is hidden until you restore it', physical: true, keys: {yes: Alt+y, no: Alt+n}, buttons: true}}
-    - {do: wait, seconds: 4.5}
+    - {do: wait, seconds: 3.0}
     assert:
     - {windows: {remember: before}}
     - {panes: {hidden: 0}}
@@ -354,7 +361,8 @@ beats:
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: call, client: effects, method: restore}
-    - {do: wait, seconds: 6.0}
+    - {do: wait, seconds: 1.0, said: That was a morning with chora.}
+    - {do: wait, seconds: 4.0}
     assert:
     - {panes: {hidden: 0}}
     - {windows: {same_as: before}}

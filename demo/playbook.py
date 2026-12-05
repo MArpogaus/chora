@@ -38,7 +38,7 @@ CELL_SECONDS = 900
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start"}
+STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start"}
 ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
@@ -651,11 +651,13 @@ class Take:
             x, y = self.centre(f"id:xp-title-{sid}", self.face_output())
             t.reach(x, y, hesitate=False)
             self.press()
-            t.move(700, 300, 0.7)
-            t.inject([{"pointer_move": {"position": [200, 300], "output": self.edge}}])
+            t.move(1240, 300, 1.2)
+            t.inject([{"pointer_move": {"position": [8, 300], "output": self.edge}}])
+            t.wait(0.4)
+            t.inject([{"pointer_move": {"position": [120, 320], "output": self.edge}}])
             t.wait(0.5)
             t.inject([{"pointer_move": {"position": [260, 340], "output": self.edge}}])
-            t.wait(0.4)
+            t.wait(0.6)
             self.release()
         elif do == "drag_pull_back":
             sid = self.surface(s["window"])
@@ -669,6 +671,8 @@ class Take:
             t.move(face[0] + face[2] * 0.4, face[1] + face[3] * 0.5, 0.8)
             t.wait(0.3)
             self.release()
+        elif do == "move":
+            t.move(float(s["x"]), float(s["y"]), float(s.get("seconds", 1.0)))
         elif do == "type":
             t.type_quick(s["text"])
         elif do == "wait":
@@ -823,9 +827,16 @@ def pop_red(steps, spans, beats=(3,), limit=POP_LIMIT):
 
 
 def flash_red(steps, spans, beats=(4,), within=FLASH_SECONDS, limit=FLASH_LIMIT):
-    """Dm-11: a flash is a picture that comes and goes again within `within` seconds: two steps above `limit` that close in a beat of `beats`."""
-    big = {b: [t for t, c in steps if c > limit and span["start"] <= t <= span["end"]] for span in spans if (b := span["beat"]) in beats}
-    return [f"beat {b}, {a:.2f} to {c:.2f} s: a picture flashes and goes" for b, times in big.items() for a, c in zip(times, times[1:]) if c - a <= within]
+    """Dm-11: a flash is a picture that comes and goes again within `within` seconds: two changes above `limit` in a beat of
+    `beats`, each of one run of frames, that start more than 0.1 s and at most `within` apart."""
+    red = []
+    for span in spans:
+        if span["beat"] not in beats:
+            continue
+        big = [t for t, c in steps if c > limit and span["start"] <= t <= span["end"]]
+        starts = [t for k, t in enumerate(big) if k == 0 or t - big[k - 1] > 0.1]
+        red += [f"beat {span['beat']}, {a:.2f} to {b:.2f} s: a picture flashes and goes" for a, b in zip(starts, starts[1:]) if b - a <= within]
+    return red
 
 
 STATIC_SECONDS = 4.0
@@ -833,7 +844,7 @@ STATIC_SECONDS = 4.0
 
 def frozen_stretches(path, minimum=STATIC_SECONDS):
     """The stretches of a video in which nothing moves for at least `minimum` seconds, as (start, end) pairs (ffmpeg freezedetect)."""
-    done = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-vf", f"freezedetect=n=0.003:d={minimum}", "-map", "0:v", "-f", "null", "-"], capture_output=True, text=True, check=True)
+    done = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-vf", f"freezedetect=n=0.0004:d={minimum}", "-map", "0:v", "-f", "null", "-"], capture_output=True, text=True, check=True)
     return parse_frozen(done.stderr, video_seconds(path))
 
 

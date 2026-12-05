@@ -86,6 +86,9 @@ impl Construct {
                 Duration::from_secs(3600)
             };
             let wait = (self.cube_deadline().into_iter())
+                .chain(self.lift.as_ref().map(|(_, until)| {
+                    Instant::now() + until.saturating_duration_since(chora_kit::clock::now())
+                }))
                 .chain(self.hints.until)
                 .chain(self.doors.deadline())
                 .fold(wait, |wait, t| {
@@ -97,6 +100,7 @@ impl Construct {
                 None => {}
             }
             self.tick()?;
+            self.lifted()?;
             self.check_cube()?;
             self.animation_frame()?;
             self.draw_hints()?;

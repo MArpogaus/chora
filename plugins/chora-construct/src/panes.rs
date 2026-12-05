@@ -456,7 +456,9 @@ impl Construct {
     pub(crate) fn placed(&self, pane: &Pane) -> Vec<Command> {
         let mirror = mirror_size(pane.size);
         let k = pane.size[0] / mirror[0];
-        let at = |model| Some(Transform::from_matrix(model));
+        let lifting = (self.lift.as_ref())
+            .is_some_and(|(name, until)| *name == pane.name && chora_kit::clock::now() < *until);
+        let at = |model| (!lifting).then(|| Transform::from_matrix(model));
         let mut commands = vec![
             update(
                 &pane.node(),

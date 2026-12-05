@@ -176,6 +176,12 @@ const WHEEL: f64 = 4.0;
 /// The glide of a key step and of a fly-in or fly-out, in milliseconds.
 const STEP_MS: f64 = 160.0;
 const FLY_MS: f64 = 380.0;
+/// The flight out of a pane to the space (dm-2): a flight that the eye
+/// follows, not a snap.
+const FLY_OUT_MS: f64 = 900.0;
+/// How long a window lifts out of its face into a pane, in milliseconds
+/// (dm-2).
+const LIFT_MS: f64 = 700.0;
 /// The frame time of a glide.
 const FRAME: Duration = Duration::from_millis(16);
 /// How often a plugin pane looks again for the node of its plugin.
@@ -546,6 +552,8 @@ struct Construct {
     fog_scale: f64,
     pose: Pose,
     glide: Option<Glide>,
+    /// The pane that lifts out of a face and when it has lifted.
+    lift: Option<(String, Instant)>,
     /// The walk of the key that is down, or still stopping.
     stride: Option<stride::Stride>,
     panes: Vec<Pane>,
@@ -722,6 +730,7 @@ impl Construct {
             lens: Lens::new(1280.0, 800.0),
             pose: start,
             glide: None,
+            lift: None,
             stride: None,
             panes: Vec::new(),
             sent: None,

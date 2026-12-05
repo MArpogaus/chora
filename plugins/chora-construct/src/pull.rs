@@ -11,14 +11,14 @@ use std::time::Duration;
 
 use chora_kit::effects::Target;
 use chora_scene::{
-    GivenGrab, OutputInfo,
+    Command, Easing, GivenGrab, OutputInfo,
     ipc::{MethodCall, Query},
 };
 use serde_json::{Value, json};
 
 use super::{
-    BTN_LEFT, ClientError, Construct, Event, FLY_MS, Moving, NAME, PressState, cube, give, space,
-    space::Pose,
+    BTN_LEFT, ClientError, Construct, Event, FLY_MS, LIFT_MS, Moving, NAME, PressState, cube, give,
+    space, space::Pose,
 };
 
 /// How long the window manager of a face may take to place a window.
@@ -735,6 +735,58 @@ impl Construct {
         pull_depth(face, self.lens.focal)
     }
 
+    /// A window that came out of a face lifts into its pane (dm-2): the
+    /// pane starts in the plane of the front face, where the window was,
+    /// and moves to its place in front of the face in `LIFT_MS`, so that
+    /// the pull is one motion and no pop. The drag goes on meanwhile and
+    /// its placements wait for the end of the lift.
+    fn lift_out(
+        &mut self,
+        i: usize,
+        stays: &Pose,
+        (at, point): ([f64; 2], [f64; 2]),
+    ) -> Result<(), ClientError> {
+        let Some(face) = self.cube.as_ref().map(|c| c.front_depth(stays)) else {
+            return Ok(());
+        };
+        let eye = [stays.x, stays.z];
+        let (place, size) = (self.panes[i].at, self.panes[i].size);
+        let start = space::under_pointer(&self.lens, stays, (at, point), size, face);
+        self.panes[i].put(start, eye);
+        let from = self.placed(&self.panes[i]);
+        self.panes[i].put(place, eye);
+        let to = self.placed(&self.panes[i]);
+        self.rt.conn.apply(from)?;
+        let lifted = to.into_iter().filter_map(|command| match command {
+            Command::Update { id, props } => Some(Command::Animate {
+                id,
+                props,
+                duration: LIFT_MS,
+                easing: Easing::EaseOut,
+            }),
+            _ => None,
+        });
+        self.rt.conn.apply(lifted.collect())?;
+        let until = chora_kit::clock::now() + Duration::from_secs_f64(LIFT_MS / 1000.0);
+        self.lift = Some((self.panes[i].name.clone(), until));
+        Ok(())
+    }
+
+    /// The end of a lift: the pane is placed where the drag has it.
+    pub(crate) fn lifted(&mut self) -> Result<(), ClientError> {
+        let Some((name, until)) = self.lift.clone() else {
+            return Ok(());
+        };
+        if chora_kit::clock::now() < until {
+            return Ok(());
+        }
+        self.lift = None;
+        let Ok(i) = self.pane_named(&name) else {
+            return Ok(());
+        };
+        self.rt.conn.apply(self.placed(&self.panes[i]))
+    }
+
     /// The press of `move` that comes with a window and its drag, at a
     /// point of the output. The window has its pane from the handover,
     /// or gets it now; a window that gets no pane is attached hidden, so
@@ -782,6 +834,7 @@ impl Construct {
         let d = self.pull_depth(&stays);
         let to = space::under_pointer(&self.lens, &stays, (at, grab.point), self.panes[i].size, d);
         self.move_pane_facing(i, to, [stays.x, stays.z])?;
+        self.lift_out(i, &stays, (at, grab.point))?;
         if boxed(self).is_none() {
             return Ok(());
         }
@@ -879,6 +932,13 @@ mod tests {
             injected,
             time: 0,
         }
+    }
+
+    #[test]
+    fn a_pull_out_lifts_and_a_fly_out_flies_for_long_enough_to_follow() {
+        let [lift, fly] = [crate::LIFT_MS, crate::FLY_OUT_MS];
+        assert!(lift >= 500.0, "the lift out of a face (dm-2): {lift} ms");
+        assert!(fly >= 800.0, "the flight out of a pane (dm-9): {fly} ms");
     }
 
     /// Only the hand of the person goes on with a pull and drops it: an
