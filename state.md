@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-05 03:28 UTC)
+## Now (2026-12-05 03:48 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week to 12-05 04:00 UTC; est ~97 % 03:26 (on pace, lanes at allowed_warning); reset in 32 min; tokens.py 03:26 (PM 1.9 % today); 2 opus (qc, co-majors-r2)
+budget: week to 12-05 04:00 UTC; est ~97 % 03:26 (on pace, lanes at allowed_warning); reset in 32 min; tokens.py 03:26 (PM 1.9 % today); 1 opus (co-majors-r2); qc-r1 stopped 03:48, qc-r2 on t176b head
 session branch: 9be27cade (t175 green 23:40); 116 greens
 
 cap 8; t176 red co83 (load); t176b = 9be27cade + xp-minors-r2, mc-remote-r2, ti-minors-r2 gating 02:40; co-majors-r1 waits for r2; t177: f0fbe4df8 (flake-load-r1) first, + rebase-t175-r1 + 71dd6203d + 08e67ece9 (ti-majors-r1) + 80c00dfd1 (xp-minors-r3) + 4dd478c86 (mc-volume-r1)
@@ -24,7 +24,6 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 62-66: flake-load-r2; 56, 58-60 fix
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| qc-r1.md | opus high, standing | session_016iS3kLjxsggFVEnG8Jd7ZN |
 | co-majors-r2.md (co-83..86) | opus high, cabb84c28 | session_016iS3kNEJUK4j61qqxwMboP |
 | rebase-t175-r1.md (4 t175 OUT shas) | sonnet medium, 9be27cade | session_016iS3kNVeD8HuihRcrsYov1 |
 | flake-load-r2.md (sh-54, 62-66) | sonnet high, 9be27cade | session_016iS3kPJdCe6NNfv7mEHXre |
