@@ -1091,6 +1091,15 @@ mod tests {
     }
 
     #[test]
+    fn the_foot_row_starts_the_terminal_as_the_terminal_key_does() {
+        let flavors = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors");
+        let entry = std::fs::read_to_string(flavors.join("tiling/applications/foot.desktop"))
+            .expect("a Foot entry of the flavor");
+        assert!(entry.contains("\nName=Foot\n"));
+        assert!(entry.contains("\nExec=chora-tiling --launch foot\n"));
+    }
+
+    #[test]
     fn a_launcher_row_per_other_desktop_moves_the_window_in_the_words_of_the_key_list() {
         let flavors = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors");
         let apps = flavors.join("tiling/applications");
