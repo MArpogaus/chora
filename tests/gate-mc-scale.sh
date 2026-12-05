@@ -44,7 +44,7 @@ answers_within() {
     shift
     before=$(cpu_probe_ms)
     started=$(date +%s%3N)
-    mc "$@" || fail "$what fails after $(($(date +%s%3N) - started)) ms"
+    mc "$@" || fail "$what fails after $(($(date +%s%3N) - started)) ms (probe before $before ms, after $(cpu_probe_ms) ms, best $probe_best ms; the call has the 10 s of ctl and of the core)"
     took=$(($(date +%s%3N) - started))
     after=$(cpu_probe_ms)
     worst=$((before > after ? before : after))
