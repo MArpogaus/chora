@@ -255,3 +255,24 @@ Feedback: feedback/2026-12-05-swarm7-r4-w3-{erika,murat}.md (6 and 7 haiku findi
 mc-65 (typed text stays on the page): the chat field took the typed text (004) and Murat's program text went to the program, so no stray key was seen; not a full check of the fix.
 Performance: not re-measured (r4 wave 1 numbers stand).
 New check-backed findings this wave: 4 (mc-75 MAJOR; xp-58, xp-59, xp-60 MINOR). Waves 1 to 3: 5, 5, 4.
+
+## r4 wave 4 (beginner tiling, demo watcher construct, haiku, 1920x1080, build c802b2d5)
+Feedback: feedback/2026-12-05-swarm7-r4-w4-{beginner,demo}.md (6 and 8 haiku findings; about 58 and 47 actions).
+
+| lead | look | haiku | sonnet re-check | row |
+|---|---|---|---|---|
+| Apps button opens the "Looks" box | tiling | high | CONFIRMED (002) | ti-69 MAJOR candidate |
+| keys list mixes desktop/tag wording | tiling | medium | CONFIRMED (007), no "workspace" seen | ti-70 COSMETIC |
+| text typed while stepped out is dropped | construct | medium | CONFIRMED (009) | co-87 MINOR |
+| Super+Return / Terminal row do nothing, Super+T works | construct | low | CONFIRMED (002-004) | co-88 COSMETIC |
+| Super+C does not toggle the cube closed (co-84) | construct | medium | CONFIRMED with capitalised "Super+C": 3 presses, 005 = 006 = 007, clock 00:12 | co-84 stays open on c802b2d5 |
+| stepped-out view frozen | construct | high | CONFIRMED again (clock 00:12 in 005-007) | co-86 (known) |
+| windows lost after drag and step in | construct | high | NOT CONFIRMED: windows on face 4, the drag turned the cube | none |
+| launcher drops the last letter | tiling | medium | NOT CONFIRMED (cursor ambiguity) | none |
+| other low leads (highlight stays, locale warning, overhang) | both | low to medium | not re-checked | not rows |
+co-84: with the key written "Super+C" the first press opens the cube view (face 1 of 4) and presses 2 and 3 change nothing; no helper opens. Not shown fixed on the test build.
+Performance: not re-measured this wave.
+New check-backed findings this wave: 4 (ti-69 MAJOR candidate; ti-70, co-87, co-88 MINOR/COSMETIC). Waves 1 to 4: 5, 5, 4, 4.
+
+## r4 stop line
+Stop: context budget of the lane (about 250 k) is near, not the stop rule (waves gave 5, 5, 4, 4 new, never under 3 twice). Harness: c27493414 on claude/swarm-7-r4 (settle wait, lock goals skipped). Build: test-build c802b2d52 (local only). Open for the PM, all `open: PM`: MAJOR mc-72, mc-75, co-85, co-86, ti-69 (candidate); co-84 not fixed on the test build (Super+C shows the cube, no helper, no toggle); MINOR/COSMETIC mc-73, mc-74, xp-56..60, ti-66..68, ti-70, co-87, co-88. Held: co-83 (windows present after step in), ti-65 (keys reach the terminal after the launcher closes). mc-65 not fully checked. State for a next round: perf only measured for xp and mc (wave 1); personas used their look budget before the free batch in construct, so a next round needs co-84 and co-85 repeated on the t177 head; construct and tiling frame-look not run.
