@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """The content of the panes of the demo scene, for a terminal with sixel.
 
-Usage: demo/content.py KIND [FILE]
+Usage: demo/content.py [--follow] KIND [FILE]
+  --follow        stay and draw again at each new size of the terminal
+                  (SIGWINCH), as a program does when its window is resized
   picture [SEED]  a generated landscape that fills the terminal
   mosaic [SEED]   the landscape from half-block characters, two pixels a
                   cell, for a terminal with a small font and no sixel
@@ -22,6 +24,7 @@ import os
 import random
 import re
 import shutil
+import signal
 import struct
 import sys
 import termios
@@ -294,6 +297,25 @@ def palette():
 
 
 def main():
+    args = sys.argv[1:]
+    follow = args[:1] == ["--follow"]
+    if follow:
+        args = args[1:]
+    draw(args)
+    if not follow:
+        return
+    resized = []
+    signal.signal(signal.SIGWINCH, lambda *_: resized.append(1))
+    while True:
+        signal.pause()
+        while resized:
+            resized.clear()
+            draw(args)
+
+
+def draw(args):
+    """One picture of KIND at the size that the terminal has now."""
+    sys.argv[1:] = args
     kind = sys.argv[1] if len(sys.argv) > 1 else ""
     sys.stdout.write(f"{ESC}[?25l{ESC}[2J{ESC}[H")
     if kind == "picture":

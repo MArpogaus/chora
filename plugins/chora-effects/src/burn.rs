@@ -77,6 +77,8 @@ pub fn unkept(text: &str, session: &str) -> Vec<Window> {
 pub struct Shaders {
     /// The path of the fragment shader.
     pub burn: String,
+    /// The path of the shader of the fire of a pane.
+    pub fire: String,
 }
 
 /// The windows of the nodes of a `scene.query`, the named ones only when
@@ -229,6 +231,171 @@ pub fn close(windows: &[Window]) -> Vec<Command> {
         .collect()
 }
 
+/// The id prefixes of the panes of a look in 3D (construct, dm-3): the
+/// faces of its cube, the windows that float on them, the panes on the
+/// slots of a geometry and the panes of windows in the space. A burn of
+/// everything burns them where they stand, in the plane of each, with a
+/// glow around them; their owner hides them on request (D58).
+pub const PANES: [&str; 4] = [
+    "construct-cube-face-",
+    "construct-cube-float-",
+    "construct-cube-pane-",
+    "construct-pane-",
+];
+
+/// A pane of a look in 3D to burn.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pane {
+    /// The node of the pane, its parent and its size.
+    pub id: String,
+    pub parent: String,
+    pub size: [f64; 2],
+    /// Its transform in the parent, as the matrix of the scene.
+    pub matrix: [f64; 16],
+    /// The node whose picture the pane shows: the node that its shader
+    /// reads, else the pane itself.
+    pub source: String,
+    /// Whether it shows on a screen now, and its opacity before the burn.
+    pub seen: bool,
+    pub opacity: f64,
+}
+
+/// The panes among the nodes of a `scene.query`: the nodes of `PANES`
+/// with a size, a transform and a parent. A pane that shows on no screen
+/// (a face turned away) burns no fire, but it hides with the others.
+#[must_use]
+pub fn panes(nodes: &[Value]) -> Vec<Pane> {
+    nodes
+        .iter()
+        .filter_map(|node| {
+            let id = node["id"].as_str()?;
+            if !PANES.iter().any(|p| id.starts_with(p)) {
+                return None;
+            }
+            let opacity = node["opacity"].as_f64().unwrap_or(1.0);
+            if opacity <= 0.0 {
+                return None;
+            }
+            let size: Vec<f64> = node["size"]
+                .as_array()?
+                .iter()
+                .filter_map(Value::as_f64)
+                .collect();
+            let size: [f64; 2] = size.try_into().ok()?;
+            let matrix: Vec<f64> = node["transform"]["matrix"].as_array().map_or_else(
+                || Transform::IDENTITY.matrix().to_vec(),
+                |m| m.iter().filter_map(Value::as_f64).collect(),
+            );
+            let matrix: [f64; 16] = matrix.try_into().ok()?;
+            let source = (node["uniforms"].as_object())
+                .and_then(|u| u.values().find_map(|v| v["node"].as_str()))
+                .unwrap_or(id);
+            let seen = node["visible"].as_bool() != Some(false)
+                && node["rects"].as_object().is_some_and(|rects| {
+                    rects.iter().any(|(output, rect)| {
+                        let wide = |i: usize| rect[i].as_f64().unwrap_or(0.0) > 0.0;
+                        !output.starts_with("VIRTUAL") && wide(2) && wide(3)
+                    })
+                });
+            Some(Pane {
+                id: id.to_owned(),
+                parent: node["parent"].as_str()?.to_owned(),
+                size,
+                matrix,
+                source: source.to_owned(),
+                seen,
+                opacity,
+            })
+        })
+        .collect()
+}
+
+impl Pane {
+    /// The margin of the fire around the pane, in its pixels: where its
+    /// glow lights the space and its sparks and ash drift.
+    #[must_use]
+    pub fn margin(&self) -> f64 {
+        (0.3 * self.size[0].min(self.size[1])).round()
+    }
+
+    /// The pane as a window of the burn: its id and opacity, which hide
+    /// and show through its owner.
+    #[must_use]
+    pub fn window(&self) -> Window {
+        Window {
+            id: self.id.clone(),
+            output: String::new(),
+            rect: [0.0; 4],
+            opacity: self.opacity,
+        }
+    }
+}
+
+fn fire_uniforms(pane: &Pane, index: usize, progress: f64) -> BTreeMap<String, Uniform> {
+    let [w, h] = pane.size;
+    let seed = f64::from(u32::try_from(index).unwrap_or(0)).mul_add(1.37, 0.5);
+    BTreeMap::from([
+        ("progress".to_owned(), Uniform::Float(progress)),
+        (
+            "win".to_owned(),
+            Uniform::Texture(NodeTexture {
+                node: pane.source.clone(),
+            }),
+        ),
+        ("size".to_owned(), Uniform::Vector(vec![w, h])),
+        ("margin".to_owned(), Uniform::Float(pane.margin())),
+        ("seed".to_owned(), Uniform::Float(seed)),
+    ])
+}
+
+/// The commands that set the panes on fire: a shader node beside each
+/// pane that shows, in its parent at its transform, larger by the margin
+/// on each side, which keeps a snapshot of the pane and burns it by an
+/// animated `progress` from 0 to 1. Returns the ids of the nodes.
+#[must_use]
+pub fn start_fire(
+    burn: u32,
+    panes: &[Pane],
+    shader: &str,
+    duration_ms: u64,
+) -> (Vec<Command>, Vec<String>) {
+    let shown: Vec<&Pane> = panes.iter().filter(|p| p.seen).collect();
+    let mut commands = Vec::new();
+    let mut nodes = Vec::new();
+    for (index, pane) in shown.iter().enumerate() {
+        let id = node_id(burn, index);
+        let m = pane.margin();
+        let [w, h] = pane.size;
+        let at = Transform::from_matrix(pane.matrix).then(&Transform::translate(-m, -m, 0.0));
+        commands.push(Command::Create {
+            id: id.clone(),
+            kind: NodeKind::Shader,
+            parent: pane.parent.clone(),
+            props: PropsUpdate {
+                size: Some([2.0f64.mul_add(m, w), 2.0f64.mul_add(m, h)]),
+                transform: Some(at),
+                shader: Some(shader.to_owned()),
+                snapshot: Some(true),
+                uniforms: Some(fire_uniforms(pane, index, 0.0)),
+                ..PropsUpdate::default()
+            },
+        });
+        nodes.push(id);
+    }
+    for (index, (id, pane)) in nodes.iter().zip(&shown).enumerate() {
+        commands.push(Command::Animate {
+            id: id.clone(),
+            props: PropsUpdate {
+                uniforms: Some(fire_uniforms(pane, index, 1.0)),
+                ..PropsUpdate::default()
+            },
+            duration: f64::from(u32::try_from(duration_ms).unwrap_or(u32::MAX)),
+            easing: Easing::Linear,
+        });
+    }
+    (commands, nodes)
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -265,6 +432,7 @@ mod tests {
         assert_eq!(seen, [true, true, false, false]);
         let shaders = Shaders {
             burn: "/b.frag".into(),
+            fire: "/f.frag".into(),
         };
         assert_eq!(start(1, &found, &shaders, 900).1.len(), 2);
         assert_eq!(opacity(&found, true).len(), 4);
@@ -272,6 +440,92 @@ mod tests {
         assert!(hidden.is_empty(), "a hidden window does not burn again");
         assert_eq!(found[1].opacity, 0.5);
         assert_eq!(found[0].rect, [10.0, 20.0, 300.0, 200.0]);
+    }
+
+    fn construct() -> Vec<Value> {
+        let m = |x: f64| json!({"matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]});
+        vec![
+            json!({"id": "construct-cube-face-0", "parent": "construct-cube", "size": [1280, 720],
+                   "transform": m(-640.0), "uniforms": {"win": {"output": "VIRTUAL-1"}},
+                   "rects": {"HEADLESS-1": [400, 200, 400, 260]}}),
+            json!({"id": "construct-cube-face-2", "parent": "construct-cube", "size": [1280, 720],
+                   "transform": m(0.0), "visible": false, "rects": {}}),
+            json!({"id": "construct-cube-float-0-s2", "parent": "construct-cube", "size": [548, 449],
+                   "transform": m(10.0), "uniforms": {"win": {"node": "xp-win-s2"}},
+                   "rects": {"HEADLESS-1": [500, 300, 100, 80]}}),
+            json!({"id": "construct-cube-mirror-0", "parent": "construct-mirrors", "size": [10, 10],
+                   "rects": {"HEADLESS-1": [0, 0, 10, 10]}}),
+            json!({"id": "s2", "parent": "xp-win-s2", "rects": {"VIRTUAL-1": [0, 0, 520, 400]}}),
+        ]
+    }
+
+    #[test]
+    fn every_pane_of_a_look_in_3d_catches_fire_in_its_own_plane() {
+        let found = panes(&construct());
+        let ids: Vec<_> = found.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            [
+                "construct-cube-face-0",
+                "construct-cube-face-2",
+                "construct-cube-float-0-s2"
+            ],
+            "the panes, not the mirrors nor the windows inside the faces"
+        );
+        assert_eq!(
+            found[0].source, "construct-cube-face-0",
+            "a face shows itself"
+        );
+        assert_eq!(
+            found[2].source, "xp-win-s2",
+            "a float shows the window it reads"
+        );
+        assert!(!found[1].seen, "a face turned away burns no fire");
+    }
+
+    #[test]
+    fn the_fire_of_a_pane_stands_in_its_plane_larger_by_the_glow() {
+        let found = panes(&construct());
+        let (commands, nodes) = start_fire(4, &found, "/f.frag", 3000);
+        assert_eq!(
+            nodes,
+            ["fx-4-0", "fx-4-1"],
+            "one fire for each pane that shows"
+        );
+        let json = serde_json::to_value(&commands).unwrap();
+        let face = &json[0]["create"];
+        assert_eq!(
+            face["parent"], "construct-cube",
+            "beside the pane, in its 3D context"
+        );
+        assert_eq!(face["props"]["snapshot"], true);
+        assert_eq!(
+            face["props"]["uniforms"]["win"]["node"],
+            "construct-cube-face-0"
+        );
+        let m = found[0].margin();
+        assert!(m >= 200.0, "a margin that the glow lights: {m}");
+        assert_eq!(
+            face["props"]["size"],
+            json!([1280.0 + 2.0 * m, 720.0 + 2.0 * m])
+        );
+        let matrix = &face["props"]["transform"]["matrix"];
+        assert_eq!(
+            matrix[12],
+            json!(-640.0 - m),
+            "moved out by the margin in the plane"
+        );
+        assert_eq!(json[2]["animate"]["props"]["uniforms"]["progress"], 1.0);
+        let hidden = serde_json::to_value(opacity(
+            &found.iter().map(Pane::window).collect::<Vec<_>>(),
+            true,
+        ))
+        .unwrap();
+        assert_eq!(
+            hidden.as_array().unwrap().len(),
+            3,
+            "every pane hides, also the one turned away"
+        );
     }
 
     #[test]
@@ -285,6 +539,7 @@ mod tests {
     fn a_burn_makes_a_snapshot_node_and_an_animation_for_each_window() {
         let shaders = Shaders {
             burn: "/b.frag".into(),
+            fire: "/f.frag".into(),
         };
         let found = windows(&nodes(), &[]);
         let (commands, nodes) = start(3, &found, &shaders, 900);

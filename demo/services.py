@@ -9,6 +9,8 @@ voice backends (tests/battle/w16-fakes.py: ASR, TTS and an LLM that answers by a
     screencast  chora-notify, chora-voice with the stand-in helper (started), chora-assistant (the card of the question)
     voice       the fakes, chora-voice with the LLM of the fakes (the typed question `chora-voice ask`)
     tiling      chora-tiling on an output of its own
+    mc          chora-mc on an output of its own with the morning page (collectors/morning.py over the plain files of
+                demo/morning, as tests/gate-mc-morning.sh) and the task card of the screencast beside the lead
 """
 
 import json
@@ -21,7 +23,8 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 OUTPUT = "1280x720+1920+0"
-SERVICES = ("screencast", "voice", "tiling")
+MC_OUTPUT = "1920x1080+3200+0"
+SERVICES = ("screencast", "voice", "tiling", "mc")
 
 
 class Services:
@@ -37,6 +40,7 @@ class Services:
         self.fakes = None
         self.voice_proc = None
         os.makedirs(os.path.join(self.dir, "chora"), exist_ok=True)
+        self.share_settings(session.env.get("XDG_CONFIG_HOME"))
         self.env = dict(
             session.env,
             XDG_CONFIG_HOME=self.dir,
@@ -46,6 +50,15 @@ class Services:
             RUST_LOG="chora_voice=debug,info,tract_linalg=warn,rmcp=warn",
         )
         self.env.pop("DBUS_SESSION_BUS_ADDRESS", None)
+
+    def share_settings(self, config):
+        """The services keep their own config folder, but the settings of the system are one file for every look
+        (chora_kit::system): theirs is a link to the file of the session."""
+        if not config:
+            return
+        link = os.path.join(self.dir, "chora", "settings.yaml")
+        if not os.path.lexists(link):
+            os.symlink(os.path.join(config, "chora", "settings.yaml"), link)
 
     def need(self, names):
         """Starts the services that are not up; answers the names it started."""
@@ -156,6 +169,23 @@ agent_projects: {{demo: {work}}}
         self.tiling_output = out
         self.spawn([f"{self.bin}/chora-tiling", "--no-companions", "--output", out], "tiling.log")
         self.until(lambda: bool(self.s.query("owner:tiling")), 20, "chora-tiling does not start")
+
+    def start_mc(self):
+        out = json.loads(self.s.ctl("add-output", MC_OUTPUT))["name"]
+        self.mc_output = out
+        sources = os.path.join(self.dir, "morning")
+        subprocess.run(["sh", f"{REPO}/demo/morning/seed.sh", sources], check=True)
+        home = os.path.join(self.dir, "home")
+        os.makedirs(home, exist_ok=True)
+        env = dict(self.env, HOME=home, XDG_CACHE_HOME=os.path.join(self.dir, "cache"), MC_WEATHER="off", MC_MAIL=f"{sources}/Maildir", MC_READING=f"{sources}/reading.md", PATH=f"{self.bin}:{os.environ.get('PATH', '')}")
+        with open(os.path.join(self.dir, "chora", "chora-mc.yaml"), "w") as f:
+            f.write("theme: light\n")
+        proc = subprocess.Popen([f"{self.bin}/chora-mc", "--output", out], env=env, stdout=open(os.path.join(self.dir, "mc.log"), "w"), stderr=subprocess.STDOUT, start_new_session=True)
+        self.procs.append(proc)
+        self.until(lambda: self.answers("mc", "scene.list"), 40, "chora-mc does not answer")
+        subprocess.run(["python3", "-I", f"{REPO}/plugins/chora-mc/collectors/morning.py", f"{sources}/agenda.org"], env=env, check=True, capture_output=True, timeout=60)
+        self.s.call("mc", "scene.show", {"name": "morning"})
+        self.s.call("mc", "region.put", {"content": "screencast", "region": "right", "slot": -3})
 
     def say(self, text, tool, args):
         """A sentence by the typed path of the voice: the LLM of the fakes answers it with the tool call, then with one word."""

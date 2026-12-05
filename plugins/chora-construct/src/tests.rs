@@ -748,3 +748,55 @@ fn the_construct_hears_input_ungrabbed() {
         "rss-9: the construct does not subscribe to input.ungrabbed"
     );
 }
+
+/// dm-12: dark mode is a cross-fade of the space of at least half a second, not a jump of the sky
+/// to black in one frame: right after the setting changes the sky is still light, half-way
+/// it is between the two, after the fade it is dark.
+#[test]
+fn dark_mode_cross_fades_the_sky_over_half_a_second() {
+    use chora_kit::{runtime::Plugin as _, settings, testing::FakeCore};
+    let core = FakeCore::start();
+    let rt = core.runtime(NAME);
+    let dir = chora_kit::testing::TempDir::unmade("chora-construct-theme-fade").keep();
+    std::fs::create_dir_all(&dir).unwrap();
+    let system = |dark: bool| {
+        std::fs::write(
+            dir.join("settings.yaml"),
+            format!("appearance:\n  dark: {dark}\n"),
+        )
+        .unwrap();
+    };
+    system(false);
+    let file = dir.join("chora-construct.yaml");
+    let loaded = settings::File::load(file, config::DEFAULT).unwrap();
+    let shaders = |name: &str, _: &str| Ok(name.to_owned());
+    let mut c = Construct::new(rt, loaded, false, &shaders).unwrap();
+    c.settings.follow_system();
+    let sky = |c: &Construct| {
+        c.space_frame(&[])
+            .into_iter()
+            .find_map(|command| match command {
+                Command::Update { id, props } if id == SKY => props.color.map(|c| c[0]),
+                _ => None,
+            })
+            .expect("the frame has the sky")
+    };
+    let light = sky(&c);
+    assert!(light > 0.9, "the light sky is {light}");
+    system(true);
+    c.settings_changed().unwrap();
+    let at_once = sky(&c);
+    assert!(
+        at_once > 0.8 * light,
+        "dm-12: the sky is {at_once} in the first frame of dark mode, a jump from {light}"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let half = sky(&c);
+    assert!(
+        half > 0.05 && half < 0.85 * light,
+        "half-way the sky is {half}, between dark and {light}"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(600));
+    c.animation_frame().unwrap();
+    assert!(sky(&c) < 0.01, "after the fade the sky is dark");
+}

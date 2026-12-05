@@ -176,6 +176,12 @@ const WHEEL: f64 = 4.0;
 /// The glide of a key step and of a fly-in or fly-out, in milliseconds.
 const STEP_MS: f64 = 160.0;
 const FLY_MS: f64 = 380.0;
+/// The flight out of a pane to the space (dm-2): a flight that the eye
+/// follows, not a snap.
+const FLY_OUT_MS: f64 = 900.0;
+/// How long a window lifts out of its face into a pane, in milliseconds
+/// (dm-2).
+const LIFT_MS: f64 = 700.0;
 /// The frame time of a glide.
 const FRAME: Duration = Duration::from_millis(16);
 /// How often a plugin pane looks again for the node of its plugin.
@@ -463,6 +469,38 @@ struct Moving {
     yaw: f64,
 }
 
+/// How long the space takes to cross-fade to the other theme when the
+/// system turns dark mode on or off, in milliseconds.
+const THEME_FADE_MS: f64 = 1000.0;
+
+/// The cross-fade of the sky, the floor and the haze from the theme that
+/// showed to the theme of the settings. It starts with the first frame
+/// that draws it, not with the change: a recording that steps the clock
+/// begins its frames some time after the setting changed.
+struct ThemeFade {
+    from: config::Theme,
+    start: std::cell::Cell<Option<Instant>>,
+}
+
+impl ThemeFade {
+    fn since(&self, now: Instant) -> f64 {
+        let start = self.start.get().unwrap_or_else(|| {
+            self.start.set(Some(now));
+            now
+        });
+        now.saturating_duration_since(start).as_secs_f64() * 1000.0
+    }
+
+    /// The eased share of the fade at `now`, from 0 to 1.
+    fn share(&self, now: Instant) -> f64 {
+        camera::ease_in_out((self.since(now) / THEME_FADE_MS).clamp(0.0, 1.0))
+    }
+
+    fn done(&self, now: Instant) -> bool {
+        self.since(now) >= THEME_FADE_MS
+    }
+}
+
 /// An eased camera move; at its end it may snap into a pane.
 struct Glide {
     from: Pose,
@@ -550,6 +588,11 @@ struct Construct {
     fog_scale: f64,
     pose: Pose,
     glide: Option<Glide>,
+    /// The theme that the space shows, and the fade to the theme of the settings.
+    lit_theme: config::Theme,
+    theme_fade: Option<ThemeFade>,
+    /// The pane that lifts out of a face and when it has lifted.
+    lift: Option<(String, Instant)>,
     /// The walk of the key that is down, or still stopping.
     stride: Option<stride::Stride>,
     panes: Vec<Pane>,
@@ -624,6 +667,9 @@ struct Construct {
     /// The windows that another client hid with the opacity 0 (D58): their
     /// pane, mirror image and label are gone until the opacity comes back.
     vanished: std::collections::BTreeSet<String>,
+    /// The panes of the scene that another client hid (D58, dm-3: the
+    /// burn of an effects plugin): no lit edge shows around them.
+    burnt: std::collections::BTreeSet<String>,
     /// The focus glow as last sent.
     glow: Option<PropsUpdate>,
     /// How far each pane that wobbles is from its place, for its shadow.
@@ -691,6 +737,7 @@ impl Construct {
         shaders: &dyn Fn(&str, &str) -> std::io::Result<String>,
     ) -> std::io::Result<Self> {
         let start = Pose::default();
+        let lit_theme = settings.value.theme();
         let mut construct = Self {
             fog_scale: fog_scale(rt.conn.software()),
             rt,
@@ -724,6 +771,9 @@ impl Construct {
             lens: Lens::new(1280.0, 800.0),
             pose: start,
             glide: None,
+            lit_theme,
+            theme_fade: None,
+            lift: None,
             stride: None,
             panes: Vec::new(),
             sent: None,
@@ -757,6 +807,7 @@ impl Construct {
             hovered: None,
             backs: std::collections::BTreeSet::new(),
             vanished: std::collections::BTreeSet::new(),
+            burnt: std::collections::BTreeSet::new(),
             glow: None,
             drifts: HashMap::new(),
             asides: BTreeMap::new(),

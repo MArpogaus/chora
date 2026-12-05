@@ -38,11 +38,17 @@ CELL_SECONDS = 900
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start"}
-ASSERTS = {"cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered"}
-SERVICES = {"screencast", "voice", "tiling"}
+STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "focus"}
+ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling"}
+SERVICES = {"screencast", "voice", "tiling", "mc"}
+OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
+CAPTION_SECONDS = 6.0
+SAID_SECONDS = 3.0
+CLOSING_FADE = 1.5
+OUTPUT_OF = {"tiling": "tiling_output", "mc": "mc_output"}
 FILES = {"letter": "/home/user/notes/letter.txt"}
 EDGE = "640x720+1280+0"
+FPS = 30
 FACE_OUTPUT = "VIRTUAL-{}"
 
 
@@ -99,6 +105,10 @@ def validate(doc):
                     errors.append(f"{where}: {err}")
             if not stage.get("assert"):
                 errors.append(f"{where}: no assert (a stage that claims nothing is no test)")
+            if stage.get("output") is not None and stage["output"] not in OUTPUTS:
+                errors.append(f"{where}: output {stage['output']!r} is not one of {sorted(OUTPUTS)}")
+            elif stage.get("output") and stage["output"] not in (beat.get("uses") or []):
+                errors.append(f"{where}: output {stage['output']} needs `uses: [{stage['output']}]` in the beat")
             for step in stage.get("steps") or []:
                 if step.get("do") not in STEPS:
                     errors.append(f"{where}: step {step.get('do')!r} is not one of {sorted(STEPS)}")
@@ -181,7 +191,40 @@ def expect_of(asserts, take):
             fields["focus"] = arg
         else:
             checks.append(ASSERT_FUNCS[name](take, arg))
+    checks.append(hud_rule(take))
     return Expect(**fields, verify=lambda after: [m for c in checks for m in c(after)])
+
+
+HUD = ("construct-hints", "construct-face-label")
+HUD_BAND = 120
+
+
+def hud_rule(take):
+    """dm-1, after every stage: the HUD of construct (the hints capsule, the face label) shows only on the view of the
+    cube stood back, never over a flat look (a face stepped into, a pane flown into, xp, mc, tiling), and there only at
+    the bottom edge of the screen (within HUD_BAND pixels of it), never in the middle."""
+
+    def check(after):
+        shown = after.boxes.get(take.screen) if isinstance(after.boxes, dict) else None
+        if not shown:
+            return []
+        height = (shown.get("size") or [0, 720])[1]
+        mode = (after.cube or {}).get("mode")
+        out = []
+        for b in shown.get("boxes") or []:
+            node = str(b.get("node") or "")
+            if not node.startswith(HUD) or node.endswith("-hit") or "-hit-" in node:
+                continue
+            x, y, w, h = b.get("rect") or [0, 0, 0, 0]
+            if w <= 0 or h <= 0:
+                continue
+            if mode != "navigate":
+                out.append(f"the HUD node {node} shows over a flat look (cube mode {mode})")
+            elif y + h < height - HUD_BAND:
+                out.append(f"the HUD node {node} shows mid-screen at y {y:.0f} to {y + h:.0f} of {height:.0f}")
+        return sorted(set(out))[:4]
+
+    return check
 
 
 def a_windows(take, arg):
@@ -225,6 +268,16 @@ def a_node(take, arg):
     return check
 
 
+def a_text(take, arg):
+    """`text: {owner: LOOK, has: [TEXTS]}`: a visible text node of the look says each text (a part of its line)."""
+
+    def check(after):
+        shown = [str(n.get("text") or (n.get("meta") or {}).get("text") or "") for n in after.nodes if n.get("kind") == "text" and n.get("owner") == arg["owner"] and n.get("visible", True) and n.get("rects")]
+        return [f"no visible text of {arg['owner']} says {want!r}" for want in arg.get("has") or [] if not any(want in line for line in shown)]
+
+    return check
+
+
 def a_menu(take, arg):
     """`menu: {has: [TEXTS]}`: the rows of the menu that is open say every text."""
 
@@ -246,12 +299,57 @@ def a_tooltip(take, arg):
 
 
 def a_capture(take, arg):
-    """`capture: {name, colours: N, differs_from: NAME, output: tiling}`: a PNG of the screen (of the output of the tiling look
-    with `output: tiling`) is taken and kept as NAME; it has at least N colours (not a flat screen) and differs from the
-    capture NAME in at least 1 percent of its pixels."""
+    """`capture: {name, colours: N, differs_from: NAME, output: tiling, luma: {min, max}}`: a PNG of the screen (of the output of
+    the tiling look with `output: tiling`, of mc with `output: mc`) is taken and kept as NAME; it has at least N colours (not
+    a flat screen), differs from the capture NAME in at least 1 percent of its pixels, and its mean luma (0 to 255) is
+    within `luma`: a dark look is dark, xp keeps Luna."""
 
     def check(after):
-        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"), arg.get("output"))
+        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"), arg.get("output"), arg.get("luma"))
+
+    return check
+
+
+def hex_of(rgb):
+    return "#" + "".join(f"{round(c * 255):02x}" for c in rgb[:3])
+
+
+def a_tiling(take, arg):
+    """`tiling: {windows, outer, inner, border, accent}` (dm-10): what the tiling desktop looks like, read from the scene: the
+    surfaces of tiling on its output (`windows`), the gap from the edge of the work area to the border of a window (`outer`),
+    the gap between two borders (`inner`), the width of the border and the accent of the focus border (`#rrggbb`)."""
+
+    def uniforms(node):
+        return node.get("uniforms") or (node.get("props") or {}).get("uniforms") or node.get("props") or {}
+
+    def check(after):
+        out = take.services.tiling_output
+        wins = [n for n in after.nodes if n.get("kind") == "surface" and n.get("owner") == "tiling" and (n.get("rects") or {}).get(out)]
+        borders = [uniforms(n) for n in after.nodes if str(n.get("id", "")).startswith("tg-") and n.get("owner") == "tiling"]
+        red = []
+        if "windows" in arg and len(wins) != arg["windows"]:
+            red.append(f"{len(wins)} windows on the tiling desktop, expected {arg['windows']}")
+        if not wins:
+            return red
+        rects = [n["rects"][out] for n in wins]
+        width = float((borders[0] if borders else {}).get("width", 0) or 0)
+        if "border" in arg and abs(width - arg["border"]) > 0.5:
+            red.append(f"the border is {width:g} px wide, expected {arg['border']}")
+        edge = min(min(r[0] for r in rects), min(r[1] for r in rects)) - width
+        if "outer" in arg and abs(edge - arg["outer"]) > 1.5:
+            red.append(f"the outer gap is {edge:g} px, expected {arg['outer']}")
+        gaps = [b[0] - (a[0] + a[2]) for a in rects for b in rects if b[0] > a[0] and b[1] < a[1] + a[3] and a[1] < b[1] + b[3]]
+        gaps += [b[1] - (a[1] + a[3]) for a in rects for b in rects if b[1] > a[1] and b[0] < a[0] + a[2] and a[0] < b[0] + b[2]]
+        gaps = [g for g in gaps if g > 0]
+        if "inner" in arg and gaps:
+            inner = min(gaps) - 2 * width
+            if abs(inner - arg["inner"]) > 1.5:
+                red.append(f"the inner gap is {inner:g} px, expected {arg['inner']}")
+        if "accent" in arg:
+            got = hex_of(borders[0]["from"]) if borders and borders[0].get("from") else None
+            if got != arg["accent"]:
+                red.append(f"the focus border starts in {got}, expected {arg['accent']}")
+        return red
 
     return check
 
@@ -289,6 +387,36 @@ def a_faded(take, arg):
     return check
 
 
+PANES = ("construct-cube-face-", "construct-cube-float-", "construct-cube-pane-", "construct-pane-")
+
+
+def a_panes(take, arg):
+    """`panes`, dm-3, the burn of construct: `burning: all` every pane of the scene that shows on the screen has a fire of
+    the effects (a node `fx-*` on the screen beside it), and at least one does; `hidden: all` every pane is hidden
+    (opacity 0); `hidden: 0` none is; `ran_out: true` (dm-18) every fire of the last burn had `progress` 1 when it was removed,
+    so the recording shows the burn to its end."""
+
+    def check(after):
+        panes = [n for n in after.nodes if str(n.get("id", "")).startswith(PANES)]
+        if "burning" in arg:
+            fired = (take.effects_state() or {}).get("fired") or {}
+            seen = sorted(fired.get("panes") or [])
+            shown = sorted(n["id"] for n in panes if (n.get("rects") or {}).get(take.screen) and n.get("visible", True))
+            if not seen:
+                return ["no pane showed on the screen when the burn began, nothing burnt"]
+            out = [f"{len(fired.get('fires') or [])} fires for {len(seen)} panes that showed: {seen}"] if len(fired.get("fires") or []) != len(seen) else []
+            return out + [f"the pane {i} shows but did not burn" for i in shown if i not in seen]
+        if "ran_out" in arg:
+            ended = ((take.effects_state() or {}).get("fired") or {}).get("ended") or []
+            short = [f"{e['id']} ended at {e['progress']}" for e in ended if (e.get("progress") or 0) < 0.99]
+            return short + ([] if ended else ["no burn ended"])
+        hidden = [n["id"] for n in panes if n.get("opacity", 1.0) == 0]
+        want = len(panes) if arg["hidden"] == "all" else arg["hidden"]
+        return [] if len(hidden) == want and panes else [f"{len(hidden)} of {len(panes)} panes are hidden, expected {arg['hidden']}"]
+
+    return check
+
+
 def a_setting(take, arg):
     """`setting: {key, value}`: `choractl get KEY` answers the value (the settings of the system, `appearance.dark`)."""
 
@@ -315,11 +443,19 @@ def a_answered(take, arg):
 
 
 def a_notice(take, arg):
-    """`notice: TEXT`: a notice of chora-notify on the screen says the text (the sign of a recording)."""
+    """`notice: TEXT`: a notice of chora-notify on the screen says the text (the sign of a recording). `notice: {summary:
+    TEXT, names_file: true}` (dm-7): its body is the name of a file, never a path of directories."""
 
     def check(after):
-        got = take.notice_texts()
-        return [] if arg in got else [f"no notice {arg!r}: {got}"]
+        want = arg["summary"] if isinstance(arg, dict) else arg
+        shown = take.notices()
+        got = [n.get("summary") for n in shown]
+        if want not in got:
+            return [f"no notice {want!r}: {got}"]
+        if isinstance(arg, dict) and arg.get("names_file"):
+            body = next(str(n.get("body") or "") for n in shown if n.get("summary") == want)
+            return [] if body and "/" not in body else [f"the body of the notice {want!r} is {body!r}, expected a file name and no path"]
+        return []
 
     return check
 
@@ -333,7 +469,7 @@ def a_video(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"faded": a_faded, "answered": a_answered, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
+ASSERT_FUNCS = {"text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling}
 
 
 class Take:
@@ -349,13 +485,19 @@ class Take:
         self.pngs = {}
         self.voice = None
         self.started = []
+        self.said = []
+        self.closing = []
+        self.marks = {}
+        self.looks = ["construct", "xp"]
         self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False)
         self.S = Session(self.L.env, [self.L.proc.pid], BIN)
         os.makedirs(os.path.dirname(FILES["letter"]), exist_ok=True)
         open(FILES["letter"], "w").close()
+        self.S.ctl("set", "appearance.dark", "false")
         self.edge = json.loads(self.S.ctl("add-output", EDGE))["name"]
         self.screen = "HEADLESS-1"
         self.t = Quick(self.S, out, f"{self.L.dir}/work", checker=checker_for(self.S, ["construct", "xp"], self.L.dir, wallpaper={self.screen}))
+        self.t.scale = "1280:720"
         self.services = Services(self.S, self.L.dir, BIN)
         self.t.begin("playbook: a morning with chora", "playbook")
         self.t.jump(900, 330)
@@ -385,11 +527,14 @@ class Take:
         except Exception:  # noqa: BLE001
             return None
 
-    def notice_texts(self):
+    def notices(self):
         try:
-            return [n.get("summary") for n in (self.S.call("notify", "state.get") or {}).get("shown", [])]
+            return list((self.S.call("notify", "state.get") or {}).get("shown", []))
         except Exception:  # noqa: BLE001
             return []
+
+    def notice_texts(self):
+        return [n.get("summary") for n in self.notices()]
 
     def videos(self):
         return sorted(glob.glob(os.path.join(self.L.videos, "**", "*.mp4"), recursive=True))
@@ -431,14 +576,20 @@ class Take:
     def menu_rows(self, snap):
         return {str((n.get("meta") or {}).get("text")) for n in snap.nodes if str(n.get("id")).startswith("xp-item-")}
 
-    def capture(self, name, colours, differs_from, output=None):
-        from PIL import Image, ImageChops
+    def capture(self, name, colours, differs_from, output=None, luma=None):
+        from PIL import Image, ImageChops, ImageStat
 
         path = os.path.join(self.out, f"playbook-{name}.png")
-        self.S.capture(path, self.services.tiling_output if output == "tiling" else self.screen)
+        self.S.capture(path, getattr(self.services, OUTPUT_OF[output]) if output else self.screen)
         image = Image.open(path).convert("RGB")
         self.pngs[name] = image
         red = []
+        if luma:
+            mean = ImageStat.Stat(image.convert("L")).mean[0]
+            if "min" in luma and mean < luma["min"]:
+                red.append(f"capture {name} has a mean luma of {mean:.0f}, expected at least {luma['min']}: too dark")
+            if "max" in luma and mean > luma["max"]:
+                red.append(f"capture {name} has a mean luma of {mean:.0f}, expected at most {luma['max']}: not dark")
         small = image.resize((320, 180))
         bins = len({(r >> 3, g >> 3, b >> 3) for _, (r, g, b) in small.getcolors(maxcolors=320 * 180)})
         if bins < colours:
@@ -514,16 +665,25 @@ class Take:
 
     def release(self):
         self.t.inject([{"button": {"button": 272, "state": "released"}}])
-        self.t.cut(0.5)
         self.t.wait(1.0)
+
+    def effects_state(self):
+        """What chora-effects holds (`state.get`), or None while it does not run."""
+        try:
+            return self.S.call("effects", "state.get", {})
+        except Exception:  # noqa: BLE001
+            return None
 
     def step(self, s):
         """One step of a stage, as cues of the tour. `answer` takes a bare yes of the YAML file (it reads true) for yes; `say`
         flushes the cues before it (a window.show) so that the voice hears the person after they acted."""
         t, do = self.t, s["do"]
+        if s.get("said"):
+            self.said_now(s["said"])
+        if s.get("closing"):
+            self.closing.append({"text": s["closing"], "frame": t.chapter_frames + t.frame})
         if do == "key":
             t.key(s["keys"])
-            t.cut(0.5)
         elif do == "call":
             t.call(s["client"], s["method"], in_repo(s.get("params") or {}))
         elif do == "click" and s.get("window"):
@@ -548,11 +708,13 @@ class Take:
             x, y = self.centre(f"id:xp-title-{sid}", self.face_output())
             t.reach(x, y, hesitate=False)
             self.press()
-            t.move(700, 300, 0.7)
-            t.inject([{"pointer_move": {"position": [200, 300], "output": self.edge}}])
+            t.move(1240, 300, 1.2)
+            t.inject([{"pointer_move": {"position": [8, 300], "output": self.edge}}])
+            t.wait(0.4)
+            t.inject([{"pointer_move": {"position": [120, 320], "output": self.edge}}])
             t.wait(0.5)
             t.inject([{"pointer_move": {"position": [260, 340], "output": self.edge}}])
-            t.wait(0.4)
+            t.wait(0.6)
             self.release()
         elif do == "drag_pull_back":
             sid = self.surface(s["window"])
@@ -566,6 +728,8 @@ class Take:
             t.move(face[0] + face[2] * 0.4, face[1] + face[3] * 0.5, 0.8)
             t.wait(0.3)
             self.release()
+        elif do == "move":
+            t.move(float(s["x"]), float(s["y"]), float(s.get("seconds", 1.0)))
         elif do == "type":
             t.type_quick(s["text"])
         elif do == "wait":
@@ -583,25 +747,79 @@ class Take:
             t.click()
         elif do == "say":
             self.t.flush("say")
+            self.said_now(s["text"])
             self.services.say(s["text"], s["tool"], {"look": s["look"]})
         elif do == "voice":
             self.emit(s["event"], s.get("data") or {})
         elif do == "setting":
+            t.flush("setting")
+            self.marks[s["key"]] = t.chapter_frames + t.frame
             self.S.ctl("set", s["key"], json.dumps(s["value"]))
+        elif do == "give":
+            t.flush("give")
+            sid = self.surface(s["window"])
+            owner = next((n.get("owner") for n in self.S.query(f"id:{sid}")), None) if sid else None
+            if not owner:
+                raise RuntimeError(f"no window {s['window']} to give to {s['look']}")
+            t.call(owner, "window.give", {"surface": sid, "to": s["look"]})
+        elif do == "focus":
+            t.flush("focus")
+            sid = self.surface(s["window"])
+            if not sid:
+                raise RuntimeError(f"no window {s['window']} to focus")
+            t.call(s["look"], "focus", {"surface": sid})
+        elif do == "config":
+            t.flush("config")
+            self.edit_config(s)
         elif do == "start":
             self.start(s["client"])
         else:
             raise ValueError(f"no step {do}")
 
+    def edit_config(self, s):
+        """A plain-text config of a look, saved by hand: the file of the look (the printed defaults, with their comments, when
+        it has none) gets the lines of `set` (a key and its text, or `palette:` with a mapping of colours) and the look reloads it
+        (`settings.reload`, the method of MOD+Ctrl+r)."""
+        import re
+
+        from launch import BIN
+
+        look = s["look"]
+        path = os.path.join(self.services.dir, "chora", f"chora-{look}.yaml")
+        if os.path.exists(path):
+            text = open(path, encoding="utf-8").read()
+        else:
+            text = subprocess.run([f"{BIN}/chora-{look}", "--print-config"], capture_output=True, text=True, check=True).stdout
+        for key, value in s["set"].items():
+            if key == "palette":
+                block = "".join(f"\n    {name}: '{color}'" for name, color in value.items())
+                text, n = re.subn(r"^(\s*)palette: \{\}$", lambda m: f"{m.group(1)}palette:{block}", text, count=1, flags=re.M)
+            else:
+                text, n = re.subn(rf"^(\s*){re.escape(key)}: .*$", lambda m: f"{m.group(1)}{key}: {value}", text, count=1, flags=re.M)
+            if n != 1:
+                raise RuntimeError(f"the config of {look} has no line {key}")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        self.t.call(look, "settings.reload", {})
+
+    def said_now(self, text):
+        """A sentence that the person says from this frame on: the recording shows it as a line of its own."""
+        self.said.append({"text": text, "frame": self.t.chapter_frames + self.t.frame})
+
     def beat(self, beat, results):
-        """Runs the stages of one beat, one act each; the result of the beat is the worst of them."""
+        """Runs the stages of one beat, one act each; the result of the beat is the worst of them. `frames` of the
+        beat (its first and its last frame in the video) give the time of its caption."""
         from tour import Tour  # noqa: F401
 
         t = self.t
         stages = []
-        if "tiling" in self.services.need(beat.get("uses")):
-            self.judge_looks(["construct", "xp", "tiling"])
+        looks = [u for u in self.services.need(beat.get("uses")) if u in OUTPUTS]
+        if looks:
+            self.looks += looks
+            self.judge_looks(self.looks)
+        beat["frames"] = [t.chapter_frames + t.frame, None]
         for n, stage in enumerate(beat["stages"], 1):
+            t.output = getattr(self.services, OUTPUTS[stage["output"]]) if stage.get("output") else None
             steps = stage.get("steps") or []
             kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys", "voice": "look"}.get(steps[0]["do"] if steps else "", "look")
             row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=expect_of(stage["assert"], self), known=stage.get("known"), opens=stage.get("opens") or (), disconnects=stage.get("disconnects") or (), closes=stage.get("closes") or ())
@@ -610,6 +828,8 @@ class Take:
             t.done()
             t.flush("stage")
             stages.append((n, stage["name"], row))
+        t.output = None
+        beat["frames"][1] = t.chapter_frames
         return stages
 
 
@@ -634,8 +854,183 @@ def run_beats(doc, take, only, run=subprocess.run):
             results.append({**base, "status": FAIL, "red": [f"broke: {type(err).__name__}: {err}"]})
             break
         done = [{"stage": n, "name": name, "status": verdict(row), "red": row.get("red") or [], "known": row.get("known")} for n, name, row in stages]
-        results.append({**base, "status": FAIL if any(s["status"] == FAIL for s in done) else PASS, "red": [], "stages": done})
+        results.append({**base, "status": FAIL if any(s["status"] == FAIL for s in done) else PASS, "red": [], "stages": done, "frames": beat.get("frames")})
     return results
+
+
+def caption_spans(results, fps):
+    """The caption of each beat with the seconds of the video that the beat fills (`frames` of the take)."""
+    return [{"beat": r["beat"], **r["caption"], "start": r["frames"][0] / fps, "end": r["frames"][1] / fps} for r in results if r.get("frames") and r["frames"][1] is not None]
+
+
+def caption_filter(spans, said, work, closing=(), length=None):
+    """The ffmpeg filter that draws the captions of the playbook on the video: the title and the line of a beat for
+    its first CAPTION_SECONDS at the lower left, a sentence the person says for SAID_SECONDS at the bottom centre. The
+    texts go through files (`textfile`), so no character of a caption needs escaping."""
+    font = font_file()
+    parts = []
+
+    def text(name, value):
+        path = os.path.join(work, f"{name}.txt")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(value)
+        return path.replace("\\", "/").replace(":", "\\:")
+
+    def fade(a, b):
+        return f"if(lt(t,{a + 0.4:.3f}),(t-{a:.3f})/0.4,if(gt(t,{b - 0.4:.3f}),({b:.3f}-t)/0.4,1))"
+
+    for n, s in enumerate(spans):
+        a, b = s["start"], min(s["end"], s["start"] + CAPTION_SECONDS)
+        on = f"enable='between(t,{a:.3f},{b:.3f})'"
+        common = f"fontfile={font}:fontcolor=white:alpha='{fade(a, b)}':box=1:boxcolor=0x1a1b26@0.82:{on}"
+        parts.append(f"drawtext=textfile={text(f'title-{n}', s['title'])}:{common}:fontsize=34:boxborderw=14|18:x=48:y=h-196")
+        parts.append(f"drawtext=textfile={text(f'line-{n}', s['line'])}:{common}:fontsize=22:boxborderw=10|18:x=48:y=h-136")
+    for n, s in enumerate(said):
+        a, b = s["start"], s["start"] + SAID_SECONDS
+        parts.append(f"drawtext=textfile={text(f'said-{n}', chr(8220) + s['text'] + chr(8221))}:fontfile={font}:fontcolor=white:fontsize=30:box=1:boxcolor=0x000000@0.6:boxborderw=12|20:x=(w-text_w)/2:y=h-230:alpha='{fade(a, b)}':enable='between(t,{a:.3f},{b:.3f})'")
+    for n, c in enumerate(closing):
+        a, b = c["start"], length if length is not None else c["start"] + 4.0
+        parts.append(f"drawtext=textfile={text(f'closing-{n}', c['text'])}:fontfile={font}:fontcolor=white:fontsize=56:box=1:boxcolor=0x000000@0.55:boxborderw=18|30:x=(w-text_w)/2:y=(h-text_h)/2:alpha='{fade(a, b + 0.4)}':enable='between(t,{a:.3f},{b:.3f})'")
+    if length is not None and closing:
+        parts.append(f"fade=t=out:st={length - CLOSING_FADE:.3f}:d={CLOSING_FADE}")
+    return ",".join(parts)
+
+
+def font_file():
+    """The sans font of the captions: Inter if the machine has it, else DejaVu Sans."""
+    for pattern in ("Inter:style=SemiBold", "DejaVu Sans:style=Bold"):
+        done = subprocess.run(["fc-match", "-f", "%{file}", pattern], capture_output=True, text=True)
+        if done.returncode == 0 and done.stdout.strip():
+            return done.stdout.strip().replace(":", "\\:")
+    return "DejaVuSans.ttf"
+
+
+POP_LIMIT = 50.0
+FLASH_SECONDS = 0.4
+FLASH_LIMIT = 40.0
+
+
+def frame_steps(path):
+    """The mean luma change from each frame of a video to the next, as (time, change) pairs (ffmpeg signalstats)."""
+    done = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YDIF:file=-", "-an", "-f", "null", "-"], capture_output=True, text=True, check=True)
+    steps, at = [], None
+    for line in done.stdout.splitlines():
+        if "pts_time:" in line:
+            at = float(line.split("pts_time:")[1].split()[0])
+        elif "YDIF=" in line and at is not None:
+            steps.append((at, float(line.split("YDIF=")[1])))
+    return steps
+
+
+def pop_red(steps, spans, beats=(3,), limit=POP_LIMIT):
+    """Dm-2, dm-9: the pull out of a face and the fly out of a pane are motions, never a pop: no step from one frame to the next
+    of a beat in `beats` changes the picture by more than `limit`; the first frame of a flight that swaps the flat view for the 3D scene steps by about 46, so the limit is 50."""
+    red = []
+    for span in spans:
+        if span["beat"] in beats:
+            red += [f"beat {span['beat']}, {t:.2f} s: the picture changes by {c:.0f} in one frame, a pop" for t, c in steps if span["start"] <= t <= span["end"] and c > limit]
+    return red
+
+
+def flash_red(steps, spans, beats=(4,), within=FLASH_SECONDS, limit=FLASH_LIMIT):
+    """Dm-11: a flash is a picture that comes and goes again within `within` seconds: two changes above `limit` in a beat of
+    `beats`, each of one run of frames, that start more than 0.1 s and at most `within` apart."""
+    red = []
+    for span in spans:
+        if span["beat"] not in beats:
+            continue
+        big = [t for t, c in steps if c > limit and span["start"] <= t <= span["end"]]
+        starts = [t for k, t in enumerate(big) if k == 0 or t - big[k - 1] > 0.1]
+        red += [f"beat {span['beat']}, {a:.2f} to {b:.2f} s: a picture flashes and goes" for a, b in zip(starts, starts[1:]) if b - a <= within]
+    return red
+
+
+STATIC_SECONDS = 4.0
+
+
+def frozen_stretches(path, minimum=STATIC_SECONDS):
+    """The stretches of a video in which nothing moves for at least `minimum` seconds, as (start, end) pairs (ffmpeg freezedetect)."""
+    done = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-vf", f"freezedetect=n=0.0004:d={minimum}", "-map", "0:v", "-f", "null", "-"], capture_output=True, text=True, check=True)
+    return parse_frozen(done.stderr, video_seconds(path))
+
+
+def parse_frozen(log, length):
+    """The (start, end) pairs of the freezedetect lines of a log; a freeze with no end lasts to the end of the video."""
+    stretches, start = [], None
+    for line in log.splitlines():
+        if "freeze_start:" in line:
+            start = float(line.rsplit(":", 1)[1])
+        elif "freeze_end:" in line and start is not None:
+            stretches.append((start, float(line.rsplit(":", 1)[1])))
+            start = None
+    if start is not None:
+        stretches.append((start, length))
+    return stretches
+
+
+def static_red(stretches, spans, said, limit=STATIC_SECONDS):
+    """Dm-5, dm-8, dm-15, dm-17: a frozen stretch is red where `limit` seconds or more of it show no caption and no line that the
+    person says (a caption shows CAPTION_SECONDS from the start of its beat, a line SAID_SECONDS)."""
+    covers = sorted([(s["start"], min(s["end"], s["start"] + CAPTION_SECONDS)) for s in spans] + [(s["start"], s.get("end", s["start"] + SAID_SECONDS)) for s in said])
+    red = []
+    for a, b in stretches:
+        at = a
+        for c, d in covers + [(b, b)]:
+            if d <= at:
+                continue
+            gap = min(c, b) - at
+            if gap >= limit:
+                red.append(f"{at:.1f} to {at + gap:.1f} s: nothing moves for {gap:.1f} s and no caption shows")
+            at = max(at, d)
+        if b - at >= limit:
+            red.append(f"{at:.1f} to {b:.1f} s: nothing moves for {b - at:.1f} s and no caption shows")
+    return red
+
+
+FADE_SECONDS = 0.5
+FADE_STEP = 30.0
+FADE_QUIET = 0.2
+
+
+def fade_red(steps, start, minimum=FADE_SECONDS, limit=FADE_STEP, fps=FPS):
+    """Dm-12: a switch of dark mode at `start` seconds is a cross-fade, never a jump: from `start` the picture changes in each
+    frame for at least `minimum` seconds (every step above FADE_QUIET) and no step is above `limit` (one frame of the whole change
+    steps by about 150)."""
+    after = [(t, c) for t, c in steps if start - 0.05 <= t <= start + 2.0]
+    red = [f"{t:.2f} s: the picture jumps by {c:.0f} in one frame after the switch to dark mode" for t, c in after if c > limit][:2]
+    run, longest = 0, 0
+    for _, c in after:
+        run = run + 1 if c > FADE_QUIET else 0
+        longest = max(longest, run)
+    if longest / fps < minimum - 1e-6:
+        red.append(f"{start:.1f} s: the switch to dark mode changes the picture for {longest / fps:.2f} s, the fade wants {minimum} s")
+    return red
+
+
+def closing_cover(closing, end):
+    """The (start, end) seconds that the closing captions show: from their frame to the end of the take (the fade to black)."""
+    return [(c["start"], end) for c in closing]
+
+
+def pace_red(seconds, doc):
+    """A take that is shorter or longer than `take.seconds` of the playbook (3 to 4 minutes) is red."""
+    low, high = (doc.get("take") or {}).get("seconds") or (180, 240)
+    return [] if low <= seconds <= high else [f"the take is {seconds:.0f} s, the playbook wants {low} to {high} s"]
+
+
+def video_seconds(path):
+    done = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True, check=True)
+    return float(done.stdout.strip())
+
+
+def caption_video(path, spans, said, work, closing=()):
+    """Draws the captions on the video in place; the closing caption stands in the middle until the take fades to black."""
+    graph = caption_filter(spans, said, work, closing, video_seconds(path) if closing else None)
+    if not graph:
+        return
+    tmp = path + ".captions.mp4"
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", path, "-vf", graph, "-c:v", "libx264", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p", "-movflags", "+faststart", tmp], check=True)
+    os.replace(tmp, path)
 
 
 def main(argv):
@@ -664,6 +1059,9 @@ def main(argv):
         os.makedirs(out, exist_ok=True)
     take = None
     results = []
+    said = []
+    closing = []
+    marks = {}
     try:
         wants_session = any(not b.get("pending") and "cell" not in b["stages"][0] and (not only or b["id"] in only) for b in doc["beats"])
         if wants_session:
@@ -671,11 +1069,31 @@ def main(argv):
         results = run_beats(doc, take, only)
         if take and not check:
             take.t.finish("playbook.mp4")
+            said = [{"text": s["text"], "start": s["frame"] / FPS} for s in take.said]
+            closing = [{"text": c["text"], "start": c["frame"] / FPS} for c in take.closing]
+            marks = {k: v / FPS for k, v in take.marks.items()}
     finally:
         if take:
             take.stop()
+    spans = caption_spans(results, FPS) if not check else []
     with open(os.path.join(out, "captions.json"), "w", encoding="utf-8") as f:
-        json.dump([{"beat": r["beat"], "status": r["status"], **r["caption"]} for r in results], f, indent=1)
+        by_beat = {s["beat"]: s for s in spans}
+        json.dump({"beats": [{"beat": r["beat"], "status": r["status"], **r["caption"], **{k: by_beat[r["beat"]][k] for k in ("start", "end") if r["beat"] in by_beat}} for r in results], "said": said, "closing": closing}, f, indent=1)
+    video = os.path.join(out, "playbook.mp4")
+    if take and not check and os.path.exists(video):
+        steps = frame_steps(video)
+        covers = [{"start": a, "end": b} for a, b in closing_cover(closing, video_seconds(video))]
+        found = [("static", static_red(frozen_stretches(video), spans, said + covers)), ("pop", pop_red(steps, spans)), ("flash", flash_red(steps, spans))]
+        if "appearance.dark" in marks:
+            found.append(("fade", fade_red(steps, marks["appearance.dark"])))
+        for kind, lines in found:
+            for line in lines:
+                print(f"playbook: RED {kind}: {line}")
+                results.append({"beat": 0, "name": kind, "status": FAIL, "pending": None, "needs": None, "caption": {}, "red": [line], "stages": []})
+        caption_video(video, spans, said, tempfile.mkdtemp(prefix="playbook-captions-"), closing)
+        for line in pace_red(video_seconds(video), doc):
+            print(f"playbook: RED pace: {line}")
+            results.append({"beat": 0, "name": "pace", "status": FAIL, "pending": None, "needs": None, "caption": {}, "red": [line], "stages": []})
     with open(os.path.join(out, "playbook-report.json"), "w", encoding="utf-8") as f:
         json.dump(results, f, indent=1)
     print("\n".join(summary(results)))

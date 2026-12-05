@@ -113,8 +113,11 @@ pub(super) fn layer_texture(
 
 /// The node textures of a shader node by the names of their uniforms: each
 /// node that a uniform names, rendered on its own at its size, once for
-/// all the nodes that read it. Inside a node texture, shader nodes get
-/// none, so that shader nodes that read each other do not recurse.
+/// all the nodes that read it. Inside a node texture, shader nodes get no
+/// node textures, so that shader nodes that read each other do not
+/// recurse; they keep the frames of the virtual outputs that they read,
+/// which read no node, so that a snapshot of a face of the cube shows the
+/// face as it is (dm-3).
 pub(super) fn node_textures(
     parts: &mut Parts<'_>,
     gles: &mut GlesRenderer,
@@ -122,11 +125,13 @@ pub(super) fn node_textures(
     scale: f64,
 ) -> Vec<mesh::Source> {
     let mut out = Vec::new();
-    if node.kind != NodeKind::Shader || parts.depth > 0 {
+    if node.kind != NodeKind::Shader {
         return out;
     }
+    let nested = parts.depth > 0;
     for (index, (name, uniform)) in node.props.uniforms.iter().enumerate() {
         let source = match uniform {
+            chora_scene::Uniform::Texture(_) if nested => continue,
             chora_scene::Uniform::Texture(source) => source,
             chora_scene::Uniform::Output(read) => {
                 let reader = node.owner.as_deref();
@@ -180,8 +185,13 @@ fn source_texture(
         near: mesh::NEAR,
         stepped: true,
     };
+    let shader = (parts.scene.node(source)).is_some_and(|n| n.kind == NodeKind::Shader);
     parts.depth += 1;
-    let content = flat_elements(parts, gles, source, &view);
+    let content = if shader {
+        super::root_elements(parts, gles, source, &view)
+    } else {
+        flat_elements(parts, gles, source, &view)
+    };
     parts.depth -= 1;
     parts.assets.layers.reader = None;
     let content = content?;

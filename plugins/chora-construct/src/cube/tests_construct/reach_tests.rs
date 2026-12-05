@@ -7,33 +7,19 @@ use chora_kit::testing::{focus_changed, has};
 
 use super::close_tests::{closed, in_a_face_beside_a_pane};
 
-/// co-79 (rc 2, MAJOR, demo C2 unreached four rounds): stepped into a
-/// face, the hint bar names `Super Alt 4 Pull out` wherever the key acts,
-/// as the cube stood back does (co-70): with the keyboard in a window of
-/// the face, for the time of the hints and after it, beside the way out.
-/// With the keyboard in the terminal pane in front of the face (the
-/// demo's state after `Alt+Escape` out of the pane: mode use, holder
-/// construct s1, no face window), the key gives nothing, so it is not
-/// told (co-68); the bar names the way out, `Step back`.
+/// co-79: stepped into a face, the pull key acts with the keyboard in a
+/// window of the face and gives nothing with it in the pane in front; the
+/// hint bar names it on the cube stood back only, never over the face
+/// (owner 12-05, dm-1).
 #[test]
 fn the_pull_key_is_named_in_a_face_where_it_acts() {
     let (mut construct, core, _lines) = in_a_face_beside_a_pane("reach-face", false);
     core.model().lock().unwrap().scene.set_focused(Some("s1"));
     chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s1"))).unwrap();
-    for timed in [true, false] {
-        construct.hints.until = timed.then(|| std::time::Instant::now() + crate::hints::FLOWN);
-        construct.draw_hints().unwrap();
-        let model = core.model();
-        assert!(
-            has(&model, "construct-hint-step-back"),
-            "the face names its way out (timed {timed})"
-        );
-        assert!(
-            !construct.pull_acts() && !has(&model, "construct-hint-pull-out"),
-            "the keyboard is in the pane, the construct's own window: the key gives nothing, \
-             it is not named (timed {timed})"
-        );
-    }
+    assert!(
+        !construct.pull_acts(),
+        "the keyboard is in the pane: the key gives nothing"
+    );
     core.model().lock().unwrap().scene.set_focused(Some("s2"));
     chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s2"))).unwrap();
     for timed in [true, false] {
@@ -42,13 +28,8 @@ fn the_pull_key_is_named_in_a_face_where_it_acts() {
         let model = core.model();
         assert!(construct.pull_acts(), "the key pulls the face window out");
         assert!(
-            has(&model, "construct-hint-pull-out"),
-            "the keyboard is in a window of the face: the key pulls it out, so the face \
-             names it (timed {timed})"
-        );
-        assert!(
-            has(&model, "construct-hint-step-back"),
-            "the way out stays named (timed {timed})"
+            !has(&model, "construct-hint-pull-out") && !has(&model, "construct-hint-step-back"),
+            "no hint bar over the face (dm-1, timed {timed})"
         );
     }
 }
@@ -167,12 +148,9 @@ fn out_of_a_pane_and_in_one_the_bar_names_the_key_into_a_face() {
     construct.hints.until = Some(std::time::Instant::now() + crate::hints::FLOWN);
     construct.draw_hints().unwrap();
     assert!(
-        has(&core.model(), "construct-hint-step-back"),
-        "in the pane the bar names the way out"
-    );
-    assert!(
-        has(&core.model(), "construct-hint-put-in"),
-        "in the pane the bar names the key into a face"
+        !has(&core.model(), "construct-hint-step-back")
+            && !has(&core.model(), "construct-hint-put-in"),
+        "no hint bar over the pane (dm-1)"
     );
 }
 

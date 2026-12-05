@@ -115,7 +115,7 @@ window() {
     LANG=C.UTF-8 DEMO_PLACED=$config/placed foot --app-id="$name" --title="$name" --window-size-pixels="${width}x${height}" \
         -o pad=$pad -o colors.background=1a1b26 -o colors.foreground=c0caf5 \
         -o "font=DejaVu Sans Mono:size=$font" -o cursor.blink=no \
-        -e sh -c 'until [ -e "$DEMO_PLACED" ]; do sleep 0.2; done; python3 -I "$0" "$@"; exec sleep infinity' \
+        -e sh -c 'until [ -e "$DEMO_PLACED" ]; do sleep 0.2; done; exec python3 -I "$0" --follow "$@"' \
         "$repo/demo/content.py" "$@" \
         >/dev/null 2>&1 &
     until_ok "test -n \"\$(surface_of $name)\"" || die "the window $name did not open"

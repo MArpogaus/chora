@@ -7,7 +7,9 @@
 //! through its owner (D58), lets the burn shader play on the snapshot, and
 //! at its end removes the snapshot and closes, keeps or leaves hidden the
 //! window, as the call says: no window is lost without a word, `state.get`
-//! lists the hidden ones, and `restore` shows them again.
+//! lists the hidden ones, and `restore` shows them again. The animation of
+//! the burn is the core's, so a recording steps it frame by frame, and the
+//! burn ends when the core says that the animation ended.
 
 #![allow(
     clippy::print_stderr,
@@ -23,6 +25,7 @@ use std::{
 };
 
 use chora_kit::{
+    clock,
     runtime::{self, Plugin, Runtime},
     settings::{self, Store},
 };
@@ -43,6 +46,7 @@ use crate::{
 const NAME: &str = "effects";
 
 const BURN_SHADER: &str = include_str!("../shaders/burn.frag");
+const FIRE_SHADER: &str = include_str!("../shaders/fire.frag");
 
 /// The effects of the windows of chora.
 #[derive(Parser)]
@@ -74,8 +78,14 @@ struct Playing {
     nodes: Vec<String>,
     windows: Vec<Window>,
     after: After,
-    end: Instant,
 }
+
+/// The events that the plugin wants: the end of the animation of a burn.
+const EVENTS: [&str; 1] = ["animation.done"];
+
+/// How often a burn is looked at for nodes that the scene lost, which
+/// never report an end.
+const LOOK: Duration = Duration::from_secs(1);
 
 /// The plugin.
 struct Effects {
@@ -85,6 +95,12 @@ struct Effects {
     playing: Vec<Playing>,
     hidden: Vec<Window>,
     burns: u32,
+    /// The nodes whose animation the core ended.
+    done: Vec<String>,
+    /// The last look at the nodes that the burns play on.
+    looked: Instant,
+    /// The panes that the last burn of panes set on fire and its fires.
+    fired: Value,
 }
 
 impl Plugin for Effects {
@@ -94,7 +110,14 @@ impl Plugin for Effects {
         &mut self.rt
     }
 
-    fn event(&mut self, _event: Event) -> Result<(), ClientError> {
+    fn event(&mut self, event: Event) -> Result<(), ClientError> {
+        if let Event::AnimationDone {
+            node: Some(node), ..
+        } = event
+            && self.playing.iter().any(|p| p.nodes.contains(&node))
+        {
+            self.done.push(node);
+        }
         Ok(())
     }
 
@@ -102,6 +125,11 @@ impl Plugin for Effects {
         match method {
             "burn" => self.burn(&runtime::params::<Burn>(params)?),
             "restore" => self.restore(),
+            clock::METHOD => {
+                clock::step(params)?;
+                self.step().map_err(|e| rejected(&e))?;
+                Ok(Value::Null)
+            }
             _ => Err(RpcError::new(
                 RpcError::METHOD_NOT_FOUND,
                 format!("{NAME} has no method {method}"),
@@ -120,6 +148,7 @@ impl Plugin for Effects {
             "enabled": self.settings.value.enabled,
             "burning": burning,
             "hidden": ids(&self.hidden),
+            "fired": self.fired,
         }))
     }
 }
@@ -150,6 +179,7 @@ impl Effects {
     fn methods() -> Vec<chora_scene::ipc::ExportMethod> {
         let mut methods = settings::File::<Config>::methods();
         methods.push(runtime::state_method());
+        methods.push(clock::method());
         methods.push(runtime::method(
             "burn",
             "Burns windows to ashes on a snapshot. `all` burns every window, `windows` names some. `after`: hide (the default; they stay hidden until restore), close, or keep (a dry run: they show again). Refused while the effects are off.",
@@ -184,6 +214,11 @@ impl Effects {
             ));
         }
         let duration_ms = call.duration_ms.unwrap_or(self.settings.value.duration_ms);
+        if call.all
+            && let Some(burned) = self.burn_panes(call, duration_ms)?
+        {
+            return Ok(burned);
+        }
         let query = json!({"selector": "kind:surface"});
         let nodes: Vec<Value> = (self.rt.conn)
             .call("scene.query", query)
@@ -204,9 +239,43 @@ impl Effects {
             nodes,
             windows,
             after: call.after,
-            end: Instant::now() + Duration::from_millis(duration_ms) + Duration::from_millis(100),
         });
         Ok(json!({"burned": ids, "after": call.after, "duration_ms": duration_ms}))
+    }
+
+    /// A burn of everything in a look in 3D (dm-3): every pane of it that
+    /// shows catches fire in its own plane, and every pane hides through
+    /// its owner. `None` when no pane shows on a screen: the windows burn.
+    fn burn_panes(&mut self, call: &Burn, duration_ms: u64) -> Result<Option<Value>, RpcError> {
+        let nodes: Vec<Value> = (self.rt.conn)
+            .call("scene.query", json!({"selector": "*"}))
+            .map_err(|e| rejected(&e))?;
+        let panes = burn::panes(&nodes);
+        if !panes.iter().any(|p| p.seen) {
+            return Ok(None);
+        }
+        self.burns += 1;
+        let (commands, nodes) =
+            burn::start_fire(self.burns, &panes, &self.shaders.fire, duration_ms);
+        let windows: Vec<Window> = panes.iter().map(burn::Pane::window).collect();
+        self.rt.conn.apply(commands).map_err(|e| rejected(&e))?;
+        let seen: Vec<&str> = (panes.iter().filter(|p| p.seen))
+            .map(|p| p.id.as_str())
+            .collect();
+        self.fired = json!({"panes": seen, "fires": nodes});
+        self.rt
+            .conn
+            .apply(burn::opacity(&windows, true))
+            .map_err(|e| rejected(&e))?;
+        let ids: Vec<String> = windows.iter().map(|w| w.id.clone()).collect();
+        self.playing.push(Playing {
+            nodes,
+            windows,
+            after: call.after,
+        });
+        Ok(Some(
+            json!({"burned": ids, "after": call.after, "duration_ms": duration_ms, "panes": true}),
+        ))
     }
 
     fn keep(&self) {
@@ -224,8 +293,9 @@ impl Effects {
         }
     }
 
+    /// The hidden windows and panes that are still in the scene.
     fn present(&mut self, windows: Vec<Window>) -> Vec<Window> {
-        let query = json!({"selector": "kind:surface"});
+        let query = json!({"selector": "*"});
         let nodes: Vec<Value> = (self.rt.conn)
             .call("scene.query", query)
             .unwrap_or_default();
@@ -251,21 +321,58 @@ impl Effects {
         Ok(json!({"restored": ids}))
     }
 
-    fn due(&self, now: Instant) -> Duration {
-        self.playing
+    /// How far each node of a burn had burnt when the burn ended: the
+    /// `progress` of its shader, from 0 to 1, as the core has it.
+    fn progress_of(&mut self, nodes: &[String]) -> Value {
+        let progress = nodes
             .iter()
-            .map(|p| p.end.saturating_duration_since(now))
-            .min()
-            .unwrap_or(Duration::from_secs(1))
-            .max(Duration::from_millis(1))
+            .map(|id| {
+                let query = json!({"selector": format!("id:{id}")});
+                let found: Vec<Value> = (self.rt.conn)
+                    .call("scene.query", query)
+                    .unwrap_or_default();
+                let value = found
+                    .first()
+                    .and_then(|node| node["uniforms"]["progress"].as_f64());
+                json!({"id": id, "progress": value})
+            })
+            .collect::<Vec<_>>();
+        Value::Array(progress)
     }
 
-    fn step(&mut self, now: Instant) -> Result<(), ClientError> {
-        let (done, playing): (Vec<_>, Vec<_>) = std::mem::take(&mut self.playing)
+    /// The nodes of the burns that are no longer in the scene: their
+    /// animation ended with them and the core says nothing more of it.
+    fn lost(&mut self) -> Vec<String> {
+        let query = json!({"selector": "*"});
+        let Ok(nodes) = (self.rt.conn).call::<_, Vec<Value>>("scene.query", query) else {
+            return Vec::new();
+        };
+        let ids: Vec<&str> = nodes.iter().filter_map(|n| n["id"].as_str()).collect();
+        (self.playing.iter().flat_map(|p| p.nodes.iter()))
+            .filter(|id| !ids.contains(&id.as_str()))
+            .cloned()
+            .collect()
+    }
+
+    /// A burn ends when the core says that the animation of each of its
+    /// nodes ended, on the clock that the core moves (a recording steps
+    /// it), never on the clock of the plugin (dm-18): the clock of a
+    /// recording of the plugin and the one of the core part ways at the
+    /// end of a recorded stretch.
+    fn step(&mut self) -> Result<(), ClientError> {
+        if !self.playing.is_empty() && self.looked.elapsed() >= LOOK {
+            self.looked = Instant::now();
+            let lost = self.lost();
+            self.done.extend(lost);
+        }
+        let ended = |done: &[String], p: &Playing| p.nodes.iter().all(|n| done.contains(n));
+        let (finished, playing): (Vec<_>, Vec<_>) = std::mem::take(&mut self.playing)
             .into_iter()
-            .partition(|p| p.end <= now);
+            .partition(|p| ended(&self.done, p));
         self.playing = playing;
-        for burn in done {
+        for burn in finished {
+            self.done.retain(|n| !burn.nodes.contains(n));
+            self.fired["ended"] = self.progress_of(&burn.nodes);
             self.rt.conn.apply(burn::end(&burn.nodes))?;
             match burn.after {
                 After::Hide => {
@@ -283,6 +390,10 @@ impl Effects {
     }
 }
 
+/// How long the loop waits while a recording holds the clock: the clock runs
+/// again when no step comes, and the loop must see it.
+const HELD_RECHECK: Duration = Duration::from_millis(500);
+
 fn main() -> ExitCode {
     let args = Args::parse();
     runtime::run(NAME, || serve(&args))
@@ -297,8 +408,11 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         burn: path("burn.frag", BURN_SHADER)?
             .to_string_lossy()
             .into_owned(),
+        fire: path("fire.frag", FIRE_SHADER)?
+            .to_string_lossy()
+            .into_owned(),
     };
-    let rt = Runtime::start(NAME, Vec::new(), &[], Effects::methods())?;
+    let rt = Runtime::start(NAME, Vec::new(), &EVENTS, Effects::methods())?;
     let kept = kept_path().and_then(|p| std::fs::read_to_string(p).ok());
     let mut effects = Effects {
         rt,
@@ -307,14 +421,44 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         playing: Vec::new(),
         hidden: Vec::new(),
         burns: 0,
+        done: Vec::new(),
+        looked: Instant::now(),
+        fired: Value::Null,
     };
     let kept = kept.map_or_else(Vec::new, |text| burn::unkept(&text, &session_key()));
     effects.hidden = effects.present(kept);
     loop {
-        let wait = effects.due(Instant::now());
+        let wait = if effects.playing.is_empty() {
+            Duration::from_secs(1)
+        } else {
+            LOOK
+        };
+        let wait = if clock::held() {
+            wait.min(HELD_RECHECK)
+        } else {
+            wait
+        };
         if let Some(event) = effects.rt.conn.next_event_timeout(wait)? {
             runtime::dispatch(&mut effects, event)?;
         }
-        effects.step(Instant::now())?;
+        effects.step()?;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_recording_steps_the_clock_of_the_burn() {
+        let names: Vec<String> = Effects::methods()
+            .into_iter()
+            .map(|m| m.name().to_string())
+            .collect();
+        assert!(
+            names.iter().any(|n| n == chora_kit::clock::METHOD),
+            "choractl record steps only the plugins that export {}: {names:?}",
+            chora_kit::clock::METHOD
+        );
     }
 }
