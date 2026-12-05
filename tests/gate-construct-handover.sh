@@ -174,9 +174,9 @@ if [ "$HANDOVER_CELL" = co86 ]; then
     settle
     key Super+space
     until_ok 'test -n "$(pid_of fuzzel)"' 60 || fail "co-86: Super+Space opened no launcher"
-    sleep 1
+    settle
     text Foot
-    sleep 0.3
+    settle
     key Return
     until_ok 'test "$(own_windows)" = 2 && ! look_shown' 100 || fail "co-86: the launcher started no Foot in a pane: $(own_windows)"
     until_ok 'test -n "$(at_front)"' 40 || fail "co-86: the camera did not fly into the Foot of the launcher"
@@ -189,7 +189,7 @@ if [ "$HANDOVER_CELL" = co86 ]; then
     took=$(($(date +%s%3N) - t0))
     [ "$took" -le 500 ] || fail "co-86: the stepped-out view came after $took ms (over 500)"
     echo '[{"pointer_move": {"position": [300, 300]}}, {"pointer_move": {"position": [700, 420]}}]' | ctl inject >/dev/null
-    sleep 0.5
+    settle
     if [ -n "$(at_front)" ] || ! look_shown; then
         fail "co-86: a pointer move brought back [$(at_front)] in front of the space"
     fi
