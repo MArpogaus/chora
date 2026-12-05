@@ -346,7 +346,8 @@ PANES = ("construct-cube-face-", "construct-cube-float-", "construct-cube-pane-"
 def a_panes(take, arg):
     """`panes`, dm-3, the burn of construct: `burning: all` every pane of the scene that shows on the screen has a fire of
     the effects (a node `fx-*` on the screen beside it), and at least one does; `hidden: all` every pane is hidden
-    (opacity 0); `hidden: 0` none is."""
+    (opacity 0); `hidden: 0` none is; `ran_out: true` (dm-18) every fire of the last burn had `progress` 1 when it was removed,
+    so the recording shows the burn to its end."""
 
     def check(after):
         panes = [n for n in after.nodes if str(n.get("id", "")).startswith(PANES)]
@@ -358,6 +359,10 @@ def a_panes(take, arg):
                 return ["no pane showed on the screen when the burn began, nothing burnt"]
             out = [f"{len(fired.get('fires') or [])} fires for {len(seen)} panes that showed: {seen}"] if len(fired.get("fires") or []) != len(seen) else []
             return out + [f"the pane {i} shows but did not burn" for i in shown if i not in seen]
+        if "ran_out" in arg:
+            ended = ((take.effects_state() or {}).get("fired") or {}).get("ended") or []
+            short = [f"{e['id']} ended at {e['progress']}" for e in ended if (e.get("progress") or 0) < 0.99]
+            return short + ([] if ended else ["no burn ended"])
         hidden = [n["id"] for n in panes if n.get("opacity", 1.0) == 0]
         want = len(panes) if arg["hidden"] == "all" else arg["hidden"]
         return [] if len(hidden) == want and panes else [f"{len(hidden)} of {len(panes)} panes are hidden, expected {arg['hidden']}"]

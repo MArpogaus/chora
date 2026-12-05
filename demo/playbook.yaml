@@ -346,6 +346,7 @@ beats:
     steps:
     - {do: wait, seconds: 5.0}
     assert:
+    - {panes: {ran_out: true}}
     - {panes: {hidden: all}}
     - {windows: {same_as: before}}
     - {capture: {name: ashes, differs_from: before-burn}}

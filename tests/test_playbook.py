@@ -341,6 +341,18 @@ class Asserts(unittest.TestCase):
         self.assertTrue(self.check([{"panes": {"hidden": "all"}}], snap(nodes=[face, gone[1]])))
         self.assertEqual(self.check([{"panes": {"hidden": 0}}], snap(nodes=[face, away])), [])
 
+    def test_a_burn_must_run_out_in_the_take(self):
+        take = Take()
+
+        def ran_out(ended):
+            take.effects_state = lambda: {"fired": {"ended": ended}}
+            return self.check([{"panes": {"ran_out": True}}], snap(), take)
+
+        self.assertEqual(ran_out([{"id": "fx-1-0", "progress": 1.0}]), [])
+        cut = ran_out([{"id": "fx-1-0", "progress": 0.58}, {"id": "fx-1-1", "progress": 1.0}])
+        self.assertEqual(cut, ["fx-1-0 ended at 0.58"])
+        self.assertTrue(any("no burn ended" in m for m in ran_out([])))
+
     def test_the_windows_of_the_take_are_kept(self):
         take = Take()
         take.remembered = {"take": {"s1", "s2"}}

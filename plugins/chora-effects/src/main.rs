@@ -305,6 +305,25 @@ impl Effects {
         Ok(json!({"restored": ids}))
     }
 
+    /// How far each node of a burn had burnt when the burn ended: the
+    /// `progress` of its shader, from 0 to 1, as the core has it.
+    fn progress_of(&mut self, nodes: &[String]) -> Value {
+        let progress = nodes
+            .iter()
+            .map(|id| {
+                let query = json!({"selector": format!("id:{id}")});
+                let found: Vec<Value> = (self.rt.conn)
+                    .call("scene.query", query)
+                    .unwrap_or_default();
+                let value = found
+                    .first()
+                    .and_then(|node| node["uniforms"]["progress"].as_f64());
+                json!({"id": id, "progress": value})
+            })
+            .collect::<Vec<_>>();
+        Value::Array(progress)
+    }
+
     fn due(&self, now: Instant) -> Duration {
         self.playing
             .iter()
@@ -320,6 +339,7 @@ impl Effects {
             .partition(|p| p.end <= now);
         self.playing = playing;
         for burn in done {
+            self.fired["ended"] = self.progress_of(&burn.nodes);
             self.rt.conn.apply(burn::end(&burn.nodes))?;
             match burn.after {
                 After::Hide => {
