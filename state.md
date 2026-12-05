@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-05 15:58 UTC)
+## Now (2026-12-05 15:59 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 3 % at 13:24; tokens.py 15:58 MISSING (never built, H-BUD; no measure); 0 opus running
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 3 % at 13:24; tokens.py 15:59 MISSING (never built, H-BUD; no measure); 0 opus running
 session branch: 127be1e14 (t179b green 13:30, qc-r6, 88/88, layout-dark-s flake run 1); 120 greens
 
 t179 RED 11:16 (settings-dark-paths hang on ff7a87630, fixed acfe672e by demo-hang-r1)
@@ -26,7 +26,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | Lane | Model, branch | State |
 |---|---|---|
 | train-runner-r2.md (t180 demo, running) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
-| co-93-r1.md (MAJOR? keys dead in construct+xp) | sonnet high, 523afa0c3 | starting |
+| co-93-r1.md (MAJOR? keys dead in construct+xp) | sonnet high, 523afa0c3 | session_016iS3kMCr9BkVkqCm9vKhCq |
 | ti-majors-r2.md (ti-72, ti-73 MAJOR) | sonnet high, 127be1e14 | session_016iS3kQ6geLxzb9zWaDpxdo |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
