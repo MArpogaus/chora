@@ -492,17 +492,12 @@ mod tests {
         assert!(!opens_missing_manager("anything", ""));
     }
 
-    /// The notice says what to do in plain words; the config file comes
-    /// only as a second line.
+    /// One text for every way to open a folder: what to do, in plain words.
     #[test]
     fn the_notice_without_a_file_manager_says_what_to_do() {
-        let words = no_file_manager();
-        let (first, second) = words.split_once('\n').expect("a second line");
-        assert!(
-            !first.contains("yaml") && !first.contains("setting"),
-            "{first}"
+        assert_eq!(
+            no_file_manager(),
+            "No file manager is installed. Install one, or set file_manager in chora-xp.yaml."
         );
-        assert!(first.contains("file manager"), "{first}");
-        assert!(second.contains("chora-xp.yaml"), "{second}");
     }
 }
