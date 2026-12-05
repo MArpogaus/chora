@@ -104,10 +104,10 @@ moved=$(ctl query 'kind:surface app_id:chora-probe' | jq -r '.[0].id')
 ctl call tiling move_to_tag "{\"surface\": \"$moved\", \"tag\": 2}" >/dev/null || fail "move_to_tag 2"
 ctl call tiling view_tag '{"tag": 2}' >/dev/null || fail "view_tag 2"
 ctl call tiling set_layout '{"layout": "tile_left"}' >/dev/null || fail "set_layout tile_left"
-for _ in $(seq 60); do
-    lone=$(rects) && [ "$(jq length <<<"$lone")" = 1 ] && [ "$lone" = "$(sleep 0.3; rects)" ] && break
-    sleep 0.25
-done
+settled_lone() {
+    lone=$(rects) && [ "$(jq length <<<"$lone")" = 1 ] && [ "$lone" = "$(rects)" ]
+}
+until_ok settled_lone 60 || fail "the one window of tag 2 does not stand still: $lone"
 inside <<<"$lone" || fail "ti-73: the one window of tag 2 under Tile left lies outside the output: $lone"
 ok "one window on tag 2 under Tile left stands inside the output"
 ctl call tiling move_to_tag "{\"surface\": \"$moved\", \"tag\": 1}" >/dev/null || fail "move_to_tag 1"
