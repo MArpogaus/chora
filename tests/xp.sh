@@ -31,6 +31,10 @@
 #   BIN_DIR  holds chora, choractl, chora-xp, chora-notify, chora-assistant
 #            and chora-probe
 #   OUT_DIR  receives the logs and screenshots (default: a temp dir)
+# A wait for a state (wait_for) gives up after 10 s on an idle host and after
+# up to 60 s on a loaded one: the 1-minute load per CPU scales it, 1 to 6 (sh-65:
+# at a load of 21 on 4 CPUs six of ten runs ran out of their 10 s on states that
+# came, the windows, the menu). A hang still ends the run.
 # Needs: sway, foot, grim, jq, pgrep, dbus-daemon, busctl, python3 and a
 # Mesa driver. The file manager
 # is thunar when it is installed, else foot in the folder.
@@ -77,9 +81,10 @@ fail() {
 }
 step() { echo "== $*"; }
 
-# Waits up to 10 s for a command to succeed.
 wait_for() {
-    for _ in $(seq 50); do
+    local rounds
+    rounds=$(awk -v n="$(nproc)" '{ r = $1 / n; r = r < 1 ? 1 : (r > 6 ? 6 : r); printf "%d", 50 * r }' /proc/loadavg)
+    for _ in $(seq "$rounds"); do
         if "$@" >/dev/null 2>&1; then return 0; fi
         sleep 0.2
     done
