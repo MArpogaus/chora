@@ -76,3 +76,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 06:00 t177 green (88/88) on 5fbae54cb: six branches merged; F5 (no flakes) met. t178 starts with the three MAJOR fixes; the demo branch follows as t179.
 06:15 Budget: about 4-5 % of the week used today, cap 20 %.
 06:27 qc-r5 MERGE-OK 94ac3524b (log helper shared, gate 88/88); joins t179 with the demo branch.
+07:12 Demo branch gate at 33 of ~88 steps, no failure; handback about 08:00 UTC. t178 gate running.
