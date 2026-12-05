@@ -5,7 +5,10 @@
 # "FAIL: <why>" with exit 1. Sources cleanly from any directory.
 # TILING_LOAD=N: session_start also starts N busy shell loops per CPU for the
 # run (a loaded host), the stress of the timed checks of the tiling gates.
-# cpu_probe_ms prints the ms of a fixed small piece of work; load_scaled_limit FLOOR
+# cpu_probe_ms prints the ms of a fixed small piece of work that runs in 4 processes
+# at once (CHORA_PROBE_WORKERS), as many as the threads of the renderer that the timed
+# calls load: one process slows 1.3x at a load of 20 where the call of mc takes 2.5x
+# (sh-66); load_scaled_limit FLOOR
 # NOW_MS MIN_MS prints the bound in ms of a timed call on a host of unknown load (sh-37):
 # FLOOR times the slowdown of the probe above its idle noise (a ratio of 2: an idle probe
 # jitters 44..69 ms), at least FLOOR, at most 9000 ms. A loaded host slows the probe too
@@ -62,9 +65,13 @@ skip() {
 ok() { echo "ok: $*"; }
 
 cpu_probe_ms() {
-    local started
+    local started workers=${CHORA_PROBE_WORKERS:-4} probes=() _
     started=$(date +%s%3N)
-    python3 -I -c 'sum(range(2000000))'
+    for _ in $(seq "$workers"); do
+        python3 -I -c 'sum(range(2000000))' &
+        probes+=($!)
+    done
+    wait "${probes[@]}"
     echo $(($(date +%s%3N) - started))
 }
 load_scaled_limit() {
