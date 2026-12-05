@@ -29,3 +29,14 @@ chat:
   border: [0, 0, 0]
   idle_stop: grey
   form: xp
+dark:
+  chat:
+    fill: [43, 43, 47]
+    text: [235, 235, 240]
+    name: [140, 180, 235]
+    border: [120, 120, 130]
+  panels:
+    line:
+      fill: [43, 43, 47]
+      colours:
+        text: [235, 235, 240]

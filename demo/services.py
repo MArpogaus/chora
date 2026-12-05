@@ -1,0 +1,167 @@
+"""The services that a beat of demo/playbook.yaml needs on top of the cube scene (`uses:` of the beat).
+
+Nothing here is demo-only code: it starts the shipped programs beside the session, the way a person's login would
+(chora-notify for the sign of a recording, the voice agent with a helper, the HUD host for the question card, chora-tiling
+as a look), and puts the fakes of the gates where the real thing needs hardware: the helper (tests/screencast-helper.sh,
+an ACP stand-in that asks before it records), the recorder (tests/fake-wf-recorder.py, via `recorder_stub`) and the
+voice backends (tests/battle/w16-fakes.py: ASR, TTS and an LLM that answers by a script).
+
+    screencast  chora-notify, chora-voice with the stand-in helper (started), chora-assistant (the card of the question)
+    voice       the fakes, chora-voice with the LLM of the fakes (the typed question `chora-voice ask`)
+    tiling      chora-tiling on an output of its own
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import time
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+OUTPUT = "1280x720+1920+0"
+SERVICES = ("screencast", "voice", "tiling")
+
+
+class Services:
+    """One per take. `need(name)` starts a service once; `stop()` ends every process by its pid."""
+
+    def __init__(self, session, scene_dir, bin_dir):
+        self.s = session
+        self.dir = os.path.join(scene_dir, "services")
+        self.bin = bin_dir
+        self.procs = []
+        self.started = set()
+        self.llm_port = None
+        self.fakes = None
+        self.voice_proc = None
+        os.makedirs(os.path.join(self.dir, "chora"), exist_ok=True)
+        self.env = dict(
+            session.env,
+            XDG_CONFIG_HOME=self.dir,
+            XDG_DATA_HOME=os.path.join(self.dir, "data"),
+            XDG_STATE_HOME=os.path.join(self.dir, "state"),
+            CHORA_BIN=bin_dir,
+            RUST_LOG="chora_voice=debug,info,tract_linalg=warn,rmcp=warn",
+        )
+        self.env.pop("DBUS_SESSION_BUS_ADDRESS", None)
+
+    def need(self, names):
+        """Starts the services that are not up; answers the names it started."""
+        new = []
+        for name in names or []:
+            if name not in self.started:
+                getattr(self, f"start_{name}")()
+                self.started.add(name)
+                new.append(name)
+        return new
+
+    def spawn(self, argv, log):
+        proc = subprocess.Popen(argv, env=self.env, stdout=open(os.path.join(self.dir, log), "w"), stderr=subprocess.STDOUT, start_new_session=True)
+        self.procs.append(proc)
+        return proc
+
+    def until(self, check, seconds, what):
+        for _ in range(int(seconds * 4)):
+            if check():
+                return
+            time.sleep(0.25)
+        raise RuntimeError(f"services: {what}")
+
+    def answers(self, client, method):
+        try:
+            self.s.call(client, method)
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+    def stop(self):
+        for proc in self.procs:
+            try:
+                os.killpg(proc.pid, 15)
+            except (ProcessLookupError, PermissionError):
+                pass
+        time.sleep(1)
+        for proc in self.procs:
+            try:
+                os.killpg(proc.pid, 9)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+    def voice_config(self, extra):
+        """The one chora-voice of the take: the fakes' ASR, TTS and LLM, and the stand-in helper of the screencast."""
+        if self.fakes is None:
+            self.fakes = os.path.join(self.dir, "fakes")
+            os.makedirs(self.fakes, exist_ok=True)
+            self.spawn(["python3", "-I", f"{REPO}/tests/battle/w16-fakes.py", "servers", self.fakes], "fakes.log")
+            self.until(lambda: os.path.getsize(os.path.join(self.fakes, "ports")) > 0 if os.path.exists(os.path.join(self.fakes, "ports")) else False, 15, "the fakes write no ports")
+            with open(os.path.join(self.fakes, "ports")) as f:
+                self.ports = json.load(f)
+            self.llm_port = self.ports["llm"]
+        work = os.path.join(self.dir, "demo")
+        os.makedirs(work, exist_ok=True)
+        return f"""asr_url: ws://127.0.0.1:{self.ports['asr']}
+tts_url: ws://127.0.0.1:{self.ports['tts']}
+llm_url: http://127.0.0.1:{self.llm_port}/v1
+capture_cmd: [tail, -f, /dev/null]
+playback_cmd: [sh, -c, exec cat >/dev/null]
+earcons: false
+indicator: false
+unsandboxed: true
+agent_cmd: [sh, {REPO}/tests/screencast-helper.sh]
+agent_projects: {{demo: {work}}}
+{extra}"""
+
+    def start_voice(self):
+        """chora-voice answers the typed question `chora-voice ask` through the LLM of the fakes; its tools are those of
+        `choractl mcp` (switch_look, open_desktop), which need methods.call and methods.privileged."""
+        self.voice_up()
+
+    def voice_up(self):
+        with open(os.path.join(self.dir, "chora", "chora-voice.yaml"), "w") as f:
+            f.write(self.voice_config(""))
+        for name in ("voice-mcp", "vtext-mcp", "agent"):
+            self.s.ctl("grant", name, "methods.call", "methods.privileged")
+        self.voice_proc = self.spawn([f"{self.bin}/chora-voice"], "voice.log")
+        self.until(lambda: self.answers("voice", "state"), 40, "chora-voice does not answer")
+
+    def drop_voice(self):
+        """Ends the chora-voice of the take, so that a fake voice agent (tests/fake-voice.py) is the only one that
+        answers the questions of the helper."""
+        proc = self.voice_proc
+        if proc is None:
+            return
+        self.voice_proc = None
+        try:
+            os.killpg(proc.pid, 15)
+        except (ProcessLookupError, PermissionError):
+            pass
+        proc.wait(timeout=10)
+        self.until(lambda: not self.answers("voice", "state"), 15, "chora-voice does not go")
+
+    def start_screencast(self):
+        shutil.copytree(f"{REPO}/plugins/chora-mc/hud", os.path.join(self.dir, "data", "chora", "huds", "mc"), symlinks=False, dirs_exist_ok=True)
+        with open(os.path.join(self.dir, "chora", "chora-assistant.yaml"), "w") as f:
+            f.write("enabled: true\nposition: null\nhud: mc\n")
+        self.spawn([f"{self.bin}/chora-notify", "--assets", f"{REPO}/plugins/chora-notify/assets"], "notify.log")
+        self.until(lambda: self.answers("notify", "state.get"), 15, "chora-notify does not answer")
+        self.need(["voice"])
+        self.spawn([f"{self.bin}/chora-assistant"], "assistant.log")
+        self.until(lambda: bool(self.s.query("owner:assistant")), 20, "the HUD host does not start")
+        self.s.call("voice", "agent", {"tool": "agent_start", "project": "demo", "name": "coder"})
+
+    def start_tiling(self):
+        out = json.loads(self.s.ctl("add-output", OUTPUT))["name"]
+        self.tiling_output = out
+        self.spawn([f"{self.bin}/chora-tiling", "--no-companions", "--output", out], "tiling.log")
+        self.until(lambda: bool(self.s.query("owner:tiling")), 20, "chora-tiling does not start")
+
+    def say(self, text, tool, args):
+        """A sentence by the typed path of the voice: the LLM of the fakes answers it with the tool call, then with one word."""
+        for body in ({"tool": tool, "args": args}, {"text": "Done."}):
+            request = urllib.request.Request(f"http://127.0.0.1:{self.llm_port}/_llm", data=json.dumps(body).encode(), method="POST")
+            urllib.request.urlopen(request, timeout=5).read()
+        done = subprocess.run([f"{self.bin}/chora-voice", "--name", "vtext", "ask", text], env=self.env, capture_output=True, text=True, timeout=60)
+        if done.returncode != 0:
+            raise RuntimeError(f"chora-voice ask {text!r}: {done.stdout[-300:]} {done.stderr[-300:]}")

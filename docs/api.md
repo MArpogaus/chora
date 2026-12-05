@@ -79,6 +79,7 @@ This table is the one list of node properties.
 | `image` | image | absolute path of a PNG file; the core loads it again after a change; it draws from halvings of the file, down to 1/16 a side, when smaller than the file; a cell uses the most halvings that keep one file pixel for each output pixel on its most reduced axis, so it is softer on the other axis; each edge of a node rounds to the nearest physical pixel on its own, so at x = 0.4 and a width of 10.4 the image covers the pixels 0 to 10 |
 | `slice` | image | insets left, top, right, bottom in pixels of the file: the corners keep their size, the edges and the center stretch; a cell is halved only while its edges in the file are multiples of the halving, so that no color crosses a slice border, and an inset that is not a multiple of 2 draws from the file pixels |
 | `shader`, `uniforms` | shader | the absolute path of a GLSL ES fragment shader, and its uniforms as for an effect; a uniform `{"node": id}` is a `sampler2D` with that node as it shows on its own, and a uniform `{"output": name}` is a `sampler2D` with the last frame of a virtual output that the client added, transparent while the output is gone or the session is locked, at most 4 of both together; only the owner of a virtual output reads it, and a client socket or a confined connection reads none; with `forward: true` such a node passes the pointer into the virtual output that it reads: the pointer is at the point of the output that the node shows under it, by the sizes of both, so hover, presses, button grabs and the manager of a new toplevel see the virtual output; such a node has exactly one output uniform; while a button of a real device is down the pointer stays where the first such press began, which alone chooses the pane, and injected buttons neither hold nor end that press, behind that pane also outside of it, at most one size of the output beyond its edges, or on the screen, and the release of the last button carries the point under the pointer again; one level only, not while the session is locked, and injected pointer positions and the cursor stay on the screen; an update of `uniforms` replaces all uniforms of the node, so it names each one again |
+| `snapshot` | shader | `true`: the node keeps each node texture of its `uniforms` as it first drew it, a snapshot that shows the node as it was after the node changed, hid or went; it lasts while the shader node does |
 | `text`, `family`, `font_size`, `max_width` | text | `text`: UTF-8, needed at `create`, at most 4 KiB; `family`: a font family, at most 4 KiB, a system font without it; `font_size`: logical pixels, from 1 to 1024; `max_width`: the width at which lines wrap, and nothing else; a text node has no `size`, it sizes itself by its layout, so it is never a layer; under a transform that is not a 2D translation with a positive scale it is a plane (see below); the core draws it in `color`, white at 16 logical pixels by default; the raster limit is 16 MiB per output scale, and 256 MiB for all text nodes together; a raster beyond the second limit draws nothing until its node changes; a text beyond it at scale 1 gets no rect and no draw; a text beyond it only at another scale draws nothing at that scale |
 | `line_height`, `weight`, `style`, `letter_spacing`, `features` | text | `line_height`: the distance of the lines as a multiple of the font size, from 0.5 to 10, 1.2 by default; `weight`: from 1 to 1000, 400 normal, 700 bold, the nearest face of the family; `style`: `normal` or `italic`, slanted when the family has no italic; `letter_spacing`: extra space after each character in em, from -1 to 1, also after the last one; `features`: at most 32 OpenType features by their tag of four ASCII characters and their value, for example `{"smcp": 1, "onum": 1}` for small caps and old-style figures; a feature that the font lacks changes nothing; an update of `features` replaces all |
 
@@ -343,6 +344,19 @@ runs from 0 to 1:
 ```yaml
 - update: {id: title, props: {effects: [{shader: /home/me/write.frag, uniforms: {progress: 0}}]}}
 - animate: {id: title, props: {effects: [{shader: /home/me/write.frag, uniforms: {progress: 1}}]}, duration: 900}
+```
+
+`uniforms` of a shader node in `animate` is the full set of the end. A
+number or 2 to 4 numbers of the node now moves toward the target of the
+same name, and a node texture or another change comes at the end. A
+snapshot of a window that burns over its place is one shader node with
+`snapshot: true`, a node texture uniform `win` and an animated
+`progress`:
+
+<!-- parses: commands -->
+```yaml
+- create: {id: ash, kind: shader, parent: root, props: {size: [400, 300], shader: /home/me/burn.frag, snapshot: true, uniforms: {win: {node: s1}, progress: 0}}}
+- animate: {id: ash, props: {uniforms: {win: {node: s1}, progress: 1}}, duration: 1800}
 ```
 
 The duration is in milliseconds, at
@@ -841,6 +855,13 @@ voice agent that tells a HUD its state:
   sent. A HUD host subscribes to `look.*` once and learns each look by its
   name; a new look needs no change in the host. No other `look.` name is
   accepted.
+- `setting.changed` is shared too: the door of the
+  [settings of the system](configuration.md#system-settings) tells the
+  looks that `chora/settings.yaml` changed, with the `key` and its new
+  `value`, and the core sets the field `by` to the emitter. A look reads
+  the file again and takes no value from the event, so an event of any
+  client only makes the looks read the file. No other `setting.` name is
+  accepted.
 - A connection subscribes to the name, for example `voice.state`, or to
   a pattern `PREFIX.*`, for example `voice.*`. A pattern also works for
   core events, for example `surface.*`. An empty list means every core
@@ -958,7 +979,7 @@ answers every request.
 | `scene.boxes` | read the boxes that each output shows, bottom first (see [Boxes](#boxes)) |
 | `scene.apply(commands)` | apply a transaction |
 | `events.subscribe(events)` | stream the named events, or all core events for an empty list, as notifications; a name can be the event of a client, such as `voice.state`, or a pattern such as `voice.*` (D65); answers with a snapshot of the scene first (see [Events](#events)); each subscribed connection gets each event, also when several connections share a client name; an unknown core name is refused |
-| `events.emit(event, data)` | send an event of this client, named `NAME.something` after its client name or `look.theme` or `look.view` (the core adds `look` to their data), with `data` of at most 64 KiB to its subscribers; at most 32 per second per client name, the rest fails with code 6 (see [Events](#events), D65) |
+| `events.emit(event, data)` | send an event of this client, named `NAME.something` after its client name, or `look.theme` or `look.view` (the core adds `look` to their data), or `setting.changed` (the core adds `by`), with `data` of at most 64 KiB to its subscribers; at most 32 per second per client name, the rest fails with code 6 (see [Events](#events), D65) |
 | `input.grab(binding)` | get the events of a key or a pointer button with modifiers, for example `Super+Return` or `Super+BTN_LEFT`, or `move` for the interactive moves of the own windows; a binding needs Ctrl, Alt or Super unless the client has the capability `input.grab-any`, or the key is a media key below and the client is an unconfined window manager with a claim; window managers with claims on the main socket can share a button binding (D55); `Ctrl+Alt` with a key of the safety layer stays refused either way; an unknown key fails with code -32602; a connection holds at most 1024 grabs, and a further grab fails with code 6; returns the binding as `input.key` and `input.button` name it |
 | `input.ungrab(binding)` | end a grab of this connection, and tell the subscribers of `input.ungrabbed`; a grab also ends with its connection, which tells the same |
 | `input.inject(events)` | send synthetic input: pointer, buttons, scrolling, keys, shortcuts and text; needs a grant; injected input is no activity for `ext-idle-notify`, so it does not keep the session from locking |
@@ -1848,6 +1869,7 @@ nodes that it does not need (D61).
 | `configure_output` | the scale or the transform of an output, as `output.configure` |
 | `switch_look` | switch the screen to a look (`tiling`, `xp`, `mc` or `construct`): every window of the other looks goes there through the `window.give` of its owner, as the keys `Super+Alt+1` to `4` do for one window; answers what moved, or that the look does not run; no window is lost, a window that does not arrive is an error |
 | `open_desktop` | open the desktop of a look with the focused window alone, the same switch for one window; the other windows stay |
+| `get_settings`, `set_setting` | the settings of the system, as `choractl get` and `choractl set` ([Configuration](configuration.md#system-settings)): `set_setting` takes `key` and `value`, saves, tells the looks and answers both |
 | `put_asset` | a file for image nodes, shader nodes and effects, as `assets.put`: `name`, and `text` for a shader or `base64` for a PNG; returns the path |
 | `subscribe_events` | start to collect events, and grab keys and buttons; `events` and `keys` as in `events.subscribe` and `input.grab`; replaces the current subscription, which stays if the new one fails |
 | `wait_events` | the collected events: waits up to `timeout_ms` (5000 by default, at most 30000) for the first one, and returns at most `max` (50 by default, at most 500, 0 takes nothing) |

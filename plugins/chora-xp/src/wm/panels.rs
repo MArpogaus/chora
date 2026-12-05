@@ -257,9 +257,10 @@ impl Wm {
                         let page = panel.page();
                         return panel.dialog.show(&mut self.theme, page);
                     }
-                    display::Effects::Take(toggles) => {
+                    display::Effects::Take(toggles, dark) => {
                         let mut commands = self.close_panel(i);
                         commands.extend(self.change(json!({ "effects": toggles })));
+                        self.take_dark(dark);
                         return commands;
                     }
                     display::Effects::Close => {}
@@ -331,12 +332,36 @@ impl Wm {
             return commands;
         }
         let area = self.bars.first().map_or([0, 0, 1280, 770], Bar::usable);
-        let panel = EffectsDialog::new(self.effects.toggles, area);
+        let dark = chora_kit::system::load().appearance.dark.unwrap_or(false);
+        let panel = EffectsDialog::new(self.effects.toggles, dark, area);
         let page = panel.page();
         let mut panel = Panel::Effects(panel);
         let commands = panel.window().create(&mut self.theme, DIALOGS, page);
         self.push_panel(panel);
         commands
+    }
+
+    /// Takes dark mode from Effects: the one setting of the system that
+    /// every look follows (the helper, the notices and the apps; Luna
+    /// stays). Nothing happens when it is the value already.
+    fn take_dark(&mut self, dark: bool) {
+        if chora_kit::system::load().appearance.dark == Some(dark) {
+            return;
+        }
+        match chora_kit::system::set("appearance.dark", json!(dark)) {
+            Ok(value) => self.tell_setting(&value),
+            Err(err) => {
+                self.notice(None, "Effects", &err, -1);
+            }
+        }
+    }
+
+    /// Tells the looks that dark mode changed.
+    fn tell_setting(&mut self, value: &Value) {
+        let emit = chora_kit::system::changed_event("appearance.dark", value);
+        if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", emit) {
+            tracing::warn!("xp.dark: {err}");
+        }
     }
 
     /// Closes a dialog. Display Properties keeps its tab for the next

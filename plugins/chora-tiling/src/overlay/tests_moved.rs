@@ -82,13 +82,12 @@ fn the_host_is_named_the_theme_of_the_scheme_twice() {
         .filter_map(|line| line.strip_prefix("events.emit "))
         .map(|params| serde_json::from_str(params).expect("the parameters"))
         .collect();
-    assert_eq!(sent.len(), 2, "one event for the flavor, one for the look");
+    assert_eq!(sent.len(), 1, "one event for the look");
     assert_eq!(
         sent[0],
-        hud::theme_event(NAME, true),
+        hud::look_theme_event(true),
         "the scheme Ink is dark"
     );
-    assert_eq!(sent[1], hud::look_theme_event(true));
     tiling.scheme = theme::Scheme::Paper;
     tiling.name_theme().unwrap();
     let last: Value = {

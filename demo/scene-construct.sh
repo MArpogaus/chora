@@ -52,11 +52,12 @@ trap 'exit 143' TERM HUP
 
 mkdir -p "$config/chora/constructs"
 cat >"$config/chora/chora-construct.yaml" <<YAML
-theme: $theme
 effects: [wobbly]
-voice_hud: false
+voice_hud: host
 test_accept_injected_keys: true
 YAML
+case $theme in dark) dark=true ;; *) dark=false ;; esac
+printf 'appearance:\n  dark: %s\n' "$dark" >"$config/chora/settings.yaml"
 
 title() {
     case $1 in

@@ -477,6 +477,60 @@ impl Construct {
         commands
     }
 
+    /// Answers a request of another client for the window of a pane
+    /// (D58): `close` closes the window; `update` with an opacity of 0
+    /// hides the pane with its mirror image and label, any other opacity
+    /// shows them again.
+    pub(crate) fn requested(
+        &mut self,
+        surface: &str,
+        action: &str,
+        args: &serde_json::Value,
+    ) -> Result<(), ClientError> {
+        if action == "close" {
+            return self.rt.conn.apply(vec![Command::Close {
+                surface: surface.into(),
+            }]);
+        }
+        let Some(opacity) = args.get("opacity").and_then(serde_json::Value::as_f64) else {
+            return Ok(());
+        };
+        let Some(pane) = self.panes.iter().find(|p| p.window() == Some(surface)) else {
+            return Ok(());
+        };
+        let hidden = opacity <= 0.0;
+        let nodes = [pane.node(), pane.mirror()];
+        if hidden {
+            self.vanished.insert(surface.into());
+        } else {
+            self.vanished.remove(surface);
+        }
+        let commands: Vec<Command> = nodes
+            .iter()
+            .map(|id| {
+                update(
+                    id,
+                    PropsUpdate {
+                        opacity: Some(opacity),
+                        ..PropsUpdate::default()
+                    },
+                )
+            })
+            .collect();
+        self.rt.conn.apply(commands)?;
+        self.frame()
+    }
+
+    /// Whether another client hid the window of pane `k` (D58).
+    pub(crate) fn vanished_pane(&self, k: usize) -> bool {
+        self.panes.get(k).is_some_and(|p| self.vanished_at(p))
+    }
+
+    /// Whether another client hid the window of a pane (D58).
+    pub(crate) fn vanished_at(&self, pane: &Pane) -> bool {
+        pane.window().is_some_and(|w| self.vanished.contains(w))
+    }
+
     /// The nodes of a new pane: its mirror image, a shader node that reads
     /// its source; and the pane, a group with the effect pane.frag in the
     /// camera group of the 3D context. The group holds the window of the

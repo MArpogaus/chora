@@ -165,6 +165,12 @@ temp_config() {
     tmp_dirs+=("$XDG_CONFIG_HOME")
     trap gate_cleanup EXIT
 }
+write_dark() {
+    local dark
+    case $2 in dark | ink) dark=true ;; light | paper) dark=false ;; *) dark=null ;; esac
+    mkdir -p "$1"
+    printf 'appearance:\n  dark: %s\n' "$dark" >"$1/settings.yaml"
+}
 session_start() {
     local env_file=${env_file:-}
     [ -n "$env_file" ] || { env_file=$(mktemp /tmp/gate-env.XXXXXX) && tmp_dirs+=("$env_file"); }

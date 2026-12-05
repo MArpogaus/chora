@@ -6,11 +6,15 @@
 # pace of the tour, then the invariants I1 to I14 of tests/acts and the stage's `assert` list are
 # judged. `demo/playbook.py` runs it (`--check` is the gate step `playbook`).
 #
+# uses    the services a beat needs on top of the cube scene: screencast (notify, voice with the stand-in helper, the HUD host), voice, tiling
+#
 # A beat whose feature is not shipped has `pending: <backlog id>` and no stages: it is reported
 # PENDING, never PASS and never FAIL. The day its feature lands the line is deleted and the stages
 # are written; a beat that is pending and has stages is an error of the file.
 #
 # caption   what the recorder overlays: a title of two or three words and one line on the specific
+# cell      instead of steps, a gate script that starts a session of its own, for a beat in a look that the
+#           take is not in (beat 1, mc): its `assert` lists the names of the `ok: NAME:` lines it must print
 # steps     what the person (or the voice) does: key, call, click, menu, pull, drag_pull, wait, voice
 # assert    what the gate demands of the scene afterwards: cube, windows, owner, node, open, capture,
 #           file, look, new_window (vocabulary: ASSERTS in demo/playbook.py)
@@ -25,15 +29,42 @@ beats:
   name: Morning
   caption: {title: Morning brief, line: 'the content shapes the view, voice first'}
   look: mc
-  pending: C0
-  needs: calendar and mail sources for the agent, the brief card; today mc shows cards and voice chat, no mail or calendar source
+  stages:
+  - name: The page of the morning shows the day, the mail and the lead, and the lead leads to the task card
+    cell: tests/gate-mc-morning.sh
+    assert: [agenda, mail, lead, card]
 
 - id: 2
   name: Start the screencast
   caption: {title: Agent asks first, line: 'the agent acts, and asks before it takes a risk'}
-  look: mc
-  pending: C0
-  needs: a screencast door with a confirm; today the screenshot door ships and the recorder is harness-only
+  look: construct
+  uses: [screencast]
+  stages:
+  - name: The helper is asked to record, and asks first
+    steps:
+    - {do: key, keys: Super+Shift+Print}
+    - {do: wait, seconds: 3.0}
+    assert:
+    - {node: {present: [hud-card, hud-card-yes, hud-card-no]}}
+    - {recording: false}
+    - {capture: {name: ask, colours: 40}}
+  - name: The person says yes
+    steps:
+    - {do: answer, button: yes}
+    - {do: wait, seconds: 3.0}
+    assert:
+    - {recording: true}
+    - {notice: Recording the screen}
+    - {video: {grows: true}}
+    - {node: {absent: [hud-card]}}
+  - name: Stop the recording
+    steps:
+    - {do: call, client: construct, method: screencast.stop}
+    - {do: wait, seconds: 2.0}
+    assert:
+    - {recording: false}
+    - {video: {valid: true}}
+    - {windows: {count: 8}}
 
 - id: 3
   name: Fly out to construct
@@ -67,8 +98,35 @@ beats:
   name: A tiling desktop by voice
   caption: {title: Voice arranges, line: one sentence and the screen is a tiling desktop}
   look: tiling
-  pending: C0
-  needs: a voice tool that switches the look; the look switch is a key today and the voice spawn is not wired
+  uses: [voice, tiling]
+  stages:
+  - name: Say "open a tiling desktop"
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
+    steps:
+    - {do: call, client: construct, method: window.show, params: {name: sunset}}
+    - {do: wait, seconds: 1.0}
+    - {do: say, text: open a tiling desktop, tool: open_desktop, look: tiling}
+    - {do: wait, seconds: 1.0}
+    assert:
+    - {owner: {window: sunset, look: tiling}}
+    - {windows: {same_as: take}}
+    - {capture: {name: tiling, colours: 40, differs_from: space, output: tiling}}
+  - name: Say it back, the window is whole
+    steps:
+    - {do: say, text: back to construct, tool: open_desktop, look: construct}
+    - {do: wait, seconds: 1.0}
+    assert:
+    - {owner: {window: sunset, look: construct}}
+    - {windows: {same_as: take}}
+  - name: Stand back from the pane
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
+    steps:
+    - {do: key, keys: Alt+Escape}
+    - {do: wait, seconds: 0.8}
+    assert:
+    - {cube: {faces: 4, mode: navigate}}
+    - {owner: {window: sunset, look: construct}}
+    - {windows: {same_as: take}}
 
 - id: 5
   name: Cube to xp
@@ -127,8 +185,32 @@ beats:
   name: Dark mode
   caption: {title: One setting, line: dark mode switches every look at once}
   look: construct
-  pending: N2
-  needs: the settings service (one setting applied to every look); the construct theme is in its config only
+  stages:
+  - name: Back in construct, the person stands in the space
+    steps:
+    - {do: key, keys: Alt+Escape}
+    - {do: wait, seconds: 0.8}
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; as in beat 3)'
+    assert:
+    - {cube: {faces: 4, mode: navigate}}
+    - {windows: {remember: before-dark}}
+    - {capture: {name: light-space, colours: 40}}
+  - name: Switch to dark mode
+    steps:
+    - {do: setting, key: appearance.dark, value: true}
+    - {do: wait, seconds: 1.2}
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; as in beat 3)'
+    assert:
+    - {setting: {key: appearance.dark, value: true}}
+    - {cube: {faces: 4, mode: navigate}}
+    - {windows: {same_as: before-dark}}
+    - {capture: {name: dark-space, differs_from: light-space}}
+  - name: Step into the space again
+    steps:
+    - {do: key, keys: Return}
+    - {do: wait, seconds: 0.8}
+    assert:
+    - {cube: {faces: 4, mode: use}}
 
 - id: 7
   name: A cylinder
@@ -188,5 +270,44 @@ beats:
   name: Ashes
   caption: {title: Effects as plugins, line: 'everything burns down to ashes, from a plugin'}
   look: construct
-  pending: S3
-  needs: the effects pack on a scene effect API (cut 11-10 to after 1.0; owner reopened 11-17 11:54)
+  stages:
+  - name: The cylinder goes, the cube comes back
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
+    steps:
+    - {do: call, client: construct, method: geometry.despawn}
+    - {do: wait, seconds: 1.0}
+    assert:
+    - {cube: {faces: 4}}
+    - {node: {absent: [construct-cube-blur]}}
+  - name: Say burn everything down, the helper asks first
+    disconnects: [voice-mcp]
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
+    steps:
+    - {do: start, client: effects}
+    - {do: voice, event: voice.state, data: {name: Atlas, state: question, task: Burn everything down, seq: 1}}
+    - {do: voice, event: voice.confirm, data: {id: '91', prompt: Atlas wants to burn every window to ashes., detail: 'burn everything down: every window of the look is hidden until you restore it', physical: true, keys: {yes: Alt+y, no: Alt+n}, buttons: true}}
+    - {do: wait, seconds: 0.8}
+    assert:
+    - {windows: {remember: before}}
+    - {faded: 0}
+    - {capture: {name: before-burn, colours: 40}}
+  - name: Yes, and every window burns
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
+    steps:
+    - {do: key, keys: Alt+y}
+    - {do: call, client: effects, method: burn, params: {all: true, duration_ms: 1500}}
+    - {do: wait, seconds: 2.5}
+    assert:
+    - {answered: true}
+    - {faded: all}
+    - {windows: {same_as: before}}
+    - {capture: {name: ashes, differs_from: before-burn}}
+  - name: Restore brings every window back
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
+    steps:
+    - {do: call, client: effects, method: restore}
+    - {do: wait, seconds: 1.0}
+    assert:
+    - {faded: 0}
+    - {windows: {same_as: before}}
+    - {capture: {name: restored, differs_from: ashes}}

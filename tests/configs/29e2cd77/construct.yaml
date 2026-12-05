@@ -8,7 +8,6 @@
 start: ''
 # The space: light (a pale sky over a warmer ground, a bright horizon)
 # or dark (a black void over a dim ground, a faint horizon glow).
-theme: light
 # The leash: the walk slows near this radius around the start point and
 # stops at it, in logical pixels.
 radius: 6000
@@ -33,7 +32,7 @@ pane_distance: 2000
 # order, then Shift, as in Super+Shift+e. In the
 # window list, Up and Down move the selection, Return chooses, and
 # Escape or the windows key closes it.
-keys:
+bindings:
   w: forward
   s: back
   a: left

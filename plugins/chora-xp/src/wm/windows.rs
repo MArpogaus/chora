@@ -215,6 +215,7 @@ impl Wm {
                 w.surface != surface
                     && w.shown
                     && !w.minimized
+                    && !self.floats.vanished(&w.surface)
                     && w.desktop == self.desktop
                     && self.on_front(&w.surface)
             })
@@ -382,6 +383,10 @@ impl Wm {
                     ..PropsUpdate::default()
                 },
             });
+        }
+        if self.floats.vanished(surface) && self.is_active(surface) {
+            let next = self.topmost_except(surface);
+            commands.extend(self.focus(next.as_deref()));
         }
         let meta = asked.meta.map(|mut meta| {
             meta.remove(restart::KEY);

@@ -14,24 +14,33 @@ recorded as one MP4 in PLAYBOOK_OUT (default /tmp/claude-0/playbook); the record
 The captions come from the file: `captions.json` in the output folder lists them per beat with the frames.
 """
 
+import glob
 import json
 import os
+import signal
+import subprocess
 import sys
 import tempfile
+import time
 import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "tour"))
 
 import yaml  # noqa: E402
+from services import Services  # noqa: E402
 
+ROOT = os.path.dirname(HERE)
 DEFAULT_FILE = os.path.join(HERE, "playbook.yaml")
 REPO = os.environ.get("TOUR_REPO") or os.path.dirname(HERE)
+CELL_SECONDS = 900
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice"}
-ASSERTS = {"cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus"}
+STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start"}
+ASSERTS = {"cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered"}
+SERVICES = {"screencast", "voice", "tiling"}
 FILES = {"letter": "/home/user/notes/letter.txt"}
 EDGE = "640x720+1280+0"
 FACE_OUTPUT = "VIRTUAL-{}"
@@ -73,8 +82,14 @@ def validate(doc):
             errors.append(f"{at}: pending {pending} says nothing under `needs`")
         if not pending and not stages:
             errors.append(f"{at}: no stages and not pending")
+        errors += [f"{at}: uses {u!r} is no service of {sorted(SERVICES)}" for u in beat.get("uses") or [] if u not in SERVICES]
+        if stages and 0 < sum(1 for st in stages if "cell" in st) < len(stages):
+            errors.append(f"{at}: a beat is cells or acts, not both")
         for n, stage in enumerate(stages or [], 1):
             where = f"{at} stage {n}"
+            if "cell" in stage:
+                errors += cell_errors(where, stage)
+                continue
             if stage.get("known") is not None:
                 try:
                     from tour import known_keys
@@ -100,6 +115,33 @@ def in_repo(value):
     if isinstance(value, dict):
         return {k: in_repo(v) for k, v in value.items()}
     return value
+def cell_errors(where, stage):
+    """The errors of a stage with `cell:`: the script exists, `assert` names the `ok: NAME:` lines it must print."""
+    errors = []
+    if not os.path.exists(os.path.join(ROOT, str(stage["cell"]))):
+        errors.append(f"{where}: no cell {stage['cell']}")
+    names = stage.get("assert") or []
+    if not names or not all(isinstance(n, str) for n in names):
+        errors.append(f"{where}: the assert of a cell is a list of names of ok lines (a name of an ok line each)")
+    return errors
+
+
+def run_cell(stage, run=subprocess.run):
+    """The red lines of a stage with `cell:`: the gate script runs in a session of its own (BIN is the CHORA_BIN of the
+    take) and must exit 0, skip nothing and print an `ok: NAME:` line for each name of the stage's `assert`."""
+    env = dict(os.environ)
+    if "CHORA_BIN" in env:
+        env["BIN"] = env["CHORA_BIN"]
+    try:
+        done = run(["bash", os.path.join(ROOT, stage["cell"])], capture_output=True, text=True, timeout=CELL_SECONDS, env=env, check=False)
+    except subprocess.TimeoutExpired:
+        return [f"{stage['cell']} took more than {CELL_SECONDS} s"]
+    lines = (done.stdout or "").splitlines() + (done.stderr or "").splitlines()
+    red = [line for line in lines if line.startswith(("FAIL:", "SKIP:"))]
+    if done.returncode != 0 and not red:
+        red.append(f"{stage['cell']} exits {done.returncode}")
+    said = {line[4:].split(":", 1)[0] for line in lines if line.startswith("ok: ")}
+    return red + [f"{stage['cell']} says no ok: {name}" for name in stage["assert"] if name not in said]
 
 
 def verdict(row):
@@ -204,11 +246,12 @@ def a_tooltip(take, arg):
 
 
 def a_capture(take, arg):
-    """`capture: {name, colours: N, differs_from: NAME}`: a PNG of the screen is taken and kept as NAME; it has at least N
-    colours (not a flat screen) and differs from the capture NAME in at least 1 percent of its pixels."""
+    """`capture: {name, colours: N, differs_from: NAME, output: tiling}`: a PNG of the screen (of the output of the tiling look
+    with `output: tiling`) is taken and kept as NAME; it has at least N colours (not a flat screen) and differs from the
+    capture NAME in at least 1 percent of its pixels."""
 
     def check(after):
-        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"))
+        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"), arg.get("output"))
 
     return check
 
@@ -224,7 +267,73 @@ def a_file(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
+def a_recording(take, arg):
+    """`recording: BOOL`: the door `screencast.state` of the look says whether a recording runs."""
+
+    def check(after):
+        got = take.recording()
+        return [] if got == arg else [f"screencast.state says recording {got}, expected {arg}"]
+
+    return check
+
+
+def a_faded(take, arg):
+    """`faded: N|all`: N surfaces (all of them) are hidden (opacity 0 of the window or of the group of its look), as a burn leaves them."""
+
+    def check(after):
+        by_id = after.by_id()
+        n = sum(1 for node in after.nodes if node.get("kind") == "surface" and 0 in (node.get("opacity", 1.0), (by_id.get(node.get("parent")) or {}).get("opacity", 1.0)))
+        want = sum(1 for node in after.nodes if node.get("kind") == "surface") if arg == "all" else arg
+        return [] if n == want else [f"{n} windows are hidden, expected {want}"]
+
+    return check
+
+
+def a_setting(take, arg):
+    """`setting: {key, value}`: `choractl get KEY` answers the value (the settings of the system, `appearance.dark`)."""
+
+    def check(after):
+        got = take.S.ctl("get", arg["key"]).strip()
+        want = json.dumps(arg["value"])
+        return [] if got == want else [f"{arg['key']} is {got}, expected {want}"]
+
+    return check
+
+
+def a_answered(take, arg):
+    """`answered: true|false`: the helper got a yes (true) or a no (false) to its question (the fake voice agent keeps them)."""
+
+    def check(after):
+        try:
+            with open(f"{take.L.dir}/claims.answers", encoding="utf-8") as f:
+                last = json.loads([line for line in f.read().splitlines() if line.strip()][-1])
+        except (OSError, IndexError, ValueError):
+            return ["the helper got no answer"]
+        return [] if last.get("yes") is bool(arg) else [f"the answer was {last}, expected yes: {bool(arg)}"]
+
+    return check
+
+
+def a_notice(take, arg):
+    """`notice: TEXT`: a notice of chora-notify on the screen says the text (the sign of a recording)."""
+
+    def check(after):
+        got = take.notice_texts()
+        return [] if arg in got else [f"no notice {arg!r}: {got}"]
+
+    return check
+
+
+def a_video(take, arg):
+    """`video: {grows: true}`: the file of the recording is bigger a moment later; `{valid: true}`: ffprobe reads a length above zero."""
+
+    def check(after):
+        return take.video(bool(arg.get("grows")), bool(arg.get("valid")))
+
+    return check
+
+
+ASSERT_FUNCS = {"faded": a_faded, "answered": a_answered, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
 
 
 class Take:
@@ -238,6 +347,8 @@ class Take:
         self.out = out
         self.remembered = {}
         self.pngs = {}
+        self.voice = None
+        self.started = []
         self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False)
         self.S = Session(self.L.env, [self.L.proc.pid], BIN)
         os.makedirs(os.path.dirname(FILES["letter"]), exist_ok=True)
@@ -245,11 +356,64 @@ class Take:
         self.edge = json.loads(self.S.ctl("add-output", EDGE))["name"]
         self.screen = "HEADLESS-1"
         self.t = Quick(self.S, out, f"{self.L.dir}/work", checker=checker_for(self.S, ["construct", "xp"], self.L.dir, wallpaper={self.screen}))
+        self.services = Services(self.S, self.L.dir, BIN)
         self.t.begin("playbook: a morning with chora", "playbook")
         self.t.jump(900, 330)
 
     def stop(self):
+        self.services.stop()
+        for pid in self.started:
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
         self.L.stop()
+
+    def judge_looks(self, looks):
+        """A look that starts in the take (a voice sentence opens the tiling desktop) is a look of the invariants from then on:
+        the checker attaches again with the looks that run (I1 and I3 read the list of them)."""
+        from tour import checker_for
+
+        old = self.t.checker
+        if old is not None:
+            old.close()
+        self.t.checker = checker_for(self.S, looks, self.L.dir, wallpaper={self.screen})
+
+    def recording(self):
+        try:
+            return bool((self.S.call("construct", "screencast.state") or {}).get("recording"))
+        except Exception:  # noqa: BLE001
+            return None
+
+    def notice_texts(self):
+        try:
+            return [n.get("summary") for n in (self.S.call("notify", "state.get") or {}).get("shown", [])]
+        except Exception:  # noqa: BLE001
+            return []
+
+    def videos(self):
+        return sorted(glob.glob(os.path.join(self.L.videos, "**", "*.mp4"), recursive=True))
+
+    def video(self, grows, valid):
+        """The file of the recording: it grows (a second look, a second later) or it is a video of a length above zero."""
+        files = self.videos()
+        if not files:
+            return ["no video file in the videos folder"]
+        file = files[-1]
+        red = []
+        if grows:
+            first = os.path.getsize(file)
+            for _ in range(40):
+                time.sleep(0.25)
+                if os.path.getsize(file) > first:
+                    break
+            else:
+                red.append(f"{os.path.basename(file)} does not grow ({first} bytes)")
+        if valid:
+            out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], capture_output=True, text=True).stdout.strip()
+            if not out or float(out) <= 0:
+                red.append(f"{os.path.basename(file)} is no video of a length above zero (duration {out!r})")
+        return red
 
     def front(self):
         return (self.S.call("construct", "cube.list") or {}).get("front", 0)
@@ -267,11 +431,11 @@ class Take:
     def menu_rows(self, snap):
         return {str((n.get("meta") or {}).get("text")) for n in snap.nodes if str(n.get("id")).startswith("xp-item-")}
 
-    def capture(self, name, colours, differs_from):
+    def capture(self, name, colours, differs_from, output=None):
         from PIL import Image, ImageChops
 
         path = os.path.join(self.out, f"playbook-{name}.png")
-        self.S.capture(path, self.screen)
+        self.S.capture(path, self.services.tiling_output if output == "tiling" else self.screen)
         image = Image.open(path).convert("RGB")
         self.pngs[name] = image
         red = []
@@ -310,6 +474,40 @@ class Take:
                     return r[0] + r[2] / 2, r[1] + r[3] / 2
         raise RuntimeError(f"no menu item {text}")
 
+    def emit(self, event, data):
+        """An event of the fake voice agent (tests/fake-voice.py), which starts with the first one; it answers the
+        questions that it emits to the keys Alt+y and Alt+n."""
+        if self.voice is None:
+            self.services.drop_voice()
+            fifo = f"{self.L.dir}/voice.in"
+            os.mkfifo(fifo)
+            env = dict(self.L.env, FAKE_VOICE_KEYS="1")
+            self.voice = subprocess.Popen(
+                ["python3", "-I", f"{ROOT}/tests/fake-voice.py", f"{self.L.dir}/claims"],
+                env=env, stdin=os.open(fifo, os.O_RDWR), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, start_new_session=True,
+            )
+            self.started.append(self.voice.pid)
+            self.fifo = os.open(fifo, os.O_RDWR)
+            self.t.wait(1.0)
+        os.write(self.fifo, f"{event} {json.dumps(data)}\n".encode())
+
+    def start(self, client):
+        """Starts a client of the scene that no flavor starts (`effects`: the burn effect, turned on)."""
+        from launch import BIN
+
+        proc = subprocess.Popen([f"{BIN}/chora-{client}"], env=self.L.env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, start_new_session=True)
+        self.started.append(proc.pid)
+        for _ in range(80):
+            try:
+                self.S.call(client, "state.get", {})
+                break
+            except Exception:  # noqa: BLE001
+                time.sleep(0.25)
+        else:
+            raise RuntimeError(f"chora-{client} did not start")
+        if client == "effects":
+            self.S.call("effects", "settings.set", {"enabled": True})
+
     def press(self):
         self.t.inject([{"button": {"button": 272, "state": "pressed", "hold": True}}])
         self.t.wait(0.3)
@@ -320,13 +518,22 @@ class Take:
         self.t.wait(1.0)
 
     def step(self, s):
-        """One step of a stage, as cues of the tour."""
+        """One step of a stage, as cues of the tour. `answer` takes a bare yes of the YAML file (it reads true) for yes; `say`
+        flushes the cues before it (a window.show) so that the voice hears the person after they acted."""
         t, do = self.t, s["do"]
         if do == "key":
             t.key(s["keys"])
             t.cut(0.5)
         elif do == "call":
             t.call(s["client"], s["method"], in_repo(s.get("params") or {}))
+        elif do == "click" and s.get("window"):
+            sid = self.surface(s["window"])
+            pane = self.S.rect(f"id:construct-pane-{sid}", self.screen)
+            t.flush("pane")
+            if not pane:
+                raise RuntimeError(f"no pane of {s['window']} to click")
+            t.reach(pane[0] + pane[2] / 2, pane[1] + pane[3] / 2, hesitate=False)
+            t.click()
         elif do == "click":
             t.reach(*self.centre(s["node"], self.screen if s.get("on") == "screen" else self.face_output()))
             t.click()
@@ -363,8 +570,26 @@ class Take:
             t.type_quick(s["text"])
         elif do == "wait":
             t.wait(float(s["seconds"]))
+        elif do == "answer":
+            self.t.flush("answer")
+            s = {**s, "button": {True: "yes", False: "no"}.get(s["button"], s["button"])}
+            out, rect = None, None
+            for node in self.S.query(f"id:hud-card-{s['button']}"):
+                for out, rect in (node.get("rects") or {}).items():
+                    break
+            if rect is None:
+                raise RuntimeError(f"no button hud-card-{s['button']} on the screen")
+            t.reach(rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
+            t.click()
+        elif do == "say":
+            self.t.flush("say")
+            self.services.say(s["text"], s["tool"], {"look": s["look"]})
         elif do == "voice":
-            self.L.emit(s["event"], s.get("data") or {})
+            self.emit(s["event"], s.get("data") or {})
+        elif do == "setting":
+            self.S.ctl("set", s["key"], json.dumps(s["value"]))
+        elif do == "start":
+            self.start(s["client"])
         else:
             raise ValueError(f"no step {do}")
 
@@ -374,10 +599,12 @@ class Take:
 
         t = self.t
         stages = []
+        if "tiling" in self.services.need(beat.get("uses")):
+            self.judge_looks(["construct", "xp", "tiling"])
         for n, stage in enumerate(beat["stages"], 1):
             steps = stage.get("steps") or []
-            kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys"}.get(steps[0]["do"] if steps else "", "look")
-            row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=expect_of(stage["assert"], self), known=stage.get("known"), opens=stage.get("opens") or (), closes=stage.get("closes") or ())
+            kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys", "voice": "look"}.get(steps[0]["do"] if steps else "", "look")
+            row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=expect_of(stage["assert"], self), known=stage.get("known"), opens=stage.get("opens") or (), disconnects=stage.get("disconnects") or (), closes=stage.get("closes") or ())
             for s in steps:
                 self.step(s)
             t.done()
@@ -386,7 +613,12 @@ class Take:
         return stages
 
 
-def run_beats(doc, take, only):
+def run_cells(beat, run):
+    """The stages of a beat of cells: one result row each, the red lines of its script."""
+    return [(n, stage["name"], {"status": "green" if not red else "RED", "red": red}) for n, stage in enumerate(beat["stages"], 1) for red in [run_cell(stage, run)]]
+
+
+def run_beats(doc, take, only, run=subprocess.run):
     results = []
     for beat in doc["beats"]:
         base = {"beat": beat["id"], "name": beat["name"], "pending": beat.get("pending"), "needs": beat.get("needs"), "caption": beat["caption"], "stages": []}
@@ -396,7 +628,7 @@ def run_beats(doc, take, only):
             results.append({**base, "status": PENDING, "red": []})
             continue
         try:
-            stages = take.beat(beat, results)
+            stages = run_cells(beat, run) if "cell" in beat["stages"][0] else take.beat(beat, results)
         except Exception as err:  # noqa: BLE001
             print(f"beat {beat['id']}: BROKE\n{traceback.format_exc()}", flush=True)
             results.append({**base, "status": FAIL, "red": [f"broke: {type(err).__name__}: {err}"]})
@@ -433,7 +665,7 @@ def main(argv):
     take = None
     results = []
     try:
-        wants_session = any(not b.get("pending") and (not only or b["id"] in only) for b in doc["beats"])
+        wants_session = any(not b.get("pending") and "cell" not in b["stages"][0] and (not only or b["id"] in only) for b in doc["beats"])
         if wants_session:
             take = Take(out)
         results = run_beats(doc, take, only)

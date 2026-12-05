@@ -20,7 +20,8 @@ export CHORA_BIN=$bin
 unset DBUS_SESSION_BUS_ADDRESS
 temp_config
 mkdir -p "$XDG_CONFIG_HOME/chora"
-printf 'theme: light\ntest_accept_injected_keys: true\n' >"$XDG_CONFIG_HOME/chora/chora-mc.yaml"
+write_dark "$XDG_CONFIG_HOME/chora" light
+printf 'test_accept_injected_keys: true\n' >"$XDG_CONFIG_HOME/chora/chora-mc.yaml"
 session_start 1280x800
 grant screen.capture input.inject
 "$bin/chora-mc" >"$XDG_CONFIG_HOME/mc.log" 2>&1 &
@@ -274,7 +275,8 @@ alone_session() {
     kill "${pids[@]}" 2>/dev/null
     wait 2>/dev/null
     pids=()
-    printf 'theme: %s\ntest_accept_injected_keys: true\n' "$1" >"$XDG_CONFIG_HOME/chora/chora-mc.yaml"
+    write_dark "$XDG_CONFIG_HOME/chora" "$1"
+    printf 'test_accept_injected_keys: true\n' >"$XDG_CONFIG_HOME/chora/chora-mc.yaml"
     env_file=$(mktemp /tmp/gate-env.XXXXXX) session_start 1280x800
     grant screen.capture input.inject
     "$bin/chora-mc" >"$XDG_CONFIG_HOME/mc-alone.log" 2>&1 &
@@ -310,7 +312,8 @@ host_session() {
     kill "${pids[@]}" 2>/dev/null
     wait 2>/dev/null
     pids=()
-    printf 'theme: %s\ntest_accept_injected_keys: true\nvoice_hud: host\n' "$1" >"$XDG_CONFIG_HOME/chora/chora-mc.yaml"
+    write_dark "$XDG_CONFIG_HOME/chora" "$1"
+    printf 'test_accept_injected_keys: true\nvoice_hud: host\n' >"$XDG_CONFIG_HOME/chora/chora-mc.yaml"
     printf 'enabled: true\nposition: null\nhud: mc\n' >"$XDG_CONFIG_HOME/chora/chora-assistant.yaml"
     export XDG_DATA_HOME=$XDG_CONFIG_HOME/data
     mkdir -p "$XDG_DATA_HOME/chora/huds"

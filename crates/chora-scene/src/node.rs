@@ -403,6 +403,11 @@ pub struct Props {
     /// that it reads.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub forward: bool,
+    /// Whether a shader node keeps the node textures that it first drew:
+    /// a snapshot, which shows the node as it was, also after the node
+    /// changed, hid or went.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub snapshot: bool,
     /// The scene area of the owner as a window manager: x, y, width and
     /// height in scene coordinates (D55).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -500,6 +505,7 @@ impl Default for Props {
             perspective: None,
             uniforms: BTreeMap::new(),
             forward: false,
+            snapshot: false,
             claim: None,
             text: None,
             family: None,
@@ -606,6 +612,10 @@ pub struct PropsUpdate {
     /// point of the output that the node shows under it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub forward: Option<bool>,
+    /// Whether a shader node keeps the node textures that it first drew,
+    /// a snapshot of the nodes that its uniforms read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub snapshot: Option<bool>,
     /// The scene area of the owner as a window manager: x, y, width and
     /// height in scene coordinates. A new toplevel can go to the owner
     /// (D55). `null` removes the claim.
@@ -767,6 +777,9 @@ impl Props {
         }
         if let Some(forward) = update.forward {
             self.forward = forward;
+        }
+        if let Some(snapshot) = update.snapshot {
+            self.snapshot = snapshot;
         }
     }
 }
