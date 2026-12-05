@@ -221,8 +221,8 @@ fn own_words(action: &Action) -> Option<Words> {
 fn title(group: usize, de: bool) -> &'static str {
     let names = [
         [
-            "Other desktops: xp, media center, construct",
-            "Andere Desktops: xp, Mediencenter, Construct",
+            "Other looks: xp, media center, construct",
+            "Andere Looks: xp, Mediencenter, Construct",
         ],
         ["Windows", "Fenster"],
         ["Layouts", "Anordnung"],
@@ -1123,7 +1123,7 @@ mod tests {
         assert_eq!(
             names,
             [
-                "Other desktops: xp, media center, construct",
+                "Other looks: xp, media center, construct",
                 "Windows",
                 "Layouts",
                 "Tags",
@@ -1132,7 +1132,7 @@ mod tests {
             ]
         );
         let first = |g: usize| groups[g].1[0].1.clone();
-        assert_eq!(first(0), "Move window to another desktop");
+        assert_eq!(first(0), "Move window to another look");
         assert_eq!(first(1), "Move focus");
         assert_eq!(first(2), "Next layout");
         assert_eq!(first(3), "Show tag 1-9");
@@ -1171,21 +1171,21 @@ mod tests {
     #[test]
     fn the_give_keys_have_a_group_of_their_own_above_the_windows() {
         let groups = groups();
-        assert_eq!(groups[0].0, "Other desktops: xp, media center, construct");
+        assert_eq!(groups[0].0, "Other looks: xp, media center, construct");
         assert_eq!(
             groups[0].1,
             [(
                 "Super+Alt+2-4".to_owned(),
-                "Move window to another desktop".to_owned()
+                "Move window to another look".to_owned()
             )]
         );
         let de = rows(&parse::<Config>(DEFAULT).unwrap(), Language::De);
-        assert_eq!(de[0].0, "Andere Desktops: xp, Mediencenter, Construct");
+        assert_eq!(de[0].0, "Andere Looks: xp, Mediencenter, Construct");
         assert_eq!(
             de[0].1[0],
             (
                 "Super+Alt+2-4".to_owned(),
-                "Fenster zu einem anderen Desktop".to_owned()
+                "Fenster zu einem anderen Look".to_owned()
             )
         );
     }
@@ -1202,7 +1202,7 @@ mod tests {
     }
 
     #[test]
-    fn the_title_of_the_give_keys_names_each_other_desktop() {
+    fn the_title_of_the_give_keys_names_each_other_look() {
         for (language, de) in [(Language::En, false), (Language::De, true)] {
             let title = title(LOOKS, de);
             for (_, look) in chora_kit::give::KEYS
@@ -1228,9 +1228,9 @@ mod tests {
                 .unwrap_or_else(|| panic!("no heading {words}"))
         };
         assert!(
-            top("Other desktops: xp, media center, construct") < 100.0,
+            top("Other looks: xp, media center, construct") < 100.0,
             "{}",
-            top("Other desktops: xp, media center, construct")
+            top("Other looks: xp, media center, construct")
         );
         assert!(top("Windows") < 160.0, "{}", top("Windows"));
     }

@@ -208,7 +208,7 @@ pub fn give_row(language: Language) -> (String, String) {
 
 /// The row of the keys that give a window to a look, but `own` (a window
 /// is with its own look already): the span of the keys and "Move window to
-/// another desktop". A look that draws it names the other desktops in the
+/// another look". A look that draws it names the other looks in the
 /// title above it, since a key list of 52 lines is the most that 800 px
 /// hold and a row for each would not fit. No file binds the keys.
 #[must_use]
@@ -222,8 +222,8 @@ pub fn move_row(own: &str, language: Language) -> (String, String) {
     };
     let digit = last.rsplit('+').next().unwrap_or_default();
     let words = match language {
-        Language::En => "Move window to another desktop",
-        Language::De => "Fenster zu einem anderen Desktop",
+        Language::En => "Move window to another look",
+        Language::De => "Fenster zu einem anderen Look",
     };
     (format!("{}-{digit}", chord(first)), words.to_owned())
 }
