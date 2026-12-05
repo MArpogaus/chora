@@ -30,7 +30,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | demo-hang-r2.md (t180 red, tiling launcher row) | sonnet high, acfe672e8 | session_016iS3kL3bVM5EEAtJvvS3jt |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
-0. (DEMO, top, owner 12-05) demo-hang-r1 t180 RED -> demo-hang-r2; demo-polish-r1 partial 15:42; r2 ($22.9) closed dm-1, dm-3 (fire); judge r2: dm-18 BLOCK + 9 MAJOR -> r3 (BLOCK, drag-out, pacing), r4 (owner spec 20:34, demo-playbook); swarm-8-r1 done 14:17.
+0. (DEMO; goal: fresh opus judge 0 BLOCK/MAJOR/MINOR, then owner draft) running: demo-hang-r2 (t180 red), demo-polish-r4 + demo-scene-r1 (owner spec, on r3 head cb62d4456); then one combined demo train (full gate), opus judge, fix loop (max 2), video.
 1. (rc 1, 9) co-89, co-93, ti-72..76 -> t182 (co-94 MINOR open); next swarm after t180 with a cube-scene persona start (beats 1, 2, 7-9 unwalked).
 3. (rc 9, 1) CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
