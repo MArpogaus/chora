@@ -23,6 +23,7 @@
 #
 # The persona session of a launcher cell is a job of the gate, so that
 # gate_cleanup ends it when the cell fails; each click on a door waits until
+# the door is drawn (not black in the capture), then until
 # fuzzel, the launcher, runs in that session, and the click on a row until the
 # row is drawn: the rows are the ones that the launcher gave fuzzel (the
 # stand-in of tests/persona/session.sh keeps them), the place of the first row
@@ -219,13 +220,16 @@ launcher_cell() {
             return 1
         }
     }
+    door_probe() {
+        before=$(act look 2>/dev/null | cut -d' ' -f1)
+        [ -n "$before" ] && [ "$(pixel "$before" "$door_x" "$door_y")" != "0 0 0 255" ]
+    }
     local want name fixed
     for want in "Dark theme:true:$fixed_dark" "Light theme:false:$fixed_light"; do
         name=${want%%:*}
         fixed=${want##*:}
         want=${want%:*}
-        before=$(act look | cut -d' ' -f1)
-        [ -n "$before" ] || fail "$look: look"
+        until_ok door_probe 120 || fail "$look: the door at $door_x $door_y is not drawn after 60 s: the capture is black there"
         act click "$door_x" "$door_y" >/dev/null || fail "$look: click on the door"
         until_ok launcher_up 120 || fail "$look: the launcher did not start after a click on its door"
         until_ok "row_probe '$name' '$fixed'" 80 || fail "$look: the launcher row $name is not drawn after 40 s: $row_why"
