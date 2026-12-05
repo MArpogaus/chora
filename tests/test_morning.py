@@ -1,0 +1,89 @@
+#!/usr/bin/python3
+"""Selftest of the plain-file readers of plugins/chora-mc/collectors/morning.py, without a session.
+
+Usage: python3 -I tests/test_morning.py [-v]
+"""
+
+import importlib.util
+import mailbox
+import pathlib
+import sys
+import tempfile
+import unittest
+
+sys.dont_write_bytecode = True
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("morning", ROOT / "plugins/chora-mc/collectors/morning.py")
+morning = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(morning)
+
+ORG = """#+TODO: TODO WAIT | DONE
+* Standup  :team:
+  <2026-12-04 Fri 09:30-10:00>
+* TODO Record a chora screencast
+  DEADLINE: <2026-12-04 Fri>
+* TODO Call Anna
+  SCHEDULED: <2026-12-04 Fri 16:00>
+* DONE Pay the invoice
+  SCHEDULED: <2026-12-04 Fri>
+* TODO Tomorrow
+  SCHEDULED: <2026-12-05 Sat>
+* WAIT Repeating
+  <2026-12-01 Tue 08:00 +1w>
+"""
+
+
+class Org(unittest.TestCase):
+    def test_the_entries_of_today_without_the_done_and_the_other_days(self):
+        got = morning.org_entries(ORG, "2026-12-04")
+        self.assertEqual(sorted(got), [("", "Record a chora screencast"), ("09:30-10:00", "Standup"), ("16:00", "Call Anna")])
+
+    def test_the_lines_have_the_form_of_agenda_sh(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "a.org"
+            path.write_text(ORG.replace("2026-12-04", morning.time.strftime("%Y-%m-%d")))
+            self.assertEqual(morning.org_day([path]), ["09:30-10:00\tStandup", "16:00\tCall Anna", "\tRecord a chora screencast"])
+
+    def test_a_file_that_is_not_there_is_no_agenda(self):
+        self.assertIsNone(morning.org_day(["/nonexistent.org"]))
+
+    def test_the_keywords_of_the_file_win_over_the_default(self):
+        self.assertEqual(morning.org_keywords(ORG), (["TODO", "WAIT", "DONE"], ["DONE"]))
+        self.assertEqual(morning.org_keywords("* x"), (["PROJ", "TODO", "NEXT", "WAIT", "DONE", "KILL"], ["DONE", "KILL"]))
+
+
+class Mail(unittest.TestCase):
+    def write(self, box, subject, who, date, flags=""):
+        msg = mailbox.MaildirMessage(f"From: {who}\nSubject: {subject}\nDate: {date}\n\nbody\n")
+        msg.set_flags(flags)
+        box.add(msg)
+
+    def test_a_maildir_shows_the_unread_newest_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "Maildir"
+            box = mailbox.Maildir(path)
+            self.write(box, "old", "A <a@x.org>", "Fri, 04 Dec 2026 07:00:00 +0100")
+            self.write(box, "read", "B <b@x.org>", "Fri, 04 Dec 2026 09:00:00 +0100", "S")
+            self.write(box, "new", "C <c@x.org>", "Fri, 04 Dec 2026 08:00:00 +0100")
+            self.assertEqual(morning.mail_of_files(path), ("Mail, 2 new", ["C: new", "A: old"]))
+
+    def test_an_mbox_file_shows_what_has_no_read_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "inbox"
+            box = mailbox.mbox(path)
+            box.add(mailbox.mboxMessage("From: A <a@x.org>\nSubject: one\n\nbody\n"))
+            read = mailbox.mboxMessage("From: B <b@x.org>\nSubject: two\n\nbody\n")
+            read.set_flags("RO")
+            box.add(read)
+            box.close()
+            self.assertEqual(morning.mail_of_files(path), ("Mail, 1 new", ["A: one"]))
+
+    def test_a_path_that_is_no_mailbox_says_so(self):
+        title, lines = morning.mail_of_files("/nonexistent/Maildir")
+        self.assertEqual(title, "Mail")
+        self.assertIn("/nonexistent/Maildir", lines[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

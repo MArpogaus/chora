@@ -13,6 +13,8 @@
 # are written; a beat that is pending and has stages is an error of the file.
 #
 # caption   what the recorder overlays: a title of two or three words and one line on the specific
+# cell      instead of steps, a gate script that starts a session of its own, for a beat in a look that the
+#           take is not in (beat 1, mc): its `assert` lists the names of the `ok: NAME:` lines it must print
 # steps     what the person (or the voice) does: key, call, click, menu, pull, drag_pull, wait, voice
 # assert    what the gate demands of the scene afterwards: cube, windows, owner, node, open, capture,
 #           file, look, new_window (vocabulary: ASSERTS in demo/playbook.py)
@@ -27,8 +29,10 @@ beats:
   name: Morning
   caption: {title: Morning brief, line: 'the content shapes the view, voice first'}
   look: mc
-  pending: C0
-  needs: calendar and mail sources for the agent, the brief card; today mc shows cards and voice chat, no mail or calendar source
+  stages:
+  - name: The page of the morning shows the day, the mail and the lead, and the lead leads to the task card
+    cell: tests/gate-mc-morning.sh
+    assert: [agenda, mail, lead, card]
 
 - id: 2
   name: Start the screencast

@@ -873,9 +873,21 @@ show the JSON without chora:
 
 | Collector | Fills | Sources |
 |-----------|-------|---------|
-| `morning.py [ORG_FILE...]` | the scene `morning`: the lead (the first task due today, else the next entry), the weather, the day, the mail, overnight and the reading list | `agenda.sh`; [wttr.in](https://wttr.in) for the place `MC_WEATHER` (by IP without it), cached for an hour in `$XDG_CACHE_HOME/chora-mc`, nothing when offline; `notmuch` (unread mail in the inbox), a hint without it; the agents of `agent.list` that are `done`, nothing without them; the reading list `MC_READING` (default `~/Notes/reading.md`): items of markdown or org, the done ones left out |
+| `morning.py [ORG_FILE...]` | the scene `morning`: the lead (the first task due today, else the next entry), the weather, the day, the mail, overnight and the reading list | `agenda.sh`, and without emacs a plain reader of the org files (see below); [wttr.in](https://wttr.in) for the place `MC_WEATHER` (by IP without it; `off` asks nobody), cached for an hour in `$XDG_CACHE_HOME/chora-mc`, nothing when offline; `notmuch` (unread mail in the inbox), or the Maildir or mbox file of `MC_MAIL` instead of it (without notmuch `~/Maildir`), a hint without any of them; the agents of `agent.list` that are `done`, nothing without them; the reading list `MC_READING` (default `~/Notes/reading.md`): items of markdown or org, the done ones left out |
 | `system.py [--every S] [--once]` | the scene `mission`, every 5 seconds: load with a cpu sparkline of the last 24 rounds, the busy processes, the errors of the journal today, the failed units, host facts | `/proc/stat`, `/proc/meminfo`, `/proc/net/dev`, `/sys/class/thermal`, `ps`; once a minute `journalctl -p err -b --since today -o json`, `systemctl --failed` and `systemctl --user --failed` |
 | `tests.py [--every S]` | the text `overlay`, the test sheet of `Super+F12` | `gh run list` in `MC_REPO` (the repository of the script by default); gate results in `MC_GATES` (default `MC_REPO/target/gates`), one file per gate whose last `ok:`, `SKIP:` or `FAIL:` line counts; `choractl query '*'` for the nodes by owner; the memory of the chora processes |
+
+A machine without emacs or notmuch still gets a morning page from
+plain files. Without emacs, `morning.py` reads the org files itself
+(the files on its command line, else `~/Notes/agenda/gtd.org`): the plain
+timestamps and the `SCHEDULED` and `DEADLINE` dates of today, as
+`agenda.sh` gives them, with the keywords of `#+TODO` or `ORG_TODO`. A
+repeating entry shows on its own date only, and a range of dates is not
+expanded; that needs Emacs. `MC_MAIL` names a Maildir (a directory) or an
+mbox file: the panel shows the mails that are not read, the newest first,
+by the flags of the mailbox (`S` in a Maildir, `R` in an mbox file). The
+folder `demo/morning` holds such files for a demo, and `demo/morning/seed.sh DIR`
+copies them with the date of today.
 
 Run `morning.py` from a timer in the morning, and `system.py` while the
 session runs, for example as a user unit. The agents scene needs no

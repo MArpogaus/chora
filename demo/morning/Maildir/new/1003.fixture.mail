@@ -1,0 +1,7 @@
+From: Build Bot <bot@example.org>
+To: marcel@example.org
+Subject: Nightly run: all green
+Date: Fri, 04 Dec 2026 05:01:00 +0100
+Message-ID: <1003.fixture@example.org>
+
+No failures.

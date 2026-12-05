@@ -52,22 +52,22 @@ class File(unittest.TestCase):
             self.assertTrue(2 <= len(b["caption"]["title"].split()) <= 3, b["caption"])
             self.assertTrue(b["caption"]["line"], b["id"])
 
-    def test_beats_2_3_4_5_7_and_8_are_not_pending(self):
+    def test_beats_1_to_5_7_and_8_are_not_pending(self):
         by_id = {b["id"]: b for b in self.doc["beats"]}
-        for n in (2, 3, 4, 5, 7, 8):
+        for n in (1, 2, 3, 4, 5, 7, 8):
             self.assertFalse(by_id[n].get("pending"), n)
             self.assertTrue(by_id[n]["stages"], n)
 
     def test_the_rest_wait_for_a_backlog_item(self):
         pending = {b["id"]: b["pending"] for b in self.doc["beats"] if b.get("pending")}
-        self.assertEqual(sorted(pending), [1, 6, 9])
+        self.assertEqual(sorted(pending), [6, 9])
         self.assertTrue(set(pending.values()) <= playbook.BACKLOG)
 
     def test_the_file_matches_the_design_table(self):
         names = [b["name"] for b in self.doc["beats"]]
         self.assertEqual(len(names), 9)
         text = (ROOT / "demo" / "playbook.yaml").read_text()
-        for word in ("Fly out", "xp", "Notepad", "Control Panel", "Start"):
+        for word in ("Morning", "Fly out", "xp", "Notepad", "Control Panel", "Start"):
             self.assertIn(word, text)
 
 
@@ -83,11 +83,11 @@ class Validate(unittest.TestCase):
         self.assertTrue(any("expected 1 to 9" in e for e in playbook.validate(self.doc)))
 
     def test_a_pending_beat_with_stages_is_an_error(self):
-        self.beat(1)["stages"] = self.beat(3)["stages"]
-        self.assertTrue(any("beat 1: pending C0 and has stages" in e for e in playbook.validate(self.doc)))
+        self.beat(6)["stages"] = self.beat(3)["stages"]
+        self.assertTrue(any("beat 6: pending N2 and has stages" in e for e in playbook.validate(self.doc)))
 
     def test_a_beat_with_no_stage_and_no_pending_is_an_error(self):
-        del self.beat(1)["pending"]
+        del self.beat(6)["pending"]
         self.assertTrue(any("no stages and not pending" in e for e in playbook.validate(self.doc)))
 
     def test_a_stage_that_claims_nothing_is_an_error(self):
@@ -106,8 +106,62 @@ class Validate(unittest.TestCase):
         self.assertTrue(any("beat 3: the caption title" in e for e in playbook.validate(self.doc)))
 
     def test_a_pending_id_that_is_no_backlog_item_is_an_error(self):
-        self.beat(1)["pending"] = "ZZ99"
+        self.beat(6)["pending"] = "ZZ99"
         self.assertTrue(any("ZZ99" in e for e in playbook.validate(self.doc)))
+
+
+def fake_run(code, out):
+    return lambda *a, **k: types.SimpleNamespace(returncode=code, stdout=out, stderr="")
+
+
+OKS = "ok: agenda: the entries\nok: mail: three\nok: lead: Record a chora screencast\nok: card: Start\n"
+
+
+class Cell(unittest.TestCase):
+    """A stage with `cell:` is a gate script with a session of its own (a beat in a look that the take is not in)."""
+
+    def setUp(self):
+        self.doc = copy.deepcopy(playbook.load())
+        self.stage = next(b for b in self.doc["beats"] if b["id"] == 1)["stages"][0]
+
+    def test_beat_1_is_a_cell_that_names_what_it_shows(self):
+        self.assertEqual(self.stage["cell"], "tests/gate-mc-morning.sh")
+        self.assertEqual(self.stage["assert"], ["agenda", "mail", "lead", "card"])
+        self.assertTrue((ROOT / self.stage["cell"]).exists())
+
+    def test_the_asserts_of_a_cell_are_names_and_the_cell_exists(self):
+        self.stage["assert"] = [{"owner": {}}]
+        self.assertTrue(any("beat 1 stage 1" in e and "name of an ok line" in e for e in playbook.validate(self.doc)))
+        self.stage["assert"] = ["agenda"]
+        self.stage["cell"] = "tests/gate-no-such-cell.sh"
+        self.assertTrue(any("gate-no-such-cell.sh" in e for e in playbook.validate(self.doc)))
+
+    def test_a_beat_is_cells_or_acts_not_both(self):
+        beat = next(b for b in self.doc["beats"] if b["id"] == 1)
+        beat["stages"].append(copy.deepcopy(next(b for b in self.doc["beats"] if b["id"] == 3)["stages"][0]))
+        self.assertTrue(any("beat 1" in e and "cells or acts" in e for e in playbook.validate(self.doc)))
+
+    def test_a_green_cell_with_every_ok_line_is_green(self):
+        self.assertEqual(playbook.run_cell(self.stage, fake_run(0, OKS)), [])
+
+    def test_a_missing_ok_line_is_red_with_its_name(self):
+        red = playbook.run_cell(self.stage, fake_run(0, OKS.replace("ok: card: Start\n", "")))
+        self.assertEqual(len(red), 1)
+        self.assertIn("card", red[0])
+
+    def test_a_failed_cell_is_red_with_its_fail_line(self):
+        red = playbook.run_cell(self.stage, fake_run(1, "ok: agenda: x\nFAIL: mail: no mails\n"))
+        self.assertTrue(any("FAIL: mail: no mails" in line for line in red), red)
+
+    def test_a_skipped_cell_is_not_a_pass(self):
+        red = playbook.run_cell(self.stage, fake_run(0, "SKIP: foot is not installed here\n"))
+        self.assertTrue(any("SKIP" in line for line in red), red)
+
+    def test_a_beat_of_cells_runs_without_a_take(self):
+        results = playbook.run_beats(self.doc, None, {1}, run=fake_run(0, OKS))
+        self.assertEqual([(r["beat"], r["status"]) for r in results], [(1, playbook.PASS)])
+        results = playbook.run_beats(self.doc, None, {1}, run=fake_run(1, "FAIL: lead\n"))
+        self.assertEqual([r["status"] for r in results], [playbook.FAIL])
 
 
 class Known(unittest.TestCase):

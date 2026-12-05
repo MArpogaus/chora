@@ -30,8 +30,10 @@ sys.path.insert(0, os.path.join(HERE, "tour"))
 import yaml  # noqa: E402
 from services import Services  # noqa: E402
 
+ROOT = os.path.dirname(HERE)
 DEFAULT_FILE = os.path.join(HERE, "playbook.yaml")
 REPO = os.environ.get("TOUR_REPO") or os.path.dirname(HERE)
+CELL_SECONDS = 900
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
@@ -80,8 +82,13 @@ def validate(doc):
         if not pending and not stages:
             errors.append(f"{at}: no stages and not pending")
         errors += [f"{at}: uses {u!r} is no service of {sorted(SERVICES)}" for u in beat.get("uses") or [] if u not in SERVICES]
+        if stages and 0 < sum(1 for st in stages if "cell" in st) < len(stages):
+            errors.append(f"{at}: a beat is cells or acts, not both")
         for n, stage in enumerate(stages or [], 1):
             where = f"{at} stage {n}"
+            if "cell" in stage:
+                errors += cell_errors(where, stage)
+                continue
             if stage.get("known") is not None:
                 try:
                     from tour import known_keys
@@ -107,6 +114,33 @@ def in_repo(value):
     if isinstance(value, dict):
         return {k: in_repo(v) for k, v in value.items()}
     return value
+def cell_errors(where, stage):
+    """The errors of a stage with `cell:`: the script exists, `assert` names the `ok: NAME:` lines it must print."""
+    errors = []
+    if not os.path.exists(os.path.join(ROOT, str(stage["cell"]))):
+        errors.append(f"{where}: no cell {stage['cell']}")
+    names = stage.get("assert") or []
+    if not names or not all(isinstance(n, str) for n in names):
+        errors.append(f"{where}: the assert of a cell is a list of names of ok lines (a name of an ok line each)")
+    return errors
+
+
+def run_cell(stage, run=subprocess.run):
+    """The red lines of a stage with `cell:`: the gate script runs in a session of its own (BIN is the CHORA_BIN of the
+    take) and must exit 0, skip nothing and print an `ok: NAME:` line for each name of the stage's `assert`."""
+    env = dict(os.environ)
+    if "CHORA_BIN" in env:
+        env["BIN"] = env["CHORA_BIN"]
+    try:
+        done = run(["bash", os.path.join(ROOT, stage["cell"])], capture_output=True, text=True, timeout=CELL_SECONDS, env=env, check=False)
+    except subprocess.TimeoutExpired:
+        return [f"{stage['cell']} took more than {CELL_SECONDS} s"]
+    lines = (done.stdout or "").splitlines() + (done.stderr or "").splitlines()
+    red = [line for line in lines if line.startswith(("FAIL:", "SKIP:"))]
+    if done.returncode != 0 and not red:
+        red.append(f"{stage['cell']} exits {done.returncode}")
+    said = {line[4:].split(":", 1)[0] for line in lines if line.startswith("ok: ")}
+    return red + [f"{stage['cell']} says no ok: {name}" for name in stage["assert"] if name not in said]
 
 
 def verdict(row):
@@ -496,7 +530,12 @@ class Take:
         return stages
 
 
-def run_beats(doc, take, only):
+def run_cells(beat, run):
+    """The stages of a beat of cells: one result row each, the red lines of its script."""
+    return [(n, stage["name"], {"status": "green" if not red else "RED", "red": red}) for n, stage in enumerate(beat["stages"], 1) for red in [run_cell(stage, run)]]
+
+
+def run_beats(doc, take, only, run=subprocess.run):
     results = []
     for beat in doc["beats"]:
         base = {"beat": beat["id"], "name": beat["name"], "pending": beat.get("pending"), "needs": beat.get("needs"), "caption": beat["caption"], "stages": []}
@@ -506,7 +545,7 @@ def run_beats(doc, take, only):
             results.append({**base, "status": PENDING, "red": []})
             continue
         try:
-            stages = take.beat(beat, results)
+            stages = run_cells(beat, run) if "cell" in beat["stages"][0] else take.beat(beat, results)
         except Exception as err:  # noqa: BLE001
             print(f"beat {beat['id']}: BROKE\n{traceback.format_exc()}", flush=True)
             results.append({**base, "status": FAIL, "red": [f"broke: {type(err).__name__}: {err}"]})
@@ -543,7 +582,7 @@ def main(argv):
     take = None
     results = []
     try:
-        wants_session = any(not b.get("pending") and (not only or b["id"] in only) for b in doc["beats"])
+        wants_session = any(not b.get("pending") and "cell" not in b["stages"][0] and (not only or b["id"] in only) for b in doc["beats"])
         if wants_session:
             take = Take(out)
         results = run_beats(doc, take, only)
