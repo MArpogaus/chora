@@ -44,3 +44,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 00:05Z start check ok (flake-load-r2, mc-volume-r1 running); swarm w2: co-85, co-86 MAJOR
 00:11Z swarm w3: mc-75 MAJOR queued for mc round 2; xp-58..60 MINOR inbox
 00:15Z watchdog: 8 lanes running; t176 gate since 23:46; runner 211 k context
+00:19 swarm-7-r4 stopped (context); ti-69 MAJOR -> ti-majors-r1; co-84 reopened

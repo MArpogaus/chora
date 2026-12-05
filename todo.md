@@ -4,7 +4,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 
 ## Inbox
 - mc-75 MAJOR (chat Enter label click sends nothing) into mc round 2 after mc-volume-r1; xp-58/59/60 MINOR into an xp round when a slot frees | PM
-- swarm r4 w2 MINORs ti-66/67/68 into a ti round after the MAJORs; co-84 recheck in wave 3 | PM
+- swarm-7-r5 (fresh, sonnet medium) on t177 head when a slot frees | PM
 - qc4-1 COSMETIC (tiling close_when_left polls get_tags 150 ms) to known issues / backlog after rc | PM
 - lever: --jobs 5 trial after flake-load-r1 (shard floor 2626 s at --jobs 4; CPU 45 % idle) | PM
 - --jobs 4 load vs gate-shard numbers (sh-57..61 went to flake-load-r1 19:15)
@@ -16,13 +16,14 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Waiting
 - 12-05 01:00Z train-runner at 211 k context (stop 250 k): after t176 start train-runner-r2 for t177 (same brief, fresh) | PM | runner report
 - 12-05 03:00Z flake-load-r2 and mc-volume-r1 handbacks (to t177/t178) | lanes | pulse
-- 12-05 01:00Z co-82-r1 handback: brief co-r2 for co-85, co-86 MAJOR (swarm r4 w2) | PM | pulse
+- 12-05 01:00Z co-82-r1 handback: brief co-r2 for co-84 (reopened), co-85, co-86 MAJOR, co-87, co-88 | PM | pulse
 - 12-05 01:45Z qc r5 on t176 head (send "qc go" with the runner report) | qc | runner report
 - 12-05 01:45Z t176 (4 shas on 9be27cade) | train-runner | runner report
-- 12-05 01:30Z rebase-t175-r1 and swarm-7-r4 handbacks | lanes | pulse
+- 12-05 01:30Z rebase-t175-r1 handback | lanes | pulse
+- 12-05 03:30Z ti-majors-r1 handback (ti-69 MAJOR) | lane | pulse
 
 ## Scheduled
 
 ## Self-optimize
-- 12-05 00:15Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 12-05 01:15Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
 - 12-05 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM
