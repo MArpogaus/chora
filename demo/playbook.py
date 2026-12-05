@@ -38,12 +38,14 @@ CELL_SECONDS = 900
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start"}
-ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered"}
+STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "focus"}
+ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 CAPTION_SECONDS = 6.0
 SAID_SECONDS = 3.0
+CLOSING_FADE = 1.5
+OUTPUT_OF = {"tiling": "tiling_output", "mc": "mc_output"}
 FILES = {"letter": "/home/user/notes/letter.txt"}
 EDGE = "640x720+1280+0"
 FPS = 30
@@ -297,12 +299,57 @@ def a_tooltip(take, arg):
 
 
 def a_capture(take, arg):
-    """`capture: {name, colours: N, differs_from: NAME, output: tiling}`: a PNG of the screen (of the output of the tiling look
-    with `output: tiling`) is taken and kept as NAME; it has at least N colours (not a flat screen) and differs from the
-    capture NAME in at least 1 percent of its pixels."""
+    """`capture: {name, colours: N, differs_from: NAME, output: tiling, luma: {min, max}}`: a PNG of the screen (of the output of
+    the tiling look with `output: tiling`, of mc with `output: mc`) is taken and kept as NAME; it has at least N colours (not
+    a flat screen), differs from the capture NAME in at least 1 percent of its pixels, and its mean luma (0 to 255) is
+    within `luma`: a dark look is dark, xp keeps Luna."""
 
     def check(after):
-        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"), arg.get("output"))
+        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"), arg.get("output"), arg.get("luma"))
+
+    return check
+
+
+def hex_of(rgb):
+    return "#" + "".join(f"{round(c * 255):02x}" for c in rgb[:3])
+
+
+def a_tiling(take, arg):
+    """`tiling: {windows, outer, inner, border, accent}` (dm-10): what the tiling desktop looks like, read from the scene: the
+    surfaces of tiling on its output (`windows`), the gap from the edge of the work area to the border of a window (`outer`),
+    the gap between two borders (`inner`), the width of the border and the accent of the focus border (`#rrggbb`)."""
+
+    def uniforms(node):
+        return node.get("uniforms") or (node.get("props") or {}).get("uniforms") or node.get("props") or {}
+
+    def check(after):
+        out = take.services.tiling_output
+        wins = [n for n in after.nodes if n.get("kind") == "surface" and n.get("owner") == "tiling" and (n.get("rects") or {}).get(out)]
+        borders = [uniforms(n) for n in after.nodes if str(n.get("id", "")).startswith("tg-") and n.get("owner") == "tiling"]
+        red = []
+        if "windows" in arg and len(wins) != arg["windows"]:
+            red.append(f"{len(wins)} windows on the tiling desktop, expected {arg['windows']}")
+        if not wins:
+            return red
+        rects = [n["rects"][out] for n in wins]
+        width = float((borders[0] if borders else {}).get("width", 0) or 0)
+        if "border" in arg and abs(width - arg["border"]) > 0.5:
+            red.append(f"the border is {width:g} px wide, expected {arg['border']}")
+        edge = min(min(r[0] for r in rects), min(r[1] for r in rects)) - width
+        if "outer" in arg and abs(edge - arg["outer"]) > 1.5:
+            red.append(f"the outer gap is {edge:g} px, expected {arg['outer']}")
+        gaps = [b[0] - (a[0] + a[2]) for a in rects for b in rects if b[0] > a[0] and b[1] < a[1] + a[3] and a[1] < b[1] + b[3]]
+        gaps += [b[1] - (a[1] + a[3]) for a in rects for b in rects if b[1] > a[1] and b[0] < a[0] + a[2] and a[0] < b[0] + b[2]]
+        gaps = [g for g in gaps if g > 0]
+        if "inner" in arg and gaps:
+            inner = min(gaps) - 2 * width
+            if abs(inner - arg["inner"]) > 1.5:
+                red.append(f"the inner gap is {inner:g} px, expected {arg['inner']}")
+        if "accent" in arg:
+            got = hex_of(borders[0]["from"]) if borders and borders[0].get("from") else None
+            if got != arg["accent"]:
+                red.append(f"the focus border starts in {got}, expected {arg['accent']}")
+        return red
 
     return check
 
@@ -422,7 +469,7 @@ def a_video(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
+ASSERT_FUNCS = {"text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling}
 
 
 class Take:
@@ -439,6 +486,8 @@ class Take:
         self.voice = None
         self.started = []
         self.said = []
+        self.closing = []
+        self.marks = {}
         self.looks = ["construct", "xp"]
         self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False)
         self.S = Session(self.L.env, [self.L.proc.pid], BIN)
@@ -527,14 +576,20 @@ class Take:
     def menu_rows(self, snap):
         return {str((n.get("meta") or {}).get("text")) for n in snap.nodes if str(n.get("id")).startswith("xp-item-")}
 
-    def capture(self, name, colours, differs_from, output=None):
-        from PIL import Image, ImageChops
+    def capture(self, name, colours, differs_from, output=None, luma=None):
+        from PIL import Image, ImageChops, ImageStat
 
         path = os.path.join(self.out, f"playbook-{name}.png")
-        self.S.capture(path, self.services.tiling_output if output == "tiling" else self.screen)
+        self.S.capture(path, getattr(self.services, OUTPUT_OF[output]) if output else self.screen)
         image = Image.open(path).convert("RGB")
         self.pngs[name] = image
         red = []
+        if luma:
+            mean = ImageStat.Stat(image.convert("L")).mean[0]
+            if "min" in luma and mean < luma["min"]:
+                red.append(f"capture {name} has a mean luma of {mean:.0f}, expected at least {luma['min']}: too dark")
+            if "max" in luma and mean > luma["max"]:
+                red.append(f"capture {name} has a mean luma of {mean:.0f}, expected at most {luma['max']}: not dark")
         small = image.resize((320, 180))
         bins = len({(r >> 3, g >> 3, b >> 3) for _, (r, g, b) in small.getcolors(maxcolors=320 * 180)})
         if bins < colours:
@@ -625,6 +680,8 @@ class Take:
         t, do = self.t, s["do"]
         if s.get("said"):
             self.said_now(s["said"])
+        if s.get("closing"):
+            self.closing.append({"text": s["closing"], "frame": t.chapter_frames + t.frame})
         if do == "key":
             t.key(s["keys"])
         elif do == "call":
@@ -695,11 +752,55 @@ class Take:
         elif do == "voice":
             self.emit(s["event"], s.get("data") or {})
         elif do == "setting":
+            t.flush("setting")
+            self.marks[s["key"]] = t.chapter_frames + t.frame
             self.S.ctl("set", s["key"], json.dumps(s["value"]))
+        elif do == "give":
+            t.flush("give")
+            sid = self.surface(s["window"])
+            owner = next((n.get("owner") for n in self.S.query(f"id:{sid}")), None) if sid else None
+            if not owner:
+                raise RuntimeError(f"no window {s['window']} to give to {s['look']}")
+            t.call(owner, "window.give", {"surface": sid, "to": s["look"]})
+        elif do == "focus":
+            t.flush("focus")
+            sid = self.surface(s["window"])
+            if not sid:
+                raise RuntimeError(f"no window {s['window']} to focus")
+            t.call(s["look"], "focus", {"surface": sid})
+        elif do == "config":
+            t.flush("config")
+            self.edit_config(s)
         elif do == "start":
             self.start(s["client"])
         else:
             raise ValueError(f"no step {do}")
+
+    def edit_config(self, s):
+        """A plain-text config of a look, saved by hand: the file of the look (the printed defaults, with their comments, when
+        it has none) gets the lines of `set` (a key and its text, or `palette:` with a mapping of colours) and the look reloads it
+        (`settings.reload`, the method of MOD+Ctrl+r)."""
+        import re
+
+        from launch import BIN
+
+        look = s["look"]
+        path = os.path.join(self.services.dir, "chora", f"chora-{look}.yaml")
+        if os.path.exists(path):
+            text = open(path, encoding="utf-8").read()
+        else:
+            text = subprocess.run([f"{BIN}/chora-{look}", "--print-config"], capture_output=True, text=True, check=True).stdout
+        for key, value in s["set"].items():
+            if key == "palette":
+                block = "".join(f"\n    {name}: '{color}'" for name, color in value.items())
+                text, n = re.subn(r"^(\s*)palette: \{\}$", lambda m: f"{m.group(1)}palette:{block}", text, count=1, flags=re.M)
+            else:
+                text, n = re.subn(rf"^(\s*){re.escape(key)}: .*$", lambda m: f"{m.group(1)}{key}: {value}", text, count=1, flags=re.M)
+            if n != 1:
+                raise RuntimeError(f"the config of {look} has no line {key}")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        self.t.call(look, "settings.reload", {})
 
     def said_now(self, text):
         """A sentence that the person says from this frame on: the recording shows it as a line of its own."""
@@ -762,7 +863,7 @@ def caption_spans(results, fps):
     return [{"beat": r["beat"], **r["caption"], "start": r["frames"][0] / fps, "end": r["frames"][1] / fps} for r in results if r.get("frames") and r["frames"][1] is not None]
 
 
-def caption_filter(spans, said, work):
+def caption_filter(spans, said, work, closing=(), length=None):
     """The ffmpeg filter that draws the captions of the playbook on the video: the title and the line of a beat for
     its first CAPTION_SECONDS at the lower left, a sentence the person says for SAID_SECONDS at the bottom centre. The
     texts go through files (`textfile`), so no character of a caption needs escaping."""
@@ -787,6 +888,11 @@ def caption_filter(spans, said, work):
     for n, s in enumerate(said):
         a, b = s["start"], s["start"] + SAID_SECONDS
         parts.append(f"drawtext=textfile={text(f'said-{n}', chr(8220) + s['text'] + chr(8221))}:fontfile={font}:fontcolor=white:fontsize=30:box=1:boxcolor=0x000000@0.6:boxborderw=12|20:x=(w-text_w)/2:y=h-230:alpha='{fade(a, b)}':enable='between(t,{a:.3f},{b:.3f})'")
+    for n, c in enumerate(closing):
+        a, b = c["start"], length if length is not None else c["start"] + 4.0
+        parts.append(f"drawtext=textfile={text(f'closing-{n}', c['text'])}:fontfile={font}:fontcolor=white:fontsize=56:box=1:boxcolor=0x000000@0.55:boxborderw=18|30:x=(w-text_w)/2:y=(h-text_h)/2:alpha='{fade(a, b + 0.4)}':enable='between(t,{a:.3f},{b:.3f})'")
+    if length is not None and closing:
+        parts.append(f"fade=t=out:st={length - CLOSING_FADE:.3f}:d={CLOSING_FADE}")
     return ",".join(parts)
 
 
@@ -865,7 +971,7 @@ def parse_frozen(log, length):
 def static_red(stretches, spans, said, limit=STATIC_SECONDS):
     """Dm-5, dm-8, dm-15, dm-17: a frozen stretch is red where `limit` seconds or more of it show no caption and no line that the
     person says (a caption shows CAPTION_SECONDS from the start of its beat, a line SAID_SECONDS)."""
-    covers = sorted([(s["start"], min(s["end"], s["start"] + CAPTION_SECONDS)) for s in spans] + [(s["start"], s["start"] + SAID_SECONDS) for s in said])
+    covers = sorted([(s["start"], min(s["end"], s["start"] + CAPTION_SECONDS)) for s in spans] + [(s["start"], s.get("end", s["start"] + SAID_SECONDS)) for s in said])
     red = []
     for a, b in stretches:
         at = a
@@ -881,6 +987,31 @@ def static_red(stretches, spans, said, limit=STATIC_SECONDS):
     return red
 
 
+FADE_SECONDS = 0.5
+FADE_STEP = 25.0
+FADE_QUIET = 0.2
+
+
+def fade_red(steps, start, minimum=FADE_SECONDS, limit=FADE_STEP, fps=FPS):
+    """Dm-12: a switch of dark mode at `start` seconds is a cross-fade, never a jump: from `start` the picture changes in each
+    frame for at least `minimum` seconds (every step above FADE_QUIET) and no step is above `limit` (one frame of the whole change
+    steps by about 150)."""
+    after = [(t, c) for t, c in steps if start - 0.05 <= t <= start + 2.0]
+    red = [f"{t:.2f} s: the picture jumps by {c:.0f} in one frame after the switch to dark mode" for t, c in after if c > limit][:2]
+    run, longest = 0, 0
+    for _, c in after:
+        run = run + 1 if c > FADE_QUIET else 0
+        longest = max(longest, run)
+    if longest / fps < minimum - 1e-6:
+        red.append(f"{start:.1f} s: the switch to dark mode changes the picture for {longest / fps:.2f} s, the fade wants {minimum} s")
+    return red
+
+
+def closing_cover(closing, end):
+    """The (start, end) seconds that the closing captions show: from their frame to the end of the take (the fade to black)."""
+    return [(c["start"], end) for c in closing]
+
+
 def pace_red(seconds, doc):
     """A take that is shorter or longer than `take.seconds` of the playbook (3 to 4 minutes) is red."""
     low, high = (doc.get("take") or {}).get("seconds") or (180, 240)
@@ -892,9 +1023,9 @@ def video_seconds(path):
     return float(done.stdout.strip())
 
 
-def caption_video(path, spans, said, work):
-    """Draws the captions on the video in place."""
-    graph = caption_filter(spans, said, work)
+def caption_video(path, spans, said, work, closing=()):
+    """Draws the captions on the video in place; the closing caption stands in the middle until the take fades to black."""
+    graph = caption_filter(spans, said, work, closing, video_seconds(path) if closing else None)
     if not graph:
         return
     tmp = path + ".captions.mp4"
@@ -929,6 +1060,8 @@ def main(argv):
     take = None
     results = []
     said = []
+    closing = []
+    marks = {}
     try:
         wants_session = any(not b.get("pending") and "cell" not in b["stages"][0] and (not only or b["id"] in only) for b in doc["beats"])
         if wants_session:
@@ -937,22 +1070,27 @@ def main(argv):
         if take and not check:
             take.t.finish("playbook.mp4")
             said = [{"text": s["text"], "start": s["frame"] / FPS} for s in take.said]
+            closing = [{"text": c["text"], "start": c["frame"] / FPS} for c in take.closing]
+            marks = {k: v / FPS for k, v in take.marks.items()}
     finally:
         if take:
             take.stop()
     spans = caption_spans(results, FPS) if not check else []
     with open(os.path.join(out, "captions.json"), "w", encoding="utf-8") as f:
         by_beat = {s["beat"]: s for s in spans}
-        json.dump({"beats": [{"beat": r["beat"], "status": r["status"], **r["caption"], **{k: by_beat[r["beat"]][k] for k in ("start", "end") if r["beat"] in by_beat}} for r in results], "said": said}, f, indent=1)
+        json.dump({"beats": [{"beat": r["beat"], "status": r["status"], **r["caption"], **{k: by_beat[r["beat"]][k] for k in ("start", "end") if r["beat"] in by_beat}} for r in results], "said": said, "closing": closing}, f, indent=1)
     video = os.path.join(out, "playbook.mp4")
     if take and not check and os.path.exists(video):
         steps = frame_steps(video)
-        found = [("static", static_red(frozen_stretches(video), spans, said)), ("pop", pop_red(steps, spans)), ("flash", flash_red(steps, spans))]
+        covers = [{"start": a, "end": b} for a, b in closing_cover(closing, video_seconds(video))]
+        found = [("static", static_red(frozen_stretches(video), spans, said + covers)), ("pop", pop_red(steps, spans)), ("flash", flash_red(steps, spans))]
+        if "appearance.dark" in marks:
+            found.append(("fade", fade_red(steps, marks["appearance.dark"])))
         for kind, lines in found:
             for line in lines:
                 print(f"playbook: RED {kind}: {line}")
                 results.append({"beat": 0, "name": kind, "status": FAIL, "pending": None, "needs": None, "caption": {}, "red": [line], "stages": []})
-        caption_video(video, spans, said, tempfile.mkdtemp(prefix="playbook-captions-"))
+        caption_video(video, spans, said, tempfile.mkdtemp(prefix="playbook-captions-"), closing)
         for line in pace_red(video_seconds(video), doc):
             print(f"playbook: RED pace: {line}")
             results.append({"beat": 0, "name": "pace", "status": FAIL, "pending": None, "needs": None, "caption": {}, "red": [line], "stages": []})
