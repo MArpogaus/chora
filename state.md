@@ -1,12 +1,12 @@
 # State
 
-## Now (2026-12-05 15:05 UTC)
+## Now (2026-12-05 15:43 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 3 % at 13:24; tokens.py 15:05 MISSING (never built, H-BUD; no measure); 1 opus (demo-polish-r1)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 3 % at 13:24; tokens.py 15:43 MISSING (never built, H-BUD; no measure); 0 opus running
 session branch: 127be1e14 (t179b green 13:30, qc-r6, 88/88, layout-dark-s flake run 1); 120 greens
 
 t179 RED 11:16 (settings-dark-paths hang on ff7a87630, fixed acfe672e by demo-hang-r1)
-t180 running 15:06: 127be1e14 + demo-hang-r1 acfe672e8 (gate 91 PASS, playbook 9 PASS on lane); then playbook 3x; ETA ~16:50
+t180 running 15:06: 127be1e14 + demo-hang-r1 acfe672e8 (gate 91 PASS, playbook 9 PASS on lane); t181 pipelined: + demo-polish-r1 4ec92e9ce (5 MAJOR fixed, take 186 s, draft video https://claude.ai/artifact/5BbuP6FmdectwKwALxquiA); playbook 3x on t181
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
 
 ## RC
@@ -26,12 +26,11 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | Lane | Model, branch | State |
 |---|---|---|
 | train-runner-r2.md (t180 demo, running) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
-| demo-polish-r1.md (demo to perfection) | opus high, acfe672e | session_016iS3kQjq3P8nraJAjrfU3E |
 | co-89-r1.md (MAJOR lost Terminal on To XP) | sonnet high, 127be1e14 | session_016iS3kLpdfAaoNahZmmUWv8 |
 | ti-majors-r2.md (ti-72, ti-73 MAJOR) | sonnet high, 127be1e14 | session_016iS3kQ6geLxzb9zWaDpxdo |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
-0. (DEMO, top, owner 12-05) all 9 beats built: 3, 5, 7, 8 on head; 1, 2, 4, 6, 9 in ff7a87630 -> demo-hang-r1 -> t180; demo-polish-r1 (opus, owner 13:26) records and polishes; swarm-8-r1 done 14:17.
+0. (DEMO, top, owner 12-05) all 9 beats built: 3, 5, 7, 8 on head; 1, 2, 4, 6, 9 in ff7a87630 -> demo-hang-r1 -> t180; demo-polish-r1 PARTIAL 15:42 (context): mc-76 MINOR + report list left; swarm-8-r1 done 14:17.
 1. (rc 1, 9) swarm-8 r1 stopped 14:17 (rule): co-89 -> co-89-r1; ti-72, ti-73 -> ti-majors-r2; ti-76 -> ti r3; next swarm after t180 with a cube-scene persona start (beats 1, 2, 7-9 unwalked).
 3. (rc 9, 1) CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.

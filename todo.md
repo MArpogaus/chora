@@ -17,10 +17,10 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 12-05 17:10Z qc lane r8 (opus high, fresh) after t180 on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
-- 12-05 17:00Z t180 result (gate ~100 min + playbook 3x) | train-runner | pulse
+- 12-05 18:40Z t181 result (t180 then t181 gates + playbook 3x; video to replace draft artifact 5BbuP6FmdectwKwALxquiA) | train-runner | pulse
 
 ## Scheduled
 
 ## Self-optimize
-- 12-05 15:40Z hourly lane pulse (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 12-05 16:40Z hourly lane pulse (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
 - 12-06 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM
