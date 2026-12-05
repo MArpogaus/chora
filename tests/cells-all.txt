@@ -105,6 +105,7 @@ tests/gate-mc-column.sh
 tests/gate-mc-handover.sh
 tests/gate-mc-host.sh
 tests/gate-mc-paths.sh
+tests/gate-mc-remote.sh
 tests/gate-mc-scale.sh
 tests/gate-mc-sofa.sh
 tests/gate-one-cube.sh
