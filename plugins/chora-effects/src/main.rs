@@ -7,7 +7,8 @@
 //! through its owner (D58), lets the burn shader play on the snapshot, and
 //! at its end removes the snapshot and closes, keeps or leaves hidden the
 //! window, as the call says: no window is lost without a word, `state.get`
-//! lists the hidden ones, and `restore` shows them again.
+//! lists the hidden ones, and `restore` shows them again. The burn runs on
+//! the clock of `chora_kit::clock`, so a recording steps it frame by frame.
 
 #![allow(
     clippy::print_stderr,
@@ -23,6 +24,7 @@ use std::{
 };
 
 use chora_kit::{
+    clock,
     runtime::{self, Plugin, Runtime},
     settings::{self, Store},
 };
@@ -102,6 +104,11 @@ impl Plugin for Effects {
         match method {
             "burn" => self.burn(&runtime::params::<Burn>(params)?),
             "restore" => self.restore(),
+            clock::METHOD => {
+                clock::step(params)?;
+                self.step(clock::now()).map_err(|e| rejected(&e))?;
+                Ok(Value::Null)
+            }
             _ => Err(RpcError::new(
                 RpcError::METHOD_NOT_FOUND,
                 format!("{NAME} has no method {method}"),
@@ -150,6 +157,7 @@ impl Effects {
     fn methods() -> Vec<chora_scene::ipc::ExportMethod> {
         let mut methods = settings::File::<Config>::methods();
         methods.push(runtime::state_method());
+        methods.push(clock::method());
         methods.push(runtime::method(
             "burn",
             "Burns windows to ashes on a snapshot. `all` burns every window, `windows` names some. `after`: hide (the default; they stay hidden until restore), close, or keep (a dry run: they show again). Refused while the effects are off.",
@@ -204,7 +212,7 @@ impl Effects {
             nodes,
             windows,
             after: call.after,
-            end: Instant::now() + Duration::from_millis(duration_ms) + Duration::from_millis(100),
+            end: clock::now() + Duration::from_millis(duration_ms) + Duration::from_millis(100),
         });
         Ok(json!({"burned": ids, "after": call.after, "duration_ms": duration_ms}))
     }
@@ -283,6 +291,10 @@ impl Effects {
     }
 }
 
+/// How long the loop waits while a recording holds the clock: the clock runs
+/// again when no step comes, and the loop must see it.
+const HELD_RECHECK: Duration = Duration::from_millis(500);
+
 fn main() -> ExitCode {
     let args = Args::parse();
     runtime::run(NAME, || serve(&args))
@@ -311,11 +323,16 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let kept = kept.map_or_else(Vec::new, |text| burn::unkept(&text, &session_key()));
     effects.hidden = effects.present(kept);
     loop {
-        let wait = effects.due(Instant::now());
+        let wait = effects.due(clock::now());
+        let wait = if clock::held() {
+            wait.min(HELD_RECHECK)
+        } else {
+            wait
+        };
         if let Some(event) = effects.rt.conn.next_event_timeout(wait)? {
             runtime::dispatch(&mut effects, event)?;
         }
-        effects.step(Instant::now())?;
+        effects.step(clock::now())?;
     }
 }
 
