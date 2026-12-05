@@ -23,7 +23,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 12-05 04:20Z rebase-t175-r1 handback (gate 33 steps green 02:14) | lanes | pulse
 
 ## Scheduled
-- 12-05 04:05Z week reset: swarm-7-r5 (fresh, sonnet medium, haiku subs) on t177 head; new pace line | PM | send_later 04:05Z
+- 12-05 04:20Z swarm-7-r5 (fresh, sonnet medium, haiku subs) on t176b head (t177 ~2 h out); pace line done 04:07 | PM | runner report
 
 ## Self-optimize
 - 12-05 04:15Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM

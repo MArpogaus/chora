@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-05 03:48 UTC)
+## Now (2026-12-05 04:06 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week to 12-05 04:00 UTC; est ~97 % 03:26 (on pace, lanes at allowed_warning); reset in 32 min; tokens.py 03:26 (PM 1.9 % today); 1 opus (co-majors-r2); qc-r1 stopped 03:48, qc-r2 on t176b head
+budget: week 12-05 04:00 to 12-12 04:00 UTC; ~0 % at 04:00 (new week); pace 0.6 %/h; tokens.py 04:06 (PM 2.0 % today); 1 opus (co-majors-r2); qc-r2 and swarm-7-r5 on t176b head
 session branch: 9be27cade (t175 green 23:40); 116 greens
 
 cap 8; t176 red co83 (load); t176b = 9be27cade + xp-minors-r2, mc-remote-r2, ti-minors-r2 gating 02:40; co-majors-r1 waits for r2; t177: f0fbe4df8 (flake-load-r1) first, + rebase-t175-r1 + 71dd6203d + 08e67ece9 (ti-majors-r1) + 80c00dfd1 (xp-minors-r3) + 4dd478c86 (mc-volume-r1)
