@@ -988,7 +988,7 @@ def static_red(stretches, spans, said, limit=STATIC_SECONDS):
 
 
 FADE_SECONDS = 0.5
-FADE_STEP = 25.0
+FADE_STEP = 30.0
 FADE_QUIET = 0.2
 
 
