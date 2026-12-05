@@ -489,3 +489,6 @@ Effect: at 05:19 the PM answered "demo ready?" with rc MAJORs and wrong beat sta
 
 ## 12-05 12:50 UTC: the demo waited on full trains held by unrelated flakes (keys 08:47, layout-dark-s 11:58)
 resolved 12-05: the demo is recorded on the lane head once its own full gate is green, in parallel with the train (selfcheck 12-05); flakes go to a flake lane after the demo.
+
+## 12-05 13:30 UTC: train-runner force-pushed its own lane branch once
+resolved 12-05: told the runner (13:31) no force push on any branch; next train-runner brief states it in Rules. Guard: manual.

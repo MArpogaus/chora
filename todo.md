@@ -17,7 +17,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 12-05 14:00Z qc lane r8 (opus high, fresh) after t180 on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
-- 12-05 13:30Z t179b rerun (qc-r6 alone) | runner | pulse
 - 12-05 13:30Z demo-hang-r1 handback; then its head to runner as t180, playbook 3x, record | lanes | pulse
 
 ## Scheduled

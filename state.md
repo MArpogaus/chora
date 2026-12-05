@@ -1,12 +1,12 @@
 # State
 
-## Now (2026-12-05 13:27 UTC)
+## Now (2026-12-05 13:30 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 3 % at 13:24 (PM est. ~9 % was high); tokens.py 13:24; 0 opus (qc-r2 done r7 08:09)
-session branch: c6a72cf06 (t178 green 07:32, 88/88, no flake); 119 greens
+session branch: 127be1e14 (t179b green 13:30, qc-r6, 88/88, layout-dark-s flake run 1); 120 greens
 
-t179 RED 11:16: settings-dark-paths hangs on ff7a87630 itself (tiling path), keys flake run 1; t179b (127be1e14) red once 11:58 at layout-dark-s (flake, sh-63 twin), rerun from 11:59; demo-hang-r1: settings-dark-paths PASS, keys 10x loop
-t180 next: demo-hang-r1 head (demo)
+t179 RED 11:16 (settings-dark-paths hang on ff7a87630, fixed acfe672e by demo-hang-r1)
+t180 next: 127be1e14 + demo-hang-r1 head (demo)
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
 
 ## RC
@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| train-runner-r2.md (t179b qc-r6, t180 demo) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
+| train-runner-r2.md (t180 demo) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
 | demo-hang-r1.md (settings-dark-paths hang on ff7a87630) | sonnet high, ff7a87630 | session_016iS3kLLGbbxktKj5EikzWv |
 | swarm-8-r1.md (haiku swarm on demo head) | sonnet medium + haiku, acfe672e | starting 13:3x |
 | demo-polish-r1.md (demo to perfection) | opus high, acfe672e | starting 13:3x |
