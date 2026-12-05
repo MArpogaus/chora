@@ -2,8 +2,9 @@ use chora_kit::actions::System;
 use chora_kit::actions::perform::{Failure, Host};
 use std::convert::Infallible;
 
-use super::{Action, ClientError, Mc, PressState};
+use super::{Action, ClientError, Mc, PressState, Query};
 use crate::config::Look;
+use crate::region::{DOORS, Region};
 
 impl Mc {
     /// A drag (D55): the press takes the window of mc that asked for a
@@ -132,6 +133,86 @@ impl Mc {
         steps
     }
 
+    /// The hit token of the door that the keys reached.
+    pub(crate) fn door_hit(&self) -> Option<String> {
+        self.door_focus.map(|i| format!("door:{}", DOORS[i]))
+    }
+
+    /// The id that the door `door` has in the current set of the column.
+    fn door_base(&self, door: &str) -> String {
+        format!("{}-doors-{door}", self.region_id(Region::Right))
+    }
+
+    /// Whether the doors of the column show: the column is not hidden and the
+    /// full key list does not stand in their place.
+    fn doors_show(&mut self) -> bool {
+        let query = Query::new(format!("id:{}-hit", self.door_base(DOORS[0])));
+        let found: Result<Vec<serde_json::Value>, ClientError> =
+            self.rt.conn.call("scene.query", query);
+        found.is_ok_and(|nodes| nodes.first().is_some_and(|n| n["visible"] == true))
+    }
+
+    /// Shows the mark of the door that the keys reached, and of no other.
+    fn door_marks(&mut self) {
+        let commands = (DOORS.iter().enumerate())
+            .map(|(i, door)| {
+                crate::region::mark_shown(&self.door_base(door), self.door_focus == Some(i))
+            })
+            .collect();
+        if let Err(err) = self.apply(commands) {
+            tracing::warn!("door marks: {err}");
+        }
+    }
+
+    /// A key without a modifier on a page that holds the keyboard, for the
+    /// doors of the column, so that a remote with arrows, Return and Escape
+    /// reaches Programs, Lock, Power, Screenshot and Volume (mc-68): Down
+    /// goes to the first door when the page has no more to scroll and on to
+    /// the next, Up back, Return acts like a click, Left and Right set the
+    /// volume on its door, Escape leaves. True when the key was for a door.
+    pub(crate) fn door_key(&mut self, key: &str) -> bool {
+        let last = DOORS.len() - 1;
+        let at = self.door_focus;
+        let next = match (key, at) {
+            ("Down", None) if self.page_scrolls_on() || !self.doors_show() => return false,
+            ("Down", None) => Some(0),
+            ("Down", Some(i)) => Some((i + 1).min(last)),
+            ("Up", Some(0)) | ("Escape", Some(_)) => None,
+            ("Up", Some(i)) => Some(i - 1),
+            ("Return", Some(i)) => {
+                self.door(DOORS[i]);
+                return true;
+            }
+            ("Left" | "Right", Some(i)) if i == last => {
+                let change = if key == "Right" {
+                    chora_kit::volume::Change::Up
+                } else {
+                    chora_kit::volume::Change::Down
+                };
+                self.volume.change(change, true);
+                return true;
+            }
+            ("Left" | "Right", Some(_)) => {
+                self.door_focus = None;
+                self.door_marks();
+                return false;
+            }
+            _ => return false,
+        };
+        self.door_focus = next;
+        self.door_marks();
+        true
+    }
+
+    /// Whether the page that shows has more to scroll down.
+    fn page_scrolls_on(&self) -> bool {
+        let Some(name) = self.current.as_deref() else {
+            return false;
+        };
+        let at = self.scroll.get(name).copied().unwrap_or_default();
+        at + 1.0 < self.scroll_most(name)
+    }
+
     /// A wheel over a node: over the volume door it raises the level
     /// (up) or lowers it (down) by a step, as the volume keys do, the
     /// mouse path of the remote's volume (rpx1-15); elsewhere it
@@ -173,6 +254,7 @@ impl Host for Mc {
     /// text that matches nothing; the real fuzzel closes without a word
     /// (mc-44). Another command runs as it is.
     fn run(&mut self, command: &str) -> Result<(), Infallible> {
+        self.door_start = None;
         let command = match command.trim() {
             "fuzzel" if self.menu.is_none() => "chora-mc --launch fuzzel".to_owned(),
             other => self.themed(other),
@@ -200,6 +282,30 @@ impl Host for Mc {
         let token = self.rt.conn.activation_token();
         let started = chora_kit::launch::start(&self.themed(&command), token.as_deref());
         Ok(started.is_some())
+    }
+
+    /// Gives the focused window to the look `to`, or, while the page holds
+    /// the keyboard (mc-65), the window of the page that shows: the keyboard
+    /// stays with mc, as a give of the person keeps it (D119).
+    fn give(&mut self, to: &str) -> Result<(), Infallible> {
+        let focused = self.rt.conn.focused_surface().ok().flatten();
+        let page = (self.current.as_ref()).and_then(|name| self.windows.get(name).cloned());
+        let node = focused.or_else(|| {
+            let id = page?;
+            self.rt
+                .conn
+                .query(&format!("id:{id}"))
+                .ok()?
+                .into_iter()
+                .next()
+        });
+        match chora_kit::give::window(self, node.as_ref(), to) {
+            Ok(_) => Ok(()),
+            Err(err) => self.failed(Failure::NotGiven {
+                to: to.to_owned(),
+                why: err.message,
+            }),
+        }
     }
 
     fn keys(&mut self) -> Result<(), Infallible> {

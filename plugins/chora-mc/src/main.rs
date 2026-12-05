@@ -307,6 +307,14 @@ struct Mc {
     /// the window that comes keeps no keyboard from the page, as when the
     /// program already ran (mc-42).
     plain_start: Option<String>,
+    /// The door of the column that Up and Down reached, by its place in
+    /// [`region::DOORS`]: Return acts on it, and Left and Right set the
+    /// volume on the volume door (mc-68).
+    door_focus: Option<usize>,
+    /// When the Programs door started the launcher: the window that comes
+    /// within a minute leaves the keyboard on its page, as a plain turn does
+    /// (mc-65); a start by key gives the window the keyboard at once.
+    door_start: Option<std::time::Instant>,
     settings: settings::File<Config>,
     /// The directory of the scene files.
     dir: PathBuf,
@@ -552,6 +560,8 @@ impl Mc {
             page_keys: keys::PageKeys::Plain,
             plain_turn: false,
             plain_start: None,
+            door_focus: None,
+            door_start: None,
             appeared: scenes.keys().cloned().collect(),
             scenes,
             settings,
@@ -1533,6 +1543,90 @@ mod tests {
             serde_json::json!({"holder": "mc", "surface": "s1"}),
             "the core focuses s1 under the chat field"
         );
+    }
+
+    /// mc-65: the window that the Programs door started leaves the keyboard on
+    /// its page, as a plain turn does, so that the arrows and Escape of a
+    /// remote act on the page and never reach the program; Return gives the
+    /// window the keyboard. A window of a start by key has it at once.
+    #[test]
+    fn a_window_of_the_launcher_leaves_the_keyboard_on_its_page_until_return() {
+        let (mut mc, model) = crate::testing::mc("launcher-window", [1280, 800]);
+        mc.show("agenda", true).unwrap();
+        model
+            .lock()
+            .unwrap()
+            .scene
+            .add_surface("s1", chora_scene::SurfaceInfo::default());
+        mc.door_start = Some(std::time::Instant::now());
+        mc.adopt("s1", Some("foot"), None, true).unwrap();
+        let holder = |mc: &super::Mc| mc.focus.holder(super::NAME, |s| s == "s1");
+        assert!(matches!(holder(&mc), super::Holder::Node(_)), "the page");
+        assert!(mc.page_keys_work(), "the arrows of the page work");
+        mc.page_key("Return", &[], false);
+        assert!(
+            matches!(holder(&mc), super::Holder::Window(_)),
+            "the window"
+        );
+        model
+            .lock()
+            .unwrap()
+            .scene
+            .add_surface("s2", chora_scene::SurfaceInfo::default());
+        mc.adopt("s2", Some("firefox"), None, true).unwrap();
+        assert!(
+            matches!(
+                mc.focus.holder(super::NAME, |s| s == "s2"),
+                super::Holder::Window(_)
+            ),
+            "a start by key gives the window the keyboard"
+        );
+    }
+
+    /// mc-67: a click on the page takes the keyboard from the field of the
+    /// chat: the page holds it, and Escape asks the host to close the chat
+    /// instead of going back one page.
+    #[test]
+    fn escape_closes_the_chat_after_a_click_on_the_page_took_the_keyboard() {
+        let (mut mc, model) = crate::testing::mc("chat-escape", [1280, 800]);
+        mc.show("agenda", true).unwrap();
+        mc.show("morning", true).unwrap();
+        mc.chat = super::Chat::Open;
+        mc.press(&super::page_id("morning"), [100.0, 100.0], false)
+            .unwrap();
+        let focused = model
+            .lock()
+            .unwrap()
+            .scene
+            .focused_node()
+            .map(str::to_owned);
+        assert_eq!(focused, Some(mc.page_node("morning")), "the page holds it");
+        press_key(&mut mc, "Escape", &[]);
+        assert_eq!(mc.current.as_deref(), Some("morning"), "no page back");
+    }
+
+    /// mc-68: with arrows, Return and Escape only, Down reaches the doors
+    /// of the column one after the other, Up goes back, Escape leaves, and
+    /// a turn of the page leaves them too.
+    #[test]
+    fn down_and_up_walk_the_doors_of_the_column_and_escape_leaves_them() {
+        let (mut mc, _model) = crate::testing::mc("door-keys", [1280, 800]);
+        mc.show("overview", true).unwrap();
+        press_key(&mut mc, "Down", &[]);
+        assert_eq!(mc.door_hit().as_deref(), Some("door:programs"));
+        for _ in 0..6 {
+            press_key(&mut mc, "Down", &[]);
+        }
+        assert_eq!(mc.door_hit().as_deref(), Some("door:volume"), "the last");
+        press_key(&mut mc, "Up", &[]);
+        assert_eq!(mc.door_hit().as_deref(), Some("door:screenshot"));
+        press_key(&mut mc, "Escape", &[]);
+        assert_eq!(mc.door_hit(), None);
+        assert_eq!(mc.current.as_deref(), Some("overview"), "no page back");
+        press_key(&mut mc, "Down", &[]);
+        assert!(mc.door_hit().is_some());
+        mc.show("agenda", true).unwrap();
+        assert_eq!(mc.door_hit(), None, "a new page leaves the doors");
     }
 
     /// The default file binds the keys of a remote, and mc grabs them
