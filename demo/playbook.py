@@ -39,7 +39,7 @@ BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
 STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start"}
-ASSERTS = {"text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered"}
+ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 CAPTION_SECONDS = 6.0
@@ -340,6 +340,29 @@ def a_faded(take, arg):
     return check
 
 
+PANES = ("construct-cube-face-", "construct-cube-float-", "construct-cube-pane-", "construct-pane-")
+
+
+def a_panes(take, arg):
+    """`panes`, dm-3, the burn of construct: `burning: all` every pane of the scene that shows on the screen has a fire of
+    the effects (a node `fx-*` on the screen beside it), and at least one does; `hidden: all` every pane is hidden
+    (opacity 0); `hidden: 0` none is."""
+
+    def check(after):
+        panes = [n for n in after.nodes if str(n.get("id", "")).startswith(PANES)]
+        if "burning" in arg:
+            seen = [n for n in panes if (n.get("rects") or {}).get(take.screen) and n.get("visible", True)]
+            fires = [n for n in after.nodes if str(n.get("id", "")).startswith("fx-") and (n.get("rects") or {}).get(take.screen)]
+            if not seen:
+                return ["no pane shows on the screen, nothing to burn"]
+            return [] if len(fires) >= len(seen) else [f"{len(fires)} fires for {len(seen)} panes that show: {sorted(n['id'] for n in seen)}"]
+        hidden = [n["id"] for n in panes if n.get("opacity", 1.0) == 0]
+        want = len(panes) if arg["hidden"] == "all" else arg["hidden"]
+        return [] if len(hidden) == want and panes else [f"{len(hidden)} of {len(panes)} panes are hidden, expected {arg['hidden']}"]
+
+    return check
+
+
 def a_setting(take, arg):
     """`setting: {key, value}`: `choractl get KEY` answers the value (the settings of the system, `appearance.dark`)."""
 
@@ -384,7 +407,7 @@ def a_video(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"text": a_text, "faded": a_faded, "answered": a_answered, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
+ASSERT_FUNCS = {"text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
 
 
 class Take:

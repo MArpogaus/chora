@@ -308,18 +308,16 @@ beats:
 
 - id: 9
   name: Ashes
-  caption: {title: Effects as plugins, line: 'everything burns down to ashes, from a plugin'}
+  caption: {title: Effects as plugins, line: 'every pane burns down to ashes, from a plugin'}
   look: construct
   stages:
-  - name: The cylinder goes, the cube comes back, the person steps into a face
+  - name: The cylinder goes, the cube comes back, the person stands back
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: call, client: construct, method: geometry.despawn}
-    - {do: wait, seconds: 2.0}
-    - {do: key, keys: Return}
-    - {do: wait, seconds: 2.0}
+    - {do: wait, seconds: 3.0}
     assert:
-    - {cube: {faces: 4, mode: use}}
+    - {cube: {faces: 4, mode: navigate}}
     - {node: {absent: [construct-cube-blur]}}
   - name: Say burn everything down, the helper asks first
     disconnects: [voice-mcp]
@@ -327,29 +325,36 @@ beats:
     steps:
     - {do: start, client: effects}
     - {do: voice, event: voice.state, data: {name: Atlas, state: question, task: Burn everything down, seq: 1}, said: Burn everything down}
-    - {do: voice, event: voice.confirm, data: {id: '91', prompt: Atlas wants to burn every window to ashes., detail: 'burn everything down: every window of the look is hidden until you restore it', physical: true, keys: {yes: Alt+y, no: Alt+n}, buttons: true}}
+    - {do: voice, event: voice.confirm, data: {id: '91', prompt: Atlas wants to burn every pane to ashes., detail: 'burn everything down: every pane of the space is hidden until you restore it', physical: true, keys: {yes: Alt+y, no: Alt+n}, buttons: true}}
     - {do: wait, seconds: 4.5}
     assert:
     - {windows: {remember: before}}
-    - {faded: 0}
+    - {panes: {hidden: 0}}
     - {capture: {name: before-burn, colours: 40}}
-  - name: Yes, and every window burns
+  - name: Yes, and every pane catches fire at its edges
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: key, keys: Alt+y}
-    - {do: call, client: effects, method: burn, params: {all: true, duration_ms: 3000}}
-    - {do: wait, seconds: 6.0}
+    - {do: call, client: effects, method: burn, params: {all: true, duration_ms: 6000}}
+    - {do: wait, seconds: 2.5}
     assert:
     - {answered: true}
-    - {faded: all}
+    - {panes: {burning: all}}
+    - {capture: {name: fire, colours: 40, differs_from: before-burn}}
+  - name: The panes burn through to ashes that drift and fade
+    known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
+    steps:
+    - {do: wait, seconds: 5.0}
+    assert:
+    - {panes: {hidden: all}}
     - {windows: {same_as: before}}
-    - {capture: {name: ashes, differs_from: before-burn}}
-  - name: Restore brings every window back
+    - {capture: {name: ashes, differs_from: fire}}
+  - name: Restore brings every pane back
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: call, client: effects, method: restore}
-    - {do: wait, seconds: 11.0}
+    - {do: wait, seconds: 6.0}
     assert:
-    - {faded: 0}
+    - {panes: {hidden: 0}}
     - {windows: {same_as: before}}
     - {capture: {name: restored, differs_from: ashes}}

@@ -321,6 +321,20 @@ class Asserts(unittest.TestCase):
         mid = self.check([], snap(cube=navigate, boxes=boxes(capsule, under_cube)))
         self.assertTrue(any("mid-screen" in m for m in mid), mid)
 
+    def test_the_burn_sets_every_pane_on_fire_and_hides_them_all(self):
+        face = {"id": "construct-cube-face-0", "rects": {"HEADLESS-1": [400, 200, 400, 260]}}
+        away = {"id": "construct-cube-face-2", "rects": {}, "visible": False}
+        fire = {"id": "fx-1-0", "rects": {"HEADLESS-1": [300, 100, 600, 460]}}
+        self.assertEqual(self.check([{"panes": {"burning": "all"}}], snap(nodes=[face, away, fire])), [])
+        cold = self.check([{"panes": {"burning": "all"}}], snap(nodes=[face, away]))
+        self.assertTrue(any("0 fires for 1 panes" in m for m in cold), cold)
+        flat = self.check([{"panes": {"burning": "all"}}], snap(nodes=[]))
+        self.assertTrue(any("no pane shows" in m for m in flat), flat)
+        gone = [{**face, "opacity": 0}, {**away, "opacity": 0}]
+        self.assertEqual(self.check([{"panes": {"hidden": "all"}}], snap(nodes=gone)), [])
+        self.assertTrue(self.check([{"panes": {"hidden": "all"}}], snap(nodes=[face, gone[1]])))
+        self.assertEqual(self.check([{"panes": {"hidden": 0}}], snap(nodes=[face, away])), [])
+
     def test_the_windows_of_the_take_are_kept(self):
         take = Take()
         take.remembered = {"take": {"s1", "s2"}}
