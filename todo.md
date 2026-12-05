@@ -15,7 +15,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Next
 
 ## Waiting
-- 12-05 05:30Z mc-chat-r1 handback (mc-75 MAJOR) | lane | pulse
 - 12-05 06:30Z t177 gate (train-runner-r2) | lane | runner report
 - 12-05 05:45Z rebase-t175-r1 handback (4th gate 33+ steps PASS 04:39); then sha to runner as t178 | lanes | pulse
 
