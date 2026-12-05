@@ -26,7 +26,7 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 62-66: flake-load-r2; 56, 58-60 fix
 |---|---|---|
 | qc-r1.md | opus high, standing | session_016iS3kLjxsggFVEnG8Jd7ZN |
 | co-82-r1.md (co-82) | sonnet medium, 3884f9ed3 | session_016iS3kLvkGMecpvmeg6HtZF |
-| xp-minors-r3.md (xp-56..60) | sonnet medium, d9475eef7 | starting |
+| xp-minors-r3.md (xp-56..60) | sonnet medium, d9475eef7 | session_016iS3kMdLnVds31t68zFD6U |
 | rebase-t175-r1.md (4 t175 OUT shas) | sonnet medium, 9be27cade | session_016iS3kNVeD8HuihRcrsYov1 |
 | ti-majors-r1.md (ti-69 MAJOR) | sonnet high, b0cab8136 | session_016iS3kMTWw1B3mFnQiBAPVM |
 | flake-load-r2.md (sh-54, 62-66) | sonnet high, 9be27cade | session_016iS3kPJdCe6NNfv7mEHXre |
