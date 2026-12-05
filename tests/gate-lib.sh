@@ -12,6 +12,9 @@
 # and raises the bound; an idle one keeps exactly FLOOR, so a 2x regression still fails.
 # The cap is below the 10 s that the core waits for a method call (TIMEOUT,
 # crates/chora/src/methods.rs:29), past which mc fails anyway.
+# fail prints the last lines of the log of a core that ended, as headless-session.sh
+# leaves them in the env file (sh-64: a cell that met a closed connection named
+# no cause); the log itself goes with the runtime directory.
 # core_diag prints one line on the core of the session: its pid, the files
 # of its socket directory and the last lines of its log, for the FAIL line of
 # a step that finds the socket gone or an input lost (sh-43, sh-45).
@@ -70,8 +73,13 @@ load_scaled_limit() {
     scaled=$((scaled > $1 ? scaled : $1))
     echo $((scaled < cap ? scaled : cap))
 }
+core_death() {
+    [ -r "${GATE_ENV:-/none}" ] && grep -aq '^the core ended with' "$GATE_ENV" || return 0
+    sed -n '/^the core ended with/,$p' "$GATE_ENV" | cut -c1-300
+}
 fail() {
     echo "FAIL: $*" >&2
+    core_death >&2
     exit 1
 }
 need() { command -v "$1" >/dev/null 2>&1 || skip "$1 is not installed here"; }
