@@ -42,7 +42,7 @@ class Org(unittest.TestCase):
     def test_the_lines_have_the_form_of_agenda_sh(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = pathlib.Path(tmp) / "a.org"
-            path.write_text(ORG.replace("2026-12-04", morning.time.strftime("%Y-%m-%d")))
+            path.write_text(ORG.replace("2026-12-05", "2099-01-01").replace("2026-12-04", morning.time.strftime("%Y-%m-%d")))
             self.assertEqual(morning.org_day([path]), ["09:30-10:00\tStandup", "16:00\tCall Anna", "\tRecord a chora screencast"])
 
     def test_a_file_that_is_not_there_is_no_agenda(self):
