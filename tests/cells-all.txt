@@ -104,6 +104,7 @@ tests/gate-looks-move.sh
 tests/gate-mc-column.sh
 tests/gate-mc-handover.sh
 tests/gate-mc-host.sh
+tests/gate-mc-morning.sh
 tests/gate-mc-paths.sh
 tests/gate-mc-scale.sh
 tests/gate-mc-sofa.sh
@@ -115,6 +116,11 @@ tests/gate-playbook.sh
 tests/gate-probe-hangup.sh
 tests/gate-ratchets-selftest.sh
 tests/gate-screencast.sh
+tests/gate-screencast.sh construct
+tests/gate-screencast.sh tiling
+tests/gate-screencast.sh xp
+tests/gate-settings-dark-paths.sh
+tests/gate-settings-dark.sh
 tests/gate-start-tap.sh
 tests/gate-swallow-chords.sh
 tests/gate-tiling-audit.sh

@@ -391,6 +391,8 @@ class SceneScript:
             raise RuntimeError("scene did not stand: " + open(self.log).read()[-600:])
         kv = dict(line.split("=", 1) for line in open(self.log).read().splitlines() if "=" in line)
         self.env = dict(os.environ, PATH=f"{BIN}:{os.environ['PATH']}", CHORA_SOCKET=kv["CHORA_SOCKET"], XDG_RUNTIME_DIR=kv["XDG_RUNTIME_DIR"], WAYLAND_DISPLAY=kv["WAYLAND_DISPLAY"])
+        if kv.get("XDG_CONFIG_HOME"):
+            self.env["XDG_CONFIG_HOME"] = kv["XDG_CONFIG_HOME"]
 
     def stop(self):
         try:

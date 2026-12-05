@@ -12,8 +12,8 @@ impl Construct {
     /// Names the theme of the space to the HUD host, which colours its
     /// look by it.
     pub(crate) fn name_theme(&mut self) -> Result<(), ClientError> {
-        let dark = self.settings.value.theme == crate::config::Theme::Dark;
-        let emit = chora_kit::hud::theme_event(NAME, dark);
+        let dark = self.settings.value.theme() == crate::config::Theme::Dark;
+        let emit = chora_kit::hud::look_theme_event(dark);
         self.rt.conn.call::<_, Value>("events.emit", emit).map(drop)
     }
 

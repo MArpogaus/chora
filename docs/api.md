@@ -833,6 +833,13 @@ voice agent that tells a HUD its state:
   sent. A HUD host subscribes to `look.*` once and learns each look by its
   name; a new look needs no change in the host. No other `look.` name is
   accepted.
+- `setting.changed` is shared too: the door of the
+  [settings of the system](configuration.md#system-settings) tells the
+  looks that `chora/settings.yaml` changed, with the `key` and its new
+  `value`, and the core sets the field `by` to the emitter. A look reads
+  the file again and takes no value from the event, so an event of any
+  client only makes the looks read the file. No other `setting.` name is
+  accepted.
 - A connection subscribes to the name, for example `voice.state`, or to
   a pattern `PREFIX.*`, for example `voice.*`. A pattern also works for
   core events, for example `surface.*`. An empty list means every core
@@ -950,7 +957,7 @@ answers every request.
 | `scene.boxes` | read the boxes that each output shows, bottom first (see [Boxes](#boxes)) |
 | `scene.apply(commands)` | apply a transaction |
 | `events.subscribe(events)` | stream the named events, or all core events for an empty list, as notifications; a name can be the event of a client, such as `voice.state`, or a pattern such as `voice.*` (D65); answers with a snapshot of the scene first (see [Events](#events)); each subscribed connection gets each event, also when several connections share a client name; an unknown core name is refused |
-| `events.emit(event, data)` | send an event of this client, named `NAME.something` after its client name or `look.theme` or `look.view` (the core adds `look` to their data), with `data` of at most 64 KiB to its subscribers; at most 32 per second per client name, the rest fails with code 6 (see [Events](#events), D65) |
+| `events.emit(event, data)` | send an event of this client, named `NAME.something` after its client name, or `look.theme` or `look.view` (the core adds `look` to their data), or `setting.changed` (the core adds `by`), with `data` of at most 64 KiB to its subscribers; at most 32 per second per client name, the rest fails with code 6 (see [Events](#events), D65) |
 | `input.grab(binding)` | get the events of a key or a pointer button with modifiers, for example `Super+Return` or `Super+BTN_LEFT`, or `move` for the interactive moves of the own windows; a binding needs Ctrl, Alt or Super unless the client has the capability `input.grab-any`, or the key is a media key below and the client is an unconfined window manager with a claim; window managers with claims on the main socket can share a button binding (D55); `Ctrl+Alt` with a key of the safety layer stays refused either way; an unknown key fails with code -32602; a connection holds at most 1024 grabs, and a further grab fails with code 6; returns the binding as `input.key` and `input.button` name it |
 | `input.ungrab(binding)` | end a grab of this connection, and tell the subscribers of `input.ungrabbed`; a grab also ends with its connection, which tells the same |
 | `input.inject(events)` | send synthetic input: pointer, buttons, scrolling, keys, shortcuts and text; needs a grant; injected input is no activity for `ext-idle-notify`, so it does not keep the session from locking |
@@ -1840,6 +1847,7 @@ nodes that it does not need (D61).
 | `configure_output` | the scale or the transform of an output, as `output.configure` |
 | `switch_look` | switch the screen to a look (`tiling`, `xp`, `mc` or `construct`): every window of the other looks goes there through the `window.give` of its owner, as the keys `Super+Alt+1` to `4` do for one window; answers what moved, or that the look does not run; no window is lost, a window that does not arrive is an error |
 | `open_desktop` | open the desktop of a look with the focused window alone, the same switch for one window; the other windows stay |
+| `get_settings`, `set_setting` | the settings of the system, as `choractl get` and `choractl set` ([Configuration](configuration.md#system-settings)): `set_setting` takes `key` and `value`, saves, tells the looks and answers both |
 | `put_asset` | a file for image nodes, shader nodes and effects, as `assets.put`: `name`, and `text` for a shader or `base64` for a PNG; returns the path |
 | `subscribe_events` | start to collect events, and grab keys and buttons; `events` and `keys` as in `events.subscribe` and `input.grab`; replaces the current subscription, which stays if the new one fails |
 | `wait_events` | the collected events: waits up to `timeout_ms` (5000 by default, at most 30000) for the first one, and returns at most `max` (50 by default, at most 500, 0 takes nothing) |

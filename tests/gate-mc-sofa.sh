@@ -43,8 +43,8 @@
 #               for ..." and does not close without a word, as in xp and
 #               tiling (mc-44)
 #
-#   launcher-click-row  the real fuzzel lists Chat with a helper, Foot and
-#               Screenshot, 19 px apart from y 237 on 1280x720; a click on the
+#   launcher-click-row  the real fuzzel lists Chat with a helper, Dark theme, Foot and
+#               more, 19 px apart from y 237 on 1280x720 (Foot is the third); a click on the
 #               row Foot starts that program as Return does, and its window
 #               has a page (mc-47)
 #
@@ -148,7 +148,8 @@ shot() {
     ctl capture "$SHOTS/mc-sofa-$1-$theme.png" >/dev/null || fail "capture $1"
 }
 
-printf 'theme: %s\ntest_accept_injected_keys: true\n' "$theme" >"$work/chora/chora-mc.yaml"
+write_dark "$work/chora" "$theme"
+printf 'test_accept_injected_keys: true\n' >"$work/chora/chora-mc.yaml"
 cat >"$work/entries.json" <<'JSON'
 [{"seq": 1, "role": "user", "text": "Please tidy the notes for Friday."},
  {"seq": 2, "role": "agent", "text": "I will go through your notes and group them by day."}]
@@ -478,7 +479,7 @@ click_end() {
     : >/dev/null
 }
 foot_row_x=540
-foot_row_y=256
+foot_row_y=275
 cell_launcher_click_row() {
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"

@@ -343,40 +343,19 @@ pub struct Write {
 
 /// Who draws the voice HUD in mc: the HUD host with the
 /// folder of mc, which draws the state, the sentence and the question of
-/// the voice agent; mc shows only the helpers and claims nothing. The
-/// setting chose before; `own`, the HUD of mc itself, is gone (KIT7) and
-/// reads as `host`, with a warning, for one release.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, JsonSchema)]
+/// the voice agent; mc shows only the helpers and claims nothing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum VoiceHud {
     #[default]
     Host,
 }
 
-impl<'de> Deserialize<'de> for VoiceHud {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let name = String::deserialize(deserializer)?;
-        match name.as_str() {
-            "host" => Ok(Self::Host),
-            "own" => {
-                tracing::warn!(
-                    "voice_hud: own is gone; the HUD host draws the voice \
-                     HUD of mc (read as host)"
-                );
-                Ok(Self::Host)
-            }
-            _ => Err(serde::de::Error::unknown_variant(&name, &["host", "own"])),
-        }
-    }
-}
-
 /// The settings of the plugin.
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
-    pub theme: Theme,
-    /// Who draws the voice HUD: only `host`; read for one release, never
-    /// written.
+    /// Who draws the voice HUD: only `host`; never written.
     #[serde(default, skip_serializing)]
     #[allow(dead_code, reason = "an old file loads with it; nothing chooses by it")]
     pub voice_hud: VoiceHud,
@@ -415,9 +394,19 @@ pub struct Config {
 }
 
 impl Config {
-    /// The colors of the current theme.
+    /// The theme that the look shows: the one setting of the system,
+    /// `appearance.dark`; dark while the system leaves it unset.
+    #[must_use]
+    pub const fn theme(&self) -> Theme {
+        match self.common.dark {
+            Some(false) => Theme::Light,
+            _ => Theme::Dark,
+        }
+    }
+
+    /// The colors of the shown theme.
     pub fn colors(&self) -> &BTreeMap<String, [f64; 4]> {
-        match self.theme {
+        match self.theme() {
             Theme::Light => &self.themes.light,
             Theme::Dark => &self.themes.dark,
         }
@@ -515,6 +504,10 @@ impl Config {
 }
 
 impl Settings for Config {
+    fn dark_mut(&mut self) -> Option<&mut Option<bool>> {
+        Some(&mut self.common.dark)
+    }
+
     fn check(&self) -> Result<(), String> {
         for (name, colors) in [("light", &self.themes.light), ("dark", &self.themes.dark)] {
             if colors.values().flatten().any(|c| !(0.0..=1.0).contains(c)) {
@@ -531,11 +524,9 @@ impl Settings for Config {
             }
         }
         // Both themes, so that a switch of the theme cannot fail.
-        for theme in [Theme::Light, Theme::Dark] {
-            let config = Self {
-                theme,
-                ..self.clone()
-            };
+        for dark in [false, true] {
+            let mut config = self.clone();
+            config.common.dark = Some(dark);
             for name in self.styles.keys() {
                 config.resolve(name, None)?;
             }
@@ -584,6 +575,21 @@ mod tests {
     use chora_kit::settings::parse;
 
     use super::*;
+
+    /// Dark mode of the system gives the colors, dark while it is unset,
+    /// and the file never holds it (backlog N2).
+    #[test]
+    fn dark_mode_of_the_system_gives_the_colors_and_stays_out_of_the_file() {
+        let mut config = parse::<Config>(DEFAULT).unwrap();
+        config.common.dark = Some(false);
+        assert_eq!(config.theme(), Theme::Light);
+        assert_eq!(config.background(), config.themes.light["background"]);
+        config.common.dark = None;
+        assert_eq!(config.background(), config.themes.dark["background"]);
+        let saved = serde_json::to_value(&config).unwrap();
+        assert!(saved.get("dark").is_none(), "{saved}");
+        assert!(saved.get("theme").is_none(), "{saved}");
+    }
 
     /// The contrast of two colors, as WCAG 2 has it; the alpha does not count.
     fn contrast([r, g, b, _]: [f64; 4], [r2, g2, b2, _]: [f64; 4]) -> f64 {
@@ -644,15 +650,14 @@ mod tests {
     /// `host` and `own` still load, as `host`, for one release; any other
     /// value fails, and a save writes no `voice_hud`.
     #[test]
-    fn the_voice_hud_is_the_host_and_old_values_load() {
+    fn the_voice_hud_is_the_host_and_nothing_else() {
         let config = parse::<Config>(DEFAULT).unwrap();
         assert_eq!(config.voice_hud, VoiceHud::Host);
         let with = |value: &str| {
             parse::<Config>(&format!("{DEFAULT}voice_hud: {value}\n")).map(|c| c.voice_hud)
         };
         assert_eq!(with("host"), Ok(VoiceHud::Host));
-        assert_eq!(with("own"), Ok(VoiceHud::Host));
-        for wrong in ["maybe", "true", "false"] {
+        for wrong in ["maybe", "own", "true", "false"] {
             assert!(with(wrong).is_err(), "{wrong}");
         }
         let written = serde_json::to_value(&config).unwrap();
@@ -661,12 +666,12 @@ mod tests {
 
     /// lc-2: a warn of mc reaches stderr through the kit subscriber with
     /// its level and its target (the crate of mc). The test starts itself
-    /// as the child, which starts the kit log and loads `voice_hud: own`.
+    /// as the child, which starts the kit log and warns.
     #[test]
     fn a_warn_of_mc_reaches_stderr_with_level_and_target() {
         if std::env::var_os("CHORA_MC_LOG_CHILD").is_some() {
             chora_kit::log::init();
-            let _ = parse::<Config>(&format!("{DEFAULT}voice_hud: own\n"));
+            tracing::warn!("a warn of mc");
             return;
         }
         let out = std::process::Command::new(std::env::current_exe().unwrap())
@@ -682,30 +687,10 @@ mod tests {
         let err = String::from_utf8_lossy(&out.stderr);
         let line = err
             .lines()
-            .find(|l| l.contains("voice_hud: own is gone"))
+            .find(|l| l.contains("a warn of mc"))
             .unwrap_or_else(|| panic!("no mc line on stderr: {err}"));
         assert!(line.contains("WARN"), "{line}");
         assert!(line.contains("chora_mc::config"), "{line}");
-    }
-
-    /// A settings file of mc with `voice_hud: own` loads, and a save
-    /// drops the setting.
-    #[test]
-    fn a_file_with_voice_hud_own_loads_and_a_save_drops_it() {
-        use chora_kit::settings::{File, Store};
-        let dir = chora_kit::testing::TempDir::new("chora-mc-own");
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("mc.yaml");
-        std::fs::write(&path, "theme: light\nvoice_hud: own\n").unwrap();
-        let mut file = File::<Config>::load(path.clone(), DEFAULT).unwrap();
-        assert!(file.broken().is_none());
-        assert_eq!(file.value.voice_hud, VoiceHud::Host);
-        assert_eq!(file.value.theme, Theme::Light);
-        file.set(serde_json::json!({"theme": "dark"})).unwrap();
-        file.save().unwrap();
-        let saved = std::fs::read_to_string(&path).unwrap();
-        assert!(!saved.contains("voice_hud"), "{saved}");
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// Super+a is the chat as in every look; the terminal has its own key.
@@ -824,7 +809,7 @@ mod tests {
     #[test]
     fn the_default_is_valid_and_mistakes_fail() {
         let config = parse::<Config>(DEFAULT).unwrap();
-        assert_eq!(config.theme, Theme::Dark);
+        assert_eq!(config.theme(), Theme::Dark);
         assert_eq!(
             config.common.bindings["Super+Home"],
             Action::Look(Look::Scene("agenda".into()))

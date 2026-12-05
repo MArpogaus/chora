@@ -20,6 +20,7 @@ chora -- chora-flavor tiling
 ├── plugins/            # plugin manifests
 ├── shaders/            # GLSL ES shaders
 ├── clients.yaml        # the names and capabilities of `clients up`
+├── settings.yaml       # the settings of the system, for every look
 ├── chora-tiling.yaml   # the options and bindings of chora-tiling
 ├── chora-notify.yaml   # the options of chora-notify
 └── chora-assistant.yaml # the options of chora-assistant
@@ -31,6 +32,54 @@ installs the reference flavors to `/usr/share/chora/`.
 Fonts are not there: the core draws text with the system fonts and with
 every directory listed in `CHORA_FONT_DIRS`, separated by `:`. A user
 font in `~/.local/share/fonts` needs no setting at all.
+
+## System settings
+
+`chora/settings.yaml` holds what is the same in every look (backlog N2).
+Today it has one setting:
+
+| Setting | Values | Effect |
+|---------|--------|--------|
+| `appearance.dark` | `true`, `false`, `null` (default) | dark mode: `true` shows the dark variant of every look and `false` the light one, at once; `null` leaves each look to its default: construct light, mc dark, tiling the colour scheme of the desktop, else Ink |
+
+```yaml
+# ~/.config/chora/settings.yaml
+appearance:
+  dark: true
+```
+
+`choractl set appearance.dark true` is the one door of a change: it
+checks the value by the schema, saves the file and emits
+`setting.changed` ([API](api.md#events)). Each look then reads the file
+again and switches, and it reads the file at its start, so the value
+survives a restart. The value is the field `dark` of the settings that
+every look has (`Common` of the kit, spelled the same in each look), which
+a look fills from the `settings.yaml` in the folder of its own file; no
+look has a `theme` key of its own, and the file of a look that names
+`theme` is refused. The voice agent
+changes it with the MCP tool `set_setting` after the person confirmed
+it ([Voice](voice.md)). `choractl get [KEY]` prints the settings. A
+value that is no JSON is a string, and `null` unsets a setting. An edit
+by hand applies at the next start of a look or the next change. A file
+that does not parse takes the defaults and `choractl set` refuses until
+it is fixed, as for the settings of a plugin.
+
+How each look shows dark mode:
+
+| Look | `true` | `false` |
+|------|--------|---------|
+| construct | the dark sky, floor and glass | the light ones |
+| tiling | the palette Ink | Paper |
+| mc | the dark colors | the light colors |
+| xp | Luna, unchanged; the helper balloon is dark | Luna |
+
+Unset, construct is light and mc dark; tiling asks the desktop (the
+settings portal, else `gsettings`) and takes Ink when it says nothing.
+XP had no dark theme, so the xp look keeps Luna: the taskbar, Start menu
+and windows do not change. Only the shared helper (the balloon of the
+assistant and its question card) takes a flat dark palette. In xp the
+setting is the check box "Use dark mode for the helper and the apps" under
+Start, Control Panel, Display, Appearance, Effects.
 
 ## Views
 
@@ -530,7 +579,7 @@ head `Chat` as `mc.chat.slot {output, rect}` (`rect` is
 page keeps its place. While the chat is closed the content `chat` is the
 door `Chat with a helper ...` with the key of the chat flush right; a
 click on it asks the host to open the chat. mc names its theme to the host
-with `mc.theme {theme}` at its start, when its settings change and on
+with `look.theme {theme}` at its start, when its settings change and on
 `assistant.ready` of the host, and the host draws the mc folder in that
 theme.
 The host emits `assistant.chat.keyboard {on}` when the field of the chat
@@ -605,7 +654,8 @@ or `agent.set`.
 The settings of D62 are in `chora/chora-mc.yaml`. Edits by hand apply
 with `settings.reload`:
 
-- `theme` (`light` or `dark`) and `themes`, the colors of each theme by name, at
+- `themes`, the colors of each theme by name (the theme is the setting
+  `appearance.dark` of [System settings](#system-settings)), at
   least a `background`. A color that a theme lacks comes from the
   default theme of the same name in `mc.yaml`.
 - `scale`: the font sizes as steps of a modular scale (`base`, `ratio`),
@@ -693,9 +743,8 @@ with `settings.reload`:
 - `voice_hud`: gone; the HUD host `chora-assistant` always draws the
   voice HUD of mc with the folder `plugins/chora-mc/hud`, and the chat
   shows in the margin column of mc, in the box that mc announces (see the
-  HUD host above). An old file with `voice_hud: host` or `voice_hud: own`
-  still loads for one release, both as `host`; `own`, the voice HUD that
-  mc drew itself, logs a warning that it is gone.
+  HUD host above). The only value is `host`; `own`, the voice HUD that
+  mc drew itself, is refused.
 - `states`: the states of `agent.set`, each with a `sign`, a `color` of
   the theme and an optional `label` for the agents scene. The default has
   `idle` ○, `listening` ◉, `thinking` ◌, `working` ●, `speaking` ◐,
@@ -916,7 +965,7 @@ flavor: `chora -- chora-construct` starts into it, and the directory
 `chora-notify`, which shows the notices of the construct (a refusal, a
 dead key, no room) as the neutral card, and `chora-assistant`, the voice
 HUD and the chat in the construct folder, in the theme that
-`construct.theme` names. The first output shows
+`look.theme` names. The first output shows
 a space without a grid and without lines. In the light theme, a pale sky
 lies over a floor of white polished marble with soft grey veins. In the
 dark theme, a black void lies over black polished marble with faint
@@ -1009,7 +1058,6 @@ The settings file is `~/.config/chora/chora-construct.yaml` (D62);
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `start` | empty | the construct that the flavor starts into; empty for an empty space |
-| `theme` | `light` | `light` or `dark` |
 | `radius` | `6000` | the leash radius R around the start point, in logical pixels, for a construct without its own |
 | `pane_distance` | `2000` | how far ahead a new pane appears, in logical pixels |
 | `bindings` | `w a s d`, arrows, `q e`, `r f`, `h`, `Return`, `Super+t`, `Super+space`, `Super+x`, `Tab`, `Super+F1`, `F1`, `Super+slash`, `Super+c`, `Super+y`, `Super+a`, `Super+Shift+Escape`, `Super+Shift+e`, `Super+Print`, `XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute` | keysym name to `forward`, `back`, `left`, `right`, `turn_left`, `turn_right`, `look_up`, `look_down`, `home`, `fly_in`, `windows`, `cube` (opens the cube of `cube_manager`), `cylinder` (lays the cube on a cylinder, and back; opens the cube first when none is open) or one of the actions that every look has: `terminal`, `launcher`, `close`, `keys` (the key list), `chat` (runs `chora-chat`), `lock`, `power` (the power menu), `screenshot`, `volume: up`, `volume: down`, or `volume: mute`, spelled as in mc; the construct does not act on `run`, `give`, `desk`, `cube` as a turn, or `drag`: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names `keys` (of the whole setting), `help`, `volume_up`, `volume_down` and `mute` of earlier versions still load for one release. `F1` is bound to `keys` too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant `input.grab-any`, else F1 reaches the program there, and `Super+F1` or the hint `All keys` (which names the key that works) opens the list by a click. The walk keys `forward`, `back`, `left` and `right` walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in `Super+t`; with Shift, `Super+Shift+e` is tried first and then the key as the keymap shifts it, as in `Super+E`. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning |
@@ -1373,7 +1421,7 @@ The HUD host `chora-assistant` is the only presenter of the voice agent
 and the questions with the folder `plugins/chora-construct/hud` ([HUD
 folders](hud.md)). The construct draws neither and claims no indicator;
 an open question of the agent (`voice.confirm`) only hides its hints.
-The own voice HUD of earlier versions (`voice_hud: own`) is gone.
+The own voice HUD of earlier versions is gone, and with it `voice_hud: own`.
 
 The notices of the construct go to `chora-notify` for 4 s: a typed key that does nothing, a window with no
 room in view, a key that did not start its program, and a give key that
@@ -1660,7 +1708,6 @@ The package installs the tiling flavor (D51):
 ├── foot.ini                          # the terminal: JetBrains Mono, padding, the palette
 ├── fuzzel.ini                        # the launcher: opaque, the palette
 ├── swaylock.conf                     # the lock screen in the palette
-├── look.sh                           # Light theme, Dark theme and System theme: look.theme at once
 ├── give.sh                           # Move window to the xp desktop (and mc, construct): choractl give
 ├── settings.sh                       # Edit settings: chora-tiling.yaml in $EDITOR (else vi) in foot
 ├── wallpaper.sh                      # swaybg again after a new theme, where no unit runs it
@@ -1770,15 +1817,16 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   beside tiling. It reads the outputs again every 2 seconds and starts
   waybar again when the left-out ones changed. Without jq it ends with
   an error.
-- **The theme**: `look.theme` picks the palette. `system`, the default,
-  asks the system for its colour scheme (`org.freedesktop.appearance`
+- **The theme**: `appearance.dark` of the [System settings](#system-settings)
+  picks the palette: `true` Ink, `false` Paper. Unset, the default, the look
+  asks the desktop for its colour scheme (`org.freedesktop.appearance`
   `color-scheme` through the settings portal, else `gsettings`
   `org.gnome.desktop.interface color-scheme`) at the start, on reload and
   every 5 seconds, each time in a thread of its own that gives the portal
   and `gsettings` 2 seconds, so the window manager never waits for the
   answer, and takes Paper, the light palette, when it asks for
-  light and Ink, the dark one, when it asks for dark or says nothing. `ink`
-  and `paper` are fixed. A change recolours the focus border, the key
+  light and Ink, the dark one, when it asks for dark or says nothing. A
+  change recolours the focus border, the key
   list and the chip at once, and `chora-tiling` writes `colors.css`,
   `fuzzel.ini`, `foot.ini`, `swaylock.conf` and the icons into
   `chora-tiling/theme/` of the runtime directory and reloads the panel and
@@ -1802,14 +1850,14 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   in the accent) and `swaylock.conf` for swaylock.
   It looks in `chora/tiling/` of the config directory first (a file of
   yours wins), then in `chora-tiling/theme/` of the runtime directory,
-  which `chora-tiling` writes from `look.theme` and `look.palette` at each
+  which `chora-tiling` writes from `appearance.dark` and `look.palette` at each
   start and on reload (`chora-tiling --apply-theme` writes it too), then in
   the flavor: `CHORA_FLAVOR_DIR`, `/usr/share/chora/flavors/tiling`, and the
   `flavors/tiling` of the checkout that the running binary comes from, so a
   session without the variable finds it. The launcher lists the entries of
   `applications/` of the flavor and of the shared folder too: **Chat with a
   helper**, **Screenshot**, **Screenshot of an
-  area**, **Light theme**, **Dark theme**, **System theme** and **Move window to the xp desktop** (also the media center and the construct desktop; `give.sh` hands the focused window over like `Super+Alt+2` to `4`, with a notice when it cannot) are the way for the mouse. `chora-tiling --launch fuzzel` without arguments gives fuzzel the list itself, as rows of `fuzzel --dmenu`: the row **Chat with a helper** first (Enter on the preselected row opens the chat, and Escape closes it), then the installed programs, sorted by name, then the rows of the flavor (the theme rows, **Edit settings** and the rows that move a window), so that the nine rows that fuzzel shows always hold the helper, and no Enter takes a screenshot or changes the theme. An entry whose program is not installed is no row. Text that matches no row finds programs by their keywords, their generic name or their command. Text whose first word is an installed program runs as a command. After any other text the list shows again under the row `Nothing found for "TEXT"`. The theme rows set `look.theme` to `paper`, `ink` or `system` with `settings.set` and apply it at once; `system`, the default, follows the colour scheme of the system. The terminal is JetBrains Mono at 10.5 pt with 16 px of
+  area**, **Light theme**, **Dark theme**, **System theme** and **Move window to the xp desktop** (also the media center and the construct desktop; `give.sh` hands the focused window over like `Super+Alt+2` to `4`, with a notice when it cannot) are the way for the mouse. `chora-tiling --launch fuzzel` without arguments gives fuzzel the list itself, as rows of `fuzzel --dmenu`: the row **Chat with a helper** first (Enter on the preselected row opens the chat, and Escape closes it), then the installed programs, sorted by name, then the rows of the flavor (the theme rows, **Edit settings** and the rows that move a window), so that the nine rows that fuzzel shows always hold the helper, and no Enter takes a screenshot or changes the theme. An entry whose program is not installed is no row. Text that matches no row finds programs by their keywords, their generic name or their command. Text whose first word is an installed program runs as a command. After any other text the list shows again under the row `Nothing found for "TEXT"`. The theme rows are launcher rows of every look (the shared folder, so the launchers of construct and mc list them too): they set `appearance.dark` to `false`, `true` or `null` with `choractl set` and apply it at once; `null`, the default, lets each look keep its own theme (tiling follows the colour scheme of the system). The terminal is JetBrains Mono at 10.5 pt with 16 px of
   padding, so no text touches the rounded corner. `MOD+a` starts `chora-chat`, which opens the chat
   with a helper.
 - **The power menu and screenshots**: `MOD+Shift+e` and the power icon of

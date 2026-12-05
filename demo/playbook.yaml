@@ -185,8 +185,26 @@ beats:
   name: Dark mode
   caption: {title: One setting, line: dark mode switches every look at once}
   look: construct
-  pending: N2
-  needs: the settings service (one setting applied to every look); the construct theme is in its config only
+  stages:
+  - name: Back in construct, the person stands in the space
+    steps:
+    - {do: key, keys: Alt+Escape}
+    - {do: wait, seconds: 0.8}
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; as in beat 3)'
+    assert:
+    - {cube: {faces: 4, mode: navigate}}
+    - {windows: {remember: before-dark}}
+    - {capture: {name: light-space, colours: 40}}
+  - name: Switch to dark mode
+    steps:
+    - {do: setting, key: appearance.dark, value: true}
+    - {do: wait, seconds: 1.2}
+    known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; as in beat 3)'
+    assert:
+    - {setting: {key: appearance.dark, value: true}}
+    - {cube: {faces: 4, mode: navigate}}
+    - {windows: {same_as: before-dark}}
+    - {capture: {name: dark-space, differs_from: light-space}}
 
 - id: 7
   name: A cylinder

@@ -354,10 +354,23 @@ impl Mc {
         self.trail = trail;
     }
 
+    /// Applies a change of the settings of the system (backlog N2) at
+    /// once, by the path of a change of the own settings: the colors fade
+    /// to the other theme.
+    pub(crate) fn system_changed(&mut self) {
+        use chora_kit::runtime::Plugin as _;
+        if !self.settings.follow_system() {
+            return;
+        }
+        if let Err(err) = self.settings_changed() {
+            tracing::warn!("dark mode of the system: {}", err.message);
+        }
+    }
+
     /// Names the theme of mc to the HUD host, which colours its look by it.
     pub(crate) fn name_theme(&mut self) -> Result<(), ClientError> {
-        let dark = self.settings.value.theme == config::Theme::Dark;
-        let emit = chora_kit::hud::theme_event(NAME, dark);
+        let dark = self.settings.value.theme() == config::Theme::Dark;
+        let emit = chora_kit::hud::look_theme_event(dark);
         self.rt.conn.call::<_, Value>("events.emit", emit).map(drop)
     }
 

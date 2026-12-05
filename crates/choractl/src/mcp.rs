@@ -456,7 +456,29 @@ fn tools() -> Vec<Tool> {
     tools.extend(session_tools());
     tools.extend(view_tools());
     tools.extend(event_tools());
+    tools.extend(setting_tools());
     tools
+}
+
+/// The tools of the settings of the system (docs/configuration.md#system-settings).
+fn setting_tools() -> Vec<Tool> {
+    vec![
+        tool(
+            "get_settings",
+            "Answer the settings of the system, which hold for every look: appearance.dark is dark mode, true for dark, false for light, null for the theme of each look.",
+            &json!({}),
+            &[],
+        ),
+        tool(
+            "set_setting",
+            "Change a setting of the system, for example dark mode: key appearance.dark, value true. It is saved, and every look applies it at once. The user confirms each change. Returns the key and its new value.",
+            &json!({
+                "key": {"type": "string", "description": "the setting, a path of names with dots, for example appearance.dark"},
+                "value": {"description": "the new value; null unsets the setting"},
+            }),
+            &["key", "value"],
+        ),
+    ]
 }
 
 /// The tools of events.
@@ -720,6 +742,8 @@ fn run_tool(core: &mut Core, name: &str, args: &Value) -> Result<Vec<ContentBloc
         "put_asset" => put_asset(core, args),
         "reserve_space" => reserve_space(core, args),
         "configure_output" => pass::<OutputConfigure>(core, "output.configure", args),
+        "get_settings" => Ok(vec![json_text(&chora_kit::system::get(None)?)]),
+        "set_setting" => set_setting(core, &string("key")?, &args["value"]),
         other => Err(Failure::UnknownTool(format!("no tool {other:?}"))),
     }
 }
@@ -781,6 +805,15 @@ fn owned_by(core: &mut Core, surface: &str, look: &str) -> Result<bool, Failure>
     Ok(nodes
         .first()
         .is_some_and(|n| n["owner"].as_str() == Some(look)))
+}
+
+/// `set_setting`: the door of the settings of the system saves the
+/// change, tells the looks and answers the key and its new value.
+fn set_setting(core: &mut Core, key: &str, value: &Value) -> Result<Vec<ContentBlock>, Failure> {
+    let value = chora_kit::system::set(key, value.clone())?;
+    let emit = chora_kit::system::changed_event(key, &value);
+    core.call::<_, Value>("events.emit", emit)?;
+    Ok(vec![json_text(&json!({"key": key, "value": value}))])
 }
 
 /// `run_program`. A started program can do all the user can, also grant

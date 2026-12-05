@@ -198,12 +198,9 @@ impl Mc {
         shape
     }
 
-    /// The theme of the settings.
+    /// The theme that the look shows.
     pub(crate) fn theme_of(&self) -> Value {
-        serde_json::to_value(&self.settings.value)
-            .ok()
-            .and_then(|mut v| v.get_mut("theme").map(Value::take))
-            .unwrap_or_default()
+        serde_json::to_value(self.settings.value.theme()).unwrap_or_default()
     }
 
     /// After a change of the theme alone: the nodes fade to their new

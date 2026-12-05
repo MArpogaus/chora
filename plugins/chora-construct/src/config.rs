@@ -101,6 +101,18 @@ pub struct Palette {
     pub marble: [f64; 4],
 }
 
+impl Config {
+    /// The theme that the look shows: dark when the one setting of the
+    /// system, `appearance.dark`, says so, else light.
+    #[must_use]
+    pub const fn theme(&self) -> Theme {
+        match self.common.dark {
+            Some(true) => Theme::Dark,
+            _ => Theme::Light,
+        }
+    }
+}
+
 impl Theme {
     /// The strength of the mirror images in the glossy floor.
     #[must_use]
@@ -222,13 +234,11 @@ impl Style {
 pub struct Config {
     /// The construct of the flavor's start; empty for an empty space.
     pub start: String,
-    pub theme: Theme,
     /// The leash radius R in logical pixels.
     pub radius: f64,
     /// The distance of a new pane in logical pixels.
     pub pane_distance: f64,
-    /// Keysym name to action in `bindings` (the old name `keys` is read
-    /// for one release); a key that starts or closes something names its
+    /// Keysym name to action in `bindings`; a key that starts or closes something names its
     /// modifier, as in `Super+t`. The test key too.
     #[serde(flatten)]
     pub common: Common<Own>,
@@ -242,7 +252,7 @@ pub struct Config {
     /// resizes it.
     pub modifier: String,
     /// Who draws the voice HUD (F28) and the questions: only the HUD
-    /// host, with the folder `hud`. Kept to read old files.
+    /// host, with the folder `hud`.
     pub voice_hud: VoiceHud,
     /// The effects of the panes of own windows: `wobbly` bends a pane in
     /// 3D while the modifier drags it.
@@ -261,44 +271,14 @@ pub struct Config {
 }
 
 /// Who draws the voice HUD and the questions of the voice agent: the HUD
-/// host, the only presenter. The values `own`, `true`
-/// and `false` of earlier versions read as `host` for one release (D93);
-/// `own` and `true` warn that the own HUD is gone.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, JsonSchema)]
+/// host, the only presenter.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum VoiceHud {
     /// The HUD host draws them; the construct claims
     /// nothing.
     #[default]
     Host,
-}
-
-impl<'de> Deserialize<'de> for VoiceHud {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(untagged)]
-        enum Written {
-            Before(bool),
-            Name(String),
-        }
-        let own = match Written::deserialize(deserializer)? {
-            Written::Before(own) => own,
-            Written::Name(name) if name == "own" => true,
-            Written::Name(name) if name == "host" => false,
-            Written::Name(name) => {
-                return Err(serde::de::Error::custom(format!(
-                    "voice_hud: {name:?} is not host"
-                )));
-            }
-        };
-        if own {
-            crate::log::log_warn!(
-                "chora-construct: voice_hud: the own voice HUD is gone; \
-                 the HUD host draws it (read as host)"
-            );
-        }
-        Ok(Self::Host)
-    }
 }
 
 fn cube_manager() -> String {
@@ -316,8 +296,8 @@ fn managers() -> std::collections::BTreeMap<String, String> {
 }
 
 impl Settings for Config {
-    fn renamed() -> &'static [(&'static str, &'static str)] {
-        &[("keys", "bindings")]
+    fn dark_mut(&mut self) -> Option<&mut Option<bool>> {
+        Some(&mut self.common.dark)
     }
 
     fn refuse(&mut self) -> Vec<String> {
@@ -671,6 +651,21 @@ pub fn log_warnings(config: &Config) {
 mod tests {
     use super::*;
 
+    /// The theme is the one setting of the system, light without it, and
+    /// the file never holds it (backlog N2).
+    #[test]
+    fn the_theme_is_dark_mode_of_the_system_and_stays_out_of_the_file() {
+        let mut config = chora_kit::settings::parse::<Config>(DEFAULT).unwrap();
+        assert_eq!(config.theme(), Theme::Light);
+        config.common.dark = Some(true);
+        assert_eq!(config.theme(), Theme::Dark);
+        config.common.dark = Some(false);
+        assert_eq!(config.theme(), Theme::Light);
+        let saved = serde_json::to_value(&config).unwrap();
+        assert!(saved.get("dark").is_none(), "{saved}");
+        assert!(saved.get("theme").is_none(), "{saved}");
+    }
+
     /// An action as the head 29e2cd77 spelled it.
     fn old_spelling(action: &Action) -> String {
         match action {
@@ -752,7 +747,7 @@ mod tests {
         }
     }
 
-    /// The old name `keys` and the old spellings load, and a save writes
+    /// The old spellings load and `keys` and `theme` do not, and a save writes
     /// the new ones.
     #[test]
     fn a_config_with_the_old_names_loads_and_saves_the_new_ones() {
@@ -761,7 +756,6 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("construct.yaml");
         let old = DEFAULT
-            .replace("\nbindings:\n", "\nkeys:\n")
             .replace("Super+F1: keys", "Super+F1: help")
             .replace("XF86AudioMute: {volume: mute}", "XF86AudioMute: mute");
         std::fs::write(&path, old).unwrap();
@@ -782,6 +776,16 @@ mod tests {
         assert_eq!(
             again.value.common.bindings["Super+r"],
             Action::System(System::Lock)
+        );
+        let keys = DEFAULT.replace("\nbindings:\n", "\nkeys:\n");
+        assert!(
+            serde_saphyr::from_str::<Config>(&keys).is_err(),
+            "no old `keys`"
+        );
+        let themed = format!("{DEFAULT}theme: dark\n");
+        assert!(
+            serde_saphyr::from_str::<Config>(&themed).is_err(),
+            "no `theme`"
         );
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -881,20 +885,20 @@ mod tests {
         assert!(out.check().is_err());
     }
 
-    /// `own`, `true` and `false`, the values of earlier versions, load
-    /// as `host` for one release (D93); another value fails.
+    /// `host` is the only value; `own`, `true` and `false`, the values of
+    /// earlier versions, fail.
     #[test]
-    fn old_values_of_voice_hud_load_as_host() {
+    fn host_is_the_only_voice_hud() {
         let with = |value: &str| {
             let text = DEFAULT.replace("voice_hud: host", &format!("voice_hud: {value}"));
             serde_saphyr::from_str::<Config>(&text)
                 .ok()
                 .map(|config| config.voice_hud)
         };
-        for value in ["host", "own", "true", "false"] {
-            assert_eq!(with(value), Some(VoiceHud::Host), "{value}");
+        assert_eq!(with("host"), Some(VoiceHud::Host));
+        for value in ["own", "true", "false", "maybe"] {
+            assert_eq!(with(value), None, "{value}");
         }
-        assert_eq!(with("maybe"), None);
         let written = serde_json::to_value(VoiceHud::Host).unwrap();
         assert_eq!(written, serde_json::json!("host"));
     }

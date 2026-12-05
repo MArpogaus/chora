@@ -109,6 +109,22 @@ enum Cmd {
         /// The client name of the plugin.
         plugin: String,
     },
+    /// Change a setting of the system (docs/configuration.md#system-settings),
+    /// for example `choractl set appearance.dark true`: check it by the
+    /// schema, save it in `chora/settings.yaml` and tell the looks, which
+    /// apply it at once. Without a session the file changes alone.
+    Set {
+        /// The setting, a path of names with dots.
+        key: String,
+        /// The value as JSON; `null` unsets the setting, and a word that
+        /// is no JSON is a string.
+        value: String,
+    },
+    /// Print the settings of the system, or the one of KEY, as JSON.
+    Get {
+        /// The setting, a path of names with dots; all without it.
+        key: Option<String>,
+    },
     /// Hand a window to another window manager (D55): calls `window.give`
     /// of the window manager that owns it, for example `choractl give xp`.
     Give {
@@ -376,6 +392,11 @@ fn run(args: Args) -> Result<(), String> {
         Cmd::View { action } => return view_command(action),
         Cmd::Mcp => return mcp::serve(args.name.unwrap_or_else(|| "agent".into())),
         Cmd::Restart { plugin } => return restart_program(plugin),
+        Cmd::Get { key } => {
+            print(&chora_kit::system::get(key.as_deref())?);
+            return Ok(());
+        }
+        Cmd::Set { key, value } => return set_setting(args.name, key, value),
         _ => {}
     }
     let (commands, input) = match &args.command {
@@ -418,7 +439,7 @@ fn run(args: Args) -> Result<(), String> {
             return give(&mut client, &to, surface.as_deref(), stay);
         }
         Cmd::Asset { action } => return asset(&mut client, action),
-        Cmd::View { .. } | Cmd::Mcp | Cmd::Restart { .. } => {
+        Cmd::View { .. } | Cmd::Mcp | Cmd::Restart { .. } | Cmd::Get { .. } | Cmd::Set { .. } => {
             unreachable!("handled before the connection")
         }
         Cmd::Inject { dry_run, .. } => inject(&mut client, input, dry_run),
@@ -456,6 +477,24 @@ fn hello(name: Option<String>) -> Hello {
         keep_nodes: true,
         ..Hello::default()
     }
+}
+
+/// `choractl set`: the door of the settings of the system saves the
+/// change, then tells the looks of the session, if there is one.
+fn set_setting(name: Option<String>, key: &str, value: &str) -> Result<(), String> {
+    let value = serde_json::from_str(value).unwrap_or_else(|_| Value::from(value));
+    let value = chora_kit::system::set(key, value)?;
+    print(&value);
+    let told = Client::from_env(&hello(name))
+        .map_err(|e| e.to_string())
+        .and_then(|mut client| {
+            let emit = chora_kit::system::changed_event(key, &value);
+            (client.call::<_, Value>("events.emit", emit)).map_err(|e| e.to_string())
+        });
+    if let Err(err) = told {
+        eprintln!("choractl: saved; the looks of a session read it at their start: {err}");
+    }
+    Ok(())
 }
 
 /// Connects to the core: grants and client sockets through the admin

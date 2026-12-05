@@ -94,11 +94,8 @@ const EVENTS: &[&str] = &[
     "output.removed",
     "look.theme",
     "look.view",
-    "construct.theme",
     "construct.view",
-    "mc.theme",
-    "tiling.theme",
-    "xp.theme",
+    chora_kit::system::EVENT,
     chat::NOTIFY_READY,
 ];
 
@@ -379,12 +376,23 @@ impl Plugin for Agent {
 }
 
 impl Agent {
+    /// Takes dark mode of the settings of the system as the theme of
+    /// every look.
+    fn follow_system(&mut self) {
+        let dark = chora_kit::system::load().appearance.dark;
+        self.switcher.set_system_dark(dark, clock::now());
+    }
+
     /// A look names its theme or its view, with the shared events `look.*`
-    /// (the core names the emitter in `look`) or with its old names.
+    /// (the core names the emitter in `look`); a change of the settings of
+    /// the system names dark mode for every look at once.
     fn look_event(&mut self, event: &str, client: &str, data: &Value) -> Result<(), ClientError> {
         let shared = event.starts_with("look.");
         let look = data["look"].as_str().filter(|_| shared).unwrap_or(client);
-        if event == "look.theme" || event == format!("{client}.theme") {
+        if event == chora_kit::system::EVENT {
+            self.follow_system();
+        }
+        if event == "look.theme" {
             let theme = data["theme"].as_str().unwrap_or_default();
             self.switcher.set_theme(look, theme, clock::now());
         }
@@ -462,6 +470,7 @@ impl Agent {
             keyboard_told: false,
             door_told: None,
         };
+        agent.follow_system();
         agent.ready().map_err(|e| e.to_string())?;
         agent.look_context = agent.switcher.applied().clone();
         agent.evaluate(clock::now()).map_err(|e| e.to_string())?;
@@ -765,7 +774,7 @@ mod tests {
 
     #[test]
     fn the_assistant_listens_for_the_shared_events_of_the_looks() {
-        for event in ["look.theme", "look.view", "construct.theme", "mc.theme"] {
+        for event in ["look.theme", "look.view", chora_kit::system::EVENT] {
             assert!(EVENTS.contains(&event), "{event}");
         }
     }

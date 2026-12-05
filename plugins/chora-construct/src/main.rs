@@ -770,7 +770,8 @@ impl Construct {
 
 fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings::File::<Config>::path(args.config.clone(), "chora-construct")?;
-    let settings = settings::File::<Config>::load(path, config::DEFAULT)?;
+    let mut settings = settings::File::<Config>::load(path, config::DEFAULT)?;
+    settings.follow_system();
     config::log_warnings(&settings.value);
     let rt = Runtime::connect(NAME, Vec::new())?;
     let mut construct = Construct::new(rt, settings, args.overlay, &shader)?;
@@ -780,7 +781,8 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// The events of the plugin.
-const EVENTS: [&str; 25] = [
+const EVENTS: [&str; 26] = [
+    chora_kit::system::EVENT,
     "voice.*",
     "assistant.ready",
     "assistant.chat",

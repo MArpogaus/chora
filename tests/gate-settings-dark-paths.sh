@@ -1,0 +1,247 @@
+#!/bin/bash
+# The user paths to dark mode (beat 6 of design/demo-playbook.md), on top of
+# the setting that tests/gate-settings-dark.sh proves. One cell per path:
+#
+#   voice    the real chora-voice with the fakes of tests/battle/w16-fakes.py
+#            in a construct session. The person says "switch to dark mode";
+#            the fake LLM calls the tool set_setting; the agent asks "Shall I
+#            change the setting appearance.dark to true?" and the person says
+#            yes; the setting is true and construct shows its dark sky. The
+#            same for "switch to light mode" (false).
+#   mouse    a hand that never touches a key (the click path of act.py and
+#            node clicks) reaches the toggle in every look: the launcher of
+#            construct, mc and tiling lists "Dark theme" and "Light theme"
+#            (flavors/shared/applications), and a click on the row sets
+#            appearance.dark; in xp it is Start, Control Panel, Display,
+#            Appearance, Effects and its check box "Use dark mode for the
+#            helper and the apps".
+#   xp-hud   xp has no dark theme (XP had none) and emits no look.theme: with
+#            appearance.dark true the taskbar stays Luna, pixel for pixel,
+#            and the helper balloon of the assistant (with its question card)
+#            turns dark, a flat dark palette, on the event setting.changed
+#            alone; false turns it light again.
+#
+# Usage: tests/gate-settings-dark-paths.sh [CELL...]   BIN: directory with the binaries
+#   CELL   voice, mouse-xp, mouse-construct, mouse-mc, mouse-tiling or xp-hud (default: all)
+#   SHOTS  a directory that keeps the captures
+set -u
+. "$(dirname "$0")/gate-lib.sh"
+need_bins chora choractl chora-construct chora-tiling chora-mc chora-xp chora-assistant chora-voice chora-probe
+need jq
+need python3
+export PATH=$bin:$PATH
+unset DBUS_SESSION_BUS_ADDRESS
+cells=("$@")
+[ ${#cells[@]} -gt 0 ] || cells=(voice mouse-xp mouse-construct mouse-mc mouse-tiling xp-hud)
+
+stop() {
+    local p
+    ctl quit >/dev/null 2>&1
+    for p in "${pids[@]}"; do
+        kill "$p" 2>/dev/null
+        wait "$p" 2>/dev/null
+    done
+    pids=()
+}
+shot() {
+    local file=$shots/settings-dark-paths-$1.png
+    settle
+    ctl capture --output HEADLESS-1 "$file" >/dev/null || fail "the capture $1"
+    echo "$file"
+}
+luma() {
+    local r g b
+    read -r r g b _ < <(pixel "$@")
+    echo $(((r * 299 + g * 587 + b * 114) / 1000))
+}
+shade() {
+    if [ "$(luma "$@")" -lt 90 ]; then echo dark; else echo light; fi
+}
+dark_is() { [ "$(ctl get appearance.dark 2>/dev/null)" = "$1" ]; }
+centre() {
+    ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | "\((.[0] + .[2] / 2) | floor) \((.[1] + .[3] / 2) | floor)"'
+}
+click_at() { echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {}}]" | ctl inject - >/dev/null; }
+click_node() {
+    local c
+    until_ok "[ -n \"\$(ctl query 'id:$1' | jq -r '.[0].id // empty')\" ]" 40 || fail "no node $1"
+    c=$(centre "$1")
+    click_at "${c% *}" "${c#* }"
+}
+xp_item() {
+    local n t
+    for n in $(seq 0 40); do
+        t=$(ctl query "id:xp-item-$n" | jq -r '.[0].meta.text // empty')
+        [ "$t" = "$1" ] && { echo "xp-item-$n"; return; }
+    done
+}
+
+cell_voice() {
+    temp_config
+    local work=$XDG_CONFIG_HOME/voice-work
+    mkdir -p "$work" "$XDG_CONFIG_HOME/chora"
+    session_start 1280x800 -- "$bin/chora-construct"
+    grant screen.capture
+    settle
+    python3 -I - "$repo/services/voice/tests/data/corpus/hallo-chora/mic.wav" "$work/speech.pcm" <<'EOF'
+import sys, wave
+with wave.open(sys.argv[1]) as w, open(sys.argv[2], "wb") as out:
+    out.write(w.readframes(w.getnframes()))
+EOF
+    : >"$work/mic.cmd"
+    local fakes=$repo/tests/battle/w16-fakes.py
+    python3 -I "$fakes" servers "$work" >"$work/fakes.log" 2>&1 &
+    pids+=($!)
+    until_ok "[ -s '$work/ports' ]" 50 || fail "the fakes write no ports"
+    local asr tts llm
+    asr=$(jq -r .asr "$work/ports")
+    tts=$(jq -r .tts "$work/ports")
+    llm=$(jq -r .llm "$work/ports")
+    cat >"$XDG_CONFIG_HOME/chora/chora-voice.yaml" <<EOF
+asr_url: ws://127.0.0.1:$asr
+tts_url: ws://127.0.0.1:$tts
+llm_url: http://127.0.0.1:$llm/v1
+capture_cmd: [python3, -I, $fakes, mic, $work]
+playback_cmd: [python3, -I, $fakes, play, $work]
+playback_buffer_ms: 200
+earcons: false
+EOF
+    ctl grant voice-mcp methods.call methods.privileged >/dev/null 2>&1 || "$bin/choractl" grant voice-mcp methods.call methods.privileged >/dev/null || fail "grant voice-mcp"
+    RUST_LOG="chora_voice=debug,info,tract_linalg=warn,rmcp=warn" "$bin/chora-voice" >"$work/voice.log" 2>&1 &
+    pids+=($!)
+    until_ok "ctl call voice state >/dev/null 2>&1" 150 || fail "voice does not answer: $(tail -n 3 "$work/voice.log")"
+    until_ok "grep -q Ready '$work/tts.log' 2>/dev/null" 150
+    until_ok "grep -q '\"ev\": \"eof\"' '$work/play.log' 2>/dev/null" 50
+    push() { curl -s -X POST --data-binary "$2" "http://127.0.0.1:$llm/$1" >/dev/null; }
+    say() { push _asr "{\"text\": \"$1\"}"; echo speech >>"$work/mic.cmd"; }
+    local words value l0
+    for words in "switch to dark mode:true:dark" "switch to light mode:false:light"; do
+        value=$(cut -d: -f2 <<<"$words")
+        l0=$(wc -l <"$work/voice.log")
+        push _llm "{\"tool\": \"set_setting\", \"args\": {\"key\": \"appearance.dark\", \"value\": $value}}"
+        push _llm '{"text": "Done."}'
+        say "$(cut -d: -f1 <<<"$words")"
+        until_ok "grep -q 'Shall I change the setting appearance.dark to $value' '$work/tts.log'" 100 ||
+            fail "voice: no question before the change to $value: $(tail -n 3 "$work/tts.log" 2>&1)"
+        dark_is "$value" && fail "voice: appearance.dark is $value before the person said yes"
+        pace 3
+        say "yes"
+        until_ok "dark_is $value" 100 || fail "voice: after yes, appearance.dark is $(ctl get appearance.dark 2>&1), want $value"
+        until_ok "tail -n +$((l0 + 1)) '$work/voice.log' | grep -q 'llm: stop'" 100 || fail "voice: the turn did not end"
+        ok "voice: \"$(cut -d: -f1 <<<"$words")\", the question, yes: appearance.dark $value"
+    done
+    stop
+}
+
+xp_check_dark() {
+    click_node "$(xp_item 'Control Panel')"
+    click_node xp-menu-row-0-2
+    click_node xp-dlg-display-content-c-tab-3
+    click_node xp-dlg-display-content-c-effects
+    click_node xp-dlg-effects-content-c-dark
+    click_node xp-dlg-effects-content-c-ok
+}
+cell_mouse_xp() {
+    temp_config
+    shots=${SHOTS:-$XDG_CONFIG_HOME}
+    mkdir -p "$shots"
+    session_start 1280x800 -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
+    grant screen.capture input.inject
+    settle
+    local luna
+    luna=$(pixel "$(shot xp-before)" 640 790)
+    click_node "xp-start-HEADLESS-1"
+    xp_check_dark
+    until_ok "dark_is true" 50 || fail "xp: Start, Control Panel, Display, Appearance, Effects, Dark mode, OK left appearance.dark $(ctl get appearance.dark 2>&1), want true"
+    [ "$(pixel "$(shot xp-dark)" 640 790)" = "$luna" ] || fail "xp: the taskbar is not Luna after the toggle"
+    click_node "xp-start-HEADLESS-1"
+    xp_check_dark
+    until_ok "dark_is false" 50 || fail "xp: the second pass of the path left appearance.dark $(ctl get appearance.dark 2>&1), want false"
+    ok "xp: Start, Control Panel, Display, Appearance, Effects: the check box sets appearance.dark true and false, Luna stays"
+    stop
+}
+
+launcher_cell() {
+    local look=$1 door_x=$2 door_y=$3 dark_y=$4 light_y=$5 row_x=${6:-400} dir spid _
+    dir=$(mktemp -d /tmp/settings-dark-paths.XXXXXX)
+    tmp_dirs+=("$dir")
+    (
+        export XDG_DATA_DIRS=$dir/none
+        export XDG_CACHE_HOME=$dir/cache
+        PERSONA_DIR=$dir CHORA_BIN=$bin exec "$repo/tests/persona/session.sh" "$look" >"$dir.out" 2>"$dir.err"
+    ) &
+    spid=$!
+    until_ok "grep -q '^PERSONA_ENV=' '$dir.out'" 200 || fail "the $look session did not start: $(cat "$dir.err")"
+    act() { PERSONA_ENV=$dir/session.env python3 -I "$repo/tests/persona/act.py" "$@"; }
+    admin() {
+        XDG_CONFIG_HOME=$dir/config CHORA_SOCKET=$(sed -n 's/^CHORA_SOCKET=//p' "$dir/session.env") \
+            XDG_RUNTIME_DIR=$(sed -n 's/^XDG_RUNTIME_DIR=//p' "$dir/session.env") "$bin/choractl" "$@"
+    }
+    local want
+    for want in "$dark_y:true" "$light_y:false"; do
+        act look >/dev/null || fail "$look: look"
+        act click "$door_x" "$door_y" >/dev/null || fail "$look: click on the door"
+        pace 3
+        act click "$row_x" "${want%%:*}" >/dev/null || fail "$look: click on the row"
+        until_ok "[ \"\$(admin get appearance.dark 2>/dev/null)\" = '${want#*:}' ]" 60 ||
+            fail "$look: a click on the launcher row at y ${want%%:*} left appearance.dark $(admin get appearance.dark 2>&1), want ${want#*:}"
+    done
+    ok "$look: two clicks on the launcher rows Dark theme and Light theme set appearance.dark true and false"
+    "$repo/tests/persona/session.sh" --stop "$dir/session.env" >/dev/null 2>&1
+    wait "$spid" 2>/dev/null
+}
+cell_mouse_construct() { launcher_cell construct 96 32 184 196; }
+cell_mouse_mc() { launcher_cell mc 575 464 184 196; }
+cell_mouse_tiling() { launcher_cell tiling 35 15 253 299; }
+
+cell_xp_hud() {
+    temp_config
+    shots=${SHOTS:-$XDG_CONFIG_HOME}
+    mkdir -p "$shots"
+    export HOME=$XDG_CONFIG_HOME/home
+    mkdir -p "$HOME"
+    session_start 1280x800 -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
+    grant screen.capture
+    "$bin/chora-assistant" >"$shots/assistant.log" 2>&1 &
+    pids+=($!)
+    mkfifo "$shots/voice.in"
+    python3 -I "$repo/tests/fake-voice.py" "$shots/claims" <"$shots/voice.in" >"$shots/voice.log" 2>&1 &
+    pids+=($!)
+    exec 5>"$shots/voice.in"
+    until_ok "ctl call assistant state.get >/dev/null 2>&1" 100 || fail "the assistant never linked: $(tail -n 3 "$shots/assistant.log")"
+    local luna
+    luna=$(pixel "$(shot xp-hud-before)" 640 790)
+    ask() {
+        echo "voice.confirm {\"id\": \"$1\", \"prompt\": \"Write notes.txt?\", \"physical\": true, \"keys\": {\"yes\": \"Alt+y\", \"no\": \"Alt+n\"}, \"buttons\": true}" >&5
+        ctl wait id:hud-card --timeout 10 >/dev/null || fail "no question card"
+        local rect x y file
+        rect=$(ctl query id:hud-card | jq -r '.[0].rects | to_entries[0].value | "\(.[0] | floor) \(.[1] | floor)"')
+        read -r x y <<<"$rect"
+        file=$(shot "xp-hud-$1")
+        shade "$file" $((x + 12)) $((y + 12))
+        echo "voice.confirm {\"id\": \"$1\", \"done\": true}" >&5
+        until_ok "[ -z \"\$(ctl query id:hud-card | jq -r '.[0].id // empty')\" ]" 40
+    }
+    [ "$(ask 71)" = light ] || fail "xp: the card is not light before the setting"
+    ctl set appearance.dark true >/dev/null || fail "set true"
+    until_ok "[ \"\$(ask 72)\" = dark ]" 80 || fail "xp: the HUD card stays light after appearance.dark true (xp emits no look.theme)"
+    [ "$(pixel "$(shot xp-hud-dark)" 640 790)" = "$luna" ] || fail "xp: the taskbar is not Luna while the HUD is dark"
+    ctl set appearance.dark false >/dev/null || fail "set false"
+    until_ok "[ \"\$(ask 73)\" = light ]" 80 || fail "xp: the HUD card stays dark after appearance.dark false"
+    ok "xp: Luna stays, the assistant HUD follows setting.changed (dark and light)"
+    exec 5>&-
+    stop
+}
+
+for cell in "${cells[@]}"; do
+    case $cell in
+    voice) cell_voice ;;
+    mouse-xp) cell_mouse_xp ;;
+    mouse-construct) cell_mouse_construct ;;
+    mouse-mc) cell_mouse_mc ;;
+    mouse-tiling) cell_mouse_tiling ;;
+    xp-hud) cell_xp_hud ;;
+    *) fail "no cell $cell" ;;
+    esac
+done
+ok "dark mode paths: ${cells[*]}"

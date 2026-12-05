@@ -62,7 +62,7 @@ answers_within "scene.save of 300 panels" scene.save \
 mc scene.save '{"name": "day", "grid": [1, 1], "panels": [
     {"id": "a", "cell": [0, 0, 1, 1], "title": "A", "lines": ["one"]}]}'
 answers_within "scene.show of 300 panels" scene.show '{"name": "many"}'
-answers_within "settings.set of a theme beside 300 panels" settings.set '{"theme": "light"}'
+answers_within "settings.set of the panel size beside 300 panels" settings.set '{"min_panel": [2, 2]}'
 answers_within "scene.show of a small scene after it" scene.show '{"name": "day"}'
 answers_within "scene.show of 300 panels again" scene.show '{"name": "many"}'
 answers_within "settings.set of the write time beside 300 panels" settings.set \

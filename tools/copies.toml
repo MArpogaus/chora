@@ -328,3 +328,23 @@ allow = ["crates/chora-kit/src/geometry.rs", "plugins/chora-construct/src/cube"]
 max = 0
 name = "the concrete Cube outside kit::geometry and the cube module (ar-6)"
 pattern = 'geometry::(\{[^}]*)?\bCube\b|\bCube \{ size|\bCube::'
+
+# The theme is one setting, appearance.dark (kit::system), that
+# kit::settings::Common carries to every look (ar-4, ar-12); no look and no
+# assistant reads a theme of its own or a name of an earlier version.
+[[row]]
+allow = ["crates/chora-kit/src/system.rs"]
+max = 0
+name = "theme: a name of its own per look (CLIENT.theme, theme_event)"
+pattern = '\b(construct|mc|tiling|xp)\.theme\b|\{client\}\.theme|\btheme_event\('
+
+[[row]]
+max = 0
+name = "theme: a key of its own per look (theme, shown_theme)"
+paths = ["plugins/chora-construct", "plugins/chora-mc", "plugins/chora-tiling", "plugins/chora-assistant"]
+pattern = '^\s*pub theme: (Theme|String),|shown_theme'
+
+[[row]]
+max = 0
+name = "settings of an earlier version (voice_hud own, keys)"
+pattern = '== "own"|\("keys", "bindings"\)'

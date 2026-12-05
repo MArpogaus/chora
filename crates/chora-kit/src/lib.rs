@@ -35,6 +35,7 @@ pub mod screencast;
 pub mod settings;
 pub mod shared;
 pub mod swallow;
+pub mod system;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 pub mod volume;

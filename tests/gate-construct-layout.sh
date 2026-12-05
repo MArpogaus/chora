@@ -422,7 +422,8 @@ round() {
 while IFS= read -rn1 k; do printf %s "\$k" >>$work/typed; done
 SCRIPT
     chmod +x "$work/startcell.sh"
-    printf 'theme: %s\nvoice_hud: host\nterminal: foot -a startcell %s/startcell.sh\n' "$theme" "$work" >"$work/chora/chora-construct.yaml"
+    write_dark "$work/chora" "$theme"
+    printf 'voice_hud: host\nterminal: foot -a startcell %s/startcell.sh\n' "$work" >"$work/chora/chora-construct.yaml"
     printf 'enabled: true\nposition: null\nhud: construct\nhuds:\n  - {when: {space: construct}, folder: construct}\n' \
         >"$work/chora/chora-assistant.yaml"
     entries >"$work/entries.json"

@@ -120,7 +120,8 @@ run_theme() {
     wait 2>/dev/null
     pids=()
     exec 3>&-
-    printf 'theme: %s\ntest_accept_injected_keys: true\nvoice_hud: host\n' "$theme" >"$work/chora/chora-mc.yaml"
+    write_dark "$work/chora" "$theme"
+    printf 'test_accept_injected_keys: true\nvoice_hud: host\n' >"$work/chora/chora-mc.yaml"
     printf 'enabled: true\nposition: null\nhud: mc\n' >"$work/chora/chora-assistant.yaml"
     export XDG_DATA_HOME=$work/data
     mkdir -p "$XDG_DATA_HOME/chora/huds"

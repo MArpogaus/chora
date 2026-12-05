@@ -37,8 +37,8 @@ CELL_SECONDS = 900
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say"}
-ASSERTS = {"cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video"}
+STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting"}
+ASSERTS = {"cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting"}
 SERVICES = {"screencast", "voice", "tiling"}
 FILES = {"letter": "/home/user/notes/letter.txt"}
 EDGE = "640x720+1280+0"
@@ -276,6 +276,17 @@ def a_recording(take, arg):
     return check
 
 
+def a_setting(take, arg):
+    """`setting: {key, value}`: `choractl get KEY` answers the value (the settings of the system, `appearance.dark`)."""
+
+    def check(after):
+        got = take.S.ctl("get", arg["key"]).strip()
+        want = json.dumps(arg["value"])
+        return [] if got == want else [f"{arg['key']} is {got}, expected {want}"]
+
+    return check
+
+
 def a_notice(take, arg):
     """`notice: TEXT`: a notice of chora-notify on the screen says the text (the sign of a recording)."""
 
@@ -295,7 +306,7 @@ def a_video(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
+ASSERT_FUNCS = {"setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
 
 
 class Take:
@@ -507,6 +518,8 @@ class Take:
             self.services.say(s["text"], s["tool"], {"look": s["look"]})
         elif do == "voice":
             self.L.emit(s["event"], s.get("data") or {})
+        elif do == "setting":
+            self.S.ctl("set", s["key"], json.dumps(s["value"]))
         else:
             raise ValueError(f"no step {do}")
 

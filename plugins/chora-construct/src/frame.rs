@@ -20,7 +20,7 @@ impl Construct {
     /// The sky, the ground and the fog for the pose, with the shadows of
     /// the nearest panes, `near` first.
     pub(crate) fn space_frame(&self, near: &[&Pane]) -> Vec<Command> {
-        let palette = self.settings.value.theme.palette();
+        let palette = self.settings.value.theme().palette();
         let edge = (self.pose.x.hypot(self.pose.z) / self.radius()).min(1.0);
         let mut uniforms = BTreeMap::from([
             (
@@ -226,7 +226,7 @@ impl Construct {
     /// The look of the panes now: the focused pane, the fog, the accent,
     /// the gloss and the distances of the haze.
     pub(crate) fn pane_look(&self, focus: Option<String>) -> PaneLook {
-        let theme = self.settings.value.theme;
+        let theme = self.settings.value.theme();
         PaneLook {
             focus,
             fog: theme.palette().horizon,

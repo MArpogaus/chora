@@ -319,10 +319,12 @@ A window manager names its theme with the event `look.theme {theme:
 light|dark}`, at its start, when its settings change and on the event
 `assistant.ready`, which the host emits once it listens. Any client emits
 `look.theme` and `look.view {pane}`; the core adds the name of the emitter
-as `look`. The host listens to `look.*` and, for the looks that still
-emit the old names, to `construct.theme`, `construct.view`, `mc.theme`,
-`tiling.theme` and `xp.theme`. The context field `theme` is the theme of
-the client of `space`, else of `wm`, else `light`.
+as `look`. The host listens to `look.*` and, for the view of the
+construct, to `construct.view`. It listens to `setting.changed` too: a set
+`appearance.dark` of the [system settings](configuration.md#system-settings)
+is the theme of every look, whatever the looks named. The context field
+`theme` is that dark mode, else the theme of the client of `space`, else
+of `wm`, else `light`.
 
 A look that names itself needs no rule for its folder: the folder name
 `@look` in a rule stands for the folder that has the name of the `space`
@@ -360,7 +362,7 @@ values only. A folder without the block gets the neutral chat.
 | `width` | The width in pixels, 1 to 1600. Default 400. |
 | `margin` | The gap between the view and the edges of the work area in pixels, 0 to 128. Default 0. A `bubble` chat and the sentence of the figure keep it at the left and right edges too, so a folder can leave a column at the edge free, and the tail then ends left of the head. |
 | `idle_stop` | `hide` or `grey`. Stop shows only while a prompt runs, as `hide` does, the default; `grey` keeps it in its place, greyed and without a press, so that the header does not jump. |
-| `form` | `plain` or `xp`. `xp` draws the balloon as XP does: a close box at the top right, Stop and Send as push buttons, a white field with a 1 px rule of `#7F9DB9`, a header of two lines (the name and the state word, then the task and the step; outside of a chat the first sentence of the notice, then the rest), and the question in a group box. The words, the order and the keys do not change. Default `plain`. |
+| `form` | `plain` or `xp`. `xp` draws the balloon as XP does: a close box at the top right, Stop and Send as push buttons, a white field with a 1 px rule of `#7F9DB9`, a header of two lines (the name and the state word, then the task and the step; outside of a chat the first sentence of the notice, then the rest), and the question in a group box. The words, the order and the keys do not change. In the dark theme the field, the push buttons, the rule and the question card take a flat dark palette; the colours of `dark:` still colour the balloon. Default `plain`. |
 | `glow` | The colour of the glow around a `glass` chat, which falls to nothing within 16 pixels. Left out: no glow. |
 | `radius` | The corner radius of a plain view, of the question card (with `card: chat`), of the buttons (2 less) and of the rows of the helpers, 0 to 24. |
 | `well` | The colour of the field and of the buttons of the view and the card; the fill if left out. `dark:` takes it too. |

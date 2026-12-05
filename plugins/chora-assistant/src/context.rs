@@ -171,7 +171,8 @@ pub enum Change {
     /// The values are picked again from the folder, and the figure is built
     /// again if they differ.
     Pick,
-    /// The figure is built again on another output.
+    /// The figure is built again on another output, with the values that
+    /// the context picks (the theme may change with the output).
     Move,
     /// Another folder loads.
     Reload,
@@ -213,6 +214,9 @@ pub struct Switcher {
     field: bool,
     /// The theme that each window manager named, by client.
     themes: BTreeMap<String, String>,
+    /// Dark mode of the settings of the system (`appearance.dark`): when
+    /// set, the theme of every look, whatever it named.
+    system_dark: Option<bool>,
     /// The client that holds the slot of the chat of the folder: its theme
     /// is the look's where no window manager claims the screen.
     look: Option<String>,
@@ -248,6 +252,7 @@ impl Switcher {
             question: false,
             field: false,
             themes: BTreeMap::new(),
+            system_dark: None,
             look: None,
         }
     }
@@ -318,6 +323,14 @@ impl Switcher {
         self.set(|context| &mut context.theme, &theme, now);
     }
 
+    /// The settings of the system changed: dark mode of every look, or
+    /// unset, the theme that each look named.
+    pub fn set_system_dark(&mut self, dark: Option<bool>, now: Instant) {
+        self.system_dark = dark;
+        let theme = self.theme_of(&self.wanted);
+        self.set(|context| &mut context.theme, &theme, now);
+    }
+
     /// The folder of a look that named itself with `look.theme`: the one
     /// of the space of the context, else of its window manager, when
     /// `exists` finds it. A look ships its folder in its own directory,
@@ -343,6 +356,9 @@ impl Switcher {
     /// The theme of the space, else of the window manager, else of the
     /// client of the slot, else light.
     fn theme_of(&self, context: &Context) -> String {
+        if let Some(dark) = self.system_dark {
+            return (if dark { "dark" } else { "light" }).to_owned();
+        }
         let look = self
             .look
             .as_ref()
@@ -509,6 +525,12 @@ impl Agent {
         })
     }
 
+    /// The values that the folder picks in a context.
+    fn repicked(&self, context: &Context) -> Option<crate::config::Values> {
+        let theme = &self.theme;
+        self.values.repick(context, |sheet| theme.sheet_size(sheet))
+    }
+
     /// The commands that show the context: the look of the folder of the
     /// rules when the folder changed, the values picked again when a field
     /// that a panel reads changed, the figure on the output of the focus. A
@@ -531,15 +553,15 @@ impl Agent {
         self.look_context = context.clone();
         match how {
             Change::Keep => return Ok(Vec::new()),
-            Change::Move => {}
-            Change::Pick => {
-                let theme = &self.theme;
-                let picked = self.values.repick(context, |sheet| theme.sheet_size(sheet));
-                match picked.filter(|picked| *picked != self.values) {
-                    Some(picked) => self.values = picked,
-                    None => return Ok(Vec::new()),
+            Change::Move => {
+                if let Some(picked) = self.repicked(context) {
+                    self.values = picked;
                 }
             }
+            Change::Pick => match self.repicked(context).filter(|p| *p != self.values) {
+                Some(picked) => self.values = picked,
+                None => return Ok(Vec::new()),
+            },
             Change::Reload => match self.source.load(&wanted, context) {
                 Ok((theme, values, cache)) => {
                     self.theme = theme;
@@ -704,6 +726,22 @@ mod tests {
         switcher.set_look_client(None, now);
         switcher.resolve(None, now);
         assert_eq!(switcher.applied().theme, "light");
+    }
+
+    #[test]
+    fn dark_mode_of_the_system_gives_the_theme_of_every_look() {
+        let now = Instant::now();
+        let mut switcher = Switcher::new();
+        switcher.set_theme("mc", "dark", now);
+        switcher.set_look_client(Some("mc".into()), now);
+        switcher.resolve(None, now);
+        assert_eq!(switcher.applied().theme, "dark", "what mc named");
+        switcher.set_system_dark(Some(false), now);
+        switcher.resolve(None, now);
+        assert_eq!(switcher.applied().theme, "light", "the system names it");
+        switcher.set_system_dark(None, now);
+        switcher.resolve(None, now);
+        assert_eq!(switcher.applied().theme, "dark", "unset: what mc named");
     }
 
     #[test]
