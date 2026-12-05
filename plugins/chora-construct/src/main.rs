@@ -471,7 +471,7 @@ struct Moving {
 
 /// How long the space takes to cross-fade to the other theme when the
 /// system turns dark mode on or off, in milliseconds.
-const THEME_FADE_MS: f64 = 700.0;
+const THEME_FADE_MS: f64 = 1000.0;
 
 /// The cross-fade of the sky, the floor and the haze from the theme that
 /// showed to the theme of the settings. It starts with the first frame

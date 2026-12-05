@@ -790,13 +790,13 @@ fn dark_mode_cross_fades_the_sky_over_half_a_second() {
         at_once > 0.8 * light,
         "dm-12: the sky is {at_once} in the first frame of dark mode, a jump from {light}"
     );
-    std::thread::sleep(std::time::Duration::from_millis(350));
+    std::thread::sleep(std::time::Duration::from_millis(500));
     let half = sky(&c);
     assert!(
         half > 0.05 && half < 0.85 * light,
         "half-way the sky is {half}, between dark and {light}"
     );
-    std::thread::sleep(std::time::Duration::from_millis(500));
+    std::thread::sleep(std::time::Duration::from_millis(600));
     c.animation_frame().unwrap();
     assert!(sky(&c) < 0.01, "after the fade the sky is dark");
 }
