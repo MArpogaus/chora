@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-05 17:02 UTC)
+## Now (2026-12-05 17:03 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 6 % at 16:56; tokens.py 17:02 MISSING (never built, H-BUD; no measure); 1 opus (demo-polish-r2)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 6 % at 16:56; tokens.py 17:03 MISSING (never built, H-BUD; no measure); 1 opus (demo-polish-r2)
 session branch: 127be1e14 (t179b green 13:30, qc-r6, 88/88, layout-dark-s flake run 1); 120 greens
 
 t180 = 127be1e14 + demo-hang-r1: run 1 RED 16:39 (mc-remote chat-enter flake, 3/3 alone), rerun. Pipelined: t181 + demo-polish-r1 4ec92e9ce (draft video https://claude.ai/artifact/5BbuP6FmdectwKwALxquiA; playbook 3x), t182 + co-89-r1, t183 + ti-majors-r2
@@ -27,7 +27,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | train-runner-r2.md (t180 demo, running) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
 | co-93-r1.md (MAJOR? keys dead in construct+xp) | sonnet high, 523afa0c3 | session_016iS3kMCr9BkVkqCm9vKhCq |
 | ti-majors-r3.md (ti-76 MAJOR keys under calendar) | sonnet high, 3d2bd0d0a | session_016iS3kLddNhC7B2429uzCg8 |
-| demo-polish-r2.md (owner 16:56: opus judge, dm-1..4, burn) | opus high, 4ec92e9ce | starting |
+| demo-polish-r2.md (owner 16:56) | opus high, 4ec92e9ce | session_016iS3kQ95ksbAdS8iKxe9vY |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
 0. (DEMO, top, owner 12-05) demo-hang-r1 -> t180; demo-polish-r1 partial 15:42; owner 16:56: dm-1..4 -> demo-polish-r2 (opus judge, burn in construct); swarm-8-r1 done 14:17.

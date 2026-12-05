@@ -102,3 +102,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 12-05 16:08 ti-majors-r3 started
 12-05 16:40 t180 run 1 red: mc-remote chat-enter flake; rerun
 12-05 17:02 owner 16:56: opus judge + dm-1..4; demo-polish-r2 starting (owner 6 %)
+12-05 17:03 demo-polish-r2 started (opus high)
