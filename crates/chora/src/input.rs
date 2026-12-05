@@ -2776,6 +2776,20 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_key_of_a_look_on_the_same_screen_stays_with_its_grab() {
+        let mut core = Core::new();
+        core.add_output("screen", (64, 48));
+        let mut walk = claimer(&mut core, "walk", [0.0, 0.0, 64.0, 48.0]);
+        let mut xp = claimer(&mut core, "xp", [0.0, 0.0, 64.0, 48.0]);
+        xp.ok(&mut core, "input.grab", json!({"binding": "Super+t"}));
+        apply(&mut walk, &mut core, &focus_node(Some("walk")));
+        assert!(matches!(
+            super_key(&core, false, smithay::input::keyboard::Keysym::t),
+            Some(super::KeyAction::Grab(..))
+        ));
+    }
+
+    #[test]
     fn a_key_goes_to_xp_while_the_keyboard_is_with_xp() {
         let (mut core, _walk, mut xp) = walk_beside_xp();
         apply(&mut xp, &mut core, &focus_node(Some("xp")));

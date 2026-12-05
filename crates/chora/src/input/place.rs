@@ -49,7 +49,8 @@ pub(super) fn grab_action(
 /// Whether the key is one of the walk of the look where the person is, not
 /// of the window manager `holder` that grabbed it for its own screen: the
 /// keyboard is with a node of the look at `place` (the walk of the
-/// construct), both manage screens, and the chord is no give key, which
+/// construct), both manage screens that do not overlap, and the chord is no
+/// give key, which
 /// carries a window from any look. The key then goes to the node as a key
 /// of the walk, as it does with no other look beside (co-93).
 fn the_walk_of_another_look_has_the_key(
@@ -74,6 +75,24 @@ fn the_walk_of_another_look_has_the_key(
         && state.ipc.live(place)
         && !manages_only_virtual_outputs(state, place)
         && !manages_only_virtual_outputs(state, holder)
+        && !claims_overlap(state, place, holder)
+}
+
+/// Whether a claim of `a` and a claim of `b` share a point: two looks on
+/// one screen, which take the keys of that screen together.
+fn claims_overlap(state: &State, a: &str, b: &str) -> bool {
+    let claims = |name: &str| -> Vec<[f64; 4]> {
+        (state.scene.nodes())
+            .filter(|n| n.owner.as_deref() == Some(name))
+            .filter_map(|n| n.props.claim)
+            .collect()
+    };
+    let others = claims(b);
+    claims(a).iter().any(|[x, y, w, h]| {
+        others.iter().any(|[ox, oy, ow, oh]| {
+            x < &(ox + ow) && ox < &(x + w) && y < &(oy + oh) && oy < &(y + h)
+        })
+    })
 }
 
 /// The window manager where the person is when a key goes down: the one
