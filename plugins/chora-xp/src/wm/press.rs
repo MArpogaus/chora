@@ -379,9 +379,14 @@ impl Wm {
             let home = chora_scene::paths::home().unwrap_or_else(|| "/".into());
             self.start_program(&desktop_icons::open_with(&manager, &home));
         } else {
-            self.notice(None, "No file manager", &no_file_manager(), 10_000);
+            self.no_file_manager_notice();
         }
         Vec::new()
+    }
+
+    /// Tells the person that no file manager is installed.
+    pub(super) fn no_file_manager_notice(&mut self) {
+        self.notice(None, "No file manager", &no_file_manager(), 10_000);
     }
 
     /// Does what a row of a context menu says, on the output of the menu.
@@ -473,7 +478,7 @@ pub(super) fn opens_missing_manager(command: &str, manager: &str) -> bool {
 
 /// The words of the notice that no file manager is installed.
 pub(super) fn no_file_manager() -> String {
-    "No file manager is installed. Ask whoever looks after this computer to install one.\nTo name one yourself: file_manager in chora-xp.yaml".into()
+    "No file manager is installed. Install one, or set file_manager in chora-xp.yaml.".into()
 }
 
 #[cfg(test)]
