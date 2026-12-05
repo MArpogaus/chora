@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-05 05:27 UTC)
+## Now (2026-12-05 05:28 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; ~0 % at 04:00 (new week); pace 0.6 %/h; tokens.py 04:06 (PM 2.0 % today); 1 opus (qc-r2)
 session branch: 56e5528d7 (t176b green 04:21, 88/88); 117 greens
@@ -30,7 +30,7 @@ burn-down: F1-4, F6, F8 met; F5 open until t177 green; F7 = demo (05:24) open
 | qc-r2.md (r5: t176b diff, qc1-3) | opus high, 56e5528d7 | session_016iS3kLK4RPdmo8PogUpkEm |
 | xp-61-r1.md (xp-61 MAJOR slider knob) | sonnet high, 56e5528d7 | session_016iS3kQ34cRUbotRzu2iAhP |
 ## Queue (% week; 5 % reserve)
-WIND-DOWN (owner 12-05 05:18): no new lanes except the demo path; finish running, HANDOFF, stop.
+CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
 0. (DEMO, top, owner 12-05) all 9 beats built: 3, 5, 7, 8 on head; 1, 2, 4, 6, 9 in rebase-t175-r1 (morning-r1b, beats24, settings-dark-r4, burn-effect-r3) -> t178 -> playbook 3x green -> record.
 1. (rc 1) mc-chat-r1 (mc-75); xp-61-r1; t178: 1ff6aaa6f (co-majors-r2) + rebase-t175-r1 head.
 2. (F7) t176b green 56e5528d7 04:21; t177 gate on 5fbae54cb (74a278132, c27493414, 71dd6203d, 08e67ece9, 80c00dfd1, 4dd478c86).

@@ -1,9 +1,9 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-05T05:27:00Z
+screened-through: 2026-12-05T05:28:00Z
+- 12-05 05:28Z "Ok. Keep testing and improving afterwards. Don't go beyond budget" -> order: after the demo, swarm tests and fixes; hard cap 20 % today
 - 12-05 05:27Z "Can you finish the demo today with 20% budget?" -> question: yes; cap 20 %, est. 3-6 %
 - 12-05 05:24Z "So you still keep loosing Kontext. Read our last konversations fully and realign" -> order: transcript 11-29..12-05 reread; state realigned (RC 11 = demo); friction entry
 - 12-05 05:22Z "Again taöki g about the old demo right? You forgot that the new demo is top property for this session again?" -> STANDING, never prune: demo = design/demo-playbook.md (9 beats); Queue 0, RC 11, F7; tour v9 is NOT the demo
-- 12-05 05:18Z "Wie ist der status? Stell die Arbeit heute langsam ein" -> question + order: status in chat; wind down today: no new lanes or rounds, running lanes finish, t177/t178 merge, then state, HANDOFF and stop
 - 12-04 13:33Z "61%. komntextverlusst, du sollst auf englsich antworten. nachschärfen" -> order: chat in English always; budget 61 % at 13:33
 - 12-04 13:07Z "ok, bookeeping so weit möglich aktualiseren, mit remindern. implemenitere ienen gtd oder andern wokflow um diene aktuellen aufgaben im blick zu behalten. automatisiere so viel wie möglich um dich zu disziplinieren und kontextverlust weiter zu reduzieren. drei kern kompoentezn, planen, deligieren, selbstoptimieren. verstanden?" -> order: todo.md GTD with reminders (tools/todo.py); plan, delegate, self-optimize
 - 12-04 13:01Z "ok, mach 1 und 2 und 3 sofort, 4 später. entscheide solche dineg autonom, warum bist du nicht selber daruf gekommen. brauchen wi wahcthdog damit du gestroben sessions bemerkst?" -> order: train runner lane, pipelined trains, --jobs 4 now; sharding later; decide such process changes alone; questions answered in chat
