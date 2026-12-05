@@ -478,6 +478,7 @@ class Take:
         """An event of the fake voice agent (tests/fake-voice.py), which starts with the first one; it answers the
         questions that it emits to the keys Alt+y and Alt+n."""
         if self.voice is None:
+            self.services.drop_voice()
             fifo = f"{self.L.dir}/voice.in"
             os.mkfifo(fifo)
             env = dict(self.L.env, FAKE_VOICE_KEYS="1")
@@ -603,7 +604,7 @@ class Take:
         for n, stage in enumerate(beat["stages"], 1):
             steps = stage.get("steps") or []
             kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys", "voice": "look"}.get(steps[0]["do"] if steps else "", "look")
-            row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=expect_of(stage["assert"], self), known=stage.get("known"), opens=stage.get("opens") or (), closes=stage.get("closes") or ())
+            row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=expect_of(stage["assert"], self), known=stage.get("known"), opens=stage.get("opens") or (), disconnects=stage.get("disconnects") or (), closes=stage.get("closes") or ())
             for s in steps:
                 self.step(s)
             t.done()

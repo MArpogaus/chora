@@ -35,6 +35,7 @@ class Services:
         self.started = set()
         self.llm_port = None
         self.fakes = None
+        self.voice_proc = None
         os.makedirs(os.path.join(self.dir, "chora"), exist_ok=True)
         self.env = dict(
             session.env,
@@ -122,8 +123,22 @@ agent_projects: {{demo: {work}}}
             f.write(self.voice_config(""))
         for name in ("voice-mcp", "vtext-mcp", "agent"):
             self.s.ctl("grant", name, "methods.call", "methods.privileged")
-        self.spawn([f"{self.bin}/chora-voice"], "voice.log")
+        self.voice_proc = self.spawn([f"{self.bin}/chora-voice"], "voice.log")
         self.until(lambda: self.answers("voice", "state"), 40, "chora-voice does not answer")
+
+    def drop_voice(self):
+        """Ends the chora-voice of the take, so that a fake voice agent (tests/fake-voice.py) is the only one that
+        answers the questions of the helper."""
+        proc = self.voice_proc
+        if proc is None:
+            return
+        self.voice_proc = None
+        try:
+            os.killpg(proc.pid, 15)
+        except (ProcessLookupError, PermissionError):
+            pass
+        proc.wait(timeout=10)
+        self.until(lambda: not self.answers("voice", "state"), 15, "chora-voice does not go")
 
     def start_screencast(self):
         shutil.copytree(f"{REPO}/plugins/chora-mc/hud", os.path.join(self.dir, "data", "chora", "huds", "mc"), symlinks=False, dirs_exist_ok=True)

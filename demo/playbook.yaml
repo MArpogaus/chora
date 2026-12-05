@@ -280,6 +280,7 @@ beats:
     - {cube: {faces: 4}}
     - {node: {absent: [construct-cube-blur]}}
   - name: Say burn everything down, the helper asks first
+    disconnects: [voice-mcp]
     known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
     steps:
     - {do: start, client: effects}
