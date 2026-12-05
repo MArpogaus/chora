@@ -126,7 +126,7 @@ if [ "$HANDOVER_CELL" = co89 ]; then
     "$bin/chora-xp" --theme "$repo/flavors/xp/theme" --output HEADLESS-2 >"$work/xp.log" 2>&1 &
     pids+=($!)
     ctl wait id:xp-icons --timeout 20 >/dev/null || fail "co-89: xp does not start on HEADLESS-2: $(tail -n 3 "$work/xp.log")"
-    foot -a term -o pad=12x12 sh -c 'sleep 600' >/dev/null 2>&1 &
+    foot -a term -o pad=12x12 cat >/dev/null 2>&1 &
     pids+=($!)
     until_ok 'test "$(count_of construct)" = 1' 80 || fail "co-89: the Terminal did not come to a pane: $(windows)"
     settle
