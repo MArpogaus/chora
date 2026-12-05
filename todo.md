@@ -4,7 +4,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 
 ## Inbox
 - mc-75 MAJOR (chat Enter label click sends nothing) into mc round 2 after mc-volume-r1 | PM
-- swarm-7-r5 (fresh, sonnet medium) on t177 head when a slot frees | PM
 - qc4-1 COSMETIC (tiling close_when_left polls get_tags 150 ms) to known issues / backlog after rc | PM
 - lever: --jobs 5 trial after flake-load-r1 (shard floor 2626 s at --jobs 4; CPU 45 % idle) | PM
 - --jobs 4 load vs gate-shard numbers (sh-57..61 went to flake-load-r1 19:15)
@@ -24,6 +23,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 12-05 03:30Z ti-majors-r1 handback (ti-69 MAJOR) | lane | pulse
 
 ## Scheduled
+- 12-05 04:05Z week reset: swarm-7-r5 (fresh, sonnet medium, haiku subs) on t177 head; new pace line | PM | send_later 04:05Z
 
 ## Self-optimize
 - 12-05 01:15Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
