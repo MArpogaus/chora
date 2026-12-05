@@ -396,11 +396,19 @@ def a_answered(take, arg):
 
 
 def a_notice(take, arg):
-    """`notice: TEXT`: a notice of chora-notify on the screen says the text (the sign of a recording)."""
+    """`notice: TEXT`: a notice of chora-notify on the screen says the text (the sign of a recording). `notice: {summary:
+    TEXT, names_file: true}` (dm-7): its body is the name of a file, never a path of directories."""
 
     def check(after):
-        got = take.notice_texts()
-        return [] if arg in got else [f"no notice {arg!r}: {got}"]
+        want = arg["summary"] if isinstance(arg, dict) else arg
+        shown = take.notices()
+        got = [n.get("summary") for n in shown]
+        if want not in got:
+            return [f"no notice {want!r}: {got}"]
+        if isinstance(arg, dict) and arg.get("names_file"):
+            body = next(str(n.get("body") or "") for n in shown if n.get("summary") == want)
+            return [] if body and "/" not in body else [f"the body of the notice {want!r} is {body!r}, expected a file name and no path"]
+        return []
 
     return check
 
@@ -470,11 +478,14 @@ class Take:
         except Exception:  # noqa: BLE001
             return None
 
-    def notice_texts(self):
+    def notices(self):
         try:
-            return [n.get("summary") for n in (self.S.call("notify", "state.get") or {}).get("shown", [])]
+            return list((self.S.call("notify", "state.get") or {}).get("shown", []))
         except Exception:  # noqa: BLE001
             return []
+
+    def notice_texts(self):
+        return [n.get("summary") for n in self.notices()]
 
     def videos(self):
         return sorted(glob.glob(os.path.join(self.L.videos, "**", "*.mp4"), recursive=True))

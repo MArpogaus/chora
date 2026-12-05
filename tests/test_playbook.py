@@ -398,12 +398,24 @@ class Asserts(unittest.TestCase):
     def test_the_door_state_and_the_sign_of_a_recording(self):
         take = Take()
         take.recording = lambda: True
-        take.notice_texts = lambda: ["Recording the screen"]
+        take.notices = lambda: [{"summary": "Recording the screen"}]
         self.assertEqual(
             self.check([{"recording": True}, {"notice": "Recording the screen"}], snap(), take), []
         )
         self.assertTrue(self.check([{"recording": False}], snap(), take))
         self.assertTrue(self.check([{"notice": "Something else"}], snap(), take))
+
+    def test_the_sign_of_a_recording_names_a_file_and_no_path(self):
+        take = Take()
+        want = [{"notice": {"summary": "Recording the screen", "names_file": True}}]
+
+        def shows(body):
+            take.notices = lambda: [{"summary": "Recording the screen", "body": body}]
+            return self.check(want, snap(), take)
+
+        self.assertEqual(shows("2026-12-05_10-00-00.mp4"), [])
+        self.assertTrue(any("no path" in m for m in shows("/tmp/claude-0/tour/x/Screencasts/a.mp4")))
+        self.assertTrue(shows(""))
 
     def test_the_video_of_a_recording(self):
         take = Take()
