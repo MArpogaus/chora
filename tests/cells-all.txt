@@ -156,6 +156,7 @@ tests/gate-voice-look.sh
 tests/gate-watchdog-starved.sh
 tests/gate-xp-border.sh
 tests/gate-xp-chat-idle.sh
+tests/gate-xp-dialog-drag.sh
 tests/gate-xp-drop.sh
 tests/gate-xp-faces.sh
 tests/gate-xp-fields.sh
@@ -169,6 +170,7 @@ tests/gate-xp-popup-drag.sh
 tests/gate-xp-question.sh
 tests/gate-xp-readable.sh
 tests/gate-xp-run.sh
+tests/gate-xp-volume-knob.sh
 tests/grab-gap-check-selftest.sh
 tests/grab-gap-check.py
 tests/last-words.sh
