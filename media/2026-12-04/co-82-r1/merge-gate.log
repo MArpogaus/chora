@@ -1,0 +1,71 @@
+run directory: /tmp/merge-gate.0Px9BG
+red-first  PASS     1s /tmp/merge-gate.0Px9BG/red-first.log
+identity   PASS     0s /tmp/merge-gate.0Px9BG/identity.log
+ratchets   PASS     2s /tmp/merge-gate.0Px9BG/ratchets.log
+pre-commit PASS   113s /tmp/merge-gate.0Px9BG/pre-commit.log
+docs       PASS     2s /tmp/merge-gate.0Px9BG/docs.log
+gate-lib   PASS   196s /tmp/merge-gate.0Px9BG/gate-lib.log
+selftests  PASS     9s /tmp/merge-gate.0Px9BG/selftests.log
+ci-check   PASS    30s /tmp/merge-gate.0Px9BG/ci-check.log
+build      PASS     1s /tmp/merge-gate.0Px9BG/build.log
+test       PASS   154s /tmp/merge-gate.0Px9BG/test.log
+clippy     PASS    38s /tmp/merge-gate.0Px9BG/clippy.log
+2d-guard   PASS   181s /tmp/merge-gate.0Px9BG/2d-guard.log
+package-deps PASS     1s /tmp/merge-gate.0Px9BG/package-deps.log
+package-lists PASS     1s /tmp/merge-gate.0Px9BG/package-lists.log
+xp         PASS   100s /tmp/merge-gate.0Px9BG/xp.log
+virtual    PASS    66s /tmp/merge-gate.0Px9BG/virtual.log
+xp-faces   PASS    14s /tmp/merge-gate.0Px9BG/xp-faces.log
+xp-paperclip PASS     7s /tmp/merge-gate.0Px9BG/xp-paperclip.log
+xp-fields  PASS    71s /tmp/merge-gate.0Px9BG/xp-fields.log
+xp-readable PASS    60s /tmp/merge-gate.0Px9BG/xp-readable.log
+xp-question PASS    12s /tmp/merge-gate.0Px9BG/xp-question.log
+xp-chat-idle PASS    12s /tmp/merge-gate.0Px9BG/xp-chat-idle.log
+matrix     PASS   382s /tmp/merge-gate.0Px9BG/matrix.log
+xp-helper  PASS    44s /tmp/merge-gate.0Px9BG/xp-helper.log
+xp-notepad PASS    54s /tmp/merge-gate.0Px9BG/xp-notepad.log
+hud        PASS    80s /tmp/merge-gate.0Px9BG/hud.log
+tiling-audit PASS   285s /tmp/merge-gate.0Px9BG/tiling-audit.log
+tiling-look PASS   763s /tmp/merge-gate.0Px9BG/tiling-look.log
+tiling-empty PASS    19s /tmp/merge-gate.0Px9BG/tiling-empty.log
+chat-keys  PASS     7s /tmp/merge-gate.0Px9BG/chat-keys.log
+layout     PASS  1398s /tmp/merge-gate.0Px9BG/layout.log
+doors      PASS   402s /tmp/merge-gate.0Px9BG/doors.log
+last-words PASS    14s /tmp/merge-gate.0Px9BG/last-words.log
+cube       PASS   213s /tmp/merge-gate.0Px9BG/cube.log
+pull       PASS   526s /tmp/merge-gate.0Px9BG/pull.log
+placed     PASS    12s /tmp/merge-gate.0Px9BG/placed.log
+construct-hud PASS   588s /tmp/merge-gate.0Px9BG/construct-hud.log
+construct-extra FAIL   359s /tmp/merge-gate.0Px9BG/construct-extra.log
+exit code 1; last 30 lines of /tmp/merge-gate.0Px9BG/construct-extra.log:
+ok: after a click on the empty space, w walks
+ok: the walk key reaches no window
+ok: a dragged pane wobbles with depth: 441 True
+ok: the mirror image bends with its pane: 441 True
+ok: the wobble settles after the release
+ok: choractl record writes one picture per frame
+ok: the camera walked part of its way in frames 1 and 2: 0.0, 224.86255586407697, 403.0671311964699, 800.0
+ok: an injected click gives no window the keyboard without the test setting
+ok: direct input on the 3D base
+ok: one focus holder after a click in the xp face with a window in a pane (construct: -, xp: xp)
+ok: co-click rco17-1: after the click on the pane at the side the keyboard is with the window the camera shows (focus: s3 , term s2, side s3, windows s2 construct - 0 0 0 0;s3 construct HEADLESS-1 0 0 1280 800;, bar step-back True, click-pane gone)
+ok: a turn takes the keys from the window of a face that does not show (core: xp-icons  xp: xp - construct: {'holder': None})
+ok: the keys stay with the front face after its focused window closed (core: xp-icons  xp: xp - construct: {'holder': None})
+ok: flown into a pane, after the 3 s of its hints, Step back and All keys stay, and a click on Step back steps out
+ok: a pane waits out of view while the cube shows face 0
+ok: Super+x in a face closed the focused face window s2 and kept the pane out of view (core: xp-icons  xp: xp - panes: 1 cube: {"faces":[{"health":"up","manager":"xp","output":"VIRTUAL-1"},{"health":"up","manager":"xp","output":"VIRTUAL-2"},{"health":"up","manager":"xp","output":"VIRTUAL-3"},{"health":"up","manager":"xp","out)
+ok: Super+x with no window focused in the face closed nothing out of view (core: xp-icons  xp: xp - panes: 1 cube: {"faces":[{"health":"up","manager":"xp","output":"VIRTUAL-1"},{"health":"up","manager":"xp","output":"VIRTUAL-2"},{"health":"up","manager":"xp","output":"VIRTUAL-3"},{"health":"up","manager":"xp","out)
+ok: Super+x in a pane flown into from a face closed that pane (core: construct-look  xp: - - panes: 0 cube: {"faces":[{"health":"up","manager":"xp","output":"VIRTUAL-1"},{"health":"up","manager":"xp","output":"VIRTUAL-2"},{"health":"up","manager":"xp","output":"VIRTUAL-3"},{"health":"up","manager":"xp","out)
+ok: rcrr11-1: a window dropped while xp starts lands at the drop point: 536,187 (drop point 538,187), nothing told
+ok: put back: the window returns to where it was: 536,187 (was 536,187)
+ok: a drop while xp starts lands where the same drop with xp settled does: 536,187 (was 536,187)
+ok: rcrr11-1: a window dropped while xp starts lands at the drop point: 536,187 (drop point 538,187), nothing told
+ok: put back: the window returns to where it was: 536,187 (was 536,187)
+ok: a drop while xp starts lands where the same drop with xp settled does: 536,187 (was 536,187)
+ok: a drop lands where it was dropped, and a put back returns it there
+ok: co-83: two windows before the step in, two on faces and two in the taskbar after (before: construct:2)
+ok: co-84: Super+C stands back and Super+T starts a terminal with a full-screen client focused, and no key reaches it
+ok: co-82: two terminals of the overview are on faces and in the taskbar after the step in (before: construct:2)
+FAIL: co-83: Super+C opened no cube:
+FAIL: cell co83 at 2560x1440@2
+EXIT 1

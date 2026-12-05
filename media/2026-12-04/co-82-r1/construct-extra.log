@@ -1,0 +1,121 @@
+warn: main.c:437: 'C' is not a UTF-8 locale, using 'C.UTF-8' instead
+ok: foot is the pane construct-pane-s1 at {'HEADLESS-1': [373.76, 233.59999999999997, 532.4799999999999, 332.7999999999999]}
+ok: the walk moved the pane to {'HEADLESS-1': [787.5243845924684, 303.62306773981345, 275.3597164406684, 192.7538645203732]}
+ok: after the fly-in, foot took the typed text
+ok: the output shows the window at 1:1, pixel for pixel, outside the resting hint Step back (co-76)
+ok: Alt+Escape flew out, and the walk has the keyboard again
+ok: a walk during a drag stays: the pane grew from 377 to 641
+ok: the wheel walked, a drag looked, and a click at 1504, 399 flew into the pane
+ err: wayland.c:1977: failed to roundtrip Wayland display: Connection reset by peer
+ err: wayland.c:1977: failed to roundtrip Wayland display: Connection reset by peer
+ err: wayland.c:1977: failed to roundtrip Wayland display: Connection reset by peer
+warn: terminal.c:1802: slave exited with signal 1 (Hangup)
+ err: wayland.c:1942: failed to flush wayland socket: Connection reset by peer
+ok: the node of mc that the pane shows holds the regions; see construct-mcpane-left.png
+ok: flown into the mc pane, mc has the keyboard
+ok: tiling: the nested chora opened wayland-2 and its own IPC socket; its window is the pane chora: chora-tiling (wayland-2)
+warn: main.c:437: 'C' is not a UTF-8 locale, using 'C.UTF-8' instead
+ok: tiling: a fly-in gave the pane the keyboard, and the text reached the foot inside
+ok: xp: the nested chora opened wayland-3 and its own IPC socket; its window is the pane chora: chora-xp (wayland-3)
+warn: main.c:437: 'C' is not a UTF-8 locale, using 'C.UTF-8' instead
+ok: xp: a fly-in gave the pane the keyboard, and the text reached the foot inside
+ err: wayland.c:1977: failed to roundtrip Wayland display: Connection reset by peer
+ err: wayland.c:1977: failed to roundtrip Wayland display: Connection reset by peer
+ err: wayland.c:1977: failed to roundtrip Wayland display: Connection reset by peer
+warn: terminal.c:1802: slave exited with signal 1 (Hangup)
+ err: wayland.c:1942: failed to flush wayland socket: Connection reset by peer
+ err: wayland.c:1977: failed to roundtrip Wayland display: Connection reset by peer
+ err: wayland.c:1977: failed to roundtrip Wayland display: Connection reset by peer
+ err: wayland.c:1977: failed to roundtrip Wayland display: Connection reset by peer
+warn: terminal.c:1802: slave exited with signal 1 (Hangup)
+ err: wayland.c:1942: failed to flush wayland socket: Connection reset by peer
+ok: construct.load showed a foot pane and the mc scene mission within 1.1 s
+ok: Super with a drag and the wheel moved the mc pane: mission plugin [700.0, 2200.0, 1280.0, 671.0] -> mission plugin [700.0, 2464.42, 1563.0, 820.0]
+ok: after save, quit and a new start, the poses are the same: foot program [-750.0, 2300.0, 1200.0, 768.0];mission plugin [700.0, 2464.42, 1563.0, 820.0];
+warn: main.c:437: 'C' is not a UTF-8 locale, using 'C.UTF-8' instead
+ok: construct.load over tiling shows the pane foot; tiling keeps the windows and the cameras
+ok: after pane.fly, tiling gave the keyboard to the window of the pane, and the text arrived
+ok: after a click inside the pane, Alt+Escape flew back to the pose before
+ok: construct.leave gave the output back; the cameras are as before
+ err: render.c:3781: TIOCSWINSZ: Bad file descriptor
+warn: terminal.c:1802: slave exited with signal 1 (Hangup)
+warn: main.c:437: 'C' is not a UTF-8 locale, using 'C.UTF-8' instead
+warn: main.c:437: 'C' is not a UTF-8 locale, using 'C.UTF-8' instead
+ok: the overlay load made no pane for the tiling windows; window.list shows both without a pane
+ok: Tab opened the window list, Escape closed it
+ok: window.show took t1 as a pane and flew to it, and the text arrived; t2 waits behind the camera
+ok: construct.leave gave back t1 (flown in) and t2 (hidden) with their geometry, and the keyboard to t2
+warn: main.c:437: 'C' is not a UTF-8 locale, using 'C.UTF-8' instead
+warn: main.c:437: 'C' is not a UTF-8 locale, using 'C.UTF-8' instead
+ok: overlay: pane.remove closed the own window o1
+tests/gate-construct-windows.sh: line 53: 28197 Killed                  sh "$work/foot.sh" "$1"
+tests/gate-construct-windows.sh: line 53: 28198 Killed                  sh "$work/foot.sh" "$1"
+ok: overlay: kill -9 of a taken window flown in and hidden removed its pane
+warn: render.c:2681: compositor is not releasing buffers immediately; expect lower rendering performance
+warn: render.c:2681: compositor is not releasing buffers immediately; expect lower rendering performance
+ok: overlay: pane.remove gave t1 back; a second load gave t2 back and left the own o2 to tiling
+ok: overlay: the core refused a give to the overlay, which holds no claim; t1 stays with tiling
+ok: kill -9 of the overlay left every window shown and with tiling
+ err: wayland.c:1977: failed to roundtrip Wayland display: Connection reset by peer
+ err: wayland.c:1977: failed to roundtrip Wayland display: Connection reset by peer
+ err: wayland.c:1977: failed to roundtrip Wayland display: Connection reset by peer
+ err: wayland.c:1977: failed to roundtrip Wayland display: Broken pipe
+ err: wayland.c:1977: failed to roundtrip Wayland display: Broken pipe
+ err: wayland.c:1977: failed to roundtrip Wayland display: Broken pipe
+warn: terminal.c:1802: slave exited with signal 1 (Hangup)
+ err: wayland.c:1942: failed to flush wayland socket: Connection reset by peer
+warn: terminal.c:1802: slave exited with signal 1 (Hangup)
+ err: wayland.c:1942: failed to flush wayland socket: Broken pipe
+ok: flavor: f1 far behind the camera is in the list; Return and window.show flew to it, and text arrived
+ok: flavor: pane.remove closed f2, the probe refused; kill -9 flown, hidden and shown; a second load kept the windows
+ok: Super+Alt+1 in the list and window.give handed chora-probe and f1 to tiling
+ok: kill -9 of the flavor freed f6, and tiling took it
+warn: main.c:437: 'C' is not a UTF-8 locale, using 'C.UTF-8' instead
+ok: over xp: window.show took its window as a pane, and construct.leave gave it back as it was
+warn: terminal.c:1802: slave exited with signal 1 (Hangup)
+ok: over mc: window.show took its window as a pane, and construct.leave gave it back as it was
+ok: a Super drag of the pane d1 to the tiling output: tiling owns d1, and it shows
+ok: a Super drag of the pane d2 onto the mc pane: mc owns d2
+ok: a Super drag of d3 onto empty space moved the pane ([-700.0, 3200.0] -> [-1276.923076923077, 3200.0]) and gave nothing
+ok: a refused give left the pane d3 with the construct
+ok: a click on the tilted pane a reaches its window at (100, 80)
+ok: the click does not move the view
+ok: typing goes to the clicked pane a
+ok: a click on the tilted pane b reaches its window at (380, 300)
+ok: typing goes to the clicked pane b, not to a
+ok: where c and d overlap, the nearer pane c gets the click
+ok: the label follows the pointer over the window of pane b (Chora probe)
+ok: a pane that shows its back to the camera is hidden
+ok: a drag with the modifier over pane a reaches no window
+ok: the drag with the modifier moves pane a
+ok: a pane dropped off the output shows where it was again
+ok: after a click on the empty space, w walks
+ok: the walk key reaches no window
+ok: a dragged pane wobbles with depth: 441 True
+ok: the mirror image bends with its pane: 441 True
+ok: the wobble settles after the release
+ok: choractl record writes one picture per frame
+ok: the camera walked part of its way in frames 1 and 2: 0.0, 224.86255586407697, 403.0671311964699, 800.0
+ok: an injected click gives no window the keyboard without the test setting
+ok: direct input on the 3D base
+ok: one focus holder after a click in the xp face with a window in a pane (construct: -, xp: xp)
+ok: co-click rco17-1: after the click on the pane at the side the keyboard is with the window the camera shows (focus: s3 , term s2, side s3, windows s2 construct - 0 0 0 0;s3 construct HEADLESS-1 0 0 1280 800;, bar step-back True, click-pane gone)
+ok: a turn takes the keys from the window of a face that does not show (core: xp-icons  xp: xp - construct: {'holder': None})
+ok: the keys stay with the front face after its focused window closed (core: xp-icons  xp: xp - construct: {'holder': None})
+ok: flown into a pane, after the 3 s of its hints, Step back and All keys stay, and a click on Step back steps out
+ok: a pane waits out of view while the cube shows face 0
+ok: Super+x in a face closed the focused face window s2 and kept the pane out of view (core: xp-icons  xp: xp - panes: 1 cube: {"faces":[{"health":"up","manager":"xp","output":"VIRTUAL-1"},{"health":"up","manager":"xp","output":"VIRTUAL-2"},{"health":"up","manager":"xp","output":"VIRTUAL-3"},{"health":"up","manager":"xp","out)
+ok: Super+x with no window focused in the face closed nothing out of view (core: xp-icons  xp: xp - panes: 1 cube: {"faces":[{"health":"up","manager":"xp","output":"VIRTUAL-1"},{"health":"up","manager":"xp","output":"VIRTUAL-2"},{"health":"up","manager":"xp","output":"VIRTUAL-3"},{"health":"up","manager":"xp","out)
+ok: Super+x in a pane flown into from a face closed that pane (core: construct-look  xp: - - panes: 0 cube: {"faces":[{"health":"up","manager":"xp","output":"VIRTUAL-1"},{"health":"up","manager":"xp","output":"VIRTUAL-2"},{"health":"up","manager":"xp","output":"VIRTUAL-3"},{"health":"up","manager":"xp","out)
+ok: rcrr11-1: a window dropped while xp starts lands at the drop point: 536,187 (drop point 538,187), nothing told
+ok: put back: the window returns to where it was: 536,187 (was 536,187)
+ok: a drop while xp starts lands where the same drop with xp settled does: 536,187 (was 536,187)
+ok: rcrr11-1: a window dropped while xp starts lands at the drop point: 536,187 (drop point 538,187), nothing told
+ok: put back: the window returns to where it was: 536,187 (was 536,187)
+ok: a drop while xp starts lands where the same drop with xp settled does: 536,187 (was 536,187)
+ok: a drop lands where it was dropped, and a put back returns it there
+ok: co-83: two windows before the step in, two on faces and two in the taskbar after (before: construct:2)
+ok: co-84: Super+C stands back and Super+T starts a terminal with a full-screen client focused, and no key reaches it
+ok: co-82: two terminals of the overview are on faces and in the taskbar after the step in (before: construct:2)
+FAIL: co-83: Super+C opened no cube:
+FAIL: cell co83 at 2560x1440@2
