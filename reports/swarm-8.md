@@ -99,7 +99,7 @@ Tiling goals passed: no letters of "foo" typed into the launcher reached the ter
 
 ## r1 stop line
 
-Stop rule: two waves in a row with fewer than 3 new check-backed findings (wave 4: 0, wave 5: 1). Totals: 12 new rows (co-89, co-90, co-91, co-92, ti-71 to ti-76) in 5 waves with 14 persona runs, binary acfe672e; 2 MAJOR confirmed before the stop (co-89, ti-72, ti-73, ti-76: 4 MAJOR in all), the rest MINOR/COSMETIC. Perf (wave 2): p99 ms tiling 150, xp 33, mc 28, construct 33; RSS flat; tiling unchanged since swarm-7 r2.
+Stop rule: two waves in a row with fewer than 3 new check-backed findings (wave 4: 0, wave 5: 1). Totals: 10 new rows (co-89 to co-92, ti-71 to ti-76) in 5 waves with 14 persona runs, binary acfe672e; 4 MAJOR (co-89, ti-72, ti-73, ti-76), the rest MINOR/COSMETIC. Perf (wave 2): p99 ms tiling 150, xp 33, mc 28, construct 33; RSS flat; tiling unchanged since swarm-7 r2.
 
 Demo beats walked by a persona: 3 (partly, co-89), 4 (partly: ti-72/73/74/76 on tiling; the voice hand-over is a harness limit), 5 (worked, with the stand-in Notepad), 6 (worked, co-92 launcher cream). NOT reachable in a persona session, so not walked: beat 1 (no morning content source), 2 (ask-first card: the stand-in helper answers "Hello"), 7 and 8 (helper), 9 (burn effect, needs the cube scene). "Done when: every beat walked" is therefore NOT met; the cause is the harness (helper stand-in, no demo/scene-cube.sh persona start), not the product.
 
