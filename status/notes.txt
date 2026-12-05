@@ -62,3 +62,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 04:21 t176b green 56e5528d7 (88/88); runner r1 archived; train-runner-r2 (t177), qc-r2, swarm-7-r5 start
 12-05 04:23Z lanes started: train-runner-r2 (t177), qc-r2 (opus, r5), swarm-7-r5
 12-05 04:30Z start check: train-runner-r2, qc-r2, swarm-7-r5 running
+12-05 04:42Z swarm-7-r5 stop (0, 1 new); xp-61 MAJOR new -> xp-61-r1 lane; co-84 still open on head (co-majors-r2)
