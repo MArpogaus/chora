@@ -82,3 +82,25 @@ All 25 free actions done by both. New check-backed: 3 (waves: 3, 3, 3).
 
 Rejected or known: Super+S opens the config in a vim-style editor with ":q" to leave (Tim): the key list says "Edit settings"; by design, a ux lead only. "Hello" from the helper: harness stand-in. Typed letters move the camera when no pane has focus, Super+S not opening while a terminal is focused: co-87 family (walk keys by design). Looks menu without dark option, no Settings window in construct: feature leads. Leads not re-checked: construct LISTENING pill grey with unreadable label after a theme switch (Mira), window-finder thumbnail nearly invisible in dark mode, tiling Full screen hides the bar with no hint, assistant chat column on every tag.
 Beat 6 (dark mode): works through Programs > Dark theme (waves 1 and 3); settings-dark fix holds except the launcher (co-92).
+
+## r1 wave 4 (Murat xp, Greta mc; haiku; binary acfe672e)
+
+New check-backed: 0 (waves: 3, 3, 3, 0). Re-checked and rejected: xp "Start > Notepad opens two windows after one click" (capture 019 shows two windows and two taskbar buttons; the Notepad is the persona stand-in and the click count is not proven: lead, not a row); mc Lock "unlabeled blue block" (capture 026 is the `chora-probe` page, 7 of the pages: the lock stand-in / probe window, harness); mc "Hello" helper, Volume only mutes (mc-72, not in the demo head), launcher entry opens nothing (mc-73/mc-64 family), Terminal page dim on first arrival (mid-transition capture). Leads: xp first click on a submenu row only highlights (needs a second click), stale System flyout stays open after moving to Control Panel, Clippy balloon close needs two clicks, text typed after clicking a desktop icon lost, mc helper draft sent by Return on reopen, mc stuck microphone tooltip, mc typed text in the terminal lost until the page is clicked.
+
+## r1 wave 5 (Sven tiling stray keys, Lukas construct handover/dark; haiku; binary acfe672e)
+
+New check-backed: 1 (waves: 3, 3, 3, 0, 1).
+
+| id | look | rating | beat | check | state |
+|---|---|---|---|---|---|
+| ti-76 | tiling | MAJOR | 4 | CONFIRMED (w5 018): with the calendar open "ls" gives ";s", the "l" lost | new |
+
+Tiling goals passed: no letters of "foo" typed into the launcher reached the terminal after Escape; Tile left/bottom, wider main area and a window on tag 3 all stay fully on screen (so ti-73 is specific to one window moved to tag 2 after Tile left in w2). Construct: dark and light applied to scene and bar cleanly (beat 6). Again seen, evidence for existing rows, not new: co-89 (Lukas: Super+Alt+3 shows XP with one window of three, Put back Super+Alt+4 makes the window vanish from XP without a notice, 024 and 030: media/swarm-8/w5/construct-024-xp-one-window.png), co-91 (finder "foot"), co-92 (palette cream in dark), ti-74 (calendar ignores Escape, now also stuck across tags and fullscreen). Leads: construct Super+T needed two presses once, Return after stepping out flew into a fresh terminal, tiling six windows wrap and clip text at the right edge, unfocused border nearly invisible.
+
+## r1 stop line
+
+Stop rule: two waves in a row with fewer than 3 new check-backed findings (wave 4: 0, wave 5: 1). Totals: 12 new rows (co-89, co-90, co-91, co-92, ti-71 to ti-76) in 5 waves with 14 persona runs, binary acfe672e; 2 MAJOR confirmed before the stop (co-89, ti-72, ti-73, ti-76: 4 MAJOR in all), the rest MINOR/COSMETIC. Perf (wave 2): p99 ms tiling 150, xp 33, mc 28, construct 33; RSS flat; tiling unchanged since swarm-7 r2.
+
+Demo beats walked by a persona: 3 (partly, co-89), 4 (partly: ti-72/73/74/76 on tiling; the voice hand-over is a harness limit), 5 (worked, with the stand-in Notepad), 6 (worked, co-92 launcher cream). NOT reachable in a persona session, so not walked: beat 1 (no morning content source), 2 (ask-first card: the stand-in helper answers "Hello"), 7 and 8 (helper), 9 (burn effect, needs the cube scene). "Done when: every beat walked" is therefore NOT met; the cause is the harness (helper stand-in, no demo/scene-cube.sh persona start), not the product.
+
+State for a next round: (1) harness: a persona start from the cube scene of demo/scene-cube.sh with the morning content (demo/morning) and a helper that answers the playbook sentences, so beats 1, 2, 7, 8, 9 can be walked by hand; (2) the demo head acfe672e lacks the fixes of mc-72, mc-74, mc-75, co-88 (not ancestors): Murat, Ravi, Greta met them again; merge before the next persona round; (3) overlay Escape and key capture on tiling (ti-72, ti-74, ti-76) is one family; (4) re-run xp with a click count log for the double Notepad lead.
