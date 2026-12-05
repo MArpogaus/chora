@@ -45,3 +45,20 @@ The Foot row came from the system `foot.desktop` (`Exec=foot`), so foot started 
 
 ### Gate
 Full run `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 08e67ece9 (/tmp/merge-gate.wGlbry): every step PASS, EXIT 0, no flakes; tiling-windows (the new cells) PASS in 253 s. The first run (on cbc1bb002) failed the sleep ratchet at 4 sleeps of `gate-tiling-bar-programs.sh`; 08e67ece9 removes them (until_ok, one inject for the moves of a hand). `pgrep -fa 'chora --headless'` empty at the end.
+
+## r2 (lane ti-majors-r2: ti-72, ti-73)
+Lane ti-majors-r2 (sonnet), claude/ti-majors-r2 from 127be1e14 (session head); **head 3d2bd0d0a**, pushed. Step 0: `git fetch --unshallow`, `cargo check --workspace`, `cargo build --workspace`, no failure.
+
+| Finding | Red | Fix | Cell |
+|---|---|---|---|
+| ti-72 | 9854ebf06 | b0018256f | `tests/gate-tiling-launcher-leaves.sh`: "the key list opened over the Apps launcher closes the launcher, and one Escape closes the list"; unit `the_view_changes_when_the_key_list_opens_ti_72` (looks.rs) |
+| ti-73 | none: not reproduced | none | `tests/gate-tiling-motion.sh`: "one window on tag 2 under Tile left stands inside the output" (ce9bbc3b6, no sleeps 3d2bd0d0a), green 3 of 3 on arrival |
+
+### ti-72: Escape does not close the key list
+Not red as the brief states it: on head, with a terminal focused and nothing else open, the list opens by Super+F1 and by a click on Keys, and one Escape closes it and no Escape reaches the terminal (tried also with a click on the clock, the layout word, a tag and the volume while the list showed, and with a window starting while it showed). The persona harness repeated the ricer's order (`tests/persona/session.sh tiling`, `act.py`): red when the Apps launcher is open. Lena's steps 6 to 14 hold that order: Super+space and the Apps click are slow, the launcher is still pending or open at Super+F1 (step 8: "Apps menu appears instead of key list", then the list under it). fuzzel holds the keyboard exclusively, so the Escape of the list reaches the picker (it closes, fuzzel gone) and the list stays; a second Escape closes the list. With the lag of that session the two Escapes both met a picker or a window that started late. Cause: tiling closes the list before the launcher opens (`close_key_list`), but nothing closed the launcher when the list opens over it. Fix: `get_tags` also answers `keys` (the list shows) and `looks::view` includes it, so `close_when_left`, which already leaves on a changed view (tag switch, ti-63), shuts fuzzel when the list opens; the list gets the keyboard back when the layer goes. Red cell fails at "the key list opened over the Apps launcher and the launcher stays (ti-72)" on 127be1e14; green after, 3 of 3 alone. No stray key reaches a client in the cell's path; a probe window report was not added (the launcher gate has none).
+
+### ti-73: window past the right edge after Tile left on tag 2
+Not reproduced. Real session (persona harness, tiling, 1280x800): window to tag 2 (Super+Shift+2), Super+2, each layout of the cycle and `set_layout` for tile_left, tile_bottom, tile_top, fair and spiral, also a layout change 0 s after the tag switch: the final rect is [14,54,1252,732] each time. The capture of swarm-8 (tiling-016) shows tag 1 lit and tag 2 underlined in the bar, the bar word stale: the window is mid-slide of the tag switch (sampled in a run: x 1249, 1169, 387, 342, 299, 270, 160, 142, then 14; the window enters from the right edge by design) in a session whose results "arrive one or two looks late" (ricer feedback). Not a layout fault: `tile_right` with one master gives the whole area and `mirrored` keeps it. The cell polls until the lone window stands still, then asserts its rect lies inside 1280x800. Row stays open with the note; a persona repeat with the action log of that step would settle it.
+
+### Gate
+Full run `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 3d2bd0d0a (/tmp/merge-gate.Tm6yYx): every step PASS, EXIT 0, 5823 s, no flakes. The first run failed the sleep ratchet at 2 sleeps of the new ti-73 cell (3d2bd0d0a replaces them by `until_ok`). `pgrep -fa 'chora --headless'` empty at the end.
