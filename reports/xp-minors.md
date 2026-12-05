@@ -52,3 +52,18 @@ The lane base lacked the xp-50 clamp, so the four commits of xp-drop-r1 were che
 xp-56 stays open: launch.rs already fails a start that ends with a failure at once, and keeps "Please wait" for a program that runs (unit tests a_program_that_ended_without_a_window_is_a_failure_at_once, a_program_that_runs_shows_a_message_only_after_a_moment). A launcher that exits 0 without a window waits 30 s by design. Which case Calc was stays unproven without the real program.
 
 Gate: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 80c00dfd1: all steps passed. The first run failed the ratchets (4 sleeps in the new cell, one new lint allow); both removed. No flake.
+
+## xp-61 r1
+
+Brief: briefs/xp-61-r1.md. Lane branch claude/xp-61-r1, base 56e5528d7 plus 4dd478c86 (mc-volume-r1) and 80c00dfd1 (xp-minors-r3), head 5fc1b5125.
+Row xp-61 of findings/xp.md (fixed).
+
+| Row | Red sha | Fix sha | Cell | Captures (1280x800) |
+|-----|---------|---------|------|---------------------|
+| xp-61 volume slider knob one step behind | b7be78336 | 27ee10416 | tests/gate-xp-volume-knob.sh (new, in the xp-readable step; stateful stand-in wpctl, clicks on the track at 50, 82, 11, 25 %; reads thumb and check marks from a capture; red: after the click at 50 % wpctl reports 0.50, the knob stays at x=1115.5 (30 %) and no row is checked) | media/2026-12-05/xp-61-r1/before-click-50.png, after-click-50.png, after-click-82.png, after-click-11.png, after-click-25.png |
+
+Root cause: xp-54 (1c9bd9973) made a release on the slider row set the level and leave the popup open. The popup rows are built once from the reading at the opening and were never redrawn, so the knob and the check marks stayed at the level of the opening while wpctl, the tray icon and the tooltip had the new one.
+Fix (one source of truth): the tick already reads the mixer into `Wm::volume`; `show_volume` now hands that reading to an open volume popup (`Menu::show_volume`), which rebuilds its rows from `context::volume(reading)` and redraws them (thumb, check mark of a preset, Mute check). No second redraw path; another menu or a reading that is not a level is left alone. Unit test: a_new_reading_moves_the_thumb_and_the_check_of_the_open_popup. The check mark follows the level: a preset (50, 25) is checked, 82 and 11 are no preset and nothing is checked.
+Also: the sleep ratchet failed on the first gate run (`sleep` in the new cell); the cell waits with until_ok (5fc1b5125). tests/cells-all.txt regenerated (it lacked gate-xp-dialog-drag.sh after the merge of 80c00dfd1).
+
+Gate: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 5fc1b5125: 31 steps PASS, 1 FAIL: layout-dark-s ("dark-1280x720: the notice of a refused give reads ''", the dark twin of sh-63). Rerun alone 3 times: PASS, PASS, PASS (337 s each). Not a cell of this lane; sh-63 stays watched.
