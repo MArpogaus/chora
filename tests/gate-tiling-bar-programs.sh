@@ -9,8 +9,8 @@
 # the bar, so that the cell holds no x of the layout: the icon and the word
 # Apps, at the first and the last column of their ink and at the middle, start
 # the launcher (`--launch fuzzel`); the word Looks, at its first and last
-# column, opens the Looks box (`--launch looks`). A click is as a hand
-# makes it: three small moves that end on the target, then the click.
+# column, opens the Looks box (`--launch looks`). A click comes after three small
+# moves that end on the target, as a hand makes it.
 #
 # Usage: tests/gate-tiling-bar-programs.sh   BIN: directory with the binaries
 # shellcheck disable=SC2016
@@ -42,12 +42,12 @@ run_pid $!
 grant screen.capture input.inject
 shot=$fake/bar.png
 words=
-for _ in $(seq 60); do
-    sleep 0.5
-    ctl capture --output HEADLESS-1 "$shot" >/dev/null 2>&1 || continue
+bar_words() {
+    ctl capture --output HEADLESS-1 "$shot" >/dev/null 2>&1 || return 1
     words=$(python3 -I "$repo/tests/png-runs.py" "$shot" 12 14 400 20 6 | sed -n '1,3p')
-    [ "$(wc -l <<<"$words")" = 3 ] && [ "$(sed -n 3p <<<"$words" | cut -d' ' -f2)" -gt 120 ] && break
-done
+    [ "$(wc -l <<<"$words")" = 3 ] && [ "$(sed -n 3p <<<"$words" | cut -d' ' -f2)" -gt 120 ]
+}
+until_ok bar_words 120
 [ -n "$words" ] || fail "no words in the bar at $size"
 icon_first=$(sed -n 1p <<<"$words" | cut -d' ' -f1)
 apps_first=$(sed -n 2p <<<"$words" | cut -d' ' -f1)
@@ -57,24 +57,15 @@ looks_last=$(sed -n 3p <<<"$words" | cut -d' ' -f2)
 [ "$apps_last" -lt "$looks_first" ] || fail "the words Apps ($apps_last) and Looks ($looks_first) overlap at $size"
 
 hand() {
-    local x=$1 d
-    echo '[{"pointer_move": {"position": [640, 400]}}]' | ctl inject - >/dev/null || fail "the pointer move"
-    sleep 0.3
-    for d in 3 2 1; do
-        echo "[{\"pointer_move\": {\"position\": [$((x - d)), $((24 - d))]}}]" | ctl inject - >/dev/null
-        sleep 0.1
-    done
-    echo "[{\"pointer_move\": {\"position\": [$x, 24]}}, {\"click\": {\"button\": 272}}]" | ctl inject - >/dev/null || fail "the click at $x"
+    local x=$1
+    echo "[{\"pointer_move\": {\"position\": [640, 400]}}, {\"pointer_move\": {\"position\": [$((x - 3)), 21]}}, {\"pointer_move\": {\"position\": [$((x - 2)), 22]}}, {\"pointer_move\": {\"position\": [$((x - 1)), 23]}}, {\"pointer_move\": {\"position\": [$x, 24]}}, {\"click\": {\"button\": 272}}]" | ctl inject - >/dev/null || fail "the click at $x"
 }
 expect() {
-    local x=$1 want=$2 got=
+    local x=$1 want=$2
     : >"$marks"
     hand "$x"
-    for _ in $(seq 20); do
-        got=$(tr '\n' ' ' <"$marks")
-        [ -n "$got" ] && break
-        sleep 0.25
-    done
+    until_ok '[ -n "$(cat "$marks")" ]' 20
+    got=$(tr '\n' ' ' <"$marks")
     [ "$got" = "--launch $want " ] || fail "a click at x=$x ($3) at $size started '$got', not '--launch $want'"
 }
 for x in "$icon_first" $(((icon_first + apps_last) / 2)) "$apps_first" "$apps_last"; do
