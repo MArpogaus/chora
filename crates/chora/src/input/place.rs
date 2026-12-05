@@ -37,12 +37,43 @@ pub(super) fn grab_action(
                 && keyboard.is_none_or(|owner| state.ipc.name(conn) != Some(owner))
         })
     };
-    Some(
-        match state.ipc.grab_for_where(mods, syms, |c| !held_back(c)) {
-            Some((conn, binding)) => KeyAction::Grab(conn, binding, injected),
-            None => KeyAction::Swallow,
-        },
-    )
+    let Some((conn, binding)) = state.ipc.grab_for_where(mods, syms, |c| !held_back(c)) else {
+        return Some(KeyAction::Swallow);
+    };
+    if the_walk_of_another_look_has_the_key(state, conn, place.as_deref(), mods, syms) {
+        return None;
+    }
+    Some(KeyAction::Grab(conn, binding, injected))
+}
+
+/// Whether the key is one of the walk of the look where the person is, not
+/// of the window manager `holder` that grabbed it for its own screen: the
+/// keyboard is with a node of the look at `place` (the walk of the
+/// construct), both manage screens, and the chord is no give key, which
+/// carries a window from any look. The key then goes to the node as a key
+/// of the walk, as it does with no other look beside (co-93).
+fn the_walk_of_another_look_has_the_key(
+    state: &State,
+    holder: u64,
+    place: Option<&str>,
+    mods: &ModifiersState,
+    syms: &[Keysym],
+) -> bool {
+    let give_key = mods.logo
+        && mods.alt
+        && syms
+            .iter()
+            .any(|sym| [Keysym::_1, Keysym::_2, Keysym::_3, Keysym::_4].contains(sym));
+    let Some(place) = place.filter(|_| !give_key) else {
+        return false;
+    };
+    let Some(holder) = state.ipc.name(holder).filter(|name| *name != place) else {
+        return false;
+    };
+    state.scene.focused_node_owner() == Some(place)
+        && state.ipc.live(place)
+        && !manages_only_virtual_outputs(state, place)
+        && !manages_only_virtual_outputs(state, holder)
 }
 
 /// The window manager where the person is when a key goes down: the one

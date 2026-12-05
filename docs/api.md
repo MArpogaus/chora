@@ -483,6 +483,14 @@ window. An injected press neither chooses nor ends a choice, except
 in the test mode of the headless backend, where it counts as a press
 of the user, as it does for a button.
 
+Two looks on two screens each take the keys of their own screen. A key
+that another look grabbed for its screen goes to the node with the
+keyboard focus when that node belongs to the look where the person is
+(the walk of the construct beside xp) and both manage screens: the walk
+gets `Super+T`, `Super+C` and `Super+F1` as it does alone, and xp opens
+no Help and no terminal on the other screen (co-93). The give keys
+`Super+Alt+1` to `4` stay with their grabs.
+
 One case differs. When the pointer is over a pane that forwards into a
 virtual output, no click chose a manager, and the rule of the keyboard
 focus names the owner of that pane, the host of the output, through a

@@ -142,13 +142,13 @@ if [ "$HANDOVER_CELL" = co93 ]; then
     help_shown || fail "co-93: Super+F1 at the construct shows no key list: [$(notices)]"
     key Escape
     until_ok '! help_shown' 40 || fail "co-93: Escape keeps the key list"
+    key Super+c
+    until_ok 'notices | grep -q .' 60 || fail "co-93: Super+C at the construct says nothing and opens no cube: mode [$(mode)]"
     before=$(terms)
     key Super+t
-    until_ok "test \"\$(terms)\" -gt $before" 80
-    [ "$(count_of construct)" = 1 ] || fail "co-93: Super+T at the construct started no terminal of the construct: $(windows) $(ctl query kind:surface | jq -c '[.[] | {id, owner}]')"
-    key Super+c
-    until_ok 'test "$(mode)" != use || notices | grep -q .' 60 || fail "co-93: Super+C at the construct opens no cube and says nothing"
-    ok "co-93: Super+F1, Super+T and Super+C at the construct act in the construct with xp beside it: mode $(mode) [$(notices | head -n 1)]"
+    until_ok "test \"\$(terms)\" -gt $before" 80 || fail "co-93: Super+T at the construct started no terminal of the construct: $(ctl query kind:surface | jq -c '[.[] | {id, owner}]')"
+    [ "$(count_of construct)" = 1 ] || fail "co-93: the terminal of Super+T is not a pane of the construct: $(windows)"
+    ok "co-93: Super+F1, Super+T and Super+C at the construct act at the construct with xp beside it, Super+C says: $(notices | head -n 1)"
     exit 0
 fi
 
