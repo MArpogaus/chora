@@ -123,3 +123,46 @@ edits. No gate run: no code change on the head that t174b gated green.
 
 Verdict: qc-r3 MERGE-OK 6a92bd45 (nothing to merge; findings for the
 screencast lane).
+
+## r4
+
+Base 9be27cad (t175 green 23:40: gate-shard, ti-minors, xp-minors, swarm-7-r2,
+tidy-s1, xp-drop, cylinder-r2, flake-hunt, qc-r1; diff 6a92bd45..9be27cad,
+123 files, +5235 -1299). Branch claude/qc-r4 = the head, no commit.
+
+| Check | r3 (6a92bd45) | r4 (9be27cad) |
+|---|---|---|
+| size-ratchet | 0 over 1500 | 0 over 1500 |
+| sleep-ratchet | 778 / 928 | 776 / 926 |
+| lint-ratchet | allow 361, no-reason 0, eprintln 46 | allow 356, no-reason 0, eprintln 40 |
+| clippy -D warnings | clean | clean |
+
+All counts fell or held (allow -5: tidy-s1 sr-2; eprintln -6: qc-r1 sr-9).
+
+### Findings in t175
+
+- Good: the cube geometry left xp (`xp/src/cube.rs` -327) for `kit/geometry.rs`
+  and `construct/cube/shape.rs`, one copy instead of two; `kit/wcag.rs` holds
+  the one contrast (sr-1). The only core change is `paths::config_dir` (qc-r1).
+- No unwrap/expect outside tests (every hit is in a `mod tests`), no new
+  `#[allow]`, no `#[cfg(test)]` item outside a tests module.
+- qc4-1 COSMETIC `plugins/chora-tiling/src/main.rs:441-475` `close_when_left`
+  (ti-63) asks tiling for `get_tags` on every 150 ms tick while the picker is
+  open (about 7 method calls a second, each with a 1 s deadline), though the
+  workspace switch it watches for comes as an event; listening to the
+  workspace event would drop the poll. The scrims' `let _ = conn.apply(..)`
+  falls back to the switch check, which is fine. Tiling lane, S.
+
+### Fixes
+
+None. Open items wait for their lanes: qc3-2 (kit screencast dead code) for
+screencast-r2..r4; sr-9 rest (tiling 17, assistant 13; tiling has no log
+module yet, and 3 of 17 alone would split the plugin) for settings-dark and
+call-deadline; sr-15 rest (tiling theme, mc, mesh) for settings-dark, burn,
+morning. qc1-3 (one kit macro for the per-plugin log module) is worth doing
+when tiling gets its log, so that the third copy is not written: a
+`macro_rules!` in chora-kit that writes the functions with
+`target: env!("CARGO_CRATE_NAME")`. No gate: no code change on the head that
+t175 gated green.
+
+Verdict: qc-r4 MERGE-OK 9be27cad (nothing to merge).

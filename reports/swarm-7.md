@@ -200,3 +200,79 @@ New check-backed: 2.
 ## r3 stop line
 Stop rule reached: waves 3 and 4 gave 2 and 2 new check-backed findings (under 3 twice in a row; wave 2 gave 8). Wave 2 of the r2 round is complete (7 of its 8 unrun personas ran in r3 wave 2; mc, construct, tiling all run; xp pixel ran in wave 4). Product unchanged since 670e79d0 (only test commits 891058e9 and older), so the same sha was used throughout.
 State for a next round: (1) harness: act.py has no frame-settle wait, so captures 0.27 s after an action read animation frames as defects; a persona rule "wait 1 s before the look" worked in wave 4; round.sh queues cost a lost wave when 6 starts run at once (never more than 2 persona agents). (2) The lock stand-in covers nothing and takes no keyboard grab, so lock leads cannot be judged (HARNESS). (3) Open for the PM: co-83, co-84, mc-66 (MAJOR), plus 13 MINOR/COSMETIC rows with `open: PM`. (4) Performance not re-measured; quiet numbers in "## r2 harness and quiet re-measure".
+
+## r4 wave 1 (Erika xp, Murat mc, haiku, 1280x800, `look --max-side 1280`, settle wait in act.py)
+Build: test-build c802b2d52 = session head 9be27cade + t176 shas d9475eef7, 3884f9ed3, f1ee113f0, b0cab8136, local only. 3884f9ed3 and f1ee113f0 conflicted in tests/merge-gate.sh only and were merged with `-X ours` (no product hunk touched; PM accepted). Harness: c27493414 on claude/swarm-7-r4 (look waits for two equal frames 100 ms apart, max 1.5 s; lock goals not judged). Feedback: feedback/2026-12-05-swarm7-r4-w1-{erika,murat}.md (7 and 10 haiku findings). Each persona did 2 goals and a partial free batch (Erika about 45 actions, Murat 21; not the full 25 free actions).
+
+| lead | look | haiku | sonnet re-check of the capture | row |
+|---|---|---|---|---|
+| volume only toggles mute, no level by mouse | mc | high | CONFIRMED (008, 010, 011) | mc-72 MAJOR |
+| LibreOffice Writer: no window, no sign, no message | mc | high | CONFIRMED feedback gap, start failure not visible | mc-73 MINOR |
+| no mouse way back from the terminal window | mc | high | PARTLY: not full screen, Programs still works | mc-74 MINOR |
+| no sign a clicked program is starting | mc | medium | CONFIRMED, minor (capture at 1.2 s) | folded in mc-73 |
+| Calc "Starting libreoffice" balloon over 20 s | xp | high | CONFIRMED as observed, cause unproven | xp-56 MINOR |
+| drag of maximised title does nothing | xp | medium | not a defect from the capture, XP restores | xp-57 COSMETIC |
+| Notepad black terminal, no menus, no Save | xp | high | HARNESS (stand-in foot window) | none |
+| taskbar button looks pressed; Clippy over maximised | xp | low | NOT CONFIRMED / minor, nothing covered | none |
+t176 fixes seen: mc-65 typed text: Murat's goal 1 ran in foot; typed text was not judged separately (not covered this wave). co-83, co-84, ti-65: not aimed at yet (construct and tiling in wave 2).
+
+Performance (tests/battle/frame-look.sh, own session, 1 run, 3000 frames, build c802b2d5): xp mean 19.8 / p99 29.1 / max 73.9 ms, RSS 150 to 152 MB; mc mean 19.1 / p99 25.4 / max 56.8 ms, RSS 172 to 166 MB. Same as r2 quiet numbers; no hitch over 74 ms.
+New check-backed findings this wave: 5 (mc-72 MAJOR, mc-73, mc-74, xp-56 MINOR, xp-57 COSMETIC).
+
+## r4 wave 2 (ricer tiling, explorer construct, haiku, 1280x800, same build c802b2d5 = test-build c802b2d52)
+Feedback: feedback/2026-12-05-swarm7-r4-w2-{ricer,explorer}.md (6 and 9 haiku findings; both personas used up the look budget, the free batch was partial).
+
+| lead | look | haiku | sonnet re-check | row |
+|---|---|---|---|---|
+| keyboard focus after step out/in goes to another terminal | construct | high | CONFIRMED (007, 012, 013) | co-85 MAJOR |
+| stepped-out view frozen on a stale frame | construct | medium | CONFIRMED (008 = 011) | co-86 MAJOR |
+| windows lost after step in (co-83) | construct | high | NOT CONFIRMED: both windows and taskbar entries present (019); face 4 is an empty desktop by the cube mapping | fix holds |
+| Super+C opens the cube, does not close (co-84) | construct | low | CONFIRMED on this build (017 = 018); the persona sent lowercase "super+c", so a key-name effect is not ruled out | co-84 not shown fixed, see below |
+| click outside the launcher does not close it | tiling | medium | CONFIRMED as behaviour | ti-66 MINOR |
+| launcher open with stale query after a tag switch | tiling | medium | CONFIRMED, sequence unclear | ti-67 MINOR |
+| launcher-started foot drawn flat, Super+Return foot padded | tiling | medium | CONFIRMED (persona named the wrong window) | ti-68 COSMETIC |
+| keys after launcher close reach the wrong window (ti-65) | tiling | low | NOT CONFIRMED: keys reached the terminal (009) | ti-65 holds |
+| layout label / focus move, Super+d, XTerm click, cube faint strip | both | low to medium | not re-checked | not rows |
+
+co-84: on c802b2d5 (3884f9ed3 merged) Super+C, sent as lowercase "super+c", shows the cube, no helper, and a second press does not close it. Next round: repeat with the key as "Super+C" and check which key the shipped binding is before the PM calls co-84 failed.
+Performance: not re-measured (construct and tiling frame-look not run this wave; r2 quiet numbers stand).
+New check-backed findings this wave: 5 (co-85, co-86 MAJOR; ti-66, ti-67 MINOR; ti-68 COSMETIC). Wave 1 gave 5 too, so the stop rule does not hold yet.
+
+## r4 wave 3 (Erika xp, Murat mc, haiku, 1920x1080, build c802b2d5)
+Feedback: feedback/2026-12-05-swarm7-r4-w3-{erika,murat}.md (6 and 7 haiku findings; both about 50 actions, 18 looks).
+
+| lead | look | haiku | sonnet re-check | row |
+|---|---|---|---|---|
+| chat: click on "Enter" label sends nothing | mc | high | CONFIRMED (004, 005, 007) | mc-75 MAJOR |
+| Date and Time snaps back after a drag, Cancel dead | xp | high | CONFIRMED (013-015) | xp-59 MINOR |
+| My Computer: toast names thunar / a yaml file | xp | high | CONFIRMED wording only; missing file manager is the harness | xp-58 MINOR |
+| dialog dragged to the bottom drawn over the taskbar | xp | low | CONFIRMED (018) | xp-60 MINOR |
+| Clippy answers "Hello" | xp | high | HARNESS (stand-in atlas) | none |
+| chat stays open after Escape | xp | medium | NOT CONFIRMED (log cannot tell Escape from reopen) | none |
+| no mouse way back to home from a started program | mc | high | known family (mc-3 fixed, mc-74), not a new path | none |
+| Esc Close drops typed text | mc | low | inferred, reopened field not captured | none |
+| small text at 3 m, double start, key hint wording | mc | medium/low | not re-checked | not rows |
+mc-65 (typed text stays on the page): the chat field took the typed text (004) and Murat's program text went to the program, so no stray key was seen; not a full check of the fix.
+Performance: not re-measured (r4 wave 1 numbers stand).
+New check-backed findings this wave: 4 (mc-75 MAJOR; xp-58, xp-59, xp-60 MINOR). Waves 1 to 3: 5, 5, 4.
+
+## r4 wave 4 (beginner tiling, demo watcher construct, haiku, 1920x1080, build c802b2d5)
+Feedback: feedback/2026-12-05-swarm7-r4-w4-{beginner,demo}.md (6 and 8 haiku findings; about 58 and 47 actions).
+
+| lead | look | haiku | sonnet re-check | row |
+|---|---|---|---|---|
+| Apps button opens the "Looks" box | tiling | high | CONFIRMED (002) | ti-69 MAJOR candidate |
+| keys list mixes desktop/tag wording | tiling | medium | CONFIRMED (007), no "workspace" seen | ti-70 COSMETIC |
+| text typed while stepped out is dropped | construct | medium | CONFIRMED (009) | co-87 MINOR |
+| Super+Return / Terminal row do nothing, Super+T works | construct | low | CONFIRMED (002-004) | co-88 COSMETIC |
+| Super+C does not toggle the cube closed (co-84) | construct | medium | CONFIRMED with capitalised "Super+C": 3 presses, 005 = 006 = 007, clock 00:12 | co-84 stays open on c802b2d5 |
+| stepped-out view frozen | construct | high | CONFIRMED again (clock 00:12 in 005-007) | co-86 (known) |
+| windows lost after drag and step in | construct | high | NOT CONFIRMED: windows on face 4, the drag turned the cube | none |
+| launcher drops the last letter | tiling | medium | NOT CONFIRMED (cursor ambiguity) | none |
+| other low leads (highlight stays, locale warning, overhang) | both | low to medium | not re-checked | not rows |
+co-84: with the key written "Super+C" the first press opens the cube view (face 1 of 4) and presses 2 and 3 change nothing; no helper opens. Not shown fixed on the test build.
+Performance: not re-measured this wave.
+New check-backed findings this wave: 4 (ti-69 MAJOR candidate; ti-70, co-87, co-88 MINOR/COSMETIC). Waves 1 to 4: 5, 5, 4, 4.
+
+## r4 stop line
+Stop: context budget of the lane (about 250 k) is near, not the stop rule (waves gave 5, 5, 4, 4 new, never under 3 twice). Harness: c27493414 on claude/swarm-7-r4 (settle wait, lock goals skipped). Build: test-build c802b2d52 (local only). Open for the PM, all `open: PM`: MAJOR mc-72, mc-75, co-85, co-86, ti-69 (candidate); co-84 not fixed on the test build (Super+C shows the cube, no helper, no toggle); MINOR/COSMETIC mc-73, mc-74, xp-56..60, ti-66..68, ti-70, co-87, co-88. Held: co-83 (windows present after step in), ti-65 (keys reach the terminal after the launcher closes). mc-65 not fully checked. State for a next round: perf only measured for xp and mc (wave 1); personas used their look budget before the free batch in construct, so a next round needs co-84 and co-85 repeated on the t177 head; construct and tiling frame-look not run.

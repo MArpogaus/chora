@@ -34,3 +34,27 @@ The brief asks for it only with 150 k context left; the lane was past that. Row 
 - An earlier full run stopped at `ratchets` (sleep count +2 from my cells, fixed in 2885d1f59) and one at `ci-check` (plugin-runtime check, fixed in 0176a9ccf).
 - `cargo test -p chora-tiling` 238 passed, clippy clean, fmt clean. One thing seen on the red run of the doors gate: `helper-beside-tiles` failed once ("closing the chat gave no width back") on the old and the new build; the doors step passes in the full run.
 - `pgrep -fa 'chora --headless'` empty at the end.
+
+## r2
+
+Lane ti-minors-r2 (sonnet, ti-65, ti-61, ti-62), claude/ti-minors-r2 from 0176a9ccf; **head b0cab8136**, pushed.
+
+| Finding | Red | Fix | Cell | Capture |
+|---|---|---|---|---|
+| ti-65 | 8e2d284c1 | b0cab8136 | `tests/gate-tiling-picker.sh` (Apps launcher: Escape, click outside, workspace switch) | apps-open.png, apps-after-click.png |
+| ti-61 | none | none (foot-side) | repro by script, no cell | ti61-tile-bottom-4-panes.png |
+| ti-62 | not attempted | open | none | none |
+
+Captures: media/2026-12-04/ti-minors-r2/ (1280x800 headless).
+
+### ti-65: the Apps launcher leaves
+One helper for both pickers: `close_when_left(running)` in chora-tiling `main.rs` (the ti-63 scrim and tag poll, scrim renamed `picker-scrim-OUTPUT`) and `close_fuzzel` (`pkill -P` own pid, fuzzel). The Looks picker runs it while its child lives; the Apps launcher runs `run_ordered` inside `ask_while_watched`, a scoped thread that does the same until the list ends (it asks in rounds, so the watch spans all of them). The cell gained the Apps cases and waits for the last scrim to go before each open. Red: click beside the tile left the Apps launcher open. The workspace case of the Apps cell uses Super+1 (the Looks case before it leaves the tag on 2).
+
+### ti-61: a foot-side redraw
+Reproduced with four foot panes (bash, a 40 column prompt), Tile bottom: the three foot panes in the row (407x378) show the first prompt line wrapped and a second prompt line. Chora is not the cause: `WAYLAND_DEBUG=1` on a foot shows one `xdg_toplevel.configure(407, 378)` for the layout swap, acked with `ack_configure`; the earlier configures are from the windows opening. Foot reflows the wrapped prompt line, and bash redraws the prompt after SIGWINCH on top of it. No workaround in chora. Row updated.
+
+### ti-62: left open
+Not attempted for lack of a small fix: the tooltip is waybar's (GTK) tooltip from `layout.sh`; waybar has no tooltip timeout, and the hide on pointer leave is GTK's. The Listening pill is placed by the assistant island; where it may stand without covering a pane is a placement choice. Row stays open.
+
+### Gate
+Full run `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on b0cab8136 (/tmp/merge-gate.LdaUMS): every step PASS, EXIT 0, no flakes. `pgrep -fa 'chora --headless'` checked at the end.

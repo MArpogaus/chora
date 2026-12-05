@@ -61,3 +61,16 @@ mc-67: a click on the page took the keyboard from the chat field, nobody held it
 mc-68: Down goes to the first door when the page has nothing more to scroll, then on; Up back; Return acts like a click; Left and Right set the volume on the Volume door; Escape or a page turn leaves; the door shows the hover mark.
 
 Gate: the full gate run on the final lane head did not complete in one run: runs on 6ce205526 and before stopped at red steps that were then fixed (virtual mc key cells, mc-first, doors f1-free, acts a window opens); then --only red-first,identity,pre-commit,doors,virtual,matrix,mc-paths,mc-sofa,mc-column,mc-handover,launcher-mc,mc-remote all PASS on 9897cfb84, acts PASS alone on 39d9d52fc (238 pass, 1 known red). The steps from cube to e2e did not run on this head (not a flake: not run). Lane head 39d9d52fc.
+
+## mc-remote-r2 (narrow the mc-65 keyboard hold; lane claude/mc-remote-r1, head f1ee113f0)
+
+PM decision 21:50 UTC: a window that Super+Space or any keyboard launcher start opens has the keyboard at once; only a start through the Programs door (click, or Down and Return on the door) leaves it on the page until Return.
+
+| step | sha | cell |
+|------|-----|------|
+| red | d6207a101 | foot-typing (gate-mc-remote): Super+Space start of a program, text typed at once reaches it; red on 39d9d52fc, the page held the keyboard |
+| fix | f1ee113f0 | foot-typing green; foot-keys now starts through a click on the Programs door and stays green |
+
+mc notes the start of the door (`door_start`, a minute) in `door()` and clears it in `run` (any other start); `adopt` keeps the page keyboard only for the window that comes within that minute, only where plain keys turn the page. Reverted to the pre-r1 form: acts "a window opens" (mc look and planted sound act), doors f1-free, mc-sofa remote-back, and the three unit tests that r1 changed. Kept from r1: the give-key and keep_keys follow-ups (door path), the not-beside-`--output` rule.
+
+Gate: `tests/merge-gate.sh --jobs 2` on f1ee113f0, no --only, EXIT 0 in one run (every step PASS, no flake). foot-keys, foot-typing, doors-keys, chat-esc and programs-click green in the mc-remote step.
