@@ -77,7 +77,7 @@ beats:
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: answer, button: yes}
-    - {do: wait, seconds: 2.5}
+    - {do: wait, seconds: 1.5}
     assert:
     - {recording: true}
     - {notice: {summary: Recording the screen, names_file: true}}
@@ -87,7 +87,7 @@ beats:
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: call, client: construct, method: screencast.stop}
-    - {do: wait, seconds: 1.5}
+    - {do: wait, seconds: 1.0}
     assert:
     - {recording: false}
     - {video: {valid: true}}
@@ -101,7 +101,7 @@ beats:
   - name: A window is in a face, the person stands in front of it
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
-    - {do: wait, seconds: 1.5}
+    - {do: wait, seconds: 0.5}
     assert:
     - {cube: {faces: 4, front: 0, mode: use}}
     - {windows: {remember: take}}
@@ -109,7 +109,7 @@ beats:
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: pull, window: sunset}
-    - {do: wait, seconds: 2.0}
+    - {do: wait, seconds: 1.0}
     assert:
     - {owner: {window: sunset, look: construct}}
     - {windows: {same_as: take}}
@@ -191,7 +191,7 @@ beats:
     opens: [xp-menu]
     steps:
     - {do: click, node: 'xp-start-{face}'}
-    - {do: wait, seconds: 2.5}
+    - {do: wait, seconds: 1.8}
     assert:
     - {open: [xp-menu]}
     - {menu: {has: [Control Panel, Notepad]}}
@@ -199,7 +199,7 @@ beats:
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: menu, item: Control Panel}
-    - {do: wait, seconds: 3.0}
+    - {do: wait, seconds: 2.0}
     assert:
     - {open: [xp-menu]}
     - {capture: {name: control-panel, differs_from: space}}
@@ -208,7 +208,7 @@ beats:
     closes: [xp-menu]
     steps:
     - {do: menu, item: Notepad}
-    - {do: wait, seconds: 2.5}
+    - {do: wait, seconds: 1.8}
     assert:
     - {new_window: {owner: xp, focused: true}}
     - {open: []}
@@ -351,7 +351,7 @@ beats:
   - name: The panes burn through to ashes that drift and fade
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
-    - {do: wait, seconds: 5.0}
+    - {do: wait, seconds: 3.2}
     assert:
     - {panes: {ran_out: true}}
     - {panes: {hidden: all}}

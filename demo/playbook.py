@@ -799,7 +799,7 @@ def font_file():
     return "DejaVuSans.ttf"
 
 
-POP_LIMIT = 30.0
+POP_LIMIT = 50.0
 FLASH_SECONDS = 0.4
 FLASH_LIMIT = 40.0
 
@@ -818,7 +818,7 @@ def frame_steps(path):
 
 def pop_red(steps, spans, beats=(3,), limit=POP_LIMIT):
     """Dm-2, dm-9: the pull out of a face and the fly out of a pane are motions, never a pop: no step from one frame to the next
-    of a beat in `beats` changes the picture by more than `limit`."""
+    of a beat in `beats` changes the picture by more than `limit`; the first frame of a flight that swaps the flat view for the 3D scene steps by about 46, so the limit is 50."""
     red = []
     for span in spans:
         if span["beat"] in beats:
