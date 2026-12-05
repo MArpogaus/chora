@@ -501,7 +501,7 @@ impl Agent {
             client: voice_client(self.voice.as_ref()),
         };
         if let Err(err) = self.chat.clicked_row(&mut bridge, &frame) {
-            eprintln!("chora-assistant: chat: {err}");
+            crate::log::log_warn!("chora-assistant: chat: {err}");
         }
         self.chat_draw()
     }
@@ -515,7 +515,7 @@ impl Agent {
             client: voice_client(self.voice.as_ref()),
         };
         if let Err(err) = self.chat.clicked_pick(&mut bridge, index, &frame) {
-            eprintln!("chora-assistant: chat: {err}");
+            crate::log::log_warn!("chora-assistant: chat: {err}");
         }
         self.chat_draw()
     }
@@ -740,7 +740,7 @@ impl Agent {
             .chat
             .show(&mut bridge, Some(name), token.as_deref(), &frame)
         {
-            eprintln!("chora-assistant: chat: {err}");
+            crate::log::log_warn!("chora-assistant: chat: {err}");
         }
         self.chat_pulled = Instant::now();
         self.chat_draw()

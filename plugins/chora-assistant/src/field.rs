@@ -271,7 +271,7 @@ impl Link for Field {
 
 fn log(result: std::io::Result<()>) {
     if let Err(err) = result {
-        eprintln!("chora-assistant: field: {err}");
+        crate::log::log_warn!("chora-assistant: field: {err}");
     }
 }
 

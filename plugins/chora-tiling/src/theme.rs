@@ -551,7 +551,7 @@ const COMPANIONS: [(&str, &str, bool); 2] = [
 pub fn start_companions() {
     use std::os::unix::process::CommandExt;
     if runtime_dir().is_none() {
-        eprintln!(
+        crate::log::log_warn!(
             "chora-tiling: the companions need the runtime directory; no panel, no wallpaper"
         );
         return;
@@ -563,7 +563,7 @@ pub fn start_companions() {
             continue;
         }
         let Some(file) = dirs.iter().map(|d| d.join(script)).find(|f| f.is_file()) else {
-            eprintln!("chora-tiling: companions: no {script} in {dirs:?}");
+            crate::log::log_warn!("chora-tiling: companions: no {script} in {dirs:?}");
             continue;
         };
         let bus =
@@ -581,7 +581,7 @@ pub fn start_companions() {
             Ok(mut child) => {
                 std::thread::spawn(move || child.wait());
             }
-            Err(err) => eprintln!("chora-tiling: companions: {script}: {err}"),
+            Err(err) => crate::log::log_warn!("chora-tiling: companions: {script}: {err}"),
         }
     }
 }

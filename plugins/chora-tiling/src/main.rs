@@ -17,6 +17,7 @@ mod dress;
 mod keys;
 mod layout;
 mod lifecycle;
+mod log;
 mod looks;
 mod methods;
 mod overlay;
@@ -843,9 +844,11 @@ impl Host for Tiling {
     fn failed(&mut self, failure: Failure) -> Result<(), ClientError> {
         match failure {
             Failure::NoScript(script) | Failure::NotStarted(script) => {
-                eprintln!("chora-tiling: {script} did not start");
+                crate::log::log_warn!("chora-tiling: {script} did not start");
             }
-            Failure::NotGiven { to, why } => eprintln!("chora-tiling: give to {to}: {why}"),
+            Failure::NotGiven { to, why } => {
+                crate::log::log_warn!("chora-tiling: give to {to}: {why}");
+            }
         }
         Ok(())
     }
@@ -1413,7 +1416,7 @@ impl Tiling {
                 match runtime::reload_settings(self) {
                     Ok(_) => self.dismiss_reload_notice(),
                     Err(err) => {
-                        eprintln!("chora-tiling: {}", err.message);
+                        crate::log::log_warn!("chora-tiling: {}", err.message);
                         self.tell_reload_failed(&err.message);
                     }
                 }

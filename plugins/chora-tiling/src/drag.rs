@@ -175,7 +175,7 @@ impl Tiling {
             Err(err) => Err(err),
         };
         if let Err(err) = given {
-            eprintln!("chora-tiling: {surface} stays: {}", err.message);
+            crate::log::log_warn!("chora-tiling: {surface} stays: {}", err.message);
             self.wm.unplace(&surface);
         }
     }
