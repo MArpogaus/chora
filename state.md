@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-05 11:20 UTC)
+## Now (2026-12-05 11:31 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); est ~7 % at 10:28 (PM 3.0 % + lanes); pace ~1.5 %/h; tokens.py 10:28; 0 opus (qc-r2 done r7 08:09)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); est ~7-8 % at 11:31 (PM 3.1 % + lanes); pace ~1.5 %/h; tokens.py 11:31; 0 opus (qc-r2 done r7 08:09)
 session branch: c6a72cf06 (t178 green 07:32, 88/88, no flake); 119 greens
 
 t179 RED 11:16: settings-dark-paths hangs on ff7a87630 itself (tiling path), keys flake run 1; t179b = 4cb187d99 (qc-r6) alone from 11:17
@@ -26,7 +26,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | Lane | Model, branch | State |
 |---|---|---|
 | train-runner-r2.md (t179b qc-r6, t180 demo) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
-| demo-hang-r1.md (settings-dark-paths hang on ff7a87630) | sonnet high, ff7a87630 | starting 11:25 |
+| demo-hang-r1.md (settings-dark-paths hang on ff7a87630) | sonnet high, ff7a87630 | session_016iS3kLLGbbxktKj5EikzWv |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
 0. (DEMO, top, owner 12-05) all 9 beats built: 3, 5, 7, 8 on head; 1, 2, 4, 6, 9 in ff7a87630 (rebase-t175-r1 done 07:19, archived) -> demo-hang-r1 (hang fix) -> t180 -> playbook 3x green -> record.
