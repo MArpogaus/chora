@@ -49,3 +49,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 00:46 screencast-r4 MERGE-OK 71dd6203d -> t177; xp-minors-r3 starting
 01:02 co-82-r1 done (co-82 covered; co83 HiDPI red 3/8) -> co-majors-r2 opus high
 01:04 co-majors-r2 started (opus high, session_016iS3kNEJUK4j61qqxwMboP); t176 33 PASS 00:35, no FAIL
+01:21 t176 gate 1 red only co83 (co-majors-r1 cell, in-flight under co-majors-r2); gate 2 running
