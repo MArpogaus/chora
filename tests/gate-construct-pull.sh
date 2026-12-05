@@ -635,17 +635,14 @@ inject "[{\"pointer_move\": {\"position\": [$((x + 90)), $((y - 12))]}},
     {\"button\": {\"state\": \"pressed\", \"hold\": true}},
     {\"pointer_move\": {\"position\": [600, 300]}},
     {\"pointer_move\": {\"position\": [0, 300]}}]"
-case "$(hint_text)" in
-*"pull this window out"*) ;;
-*) fail "one output: a title drag to the screen edge shows no pull hint: '$(hint_text)'" ;;
-esac
+[ -z "$(hint_text)" ] || fail "one output: a title drag to the screen edge shows a pull hint over a flat face: '$(hint_text)'"
 [ -z "${HINT_SHOT:-}" ] || ctl capture "$HINT_SHOT" >/dev/null
 inject '[{"pointer_move": {"position": [300, 300]}}]'
 [ "$(owner)" = xp ] || fail "a one-screen title drag moved the window out of xp: $(probe)"
 [ "$(pane_of "$surface")" = none ] || fail "a one-screen title drag made a pane: $(pane_of "$surface")"
 inject '[{"button": {"state": "released"}}]'
 [ -z "$(hint_text)" ] || fail "the pull hint stays after the drag: $(hint_text)"
-ok "one output: a title drag to the edge and back shows the hint \"pull this window out\", moves no window across, and the hint is gone after the drag"
+ok "one output: a title drag to the edge and back shows no pull hint over the flat face (dm-1), moves no window across, and no hint stays after the drag"
 start_menu_open() { ctl query id:xp-item-0 | python3 -I -c 'import json, sys; n = json.load(sys.stdin); sys.exit(0 if n and n[0]["rects"] else 1)'; }
 help_shown() { ctl query id:construct-help | python3 -I -c 'import json, sys; n = json.load(sys.stdin); sys.exit(0 if n and n[0].get("opacity") == 1.0 else 1)'; }
 with_super() {
