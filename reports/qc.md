@@ -238,3 +238,64 @@ are construct cube/HUD files (co-majors-r2).
 Gate: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 94ac3524b: EXIT 0, 88/88 PASS, wall 5933 s (the first run on 054e4f9d+dc977551 was red in ci-check by the xp allow, fixed in 94ac3524b); `pgrep -fa 'chora --headless'` empty.
 
 Verdict: qc-r5 MERGE-OK 94ac3524b (3 commits: qc1-3, sr-9, sr-15 tiling).
+
+## r6
+
+Base 5fbae54cb (t177 green: flake-load-r2, swarm-7-r4 harness,
+screencast-r4, ti-majors-r1, xp-minors-r3, mc-volume-r1; diff
+56e5528d7..5fbae54cb, 76 files, +1724 -222). Branch claude/qc-r6 = the
+base + qc-r5 (94ac3524b, merges clean) + 2 commits, head 4cb187d99.
+
+| Check | r5 base (56e5528d) | t177 (5fbae54c) | r6 head |
+|---|---|---|---|
+| size-ratchet | 0 over 1500 | 0 over 1500 | 0 over 1500 |
+| sleep-ratchet | 776 / 926 | 776 / 926 | 776 / 926 |
+| lint-ratchet | allow 356, no-reason 0, eprintln 40 | the same | allow 356, no-reason 0, eprintln 17 (qc-r5) |
+| clippy -D warnings | clean | clean | clean |
+
+t177 raised no count.
+
+### Findings in t177
+
+- Good: screencast-r4 closes qc3-2 (`State::word` and `IDLE` are gone,
+  `answer` has callers in mc and tiling) and bounds qc3-1: the script runs
+  at most 900 ms on the look thread (`screencast.rs:119-140`), then is
+  left to finish on a thread; `Conn::call_method`/`call_agent` (conn.rs)
+  put the deadlines of peer calls in one place with their reasons.
+  mc-volume-r1's level box (mc/level.rs) uses `volume::STEP` and
+  `Change::Set` of the kit rather than its own steps.
+- No unwrap/expect outside tests (the hits are in paths.rs, keys and theme
+  tests), no new `#[allow]`, no core change beyond test code (paths.rs).
+- qc6-1 MINOR looks `plugins/chora-mc/src/level.rs:94` `mute_word` said
+  "Mute"/"Unmute" in English while the line above it says "Stumm" in a
+  German session (`Reading::words(language)`). Fixed, 4cb187d99.
+- qc6-2 MINOR build `crates/chora-kit/Cargo.toml`: screencast-r4's
+  `tests/call_deadline.rs` uses `chora_kit::testing` with no `[[test]]`
+  entry that requires the feature, so `cargo test -p chora-kit` stops at
+  a compile error; the gate runs the workspace, where the feature is
+  unified, and did not see it. Fixed, c44cc7db4.
+- qc6-3 COSMETIC `crates/chora-kit/src/screencast.rs:129-133` waits for the
+  script by `try_wait` every 10 ms up to 900 ms on the look thread: a
+  stall of up to 0.9 s per key, not 10 s. qc3-1 drops to COSMETIC; the
+  thread-and-post fix stays the full answer. `say` and `State::of_line`
+  are `pub` with no caller outside the module. Screencast lane, S.
+- qc6-4 COSMETIC `plugins/chora-xp/src/wm/press.rs:480`: the new
+  no-file-manager text is one English line; xp has no German words for
+  its notices at all, so it is the convention of xp, not new. Kept.
+
+### Fixes
+
+- 4cb187d99 qc6-1: kit `Word::Mute`/`Word::Unmute` ("Ton aus"/"Ton an",
+  as short as "Unmute", so they fit the 64 px `MUTE_ROOM`); mc names the
+  control with them. Red first: the new test did not compile on the old
+  signature.
+- c44cc7db4 qc6-2: `[[test]] call_deadline` with
+  `required-features = ["testing"]`; `cargo test -p chora-kit` green.
+
+Not done: qc4-1/qc5-1 (tiling picker poll) and qc5-3 for a tiling lane;
+qc5-2 and sr-15 mc rest while mc-chat-r1 runs; sr-12 targets in
+construct cube/HUD files (co-majors-r2).
+
+Gate: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 4cb187d99: EXIT 0, 88/88 PASS, wall 5726 s; `pgrep -fa 'chora --headless'` empty.
+
+Verdict: qc-r6 MERGE-OK 4cb187d99 (holds qc-r5; merges clean on t177).
