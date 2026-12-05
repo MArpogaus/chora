@@ -107,3 +107,5 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 17:41 pulse: 4 lanes working (demo-polish-r2 burn shader; co-93, ti-76 gates; runner bisect sh-63)
 17:45 sh-63 load race (2 of 4 gates) -> flake-sh63-r1 sonnet high
 17:54 flake-sh63-r1 start check OK
+18:15 ti-majors-r3 MERGE-OK f8a7f1a94 (ti-74/76) -> t184; worker archived ($2.69)
+18:33 co-93-r1 MERGE-OK f1217bc63 -> t185; co-94 MINOR row; worker archived ($2.60)
