@@ -15,13 +15,14 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 12-05 22:00Z qc lane r8 (opus high, fresh) after the demo train on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
+- 12-06 03:00Z flake-sh63-r2 (after the demo judge; 20 % stop) (sonnet high) on the t182 head (it holds co-93's key routing): r1 found a refused give became a put (cube_window follows core_focus, ignores walk_keys; 2/3 red solo foreground, 0/93 under load); red cell, fix cube_window | PM
+- 12-06 03:00Z qc lane r8 (opus high, fresh) after the demo train on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
-- 12-05 21:00Z t182 result (non-demo batch); then demo trains after demo-hang-r2 (t180 then t181 gates + playbook 3x; video to replace draft artifact 5BbuP6FmdectwKwALxquiA) | train-runner | pulse
+- 12-05 23:30Z demo train after demo-hang-r2 on dc6834319 (t180 then t181 gates + playbook 3x; video to replace draft artifact 5BbuP6FmdectwKwALxquiA) | train-runner | pulse
 
 ## Scheduled
 
 ## Self-optimize
-- 12-05 19:40Z hourly lane pulse (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 12-05 22:20Z hourly lane pulse (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
 - 12-06 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM

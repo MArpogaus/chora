@@ -17,6 +17,14 @@ is only made from a green run. Target 3-4 min, 1080p60, real hardware (llvmpipe 
 | 8 | Slide panes with facts about chora on the cylinder | construct | panes as content | A14 panes per source | none |
 | 9 | Burn everything down to ashes | all | effects as plugins | S3 effects pack (cut 11-10 to after 1.0; owner reopens?) | none |
 
+Owner spec 12-05 20:31-20:34 (overrides the table where they differ): final video = cloud headless take from a
+green gate run (hardware take optional later); beats 1-2 seeded agenda and mails from a local file, spoken lines as
+captions, no audio; beat 4 rice showcase: three windows tile in with motion and gaps, then a live config edit
+changes gaps and colors on save; beat 6 xp keeps Luna, the other looks and shared parts crossfade to dark;
+beats 7-8 a smooth morph from cube to a true curved cylinder, blurred wallpaper, fact panes slide slowly;
+beat 9 the burn runs to 100 % in construct over all panes, ashes settle, closing caption, fade to black.
+The owner approves a draft video before it is final. After that: rc tag, then polish.
+
 Rules: no beat may need a hand edit or a cut; every beat's state is asserted by a gate cell; captions
 come from the playbook, not the recorder. Order of work: foundation (this week) -> UX polish to the
 playbook beats -> features the beats need -> record. No demo-only code: every beat uses a shipped path.

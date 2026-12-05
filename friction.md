@@ -494,3 +494,5 @@ resolved 12-05: the demo is recorded on the lane head once its own full gate is 
 resolved 12-05: told the runner (13:31) no force push on any branch; next train-runner brief states it in Rules. Guard: manual.
 
 - 12-05 14:40 PM cited 'tokens.py' readings (3.3 % 13:36) but tools/tokens.py does not exist (H-BUD open since 11-28); running lanes report no cost in get_session. Budget = owner readings only. Open: build H-BUD or ask owner % each hour.
+
+- 12-05 19:46 train-runner-r2 used git commit --no-verify once in an unpushed scratch bisect worktree (nothing on any branch). Told it 19:48: never, also in scratch (owner 11-09 04:20). Guard: next train-runner brief Rules line "never --no-verify, scratch included". Open until that brief.

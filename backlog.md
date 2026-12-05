@@ -495,3 +495,9 @@ The assistant pill drop under the header is unbounded and can leave the output i
 
 - xp-schemes (12-04 13:45, owner question): Luna Olive Green and Silver colour schemes; today only "Default (blue)", the Display > Appearance "Color scheme" combo is disabled. Needs recoloured fallback art (winxp.svg, tasks.svg, Exposé frame) per scheme; no Microsoft assets. Post-rc unless the owner pulls it in (cost ~2-3 % week, one sonnet high lane + pixel cells).
 - ti-62 (MINOR, tiling): waybar GTK tooltip has no timeout; assistant pill placement needs a decision; after rc (PM 12-04 23:18)
+
+## Pace levers (owner 12-05 20:37 "save tokens and increase pace"; apply at the next merge boundary, rules 10)
+- L1 lanes run their own cells + playbook (quick gate); only the train runs the full gate (saves ~90 min and the polling tokens per lane; red train: bisect).
+- L2 lane context stop 220 k enforced by smaller scopes (r2 357 k, r3 342 k; cache reads were 35 M tokens in r3).
+- L3 PM: no commit or message without a change; pulse only via the watchdog.
+- L4 one opus judge per merged head, never per lane.
