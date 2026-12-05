@@ -1377,9 +1377,10 @@ mod tests {
             names(&app, Region::Header),
             ["head", "hud", "agents", "clock"]
         );
-        assert!(
-            !app.contains_key(&Region::Footer),
-            "no footer line in an app"
+        assert_eq!(
+            names(&app, Region::Footer),
+            ["prev"],
+            "the Back of a page stands under a window too (mc-74)"
         );
         assert_eq!(names(&app, Region::Right)[..2], ["state", "notes"]);
     }

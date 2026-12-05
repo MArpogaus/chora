@@ -144,7 +144,10 @@ change it there, not here.
     the full list has a row `Home`, the first page: there Right, Left
     and Home turn the page without `Super`, and `Esc` goes back one
     step: it closes the full list, else it shows the page that showed
-    before. In a scene of a program these keys belong to the program, and
+    before. The line to the previous page, `← 6  Overview`, stands in
+    the footer under the window of a program too, at the left of the
+    window, as on a page: a click on it shows that page and leaves the
+    window running. In a scene of a program these keys belong to the program, and
     the row names `Super` with the arrows. With `--output`, beside
     other window managers, a page takes no keyboard: the node with the
     keyboard would draw their new windows to mc.
