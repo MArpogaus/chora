@@ -169,6 +169,10 @@ pub enum Word {
     Volume,
     /// The sound output is muted.
     SoundMuted,
+    /// The control that mutes the sound output.
+    Mute,
+    /// The control that unmutes the sound output.
+    Unmute,
     /// There is no sound: the words of a person, whatever the reason.
     SoundUnavailable,
     /// The volume program `wpctl` is not installed.
@@ -244,7 +248,7 @@ pub enum Word {
 }
 
 /// Every word, for the checks of the tests.
-pub const ALL: [Word; 95] = [
+pub const ALL: [Word; 97] = [
     Word::Asleep,
     Word::Listening,
     Word::Thinking,
@@ -306,6 +310,8 @@ pub const ALL: [Word; 95] = [
     Word::ScreencastNoAnswer,
     Word::Volume,
     Word::SoundMuted,
+    Word::Mute,
+    Word::Unmute,
     Word::SoundUnavailable,
     Word::NoWpctl,
     Word::NoOutputDevice,
@@ -424,6 +430,8 @@ impl Word {
             Self::ScreencastNoAnswer => "The helper does not answer.",
             Self::Volume => "Volume",
             Self::SoundMuted => "Muted",
+            Self::Mute => "Mute",
+            Self::Unmute => "Unmute",
             Self::SoundUnavailable => "Sound unavailable",
             Self::NoWpctl => "wpctl not found",
             Self::NoOutputDevice => "No output device",
@@ -535,6 +543,8 @@ impl Word {
             Self::ScreencastNoAnswer => "Der Helfer antwortet nicht.",
             Self::Volume => "Lautstärke",
             Self::SoundMuted => "Stumm",
+            Self::Mute => "Ton aus",
+            Self::Unmute => "Ton an",
             Self::SoundUnavailable => "Ton nicht verfügbar",
             Self::NoWpctl => "wpctl nicht gefunden",
             Self::NoOutputDevice => "Kein Ausgabegerät",
