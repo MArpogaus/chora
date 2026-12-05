@@ -40,6 +40,12 @@
 #    notice (the window shows in front). The Terminal is a foot that starts
 #    on its own: beside xp the injected Super+T of the walk starts none.
 #
+# 8. co-93: with xp beside the construct on the other screen (the same
+#    session), the keys of the person at the construct, Super+F1 (the key
+#    list), Super+T (a terminal) and Super+C (the cube), act in the
+#    construct. Xp grabs them for its own screen; they must not open its
+#    Help or a terminal there while the person looks at the construct.
+#
 # Every key goes the way of a person's key (`choractl inject` of the
 # chord), not through a method of the construct. co-83 presses the second
 # Super+T the moment the core gives the first terminal the keyboard, and
@@ -63,6 +69,7 @@ if [ -z "${HANDOVER_SIZE:-}" ]; then
         done
     done
     HANDOVER_SIZE=1280x800 HANDOVER_CELL=co89 HANDOVER_SESSION=1280x800,1280x800+1280+0 "$0" || fail "cell co89"
+    HANDOVER_SIZE=1280x800 HANDOVER_CELL=co93 HANDOVER_SESSION=1280x800,1280x800+1280+0 "$0" || fail "cell co93"
     ok "no window is lost into the cube and no key reaches a full-screen client"
     exit 0
 fi
@@ -120,6 +127,30 @@ typed_in() { grep -l -F "$1" "$work"/typed.* 2>/dev/null | head -n 1; }
 terms() { ctl query kind:surface | jq -r '[.[] | select(.surface.app_id == "term")] | length'; }
 own_windows() { ctl query kind:surface | jq -r '[.[] | select(.owner == "construct")] | length'; }
 at_front() { ctl query kind:surface | jq -r '[.[] | select(.parent == "construct-front") | .id] | join(" ")'; }
+
+if [ "$HANDOVER_CELL" = co93 ]; then
+    start_notify
+    "$bin/chora-xp" --theme "$repo/flavors/xp/theme" --output HEADLESS-2 >"$work/xp.log" 2>&1 &
+    pids+=($!)
+    ctl wait id:xp-icons --timeout 20 >/dev/null || fail "co-93: xp does not start on HEADLESS-2: $(tail -n 3 "$work/xp.log")"
+    settle
+    help_shown() { ctl query id:construct-help | jq -e '.[0].opacity == 1' >/dev/null; }
+    xp_help() { ctl query id:xp-dlg-help | jq -e 'length > 0' >/dev/null; }
+    key Super+F1
+    until_ok 'help_shown || xp_help' 60
+    xp_help && fail "co-93: Super+F1 at the construct opened the Help of xp on the other screen and no key list here"
+    help_shown || fail "co-93: Super+F1 at the construct shows no key list: [$(notices)]"
+    key Escape
+    until_ok '! help_shown' 40 || fail "co-93: Escape keeps the key list"
+    before=$(terms)
+    key Super+t
+    until_ok "test \"\$(terms)\" -gt $before" 80
+    [ "$(count_of construct)" = 1 ] || fail "co-93: Super+T at the construct started no terminal of the construct: $(windows) $(ctl query kind:surface | jq -c '[.[] | {id, owner}]')"
+    key Super+c
+    until_ok 'test "$(mode)" != use || notices | grep -q .' 60 || fail "co-93: Super+C at the construct opens no cube and says nothing"
+    ok "co-93: Super+F1, Super+T and Super+C at the construct act in the construct with xp beside it: mode $(mode) [$(notices | head -n 1)]"
+    exit 0
+fi
 
 if [ "$HANDOVER_CELL" = co89 ]; then
     start_notify
