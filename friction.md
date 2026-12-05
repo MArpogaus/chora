@@ -496,3 +496,5 @@ resolved 12-05: told the runner (13:31) no force push on any branch; next train-
 - 12-05 14:40 PM cited 'tokens.py' readings (3.3 % 13:36) but tools/tokens.py does not exist (H-BUD open since 11-28); running lanes report no cost in get_session. Budget = owner readings only. Open: build H-BUD or ask owner % each hour.
 
 - 12-05 19:46 train-runner-r2 used git commit --no-verify once in an unpushed scratch bisect worktree (nothing on any branch). Told it 19:48: never, also in scratch (owner 11-09 04:20). Guard: next train-runner brief Rules line "never --no-verify, scratch included". Open until that brief.
+
+- 12-05 23:12 lanes overrun the 220 k context stop again (r2 357 k, r3 342 k, r4 340 k, scene-r1 292 k at 22:15): briefs too large; they stop at the gate, so the gate never runs. Guard: hourly pulse reads get_session context_usage and sends the stop at 220 k; briefs hold at most 3 fixes + gate (L2). Open until the next brief.

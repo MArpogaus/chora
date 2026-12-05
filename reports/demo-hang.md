@@ -51,3 +51,52 @@ parents of the last fix commits there); a playbook run right after it was red (b
 
 `pgrep -fa 'chora --headless'` empty. The commit hook asked for another identity; ignored
 (owner rule 11-09), author and committer are Marcel Arpogaus.
+
+## r2
+
+Lane `claude/demo-hang-r2` from acfe672e8 (demo-hang-r1 head), merged with 127be1e14
+(75858ec41; conflicts in cells-all.txt, copies.toml and chora-mc EVENTS resolved by keeping
+both sides, EVENTS now 25). Head: **bb11f515f**.
+
+**Cause.** Not a timing fault of the train host; the row moved. `cbc1bb002` (ti-68)
+added `flavors/tiling/applications/foot.desktop`, a program row. In the tiling launcher
+(rows: helper, programs, then the flavor rows) Foot stands before Dark theme, so the
+row at capture y 253 is now "Screenshot of an area", and Dark theme is at y 277 (Light
+theme 323, not 299). The click started a screenshot and `appearance.dark` stayed null.
+r1 did not see it because acfe672e8 does not hold foot.desktop. Red on the merge here:
+`--only settings-dark-paths` FAIL at 150 s on the first try, with the log line of the
+train ("a click on the launcher row at y 253 left appearance.dark null").
+A second fault, seen once in 4 runs: the click on the door of tiling (35 15) came when
+the first capture was still black (the bar not drawn), the launcher never started.
+Both are one class: the cell clicked before the thing was there. `launcher_up` was also
+true as soon as the stand-in script named fuzzel ran, before the real one drew.
+
+**Fix commits.**
+- babfd155b test: PERSONA_EXTRA_ROWS (tests/persona/session.sh, the fuzzel stand-in
+  lists N rows more) and a second case in the selftest: mouse-tiling with one more row
+  must set appearance.dark. Red on acfe672e8's cell (FAIL left null, 35 s).
+- 3cd03c1a0 fix: the cell waits until the capture shows the selected row of the launcher
+  (the pixel changes from the capture before the door click), takes the order of the rows
+  from the rows that the launcher gave fuzzel (the stand-in keeps them) and the place and
+  height of a row from the selected band (`tests/png-pixel.py --band`), so no row is a
+  constant. A row that is missing or below the visible rows is a FAIL that names it, after
+  40 s. Construct, whose fuzzel lists its own rows, keeps its y and the same wait. The
+  `pace 3` is gone. The selftest expects the new FAIL text.
+- bb11f515f fix: the door is clicked only when its pixel is not black (60 s, named).
+
+**Numbers.** Cell alone, `tests/gate-settings-dark-paths.sh` (all six cells) on the
+final head: 5 of 5 PASS (228 to 232 s). Under load (12 busy loops, a
+`CARGO_BUILD_JOBS=2` workspace build in a loop): 3 of 3 PASS (238 to 241 s). Before the
+door fix, via merge-gate with the selftest: 4 of 5 PASS (331 to 334 s), the fifth was the
+black door. Selftest: both cases ok (95 s and 6 s).
+
+**Full gate** `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on bb11f515f: 90 PASS,
+1 FAIL, EXIT 1. The FAIL is `e2e-2`: "scripts skipped without an entry in
+tests/e2e-skips.txt: gate-0.8-9" (this cloud container has no font directory
+/root/.local/share/fonts/chora-test for the CJK and emoji test); not in this change and
+a host fact, not a flake. settings-dark-paths PASS 333 s, playbook PASS 648 s. The host
+that runs the train has the font or an entry: add `gate-0.8-9|no CJK font in the dev
+container` to tests/e2e-skips.txt if the train host lacks it too.
+
+`pgrep -fa 'chora --headless'` empty. The commit hook asked for another identity;
+ignored (owner rule 11-09), author and committer are Marcel Arpogaus.

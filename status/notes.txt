@@ -118,3 +118,5 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 20:34Z owner demo spec 20:31-20:34 recorded in design/demo-playbook.md; budget: stop at 20 % weekly, tidy up.
 20:36Z demo-polish-r3 handback ($5.8; dm-18 BLOCK, dm-6/7, 2/9, pacing fixed at cb62d4456; gate+judge left); start demo-scene-r1 (opus) + demo-polish-r4 (sonnet); owner 9 %.
 21:20Z t182 GREEN dc6834319 (88/88, 5558 s): co-89, co-93, ti-72..76 merged. flake-sh63-r2 deferred after demo judge.
+23:13Z demo-polish-r4 PARTIAL 82f7a7b8b: rice, dark fade, ending, stretches closed; gate red acts-construct; archived.
+23:14Z demo-hang-r2 DONE bb11f515f: settings-dark-paths clicks the row by label (foot.desktop moved it); archived.
