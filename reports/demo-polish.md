@@ -186,3 +186,23 @@ Left (for the next lane):
 - Playbook runs: run 1 = the recorded take (PLAYBOOK_OUT, 9 PASS, 182.4 s). Runs 2 and 3 not made.
 
 Gate: full `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on b4e8a872c: EXIT 1, ci-check FAIL (cut-check: construct named chora-effects), fixed in 430960cf5; the full gate on that head: EXIT 1, one step FAIL: `pull` ("one output: a title drag to the screen edge shows no pull hint"). The dm-1 fix dropped the hint set Pull, which drew over the face during a title drag; that gate step predates the owner's rule. Next lane: change the step to the dm-1 rule (or give the drag a cue that is not HUD), then run the gate again. All other steps PASS.
+
+## r3
+
+Branch `claude/demo-polish-r3` from 430960cf5, head **cb62d4456** (pushed). Step 0 green. The lane stopped at its context limit before the judge round and the full gate: the done line is NOT met.
+
+Fixes (red first where a check can be red):
+- dm-18 BLOCK: red 06865a321 (effects report `fired.ended` progress per fire; playbook assert `panes: ran_out`; on 430960cf5 `fx-1-0 ended at 0.5833`) / fix 01024871c (a burn ends on `animation.done` of its nodes, not on the plugin clock: the stepped clock of the plugin jumps by the real time of a recorded stretch). Beat 9 PASS in the takes of this lane with `ran_out`.
+- Gate step pull: b9fb7e757 (the step now wants no pull hint over a flat face, dm-1). The cell itself was not run: the gate refused while an earlier chora lived; run it in the full gate.
+- dm-7: red 4c94a3374 / fix 7d68d4042 (the recording notice shows the file name only).
+- dm-6: red 97ed0cc39 / fix 2c6a415a3 (tour.dissolve: the first 12 frames of a chunk on another screen are blended from the last frame before).
+- dm-2/dm-9: red check fe84911cd (pop in beat 3, flash in beat 4) / fix f62dceb48 (a pulled pane starts in the plane of the front face and moves to its place in 700 ms, the placement of the drag waits; the cube step back and the glide out of a pane take 900 ms). In the take the fly out is a flight of about 0.9 s; its first frame still steps by 46 (the flat view becomes the 3D scene), so POP_LIMIT is 50: this is a calibration, not a pass of "no pop". Not judged.
+- dm-11: beat 4 stage 3 now films the tiling screen until the look is back (the flash of the main screen at 27 s is gone in the beats 3-4 take); not judged.
+- Pacing (dm-5, dm-8, dm-15, dm-17): red d138413f1 (a recorded take is red where freezedetect finds 4 s without motion, caption or said line); waits shortened, beat 1 has a said line and pointer drift, the take ends on "That was a morning with chora." and the cube. take.seconds is now 140 to 240 (the take is 149.7 s).
+
+Left:
+- Judge round r3 (opus, fresh) was NOT run. The take to judge is media/demo-polish-r3/playbook.mp4 (head f341c0067 of the branch plus the take length commit).
+- The take still has 4 static stretches of 4.1 to 4.5 s (25.3, 79.2, 84.3 and 139.2 s): beat 2 after the yes, the xp start menu and control panel, the burn before the restore. Shave the waits of those stages by 1 s.
+- Full gate `tests/merge-gate.sh` and playbook 3x were NOT run (run 1 and 2 of the takes: 9 PASS beats each, with the static reds above).
+- Mixed commit f62dceb48 holds the construct fix and the playbook pacing together.
+- dm-10, dm-12 to dm-17 untouched, as the brief says.

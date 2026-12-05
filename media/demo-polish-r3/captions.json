@@ -1,0 +1,102 @@
+{
+ "beats": [
+  {
+   "beat": 1,
+   "status": "PASS",
+   "title": "Morning brief",
+   "line": "the content shapes the view, voice first",
+   "start": 0.03333333333333333,
+   "end": 19.3
+  },
+  {
+   "beat": 2,
+   "status": "PASS",
+   "title": "Agent asks first",
+   "line": "the agent acts, and asks before it takes a risk",
+   "start": 19.3,
+   "end": 34.03333333333333
+  },
+  {
+   "beat": 3,
+   "status": "PASS",
+   "title": "Fly out",
+   "line": "a window keeps its state when the look changes",
+   "start": 34.03333333333333,
+   "end": 47.5
+  },
+  {
+   "beat": 4,
+   "status": "PASS",
+   "title": "Voice arranges",
+   "line": "one sentence and the screen is a tiling desktop",
+   "start": 47.5,
+   "end": 62.666666666666664
+  },
+  {
+   "beat": 5,
+   "status": "PASS",
+   "title": "Pixel-perfect xp",
+   "line": "a replica of the old desktop; its windows move across the cube",
+   "start": 62.666666666666664,
+   "end": 96.0
+  },
+  {
+   "beat": 6,
+   "status": "PASS",
+   "title": "One setting",
+   "line": "dark mode switches every look at once",
+   "start": 96.0,
+   "end": 105.46666666666667
+  },
+  {
+   "beat": 7,
+   "status": "PASS",
+   "title": "Programmable scene",
+   "line": "the scene is data: a cylinder over a blurred background",
+   "start": 105.46666666666667,
+   "end": 112.8
+  },
+  {
+   "beat": 8,
+   "status": "PASS",
+   "title": "Panes as content",
+   "line": "panes slide over the cylinder with facts about chora",
+   "start": 112.8,
+   "end": 127.16666666666667
+  },
+  {
+   "beat": 9,
+   "status": "PASS",
+   "title": "Effects as plugins",
+   "line": "every pane burns down to ashes, from a plugin",
+   "start": 127.16666666666667,
+   "end": 149.66666666666666
+  }
+ ],
+ "said": [
+  {
+   "text": "Good morning. What is on my day.",
+   "start": 0.23333333333333334
+  },
+  {
+   "text": "Record a chora screencast.",
+   "start": 10.366666666666667
+  },
+  {
+   "text": "open a tiling desktop",
+   "start": 50.266666666666666
+  },
+  {
+   "text": "back to construct",
+   "start": 55.56666666666667
+  },
+  {
+   "text": "Burn everything down",
+   "start": 130.53333333333333
+  },
+  {
+   "text": "That was a morning with chora.",
+   "start": 143.73333333333332
+  }
+ ]
+}
