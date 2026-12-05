@@ -55,6 +55,7 @@ bindings:
   h: home
   Return: fly_in
   Super+t: terminal
+  Super+Return: terminal
   Super+space: launcher
   Super+x: close
   Tab: windows
