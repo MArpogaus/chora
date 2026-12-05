@@ -13,12 +13,12 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Next
 
 ## Waiting
-- 12-05 01:00Z train-runner at 211 k context (stop 250 k): after t176 start train-runner-r2 for t177 (same brief, fresh) | PM | runner report
+- 12-05 02:35Z train-runner at 211 k context (stop 250 k): after t176 start train-runner-r2 for t177 (same brief, fresh) | PM | runner report
 - 12-05 03:00Z flake-load-r2 and mc-volume-r1 handbacks (to t177/t178) | lanes | pulse
 - 12-05 04:30Z co-majors-r2 handback (opus; co-83..86 MAJOR) | lane | pulse
 - 12-05 02:30Z qc r5 on t176 head (send "qc go" with the runner report) | qc | runner report
 - 12-05 02:30Z t176 gate 2 (gate 1 red co83 only) | train-runner | runner report
-- 12-05 01:30Z rebase-t175-r1 handback | lanes | pulse
+- 12-05 02:45Z rebase-t175-r1 handback (gate 33 steps green 02:14) | lanes | pulse
 - 12-05 03:00Z xp-minors-r3 handback | lane | pulse
 - 12-05 03:30Z ti-majors-r1 handback (ti-69 MAJOR) | lane | pulse
 
@@ -26,5 +26,5 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 12-05 04:05Z week reset: swarm-7-r5 (fresh, sonnet medium, haiku subs) on t177 head; new pace line | PM | send_later 04:05Z
 
 ## Self-optimize
-- 12-05 02:15Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 12-05 03:15Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
 - 12-05 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM
