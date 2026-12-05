@@ -1165,7 +1165,7 @@ impl Tiling {
             return chora_kit::screencast::answer(method);
         }
         if method == "get_tags" {
-            return Ok(json!({"outputs": self.wm.tags()}));
+            return Ok(json!({"outputs": self.wm.tags(), "keys": self.keys_open()}));
         }
         if method == "show_helper" {
             Host::run(self, chora_kit::launcher::HELPER_PROGRAM)

@@ -65,10 +65,14 @@ pub fn word(running: &[&str]) -> String {
 }
 
 /// What the tags show, as the answer of `get_tags` says it: the numbers of
-/// the tags that each output shows. The picker closes when this changes: a
-/// switch to another workspace (ti-63).
+/// the tags that each output shows, and whether the key list shows. The
+/// picker closes when this changes: a switch to another workspace (ti-63),
+/// or the key list that opens over it and takes the keyboard's Escape (ti-72).
 pub fn view(tags: &Value) -> String {
     let mut seen = String::new();
+    if tags["keys"] == true {
+        seen.push_str("keys;");
+    }
     for output in tags["outputs"].as_array().into_iter().flatten() {
         seen.push_str(output["name"].as_str().unwrap_or_default());
         for tag in output["tags"].as_array().into_iter().flatten() {
@@ -138,6 +142,13 @@ mod tests {
         assert_eq!(view(&on(1)), "A 1;");
         assert_ne!(view(&on(1)), view(&on(2)));
         assert_eq!(view(&Value::Null), "");
+    }
+
+    #[test]
+    fn the_view_changes_when_the_key_list_opens_ti_72() {
+        let tags = |keys: bool| json!({"outputs": [], "keys": keys});
+        assert_ne!(view(&tags(false)), view(&tags(true)));
+        assert_eq!(view(&tags(false)), view(&json!({"outputs": []})));
     }
 
     #[test]
