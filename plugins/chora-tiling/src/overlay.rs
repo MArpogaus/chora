@@ -47,7 +47,7 @@ impl Tiling {
             return;
         };
         if let Err(err) = theme::apply(&dir, &self.colors, scheme) {
-            eprintln!("chora-tiling: the files of the theme: {err}");
+            crate::log::log_warn!("chora-tiling: the files of the theme: {err}");
             return;
         }
         let user_unit = |verb: &str, unit: &str| {

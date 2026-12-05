@@ -7,7 +7,7 @@
 
 use chora_kit::{
     volume::{Change, Reading, STEP},
-    words::Language,
+    words::{Language, Word},
 };
 use chora_scene::{Command, NodeKind, PropsUpdate, ipc::ClientError};
 
@@ -91,8 +91,9 @@ impl Mc {
 
     /// The word of the Mute control for the state: `Mute`, or `Unmute`
     /// while the output is muted.
-    fn mute_word(muted: bool) -> &'static str {
-        if muted { "Unmute" } else { "Mute" }
+    fn mute_word(muted: bool, language: Language) -> &'static str {
+        let word = if muted { Word::Unmute } else { Word::Mute };
+        word.text(language)
     }
 
     /// The width of the fill of a track for a level.
@@ -233,7 +234,10 @@ impl Mc {
         let id = format!("{LEVEL}-mute");
         let props = PropsUpdate {
             transform: Some(crate::translate(at[0], at[1])),
-            ..margin.props(Self::mute_word(self.level_look().muted))
+            ..margin.props(Self::mute_word(
+                self.level_look().muted,
+                Language::of_session(),
+            ))
         };
         let mut commands = vec![create(&id, NodeKind::Text, LEVEL, props)];
         commands.extend(hit_nodes(&id, LEVEL, text, false));
@@ -317,7 +321,9 @@ impl Mc {
             Command::Update {
                 id: format!("{LEVEL}-mute"),
                 props: PropsUpdate {
-                    text: margin.props(Self::mute_word(look.muted)).text,
+                    text: margin
+                        .props(Self::mute_word(look.muted, Language::of_session()))
+                        .text,
                     ..PropsUpdate::default()
                 },
             },
@@ -383,7 +389,15 @@ mod tests {
         assert_eq!(Mc::fill_width(track, 50), 100.0);
         assert_eq!(Mc::fill_width(track, 100), 200.0);
         assert_eq!(Mc::fill_width(track, 0), 1.0);
-        assert_eq!(Mc::mute_word(false), "Mute");
-        assert_eq!(Mc::mute_word(true), "Unmute");
+        assert_eq!(Mc::mute_word(false, Language::En), "Mute");
+        assert_eq!(Mc::mute_word(true, Language::En), "Unmute");
+    }
+
+    /// The word of Mute speaks the language of the level line above it,
+    /// which says "Stumm" in a German session.
+    #[test]
+    fn the_mute_word_speaks_the_language_of_the_session() {
+        assert_eq!(Mc::mute_word(false, Language::De), "Ton aus");
+        assert_eq!(Mc::mute_word(true, Language::De), "Ton an");
     }
 }
