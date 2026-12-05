@@ -22,7 +22,7 @@ Cell volume-mouse asserts, in this order, at both sizes: the door says 50%; a wh
 Red on the head: the page of a window in the left column (foot, started by the Programs door) had no footer line, so the page's Back (`← 6  Overview`, the footer-prev content) was gone; Esc was the only way back. mc.yaml rules put `prev` in the footer for `@page` scenes only. The fix adds `@app` to both rules (default and the studio preset): the window page now has the same item as a page, at the left edge of the window, one footer line under it (the window gets that line from its height). Cell window-back: the agenda has a Back; the page of the window has one whose rect is on the same row and height as the agenda's, with ink in the pixels of its hit; a click on it shows the page before and the window stays (state.get still lists it); Right comes back; Escape still goes back from the window (the keyboard stays on the page after a door start, mc-65). Unit test `the_first_rule_wins_by_content_kind_and_scene` now names `prev` in the footer of an app. docs/mc-style.md names both.
 
 ### Captures (1280x800 and 1920x1080, before on 7ba6d7b53 with the fix reverted, after on the head)
-In the lane's scratchpad, not pushed (the rule of this lane lets claude/session-log change only this report and the two rows): /tmp/claude-0/s/564522135885/scratchpad/cap/
+In media/mc-volume-r1/ on claude/session-log:
 - mc-72-volume-click-before-{1280x800,1920x1080}.png: after a click on the door, the door reads "Muted".
 - mc-72-volume-click-after-{1280x800,1920x1080}.png: the level control open at 50%.
 - mc-72-volume-80-after-{1280x800,1920x1080}.png: after a click at 80% of the track (before: no control, nothing to capture).
