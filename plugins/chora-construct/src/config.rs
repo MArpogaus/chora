@@ -87,6 +87,7 @@ pub enum Theme {
 }
 
 /// The colours of a theme, RGB.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Palette {
     /// The sky overhead.
     pub sky: [f64; 3],
@@ -109,6 +110,21 @@ impl Config {
         match self.common.dark {
             Some(true) => Theme::Dark,
             _ => Theme::Light,
+        }
+    }
+}
+
+impl Palette {
+    /// The colours `k` of the way from `self` to `to`, `k` from 0 to 1.
+    #[must_use]
+    pub fn mix(&self, to: &Self, k: f64) -> Self {
+        let rgb = |a: [f64; 3], b: [f64; 3]| std::array::from_fn(|i| a[i] + (b[i] - a[i]) * k);
+        Self {
+            sky: rgb(self.sky, to.sky),
+            horizon: rgb(self.horizon, to.horizon),
+            ground: rgb(self.ground, to.ground),
+            sheen: rgb(self.sheen, to.sheen),
+            marble: std::array::from_fn(|i| self.marble[i] + (to.marble[i] - self.marble[i]) * k),
         }
     }
 }

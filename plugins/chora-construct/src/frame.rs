@@ -25,10 +25,62 @@ impl Construct {
             .map_or(Vec::new(), |c| c.shadows(self.lens.ground))
     }
 
+    /// The palette that shows now: the theme of the settings, or the mix of it with the theme
+    /// before while the space cross-fades to dark or light.
+    pub(crate) fn palette_now(&self) -> crate::config::Palette {
+        let theme = self.settings.value.theme();
+        match &self.theme_fade {
+            Some(fade) => fade
+                .from
+                .palette()
+                .mix(&theme.palette(), fade.share(chora_kit::clock::now())),
+            None => theme.palette(),
+        }
+    }
+
+    /// The strength of the mirror images now, as the palette: a mix while the space fades.
+    pub(crate) fn gloss_now(&self) -> f64 {
+        let theme = self.settings.value.theme();
+        match &self.theme_fade {
+            Some(fade) => {
+                let k = fade.share(chora_kit::clock::now());
+                fade.from.gloss() + (theme.gloss() - fade.from.gloss()) * k
+            }
+            None => theme.gloss(),
+        }
+    }
+
+    /// Starts the cross-fade when the theme of the settings is not the one that shows.
+    pub(crate) fn start_theme_fade(&mut self) {
+        let theme = self.settings.value.theme();
+        if theme == self.shown_theme {
+            return;
+        }
+        self.theme_fade = Some(crate::ThemeFade {
+            from: self.shown_theme,
+            start: chora_kit::clock::now(),
+        });
+        self.shown_theme = theme;
+    }
+
+    /// One frame of the cross-fade; the fade ends after its time.
+    pub(crate) fn fade_frame(&mut self) -> Result<(), ClientError> {
+        let Some(fade) = &self.theme_fade else {
+            return Ok(());
+        };
+        let done = fade.done(chora_kit::clock::now());
+        self.frame()?;
+        if done {
+            self.theme_fade = None;
+            self.frame()?;
+        }
+        Ok(())
+    }
+
     /// The sky, the ground and the fog for the pose, with the shadows of
     /// the nearest panes, `near` first.
     pub(crate) fn space_frame(&self, near: &[&Pane]) -> Vec<Command> {
-        let palette = self.settings.value.theme().palette();
+        let palette = self.palette_now();
         let edge = (self.pose.x.hypot(self.pose.z) / self.radius()).min(1.0);
         let mut uniforms = BTreeMap::from([
             (
@@ -234,12 +286,11 @@ impl Construct {
     /// The look of the panes now: the focused pane, the fog, the accent,
     /// the gloss and the distances of the haze.
     pub(crate) fn pane_look(&self, focus: Option<String>) -> PaneLook {
-        let theme = self.settings.value.theme();
         PaneLook {
             focus,
-            fog: theme.palette().horizon,
+            fog: self.palette_now().horizon,
             accent: self.settings.value.style.accent,
-            gloss: theme.gloss(),
+            gloss: self.gloss_now(),
             reach: self.lens.focal / self.radius(),
             ground: self.lens.ground / self.lens.focal,
         }

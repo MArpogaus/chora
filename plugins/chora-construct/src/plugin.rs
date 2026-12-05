@@ -200,6 +200,7 @@ impl Plugin for Construct {
         crate::config::log_warnings(&self.settings.value);
         self.effects.set(&self.settings.value.effects);
         self.regrab().map_err(rejected)?;
+        self.start_theme_fade();
         self.restyle().map_err(rejected)?;
         self.name_theme().map_err(rejected)?;
         self.frame().map_err(rejected)

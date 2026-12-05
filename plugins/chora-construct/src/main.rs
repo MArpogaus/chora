@@ -469,6 +469,29 @@ struct Moving {
     yaw: f64,
 }
 
+/// How long the space takes to cross-fade to the other theme when the
+/// system turns dark mode on or off, in milliseconds.
+const THEME_FADE_MS: f64 = 700.0;
+
+/// The cross-fade of the sky, the floor and the haze from the theme that
+/// showed to the theme of the settings.
+struct ThemeFade {
+    from: config::Theme,
+    start: Instant,
+}
+
+impl ThemeFade {
+    /// The eased share of the fade at `now`, from 0 to 1.
+    fn share(&self, now: Instant) -> f64 {
+        let k = now.saturating_duration_since(self.start).as_secs_f64() * 1000.0 / THEME_FADE_MS;
+        camera::ease_in_out(k.clamp(0.0, 1.0))
+    }
+
+    fn done(&self, now: Instant) -> bool {
+        now.saturating_duration_since(self.start).as_secs_f64() * 1000.0 >= THEME_FADE_MS
+    }
+}
+
 /// An eased camera move; at its end it may snap into a pane.
 struct Glide {
     from: Pose,
@@ -552,6 +575,9 @@ struct Construct {
     fog_scale: f64,
     pose: Pose,
     glide: Option<Glide>,
+    /// The theme that the space shows, and the fade to the theme of the settings.
+    shown_theme: config::Theme,
+    theme_fade: Option<ThemeFade>,
     /// The pane that lifts out of a face and when it has lifted.
     lift: Option<(String, Instant)>,
     /// The walk of the key that is down, or still stopping.
@@ -698,6 +724,7 @@ impl Construct {
         shaders: &dyn Fn(&str, &str) -> std::io::Result<String>,
     ) -> std::io::Result<Self> {
         let start = Pose::default();
+        let shown_theme = settings.value.theme();
         let mut construct = Self {
             fog_scale: fog_scale(rt.conn.software()),
             rt,
@@ -730,6 +757,8 @@ impl Construct {
             lens: Lens::new(1280.0, 800.0),
             pose: start,
             glide: None,
+            shown_theme,
+            theme_fade: None,
             lift: None,
             stride: None,
             panes: Vec::new(),

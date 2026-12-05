@@ -78,6 +78,7 @@ impl Construct {
                 || self.stride.is_some()
                 || self.effects.animating()
                 || self.cube_turns()
+                || self.theme_fade.is_some()
             {
                 FRAME
             } else if plugins {
@@ -121,6 +122,9 @@ impl Construct {
         }
         if self.cube_turns() {
             self.step_cube()?;
+        }
+        if self.theme_fade.is_some() {
+            self.fade_frame()?;
         }
         Ok(())
     }
