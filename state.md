@@ -1,12 +1,12 @@
 # State
 
-## Now (2026-12-05 10:28 UTC)
+## Now (2026-12-05 11:20 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); est ~7 % at 10:28 (PM 3.0 % + lanes); pace ~1.5 %/h; tokens.py 10:28; 0 opus (qc-r2 done r7 08:09)
 session branch: c6a72cf06 (t178 green 07:32, 88/88, no flake); 119 greens
 
-t179 run 1 red 08:46 at keys (construct grab after flight; alone 3/3), rerun 44 steps green at 10:06, end ~11:10; on c6a72cf06: ff7a87630 (demo, gate 91 PASS, playbook 9/9) + 94ac3524b (qc-r5)
-t180 next: 4cb187d99 (qc-r6: qc6-1 mc Mute word, qc6-2 kit test)
+t179 RED 11:16: settings-dark-paths hangs on ff7a87630 itself (tiling path), keys flake run 1; t179b = 4cb187d99 (qc-r6) alone from 11:17
+t180 next: demo-hang-r1 head (demo)
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
 
 ## RC
@@ -20,15 +20,16 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | 7 | deny, machete | GUARD-3 (t118) |
 | 8 | Docs, CHANGELOG, known issues | DOCS-RC r2 37730187 |
 | 9 | Flakes, window loss | sl-1, sl-2: MEM-SETTLE r4 merged t172; end loop confirms |
-| 11 | Demo playbook: 9 beats 3x green, recorded, video published | open: ff7a87630 in t179; then playbook 3x, record |
+| 11 | Demo playbook: 9 beats 3x green, recorded, video published | open: hang in settings-dark-paths -> demo-hang-r1 -> t180; then playbook 3x, record |
 
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| train-runner-r2.md (t178, t179) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
+| train-runner-r2.md (t179b qc-r6, t180 demo) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
+| demo-hang-r1.md (settings-dark-paths hang on ff7a87630) | sonnet high, ff7a87630 | starting 11:25 |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
-0. (DEMO, top, owner 12-05) all 9 beats built: 3, 5, 7, 8 on head; 1, 2, 4, 6, 9 in ff7a87630 (rebase-t175-r1 done 07:19, archived) -> t179 -> playbook 3x green -> record.
+0. (DEMO, top, owner 12-05) all 9 beats built: 3, 5, 7, 8 on head; 1, 2, 4, 6, 9 in ff7a87630 (rebase-t175-r1 done 07:19, archived) -> demo-hang-r1 (hang fix) -> t180 -> playbook 3x green -> record.
 1. (rc 1) t178 green c6a72cf06 07:32: co-majors-r2, mc-chat-r1, xp-61-r1 merged; xp-61, mc-75, co-83..86, 88 closed.
 2. (F7) t177 green 5fbae54cb 05:59 (6 branches).
 3. (rc 9, 1) swarm-7-r5 stopped 04:42 (xp-61 new); next swarm on the t177 head; CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
