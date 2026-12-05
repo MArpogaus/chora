@@ -7,8 +7,17 @@ Usage: python3 -I tests/test_playbook.py [-v]
 """
 
 import copy
+import fcntl
+import os
 import pathlib
+import pty
+import select
+import signal
+import struct
 import sys
+import tempfile
+import termios
+import time
 import types
 import unittest
 
@@ -22,7 +31,13 @@ import playbook  # noqa: E402
 
 def snap(toplevels=(), nodes=(), cube=None):
     nodes = list(nodes)
-    return types.SimpleNamespace(toplevels=set(toplevels), nodes=nodes, cube=cube or {}, states={}, by_id=lambda: {n["id"]: n for n in nodes})
+    return types.SimpleNamespace(
+        toplevels=set(toplevels),
+        nodes=nodes,
+        cube=cube or {},
+        states={},
+        by_id=lambda: {n["id"]: n for n in nodes},
+    )
 
 
 class Take:
@@ -84,7 +99,9 @@ class Validate(unittest.TestCase):
 
     def test_a_pending_beat_with_stages_is_an_error(self):
         self.beat(9)["pending"] = "S3"
-        self.assertTrue(any("beat 9: pending S3 and has stages" in e for e in playbook.validate(self.doc)))
+        self.assertTrue(
+            any("beat 9: pending S3 and has stages" in e for e in playbook.validate(self.doc))
+        )
 
     def test_a_beat_with_no_stage_and_no_pending_is_an_error(self):
         del self.beat(9)["stages"]
@@ -117,29 +134,48 @@ def fake_run(code, out):
 OKS = "ok: agenda: the entries\nok: mail: three\nok: lead: Record a chora screencast\nok: card: Start\n"
 
 
+CELL = {
+    "name": "The page of the morning",
+    "cell": "tests/gate-mc-morning.sh",
+    "assert": ["agenda", "mail", "lead", "card"],
+}
+
+
 class Cell(unittest.TestCase):
     """A stage with `cell:` is a gate script with a session of its own (a beat in a look that the take is not in)."""
 
     def setUp(self):
         self.doc = copy.deepcopy(playbook.load())
-        self.stage = next(b for b in self.doc["beats"] if b["id"] == 1)["stages"][0]
+        beat = next(b for b in self.doc["beats"] if b["id"] == 1)
+        beat["stages"] = [copy.deepcopy(CELL)]
+        beat.pop("uses", None)
+        self.stage = beat["stages"][0]
 
-    def test_beat_1_is_a_cell_that_names_what_it_shows(self):
+    def test_a_cell_names_what_it_shows(self):
         self.assertEqual(self.stage["cell"], "tests/gate-mc-morning.sh")
         self.assertEqual(self.stage["assert"], ["agenda", "mail", "lead", "card"])
         self.assertTrue((ROOT / self.stage["cell"]).exists())
 
     def test_the_asserts_of_a_cell_are_names_and_the_cell_exists(self):
         self.stage["assert"] = [{"owner": {}}]
-        self.assertTrue(any("beat 1 stage 1" in e and "name of an ok line" in e for e in playbook.validate(self.doc)))
+        self.assertTrue(
+            any(
+                "beat 1 stage 1" in e and "name of an ok line" in e
+                for e in playbook.validate(self.doc)
+            )
+        )
         self.stage["assert"] = ["agenda"]
         self.stage["cell"] = "tests/gate-no-such-cell.sh"
         self.assertTrue(any("gate-no-such-cell.sh" in e for e in playbook.validate(self.doc)))
 
     def test_a_beat_is_cells_or_acts_not_both(self):
         beat = next(b for b in self.doc["beats"] if b["id"] == 1)
-        beat["stages"].append(copy.deepcopy(next(b for b in self.doc["beats"] if b["id"] == 3)["stages"][0]))
-        self.assertTrue(any("beat 1" in e and "cells or acts" in e for e in playbook.validate(self.doc)))
+        beat["stages"].append(
+            copy.deepcopy(next(b for b in self.doc["beats"] if b["id"] == 3)["stages"][0])
+        )
+        self.assertTrue(
+            any("beat 1" in e and "cells or acts" in e for e in playbook.validate(self.doc))
+        )
 
     def test_a_green_cell_with_every_ok_line_is_green(self):
         self.assertEqual(playbook.run_cell(self.stage, fake_run(0, OKS)), [])
@@ -166,7 +202,25 @@ class Cell(unittest.TestCase):
 
 class Known(unittest.TestCase):
     def test_a_known_stage_is_listed_and_counted_apart_and_does_not_fail(self):
-        results = [{"beat": 3, "name": "Fly out", "status": playbook.PASS, "pending": None, "needs": None, "red": [], "stages": [{"stage": 1, "name": "x", "status": playbook.KNOWN, "red": [], "known": "I2: why"}]}]
+        results = [
+            {
+                "beat": 3,
+                "name": "Fly out",
+                "status": playbook.PASS,
+                "pending": None,
+                "needs": None,
+                "red": [],
+                "stages": [
+                    {
+                        "stage": 1,
+                        "name": "x",
+                        "status": playbook.KNOWN,
+                        "red": [],
+                        "known": "I2: why",
+                    }
+                ],
+            }
+        ]
         lines = playbook.summary(results)
         self.assertIn("  stage 1 x: KNOWN (I2: why)", lines)
         self.assertEqual(lines[-1], "playbook: 1 PASS, 0 FAIL, 0 PENDING, 1 stage known")
@@ -180,8 +234,31 @@ class Known(unittest.TestCase):
 class Report(unittest.TestCase):
     def results(self, status):
         return [
-            {"beat": 1, "name": "Morning", "status": playbook.PENDING, "pending": "C0", "needs": "mail", "red": [], "stages": []},
-            {"beat": 3, "name": "Fly out", "status": status, "pending": None, "needs": None, "red": [], "stages": [{"stage": 1, "name": "x", "status": status, "red": ["the windows are []"] if status == playbook.FAIL else []}]},
+            {
+                "beat": 1,
+                "name": "Morning",
+                "status": playbook.PENDING,
+                "pending": "C0",
+                "needs": "mail",
+                "red": [],
+                "stages": [],
+            },
+            {
+                "beat": 3,
+                "name": "Fly out",
+                "status": status,
+                "pending": None,
+                "needs": None,
+                "red": [],
+                "stages": [
+                    {
+                        "stage": 1,
+                        "name": "x",
+                        "status": status,
+                        "red": ["the windows are []"] if status == playbook.FAIL else [],
+                    }
+                ],
+            },
         ]
 
     def test_pending_is_listed_and_counted_apart(self):
@@ -195,11 +272,27 @@ class Report(unittest.TestCase):
         self.assertEqual(lines[-1], "playbook: 0 PASS, 1 FAIL, 1 PENDING (1:C0)")
 
     def test_a_row_is_a_pass_only_when_green_or_inv(self):
-        for status, want in (("green", playbook.PASS), ("inv", playbook.PASS), ("RED", playbook.FAIL), ("known", playbook.KNOWN), ("todo", playbook.FAIL)):
+        for status, want in (
+            ("green", playbook.PASS),
+            ("inv", playbook.PASS),
+            ("RED", playbook.FAIL),
+            ("known", playbook.KNOWN),
+            ("todo", playbook.FAIL),
+        ):
             self.assertEqual(playbook.verdict({"status": status}), want, status)
 
     def test_a_pending_beat_runs_no_session(self):
-        doc = {"beats": [{"id": 1, "name": "n", "caption": {"title": "a b", "line": "l"}, "pending": "C0", "needs": "x"}]}
+        doc = {
+            "beats": [
+                {
+                    "id": 1,
+                    "name": "n",
+                    "caption": {"title": "a b", "line": "l"},
+                    "pending": "C0",
+                    "needs": "x",
+                }
+            ]
+        }
         results = playbook.run_beats(doc, None, set())
         self.assertEqual([r["status"] for r in results], [playbook.PENDING])
 
@@ -226,8 +319,12 @@ class Asserts(unittest.TestCase):
 
     def test_an_owner_that_is_another_look_is_red(self):
         node = {"id": "s1", "owner": "xp"}
-        self.assertEqual(self.check([{"owner": {"window": "sunset", "look": "xp"}}], snap(nodes=[node])), [])
-        self.assertTrue(self.check([{"owner": {"window": "sunset", "look": "construct"}}], snap(nodes=[node])))
+        self.assertEqual(
+            self.check([{"owner": {"window": "sunset", "look": "xp"}}], snap(nodes=[node])), []
+        )
+        self.assertTrue(
+            self.check([{"owner": {"window": "sunset", "look": "construct"}}], snap(nodes=[node]))
+        )
 
     def test_a_missing_node_is_named(self):
         got = self.check([{"node": {"present": ["xp-start-{face}"]}}], snap(nodes=[]))
@@ -239,14 +336,22 @@ class Asserts(unittest.TestCase):
         self.assertTrue(self.check([{"menu": {"has": ["Control Panel"]}}], snap(nodes=nodes)))
 
     def test_cube_open_and_new_window_are_fields_of_the_expect(self):
-        expect = playbook.expect_of([{"cube": {"mode": "use"}}, {"open": ["xp-menu"]}, {"new_window": {"owner": "xp"}}], Take())
-        self.assertEqual((expect.cube, expect.open, expect.new_window), ({"mode": "use"}, ["xp-menu"], {"owner": "xp"}))
+        expect = playbook.expect_of(
+            [{"cube": {"mode": "use"}}, {"open": ["xp-menu"]}, {"new_window": {"owner": "xp"}}],
+            Take(),
+        )
+        self.assertEqual(
+            (expect.cube, expect.open, expect.new_window),
+            ({"mode": "use"}, ["xp-menu"], {"owner": "xp"}),
+        )
 
     def test_the_door_state_and_the_sign_of_a_recording(self):
         take = Take()
         take.recording = lambda: True
         take.notice_texts = lambda: ["Recording the screen"]
-        self.assertEqual(self.check([{"recording": True}, {"notice": "Recording the screen"}], snap(), take), [])
+        self.assertEqual(
+            self.check([{"recording": True}, {"notice": "Recording the screen"}], snap(), take), []
+        )
         self.assertTrue(self.check([{"recording": False}], snap(), take))
         self.assertTrue(self.check([{"notice": "Something else"}], snap(), take))
 
@@ -281,6 +386,160 @@ class Asserts(unittest.TestCase):
             bad = self.check([{"file": {"path": f.name, "text": "other"}}], snap())
         self.assertEqual(ok, [])
         self.assertTrue(bad)
+
+
+class Recorder:
+    """A tour harness that only notes the names of the calls."""
+
+    def __init__(self):
+        self.names = []
+
+    def __getattr__(self, name):
+        return lambda *a, **k: self.names.append(name)
+
+
+class Steps(unittest.TestCase):
+    def take(self):
+        take = object.__new__(playbook.Take)
+        take.t = Recorder()
+        return take
+
+    def test_no_step_cuts_the_take(self):
+        """One take, no cut (design/demo-playbook.md): the motion after a key or a drop is the show."""
+        take = self.take()
+        take.step({"do": "key", "keys": "Alt+Escape"})
+        take.release()
+        self.assertNotIn("cut", take.t.names)
+
+
+class Morning(unittest.TestCase):
+    def test_beat_1_is_in_the_take_on_the_screen_of_mc(self):
+        beat = next(b for b in playbook.load()["beats"] if b["id"] == 1)
+        self.assertIn("mc", beat.get("uses") or [])
+        for stage in beat["stages"]:
+            self.assertNotIn("cell", stage)
+            self.assertEqual(stage.get("output"), "mc")
+
+    def test_a_text_assert_reads_the_visible_texts_of_a_look(self):
+        def node(text, owner="mc", visible=True):
+            return {
+                "id": text,
+                "kind": "text",
+                "owner": owner,
+                "text": text,
+                "visible": visible,
+                "rects": {"MC-1": [0, 0, 9, 9]} if visible else {},
+            }
+
+        after = snap(
+            nodes=[
+                node("3 new"),
+                node("Standup with the team"),
+                node("Hidden", visible=False),
+                node("Elsewhere", owner="xp"),
+            ]
+        )
+        check = Asserts.check
+        self.assertEqual(
+            check(
+                self, [{"text": {"owner": "mc", "has": ["3 new", "Standup with the team"]}}], after
+            ),
+            [],
+        )
+        for missing in ("Hidden", "Elsewhere"):
+            self.assertTrue(
+                check(self, [{"text": {"owner": "mc", "has": [missing]}}], after), missing
+            )
+
+
+class Captions(unittest.TestCase):
+    SPANS = [
+        {
+            "beat": 1,
+            "title": "Morning brief",
+            "line": "the content shapes the view, voice first",
+            "start": 0.0,
+            "end": 20.0,
+        },
+        {
+            "beat": 2,
+            "title": "Agent asks first",
+            "line": "it asks: 'yes' or no",
+            "start": 20.0,
+            "end": 41.5,
+        },
+    ]
+
+    def test_each_beat_shows_its_caption_from_its_start(self):
+        with tempfile.TemporaryDirectory() as work:
+            graph = playbook.caption_filter(self.SPANS, [], work)
+            self.assertEqual(graph.count("drawtext="), 4)
+            self.assertIn("between(t,0.000,", graph)
+            self.assertIn("between(t,20.000,", graph)
+            texts = sorted(pathlib.Path(work).glob("*.txt"))
+            self.assertIn("it asks: 'yes' or no", [t.read_text() for t in texts])
+
+    def test_a_spoken_sentence_is_shown_while_it_is_said(self):
+        with tempfile.TemporaryDirectory() as work:
+            graph = playbook.caption_filter(
+                [], [{"text": "open a tiling desktop", "start": 30.0}], work
+            )
+            self.assertEqual(graph.count("drawtext="), 1)
+            self.assertIn("between(t,30.000,", graph)
+
+    def test_the_spans_of_the_beats_come_from_their_frames(self):
+        results = [
+            {"beat": 1, "caption": {"title": "a b", "line": "l"}, "frames": [0, 300]},
+            {"beat": 2, "caption": {"title": "c d", "line": "m"}, "frames": [300, 450]},
+        ]
+        spans = playbook.caption_spans(results, 30)
+        self.assertEqual(
+            [(s["beat"], s["start"], s["end"]) for s in spans], [(1, 0.0, 10.0), (2, 10.0, 15.0)]
+        )
+
+
+class Pace(unittest.TestCase):
+    def test_a_take_of_86_seconds_is_too_fast(self):
+        doc = playbook.load()
+        self.assertTrue(playbook.pace_red(86, doc))
+        self.assertEqual(playbook.pace_red(200, doc), [])
+        self.assertTrue(playbook.pace_red(300, doc))
+
+
+class Content(unittest.TestCase):
+    """The stand-in programs of the scene redraw at a new size, as a program does (demo/content.py --follow)."""
+
+    def test_a_new_size_draws_the_picture_again(self):
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.execvp(
+                "python3",
+                ["python3", "-I", str(ROOT / "demo" / "content.py"), "--follow", "mosaic", "7"],
+            )
+        try:
+            fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+            first = read_until(fd, 2)
+            fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0))
+            os.kill(pid, signal.SIGWINCH)
+            second = read_until(fd, 2)
+            self.assertIn("\x1b[2J", first)
+            self.assertIn("\x1b[2J", second, "no second picture after SIGWINCH")
+        finally:
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+            os.close(fd)
+
+
+def read_until(fd, seconds):
+    out, end = b"", time.time() + seconds
+    while time.time() < end:
+        ready, _, _ = select.select([fd], [], [], 0.1)
+        if ready:
+            try:
+                out += os.read(fd, 65536)
+            except OSError:
+                break
+    return out.decode(errors="replace")
 
 
 if __name__ == "__main__":
