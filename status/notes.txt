@@ -52,3 +52,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 01:21 t176 gate 1 red only co83 (co-majors-r1 cell, in-flight under co-majors-r2); gate 2 running
 02:19Z pulse: 7 lanes working, no handback; co-majors-r2 co-87/88 fixed, gate; rebase-t175 gate 33 steps green; flake-load-r2 sh-62/65/66 fixed, recount
 02:22Z ti-majors-r1 MERGE-OK 08e67ece9 (gate EXIT 0; ti-69 not reproduced; ti-66 residual core) -> t177; worker archived
+02:39Z t176 red co83 in gate 2 too (load-sensitive); t176b without co-majors-r1 gating; co-majors-r2 told
