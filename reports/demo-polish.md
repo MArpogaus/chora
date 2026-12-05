@@ -206,3 +206,25 @@ Left:
 - Full gate `tests/merge-gate.sh` and playbook 3x were NOT run (run 1 and 2 of the takes: 9 PASS beats each, with the static reds above).
 - Mixed commit f62dceb48 holds the construct fix and the playbook pacing together.
 - dm-10, dm-12 to dm-17 untouched, as the brief says.
+
+## r4
+
+Branch `claude/demo-polish-r4` from cb62d4456, head **82f7a7b8b** (pushed). Step 0 green. Take: media/demo-polish-r4/playbook.mp4 (151.1 s, 9 PASS beats, no static, pop, flash or fade red); contact sheets sheet-b4/b6/b9.png.
+
+Fixes (red first):
+- Static stretches (dm-5, dm-17): the red is the freezedetect of r3 (25.3, 79.2, 84.3, 139.2 s); test 5 of Showcase red a0fc25e5e / fix c8a1d1a69 (waits of beats 2 and 5 shorter, the burn before the restore gone). The first r4 take still had three (25.3, 58.6, 147.1 s): 669e7a6ef shortens them; take 3 has none.
+- dm-10: red a0fc25e5e (tiling assert, beat 4 steps) / fix c8a1d1a69. Beat 4: sunset by voice, then `give` of the notes window (terminal) and the editor, tiling with motion and gaps 12/12 border 2; then the plain-text chora-tiling.yaml is edited (gap_outer 32, gap_inner 24, border 6, accent #f59e0b, accent_2 #ec4899) and reloaded (settings.reload). New playbook steps give, focus, config and the assert `tiling` read the gaps, the border and the accent from the scene: 3 windows, 12/12/2 before, 32/24/6 and the accent after.
+- dm-12: red 8c1ffd111 (unit test: the sky is 0 in the first frame of dark mode) / fix 114c31b7e, 6e58b963a, 8a0527067, 82f7a7b8b (rename): construct cross-fades sky, floor and haze over 1 s (eased; starts at its first drawn frame). mc already fades its colours over 600 ms. Beat 6 now films construct fading, tiling, mc dark (capture luma at most 90, mc-light at least 120 before) and xp in Luna (luma at least 80). The take check `fade_red` wants a run of at least 0.5 s and no step over 30 (a jump of the whole change is over 120); the fade in the take runs 0.8 s. Left: the tiling look draws its border colours at once (no companions in the take, the windows are dark in both themes), a fade for the tiling chrome is not done.
+- Beat 9 ending (dm-17): the burn runs to 100 % (assert ran_out), ashes, closing caption "That was a morning with chora." (step `closing:`, centred, until the end), fade to black over 1.5 s, no restore (red: no `method: restore`). Take check static_red counts the closing caption as a cover.
+- Beats 1-2 (item 5): present, no change: the seeded agenda and mails (demo/morning, gate cell mc-morning, assert text of beat 1), spoken lines as captions (`said:`), no audio.
+- Calibration, not a fix: fade first-frame step limit 30 (ecf943219; the first recorded frame steps by 26 because a recording starts its frames about 0.2 s after the setting).
+
+Playbook runs: take 3 (recorded) 9 PASS, one red (the fade limit, calibrated afterwards, offline recheck of the same video: none). Check runs of beats 1,3,4,5,6: 5 PASS. Playbook 1x in the gate: not reached.
+
+Gate: full `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 82f7a7b8b, stopped at the context limit: PASS red-first identity ratchets gate-lib selftests ci-check build test clippy 2d-guard package-deps package-lists pull (the r3 pull step is green); FAIL `acts-construct` (925 s): cell construct I2 "in act 'the key of the step back stands back': construct-face-label-glass and construct-mode-turn-right are 12 apart, no whole number of 8" and three acts of the hint Keys of a face ("no the hint construct-hint-keys at rest"); the other shards were still running. Not shown to come from this lane: it changes the dark fade only (palette of the space), and r3 never ran the gate (its f62dceb48 changed the step back and the glide of the cube); not verified on cb62d4456. First gate run on 8a0527067: ci-check FAIL (cut-check names shown_theme), fixed in 82f7a7b8b.
+
+Left for the next lane:
+- Run the rest of the gate (acts-tiling, acts-xp, acts-mc, layouts, e2e, doors, leak) and find out whether acts-construct is red on cb62d4456 too (r3 head) or from the fade; the playbook 1x PASS of the gate (check mode) is not run; the recorded take 3 is a PASS of 9 beats.
+- The tiling look still changes its border colours at once on dark mode (the take shows tiling dark by its windows only).
+- Judge round (PM, opus) on media/demo-polish-r4/playbook.mp4.
+Judge: none (PM runs one opus judge on the merged head), per the brief.

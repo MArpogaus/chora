@@ -1,0 +1,428 @@
+[
+ {
+  "beat": 1,
+  "name": "Morning",
+  "pending": null,
+  "needs": null,
+  "caption": {
+   "title": "Morning brief",
+   "line": "the content shapes the view, voice first"
+  },
+  "stages": [
+   {
+    "stage": 1,
+    "name": "The page of the morning shows the day and the mail",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 2,
+    "name": "The lead is the task of today, and its card stands beside it",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   }
+  ],
+  "status": "PASS",
+  "red": [],
+  "frames": [
+   1,
+   579
+  ]
+ },
+ {
+  "beat": 2,
+  "name": "Start the screencast",
+  "pending": null,
+  "needs": null,
+  "caption": {
+   "title": "Agent asks first",
+   "line": "the agent acts, and asks before it takes a risk"
+  },
+  "stages": [
+   {
+    "stage": 1,
+    "name": "The helper is asked to record, and asks first",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 2,
+    "name": "The person says yes",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 3,
+    "name": "Stop the recording",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   }
+  ],
+  "status": "PASS",
+  "red": [],
+  "frames": [
+   579,
+   922
+  ]
+ },
+ {
+  "beat": 3,
+  "name": "Fly out to construct",
+  "pending": null,
+  "needs": null,
+  "caption": {
+   "title": "Fly out",
+   "line": "a window keeps its state when the look changes"
+  },
+  "stages": [
+   {
+    "stage": 1,
+    "name": "A window is in a face, the person stands in front of it",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 2,
+    "name": "Pull the window out of its face",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 3,
+    "name": "Fly out of the pane to the space",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   }
+  ],
+  "status": "PASS",
+  "red": [],
+  "frames": [
+   922,
+   1326
+  ]
+ },
+ {
+  "beat": 4,
+  "name": "A tiling desktop by voice",
+  "pending": null,
+  "needs": null,
+  "caption": {
+   "title": "Voice arranges",
+   "line": "one sentence and the screen is a tiling desktop"
+  },
+  "stages": [
+   {
+    "stage": 1,
+    "name": "Say \"open a tiling desktop\"",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 2,
+    "name": "The window is on the tiling desktop",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 3,
+    "name": "A terminal tiles in beside it",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 4,
+    "name": "An editor tiles in as the third window",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 5,
+    "name": "The config is edited and saved, the gaps and the colours change",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 6,
+    "name": "Say it back, the window is whole",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 7,
+    "name": "Stand back from the pane",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   }
+  ],
+  "status": "PASS",
+  "red": [],
+  "frames": [
+   1326,
+   1966
+  ]
+ },
+ {
+  "beat": 5,
+  "name": "Cube to xp",
+  "pending": null,
+  "needs": null,
+  "caption": {
+   "title": "Pixel-perfect xp",
+   "line": "a replica of the old desktop; its windows move across the cube"
+  },
+  "stages": [
+   {
+    "stage": 1,
+    "name": "Turn the cube to an xp face and step into it",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 2,
+    "name": "Open the Start menu",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 3,
+    "name": "Open the Control Panel",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 4,
+    "name": "Start the Notepad",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 5,
+    "name": "Type in the Notepad",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 6,
+    "name": "Rest on the speaker in the tray",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   }
+  ],
+  "status": "PASS",
+  "red": [],
+  "frames": [
+   1966,
+   2909
+  ]
+ },
+ {
+  "beat": 6,
+  "name": "Dark mode",
+  "pending": null,
+  "needs": null,
+  "caption": {
+   "title": "One setting",
+   "line": "dark mode switches every look at once"
+  },
+  "stages": [
+   {
+    "stage": 1,
+    "name": "Back in construct, the person stands in the space",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; as in beat 3); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 2,
+    "name": "Switch to dark mode",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; as in beat 3); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 3,
+    "name": "The tiling desktop is dark too",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 4,
+    "name": "The page of mc is dark too",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 5,
+    "name": "Step into the cube, xp keeps Luna",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   }
+  ],
+  "status": "PASS",
+  "red": [],
+  "frames": [
+   2909,
+   3355
+  ]
+ },
+ {
+  "beat": 7,
+  "name": "A cylinder",
+  "pending": null,
+  "needs": null,
+  "caption": {
+   "title": "Programmable scene",
+   "line": "the scene is data: a cylinder over a blurred background"
+  },
+  "stages": [
+   {
+    "stage": 1,
+    "name": "Stand back from the cube",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 2,
+    "name": "Lay the faces on a cylinder",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   }
+  ],
+  "status": "PASS",
+  "red": [],
+  "frames": [
+   3355,
+   3575
+  ]
+ },
+ {
+  "beat": 8,
+  "name": "Facts on panes",
+  "pending": null,
+  "needs": null,
+  "caption": {
+   "title": "Panes as content",
+   "line": "panes slide over the cylinder with facts about chora"
+  },
+  "stages": [
+   {
+    "stage": 1,
+    "name": "Lay the facts on the free slots",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 2,
+    "name": "Slide to the first pane",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 3,
+    "name": "Click the pane beside it",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   }
+  ],
+  "status": "PASS",
+  "red": [],
+  "frames": [
+   3575,
+   4006
+  ]
+ },
+ {
+  "beat": 9,
+  "name": "Ashes",
+  "pending": null,
+  "needs": null,
+  "caption": {
+   "title": "Effects as plugins",
+   "line": "every pane burns down to ashes, from a plugin"
+  },
+  "stages": [
+   {
+    "stage": 1,
+    "name": "The cylinder goes, the cube comes back, the person stands back",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 2,
+    "name": "Say burn everything down, the helper asks first",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 3,
+    "name": "Yes, and every pane catches fire at its edges",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 4,
+    "name": "The panes burn through to ashes that drift and fade",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   },
+   {
+    "stage": 5,
+    "name": "The ashes settle, the closing line, the take fades to black",
+    "status": "KNOWN",
+    "red": [],
+    "known": "I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)"
+   }
+  ],
+  "status": "PASS",
+  "red": [],
+  "frames": [
+   4006,
+   4533
+  ]
+ },
+ {
+  "beat": 0,
+  "name": "fade",
+  "status": "FAIL",
+  "pending": null,
+  "needs": null,
+  "caption": {},
+  "red": [
+   "100.37 s: the picture jumps by 26 in one frame after the switch to dark mode"
+  ],
+  "stages": []
+ }
+]
