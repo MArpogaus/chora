@@ -343,16 +343,18 @@ fn launch(argv: &[String]) -> ExitCode {
         let flavor = dirs.iter().find(|d| d.join("applications").is_dir());
         let helper = chora_kit::launcher::helper_name();
         let window = window_has_focus(&mut launch_conn());
-        chora_kit::launcher::run_ordered(
-            &line,
-            "chora-tiling --launch foot",
-            flavor.cloned(),
-            Some(chora_kit::launcher::Tiling {
-                helper: helper.as_deref(),
-                window,
-                language: chora_kit::words::Language::of_session(),
-            }),
-        );
+        ask_while_watched(|| {
+            chora_kit::launcher::run_ordered(
+                &line,
+                "chora-tiling --launch foot",
+                flavor.cloned(),
+                Some(chora_kit::launcher::Tiling {
+                    helper: helper.as_deref(),
+                    window,
+                    language: chora_kit::words::Language::of_session(),
+                }),
+            );
+        });
         return ExitCode::SUCCESS;
     }
     let mut command = std::process::Command::new(&line[0]);
@@ -432,13 +434,22 @@ fn looks_seen(language: chora_kit::words::Language) -> Result<(Vec<&'static str>
     Ok((looks::running(&clients), window))
 }
 
-/// Waits for the picker to end and closes it when it is left: a press
+/// Ends the fuzzel that this process started.
+fn close_fuzzel() {
+    let me = std::process::id().to_string();
+    let _ = std::process::Command::new("pkill")
+        .args(["-P", &me, "fuzzel"])
+        .status();
+}
+
+/// Waits while `running` and closes the fuzzel when the picker (the Looks menu,
+/// the Apps launcher) is left: a press
 /// anywhere on the screen outside it (a clear rect over each output, below
 /// the layers, takes the press as the scrim of the key list does) or a
 /// switch to another workspace. Escape and a row end it as before. The
 /// rects go with the connection. Without a connection it only waits
-/// (ti-63).
-fn close_when_left(child: &mut std::process::Child) {
+/// (ti-63, ti-65).
+fn close_when_left(mut running: impl FnMut() -> bool) {
     let Ok(mut conn) = launch_conn() else {
         return;
     };
@@ -447,7 +458,7 @@ fn close_when_left(child: &mut std::process::Child) {
     }
     let outputs = conn.outputs().unwrap_or_default();
     let scrims = outputs.iter().map(|output| Command::Create {
-        id: format!("looks-scrim-{}", output.name),
+        id: format!("picker-scrim-{}", output.name),
         kind: NodeKind::Rect,
         parent: format!("screen:{}", output.name),
         props: PropsUpdate {
@@ -464,15 +475,30 @@ fn close_when_left(child: &mut std::process::Child) {
             .unwrap_or_default()
     };
     let shown = view(&mut conn);
-    while child.try_wait().is_ok_and(|ended| ended.is_none()) {
+    while running() {
         let pressed = matches!(
             conn.next_event_timeout(std::time::Duration::from_millis(150)),
             Ok(Some(Event::PointerPressed { .. })) // injected: any press leaves the picker, a test's too
         );
         if pressed || view(&mut conn) != shown {
-            let _ = child.kill();
+            close_fuzzel();
         }
     }
+}
+
+/// Runs `ask` (it shows a picker of fuzzel) and closes the fuzzel of this
+/// process when the picker is left, as [`close_when_left`] says (ti-65).
+fn ask_while_watched<T: Send>(ask: impl FnOnce() -> T + Send) -> T {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let asked = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            close_when_left(|| !asked.load(Ordering::Relaxed));
+        });
+        let answer = ask();
+        asked.store(true, Ordering::Relaxed);
+        answer
+    })
 }
 
 /// `--launch looks`: the menu of the Looks word of the bar. It lists the
@@ -514,7 +540,7 @@ fn launch_looks(dirs: &[std::path::PathBuf]) -> ExitCode {
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(rows.join("\n").as_bytes());
     }
-    close_when_left(&mut child);
+    close_when_left(|| child.try_wait().is_ok_and(|ended| ended.is_none()));
     let Ok(out) = child.wait_with_output() else {
         return ExitCode::FAILURE;
     };
