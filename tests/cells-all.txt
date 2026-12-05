@@ -175,6 +175,7 @@ tests/gate-xp-popup-drag.sh
 tests/gate-xp-question.sh
 tests/gate-xp-readable.sh
 tests/gate-xp-run.sh
+tests/gate-xp-volume-knob.sh
 tests/grab-gap-check-selftest.sh
 tests/grab-gap-check.py
 tests/last-words.sh

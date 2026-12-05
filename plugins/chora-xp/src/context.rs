@@ -640,6 +640,23 @@ impl Menu {
         }
     }
 
+    /// The volume popup shows a new reading: the rows take the level, the
+    /// check mark and the thumb of it, so that an open popup never shows
+    /// the level it read at its opening (xp-61). Another menu, or a reading
+    /// that is not a level, is left alone.
+    pub fn show_volume(&mut self, theme: &mut Theme, reading: Reading) -> Vec<Command> {
+        let rows = volume(reading);
+        let level = &mut self.levels[0];
+        let is_volume = level.entries.last().is_some_and(|e| e.slider.is_some());
+        if !is_volume || rows.len() != level.entries.len() {
+            return Vec::new();
+        }
+        level.entries = rows;
+        (0..level.entries.len())
+            .map(|i| self.relook(theme, 0, i))
+            .collect()
+    }
+
     /// The width and the height of the menu, shadow included.
     pub fn size(&self) -> [i32; 2] {
         [self.levels[0].rect[2], self.levels[0].rect[3]]
@@ -1208,6 +1225,32 @@ mod tests {
             assert_eq!(act, Some(Act::Volume(Change::Set(want))), "at {at}");
         }
         drop((&mut theme, cache));
+    }
+
+    /// A new reading moves the thumb and the check mark of an open popup.
+    #[test]
+    fn a_new_reading_moves_the_thumb_and_the_check_of_the_open_popup() {
+        use chora_kit::volume::Volume;
+        let (mut theme, cache) = crate::dialog::tests::theme("slider-reading");
+        let at = |percent| {
+            Reading::Level(Volume {
+                percent,
+                muted: false,
+            })
+        };
+        let mut menu = Menu::new(&theme, volume(at(30)), [10, 10], SCREEN, 0);
+        let rows = menu.levels[0].entries.len();
+        assert_eq!(menu.show_volume(&mut theme, at(50)).len(), rows);
+        let entries = &menu.levels[0].entries;
+        assert_eq!(entries.last().unwrap().slider, Some(50));
+        assert!(entries[2].checked, "the 50% row is checked");
+        menu.show_volume(&mut theme, at(82));
+        let entries = &menu.levels[0].entries;
+        assert_eq!(entries.last().unwrap().slider, Some(82));
+        assert!(!entries.iter().any(|e| e.checked), "82% is no preset");
+        let failed = menu.show_volume(&mut theme, Reading::Failed);
+        assert_eq!(failed.len(), 0, "a failed reading leaves the rows alone");
+        drop(cache);
     }
 
     /// A press on the slider row is a slider press; one on a level is not.
