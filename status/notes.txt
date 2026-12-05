@@ -115,3 +115,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 19:34 flake-sh63-r1 handback: not closed; cause path give->put (cube_window ignores walk_keys); r2 after t182
 19:35 demo-hang-r2 start OK (merge conflicts); pulse: 3 lanes working
 19:47Z t180 bisect: culprit ti-majors-r1 08e67ece9 with demo-polish-r1 (launcher row moved); runner told: one combined t182 (ti-majors-r3 + co-93-r1), no --no-verify (friction).
+20:34Z owner demo spec 20:31-20:34 recorded in design/demo-playbook.md; budget: stop at 20 % weekly, tidy up.
