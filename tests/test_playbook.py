@@ -417,6 +417,18 @@ class Asserts(unittest.TestCase):
         self.assertTrue(any("no path" in m for m in shows("/tmp/claude-0/tour/x/Screencasts/a.mp4")))
         self.assertTrue(shows(""))
 
+    def test_a_frozen_stretch_with_no_caption_is_red(self):
+        log = "freeze_start: 6.0\nfreeze_end: 19.3\nfreeze_start: 100.0\n"
+        stretches = playbook.parse_frozen(log, 110.0)
+        self.assertEqual(stretches, [(6.0, 19.3), (100.0, 110.0)])
+        spans = [{"start": 0.0, "end": 19.3}]
+        red = playbook.static_red(stretches, spans, [])
+        self.assertEqual(len(red), 2, red)
+        self.assertTrue(red[0].startswith("6.0 to 19.3"), red)
+        said = [{"start": 6.0}, {"start": 9.0}, {"start": 12.0}, {"start": 15.0}]
+        self.assertEqual(len(playbook.static_red([(6.0, 19.3)], spans, said)), 0)
+        self.assertEqual(playbook.static_red([(10.0, 13.9)], [], []), [])
+
     def test_the_video_of_a_recording(self):
         take = Take()
         take.video = lambda grows, valid: ["the file does not grow"] if grows else []

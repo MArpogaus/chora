@@ -795,6 +795,48 @@ def font_file():
     return "DejaVuSans.ttf"
 
 
+STATIC_SECONDS = 4.0
+
+
+def frozen_stretches(path, minimum=STATIC_SECONDS):
+    """The stretches of a video in which nothing moves for at least `minimum` seconds, as (start, end) pairs (ffmpeg freezedetect)."""
+    done = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-vf", f"freezedetect=n=0.003:d={minimum}", "-map", "0:v", "-f", "null", "-"], capture_output=True, text=True, check=True)
+    return parse_frozen(done.stderr, video_seconds(path))
+
+
+def parse_frozen(log, length):
+    """The (start, end) pairs of the freezedetect lines of a log; a freeze with no end lasts to the end of the video."""
+    stretches, start = [], None
+    for line in log.splitlines():
+        if "freeze_start:" in line:
+            start = float(line.rsplit(":", 1)[1])
+        elif "freeze_end:" in line and start is not None:
+            stretches.append((start, float(line.rsplit(":", 1)[1])))
+            start = None
+    if start is not None:
+        stretches.append((start, length))
+    return stretches
+
+
+def static_red(stretches, spans, said, limit=STATIC_SECONDS):
+    """Dm-5, dm-8, dm-15, dm-17: a frozen stretch is red where `limit` seconds or more of it show no caption and no line that the
+    person says (a caption shows CAPTION_SECONDS from the start of its beat, a line SAID_SECONDS)."""
+    covers = sorted([(s["start"], min(s["end"], s["start"] + CAPTION_SECONDS)) for s in spans] + [(s["start"], s["start"] + SAID_SECONDS) for s in said])
+    red = []
+    for a, b in stretches:
+        at = a
+        for c, d in covers + [(b, b)]:
+            if d <= at:
+                continue
+            gap = min(c, b) - at
+            if gap >= limit:
+                red.append(f"{at:.1f} to {at + gap:.1f} s: nothing moves for {gap:.1f} s and no caption shows")
+            at = max(at, d)
+        if b - at >= limit:
+            red.append(f"{at:.1f} to {b:.1f} s: nothing moves for {b - at:.1f} s and no caption shows")
+    return red
+
+
 def pace_red(seconds, doc):
     """A take that is shorter or longer than `take.seconds` of the playbook (3 to 4 minutes) is red."""
     low, high = (doc.get("take") or {}).get("seconds") or (180, 240)
@@ -860,6 +902,9 @@ def main(argv):
         json.dump({"beats": [{"beat": r["beat"], "status": r["status"], **r["caption"], **{k: by_beat[r["beat"]][k] for k in ("start", "end") if r["beat"] in by_beat}} for r in results], "said": said}, f, indent=1)
     video = os.path.join(out, "playbook.mp4")
     if take and not check and os.path.exists(video):
+        for line in static_red(frozen_stretches(video), spans, said):
+            print(f"playbook: RED static: {line}")
+            results.append({"beat": 0, "name": "static", "status": FAIL, "pending": None, "needs": None, "caption": {}, "red": [line], "stages": []})
         caption_video(video, spans, said, tempfile.mkdtemp(prefix="playbook-captions-"))
         for line in pace_red(video_seconds(video), doc):
             print(f"playbook: RED pace: {line}")
