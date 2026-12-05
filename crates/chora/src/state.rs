@@ -2064,6 +2064,37 @@ mod tests {
     }
 
     #[test]
+    fn escape_closes_the_tooltip_of_a_bar_and_reaches_no_window_ti_76() {
+        let (mut core, mut wayland, mut wm, _first, _second) = two_windows();
+        core.add_output("HDMI-1", (800, 600));
+        wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+        let bar = wayland.layer(&mut core, Layer::Top, KeyboardInteractivity::None);
+        let tooltip = wayland.layer_popup(&mut core, &bar);
+        let press = |core: &mut Core, evdev: u32| {
+            for key_state in [KeyState::Pressed, KeyState::Released] {
+                let key = smithay::input::keyboard::Keycode::new(evdev);
+                crate::input::key(&mut core.state, key, key_state, InputTime::now(), false);
+            }
+        };
+        press(&mut core, 38);
+        wayland.roundtrip(&mut core);
+        assert!(!wayland.popup_done(&tooltip), "a letter leaves the tooltip");
+        assert_eq!(
+            wayland.key_serials().len(),
+            2,
+            "the letter reaches the window"
+        );
+        press(&mut core, 9);
+        wayland.roundtrip(&mut core);
+        assert!(wayland.popup_done(&tooltip), "Escape closes the tooltip");
+        assert_eq!(
+            wayland.key_serials().len(),
+            2,
+            "no Escape reaches the window"
+        );
+    }
+
+    #[test]
     fn the_focus_moves_while_an_input_method_grabs_the_keyboard() {
         let (mut core, _wayland, mut wm, first, second) = two_windows();
         wm.ok(&mut core, "scene.apply", focus(Some("s1")));

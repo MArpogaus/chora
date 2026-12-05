@@ -5,7 +5,11 @@
 # the number 2 of the bar) close it (a press on the bar itself reaches no plugin: the
 # core tells of presses over nodes, so the empty part of the bar is not tested), and the next launcher opens with an
 # empty field, not with the query typed before. The real waybar and the real
-# fuzzel run on a headless session with one window tiled.
+# fuzzel run on a headless session with one window tiled. The key list that
+# Super+F1 shows over the open launcher takes its place (ti-72, swarm-8 r1
+# wave 2): fuzzel holds the keyboard, so the Escape that the list says closes
+# it went to the picker and the list stayed; now the launcher leaves when the
+# list opens and one Escape closes the list.
 #
 # Usage: tests/gate-tiling-launcher-leaves.sh   BIN: directory with the binaries
 # shellcheck disable=SC2016
@@ -74,3 +78,15 @@ ctl capture --output HEADLESS-1 "$shot" >/dev/null
 query_row=$(python3 -I "$repo/tests/png-runs.py" "$shot" 700 380 40 20 4 | wc -l)
 [ "$query_row" -le 1 ] || fail "the next launcher shows text in its field: $query_row runs"
 ok "the next Apps launcher opens with an empty field"
+
+echo '[{"shortcut": {"keys": "Escape"}}]' | ctl inject - >/dev/null || fail "inject Escape"
+until_ok gone 20 || fail "Escape did not close the launcher of the cell before"
+keys_open() { ctl query id:tiling-keys 2>/dev/null | jq -e '.[0] | .visible and .opacity == 1' >/dev/null; }
+keys_gone() { ! keys_open; }
+open_apps
+echo '[{"shortcut": {"keys": "Super+F1"}}]' | ctl inject - >/dev/null || fail "inject Super+F1"
+until_ok keys_open 40 || fail "Super+F1 over the Apps launcher did not show the key list"
+until_ok gone 20 || fail "the key list opened over the Apps launcher and the launcher stays (ti-72): an Escape goes to fuzzel"
+echo '[{"shortcut": {"keys": "Escape"}}]' | ctl inject - >/dev/null || fail "inject Escape"
+until_ok keys_gone 20 || fail "one Escape did not close the key list that opened over the launcher (ti-72)"
+ok "the key list opened over the Apps launcher closes the launcher, and one Escape closes the list"

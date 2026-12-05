@@ -296,6 +296,8 @@ fn pressed_key(
             KeyAction::Node(owner.clone(), Box::new(event)),
             Suppressed::Node(owner, node),
         )
+    } else if closes_layer_popup(state, mods, &syms.0) {
+        (KeyAction::Swallow, Suppressed::Swallow)
     } else {
         return FilterResult::Forward;
     };
@@ -303,6 +305,20 @@ fn pressed_key(
     state.held.keys.retain(|(k, _)| *k != code);
     state.held.keys.push((code, suppressed));
     FilterResult::Intercept(action)
+}
+
+/// Whether an Escape closed a popup of a layer surface and so goes to no
+/// client: the tooltip of a bar, which owns no keyboard (ti-76). Not while
+/// the session locks, a layer surface holds the keyboard or a popup grab
+/// does: they take the key themselves.
+fn closes_layer_popup(state: &mut State, mods: &ModifiersState, syms: &[Keysym]) -> bool {
+    let plain = !(mods.ctrl || mods.alt || mods.logo || mods.shift);
+    plain
+        && syms.contains(&Keysym::Escape)
+        && state.lock.is_none()
+        && state.exclusive_layer().is_none()
+        && !crate::state::popup_grabbed(&state.keyboard())
+        && state.dismiss_layer_popups()
 }
 
 /// Tells the client of a grab that its key went down or up.

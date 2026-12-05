@@ -3,7 +3,8 @@
 # shadow on the wallpaper; a layout change slides the windows in 200 ms
 # and a tag switch brings them in from the side, each ending at its place
 # with the opacity 1; look.animations false makes both instant; an idle
-# scene draws no frame.
+# scene draws no frame; a window alone on tag 2 under Tile left stands inside
+# the output (ti-73).
 #
 # Usage: tests/gate-tiling-motion.sh   BIN: directory with the binaries
 set -u
@@ -96,6 +97,22 @@ for x in 330 960; do
     [ "$(pixel "$frames/frame-00002.png" "$x" 400)" != "$(pixel "$shot" "$x" 400)" ] || fail "a tag switch does not bring the windows in from the side: the window at $x,400 stands there in the second frame"
 done
 ok "a tag switch brings the windows in from the side"
+
+rects() { ctl query 'kind:surface' | jq -c '[.[] | select(.owner == "tiling") | .rects["HEADLESS-1"] // empty] | sort'; }
+inside() { jq -e 'length > 0 and all(.[]; .[0] >= 0 and .[1] >= 0 and .[0] + .[2] <= 1280 and .[1] + .[3] <= 800)' >/dev/null; }
+moved=$(ctl query 'kind:surface app_id:chora-probe' | jq -r '.[0].id')
+ctl call tiling move_to_tag "{\"surface\": \"$moved\", \"tag\": 2}" >/dev/null || fail "move_to_tag 2"
+ctl call tiling view_tag '{"tag": 2}' >/dev/null || fail "view_tag 2"
+ctl call tiling set_layout '{"layout": "tile_left"}' >/dev/null || fail "set_layout tile_left"
+settled_lone() {
+    lone=$(rects) && [ "$(jq length <<<"$lone")" = 1 ] && [ "$lone" = "$(rects)" ]
+}
+until_ok settled_lone 60 || fail "the one window of tag 2 does not stand still: $lone"
+inside <<<"$lone" || fail "ti-73: the one window of tag 2 under Tile left lies outside the output: $lone"
+ok "one window on tag 2 under Tile left stands inside the output"
+ctl call tiling move_to_tag "{\"surface\": \"$moved\", \"tag\": 1}" >/dev/null || fail "move_to_tag 1"
+ctl call tiling set_layout '{"layout": "tile"}' >/dev/null || fail "set_layout tile"
+ctl call tiling view_tag '{"tag": 1}' >/dev/null || fail "view_tag 1"
 
 mkdir -p "$XDG_CONFIG_HOME/chora"
 "$bin/chora-tiling" --print-config | sed 's/^  animations: true/  animations: false/' >"$XDG_CONFIG_HOME/chora/chora-tiling.yaml"
