@@ -55,3 +55,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 02:39Z t176 red co83 in gate 2 too (load-sensitive); t176b without co-majors-r1 gating; co-majors-r2 told
 02:47Z xp-minors-r3 MERGE-OK 80c00dfd1 (xp-58, 60 fixed; 59 not reproduced; 56 by design) -> t177; worker archived
 03:25Z mc-volume-r1 MERGE-OK 4dd478c86 (mc-72 MAJOR, mc-74 fixed) -> t177; mc-chat-r1 (mc-75 MAJOR) starting
+03:28Z mc-volume-r1 captures b44ecae97 (10 PNGs); worker archived
