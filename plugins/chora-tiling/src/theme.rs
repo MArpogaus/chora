@@ -196,13 +196,6 @@ pub fn channels(text: &str) -> [f64; 3] {
     rgb(text).unwrap_or_default()
 }
 
-/// The contrast ratio of two `#rrggbb` colours, from 1 to 21 (WCAG 2).
-#[must_use]
-#[cfg(test)]
-pub fn contrast(a: &str, b: &str) -> f64 {
-    chora_kit::wcag::contrast(channels(a), channels(b))
-}
-
 /// The colour scheme that the system asks for, from the answer of the
 /// settings portal (`v u 1`: 1 dark, 2 light, 0 no preference).
 #[must_use]
@@ -817,6 +810,11 @@ pub fn written_scheme(dirs: &[std::path::PathBuf]) -> Scheme {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The contrast ratio of two `#rrggbb` colours, from 1 to 21 (WCAG 2).
+    fn contrast(a: &str, b: &str) -> f64 {
+        chora_kit::wcag::contrast(channels(a), channels(b))
+    }
 
     #[test]
     fn the_notice_of_a_missing_script_follows_the_language() {
