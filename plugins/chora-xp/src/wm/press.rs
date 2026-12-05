@@ -379,9 +379,14 @@ impl Wm {
             let home = chora_scene::paths::home().unwrap_or_else(|| "/".into());
             self.start_program(&desktop_icons::open_with(&manager, &home));
         } else {
-            self.notice(None, "No file manager", &no_file_manager(), 10_000);
+            self.no_file_manager_notice();
         }
         Vec::new()
+    }
+
+    /// Tells the person that no file manager is installed.
+    pub(super) fn no_file_manager_notice(&mut self) {
+        self.notice(None, "No file manager", &no_file_manager(), 10_000);
     }
 
     /// Does what a row of a context menu says, on the output of the menu.
@@ -473,7 +478,7 @@ pub(super) fn opens_missing_manager(command: &str, manager: &str) -> bool {
 
 /// The words of the notice that no file manager is installed.
 pub(super) fn no_file_manager() -> String {
-    "No file manager is installed. Ask whoever looks after this computer to install one.\nTo name one yourself: file_manager in chora-xp.yaml".into()
+    "No file manager is installed. Install one, or set file_manager in chora-xp.yaml.".into()
 }
 
 #[cfg(test)]
@@ -492,17 +497,12 @@ mod tests {
         assert!(!opens_missing_manager("anything", ""));
     }
 
-    /// The notice says what to do in plain words; the config file comes
-    /// only as a second line.
+    /// One text for every way to open a folder: what to do, in plain words.
     #[test]
     fn the_notice_without_a_file_manager_says_what_to_do() {
-        let words = no_file_manager();
-        let (first, second) = words.split_once('\n').expect("a second line");
-        assert!(
-            !first.contains("yaml") && !first.contains("setting"),
-            "{first}"
+        assert_eq!(
+            no_file_manager(),
+            "No file manager is installed. Install one, or set file_manager in chora-xp.yaml."
         );
-        assert!(first.contains("file manager"), "{first}");
-        assert!(second.contains("chora-xp.yaml"), "{second}");
     }
 }

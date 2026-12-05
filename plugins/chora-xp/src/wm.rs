@@ -767,7 +767,7 @@ fn dropped_at(area: Rect, width: i32, [px, py]: [i32; 2]) -> [i32; 2] {
 /// The place of a frame of a width that XP keeps in reach: at least a
 /// part of the title bar inside the area, and the title bar above the
 /// bottom edge of the area, which is the top of the taskbar.
-fn reachable([x, y]: [i32; 2], width: i32, [ax, ay, aw, ah]: Rect) -> [i32; 2] {
+pub(crate) fn reachable([x, y]: [i32; 2], width: i32, [ax, ay, aw, ah]: Rect) -> [i32; 2] {
     let keep = 64;
     [
         x.max(ax + keep - width).min(ax + (aw - keep).max(0)),
