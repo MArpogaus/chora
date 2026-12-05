@@ -389,5 +389,15 @@ case $said in
     failures=$((failures + 1))
     ;;
 esac
+stub=$work/probe-stub
+mkdir -p "$stub"
+printf '#!/bin/sh\necho run >>"%s/runs"\n' "$stub" >"$stub/python3"
+chmod +x "$stub/python3"
+PATH=$stub:$PATH CHORA_GATE_LOCK=$work/probe.lock bash -c '. "$1/tests/gate-lib.sh"; cpu_probe_ms >/dev/null' gate "$repo"
+probes=$(wc -l <"$stub/runs" 2>/dev/null || echo 0)
+[ "$probes" = 4 ] || {
+    echo "FAIL: cpu_probe_ms ran $probes workers, want 4 (one process understates the slowdown of the 4 threads of the renderer, sh-66)"
+    failures=$((failures + 1))
+}
 [ "$failures" = 0 ] || exit 1
 echo "ok: gate-lib-selftest"
