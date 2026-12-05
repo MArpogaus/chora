@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-05 07:33 UTC)
+## Now (2026-12-05 07:46 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); est ~5-6 % at 07:20 (PM 2.7 % + lanes); pace ~2 %/h; tokens.py 07:20; 1 opus (qc-r2)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); est ~6 % at 07:46 (PM 2.7 % + lanes); pace ~2 %/h; tokens.py 07:46; 1 opus (qc-r2)
 session branch: c6a72cf06 (t178 green 07:32, 88/88, no flake); 119 greens
 
 t179 on c6a72cf06 from 07:33: ff7a87630 (demo, gate 91 PASS, playbook 9/9) + 94ac3524b (qc-r5)
