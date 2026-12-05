@@ -29,12 +29,13 @@ sys.path.insert(0, str(ROOT / "tests" / "acts"))
 import playbook  # noqa: E402
 
 
-def snap(toplevels=(), nodes=(), cube=None):
+def snap(toplevels=(), nodes=(), cube=None, boxes=None):
     nodes = list(nodes)
     return types.SimpleNamespace(
         toplevels=set(toplevels),
         nodes=nodes,
         cube=cube or {},
+        boxes=boxes or {},
         states={},
         by_id=lambda: {n["id"]: n for n in nodes},
     )
@@ -44,6 +45,7 @@ class Take:
     """The part of `playbook.Take` that the asserts read, without a session."""
 
     remembered = {}
+    screen = "HEADLESS-1"
     fill = staticmethod(lambda text: text.replace("{face}", "VIRTUAL-2"))
 
     def surface(self, app_id, snap=None):
@@ -302,6 +304,22 @@ class Asserts(unittest.TestCase):
         take = take or Take()
         take.remembered = {}
         return playbook.expect_of(asserts, take).verify(after)
+
+    def test_the_construct_hud_shows_only_on_the_cube_at_the_bottom_edge(self):
+        def boxes(*shown):
+            return {"HEADLESS-1": {"size": [1280, 720], "boxes": [{"node": n, "rect": r} for n, r in shown]}}
+
+        capsule = ("construct-hints-glass", [380, 640, 520, 48])
+        label = ("construct-face-label-glass", [560, 592, 160, 32])
+        under_cube = ("construct-face-label-glass", [560, 500, 160, 32])
+        navigate, use = {"mode": "navigate"}, {"mode": "use"}
+        self.assertEqual(self.check([], snap(cube=navigate, boxes=boxes(capsule, label))), [])
+        self.assertEqual(self.check([], snap(cube=use, boxes=boxes())), [])
+        self.assertEqual(self.check([], snap(cube=use, boxes=boxes(("construct-hints-hit-step-back", [0, 0, 9, 9])))), [])
+        over_xp = self.check([], snap(cube=use, boxes=boxes(capsule)))
+        self.assertTrue(any("over a flat look" in m for m in over_xp), over_xp)
+        mid = self.check([], snap(cube=navigate, boxes=boxes(capsule, under_cube)))
+        self.assertTrue(any("mid-screen" in m for m in mid), mid)
 
     def test_the_windows_of_the_take_are_kept(self):
         take = Take()

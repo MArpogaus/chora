@@ -189,7 +189,40 @@ def expect_of(asserts, take):
             fields["focus"] = arg
         else:
             checks.append(ASSERT_FUNCS[name](take, arg))
+    checks.append(hud_rule(take))
     return Expect(**fields, verify=lambda after: [m for c in checks for m in c(after)])
+
+
+HUD = ("construct-hints", "construct-face-label")
+HUD_BAND = 120
+
+
+def hud_rule(take):
+    """dm-1, after every stage: the HUD of construct (the hints capsule, the face label) shows only on the view of the
+    cube stood back, never over a flat look (a face stepped into, a pane flown into, xp, mc, tiling), and there only at
+    the bottom edge of the screen (within HUD_BAND pixels of it), never in the middle."""
+
+    def check(after):
+        shown = after.boxes.get(take.screen) if isinstance(after.boxes, dict) else None
+        if not shown:
+            return []
+        height = (shown.get("size") or [0, 720])[1]
+        mode = (after.cube or {}).get("mode")
+        out = []
+        for b in shown.get("boxes") or []:
+            node = str(b.get("node") or "")
+            if not node.startswith(HUD) or node.endswith("-hit") or "-hit-" in node:
+                continue
+            x, y, w, h = b.get("rect") or [0, 0, 0, 0]
+            if w <= 0 or h <= 0:
+                continue
+            if mode != "navigate":
+                out.append(f"the HUD node {node} shows over a flat look (cube mode {mode})")
+            elif y + h < height - HUD_BAND:
+                out.append(f"the HUD node {node} shows mid-screen at y {y:.0f} to {y + h:.0f} of {height:.0f}")
+        return sorted(set(out))[:4]
+
+    return check
 
 
 def a_windows(take, arg):
