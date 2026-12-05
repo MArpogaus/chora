@@ -1,17 +1,17 @@
 # State
 
-## Now (2026-12-05 03:48 UTC)
+## Now (2026-12-05 05:28 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week to 12-05 04:00 UTC; est ~97 % 03:26 (on pace, lanes at allowed_warning); reset in 32 min; tokens.py 03:26 (PM 1.9 % today); 1 opus (co-majors-r2); qc-r1 stopped 03:48, qc-r2 on t176b head
-session branch: 9be27cade (t175 green 23:40); 116 greens
+budget: week 12-05 04:00 to 12-12 04:00 UTC; ~0 % at 04:00 (new week); pace 0.6 %/h; tokens.py 04:06 (PM 2.0 % today); 1 opus (qc-r2)
+session branch: 56e5528d7 (t176b green 04:21, 88/88); 117 greens
 
-cap 8; t176 red co83 (load); t176b = 9be27cade + xp-minors-r2, mc-remote-r2, ti-minors-r2 gating 02:40; co-majors-r1 waits for r2; t177: f0fbe4df8 (flake-load-r1) first, + rebase-t175-r1 + 71dd6203d + 08e67ece9 (ti-majors-r1) + 80c00dfd1 (xp-minors-r3) + 4dd478c86 (mc-volume-r1)
-burn-down: F1-4, F6, F8 met; F5 open (sh-54, 62-66: flake-load-r2; 56, 58-60 fixed; 57, 61 not reproduced); F7 open
+cap 8; t176 red co83 (load); co-majors-r1 waits for r2; t177: 74a278132 (flake-load-r2, holds r1) first, + c27493414 (swarm harness) + rebase-t175-r1 + 71dd6203d + 08e67ece9 + 80c00dfd1 + 4dd478c86
+burn-down: F1-4, F6, F8 met; F5 open until t177 green; F7 = demo (05:24) open
 
 ## RC
 | # | Criterion | State |
 |---|---|---|
-| 1, 1b | No BLOCK/MAJOR; owner sees v9 | xp met; mc-72 fixed 4dd478c86 (t177); mc-75 MAJOR: mc-chat-r1; co-83 HiDPI residue, co-84 reopened, co-85, co-86 MAJOR: co-majors-r2; ti-69 not reproduced, MERGE-OK 08e67ece9; ti-66: core, backlog |
+| 1, 1b | No BLOCK/MAJOR; owner sees v9 | xp-61 MAJOR (swarm r5): xp-61-r1; mc-72 fixed 4dd478c86 (t177); mc-75 MAJOR: mc-chat-r1; co-83..86, 88 fixed 1ff6aaa6f (t178); co-87 by design (PM); ti-69 not reproduced, MERGE-OK 08e67ece9; ti-66: core, backlog |
 | 2 | Persona r4 | xp, mc meet; co r17: rco17-1 MAJOR: CO-CLICK r1, co-drop r1 merged t172; tiling: ti-57, rpt2-1 fixed |
 | 3 | 3 greens, no flake | open: r12 5/5 green on 56ee05d5; rc 3 needs 3 greens on the candidate + opt-in gates once; sh-52, 53 open |
 | 4, 5 | CI on a PR; packaging | CI PR at release |
@@ -19,21 +19,22 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 62-66: flake-load-r2; 56, 58-60 fix
 | 7 | deny, machete | GUARD-3 (t118) |
 | 8 | Docs, CHANGELOG, known issues | DOCS-RC r2 37730187 |
 | 9 | Flakes, window loss | sl-1, sl-2: MEM-SETTLE r4 merged t172; end loop confirms |
-| 11 | Tour v9 | open = F7 |
+| 11 | Demo playbook: 9 beats 3x green, recorded, video published | open: rebase-t175-r1 -> t178 |
 
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| co-majors-r2.md (co-83..86) | opus high, cabb84c28 | session_016iS3kNEJUK4j61qqxwMboP |
 | rebase-t175-r1.md (4 t175 OUT shas) | sonnet medium, 9be27cade | session_016iS3kNVeD8HuihRcrsYov1 |
-| flake-load-r2.md (sh-54, 62-66) | sonnet high, 9be27cade | session_016iS3kPJdCe6NNfv7mEHXre |
 | mc-chat-r1.md (mc-75 MAJOR) | sonnet high, 4dd478c86 | session_016iS3kP9KryNPUFPXvqzJ79 |
-| train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
+| train-runner-r2.md (t177) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
+| qc-r2.md (r5: t176b diff, qc1-3) | opus high, 56e5528d7 | session_016iS3kLK4RPdmo8PogUpkEm |
+| xp-61-r1.md (xp-61 MAJOR slider knob) | sonnet high, 56e5528d7 | session_016iS3kQ34cRUbotRzu2iAhP |
 ## Queue (% week; 5 % reserve)
-0. (rc 1) t176 holds co-83/84, mc-65, xp, ti-65 fixes; co-majors-r2 (co-83..86); mc-chat-r1 (mc-75).
-1. (F7) t175 green 9be27cade 23:40; t176b: d9475eef7, f1ee113f0, b0cab8136; t177: f0fbe4df8 (flake-load-r1), rebase-t175-r1 head, 71dd6203d (screencast-r4), 08e67ece9 (ti-majors-r1), 80c00dfd1 (xp-minors-r3), 4dd478c86 (mc-volume-r1).
-2. (F7 demo) beat lanes; round 2 per handback; record when playbook green 3x.
-3. (rc 9, 1) swarm-7-r5 (fresh) on t177 head after 04:00 reset; CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
+CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
+0. (DEMO, top, owner 12-05) all 9 beats built: 3, 5, 7, 8 on head; 1, 2, 4, 6, 9 in rebase-t175-r1 (morning-r1b, beats24, settings-dark-r4, burn-effect-r3) -> t178 -> playbook 3x green -> record.
+1. (rc 1) mc-chat-r1 (mc-75); xp-61-r1; t178: 1ff6aaa6f (co-majors-r2) + rebase-t175-r1 head.
+2. (F7) t176b green 56e5528d7 04:21; t177 gate on 5fbae54cb (74a278132, c27493414, 71dd6203d, 08e67ece9, 80c00dfd1, 4dd478c86).
+3. (rc 9, 1) swarm-7-r5 stopped 04:42 (xp-61 new); next swarm on the t177 head; CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
 - Delete claude/release-rc4, claude/morning-r1 (bad identity).

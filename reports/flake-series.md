@@ -568,3 +568,48 @@ all steps passed; no --push, nothing is pushed
 ```
 
 Done when: sh-58, sh-59, sh-60 have a fix with 0 of 10 under load; sh-57 and sh-61 are not reproduced (30 and 40 counts, above); full gate 70 PASS. `pgrep -fa 'chora --headless'` empty at the end. The brief asked red 10 of 10 for sh-59: the forcing test is red 17 of 20 (the race is a registration window, not every run), the original loop was 3 of 30.
+
+
+## flake-load r2
+
+Brief: briefs/flake-load-r2.md (rc 3, six flakes seen once each in full gates: sh-54, sh-62..66). Lane: cloud, branch claude/flake-load-r2, base 9be27cade, head 74a278132 (merge of flake-load-r1 f0fbe4df8 first: 86ca8cd9f). Step 0: `git fetch --unshallow`, merge, `cargo check --workspace`, `tests/merge-gate.sh --only ci-check` PASS (101 s), `cargo build --workspace` exit 0.
+
+Load: `tests/under-load.sh` (busy loops, a cohort per cell, up to six cohorts side by side, `CHORA_GATE_LOCK_HELD=1` as the merge gate sets it for its cells; without it the gate lock serialises cohorts and the xp cohort sat in the queue). Two levels: a load of 8 to 12 (the gate at --jobs 4) and a load of 20 to 24 on 4 CPUs (about --jobs 6 plus the loops). Every red below at load 20 passed at load 8 to 12, so the first count of a cell is at the lower load. A harness slip is not counted: an in-place edit of tests/doors/mc.sh under a running cohort gave one red run with a syntax error (run 2 of the first doors cohort, discarded).
+
+| sh | cell | before (load 8 to 12 / load 20 to 24) | red / fix | after | verdict |
+|---|---|---|---|---|---|
+| sh-54 | wm-pane (tests/gate-construct-wm-pane.sh) | 30 of 30 green (10 + 20, load 8 to 12) / 20 of 20 green (load 20) | none | not applicable | not reproduced in 50 runs here (and 0 of 40 in flake-hunt r1); no change; stays watched |
+| sh-62 | doors mc keys-names (tests/doors/mc.sh) | 0 of 10 red / 5 of 20 red (`keys-names missing`, no cause line) | red a78c5820d (KEYS_LATE=1 waits until the column is gone: 1 of 1 red), fix 10516abfe | forced KEYS_LATE: 3 of 3 green; load 8 to 12: 0 of 10; load 20: 0 of 20 | cell race, not the product: `Super+F1` is a row of the short column only and the column fades while the full list opens; the old cell read the chords once after `Show overview`, which the list shows, so it passed only when it read before the fade finished (a read slowed by load missed it). Fix: read `Super+F1` in the column before the key, wait on every other chord with until_ok and print the texts when one never comes. First knob tried (SHOWS_BLIND, blind reads) did not match the cause: dropped (7da092205 never merged) |
+| sh-63 | layout-light-s (THEMES=light SIZES=1280x720 tests/gate-construct-layout.sh) | 30 of 30 green (three cohorts of 10; load 12 to 21) | none | not applicable | not reproduced in 30 runs; no change; stays watched. Reading: the refused give notice shows 4 s (NOTICE_MS) and the cell polls it every 0.25 s, so a notice can go between two reads only when one poll takes over 4 s; the key reaches `give_key` through a grab that regrab keeps (start_grabs keeps the give keys) |
+| sh-64 | mc-paths (tests/gate-mc-paths.sh) | 30 of 30 green (10 at 4 loops, 20 at 3 loops + two cohorts, load 17 to 24) | none for the race; diagnosis red ad68bf4c9, fix 5ded41f22 | not applicable | not reproduced in 30 runs; no product cause found by reading (the core logs `chora ends` with its reason on every quit; the hang watchdog counts only watched time and aborts after 30 s, 120 s wall; `choractl` Closed is EOF of the core socket). What the red leaves is `socket: No such file`: headless-session.sh removes the runtime directory when the core ends and writes `the core ended with RC` and the last 20 log lines to the env file of the gate, which `fail` never printed. `fail` now prints them (gate-lib selftest red first), so the next occurrence names the cause. Stays open as a product question until it does |
+| sh-65 | e2e-2 xp.sh (`wait_for shown`, step 3) | 10 of 10 green (load 8 to 12; seven further runs that shared one out dir died on a stale fifo of my harness and are not counted) / 4 of 10 green at load 21: the 6 reds were 5 `wait_for` timeouts on its 10 s (windows_shown 2, windows_shown 0, count_is 3, menu_visible true and false) and the paperclip read once (`688 104`, 30 px low while it moves in) | fix daaca6b71 (the guard of wait_for is 10 s times the 1-minute load per CPU, 1 to 6, still a wait on the state), 74a278132 (the paperclip waits for its place) | load 8 to 12: 10 of 10; load 21: 7 of 10 (reds: the paperclip read, `lit` of a hover image, `the click failed`; 0 `wait_for` timeouts of 3), load 24: 1 of 3 (menu_visible and `bent` timed out at 60 s) | cell: every wait of xp.sh is a state wait with a 10 s hang guard; on a host with 5 times the load of its CPUs the states come later than that. `timeout: shown` itself was not seen in 40 runs, the family was (same wait_for); the guard now follows the load. What stays red above a load of 20 (hover image, lost click, the menu at 60 s) is not a gate load and is not in this list |
+| sh-66 | mc-scale (tests/gate-mc-scale.sh) | 0 of 40 red (load 0 to 15) / 7 of 20 red (`scene.save` 5.0 to 5.9 s, `settings.set` of a theme 5.0 to 6.2 s against the limit 5000 ms, probe 76 of best 59 ms) | red 97f6a0b2c and 64d67d95d (selftest), fix 6e1d12b2b (4-worker probe) and 8aa56201b (bound also by load per CPU) | 4-worker probe alone 7 of 20 red (a baseline taken under the load already); with the load bound 0 of 20 at load 12 to 21 | cell: the idle baseline of the same run holds only while the load comes after it; a host loaded from the start has a loaded baseline and the one-process probe slows 1.3x where the call (core, mc, 4 llvmpipe threads) takes 2.5x. Product cost named: idle 3.0 s for scene.save of 300 panels, 2.0 s scene.show, 3.1 s settings.set of a theme (debug build, about 1300 commands in one transaction). A call over 10 s is the ctl timeout and the core wait (the original 10013 ms): above about 4 load per CPU no bound can judge a call and the cell reports the probes with it (77d966012) |
+
+Not changed: sh-54, sh-63, sh-64 (no reproduction; diagnosis for sh-64 only). Outside the list: xp.sh reds at a load of 20 to 24 (hover image `lit`, a lost `the click failed`, the menu at 60 s, `bent`): not seen at a load of 8 to 12 in 40 runs, not filed.
+
+Full gate: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 74a278132, no --push, no --only: EXIT 0, 87 steps PASS, 0 FAIL, wall 5320 s (the three steps sh-62, sh-65 and sh-66 live in, doors-b, e2e-2, mc-scale, all PASS). Last 20 lines:
+
+```
+agent      PASS    36s /tmp/merge-gate.c2bkpa/agent.log
+tiling-keys-more PASS    40s /tmp/merge-gate.c2bkpa/tiling-keys-more.log
+tiling-system PASS    14s /tmp/merge-gate.c2bkpa/tiling-system.log
+handover   PASS    86s /tmp/merge-gate.c2bkpa/handover.log
+tiling-windows PASS   132s /tmp/merge-gate.c2bkpa/tiling-windows.log
+mc-scale   PASS    25s /tmp/merge-gate.c2bkpa/mc-scale.log
+xp-run     PASS    12s /tmp/merge-gate.c2bkpa/xp-run.log
+xp-drop    PASS    15s /tmp/merge-gate.c2bkpa/xp-drop.log
+watchdog-starved PASS    54s /tmp/merge-gate.c2bkpa/watchdog-starved.log
+demo       PASS   207s /tmp/merge-gate.c2bkpa/demo.log
+playbook   PASS   244s /tmp/merge-gate.c2bkpa/playbook.log
+tiling-theme PASS    18s /tmp/merge-gate.c2bkpa/tiling-theme.log
+tiling-disc PASS    71s /tmp/merge-gate.c2bkpa/tiling-disc.log
+mc-host    PASS    21s /tmp/merge-gate.c2bkpa/mc-host.log
+tiling-bar PASS   157s /tmp/merge-gate.c2bkpa/tiling-bar.log
+persona-selftest PASS    88s /tmp/merge-gate.c2bkpa/persona-selftest.log
+e2e-1      PASS   163s /tmp/merge-gate.c2bkpa/e2e-1.log
+e2e-2      PASS   101s /tmp/merge-gate.c2bkpa/e2e-2.log
+gate wall: 5320 s
+all steps passed; no --push, nothing is pushed
+```
+
+`pgrep -fa 'chora --headless'` empty at the end.

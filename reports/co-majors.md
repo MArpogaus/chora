@@ -307,3 +307,36 @@ Merged 0a761f90c (claude/sh56-r1, tests/gate-construct-cube.sh waits for mode us
 co-82 is covered by the co-83 fix: no red. Cell `co82` in `tests/gate-construct-handover.sh` (cabb84c28): Super+C stands the cube back, two Super+T start two panes in the overview, Super+C brings the look back, Return steps in; each terminal is on a face of xp and in the taskbar, no pane of the construct stays behind. Green 3 of 3 at 1280x800 and 3 of 3 at 2560x1440@2 (plus a 7th run in the loop). Row co-82: fixed by 52a8ba088, guard cell co82 cabb84c28. No red sha, no fix sha, no new code.
 
 Full gate `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on cabb84c28: EXIT 1, one red lane, construct-extra, cell co83 at 2560x1440@2 (media/2026-12-04/co-82-r1/). Not a named flake (not in sh-52..66). Alone, cell co83 at 2560x1440@2 on this machine: 3 of 8 red, three different messages: "Super+C opened no cube", "two Super+T started no two panes: construct:1" (2x), and once "after it construct:1 xp:1 on faces [VIRTUAL-1] and 1 in the taskbar" (a pane left behind the face: possible residue of co-83, not yet shown to be a product race). Cell co82 at 2560x1440@2 alone: green 4 of 4. The test change is a new cell only, so the red of co83 is on 3884f9ed3 as well. For the PM: a flake row for co83 at 2560x1440@2 (under load; the first Super+T pane race), and a check of the third message. All other lanes PASS.
+
+## r2 (brief co-majors-r2: co-83 residue, co-84 reopened, co-85, co-86, co-87, co-88; lane claude/co-majors-r2 from cabb84c28)
+
+Step 0 passed (unshallow, `cargo check --workspace`, `--only ci-check`). Head 1ff6aaa6f (pushed).
+
+| id | red | fix | cell | capture (media/co-majors-r2/) |
+|----|-----|-----|------|-------------------------------|
+| co-83 residue | 6ca8bc35e (co83 asserts no stray key; the second Super+T comes at the focus event of the first terminal) | 4fc93bc2a | handover co83, 10 of 10 green at 2560x1440@2 on 4fc93bc2a and again on 1ff6aaa6f (red before, on cabb84c28: 1 of 10, a `t` in the first terminal) | none beyond co-82/83 r1 (the window count was right; the fault was a key) |
+| co-84 | 6ca8bc35e (co84 on the key path: Super+T flies in, Super+C three times) | 4fc93bc2a | handover co84, both sizes | co84-super-c-1-stood-back-*.png, co84-super-c-2-stepped-in-*.png |
+| co-85 | 6ca8bc35e (co85: Super+T A, Super+T B, Alt+Escape, Return, text lands in B) | 4fc93bc2a, d2acce298 | handover co85, both sizes | co85-back-in-launched-*.png |
+| co-86 | 6ca8bc35e (co86: Foot from the launcher in a pane, Alt+Escape: no window flat at the front within 500 ms, still after a pointer move, Return back into Foot) | 4fc93bc2a | handover co86, both sizes (about 30 ms) | co86-stepped-out-0.5s-*.png |
+| co-87 | none | none | none | open with a reason, below |
+| co-88 | 724d0229a (co88: start card row Terminal, then Super+Return) | 4deaa84bb, 1ff6aaa6f | handover co88, both sizes | none (a started terminal) |
+
+### One cause for co-83 residue, co-85, co-86
+
+`fly_in` (camera.rs) had two faults on one path. (1) It gave the window the keyboard and only then grabbed the chords of the construct (`regrab`): a chord pressed in that gap, a few round trips, went to the client. That was the third message of co-82-r1 (co83 at 2560x1440@2: the second Super+T typed `t` into the first terminal, so it started no second pane and a pane stayed behind). The other two messages of co-82-r1 did not come back in 20 runs. (2) A fly from inside one pane into another (a program from the launcher, the window list) never put the window of the first pane back: it stayed flat in front of the space with the keyboard. After Alt+Escape that window covered the space (the "frozen" view of co-86: live frames, the clock moved, but a full-screen terminal over everything; only Return changed it) and typed text went into it (co-85). Fix: the fly puts the window it leaves back into its pane first, grabs, then gives the keyboard; a new pane is placed from where the person stands (`stand`, as Super+T beside already did, not from the pose inside a pane, which put the launched Foot 11 000 px away); the step out glides back to where the person stood (the pose stays: a first version turned it to the pane left, which moved the place of a third Super+T pane and broke the layout gate; d2acce298), and the pane left is the pane ahead while the person stands there and it shows, so Return flies into the window used before. One focus path (the fly) and one redraw path (unsnap), no case per key.
+
+### co-84: why r1 passed and the swarm build did not
+
+The r1 cell entered the pane by the method `pane.fly` and pressed Super+C once: it stepped back, green. The swarm pressed Super+C two and three times; stood back the r1 code had "nothing to do", so presses 2 and 3 changed nothing, which reads as no toggle. Now Super+C stood back steps in as Return does: one key toggles the cube (docs/cube-modes.md). The "no helper" of the persona is the brief of the persona (it expected chat on Super+C); the hint card names Super+C "A cube of desktops", chat is Super+A.
+
+### co-87: open, with a reason
+
+Stood back, the letters w a s d q e r f h are walk keys by design (navigate mode: the keys move the view), so "beta2" walked the camera 800 px left and turned it; other letters get the notice "The keys walk here. Super+F1 shows them all." through the HUD host, at most once in 10 s. Keeping typed text for the window would take the walk letters away while stood back; a sign of its own changes the words of the HUD. That is a product decision for the PM, not a fault of one path.
+
+### co-88
+
+The start card row Terminal starts a terminal on this head (cell co88 green before the fix); the persona's click missed it. Super+Return did nothing: the defaults now bind it to the terminal as Super+T (construct.yaml, docs/configuration.md). A hint names the shortest chord of its action (1ff6aaa6f), so the bar still says Super T (with two chords it named Super Return and the hint bar of the layout gate was 0.5 px off centre).
+
+### Gate
+
+Full gate `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 1ff6aaa6f: all 70 steps PASS, EXIT 0. On the way: run 1 on 4deaa84bb red in ratchets (three new sleeps in the handover gate; fec6a114d waits for a still frame instead); run 2 red in layout (the step out turned the camera, a third Super+T pane stood right of the first, and the hint named Super Return; d2acce298, 1ff6aaa6f, `--only layout` PASS); run 3 on 1ff6aaa6f red only in step test, chora-kit `volume::tests::the_mixer_reads_off_the_main_loop_and_names_each_failure` (Some(NoOutput) for Some(Level 30)), 3 of 3 green alone, no construct code on that path: not in sh-52..66, filed as flake sh-67; run 4 green. Unit tests of chora-construct 331 pass. Captures: 1280x800 and 2560x1440@2 in media/co-majors-r2/.

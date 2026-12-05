@@ -57,3 +57,16 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 03:25Z mc-volume-r1 MERGE-OK 4dd478c86 (mc-72 MAJOR, mc-74 fixed) -> t177; mc-chat-r1 (mc-75 MAJOR) starting
 03:28Z mc-volume-r1 captures b44ecae97 (10 PNGs); worker archived
 03:48Z qc-r1 stopped (no new head since r4), archived; qc-r2 on t176b head
+04:06Z week reset: new pace line; t176b 59 passed, no fail; swarm-7-r5 and qc-r2 on t176b head
+04:19 flake-load-r2 MERGE-OK 74a278132 (87/87; sh-62, 65, 66 fixed), to t177; worker archived
+04:21 t176b green 56e5528d7 (88/88); runner r1 archived; train-runner-r2 (t177), qc-r2, swarm-7-r5 start
+12-05 04:23Z lanes started: train-runner-r2 (t177), qc-r2 (opus, r5), swarm-7-r5
+12-05 04:30Z start check: train-runner-r2, qc-r2, swarm-7-r5 running
+12-05 04:42Z swarm-7-r5 stop (0, 1 new); xp-61 MAJOR new -> xp-61-r1 lane; co-84 still open on head (co-majors-r2)
+12-05 04:50Z xp-61-r1 started (step 0 green)
+05:17 co-majors-r2 back: co-83..86, co-88 fixed, gate 70/70 on 1ff6aaa6f; joins t178. co-87 (walk letters stood back) kept by design with the HUD notice.
+05:18 Owner: wind down today. No new lanes; running lanes finish, t177 and t178 merge, then handoff and stop.
+05:22 Demo is top again (owner). All 9 beats built; 5 of them wait in rebase-t175-r1 for t178; then playbook 3x green and the recording.
+05:25 Realigned after rereading the owner's messages: the demo (A morning with chora) is the top goal and the RC 11 row; tour v9 is not the demo.
+05:27 Owner: finish the demo today within 20 % of the week. Estimate 3-6 %, ready about 10:00-11:30 UTC.
+05:28 Owner: after the demo, keep testing and fixing within the 20 % cap.

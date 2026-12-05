@@ -483,3 +483,6 @@ Cause: the PM container restarts (resume) and kills setsid children. Fix: trains
 
 ## 12-04 14:24 UTC: the train runner's 13:13 message (4 of 5 shas conflict) went unanswered 70 min
 Effect: state, todo and status said t174 carried all five shas; t174 is screencast-r2 only. Cause: the PM never read the runner's events; a session message arrives as a turn only when the PM is idle. Guard: the hourly pulse reads list_events of the runner (todo.md). Answered 14:24.
+
+## 12-05 05:24 UTC: the demo fell off the top a second time (owner 05:21, 05:24)
+Effect: at 05:19 the PM answered "demo ready?" with rc MAJORs and wrong beat states (said 1, 6, 9 unbuilt; they are in rebase-t175-r1). Cause: state.md kept tour v9 as RC 11 and F7 after 11-29; the 12-04 08:38 order (full pace to demo) lived only in a decisions-now line, and rc items stood at Queue 0. Guard: RC 11 and F7 name the demo; decisions-now has a never-prune demo line injected after every compaction; Queue 0 is the demo until it is recorded and published.
