@@ -7,8 +7,9 @@
 //! through its owner (D58), lets the burn shader play on the snapshot, and
 //! at its end removes the snapshot and closes, keeps or leaves hidden the
 //! window, as the call says: no window is lost without a word, `state.get`
-//! lists the hidden ones, and `restore` shows them again. The burn runs on
-//! the clock of `chora_kit::clock`, so a recording steps it frame by frame.
+//! lists the hidden ones, and `restore` shows them again. The animation of
+//! the burn is the core's, so a recording steps it frame by frame, and the
+//! burn ends when the core says that the animation ended.
 
 #![allow(
     clippy::print_stderr,
@@ -77,8 +78,14 @@ struct Playing {
     nodes: Vec<String>,
     windows: Vec<Window>,
     after: After,
-    end: Instant,
 }
+
+/// The events that the plugin wants: the end of the animation of a burn.
+const EVENTS: [&str; 1] = ["animation.done"];
+
+/// How often a burn is looked at for nodes that the scene lost, which
+/// never report an end.
+const LOOK: Duration = Duration::from_secs(1);
 
 /// The plugin.
 struct Effects {
@@ -88,6 +95,10 @@ struct Effects {
     playing: Vec<Playing>,
     hidden: Vec<Window>,
     burns: u32,
+    /// The nodes whose animation the core ended.
+    done: Vec<String>,
+    /// The last look at the nodes that the burns play on.
+    looked: Instant,
     /// The panes that the last burn of panes set on fire and its fires.
     fired: Value,
 }
@@ -99,7 +110,14 @@ impl Plugin for Effects {
         &mut self.rt
     }
 
-    fn event(&mut self, _event: Event) -> Result<(), ClientError> {
+    fn event(&mut self, event: Event) -> Result<(), ClientError> {
+        if let Event::AnimationDone {
+            node: Some(node), ..
+        } = event
+            && self.playing.iter().any(|p| p.nodes.contains(&node))
+        {
+            self.done.push(node);
+        }
         Ok(())
     }
 
@@ -109,7 +127,7 @@ impl Plugin for Effects {
             "restore" => self.restore(),
             clock::METHOD => {
                 clock::step(params)?;
-                self.step(clock::now()).map_err(|e| rejected(&e))?;
+                self.step().map_err(|e| rejected(&e))?;
                 Ok(Value::Null)
             }
             _ => Err(RpcError::new(
@@ -221,7 +239,6 @@ impl Effects {
             nodes,
             windows,
             after: call.after,
-            end: clock::now() + Duration::from_millis(duration_ms) + Duration::from_millis(100),
         });
         Ok(json!({"burned": ids, "after": call.after, "duration_ms": duration_ms}))
     }
@@ -255,7 +272,6 @@ impl Effects {
             nodes,
             windows,
             after: call.after,
-            end: clock::now() + Duration::from_millis(duration_ms) + Duration::from_millis(100),
         });
         Ok(Some(
             json!({"burned": ids, "after": call.after, "duration_ms": duration_ms, "panes": true}),
@@ -324,21 +340,38 @@ impl Effects {
         Value::Array(progress)
     }
 
-    fn due(&self, now: Instant) -> Duration {
-        self.playing
-            .iter()
-            .map(|p| p.end.saturating_duration_since(now))
-            .min()
-            .unwrap_or(Duration::from_secs(1))
-            .max(Duration::from_millis(1))
+    /// The nodes of the burns that are no longer in the scene: their
+    /// animation ended with them and the core says nothing more of it.
+    fn lost(&mut self) -> Vec<String> {
+        let query = json!({"selector": "*"});
+        let Ok(nodes) = (self.rt.conn).call::<_, Vec<Value>>("scene.query", query) else {
+            return Vec::new();
+        };
+        let ids: Vec<&str> = nodes.iter().filter_map(|n| n["id"].as_str()).collect();
+        (self.playing.iter().flat_map(|p| p.nodes.iter()))
+            .filter(|id| !ids.contains(&id.as_str()))
+            .cloned()
+            .collect()
     }
 
-    fn step(&mut self, now: Instant) -> Result<(), ClientError> {
-        let (done, playing): (Vec<_>, Vec<_>) = std::mem::take(&mut self.playing)
+    /// A burn ends when the core says that the animation of each of its
+    /// nodes ended, on the clock that the core moves (a recording steps
+    /// it), never on the clock of the plugin (dm-18): the clock of a
+    /// recording of the plugin and the one of the core part ways at the
+    /// end of a recorded stretch.
+    fn step(&mut self) -> Result<(), ClientError> {
+        if !self.playing.is_empty() && self.looked.elapsed() >= LOOK {
+            self.looked = Instant::now();
+            let lost = self.lost();
+            self.done.extend(lost);
+        }
+        let ended = |done: &[String], p: &Playing| p.nodes.iter().all(|n| done.contains(n));
+        let (finished, playing): (Vec<_>, Vec<_>) = std::mem::take(&mut self.playing)
             .into_iter()
-            .partition(|p| p.end <= now);
+            .partition(|p| ended(&self.done, p));
         self.playing = playing;
-        for burn in done {
+        for burn in finished {
+            self.done.retain(|n| !burn.nodes.contains(n));
             self.fired["ended"] = self.progress_of(&burn.nodes);
             self.rt.conn.apply(burn::end(&burn.nodes))?;
             match burn.after {
@@ -379,7 +412,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
             .to_string_lossy()
             .into_owned(),
     };
-    let rt = Runtime::start(NAME, Vec::new(), &[], Effects::methods())?;
+    let rt = Runtime::start(NAME, Vec::new(), &EVENTS, Effects::methods())?;
     let kept = kept_path().and_then(|p| std::fs::read_to_string(p).ok());
     let mut effects = Effects {
         rt,
@@ -388,12 +421,18 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         playing: Vec::new(),
         hidden: Vec::new(),
         burns: 0,
+        done: Vec::new(),
+        looked: Instant::now(),
         fired: Value::Null,
     };
     let kept = kept.map_or_else(Vec::new, |text| burn::unkept(&text, &session_key()));
     effects.hidden = effects.present(kept);
     loop {
-        let wait = effects.due(clock::now());
+        let wait = if effects.playing.is_empty() {
+            Duration::from_secs(1)
+        } else {
+            LOOK
+        };
         let wait = if clock::held() {
             wait.min(HELD_RECHECK)
         } else {
@@ -402,7 +441,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         if let Some(event) = effects.rt.conn.next_event_timeout(wait)? {
             runtime::dispatch(&mut effects, event)?;
         }
-        effects.step(clock::now())?;
+        effects.step()?;
     }
 }
 
