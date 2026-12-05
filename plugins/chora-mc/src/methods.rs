@@ -134,7 +134,7 @@ impl Mc {
 
     /// Whether input is a person's: not from `input.inject`, or mc takes
     /// that as the person's.
-    fn by_person(&self, injected: bool) -> bool {
+    pub(crate) fn by_person(&self, injected: bool) -> bool {
         !injected || self.rt.accepts_injected()
     }
 
@@ -144,10 +144,16 @@ impl Mc {
     pub(crate) fn press(
         &mut self,
         node: &str,
-        at: [f64; 2],
+        [at, local]: [[f64; 2]; 2],
         injected: bool,
     ) -> Result<(), ClientError> {
         let person = self.by_person(injected);
+        if person && self.level_press(node, local) {
+            return Ok(());
+        }
+        if person && self.level.is_some() && !node.ends_with("-doors-volume-hit") {
+            self.level_close();
+        }
         if person && let Err(err) = self.keys_to_page_over_chat(node) {
             tracing::warn!("keys to the page: {err}");
         }
@@ -247,6 +253,7 @@ impl Mc {
     pub(crate) fn page_key(&mut self, key: &str, modifiers: &[String], injected: bool) {
         let look = match key {
             _ if !modifiers.is_empty() || !self.by_person(injected) => return,
+            "Escape" if self.level.is_some() => return self.level_close(),
             _ if self.door_key(key) => return,
             "Home" | "XF86HomePage" => Look::Scene(self.settings.value.default_scene.clone()),
             "Right" => Look::NextScene,

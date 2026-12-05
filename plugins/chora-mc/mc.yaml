@@ -284,7 +284,7 @@ rules:
 - {content: agents, scenes: ['@app'], region: header, slot: 1}
 - {content: clock, region: header, slot: 3}
 - {content: hud, region: footer, slot: -1}
-- {content: prev, scenes: ['@page'], region: footer, slot: -2}
+- {content: prev, scenes: ['@page', '@app'], region: footer, slot: -2}
 - {content: next, scenes: ['@page'], region: footer, slot: 1}
 - {content: state, region: right, slot: -4}
 - {content: agents, region: right, slot: -2}
@@ -318,7 +318,7 @@ presets:
     - {content: state, region: header, slot: 2}
     - {content: clock, region: header, slot: 3}
     - {content: hud, region: footer, slot: -1}
-    - {content: prev, scenes: ['@page'], region: footer, slot: -2}
+    - {content: prev, scenes: ['@page', '@app'], region: footer, slot: -2}
     - {content: next, scenes: ['@page'], region: footer, slot: 1}
     - {content: outline, region: left, slot: 0}
     - {content: notes, region: left, slot: 1}

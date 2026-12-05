@@ -136,7 +136,15 @@ change it there, not here.
     `Power`, `Screenshot` and the volume, each in `text` and clickable.
     They stay while the chat is open. A wheel over the volume door
     raises or lowers the level by one step per notch; a touchpad swipe
-    adds up to one step per 40 pixels.
+    adds up to one step per 40 pixels. A click on the volume door opens
+    a level control over the end of the column, in the same styles: the
+    level in `margin` at the left, the word `Mute` (`Unmute` while muted)
+    at the right, and under them a hairline track in `faint` with a fill
+    in `text` that ends in a bar of 2 by 14 pixels. A click or a drag on
+    the track sets the level in steps of 5 percent, a wheel over the box
+    steps as over the door, and a click on `Mute` mutes and unmutes.
+    A second click on the door, a click elsewhere and `Esc` close it; the
+    volume keys keep working while it shows.
     The menus that the doors open, the program list and the power menu,
     wear the colors of the theme: `text` on the box, `faint` behind the
     selected row and `accent` for what the input matches.
@@ -144,7 +152,10 @@ change it there, not here.
     the full list has a row `Home`, the first page: there Right, Left
     and Home turn the page without `Super`, and `Esc` goes back one
     step: it closes the full list, else it shows the page that showed
-    before. In a scene of a program these keys belong to the program, and
+    before. The line to the previous page, `← 6  Overview`, stands in
+    the footer under the window of a program too, at the left of the
+    window, as on a page: a click on it shows that page and leaves the
+    window running. In a scene of a program these keys belong to the program, and
     the row names `Super` with the arrows. With `--output`, beside
     other window managers, a page takes no keyboard: the node with the
     keyboard would draw their new windows to mc.
