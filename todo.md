@@ -3,7 +3,8 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
-- mc-75 MAJOR (chat Enter label click sends nothing) into mc round 2 after mc-volume-r1 | PM
+- ti-66 residual (press on bar strip leaves launcher open; needs core layer-press event) to backlog | PM
+- xp-readable chat.show race (mc-volume-r1 gate, passed alone 3x) to findings/shared.md | PM
 - qc4-1 COSMETIC (tiling close_when_left polls get_tags 150 ms) to known issues / backlog after rc | PM
 - lever: --jobs 5 trial after flake-load-r1 (shard floor 2626 s at --jobs 4; CPU 45 % idle) | PM
 - --jobs 4 load vs gate-shard numbers (sh-57..61 went to flake-load-r1 19:15)
@@ -13,18 +14,13 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Next
 
 ## Waiting
-- 12-05 01:00Z train-runner at 211 k context (stop 250 k): after t176 start train-runner-r2 for t177 (same brief, fresh) | PM | runner report
-- 12-05 03:00Z flake-load-r2 and mc-volume-r1 handbacks (to t177/t178) | lanes | pulse
-- 12-05 04:30Z co-majors-r2 handback (opus; co-83..86 MAJOR) | lane | pulse
-- 12-05 02:30Z qc r5 on t176 head (send "qc go" with the runner report) | qc | runner report
-- 12-05 02:30Z t176 gate 2 (gate 1 red co83 only) | train-runner | runner report
-- 12-05 01:30Z rebase-t175-r1 handback | lanes | pulse
-- 12-05 03:00Z xp-minors-r3 handback | lane | pulse
-- 12-05 03:30Z ti-majors-r1 handback (ti-69 MAJOR) | lane | pulse
+- 12-05 05:30Z mc-chat-r1 handback (mc-75 MAJOR) | lane | pulse
+- 12-05 05:15Z co-majors-r2 handback (opus; co-83..86; gate 27 steps PASS 04:30) | lane | pulse
+- 12-05 06:30Z t177 gate (train-runner-r2) | lane | runner report
+- 12-05 05:15Z rebase-t175-r1 handback (4th gate 50 steps PASS 04:01) | lanes | pulse
 
 ## Scheduled
-- 12-05 04:05Z week reset: swarm-7-r5 (fresh, sonnet medium, haiku subs) on t177 head; new pace line | PM | send_later 04:05Z
 
 ## Self-optimize
-- 12-05 02:15Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 12-05 05:15Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
 - 12-05 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM

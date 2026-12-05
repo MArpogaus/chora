@@ -276,3 +276,48 @@ New check-backed findings this wave: 4 (ti-69 MAJOR candidate; ti-70, co-87, co-
 
 ## r4 stop line
 Stop: context budget of the lane (about 250 k) is near, not the stop rule (waves gave 5, 5, 4, 4 new, never under 3 twice). Harness: c27493414 on claude/swarm-7-r4 (settle wait, lock goals skipped). Build: test-build c802b2d52 (local only). Open for the PM, all `open: PM`: MAJOR mc-72, mc-75, co-85, co-86, ti-69 (candidate); co-84 not fixed on the test build (Super+C shows the cube, no helper, no toggle); MINOR/COSMETIC mc-73, mc-74, xp-56..60, ti-66..68, ti-70, co-87, co-88. Held: co-83 (windows present after step in), ti-65 (keys reach the terminal after the launcher closes). mc-65 not fully checked. State for a next round: perf only measured for xp and mc (wave 1); personas used their look budget before the free batch in construct, so a next round needs co-84 and co-85 repeated on the t177 head; construct and tiling frame-look not run.
+
+## r5 wave 1 (ricer tiling, explorer construct, haiku, 1280x800, build 16e55cb7 = session head 56e5528d7 + harness c27493414)
+Feedback: feedback/2026-12-05-swarm7-r5-w1-{ricer,explorer}.md (7 and 3 haiku findings). Explorer ran 22 looks (over budget) and no free batch; ricer finished both goals.
+
+| lead | look | haiku | sonnet re-check | row |
+|---|---|---|---|---|
+| Super+C ignored in focused full-screen terminal B after a step in (A: first Super+C worked) | construct | high | CONFIRMED (shots 017, 019: hint bar of the stepped-in state, text "echo B" unchanged 1 s and 4 s after) | co-84 REPEATED, still open (known id, no new row) |
+| typed text after step out/in lands in the intended terminal (A "echo A", B "echo B"), all windows present | construct | n/a | co-83 holds; co-85 NOT reproduced in this sequence (3 step cycles) | none |
+| stepped-out view frozen (co-86) | construct | n/a | not seen: view stayed live | none |
+| cube turn changes the label but the faces do not visibly rotate | construct | medium | not re-checked (medium) | lead only |
+| ricer: echo hello lands in the focused terminal after launcher close by Escape and by desktop click | tiling | n/a | ti-65 fix holds for these keys | none |
+| stray "~" at the prompt after odd keys | tiling | medium | NOT CONFIRMED: the persona's own key chord (^C then ~) in the capture | none |
+| foot tiny text, no padding | tiling | medium | not re-checked (capture folder gone at stop) | lead only |
+| Super+Space opens Apps; Super+Left/Right switch tags; fullscreen hides bar; window-body drag only focuses; tag underline | tiling | low | not re-checked, behaviours by design or low | lead only |
+
+Performance (tests/battle/frame-look.sh, own session after the personas stopped, 1 run, 3000 frames):
+
+| look | mean / p99 / max ms | chora RSS start to end |
+|---|---|---|
+| construct | 22.4 / 30.4 / 35.0 | 201 to 199 MB |
+| tiling | 28.0 / 148.8 / 170.8 | 190 to 189 MB |
+
+Same as r2 quiet numbers (construct 22.3/30/48, tiling 30/147/173). Construct and tiling perf now measured on this head; no new hitch.
+New check-backed findings this wave: 0 (co-84 repeated, known).
+
+## r5 wave 2 (Erika xp, Murat mc, haiku, mouse only, 1280x800, build 16e55cb7)
+Feedback: feedback/2026-12-05-swarm7-r5-w2-{erika,murat}.md (6 and 7 haiku findings, 19 looks each).
+
+| lead | look | haiku | sonnet re-check | row |
+|---|---|---|---|---|
+| volume slider ignores drag / track click jumps to zero | xp | high | CONFIRMED as stale display: set-volume 82%, 11%, 82% reached wpctl, knob shows the previous level (re-run with 3 clicks, shots 020-022) | xp-61 MAJOR (new) |
+| popup stays open after the drag | xp | n/a | holds (xp-54) | none |
+| Notepad is a black terminal | xp | high | HARNESS (stand-in foot window) | none |
+| Calc stays on "Starting libreoffice" | xp | medium | known | xp-56 |
+| Vim listed under Accessories; desktop right-click shows no menu | xp | medium, low | not re-checked | lead only |
+| title-bar move, left-border resize, minimise/restore | xp | n/a | work (xp-55 holds) | none |
+| typed text in a clicked terminal shows (mc-65) | mc | n/a | holds for `echo murat` (typed text lands in foot on Programs start) | none |
+| no mouse way back from a program page | mc | high | known | mc-74 |
+| volume: no level by mouse | mc | high | known | mc-72 |
+| chat answers "Hello" to anything | mc | medium | HARNESS (the atlas stand-in) | none |
+| chat history cleared on close; stray focus marks; keys label flicker | mc | low | not re-checked | lead only |
+New check-backed findings this wave: 1 (xp-61 MAJOR). mc-65 typed text: CHECKED, holds.
+
+## r5 stop line
+Stop rule holds: waves gave 0 and 1 new check-backed findings (two in a row under 3). Build 16e55cb7 (head 56e5528d7 + harness c27493414, pushed on claude/swarm-7-r5). Open for the PM (`open: PM`): xp-61 MAJOR (new); co-84 still open on the head (Super+C in a focused full-screen terminal after a step in); known and unchanged: mc-72, mc-74, co-85/co-86 not reproduced in 3 step cycles (not fixed by evidence, one sequence only). Performance: construct 22.4/30.4/35.0 ms, tiling 28.0/148.8/170.8 ms (p99 MINOR as r2), xp and mc as r4, no hitch. t176b persona-checked: xp-54, xp-55, ti-65, mc-65 hold. State for a next round: free action batches were skipped by budget; leads not re-checked: construct cube faces do not visibly rotate, tiling foot padding, xp Vim in Accessories, xp desktop right-click, mc chat history cleared on close.
