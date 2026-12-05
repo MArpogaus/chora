@@ -795,6 +795,39 @@ def font_file():
     return "DejaVuSans.ttf"
 
 
+POP_LIMIT = 30.0
+FLASH_SECONDS = 0.4
+FLASH_LIMIT = 40.0
+
+
+def frame_steps(path):
+    """The mean luma change from each frame of a video to the next, as (time, change) pairs (ffmpeg signalstats)."""
+    done = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YDIF:file=-", "-an", "-f", "null", "-"], capture_output=True, text=True, check=True)
+    steps, at = [], None
+    for line in done.stdout.splitlines():
+        if "pts_time:" in line:
+            at = float(line.split("pts_time:")[1].split()[0])
+        elif "YDIF=" in line and at is not None:
+            steps.append((at, float(line.split("YDIF=")[1])))
+    return steps
+
+
+def pop_red(steps, spans, beats=(3,), limit=POP_LIMIT):
+    """Dm-2, dm-9: the pull out of a face and the fly out of a pane are motions, never a pop: no step from one frame to the next
+    of a beat in `beats` changes the picture by more than `limit`."""
+    red = []
+    for span in spans:
+        if span["beat"] in beats:
+            red += [f"beat {span['beat']}, {t:.2f} s: the picture changes by {c:.0f} in one frame, a pop" for t, c in steps if span["start"] <= t <= span["end"] and c > limit]
+    return red
+
+
+def flash_red(steps, spans, beats=(4,), within=FLASH_SECONDS, limit=FLASH_LIMIT):
+    """Dm-11: a flash is a picture that comes and goes again within `within` seconds: two steps above `limit` that close in a beat of `beats`."""
+    big = {b: [t for t, c in steps if c > limit and span["start"] <= t <= span["end"]] for span in spans if (b := span["beat"]) in beats}
+    return [f"beat {b}, {a:.2f} to {c:.2f} s: a picture flashes and goes" for b, times in big.items() for a, c in zip(times, times[1:]) if c - a <= within]
+
+
 STATIC_SECONDS = 4.0
 
 
@@ -902,9 +935,12 @@ def main(argv):
         json.dump({"beats": [{"beat": r["beat"], "status": r["status"], **r["caption"], **{k: by_beat[r["beat"]][k] for k in ("start", "end") if r["beat"] in by_beat}} for r in results], "said": said}, f, indent=1)
     video = os.path.join(out, "playbook.mp4")
     if take and not check and os.path.exists(video):
-        for line in static_red(frozen_stretches(video), spans, said):
-            print(f"playbook: RED static: {line}")
-            results.append({"beat": 0, "name": "static", "status": FAIL, "pending": None, "needs": None, "caption": {}, "red": [line], "stages": []})
+        steps = frame_steps(video)
+        found = [("static", static_red(frozen_stretches(video), spans, said)), ("pop", pop_red(steps, spans)), ("flash", flash_red(steps, spans))]
+        for kind, lines in found:
+            for line in lines:
+                print(f"playbook: RED {kind}: {line}")
+                results.append({"beat": 0, "name": kind, "status": FAIL, "pending": None, "needs": None, "caption": {}, "red": [line], "stages": []})
         caption_video(video, spans, said, tempfile.mkdtemp(prefix="playbook-captions-"))
         for line in pace_red(video_seconds(video), doc):
             print(f"playbook: RED pace: {line}")

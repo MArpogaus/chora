@@ -445,6 +445,16 @@ class Asserts(unittest.TestCase):
         self.assertLess(max(steps), 25, steps)
         self.assertEqual(reds[10:], [40] * 10)
 
+    def test_a_pop_and_a_flash_in_a_beat_are_red(self):
+        spans = [{"beat": 3, "start": 0.0, "end": 20.0}, {"beat": 4, "start": 20.0, "end": 40.0}]
+        steps = [(7.0, 5.0), (7.6, 28.0), (12.6, 62.0), (26.9, 140.0), (27.17, 110.0), (31.0, 90.0)]
+        pops = playbook.pop_red(steps, spans)
+        self.assertEqual(len(pops), 1, pops)
+        self.assertIn("12.60", pops[0])
+        flash = playbook.flash_red(steps, spans)
+        self.assertEqual(len(flash), 1, flash)
+        self.assertEqual(playbook.flash_red([(26.9, 140.0), (31.0, 90.0)], spans), [])
+
     def test_the_video_of_a_recording(self):
         take = Take()
         take.video = lambda grows, valid: ["the file does not grow"] if grows else []
