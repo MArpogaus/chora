@@ -104,3 +104,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 12-05 17:02 owner 16:56: opus judge + dm-1..4; demo-polish-r2 starting (owner 6 %)
 12-05 17:03 demo-polish-r2 started (opus high)
 17:29 t180 run 2 RED layout-light-s (sh-63); bisecting
+17:41 pulse: 4 lanes working (demo-polish-r2 burn shader; co-93, ti-76 gates; runner bisect sh-63)

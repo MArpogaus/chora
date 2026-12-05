@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-05 17:29 UTC)
+## Now (2026-12-05 17:41 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 6 % at 17:02; tokens.py 17:29 MISSING (never built, H-BUD; no measure); 1 opus (demo-polish-r2)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 6 % at 17:02; tokens.py 17:41 MISSING (never built, H-BUD; no measure); 1 opus (demo-polish-r2)
 session branch: 127be1e14 (t179b green 13:30, 88/88); 120 greens
 
 t180 = 127be1e14 + demo-hang-r1: run 1 RED (mc-remote flake); run 2 RED 17:28 layout-light-s (sh-63, 3rd), bisecting. Pipelined: t181 + demo-polish-r1 4ec92e9ce (draft video 5BbuP6Fm; playbook 3x), t182 + co-89-r1, t183 + ti-majors-r2
