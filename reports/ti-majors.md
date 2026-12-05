@@ -62,3 +62,20 @@ Not reproduced. Real session (persona harness, tiling, 1280x800): window to tag 
 
 ### Gate
 Full run `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 3d2bd0d0a (/tmp/merge-gate.Tm6yYx): every step PASS, EXIT 0, 5823 s, no flakes. The first run failed the sleep ratchet at 2 sleeps of the new ti-73 cell (3d2bd0d0a replaces them by `until_ok`). `pgrep -fa 'chora --headless'` empty at the end.
+
+## r3 (lane ti-majors-r3: ti-76, ti-74)
+Lane ti-majors-r3 (sonnet), claude/ti-majors-r3 from 3d2bd0d0a; **head f8a7f1a94**, pushed. Step 0: `git fetch --unshallow`, `cargo check --workspace`, `cargo build --workspace`, no failure.
+
+| Finding | Red | Fix | Cell |
+|---|---|---|---|
+| ti-76 | 02b358875 | f8a7f1a94 | `tests/gate-tiling-calendar-keys.sh`: "one Escape closes the calendar and reaches no client, the keys after it all do"; unit `escape_closes_the_tooltip_of_a_bar_and_reaches_no_window_ti_76` (state.rs) |
+| ti-74 | 02b358875 | f8a7f1a94 | same cell (same cause) |
+
+### Cause
+The premise "a key is dropped under the open calendar" does not hold: with the calendar showing, "ls" typed reaches the client whole (probe window with `--report`: key 38, key 31; the cell's first check, green on head). The calendar is a hover tooltip of the real waybar (`tooltip-format {calendar}`), an xdg popup with no grab: it owns no keyboard. What is lost is the Escape that closes it. The persona pressed Escape to close the calendar (ti-74: it stayed), the Escape went to the terminal, and bash reads Escape then a letter as Meta-l: the "l" of "ls" is eaten (shows "echo SVEN1 ;s"). Confirmed in a persona session (`tests/persona/session.sh tiling`, foot, `act.py`): Escape then "ls" gives "s" with no calendar at all ("lssss" after three Escape/ls rounds). So ti-76 and ti-74 are one cause: nothing took the Escape of a person who wants the popup gone.
+### Fix
+`State::dismiss_layer_popups` (layers.rs) sends popup_done to the open popups of layer surfaces; `closes_layer_popup` (input.rs) calls it for a plain Escape, which is then swallowed (press and release). Not while the session locks, a layer surface holds the keyboard (fuzzel) or a popup grab holds it (menus take their keys); a node that has the keyboard still gets its Escape first. An Escape with no tooltip open is the client's.
+### Cell
+Red on 3d2bd0d0a (3 of 3): ok for the typed keys, FAIL "one Escape did not close the calendar (ti-74)". Green after, 3 of 3 alone (and 6 of 6 during development). The cell waits for the bar, shows the calendar by one pointer move and a pause (a moving pointer keeps GTK from showing the tooltip), reads the client's keys from `chora-probe window --report`, and has no sleeps.
+### Gate
+Full run `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on f8a7f1a94 (/tmp/merge-gate.tPHGbY): every step PASS, "all steps passed", 5641 s, no flakes. `pgrep -fa 'chora --headless'` empty at the end.
