@@ -74,3 +74,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 05:48 Demo: rebase-t175-r1 ran all 9 beats green in one playbook run; its full gate reruns, handback about 07:10 UTC. t177 gate at 43 steps, none failed.
 05:59 xp-61-r1 back: tray volume knob now follows the level (5fc1b5125); joins t178. No open MAJOR left outside t178.
 06:00 t177 green (88/88) on 5fbae54cb: six branches merged; F5 (no flakes) met. t178 starts with the three MAJOR fixes; the demo branch follows as t179.
+06:15 Budget: about 4-5 % of the week used today, cap 20 %.

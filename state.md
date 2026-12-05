@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-05 06:00 UTC)
+## Now (2026-12-05 06:15 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; ~0 % at 04:00 (new week); pace 0.6 %/h; tokens.py 04:06 (PM 2.0 % today); 1 opus (qc-r2)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); est ~4-5 % at 06:15 (PM 2.6 % + lanes); pace ~2 %/h; tokens.py 06:15; 1 opus (qc-r2)
 session branch: 5fbae54cb (t177 green 05:59, 88/88); 118 greens
 
 t178 now: 1ff6aaa6f, 0be953614, 5fc1b5125; t179 pipelined: rebase-t175-r1 head (demo beats) ~07:10
@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | Lane | Model, branch | State |
 |---|---|---|
 | rebase-t175-r1.md (4 t175 OUT shas) | sonnet medium, 9be27cade | session_016iS3kNVeD8HuihRcrsYov1 |
-| train-runner-r2.md (t177) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
+| train-runner-r2.md (t178, t179) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
 | qc-r2.md (r5: t176b diff, qc1-3) | opus high, 56e5528d7 | session_016iS3kLK4RPdmo8PogUpkEm |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
