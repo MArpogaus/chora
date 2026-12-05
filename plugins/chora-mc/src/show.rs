@@ -182,12 +182,18 @@ impl Mc {
         let kept = self.plain_turn && window.is_some();
         let page = plain && (window.is_none() || kept);
         let focus = self.focus.to(if kept { None } else { window });
-        let node = match self.scenes.get(name) {
-            Some(scene) if !Self::has_chapter(scene) => scene_id(name),
-            _ => page_id(name),
-        };
+        let node = self.page_node(name);
         let page = page.then(|| self.focus.to_node(Some(node)));
         std::iter::once(focus).chain(page).collect()
+    }
+
+    /// The node of the page of a scene that takes the keyboard: the group
+    /// of a scene that has no head, else its page.
+    pub(crate) fn page_node(&self, name: &str) -> String {
+        match self.scenes.get(name) {
+            Some(scene) if !Self::has_chapter(scene) => scene_id(name),
+            _ => page_id(name),
+        }
     }
 
     /// The keyboard for the scene that shows, after the chat closed: the
@@ -212,6 +218,8 @@ impl Mc {
         if self.current.as_deref() == Some(name) {
             return;
         }
+        self.door_focus = None;
+        self.level_close();
         self.previous = self.current.replace(name.into());
         self.trail.extend(self.previous.clone());
         let extra = self.trail.len().saturating_sub(TRAIL);

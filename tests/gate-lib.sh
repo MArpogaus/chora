@@ -5,13 +5,21 @@
 # "FAIL: <why>" with exit 1. Sources cleanly from any directory.
 # TILING_LOAD=N: session_start also starts N busy shell loops per CPU for the
 # run (a loaded host), the stress of the timed checks of the tiling gates.
-# cpu_probe_ms prints the ms of a fixed small piece of work; load_scaled_limit FLOOR
+# cpu_probe_ms prints the ms of a fixed small piece of work that runs in 4 processes
+# at once (CHORA_PROBE_WORKERS), as many as the threads of the renderer that the timed
+# calls load: one process slows 1.3x at a load of 20 where the call of mc takes 2.5x
+# (sh-66); load_scaled_limit FLOOR
 # NOW_MS MIN_MS prints the bound in ms of a timed call on a host of unknown load (sh-37):
 # FLOOR times the slowdown of the probe above its idle noise (a ratio of 2: an idle probe
 # jitters 44..69 ms), at least FLOOR, at most 9000 ms. A loaded host slows the probe too
 # and raises the bound; an idle one keeps exactly FLOOR, so a 2x regression still fails.
+# A host that is loaded from the start has a loaded baseline too, so the bound is also
+# FLOOR times the 1-minute load per CPU (CHORA_LOAD_PER_CPU in per-mille, for the selftest).
 # The cap is below the 10 s that the core waits for a method call (TIMEOUT,
 # crates/chora/src/methods.rs:29), past which mc fails anyway.
+# fail prints the last lines of the log of a core that ended, as headless-session.sh
+# leaves them in the env file (sh-64: a cell that met a closed connection named
+# no cause); the log itself goes with the runtime directory.
 # core_diag prints one line on the core of the session: its pid, the files
 # of its socket directory and the last lines of its log, for the FAIL line of
 # a step that finds the socket gone or an input lost (sh-43, sh-45).
@@ -59,19 +67,30 @@ skip() {
 ok() { echo "ok: $*"; }
 
 cpu_probe_ms() {
-    local started
+    local started workers=${CHORA_PROBE_WORKERS:-4} probes=() _
     started=$(date +%s%3N)
-    python3 -I -c 'sum(range(2000000))'
+    for _ in $(seq "$workers"); do
+        python3 -I -c 'sum(range(2000000))' &
+        probes+=($!)
+    done
+    wait "${probes[@]}"
     echo $(($(date +%s%3N) - started))
 }
 load_scaled_limit() {
-    local noise=2 cap=9000
+    local noise=2 cap=9000 load
+    load=${CHORA_LOAD_PER_CPU:-$(awk -v n="$(nproc)" '{ printf "%d", 1000 * $1 / n }' /proc/loadavg)}
     local scaled=$(($1 * $2 / (noise * ($3 > 0 ? $3 : 1))))
     scaled=$((scaled > $1 ? scaled : $1))
+    scaled=$((scaled > $1 * load / 1000 ? scaled : $1 * load / 1000))
     echo $((scaled < cap ? scaled : cap))
+}
+core_death() {
+    [ -r "${GATE_ENV:-/none}" ] && grep -aq '^the core ended with' "$GATE_ENV" || return 0
+    sed -n '/^the core ended with/,$p' "$GATE_ENV" | cut -c1-300
 }
 fail() {
     echo "FAIL: $*" >&2
+    core_death >&2
     exit 1
 }
 need() { command -v "$1" >/dev/null 2>&1 || skip "$1 is not installed here"; }

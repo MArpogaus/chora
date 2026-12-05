@@ -408,8 +408,7 @@ impl Mc {
         if let Some(token) = self.rt.conn.activation_token() {
             params["token"] = json!(token);
         }
-        let call = json!({"client": "assistant", "method": "chat.show", "params": params});
-        if let Err(err) = self.rt.conn.call::<_, Value>("methods.call", call) {
+        if let Err(err) = (self.rt.conn).call_method::<Value>("assistant", "chat.show", params) {
             tracing::warn!("chat.show {}: {err}", chat_who(name));
             self.notice(
                 "Chat",
@@ -420,8 +419,7 @@ impl Mc {
 
     /// Asks the HUD host to close the chat.
     pub fn chat_close(&mut self) {
-        let call = json!({"client": "assistant", "method": "chat.hide", "params": {}});
-        if let Err(err) = self.rt.conn.call::<_, Value>("methods.call", call) {
+        if let Err(err) = (self.rt.conn).call_method::<Value>("assistant", "chat.hide", json!({})) {
             tracing::warn!("chat.hide: {err}");
         }
     }

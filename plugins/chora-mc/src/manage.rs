@@ -187,14 +187,16 @@ impl Mc {
         given
     }
 
-    /// Before the focused window goes to a look whose claim lies on no
-    /// part of the output of mc, the window of the scene that shows next
+    /// Before the focused window (the one that the core focuses, also when
+    /// mc sent the keyboard to its page, mc-65) goes to a look whose claim
+    /// lies on no part of the output of mc, the window of the scene that shows next
     /// takes the keyboard, or without one the root node of mc, in a
     /// transaction of its own, so that the receiver hears of the holder
     /// before the window comes (D119, [`chora_kit::wm::focus::Focus::keep`]).
     /// A query that fails keeps nothing. True when mc kept it.
     fn keep_keys(&mut self, surface: &str, to: &str) -> Result<bool, ClientError> {
-        let held = !self.focus.lost && self.focus.surface.as_deref() == Some(surface);
+        let focused = self.focus.core() == Some(surface);
+        let held = focused || (!self.focus.lost && self.focus.surface.as_deref() == Some(surface));
         let (Some(output), true) = (&self.output, held) else {
             return Ok(false);
         };
@@ -629,7 +631,6 @@ mod tests {
             .insert("t1".into(), crate::Target::Scene("terminal".into()));
         mc.adopt("s1", Some("foot"), Some("t1"), true).unwrap();
         assert_eq!(last().as_deref(), Some("s1"));
-        // The launcher, without a token.
         surface("s2");
         mc.adopt("s2", Some("firefox"), None, true).unwrap();
         assert_eq!(last().as_deref(), Some("s2"));

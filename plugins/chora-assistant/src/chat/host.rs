@@ -153,10 +153,9 @@ struct Bridge<'a> {
 
 impl Outside for Bridge<'_> {
     fn voice(&mut self, method: &str, params: Value) -> Result<Value, String> {
-        let call = json!({"client": self.client, "method": method, "params": params});
-        self.conn
-            .call("methods.call", call)
-            .map_err(|err| err.to_string())
+        (self.conn)
+            .call_agent(&self.client, method, params)
+            .map_err(|err| format!("{}.{method}: {err}", self.client))
     }
 
     fn token(&mut self) -> Option<String> {
@@ -501,7 +500,7 @@ impl Agent {
             client: voice_client(self.voice.as_ref()),
         };
         if let Err(err) = self.chat.clicked_row(&mut bridge, &frame) {
-            eprintln!("chora-assistant: chat: {err}");
+            crate::log::log_warn!("chora-assistant: chat: {err}");
         }
         self.chat_draw()
     }
@@ -515,7 +514,7 @@ impl Agent {
             client: voice_client(self.voice.as_ref()),
         };
         if let Err(err) = self.chat.clicked_pick(&mut bridge, index, &frame) {
-            eprintln!("chora-assistant: chat: {err}");
+            crate::log::log_warn!("chora-assistant: chat: {err}");
         }
         self.chat_draw()
     }
@@ -740,7 +739,7 @@ impl Agent {
             .chat
             .show(&mut bridge, Some(name), token.as_deref(), &frame)
         {
-            eprintln!("chora-assistant: chat: {err}");
+            crate::log::log_warn!("chora-assistant: chat: {err}");
         }
         self.chat_pulled = Instant::now();
         self.chat_draw()
@@ -876,5 +875,26 @@ mod tests {
         let said = announcement(&mut last, moved).unwrap();
         assert_eq!(said["output"], "DP-2");
         assert_eq!(said["rect"], json!([856, 24, 400, 752]));
+    }
+
+    /// The voice side answers an `agent` method after 900 ms, inside its own
+    /// one-second bound: the chat sees the answer, so that it does not
+    /// count a sent request as failed and send it again.
+    #[test]
+    fn an_agent_answer_inside_its_bound_is_not_a_failure() {
+        let core = chora_kit::testing::FakeCore::start();
+        core.respond(|method, _| {
+            (method == "methods.call").then(|| {
+                std::thread::sleep(std::time::Duration::from_millis(900));
+                serde_json::json!({"ok": true})
+            })
+        });
+        let mut conn = core.connect("chat-host");
+        let mut bridge = Bridge {
+            conn: &mut conn,
+            client: "voice".to_owned(),
+        };
+        let answer = bridge.voice("agent.read", serde_json::json!({}));
+        assert!(answer.is_ok(), "{answer:?}");
     }
 }

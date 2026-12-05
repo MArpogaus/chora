@@ -175,13 +175,22 @@ impl Wm {
         }
     }
 
+    /// The pointer moved with the title bar of a dialog down: the dialog
+    /// follows inside the work area of the output that shows most of it.
+    fn drag_panel(&mut self, panel: usize, [px, py]: [f64; 2]) -> Vec<Command> {
+        let area = self
+            .bar_at(self.panels[panel].window_ref().frame())
+            .map_or([0, 0, 1280, 770], Bar::usable);
+        let panel = &mut self.panels[panel];
+        let group = panel.window_ref().group();
+        let mut commands = panel.window().drag([px, py], area);
+        commands.extend(self.wobble_mesh(&group));
+        commands
+    }
+
     pub(super) fn dragged(&mut self, [px, py]: [f64; 2]) -> Vec<Command> {
-        let top = self.bars.iter().map(|b| b.usable()[1]).min().unwrap_or(0);
-        if let Some(panel) = self.panels.iter_mut().find(|p| p.window_ref().dragging()) {
-            let group = panel.window_ref().group();
-            let mut commands = panel.window().drag([px, py], top);
-            commands.extend(self.wobble_mesh(&group));
-            return commands;
+        if let Some(panel) = self.panels.iter().position(|p| p.window_ref().dragging()) {
+            return self.drag_panel(panel, [px, py]);
         }
         if self.desk.pressed() {
             return self.desk.drag(&mut self.theme, &mut self.icons, [px, py]);
@@ -252,15 +261,28 @@ impl Wm {
         commands
     }
 
+    /// The release on a context menu: a row acts and closes the menu, the
+    /// slider of the volume popup sets the level and leaves it open (xp-54).
+    fn release_context(&mut self, position: [f64; 2]) -> Vec<Command> {
+        let Some((menu, area)) = self.context.as_mut() else {
+            return Vec::new();
+        };
+        let area = *area;
+        let slider = menu.slider_down();
+        let Some(act) = menu.release(position) else {
+            return Vec::new();
+        };
+        if slider {
+            return self.act(act, area);
+        }
+        self.close_and_act(act, area)
+    }
+
     /// What [`Self::released`] does, before the task buttons follow a
     /// window that a drag moved to another output.
     pub(super) fn release(&mut self, node: &str, position: [f64; 2]) -> Vec<Command> {
-        if let Some((menu, area)) = self.context.as_mut().filter(|_| context::Menu::owns(node)) {
-            let area = *area;
-            let Some(act) = menu.release(position) else {
-                return Vec::new();
-            };
-            return self.close_and_act(act, area);
+        if self.context.is_some() && context::Menu::owns(node) {
+            return self.release_context(position);
         }
         if let Some(drag) = self.drag.take() {
             self.release_wobble(&drag.surface);

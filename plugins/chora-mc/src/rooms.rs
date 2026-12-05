@@ -167,8 +167,9 @@ impl Mc {
 
     /// The box of the card on screen, if the notice server runs and shows one.
     fn card_rect(&mut self) -> Option<[f64; 4]> {
-        let call = json!({"client": "notify", "method": "state.get", "params": {}});
-        let state: Value = self.rt.conn.call("methods.call", call).ok()?;
+        let state: Value = (self.rt.conn)
+            .call_method("notify", "state.get", json!({}))
+            .ok()?;
         let rect = state["shown"].get(0)?["rect"].as_array()?;
         let rect: Vec<f64> = rect.iter().filter_map(Value::as_f64).collect();
         <[f64; 4]>::try_from(rect).ok()
@@ -338,6 +339,9 @@ mod tests {
         assert!(more_shows(&mc, "boil"), "the page says that it goes on");
         assert_eq!(cut_unseen(&mc, &want[1..2]), Vec::<String>::new());
         for _ in 0..4 {
+            if !more_shows(&mc, "boil") {
+                break;
+            }
             crate::tests::press_key_from(&mut mc, "Down", &[], false);
         }
         assert!(

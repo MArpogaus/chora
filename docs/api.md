@@ -564,7 +564,7 @@ between the plus and an arrow. A look names its own actions and may give one bin
 its own words (the `labels` of tiling), and draws the rows in its own costume: its
 groups, its caps, its order, as `Super+Alt+1-4` for the give keys that no file binds
 (`keysheet::give_row`, which says "Give window to a look" in the words of `give`; tiling
-draws one row with `keysheet::move_row`, "Move window to another desktop", under a title that
+draws one row with `keysheet::move_row`, "Move window to another look", under a title that
 names them, and its launcher one row per look in the words of `give::move_words`, "Move window
 to the xp desktop").
 The four looks take every row of a bound action from `keysheet::rows`: mc and tiling

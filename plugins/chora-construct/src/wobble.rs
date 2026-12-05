@@ -34,11 +34,6 @@ pub(crate) struct GlowBend {
     pane: Option<String>,
 }
 
-#[allow(
-    dead_code,
-    clippy::unused_self,
-    reason = "the frames of the wobble use it"
-)]
 impl GlowBend {
     /// The glow takes the mesh of a pane.
     pub(crate) fn bends(&mut self, pane: &str) {

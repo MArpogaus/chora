@@ -397,7 +397,7 @@ impl Agent {
             return;
         }
         if let Err(err) = self.chat_show(self.asking().as_deref(), None) {
-            eprintln!("chora-assistant: the balloon for the question: {err}");
+            crate::log::log_warn!("chora-assistant: the balloon for the question: {err}");
         }
     }
 
@@ -545,7 +545,7 @@ impl Agent {
         if shown.too_long {
             let refusal = json!({"id": shown.id, "yes": false});
             if let Err(err) = self.voice_call(chora_kit::ask::ANSWER_METHOD, &refusal) {
-                eprintln!("chora-assistant: voice: confirm.answer: {err}");
+                crate::log::log_warn!("chora-assistant: voice: confirm.answer: {err}");
             }
         }
         self.card = Some(shown);
@@ -570,7 +570,7 @@ impl Agent {
                 self.card_theme = theme;
                 self.card_family = want;
             }
-            Err(err) => eprintln!("chora-assistant: card fonts: {err}"),
+            Err(err) => crate::log::log_warn!("chora-assistant: card fonts: {err}"),
         }
     }
 
@@ -1016,7 +1016,7 @@ impl Agent {
         result: &Result<bool, ClientError>,
     ) -> Vec<Command> {
         if let Err(err) = result {
-            eprintln!("chora-assistant: voice: {err}");
+            crate::log::log_warn!("chora-assistant: voice: {err}");
         }
         let word = match now_muted {
             Some(true) => Word::Muted,
@@ -1051,13 +1051,15 @@ impl Agent {
             Outcome::Answer(params) => {
                 let answered = self.voice_call(chora_kit::ask::ANSWER_METHOD, &params);
                 if let Err(err) = &answered {
-                    eprintln!("chora-assistant: voice: confirm.answer: {err}");
+                    crate::log::log_warn!("chora-assistant: voice: confirm.answer: {err}");
                     return Ok((true, Vec::new()));
                 }
                 Ok((true, self.close_card()))
             }
             Outcome::TooSoon => {
-                eprintln!("chora-assistant: a press on {node} came too soon after the card");
+                crate::log::log_warn!(
+                    "chora-assistant: a press on {node} came too soon after the card"
+                );
                 self.flash = Some((node.to_owned(), chora_kit::clock::now() + card::FLASH));
                 Ok((true, vec![card::pressed(node, true)]))
             }
@@ -1082,8 +1084,7 @@ impl Agent {
     /// Calls a method of the voice agent.
     pub fn voice_call(&mut self, method: &str, params: &Value) -> Result<Value, ClientError> {
         let client = self.voice.as_ref().map_or(VOICE, |(c, _)| c.as_str());
-        let call = json!({"client": client, "method": method, "params": params});
-        self.rt.conn.call("methods.call", call)
+        self.rt.conn.call_agent(client, method, params)
     }
 }
 

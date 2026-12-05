@@ -12,6 +12,7 @@ use wayland_client::{
         wl_data_offer::{self, WlDataOffer},
         wl_keyboard::{self, KeyState, KeymapFormat, WlKeyboard},
         wl_output::{self, WlOutput},
+        wl_pointer::{self, ButtonState, WlPointer},
         wl_registry,
         wl_seat::{self, Capability, WlSeat},
         wl_shm::WlShm,
@@ -120,6 +121,43 @@ impl Dispatch<WlSeat, ()> for Window {
         };
         if capabilities.contains(Capability::Keyboard) && window.globals.keyboard.is_none() {
             window.globals.keyboard = Some(seat.get_keyboard(qh, ()));
+        }
+        if capabilities.contains(Capability::Pointer) && window.globals.pointer.is_none() {
+            window.globals.pointer = Some(seat.get_pointer(qh, ()));
+        }
+    }
+}
+
+/// The button code of the left button of a pointer.
+const BTN_LEFT: u32 = 0x110;
+
+impl Dispatch<WlPointer, ()> for Window {
+    fn event(
+        window: &mut Self,
+        _: &WlPointer,
+        event: wl_pointer::Event,
+        (): &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        match event {
+            wl_pointer::Event::Enter {
+                surface_x,
+                surface_y,
+                ..
+            }
+            | wl_pointer::Event::Motion {
+                surface_x,
+                surface_y,
+                ..
+            } => window.pointer_to(Some((surface_x, surface_y))),
+            wl_pointer::Event::Leave { .. } => window.pointer_to(None),
+            wl_pointer::Event::Button {
+                button,
+                state: WEnum::Value(ButtonState::Pressed),
+                ..
+            } if button == BTN_LEFT => window.click(),
+            _ => {}
         }
     }
 }

@@ -70,6 +70,7 @@ tests/gate-construct-close.sh
 tests/gate-construct-cube.sh
 tests/gate-construct-drop.sh
 tests/gate-construct-focus.sh
+tests/gate-construct-handover.sh
 tests/gate-construct-i3.sh
 tests/gate-construct-k1.sh
 tests/gate-construct-k2a.sh
@@ -110,6 +111,7 @@ tests/gate-mc-handover.sh
 tests/gate-mc-host.sh
 tests/gate-mc-morning.sh
 tests/gate-mc-paths.sh
+tests/gate-mc-remote.sh
 tests/gate-mc-scale.sh
 tests/gate-mc-sofa.sh
 tests/gate-one-cube.sh
@@ -131,6 +133,7 @@ tests/gate-swallow-chords.sh
 tests/gate-tiling-audit.sh
 tests/gate-tiling-bar-keys.sh
 tests/gate-tiling-bar-palette.sh
+tests/gate-tiling-bar-programs.sh
 tests/gate-tiling-bar-spec.sh
 tests/gate-tiling-bar.sh
 tests/gate-tiling-chip.sh
@@ -145,6 +148,7 @@ tests/gate-tiling-follow.sh
 tests/gate-tiling-gaps.sh
 tests/gate-tiling-keycaps.sh
 tests/gate-tiling-keys.sh
+tests/gate-tiling-launcher-leaves.sh
 tests/gate-tiling-look-r2.sh
 tests/gate-tiling-motion.sh
 tests/gate-tiling-notice.sh
@@ -164,7 +168,9 @@ tests/gate-tiling-wobbly.sh
 tests/gate-virtual-winit.sh
 tests/gate-voice-look.sh
 tests/gate-watchdog-starved.sh
+tests/gate-xp-border.sh
 tests/gate-xp-chat-idle.sh
+tests/gate-xp-dialog-drag.sh
 tests/gate-xp-drop.sh
 tests/gate-xp-faces.sh
 tests/gate-xp-fields.sh
@@ -174,9 +180,11 @@ tests/gate-xp-notepad-gui-only.sh
 tests/gate-xp-notepad.sh
 tests/gate-xp-paperclip.sh
 tests/gate-xp-popup-bubble.sh
+tests/gate-xp-popup-drag.sh
 tests/gate-xp-question.sh
 tests/gate-xp-readable.sh
 tests/gate-xp-run.sh
+tests/gate-xp-volume-knob.sh
 tests/grab-gap-check-selftest.sh
 tests/grab-gap-check.py
 tests/last-words.sh

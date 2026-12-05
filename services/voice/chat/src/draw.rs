@@ -74,6 +74,15 @@ const COLUMN_LINE: u32 = 28;
 const COLUMN_FACE: &str = "Inter";
 /// The key that sends, at the right end of the first line of an empty field.
 const SEND_KEY: &str = "Enter";
+/// The room that the send key needs after the text of the first line.
+const SEND_ROOM: f32 = 14.0;
+/// The focus mark of the send key under the pointer, as the buttons of the
+/// column have it: 2 wide, 12 left of the word, from the top of its capitals
+/// in the line of 28 for their height.
+const MARK_WIDTH: f32 = 2.0;
+const MARK_GAP: f32 = 12.0;
+const MARK_TOP: f32 = 8.0;
+const MARK_HEIGHT: f32 = 10.0;
 
 /// The colours of the focus ring of a glass field.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -124,6 +133,9 @@ pub struct Layout {
     glass: bool,
     /// The layout of a field in the margin column: its inset.
     column: Option<u32>,
+    /// The box of the key that sends, in a field in the margin column that
+    /// has room for it: its left edge and its width.
+    send: Option<(f32, f32)>,
     /// The space above and below the text of a plain field.
     pad_y: u32,
 }
@@ -138,6 +150,19 @@ impl Layout {
         } else {
             PAD
         }
+    }
+
+    /// Whether a point of the field, in logical pixels, is on the key that
+    /// sends: its word, the room of its focus mark before it, and the whole
+    /// first line.
+    #[must_use]
+    pub fn on_send(&self, (x, y): (f64, f64)) -> bool {
+        let Some((left, width)) = self.send else {
+            return false;
+        };
+        let left = f64::from(left - MARK_GAP);
+        (0.0..f64::from(COLUMN_LINE)).contains(&y)
+            && (left..=left + f64::from(width + MARK_GAP) + 1.0).contains(&x)
     }
 
     /// The height of the field in pixels.
@@ -250,6 +275,13 @@ impl Painter {
         if let Some(text) = &placeholder {
             shown = vec![text.clone()];
         }
+        let send = column.and_then(|c| {
+            let room = width.saturating_sub(c.inset) as f32;
+            let first = shown.first().map_or(0.0, |l| self.width_of(l, face));
+            let key = self.width_of(SEND_KEY, face);
+            (placeholder.is_some() || first + key + SEND_ROOM < room)
+                .then(|| ((width as f32 - key).max(0.0), key))
+        });
         Layout {
             lines: shown,
             placeholder: placeholder.is_some(),
@@ -257,6 +289,7 @@ impl Painter {
             status,
             glass,
             column: column.map(|c| c.inset),
+            send,
             pad_y: look.pad.unwrap_or(PAD),
         }
     }
@@ -275,20 +308,22 @@ impl Painter {
 
     /// The pixels of the field in `width` by the height of the layout, as
     /// `wl_shm` ARGB8888 holds them on a little-endian machine. The caret
-    /// shows while the field has the keyboard.
+    /// shows while the field has the keyboard, and the focus mark of the
+    /// send key of a field in the column while the pointer is on it
+    /// (`hover`).
     #[must_use]
     pub fn paint(
         &self,
         layout: &Layout,
         look: &Look,
         (width, scale): (u32, u32),
-        focused: bool,
+        (focused, hover): (bool, bool),
     ) -> Vec<u8> {
         if let Some(glass) = &look.glass {
             return self.paint_glass(layout, (look, glass), (width, scale), focused);
         }
         if layout.column.is_some() {
-            return self.paint_column(layout, look, (width, scale), focused);
+            return self.paint_column(layout, look, (width, scale), (focused, hover));
         }
         let height = layout.height();
         let Some(mut pixmap) = Pixmap::new(width.max(1), height.max(1)) else {
@@ -339,7 +374,7 @@ impl Painter {
         layout: &Layout,
         look: &Look,
         (width, scale): (u32, u32),
-        focused: bool,
+        (focused, hover): (bool, bool),
     ) -> Vec<u8> {
         let (height, scale) = (layout.height(), scale.max(1));
         let inset = layout.column.unwrap_or(0);
@@ -364,16 +399,13 @@ impl Painter {
                 .map(|v| i32::try_from(v).unwrap_or(0));
             self.column_line(&mut pixmap, line, (rect, at), ink);
         }
-        let room = width.saturating_sub(inset) as f32;
-        let first = layout
-            .lines
-            .first()
-            .map_or(0.0, |l| self.width_of(l, Face::Column));
-        let key = self.width_of(SEND_KEY, Face::Column);
-        if layout.placeholder || first + key + 14.0 < room {
-            let left = (width as f32 - key).max(0.0) as i32;
-            let rect = [left, 0, key.ceil() as i32 + 1, 28];
+        if let Some((left, key)) = layout.send {
+            let rect = [left as i32, 0, key.ceil() as i32 + 1, 28];
             self.column_line(&mut pixmap, SEND_KEY, (rect, at), look.hint);
+            if hover {
+                let mark = [left - MARK_GAP, MARK_TOP, MARK_WIDTH, MARK_HEIGHT].map(|v| v * zoom);
+                fill_f(&mut pixmap, mark, look.text);
+            }
         }
         if let (true, Some((row, x))) = (focused, layout.caret) {
             let top = u32::try_from(row).unwrap_or(0) * COLUMN_LINE + 6;
@@ -623,7 +655,7 @@ mod tests {
         let session = Session::new(Language::En);
         let layout = painter.layout(&session, 396, &look);
         assert_eq!(layout.height(), 48 + 2 * GLASS_INSET);
-        let pixels = painter.paint(&layout, &look, (396, 2), true);
+        let pixels = painter.paint(&layout, &look, (396, 2), (true, false));
         assert_eq!(pixels.len(), 396 * 2 * 60 * 2 * 4);
         let alpha = |x: usize, y: usize| pixels[(y * 396 * 2 + x) * 4 + 3];
         assert_eq!(alpha(0, 0), 0, "the corner outside the halo is clear");
@@ -659,7 +691,7 @@ mod tests {
         let layout = painter.layout(&session, 300, &Look::default());
         assert!(layout.placeholder);
         assert!(painter.fonts.size(Font::Body) >= 14);
-        let pixels = painter.paint(&layout, &Look::default(), (300, 1), true);
+        let pixels = painter.paint(&layout, &Look::default(), (300, 1), (true, false));
         assert_eq!(pixels.len(), 300 * layout.height() as usize * 4);
     }
 
@@ -711,7 +743,7 @@ mod tests {
         let layout = painter.layout(&Session::new(Language::En), 336, &look);
         assert_eq!(layout.height(), 28, "one line of the grid of 28");
         for scale in [1usize, 2] {
-            let pixels = painter.paint(&layout, &look, (336, scale as u32), false);
+            let pixels = painter.paint(&layout, &look, (336, scale as u32), (false, false));
             assert_eq!(
                 pixels.len(),
                 336 * 28 * scale * scale * 4,
@@ -759,11 +791,50 @@ mod tests {
         session.pick_first("word");
         let layout = painter.layout(&session, 336, &look);
         assert!(layout.height() >= 56 && layout.height().is_multiple_of(28));
-        let pixels = painter.paint(&layout, &look, (336, 1), false);
+        let pixels = painter.paint(&layout, &look, (336, 1), (false, false));
         let rows =
             |r: std::ops::Range<usize>| ink(&pixels, 336, r).iter().map(|p| p.0).min().unwrap();
         let (first, second) = (rows(2..28), rows(30..56));
         assert!(first.abs_diff(second) <= 1, "{first} and {second}");
+    }
+
+    #[test]
+    fn the_send_key_of_a_field_in_the_column_is_a_button_with_a_hover_mark() {
+        let painter = Painter::new();
+        let look = column_look();
+        let layout = painter.layout(&Session::new(Language::En), 336, &look);
+        let (left, key) = layout.send.expect("an empty field has the send key");
+        let (word, line) = (f64::from(left + key / 2.0), 14.0);
+        assert!(layout.on_send((word, line)), "the word is the button");
+        assert!(
+            layout.on_send((f64::from(left) - 10.0, line)),
+            "so is the room of its mark"
+        );
+        assert!(
+            !layout.on_send((f64::from(left) - 40.0, line)),
+            "not the text"
+        );
+        assert!(!layout.on_send((word, 30.0)), "not the next line");
+        let column = |hover| {
+            let pixels = painter.paint(&layout, &look, (336, 1), (false, hover));
+            let at = |x: usize, y: usize| pixels[(y * 336 + x) * 4..][..3].to_vec();
+            let x = left as usize - 12;
+            (8..18).map(|y| at(x, y)).collect::<Vec<_>>()
+        };
+        assert!(column(false).iter().all(|p| *p == [255; 3]), "no mark away");
+        assert!(
+            column(true)
+                .iter()
+                .all(|p| *p == column(true)[0] && *p != [255; 3]),
+            "a bar of one ink, 10 high, with the pointer on the word"
+        );
+        let mut session = Session::new(Language::En);
+        session.pick_first(&"word ".repeat(40));
+        let crowded = painter.layout(&session, 336, &look);
+        assert!(
+            crowded.send.is_none() && !crowded.on_send((word, line)),
+            "a line that fills the room has no send key to click"
+        );
     }
 
     #[test]
@@ -777,7 +848,7 @@ mod tests {
         };
         let alpha = |look: &Look| {
             let layout = painter.layout(&session, 300, look);
-            painter.paint(&layout, look, (300, 1), false)[3]
+            painter.paint(&layout, look, (300, 1), (false, false))[3]
         };
         assert_eq!(alpha(&square), 255, "a square field fills its corner");
         assert_eq!(alpha(&round), 0, "a round field leaves it clear");

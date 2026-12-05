@@ -726,8 +726,23 @@ impl Construct {
     /// had the keyboard (`cube_window`) is noted as at a step back, though
     /// the cube that covers it took the keyboard, so the give key of the
     /// face manager puts it into the face and the bar names it (co-79).
+    /// With a cube open the key steps back to its overview, from a pane
+    /// that the camera flew into and from a face alike, so that it never
+    /// does nothing with a full-screen window focused (co-84); stood back
+    /// already, it steps in as `Return` does, so that one key toggles the
+    /// cube (co-84 r2).
     pub(crate) fn cube_key(&mut self) {
-        if self.cube.is_some() {
+        if let Some(host) = &self.cube {
+            let stood_back =
+                !self.in_pane() && host.view().mode() == chora_kit::modes::Mode::Navigate;
+            let act = if stood_back {
+                chora_kit::modes::Act::StepIn
+            } else {
+                chora_kit::modes::Act::StepBack
+            };
+            if let Err(err) = self.mode_act(act, crate::modes::By::Person) {
+                self.tell(&err.to_string());
+            }
             return;
         }
         let had = self.cube_window();

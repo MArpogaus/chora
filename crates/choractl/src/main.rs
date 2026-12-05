@@ -1234,6 +1234,9 @@ fn grant_delta(
     )
 }
 
+/// How long `choractl call` waits: the core waits ten seconds for a peer.
+const CALL_DEADLINE: std::time::Duration = std::time::Duration::from_secs(12);
+
 /// Calls a method of a plugin and prints the result.
 fn call(
     client: &mut Client,
@@ -1247,7 +1250,7 @@ fn call(
         params: parse_params(params)?,
     };
     let result: Value = client
-        .call("methods.call", call)
+        .call_within("methods.call", call, CALL_DEADLINE)
         .map_err(|e| e.to_string())?;
     print(&result);
     Ok(())

@@ -76,12 +76,7 @@ impl Wm {
         match action {
             Action::Run(command) => {
                 if super::press::opens_missing_manager(command, &self.settings.value.file_manager) {
-                    self.notice(
-                        None,
-                        "No file manager",
-                        &super::press::no_file_manager(),
-                        10_000,
-                    );
+                    self.no_file_manager_notice();
                     return Vec::new();
                 }
                 self.start_program(command);
@@ -713,6 +708,10 @@ impl Wm {
                 desktop_icons::xdg_open(&path)
             }
         };
+        if super::press::opens_missing_manager(&command, &self.settings.value.file_manager) {
+            self.no_file_manager_notice();
+            return Vec::new();
+        }
         match name {
             Some(name) => self.start_named(&command, name),
             None => self.start_program(&command),

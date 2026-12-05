@@ -573,7 +573,7 @@ impl Agent {
                     self.watch_slot()?;
                 }
                 Err(err) => {
-                    eprintln!("chora-assistant: hud {wanted}: {err}; the look stays");
+                    crate::log::log_warn!("chora-assistant: hud {wanted}: {err}; the look stays");
                     self.failed = Some(wanted);
                     return Ok(Vec::new());
                 }

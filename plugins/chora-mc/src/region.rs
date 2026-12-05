@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use chora_kit::{actions::System, volume::Change};
+use chora_kit::actions::System;
 use chora_scene::{
     Command, Easing, NodeKind, PropsUpdate, ToplevelState, Transform, ipc::ClientError,
 };
@@ -32,8 +32,8 @@ mod items;
 use fit::{clock_gives_way, fit, lines_of, park, props_ink, shed_updates, shorten, trailing};
 pub use fit::{column_width, lines, place, rect};
 use hits::{close_nodes, close_place, lead, left_of};
-pub use hits::{hit_nodes, hit_place};
-pub use items::{Item, Plan, Put};
+pub use hits::{hit_nodes, hit_place, mark_shown};
+pub use items::{DOORS, Item, Plan, Put};
 
 /// The group of all regions, over the scenes. It holds the parked apps and
 /// the regions of the last two renders, which cross-fade.
@@ -617,6 +617,16 @@ impl Mc {
             .unwrap_or_default()
     }
 
+    /// The box of the margin column in the current scene, while it shows.
+    pub(crate) fn column_box(&self) -> Option<[f64; 4]> {
+        let name = self.current.clone()?;
+        let visible = self.visible_in(&name, &self.items(&name));
+        let boxes = self.boxes(&name, &visible)?;
+        visible
+            .contains(&Region::Right)
+            .then(|| boxes.regions.get(&Region::Right).copied())?
+    }
+
     /// The box of the chat in the margin column, while it is open and the
     /// column shows.
     pub fn chat_slot(&self) -> Option<[f64; 4]> {
@@ -666,6 +676,7 @@ impl Mc {
     pub fn render(&mut self) -> Result<(), ClientError> {
         let commands = self.regions()?;
         self.apply(commands)?;
+        self.level_sync()?;
         self.send_slot()
     }
 
@@ -933,7 +944,8 @@ impl Mc {
             commands.extend(close_nodes(item, &id, faint));
             if item.hit.is_some() {
                 let ink = colors.get("text").copied().unwrap_or(faint);
-                commands.extend(hit_nodes(&item.id, &id, ink));
+                let marked = item.hit == self.door_hit();
+                commands.extend(hit_nodes(&item.id, &id, ink, marked));
             }
             if item.put == Put::FootRule {
                 commands.push(rect(
@@ -1089,16 +1101,17 @@ impl Mc {
     }
 
     /// What a click on a door does: the action of its key.
-    fn door(&mut self, what: &str) {
+    pub(crate) fn door(&mut self, what: &str) {
         let action = match what {
             "programs" => System::Run("fuzzel".into()).into(),
             "lock" => System::Lock.into(),
             "power" => System::Power.into(),
             "screenshot" => System::Screenshot.into(),
-            "volume" => System::Volume(Change::Mute).into(),
+            "volume" => return self.level_toggle(),
             _ => return,
         };
         self.perform(action);
+        self.door_start = (what == "programs").then(std::time::Instant::now);
     }
 
     /// Places the items of a line: the end keeps its place, the start ends
@@ -1375,9 +1388,10 @@ mod tests {
             names(&app, Region::Header),
             ["head", "hud", "agents", "clock"]
         );
-        assert!(
-            !app.contains_key(&Region::Footer),
-            "no footer line in an app"
+        assert_eq!(
+            names(&app, Region::Footer),
+            ["prev"],
+            "the Back of a page stands under a window too (mc-74)"
         );
         assert_eq!(names(&app, Region::Right)[..2], ["state", "notes"]);
     }

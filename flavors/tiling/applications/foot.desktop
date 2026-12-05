@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Foot
+Name[de]=Foot
+Comment=A terminal in the palette of the flavor
+Comment[de]=Ein Terminal in der Palette des Designs
+Exec=chora-tiling --launch foot
+Icon=foot
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=terminal;shell;prompt;command;

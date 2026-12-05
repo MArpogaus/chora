@@ -10,14 +10,26 @@ pub fn mark_id(base: &str) -> String {
     format!("{base}-mark")
 }
 
+/// The command that shows or hides the focus mark of a hit.
+pub fn mark_shown(base: &str, on: bool) -> Command {
+    Command::Update {
+        id: mark_id(base),
+        props: PropsUpdate {
+            opacity: Some(if on { 1.0 } else { 0.0 }),
+            ..PropsUpdate::default()
+        },
+    }
+}
+
 /// The transparent rect that takes the pointer over something that a
 /// click acts on, and the focus mark that shows beside it under the
 /// pointer: a bar of 2 pixels in the color `ink`, as high as the capitals that it
-/// marks, which `hit_place` sets.
-pub fn hit_nodes(base: &str, parent: &str, ink: [f64; 4]) -> [Command; 2] {
+/// marks, which `hit_place` sets; `marked` shows it at once, for a door that the
+/// keys reached (mc-68).
+pub fn hit_nodes(base: &str, parent: &str, ink: [f64; 4], marked: bool) -> [Command; 2] {
     let mark = PropsUpdate {
         input: Some(chora_scene::InputMode::Pass),
-        opacity: Some(0.0),
+        opacity: Some(if marked { 1.0 } else { 0.0 }),
         ..PropsUpdate::default()
     };
     [
@@ -143,17 +155,11 @@ impl Mc {
     pub fn mark(&mut self, node: &str, on: bool) -> Result<(), ClientError> {
         let Some(base) = node
             .strip_suffix("-hit")
-            .filter(|_| node.starts_with("mc-"))
+            .filter(|_| node.starts_with("mc-") && !node.ends_with("-track-hit"))
         else {
             return Ok(());
         };
-        self.apply(vec![Command::Update {
-            id: mark_id(base),
-            props: PropsUpdate {
-                opacity: Some(if on { 1.0 } else { 0.0 }),
-                ..PropsUpdate::default()
-            },
-        }])
+        self.apply(vec![mark_shown(base, on)])
     }
 
     /// What a click on a hit does: a key row acts as its key, a helper

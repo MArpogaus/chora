@@ -27,6 +27,9 @@
 #    space only moves the pane; a refused give leaves the pane.
 # Usage: tests/gate-construct-windows.sh   BIN: directory with the binaries
 #   SHOTS  a directory that keeps the captures as construct-windows-*.png
+#   FLAV_FOOT_DELAY  seconds that the foots f1 to f6 of the flavor wait
+#          before they start (default 0): the order of a loaded host in
+#          which the probe maps before them (sh-60)
 # shellcheck disable=SC2016 # until_ok evaluates its code later
 set -u
 . "$(dirname "$0")/gate-lib.sh"
@@ -57,8 +60,10 @@ until_ok() {
 }
 # sh $work/foot.sh NAME: a foot with the app id NAME that writes its pid
 # to $work/NAME.pid and a typed line to $work/NAME.typed.
+foot_delay=${FLAV_FOOT_DELAY:-0}
 cat >"$work/foot.sh" <<EOF
 echo \$\$ >"$work/\$1.pid"
+case \$1 in f[1-6]) sleep $foot_delay ;; esac
 exec "$foot" -a "\$1" -f "DejaVu Sans Mono:size=10" sh -c 'echo \$0; read l; printf %s "\$l" >"$work/\$0.typed"; sleep 600' "\$1"
 EOF
 foot_bg() {
@@ -166,7 +171,6 @@ quit() {
 # chora-probe refuses to close; `choractl run` starts it outside the
 # session, so it writes its pid for end_foots, as foot.sh does.
 printf 'echo $$ >"%s/probe.pid"\nexec "%s/chora-probe" window 200 40 40\n' "$work" "$bin" >"$work/probe.sh"
-probe="sh $work/probe.sh"
 printf 'panes: []\n' >"$work/chora/constructs/empty.yaml"
 cat >"$work/chora/constructs/own.yaml" <<EOF
 panes:
@@ -180,8 +184,6 @@ cat >"$work/chora/constructs/flav.yaml" <<EOF
 radius: 6000
 panes:
 $(for f in f1 f2 f3 f4 f5 f6; do printf -- '- kind: program\n  command: sh %s/foot.sh %s\n  size: [640, 400]\n' "$work" "$f"; done)
-- kind: program
-  command: $probe
 EOF
 
 # 1. Overlay over tiling.
@@ -323,6 +325,7 @@ construct flavor
 ctl wait --timeout 10 id:construct-look >/dev/null || fail "no space: $(tail -n 5 "$work/construct-flavor.log")"
 call construct.load '{"name": "flav"}' >/dev/null || fail "construct.load flav"
 until_ok 'test "$(panes)" = "f1 f2 f3 f4 f5 f6"' 80 || fail "flav: the panes are $(panes); windows: $(geometry)"
+ctl run sh "$work/probe.sh" >/dev/null || fail "the run of the probe"
 # The probe comes without the token of the file, as a free window; the
 # view is full, so it waits in the window list (C7) until a choice.
 until_ok 'test "$(state chora-probe)" = none' || fail "the probe is $(state chora-probe), not in the list"
@@ -333,8 +336,7 @@ until_ok 'test "$(panes)" = "chora-probe f1 f2 f3 f4 f5 f6"' || fail "flav: the 
 sleep 1
 no_lost "flavor load"
 call pane.move '{"name": "f1", "ahead": -6000}' >/dev/null || fail "pane.move f1"
-sleep 0.5
-[ "$(state f1)" = behind ] || fail "f1 far behind the camera is $(state f1)"
+until_ok 'test "$(state f1)" = behind' || fail "f1 far behind the camera is $(state f1)"
 open_at f1
 sleep 0.5
 shot "$shots/construct-windows-flavor.png"

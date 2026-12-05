@@ -167,13 +167,6 @@ pub fn channels(text: &str) -> [f64; 3] {
     rgb(text).unwrap_or_default()
 }
 
-/// The contrast ratio of two `#rrggbb` colours, from 1 to 21 (WCAG 2).
-#[must_use]
-#[cfg(test)]
-pub fn contrast(a: &str, b: &str) -> f64 {
-    chora_kit::wcag::contrast(channels(a), channels(b))
-}
-
 /// The colour scheme that the system asks for, from the answer of the
 /// settings portal (`v u 1`: 1 dark, 2 light, 0 no preference).
 #[must_use]
@@ -534,7 +527,7 @@ const COMPANIONS: [(&str, &str, bool); 2] = [
 pub fn start_companions() {
     use std::os::unix::process::CommandExt;
     if runtime_dir().is_none() {
-        eprintln!(
+        crate::log::log_warn!(
             "chora-tiling: the companions need the runtime directory; no panel, no wallpaper"
         );
         return;
@@ -546,7 +539,7 @@ pub fn start_companions() {
             continue;
         }
         let Some(file) = dirs.iter().map(|d| d.join(script)).find(|f| f.is_file()) else {
-            eprintln!("chora-tiling: companions: no {script} in {dirs:?}");
+            crate::log::log_warn!("chora-tiling: companions: no {script} in {dirs:?}");
             continue;
         };
         let bus =
@@ -564,7 +557,7 @@ pub fn start_companions() {
             Ok(mut child) => {
                 std::thread::spawn(move || child.wait());
             }
-            Err(err) => eprintln!("chora-tiling: companions: {script}: {err}"),
+            Err(err) => crate::log::log_warn!("chora-tiling: companions: {script}: {err}"),
         }
     }
 }
@@ -800,6 +793,11 @@ pub fn written_scheme(dirs: &[std::path::PathBuf]) -> Scheme {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The contrast ratio of two `#rrggbb` colours, from 1 to 21 (WCAG 2).
+    fn contrast(a: &str, b: &str) -> f64 {
+        chora_kit::wcag::contrast(channels(a), channels(b))
+    }
 
     #[test]
     fn the_notice_of_a_missing_script_follows_the_language() {
@@ -1071,6 +1069,15 @@ mod tests {
                 "{file}"
             );
         }
+    }
+
+    #[test]
+    fn the_foot_row_starts_the_terminal_as_the_terminal_key_does() {
+        let flavors = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors");
+        let entry = std::fs::read_to_string(flavors.join("tiling/applications/foot.desktop"))
+            .expect("a Foot entry of the flavor");
+        assert!(entry.contains("\nName=Foot\n"));
+        assert!(entry.contains("\nExec=chora-tiling --launch foot\n"));
     }
 
     #[test]

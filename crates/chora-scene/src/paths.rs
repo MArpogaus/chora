@@ -540,23 +540,52 @@ mod tests {
         }
     }
 
+    /// Logs in a child process under a global subscriber, with sixteen
+    /// threads refusing the same dir: a scoped subscriber of a test thread
+    /// races the callsite interest the other threads of the process cache.
     #[test]
-    fn the_refusal_of_a_runtime_dir_is_logged_with_path_and_mode() {
-        let base = scratch("runtime-log");
-        let dir = dir_with(&base, "run", 0o777);
+    fn child_logs_the_refusal() {
+        let Some(dir) = std::env::var_os(DIR_ENV).map(PathBuf::from) else {
+            return;
+        };
         let log = Log::default();
         let writer = log.clone();
-        let subscriber = tracing_subscriber::fmt()
-            .with_writer(move || writer.clone())
-            .with_ansi(false)
-            .finish();
-        tracing::subscriber::with_default(subscriber, || {
-            assert!(runtime_subdir_in(Some(dir.clone()), "chora").is_err());
-        });
+        tracing::subscriber::set_global_default(
+            tracing_subscriber::fmt()
+                .with_writer(move || writer.clone())
+                .with_ansi(false)
+                .finish(),
+        )
+        .expect("the global subscriber");
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let hammers: Vec<_> = (0..16)
+            .map(|_| {
+                let stop = stop.clone();
+                let dir = dir.clone();
+                std::thread::spawn(move || {
+                    while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                        let _ = runtime_subdir_in(Some(dir.clone()), "chora");
+                    }
+                })
+            })
+            .collect();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert!(runtime_subdir_in(Some(dir.clone()), "chora").is_err());
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        for hammer in hammers {
+            hammer.join().expect("hammer");
+        }
         let text = String::from_utf8(log.0.lock().expect("the log").clone()).expect("text");
         assert!(text.contains("WARN"), "{text}");
         assert!(text.contains(&dir.display().to_string()), "{text}");
         assert!(text.contains("0777"), "{text}");
+    }
+
+    #[test]
+    fn the_refusal_of_a_runtime_dir_is_logged_with_path_and_mode() {
+        let base = scratch("runtime-log");
+        let dir = dir_with(&base, "run", 0o777);
+        in_child("child_logs_the_refusal", &[(DIR_ENV, &dir)]);
         fs::remove_dir_all(&base).expect("cleanup");
     }
 
@@ -579,6 +608,7 @@ mod tests {
     }
 
     const CHILD: &str = "CHORA_PATHS_TEST_CHILD";
+    const DIR_ENV: &str = "CHORA_PATHS_TEST_DIR";
 
     #[test]
     fn child_reads_the_homes() {

@@ -401,7 +401,7 @@ impl Construct {
     /// same place there. When it cannot, the window stays where that
     /// manager put it, the construct logs why, and the answer is the
     /// reason.
-    fn place_on(
+    pub(crate) fn place_on(
         &mut self,
         surface: &str,
         to: &str,

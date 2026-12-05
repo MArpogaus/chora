@@ -92,7 +92,7 @@ impl Tiling {
         let emit = self.book.phase_event(id, phase, rect);
         match self.rt.conn.call::<_, Value>("events.emit", emit) {
             Err(ClientError::Rpc(err)) => {
-                eprintln!("chora-tiling: tiling.window: {err}");
+                crate::log::log_warn!("chora-tiling: tiling.window: {err}");
                 Ok(())
             }
             done => done.map(drop),

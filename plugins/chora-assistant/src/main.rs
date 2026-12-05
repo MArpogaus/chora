@@ -29,6 +29,7 @@ mod field;
 mod folders;
 mod glass;
 mod island;
+mod log;
 mod rows;
 mod voice;
 
@@ -659,7 +660,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let (theme, values, cache) = match source.load(&name, &context) {
         Ok(look) => look,
         Err(err) if source.assets.is_none() && name != NEUTRAL => {
-            eprintln!("chora-assistant: hud {name}: {err}; the neutral folder shows");
+            crate::log::log_warn!("chora-assistant: hud {name}: {err}; the neutral folder shows");
             NEUTRAL.clone_into(&mut name);
             source.load(NEUTRAL, &context)?
         }

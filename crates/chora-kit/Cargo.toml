@@ -49,6 +49,10 @@ name = "conn"
 required-features = ["testing"]
 
 [[test]]
+name = "call_deadline"
+required-features = ["testing"]
+
+[[test]]
 name = "wm_give"
 required-features = ["testing"]
 

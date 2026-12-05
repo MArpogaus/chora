@@ -348,3 +348,13 @@ pattern = '^\s*pub theme: (Theme|String),|shown_theme'
 max = 0
 name = "settings of an earlier version (voice_hud own, keys)"
 pattern = '== "own"|\("keys", "bindings"\)'
+
+# A call to a peer look has a deadline: `Conn::call_method` (ar-1). A plain `call("methods.call"`
+# blocks a look's single thread for as long as the peer takes; the core waits 10 s, a handover
+# reservation lasts 5 s.
+[[row]]
+allow = ["crates/chora-kit/tests/"]
+max = 0
+name = "methods.call without a deadline (chora_kit::conn::call_method)"
+paths = ["crates/chora-kit", "plugins", "services"]
+pattern = 'call(::<[^>]*>)?\("methods\.call"'
