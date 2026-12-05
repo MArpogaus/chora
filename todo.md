@@ -14,7 +14,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 12-05 14:00Z qc lane r8 (opus high, fresh) after t180 on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
+- 12-05 16:00Z qc lane r8 (opus high, fresh) after t180 on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
 - 12-05 14:40Z demo-hang-r1 handback; then its head to runner as t180, playbook 3x, record | lanes | pulse
