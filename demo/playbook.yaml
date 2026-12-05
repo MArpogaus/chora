@@ -214,7 +214,6 @@ beats:
   - name: Stand back from the cube
     known: 'I2: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too)'
     steps:
-    - {do: key, keys: Alt+Escape}
     - {do: wait, seconds: 0.8}
     assert:
     - {cube: {faces: 4, mode: navigate, turning: false}}
