@@ -93,13 +93,13 @@ near() { awk -v a="$1" -v b="$2" 'BEGIN { d = a - b; exit !(d < 2.5 && d > -2.5)
 check() {
     local percent=$1 marks=$2 got thumb seen want
     want=$(awk -v l="$left" -v p="$percent" 'BEGIN { print l + 84 * p / 100 }')
-    for _ in $(seq 20); do
+    read_state() {
         got=$(state "${SHOTS_OUT:-$shots}/xp-61-at-$percent.png")
         thumb=${got%% *}
         seen=${got#* }
-        [ "$seen" = "$marks" ] && near "$thumb" "$want" && break
-        sleep 0.3
-    done
+        [ "$seen" = "$marks" ] && near "$thumb" "$want"
+    }
+    until_ok read_state 24
     [ "$(tail -n 1 "$shots/calls")" = "$percent" ] || fail "wpctl got $(tail -n 1 "$shots/calls")%, wanted $percent%"
     popup_rows || fail "the popup closed after the click at $percent%"
     near "$thumb" "$want" ||
