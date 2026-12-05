@@ -382,8 +382,7 @@ mod tests {
     use super::*;
 
     /// The fill of a track is its share of the level, never nothing at
-    /// all, and the word of Mute turns with the state, in the language of
-    /// the words above it.
+    /// all, and the word of Mute turns with the state.
     #[test]
     fn the_fill_follows_the_level_and_mute_turns_its_word() {
         let track = [100.0, 50.0, 200.0, 28.0];
@@ -392,6 +391,12 @@ mod tests {
         assert_eq!(Mc::fill_width(track, 0), 1.0);
         assert_eq!(Mc::mute_word(false, Language::En), "Mute");
         assert_eq!(Mc::mute_word(true, Language::En), "Unmute");
+    }
+
+    /// The word of Mute speaks the language of the level line above it,
+    /// which says "Stumm" in a German session.
+    #[test]
+    fn the_mute_word_speaks_the_language_of_the_session() {
         assert_eq!(Mc::mute_word(false, Language::De), "Ton aus");
         assert_eq!(Mc::mute_word(true, Language::De), "Ton an");
     }
