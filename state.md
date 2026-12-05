@@ -28,7 +28,7 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 62-66: flake-load-r2; 56, 58-60 fix
 | co-majors-r2.md (co-83..86) | opus high, cabb84c28 | session_016iS3kNEJUK4j61qqxwMboP |
 | rebase-t175-r1.md (4 t175 OUT shas) | sonnet medium, 9be27cade | session_016iS3kNVeD8HuihRcrsYov1 |
 | flake-load-r2.md (sh-54, 62-66) | sonnet high, 9be27cade | session_016iS3kPJdCe6NNfv7mEHXre |
-| mc-chat-r1.md (mc-75 MAJOR) | sonnet high, 4dd478c86 | starting |
+| mc-chat-r1.md (mc-75 MAJOR) | sonnet high, 4dd478c86 | session_016iS3kP9KryNPUFPXvqzJ79 |
 | train-runner-r1.md (queue 1) | sonnet medium, standing | session_016iS3kL62M4AwYmHoszWGPJ |
 ## Queue (% week; 5 % reserve)
 0. (rc 1) t176 holds co-83/84, mc-65, xp, ti-65 fixes; co-majors-r2 (co-83..86); mc-chat-r1 (mc-75).
