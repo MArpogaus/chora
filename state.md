@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-05 13:45 UTC)
+## Now (2026-12-05 13:53 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 3 % at 13:24 (PM est. ~9 % was high); tokens.py 13:45; 0 opus (qc-r2 done r7 08:09)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 3 % at 13:24 (PM est. ~9 % was high); tokens.py 13:53; 0 opus (qc-r2 done r7 08:09)
 session branch: 127be1e14 (t179b green 13:30, qc-r6, 88/88, layout-dark-s flake run 1); 120 greens
 
 t179 RED 11:16 (settings-dark-paths hang on ff7a87630, fixed acfe672e by demo-hang-r1)
@@ -29,7 +29,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | demo-hang-r1.md (settings-dark-paths hang on ff7a87630) | sonnet high, ff7a87630 | session_016iS3kLLGbbxktKj5EikzWv |
 | swarm-8-r1.md (haiku swarm on demo head) | sonnet medium + haiku, acfe672e | session_016iS3kPiCHTBjRYFvgAhdj9 |
 | demo-polish-r1.md (demo to perfection) | opus high, acfe672e | session_016iS3kQjq3P8nraJAjrfU3E |
-| co-89-r1.md (MAJOR lost Terminal on To XP) | sonnet high, 127be1e14 | starting 13:4x |
+| co-89-r1.md (MAJOR lost Terminal on To XP) | sonnet high, 127be1e14 | session_016iS3kLpdfAaoNahZmmUWv8 |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
 0. (DEMO, top, owner 12-05) all 9 beats built: 3, 5, 7, 8 on head; 1, 2, 4, 6, 9 in ff7a87630 (rebase-t175-r1 done 07:19, archived) -> demo-hang-r1 -> t180; demo-polish-r1 (opus, owner 13:26) records and polishes; swarm-8-r1 tests the demo head.
