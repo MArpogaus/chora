@@ -318,3 +318,21 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         effects.step(Instant::now())?;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_recording_steps_the_clock_of_the_burn() {
+        let names: Vec<String> = Effects::methods()
+            .into_iter()
+            .map(|m| m.name().to_string())
+            .collect();
+        assert!(
+            names.iter().any(|n| n == chora_kit::clock::METHOD),
+            "choractl record steps only the plugins that export {}: {names:?}",
+            chora_kit::clock::METHOD
+        );
+    }
+}
