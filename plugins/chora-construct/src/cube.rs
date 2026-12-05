@@ -41,6 +41,8 @@ use super::{
 
 /// The group of the cube in the camera group, and the prefix of a face.
 pub(crate) const CUBE: &str = "construct-cube";
+/// A turn of this length or longer is a slide: it starts at rest too.
+const SLIDE: Duration = Duration::from_secs(1);
 /// The height of the face label.
 const LABEL_HIGH: f64 = 32.0;
 /// The prefix of every node of the cube: its faces and the planes of
@@ -119,6 +121,15 @@ pub(crate) struct Host {
     blur: Option<f64>,
     /// The panes on the slots after the faces, from `geometry.spawn`.
     panes: Vec<slots::SlotPane>,
+    /// How far the faces bend from the cube toward a cylinder (dm-13),
+    /// 0 to 1, the running morph, whether the nodes of the slots have a
+    /// mesh now, and the fade of the panes as they come.
+    bend: f64,
+    morph: Option<shape::Morph>,
+    curved: bool,
+    fade: Option<shape::Morph>,
+    /// How long the last turn by a key or a method took (`cube.list`).
+    turn_ms: Option<u64>,
     /// The centre on the ground, (x, z), and the yaw of the cube: face 0
     /// looks back along it.
     at: [f64; 2],
@@ -492,7 +503,13 @@ impl Host {
 
     /// Whether face `i` at `angle` shows its front to the eye.
     pub(crate) fn faces_eye_at(&self, i: usize, angle: f64, eye: [f64; 3]) -> bool {
-        self.facing_at(i, angle, eye) > 0.0
+        self.shape
+            .faces_eye(mirrored(i, self.shape.ring()), -angle, eye)
+    }
+
+    /// The angle at which face or slot `i` rests at the front.
+    pub(crate) fn rest_angle(&self, i: usize) -> f64 {
+        -self.shape.turn_of(mirrored(i, self.shape.ring()))
     }
 
     /// The angle at which the faces show: the angle of the turn, and the
@@ -665,12 +682,14 @@ impl Host {
                 *slot = shows;
             }
             let up = self.health.get(i) == Some(&Health::Up);
+            let mesh = self.mesh_of(i, eye, 1.0);
             commands.push(update(
                 &face_id(i),
                 PropsUpdate {
                     transform: Some(Transform::from_matrix(self.face_at(i, self.drawn_angle()))),
                     visible: changed.then_some(shows),
                     forward: Some(up && self.view.forwards() && self.stand <= 0.0),
+                    mesh: mesh.clone(),
                     ..PropsUpdate::default()
                 },
             ));
@@ -684,6 +703,7 @@ impl Host {
                         FILL_LIFT,
                     ))),
                     visible: Some(shows && !up),
+                    mesh,
                     ..PropsUpdate::default()
                 },
             ));
@@ -691,6 +711,7 @@ impl Host {
             commands.extend(self.planes(i, shows));
         }
         commands.extend(self.slot_updates(eye));
+        self.curved = self.bend > 0.0;
         commands
     }
 
@@ -698,11 +719,14 @@ impl Host {
     /// shows, which it does for a face that shows while the cube stands
     /// back.
     fn mirror(&self, i: usize, shows: bool, ground: f64) -> Command {
+        let size = self.size_of(i);
+        let k = size[0] / super::panes::mirror_size(size)[0];
         update(
             &mirror_id(i),
             PropsUpdate {
                 transform: shows.then(|| Transform::from_matrix(self.mirror_world(i, ground))),
                 visible: Some(shows),
+                mesh: self.mesh_of(i, self.seen_from, k),
                 ..PropsUpdate::default()
             },
         )
@@ -728,7 +752,7 @@ impl Host {
     /// The face whose edge the pointer lights: the face under it while
     /// the cube rests in navigate mode.
     fn lights(&self) -> Option<usize> {
-        let rests = self.rests() && !self.view.forwards();
+        let rests = self.rests() && !self.view.forwards() && self.bend <= 0.0;
         (self.hover).filter(|i| rests && self.shown.get(*i) == Some(&true))
     }
 
@@ -828,7 +852,7 @@ impl Host {
 
     /// Whether the cube rests: no turn and no step runs.
     pub(crate) fn rests(&self) -> bool {
-        self.turn.is_none() && self.step.is_none() && self.live.is_none()
+        self.turn.is_none() && self.step.is_none() && self.live.is_none() && self.morph.is_none()
     }
 
     /// The pointer is over a face, or over none.
@@ -887,7 +911,7 @@ impl Host {
         let velocity = released.map_or(0.0, |time| live.velocity(time));
         let by = settle_by(self.angle - live.base, velocity, self.step());
         self.front = next_front(self.front, by, self.slots);
-        let to = self.shape.turn_of(self.front);
+        let to = self.rest_angle(self.front);
         self.turn = Some(Turn::new(self.angle, to, now, SETTLE));
     }
 
@@ -1192,10 +1216,18 @@ impl Host {
         if !fresh && !queues {
             return false;
         }
+        if self.morph.is_some() {
+            return false;
+        }
         self.queued = !fresh;
         self.front = next_front(self.front, by, self.slots);
-        let to = self.shape.turn_of(self.front);
-        self.turn = Some(Turn::new(self.angle, to, now, duration));
+        let to = self.rest_angle(self.front);
+        self.turn_ms = u64::try_from(duration.as_millis()).ok();
+        self.turn = Some(if duration >= SLIDE {
+            Turn::slide(self.angle, to, now, duration)
+        } else {
+            Turn::new(self.angle, to, now, duration)
+        });
         true
     }
 
@@ -1328,6 +1360,11 @@ mod tests {
             slots: faces,
             blur: None,
             panes: Vec::new(),
+            bend: 0.0,
+            morph: None,
+            curved: false,
+            fade: None,
+            turn_ms: None,
             at: [0.0, 832.0 + 640.0],
             yaw: 0.0,
             front: 0,

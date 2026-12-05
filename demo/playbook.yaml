@@ -291,33 +291,40 @@ beats:
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: call, client: construct, method: geometry.spawn, params: {shape: cylinder, slots: 8, panes: '{repo}/demo/facts.yaml'}}
-    - {do: wait, seconds: 3.0}
+    - {do: wait, seconds: 1.5}
     assert:
     - {node: {present: [construct-cube-blur, construct-cube-ambient], curved: [construct-cube-face-0, construct-cube-pane-7]}}
     - {capture: {name: panes, colours: 40}}
   - name: The first pane slides in
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
-    - {do: call, client: construct, method: cube.turn, params: {to: 7}}
-    - {do: wait, seconds: 1.2}
-    assert:
-    - {cube: {turning: true}}
-  - name: The first pane comes to rest
-    known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
-    steps:
-    - {do: wait, seconds: 1.8}
-    assert:
-    - {cube: {front: 7, turning: false}}
-    - {node: {present: [construct-cube-pane-6, construct-cube-pane-7]}}
-    - {capture: {name: first-pane, colours: 40, differs_from: panes}}
-  - name: Click the pane beside it
-    known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
-    steps:
-    - {do: click, node: construct-cube-fill-6, on: screen}
+    - {do: call, client: construct, method: cube.turn, params: {to: 7, ms: 2600}}
     - {do: wait, seconds: 3.0}
     assert:
+    - {slid: 2.0}
+    - {cube: {front: 7, turning: false}}
+    - {node: {present: [construct-cube-pane-7], curved: [construct-cube-pane-7]}}
+    - {capture: {name: first-pane, colours: 40, differs_from: panes}}
+  - name: The second pane slides in
+    known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
+    steps:
+    - {do: call, client: construct, method: cube.turn, params: {to: 6, ms: 2600}}
+    - {do: wait, seconds: 3.0}
+    assert:
+    - {slid: 2.0}
     - {cube: {front: 6, turning: false}}
-    - {capture: {name: clicked-pane, colours: 40, differs_from: first-pane}}
+    - {node: {present: [construct-cube-pane-6], curved: [construct-cube-pane-6]}}
+    - {capture: {name: second-pane, colours: 40, differs_from: first-pane}}
+  - name: The third pane slides in
+    known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
+    steps:
+    - {do: call, client: construct, method: cube.turn, params: {to: 5, ms: 2600}}
+    - {do: wait, seconds: 3.0}
+    assert:
+    - {slid: 2.0}
+    - {cube: {front: 5, turning: false}}
+    - {node: {present: [construct-cube-pane-5], curved: [construct-cube-pane-5]}}
+    - {capture: {name: third-pane, colours: 40, differs_from: second-pane}}
 
 - id: 9
   name: Ashes

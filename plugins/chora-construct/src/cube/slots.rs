@@ -17,8 +17,8 @@ const PANE: &str = "construct-cube-pane-";
 const MOST_BYTES: u64 = 64 << 10;
 /// The font sizes of the title and the text, and the edge around them, in
 /// units of a hundredth of the width of a slot.
-const TITLE_SIZE: f64 = 4.8;
-const TEXT_SIZE: f64 = 2.6;
+const TITLE_SIZE: f64 = 6.4;
+const TEXT_SIZE: f64 = 4.0;
 const EDGE: f64 = 6.0;
 
 /// A pane as the source file has it: the file is a list of these.
@@ -115,7 +115,9 @@ impl Construct {
                     NodeKind::Group,
                     CUBE,
                     PropsUpdate {
+                        size: Some(host.size_of(i)),
                         visible: Some(false),
+                        opacity: Some(0.0),
                         ..PropsUpdate::default()
                     },
                 );
@@ -145,11 +147,14 @@ impl Host {
     pub(super) fn pane_update(&self, i: usize, eye: [f64; 3]) -> Option<Command> {
         self.pane_of(i)?;
         let angle = self.drawn_angle();
+        let now = chora_kit::clock::now();
         Some(crate::update(
             &pane_id(i),
             PropsUpdate {
                 transform: Some(Transform::from_matrix(self.face_at(i, angle))),
                 visible: Some(self.faces_eye_at(i, angle, eye)),
+                mesh: self.mesh_of(i, eye, 1.0),
+                opacity: Some(self.fade.map_or(1.0, |f| f.at(now))),
                 ..PropsUpdate::default()
             },
         ))

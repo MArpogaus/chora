@@ -26,6 +26,7 @@ impl Host {
             faces,
             front: self.front,
             turning: self.turning(),
+            turn_ms: self.turn_ms,
             mode: match self.view.mode() {
                 chora_kit::modes::Mode::Use => "use",
                 chora_kit::modes::Mode::Navigate => "navigate",
@@ -95,6 +96,7 @@ impl Construct {
                 front: 0,
                 turning: false,
                 mode: "use".into(),
+                turn_ms: None,
             },
             Host::listing,
         )
