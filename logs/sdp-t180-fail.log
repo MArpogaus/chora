@@ -1,0 +1,6 @@
+ok: voice: "switch to dark mode", the question, yes: appearance.dark true
+ok: voice: "switch to light mode", the question, yes: appearance.dark false
+ok: xp: Start, Control Panel, Display, Appearance, Effects: the check box sets appearance.dark true and false, Luna stays
+ok: construct: two clicks on the launcher rows Dark theme and Light theme set appearance.dark true and false
+ok: mc: two clicks on the launcher rows Dark theme and Light theme set appearance.dark true and false
+FAIL: tiling: a click on the launcher row at y 253 left appearance.dark null, want true
