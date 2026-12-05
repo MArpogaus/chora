@@ -150,11 +150,12 @@ cell_keys_alias() {
 }
 cell_keys_names() {
     local chord bad=0
+    until_ok 'shows "Super+F1"' 20 || return 1
     key Super+F1
     until_ok keys_open 20 || return 1
     [ -z "${KEYS_LATE:-}" ] || until_ok '! shows "All keys"' 40
-    for chord in Super+F1 Super+Space Super+A Super+Shift+Esc Super+Shift+E Super+Print Super+Alt+1-4 Vol+ Vol- Mute "Volume up" "Volume down"; do
-        shows "$chord" || bad=1
+    for chord in Super+Space Super+A Super+Shift+Esc Super+Shift+E Super+Print Super+Alt+1-4 Vol+ Vol- Mute "Volume up" "Volume down"; do
+        until_ok "shows \"\$chord\"" 20 || { echo "keys-names: the list does not show $chord: $(texts | tr '\n' '|')"; bad=1; }
     done
     ! shows "Mute or unmute" || bad=1
     keys_close
