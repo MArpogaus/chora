@@ -9,6 +9,9 @@ use super::{
 /// `Super+Shift+Escape` fits before them.
 const FULL_LIST_WORDS: f64 = 152.0;
 /// How many doors stand in a line.
+/// The doors of the column in the order of their keys: Up and Down move along
+/// them (mc-68).
+pub const DOORS: [&str; 5] = ["programs", "lock", "power", "screenshot", "volume"];
 const DOORS_PER_LINE: usize = 3;
 /// The space from one door of a line to the next, in pixels.
 const DOOR_STEP: f64 = 100.0;
@@ -589,13 +592,16 @@ impl Mc {
             .copied()
             .unwrap_or(ty.color);
         let volume = self.volume_words();
-        let words = [
-            ("programs", "Programs"),
-            ("lock", "Lock"),
-            ("power", "Power"),
-            ("screenshot", "Screenshot"),
-            ("volume", volume.as_str()),
-        ];
+        let words = DOORS.map(|door| {
+            let text = match door {
+                "programs" => "Programs",
+                "lock" => "Lock",
+                "power" => "Power",
+                "screenshot" => "Screenshot",
+                _ => volume.as_str(),
+            };
+            (door, text)
+        });
         let mut items = Vec::new();
         for (i, (door, text)) in words.into_iter().enumerate() {
             let column = i % DOORS_PER_LINE;

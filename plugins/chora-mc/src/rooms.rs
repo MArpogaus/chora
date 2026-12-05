@@ -338,6 +338,9 @@ mod tests {
         assert!(more_shows(&mc, "boil"), "the page says that it goes on");
         assert_eq!(cut_unseen(&mc, &want[1..2]), Vec::<String>::new());
         for _ in 0..4 {
+            if !more_shows(&mc, "boil") {
+                break;
+            }
             crate::tests::press_key_from(&mut mc, "Down", &[], false);
         }
         assert!(
