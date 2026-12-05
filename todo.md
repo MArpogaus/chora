@@ -14,6 +14,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Next
 
 ## Waiting
+- 12-05 01:00Z train-runner at 211 k context (stop 250 k): after t176 start train-runner-r2 for t177 (same brief, fresh) | PM | runner report
 - 12-05 03:00Z flake-load-r2 and mc-volume-r1 handbacks (to t177/t178) | lanes | pulse
 - 12-05 01:00Z co-82-r1 handback: brief co-r2 for co-85, co-86 MAJOR (swarm r4 w2) | PM | pulse
 - 12-05 01:45Z qc r5 on t176 head (send "qc go" with the runner report) | qc | runner report
