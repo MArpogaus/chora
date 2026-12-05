@@ -3,6 +3,7 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
+- ti-66 residual (press on bar strip leaves launcher open; needs core layer-press event) to backlog | PM
 - mc-75 MAJOR (chat Enter label click sends nothing) into mc round 2 after mc-volume-r1 | PM
 - qc4-1 COSMETIC (tiling close_when_left polls get_tags 150 ms) to known issues / backlog after rc | PM
 - lever: --jobs 5 trial after flake-load-r1 (shard floor 2626 s at --jobs 4; CPU 45 % idle) | PM
@@ -20,7 +21,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 12-05 02:30Z t176 gate 2 (gate 1 red co83 only) | train-runner | runner report
 - 12-05 02:45Z rebase-t175-r1 handback (gate 33 steps green 02:14) | lanes | pulse
 - 12-05 03:00Z xp-minors-r3 handback | lane | pulse
-- 12-05 03:30Z ti-majors-r1 handback (ti-69 MAJOR) | lane | pulse
 
 ## Scheduled
 - 12-05 04:05Z week reset: swarm-7-r5 (fresh, sonnet medium, haiku subs) on t177 head; new pace line | PM | send_later 04:05Z
