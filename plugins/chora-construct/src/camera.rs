@@ -401,7 +401,19 @@ impl Construct {
 
     /// The pane nearest the middle of the view that shows.
     pub(crate) fn pane_ahead(&self) -> Option<usize> {
-        ahead(&self.panes, &self.lens, &self.pose, self.radius())
+        self.pane_left()
+            .or_else(|| ahead(&self.panes, &self.lens, &self.pose, self.radius()))
+    }
+
+    /// The pane that the person stepped out of, while they stand where
+    /// the step out brought them and it shows (co-85).
+    fn pane_left(&self) -> Option<usize> {
+        let (surface, at) = self.stepped_out.as_ref()?;
+        if *at != self.target() || self.in_pane() {
+            return None;
+        }
+        let i = (self.panes.iter()).position(|p| &p.source == surface)?;
+        (space::sight(&self.lens, at, self.panes[i].spot(), self.radius()) == "shown").then_some(i)
     }
 
     /// Flies in front of the face of a pane, which keeps its yaw. The
@@ -692,34 +704,18 @@ impl Construct {
 
     /// Steps back out of the pane that the camera is in, or on its way
     /// into: the window goes back into its pane and the camera glides to
-    /// where the fly-in began, turned to the pane left when another pane
-    /// is ahead there, so that `Fly in` goes back into the window used
-    /// before the step out (co-85).
+    /// where the fly-in began. That pane stays the pane ahead while the
+    /// person stands there (`stepped_out`), so that `Fly in` goes back
+    /// into the window used before the step out (co-85).
     pub(crate) fn fly_out(&mut self) -> Result<(), ClientError> {
         let flown = self.flown.take().or_else(|| take_flight(&mut self.glide));
         let Some(flown) = flown else {
             return Ok(());
         };
         self.unsnap(flown.attached.then_some(&flown.surface), true)?;
-        let back = self.facing_the_left(&flown);
-        self.glide_to(back, FLY_MS, None);
+        self.stepped_out = Some((flown.surface.clone(), flown.back));
+        self.glide_to(flown.back, FLY_MS, None);
         self.frame()
-    }
-
-    /// The pose to go back to out of `flown`: its `back`, turned to the
-    /// pane of `flown` unless that pane is the one ahead there.
-    fn facing_the_left(&self, flown: &Flown) -> Pose {
-        let back = flown.back;
-        let Some(left) = (self.panes.iter()).position(|p| p.source == flown.surface) else {
-            return back;
-        };
-        if ahead(&self.panes, &self.lens, &back, self.radius()) == Some(left) {
-            return back;
-        }
-        Pose {
-            yaw: space::facing([back.x, back.z], self.panes[left].at),
-            ..back
-        }
     }
 
     /// The chords that the construct binds with a modifier, the media

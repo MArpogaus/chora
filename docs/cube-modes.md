@@ -331,9 +331,9 @@ the face. The key of the cube, `Super+C`, with a cube open steps back to
 its overview from a pane and from a face (co-84), and stood back it steps
 in as `Return` does: one key toggles the cube (co-84 r2). `Alt+Escape` out
 of a pane in the space glides back to where the person stood before the
-first fly-in, turned to the pane left when another pane is ahead there,
-so that `Return` flies back into the window used before the step out
-(co-85). A fly from one pane into another, as a program started from the
+first fly-in, and the pane left is the pane ahead while the person stands
+there and it shows, so that `Return` flies back into the window used
+before the step out (co-85). A fly from one pane into another, as a program started from the
 launcher in a pane does, puts the window of the pane left back into its
 pane first, so that no window stays flat in front of the space after the
 step out (co-86); the new pane stands beside the others, placed from where
