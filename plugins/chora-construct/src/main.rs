@@ -585,7 +585,7 @@ struct Construct {
     pose: Pose,
     glide: Option<Glide>,
     /// The theme that the space shows, and the fade to the theme of the settings.
-    shown_theme: config::Theme,
+    lit_theme: config::Theme,
     theme_fade: Option<ThemeFade>,
     /// The pane that lifts out of a face and when it has lifted.
     lift: Option<(String, Instant)>,
@@ -733,7 +733,7 @@ impl Construct {
         shaders: &dyn Fn(&str, &str) -> std::io::Result<String>,
     ) -> std::io::Result<Self> {
         let start = Pose::default();
-        let shown_theme = settings.value.theme();
+        let lit_theme = settings.value.theme();
         let mut construct = Self {
             fog_scale: fog_scale(rt.conn.software()),
             rt,
@@ -766,7 +766,7 @@ impl Construct {
             lens: Lens::new(1280.0, 800.0),
             pose: start,
             glide: None,
-            shown_theme,
+            lit_theme,
             theme_fade: None,
             lift: None,
             stride: None,

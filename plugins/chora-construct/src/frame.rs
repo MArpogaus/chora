@@ -53,14 +53,14 @@ impl Construct {
     /// Starts the cross-fade when the theme of the settings is not the one that shows.
     pub(crate) fn start_theme_fade(&mut self) {
         let theme = self.settings.value.theme();
-        if theme == self.shown_theme {
+        if theme == self.lit_theme {
             return;
         }
         self.theme_fade = Some(crate::ThemeFade {
-            from: self.shown_theme,
+            from: self.lit_theme,
             start: std::cell::Cell::new(None),
         });
-        self.shown_theme = theme;
+        self.lit_theme = theme;
     }
 
     /// One frame of the cross-fade; the fade ends after its time.
