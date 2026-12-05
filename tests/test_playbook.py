@@ -324,12 +324,18 @@ class Asserts(unittest.TestCase):
     def test_the_burn_sets_every_pane_on_fire_and_hides_them_all(self):
         face = {"id": "construct-cube-face-0", "rects": {"HEADLESS-1": [400, 200, 400, 260]}}
         away = {"id": "construct-cube-face-2", "rects": {}, "visible": False}
-        fire = {"id": "fx-1-0", "rects": {"HEADLESS-1": [300, 100, 600, 460]}}
-        self.assertEqual(self.check([{"panes": {"burning": "all"}}], snap(nodes=[face, away, fire])), [])
-        cold = self.check([{"panes": {"burning": "all"}}], snap(nodes=[face, away]))
+        take = Take()
+
+        def burning(fired, nodes):
+            take.effects_state = lambda: {"fired": fired}
+            return self.check([{"panes": {"burning": "all"}}], snap(nodes=nodes), take)
+
+        self.assertEqual(burning({"panes": ["construct-cube-face-0"], "fires": ["fx-1-0"]}, [face, away]), [])
+        cold = burning({"panes": ["construct-cube-face-0"], "fires": []}, [face, away])
         self.assertTrue(any("0 fires for 1 panes" in m for m in cold), cold)
-        flat = self.check([{"panes": {"burning": "all"}}], snap(nodes=[]))
-        self.assertTrue(any("no pane shows" in m for m in flat), flat)
+        self.assertTrue(any("nothing burnt" in m for m in burning(None, [face])))
+        missed = burning({"panes": ["construct-cube-face-1"], "fires": ["fx-1-0"]}, [face])
+        self.assertTrue(any("construct-cube-face-0 shows but did not burn" in m for m in missed), missed)
         gone = [{**face, "opacity": 0}, {**away, "opacity": 0}]
         self.assertEqual(self.check([{"panes": {"hidden": "all"}}], snap(nodes=gone)), [])
         self.assertTrue(self.check([{"panes": {"hidden": "all"}}], snap(nodes=[face, gone[1]])))

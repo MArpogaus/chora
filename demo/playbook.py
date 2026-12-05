@@ -351,11 +351,13 @@ def a_panes(take, arg):
     def check(after):
         panes = [n for n in after.nodes if str(n.get("id", "")).startswith(PANES)]
         if "burning" in arg:
-            seen = [n for n in panes if (n.get("rects") or {}).get(take.screen) and n.get("visible", True)]
-            fires = [n for n in after.nodes if str(n.get("id", "")).startswith("fx-") and (n.get("rects") or {}).get(take.screen)]
+            fired = (take.effects_state() or {}).get("fired") or {}
+            seen = sorted(fired.get("panes") or [])
+            shown = sorted(n["id"] for n in panes if (n.get("rects") or {}).get(take.screen) and n.get("visible", True))
             if not seen:
-                return ["no pane shows on the screen, nothing to burn"]
-            return [] if len(fires) >= len(seen) else [f"{len(fires)} fires for {len(seen)} panes that show: {sorted(n['id'] for n in seen)}"]
+                return ["no pane showed on the screen when the burn began, nothing burnt"]
+            out = [f"{len(fired.get('fires') or [])} fires for {len(seen)} panes that showed: {seen}"] if len(fired.get("fires") or []) != len(seen) else []
+            return out + [f"the pane {i} shows but did not burn" for i in shown if i not in seen]
         hidden = [n["id"] for n in panes if n.get("opacity", 1.0) == 0]
         want = len(panes) if arg["hidden"] == "all" else arg["hidden"]
         return [] if len(hidden) == want and panes else [f"{len(hidden)} of {len(panes)} panes are hidden, expected {arg['hidden']}"]
@@ -593,6 +595,13 @@ class Take:
     def release(self):
         self.t.inject([{"button": {"button": 272, "state": "released"}}])
         self.t.wait(1.0)
+
+    def effects_state(self):
+        """What chora-effects holds (`state.get`), or None while it does not run."""
+        try:
+            return self.S.call("effects", "state.get", {})
+        except Exception:  # noqa: BLE001
+            return None
 
     def step(self, s):
         """One step of a stage, as cues of the tour. `answer` takes a bare yes of the YAML file (it reads true) for yes; `say`

@@ -620,6 +620,9 @@ struct Construct {
     /// The windows that another client hid with the opacity 0 (D58): their
     /// pane, mirror image and label are gone until the opacity comes back.
     vanished: std::collections::BTreeSet<String>,
+    /// The panes of the scene that another client hid (D58, dm-3: the
+    /// burn of chora-effects): no lit edge shows around them.
+    burnt: std::collections::BTreeSet<String>,
     /// The focus glow as last sent.
     glow: Option<PropsUpdate>,
     /// How far each pane that wobbles is from its place, for its shadow.
@@ -752,6 +755,7 @@ impl Construct {
             hovered: None,
             backs: std::collections::BTreeSet::new(),
             vanished: std::collections::BTreeSet::new(),
+            burnt: std::collections::BTreeSet::new(),
             glow: None,
             drifts: HashMap::new(),
             asides: BTreeMap::new(),

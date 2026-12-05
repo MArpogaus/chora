@@ -296,7 +296,7 @@ impl Construct {
         match event {
             Event::NodeRequested {
                 node, action, args, ..
-            } if self.own_window(&node) => self.requested(&node, &action, &args),
+            } => self.node_request(&node, &action, &args),
             Event::SurfaceDetached { surface } => self.window_detached(&surface),
             Event::SurfaceDestroyed { ref surface } => {
                 let surface = surface.clone();

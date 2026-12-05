@@ -45,6 +45,7 @@ use crate::{
 const NAME: &str = "effects";
 
 const BURN_SHADER: &str = include_str!("../shaders/burn.frag");
+const FIRE_SHADER: &str = include_str!("../shaders/fire.frag");
 
 /// The effects of the windows of chora.
 #[derive(Parser)]
@@ -87,6 +88,8 @@ struct Effects {
     playing: Vec<Playing>,
     hidden: Vec<Window>,
     burns: u32,
+    /// The panes that the last burn of panes set on fire and its fires.
+    fired: Value,
 }
 
 impl Plugin for Effects {
@@ -127,6 +130,7 @@ impl Plugin for Effects {
             "enabled": self.settings.value.enabled,
             "burning": burning,
             "hidden": ids(&self.hidden),
+            "fired": self.fired,
         }))
     }
 }
@@ -192,6 +196,11 @@ impl Effects {
             ));
         }
         let duration_ms = call.duration_ms.unwrap_or(self.settings.value.duration_ms);
+        if call.all
+            && let Some(burned) = self.burn_panes(call, duration_ms)?
+        {
+            return Ok(burned);
+        }
         let query = json!({"selector": "kind:surface"});
         let nodes: Vec<Value> = (self.rt.conn)
             .call("scene.query", query)
@@ -217,6 +226,42 @@ impl Effects {
         Ok(json!({"burned": ids, "after": call.after, "duration_ms": duration_ms}))
     }
 
+    /// A burn of everything in a look in 3D (dm-3): every pane of it that
+    /// shows catches fire in its own plane, and every pane hides through
+    /// its owner. `None` when no pane shows on a screen: the windows burn.
+    fn burn_panes(&mut self, call: &Burn, duration_ms: u64) -> Result<Option<Value>, RpcError> {
+        let nodes: Vec<Value> = (self.rt.conn)
+            .call("scene.query", json!({"selector": "*"}))
+            .map_err(|e| rejected(&e))?;
+        let panes = burn::panes(&nodes);
+        if !panes.iter().any(|p| p.seen) {
+            return Ok(None);
+        }
+        self.burns += 1;
+        let (commands, nodes) =
+            burn::start_fire(self.burns, &panes, &self.shaders.fire, duration_ms);
+        let windows: Vec<Window> = panes.iter().map(burn::Pane::window).collect();
+        self.rt.conn.apply(commands).map_err(|e| rejected(&e))?;
+        let seen: Vec<&str> = (panes.iter().filter(|p| p.seen))
+            .map(|p| p.id.as_str())
+            .collect();
+        self.fired = json!({"panes": seen, "fires": nodes});
+        self.rt
+            .conn
+            .apply(burn::opacity(&windows, true))
+            .map_err(|e| rejected(&e))?;
+        let ids: Vec<String> = windows.iter().map(|w| w.id.clone()).collect();
+        self.playing.push(Playing {
+            nodes,
+            windows,
+            after: call.after,
+            end: clock::now() + Duration::from_millis(duration_ms) + Duration::from_millis(100),
+        });
+        Ok(Some(
+            json!({"burned": ids, "after": call.after, "duration_ms": duration_ms, "panes": true}),
+        ))
+    }
+
     fn keep(&self) {
         let Some(path) = kept_path() else {
             return;
@@ -232,8 +277,9 @@ impl Effects {
         }
     }
 
+    /// The hidden windows and panes that are still in the scene.
     fn present(&mut self, windows: Vec<Window>) -> Vec<Window> {
-        let query = json!({"selector": "kind:surface"});
+        let query = json!({"selector": "*"});
         let nodes: Vec<Value> = (self.rt.conn)
             .call("scene.query", query)
             .unwrap_or_default();
@@ -309,6 +355,9 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         burn: path("burn.frag", BURN_SHADER)?
             .to_string_lossy()
             .into_owned(),
+        fire: path("fire.frag", FIRE_SHADER)?
+            .to_string_lossy()
+            .into_owned(),
     };
     let rt = Runtime::start(NAME, Vec::new(), &[], Effects::methods())?;
     let kept = kept_path().and_then(|p| std::fs::read_to_string(p).ok());
@@ -319,6 +368,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         playing: Vec::new(),
         hidden: Vec::new(),
         burns: 0,
+        fired: Value::Null,
     };
     let kept = kept.map_or_else(Vec::new, |text| burn::unkept(&text, &session_key()));
     effects.hidden = effects.present(kept);

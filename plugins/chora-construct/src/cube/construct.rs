@@ -487,6 +487,9 @@ impl Construct {
                 crate::hud::fade(EDGE_GLOW, 0.0, EDGE_OUT),
                 crate::hud::fade(EDGE, 0.0, EDGE_OUT),
             ],
+            Edge::Lit { face, .. } if self.burnt.contains(&super::face_id(face)) => {
+                vec![shown(EDGE_GLOW, false), shown(EDGE, false)]
+            }
             Edge::Lit { face, scale } => self.lit_edge(host, face, scale),
         }
     }

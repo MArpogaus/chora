@@ -17,6 +17,14 @@ pub(crate) fn overlaps(a: [f64; 4], b: [f64; 4]) -> bool {
 }
 
 impl Construct {
+    /// The shadows of the cube: none once a burn hid every face (dm-3).
+    fn cube_shadows(&self) -> Vec<[f64; 4]> {
+        let burnt = (0..4).all(|i| self.burnt.contains(&crate::cube::face_id(i)));
+        (self.cube.as_ref())
+            .filter(|_| !burnt)
+            .map_or(Vec::new(), |c| c.shadows(self.lens.ground))
+    }
+
     /// The sky, the ground and the fog for the pose, with the shadows of
     /// the nearest panes, `near` first.
     pub(crate) fn space_frame(&self, near: &[&Pane]) -> Vec<Command> {
@@ -51,7 +59,7 @@ impl Construct {
             ("sheen".into(), vec3(palette.sheen)),
             ("marble".into(), Uniform::Vector(palette.marble.to_vec())),
         ]);
-        let of_cube = (self.cube.as_ref()).map_or(Vec::new(), |c| c.shadows(self.lens.ground));
+        let of_cube = self.cube_shadows();
         let of_panes = near.iter().map(|p| {
             let lift = (self.lens.ground - p.size[1] / 2.0).max(0.0);
             let at = self.shadow_at(p);

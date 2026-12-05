@@ -55,6 +55,9 @@ const EDGE_LIFT: f64 = 1.0;
 /// The glow around the lit edge: its node, its strength, and how long the
 /// edge and the glow take to go out.
 const EDGE_GLOW: &str = "construct-cube-edge-glow";
+/// The edges of the cube and their glow, which a burn hides with the
+/// first face (dm-3).
+pub(crate) const EDGES: [&str; 2] = [EDGE, EDGE_GLOW];
 pub(crate) const LIT_GLOW: f64 = 0.35;
 pub(crate) const EDGE_OUT: f64 = 120.0;
 /// How far the pointer moves at most between the press and the release
