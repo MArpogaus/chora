@@ -1,0 +1,90 @@
+{
+ "beats": [
+  {
+   "beat": 1,
+   "status": "PASS",
+   "title": "Morning brief",
+   "line": "the content shapes the view, voice first",
+   "start": 0.03333333333333333,
+   "end": 19.3
+  },
+  {
+   "beat": 2,
+   "status": "PASS",
+   "title": "Agent asks first",
+   "line": "the agent acts, and asks before it takes a risk",
+   "start": 19.3,
+   "end": 38.833333333333336
+  },
+  {
+   "beat": 3,
+   "status": "PASS",
+   "title": "Fly out",
+   "line": "a window keeps its state when the look changes",
+   "start": 38.833333333333336,
+   "end": 55.36666666666667
+  },
+  {
+   "beat": 4,
+   "status": "PASS",
+   "title": "Voice arranges",
+   "line": "one sentence and the screen is a tiling desktop",
+   "start": 55.36666666666667,
+   "end": 73.03333333333333
+  },
+  {
+   "beat": 5,
+   "status": "PASS",
+   "title": "Pixel-perfect xp",
+   "line": "a replica of the old desktop; its windows move across the cube",
+   "start": 73.03333333333333,
+   "end": 111.6
+  },
+  {
+   "beat": 6,
+   "status": "PASS",
+   "title": "One setting",
+   "line": "dark mode switches every look at once",
+   "start": 111.6,
+   "end": 124.56666666666666
+  },
+  {
+   "beat": 7,
+   "status": "PASS",
+   "title": "Programmable scene",
+   "line": "the scene is data: a cylinder over a blurred background",
+   "start": 124.56666666666666,
+   "end": 134.4
+  },
+  {
+   "beat": 8,
+   "status": "PASS",
+   "title": "Panes as content",
+   "line": "panes slide over the cylinder with facts about chora",
+   "start": 134.4,
+   "end": 154.56666666666666
+  },
+  {
+   "beat": 9,
+   "status": "PASS",
+   "title": "Effects as plugins",
+   "line": "everything burns down to ashes, from a plugin",
+   "start": 154.56666666666666,
+   "end": 185.76666666666668
+  }
+ ],
+ "said": [
+  {
+   "text": "open a tiling desktop",
+   "start": 58.13333333333333
+  },
+  {
+   "text": "back to construct",
+   "start": 65.93333333333334
+  },
+  {
+   "text": "Burn everything down",
+   "start": 159.96666666666667
+  }
+ ]
+}
