@@ -30,6 +30,14 @@
 #   foot-typing     a program that Super+Space started has the keyboard at once:
 #                   text typed right after the start reaches it (mc-65, r2)
 #
+#   volume-mouse    the Volume door of the column has a mouse path to a level
+#                   (mc-72): the wheel over it steps the level by 5; a click
+#                   opens a level control (a track with a fill, its words and
+#                   Mute) and does not mute; a click or a drag on the track sets
+#                   the level; a click on Mute mutes and unmutes; Escape and a
+#                   click on the door close it; pixel asserts on the fill, at
+#                   1280x800 and 1920x1080
+#
 # Usage: tests/gate-mc-remote.sh   BIN: directory with the binaries
 #   CELLS  a regex of the cells (default all)
 # shellcheck disable=SC2016
@@ -258,7 +266,73 @@ cell_foot_typing() {
     stop_session
 }
 
-cells="programs_click foot_keys foot_typing chat_esc doors_keys"
+level_words() { texts | grep -E '^(Volume [0-9]+%|Muted)$' | head -1; }
+rect_of() {
+    admin query "owner:mc kind:rect" | jq -er --arg s "$1" '[.[] | select(.visible and (.id | endswith($s))
+        and (.rects | length) > 0) | .rects | to_entries[0].value][0] // empty | "\(.[0]) \(.[1]) \(.[2]) \(.[3])"'
+}
+point() {
+    local scale
+    scale=$(jq -r .scale "$dir/last_look.json")
+    act move "$(python3 -c "print($1 * $scale)")" "$(python3 -c "print($2 * $scale)")" >/dev/null
+}
+mute_calls() { grep -c 'wpctl set-mute' "$(env_of PERSONA_CALLS)"; }
+ctl_open() { rect_of -volume-ctl-track-hit >/dev/null; }
+ctl_closed() { ! ctl_open; }
+fill_width() { rect_of -volume-ctl-fill | awk '{print $3}'; }
+
+cell_volume_mouse() {
+    local what=volume-mouse size at x y w h before tx ty tw th dy
+    for size in 1280x800 1920x1080; do
+        what="volume-mouse at $size"
+        start_session
+        run_session "$size" "$what"
+        act look --max-side 1280 >/dev/null || fail "$what: look"
+        at=$(door doors-volume) || fail "$what: no Volume door"
+        read -r x y <<<"$at"
+        [ "$(level_words)" = "Volume 50%" ] || fail "$what: the door says '$(level_words)' at the start"
+        point "$x" "$y"
+        pace 1
+        for dy in 3 40; do
+            act scroll 0 -$dy >/dev/null || fail "$what: scroll up"
+            until_ok '[ "$(level_words)" = "Volume 55%" ]' 40 || fail "$what: a scroll of $dy px up over the door does not raise the level by a step (mc-72): '$(level_words)' $(tr '\n' '|' <"$(env_of PERSONA_CALLS)")"
+            pace 1
+            act scroll 0 $dy >/dev/null || fail "$what: scroll down"
+            until_ok '[ "$(level_words)" = "Volume 50%" ]' 40 || fail "$what: a scroll of $dy px down over the door does not lower the level by a step (mc-72): '$(level_words)'"
+            pace 1
+        done
+        before=$(mute_calls)
+        click_door doors-volume || fail "$what: click on Volume"
+        until_ok ctl_open 40 || fail "$what: a click on the Volume door opens no level control (mc-72); the door says '$(level_words)'"
+        [ "$(mute_calls)" = "$before" ] || fail "$what: a click on the Volume door muted (mc-72)"
+        [ "$(level_words)" = "Volume 50%" ] || fail "$what: the click changed the level to '$(level_words)' (mc-72)"
+        read -r tx ty tw th <<<"$(rect_of -volume-ctl-track-hit)"
+        act look --max-side 1280 >/dev/null || fail "$what: look"
+        point "$(python3 -c "print($tx + $tw * 0.8)")" "$(python3 -c "print($ty + $th / 2)")"
+        pace 1
+        act click "$(python3 -c "print(($tx + $tw * 0.8) * $(jq -r .scale "$dir/last_look.json"))")" "$(python3 -c "print(($ty + $th / 2) * $(jq -r .scale "$dir/last_look.json"))")" >/dev/null || fail "$what: click on the track"
+        until_ok '[ "$(level_words)" = "Volume 80%" ]' 40 || fail "$what: a click at 80% of the track does not set 80% (mc-72): '$(level_words)'"
+        w=$(fill_width)
+        python3 -c "import sys; sys.exit(0 if abs($w - 0.8 * $tw) <= 0.02 * $tw + 1 else 1)" || fail "$what: the fill is $w px of a $tw px track at 80% (mc-72)"
+        act drag "$(python3 -c "print(($tx + $tw * 0.2) * $(jq -r .scale "$dir/last_look.json"))")" "$(python3 -c "print(($ty + $th / 2) * $(jq -r .scale "$dir/last_look.json"))")" "$(python3 -c "print(($tx + $tw * 0.6) * $(jq -r .scale "$dir/last_look.json"))")" "$(python3 -c "print(($ty + $th / 2) * $(jq -r .scale "$dir/last_look.json"))")" >/dev/null || fail "$what: drag"
+        until_ok '[ "$(level_words)" = "Volume 60%" ]' 40 || fail "$what: a drag from 20% to 60% of the track does not end at 60% (mc-72): '$(level_words)'"
+        click_door volume-ctl-mute || fail "$what: no Mute word in the level control (mc-72)"
+        until_ok '[ "$(level_words)" = Muted ]' 40 || fail "$what: a click on Mute does not mute (mc-72): '$(level_words)'"
+        click_door volume-ctl-mute || fail "$what: click on Mute again"
+        until_ok '[ "$(level_words)" = "Volume 60%" ]' 40 || fail "$what: a second click on Mute does not unmute (mc-72): '$(level_words)'"
+        act key Escape >/dev/null || fail "$what: Escape"
+        until_ok ctl_closed 40 || fail "$what: Escape does not close the level control (mc-72)"
+        [ "$(current)" = agenda ] || fail "$what: the Escape that closed the level control went back a page: $(current)"
+        click_door doors-volume || fail "$what: click on Volume"
+        until_ok ctl_open 40 || fail "$what: the level control does not open again (mc-72)"
+        click_door doors-volume || fail "$what: click on Volume"
+        until_ok ctl_closed 40 || fail "$what: a second click on the door does not close the level control (mc-72)"
+        ok "$what: wheel steps, a click opens the level control, track click and drag set the level, Mute mutes and unmutes, Escape and the door close it"
+        stop_session
+    done
+}
+
+cells="programs_click foot_keys foot_typing chat_esc doors_keys volume_mouse"
 for cell in $cells; do
     [[ "${cell//_/-}" =~ ${CELLS:-.} ]] || continue
     "cell_$cell"
