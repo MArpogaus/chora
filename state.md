@@ -1,17 +1,17 @@
 # State
 
-## Now (2026-12-05 17:41 UTC)
+## Now (2026-12-05 17:45 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 6 % at 17:02; tokens.py 17:41 MISSING (never built, H-BUD; no measure); 1 opus (demo-polish-r2)
-session branch: 127be1e14 (t179b green 13:30, 88/88); 120 greens
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 6 % at 17:02; tokens.py 17:45 MISSING (never built, H-BUD; no measure); 1 opus (demo-polish-r2)
+session branch: 127be1e14 (t179b green 13:30); 120 greens
 
-t180 = 127be1e14 + demo-hang-r1: run 1 RED (mc-remote flake); run 2 RED 17:28 layout-light-s (sh-63, 3rd), bisecting. Pipelined: t181 + demo-polish-r1 4ec92e9ce (draft video 5BbuP6Fm; playbook 3x), t182 + co-89-r1, t183 + ti-majors-r2
+t180 = 127be1e14 + demo-hang-r1: run 1 RED (mc-remote flake); run 2 RED layout-light-s (sh-63: 3/3 alone; load race) -> flake-sh63-r1; run 3 on afbfc057b. Pipelined: t181 + demo-polish-r1 4ec92e9ce (draft video 5BbuP6Fm; playbook 3x), t182 + co-89-r1, t183 + ti-majors-r2
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
 
 ## RC
 | # | Criterion | State |
 |---|---|---|
-| 1, 1b | No BLOCK/MAJOR; owner sees v9 | xp-61, mc-72, mc-75, co-83..86, 88 fixed (t177, t178 green); co-87 by design; ti-69 not reproduced; ti-66: core, backlog |
+| 1, 1b | No BLOCK/MAJOR; owner sees v9 | xp-61, mc-72/75, co-83..86, 88 fixed (t177/178); co-87 by design; ti-66 backlog |
 | 2 | Persona r4 | xp, mc meet; co r17: rco17-1 MAJOR: CO-CLICK r1, co-drop r1 merged t172; tiling: ti-57, rpt2-1 fixed |
 | 3 | 3 greens, no flake | open: r12 5/5 green on 56ee05d5; rc 3 needs 3 greens on the candidate + opt-in gates once; sh-52, 53 open |
 | 4, 5 | CI on a PR; packaging | CI PR at release |
@@ -28,6 +28,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | co-93-r1.md (MAJOR? keys dead in construct+xp) | sonnet high, 523afa0c3 | session_016iS3kMCr9BkVkqCm9vKhCq |
 | ti-majors-r3.md (ti-76 MAJOR keys under calendar) | sonnet high, 3d2bd0d0a | session_016iS3kLddNhC7B2429uzCg8 |
 | demo-polish-r2.md (owner 17:02) | opus high, 4ec92e9ce | session_016iS3kQ95ksbAdS8iKxe9vY |
+| flake-sh63-r1.md (rc 3; notice '' under load) | sonnet high, 127be1e14 | starting |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
 0. (DEMO, top, owner 12-05) demo-hang-r1 -> t180; demo-polish-r1 partial 15:42; owner 17:02: dm-1..4 -> demo-polish-r2 (opus judge, burn in construct); swarm-8-r1 done 14:17.
