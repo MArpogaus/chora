@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-12-05 18:15 UTC)
+## Now (2026-12-05 18:33 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 6 % at 17:02; tokens.py 18:15 MISSING (never built, H-BUD; no measure); 1 opus (demo-polish-r2)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 6 % at 17:02; tokens.py 18:33 MISSING (never built, H-BUD; no measure); 1 opus (demo-polish-r2)
 session branch: 127be1e14 (t179b green 13:30); 120 greens
 
-t180 = 127be1e14 + demo-hang-r1: run 1 RED (mc-remote flake); run 2 RED layout-light-s (sh-63 load race -> flake-sh63-r1); run 3. Pipelined: t181 + demo-polish-r1 4ec92e9ce (playbook 3x), t182 + co-89-r1, t183 + ti-majors-r2, t184 + ti-majors-r3 f8a7f1a94 (ti-74/76)
+t180 = 127be1e14 + demo-hang-r1: run 1 RED (mc-remote flake); run 2 RED layout-light-s (sh-63 load race -> flake-sh63-r1); run 3. Pipelined: t181 + demo-polish-r1 4ec92e9ce (playbook 3x), t182 + co-89-r1, t183 + ti-majors-r2, t184 + ti-majors-r3 f8a7f1a94 (ti-74/76), t185 + co-93-r1 f1217bc63
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
 
 ## RC
@@ -25,13 +25,12 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | Lane | Model, branch | State |
 |---|---|---|
 | train-runner-r2.md (t180 demo, running) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
-| co-93-r1.md (keys dead, construct+xp) | sonnet high, 523afa0c3 | session_016iS3kMCr9BkVkqCm9vKhCq |
 | demo-polish-r2.md (owner 17:02) | opus high, 4ec92e9ce | session_016iS3kQ95ksbAdS8iKxe9vY |
 | flake-sh63-r1.md (rc 3; notice empty under load) | sonnet high, 127be1e14 | session_016iS3kMpE8FKK9TQkpbeEjC |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
 0. (DEMO, top, owner 12-05) demo-hang-r1 -> t180; demo-polish-r1 partial 15:42; owner 17:02: dm-1..4 -> demo-polish-r2 (opus judge, burn in construct); swarm-8-r1 done 14:17.
-1. (rc 1, 9) swarm-8 r1 stopped 14:17 (rule): co-89 fixed 523afa0c3 -> t182; co-93 -> co-93-r1; ti-72 fixed, ti-73 not reproduced (cell) 3d2bd0d0a -> t183; ti-74/76 fixed f8a7f1a94 -> t184; next swarm after t180 with a cube-scene persona start (beats 1, 2, 7-9 unwalked).
+1. (rc 1, 9) co-89 fixed 523afa0c3 -> t182; co-93 fixed f1217bc63 -> t185 (co-94 MINOR open); ti-72 fixed, ti-73 not reproduced (cell) 3d2bd0d0a -> t183; ti-74/76 fixed f8a7f1a94 -> t184; next swarm after t180 with a cube-scene persona start (beats 1, 2, 7-9 unwalked).
 3. (rc 9, 1) CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
