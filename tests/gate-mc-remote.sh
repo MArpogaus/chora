@@ -38,6 +38,13 @@
 #                   click on the door close it; pixel asserts on the fill, at
 #                   1280x800 and 1920x1080
 #
+#   window-back     a window in the left column has the Back of a page, in
+#                   its place and look (mc-74): the line `<- N  Title` at the
+#                   foot of the page under the window, with ink in the pixels of
+#                   its hit and on the row of the Back of the agenda; a click on
+#                   it shows the page before, the window stays; Escape still goes
+#                   back; at 1280x800 and 1920x1080
+#
 # Usage: tests/gate-mc-remote.sh   BIN: directory with the binaries
 #   CELLS  a regex of the cells (default all)
 # shellcheck disable=SC2016
@@ -332,7 +339,49 @@ cell_volume_mouse() {
     done
 }
 
-cells="programs_click foot_keys foot_typing chat_esc doors_keys volume_mouse"
+back_words() { texts | grep -E '^← [0-9]+  ' | head -1; }
+back_rect() { rect_of -footer-prev-hit; }
+ink_rows() { python3 -I "$repo/tests/png-ink.py" "$1" "$2" "$3" "$4" "$5"; }
+
+cell_window_back() {
+    local what size ay ah bx by bw bh shot scale
+    for size in 1280x800 1920x1080; do
+        what="window-back at $size"
+        start_session
+        keycat
+        run_session "$size" "$what"
+        until_ok 'back_rect >/dev/null' 40 || fail "$what: the agenda has no Back in its footer"
+        read -r _ ay _ ah <<<"$(back_rect)"
+        click_door doors-programs || fail "$what: click on Programs"
+        until_ok launcher_up 80 || fail "$what: no launcher"
+        pace 1
+        act type Keycat >/dev/null || fail "$what: type"
+        pace 1
+        act key Return >/dev/null || fail "$what: Return"
+        until_ok '[ "$(current)" = keycat ] && window_of keycat' 120 || fail "$what: the program of the launcher has no page: $(current)"
+        pace 2
+        until_ok 'back_rect >/dev/null' 40 || fail "$what: the page of a window has no Back, no mouse path out of it (mc-74)"
+        [ -n "$(back_words)" ] || fail "$what: the Back of the window has no words (mc-74)"
+        read -r bx by bw bh <<<"$(back_rect)"
+        [ "$by" = "$ay" ] && [ "$bh" = "$ah" ] || fail "$what: the Back of the window is not on the row of the Back of a page: $by $bh against $ay $ah (mc-74)"
+        shot=$dir/back.png
+        admin capture "$shot" >/dev/null || fail "$what: capture"
+        [ -n "$(ink_rows "$shot" "$(printf '%.0f' "$bx")" "$(printf '%.0f' "$by")" "$(printf '%.0f' "$bw")" "$(printf '%.0f' "$bh")")" ] || fail "$what: no ink in the pixels of the Back of the window (mc-74)"
+        act look --max-side 1280 >/dev/null || fail "$what: look"
+        scale=$(jq -r .scale "$dir/last_look.json")
+        act click "$(python3 -c "print(($bx + $bw / 2) * $scale)")" "$(python3 -c "print(($by + $bh / 2) * $scale)")" >/dev/null || fail "$what: click on the Back"
+        until_ok '[ "$(current)" != keycat ]' 40 || fail "$what: a click on the Back of the window does not leave it (mc-74): $(current)"
+        window_of keycat || fail "$what: the Back closed the window"
+        act key Right >/dev/null
+        until_ok '[ "$(current)" = keycat ]' 40 || fail "$what: no page of the program again: $(current)"
+        act key Escape >/dev/null || fail "$what: Escape"
+        until_ok '[ "$(current)" != keycat ]' 40 || fail "$what: Escape no longer goes back from the window (mc-65)"
+        ok "$what: the page of a window has the Back of a page, a click on it goes back, Escape too"
+        stop_session
+    done
+}
+
+cells="programs_click foot_keys foot_typing chat_esc doors_keys volume_mouse window_back"
 for cell in $cells; do
     [[ "${cell//_/-}" =~ ${CELLS:-.} ]] || continue
     "cell_$cell"
