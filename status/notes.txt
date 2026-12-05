@@ -112,3 +112,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 18:55 demo-polish-r2 stopped at context ($22.9): dm-1, dm-3 closed; dm-18 BLOCK -> demo-polish-r3 sonnet high
 19:04 demo-polish-r3 start OK; t180 run 3 73 PASS 0 FAIL
 19:27 t180 RED (settings-dark-paths tiling, deterministic) -> demo-hang-r2; t182 = non-demo batch
+19:34 flake-sh63-r1 handback: not closed; cause path give->put (cube_window ignores walk_keys); r2 after t182

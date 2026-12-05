@@ -15,6 +15,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
+- 12-05 21:00Z flake-sh63-r2 (sonnet high) on the t182 head (it holds co-93's key routing): r1 found a refused give became a put (cube_window follows core_focus, ignores walk_keys; 2/3 red solo foreground, 0/93 under load); red cell, fix cube_window | PM
 - 12-05 22:00Z qc lane r8 (opus high, fresh) after the demo train on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
