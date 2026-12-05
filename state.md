@@ -1,12 +1,11 @@
 # State
 
-## Now (2026-12-05 16:08 UTC)
+## Now (2026-12-05 16:40 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 3 % at 13:24; tokens.py 16:08 MISSING (never built, H-BUD; no measure); 0 opus running
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 3 % at 13:24; tokens.py 16:40 MISSING (never built, H-BUD; no measure); 0 opus running
 session branch: 127be1e14 (t179b green 13:30, qc-r6, 88/88, layout-dark-s flake run 1); 120 greens
 
-t179 RED 11:16 (hang, fixed by demo-hang-r1)
-t180 running 15:06: 127be1e14 + demo-hang-r1 acfe672e8 (gate 91 PASS, playbook 9 PASS on lane); t181 pipelined: + demo-polish-r1 4ec92e9ce (5 MAJOR fixed, take 186 s, draft video https://claude.ai/artifact/5BbuP6FmdectwKwALxquiA); playbook 3x on t181; t182: + co-89-r1; t183: + ti-majors-r2
+t180 = 127be1e14 + demo-hang-r1: run 1 RED 16:39 (mc-remote chat-enter flake, 3/3 alone), rerun. Pipelined: t181 + demo-polish-r1 4ec92e9ce (draft video https://claude.ai/artifact/5BbuP6FmdectwKwALxquiA; playbook 3x), t182 + co-89-r1, t183 + ti-majors-r2
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
 
 ## RC
