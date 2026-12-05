@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-04 23:59 UTC)
+## Now (2026-12-05 00:05 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week to 12-05 04:00 UTC; owner 65 % at 15:33, est 72 % 20:16 (2.0 %/h); 28 % / 7.7 h = 3.6 %/h; tokens.py 23:09 (PM 2.8 % today); 1 opus (qc)
 session branch: 9be27cade (t175 green 23:40); 116 greens
@@ -11,7 +11,7 @@ burn-down: F1-4, F6, F8 met; F5 open (sh-54, 62-66: flake-load-r2; 56, 58-60 fix
 ## RC
 | # | Criterion | State |
 |---|---|---|
-| 1, 1b | No BLOCK/MAJOR; owner sees v9 | xp met; mc-72 MAJOR (swarm r4 w1): mc-volume-r1; co-83, co-84 fixed (co-majors-r1 3884f9ed3, t176); mc-66 not reproduced 21:49; tiling met (pass r3; rpt2-1 fix in t159) |
+| 1, 1b | No BLOCK/MAJOR; owner sees v9 | xp met; mc-72 MAJOR (swarm r4 w1): mc-volume-r1; co-83/84 fixed (t176); co-85, co-86 MAJOR (swarm r4 w2): next co round after co-82-r1; tiling met |
 | 2 | Persona r4 | xp, mc meet; co r17: rco17-1 MAJOR: CO-CLICK r1, co-drop r1 merged t172; tiling: ti-57, rpt2-1 fixed |
 | 3 | 3 greens, no flake | open: r12 5/5 green on 56ee05d5; rc 3 needs 3 greens on the candidate + opt-in gates once; sh-52, sh-53 open (seen once) |
 | 4, 5 | CI on a PR; packaging | CI PR at release |
