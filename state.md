@@ -1,12 +1,12 @@
 # State
 
-## Now (2026-12-05 05:59 UTC)
+## Now (2026-12-05 06:00 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; ~0 % at 04:00 (new week); pace 0.6 %/h; tokens.py 04:06 (PM 2.0 % today); 1 opus (qc-r2)
-session branch: 56e5528d7 (t176b green 04:21, 88/88); 117 greens
+session branch: 5fbae54cb (t177 green 05:59, 88/88); 118 greens
 
-cap 8; t176 red co83 (load); co-majors-r1 waits for r2; t177: 74a278132 (flake-load-r2, holds r1) first, + c27493414 (swarm harness) + rebase-t175-r1 + 71dd6203d + 08e67ece9 + 80c00dfd1 + 4dd478c86
-burn-down: F1-4, F6, F8 met; F5 open until t177 green; F7 = demo (05:24) open
+t178 now: 1ff6aaa6f, 0be953614, 5fc1b5125; t179 pipelined: rebase-t175-r1 head (demo beats) ~07:10
+burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
 
 ## RC
 | # | Criterion | State |
@@ -19,7 +19,7 @@ burn-down: F1-4, F6, F8 met; F5 open until t177 green; F7 = demo (05:24) open
 | 7 | deny, machete | GUARD-3 (t118) |
 | 8 | Docs, CHANGELOG, known issues | DOCS-RC r2 37730187 |
 | 9 | Flakes, window loss | sl-1, sl-2: MEM-SETTLE r4 merged t172; end loop confirms |
-| 11 | Demo playbook: 9 beats 3x green, recorded, video published | open: rebase-t175-r1 -> t178 |
+| 11 | Demo playbook: 9 beats 3x green, recorded, video published | open: rebase-t175-r1 -> t179 |
 
 ## Lanes
 | Lane | Model, branch | State |
@@ -29,9 +29,9 @@ burn-down: F1-4, F6, F8 met; F5 open until t177 green; F7 = demo (05:24) open
 | qc-r2.md (r5: t176b diff, qc1-3) | opus high, 56e5528d7 | session_016iS3kLK4RPdmo8PogUpkEm |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
-0. (DEMO, top, owner 12-05) all 9 beats built: 3, 5, 7, 8 on head; 1, 2, 4, 6, 9 in rebase-t175-r1 (morning-r1b, beats24, settings-dark-r4, burn-effect-r3) -> t178 -> playbook 3x green -> record.
-1. (rc 1) t178: rebase-t175-r1 head, 1ff6aaa6f (co-majors-r2), 0be953614 (mc-chat-r1), 5fc1b5125 (xp-61-r1).
-2. (F7) t176b green 56e5528d7 04:21; t177 gate on 5fbae54cb (74a278132, c27493414, 71dd6203d, 08e67ece9, 80c00dfd1, 4dd478c86).
+0. (DEMO, top, owner 12-05) all 9 beats built: 3, 5, 7, 8 on head; 1, 2, 4, 6, 9 in rebase-t175-r1 (morning-r1b, beats24, settings-dark-r4, burn-effect-r3) -> t179 -> playbook 3x green -> record.
+1. (rc 1) t178 running: 1ff6aaa6f (co-majors-r2), 0be953614 (mc-chat-r1), 5fc1b5125 (xp-61-r1).
+2. (F7) t177 green 5fbae54cb 05:59 (6 branches).
 3. (rc 9, 1) swarm-7-r5 stopped 04:42 (xp-61 new); next swarm on the t177 head; CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
