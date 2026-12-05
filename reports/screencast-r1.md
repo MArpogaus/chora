@@ -75,3 +75,22 @@ In construct and xp the screencast door is: the key row `Super+Shift+Print: scre
 No red check and no fix: with no reproduction there is no cause to name, and the cube cell and the screencast code are untouched. Needs the t174 log of a red run (the `cube.list` and the compositor log around line 76) to look further; if the train's red repeats on its runner with the same host load, run the cube gate there with `RUST_LOG` of the construct's key path and look at whether the Alt+Escape key reached `fly_out` at all.
 
 Gate: not run (no code change; the head is the merge that r2 gated at 71 PASS, EXIT 0). `pgrep -fa 'chora --headless'` empty.
+
+## r4
+
+screencast-r2 rebased on call-deadline-r1 (merge c515b0154 is the red
+commit: ci-check FAIL "methods.call without a deadline: 1 left, row allows 0").
+
+- Fix b6ff3acd0: `ask` uses `Conn::call_agent` (agent deadline); cut-check 0 FAIL.
+- qc3-1: red cell `a_script_that_sleeps_does_not_hold_the_caller` (run with
+  `sleep 3`: FAILED, 3.10 s; the red state was not committed, the commit hook
+  failed clippy on it). Fix 73e30e9d9 + 71dd6203d: the script is spawned and
+  waited for 900 ms; a slower stop answers at once (idle) and a thread reaps it,
+  a slower start/state answers a notice-worthy error. The first version
+  answered an error for a slow stop and turned the gate-screencast cell red
+  in tiling (stop call fails); a slow stop is now an accepted stop.
+  `choractl call` has a 12 s deadline (core waits 10 s).
+- qc3-2: `State::word` and its const deleted; `answer()` has callers
+  (construct, tiling, xp), kept.
+- Gate on head 71dd6203d: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2`: all
+  steps passed, EXIT 0.
