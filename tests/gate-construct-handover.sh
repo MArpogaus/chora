@@ -28,6 +28,8 @@
 #    flat in front of the space (the view shows the space and its panes),
 #    a pointer move changes nothing of that, and Return flies back into
 #    the pane of the launched window.
+# 6. co-88: on the start card, a click on its row Terminal starts a
+#    terminal, and Super+Return starts one as Super+T does.
 #
 # Every key goes the way of a person's key (`choractl inject` of the
 # chord), not through a method of the construct. co-83 presses the second
@@ -47,7 +49,7 @@ need jq
 need_fuzzel 1.11
 if [ -z "${HANDOVER_SIZE:-}" ]; then
     for size in ${SIZES:-1280x800 2560x1440@2}; do
-        for cell in co83 co84 co82 co85 co86; do
+        for cell in co83 co84 co82 co85 co86 co88; do
             HANDOVER_SIZE=$size HANDOVER_CELL=$cell "$0" || fail "cell $cell at $size"
         done
     done
@@ -196,6 +198,20 @@ if [ "$HANDOVER_CELL" = co86 ]; then
     until_ok 'test "$(at_front)" = "$launched"' 40 ||
         fail "co-86: Return after the step out flew into [$(at_front)], not into $launched, the window used before"
     ok "co-86: the stepped-out view shows the space within $took ms, a pointer move keeps it, Return goes back into $launched"
+    exit 0
+fi
+
+if [ "$HANDOVER_CELL" = co88 ]; then
+    until_ok 'ctl query "id:construct-start-row-0" | jq -e ".[0].visible" >/dev/null' 40 || fail "co-88: no start card"
+    settle
+    read -r rx ry < <(ctl query "id:construct-start-row-0" | jq -r '.[0].rects | to_entries[0].value | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"')
+    echo "[{\"pointer_move\": {\"position\": [$rx, $ry]}}, {\"button\": {\"state\": \"pressed\"}}, {\"button\": {\"state\": \"released\"}}]" | ctl inject >/dev/null
+    until_ok 'test "$(terms)" = 1' 80 || fail "co-88: a click on the row Terminal of the start card at $rx,$ry started no terminal: $(windows)"
+    settle
+    key Super+Return
+    until_ok 'test "$(terms)" = 2' 80 || fail "co-88: Super+Return started no terminal, as Super+T does: $(windows)"
+    [ -z "$(typed)" ] || fail "co-88: a key reached a terminal: '$(typed)'"
+    ok "co-88: the row Terminal of the start card and Super+Return start a terminal"
     exit 0
 fi
 
