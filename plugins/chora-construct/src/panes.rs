@@ -393,16 +393,18 @@ impl Construct {
     ) -> Option<[f64; 2]> {
         let distance = self.settings.value.pane_distance;
         let others: Vec<_> = self.panes.iter().map(|p| (p.at, p.size, p.yaw)).collect();
-        at.or_else(|| space::place(&self.lens, &self.pose, distance, size, &others))
+        let stand = self.stand();
+        at.or_else(|| space::place(&self.lens, &stand, distance, size, &others))
             .or_else(|| {
                 let widths: Vec<_> = others.iter().map(|(at, size, _)| (*at, size[0])).collect();
-                force.then(|| space::beside(&self.lens, &self.pose, distance, size[0], &widths))
+                force.then(|| space::beside(&self.lens, &stand, distance, size[0], &widths))
             })
     }
 
     /// The yaw of a new pane at `at`: its file's, else facing the camera.
     pub(crate) fn yaw_at(&self, file: Option<&PaneFile>, at: [f64; 2]) -> f64 {
-        (file.and_then(|f| f.yaw)).unwrap_or_else(|| space::facing([self.pose.x, self.pose.z], at))
+        let stand = self.stand();
+        (file.and_then(|f| f.yaw)).unwrap_or_else(|| space::facing([stand.x, stand.z], at))
     }
 
     /// The look that the panes have now, or the look of no focus before

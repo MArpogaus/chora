@@ -538,6 +538,10 @@ struct Construct {
     /// pane or in a face, and when: the core's focus of it goes back to
     /// the window that had the keyboard (co-81b).
     opened_aside: Option<(String, Instant)>,
+    /// The window of the pane that the person stepped out of and the pose
+    /// that the step out went to: that pane is the pane ahead while the
+    /// camera stays there (co-85).
+    stepped_out: Option<(String, Pose)>,
     /// When the notice of the walk keys last showed.
     keys_walked: Option<Instant>,
     output: Option<OutputInfo>,
@@ -711,6 +715,7 @@ impl Construct {
             stands: stand::Stands::default(),
             way_back: None,
             opened_aside: None,
+            stepped_out: None,
             keys_walked: None,
             output: None,
             lens: Lens::new(1280.0, 800.0),
