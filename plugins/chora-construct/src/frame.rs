@@ -90,7 +90,7 @@ impl Construct {
             return Ok(());
         }
         let mut near: Vec<(&Pane, f64)> = (self.panes.iter())
-            .filter(|p| !self.covers_cube(p))
+            .filter(|p| !self.covers_cube(p) && !self.vanished_at(p))
             .map(|p| (p, space::depth(&self.pose, p.at)))
             .filter(|(_, depth)| *depth > 0.0)
             .collect();
@@ -112,7 +112,7 @@ impl Construct {
         ));
         commands.extend(self.back_faces());
         commands.extend(self.cube_faces());
-        let focus = self.focus();
+        let focus = self.focus().filter(|k| !self.vanished_pane(*k));
         let look = self.pane_look(focus.map(|k| self.panes[k].name.clone()));
         if self.glow_bend.focus(look.focus.as_deref()) {
             commands.push(crate::wobble::flat_glow());

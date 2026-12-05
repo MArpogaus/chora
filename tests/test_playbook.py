@@ -52,15 +52,15 @@ class File(unittest.TestCase):
             self.assertTrue(2 <= len(b["caption"]["title"].split()) <= 3, b["caption"])
             self.assertTrue(b["caption"]["line"], b["id"])
 
-    def test_beats_1_to_8_are_not_pending(self):
+    def test_all_nine_beats_are_not_pending(self):
         by_id = {b["id"]: b for b in self.doc["beats"]}
-        for n in (1, 2, 3, 4, 5, 6, 7, 8):
+        for n in range(1, 10):
             self.assertFalse(by_id[n].get("pending"), n)
             self.assertTrue(by_id[n]["stages"], n)
 
     def test_the_rest_wait_for_a_backlog_item(self):
         pending = {b["id"]: b["pending"] for b in self.doc["beats"] if b.get("pending")}
-        self.assertEqual(sorted(pending), [9])
+        self.assertEqual(sorted(pending), [])
         self.assertTrue(set(pending.values()) <= playbook.BACKLOG)
 
     def test_the_file_matches_the_design_table(self):
@@ -83,11 +83,11 @@ class Validate(unittest.TestCase):
         self.assertTrue(any("expected 1 to 9" in e for e in playbook.validate(self.doc)))
 
     def test_a_pending_beat_with_stages_is_an_error(self):
-        self.beat(9)["stages"] = self.beat(3)["stages"]
+        self.beat(9)["pending"] = "S3"
         self.assertTrue(any("beat 9: pending S3 and has stages" in e for e in playbook.validate(self.doc)))
 
     def test_a_beat_with_no_stage_and_no_pending_is_an_error(self):
-        del self.beat(9)["pending"]
+        del self.beat(9)["stages"]
         self.assertTrue(any("no stages and not pending" in e for e in playbook.validate(self.doc)))
 
     def test_a_stage_that_claims_nothing_is_an_error(self):

@@ -117,7 +117,10 @@ pub(super) fn check_kinds(id: &str, kind: NodeKind, props: &PropsUpdate) -> Resu
     if kind != NodeKind::Image && (props.image.is_some() || props.slice.is_some()) {
         return wrong("image");
     }
-    let shader_only = props.shader.is_some() || props.uniforms.is_some() || props.forward.is_some();
+    let shader_only = props.shader.is_some()
+        || props.uniforms.is_some()
+        || props.forward.is_some()
+        || props.snapshot.is_some();
     if kind != NodeKind::Shader && shader_only {
         return wrong("shader");
     }

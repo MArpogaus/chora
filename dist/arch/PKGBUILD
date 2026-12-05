@@ -51,7 +51,7 @@ build() {
 package() {
   cd "$CHORA_SOURCE"
   local bin
-  for bin in chora choractl chora-tiling chora-xp chora-notify chora-assistant chora-mc chora-voice chora-chat chora-construct; do
+  for bin in chora choractl chora-tiling chora-xp chora-notify chora-effects chora-assistant chora-mc chora-voice chora-chat chora-construct; do
     install -Dm755 "target/release/$bin" "$pkgdir/usr/bin/$bin"
   done
   install -Dm755 dist/session/chora-session dist/session/chora-flavor dist/chora-report -t "$pkgdir/usr/bin/"

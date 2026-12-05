@@ -1531,6 +1531,58 @@ footer line, where it covers neither the page nor the margin column with the
 chat. Start it with `chora-notify --assets /usr/share/chora/mc/notify --config
 /usr/share/chora/mc/notify/notify.yaml`.
 
+## chora-effects
+
+`chora-effects` runs effects on the windows of the scene. It connects with
+the client name `effects` and is off by default: no flavor starts it, and
+`burn` refuses until the setting `enabled` is `true`. The first effect is
+the burn: every window burns to ashes over its place, on a snapshot of it.
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `--config FILE` | `chora/chora-effects.yaml` in `$XDG_CONFIG_HOME` | the settings file |
+
+| Setting | Default | Meaning |
+|---------|---------|---------|
+| `enabled` | `false` | whether the effects run |
+| `duration_ms` | `1800` | how long a burn lasts when the call names no time, from 100 to 60000 |
+
+`plugins/chora-effects/effects.yaml` lists every setting. `settings.set`
+changes them at once, for example
+`choractl call effects settings.set '{"enabled": true}'`.
+
+| Method | Parameters | Result |
+|--------|------------|--------|
+| `burn` | `all`: burn every visible window; `windows`: node ids to burn; `after`: `hide` (default), `close` or `keep`; `duration_ms` | the `burned` window ids, `after` and `duration_ms`; an error while the effects are off |
+| `restore` | none | the `restored` window ids: the windows that a burn hid show again |
+
+`choractl effect burn --all` calls `burn`; `--window ID` names a window,
+`--close` is `after: close`, `--dry-run` is `after: keep` and
+`--duration MS` the time. `choractl effect restore` calls `restore`.
+
+A burn takes a snapshot of each window with a shader node that has
+`snapshot` (see the node properties in the [API](api.md)), asks the owner
+of the window to hide it (D58), lets the burn shader play on the snapshot
+with an animated `progress`, and at the end removes the snapshot. Then:
+
+- `hide`: the windows stay in the scene with opacity 0. `choractl state
+  effects` lists them under `hidden`, and `restore` shows them again. A
+  look drops what it draws for a hidden window: tiling its tile and focus
+  fill, the construct its pane, mirror image, shadow and label, mc the
+  window on its page, xp the frame of the group. `chora-mc` and
+  `chora-construct` also close a window that `close` asks for.
+- `close`: the windows are asked to close, as by their close button.
+- `keep`, the dry run: the windows show again with the opacity they had.
+
+A burn closes or deletes no window unless `close` says so. The plugin
+keeps the list of hidden windows in
+`$XDG_STATE_HOME/chora/effects-hidden.json` (by default under
+`~/.local/state`), with the socket of the core, so a restart of
+`chora-effects` finds it again and `restore` works; a file of another core
+or a window that is gone counts for nothing.
+The cost of a burn is one shader pass over each window, which the frame
+budget of the core watches like every effect (`effects.dropped`).
+
 ## chora-assistant
 
 `chora-assistant` is the host of the HUD folders (`hud.md`). It shows the

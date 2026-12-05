@@ -263,5 +263,32 @@ beats:
   name: Ashes
   caption: {title: Effects as plugins, line: 'everything burns down to ashes, from a plugin'}
   look: construct
-  pending: S3
-  needs: the effects pack on a scene effect API (cut 11-10 to after 1.0; owner reopened 11-17 11:54)
+  stages:
+  - name: Say burn everything down, the helper asks first
+    steps:
+    - {do: start, client: effects}
+    - {do: voice, event: voice.state, data: {name: Atlas, state: question, task: Burn everything down, seq: 1}}
+    - {do: voice, event: voice.confirm, data: {id: '91', prompt: Atlas wants to burn every window to ashes., detail: 'burn everything down: every window of the look is hidden until you restore it', physical: true, keys: {yes: Alt+y, no: Alt+n}, buttons: true}}
+    - {do: wait, seconds: 0.8}
+    assert:
+    - {windows: {remember: before}}
+    - {faded: 0}
+    - {capture: {name: before-burn, colours: 40}}
+  - name: Yes, and every window burns
+    steps:
+    - {do: key, keys: Alt+y}
+    - {do: call, client: effects, method: burn, params: {all: true, duration_ms: 1500}}
+    - {do: wait, seconds: 2.5}
+    assert:
+    - {answered: true}
+    - {faded: all}
+    - {windows: {same_as: before}}
+    - {capture: {name: ashes, differs_from: before-burn}}
+  - name: Restore brings every window back
+    steps:
+    - {do: call, client: effects, method: restore}
+    - {do: wait, seconds: 1.0}
+    assert:
+    - {faded: 0}
+    - {windows: {same_as: before}}
+    - {capture: {name: restored, differs_from: ashes}}

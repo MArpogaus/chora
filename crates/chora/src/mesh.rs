@@ -50,6 +50,9 @@ const MAX_SIDE: f64 = 4096.0;
 const FRAME_PIXELS: u64 = 64 << 20;
 /// The slot of the texture of a node as the shaders of other nodes read it.
 pub const SOURCE_SLOT: usize = 3;
+/// The first slot of the node textures of a snapshot shader node, one for
+/// each of its uniforms, under the id of that node.
+pub const SNAPSHOT_SLOT: usize = 4;
 /// The most bytes of layer textures that stay between frames.
 const MAX_BYTES: u64 = 512 << 20;
 /// The most steps of a power of two that the texture of a plane shrinks.
@@ -203,6 +206,9 @@ pub struct Layers {
     frame: u64,
     /// Textures were dropped since the last [`Self::retain`].
     dropped: bool,
+    /// By shader node and uniform: the node texture that a snapshot
+    /// drew once and keeps.
+    frozen: HashMap<(String, String), (GlesTexture, u64)>,
 }
 
 impl Layers {
@@ -239,6 +245,7 @@ impl Layers {
         self.ids.retain(|(_, id, _), _| keep(id));
         self.passed.retain(|(_, id), _| keep(id));
         self.steps.retain(|(_, id), _| keep(id));
+        self.frozen.retain(|(id, _), _| keep(id));
         self.new_budget();
     }
 
@@ -452,6 +459,21 @@ impl Layers {
         size: Size<i32, BufferCoords>,
     ) -> Result<GlesTexture, GlesError> {
         Ok(self.slot(gpu, (node, slot, size))?.texture.clone())
+    }
+
+    /// The node texture that the snapshot node `reader` drew for its
+    /// uniform `name`, if it did.
+    pub fn frozen(&self, reader: &str, name: &str) -> Option<(GlesTexture, u64)> {
+        self.frozen
+            .get(&(reader.to_string(), name.to_string()))
+            .cloned()
+    }
+
+    /// Keeps a node texture of the snapshot node `reader` for its uniform
+    /// `name`: no later frame draws it again.
+    pub fn freeze(&mut self, reader: &str, name: &str, drawn: (GlesTexture, u64)) {
+        self.frozen
+            .insert((reader.to_string(), name.to_string()), drawn);
     }
 
     /// The texture of a slot that an earlier frame made, without making

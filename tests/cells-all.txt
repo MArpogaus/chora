@@ -87,6 +87,10 @@ tests/gate-construct-windows.sh
 tests/gate-construct-wm-pane.sh
 tests/gate-cylinder.sh
 tests/gate-demo.sh
+tests/gate-effects-looks.sh construct
+tests/gate-effects-looks.sh mc
+tests/gate-effects-looks.sh xp
+tests/gate-effects.sh
 tests/gate-give-holders.sh
 tests/gate-handover-matrix.sh
 tests/gate-handover-shared.sh

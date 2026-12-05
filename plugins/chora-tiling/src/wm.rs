@@ -42,6 +42,10 @@ pub struct Window {
     /// Maximized horizontally and vertically.
     pub maximized: (bool, bool),
     pub minimized: bool,
+    /// Another client hid the window with the opacity 0 (D58): it has no
+    /// slot, frame or focus fill until its opacity comes back.
+    #[serde(skip)]
+    pub vanished: bool,
     pub on_top: bool,
     /// The window asked for attention.
     pub urgent: bool,
@@ -299,6 +303,7 @@ impl Wm {
             fullscreen: false,
             maximized: (false, false),
             minimized: false,
+            vanished: false,
             on_top: false,
             urgent: false,
             size: None,
@@ -365,6 +370,13 @@ impl Wm {
         if let Some(window) = self.window_mut(id) {
             window.at = None;
         }
+    }
+
+    /// Hides a window that another client asked to hide with the opacity 0,
+    /// or shows it again: a hidden window takes no slot.
+    pub fn vanish(&mut self, id: &str, vanished: bool) -> bool {
+        self.window_mut(id)
+            .is_some_and(|w| std::mem::replace(&mut w.vanished, vanished) != vanished)
     }
 
     /// The focused window: the top window of the current output.
@@ -786,6 +798,7 @@ impl Wm {
     /// Whether a window shows on its output.
     fn shows(&self, window: &Window) -> bool {
         !window.minimized
+            && !window.vanished
             && self
                 .outputs
                 .iter()
@@ -1536,6 +1549,22 @@ mod tests {
         assert!(wm.swap_windows("a", "c"));
         assert_eq!(wm.shown_windows(), before);
         assert!(!wm.swap_windows("a", "nope"));
+    }
+
+    #[test]
+    fn a_vanished_window_takes_no_slot_until_it_shows_again() {
+        let mut wm = wm(&["a", "b"]);
+        assert!(wm.vanish("a", true));
+        assert!(!wm.vanish("a", true), "no change the second time");
+        let placed: Vec<_> = wm
+            .arrange()
+            .into_iter()
+            .filter(|p| p.at.is_some())
+            .collect();
+        assert_eq!(placed.len(), 1, "only b has a slot");
+        assert_eq!(placed[0].id, "b");
+        assert!(wm.vanish("a", false));
+        assert_eq!(wm.arrange().iter().filter(|p| p.at.is_some()).count(), 2);
     }
 
     #[test]

@@ -617,6 +617,9 @@ struct Construct {
     hovered: Option<String>,
     /// The panes that show their back to the camera and are hidden.
     backs: std::collections::BTreeSet<String>,
+    /// The windows that another client hid with the opacity 0 (D58): their
+    /// pane, mirror image and label are gone until the opacity comes back.
+    vanished: std::collections::BTreeSet<String>,
     /// The focus glow as last sent.
     glow: Option<PropsUpdate>,
     /// How far each pane that wobbles is from its place, for its shadow.
@@ -748,6 +751,7 @@ impl Construct {
             neighbours: std::collections::BTreeMap::new(),
             hovered: None,
             backs: std::collections::BTreeSet::new(),
+            vanished: std::collections::BTreeSet::new(),
             glow: None,
             drifts: HashMap::new(),
             asides: BTreeMap::new(),
@@ -781,7 +785,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// The events of the plugin.
-const EVENTS: [&str; 26] = [
+const EVENTS: [&str; 27] = [
     chora_kit::system::EVENT,
     "voice.*",
     "assistant.ready",
@@ -797,6 +801,7 @@ const EVENTS: [&str; 26] = [
     "surface.changed",
     "surface.destroyed",
     "surface.detached",
+    "node.requested",
     "focus.changed",
     "focus.node",
     "output.changed",

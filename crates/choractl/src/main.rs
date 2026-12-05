@@ -103,6 +103,12 @@ enum Cmd {
         /// The parameters as JSON; `null` if missing.
         params: Option<String>,
     },
+    /// Effects of the windows, by chora-effects (off by default; turn it
+    /// on with `choractl call effects settings.set '{"enabled": true}'`).
+    Effect {
+        #[command(subcommand)]
+        action: EffectCmd,
+    },
     /// Print what a plugin shows and holds (`state.get`): windows, focus,
     /// what is open and what still moves, for example `choractl state mc`.
     State {
@@ -269,6 +275,68 @@ enum Cmd {
 }
 
 #[derive(Subcommand)]
+enum EffectCmd {
+    /// Burn windows to ashes on a snapshot. The windows hide during the
+    /// burn and stay hidden after it, listed by `choractl state effects`;
+    /// `--close` closes them, `--dry-run` shows them again.
+    Burn {
+        /// Burn every visible window of the current look.
+        #[arg(long)]
+        all: bool,
+        /// A window to burn, by its node id; repeatable.
+        #[arg(long = "window")]
+        windows: Vec<String>,
+        /// Ask the windows to close after the burn.
+        #[arg(long, conflicts_with = "dry_run")]
+        close: bool,
+        /// Keep the windows: they show again after the burn.
+        #[arg(long)]
+        dry_run: bool,
+        /// How long the burn lasts, in milliseconds.
+        #[arg(long)]
+        duration: Option<u64>,
+    },
+    /// Show the windows that a burn hid.
+    Restore,
+}
+
+/// Calls the method of chora-effects that an effect command names.
+fn effect(client: &mut Client, action: &EffectCmd) -> Result<(), String> {
+    let (method, params) = effect_call(action);
+    call(
+        client,
+        "effects".to_owned(),
+        method.to_owned(),
+        Some(&params.to_string()),
+    )
+}
+
+/// The method and the parameters of `choractl effect`.
+fn effect_call(action: &EffectCmd) -> (&'static str, Value) {
+    match action {
+        EffectCmd::Burn {
+            all,
+            windows,
+            close,
+            dry_run,
+            duration,
+        } => {
+            let after = match (close, dry_run) {
+                (true, _) => "close",
+                (_, true) => "keep",
+                _ => "hide",
+            };
+            let mut params = serde_json::json!({"all": all, "windows": windows, "after": after});
+            if let Some(ms) = duration {
+                params["duration_ms"] = (*ms).into();
+            }
+            ("burn", params)
+        }
+        EffectCmd::Restore => ("restore", Value::Null),
+    }
+}
+
+#[derive(Subcommand)]
 enum ViewCmd {
     /// Start the plugins of a view that do not run, configure them and
     /// apply its nodes, which replace the nodes of an earlier load.
@@ -432,6 +500,7 @@ fn run(args: Args) -> Result<(), String> {
             method,
             params,
         } => return call(&mut client, callee, method, params.as_deref()),
+        Cmd::Effect { action } => return effect(&mut client, &action),
         Cmd::State { plugin } => {
             return call(&mut client, plugin, "state.get".to_owned(), None);
         }
@@ -1275,6 +1344,31 @@ fn print_line<W: Write>(mut out: W, value: &Value) {
 
 #[cfg(test)]
 mod tests {
+
+    fn effect(args: &[&str]) -> (&'static str, Value) {
+        let args = Args::try_parse_from(["choractl", "effect"].iter().chain(args)).unwrap();
+        let Cmd::Effect { action } = args.command else {
+            panic!("not an effect");
+        };
+        super::effect_call(&action)
+    }
+
+    #[test]
+    fn a_burn_hides_the_windows_unless_closed_or_a_dry_run() {
+        let (method, params) = effect(&["burn", "--all"]);
+        assert_eq!(method, "burn");
+        assert_eq!(params, json!({"all": true, "windows": [], "after": "hide"}));
+        let (_, params) = effect(&["burn", "--all", "--close", "--duration", "900"]);
+        assert_eq!(params["after"], "close");
+        assert_eq!(params["duration_ms"], 900);
+        let (_, params) = effect(&["burn", "--window", "s1", "--dry-run"]);
+        assert_eq!(params["after"], "keep");
+        assert_eq!(params["windows"], json!(["s1"]));
+        assert!(
+            Args::try_parse_from(["choractl", "effect", "burn", "--close", "--dry-run"]).is_err()
+        );
+        assert_eq!(effect(&["restore"]), ("restore", Value::Null));
+    }
     use clap::Parser;
     use serde_json::{Value, json};
     use std::time::{Duration, Instant};

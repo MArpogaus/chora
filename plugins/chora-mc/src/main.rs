@@ -631,7 +631,7 @@ const ASSISTANT: &str = "assistant";
 /// The events; `voice.*` are those of the voice agent (D65),
 /// `assistant.chat` says where the HUD host shows its chat, and
 /// `assistant.chat.keyboard` when its field takes the keyboard.
-const EVENTS: [&str; 23] = [
+const EVENTS: [&str; 24] = [
     chora_kit::system::EVENT,
     "voice.*",
     "focus.changed",
@@ -653,6 +653,7 @@ const EVENTS: [&str; 23] = [
     "surface.destroyed",
     "surface.changed",
     "surface.detached",
+    "node.requested",
     "output.changed",
     "output.removed",
 ];
@@ -721,6 +722,11 @@ impl Plugin for Mc {
             return self.sync_keys();
         }
         match event {
+            Event::NodeRequested { node, action, .. }
+                if action == "close" && self.book.has(&node) =>
+            {
+                self.apply(vec![Command::Close { surface: node }])
+            }
             Event::SurfaceChanged {
                 surface,
                 size: Some(size),
