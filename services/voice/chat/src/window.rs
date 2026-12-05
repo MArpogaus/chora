@@ -30,6 +30,7 @@ use wayland_client::{
         wl_data_offer::WlDataOffer,
         wl_keyboard::WlKeyboard,
         wl_output::WlOutput,
+        wl_pointer::WlPointer,
         wl_seat::WlSeat,
         wl_shm::{self, WlShm},
         wl_surface::WlSurface,
@@ -134,6 +135,7 @@ pub struct Globals {
     pub text_manager: Option<ZwpTextInputManagerV3>,
     pub data_manager: Option<WlDataDeviceManager>,
     pub keyboard: Option<WlKeyboard>,
+    pub pointer: Option<WlPointer>,
     pub text_input: Option<ZwpTextInputV3>,
     pub data_device: Option<WlDataDevice>,
 }
@@ -173,6 +175,8 @@ pub struct Window {
     pub focused: bool,
     pub running: bool,
     pub rate: (i32, i32),
+    /// Where the pointer is on the field, in logical pixels.
+    pointer: Option<(f64, f64)>,
     shown: Option<Shown>,
     place: Option<Place>,
     token: Option<String>,
@@ -204,6 +208,7 @@ impl Window {
             focused: false,
             running: true,
             rate: (25, 400),
+            pointer: None,
             shown: None,
             place: None,
             token: None,
@@ -411,6 +416,30 @@ impl Window {
         self.changed();
     }
 
+    /// The pointer moved on the field, or left it.
+    pub fn pointer_to(&mut self, at: Option<(f64, f64)>) {
+        let before = self.on_send();
+        self.pointer = at;
+        if self.on_send() != before {
+            self.changed();
+        }
+    }
+
+    /// A press of the left button: on the key that sends it sends the
+    /// draft, as Enter does.
+    pub fn click(&mut self) {
+        if self.on_send() {
+            self.press(Key::Enter);
+        }
+    }
+
+    fn on_send(&self) -> bool {
+        let (Some(place), Some(at)) = (&self.place, self.pointer) else {
+            return false;
+        };
+        (self.painter.layout(&self.session, place.width, &place.look)).on_send(at)
+    }
+
     /// The draft or the surface changed: draw again and tell the input method.
     pub fn changed(&mut self) {
         self.draw();
@@ -427,9 +456,13 @@ impl Window {
         if let Some(news) = height_news(&mut self.told, size[1]) {
             self.emit("height", news);
         }
-        let pixels = self
-            .painter
-            .paint(&layout, &place.look, (size[0], scale), self.focused);
+        let hover = self.pointer.is_some_and(|at| layout.on_send(at));
+        let pixels = self.painter.paint(
+            &layout,
+            &place.look,
+            (size[0], scale),
+            (self.focused, hover),
+        );
         let token = self.token.take();
         let Some(shown) = self.shown.as_mut().filter(|s| s.configured) else {
             self.token = token;

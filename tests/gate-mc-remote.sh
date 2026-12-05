@@ -449,6 +449,7 @@ cell_chat_enter() {
         act key Return >/dev/null || fail "$what: Return"
         until_ok "[ \"\$(said)\" -gt $told ]" 40 || fail "$what: Return no longer sends"
         until_ok '[ "$(helper_state)" != working ]' 120 || fail "$what: the helper does not finish"
+        act move "$(python3 -c "print(($x0 - 120) * $scale)")" "$(python3 -c "print($cy * $scale)")" >/dev/null || fail "$what: move away"
         act type "third line" >/dev/null || fail "$what: type a third time"
         until_ok 'label_box "$shot" >/dev/null && field_text "$shot" "$left" "$top" $((x0 - left - 12)) 28' 40 || fail "$what: the third line does not show"
         outside=$(chat_ink bright "$shot" $((x0 - 14)) "$((y0 - 2))" 8 14)
@@ -458,7 +459,7 @@ cell_chat_enter() {
         keep_shot "$shot" "hover-$size"
         mx=$(chat_ink bright "$shot" $((x0 - 13)) "$((y0 - 2))" 1 14)
         [ "$mx" = 0 ] || fail "$what: the hover mark is wider than 2 px: $mx at 13 px"
-        act move "$(python3 -c "print(($x0 - 120) * $scale)")" "$(python3 -c "print($cy * $scale)")" >/dev/null || fail "$what: move away"
+        act move "$(python3 -c "print(($x0 - 120) * $scale)")" "$(python3 -c "print($cy * $scale)")" >/dev/null || fail "$what: move away again"
         until_ok 'admin capture "$shot" >/dev/null; [ "$(chat_ink bright "$shot" $((x0 - 14)) "$((y0 - 2))" 8 14)" = 0 ]' 40 || fail "$what: the hover mark stays after the pointer left"
         ok "$what: a click on the Enter label sends the line, Return too, the label has a hover mark"
         stop_session
