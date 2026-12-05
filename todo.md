@@ -14,13 +14,13 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 12-05 11:00Z qc lane r8 (opus high, fresh) after t180 on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
+- 12-05 12:30Z qc lane r8 (opus high, fresh) after t180 on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
-- 12-05 10:20Z t179 gate rerun (run 1 red: keys flake 'Alt+Escape is grabbed already', gate-construct-keys.sh:148; bisect if red again) (demo ff7a87630 + qc-r5); then playbook 3x, record, publish | runner | pulse
+- 12-05 11:10Z t179 gate rerun (run 1 red: keys flake 'Alt+Escape is grabbed already', gate-construct-keys.sh:148; bisect if red again) (demo ff7a87630 + qc-r5); then playbook 3x, record, publish | runner | pulse
 
 ## Scheduled
 
 ## Self-optimize
-- 12-05 10:25Z hourly lane pulse (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 12-05 11:10Z hourly lane pulse (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
 - 12-05 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM
