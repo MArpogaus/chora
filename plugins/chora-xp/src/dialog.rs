@@ -1068,8 +1068,9 @@ impl Dialog {
         matches!(self.down, Some(Down::Title(..)))
     }
 
-    /// The pointer moved while the title bar is down: the dialog follows.
-    pub fn drag(&mut self, [px, py]: [f64; 2], top: i32) -> Vec<Command> {
+    /// The pointer moved while the title bar is down: the dialog follows,
+    /// held in reach inside the work area `area` like a window (xp-50).
+    pub fn drag(&mut self, [px, py]: [f64; 2], area: Rect) -> Vec<Command> {
         let Some(Down::Title([sx, sy], [ox, oy])) = self.down else {
             return Vec::new();
         };
@@ -1077,10 +1078,8 @@ impl Dialog {
             clippy::cast_possible_truncation,
             reason = "a rounded pointer delta in pixels"
         )]
-        let origin = [
-            ox + (px - sx).round() as i32,
-            (oy + (py - sy).round() as i32).max(top),
-        ];
+        let moved = [ox + (px - sx).round() as i32, oy + (py - sy).round() as i32];
+        let origin = crate::wm::reachable(moved, outer(self.size)[0], area);
         if origin == self.origin {
             return Vec::new();
         }
@@ -1298,7 +1297,7 @@ pub mod tests {
         let origin = dialog.origin;
         dialog.press(&mut theme, "xp-dlg-t-title", [300.0, 260.0]);
         assert!(dialog.dragging());
-        dialog.drag([350.0, 100.0], 0);
+        dialog.drag([350.0, 100.0], [0, 0, 800, 570]);
         assert_eq!(dialog.origin, [origin[0] + 50, origin[1] - 160]);
         // The group sits at the corner of the shadow, for the layer of
         // the wobble.
@@ -1311,9 +1310,10 @@ pub mod tests {
             ]
         );
         assert_eq!(lw, f64::from(outer([200, 100])[0] + 2 * SHADOW));
-        // Not above the top of the work area.
-        dialog.drag([350.0, -900.0], 0);
+        dialog.drag([350.0, -900.0], [0, 0, 800, 570]);
         assert_eq!(dialog.origin[1], 0);
+        dialog.drag([350.0, 5000.0], [0, 0, 800, 570]);
+        assert_eq!(dialog.origin[1], 570 - decoration::TITLE);
         let _ = std::fs::remove_dir_all(cache);
     }
 

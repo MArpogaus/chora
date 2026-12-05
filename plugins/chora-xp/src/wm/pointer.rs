@@ -175,13 +175,27 @@ impl Wm {
         }
     }
 
+    /// The pointer moved with the title bar of a dialog down: the dialog
+    /// follows inside the work area of the output under the pointer.
+    fn drag_panel(&mut self, panel: usize, [px, py]: [f64; 2]) -> Vec<Command> {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a pointer position in pixels, floored"
+        )]
+        let point = [px.floor() as i32, py.floor() as i32];
+        let area = (self.bars.iter().find(|b| b.contains(point)))
+            .or(self.bars.first())
+            .map_or([0, 0, 1280, 770], Bar::usable);
+        let panel = &mut self.panels[panel];
+        let group = panel.window_ref().group();
+        let mut commands = panel.window().drag([px, py], area);
+        commands.extend(self.wobble_mesh(&group));
+        commands
+    }
+
     pub(super) fn dragged(&mut self, [px, py]: [f64; 2]) -> Vec<Command> {
-        let top = self.bars.iter().map(|b| b.usable()[1]).min().unwrap_or(0);
-        if let Some(panel) = self.panels.iter_mut().find(|p| p.window_ref().dragging()) {
-            let group = panel.window_ref().group();
-            let mut commands = panel.window().drag([px, py], top);
-            commands.extend(self.wobble_mesh(&group));
-            return commands;
+        if let Some(panel) = self.panels.iter().position(|p| p.window_ref().dragging()) {
+            return self.drag_panel(panel, [px, py]);
         }
         if self.desk.pressed() {
             return self.desk.drag(&mut self.theme, &mut self.icons, [px, py]);
