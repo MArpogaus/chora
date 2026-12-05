@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-05 04:21 UTC)
+## Now (2026-12-05 04:23 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; ~0 % at 04:00 (new week); pace 0.6 %/h; tokens.py 04:06 (PM 2.0 % today); 2 opus (co-majors-r2, qc-r2)
 session branch: 56e5528d7 (t176b green 04:21, 88/88); 117 greens
@@ -27,9 +27,9 @@ burn-down: F1-4, F6, F8 met; F5 open until t177 (62, 65, 66 fixed 74a278132; 54,
 | co-majors-r2.md (co-83..86) | opus high, cabb84c28 | session_016iS3kNEJUK4j61qqxwMboP |
 | rebase-t175-r1.md (4 t175 OUT shas) | sonnet medium, 9be27cade | session_016iS3kNVeD8HuihRcrsYov1 |
 | mc-chat-r1.md (mc-75 MAJOR) | sonnet high, 4dd478c86 | session_016iS3kP9KryNPUFPXvqzJ79 |
-| train-runner-r2.md (t177) | sonnet medium, 56e5528d7 | starting |
-| qc-r2.md (r5: t176b diff, qc1-3) | opus high, 56e5528d7 | starting |
-| swarm-7-r5.md (co, ti perf; co-84/85) | sonnet medium, 56e5528d7 | starting |
+| train-runner-r2.md (t177) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
+| qc-r2.md (r5: t176b diff, qc1-3) | opus high, 56e5528d7 | session_016iS3kLK4RPdmo8PogUpkEm |
+| swarm-7-r5.md (co, ti perf; co-84/85) | sonnet medium, 56e5528d7 | session_016iS3kQUHQrcgqs8xuh1m8k |
 ## Queue (% week; 5 % reserve)
 0. (rc 1) t176 holds co-83/84, mc-65, xp, ti-65 fixes; co-majors-r2 (co-83..86); mc-chat-r1 (mc-75).
 1. (F7) t175 green 9be27cade 23:40; t176b green 56e5528d7 04:21; t177: 74a278132 (flake-load-r2 MERGE-OK 87/87), c27493414 (swarm harness), rebase-t175-r1 head, 71dd6203d (screencast-r4), 08e67ece9 (ti-majors-r1), 80c00dfd1 (xp-minors-r3), 4dd478c86 (mc-volume-r1).
