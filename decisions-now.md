@@ -1,12 +1,12 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-05T05:28:00Z
+screened-through: 2026-12-05T13:24:00Z
+- 12-05 13:24Z "3%, still running?" -> reading + question: owner reads 3 % weekly use (PM estimate ~9 % was high); yes, 2 lanes running
 - 12-05 05:28Z "Ok. Keep testing and improving afterwards. Don't go beyond budget" -> order: after the demo, swarm tests and fixes; hard cap 20 % today
 - 12-05 05:27Z "Can you finish the demo today with 20% budget?" -> question: yes; cap 20 %, est. 3-6 %
 - 12-05 05:24Z "So you still keep loosing Kontext. Read our last konversations fully and realign" -> order: transcript 11-29..12-05 reread; state realigned (RC 11 = demo); friction entry
 - 12-05 05:22Z "Again taöki g about the old demo right? You forgot that the new demo is top property for this session again?" -> STANDING, never prune: demo = design/demo-playbook.md (9 beats); Queue 0, RC 11, F7; tour v9 is NOT the demo
 - 12-04 13:33Z "61%. komntextverlusst, du sollst auf englsich antworten. nachschärfen" -> order: chat in English always; budget 61 % at 13:33
 - 12-04 13:07Z "ok, bookeeping so weit möglich aktualiseren, mit remindern. implemenitere ienen gtd oder andern wokflow um diene aktuellen aufgaben im blick zu behalten. automatisiere so viel wie möglich um dich zu disziplinieren und kontextverlust weiter zu reduzieren. drei kern kompoentezn, planen, deligieren, selbstoptimieren. verstanden?" -> order: todo.md GTD with reminders (tools/todo.py); plan, delegate, self-optimize
-- 12-04 13:01Z "ok, mach 1 und 2 und 3 sofort, 4 später. entscheide solche dineg autonom, warum bist du nicht selber daruf gekommen. brauchen wi wahcthdog damit du gestroben sessions bemerkst?" -> order: train runner lane, pipelined trains, --jobs 4 now; sharding later; decide such process changes alone; questions answered in chat
 - 12-04 12:10Z "ok, da wir mehr tokens habe als werwratet, darfst du wieter umsetzbare aufgaben aus dem backlog anhen, verusche so viel wie möglich zu erledigen. der qc worker stell die qualität sicher, eventuell dafür auf opus wechsen?" -> order: more backlog lanes (cap 8 from t173b); QC lane opus high, sonnet/haiku subs
 - 12-04 09:03Z "save time by postponing reviews. you may go fast foreward now and have a more intense review in the end, follow new dev convetions. rerrad dev bracnh on agens skills repor. the confrim or push back on new rule" -> order: no per-lane review; merge on green gate + Done-when; one review loop (agent_skills dev 2dc0ab3, dev-conventions 4) at the end; confirmed
 - 12-04 ~08:38Z "weitermachen weekly limit at 52. deutsche ziet. reset morgen um 5. full pace towards demo." -> order: resume; 52 % used, reset 12-05 05:00 CET = 04:00 UTC; spend the rest on design/demo-playbook.md

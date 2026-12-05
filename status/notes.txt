@@ -86,3 +86,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 12-05 12:37 pulse: t179b red once layout-dark-s (flake), rerun; demo-hang-r1 keys loop green so far
 12-05 12:37 selfcheck: demo recorded on lane head in parallel with t180
 12-05 12:50 workday close: frictions resolved; selfcheck written
+12-05 13:24 owner: 3 % weekly; demo-hang-r1 full gate running, playbook next

@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-05 12:50 UTC)
+## Now (2026-12-05 13:24 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); est ~8-9 % at 12:37 (PM 3.1 % + lanes); pace ~1.5 %/h; tokens.py 12:37; 0 opus (qc-r2 done r7 08:09)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 3 % at 13:24 (PM est. ~9 % was high); tokens.py 13:24; 0 opus (qc-r2 done r7 08:09)
 session branch: c6a72cf06 (t178 green 07:32, 88/88, no flake); 119 greens
 
 t179 RED 11:16: settings-dark-paths hangs on ff7a87630 itself (tiling path), keys flake run 1; t179b (127be1e14) red once 11:58 at layout-dark-s (flake, sh-63 twin), rerun from 11:59; demo-hang-r1: settings-dark-paths PASS, keys 10x loop
