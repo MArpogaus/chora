@@ -147,6 +147,26 @@ impl Construct {
         self.tell(&words);
     }
 
+    /// The give key while the list is open: gives the window of the row
+    /// `sel` to `to`; a refusal is a notice, and so is a give to a screen
+    /// of its own.
+    fn give_row(&mut self, sel: usize, to: &str) -> Result<(), ClientError> {
+        let chosen = self.rows()?.into_iter().nth(sel).map(|row| row.target);
+        self.close_list()?;
+        if let Some(surface) = chosen {
+            match self.give(&surface, to) {
+                Ok(_) => self.tell_if_on_another_screen(to),
+                Err(err) => {
+                    crate::log::log_warn!("chora-construct: give to {to}: {err}");
+                    let language = Language::of_session();
+                    let words = refusal(language, to, &err.to_string());
+                    self.tell(&words);
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// A give key: gives the focused window, else the window of the pane
     /// ahead, to the window manager `to`. With the window of a pane, stood
     /// back, in the pane or stepped out of it, the key of the face manager
@@ -154,24 +174,11 @@ impl Construct {
     /// it to that manager while it runs beside with no cube
     /// (`pane_to_manager`, r8). A refusal is a notice.
     pub(crate) fn give_key(&mut self, to: &str) -> Result<(), ClientError> {
-        if let Some(sel) = self
-            .list
-            .as_ref()
+        if let Some(sel) = (self.list.as_ref())
             .filter(|l| l.give.is_none())
             .map(|l| l.sel)
         {
-            let chosen = self.rows()?.into_iter().nth(sel).map(|row| row.target);
-            self.close_list()?;
-            if let Some(surface) = chosen
-                && let Err(err) = self.give(&surface, to)
-            {
-                crate::log::log_warn!("chora-construct: give to {to}: {err}");
-                let language = Language::of_session();
-                let words = refusal(language, to, &err.to_string());
-                self.tell(&words);
-                return Ok(());
-            }
-            return Ok(());
+            return self.give_row(sel, to);
         }
         if let Some(surface) = self.pane_to_face().filter(|_| to == self.face_manager()) {
             return self.put_pane(&surface);
@@ -195,11 +202,15 @@ impl Construct {
             None => say(language, Word::NoWindowToGive, &[]),
             Some(node) if node.owner.as_deref() == Some(to) => return Ok(()),
             Some(node) => match give::window(self, Some(&node), to) {
-                Ok(_) if beside.is_some() => return self.fly_to_manager_pane(to),
+                Ok(_) if beside.is_some() && self.has_manager(to) => {
+                    return self.fly_to_manager_pane(to);
+                }
                 Ok(_) => {
                     if to == crate::NAME {
                         self.moved_by_hand(&node.id, crate::pull::Back::Put);
-                    } else if to == self.face_manager() {
+                    } else if to != self.face_manager() || self.face_manager_elsewhere() {
+                        self.tell_if_on_another_screen(to);
+                    } else {
                         self.placed_back(&node.id, to);
                     }
                     return Ok(());
@@ -212,6 +223,22 @@ impl Construct {
         };
         self.tell(&words);
         Ok(())
+    }
+
+    /// After a window went to the window manager `to` by a key or a row
+    /// of the list: when the claim of `to` does not overlap the screen of
+    /// the construct, the window is on another screen and the person
+    /// sees the start card or the other windows, so a notice says where
+    /// it went (co-89, the vision: no lost window in a handover).
+    fn tell_if_on_another_screen(&mut self, to: &str) {
+        let own = (self.rt.conn.query(&format!("id:{NAME}")).ok())
+            .and_then(|mut nodes| nodes.pop())
+            .and_then(|node| node.props.claim);
+        let apart = own.and_then(|area| self.rt.conn.claims_over(to, area).ok().map(|over| !over));
+        if apart == Some(true) {
+            let words = crate::names::went_to(Language::of_session(), to);
+            self.tell(&words);
+        }
     }
 
     /// After a window went to the window manager `manager` of a pane, the
