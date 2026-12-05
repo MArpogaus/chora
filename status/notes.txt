@@ -64,3 +64,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 12-05 04:30Z start check: train-runner-r2, qc-r2, swarm-7-r5 running
 12-05 04:42Z swarm-7-r5 stop (0, 1 new); xp-61 MAJOR new -> xp-61-r1 lane; co-84 still open on head (co-majors-r2)
 12-05 04:50Z xp-61-r1 started (step 0 green)
+05:17 co-majors-r2 back: co-83..86, co-88 fixed, gate 70/70 on 1ff6aaa6f; joins t178. co-87 (walk letters stood back) kept by design with the HUD notice.

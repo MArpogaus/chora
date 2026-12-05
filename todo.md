@@ -3,6 +3,7 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
+- chora-kit volume::tests mixer test flaked once in co-majors-r2 run 3 (NoOutput for Level 30; 3/3 alone) to flakes ledger | PM
 - ti-66 residual (press on bar strip leaves launcher open; needs core layer-press event) to backlog | PM
 - xp-readable chat.show race (mc-volume-r1 gate, passed alone 3x) to findings/shared.md | PM
 - qc4-1 COSMETIC (tiling close_when_left polls get_tags 150 ms) to known issues / backlog after rc | PM
@@ -15,12 +16,11 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 
 ## Waiting
 - 12-05 05:30Z mc-chat-r1 handback (mc-75 MAJOR) | lane | pulse
-- 12-05 05:15Z co-majors-r2 handback (opus; co-83..86; gate 27 steps PASS 04:30) | lane | pulse
 - 12-05 06:30Z t177 gate (train-runner-r2) | lane | runner report
-- 12-05 05:15Z rebase-t175-r1 handback (4th gate 50 steps PASS 04:01) | lanes | pulse
+- 12-05 05:45Z rebase-t175-r1 handback (4th gate 33+ steps PASS 04:39); then sha to runner as t178 | lanes | pulse
 
 ## Scheduled
 
 ## Self-optimize
-- 12-05 05:15Z hourly lane pulse (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 12-05 06:15Z hourly lane pulse (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
 - 12-05 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM
