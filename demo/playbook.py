@@ -39,10 +39,14 @@ BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
 STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start"}
-ASSERTS = {"cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered"}
-SERVICES = {"screencast", "voice", "tiling"}
+ASSERTS = {"text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered"}
+SERVICES = {"screencast", "voice", "tiling", "mc"}
+OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
+CAPTION_SECONDS = 6.0
+SAID_SECONDS = 3.0
 FILES = {"letter": "/home/user/notes/letter.txt"}
 EDGE = "640x720+1280+0"
+FPS = 30
 FACE_OUTPUT = "VIRTUAL-{}"
 
 
@@ -99,6 +103,10 @@ def validate(doc):
                     errors.append(f"{where}: {err}")
             if not stage.get("assert"):
                 errors.append(f"{where}: no assert (a stage that claims nothing is no test)")
+            if stage.get("output") is not None and stage["output"] not in OUTPUTS:
+                errors.append(f"{where}: output {stage['output']!r} is not one of {sorted(OUTPUTS)}")
+            elif stage.get("output") and stage["output"] not in (beat.get("uses") or []):
+                errors.append(f"{where}: output {stage['output']} needs `uses: [{stage['output']}]` in the beat")
             for step in stage.get("steps") or []:
                 if step.get("do") not in STEPS:
                     errors.append(f"{where}: step {step.get('do')!r} is not one of {sorted(STEPS)}")
@@ -225,6 +233,16 @@ def a_node(take, arg):
     return check
 
 
+def a_text(take, arg):
+    """`text: {owner: LOOK, has: [TEXTS]}`: a visible text node of the look says each text (a part of its line)."""
+
+    def check(after):
+        shown = [str(n.get("text") or (n.get("meta") or {}).get("text") or "") for n in after.nodes if n.get("kind") == "text" and n.get("owner") == arg["owner"] and n.get("visible", True) and n.get("rects")]
+        return [f"no visible text of {arg['owner']} says {want!r}" for want in arg.get("has") or [] if not any(want in line for line in shown)]
+
+    return check
+
+
 def a_menu(take, arg):
     """`menu: {has: [TEXTS]}`: the rows of the menu that is open say every text."""
 
@@ -333,7 +351,7 @@ def a_video(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"faded": a_faded, "answered": a_answered, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
+ASSERT_FUNCS = {"text": a_text, "faded": a_faded, "answered": a_answered, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
 
 
 class Take:
@@ -349,13 +367,17 @@ class Take:
         self.pngs = {}
         self.voice = None
         self.started = []
+        self.said = []
+        self.looks = ["construct", "xp"]
         self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False)
         self.S = Session(self.L.env, [self.L.proc.pid], BIN)
         os.makedirs(os.path.dirname(FILES["letter"]), exist_ok=True)
         open(FILES["letter"], "w").close()
+        self.S.ctl("set", "appearance.dark", "false")
         self.edge = json.loads(self.S.ctl("add-output", EDGE))["name"]
         self.screen = "HEADLESS-1"
         self.t = Quick(self.S, out, f"{self.L.dir}/work", checker=checker_for(self.S, ["construct", "xp"], self.L.dir, wallpaper={self.screen}))
+        self.t.scale = "1280:720"
         self.services = Services(self.S, self.L.dir, BIN)
         self.t.begin("playbook: a morning with chora", "playbook")
         self.t.jump(900, 330)
@@ -514,16 +536,16 @@ class Take:
 
     def release(self):
         self.t.inject([{"button": {"button": 272, "state": "released"}}])
-        self.t.cut(0.5)
         self.t.wait(1.0)
 
     def step(self, s):
         """One step of a stage, as cues of the tour. `answer` takes a bare yes of the YAML file (it reads true) for yes; `say`
         flushes the cues before it (a window.show) so that the voice hears the person after they acted."""
         t, do = self.t, s["do"]
+        if s.get("said"):
+            self.said_now(s["said"])
         if do == "key":
             t.key(s["keys"])
-            t.cut(0.5)
         elif do == "call":
             t.call(s["client"], s["method"], in_repo(s.get("params") or {}))
         elif do == "click" and s.get("window"):
@@ -583,6 +605,7 @@ class Take:
             t.click()
         elif do == "say":
             self.t.flush("say")
+            self.said_now(s["text"])
             self.services.say(s["text"], s["tool"], {"look": s["look"]})
         elif do == "voice":
             self.emit(s["event"], s.get("data") or {})
@@ -593,15 +616,24 @@ class Take:
         else:
             raise ValueError(f"no step {do}")
 
+    def said_now(self, text):
+        """A sentence that the person says from this frame on: the recording shows it as a line of its own."""
+        self.said.append({"text": text, "frame": self.t.chapter_frames + self.t.frame})
+
     def beat(self, beat, results):
-        """Runs the stages of one beat, one act each; the result of the beat is the worst of them."""
+        """Runs the stages of one beat, one act each; the result of the beat is the worst of them. `frames` of the
+        beat (its first and its last frame in the video) give the time of its caption."""
         from tour import Tour  # noqa: F401
 
         t = self.t
         stages = []
-        if "tiling" in self.services.need(beat.get("uses")):
-            self.judge_looks(["construct", "xp", "tiling"])
+        looks = [u for u in self.services.need(beat.get("uses")) if u in OUTPUTS]
+        if looks:
+            self.looks += looks
+            self.judge_looks(self.looks)
+        beat["frames"] = [t.chapter_frames + t.frame, None]
         for n, stage in enumerate(beat["stages"], 1):
+            t.output = getattr(self.services, OUTPUTS[stage["output"]]) if stage.get("output") else None
             steps = stage.get("steps") or []
             kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys", "voice": "look"}.get(steps[0]["do"] if steps else "", "look")
             row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=expect_of(stage["assert"], self), known=stage.get("known"), opens=stage.get("opens") or (), disconnects=stage.get("disconnects") or (), closes=stage.get("closes") or ())
@@ -610,6 +642,8 @@ class Take:
             t.done()
             t.flush("stage")
             stages.append((n, stage["name"], row))
+        t.output = None
+        beat["frames"][1] = t.chapter_frames
         return stages
 
 
@@ -634,8 +668,71 @@ def run_beats(doc, take, only, run=subprocess.run):
             results.append({**base, "status": FAIL, "red": [f"broke: {type(err).__name__}: {err}"]})
             break
         done = [{"stage": n, "name": name, "status": verdict(row), "red": row.get("red") or [], "known": row.get("known")} for n, name, row in stages]
-        results.append({**base, "status": FAIL if any(s["status"] == FAIL for s in done) else PASS, "red": [], "stages": done})
+        results.append({**base, "status": FAIL if any(s["status"] == FAIL for s in done) else PASS, "red": [], "stages": done, "frames": beat.get("frames")})
     return results
+
+
+def caption_spans(results, fps):
+    """The caption of each beat with the seconds of the video that the beat fills (`frames` of the take)."""
+    return [{"beat": r["beat"], **r["caption"], "start": r["frames"][0] / fps, "end": r["frames"][1] / fps} for r in results if r.get("frames") and r["frames"][1] is not None]
+
+
+def caption_filter(spans, said, work):
+    """The ffmpeg filter that draws the captions of the playbook on the video: the title and the line of a beat for
+    its first CAPTION_SECONDS at the lower left, a sentence the person says for SAID_SECONDS at the bottom centre. The
+    texts go through files (`textfile`), so no character of a caption needs escaping."""
+    font = font_file()
+    parts = []
+
+    def text(name, value):
+        path = os.path.join(work, f"{name}.txt")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(value)
+        return path.replace("\\", "/").replace(":", "\\:")
+
+    def fade(a, b):
+        return f"if(lt(t,{a + 0.4:.3f}),(t-{a:.3f})/0.4,if(gt(t,{b - 0.4:.3f}),({b:.3f}-t)/0.4,1))"
+
+    for n, s in enumerate(spans):
+        a, b = s["start"], min(s["end"], s["start"] + CAPTION_SECONDS)
+        on = f"enable='between(t,{a:.3f},{b:.3f})'"
+        common = f"fontfile={font}:fontcolor=white:alpha='{fade(a, b)}':box=1:boxcolor=0x1a1b26@0.82:{on}"
+        parts.append(f"drawtext=textfile={text(f'title-{n}', s['title'])}:{common}:fontsize=34:boxborderw=14|18:x=48:y=h-196")
+        parts.append(f"drawtext=textfile={text(f'line-{n}', s['line'])}:{common}:fontsize=22:boxborderw=10|18:x=48:y=h-136")
+    for n, s in enumerate(said):
+        a, b = s["start"], s["start"] + SAID_SECONDS
+        parts.append(f"drawtext=textfile={text(f'said-{n}', chr(8220) + s['text'] + chr(8221))}:fontfile={font}:fontcolor=white:fontsize=30:box=1:boxcolor=0x000000@0.6:boxborderw=12|20:x=(w-text_w)/2:y=h-230:alpha='{fade(a, b)}':enable='between(t,{a:.3f},{b:.3f})'")
+    return ",".join(parts)
+
+
+def font_file():
+    """The sans font of the captions: Inter if the machine has it, else DejaVu Sans."""
+    for pattern in ("Inter:style=SemiBold", "DejaVu Sans:style=Bold"):
+        done = subprocess.run(["fc-match", "-f", "%{file}", pattern], capture_output=True, text=True)
+        if done.returncode == 0 and done.stdout.strip():
+            return done.stdout.strip().replace(":", "\\:")
+    return "DejaVuSans.ttf"
+
+
+def pace_red(seconds, doc):
+    """A take that is shorter or longer than `take.seconds` of the playbook (3 to 4 minutes) is red."""
+    low, high = (doc.get("take") or {}).get("seconds") or (180, 240)
+    return [] if low <= seconds <= high else [f"the take is {seconds:.0f} s, the playbook wants {low} to {high} s"]
+
+
+def video_seconds(path):
+    done = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True, check=True)
+    return float(done.stdout.strip())
+
+
+def caption_video(path, spans, said, work):
+    """Draws the captions on the video in place."""
+    graph = caption_filter(spans, said, work)
+    if not graph:
+        return
+    tmp = path + ".captions.mp4"
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", path, "-vf", graph, "-c:v", "libx264", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p", "-movflags", "+faststart", tmp], check=True)
+    os.replace(tmp, path)
 
 
 def main(argv):
@@ -664,6 +761,7 @@ def main(argv):
         os.makedirs(out, exist_ok=True)
     take = None
     results = []
+    said = []
     try:
         wants_session = any(not b.get("pending") and "cell" not in b["stages"][0] and (not only or b["id"] in only) for b in doc["beats"])
         if wants_session:
@@ -671,11 +769,20 @@ def main(argv):
         results = run_beats(doc, take, only)
         if take and not check:
             take.t.finish("playbook.mp4")
+            said = [{"text": s["text"], "start": s["frame"] / FPS} for s in take.said]
     finally:
         if take:
             take.stop()
+    spans = caption_spans(results, FPS) if not check else []
     with open(os.path.join(out, "captions.json"), "w", encoding="utf-8") as f:
-        json.dump([{"beat": r["beat"], "status": r["status"], **r["caption"]} for r in results], f, indent=1)
+        by_beat = {s["beat"]: s for s in spans}
+        json.dump({"beats": [{"beat": r["beat"], "status": r["status"], **r["caption"], **{k: by_beat[r["beat"]][k] for k in ("start", "end") if r["beat"] in by_beat}} for r in results], "said": said}, f, indent=1)
+    video = os.path.join(out, "playbook.mp4")
+    if take and not check and os.path.exists(video):
+        caption_video(video, spans, said, tempfile.mkdtemp(prefix="playbook-captions-"))
+        for line in pace_red(video_seconds(video), doc):
+            print(f"playbook: RED pace: {line}")
+            results.append({"beat": 0, "name": "pace", "status": FAIL, "pending": None, "needs": None, "caption": {}, "red": [line], "stages": []})
     with open(os.path.join(out, "playbook-report.json"), "w", encoding="utf-8") as f:
         json.dump(results, f, indent=1)
     print("\n".join(summary(results)))

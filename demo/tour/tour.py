@@ -346,6 +346,7 @@ class Tour:
         self.chunk_no = 0
         self.pair = None
         self.pointer_output = None
+        self.scale = None
         self.cuts = []
         self.checker = checker
         self.before = None
@@ -742,8 +743,8 @@ class Tour:
         chunk = os.path.join(self.work, f"{self.slug}-{self.chunk_no:03d}.mkv")
         subprocess.run(
             ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-framerate", str(FPS), "-i",
-             os.path.join(frames_dir, "frame-%05d.png"), "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
-             "-pix_fmt", "yuv420p", chunk],
+             os.path.join(frames_dir, "frame-%05d.png"), *(["-vf", f"scale={self.scale}:flags=lanczos"] if self.scale else []),
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", chunk],
             check=True,
         )
         shutil.rmtree(frames_dir, ignore_errors=True)
