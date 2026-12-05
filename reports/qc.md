@@ -166,3 +166,75 @@ when tiling gets its log, so that the third copy is not written: a
 t175 gated green.
 
 Verdict: qc-r4 MERGE-OK 9be27cad (nothing to merge).
+
+## r5
+
+Base 56e5528d7 (t176b green 04:21: xp-minors-r2, mc-remote-r2, ti-minors-r2;
+diff 9be27cade..56e5528d7, 20 files, +782 -66). Branch claude/qc-r5, head
+94ac3524b (3 commits on the base).
+
+| Check | r4 (9be27cad) | r5 base (56e5528d) | r5 head |
+|---|---|---|---|
+| size-ratchet | 0 over 1500 | 0 over 1500 | 0 over 1500 |
+| sleep-ratchet | 776 / 926 | 776 / 926 | 776 / 926 |
+| lint-ratchet | allow 356, no-reason 0, eprintln 40 | the same | allow 356, no-reason 0, eprintln 17 |
+| clippy -D warnings | clean | clean | clean |
+
+t176b raised no count; eprintln -23 is this round (sr-9).
+
+### Findings in t176b
+
+- Good: `Mc::page_node` (show.rs) is now the one choice of the node that
+  takes the keyboard (the chat fix and the page focus share it), and
+  `region::mark_shown` is the one opacity update of a focus mark (hits.rs);
+  `DOORS` names the column once for the drawing and the keys. xp's
+  `release_context` (wm/pointer.rs:255) pulls the release branch out of
+  the long pointer handler instead of growing it.
+- No unwrap/expect outside tests (every added hit is in mc's `mod tests`),
+  no new `#[allow]`, no `#[cfg(test)]` item outside a tests module, no
+  core change.
+- qc5-1 COSMETIC `plugins/chora-tiling/src/main.rs:453-505`: the ti-65
+  `ask_while_watched` puts the Apps launcher under `close_when_left` too,
+  so the 150 ms `get_tags` poll of qc4-1 now runs for both pickers. Same
+  fix as qc4-1 (listen to the workspace event). Tiling lane, S.
+- qc5-2 COSMETIC `plugins/chora-mc/src/acts.rs:186`: the volume door is
+  found as `i == last` of `DOORS`, so the order of the array carries the
+  meaning of a door; `DOORS[i] == "volume"` would say it (items.rs:601 has
+  the same `_ => volume`). mc lane, nit.
+- qc5-3 COSMETIC `plugins/chora-tiling/src/main.rs:439` `close_fuzzel`
+  shells out to `pkill -P <pid> fuzzel` and drops the status; the picker
+  then stays open with no line. A `log_warn!` on a failed spawn, now that
+  tiling has a log. Tiling lane, S.
+
+### Fixes
+
+- 054e4f9d7 qc1-3 + sr-9: `chora_kit::plugin_log!()` (kit/log.rs) writes
+  `log_error!`/`log_warn!`/`log_info!` with `env!("CARGO_CRATE_NAME")` as
+  the target; construct and notify drop their copies for it, tiling and
+  assistant get a `log` module and their 23 runtime eprintln go to it
+  (eprintln 40 -> 17). The command-line paths (--launch, --apply-theme,
+  --use-hud, usage, the moved-flag hint) keep eprintln: the log starts in
+  `runtime::run`. The macro expects `clippy::crate_in_macro_def` (its
+  inner macros call the plugin's `crate::log`); `$$` is unstable, so the
+  inner macros take `$` as a `$d:tt`.
+- dc977551d sr-15 in tiling: the test-only `theme::contrast` moves into the
+  tests module of theme.rs, over `chora_kit::wcag::contrast`.
+- 94ac3524b allow held at 356: a first try dropped xp's
+  `disallowed_methods` allow on `wm_on_fake_core_logging` as stale (clippy
+  fulfils it with nothing), but gate-0.8-plugin-runtime reads it as the
+  mark of a fake-core test (ci-check red, first gate run); it is back, and
+  the stale `dead_code, unused_self` allow on construct's `GlowBend` impl
+  (wobble.rs, no running lane) goes instead. Other stale allows found by an
+  expect sweep, kept: core state.rs:394 (one of two lints stale, count
+  unchanged), ipc/clients.rs:392 and mc config.rs:384 (the lib/bin target
+  needs them), construct cube.rs:350, cube/tests_moved.rs, scene.rs:199
+  (co-majors-r2 files).
+
+Not done: qc3-1/qc3-2 (kit screencast) wait for t177, which carries
+screencast-r4 (71dd6203d rewrites kit/screencast.rs); sr-15 rest in mc
+(mc-chat-r1 runs) and core mesh (test seams, kept as in r2); sr-12 targets
+are construct cube/HUD files (co-majors-r2).
+
+Gate: `CARGO_BUILD_JOBS=2 tests/merge-gate.sh --jobs 2` on 94ac3524b: EXIT 0, 88/88 PASS, wall 5933 s (the first run on 054e4f9d+dc977551 was red in ci-check by the xp allow, fixed in 94ac3524b); `pgrep -fa 'chora --headless'` empty.
+
+Verdict: qc-r5 MERGE-OK 94ac3524b (3 commits: qc1-3, sr-9, sr-15 tiling).
