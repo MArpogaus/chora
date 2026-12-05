@@ -68,3 +68,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 05:18 Owner: wind down today. No new lanes; running lanes finish, t177 and t178 merge, then handoff and stop.
 05:22 Demo is top again (owner). All 9 beats built; 5 of them wait in rebase-t175-r1 for t178; then playbook 3x green and the recording.
 05:25 Realigned after rereading the owner's messages: the demo (A morning with chora) is the top goal and the RC 11 row; tour v9 is not the demo.
+05:27 Owner: finish the demo today within 20 % of the week. Estimate 3-6 %, ready about 10:00-11:30 UTC.
