@@ -77,3 +77,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 06:15 Budget: about 4-5 % of the week used today, cap 20 %.
 06:27 qc-r5 MERGE-OK 94ac3524b (log helper shared, gate 88/88); joins t179 with the demo branch.
 07:12 Demo branch gate at 33 of ~88 steps, no failure; handback about 08:00 UTC. t178 gate running.
+2026-12-05T07:20Z rebase-t175-r1 done ff7a87630 (gate 91 PASS, playbook 9/9); sent to runner as t179 with qc-r5; worker archived
