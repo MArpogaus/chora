@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-12-05 19:35 UTC)
+## Now (2026-12-05 19:47 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 6 % at 17:02; tokens.py 19:35 MISSING (never built, H-BUD; no measure); 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); owner reads 6 % at 17:02; tokens.py 19:47 MISSING (never built, H-BUD; no measure); 0 opus lanes
 session branch: 127be1e14 (t179b green 13:30); 120 greens
 
-t180 RED 19:26: settings-dark-paths tiling launcher click misses on train host, 2/2 alone (demo-hang-r1 fix incomplete) -> demo-hang-r2; demo trains wait. t182 now = 127be1e14 + ti-majors-r3 f8a7f1a94 + co-93-r1 f1217bc63 (co-89, ti-72..76, co-93)
+t180 RED 19:26: settings-dark-paths launcher click misses, 2/2 alone; bisect 19:46: ti-majors-r1 08e67ece9 + demo-polish-r1 (row moved, cell clicks y 253) -> demo-hang-r2; demo trains wait. t182 now = 127be1e14 + ti-majors-r3 f8a7f1a94 + co-93-r1 f1217bc63 (co-89, ti-72..76, co-93)
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
 
 ## RC
@@ -24,7 +24,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| train-runner-r2.md (t180 demo, running) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
+| train-runner-r2.md (t182 combined, 19:48) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
 | demo-polish-r3.md (dm-18 BLOCK, drag-out, pacing) | sonnet high, 430960cf5 | session_016iS3kQVdmASBMEG8L8eHr9 |
 | demo-hang-r2.md (t180 red, tiling launcher row) | sonnet high, acfe672e8 | session_016iS3kL3bVM5EEAtJvvS3jt |
 ## Queue (% week; 5 % reserve)
