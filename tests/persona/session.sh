@@ -32,6 +32,8 @@
 #                then copies again; the stop of a slow one loses nothing),
 #                breaches.jsonl, evidence/ and the stand-in calls.log
 #                when the session ends (default: nothing is kept)
+#   PERSONA_EXTRA_ROWS  N: the stand-in of fuzzel puts N rows (Extra row 1 to N) before the
+#                rows that it gets, as a product that adds a program to a launcher
 #   PERSONA_CHECK  1: act.py runs tests/persona/check.py after each action
 #                (written to the env file, so the driver need not export it)
 #   CHORA_BIN    the directory with the binaries (default: target/debug); a
@@ -190,7 +192,15 @@ here=\$(dirname "\$0")
 echo fuzzel "\$@" >>"\$here/calls.log"
 case " \$* " in
 *" --dmenu "*)
-    cat >"\$here/rows.\$\$"
+    extra=\${PERSONA_EXTRA_ROWS:-0}
+    {
+        i=0
+        while [ "\$i" -lt "\$extra" ]; do
+            i=\$((i + 1))
+            printf 'Extra row %s\\n' "\$i"
+        done
+        cat
+    } >"\$here/rows.\$\$"
     first=\$(head -n 1 "\$here/rows.\$\$" | tr '\\0' '\\n' | head -n 1)
     printf 'fuzzel-first-row %s\\n' "\$first" >>"\$here/calls.log"
     "$real_fuzzel" "\$@" <"\$here/rows.\$\$"

@@ -15,6 +15,11 @@
 # cells of the step set (a folder of /tmp/settings-dark-paths.*), so that the
 # persona sessions of another gate never count.
 #
+# The second case is a launcher that lists three rows more than before (a
+# product that adds a program, demo-hang-r2: foot.desktop moved the rows of
+# tiling and a fixed y clicked "Screenshot of an area"): the cell finds the row
+# Dark theme where the list puts it, and the clicks set appearance.dark.
+#
 # Usage: tests/gate-settings-dark-paths-selftest.sh   BIN: directory with the binaries
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/tests/gate-lock.sh"
@@ -48,4 +53,14 @@ if [ "$after" -gt "$before" ]; then
     status=1
 fi
 [ "$status" != 0 ] || echo "ok: a failed launcher cell ends the step in ${took} s, sessions $before -> $after"
+started=$SECONDS
+PERSONA_EXTRA_ROWS=3 timeout -k 5 200 "$repo/tests/gate-settings-dark-paths.sh" mouse-tiling >"$out" 2>&1
+rc=$?
+took=$((SECONDS - started))
+if [ "$rc" != 0 ] || ! grep -q '^ok: tiling: two clicks' "$out"; then
+    echo "FAIL: with three more rows in the launcher the cell ended with $rc, want 0 and its ok line: $(tail -n 3 "$out")"
+    status=1
+else
+    echo "ok: the cell finds the launcher rows where the list puts them, three rows more, in ${took} s"
+fi
 exit $status
