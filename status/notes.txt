@@ -98,3 +98,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 12-05 15:43 demo-polish-r1 partial 4ec92e9ce (5 MAJOR fixed), archived; t181 queued; draft video artifact 5BbuP6FmdectwKwALxquiA
 12-05 15:58 co-89-r1 MERGE-OK 523afa0c3 (88/88), archived ($3.70) -> t182; co-93-r1 starting
 12-05 15:59 co-93-r1 started
+12-05 16:08 ti-majors-r2 MERGE-OK 3d2bd0d0a (ti-72 fixed, ti-73 not reproduced), archived -> t183; ti-majors-r3 (ti-76) starting
