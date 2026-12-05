@@ -1,12 +1,12 @@
 # State
 
-## Now (2026-12-05 05:22 UTC)
+## Now (2026-12-05 05:25 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; ~0 % at 04:00 (new week); pace 0.6 %/h; tokens.py 04:06 (PM 2.0 % today); 1 opus (qc-r2)
 session branch: 56e5528d7 (t176b green 04:21, 88/88); 117 greens
 
 cap 8; t176 red co83 (load); co-majors-r1 waits for r2; t177: 74a278132 (flake-load-r2, holds r1) first, + c27493414 (swarm harness) + rebase-t175-r1 + 71dd6203d + 08e67ece9 + 80c00dfd1 + 4dd478c86
-burn-down: F1-4, F6, F8 met; F5 open until t177 (62, 65, 66 fixed 74a278132; 54, 63, 64 not reproduced 0/30+; 56, 58-60 fixed; 57, 61 not reproduced); F7 open
+burn-down: F1-4, F6, F8 met; F5 open until t177 green; F7 = demo (05:24) open
 
 ## RC
 | # | Criterion | State |
@@ -19,7 +19,7 @@ burn-down: F1-4, F6, F8 met; F5 open until t177 (62, 65, 66 fixed 74a278132; 54,
 | 7 | deny, machete | GUARD-3 (t118) |
 | 8 | Docs, CHANGELOG, known issues | DOCS-RC r2 37730187 |
 | 9 | Flakes, window loss | sl-1, sl-2: MEM-SETTLE r4 merged t172; end loop confirms |
-| 11 | Tour v9 | open = F7 |
+| 11 | Demo playbook: 9 beats 3x green, recorded, video published | open: rebase-t175-r1 -> t178 |
 
 ## Lanes
 | Lane | Model, branch | State |
