@@ -287,9 +287,12 @@ impl Wm {
 
     /// Shows a new reading: the speakers change their icon and keep their
     /// width, so that nothing moves. A tooltip that shows says the new
-    /// level.
+    /// level, and an open volume popup draws it (xp-61).
     pub(super) fn show_volume(&mut self) -> Vec<Command> {
         let mut commands = self.trays();
+        if let (Some((menu, _)), Some(reading)) = (self.context.as_mut(), self.volume) {
+            commands.extend(menu.show_volume(&mut self.theme, reading));
+        }
         let on_speaker = self
             .tip
             .node()
