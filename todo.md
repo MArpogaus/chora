@@ -16,8 +16,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Next
 
 ## Waiting
-- 12-05 07:40Z t178 gate (3 MAJOR fixes) | runner | runner report
-- 12-05 09:20Z t179 gate (demo ff7a87630 + qc-r5); then playbook 3x, record, publish | runner | pulse
+- 12-05 09:05Z t179 gate (demo ff7a87630 + qc-r5); then playbook 3x, record, publish | runner | pulse
 
 ## Scheduled
 
