@@ -498,3 +498,4 @@ first, the cube and the pull-out when D69, cube geometry and E3 land.
 
 ## 2026-12-05
 - 05:18Z owner: "Wie ist der status? Stell die Arbeit heute langsam ein" -> question + order (wind down today). PM: no new lane or round; running lanes (xp-61-r1, mc-chat-r1, rebase-t175-r1, qc-r2, train-runner-r2) finish; t177 then t178 merge; state.md, HANDOFF.md, stop. cost: the week's budget stays mostly unspent; the rc tag slips to the next work day.
+- 05:22Z owner: "Again taöki g about the old demo right? You forgot that the new demo is top property for this session again?" -> correction + order. PM: yes, demo was Queue line 2 behind rc; now line 0. All 9 beats are built: 3, 5, 7, 8 on the session head, 1, 2, 4, 6, 9 in rebase-t175-r1 -> t178. Wind-down keeps the demo path (t178, playbook 3x green, record). cost: ~3-4 h of runner time.

@@ -1,8 +1,7 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-05T05:18:00Z
+screened-through: 2026-12-05T05:22:00Z
+- 12-05 05:22Z "Again taöki g about the old demo right? You forgot that the new demo is top property for this session again?" -> correction + order: the new demo (design/demo-playbook.md) is the top Queue line; wind-down keeps the demo path
 - 12-05 05:18Z "Wie ist der status? Stell die Arbeit heute langsam ein" -> question + order: status in chat; wind down today: no new lanes or rounds, running lanes finish, t177/t178 merge, then state, HANDOFF and stop
-- 12-04 15:38Z "How can we incteas progress speed?" -> question: levers in chat
-- 12-04 15:33Z "65. Still on track. Running on full pace?" -> reading: 65 %; under pace (2.0 vs 2.8 %/h): add QC lane
 - 12-04 13:33Z "61%. komntextverlusst, du sollst auf englsich antworten. nachschärfen" -> order: chat in English always; budget 61 % at 13:33
 - 12-04 13:07Z "ok, bookeeping so weit möglich aktualiseren, mit remindern. implemenitere ienen gtd oder andern wokflow um diene aktuellen aufgaben im blick zu behalten. automatisiere so viel wie möglich um dich zu disziplinieren und kontextverlust weiter zu reduzieren. drei kern kompoentezn, planen, deligieren, selbstoptimieren. verstanden?" -> order: todo.md GTD with reminders (tools/todo.py); plan, delegate, self-optimize
 - 12-04 13:01Z "ok, mach 1 und 2 und 3 sofort, 4 später. entscheide solche dineg autonom, warum bist du nicht selber daruf gekommen. brauchen wi wahcthdog damit du gestroben sessions bemerkst?" -> order: train runner lane, pipelined trains, --jobs 4 now; sharding later; decide such process changes alone; questions answered in chat
