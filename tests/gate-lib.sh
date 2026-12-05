@@ -13,6 +13,8 @@
 # FLOOR times the slowdown of the probe above its idle noise (a ratio of 2: an idle probe
 # jitters 44..69 ms), at least FLOOR, at most 9000 ms. A loaded host slows the probe too
 # and raises the bound; an idle one keeps exactly FLOOR, so a 2x regression still fails.
+# A host that is loaded from the start has a loaded baseline too, so the bound is also
+# FLOOR times the 1-minute load per CPU (CHORA_LOAD_PER_CPU in per-mille, for the selftest).
 # The cap is below the 10 s that the core waits for a method call (TIMEOUT,
 # crates/chora/src/methods.rs:29), past which mc fails anyway.
 # fail prints the last lines of the log of a core that ended, as headless-session.sh
@@ -75,9 +77,11 @@ cpu_probe_ms() {
     echo $(($(date +%s%3N) - started))
 }
 load_scaled_limit() {
-    local noise=2 cap=9000
+    local noise=2 cap=9000 load
+    load=${CHORA_LOAD_PER_CPU:-$(awk -v n="$(nproc)" '{ printf "%d", 1000 * $1 / n }' /proc/loadavg)}
     local scaled=$(($1 * $2 / (noise * ($3 > 0 ? $3 : 1))))
     scaled=$((scaled > $1 ? scaled : $1))
+    scaled=$((scaled > $1 * load / 1000 ? scaled : $1 * load / 1000))
     echo $((scaled < cap ? scaled : cap))
 }
 core_death() {
