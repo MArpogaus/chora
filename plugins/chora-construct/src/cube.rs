@@ -41,6 +41,8 @@ use super::{
 
 /// The group of the cube in the camera group, and the prefix of a face.
 pub(crate) const CUBE: &str = "construct-cube";
+/// The height of the face label.
+const LABEL_HIGH: f64 = 32.0;
 /// The prefix of every node of the cube: its faces and the planes of
 /// its floating windows.
 pub(crate) const CUBE_PREFIX: &str = "construct-cube-";
@@ -508,11 +510,14 @@ impl Host {
             .to_vec()
     }
 
-    /// Where the face label hangs: on the view axis, at the lowest
-    /// corner of the cube on the screen; the label stands 8 below it.
+    /// Where the face label hangs: on the view axis at the bottom edge
+    /// of the screen, 8 over the capsule of the hints (the label stands 8
+    /// below the anchor and is 32 high), never in the middle of the
+    /// screen (dm-1). `None` while the cube shows nowhere.
     pub(crate) fn label_anchor(&self, lens: &super::space::Lens, pose: &Pose) -> Option<[f64; 2]> {
-        let (_, low) = self.outline(lens, pose)?;
-        Some([lens.w / 2.0, low])
+        self.outline(lens, pose)?;
+        let capsule = lens.h - chora_kit::glass::margin(lens.w) - chora_kit::glass::CAPSULE;
+        Some([lens.w / 2.0, capsule - 8.0 - LABEL_HIGH - 8.0])
     }
 
     /// The place of face `i` in the camera group: the cube group over the
@@ -1893,7 +1898,7 @@ mod tests {
     }
 
     #[test]
-    fn the_face_label_hangs_8_under_the_lowest_corner_on_the_view_axis() {
+    fn the_face_label_stands_on_the_bottom_edge_over_the_hints_not_under_the_cube() {
         let mut host = host_of(4);
         host.stand = 1.0;
         for front in 0..4_u8 {
@@ -1902,14 +1907,14 @@ mod tests {
             let at = host
                 .label_anchor(&lens, &Pose::default())
                 .expect("an anchor");
-            let (_, low) = host.outline(&lens, &Pose::default()).expect("outline");
             assert!((at[0] - lens.w / 2.0).abs() < 1e-9, "on the view axis");
-            assert!((at[1] - low).abs() < 1e-9, "at the lowest corner");
             let place = crate::hints::face_label_place(200.0, at);
+            let capsule = lens.h - chora_kit::glass::margin(lens.w) - chora_kit::glass::CAPSULE;
             assert!(
-                (place[1] - low.round() - 8.0).abs() < 1e-9,
-                "8 px below: {place:?} {low}"
+                (place[1] + LABEL_HIGH + 8.0 - capsule.round()).abs() <= 1.0,
+                "8 px over the hints: {place:?} {capsule}"
             );
+            assert!(place[1] > lens.h - 120.0, "at the bottom edge: {place:?}");
         }
     }
 }

@@ -560,8 +560,8 @@ impl Construct {
         if stood_back && !flown {
             return Some(Set::Cube);
         }
-        if self.pull_hint && in_face {
-            return Some(Set::Pull);
+        if engaged {
+            return None;
         }
         crate::hints::resting_set(crate::hints::Resting {
             engaged,
@@ -625,7 +625,6 @@ impl Construct {
                 hints.push(item(self.hint_keys_chord(), Word::AllKeys, "keys"));
                 hints
             }
-            Set::Pull => vec![item(Vec::new(), Word::PullHint, "pull")],
         }
     }
 
@@ -978,10 +977,7 @@ impl Construct {
         items: &[crate::hints::Item],
         hover: Option<&str>,
     ) -> Result<Vec<Command>, ClientError> {
-        let over = matches!(
-            set,
-            crate::hints::Set::Flown | crate::hints::Set::Rest | crate::hints::Set::Pull
-        );
+        let over = matches!(set, crate::hints::Set::Flown | crate::hints::Set::Rest);
         let out = [
             self.lens.w,
             self.lens.h - if over { crate::hints::LIFT } else { 0.0 },

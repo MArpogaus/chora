@@ -1139,11 +1139,11 @@ fn a_window_ahead_shows_beside_the_cube_the_person_opens() {
     );
 }
 
-/// Stepped into a face, after the hints of the step went, the hint bar
-/// still names the way out: `Step back` with its key, beside `All keys`;
-/// a person who stepped in sees how to step out again (co-61).
+/// Stepped into a face, the hint bar never shows, timed or resting: the
+/// HUD of construct draws on the cube view only, never over the flat look
+/// of a face (owner 12-05, dm-1; it was the resting chip of co-61).
 #[test]
-fn a_face_stepped_into_names_its_way_out_after_the_hints_went() {
+fn a_face_stepped_into_shows_no_hint_bar_over_its_look() {
     let (mut construct, core, _lines) = on_core("rest-way-out", cube_core(json!([])));
     core.model().lock().unwrap().scene.add_overlay("test");
     construct.output = Some(chora_kit::testing::output("test"));
@@ -1158,14 +1158,16 @@ fn a_face_stepped_into_names_its_way_out_after_the_hints_went() {
     construct.cube = Some(host_of(2));
     construct.hints.started = true;
     construct.hints.engaged = true;
-    construct.hints.until = None;
-    construct.draw_hints().unwrap();
-    let model = core.model();
-    assert!(has(&model, "construct-hint-keys"), "the resting chip shows");
-    assert!(
-        has(&model, "construct-hint-step-back"),
-        "the hint bar names the way out of the face"
-    );
+    for until in [Some(std::time::Instant::now() + crate::hints::FLOWN), None] {
+        construct.hints.until = until;
+        construct.draw_hints().unwrap();
+        let model = core.model();
+        assert!(!has(&model, "construct-hint-keys"), "no chip over the face");
+        assert!(
+            !has(&model, "construct-hint-step-back"),
+            "no hint bar over the face"
+        );
+    }
 }
 
 /// A click on a pane beside the cube that stands back flies into it, as
@@ -1361,11 +1363,10 @@ fn the_pull_key_is_named_in_a_face_window_stood_back_with_no_pane_beside() {
 }
 
 /// Flown into a pane from the cube stood back, as a program started from
-/// Programs or the click on a pane does, the hint bar names the way out,
-/// `Step back` with its key, and no hint of the cube, whose keys do not
-/// hold in a pane; the person is never stranded (co-65).
+/// Programs or the click on a pane does, no hint bar shows over the
+/// window of the pane (dm-1; it named the way out, co-65).
 #[test]
-fn a_pane_flown_into_from_the_cube_names_its_way_out() {
+fn a_pane_flown_into_from_the_cube_shows_no_hint_bar() {
     let (mut construct, core, _lines) = with_hint_bar("pane-way-out");
     construct.fly_in(0).unwrap();
     assert!(construct.in_pane(), "the camera flies into the pane");
@@ -1377,8 +1378,8 @@ fn a_pane_flown_into_from_the_cube_names_its_way_out() {
         }
         let model = core.model();
         assert!(
-            has(&model, "construct-hint-step-back"),
-            "the hint bar names the way out (timed {until})"
+            !has(&model, "construct-hint-step-back"),
+            "no hint bar over the pane (timed {until})"
         );
         assert!(
             !has(&model, "construct-hints-construct-mode-step-in-keys-0"),
