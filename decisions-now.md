@@ -1,5 +1,6 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-05T17:02:00Z
+screened-through: 2026-12-05T20:28:00Z
+- 12-05 20:28Z "What issues did you fox. Reread my prompts then Rost me on all unclear requirements to sharpen plan and requirements of project and demo" -> question + order: list of fixes in chat; PM reread answers.md and asks the owner the open demo/project requirements (AskUserQuestion), answers go here
 - 12-05 17:02Z "Have opus judge RhE demo frame by frame. Hud in xp seams of.cube overlay shown mid screen. Drag out seams off. A lot of other visual glitches and inconsistencies. Burn effect not realistic. Shall be in constrict warm around and but all panes. 6% now. Make this demo great" -> order + bug + reading: owner reads 6 %; demo-polish-r2 (opus high) with a fresh opus frame-by-frame judge; bugs dm-1..4 (findings/demo.md); burn moves into construct, warm glow, all panes
 - 12-05 13:26Z "Great. Use more budget, run swarm tests in parallel and ploish demo to perfection" -> order: swarm-8-r1 (haiku) and demo-polish-r1 (opus high) on the demo head now; cap 20 % today holds
 - 12-05 13:24Z "3%, still running?" -> reading + question: owner reads 3 % weekly use (PM estimate ~9 % was high); yes, 2 lanes running
