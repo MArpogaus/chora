@@ -492,3 +492,5 @@ resolved 12-05: the demo is recorded on the lane head once its own full gate is 
 
 ## 12-05 13:30 UTC: train-runner force-pushed its own lane branch once
 resolved 12-05: told the runner (13:31) no force push on any branch; next train-runner brief states it in Rules. Guard: manual.
+
+- 12-05 14:40 PM cited 'tokens.py' readings (3.3 % 13:36) but tools/tokens.py does not exist (H-BUD open since 11-28); running lanes report no cost in get_session. Budget = owner readings only. Open: build H-BUD or ask owner % each hour.
