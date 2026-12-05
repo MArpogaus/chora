@@ -2,6 +2,12 @@
 """Print the color of a pixel of an 8-bit RGBA PNG file as "r g b a".
 
 Usage: tests/png-pixel.py FILE X Y
+       tests/png-pixel.py --band FILE X
+
+--band prints "top height" of the first band down the column X that is
+8 to 60 pixels tall, of a color other than the runs above and below it,
+which are alike (the edges of a band are blended): the selected row of a
+launcher. Exit status 1 and no output when the column has none.
 """
 
 import struct
@@ -49,7 +55,36 @@ def rows(data):
         yield line
 
 
+def apart(a, b):
+    """The largest difference of a channel between two colors."""
+    return max(abs(p - q) for p, q in zip(a[:3], b[:3]))
+
+
+def band(path, x):
+    """The first run of 8 to 60 pixels in column x that stands between two alike runs of another color."""
+    with open(path, "rb") as f:
+        column = [bytes(line[x * 4:x * 4 + 4]) for line in rows(f.read())]
+    runs = []
+    for y, color in enumerate(column):
+        if runs and runs[-1][0] == color:
+            runs[-1][2] += 1
+        else:
+            runs.append([color, y, 1])
+    for i in range(1, len(runs) - 1):
+        color, top, height = runs[i]
+        before, after = runs[i - 1][0], runs[i + 1][0]
+        if 8 <= height <= 60 and apart(before, after) <= 12 and apart(color, before) >= 4:
+            return top, height
+    return None
+
+
 def main():
+    if sys.argv[1] == "--band":
+        found = band(sys.argv[2], int(sys.argv[3]))
+        if found is None:
+            sys.exit(1)
+        print(*found)
+        return
     path, x, y = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
     with open(path, "rb") as f:
         data = f.read()
