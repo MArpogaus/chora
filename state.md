@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-12-05 08:09 UTC)
+## Now (2026-12-05 08:47 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); est ~6 % at 07:46 (PM 2.7 % + lanes); pace ~2 %/h; tokens.py 07:46; 0 opus (qc-r2 done r7 08:09)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap today 20 % (owner 05:27); est ~6-7 % at 08:47 (PM 2.8 % + lanes); pace ~1.5 %/h; tokens.py 08:47; 0 opus (qc-r2 done r7 08:09)
 session branch: c6a72cf06 (t178 green 07:32, 88/88, no flake); 119 greens
 
-t179 on c6a72cf06 from 07:33: ff7a87630 (demo, gate 91 PASS, playbook 9/9) + 94ac3524b (qc-r5)
+t179 run 1 red 08:46 at keys (construct grab after flight; alone 3/3), rerun to ~10:20; on c6a72cf06: ff7a87630 (demo, gate 91 PASS, playbook 9/9) + 94ac3524b (qc-r5)
 t180 next: 4cb187d99 (qc-r6: qc6-1 mc Mute word, qc6-2 kit test)
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
 

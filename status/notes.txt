@@ -81,3 +81,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-05T07:33Z t178 GREEN c6a72cf06 88/88 (co-majors-r2, mc-chat-r1, xp-61-r1); t179 demo + qc-r5 started
 2026-12-05T08:08Z qc-r6 MERGE-OK 4cb187d99 (88/88), queued t180 after t179
 2026-12-05T08:09Z qc-r7 MERGE-OK c6a72cf06 (COSMETIC only); qc-r2 at 250k, archived; r8 fresh after t180
+2026-12-05T08:47Z t179 run 1 red at keys (grab left after flight; 3/3 alone); rerun
