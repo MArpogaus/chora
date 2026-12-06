@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-06 03:10 UTC)
+## Now (2026-12-06 03:15 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 03:10 MISSING (never built, H-BUD; no measure); 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 03:15 MISSING (never built, H-BUD; no measure); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 t180 RED 19:26: settings-dark-paths launcher click misses (bisect: ti-majors-r1 08e67ece9 moved the row) -> fixed demo-hang-r2 bb11f515f (foot.desktop added a row)

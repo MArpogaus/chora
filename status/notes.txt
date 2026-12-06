@@ -131,3 +131,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 12-06T02:54Z demo-fix-b-r1 stopped at limit (81f138a6b: tile-in, reshape fade); b-r2 on dm-22, dm-23
 12-06T03:01Z b-r2, c-r2 start checks passed
 12-06T03:10Z t183 run 1 red on sh-63 flake (layout-light-s), rerun
+12-06T03:15Z lanes at 164-179 k after 20 min; stop line back to 250 k (rules 5); c-r2 committed dm-25/26 fix
