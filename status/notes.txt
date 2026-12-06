@@ -157,3 +157,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 12-06 12:51 selfcheck 12-06: critic skipped (budget); full gate moves to a gate session; r4 matrix rerun
 12-06 12:55 r4 PARTIAL c541d4976 archived; budget stop ~19 %; r5 brief; resume 12-11 08:00Z
 12-06 14:29 owner 16 % continue: demo-merge-r5 start
+12-06 14:39 r5 start check ok (building, 100 k)
