@@ -1,11 +1,10 @@
 # State
 
-## Now (2026-12-06 05:26 UTC)
+## Now (2026-12-06 06:18 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 05:26 MISSING (never built, H-BUD; no measure); 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 06:18 MISSING (never built, H-BUD; no measure); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
-t180 RED 19:26 settings-dark-paths: fixed demo-hang-r2 bb11f515f
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
 
 ## RC
@@ -24,13 +23,14 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| demo-lls-r1.md (t183 red: layout cell lags dm-1 d68c6dc96; PM go 04:33) | sonnet high, 0a980f101 | session_016iS3kLhU41T5NT5apMvQeR |
-| demo-fix-a-r2.md PARTIAL bad5374b6: lift fixed in plugin, red 92c7e1df1; beat 3 fade line red (wall-clock reading, needs held clock) | sonnet high | archived |
+| demo-lls-r1.md PARTLY 58bc15e07: layout cell follows dm-1 (passes); ~1/3 runs sh-63 refused-give flake left | sonnet high | archived |
+| demo-merge-r3.md (merge clock, b-r3, a-r2 + session head; beat 3/4 lines held; take; full gate -> session branch) | sonnet high, 58bc15e07 | starting |
+| demo-fix-a-r2.md PARTIAL bad5374b6: lift fixed; beat 3 fade line needs held clock | sonnet high | archived |
 | demo-fix-b-r3.md DONE f60132b92: dm-23 closed (no pop); dm-24 editor in, fade line waits on held clock | sonnet high | archived |
 | demo-clock-r1.md DONE 89d6f5b58: dm-26 closed (held clock, film check) | sonnet high | archived |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
-0. (DEMO; goal: fresh opus judge 0 BLOCK/MAJOR/MINOR, then owner draft) judge 183 on 0a980f101: FIX, 9 MAJOR 19 MINOR (dm-19..27). Running: a-r2, b-r3, clock-r1, lls-r1 (0.7 % each; t183 RED layout-light-s: 064dc55fc); dm-27 MINOR: known issue. Then train with a+b+clock+lls, judge 2 (last loop).
+0. (DEMO; goal: fresh opus judge 0 BLOCK/MAJOR/MINOR, then owner draft) judge 183: FIX, dm-19..27. demo-merge-r3 (1.5 %): all fixes + full gate onto session branch (rules 8); dm-27: known issue. Then judge 2 (last loop).
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open; flake-sh63-r2 deferred until after the demo judge (20 % stop); next swarm after t180 with a cube-scene persona start (beats 1, 2, 7-9 unwalked).
 3. (rc 9, 1) CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
