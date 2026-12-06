@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-06 16:38 UTC)
+## Now (2026-12-06 16:50 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 16 % at 14:29 ("16% continue"); tokens.py 16:38 week: 16.6 % computed (PM only, fit 1.25 Mtok/%); lanes join via usage/ledger.jsonl; 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 16 % at 14:29 ("16% continue"); tokens.py 16:50 week: 16.2 % computed (PM + lanes cost_usd; fit 6/9/16/16 -> 6.8/9.3/15.1/15.8); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
@@ -25,8 +25,8 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 |---|---|---|
 | demo-lls-r1.md PARTLY 58bc15e07: sh-63 flake left | sonnet high | archived |
 | demo-merge-r4.md PARTIAL c541d4976: 9/9 beats; dm-27 fade, beat 4 pop, cell drag red | sonnet high | archived |
-| demo-merge-r5.md DONE 932e1052d: cell drag, dm-27 (STALE 10 s), beat 4 pop fixed; full take 9/9, no red line; full gate not run | sonnet high | dump asked, then archive |
-| demo-gate-r1.md (full gate on 932e1052d -> session branch) | sonnet medium, 932e1052d | starting |
+| demo-merge-r5.md DONE 932e1052d: cell drag, dm-27, beat 4 pop fixed; take 9/9 | sonnet high | archived |
+| demo-gate-r1.md (full gate on 932e1052d -> session branch) | sonnet medium, session_016iS3kNzigwCtxbeueXDLaz | running (16:46 check) |
 | demo-clock-r1.md DONE 89d6f5b58: dm-26 closed (held clock, film check) | sonnet high | archived |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.

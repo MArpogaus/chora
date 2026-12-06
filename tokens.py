@@ -43,6 +43,11 @@ MODEL_WEIGHT = {"opus": 1.0, "fable": 2.0, "sonnet": 0.6, "haiku": 0.2}
 COST = (1.0, 1.25, 0.1, 5.0)  # input, cache write, cache read, output
 KEYS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
 LEDGER = Path(__file__).resolve().parent / "usage" / "ledger.jsonl"
+# get_session external_metadata.usage per session (PM writes it; list of
+# {id,title,created,updated,model,usage{cost_usd,...}}). Lanes count from here
+# (cost_usd, spread evenly over their life); a ledger line for a lane listed
+# here is skipped, so nothing counts twice.
+SESSIONS = LEDGER.parent / "sessions.json"
 
 
 def ts(text):
@@ -91,6 +96,38 @@ def dump(args):
                       "dumped": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M"), "hours": local_hours(since)}))
 
 
+def sessions_hours(start):
+    """Lanes of SESSIONS as {title: {hour: {"usd-eq": opus-eq tokens}}}.
+
+    USD turns into opus-equivalent tokens at the PM's own ratio (its
+    cost_usd over its weighted tokens), the unit local_hours counts in.
+    """
+    if not SESSIONS.exists():
+        return {}
+    rows = json.loads(SESSIONS.read_text())
+    pm = next((r for r in rows if r["title"] == "PM"), None)
+    if not pm:
+        return {}
+    u = pm["usage"]
+    pm_w = weighted("opus", [u["input_tokens"], u["cache_write_tokens"], u["cache_read_tokens"], u["output_tokens"]])
+    per_usd = pm_w / u["cost_usd"]
+    out = {}
+    for r in rows:
+        cost = (r.get("usage") or {}).get("cost_usd") or 0
+        if r["title"] == "PM" or not cost:
+            continue
+        a, b = ts(r["created"]), max(ts(r["updated"]), ts(r["created"]) + timedelta(minutes=1))
+        hours, t = [], a.replace(minute=0, second=0, microsecond=0)
+        while t < b:
+            hours.append(t)
+            t += timedelta(hours=1)
+        share = cost * per_usd / len(hours)
+        kept = {h.strftime("%Y-%m-%dT%H"): {"usd-eq": share} for h in hours if h >= start}
+        if kept:
+            out[r["title"]] = kept
+    return out
+
+
 def week(_args):
     start = week_start()
     sources = {"pm (this container)": local_hours(start)}
@@ -99,13 +136,18 @@ def week(_args):
             if line.strip():
                 rec = json.loads(line)
                 sources[rec["name"]] = {h: m for h, m in rec["hours"].items() if ts(h + ":00") >= start}
+    lane_hours = sessions_hours(start)
+    for name in list(sources):
+        if any(name in t for t in lane_hours):
+            del sources[name]
+    sources.update(lane_hours)
     per_hour = defaultdict(float)
     print(f"week from {start:%m-%d %H:%M} UTC; cost in opus-equivalent Mtok")
     for name, hours in sources.items():
         total = 0.0
         for h, models in hours.items():
             for model, row in models.items():
-                v = weighted(model, row)
+                v = row if model == "usd-eq" else weighted(model, row)
                 per_hour[h] += v
                 total += v
         print(f"  {name:40} {total / 1e6:8.2f}")
