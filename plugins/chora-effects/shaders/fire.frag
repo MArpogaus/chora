@@ -142,7 +142,7 @@ void main() {
         add_a += up * fade * 0.6;
     }
 
-    float late = smoothstep(0.35, 0.6, progress) * (1.0 - smoothstep(0.82, 1.0, progress));
+    float late = smoothstep(0.35, 0.6, progress) * (1.0 - smoothstep(0.9, 1.0, progress));
     vec2 ap = p + vec2(sin(p.y * 0.02 + t) * 12.0, progress * side * 0.5);
     float flake = smoothstep(0.8, 0.9, fbm(ap / (side * 0.012)));
     float near = smoothstep(margin, 0.0, out_d);
