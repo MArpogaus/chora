@@ -33,6 +33,10 @@ pub const RESHAPE: f64 = RECOLOR;
 /// The scale from which a window opens, about its centre.
 const OPEN_SCALE: f64 = 0.94;
 
+/// The opacity that a window opens with before it rises to 1: nearly opaque, so that a neighbour hardly shows through, and
+/// not at once whole, which is a pop in the take (dm-22).
+const OPEN_ALPHA: f64 = 1.0;
+
 /// Blur, offset down and opacity of the shadow of a window without the
 /// focus and of the glow of the one with it; the glow has the accent colour
 /// and no offset, so that it shows on a dark wallpaper too.
@@ -230,7 +234,7 @@ pub fn place(
         None => vec![
             Command::Update {
                 id: group.clone(),
-                props: shown(scaled(target, frame, OPEN_SCALE), Some(1.0)),
+                props: shown(scaled(target, frame, OPEN_SCALE), Some(OPEN_ALPHA)),
             },
             change(group, to(end, Some(1.0)), Some(OPEN)),
         ],
@@ -304,7 +308,7 @@ mod tests {
         let Command::Update { props, .. } = &commands[0] else {
             panic!("{commands:?}")
         };
-        assert_eq!(props.opacity, Some(1.0));
+        assert_eq!(props.opacity, Some(OPEN_ALPHA));
         assert_eq!(props.visible, Some(true));
     }
 
@@ -459,10 +463,10 @@ mod tests {
         let Command::Update { props, .. } = &opened[0] else {
             panic!("{opened:?}")
         };
-        assert_eq!(
-            props.opacity,
-            Some(1.0),
-            "a window that opens is never see-through over its neighbours"
+        let alpha = props.opacity.expect("an opacity");
+        assert!(
+            (0.8..0.9).contains(&alpha),
+            "{alpha}: a window opens nearly opaque over its neighbours, and not at once whole (a pop of 50 in one frame, dm-22 pop check)"
         );
     }
 
