@@ -39,7 +39,7 @@ BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
 STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "focus"}
-ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid"}
+ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 CAPTION_SECONDS = 6.0
@@ -473,6 +473,23 @@ def a_panes(take, arg):
     return check
 
 
+def a_burn(take, arg):
+    """`burn: {recorded: SECONDS}` (dm-26): the take recorded the whole of the last burn of the effects and `recorded` seconds more
+    (the ashes settle): the stages after its `call` add up to its `duration_ms` plus those seconds. The scene clock runs on
+    the wall clock between two stages, where nothing is recorded, so a burn that outlasts the recorded stretch ends
+    unseen: the video cuts the cube off in the middle of the fire."""
+
+    def check(after):
+        burn = take.burn
+        if not burn:
+            return ["no burn was called in this take"]
+        have = (take.recorded + take.t.frame - burn["frame"]) / FPS
+        want = burn["ms"] / 1000 + float(arg["recorded"])
+        return [] if have >= want else [f"{have:.1f} s of the take follow the burn, it wants {want:.1f} s ({burn['ms']} ms of fire, {arg['recorded']} s of ashes)"]
+
+    return check
+
+
 def a_setting(take, arg):
     """`setting: {key, value}`: `choractl get KEY` answers the value (the settings of the system, `appearance.dark`)."""
 
@@ -541,7 +558,7 @@ def a_slid(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling}
+ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling}
 
 
 class Take:
@@ -559,6 +576,8 @@ class Take:
         self.started = []
         self.said = []
         self.closing = []
+        self.burn = None
+        self.recorded = 0
         self.marks = {}
         self.looks = ["construct", "xp"]
         self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False)
@@ -570,6 +589,7 @@ class Take:
         self.screen = "HEADLESS-1"
         self.t = Quick(self.S, out, f"{self.L.dir}/work", checker=checker_for(self.S, ["construct", "xp"], self.L.dir, wallpaper={self.screen}))
         self.t.scale = "1280:720"
+        self.t.run_segment = self.counted(self.t.run_segment)
         self.services = Services(self.S, self.L.dir, BIN)
         self.t.begin("playbook: a morning with chora", "playbook")
         self.t.jump(900, 330)
@@ -746,6 +766,16 @@ class Take:
         self.t.inject([{"button": {"button": 272, "state": "released"}}])
         self.t.wait(1.0)
 
+    def counted(self, run_segment):
+        """`run_segment` of the tour that adds the frames it records to `recorded`, which `--check` (it records no chunk) keeps too."""
+
+        def run(label=""):
+            if self.t.frame > 0:
+                self.recorded += self.t.frame + 1
+            run_segment(label)
+
+        return run
+
     def effects_state(self):
         """What chora-effects holds (`state.get`), or None while it does not run."""
         try:
@@ -764,6 +794,8 @@ class Take:
         if do == "key":
             t.key(s["keys"])
         elif do == "call":
+            if s["method"] == "burn":
+                self.burn = {"frame": self.recorded + t.frame, "ms": (s.get("params") or {}).get("duration_ms", 1800)}
             t.call(s["client"], s["method"], in_repo(s.get("params") or {}))
         elif do == "click" and s.get("window"):
             sid = self.surface(s["window"])
