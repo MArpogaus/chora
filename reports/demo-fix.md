@@ -38,3 +38,12 @@ Found, not yet done (what the next lane needs):
   window invisible until its first commit at the new size, or let the harness wait).
 
 Not done: take, 4 fps sheet, `tests/merge-gate.sh --only ci-check`, one full take.
+
+## demo-fix-c-r2
+
+Head 28ba6ac4c on claude/demo-fix-c-r2 (base 0a980f101). ci-check PASS (81 s). Take of beats 7,9 (recorded, 34 s): media/demo-fix-c-r2/playbook-beats-7-9.mp4, 4 fps sheet of beat 9: media/demo-fix-c-r2/beat9-4fps-sheet.png.
+
+**dm-25 closed.** Red 218a9f327 (tests/test_playbook.py: beat 9 answers by the card, asserts answered:true and node absent hud-card, card closes before the burn). Fix 46fbc86ef + 28ba6ac4c: stage "The person says yes, the card closes" uses `{do: answer, button: yes}`; beat 9 has `uses: [screencast]` (without it a take of beats 6-9 has no HUD host and no card: "no button hud-card-yes"). `--check --beats 7,9`: beat 9 PASS. The sheet shows the card closing before the fire.
+
+**dm-26 open.** Cause: the take records each stage as its own `record` stretch; between two stages nothing is recorded, the core's scene clock runs on wall time (`advance_animations`, state.rs) and the checks of a stage (invariants, live captures) take more than 4 s. A 7 s burn that starts in a recorded stage has lost 4.5 s of its life before the next stage records: the sheet shows about 2 s of fire, then the cube is gone for the rest. I split beat 9 into answer / fire (1.5 s) / burn through (7 s), the first take showed this, so the playbook change alone does not fix it. What stays: assert `burn: {recorded: S}` (the stages after the burn call record its duration plus S s) and its unit test; both pass and do not prove the video (the check must read the frame of the burn in the video, not the length of the recording). Not done: ashes >= 1 s visible, no cut.
+Fix to pick (not mine, core or harness): hold the scene clock between stretches (a `record` that keeps its recording, so no second connection steps; today "another connection records" refuses it), or run the live captures of the burn stage inside the recorded stretch, or one stage for the whole burn with the checks after it and the `fire` capture read from a recorded frame. `--beats 7,9` runs in 1.5 to 2.5 min and is enough for beat 9 (beat 6 stages 3,4 stay red in `--beats 6,7,8,9`: they need beats 1-5, as at 0a980f101; dm-27 is the later lane).
