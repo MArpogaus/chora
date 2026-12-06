@@ -427,7 +427,7 @@ class Asserts(unittest.TestCase):
         stages = beat["stages"]
         steps = [s for stage in stages for s in stage.get("steps") or []]
         self.assertFalse([s for s in steps if s["do"] == "key" and s["keys"] == "Alt+y"], "the card has buttons")
-        answer = next(i for i, stage in enumerate(stages) if {"do": "answer", "button": "yes"} in (stage.get("steps") or []))
+        answer = next(i for i, stage in enumerate(stages) if any(x["do"] == "answer" and x["button"] in (True, "yes") for x in stage.get("steps") or []))
         asserts = stages[answer]["assert"]
         self.assertIn({"answered": True}, asserts)
         self.assertIn({"node": {"absent": ["hud-card"]}}, asserts)
