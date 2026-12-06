@@ -1,0 +1,25 @@
+ok: start light-1280x720: layout audit: 57 nodes, no finding
+ok: light-1280x720: a click on the row Terminal started a terminal and the card went
+ok: light-1280x720: Super+T started a terminal and the card went
+ok: light-1280x720: every sample of the new pane showed content (placeholder seen: 0)
+ok: light-1280x720: Alt+Escape during the fly-in stepped back
+FAIL: light-1280x720: no hint Alt Esc Step back in use mode
+FAIL: light-1280x720: the hints with one pane are:
+FAIL: light-1280x720: the hint bar , x is not centred and 32 from the bottom of 1280x720
+ok: walk light-1280x720: layout audit: 33 nodes, no finding
+ok: question light-1280x720: layout audit: 38 nodes, no finding
+ok: chat-ask light-1280x720: layout audit: 40 nodes, no finding
+ok: chat light-1280x720: layout audit: 35 nodes, no finding
+ok: list light-1280x720: layout audit: 41 nodes, no finding
+ok: list-search light-1280x720: layout audit: 37 nodes, no finding
+ok: help light-1280x720: layout audit: 201 nodes, no finding
+ok: light-1280x720: the muted text of the help has contrast 7.40 over the sunset
+ok: help-search light-1280x720: layout audit: 46 nodes, no finding
+ok: light-1280x720: Super+slash shows and hides the help
+ok: light-1280x720: three panes: fly-in keys put-in terminal walk windows
+ok: light-1280x720: a click on a row of the window list flew into its window
+ok: light-1280x720: a click on the hint Terminal started a terminal flown in
+FAIL: light-1280x720: a window is lost: ["startcell","sunset","extra1","extra2","startcell"]
+FAIL: light-1280x720: the notice of a refused give reads ''
+FAIL: light-1280x720: a refused give lost a window: ["startcell","sunset","extra1","extra2","startcell"]
+FAIL: the layout audit of the construct HUD has findings
