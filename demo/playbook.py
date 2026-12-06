@@ -996,7 +996,8 @@ class Take:
         for _ in range(90):
             t.wait(1 / 30)
             t.flush("reshape")
-            if self.reshape_state()["sizes"] != before["sizes"] or self.reshape_state()["rings"] != before["rings"]:
+            now = self.reshape_state()
+            if now["sizes"] != before["sizes"] or now["rings"] != before["rings"]:
                 break
         t.wait(seconds)
         t.flush("early")
