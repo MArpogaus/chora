@@ -679,6 +679,18 @@ class Showcase(unittest.TestCase):
         playbook.Take.begin_stage(take, {})
         self.assertIsNone(take.t.dissolve_frames)
 
+    def test_a_setting_is_a_cue_of_the_recording_dm_27(self):
+        """The plugins fade to dark with the clock of the recording only when the change reaches them inside it: the file is saved
+        quietly and the event is a cue of the chunk, so that the first frame shows the fade begin, whatever the plugins did
+        before the recording started."""
+        calls, cues = [], []
+        t = types.SimpleNamespace(chapter_frames=300, frame=0, flush=lambda label="": None, cue=lambda m, p, frame=None: cues.append((m, p)))
+        take = types.SimpleNamespace(t=t, marks={}, S=types.SimpleNamespace(ctl=lambda *a: calls.append(a)))
+        playbook.Take.step(take, {"do": "setting", "key": "appearance.dark", "value": True})
+        self.assertEqual(calls, [("set", "--quiet", "appearance.dark", "true")])
+        self.assertEqual(cues, [("events.emit", {"event": "setting.changed", "data": {"key": "appearance.dark", "value": True}})])
+        self.assertEqual(take.marks, {"appearance.dark": 300})
+
     def test_beat_6_shows_construct_tiling_and_mc_dark_and_xp_in_luna(self):
         beat = self.beats()[6]
         self.assertLessEqual({"mc", "tiling"}, set(beat.get("uses") or []))
