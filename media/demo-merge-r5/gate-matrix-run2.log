@@ -1,0 +1,138 @@
+
+pair                  give     cgive    cgive-s  mcp      voice    drag     key
+tiling xp             pass     pass     pass     pass     pass     pass     kept
+tiling mc             pass     pass     pass     pass     pass     pass     kept
+tiling construct      pass     pass     pass     pass     pass     pass     pass
+xp tiling             pass     pass     pass     pass     pass     pass     kept
+xp mc                 pass     pass     pass     pass     pass     pass     kept
+xp construct          pass     pass     pass     pass     pass     pass     pass
+construct tiling      pass     pass     pass     pass     pass     pass     pass
+construct xp          pass     pass     pass     pass     pass     pass     pass
+construct mc          pass     pass     pass     pass     pass     pass     pass
+mc tiling             pass     pass     pass     pass     pass     pass     kept
+mc xp                 pass     pass     pass     pass     pass     pass     kept
+mc construct          pass     pass     pass     pass     pass     pass     pass
+repairs of the setup: 0 (see /tmp/gate-config.NQaCXD/matrix.log)
+run time: 240s
+ok: gate-handover-matrix: every cell as in EXPECTED in 240s of at most 387s
+holder xp
+
+pair                  give     cgive    cgive-s  mcp      voice    drag     key
+tiling xp             -        -        -        -        -        -        -
+tiling mc             -        -        -        -        -        -        kept
+tiling construct      -        -        -        -        -        -        -
+xp tiling             -        -        -        -        -        -        -
+xp mc                 -        -        -        -        -        -        kept
+xp construct          -        -        -        -        -        -        -
+construct tiling      -        -        -        -        -        -        -
+construct xp          -        -        -        -        -        -        -
+construct mc          -        -        -        -        -        -        -
+mc tiling             -        -        -        -        -        -        -
+mc xp                 -        -        -        -        -        -        -
+mc construct          -        -        -        -        -        -        -
+ONLY is set: the table is not fully checked
+repairs of the setup: 1 (see /tmp/gate-config.3k1ZCV/matrix.log)
+run time: 10s
+ok: gate-handover-matrix: every cell as in EXPECTED that ran in 10s of at most 120s
+holder tiling
+
+pair                  give     cgive    cgive-s  mcp      voice    drag     key
+tiling xp             -        -        -        -        -        -        kept
+tiling mc             -        -        -        -        -        -        -
+tiling construct      -        -        -        -        -        -        -
+xp tiling             -        -        -        -        -        -        -
+xp mc                 -        -        -        -        -        -        -
+xp construct          -        -        -        -        -        -        -
+construct tiling      -        -        -        -        -        -        -
+construct xp          -        -        -        -        -        -        -
+construct mc          -        -        -        -        -        -        -
+mc tiling             -        -        -        -        -        -        -
+mc xp                 -        -        -        -        -        -        kept
+mc construct          -        -        -        -        -        -        -
+ONLY is set: the table is not fully checked
+repairs of the setup: 1 (see /tmp/gate-config.LGZROc/matrix.log)
+run time: 9s
+ok: gate-handover-matrix: every cell as in EXPECTED that ran in 9s of at most 120s
+holder mc
+
+pair                  give     cgive    cgive-s  mcp      voice    drag     key
+tiling xp             -        -        -        -        -        -        -
+tiling mc             -        -        -        -        -        -        -
+tiling construct      -        -        -        -        -        -        -
+xp tiling             -        -        -        -        -        -        kept
+xp mc                 -        -        -        -        -        -        -
+xp construct          -        -        -        -        -        -        -
+construct tiling      -        -        -        -        -        -        -
+construct xp          -        -        -        -        -        -        -
+construct mc          -        -        -        -        -        -        -
+mc tiling             -        -        -        -        -        -        kept
+mc xp                 -        -        -        -        -        -        -
+mc construct          -        -        -        -        -        -        -
+ONLY is set: the table is not fully checked
+repairs of the setup: 1 (see /tmp/gate-config.7ptMgD/matrix.log)
+run time: 10s
+ok: gate-handover-matrix: every cell as in EXPECTED that ran in 10s of at most 120s
+holder construct, injected keys refused
+
+pair                  give     cgive    cgive-s  mcp      voice    drag     key
+tiling xp             -        -        -        -        -        -        gap
+tiling mc             -        -        -        -        -        -        -
+tiling construct      -        -        -        -        -        -        -
+xp tiling             -        -        -        -        -        -        -
+xp mc                 -        -        -        -        -        -        gap
+xp construct          -        -        -        -        -        -        -
+construct tiling      -        -        -        -        -        -        -
+construct xp          -        -        -        -        -        -        -
+construct mc          -        -        -        -        -        -        -
+mc tiling             -        -        -        -        -        -        gap
+mc xp                 -        -        -        -        -        -        -
+mc construct          -        -        -        -        -        -        -
+ONLY is set: the table is not fully checked
+repairs of the setup: 0 (see /tmp/gate-config.0zfGPu/matrix.log)
+run time: 11s
+ok: gate-handover-matrix: every cell as in EXPECTED that ran in 11s of at most 120s
+ok: gate-give-holders: xp, tiling and mc each served the give keys
+ok: keys: the key list of tiling over a window of xp, one holder
+ok: give: Super+Alt+1 hands s1 to tiling, focused and on the screen (200 30 30 255 at its centre)
+ok: click: the desktop of xp takes the keys, a click on s1 at 640,405 takes them back to tiling
+ok: node: the Start menu of xp opens and closes over the window of tiling, one holder
+ok: rx-1: a window of tiling that exits leaves the keys with the open Start menu of xp
+ok: join-xp: tiling joins beside the focused window of xp, which keeps the keys
+ok: join-mc: tiling joins beside the page window of mc, which keeps the keys
+ok: mc-back: after another client drops the focus, a click gives the page window of mc the keys back
+ok: gate-handover-shared: tiling and xp on one output hand over with one holder (16s)
+tiling-first: before the key: tiling {"holder":null} xp {"holder":null}
+tiling-first: after the key: tiling {"holder":"tiling","surface":"s1"} xp {"holder":null}, window of tiling
+tiling-first: after the tile closed and a second key: tiling {"holder":"tiling","surface":"s2"} xp {"holder":null}, window of tiling
+tiling-first: after a click on the tile at 640 405: tiling {"holder":"tiling","surface":"s2"} xp {"holder":null}
+ok: tiling-first: xp joined and left the keyboard with tiling; Super+Return opened a window of tiling
+xp-first: before the key: tiling {"holder":null} xp {"holder":"xp"}
+xp-first: after the key: tiling {"holder":null} xp {"holder":"xp","surface":"s1"}, window of xp
+ok: xp-first: tiling joined and left the keyboard with xp; Super+Return opened a window of xp
+ok: xp-window: Super+x, Super+k, Super+m and Super+q type nothing into the window of xp
+xp-window: tiling refused 86 grabs
+ok: xp-window: Super+h of tiling acts beside xp with a window
+ok: xp-window: Shift+Super+1 of tiling acts beside xp with a window
+ok: mc-first: Super+x, Super+k, Super+m and Super+q type nothing into the window of mc
+mc-first: tiling refused 85 grabs
+ok: mc-first: Super+1 to Super+8 of tiling act beside mc
+ok: tiling-overlay: Super+x, Super+k, Super+m and Super+q type nothing into the window of tiling
+ok: tiling-overlay: Super+m, Super+Return and Super+h of tiling act beside the construct --overlay
+ok: gate-join-keys: a joining look leaves the keyboard with the look that holds it (15s)
+ok: after a click on the empty output of tiling the new window is a window of tiling: s1:mc:HEADLESS-1 s2:tiling:HEADLESS-2
+ok: an injected click chooses nobody, the new window goes to the focused mc: s1:mc:- s2:mc:HEADLESS-1
+ok: the window list: an injected Return and an injected click take no window
+ok: the window list: with the switch on Return takes the window as a pane
+ok: the window list: with the switch on a click on a row takes the window as a pane
+ok: tiling: an injected click on the other window leaves the focus
+ok: tiling: with the switch on a click on the other window focuses it
+ok: xp: an injected click on the other window leaves the focus
+ok: xp: with the switch on a click on the other window focuses it
+ok: tiling with follow_mouse: an injected move over the other window leaves the focus
+ok: tiling with follow_mouse: with the switch on an injected move focuses the window under it
+cell tap pass
+cell cube pass
+cell drag pass
+cell return pass
+cell give pass
+ok: gate-start-tap: tap cube drag return give pass
