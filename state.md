@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-06 17:33 UTC)
+## Now (2026-12-06 17:36 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 16 % at 14:29 ("16% continue"); tokens.py 16:50 week: 16.2 % computed (PM + lanes cost_usd; fit 6/9/16/16 -> 6.8/9.3/15.1/15.8); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -26,11 +26,12 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | demo-lls-r1.md PARTLY 58bc15e07: sh-63 flake left | sonnet high | archived |
 | demo-merge-r4.md PARTIAL c541d4976: 9/9 beats; dm-27 fade, beat 4 pop, cell drag red | sonnet high | archived |
 | demo-merge-r5.md DONE 932e1052d: cell drag, dm-27, beat 4 pop fixed; take 9/9 | sonnet high | archived |
-| demo-gate-r1.md (full gate on 932e1052d -> session branch) | sonnet medium, session_016iS3kNzigwCtxbeueXDLaz | full gate 17:28: red only layout-light-s; rerun running |
+| demo-gate-r1.md BLOCKED: layout-light-s red 2/2 on 932e1052d (sh-63 now reproducible), all else green | sonnet medium | archived |
+| flake-sh63-r2.md (fix refused give -> put, cube_window; then full gate --push) | sonnet high | starting |
 | demo-clock-r1.md DONE 89d6f5b58: dm-26 closed (held clock, film check) | sonnet high | archived |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
-0. (DEMO; goal: fresh opus judge 0 BLOCK/MAJOR/MINOR, then owner draft) r5 DONE 932e1052d (9/9, no red line); demo-gate-r1 (0.5 %) -> session branch; then judge (1 %).
+0. (DEMO; goal: fresh opus judge 0 BLOCK/MAJOR/MINOR, then owner draft) 932e1052d gate red only layout-light-s (sh-63, 2/2) -> flake-sh63-r2 (0.4 %) fixes + gates -> session branch; then judge (1 %).
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open; flake-sh63-r2 deferred until after the demo judge (20 % stop).
 3. (rc 9, 1) CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.

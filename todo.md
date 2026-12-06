@@ -16,11 +16,10 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 12-10 05:00Z flake-sh63-r2 (after the demo judge; 20 % stop; t183 run 1 red on it 03:09, 4th in 8 gates) (sonnet high) on the t182 head (it holds co-93's key routing): r1 found a refused give became a put (cube_window follows core_focus, ignores walk_keys; 2/3 red solo foreground, 0/93 under load); red cell, fix cube_window | PM
 - 12-10 05:00Z qc lane r8 (opus high, fresh) after the demo train on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
-- 12-06 17:53Z demo-gate-r1 pulse 2: full gate red only layout-light-s (17:28), rerun --only running -> green: push, opus judge | lane | send_later
+- 12-06 17:50Z flake-sh63-r2 start check -> fix + full gate (~2 h) -> judge | lane | send_later
 
 ## Scheduled
 
