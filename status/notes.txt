@@ -143,3 +143,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-06T04:21Z clock-r1 back 89d6f5b58: dm-26 closed; archived
 2026-12-06T04:32Z lls-r1: culprit d68c6dc96 (dm-1 no HUD in use mode); layout cell lagged the owner spec; PM go: update cell like b9fb7e757
 2026-12-06T04:50Z a-r2 partial bad5374b6: dm-21 lift fixed, beat 3 fade reading red (same wall-clock cause as dm-26); archived; merge-r3 rechecks with held clock
+2026-12-06T05:26Z pulse: lls-r1 113 k, 3x layout runs; t183 waiting replaced by merge-r3 plan
