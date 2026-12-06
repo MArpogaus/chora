@@ -122,3 +122,11 @@ dm-24 half done (red a990c6e6c, fixes 5e2a05125, ad5731fba, f60132b92):
 
 Playbook beats 3,4 (recorded take, head f60132b92): beat 3 PASS; beat 4 FAIL with the one line above and `pace` (51 s, a take of two beats). The `--check` run
 (no video) shows the same fade line.
+
+## demo-lls-r1
+BLOCKED (spec conflict, nothing pushed on claude/demo-lls-r1; head 0a980f101).
+- Culprit: d68c6dc96 "fix(construct): the HUD shows on the cube only, at the edge (dm-1)" (red 06440de21), in the demo-polish-r4 merge 064dc55fc. It is not one of the five suspects. The dm-2 and dm-12 commits are innocent here.
+- Cause: dm-1 (owner 12-05 16:56, findings/demo.md, closed) removes every hint flown into a pane or a face (overlay.rs `if engaged { return None }`, Set::Pull and the Rest chip gone). tests/gate-construct-layout.sh was not updated: `use_mode` line 290 `hint_up` ("no hint Alt Esc Step back in use mode") returns early, so the later steps of use_mode (hint click lines 301-307, Alt+Esc steps) never run, and the cascade follows: "the hints with one pane are: ''", hint bar not centred, "a window is lost", refused give. The sibling cell gate-construct-pull.sh was updated for dm-1 in b9fb7e757, the layout cell was not.
+- Revert-test: with the hints.rs and overlay.rs part of d68c6dc96 reverted on 0a980f101, `--only layout-light-s` PASS (342 s). So the cell is red only because of dm-1.
+- Conflict: the cell asserts a hint in use mode and clicks it (lines 290, 301-307); dm-1 says never. Fixing at "the cause" means either undoing dm-1 (the owner's decision, the demo feature) or editing the cell. The brief forbids weakening a check, so I stopped.
+- Proposed fix (needs the PM go): in use_mode assert the inverse (`hint_ids` empty flown in, as b9fb7e757 did for the pull cell), replace the Step back click by Alt+Escape (already tested in the same cell), keep every other check; the stood-back hints keep their checks (walk_hints_up, hint_bar, the three-pane set). Same edit in the header comment lines 32 and 47-52. layout-dark-s shares the script.
