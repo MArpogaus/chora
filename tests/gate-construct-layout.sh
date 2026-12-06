@@ -29,8 +29,8 @@
 # after the act), and its close ends it.
 #
 # Then the use mode is driven: Alt+Escape during the fly-in steps back;
-# Return flies in and the hint Alt Esc Step back is up; a real press on
-# that hint steps back; Super+T from use mode steps back, places a second
+# Return flies in and no hint shows (dm-1: the HUD of construct draws on
+# the cube only, never over a flat look); Alt+Escape steps back; Super+T from use mode steps back, places a second
 # pane right of the first as far or farther, whole on the screen and flies into it; the
 # typed keys reach the right terminal; Alt+Escape steps back; the window
 # audit finds every terminal as a pane.
@@ -154,7 +154,7 @@ parent_is() { [ "$(ctl query "id:$1" | jq -r '.[0].parent')" = "$2" ]; }
 front_count() { ctl query 'app_id:startcell kind:surface' | jq '[.[] | select(.parent == "construct-front")] | length'; }
 panes_n() { ctl call construct construct.list | jq '.panes | length'; }
 walk_hints_up() { local ids; ids=$(hint_ids); [ -n "$ids" ] && [[ $ids != *step-back* ]]; }
-hint_up() { ctl query id:construct-hint-step-back | jq -e 'length > 0 and (.[0].rects | length > 0)' >/dev/null 2>&1; }
+no_hint() { [ -z "$(hint_ids)" ]; }
 typed_is() { [ "$(cat "$work/typed" 2>/dev/null)" = "$1" ]; }
 until_shows() {
     for _ in $(seq 40); do
@@ -287,7 +287,7 @@ use_mode() {
     fi
     key Return
     until_ok 'front_is 1' || { echo "FAIL: $tag: Return did not fly into the pane"; failed=1; return; }
-    hint_up || { echo "FAIL: $tag: no hint Alt Esc Step back in use mode"; failed=1; return; }
+    no_hint || { echo "FAIL: $tag: a hint shows in use mode: '$(hint_ids)' (dm-1: no HUD over a look)"; failed=1; return; }
     until_ok label_gone || { echo "FAIL: $tag: a pane label shows in use mode"; failed=1; }
     flown=$(ctl call construct construct.list | jq -r '.panes[0].surface')
     until_ok "frame_is_buffer $flown" || { echo "FAIL: $tag: the flown-in frame is not the buffer of its window at 1:1: window $(ctl query "id:$flown" | jq -c '.[0].rects, .[0].surface.size') pane $(ctl query "id:construct-pane-$flown" | jq -c '.[0].rects')"; failed=1; }
@@ -298,13 +298,10 @@ use_mode() {
     until_ok 'front_is 0' || { echo "FAIL: $tag: Alt+Escape did not step back"; failed=1; return; }
     key Return
     until_ok 'front_is 1' || { echo "FAIL: $tag: Return did not fly in again"; failed=1; return; }
-    until_ok hint_up || { echo "FAIL: $tag: no hint after the second fly-in"; failed=1; return; }
-    hover_at construct-hint-step-back || { echo "FAIL: $tag: the hint Step back is not on the screen"; failed=1; return; }
-    was_at=
-    until_ok 'still_at construct-hint-step-back' || { echo "FAIL: $tag: the hint Step back does not rest under the pointer"; failed=1; return; }
-    press_at construct-hint-step-back || { echo "FAIL: $tag: the hint Step back is not on the screen"; failed=1; return; }
-    until_ok 'front_is 0' || { echo "FAIL: $tag: a click on the hint Step back did not step back"; failed=1; return; }
-    ok "$tag: a click on the hint Step back stepped back"
+    no_hint || { echo "FAIL: $tag: a hint shows after the second fly-in: '$(hint_ids)' (dm-1)"; failed=1; return; }
+    key Alt+Escape
+    until_ok 'front_is 0' || { echo "FAIL: $tag: Alt+Escape after the second fly-in did not step back"; failed=1; return; }
+    ok "$tag: no hint in use mode, Alt+Escape stepped back"
     echo '[{"pointer_move": {"position": [8, 8]}}]' | ctl inject >/dev/null
     key Return
     until_ok 'front_is 1' || { echo "FAIL: $tag: Return after the click did not fly in"; failed=1; return; }
