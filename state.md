@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-06 17:36 UTC)
+## Now (2026-12-06 17:44 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 16 % at 14:29 ("16% continue"); tokens.py 16:50 week: 16.2 % computed (PM + lanes cost_usd; fit 6/9/16/16 -> 6.8/9.3/15.1/15.8); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -32,7 +32,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
 0. (DEMO; goal: fresh opus judge 0 BLOCK/MAJOR/MINOR, then owner draft) 932e1052d gate red only layout-light-s (sh-63, 2/2) -> flake-sh63-r2 (0.4 %) fixes + gates -> session branch; then judge (1 %).
-1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open; flake-sh63-r2 deferred until after the demo judge (20 % stop).
+1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open.
 3. (rc 9, 1) CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
