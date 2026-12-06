@@ -164,6 +164,9 @@ struct Tiling {
     /// What the last transaction set, so that the next one sends changes
     /// only.
     sent: HashMap<String, Placement>,
+    /// The windows that were asked for a new size and have not committed
+    /// it, with the time at which they are let go.
+    held: HashMap<String, std::time::Instant>,
     order: Vec<String>,
     focus: Focus,
     /// The meta that the core has, by node: what a restart rebuilds from.
@@ -603,6 +606,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         settings,
         ignore: args.ignore.clone(),
         sent: HashMap::new(),
+        held: HashMap::new(),
         order: Vec::new(),
         focus: Focus::default(),
         saved: HashMap::new(),
@@ -713,6 +717,7 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
             tiling.frame(now)?;
             next = now + FRAME;
         }
+        tiling.release(now)?;
         tiling.end_chip(now)?;
         tiling.follow_system(now)?;
         tiling.check_bar(now);
@@ -1566,6 +1571,7 @@ mod tests {
             settings,
             ignore: Vec::new(),
             sent: HashMap::new(),
+            held: HashMap::new(),
             order: Vec::new(),
             focus: Focus::default(),
             saved: HashMap::new(),
@@ -3151,6 +3157,112 @@ mod tests {
                 "{node}: {commands:?}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod hold {
+    use super::tests::on_fake_core;
+    use chora_scene::{Command, Transform};
+    use serde_json::Value;
+
+    fn since(methods: &chora_kit::testing::Log, from: usize) -> Vec<Command> {
+        let calls = methods.lock().unwrap().clone();
+        calls
+            .iter()
+            .filter_map(|m| m.strip_prefix("scene.apply "))
+            .flat_map(|params| {
+                let params: Value = serde_json::from_str(params).unwrap();
+                params["commands"].as_array().cloned().unwrap_or_default()
+            })
+            .skip(from)
+            .map(|c| serde_json::from_value(c).unwrap())
+            .collect()
+    }
+
+    fn touches(commands: &[Command], node: &str) -> bool {
+        commands.iter().any(|c| {
+            matches!(c, Command::Update { id, props } | Command::Animate { id, props, .. }
+                if id == node && (props.size.is_some() || props.transform.is_some()))
+        })
+    }
+
+    /// dm-23: the clients redraw in real time and the scene does not wait
+    /// for them. A tile that gets a new size is configured, and its box,
+    /// its place and its borders stay where they are until the client has
+    /// committed the new size: it then reflows with the new buffer in it.
+    /// A window that tiles in is shown the same way.
+    #[test]
+    fn a_window_that_resizes_keeps_its_box_until_it_commits_the_new_size() {
+        let (mut tiling, methods) = on_fake_core("hold");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        tiling.wm.add_window("s1");
+        tiling.wm.set_size("s1", [400, 300]);
+        tiling.relayout().unwrap();
+        tiling.wm.set_size("s1", [400, 300]);
+        tiling.wm.add_window("s2");
+        tiling.wm.set_size("s2", [200, 200]);
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let asked = since(&methods, before);
+        let configured = |node: &str| {
+            asked.iter().find_map(|c| match c {
+                Command::Configure { surface, size, .. } if surface == node => *size,
+                _ => None,
+            })
+        };
+        let (one, two) = (configured("s1").unwrap(), configured("s2").unwrap());
+        assert!(one[0] < 400, "s1 is asked to a smaller size: {asked:?}");
+        for node in ["tc-s1", "tw-s1", "tc-s2", "tw-s2", "s1"] {
+            assert!(
+                !touches(&asked, node),
+                "{node} waits for its commit: {asked:?}"
+            );
+        }
+        assert!(
+            !asked.iter().any(|c| matches!(c, Command::Update { id, props } if id == "tw-s2" && props.visible == Some(true))),
+            "the new window stays hidden until it commits: {asked:?}"
+        );
+        tiling.wm.set_size("s1", one);
+        tiling.wm.set_size("s2", two);
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let shown = since(&methods, before);
+        for node in ["tc-s1", "tw-s2"] {
+            assert!(
+                touches(&shown, node),
+                "{node} moves after the commit: {shown:?}"
+            );
+        }
+        assert!(
+            shown.iter().any(|c| matches!(c, Command::Update { id, props }
+                if id == "s1" && props.transform.as_ref().is_some_and(|t| *t != Transform::IDENTITY))),
+            "the new buffer is scaled into the old box: {shown:?}"
+        );
+    }
+
+    /// A client that never commits (it ignores the size, or is gone) does
+    /// not hold the reflow for ever.
+    #[test]
+    fn a_window_that_never_commits_is_let_go_after_a_moment() {
+        let (mut tiling, methods) = on_fake_core("hold-late");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        tiling.wm.add_window("s1");
+        tiling.wm.set_size("s1", [400, 300]);
+        tiling.relayout().unwrap();
+        tiling.wm.add_window("s2");
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        assert!(!touches(&since(&methods, before), "tc-s1"));
+        let late = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        tiling.release(late).unwrap();
+        assert!(touches(&since(&methods, before), "tc-s1"), "let go");
     }
 }
 

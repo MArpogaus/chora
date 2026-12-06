@@ -146,6 +146,15 @@ impl Tiling {
         Ok(())
     }
 
+    /// Lets go of the windows that waited for a commit past their time.
+    pub(super) fn release(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
+        if self.held.values().any(|until| *until <= now) {
+            self.relayout()
+        } else {
+            Ok(())
+        }
+    }
+
     /// The commands that bring the windows from what was sent to their
     /// placements.
     pub(super) fn window_changes(&self, placements: &[Placement]) -> Vec<Command> {

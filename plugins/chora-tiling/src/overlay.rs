@@ -15,7 +15,8 @@ impl Tiling {
     pub(super) fn wake(&self, frame: std::time::Instant) -> Option<std::time::Instant> {
         let frame = self.effects.animating().then_some(frame);
         let bar = self.bar_check.map(|(at, _)| at);
-        [frame, self.chip_until, self.theme_check, bar]
+        let held = self.held.values().min().copied();
+        [frame, self.chip_until, self.theme_check, bar, held]
             .into_iter()
             .flatten()
             .min()

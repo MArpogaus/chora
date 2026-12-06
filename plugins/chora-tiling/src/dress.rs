@@ -499,6 +499,46 @@ mod tests {
         );
     }
 
+    /// dm-23: a tile that gets a new size shows its surface (the buffer the
+    /// client committed at the new size) scaled to the animated box, never
+    /// a box with a bare strip or a cut picture in it: the surface starts
+    /// at old frame / new frame and comes to 1 with the box.
+    #[test]
+    fn a_resized_window_shows_its_surface_scaled_to_the_animated_box() {
+        let old = placed(Some([20, 20]), Mark::Line);
+        let new = Placement {
+            frame: [50, 160],
+            size: Some([50, 160]),
+            ..placed(Some([20, 20]), Mark::Line)
+        };
+        let commands = crate::commands::changes(Some(&old), &new, &ON);
+        let on_surface: Vec<&Command> = commands
+            .iter()
+            .filter(|c| matches!(c, Command::Update { id, .. } | Command::Animate { id, .. } if id == "s1"))
+            .collect();
+        let scale = |c: &&Command| match c {
+            Command::Update { props, .. } | Command::Animate { props, .. } => {
+                props.transform.as_ref().and_then(Transform::scale_2d)
+            }
+            _ => None,
+        };
+        assert_eq!(
+            on_surface.first().and_then(scale),
+            Some((2.0, 0.5)),
+            "starts at the old frame over the new: {commands:?}"
+        );
+        assert!(
+            matches!(on_surface.last(), Some(Command::Animate { duration, .. }) if *duration >= 300.0),
+            "{commands:?}"
+        );
+        assert_eq!(on_surface.last().and_then(scale), Some((1.0, 1.0)));
+        let same = crate::commands::changes(Some(&old), &placed(Some([40, 20]), Mark::Line), &ON);
+        assert!(
+            same.iter().all(|c| !matches!(c, Command::Update { id, .. } | Command::Animate { id, .. } if id == "s1")),
+            "a move alone leaves the surface: {same:?}"
+        );
+    }
+
     #[test]
     fn the_mark_cross_fades_in_120_ms() {
         let line = placed(Some([20, 20]), Mark::Line);
