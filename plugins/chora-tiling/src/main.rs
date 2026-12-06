@@ -717,7 +717,7 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
             tiling.frame(now)?;
             next = now + FRAME;
         }
-        tiling.release(now)?;
+        tiling.release(chora_kit::clock::now())?;
         tiling.end_chip(now)?;
         tiling.follow_system(now)?;
         tiling.check_bar(now);
@@ -1190,6 +1190,12 @@ impl Tiling {
         }
         if method.starts_with("screencast.") {
             return chora_kit::screencast::answer(method);
+        }
+        if method == chora_kit::clock::METHOD {
+            chora_kit::clock::step(params)?;
+            self.release(chora_kit::clock::now())
+                .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+            return Ok(Value::Null);
         }
         if method == "get_tags" {
             return Ok(json!({"outputs": self.wm.tags(), "keys": self.keys_open()}));

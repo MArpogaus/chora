@@ -22,6 +22,7 @@ pub(super) fn exported_methods() -> Vec<ExportMethod> {
     let mut methods = layout_methods();
     methods.extend(window_methods());
     methods.extend(chora_kit::screencast::methods());
+    methods.push(chora_kit::clock::method());
     methods
 }
 

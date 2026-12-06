@@ -98,7 +98,7 @@ impl Tiling {
     /// succeeds only with a claim, for example with `--output` for an
     /// output that came later (D55).
     pub(super) fn relayout(&mut self) -> Result<(), ClientError> {
-        self.relayout_at(std::time::Instant::now())
+        self.relayout_at(chora_kit::clock::now())
     }
 
     fn relayout_at(&mut self, now: std::time::Instant) -> Result<(), ClientError> {

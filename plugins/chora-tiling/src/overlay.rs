@@ -15,7 +15,9 @@ impl Tiling {
     pub(super) fn wake(&self, frame: std::time::Instant) -> Option<std::time::Instant> {
         let frame = self.effects.animating().then_some(frame);
         let bar = self.bar_check.map(|(at, _)| at);
-        let held = self.held.values().min().copied();
+        let held = (self.held.values().min()).map(|until| {
+            std::time::Instant::now() + until.saturating_duration_since(chora_kit::clock::now())
+        });
         [frame, self.chip_until, self.theme_check, bar, held]
             .into_iter()
             .flatten()
