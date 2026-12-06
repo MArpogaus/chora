@@ -321,6 +321,27 @@ class Asserts(unittest.TestCase):
         mid = self.check([], snap(cube=navigate, boxes=boxes(capsule, under_cube)))
         self.assertTrue(any("mid-screen" in m for m in mid), mid)
 
+    def test_a_blurred_wallpaper_has_no_hard_edge_in_the_clear_rows_of_the_cylinder(self):
+        from PIL import Image
+
+        def wallpaper(edge):
+            image = Image.new("RGB", (1280, 720))
+            for x in range(1280):
+                level = 200 - x // 40 - (edge if x >= 916 else 0)
+                for y in range(720):
+                    image.putpixel((x, y), (level, level, level))
+            return image
+
+        rows, x = [0.2, 0.28], [0.05, 0.98]
+        self.assertEqual(playbook.row_steps(wallpaper(0), rows, x, 4), [])
+        hard = playbook.row_steps(wallpaper(9), rows, x, 4)
+        self.assertEqual([(r, at) for r, at, _ in hard], [(0.2, 913), (0.28, 913)], hard)
+        for beat in playbook.load()["beats"]:
+            for stage in beat.get("stages", []):
+                for c in stage["assert"]:
+                    if "capture" in c and c["capture"]["name"] in ("cylinder", "panes"):
+                        self.assertIn("smooth", c["capture"], c)
+
     def test_the_burn_sets_every_pane_on_fire_and_hides_them_all(self):
         face = {"id": "construct-cube-face-0", "rects": {"HEADLESS-1": [400, 200, 400, 260]}}
         away = {"id": "construct-cube-face-2", "rects": {}, "visible": False}

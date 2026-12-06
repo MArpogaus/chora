@@ -308,15 +308,33 @@ def a_tooltip(take, arg):
 
 
 def a_capture(take, arg):
-    """`capture: {name, colours: N, differs_from: NAME, output: tiling, luma: {min, max}}`: a PNG of the screen (of the output of
-    the tiling look with `output: tiling`, of mc with `output: mc`) is taken and kept as NAME; it has at least N colours (not
-    a flat screen), differs from the capture NAME in at least 1 percent of its pixels, and its mean luma (0 to 255) is
-    within `luma`: a dark look is dark, xp keeps Luna."""
+    """`capture: {name, colours: N, differs_from: NAME, output: tiling, luma: {min, max}, smooth: {rows, x, max_step}}`: a PNG
+    of the screen (of the output of the tiling look with `output: tiling`, of mc with `output: mc`) is taken and kept as
+    NAME; it has at least N colours (not a flat screen), differs from the capture NAME in at least 1 percent of its pixels,
+    its mean luma (0 to 255) is within `luma`: a dark look is dark, xp keeps Luna; and the rows of `smooth` (fractions of
+    the height, clear of panes) have no step of more than `max_step` luma over 3 px between the fractions `x` of the width:
+    a blurred wallpaper has no hard edge (dm-17)."""
 
     def check(after):
-        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"), arg.get("output"), arg.get("luma"))
+        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"), arg.get("output"), arg.get("luma"), arg.get("smooth"))
 
     return check
+
+
+def row_steps(image, rows, x, max_step, gap=3):
+    """The steps of luma over `gap` px along the rows (fractions of the height) of `image`, between the fractions `x` of its
+    width, that are more than `max_step`: `(row, x px, step)`, the largest first; a smooth blur has none."""
+    grey = image.convert("L")
+    width, height = grey.size
+    steps = []
+    for row in rows:
+        y = min(height - 1, int(row * height))
+        left = int(x[0] * width)
+        line = [grey.getpixel((px, y)) for px in range(left, min(width, int(x[1] * width) + gap))]
+        worst = max(range(len(line) - gap), key=lambda i: abs(line[i + gap] - line[i]), default=None)
+        if worst is not None and abs(line[worst + gap] - line[worst]) > max_step:
+            steps.append((row, left + worst, abs(line[worst + gap] - line[worst])))
+    return sorted(steps, key=lambda s: -s[2])
 
 
 def hex_of(rgb):
@@ -608,7 +626,7 @@ class Take:
     def menu_rows(self, snap):
         return {str((n.get("meta") or {}).get("text")) for n in snap.nodes if str(n.get("id")).startswith("xp-item-")}
 
-    def capture(self, name, colours, differs_from, output=None, luma=None):
+    def capture(self, name, colours, differs_from, output=None, luma=None, smooth=None):
         from PIL import Image, ImageChops, ImageStat
 
         path = os.path.join(self.out, f"playbook-{name}.png")
@@ -622,6 +640,9 @@ class Take:
                 red.append(f"capture {name} has a mean luma of {mean:.0f}, expected at least {luma['min']}: too dark")
             if "max" in luma and mean > luma["max"]:
                 red.append(f"capture {name} has a mean luma of {mean:.0f}, expected at most {luma['max']}: not dark")
+        if smooth:
+            for row, at, step in row_steps(image, smooth["rows"], smooth["x"], smooth["max_step"])[:1]:
+                red.append(f"capture {name} has a hard edge at x {at} on the row {row:.2f} of its height: {step} luma over 3 px, expected at most {smooth['max_step']}: the blurred wallpaper is not smooth")
         small = image.resize((320, 180))
         bins = len({(r >> 3, g >> 3, b >> 3) for _, (r, g, b) in small.getcolors(maxcolors=320 * 180)})
         if bins < colours:

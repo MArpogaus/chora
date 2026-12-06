@@ -335,7 +335,7 @@ beats:
     assert:
     - {cube: {faces: 4, mode: navigate, turning: false}}
     - {node: {present: [construct-cube-blur, construct-cube-ambient], curved: [construct-cube-face-0, construct-cube-face-1]}}
-    - {capture: {name: cylinder, colours: 40}}
+    - {capture: {name: cylinder, colours: 40, smooth: {rows: [0.2, 0.28], x: [0.05, 0.98], max_step: 4}}}
 
 - id: 8
   name: Facts on panes
@@ -349,7 +349,7 @@ beats:
     - {do: wait, seconds: 1.5}
     assert:
     - {node: {present: [construct-cube-blur, construct-cube-ambient], curved: [construct-cube-face-0, construct-cube-pane-7]}}
-    - {capture: {name: panes, colours: 40}}
+    - {capture: {name: panes, colours: 40, smooth: {rows: [0.2, 0.28], x: [0.05, 0.98], max_step: 4}}}
   - name: The first pane slides in
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
