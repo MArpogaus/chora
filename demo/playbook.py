@@ -324,9 +324,10 @@ def hex_of(rgb):
 
 
 def a_tiling(take, arg):
-    """`tiling: {windows, outer, inner, border, accent}` (dm-10): what the tiling desktop looks like, read from the scene: the
+    """`tiling: {windows, outer, inner, border, accent, fade}` (dm-10): what the tiling desktop looks like, read from the scene: the
     surfaces of tiling on its output (`windows`), the gap from the edge of the work area to the border of a window (`outer`),
-    the gap between two borders (`inner`), the width of the border and the accent of the focus border (`#rrggbb`)."""
+    the gap between two borders (`inner`), the width of the border, the accent of the focus border (`#rrggbb`) and the border still on its way to its new
+    colours `fade` seconds after the last reload of the config (a fade, not a change at once)."""
 
     def uniforms(node):
         return node.get("uniforms") or (node.get("props") or {}).get("uniforms") or node.get("props") or {}
@@ -358,6 +359,12 @@ def a_tiling(take, arg):
             got = hex_of(borders[0]["from"]) if borders and borders[0].get("from") else None
             if got != arg["accent"]:
                 red.append(f"the focus border starts in {got}, expected {arg['accent']}")
+        if "fade" in arg:
+            took = getattr(take, "border_fade", None)
+            if took is None:
+                red.append("the colours of the border were not watched after the reload")
+            elif took < arg["fade"]:
+                red.append(f"the border had changed its colours at once, expected it to be on its way still {arg['fade']} s after the reload")
         return red
 
     return check
@@ -825,7 +832,33 @@ class Take:
                 raise RuntimeError(f"the config of {look} has no line {key}")
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
+        before = self.focus_border()
         self.t.call(look, "settings.reload", {})
+        self.border_fade = self.watch_border(before)
+
+    def focus_border(self):
+        """The colour the focus border of the first window of tiling starts in now, `#rrggbb`, or None."""
+        for n in self.S.query("owner:tiling kind:shader"):
+            if str(n.get("id", "")).startswith("tg-"):
+                u = n.get("uniforms") or (n.get("props") or {}).get("uniforms") or n.get("props") or {}
+                if u.get("from"):
+                    return hex_of(u["from"])
+        return None
+
+    def watch_border(self, before, seconds=0.3):
+        """dm-10: whether the focus border still changes its colour `seconds` after the reload, in the time of the scene: the
+        scene runs only while a chunk records, so the first chunk is `seconds` of frames long (a chunk adds a little of its own),
+        the border is read, the next chunk lets it end and the border is read again. Returns `seconds` when the first reading
+        is neither the colour before nor the colour at the end, else 0: a change at once, or none."""
+        self.t.wait(seconds)
+        self.t.flush("border")
+        early = self.focus_border()
+        self.t.wait(1.0)
+        self.t.flush("border")
+        late = self.focus_border()
+        if os.environ.get("WATCH_DEBUG"):
+            print(f"watch before {before} after {seconds} s {early} at the end {late}", file=sys.stderr)
+        return seconds if late is not None and late != before and early not in (before, late) else 0.0
 
     def said_now(self, text):
         """A sentence that the person says from this frame on: the recording shows it as a line of its own."""
