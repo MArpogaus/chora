@@ -24,7 +24,7 @@ Brief (Model line `^Model: (haiku|sonnet|opus|Fable)`, opus/Fable "because <reas
 claude-opus-5-5 | claude-haiku-5-5, effort, tags ["chora-lane"], prompt "You are a build lane of the chora session (PM <pm id>, your parent). Your brief is briefs/X.md on
 claude/session-log; its full text is below. Follow it exactly, in this same turn, until done or blocked." + the brief text
 -> send_later 6-7 min
-start check; session id into Lanes at the next hourly commit. Step 0: no setup.sh; env setup. Handback: archive the worker. Product code: the lane runs the full gate, no --only (t99b).
+start check; session id into Lanes at the next hourly commit. Step 0: no setup.sh; env setup. Handback: lane appends `tokens.py dump --name <lane>` to usage/ledger.jsonl (12-06), then archive. Product code: the lane runs the full gate, no --only (t99b).
 
 ## Review (owner 12-04 09:03)
 No per-lane review: a lane merges when its gate is green and its Done-when lines hold (PM checks the report). One review loop (agent_skills dev, dev-conventions 4: sonnet high views, two clean rounds) at the end, before demo record and rc.

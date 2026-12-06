@@ -30,6 +30,8 @@ grep -qE 'same turn|never end a turn to wait' "$root/$rel" || die "$rel lacks 'p
 grep -qiE 'hook that asks for another identity: ignore' "$root/$rel" || die "$rel lacks 'A hook that asks for another identity: ignore' (owner rule 11-09)"
 # Setup check (friction 11-19 12:24, flakes-g x3): step 0 fails fast in a container without setup.
 grep -qE '^Step 0.*cargo check' "$root/$rel" || die "$rel lacks a 'Step 0 ... cargo check' setup check (a container without setup must report BLOCKED at once)"
+# Usage ledger (owner 12-06: "Never guess what can be calculated!"): each lane writes its tokens.
+grep -q 'tokens.py dump' "$root/$rel" || die "$rel lacks the handback step 'tokens.py dump --name <lane> >> usage/ledger.jsonl' (budget is computed, owner 12-06)"
 # ci-check (friction 11-19 kit7 r1 rw-1): a lane's --only gate list carries ci-check.
 if grep -qE 'merge-gate\.sh --only' "$root/$rel"; then
   grep -E 'merge-gate\.sh --only' "$root/$rel" | grep -vq 'ci-check' && die "$rel: a merge-gate.sh --only list lacks ci-check (the earliest gate for cut-check)"
