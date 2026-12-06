@@ -178,6 +178,19 @@ mod tests {
     }
 
     #[test]
+    fn a_stepped_clock_stands_through_a_frame_that_takes_seconds() {
+        step(json!({"ms": 0.0})).unwrap();
+        let stopped = now();
+        let slow = Instant::now() + Duration::from_secs(4);
+        assert_eq!(
+            at(slow),
+            stopped,
+            "a slow plugin answers its step after 3 s"
+        );
+        set(None);
+    }
+
+    #[test]
     fn a_new_recording_starts_from_the_time_of_the_plugin() {
         step(json!({"ms": 5000.0})).unwrap();
         step(json!({"ms": 5033.0})).unwrap();
