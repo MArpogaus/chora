@@ -3372,6 +3372,51 @@ mod hold {
         tiling.release(late).unwrap();
         assert!(touches(&since(&methods, before), "tc-s1"), "let go");
     }
+
+    /// dm-27: a recording shows a frame each 150 ms or more of the wall
+    /// clock while a client commits in real time, so the wait of 300 ms is
+    /// on the clock of the recording: the wall clock lets go of a window
+    /// that has not committed after two frames and the frame shows a bare
+    /// tile.
+    #[test]
+    fn a_held_window_waits_on_the_clock_of_a_recording() {
+        let (mut tiling, methods) = on_fake_core("hold-clock");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        tiling.wm.add_window("s1");
+        tiling.wm.set_size("s1", [400, 300]);
+        tiling.relayout().unwrap();
+        let first = since(&methods, 0)
+            .into_iter()
+            .find_map(|c| match c {
+                Command::Configure { size, .. } => size,
+                _ => None,
+            })
+            .unwrap();
+        tiling.wm.set_size("s1", first);
+        tiling.relayout().unwrap();
+        tiling.wm.add_window("s2");
+        tiling.wm.set_size("s2", [200, 200]);
+        tiling
+            .run("clock.step", serde_json::json!({"ms": 0.0}))
+            .unwrap();
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        assert!(!touches(&since(&methods, before), "tc-s1"));
+        std::thread::sleep(std::time::Duration::from_millis(450));
+        tiling.release(chora_kit::clock::now()).unwrap();
+        assert!(
+            !touches(&since(&methods, before), "tc-s1"),
+            "the clock of the recording stands, so the window is held"
+        );
+        tiling
+            .run("clock.step", serde_json::json!({"ms": 400.0}))
+            .unwrap();
+        assert!(touches(&since(&methods, before), "tc-s1"), "let go");
+        chora_kit::clock::set(None);
+    }
 }
 
 /// The scripts of the panel in `flavors/tiling/waybar`, run with stand-ins
