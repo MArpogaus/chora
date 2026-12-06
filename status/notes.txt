@@ -124,3 +124,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-06T00:00Z demo-merge-r1 start check ok: 3 merges, cargo check green
 2026-12-06T01:07Z demo-merge-r1 handback e7e7a85e5; demo-merge-r2 brief
 2026-12-06T01:16Z demo-merge-r2 start check ok
+2026-12-06T02:15Z t183 started on demo-merge-r2 24e60df94
