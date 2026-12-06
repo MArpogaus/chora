@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-06 02:15 UTC)
+## Now (2026-12-06 02:24 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 02:15 MISSING (never built, H-BUD; no measure); 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 02:24 MISSING (never built, H-BUD; no measure); 1 opus judge (subagent)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 t180 RED 19:26: settings-dark-paths launcher click misses (bisect: ti-majors-r1 08e67ece9 moved the row) -> fixed demo-hang-r2 bb11f515f (foot.desktop added a row)
@@ -25,10 +25,10 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | Lane | Model, branch | State |
 |---|---|---|
 | train-runner-r2.md (t183: demo-merge-r2 24e60df94, full gate + playbook 3x) | sonnet medium, dc6834319 | session_016iS3kN1oPXKY1YbDKno3o3 |
-| demo-merge-r2.md (edge, text fixed 24e60df94; final take) | sonnet high, e7e7a85e5 | session_016iS3kQZmoca6kUZ1iFY286 (stop sent 01:46 at 205 k) |
+| judge-183 (opus subagent, local, read-only: frame judge of media/demo-merge-r2 take) | opus | PM subagent |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
-0. (DEMO; goal: fresh opus judge 0 BLOCK/MAJOR/MINOR, then owner draft) merge-r2 24e60df94: wallpaper edge (dm-17) and pane text (dm-16) fixed with red tests. Running: t183 (full gate + playbook 3x + take). Then opus judge on the t183 take, max 2 fix loops.
+0. (DEMO; goal: fresh opus judge 0 BLOCK/MAJOR/MINOR, then owner draft) merge-r2 0a980f101: dm-14 edge, dm-16 text closed; take 7 PASS 3 FAIL (beat 4 fade, beat 9 helper, jump 100.5 s). Running: t183 on 24e60df94, opus judge on the r2 take. Next: demo-fix-r1 = 3 reds + judge rows.
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open; flake-sh63-r2 deferred until after the demo judge (20 % stop); next swarm after t180 with a cube-scene persona start (beats 1, 2, 7-9 unwalked).
 3. (rc 9, 1) CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
