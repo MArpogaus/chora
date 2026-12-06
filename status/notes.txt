@@ -137,3 +137,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 12-06T03:32Z demo-fix-c-r2 done 28ba6ac4c: dm-25 closed; dm-26 cause = scene clock runs between record stretches; demo-clock-r1 starts
 12-06T03:37Z demo-fix-b-r2 partial 94bf854f7: dm-22 closed, wallpaper+bar; b-r3 on dm-24 + tile-in pop
 12-06T03:40Z clock-r1, b-r3 start checks passed
+12-06T04:08Z t183 rerun red again at layout-light-s; runner bisects (suspect 86bfba08c border fade); b-r3 264 k -> stop sent; a-r2 204 k, clock-r1 178 k
