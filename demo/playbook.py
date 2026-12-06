@@ -38,7 +38,7 @@ CELL_SECONDS = 900
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "focus"}
+STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "focus", "show"}
 ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
@@ -841,6 +841,10 @@ class Take:
             t.flush("setting")
             self.marks[s["key"]] = t.chapter_frames + t.frame
             self.S.ctl("set", s["key"], json.dumps(s["value"]))
+        elif do == "show":
+            t.flush("show")
+            self.S.call("construct", "window.show", {"name": s["window"]})
+            time.sleep(float(s.get("seconds", 1.2)))
         elif do == "give":
             t.flush("give")
             sid = self.surface(s["window"])
@@ -1201,7 +1205,7 @@ def main(argv):
         found = [("static", static_red(frozen_stretches(video), spans, said + covers)), ("pop", pop_red(steps, spans)), ("flash", flash_red(steps, spans))]
         if "appearance.dark" in marks:
             found.append(("fade", fade_red(steps, marks["appearance.dark"])))
-        for key in ("tiling.in", "tiling.out"):
+        for key in ("tiling.pane", "tiling.in", "tiling.out"):
             if key in marks:
                 found.append(("dissolve", [f"{key}: {m}" for m in fade_red(steps, marks[key], minimum=DISSOLVE_SECONDS)]))
         for kind, lines in found:

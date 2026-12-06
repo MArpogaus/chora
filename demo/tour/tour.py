@@ -759,7 +759,7 @@ class Tour:
         self.copy_held(frames_dir, count)
         count = self.apply_cuts(frames_dir, count)
         tail = os.path.join(self.work, "tail.png")
-        if self.tail_of is not None and self.tail_of != (self.output or ""):
+        if self.tail_of is not None and (self.tail_of != (self.output or "") or self.dissolve_frames):
             dissolve(frames_dir, count, tail, self.dissolve_frames or DISSOLVE_FRAMES)
         shutil.copy(os.path.join(frames_dir, f"frame-{count:05d}.png"), tail)
         self.tail_of = self.output or ""

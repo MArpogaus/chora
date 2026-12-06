@@ -593,7 +593,7 @@ class Showcase(unittest.TestCase):
         shows = [s for st in stages for s in st.get("steps") or [] if s.get("method") == "window.show"]
         self.assertEqual(shows, [], "the pane flies in through the cube")
         marked = {st["mark"]: st for st in stages if st.get("mark")}
-        self.assertEqual(sorted(marked), ["tiling.in", "tiling.out"])
+        self.assertEqual(sorted(marked), ["tiling.in", "tiling.out", "tiling.pane"])
         for key, st in marked.items():
             self.assertGreaterEqual(st.get("dissolve", 0), 20, key)
 
