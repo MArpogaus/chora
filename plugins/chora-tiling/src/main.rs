@@ -3253,6 +3253,56 @@ mod hold {
         );
     }
 
+    /// A reload that changes the gaps shows the new frames in a fade (dm-24),
+    /// not in the frame of the reload.
+    #[test]
+    fn a_reload_that_changes_the_gaps_fades_the_clips_to_the_new_size() {
+        let (mut tiling, methods) = on_fake_core("reload-fade");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        tiling.wm.add_window("s1");
+        tiling.wm.set_size("s1", [400, 300]);
+        tiling.relayout().unwrap();
+        let first = since(&methods, 0)
+            .into_iter()
+            .find_map(|c| match c {
+                Command::Configure { size, .. } => size,
+                _ => None,
+            })
+            .unwrap();
+        tiling.wm.set_size("s1", first);
+        tiling.relayout().unwrap();
+        tiling.settings.value.look.gap_outer = Some(40);
+        let before = since(&methods, 0).len();
+        tiling.reconfigure().unwrap();
+        let new = since(&methods, before)
+            .into_iter()
+            .find_map(|c| match c {
+                Command::Configure { size, .. } => size,
+                _ => None,
+            })
+            .unwrap();
+        tiling.wm.set_size("s1", new);
+        tiling.relayout().unwrap();
+        let asked = since(&methods, before);
+        assert!(
+            asked
+                .iter()
+                .any(|c| matches!(c, Command::Animate { id, props, .. }
+                if id == "tc-s1" && props.size.is_some())),
+            "the clip of s1 changes its size in a fade: {asked:?}"
+        );
+        assert!(
+            !asked
+                .iter()
+                .any(|c| matches!(c, Command::Update { id, props }
+                if id == "tc-s1" && props.size.is_some())),
+            "the clip of s1 does not jump to the new size: {asked:?}"
+        );
+    }
+
     /// A client that never commits (it ignores the size, or is gone) does
     /// not hold the reflow for ever.
     #[test]
