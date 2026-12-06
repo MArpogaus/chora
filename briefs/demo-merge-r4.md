@@ -2,7 +2,7 @@
 
 Model: sonnet, effort high (one film line and two pace lines in shared playbook/record code, then the full gate)
 Checked: reports/demo-merge.md "## r3" (open: beat 9 film line, static 168.2-172.5 s, fade 117.3 s jump 173 px; gate not run); findings/demo.md dm-21, dm-24 closed; vision card: construct "Glass, calm", burn warm around all panes (owner 17:02).
-Red on head 9d6e51146: full take beat 9 "the picture is still 6.3 s after the burn starts, the burn runs 7.0 s: the cube vanishes before it is burnt"; take lines "static 168.2 to 172.5 s: nothing moves for 4.3 s and no caption shows" and "fade 117.33 s: the picture jumps by 173 in one frame after the switch". clock-r1 had beats 7,9 green with --beats 7,9: first check whether the full take reads a shorter burn picture.
+Red on head: playbook red on 9d6e51146: full take beat 9 "the picture is still 6.3 s after the burn starts, the burn runs 7.0 s: the cube vanishes before it is burnt"; take lines "static 168.2 to 172.5 s: nothing moves for 4.3 s and no caption shows" and "fade 117.33 s: the picture jumps by 173 in one frame after the switch". clock-r1 had beats 7,9 green with --beats 7,9: first check whether the full take reads a shorter burn picture.
 Lane: cloud, claude/demo-merge-r4 at 9d6e51146 (r3 head; holds the session branch dc6834319). No sibling lanes. Context: stop at 250 k (push, report, message the PM); start no step after 230 k. Keep tool output short (tail, grep; never cat whole logs). Cost about 1.5 %.
 Step 0 (no setup script; rely on the environment setup): `git fetch --unshallow`, `cargo check --workspace`, then `cargo build --workspace`. A failure: send_message the PM "demo-merge-r4 BLOCKED: <line>" and stop.
 Scope, in this order; never weaken or delete a check:
