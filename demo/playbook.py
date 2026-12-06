@@ -849,11 +849,12 @@ class Take:
             self.t.flush("answer")
             s = {**s, "button": {True: "yes", False: "no"}.get(s["button"], s["button"])}
             out, rect = None, None
-            for node in self.S.query(f"id:hud-card-{s['button']}"):
+            found = self.S.query(f"id:hud-card-{s['button']}")
+            for node in found:
                 for out, rect in (node.get("rects") or {}).items():
                     break
             if rect is None:
-                raise RuntimeError(f"no button hud-card-{s['button']} on the screen")
+                raise RuntimeError(f"no button hud-card-{s['button']} on the screen: {[(n.get('id'), n.get('visible'), n.get('rects')) for n in found]}, cards {[n.get('id') for n in self.S.query('id:hud-card*')]}")
             t.reach(rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
             t.click()
         elif do == "say":
