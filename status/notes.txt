@@ -153,3 +153,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-06T09:08Z merge-r4 start check OK (running a take, 101 k)
 2026-12-06T10:10Z merge-r4 176 k, full take recording; checks every 20 min
 2026-12-06T11:24Z merge-r4 233 k: stop message sent (beats 3-6 check running)
+2026-12-06T12:15Z watchdog: merge-r4 full gate running since ~12:05 (251 k, polls only); let it finish (rules 8 merge first)
