@@ -377,12 +377,14 @@ impl Host {
         let win = Uniform::Output(OutputTexture {
             output: self.outputs.first().cloned().unwrap_or_default(),
         });
+        let size = self.size_of(0).map(|s| (s / AMBIENT_SHRINK).ceil());
         create(
             AMBIENT,
             NodeKind::Shader,
             CUBE,
             PropsUpdate {
-                size: Some(self.size_of(0).map(|s| (s / AMBIENT_SHRINK).ceil())),
+                size: Some(size),
+                mesh: Some(Mesh::flat(1, 1, size)),
                 shader: Some(shader),
                 uniforms: Some(BTreeMap::from([
                     ("win".into(), win),
@@ -776,5 +778,58 @@ mod tests {
             let back = host.shape.reach() / (host.step() / 2.0).cos();
             assert!(host.blur_place()[14] > back, "behind the farthest slot");
         }
+    }
+
+    #[test]
+    fn the_wallpaper_covers_the_view_behind_the_backdrop() {
+        for (stand, angle, yaw) in [
+            (0.0, 0.0, 0.0),
+            (1.0, 0.0, 0.7),
+            (1.0, -0.3, -2.0),
+            (0.5, -2.0, 0.0),
+            (2.0, 0.0, 0.0),
+            (2.0, 0.0, 0.5),
+        ] {
+            let mut host = cylinder(stand);
+            host.angle = angle;
+            let lens = super::super::tests::lens_of(&host);
+            let pose = Pose {
+                x: 300.0,
+                z: -200.0,
+                yaw,
+                pitch: 0.0,
+            };
+            let reach = lens.focal + host.shape.reach();
+            host.at = [pose.x + yaw.sin() * reach, pose.z + yaw.cos() * reach];
+            host.yaw = yaw;
+            host.aim(&lens, &pose);
+            host.faces([pose.x, pose.z], lens.ground);
+            let world = super::super::mul4(
+                &super::super::placement(host.centre(), host.yaw),
+                &host.ambient_place(),
+            );
+            let m = space::screen_matrix(&lens, &pose, &world);
+            let size = host.size_of(0).map(|s| (s / AMBIENT_SHRINK).ceil());
+            let [left, top] = space::project(&m, 0.0, 0.0);
+            let [right, bottom] = space::project(&m, size[0], size[1]);
+            assert!(
+                left < 0.0 && top < 0.0 && right > lens.w && bottom > lens.h,
+                "stand {stand}, yaw {yaw}: the wallpaper covers {left} {top} {right} {bottom} of {} {}, a hard edge in the blur",
+                lens.w,
+                lens.h
+            );
+        }
+    }
+
+    #[test]
+    fn the_wallpaper_is_one_cell_so_the_core_draws_it_whole() {
+        let host = cylinder(1.0);
+        let Command::Create { props, .. } = host.ambient_node(String::new()) else {
+            panic!("the wallpaper is created");
+        };
+        let size = host.size_of(0).map(|s| (s / AMBIENT_SHRINK).ceil());
+        let mesh = props.mesh.expect("a mesh, else a seam at 72 %");
+        assert_eq!((mesh.cols, mesh.rows), (1, 1));
+        assert_eq!(mesh.points[3], size);
     }
 }
