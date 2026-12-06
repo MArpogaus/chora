@@ -461,6 +461,9 @@ enum Grab {
     Swallow,
 }
 
+/// A node of the lift of a pane: its id and its props at the start and at the end.
+type LiftStep = (String, PropsUpdate, PropsUpdate);
+
 /// A drag with the modifier: the pane, the press, and its centre and
 /// yaw then.
 struct Moving {
@@ -595,6 +598,11 @@ struct Construct {
     theme_fade: Option<ThemeFade>,
     /// The pane that lifts out of a face and when it has lifted.
     lift: Option<(String, Instant)>,
+    /// The way of the lift, from its start: the node, its props at the
+    /// start and at the end. The plugin moves the pane along it one frame
+    /// at a time, as an animation of the core ends with the first update
+    /// of its node, which the wobble of the drag sends at once (dm-21).
+    lift_path: Option<(Instant, Vec<LiftStep>)>,
     /// The walk of the key that is down, or still stopping.
     stride: Option<stride::Stride>,
     panes: Vec<Pane>,
@@ -777,6 +785,7 @@ impl Construct {
             lit_theme,
             theme_fade: None,
             lift: None,
+            lift_path: None,
             stride: None,
             panes: Vec::new(),
             sent: None,

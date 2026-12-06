@@ -815,7 +815,7 @@ class Take:
             self.t.flush("pull")
             self.trace.append(self.sample(sid, frames))
 
-    def sampled_move(self, sid, x, y, seconds, step=0.1):
+    def sampled_move(self, sid, x, y, seconds, step=0.1, output=None):
         """`Quick.move` in pieces of `step` seconds, the pull-out read after each piece."""
         from tour import SMOOTH, MOVE
 
@@ -827,7 +827,10 @@ class Take:
             size = min(per, n - start)
             for j in range(1, size + 1):
                 k = SMOOTH((start + j) / n)
-                t.cue_at(j, "input.inject", {"events": [t._pm(x0 + (x - x0) * k, y0 + (y - y0) * k)]})
+                move = t._pm(x0 + (x - x0) * k, y0 + (y - y0) * k)
+                if output:
+                    move["pointer_move"]["output"] = output
+                t.cue_at(j, "input.inject", {"events": [move]})
             t.frame += size
             self.t.flush("pull")
             self.trace.append(self.sample(sid, size))
@@ -889,11 +892,9 @@ class Take:
             self.scene_t = 0.0
             self.sampled_move(sid, 1240, 300, 1.2)
             t.inject([{"pointer_move": {"position": [8, 300], "output": self.edge}}])
-            self.sampled_wait(sid, 0.4)
-            t.inject([{"pointer_move": {"position": [120, 320], "output": self.edge}}])
-            self.sampled_wait(sid, 0.5)
-            t.inject([{"pointer_move": {"position": [260, 340], "output": self.edge}}])
-            self.sampled_wait(sid, 0.6)
+            t.px, t.py = 8.0, 300.0
+            self.sampled_wait(sid, 0.3)
+            self.sampled_move(sid, 260, 340, 1.2, output=self.edge)
             self.release()
         elif do == "drag_pull_back":
             sid = self.surface(s["window"])
