@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-06 17:44 UTC)
+## Now (2026-12-06 19:17 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 16 % at 14:29 ("16% continue"); tokens.py 16:50 week: 16.2 % computed (PM + lanes cost_usd; fit 6/9/16/16 -> 6.8/9.3/15.1/15.8); 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 16 % at 14:29 ("16% continue"); tokens.py 19:17 week: 16.4 % computed (PM + lanes cost_usd; fit 6/9/16/16 -> 6.8/9.3/15.1/15.8); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
@@ -27,7 +27,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | demo-merge-r4.md PARTIAL c541d4976: 9/9 beats; dm-27 fade, beat 4 pop, cell drag red | sonnet high | archived |
 | demo-merge-r5.md DONE 932e1052d: cell drag, dm-27, beat 4 pop fixed; take 9/9 | sonnet high | archived |
 | demo-gate-r1.md BLOCKED: layout-light-s red 2/2 on 932e1052d (sh-63 now reproducible), all else green | sonnet medium | archived |
-| flake-sh63-r2.md (fix refused give -> put, cube_window; then full gate --push) | sonnet high, session_016iS3kQ6e9tvei2agpMuxKD | running (17:44: step 0) |
+| flake-sh63-r2.md (fix refused give -> put, cube_window; then full gate --push) | sonnet high, session_016iS3kQ6e9tvei2agpMuxKD | cause: cell race (click hit s9 during the 380 ms step back), test-only fix 5f2482157, light+dark PASS; full gate running |
 | demo-clock-r1.md DONE 89d6f5b58: dm-26 closed (held clock, film check) | sonnet high | archived |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.

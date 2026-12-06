@@ -1,38 +1,506 @@
 [
-{"id":"session_016iS3kNzigwCtxbeueXDLaz","title":"chora lane demo-gate-r1","created":"2026-12-06T16:38:46.513277Z","updated":"2026-12-06T16:40:58.718521Z","model":"claude-sonnet-5-5","usage":null},
-{"id":"session_016iS3kN6fMHVGwaYCUvPcMj","title":"chora lane demo-merge-r5","created":"2026-12-06T14:31:26.277299Z","updated":"2026-12-06T16:38:02.996010Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":16848767,"cache_write_tokens":154835,"input_tokens":207,"output_tokens":49850,"cost_usd":2.80718778}},
-{"id":"session_016iS3kQYf64oZmTqTBztndv","title":"chora lane demo-merge-r4","created":"2026-12-06T08:59:41.136532Z","updated":"2026-12-06T12:34:39.271013Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":25853705,"cache_write_tokens":202662,"input_tokens":288,"output_tokens":92435,"cost_usd":4.32778378}},
-{"id":"session_016iS3kPtEJ4TP7dzMyppMUU","title":"chora lane demo-merge-r3","created":"2026-12-06T06:19:31.795878Z","updated":"2026-12-06T07:35:59.428967Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":15341946,"cache_write_tokens":131511,"input_tokens":208,"output_tokens":50076,"cost_usd":2.56396974}},
-{"id":"session_016iS3kLhU41T5NT5apMvQeR","title":"chora lane demo-lls-r1","created":"2026-12-06T04:18:11.341536Z","updated":"2026-12-06T05:52:44.887683Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":12605445,"cache_write_tokens":116851,"input_tokens":686,"output_tokens":43525,"cost_usd":2.16831494}},
-{"id":"session_016iS3kMwShyXhMRjHxNKcUe","title":"chora lane demo-fix-b-r3","created":"2026-12-06T03:37:44.011050Z","updated":"2026-12-06T04:08:08.714126Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":22793232,"cache_write_tokens":211274,"input_tokens":226,"output_tokens":97467,"cost_usd":4.10204756}},
-{"id":"session_016iS3kMLTnaRah8Ax748umy","title":"chora lane demo-clock-r1","created":"2026-12-06T03:33:28.575495Z","updated":"2026-12-06T04:21:24.113135Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":9923197,"cache_write_tokens":120376,"input_tokens":131,"output_tokens":43943,"cost_usd":1.91555076}},
-{"id":"session_016iS3kLszK2R9PAn3B6nmrX","title":"chora lane demo-fix-a-r2","created":"2026-12-06T03:24:22.811602Z","updated":"2026-12-06T04:50:15.228644Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":18884944,"cache_write_tokens":186049,"input_tokens":210,"output_tokens":77798,"cost_usd":3.41206742}},
-{"id":"session_016iS3kMY7zxXCDPwHAr21Uo","title":"chora lane demo-fix-b-r2","created":"2026-12-06T02:54:47.909982Z","updated":"2026-12-06T03:36:51.036926Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":21963937,"cache_write_tokens":209179,"input_tokens":3802,"output_tokens":60945,"cost_usd":3.65341014}},
-{"id":"session_016iS3kMq1WGQp4ecdtuGTAe","title":"chora lane demo-fix-c-r2","created":"2026-12-06T02:50:21.150291Z","updated":"2026-12-06T03:31:59.953734Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":11214002,"cache_write_tokens":168670,"input_tokens":148,"output_tokens":49223,"cost_usd":2.28975846}},
-{"id":"session_016iS3kLBguVwwBXbnNYZJGq","title":"chora lane demo-fix-c-r1","created":"2026-12-06T02:31:29.430877Z","updated":"2026-12-06T02:48:29.458788Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":11738726,"cache_write_tokens":156301,"input_tokens":140,"output_tokens":44194,"cost_usd":2.24276146}},
-{"id":"session_016iS3kL6gXqkAoBGtUwK8L2","title":"chora lane demo-fix-b-r1","created":"2026-12-06T02:31:27.243927Z","updated":"2026-12-06T02:33:15.120391Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":12256615,"cache_write_tokens":150875,"input_tokens":153,"output_tokens":43081,"cost_usd":2.26107256}},
-{"id":"session_016iS3kMLsLPYURWiqAgVPbF","title":"chora lane demo-fix-a-r1","created":"2026-12-06T02:31:24.958397Z","updated":"2026-12-06T03:23:17.649007Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":8697161,"cache_write_tokens":126473,"input_tokens":119,"output_tokens":41390,"cost_usd":1.79130968}},
-{"id":"session_016iS3kQZmoca6kUZ1iFY286","title":"chora lane demo-merge-r2","created":"2026-12-06T01:08:07.046007Z","updated":"2026-12-06T02:23:38.807405Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":14815069,"cache_write_tokens":203582,"input_tokens":177,"output_tokens":62320,"cost_usd":2.92247996}},
-{"id":"session_016iS3kN4vRbZ8PX8kKCeN8o","title":"chora lane demo-merge-r1","created":"2026-12-05T23:51:41.723116Z","updated":"2026-12-06T01:07:24.858166Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":28645031,"cache_write_tokens":207779,"input_tokens":2318,"output_tokens":79452,"cost_usd":4.49856446}},
-{"id":"session_016iS3kLAu2bZkehsfE4EYTY","title":"chora lane demo-polish-r4","created":"2026-12-05T20:36:54.772070Z","updated":"2026-12-05T23:11:17.086893Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":37544605,"cache_write_tokens":270751,"input_tokens":298,"output_tokens":103557,"cost_usd":5.87995458}},
-{"id":"session_016iS3kNJyX2KBDaAEUF7KCJ","title":"chora lane demo-scene-r1","created":"2026-12-05T20:36:53.244446Z","updated":"2026-12-05T23:26:16.206588Z","model":"claude-opus-5-5","usage":{"cache_read_tokens":41375129,"cache_write_tokens":272387,"input_tokens":330,"output_tokens":128237,"cost_usd":13.02556422}},
-{"id":"session_016iS3kL3bVM5EEAtJvvS3jt","title":"chora lane demo-hang-r2","created":"2026-12-05T19:27:57.659574Z","updated":"2026-12-05T23:12:13.139192Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":17507064,"cache_write_tokens":146176,"input_tokens":213,"output_tokens":55827,"cost_usd":2.89946312}},
-{"id":"session_016iS3kQVdmASBMEG8L8eHr9","title":"chora lane demo-polish-r3","created":"2026-12-05T18:56:01.184883Z","updated":"2026-12-05T20:32:14.219202Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":35484957,"cache_write_tokens":272900,"input_tokens":293,"output_tokens":115826,"cost_usd":5.80045404}},
-{"id":"session_016iS3kMpE8FKK9TQkpbeEjC","title":"chora lane flake-sh63-r1","created":"2026-12-05T17:46:02.314615Z","updated":"2026-12-05T19:23:24.637679Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":15286897,"cache_write_tokens":163176,"input_tokens":186,"output_tokens":64208,"cost_usd":2.82622074}},
-{"id":"session_016iS3kQ95ksbAdS8iKxe9vY","title":"chora lane demo-polish-r2","created":"2026-12-05T17:03:21.218221Z","updated":"2026-12-05T18:55:02.822762Z","model":"claude-opus-5-5","usage":{"cache_read_tokens":62991971,"cache_write_tokens":1050971,"input_tokens":649,"output_tokens":207427,"cost_usd":22.88711744}},
-{"id":"session_016iS3kLddNhC7B2429uzCg8","title":"chora lane ti-majors-r3","created":"2026-12-05T16:08:24.321426Z","updated":"2026-12-05T18:15:47.379949Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":16084774,"cache_write_tokens":142177,"input_tokens":199,"output_tokens":50694,"cost_usd":2.68879128}},
-{"id":"session_016iS3kMCr9BkVkqCm9vKhCq","title":"chora lane co-93-r1","created":"2026-12-05T15:59:11.757714Z","updated":"2026-12-05T18:33:27.919409Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":14928937,"cache_write_tokens":150535,"input_tokens":178,"output_tokens":49792,"cost_usd":2.59658186}},
-{"id":"session_016iS3kQ6geLxzb9zWaDpxdo","title":"chora lane ti-majors-r2","created":"2026-12-05T14:00:09.494748Z","updated":"2026-12-05T15:54:42.736421Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":18056781,"cache_write_tokens":154064,"input_tokens":216,"output_tokens":55774,"cost_usd":2.98297646}},
-{"id":"session_016iS3kLpdfAaoNahZmmUWv8","title":"chora lane co-89-r1","created":"2026-12-05T13:45:46.596904Z","updated":"2026-12-05T15:58:25.064982Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":23622248,"cache_write_tokens":178166,"input_tokens":253,"output_tokens":62251,"cost_usd":3.70195452}},
-{"id":"session_016iS3kQjq3P8nraJAjrfU3E","title":"chora lane demo-polish-r1","created":"2026-12-05T13:27:47.650473Z","updated":"2026-12-05T15:41:07.652014Z","model":"claude-opus-5-5","usage":{"cache_read_tokens":32380960,"cache_write_tokens":254589,"input_tokens":280,"output_tokens":86377,"cost_usd":10.24500836}},
-{"id":"session_016iS3kPiCHTBjRYFvgAhdj9","title":"chora lane swarm-8-r1","created":"2026-12-05T13:27:45.903013Z","updated":"2026-12-05T14:17:26.783022Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":116388132,"cache_write_tokens":1394885,"input_tokens":3914,"output_tokens":396873,"cost_usd":6.101369095}},
-{"id":"session_016iS3kLLGbbxktKj5EikzWv","title":"chora lane demo-hang-r1","created":"2026-12-05T11:22:08.484276Z","updated":"2026-12-05T15:05:21.303159Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":22336720,"cache_write_tokens":170838,"input_tokens":241,"output_tokens":55831,"cost_usd":3.4819983}},
-{"id":"session_016iS3kQ34cRUbotRzu2iAhP","title":"chora lane xp-61-r1","created":"2026-12-05T04:43:19.044814Z","updated":"2026-12-05T05:59:16.631221Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":10787078,"cache_write_tokens":94055,"input_tokens":1673,"output_tokens":30021,"cost_usd":1.76105242}},
-{"id":"session_016iS3kQUHQrcgqs8xuh1m8k","title":"chora lane swarm-7-r5","created":"2026-12-05T04:22:47.579186Z","updated":"2026-12-05T04:42:39.687659Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":16873585,"cache_write_tokens":376285,"input_tokens":1408,"output_tokens":63039,"cost_usd":1.06287693}},
-{"id":"session_016iS3kLK4RPdmo8PogUpkEm","title":"chora lane qc-r2","created":"2026-12-05T04:22:45.967562Z","updated":"2026-12-05T08:08:14.899063Z","model":"claude-opus-5-5","usage":{"cache_read_tokens":18952942,"cache_write_tokens":146651,"input_tokens":227,"output_tokens":55676,"cost_usd":6.08237444}},
-{"id":"session_016iS3kN1oPXKY1YbDKno3o3","title":"chora lane train-runner-r2","created":"2026-12-05T04:22:44.596246Z","updated":"2026-12-06T04:03:36.909701Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":28126147,"cache_write_tokens":407975,"input_tokens":851,"output_tokens":74084,"cost_usd":5.20112578}},
-{"id":"session_016iS3kP9KryNPUFPXvqzJ79","title":"chora lane mc-chat-r1","created":"2026-12-05T03:27:05.751173Z","updated":"2026-12-05T05:10:27.786548Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":14557669,"cache_write_tokens":131937,"input_tokens":184,"output_tokens":46418,"cost_usd":2.45143384}},
-{"id":"session_016iS3kNEJUK4j61qqxwMboP","title":"chora lane co-majors-r2","created":"2026-12-05T01:03:42.834859Z","updated":"2026-12-05T05:17:15.381503Z","model":"claude-opus-5-5","usage":{"cache_read_tokens":39112204,"cache_write_tokens":225818,"input_tokens":355,"output_tokens":93643,"cost_usd":11.51098218}},
-{"id":"session_016iS3kL62M4AwYmHoszWGPJ","title":"chora lane train-runner-r1","created":"2026-12-04T13:04:21.063240Z","updated":"2026-12-05T04:21:12.803721Z","model":"claude-sonnet-5-5","usage":{"cache_read_tokens":32961067,"cache_write_tokens":155192,"input_tokens":922,"output_tokens":71271,"cost_usd":4.64911844}},
-{"id":"session_016iS3kLFcYmUQ3S8Zp7sDaN","title":"PM","created":"2026-11-14T16:20:00.155522Z","updated":"2026-12-06T16:46:37.153986Z","model":"claude-opus-5-5","usage":{"cache_read_tokens":3187945691,"cache_write_tokens":62213214,"input_tokens":2669362,"output_tokens":12612975,"cost_usd":1342.49616808}}
+ {
+  "id": "session_016iS3kNzigwCtxbeueXDLaz",
+  "title": "chora lane demo-gate-r1",
+  "created": "2026-12-06T16:38:46.513277Z",
+  "updated": "2026-12-06T17:35:11Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 1765631,
+   "cache_write_tokens": 74579,
+   "cost_usd": 0.53049158,
+   "input_tokens": 40,
+   "output_tokens": 5364
+  }
+ },
+ {
+  "id": "session_016iS3kN6fMHVGwaYCUvPcMj",
+  "title": "chora lane demo-merge-r5",
+  "created": "2026-12-06T14:31:26.277299Z",
+  "updated": "2026-12-06T16:38:02.996010Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 16848767,
+   "cache_write_tokens": 154835,
+   "input_tokens": 207,
+   "output_tokens": 49850,
+   "cost_usd": 2.80718778
+  }
+ },
+ {
+  "id": "session_016iS3kQYf64oZmTqTBztndv",
+  "title": "chora lane demo-merge-r4",
+  "created": "2026-12-06T08:59:41.136532Z",
+  "updated": "2026-12-06T12:34:39.271013Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 25853705,
+   "cache_write_tokens": 202662,
+   "input_tokens": 288,
+   "output_tokens": 92435,
+   "cost_usd": 4.32778378
+  }
+ },
+ {
+  "id": "session_016iS3kPtEJ4TP7dzMyppMUU",
+  "title": "chora lane demo-merge-r3",
+  "created": "2026-12-06T06:19:31.795878Z",
+  "updated": "2026-12-06T07:35:59.428967Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 15341946,
+   "cache_write_tokens": 131511,
+   "input_tokens": 208,
+   "output_tokens": 50076,
+   "cost_usd": 2.56396974
+  }
+ },
+ {
+  "id": "session_016iS3kLhU41T5NT5apMvQeR",
+  "title": "chora lane demo-lls-r1",
+  "created": "2026-12-06T04:18:11.341536Z",
+  "updated": "2026-12-06T05:52:44.887683Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 12605445,
+   "cache_write_tokens": 116851,
+   "input_tokens": 686,
+   "output_tokens": 43525,
+   "cost_usd": 2.16831494
+  }
+ },
+ {
+  "id": "session_016iS3kMwShyXhMRjHxNKcUe",
+  "title": "chora lane demo-fix-b-r3",
+  "created": "2026-12-06T03:37:44.011050Z",
+  "updated": "2026-12-06T04:08:08.714126Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 22793232,
+   "cache_write_tokens": 211274,
+   "input_tokens": 226,
+   "output_tokens": 97467,
+   "cost_usd": 4.10204756
+  }
+ },
+ {
+  "id": "session_016iS3kMLTnaRah8Ax748umy",
+  "title": "chora lane demo-clock-r1",
+  "created": "2026-12-06T03:33:28.575495Z",
+  "updated": "2026-12-06T04:21:24.113135Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 9923197,
+   "cache_write_tokens": 120376,
+   "input_tokens": 131,
+   "output_tokens": 43943,
+   "cost_usd": 1.91555076
+  }
+ },
+ {
+  "id": "session_016iS3kLszK2R9PAn3B6nmrX",
+  "title": "chora lane demo-fix-a-r2",
+  "created": "2026-12-06T03:24:22.811602Z",
+  "updated": "2026-12-06T04:50:15.228644Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 18884944,
+   "cache_write_tokens": 186049,
+   "input_tokens": 210,
+   "output_tokens": 77798,
+   "cost_usd": 3.41206742
+  }
+ },
+ {
+  "id": "session_016iS3kMY7zxXCDPwHAr21Uo",
+  "title": "chora lane demo-fix-b-r2",
+  "created": "2026-12-06T02:54:47.909982Z",
+  "updated": "2026-12-06T03:36:51.036926Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 21963937,
+   "cache_write_tokens": 209179,
+   "input_tokens": 3802,
+   "output_tokens": 60945,
+   "cost_usd": 3.65341014
+  }
+ },
+ {
+  "id": "session_016iS3kMq1WGQp4ecdtuGTAe",
+  "title": "chora lane demo-fix-c-r2",
+  "created": "2026-12-06T02:50:21.150291Z",
+  "updated": "2026-12-06T03:31:59.953734Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 11214002,
+   "cache_write_tokens": 168670,
+   "input_tokens": 148,
+   "output_tokens": 49223,
+   "cost_usd": 2.28975846
+  }
+ },
+ {
+  "id": "session_016iS3kLBguVwwBXbnNYZJGq",
+  "title": "chora lane demo-fix-c-r1",
+  "created": "2026-12-06T02:31:29.430877Z",
+  "updated": "2026-12-06T02:48:29.458788Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 11738726,
+   "cache_write_tokens": 156301,
+   "input_tokens": 140,
+   "output_tokens": 44194,
+   "cost_usd": 2.24276146
+  }
+ },
+ {
+  "id": "session_016iS3kL6gXqkAoBGtUwK8L2",
+  "title": "chora lane demo-fix-b-r1",
+  "created": "2026-12-06T02:31:27.243927Z",
+  "updated": "2026-12-06T02:33:15.120391Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 12256615,
+   "cache_write_tokens": 150875,
+   "input_tokens": 153,
+   "output_tokens": 43081,
+   "cost_usd": 2.26107256
+  }
+ },
+ {
+  "id": "session_016iS3kMLsLPYURWiqAgVPbF",
+  "title": "chora lane demo-fix-a-r1",
+  "created": "2026-12-06T02:31:24.958397Z",
+  "updated": "2026-12-06T03:23:17.649007Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 8697161,
+   "cache_write_tokens": 126473,
+   "input_tokens": 119,
+   "output_tokens": 41390,
+   "cost_usd": 1.79130968
+  }
+ },
+ {
+  "id": "session_016iS3kQZmoca6kUZ1iFY286",
+  "title": "chora lane demo-merge-r2",
+  "created": "2026-12-06T01:08:07.046007Z",
+  "updated": "2026-12-06T02:23:38.807405Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 14815069,
+   "cache_write_tokens": 203582,
+   "input_tokens": 177,
+   "output_tokens": 62320,
+   "cost_usd": 2.92247996
+  }
+ },
+ {
+  "id": "session_016iS3kN4vRbZ8PX8kKCeN8o",
+  "title": "chora lane demo-merge-r1",
+  "created": "2026-12-05T23:51:41.723116Z",
+  "updated": "2026-12-06T01:07:24.858166Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 28645031,
+   "cache_write_tokens": 207779,
+   "input_tokens": 2318,
+   "output_tokens": 79452,
+   "cost_usd": 4.49856446
+  }
+ },
+ {
+  "id": "session_016iS3kLAu2bZkehsfE4EYTY",
+  "title": "chora lane demo-polish-r4",
+  "created": "2026-12-05T20:36:54.772070Z",
+  "updated": "2026-12-05T23:11:17.086893Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 37544605,
+   "cache_write_tokens": 270751,
+   "input_tokens": 298,
+   "output_tokens": 103557,
+   "cost_usd": 5.87995458
+  }
+ },
+ {
+  "id": "session_016iS3kNJyX2KBDaAEUF7KCJ",
+  "title": "chora lane demo-scene-r1",
+  "created": "2026-12-05T20:36:53.244446Z",
+  "updated": "2026-12-05T23:26:16.206588Z",
+  "model": "claude-opus-5-5",
+  "usage": {
+   "cache_read_tokens": 41375129,
+   "cache_write_tokens": 272387,
+   "input_tokens": 330,
+   "output_tokens": 128237,
+   "cost_usd": 13.02556422
+  }
+ },
+ {
+  "id": "session_016iS3kL3bVM5EEAtJvvS3jt",
+  "title": "chora lane demo-hang-r2",
+  "created": "2026-12-05T19:27:57.659574Z",
+  "updated": "2026-12-05T23:12:13.139192Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 17507064,
+   "cache_write_tokens": 146176,
+   "input_tokens": 213,
+   "output_tokens": 55827,
+   "cost_usd": 2.89946312
+  }
+ },
+ {
+  "id": "session_016iS3kQVdmASBMEG8L8eHr9",
+  "title": "chora lane demo-polish-r3",
+  "created": "2026-12-05T18:56:01.184883Z",
+  "updated": "2026-12-05T20:32:14.219202Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 35484957,
+   "cache_write_tokens": 272900,
+   "input_tokens": 293,
+   "output_tokens": 115826,
+   "cost_usd": 5.80045404
+  }
+ },
+ {
+  "id": "session_016iS3kMpE8FKK9TQkpbeEjC",
+  "title": "chora lane flake-sh63-r1",
+  "created": "2026-12-05T17:46:02.314615Z",
+  "updated": "2026-12-05T19:23:24.637679Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 15286897,
+   "cache_write_tokens": 163176,
+   "input_tokens": 186,
+   "output_tokens": 64208,
+   "cost_usd": 2.82622074
+  }
+ },
+ {
+  "id": "session_016iS3kQ95ksbAdS8iKxe9vY",
+  "title": "chora lane demo-polish-r2",
+  "created": "2026-12-05T17:03:21.218221Z",
+  "updated": "2026-12-05T18:55:02.822762Z",
+  "model": "claude-opus-5-5",
+  "usage": {
+   "cache_read_tokens": 62991971,
+   "cache_write_tokens": 1050971,
+   "input_tokens": 649,
+   "output_tokens": 207427,
+   "cost_usd": 22.88711744
+  }
+ },
+ {
+  "id": "session_016iS3kLddNhC7B2429uzCg8",
+  "title": "chora lane ti-majors-r3",
+  "created": "2026-12-05T16:08:24.321426Z",
+  "updated": "2026-12-05T18:15:47.379949Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 16084774,
+   "cache_write_tokens": 142177,
+   "input_tokens": 199,
+   "output_tokens": 50694,
+   "cost_usd": 2.68879128
+  }
+ },
+ {
+  "id": "session_016iS3kMCr9BkVkqCm9vKhCq",
+  "title": "chora lane co-93-r1",
+  "created": "2026-12-05T15:59:11.757714Z",
+  "updated": "2026-12-05T18:33:27.919409Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 14928937,
+   "cache_write_tokens": 150535,
+   "input_tokens": 178,
+   "output_tokens": 49792,
+   "cost_usd": 2.59658186
+  }
+ },
+ {
+  "id": "session_016iS3kQ6geLxzb9zWaDpxdo",
+  "title": "chora lane ti-majors-r2",
+  "created": "2026-12-05T14:00:09.494748Z",
+  "updated": "2026-12-05T15:54:42.736421Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 18056781,
+   "cache_write_tokens": 154064,
+   "input_tokens": 216,
+   "output_tokens": 55774,
+   "cost_usd": 2.98297646
+  }
+ },
+ {
+  "id": "session_016iS3kLpdfAaoNahZmmUWv8",
+  "title": "chora lane co-89-r1",
+  "created": "2026-12-05T13:45:46.596904Z",
+  "updated": "2026-12-05T15:58:25.064982Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 23622248,
+   "cache_write_tokens": 178166,
+   "input_tokens": 253,
+   "output_tokens": 62251,
+   "cost_usd": 3.70195452
+  }
+ },
+ {
+  "id": "session_016iS3kQjq3P8nraJAjrfU3E",
+  "title": "chora lane demo-polish-r1",
+  "created": "2026-12-05T13:27:47.650473Z",
+  "updated": "2026-12-05T15:41:07.652014Z",
+  "model": "claude-opus-5-5",
+  "usage": {
+   "cache_read_tokens": 32380960,
+   "cache_write_tokens": 254589,
+   "input_tokens": 280,
+   "output_tokens": 86377,
+   "cost_usd": 10.24500836
+  }
+ },
+ {
+  "id": "session_016iS3kPiCHTBjRYFvgAhdj9",
+  "title": "chora lane swarm-8-r1",
+  "created": "2026-12-05T13:27:45.903013Z",
+  "updated": "2026-12-05T14:17:26.783022Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 116388132,
+   "cache_write_tokens": 1394885,
+   "input_tokens": 3914,
+   "output_tokens": 396873,
+   "cost_usd": 6.101369095
+  }
+ },
+ {
+  "id": "session_016iS3kLLGbbxktKj5EikzWv",
+  "title": "chora lane demo-hang-r1",
+  "created": "2026-12-05T11:22:08.484276Z",
+  "updated": "2026-12-05T15:05:21.303159Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 22336720,
+   "cache_write_tokens": 170838,
+   "input_tokens": 241,
+   "output_tokens": 55831,
+   "cost_usd": 3.4819983
+  }
+ },
+ {
+  "id": "session_016iS3kQ34cRUbotRzu2iAhP",
+  "title": "chora lane xp-61-r1",
+  "created": "2026-12-05T04:43:19.044814Z",
+  "updated": "2026-12-05T05:59:16.631221Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 10787078,
+   "cache_write_tokens": 94055,
+   "input_tokens": 1673,
+   "output_tokens": 30021,
+   "cost_usd": 1.76105242
+  }
+ },
+ {
+  "id": "session_016iS3kQUHQrcgqs8xuh1m8k",
+  "title": "chora lane swarm-7-r5",
+  "created": "2026-12-05T04:22:47.579186Z",
+  "updated": "2026-12-05T04:42:39.687659Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 16873585,
+   "cache_write_tokens": 376285,
+   "input_tokens": 1408,
+   "output_tokens": 63039,
+   "cost_usd": 1.06287693
+  }
+ },
+ {
+  "id": "session_016iS3kLK4RPdmo8PogUpkEm",
+  "title": "chora lane qc-r2",
+  "created": "2026-12-05T04:22:45.967562Z",
+  "updated": "2026-12-05T08:08:14.899063Z",
+  "model": "claude-opus-5-5",
+  "usage": {
+   "cache_read_tokens": 18952942,
+   "cache_write_tokens": 146651,
+   "input_tokens": 227,
+   "output_tokens": 55676,
+   "cost_usd": 6.08237444
+  }
+ },
+ {
+  "id": "session_016iS3kN1oPXKY1YbDKno3o3",
+  "title": "chora lane train-runner-r2",
+  "created": "2026-12-05T04:22:44.596246Z",
+  "updated": "2026-12-06T04:03:36.909701Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 28126147,
+   "cache_write_tokens": 407975,
+   "input_tokens": 851,
+   "output_tokens": 74084,
+   "cost_usd": 5.20112578
+  }
+ },
+ {
+  "id": "session_016iS3kP9KryNPUFPXvqzJ79",
+  "title": "chora lane mc-chat-r1",
+  "created": "2026-12-05T03:27:05.751173Z",
+  "updated": "2026-12-05T05:10:27.786548Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 14557669,
+   "cache_write_tokens": 131937,
+   "input_tokens": 184,
+   "output_tokens": 46418,
+   "cost_usd": 2.45143384
+  }
+ },
+ {
+  "id": "session_016iS3kNEJUK4j61qqxwMboP",
+  "title": "chora lane co-majors-r2",
+  "created": "2026-12-05T01:03:42.834859Z",
+  "updated": "2026-12-05T05:17:15.381503Z",
+  "model": "claude-opus-5-5",
+  "usage": {
+   "cache_read_tokens": 39112204,
+   "cache_write_tokens": 225818,
+   "input_tokens": 355,
+   "output_tokens": 93643,
+   "cost_usd": 11.51098218
+  }
+ },
+ {
+  "id": "session_016iS3kL62M4AwYmHoszWGPJ",
+  "title": "chora lane train-runner-r1",
+  "created": "2026-12-04T13:04:21.063240Z",
+  "updated": "2026-12-05T04:21:12.803721Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 32961067,
+   "cache_write_tokens": 155192,
+   "input_tokens": 922,
+   "output_tokens": 71271,
+   "cost_usd": 4.64911844
+  }
+ },
+ {
+  "id": "session_016iS3kLFcYmUQ3S8Zp7sDaN",
+  "title": "PM",
+  "created": "2026-11-14T16:20:00.155522Z",
+  "updated": "2026-12-06T19:16:36Z",
+  "model": "claude-opus-5-5",
+  "usage": {
+   "cache_read_tokens": 3195862017,
+   "cache_write_tokens": 62639833,
+   "cost_usd": 1345.486491095,
+   "input_tokens": 2674197,
+   "output_tokens": 12659292
+  }
+ }
 ]

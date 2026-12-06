@@ -165,3 +165,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 12-06T16:50Z tokens.py reads usage/sessions.json (lane cost_usd); computed 16.2 %
 12-06T17:33Z gate-r1: full gate red only layout-light-s, rerun
 12-06T17:36Z gate-r1 BLOCKED layout-light-s 2/2; flake-sh63-r2 started
+12-06T19:16Z sh-63 cause found (cell race), 5f2482157, full gate running
