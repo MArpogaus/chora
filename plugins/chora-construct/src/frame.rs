@@ -56,10 +56,7 @@ impl Construct {
         if theme == self.lit_theme {
             return;
         }
-        self.theme_fade = Some(crate::ThemeFade {
-            from: self.lit_theme,
-            start: std::cell::Cell::new(None),
-        });
+        self.theme_fade = Some(crate::ThemeFade::new(self.lit_theme));
         self.lit_theme = theme;
     }
 

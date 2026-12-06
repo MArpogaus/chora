@@ -831,6 +831,33 @@ fn the_construct_hears_input_ungrabbed() {
     );
 }
 
+/// dm-12 (take, beat 6): a recording that starts after the setting changed (its process starts
+/// some 0.5 s later) shows the whole fade from its first frame: the sky is still light there, not
+/// half-way to dark because the fade began on the clock that ran before the recording.
+#[test]
+fn a_fade_that_a_recording_finds_running_starts_with_its_first_frame() {
+    let fade = crate::ThemeFade::new(crate::config::Theme::Light);
+    let before = chora_kit::clock::now();
+    assert!(fade.share(before) < 0.01, "the fade starts at once");
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    chora_kit::clock::set(Some(0.0));
+    let first = fade.share(chora_kit::clock::now());
+    chora_kit::clock::set(Some(33.0));
+    let second = fade.share(chora_kit::clock::now());
+    chora_kit::clock::set(Some(500.0));
+    let half = fade.share(chora_kit::clock::now());
+    chora_kit::clock::set(None);
+    assert!(
+        first < 0.01,
+        "the first frame of the recording is light: {first}"
+    );
+    assert!(second < 0.02, "the second frame is nearly light: {second}");
+    assert!(
+        (0.4..0.6).contains(&half),
+        "half a second on, half-way: {half}"
+    );
+}
+
 /// dm-12: dark mode is a cross-fade of the space of at least half a second, not a jump of the sky
 /// to black in one frame: right after the setting changes the sky is still light, half-way
 /// it is between the two, after the fade it is dark.

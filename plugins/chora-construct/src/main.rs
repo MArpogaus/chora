@@ -487,6 +487,13 @@ struct ThemeFade {
 }
 
 impl ThemeFade {
+    fn new(from: config::Theme) -> Self {
+        Self {
+            from,
+            start: std::cell::Cell::new(None),
+        }
+    }
+
     fn since(&self, now: Instant) -> f64 {
         let start = self.start.get().unwrap_or_else(|| {
             self.start.set(Some(now));
