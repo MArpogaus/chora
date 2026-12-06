@@ -449,6 +449,27 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
 mod tests {
     use super::*;
 
+    /// dm-26 (take, beat 9): the ash of the fire is the last thing of the burn that shows. It must still show 0.25 s
+    /// before the end (progress 0.964): the film of a full take read the picture settled 0.7 s early when it faded from
+    /// 0.82 on.
+    #[test]
+    fn the_ash_of_the_fire_shows_until_the_burn_ends() {
+        let line = FIRE_SHADER
+            .lines()
+            .find(|l| l.contains("float late ="))
+            .expect("the shader has the late ash");
+        let fade = line
+            .split("1.0 - smoothstep(")
+            .nth(1)
+            .expect("the late ash fades out");
+        let start: f64 = fade.split(',').next().unwrap().trim().parse().unwrap();
+        assert!(
+            start >= 0.9,
+            "the ash fades from progress {start}: the last {:.1} s of a 7 s burn show nothing",
+            (1.0 - start) * 7.0
+        );
+    }
+
     #[test]
     fn a_recording_steps_the_clock_of_the_burn() {
         let names: Vec<String> = Effects::methods()
