@@ -16,14 +16,14 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 12-06 09:00Z flake-sh63-r2 (after the demo judge; 20 % stop; t183 run 1 red on it 03:09, 4th in 8 gates) (sonnet high) on the t182 head (it holds co-93's key routing): r1 found a refused give became a put (cube_window follows core_focus, ignores walk_keys; 2/3 red solo foreground, 0/93 under load); red cell, fix cube_window | PM
-- 12-06 09:00Z qc lane r8 (opus high, fresh) after the demo train on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
+- 12-10 05:00Z flake-sh63-r2 (after the demo judge; 20 % stop; t183 run 1 red on it 03:09, 4th in 8 gates) (sonnet high) on the t182 head (it holds co-93's key routing): r1 found a refused give became a put (cube_window follows core_focus, ignores walk_keys; 2/3 red solo foreground, 0/93 under load); red cell, fix cube_window | PM
+- 12-10 05:00Z qc lane r8 (opus high, fresh) after the demo train on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
-- 12-06 07:59Z demo-merge-r3 (merges, beat 3/4 held-clock lines, take, full gate -> session branch) -> opus judge 2 | lane | send_later 30 min context checks
+- 12-10 04:00Z resume (send_later): demo-merge-r4 from briefs/demo-merge-r4.md, then judge 2 | PM | send_later
 
 ## Scheduled
 
 ## Self-optimize
-- 12-06 08:20Z hourly lane pulse (+ context_usage of each lane: over 220 k -> stop message) (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 12-10 05:00Z hourly lane pulse (+ context_usage of each lane: over 220 k -> stop message) (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
 - 12-06 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM

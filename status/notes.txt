@@ -148,3 +148,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-06T06:27Z merge-r3 started OK (step 1 merges)
 2026-12-06T06:59Z merge-r3 context 162 k at 06:58, writing a red test (beat 3/4 still red with held clock); next check 07:29
 2026-12-06T07:29Z merge-r3 context 193 k at 07:25, full 9-beat take running (step 3); next check 07:59
+2026-12-06T07:36Z merge-r3 PARTIAL 9d6e51146 (beats 1-8 PASS, beat 9 + 2 take lines red, gate not run), archived; budget stop at ~20 % est.; brief demo-merge-r4 ready; resume 12-10 04:00Z

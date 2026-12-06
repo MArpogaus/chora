@@ -1,3 +1,10 @@
+# Handoff 2026-12-06 (budget stop at ~20 % weekly use, owner 12-05 20:34)
+
+- Stopped 07:40 UTC by the owner's 20 % line (PM estimate; no measure). Resume 12-10 04:00 UTC (send_later trig_01WBHmsRF46P5SWsxPyTrp6p) or on the owner's word.
+- Session branch dc6834319 (t182 green). Demo head 9d6e51146 on claude/demo-merge-r3: all demo fixes of this round merged; beats 1-8 PASS, dm-21/24 closed; beat 9 film line and two take lines red; full gate not run, so not merged (rules 8: no green gate).
+- First on resume: briefs/demo-merge-r4.md (sonnet high, ~1.5 %), then a fresh opus judge (last loop), then the draft video for owner approval, then rc.
+- No lane runs. Owner: delete claude/release-rc4, claude/morning-r1; rc.4 tag.
+
 # Handoff: chora autonomous session (stopped 2026-11-29 11:18 UTC)
 
 Owner order 11-29 11:16 UTC: tokens are out; stop, note next steps, estimate time to a working demo.
