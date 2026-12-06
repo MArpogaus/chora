@@ -59,6 +59,12 @@ say() {
     echo "screencast.sh: $1 $2" >&2
     return 0
 }
+shown() {
+    case $1 in
+    "$HOME"/*) printf '%s/%s' '~' "${1#"$HOME"/}" ;;
+    *) printf '%s' "$1" ;;
+    esac
+}
 unsign() {
     id=$(cat "$noticefile" 2>/dev/null)
     rm -f "$noticefile"
@@ -120,7 +126,7 @@ stop)
     kill -0 "$pid" 2>/dev/null && kill -KILL "$pid"
     rm -f "$pidfile" "$filefile"
     unsign
-    say "$saved" "$file"
+    say "$saved" "$(shown "$file")"
     echo "saved $file"
     ;;
 state)

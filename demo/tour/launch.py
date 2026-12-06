@@ -99,8 +99,8 @@ exec /usr/bin/foot --app-id=$k --title=$k $colors -o 'font=DejaVu Sans Mono:size
 """
 
 
-CLOCK_EPOCH = 1795459860
-"""2026-11-23 18:51 UTC: the one time of day of every take."""
+CLOCK_EPOCH = 1796542920
+"""2026-12-06 07:42 UTC, a Sunday morning: the one time of day of every take (dm-19, dm-20)."""
 
 
 def date_stub(directory):
@@ -365,7 +365,7 @@ class Launcher:
 class SceneScript:
     """Runs one of demo/scene-*.sh and takes its session as the one of the tour."""
 
-    def __init__(self, name, script, theme="light", writers=True):
+    def __init__(self, name, script, theme="light", writers=True, home=False):
         """`writers=False`: the PATH of the scene has no LibreOffice and no mousepad (`without_writers`), and the stand-in
         editor of `notepad_stub` is first on it before the scene starts (xp looks for its editor once, at its start)."""
         os.makedirs(SCRATCH, exist_ok=True)
@@ -375,10 +375,15 @@ class SceneScript:
         date_stub(f"{self.dir}/stub")
         recorder_stub(f"{self.dir}/stub")
         self.videos = f"{self.dir}/videos"
+        if home:
+            self.videos = f"{self.dir}/home/Videos"
+            os.makedirs(self.videos, exist_ok=True)
         path = os.environ["PATH"] if writers else without_writers(self.dir, os.environ["PATH"])
         if not writers:
             notepad_stub(f"{self.dir}/stub")
         env = dict(os.environ, CHORA_BIN=BIN, PATH=f"{self.dir}/stub:{path}", XDG_VIDEOS_DIR=self.videos)
+        if home:
+            env["HOME"] = f"{self.dir}/home"
         self.log = f"{self.dir}/scene.out"
         out = open(self.log, "w")
         self.proc = subprocess.Popen([f"{REPO}/demo/{script}", theme], env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)

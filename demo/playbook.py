@@ -278,11 +278,14 @@ def a_node(take, arg):
 
 
 def a_text(take, arg):
-    """`text: {owner: LOOK, has: [TEXTS]}`: a visible text node of the look says each text (a part of its line)."""
+    """`text: {owner: LOOK, has: [TEXTS], lacks: [TEXTS]}`: a visible text node of the look says each text of `has` (a part of its line) and none of
+    `lacks` (dm-19: no empty or failure state on a page)."""
 
     def check(after):
         shown = [str(n.get("text") or (n.get("meta") or {}).get("text") or "") for n in after.nodes if n.get("kind") == "text" and n.get("owner") == arg["owner"] and n.get("visible", True) and n.get("rects")]
-        return [f"no visible text of {arg['owner']} says {want!r}" for want in arg.get("has") or [] if not any(want in line for line in shown)]
+        return [f"no visible text of {arg['owner']} says {want!r}" for want in arg.get("has") or [] if not any(want in line for line in shown)] + [
+            f"a visible text of {arg['owner']} says {bad!r}, an empty or failure state" for bad in arg.get("lacks") or [] if any(bad in line for line in shown)
+        ]
 
     return check
 
@@ -500,14 +503,19 @@ def a_answered(take, arg):
 
 def a_notice(take, arg):
     """`notice: TEXT`: a notice of chora-notify on the screen says the text (the sign of a recording). `notice: {summary:
-    TEXT, names_file: true}` (dm-7): its body is the name of a file, never a path of directories."""
+    TEXT, names_file: true}` (dm-7): its body is the name of a file, never a path of directories; `{summary, path: PREFIX, dated: TEXT}`
+    (dm-20): the body of a toast of a saved recording starts with the home-relative PREFIX and has the seeded date of the demo in the name."""
 
     def check(after):
         want = arg["summary"] if isinstance(arg, dict) else arg
         shown = take.notices()
         got = [n.get("summary") for n in shown]
-        if want not in got:
+        if want not in got and want not in take.seen:
             return [f"no notice {want!r}: {got}"]
+        if isinstance(arg, dict) and (arg.get("path") or arg.get("dated")):
+            body = str((next((n for n in shown if n.get("summary") == want), None) or take.seen.get(want) or {}).get("body") or "")
+            red = [] if not arg.get("path") or body.startswith(arg["path"]) else [f"the body of the notice {want!r} is {body!r}, expected a path that starts with {arg['path']}"]
+            return red + ([] if not arg.get("dated") or arg["dated"] in body else [f"the body of the notice {want!r} is {body!r}, expected the seeded date {arg['dated']} in the file name"])
         if isinstance(arg, dict) and arg.get("names_file"):
             body = next(str(n.get("body") or "") for n in shown if n.get("summary") == want)
             return [] if body and "/" not in body else [f"the body of the notice {want!r} is {body!r}, expected a file name and no path"]
@@ -558,10 +566,11 @@ class Take:
         self.voice = None
         self.started = []
         self.said = []
+        self.seen = {}
         self.closing = []
         self.marks = {}
         self.looks = ["construct", "xp"]
-        self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False)
+        self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False, home=True)
         self.S = Session(self.L.env, [self.L.proc.pid], BIN)
         os.makedirs(os.path.dirname(FILES["letter"]), exist_ok=True)
         open(FILES["letter"], "w").close()
@@ -601,9 +610,20 @@ class Take:
 
     def notices(self):
         try:
-            return list((self.S.call("notify", "state.get") or {}).get("shown", []))
+            shown = list((self.S.call("notify", "state.get") or {}).get("shown", []))
         except Exception:  # noqa: BLE001
             return []
+        for n in shown:
+            self.seen[n.get("summary")] = n
+        return shown
+
+    def await_notice(self, summary, seconds=4.0):
+        """A toast lives a few seconds of the wall clock, which are many frames of the take: the notice that a step brings is read as it
+        shows (and kept in `seen`), not after the stage has settled."""
+        end = time.time() + seconds
+        while time.time() < end and summary not in self.seen:
+            self.notices()
+            time.sleep(0.1)
 
     def notice_texts(self):
         return [n.get("summary") for n in self.notices()]
@@ -765,6 +785,9 @@ class Take:
             t.key(s["keys"])
         elif do == "call":
             t.call(s["client"], s["method"], in_repo(s.get("params") or {}))
+            if s["method"] == "screencast.stop":
+                t.flush("stop")
+                self.await_notice("Screencast saved")
         elif do == "click" and s.get("window"):
             sid = self.surface(s["window"])
             pane = self.S.rect(f"id:construct-pane-{sid}", self.screen)

@@ -37,24 +37,29 @@ beats:
   name: Morning
   caption: {title: Morning brief, line: 'the content shapes the view, voice first'}
   look: mc
-  uses: [mc]
+  uses: [mc, screencast]
   stages:
   - name: The page of the morning shows the day and the mail
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     output: mc
     steps:
     - {do: wait, seconds: 1.0, said: Good morning. What is on my day.}
+    - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: lead, title: Good morning, lines: ['3 entries today, the next at 09:30: Standup with the team.']}}
     - {do: move, x: 360, y: 220, seconds: 2.5}
+    - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: day, title: The day, lines: [09:30  Standup with the team, 14:00  Review the release notes with Anna, '', 'Due today: Record a chora screencast; Water the plants.', '', 'Next: 09:30, Standup with the team.']}}
     - {do: move, x: 760, y: 300, seconds: 3.0}
     - {do: move, x: 900, y: 460, seconds: 2.5}
     assert:
-    - {text: {owner: mc, has: [Standup with the team, 09:30, Notes for the demo, 3 new]}}
+    - {text: {owner: mc, has: [Good morning, Standup with the team, 09:30, Notes for the demo, 3 new, 07:42, Sunny intervals, 'Next: 09:30'], lacks: [No weather yet, Sound unavailable, No helper, Nothing overnight, Nothing to read yet]}}
   - name: The lead is the task of today, and its card stands beside it
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     output: mc
     steps:
     - {do: wait, seconds: 0.5, said: Record a chora screencast.}
+    - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: lead, title: Record a chora screencast, lines: ['3 entries today, the next at 09:30: Standup with the team.', '', 'Also due: Water the plants.']}}
+    - {do: call, client: mc, method: region.put, params: {content: screencast, region: right, slot: -3}}
     - {do: move, x: 640, y: 380, seconds: 2.5}
+    - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: day, title: The day, lines: [09:30  Standup with the team, 14:00  Review the release notes with Anna, '', 'Due today: Record a chora screencast; Water the plants.', '', 'Now: Record a chora screencast.']}}
     - {do: move, x: 420, y: 520, seconds: 2.5}
     - {do: move, x: 760, y: 560, seconds: 2.5}
     assert:
@@ -91,10 +96,11 @@ beats:
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: call, client: construct, method: screencast.stop}
-    - {do: wait, seconds: 0.4}
+    - {do: wait, seconds: 1.5}
     assert:
     - {recording: false}
     - {video: {valid: true}}
+    - {notice: {summary: Screencast saved, path: ~/Videos/Screencasts/, dated: 2026-12-06_07-4}}
     - {windows: {count: 8}}
 
 - id: 3
