@@ -125,6 +125,10 @@ enum Cmd {
         /// The value as JSON; `null` unsets the setting, and a word that
         /// is no JSON is a string.
         value: String,
+        /// Save the setting and emit no event: the caller emits
+        /// `setting.changed` itself, for example as a cue of a recording.
+        #[arg(long)]
+        quiet: bool,
     },
     /// Print the settings of the system, or the one of KEY, as JSON.
     Get {
@@ -464,7 +468,7 @@ fn run(args: Args) -> Result<(), String> {
             print(&chora_kit::system::get(key.as_deref())?);
             return Ok(());
         }
-        Cmd::Set { key, value } => return set_setting(args.name, key, value),
+        Cmd::Set { key, value, quiet } => return set_setting(args.name, key, value, *quiet),
         _ => {}
     }
     let (commands, input) = match &args.command {
@@ -550,10 +554,13 @@ fn hello(name: Option<String>) -> Hello {
 
 /// `choractl set`: the door of the settings of the system saves the
 /// change, then tells the looks of the session, if there is one.
-fn set_setting(name: Option<String>, key: &str, value: &str) -> Result<(), String> {
+fn set_setting(name: Option<String>, key: &str, value: &str, quiet: bool) -> Result<(), String> {
     let value = serde_json::from_str(value).unwrap_or_else(|_| Value::from(value));
     let value = chora_kit::system::set(key, value)?;
     print(&value);
+    if quiet {
+        return Ok(());
+    }
     let told = Client::from_env(&hello(name))
         .map_err(|e| e.to_string())
         .and_then(|mut client| {
@@ -1442,6 +1449,17 @@ mod tests {
             .unwrap();
         assert!(
             matches!(args.command, Cmd::Wait { ref selector, timeout, gone, .. } if selector == "kind:surface" && timeout == 3 && gone)
+        );
+    }
+
+    /// dm-27: a recording that shows a change of the settings from its first frame saves the file first and
+    /// emits the event itself, as a cue of its script: `set --quiet` saves and leaves the event to the caller.
+    #[test]
+    fn a_quiet_set_saves_the_setting_and_emits_nothing() {
+        let args =
+            Args::try_parse_from("choractl set --quiet appearance.dark true".split(' ')).unwrap();
+        assert!(
+            matches!(args.command, Cmd::Set { ref key, quiet, .. } if key == "appearance.dark" && quiet)
         );
     }
 
