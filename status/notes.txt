@@ -161,3 +161,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 12-06 14:49 tokens.py found at repo root (state said missing); readings of this week in, forecast
 12-06 14:50 owner: compute budget; tokens.py week/dump + usage/ledger.jsonl + start_lane guard
 12-06 16:06 r5 at 202 k, stop sent; computed 16.4 %
+12-06 16:38 r5 DONE 932e1052d (9/9, no red line); demo-gate-r1 brief
