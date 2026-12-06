@@ -40,15 +40,12 @@ def day_of(stamp):
 
 # Weekly readings of the owner (UTC, percent of the week, all models).
 # Append each new reading; --forecast fits the pace since the week reset.
-RESET = "2026-11-21T03:59"  # next reset, Saturday 03:59 UTC
+RESET = "2026-12-12T04:00"  # next reset, Saturday 04:00 UTC
 READINGS = [
-    ("2026-11-15T03:32", 20),
-    ("2026-11-15T09:20", 33),
-    ("2026-11-16T01:17", 38),
-    ("2026-11-16T07:00", 39),
-    ("2026-11-16T08:49", 40),
-    ("2026-11-16T09:17", 41),
-    ("2026-11-16T10:05", 43),
+    ("2026-12-05T17:02", 6),
+    ("2026-12-05T20:35", 9),
+    ("2026-12-06T08:58", 16),
+    ("2026-12-06T14:29", 16),
 ]
 
 

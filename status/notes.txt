@@ -158,3 +158,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 12-06 12:55 r4 PARTIAL c541d4976 archived; budget stop ~19 %; r5 brief; resume 12-11 08:00Z
 12-06 14:29 owner 16 % continue: demo-merge-r5 start
 12-06 14:39 r5 start check ok (building, 100 k)
+12-06 14:49 tokens.py found at repo root (state said missing); readings of this week in, forecast
