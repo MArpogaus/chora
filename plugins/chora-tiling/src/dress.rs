@@ -19,13 +19,16 @@ pub const SHADOW_SHADER: &str = include_str!("../shadow.frag");
 
 /// How long a window takes to open, to move and to change its mark, and a
 /// panel to fade in, in milliseconds.
-pub const OPEN: f64 = 180.0;
-pub const MOVE: f64 = 200.0;
+pub const OPEN: f64 = 300.0;
+pub const MOVE: f64 = 300.0;
 pub const FOCUS: f64 = 120.0;
 pub const FADE: f64 = 140.0;
 /// How long the colours of the borders take to change when the config or
 /// the theme gives them new ones, in milliseconds.
 pub const RECOLOR: f64 = 600.0;
+/// How long the frame, the borders and the shadows of a window take to reach new gaps, a new border width or new corners, and
+/// the window to slide with them, in milliseconds.
+pub const RESHAPE: f64 = RECOLOR;
 
 /// The scale from which a window opens, about its centre.
 const OPEN_SCALE: f64 = 0.94;
@@ -140,7 +143,7 @@ pub fn change(id: String, props: PropsUpdate, animate: Option<f64>) -> Command {
             id,
             props,
             duration,
-            easing: Easing::EaseOut,
+            easing: Easing::EaseInOut,
         },
         None => Command::Update { id, props },
     }
@@ -190,7 +193,7 @@ pub fn scaled(at: [f64; 2], frame: [f64; 2], scale: f64) -> Transform {
 }
 
 /// The commands that put a window group at its place: a new window opens
-/// from 94 % and transparent, a window that a tag switch brings back
+/// from 94 % (opaque, so that it is never see-through over a neighbour that slides away), a window that a tag switch brings back
 /// slides in, a window that moved slides, and without `animate` every one
 /// jumps. Every branch that is not an open carries the opacity 1: an update
 /// ends an open that still runs where it stands (a rebuild after a reload
@@ -227,7 +230,7 @@ pub fn place(
         None => vec![
             Command::Update {
                 id: group.clone(),
-                props: shown(scaled(target, frame, OPEN_SCALE), Some(0.0)),
+                props: shown(scaled(target, frame, OPEN_SCALE), Some(1.0)),
             },
             change(group, to(end, Some(1.0)), Some(OPEN)),
         ],
@@ -245,7 +248,14 @@ pub fn place(
             id: group,
             props: shown(end, Some(1.0)),
         }],
-        Some(_) => vec![change(group, to(end, Some(1.0)), Some(MOVE))],
+        Some(s) => {
+            let span = if s.frame == placement.frame && s.border == placement.border {
+                MOVE
+            } else {
+                RESHAPE
+            };
+            vec![change(group, to(end, Some(1.0)), Some(span))]
+        }
     }
 }
 
@@ -287,23 +297,23 @@ mod tests {
     }
 
     #[test]
-    fn a_new_window_opens_in_180_ms_from_transparent() {
+    fn a_new_window_opens_over_the_open_time_from_94_percent() {
         let new = placed(Some([20, 20]), Mark::Focus);
         let commands = place(None, &new, [20, 20], &ON);
-        assert_eq!(animated(&commands), [("tw-s1", 180.0)]);
+        assert_eq!(animated(&commands), [("tw-s1", OPEN)]);
         let Command::Update { props, .. } = &commands[0] else {
             panic!("{commands:?}")
         };
-        assert_eq!(props.opacity, Some(0.0));
+        assert_eq!(props.opacity, Some(1.0));
         assert_eq!(props.visible, Some(true));
     }
 
     #[test]
-    fn a_moved_window_slides_in_200_ms_and_the_size_is_not_animated() {
+    fn a_moved_window_slides_over_the_move_time_and_the_size_is_not_animated() {
         let before = placed(Some([20, 20]), Mark::Line);
         let after = placed(Some([300, 20]), Mark::Line);
         let commands = place(Some(&before), &after, [300, 20], &ON);
-        assert_eq!(animated(&commands), [("tw-s1", 200.0)]);
+        assert_eq!(animated(&commands), [("tw-s1", MOVE)]);
         assert!(commands.iter().all(|c| match c {
             Command::Animate { props, .. } => props.size.is_none(),
             _ => true,
@@ -352,7 +362,7 @@ mod tests {
         let matrix = serde_json::to_value(props.transform.as_ref().unwrap()).unwrap();
         let from = matrix["matrix"][12].as_f64().unwrap();
         assert!((from - 1300.0).abs() < 1e-9, "{from}");
-        assert_eq!(animated(&commands), [("tw-s1", 200.0)]);
+        assert_eq!(animated(&commands), [("tw-s1", MOVE)]);
     }
 
     #[test]

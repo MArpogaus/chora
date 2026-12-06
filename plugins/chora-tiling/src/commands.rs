@@ -189,43 +189,87 @@ pub(super) fn changes(
     if sent.is_none_or(|s| s.at != placement.at) {
         commands.extend(dress::place(sent, placement, at, dress));
     }
-    let reshaped = sent.is_none_or(|s| s.frame != placement.frame);
-    let rounded = sent.is_none_or(|s| s.radius != placement.radius);
-    if reshaped || rounded {
-        let mut props = PropsUpdate::default();
-        if reshaped {
-            props.size = Some(placement.frame.map(f64::from));
-        }
-        if rounded {
-            props.clip = Some((placement.radius > 0).then(|| Clip {
-                radius: f64::from(placement.radius),
-            }));
-        }
-        commands.push(update(clip_of(id), props));
-    }
+    let reshaping = reshaping(sent, placement, dress);
+    commands.extend(clip_updates(sent, placement, reshaping));
     if let Some(look) = dress.button {
         commands.extend(closer::updates(sent, placement, look, dress.animate));
     }
     if let Some(colors) = dress.colors {
-        let restyled = sent.is_none_or(|s| {
-            s.frame != placement.frame
-                || s.radius != placement.radius
-                || s.border != placement.border
-                || s.mark != placement.mark
-        });
-        let first = dress
-            .fade_from
-            .filter(|old| *old != colors)
-            .unwrap_or(colors);
-        if restyled {
-            commands.extend(border_updates(placement, first));
-            commands.extend(dress::shadow_updates(placement, dress.shadows, first[0]));
-        }
-        commands.extend(dress::fade(sent, placement, dress.animate, restyled));
-        if restyled && first != colors {
-            commands.extend(recolor(placement, colors, dress.shadows));
-        }
+        commands.extend(border_commands(sent, placement, dress, colors, reshaping));
     }
+    commands
+}
+
+/// Whether a window that shows already gets new gaps, a new border width or new corners, which its frame, borders and
+/// shadows fade to.
+fn reshaping(sent: Option<&Placement>, placement: &Placement, dress: &Dress) -> bool {
+    dress.animate
+        && sent.is_some_and(|s| {
+            s.at.is_some()
+                && (s.frame != placement.frame
+                    || s.border != placement.border
+                    || s.radius != placement.radius)
+        })
+}
+
+/// The updates of the clip of a window: its size (over `dress::RESHAPE` when `reshaping`) and its corners.
+fn clip_updates(sent: Option<&Placement>, placement: &Placement, reshaping: bool) -> Vec<Command> {
+    let id = &placement.id;
+    let reshaped = sent.is_none_or(|s| s.frame != placement.frame);
+    let rounded = sent.is_none_or(|s| s.radius != placement.radius);
+    let size = PropsUpdate {
+        size: Some(placement.frame.map(f64::from)),
+        ..PropsUpdate::default()
+    };
+    let mut props = PropsUpdate::default();
+    if reshaped && !reshaping {
+        props.size = size.size;
+    }
+    if rounded {
+        props.clip = Some((placement.radius > 0).then(|| Clip {
+            radius: f64::from(placement.radius),
+        }));
+    }
+    let mut commands = Vec::new();
+    if props.size.is_some() || rounded {
+        commands.push(update(clip_of(id), props));
+    }
+    if reshaped && reshaping {
+        commands.push(dress::change(clip_of(id), size, Some(dress::RESHAPE)));
+    }
+    commands
+}
+
+/// The commands of the borders, the shadows and the mark of a window: set at once, or the old colours on the old frame and
+/// then an animation of every node to the new ones.
+fn border_commands(
+    sent: Option<&Placement>,
+    placement: &Placement,
+    dress: &Dress,
+    colors: &[[f64; 3]; 4],
+    reshaping: bool,
+) -> Vec<Command> {
+    let restyled = sent.is_none_or(|s| {
+        s.frame != placement.frame
+            || s.radius != placement.radius
+            || s.border != placement.border
+            || s.mark != placement.mark
+    });
+    let first = dress
+        .fade_from
+        .filter(|old| *old != colors)
+        .unwrap_or(colors);
+    let fading = restyled && (first != colors || reshaping);
+    let from = sent.filter(|_| reshaping).unwrap_or(placement);
+    let mut commands = Vec::new();
+    if restyled && (!fading || first != colors) {
+        commands.extend(border_updates(from, first));
+        commands.extend(dress::shadow_updates(from, dress.shadows, first[0]));
+    }
+    if fading {
+        commands.extend(recolor(placement, colors, dress.shadows));
+    }
+    commands.extend(dress::fade(sent, placement, dress.animate, restyled));
     commands
 }
 
@@ -243,7 +287,7 @@ fn recolor(placement: &Placement, colors: &[[f64; 3]; 4], shadows: bool) -> Vec<
                 id,
                 props,
                 duration: dress::RECOLOR,
-                easing: Easing::EaseOut,
+                easing: Easing::EaseInOut,
             }),
             _ => None,
         })
