@@ -35,7 +35,7 @@ const OPEN_SCALE: f64 = 0.94;
 
 /// The opacity that a window opens with before it rises to 1: nearly opaque, so that a neighbour hardly shows through, and
 /// not at once whole, which is a pop in the take (dm-22).
-const OPEN_ALPHA: f64 = 1.0;
+const OPEN_ALPHA: f64 = 0.85;
 
 /// Blur, offset down and opacity of the shadow of a window without the
 /// focus and of the glow of the one with it; the glow has the accent colour
@@ -197,7 +197,7 @@ pub fn scaled(at: [f64; 2], frame: [f64; 2], scale: f64) -> Transform {
 }
 
 /// The commands that put a window group at its place: a new window opens
-/// from 94 % (opaque, so that it is never see-through over a neighbour that slides away), a window that a tag switch brings back
+/// from 94 % and 85 % opacity (so that a neighbour that slides away hardly shows through, and it is no pop), a window that a tag switch brings back
 /// slides in, a window that moved slides, and without `animate` every one
 /// jumps. Every branch that is not an open carries the opacity 1: an update
 /// ends an open that still runs where it stands (a rebuild after a reload
