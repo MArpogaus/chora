@@ -151,3 +151,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-06T07:36Z merge-r3 PARTIAL 9d6e51146 (beats 1-8 PASS, beat 9 + 2 take lines red, gate not run), archived; budget stop at ~20 % est.; brief demo-merge-r4 ready; resume 12-10 04:00Z
 2026-12-06T08:58Z owner 16 %, continue; demo-merge-r4 start
 2026-12-06T09:08Z merge-r4 start check OK (running a take, 101 k)
+2026-12-06T10:10Z merge-r4 176 k, full take recording; checks every 20 min
