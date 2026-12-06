@@ -3303,6 +3303,48 @@ mod hold {
         );
     }
 
+    /// A reload with new colours and the same gaps fades the borders to
+    /// them (dm-24).
+    #[test]
+    fn a_reload_that_changes_only_the_colours_fades_the_borders() {
+        let (mut tiling, methods) = on_fake_core("reload-colours");
+        tiling.border = Some("border.frag".into());
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        tiling.wm.add_window("s1");
+        tiling.wm.set_size("s1", [400, 300]);
+        tiling.relayout().unwrap();
+        let first = since(&methods, 0)
+            .into_iter()
+            .find_map(|c| match c {
+                Command::Configure { size, .. } => size,
+                _ => None,
+            })
+            .unwrap();
+        tiling.wm.set_size("s1", first);
+        tiling.relayout().unwrap();
+        tiling.settings.value.look.palette.line = Some("#ff0000".into());
+        let before = since(&methods, 0).len();
+        tiling.reconfigure().unwrap();
+        let asked = since(&methods, before);
+        assert!(
+            asked
+                .iter()
+                .any(|c| matches!(c, Command::Animate { id, .. } if id.starts_with("tb-s1"))),
+            "the ring of s1 fades to the new line colour: {asked:?}"
+        );
+        let last = asked.iter().rposition(|c| match c {
+            Command::Animate { id, .. } | Command::Update { id, .. } => id == "tg-s1",
+            _ => false,
+        });
+        assert!(
+            matches!(last.map(|i| &asked[i]), Some(Command::Animate { .. })),
+            "no update ends the fade of the focus ring of s1: {asked:?}"
+        );
+    }
+
     /// A client that never commits (it ignores the size, or is gone) does
     /// not hold the reflow for ever.
     #[test]
