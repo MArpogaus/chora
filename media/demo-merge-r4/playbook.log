@@ -1,0 +1,19 @@
+128:playbook: RED pop: beat 4, 54.40 s: the picture changes by 54 in one frame, a pop
+129:playbook: RED pop: beat 4, 54.43 s: the picture changes by 58 in one frame, a pop
+130:playbook: RED fade: 117.37 s: the picture jumps by 165 in one frame after the switch
+131:playbook: RED fade: 117.3 s: the switch changes the picture for 0.07 s, the fade wants 0.5 s
+132:beat 1 Morning: PASS
+135:beat 2 Start the screencast: PASS
+139:beat 3 Fly out to construct: PASS
+143:beat 4 A tiling desktop by voice: PASS
+152:beat 5 Cube to xp: PASS
+159:beat 6 Dark mode: PASS
+165:beat 7 A cylinder: PASS
+168:beat 8 Facts on panes: PASS
+173:beat 9 Ashes: PASS
+180:beat 0 pop: FAIL
+181:beat 0 pop: FAIL
+182:beat 0 fade: FAIL
+183:beat 0 fade: FAIL
+184:playbook: 9 PASS, 4 FAIL, 0 PENDING, 39 stage known
+185:EXIT 1

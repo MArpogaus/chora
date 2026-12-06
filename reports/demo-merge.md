@@ -93,3 +93,35 @@ vanishes before it is burnt`. Take lines: `static 168.2 to 172.5 s: nothing move
 the switch` (twice). No video is made from a red run, so no mp4 and no sheet; log: media/demo-merge-r3/playbook.log. Not looked at (out of context): whether the
 beat 9 line is the burn film check of clock-r1 reading a shorter picture in a full take (clock-r1 was green on `--beats 7,9`), and the 117 s switch is beat 5/6.
 Gate: not run. Flakes seen: none. Next lane: beat 9 film line and the two pace lines on 9d6e51146, then the full gate.
+
+## r4
+
+Lane claude/demo-merge-r4, head **c541d4976** (pushed to claude/demo-merge-r4 only; NOT on the session branch). **Not done**: full take 9 beats PASS, but two take lines
+are red (fade at 117.37 s, pop in beat 4 at 54.4 s); full gate red on `matrix` (cell drag of gate-start-tap.sh), not a listed flake.
+
+Beat 9 and static, fixed at the cause (commits on 9d6e51146):
+- Beat 9 `the picture is still 6.3 s ...`: not the full take vs `--beats 7,9`; both read the same film (diff to the settled frame 0.35 at 6.0 s, 0.02 at 6.5 s), the
+  7,9 take was only a little slower to fade. The fire shader ran out of things to show at 0.86 of the burn: the last part of a pane lit at 0.72, was gone at 0.88, the
+  ash faded from 0.82 and is dark grey on the dark space. Red 69ee44497 + fix df6d01a7f (ash fades from 0.9), red 59223e17d + fix 78c670164 (lights spread 0.8,
+  heat to 1.0), tuned in c541d4976 (spread 0.74: the film wants 1.0 s of ash between the cube gone and settled; test `the_last_of_a_pane_burns_away_at_the_end_of_the_burn`).
+  Full take after: `the ashes show 0.9 s ... wants 1.0 s` (spread 0.8), then beat 9 PASS (spread 0.74).
+- Static `168.2 to 172.5 s`: the freeze begins when the burn ends (call + 7.0 s), the stages add 1.0 s of lead and settle each, the closing line came at call + 11.1 s.
+  Waits kept (test `the_stages_of_beat_9_record_the_burn_to_its_end` still holds: 8.0 s after the call); stage 5 waits 6.0 s and the pre-wait of stage 6 is 0.5 s: the closing
+  comes at about call + 10.1 s. No static line in the take of c541d4976 (c541d4976, playbook.yaml).
+Fade (dm-27), partly fixed, **still red in the full take**: `fade: 117.37 s: the picture jumps by 165 in one frame after the switch` and `the switch changes the picture
+for 0.07 s`. Found and fixed: (a) the construct fade of the sky began on the clock before the recording (a recording starts ~0.5 s after the setting), so the first frame
+was half-way (beat 6 alone: jump 83); the setting is now a cue of the chunk (`choractl set --quiet` saves, the cue `events.emit setting.changed` applies it with the
+stepped clock; test a_quiet_set..., test_a_setting_is_a_cue_of_the_recording_dm_27; feat a5dc6466b, fix 8f2cbfd5e), and the plugin fade starts again when the clock changes
+between recording and monotonic time (red 132aa880b, fix ef695c575). Beat 6 alone and `--beats 3,4,5,6` have no fade line. In the full take the first frame is still fully
+dark (frames 117.30 light, 117.37 black, HUD pill LISTENING visible). Not found: the full take has the helper/HUD host and mc running; the plugin's handler of the theme
+change probably blocks long (name_theme answers late), see construct `system_changed`. Next: log timing of `settings_changed` in a full take; what else makes the first frame black.
+Pop (`pop: beat 4, 54.40 s ... 54`) showed in `--beats 3,4,5,6` (23.63 s) and the full take of c541d4976, not in the take of 8f2cbfd5e; phase dependent (dm-23 area), not touched.
+Single-commit pair (the clippy hook refuses a commit that does not compile): a5dc6466b has test and feature together.
+
+Full gate `tests/merge-gate.sh --jobs 2` (detached) on c541d4976: red-first, identity, ratchets, gate-lib, selftests, ci-check, build, test, clippy, 2d-guard,
+package-*, pull (528 s), leak (483 s), pre-commit, docs PASS; **matrix FAIL** (419 s; again alone, 401 s, same): `choractl: the node "s1" shows no point [100, 60]` then
+`FAIL: inject [{"pointer_move": {"node": "s1", "point": [100, 60]}}]`, after `cell tap pass`, `cell cube pass` = the cell **drag** of tests/gate-start-tap.sh line 127
+(`cell_drag` injects onto the new foot before it shows the point; the cell `give` got the wait in 176938d17, `drag` did not). Reproduced twice: a test race, not caused by
+these changes (no code of chora-tiling or the core touched), not on the flake list. Other steps after matrix were not reported (gate stopped). Wall about 41 min to the fail.
+Not pushed to the session branch. Media: media/demo-merge-r4/ (playbook.mp4 of c541d4976 with the two red take lines, 4 fps sheet, log).
+Next lane: the fade first frame in a full take; a wait in `cell_drag` (gate-start-tap.sh) like `give`; then the full gate.
