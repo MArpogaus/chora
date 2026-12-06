@@ -140,3 +140,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 12-06T04:08Z t183 rerun red again at layout-light-s; runner bisects (suspect 86bfba08c border fade); b-r3 264 k -> stop sent; a-r2 204 k, clock-r1 178 k
 2026-12-06T04:17Z t183 red layout-light-s (culprit 064dc55fc demo-polish-r4); train-runner archived; demo-lls-r1 starts
 2026-12-06T04:19Z b-r3 back f60132b92: dm-23 closed, dm-24 fade line needs clock-r1; archived
+2026-12-06T04:21Z clock-r1 back 89d6f5b58: dm-26 closed; archived
