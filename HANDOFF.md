@@ -2,7 +2,8 @@
 
 - Stopped 07:40 UTC; resumed 08:3x UTC on the owner word (16 %): demo-merge-r4 running.
 - Session branch dc6834319 (t182 green). Demo head 9d6e51146 on claude/demo-merge-r3: all demo fixes of this round merged; beats 1-8 PASS, dm-21/24 closed; beat 9 film line and two take lines red; full gate not run, so not merged (rules 8: no green gate).
-- First on resume: briefs/demo-merge-r4.md (sonnet high, ~1.5 %), then a fresh opus judge (last loop), then the draft video for owner approval, then rc.
+- Stopped again 12:56 UTC at ~19 %: r4 PARTIAL c541d4976 (beat 9 fixed; fade dm-27, beat 4 pop, matrix cell drag red). Triggers watchdog, workday close, heartbeat disabled; resume trig_01CCNYew4T2SUceQ9AiRrWpe 12-11 08:00Z re-enables them.
+- First on resume: briefs/demo-merge-r5.md (sonnet high, ~1.5 %), full gate in a fresh gate session, then a fresh opus judge (last loop), then the draft video for owner approval, then rc.
 - No lane runs. Owner: delete claude/release-rc4, claude/morning-r1; rc.4 tag.
 
 # Handoff: chora autonomous session (stopped 2026-11-29 11:18 UTC)

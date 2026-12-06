@@ -155,3 +155,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-06T11:24Z merge-r4 233 k: stop message sent (beats 3-6 check running)
 2026-12-06T12:15Z watchdog: merge-r4 full gate running since ~12:05 (251 k, polls only); let it finish (rules 8 merge first)
 12-06 12:51 selfcheck 12-06: critic skipped (budget); full gate moves to a gate session; r4 matrix rerun
+12-06 12:55 r4 PARTIAL c541d4976 archived; budget stop ~19 %; r5 brief; resume 12-11 08:00Z
