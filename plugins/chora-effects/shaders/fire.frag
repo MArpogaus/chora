@@ -68,7 +68,7 @@ void main() {
     bool inside = edge >= 0.0;
     float t = progress * 9.0;
 
-    float heat = smoothstep(0.0, 0.12, progress) * (1.0 - smoothstep(0.62, 0.92, progress));
+    float heat = smoothstep(0.0, 0.12, progress) * (1.0 - smoothstep(0.7, 1.0, progress));
     float flicker = 0.82 + 0.18 * noise(vec2(t * 2.3, seed));
 
     vec3 rgb = vec3(0.0);
@@ -78,7 +78,7 @@ void main() {
         float reach = clamp(edge / (0.5 * side), 0.0, 1.0);
         float rough = fbm(q * vec2(5.0, 4.0) + seed) - 0.5;
         float climb = 0.18 * (1.0 - q.y);
-        float lights = 0.06 + 0.66 * clamp(reach + rough * 0.42 + climb, 0.0, 1.0);
+        float lights = 0.06 + 0.8 * clamp(reach + rough * 0.42 + climb, 0.0, 1.0);
         float s = progress - lights;
 
         vec4 c = texture2D(win, q);
