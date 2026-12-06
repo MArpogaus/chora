@@ -483,9 +483,8 @@ mod tests {
         let spread: f64 = spread.split(" *").next().unwrap().parse().unwrap();
         let gone = first + spread + 0.16;
         assert!(
-            gone >= 0.97,
-            "the last of a pane is gone at {gone} of the burn: {:.1} s of a 7 s burn show no fire",
-            (1.0 - gone) * 7.0
+            (0.95..=0.98).contains(&gone),
+            "the last of a pane is gone at {gone} of the burn, not between 0.95 and 0.98"
         );
     }
 

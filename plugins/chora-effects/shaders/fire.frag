@@ -78,7 +78,7 @@ void main() {
         float reach = clamp(edge / (0.5 * side), 0.0, 1.0);
         float rough = fbm(q * vec2(5.0, 4.0) + seed) - 0.5;
         float climb = 0.18 * (1.0 - q.y);
-        float lights = 0.06 + 0.8 * clamp(reach + rough * 0.42 + climb, 0.0, 1.0);
+        float lights = 0.06 + 0.74 * clamp(reach + rough * 0.42 + climb, 0.0, 1.0);
         float s = progress - lights;
 
         vec4 c = texture2D(win, q);
