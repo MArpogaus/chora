@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-06 04:32 UTC)
+## Now (2026-12-06 04:50 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 04:32 MISSING (never built, H-BUD; no measure); 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 04:50 MISSING (never built, H-BUD; no measure); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 t180 RED 19:26 settings-dark-paths: fixed demo-hang-r2 bb11f515f
@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | Lane | Model, branch | State |
 |---|---|---|
 | demo-lls-r1.md (t183 red: layout cell lags dm-1 d68c6dc96; PM go 04:33) | sonnet high, 0a980f101 | session_016iS3kLhU41T5NT5apMvQeR |
-| demo-fix-a-r2.md (dm-21, beat 3; a-r1 31979ff1b fixed dm-19, 20) | sonnet high, 31979ff1b | session_016iS3kLszK2R9PAn3B6nmrX |
+| demo-fix-a-r2.md PARTIAL bad5374b6: lift fixed in plugin, red 92c7e1df1; beat 3 fade line red (wall-clock reading, needs held clock) | sonnet high | archived |
 | demo-fix-b-r3.md DONE f60132b92: dm-23 closed (no pop); dm-24 editor in, fade line waits on held clock | sonnet high | archived |
 | demo-clock-r1.md DONE 89d6f5b58: dm-26 closed (held clock, film check) | sonnet high | archived |
 ## Queue (% week; 5 % reserve)
