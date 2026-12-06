@@ -38,3 +38,14 @@ Found, not yet done (what the next lane needs):
   window invisible until its first commit at the new size, or let the harness wait).
 
 Not done: take, 4 fps sheet, `tests/merge-gate.sh --only ci-check`, one full take.
+
+## demo-fix-a-r1
+
+Head 31979ff1b on claude/demo-fix-a-r1 (base 0a980f101). Sonnet lane, stopped at the context budget.
+
+- dm-19 (beat 1): the date stub of the tour now says Sunday 6 December 07:42 UTC and is on the PATH of mc (it was the machine clock, 01:44); weather is seeded in the cache that collectors/morning.py reads; the mixer stub is on mc's PATH; beat 1 uses the screencast service, so the helper door shows a helper; the overnight panel is seeded. Both sentences change the page (lead, day line; the screencast card is put at the second one). The stage asserts the clock and `lacks` No weather yet / Sound unavailable / No helper / Nothing overnight / Nothing to read yet (new `lacks` of the text assert). Beat 1 PASS.
+- dm-20 (beat 2): flavors/shared/screencast.sh says a home-relative path; the take has a home of its own (SceneScript home=True), so the toast reads ~/Videos/Screencasts/2026-12-06_07-42-00.mp4. The toast lives about 2 s of video time (a wall-clock expiry), so the step reads it as it shows (`await_notice`). Assert `notice: {path, dated}`. Beat 2 PASS.
+- dm-21 (beat 3): NOT done. Beat 3 PASS as before; no pane-box jump check and no fix yet. Look at the lift of plugins/chora-construct/src/pull.rs (lift_out, 700 ms); the XP frame fade is on the chora-xp side (wm/state.rs).
+- Not run: full take, 4 fps sheet, tests/merge-gate.sh --only ci-check. Red first was not kept apart: the assertions and the fix are one commit; the red is judge 183 and the first beat-2 run (no toast, old path).
+
+`playbook.py --check --beats 1,2,3`: 3 PASS, 0 FAIL, 8 stage known. tests/test_tour.py: 118 passed (clock pins moved to 07:42).
