@@ -417,22 +417,30 @@ class Asserts(unittest.TestCase):
     def test_the_video_holds_the_whole_burn_and_the_ashes_dm_26(self):
         fps = 30
 
-        def diffs(gone, drop=30):
-            """A picture that fades away until frame `gone` (over `drop` frames), 100 frames of the burn call on."""
-            return [(100 + i, max(0.0, 15.0 * (gone - i) / drop) if i < gone else 0.0) for i in range(0, 400)]
+        def diffs(gone, settled, length=400):
+            """A picture that burns down to 2 at the frame `gone` of the burn and settles to 0 at `settled`, the frames from the call on."""
+            def distance(i):
+                if i < gone:
+                    return 15.0 - 13.0 * i / gone
+                return max(0.0, 2.0 * (settled - i) / (settled - gone)) if i < settled else 0.0
 
-        def film(gone, closing=None):
-            return playbook.burn_film_red(diffs(gone), 100, 7000, 1.0, closing, fps)
+            return [(100 + i, distance(i)) for i in range(length)]
 
-        self.assertEqual(film(7 * fps + 40), [])
-        cut = film(75, closing=300)
-        self.assertTrue(any("s after the burn starts, the burn runs 7.0 s" in m for m in cut), cut)
-        self.assertEqual(film(7 * fps + 40, closing=100 + 7 * fps + 40), [])
-        ashes = film(7 * fps + 10)
-        self.assertTrue(any("the ashes show" in m for m in ashes), ashes)
-        early = film(7 * fps + 40, closing=150)
+        def film(gone, settled, closing=None):
+            return playbook.burn_film_red(diffs(gone, settled), 100, 7000, 1.0, closing, fps)
+
+        self.assertEqual(film(170, 215), [])
+        self.assertEqual(film(170, 215, closing=100 + 240), [])
+        cut = film(75, 76)
+        self.assertTrue(any("the cube vanishes before it is burnt" in m for m in cut), cut)
+        self.assertTrue(any("the ashes show 0.0 s" in m for m in cut), cut)
+        short = film(200, 215)
+        self.assertTrue(any("the ashes show 0.5 s" in m for m in short), short)
+        early = film(170, 215, closing=150)
         self.assertTrue(any("closing caption comes" in m for m in early), early)
-        pop = playbook.burn_film_red([(100 + i, 15.0 if i < 280 else 0.0) for i in range(400)], 100, 7000, 1.0, None, fps)
+        late = film(170, 215, closing=100 + 390)
+        self.assertTrue(any("fade to black wants" in m for m in late), late)
+        pop = playbook.burn_film_red([(100 + i, 15.0 if i < 215 else 0.0) for i in range(400)], 100, 7000, 1.0, None, fps)
         self.assertTrue(any("in one frame" in m for m in pop), pop)
         self.assertEqual(playbook.burn_film_red([], 100, 7000, 1.0, None, fps), ["no frame of the burn was recorded"])
 

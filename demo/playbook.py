@@ -474,6 +474,7 @@ def a_panes(take, arg):
 
 
 BURN_EMPTY = 2.0
+BURN_SETTLED = 0.05
 BURN_SLACK = 0.25
 BURN_JUMP = 0.5
 
@@ -486,28 +487,37 @@ def film_diffs(thumbs):
     return [(i, float(np.abs(thumbs[i].astype(np.int16) - last).mean())) for i in sorted(thumbs)]
 
 
-def burn_film_red(diffs, call, ms, ashes, closing_at, fps=30, empty=BURN_EMPTY, slack=BURN_SLACK, jump=BURN_JUMP):
-    """Dm-26: the frames of the video hold the whole burn. `diffs` are the distances of each frame from `call` on to the last one
-    of the take (the ashes gone, the closing caption is drawn later). The picture is gone from the frame after the last one that is
-    more than `empty` away from it. It is red when the cube is gone before the burn of `ms` ends (less `slack` s), when the
-    picture does not stay for `ashes` s after the burn, when it goes in one frame (a drop of more than `jump` of the whole
-    change) or when the closing caption comes before the picture is gone."""
+def last_above(diffs, limit):
+    """The frame after the last one that is more than `limit` away from the last frame of the take."""
+    live = [i for i, d in diffs if d > limit]
+    return (live[-1] + 1) if live else diffs[0][0]
+
+
+def burn_film_red(diffs, call, ms, ashes, closing_at, fps=30, empty=BURN_EMPTY, settled=BURN_SETTLED, slack=BURN_SLACK, jump=BURN_JUMP, fade=CLOSING_FADE):
+    """Dm-26: the frames of the video hold the whole burn. `diffs` are the distances of each frame from `call` on to the last one of
+    the take (the ashes gone; the closing caption and the fade to black are drawn later). The cube is gone from the frame after the
+    last one that is more than `empty` away from it, the ashes are settled from the frame after the last one that differs at all
+    (`settled`). Red when the ashes settle before the burn of `ms` ends (less `slack` s: the burn was cut), when they show less than
+    `ashes` s between the cube gone and settled, when the picture drops by more than `jump` of the whole change in one frame (the cube
+    vanishes at once), when the closing caption comes before the ashes settle, or when the take ends less than `fade` s after it."""
     if not diffs:
         return ["no frame of the burn was recorded"]
-    live = [i for i, d in diffs if d > empty]
-    gone = (live[-1] + 1) if live else diffs[0][0]
+    gone, still = last_above(diffs, empty), last_above(diffs, settled)
     end = call + ms / 1000 * fps
     red = []
-    if gone < end - slack * fps:
-        red.append(f"the cube is gone {(gone - call) / fps:.1f} s after the burn starts, the burn runs {ms / 1000:.1f} s: it vanishes before it is burnt")
-    elif gone < end + ashes * fps:
-        red.append(f"the ashes show {max(0.0, (gone - end) / fps):.1f} s after the burn ends, the take wants {ashes} s")
+    if still < end - slack * fps:
+        red.append(f"the picture is still {(still - call) / fps:.1f} s after the burn starts, the burn runs {ms / 1000:.1f} s: the cube vanishes before it is burnt")
+    if (still - gone) < ashes * fps:
+        red.append(f"the ashes show {(still - gone) / fps:.1f} s after the cube is gone, the take wants {ashes} s")
     peak = max(d for _, d in diffs)
-    steps = [(a, b) for (_, a), (i, b) in zip(diffs, diffs[1:]) if a - b > jump * peak]
-    if steps and peak > empty:
-        red.append(f"the picture drops by {max(a - b for a, b in steps):.0f} of {peak:.0f} in one frame: the cube vanishes at once")
-    if closing_at is not None and closing_at < gone:
-        red.append(f"the closing caption comes {(gone - closing_at) / fps:.1f} s before the picture is gone")
+    drops = [a - b for (_, a), (_, b) in zip(diffs, diffs[1:]) if a - b > jump * peak]
+    if drops and peak > empty:
+        red.append(f"the picture drops by {max(drops):.0f} of {peak:.0f} in one frame: the cube vanishes at once")
+    if closing_at is not None:
+        if closing_at < still:
+            red.append(f"the closing caption comes {(still - closing_at) / fps:.1f} s before the ashes settle")
+        if diffs[-1][0] - closing_at < fade * fps:
+            red.append(f"the take ends {(diffs[-1][0] - closing_at) / fps:.1f} s after the closing caption, the fade to black wants {fade} s")
     return red
 
 
