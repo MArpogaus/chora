@@ -141,3 +141,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-06T04:17Z t183 red layout-light-s (culprit 064dc55fc demo-polish-r4); train-runner archived; demo-lls-r1 starts
 2026-12-06T04:19Z b-r3 back f60132b92: dm-23 closed, dm-24 fade line needs clock-r1; archived
 2026-12-06T04:21Z clock-r1 back 89d6f5b58: dm-26 closed; archived
+2026-12-06T04:32Z lls-r1: culprit d68c6dc96 (dm-1 no HUD in use mode); layout cell lagged the owner spec; PM go: update cell like b9fb7e757
