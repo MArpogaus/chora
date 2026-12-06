@@ -1,0 +1,6 @@
+playbook: RED pace: the take is 72 s, the playbook wants 140 to 240 s
+beat 1 Morning: PASS
+beat 3 Fly out to construct: PASS
+beat 4 A tiling desktop by voice: PASS
+beat 0 pace: FAIL
+playbook: 3 PASS, 1 FAIL, 0 PENDING, 13 stage known
