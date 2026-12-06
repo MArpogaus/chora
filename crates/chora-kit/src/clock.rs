@@ -27,8 +27,11 @@ const MAX_MS: f64 = 86_400_000.0;
 
 /// How long a stepped clock stands without a step. After that the
 /// recording counts as gone, for example a `choractl record` that was
-/// killed, and the clock runs again.
-const STALE: Duration = Duration::from_secs(2);
+/// killed, and the clock runs again. A frame of a full take can take
+/// seconds: the HUD host answered its step 3 s late after a switch to
+/// dark mode, and the fade of the space then ran out on the wall clock
+/// (dm-27).
+const STALE: Duration = Duration::from_secs(10);
 
 /// A stopped clock: its time, when it was stopped on the monotonic
 /// clock, and where the recording started, as the time of the plugin
@@ -168,7 +171,7 @@ mod tests {
         let stopped = now();
         let soon = Instant::now() + Duration::from_millis(500);
         assert_eq!(at(soon), stopped, "between the steps of a slow frame");
-        let late = Instant::now() + Duration::from_secs(3);
+        let late = Instant::now() + Duration::from_secs(11);
         assert_eq!(at(late), late, "the recording died: the clock runs");
         assert_eq!(
             at(late + Duration::from_secs(1)),
