@@ -126,8 +126,15 @@ const DOUBLE_CLICK: Duration = Duration::from_millis(500);
 /// the Session Fade effect of the reference.
 const FADE: Duration = Duration::from_millis(1500);
 
+/// How long the frame of a window that a drag carries to another client fades out, in
+/// milliseconds of the scene: longer than a blink, shorter than the lift of its pane (dm-21).
+const LEAVE_MS: f64 = 400.0;
+
+/// How long after the fade began the frame goes whatever the core says, on the wall clock.
+const LEAVE_SAFETY: Duration = Duration::from_secs(8);
+
 /// The events of the core that the plugin handles.
-const EVENTS: [&str; 27] = [
+const EVENTS: [&str; 28] = [
     "client.connected",
     "client.disconnected",
     "surface.created",
@@ -155,6 +162,7 @@ const EVENTS: [&str; 27] = [
     "voice.say",
     "voice.remove",
     "input.ungrabbed",
+    "animation.done",
 ];
 
 /// The methods that other clients call with the client name, as
@@ -343,6 +351,10 @@ pub struct Wm {
     dialog: Option<Dialog>,
     /// The open shell surfaces.
     open: chora_kit::wm::open::Open,
+    /// The frames of windows that a drag carried to another client, each
+    /// with the time at which it goes whatever happens: it fades out and
+    /// goes with the `animation.done` of the fade (dm-21).
+    leaving: Vec<(String, Instant)>,
     /// When the dialog opened, while the desktop fades to gray.
     fade: Option<Instant>,
     /// The shader of the fade, in the cache.

@@ -7,11 +7,11 @@
 //! which puts it there. So a
 //! move from face to face stays inside that manager for the user.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use chora_kit::effects::Target;
 use chora_scene::{
-    Command, Easing, GivenGrab, OutputInfo,
+    Command, GivenGrab, OutputInfo, PropsUpdate,
     ipc::{MethodCall, Query},
 };
 use serde_json::{Value, json};
@@ -165,6 +165,23 @@ fn pull_depth(face: Option<f64>, focal: f64) -> f64 {
 
 /// The ids of the title bars of the windows of xp start with this.
 const TITLE: &str = "xp-title-";
+
+/// The props between `from` at 0 and `to` at 1: the transform and the size.
+fn blend(from: &PropsUpdate, to: &PropsUpdate, e: f64) -> PropsUpdate {
+    let transform = match (&from.transform, &to.transform) {
+        (Some(a), Some(b)) => Some(a.lerp(b, e)),
+        (_, b) => *b,
+    };
+    let size = match (from.size, to.size) {
+        (Some(a), Some(b)) => Some([a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]),
+        (_, b) => b,
+    };
+    PropsUpdate {
+        transform,
+        size,
+        ..PropsUpdate::default()
+    }
+}
 
 impl Construct {
     /// The hint of a title drag that cannot leave its face: in use mode
@@ -756,17 +773,20 @@ impl Construct {
         let from = self.placed(&self.panes[i]);
         self.panes[i].put(place, eye);
         let to = self.placed(&self.panes[i]);
+        let at_start = |id: &str| {
+            from.iter().find_map(|command| match command {
+                Command::Update { id: of, props } if of == id => Some(props.clone()),
+                _ => None,
+            })
+        };
+        let path: Vec<_> = (to.iter())
+            .filter_map(|command| match command {
+                Command::Update { id, props } => Some((id.clone(), at_start(id)?, props.clone())),
+                _ => None,
+            })
+            .collect();
         self.rt.conn.apply(from)?;
-        let lifted = to.into_iter().filter_map(|command| match command {
-            Command::Update { id, props } => Some(Command::Animate {
-                id,
-                props,
-                duration: LIFT_MS,
-                easing: Easing::EaseOut,
-            }),
-            _ => None,
-        });
-        self.rt.conn.apply(lifted.collect())?;
+        self.lift_path = Some((chora_kit::clock::now(), path));
         let until = chora_kit::clock::now() + Duration::from_secs_f64(LIFT_MS / 1000.0);
         self.lift = Some((self.panes[i].name.clone(), until));
         Ok(())
@@ -774,17 +794,56 @@ impl Construct {
 
     /// The end of a lift: the pane is placed where the drag has it.
     pub(crate) fn lifted(&mut self) -> Result<(), ClientError> {
-        let Some((name, until)) = self.lift.clone() else {
-            return Ok(());
-        };
-        if chora_kit::clock::now() < until {
+        let now = chora_kit::clock::now();
+        let mut commands = self.lift_frame(now);
+        commands.extend(self.lift_end(now));
+        if commands.is_empty() {
             return Ok(());
         }
-        self.lift = None;
-        let Ok(i) = self.pane_named(&name) else {
-            return Ok(());
+        self.rt.conn.apply(commands)
+    }
+
+    /// One frame of the lift at `now`: the pane, its mirror image and
+    /// what else lifts are on their way from the face to their place,
+    /// slowing down (`EaseOut`). Updates of the nodes that the drag
+    /// sends do not end it (dm-21).
+    pub(crate) fn lift_frame(&mut self, now: Instant) -> Vec<Command> {
+        let Some((start, path)) = &self.lift_path else {
+            return Vec::new();
         };
-        self.rt.conn.apply(self.placed(&self.panes[i]))
+        let k = (now.saturating_duration_since(*start).as_secs_f64() * 1000.0 / LIFT_MS).min(1.0);
+        let e = 1.0 - (1.0 - k) * (1.0 - k);
+        let commands = (path.iter())
+            .map(|(id, from, to)| Command::Update {
+                id: id.clone(),
+                props: blend(from, to, e),
+            })
+            .collect();
+        if k >= 1.0 {
+            self.lift_path = None;
+        }
+        commands
+    }
+
+    /// The commands for the end of a lift at `now`, none while it runs.
+    /// A drag that goes on keeps its pane where the animation of the
+    /// lift ends and shows the moves of the hand as the bend of the
+    /// mesh: placing the pane at the pointer as well would count the
+    /// moves twice, and the pane would jump by them at the end of the
+    /// lift (dm-21). The drop places it.
+    pub(crate) fn lift_end(&mut self, now: Instant) -> Vec<Command> {
+        let Some((name, until)) = self.lift.clone() else {
+            return Vec::new();
+        };
+        if now < until {
+            return Vec::new();
+        }
+        self.lift = None;
+        let dragged = self.moving.as_ref().is_some_and(|m| m.name == name);
+        match self.pane_named(&name) {
+            Ok(i) if !dragged => self.placed(&self.panes[i]),
+            _ => Vec::new(),
+        }
     }
 
     /// The press of `move` that comes with a window and its drag, at a

@@ -420,6 +420,46 @@ mod tests {
         assert_eq!(open_ids(&wm), Vec::<String>::new(), "open after the drag");
     }
 
+    /// dm-21: the frame of a window that a drag carries out of its face fades for a moment and
+    /// goes after it; it is not removed in the frame of the handover, when the pane of the
+    /// other client appears.
+    #[test]
+    fn the_frame_of_a_window_pulled_out_fades_before_it_goes() {
+        let (mut wm, _methods) = wm_on_fake_core("state-pull-fade");
+        add(&mut wm, "s1", 0);
+        let grab = chora_scene::GivenGrab {
+            point: [10.0, 10.0],
+            velocity: [0.0; 2],
+            wobble: None,
+        };
+        let (_, commands) = wm
+            .give_dragged("s1", "construct", Some(grab))
+            .expect("the give");
+        let group = crate::decoration::group_id("s1");
+        assert!(
+            !commands
+                .iter()
+                .any(|c| matches!(c, chora_scene::Command::Remove { id, .. } if *id == group)),
+            "the frame goes in the frame of the handover: {commands:?}"
+        );
+        let fade = commands.iter().find_map(|c| match c {
+            chora_scene::Command::Animate {
+                id,
+                props,
+                duration,
+                ..
+            } if *id == group => Some((props.opacity, *duration)),
+            _ => None,
+        });
+        let (to, ms) = fade.expect("the frame fades");
+        assert_eq!(to, Some(0.0), "it fades out");
+        assert!(ms >= 250.0, "it fades in {ms} ms, a blink");
+        assert!(wm.animating(), "the fade needs frames");
+        wm.frame(std::time::Instant::now() + std::time::Duration::from_secs(60))
+            .expect("the last frame removes the frame");
+        assert!(!wm.animating(), "the frame is gone after the fade");
+    }
+
     /// A press on a title bar, which starts a drag, shuts the menu too.
     #[test]
     fn a_press_on_a_title_bar_shuts_the_start_menu() {

@@ -1,10 +1,12 @@
 //! Pointer work: pressing on parts, dragging, releasing, handing windows over and launching.
 
+use chora_scene::{Easing, PropsUpdate};
+
 use super::{
     Bar, Button, Command, DATETIME_TASK, DISPLAY_TASK, DOUBLE_CLICK, DesktopIcons, Drag, HELP_TASK,
-    Instant, LEFT_BUTTON, Menu, NAME, Panel, Part, RIGHT_BUTTON, Rect, RpcError, Value, Wm, apps,
-    close, context, control, decoration, dialog, dropped_on, launch, pulled_out, shared, speed,
-    startmenu, taskbar, wallpaper,
+    Instant, LEAVE_MS, LEAVE_SAFETY, LEFT_BUTTON, Menu, NAME, Panel, Part, RIGHT_BUTTON, Rect,
+    RpcError, Value, Wm, apps, close, context, control, decoration, dialog, dropped_on, launch,
+    pulled_out, shared, speed, startmenu, taskbar, wallpaper,
 };
 
 impl Wm {
@@ -502,8 +504,62 @@ impl Wm {
             self.grab_system_key(false);
         }
         let mut commands = self.shut_surfaces();
-        commands.extend(self.forget(surface));
+        let forgotten = self.forget(surface);
+        commands.extend(if dragged {
+            self.fading_out(surface, forgotten)
+        } else {
+            forgotten
+        });
         Ok((answer, commands))
+    }
+
+    /// The frame of a window that a drag carries out goes in a fade, not
+    /// in the frame of the handover, when the pane of the other client
+    /// appears (dm-21): the removal of its group becomes an animation to
+    /// no opacity, and `animation.done` removes it.
+    fn fading_out(&mut self, surface: &str, commands: Vec<Command>) -> Vec<Command> {
+        let group = crate::decoration::group_id(surface);
+        let at = Instant::now() + LEAVE_SAFETY;
+        commands
+            .into_iter()
+            .map(|command| match command {
+                Command::Remove { id, .. } if id == group => {
+                    self.leaving.push((id.clone(), at));
+                    Command::Animate {
+                        id,
+                        props: PropsUpdate {
+                            opacity: Some(0.0),
+                            ..PropsUpdate::default()
+                        },
+                        duration: LEAVE_MS,
+                        easing: Easing::EaseOut,
+                    }
+                }
+                other => other,
+            })
+            .collect()
+    }
+
+    /// The end of the fade of a frame: the group goes.
+    pub(super) fn frame_left(&mut self, node: &str) -> Vec<Command> {
+        let Some(i) = self.leaving.iter().position(|(id, _)| id == node) else {
+            return Vec::new();
+        };
+        self.leaving.remove(i);
+        vec![Command::Remove {
+            id: node.to_owned(),
+            to: None,
+        }]
+    }
+
+    /// The frames whose fade has not ended `LEAVE_SAFETY` after it began
+    /// (a lost `animation.done`) go now.
+    pub(super) fn leaving_frame(&mut self, now: Instant) -> Vec<Command> {
+        let late: Vec<String> = (self.leaving.iter())
+            .filter(|(_, at)| *at <= now)
+            .map(|(id, _)| id.clone())
+            .collect();
+        late.iter().flat_map(|id| self.frame_left(id)).collect()
     }
 
     /// A button acts when the pointer goes up on it.

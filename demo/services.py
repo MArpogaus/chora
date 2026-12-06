@@ -178,15 +178,27 @@ agent_projects: {{demo: {work}}}
         subprocess.run(["sh", f"{REPO}/demo/morning/seed.sh", sources], check=True)
         home = os.path.join(self.dir, "home")
         os.makedirs(home, exist_ok=True)
-        env = dict(self.env, HOME=home, XDG_CACHE_HOME=os.path.join(self.dir, "cache"), MC_WEATHER="off", MC_MAIL=f"{sources}/Maildir", MC_READING=f"{sources}/reading.md", PATH=f"{self.bin}:{os.environ.get('PATH', '')}")
+        cache = os.path.join(self.dir, "cache")
+        self.seed_weather(os.path.join(cache, "chora-mc"))
+        stub = os.path.join(os.path.dirname(self.dir), "stub")
+        env = dict(self.env, HOME=home, XDG_CACHE_HOME=cache, MC_WEATHER="Konstanz", MC_MAIL=f"{sources}/Maildir", MC_READING=f"{sources}/reading.md", PATH=f"{stub}:{self.bin}:{os.environ.get('PATH', '')}")
         with open(os.path.join(self.dir, "chora", "chora-mc.yaml"), "w") as f:
             f.write("theme: light\n")
         proc = subprocess.Popen([f"{self.bin}/chora-mc", "--output", out], env=env, stdout=open(os.path.join(self.dir, "mc.log"), "w"), stderr=subprocess.STDOUT, start_new_session=True)
         self.procs.append(proc)
         self.until(lambda: self.answers("mc", "scene.list"), 40, "chora-mc does not answer")
         subprocess.run(["python3", "-I", f"{REPO}/plugins/chora-mc/collectors/morning.py", f"{sources}/agenda.org"], env=env, check=True, capture_output=True, timeout=60)
+        self.s.call("mc", "panel.set", {"scene": "morning", "panel": "overnight", "title": "Overnight", "lines": ["Coder: tidied the notes for Friday.", "Coder: nothing needs you before the standup."]})
         self.s.call("mc", "scene.show", {"name": "morning"})
-        self.s.call("mc", "region.put", {"content": "screencast", "region": "right", "slot": -3})
+
+    def seed_weather(self, folder):
+        """The weather of the demo, in the cache that collectors/morning.py reads (an hour young): the page shows a day of the
+        weather and the take reaches no network (dm-19)."""
+        os.makedirs(folder, exist_ok=True)
+        hours = [{"time": str(h * 100), "chanceofrain": "5"} for h in range(0, 24, 3)]
+        data = {"current_condition": [{"weatherDesc": [{"value": "Sunny intervals"}], "temp_C": "9"}], "weather": [{"mintempC": "4", "maxtempC": "12", "hourly": hours}]}
+        with open(os.path.join(folder, "weather.json"), "w") as f:
+            json.dump(data, f)
 
     def say(self, text, tool, args):
         """A sentence by the typed path of the voice: the LLM of the fakes answers it with the tool call, then with one word."""

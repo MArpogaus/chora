@@ -77,6 +77,7 @@ impl Construct {
             let wait = if self.glide.is_some()
                 || self.stride.is_some()
                 || self.effects.animating()
+                || self.lift.is_some()
                 || self.cube_turns()
                 || self.theme_fade.is_some()
             {
