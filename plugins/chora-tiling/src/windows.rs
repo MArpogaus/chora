@@ -151,12 +151,17 @@ impl Tiling {
     pub(super) fn window_changes(&self, placements: &[Placement]) -> Vec<Command> {
         let c = &self.colors;
         let colors = [&c.accent, &c.accent_2, &c.line, &c.urgent].map(|h| theme::channels(h));
+        let before = self
+            .recolor_from
+            .as_ref()
+            .map(|c| [&c.accent, &c.accent_2, &c.line, &c.urgent].map(|h| theme::channels(h)));
         let look = &self.wm.config.look;
         let button = self.close_look();
         let width = self.wm.current_output().map_or(0.0, |(_, size)| size[0]);
         let tag = self.wm.current_tag_index();
         let dress = Dress {
             colors: self.border.is_some().then_some(&colors),
+            fade_from: before.as_ref().filter(|_| look.animations),
             button: Some(&button),
             shadows: look.shadows,
             animate: look.animations && !self.still,

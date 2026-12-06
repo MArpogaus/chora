@@ -23,6 +23,9 @@ pub const OPEN: f64 = 180.0;
 pub const MOVE: f64 = 200.0;
 pub const FOCUS: f64 = 120.0;
 pub const FADE: f64 = 140.0;
+/// How long the colours of the borders take to change when the config or
+/// the theme gives them new ones, in milliseconds.
+pub const RECOLOR: f64 = 600.0;
 
 /// The scale from which a window opens, about its centre.
 const OPEN_SCALE: f64 = 0.94;
@@ -41,6 +44,10 @@ pub struct Dress<'a> {
     /// The colours of the close button of the focused tile; none leaves it
     /// hidden.
     pub button: Option<&'a closer::Look>,
+    /// The colours the borders show now, when new `colors` come and the
+    /// borders change over `RECOLOR` instead of at once; none sets them at
+    /// once.
+    pub fade_from: Option<&'a [[f64; 3]; 4]>,
     /// Whether the windows have shadows (`look.shadows`).
     pub shadows: bool,
     /// Whether changes move over time (`look.animations`).
@@ -262,6 +269,7 @@ mod tests {
 
     const ON: Dress<'static> = Dress {
         colors: None,
+        fade_from: None,
         button: None,
         shadows: true,
         animate: true,
@@ -361,6 +369,56 @@ mod tests {
             all.extend(fade(sent, now, false, false));
             assert!(animated(&all).is_empty(), "{all:?}");
         }
+    }
+
+    fn from_of(commands: &[Command], node: &str, animated: bool) -> Vec<[f64; 3]> {
+        commands
+            .iter()
+            .filter_map(|c| match (c, animated) {
+                (Command::Animate { id, props, .. }, true)
+                | (Command::Update { id, props }, false)
+                    if id == node =>
+                {
+                    match props.uniforms.as_ref()?.get("from")? {
+                        Uniform::Vector(v) => Some([v[0], v[1], v[2]]),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn new_colours_fade_in_over_300_ms_from_the_old_ones() {
+        let (old, new) = ([[0.1; 3]; 4], [[0.9; 3]; 4]);
+        let window = placed(Some([20, 20]), Mark::Focus);
+        let dress = Dress {
+            colors: Some(&new),
+            fade_from: Some(&old),
+            ..ON
+        };
+        let commands = crate::commands::changes(None, &window, &dress);
+        assert_eq!(from_of(&commands, "tg-s1", false), [[0.1; 3]]);
+        assert_eq!(from_of(&commands, "tg-s1", true), [[0.9; 3]]);
+        let fades: Vec<f64> = commands
+            .iter()
+            .filter_map(|c| match c {
+                Command::Animate {
+                    props, duration, ..
+                } if props.uniforms.is_some() => Some(*duration),
+                _ => None,
+            })
+            .collect();
+        assert!(fades.len() >= 3, "{fades:?}");
+        assert!(fades.iter().all(|d| *d >= 300.0), "{fades:?}");
+        let at_once = Dress {
+            fade_from: None,
+            ..dress
+        };
+        let commands = crate::commands::changes(None, &window, &at_once);
+        assert_eq!(from_of(&commands, "tg-s1", false), [[0.9; 3]]);
+        assert_eq!(from_of(&commands, "tg-s1", true), Vec::<[f64; 3]>::new());
     }
 
     #[test]

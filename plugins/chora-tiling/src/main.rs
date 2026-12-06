@@ -223,6 +223,9 @@ struct Tiling {
     reload_notice: Option<u32>,
     /// The colours of the look, and the scheme they come from.
     colors: theme::Colors,
+    /// The colours the borders show while the next placement gives them
+    /// new ones: they fade over `dress::RECOLOR`, not at once.
+    recolor_from: Option<theme::Colors>,
     scheme: theme::Scheme,
     /// When the system is asked for its colour scheme again.
     theme_check: Option<std::time::Instant>,
@@ -626,6 +629,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         hinted: None,
         reload_notice: None,
         colors: theme::Colors::of(theme::Scheme::Ink),
+        recolor_from: None,
         scheme: theme::Scheme::Ink,
         theme_check: None,
         system: None,
@@ -986,7 +990,9 @@ impl Tiling {
         self.settings.follow_system();
         self.check_shaders()?;
         self.rt.start_grabs();
+        let before = self.colors.clone();
         self.apply_theme(true);
+        self.recolor_from = (before != self.colors).then_some(before);
         if self.theme_check.is_some() {
             self.theme_check = Some(std::time::Instant::now());
         }
@@ -1002,6 +1008,7 @@ impl Tiling {
         self.still = true;
         let done = self.relayout();
         self.still = false;
+        self.recolor_from = None;
         done
     }
 
@@ -1585,6 +1592,7 @@ mod tests {
             hinted: None,
             reload_notice: None,
             colors: theme::Colors::of(theme::Scheme::Ink),
+            recolor_from: None,
             scheme: theme::Scheme::Ink,
             theme_check: None,
             system: None,
@@ -3096,6 +3104,7 @@ mod tests {
         let colors = [[0.5; 3]; 4];
         let dress = Dress {
             colors: Some(&colors),
+            fade_from: None,
             button: None,
             shadows: true,
             animate: true,

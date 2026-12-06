@@ -124,9 +124,11 @@ impl Tiling {
         self.apply_theme(true);
         if self.colors != before {
             self.sent.clear();
+            self.recolor_from = Some(before);
             self.still = true;
             let done = self.relayout();
             self.still = false;
+            self.recolor_from = None;
             done?;
             if self.keys_open() {
                 self.hide_keys()?;

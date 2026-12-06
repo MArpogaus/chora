@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use chora_scene::{
-    Clip, Command, InputMode, NodeKind, PropsUpdate, ToplevelState, Transform, Uniform,
+    Clip, Command, Easing, InputMode, NodeKind, PropsUpdate, ToplevelState, Transform, Uniform,
 };
 use serde_json::Value;
 
@@ -213,13 +213,41 @@ pub(super) fn changes(
                 || s.border != placement.border
                 || s.mark != placement.mark
         });
+        let first = dress
+            .fade_from
+            .filter(|old| *old != colors)
+            .unwrap_or(colors);
         if restyled {
-            commands.extend(border_updates(placement, colors));
-            commands.extend(dress::shadow_updates(placement, dress.shadows, colors[0]));
+            commands.extend(border_updates(placement, first));
+            commands.extend(dress::shadow_updates(placement, dress.shadows, first[0]));
         }
         commands.extend(dress::fade(sent, placement, dress.animate, restyled));
+        if restyled && first != colors {
+            commands.extend(recolor(placement, colors, dress.shadows));
+        }
     }
     commands
+}
+
+/// The animations that take the borders of a window, which show the old
+/// colours, to `colors` in `dress::RECOLOR` ms: the updates of the ring,
+/// the gradient of the focus and the glow, each as an animation (an
+/// animation ends with the whole set of its uniforms).
+fn recolor(placement: &Placement, colors: &[[f64; 3]; 4], shadows: bool) -> Vec<Command> {
+    let mut updates = border_updates(placement, colors);
+    updates.extend(dress::shadow_updates(placement, shadows, colors[0]));
+    updates
+        .into_iter()
+        .filter_map(|command| match command {
+            Command::Update { id, props } => Some(Command::Animate {
+                id,
+                props,
+                duration: dress::RECOLOR,
+                easing: Easing::EaseOut,
+            }),
+            _ => None,
+        })
+        .collect()
 }
 
 pub(super) fn update(id: String, props: PropsUpdate) -> Command {
