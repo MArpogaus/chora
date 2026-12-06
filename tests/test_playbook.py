@@ -798,6 +798,85 @@ class OneSystem(unittest.TestCase):
                 self.assertIn("dark: false", f.read())
 
 
+class Editing(unittest.TestCase):
+    """dm-24: the editor of beat 4 is key-driven (demo/content.py edit): the config is typed, never shown as a still."""
+
+    CONFIG = "look:\n  gap_outer: 12\n  gap_inner: 12\n  # border: the width\n  border: 2\n  palette: {}\n"
+
+    def editor(self, directory):
+        import content
+
+        path = os.path.join(directory, "chora-tiling.yaml")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(self.CONFIG)
+        return content, content.Editor(path), path
+
+    def test_the_keys_search_insert_and_write(self):
+        with tempfile.TemporaryDirectory() as d:
+            content, editor, path = self.editor(d)
+            for ch in "/border:\rA\x7f4":
+                editor.key(ch)
+            self.assertEqual((editor.mode, editor.row), ("INSERT", 4), "the search skips the comment and A inserts")
+            for ch in "\x1b:w\r":
+                editor.key(ch)
+            self.assertEqual(editor.mode, "NORMAL")
+            with open(path, encoding="utf-8") as f:
+                self.assertIn("  border: 4\n", f.read())
+            self.assertIn("written", editor.message)
+
+    def test_the_plan_types_every_value_over_the_old_one(self):
+        plan = playbook.edit_plan(self.CONFIG, {"gap_outer": 32, "palette": {"accent": "#f59e0b"}})
+        typed = "".join(text if kind == "type" else {"BackSpace": "<"}.get(text, "") for kind, text in plan)
+        self.assertIn("/gap_outer:\rA<<32", typed)
+        self.assertIn("/palette:\rA<<{accent: '#f59e0b'}", typed)
+        self.assertEqual(plan[-1], ("key", "Escape"))
+
+    def test_a_pane_that_shows_code_opens_the_file_with_colon_e(self):
+        with tempfile.TemporaryDirectory() as d:
+            _, _, path = self.editor(d)
+            pid, fd = pty.fork()
+            if pid == 0:
+                os.execvp("python3", ["python3", "-I", str(ROOT / "demo" / "content.py"), "--follow", "code", str(ROOT / "crates/chora-kit/src/wobbly.rs")])
+            try:
+                fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 640, 408))
+                read_until(fd, 1.5)
+                os.write(fd, f":e {path}\r/gap_inner:\rA\x7f\x7f24\x1b:w\r".encode())
+                shown = read_until(fd, 2.5)
+                self.assertIn("\x1bPq", shown.decode("latin-1"), "the editor is a sixel picture")
+            finally:
+                os.kill(pid, signal.SIGKILL)
+                os.waitpid(pid, 0)
+                os.close(fd)
+            with open(path, encoding="utf-8") as f:
+                self.assertIn("  gap_inner: 24\n", f.read())
+
+    def test_light_text_on_a_dark_pane_has_an_x_height(self):
+        from PIL import Image, ImageDraw, ImageFont
+
+        image = Image.new("RGB", (400, 120), (26, 27, 38))
+        ImageDraw.Draw(image).text((10, 40), "morning", font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 28), fill=(192, 202, 245))
+        self.assertGreaterEqual(playbook.x_height(image, [0, 0, 1, 1], light=True), 14)
+        self.assertLess(playbook.x_height(image, [0, 0, 1, 1], light=True), 20)
+
+    def test_a_fade_is_on_its_way_in_the_gaps_and_in_the_ring(self):
+        before = {"sizes": {"tc-a": (100, 80)}, "rings": {"tb-a": "#334155"}}
+        late = {"sizes": {"tc-a": (140, 100)}, "rings": {"tb-a": "#64748b"}}
+        mid = {"sizes": {"tc-a": (118, 90)}, "rings": {"tb-a": "#4a5a6e"}}
+        self.assertTrue(playbook.faded(before, mid, late))
+        self.assertFalse(playbook.faded(before, late, late), "at once: the gaps are there already")
+        self.assertFalse(playbook.faded(before, {**mid, "rings": before["rings"]}, late), "the ring did not change")
+
+    def test_beat_4_types_the_config_before_the_reload(self):
+        beat = next(b for b in playbook.load()["beats"] if b["id"] == 4)
+        steps = [(s["name"], s["do"]) for st in beat["stages"] for s in st.get("steps", [])]
+        kinds = [d ]
+        self.assertIn("edit", kinds)
+        self.assertLess(kinds.index("edit"), kinds.index("config"))
+        stage = next(st for st in beat["stages"] if any(s["do"] == "edit" for s in st["steps"]))
+        capture = next(a["capture"] for a in stage["assert"] if "capture" in a)
+        self.assertGreaterEqual(capture["xheight"]["min"], 14)
+
+
 class Content(unittest.TestCase):
     """The stand-in programs of the scene redraw at a new size, as a program does (demo/content.py --follow)."""
 
