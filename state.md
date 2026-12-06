@@ -25,9 +25,9 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | Lane | Model, branch | State |
 |---|---|---|
 | train-runner-r2.md (t183: demo-merge-r2 24e60df94, full gate + playbook 3x) | sonnet medium, dc6834319 | session_016iS3kN1oPXKY1YbDKno3o3 |
-| demo-fix-a-r1.md (dm-19..21, beats 1-3) | sonnet high, 0a980f101 | starting |
-| demo-fix-b-r1.md (dm-22..24, beat 4) | sonnet high, 0a980f101 | starting |
-| demo-fix-c-r1.md (dm-25..27, beats 6, 9) | sonnet high, 0a980f101 | starting |
+| demo-fix-a-r1.md (dm-19..21, beats 1-3) | sonnet high, 0a980f101 | session_016iS3kMLsLPYURWiqAgVPbF |
+| demo-fix-b-r1.md (dm-22..24, beat 4) | sonnet high, 0a980f101 | session_016iS3kL6gXqkAoBGtUwK8L2 |
+| demo-fix-c-r1.md (dm-25..27, beats 6, 9) | sonnet high, 0a980f101 | session_016iS3kLBguVwwBXbnNYZJGq |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
 0. (DEMO; goal: fresh opus judge 0 BLOCK/MAJOR/MINOR, then owner draft) judge 183 on 0a980f101: FIX, 9 MAJOR 19 MINOR (dm-19..27). Running: demo-fix-a/b/c (1.5 % each), t183. Then train with a+b+c, judge 2 (last loop).
