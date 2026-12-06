@@ -139,3 +139,35 @@ Head **89d6f5b58** on claude/demo-clock-r1 (base 28ba6ac4c, pushed). Take of bea
 Fix 89d6f5b58, one mechanism for every beat: core `record.hold(on)` (crates/chora/src/record.rs, state.rs `scene_clock`): with a hold, `advance_animations` does not move the scene on the wall clock when no recording steps it, and the shader time stays at its last step; the hold belongs to no connection. `choractl record --hold` sends it first; the tour (`Tour.hold_clock`) passes it for every stretch of the playbook take (`Take`: `self.t.hold_clock = True`), so what one stretch starts goes on in the next where it stopped. Live behaviour (no hold) unchanged: unit tests `a_hold_keeps_the_scene_clock_still_between_two_recordings`, `a_hold_takes_a_boolean_and_works_only_for_the_admin`, `a_recording_holds_the_clock_only_when_asked`; docs/api.md Recording. Playbook line: beat 9 stage 6 `{burn: {recorded: 1.0, film: true}}`; the YAML of the stages did not change.
 Sheet: fire grows from the edges (about 2 s), the cube burns through to about 5.7 s, ashes drift to 7 s, empty ground, closing caption, fade to black. Not held: plugin clocks (`clock.step` goes back to wall time after 2 s without a step); the burn runs on the core clock, so it does not matter here, a plugin with animations of its own between stretches (the glide of construct) still runs.
 The pace line (34 s of a take of two beats, wants 140 to 240 s) stays red for a partial run, as in every partial take. With the clock held b-r3's `fade: 0.3` reading of dm-24 should be rerun (it said the chunk setup between stages ate the fade).
+
+## demo-fix-a-r2
+
+Lane claude/demo-fix-a-r2 from 31979ff1b, head **bad5374b6** (pushed). **Not done**: stopped at the context limit; dm-21 stays
+open. No take on media/, no 4 fps sheet, no `ci-check` run (no green take of beat 3 to record).
+
+Root cause of dm-21 (found, fixed in the plugin, not yet seen green in a take):
+- The lift of a pulled pane (pull.rs `lift_out`, 700 ms) was a core `Animate` of the pane node. The core drops an animation on
+  any update of its node (scene.rs, `animations.remove(id)` in `change_props`), and the wobble of the drag updates the mesh of the
+  pane at once. So the pane stood small at the start of the lift, then `lifted()` placed it at the drag: pop, size jump, position jump.
+- The XP frame was removed in the frame of the handover (`give_dragged` -> `forget` -> `Remove`).
+- The playbook pull teleported the pointer (8 -> 120 -> 260 on the edge output): jumps of 109 and 134 px.
+
+Commits:
+- Red 92c7e1df1: `pulled: {window, frame_ms: 300, step_px: 60}` in beat 3 stage 2 of playbook.yaml (the pull reads the pane and the XP
+  frame every 0.1 s of the scene, `Take.sample`), plus unit tests `the_frame_of_a_window_pulled_out_fades_before_it_goes` (xp) and
+  `the_end_of_a_lift_does_not_place_a_dragged_pane_again` (construct). On 31979ff1b all fail: frame gone 0 ms after the pane shows,
+  pane jumps 109 and 134 px, width 90 px.
+- Fix bad5374b6: the lift runs in frames of the plugin (`lift_frame`, EaseOut, `lift_path`, test `the_lift_moves_the_pane_frame_by_frame_to_its_place`);
+  `lift_end` leaves a dragged pane alone; chora-xp fades the frame of a window given with a drag for 400 ms and removes it on
+  `animation.done` (`fading_out`, `frame_left`; EVENTS +`animation.done`); the playbook pull is one smooth drag on the edge output.
+- `cargo test -p chora-xp -p chora-construct` green (378 + 347), `cargo clippy --workspace --all-targets -D warnings` green.
+
+Playbook, `--check --beats 1,2,3` on bad5374b6: beat 1 PASS, beat 2 PASS, beat 3 **FAIL** on one line only:
+`RED the XP frame is gone 134 ms after the pane shows, expected it to stay or fade for 300 ms`. The pane jumps are gone (steps
+at most 41 px per reading, no step back). Open: the readings between chunks do not show the animations in scene time: the pane
+is at its place and the frame at opacity 0.06 at the first reading after the handover, so the fade/lift runs faster than the
+scene steps in a take (the recording note of demo-fix-b-r1: clients run in real time, about 9 frames/s, the scene steps 1/30 s).
+Next: look at the 30 fps frames of a take after this head (the take of 0a980f101 showed the pane small for about 0.3 s, then a jump;
+check it is gone), and either drive the fade and the lift from `clock.step` (chora_kit::clock::now in the plugins, `LEAVE_SAFETY`
+in xp uses the wall clock) or relax `frame_ms` to what a reading can see; do not drop the jump check (`step_px`).
+Scratch: `demo/playbook.py` prints every reading with `PULL_DEBUG=1`.
