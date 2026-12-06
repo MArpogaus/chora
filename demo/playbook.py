@@ -1077,7 +1077,8 @@ class Take:
         elif do == "setting":
             t.flush("setting")
             self.marks[s["key"]] = t.chapter_frames + t.frame
-            self.S.ctl("set", s["key"], json.dumps(s["value"]))
+            self.S.ctl("set", "--quiet", s["key"], json.dumps(s["value"]))
+            t.cue("events.emit", {"event": "setting.changed", "data": {"key": s["key"], "value": s["value"]}})
         elif do == "show":
             t.flush("show")
             self.S.call("construct", "window.show", {"name": s["window"]})
