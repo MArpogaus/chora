@@ -1119,13 +1119,13 @@ def fade_red(steps, start, minimum=FADE_SECONDS, limit=FADE_STEP, fps=FPS):
     frame for at least `minimum` seconds (every step above FADE_QUIET) and no step is above `limit` (one frame of the whole change
     steps by about 150)."""
     after = [(t, c) for t, c in steps if start - 0.05 <= t <= start + 2.0]
-    red = [f"{t:.2f} s: the picture jumps by {c:.0f} in one frame after the switch to dark mode" for t, c in after if c > limit][:2]
+    red = [f"{t:.2f} s: the picture jumps by {c:.0f} in one frame after the switch" for t, c in after if c > limit][:2]
     run, longest = 0, 0
     for _, c in after:
         run = run + 1 if c > FADE_QUIET else 0
         longest = max(longest, run)
     if longest / fps < minimum - 1e-6:
-        red.append(f"{start:.1f} s: the switch to dark mode changes the picture for {longest / fps:.2f} s, the fade wants {minimum} s")
+        red.append(f"{start:.1f} s: the switch changes the picture for {longest / fps:.2f} s, the fade wants {minimum} s")
     return red
 
 
@@ -1208,7 +1208,7 @@ def main(argv):
         found = [("static", static_red(frozen_stretches(video), spans, said + covers)), ("pop", pop_red(steps, spans)), ("flash", flash_red(steps, spans))]
         if "appearance.dark" in marks:
             found.append(("fade", fade_red(steps, marks["appearance.dark"])))
-        for key in ("tiling.pane", "tiling.in", "tiling.out"):
+        for key in ("tiling.in", "tiling.out"):
             if key in marks:
                 found.append(("dissolve", [f"{key}: {m}" for m in fade_red(steps, marks[key], minimum=DISSOLVE_SECONDS)]))
         for kind, lines in found:

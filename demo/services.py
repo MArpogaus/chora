@@ -70,8 +70,8 @@ class Services:
                 new.append(name)
         return new
 
-    def spawn(self, argv, log):
-        proc = subprocess.Popen(argv, env=self.env, stdout=open(os.path.join(self.dir, log), "w"), stderr=subprocess.STDOUT, start_new_session=True)
+    def spawn(self, argv, log, env=None):
+        proc = subprocess.Popen(argv, env=env or self.env, stdout=open(os.path.join(self.dir, log), "w"), stderr=subprocess.STDOUT, start_new_session=True)
         self.procs.append(proc)
         return proc
 
@@ -167,7 +167,8 @@ agent_projects: {{demo: {work}}}
     def start_tiling(self):
         out = json.loads(self.s.ctl("add-output", OUTPUT))["name"]
         self.tiling_output = out
-        self.spawn([f"{self.bin}/chora-tiling", "--output", out], "tiling.log")
+        env = dict(self.env, CHORA_FLAVOR_DIR=f"{REPO}/flavors/tiling", PATH=f"{self.bin}:{os.environ['PATH']}")
+        self.spawn([f"{self.bin}/chora-tiling", "--output", out], "tiling.log", env)
         self.until(lambda: bool(self.s.query("owner:tiling")), 20, "chora-tiling does not start")
 
     def start_mc(self):

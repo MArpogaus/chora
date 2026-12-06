@@ -593,7 +593,7 @@ class Showcase(unittest.TestCase):
         shows = [s for st in stages for s in st.get("steps") or [] if s.get("method") == "window.show"]
         self.assertEqual(shows, [], "the pane flies in through the cube")
         marked = {st["mark"]: st for st in stages if st.get("mark")}
-        self.assertEqual(sorted(marked), ["tiling.in", "tiling.out", "tiling.pane"])
+        self.assertEqual(sorted(marked), ["tiling.in", "tiling.out"])
         for key, st in marked.items():
             self.assertGreaterEqual(st.get("dissolve", 0), 20, key)
 
@@ -770,12 +770,15 @@ class Tiling(unittest.TestCase):
             session = types.SimpleNamespace(env={"XDG_CONFIG_HOME": config, "CHORA_SOCKET": "x"})
             s = services.Services(session, scene, "/bin")
             spawned = []
-            s.spawn = lambda argv, log: spawned.append(argv)
+            s.spawn = lambda argv, log, env=None: spawned.append((argv, env))
             s.s = types.SimpleNamespace(ctl=lambda *a, **k: '{"name": "HEADLESS-3"}', query=lambda *a, **k: [1])
             s.start_tiling()
             self.assertEqual(len(spawned), 1)
-            self.assertNotIn("--no-companions", spawned[0])
-            self.assertEqual(spawned[0][-2:], ["--output", "HEADLESS-3"])
+            argv, env = spawned[0]
+            self.assertNotIn("--no-companions", argv)
+            self.assertEqual(argv[-2:], ["--output", "HEADLESS-3"])
+            self.assertTrue(env["CHORA_FLAVOR_DIR"].endswith("flavors/tiling"), "the bar scripts find no flavor folder")
+            self.assertTrue(env["PATH"].startswith("/bin:"), "the companions find no chora-tiling and choractl")
 
 
 class OneSystem(unittest.TestCase):
