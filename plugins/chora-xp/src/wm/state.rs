@@ -453,7 +453,10 @@ mod tests {
         });
         let (to, ms) = fade.expect("the frame fades");
         assert_eq!(to, Some(0.0), "it fades out");
-        assert!(ms >= 250.0, "it fades in {ms} ms, a blink");
+        assert!(
+            ms >= 450.0,
+            "it fades in {ms} ms, the reading of a take sees 300"
+        );
         assert!(wm.animating(), "the fade needs frames");
         wm.frame(std::time::Instant::now() + std::time::Duration::from_secs(60))
             .expect("the last frame removes the frame");
