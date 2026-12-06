@@ -1003,16 +1003,13 @@ impl Tiling {
         }
         self.wm.reconfigure(self.settings.value.clone());
         self.effects.set(&self.settings.value.effects);
-        self.sent.clear();
         self.grab_all()?;
         self.rt.end_grabs()?;
         if self.keys_open() {
             self.hide_keys()?;
             self.toggle_keys()?;
         }
-        self.still = true;
         let done = self.relayout();
-        self.still = false;
         self.recolor_from = None;
         done
     }

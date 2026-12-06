@@ -274,19 +274,20 @@ fn border_commands(
     colors: &[[f64; 3]; 4],
     reshaping: bool,
 ) -> Vec<Command> {
-    let restyled = sent.is_none_or(|s| {
-        s.frame != placement.frame
-            || s.radius != placement.radius
-            || s.border != placement.border
-            || s.mark != placement.mark
-    });
     let first = dress
         .fade_from
         .filter(|old| *old != colors)
         .unwrap_or(colors);
+    let restyled = first != colors
+        || sent.is_none_or(|s| {
+            s.frame != placement.frame
+                || s.radius != placement.radius
+                || s.border != placement.border
+                || s.mark != placement.mark
+        });
     let fading = restyled && (first != colors || reshaping);
     let from = sent.filter(|_| reshaping).unwrap_or(placement);
-    let mut commands = Vec::new();
+    let mut commands = dress::fade(sent, placement, dress.animate, restyled);
     if restyled && (!fading || first != colors) {
         commands.extend(border_updates(from, first));
         commands.extend(dress::shadow_updates(from, dress.shadows, first[0]));
@@ -294,7 +295,6 @@ fn border_commands(
     if fading {
         commands.extend(recolor(placement, colors, dress.shadows));
     }
-    commands.extend(dress::fade(sent, placement, dress.animate, restyled));
     commands
 }
 
@@ -308,12 +308,19 @@ fn recolor(placement: &Placement, colors: &[[f64; 3]; 4], shadows: bool) -> Vec<
     updates
         .into_iter()
         .filter_map(|command| match command {
-            Command::Update { id, props } => Some(Command::Animate {
-                id,
-                props,
-                duration: dress::RECOLOR,
-                easing: Easing::EaseInOut,
-            }),
+            Command::Update { id, mut props } => {
+                if id == dress::focus_of(&placement.id) || id == dress::glow_of(&placement.id) {
+                    props.opacity = Some(f64::from(
+                        placement.mark == Mark::Focus && placement.border > 0,
+                    ));
+                }
+                Some(Command::Animate {
+                    id,
+                    props,
+                    duration: dress::RECOLOR,
+                    easing: Easing::EaseInOut,
+                })
+            }
             _ => None,
         })
         .collect()
