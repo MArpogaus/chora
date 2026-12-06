@@ -1,5 +1,19 @@
 [
  {
+  "id": "session_016iS3kNHQFVMBreyVZn1qz7",
+  "title": "chora lane demo-judge-r1",
+  "created": "2026-12-06T20:01:24Z",
+  "updated": "2026-12-06T20:19:54Z",
+  "model": "claude-opus-5-5",
+  "usage": {
+   "cache_read_tokens": 18459304,
+   "cache_write_tokens": 208999,
+   "cost_usd": 6.60654288,
+   "input_tokens": 194,
+   "output_tokens": 62060
+  }
+ },
+ {
   "id": "session_016iS3kNzigwCtxbeueXDLaz",
   "title": "chora lane demo-gate-r1",
   "created": "2026-12-06T16:38:46.513277Z",
