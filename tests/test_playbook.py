@@ -355,7 +355,7 @@ class Asserts(unittest.TestCase):
                 draw.rectangle((x + 8, 396, x + 9, 400 + x_rows + 4), fill=(20, 20, 20))
             return image
 
-        box = [0.28, 0.35, 0.58, 0.75]
+        box = [0.3, 0.38, 0.55, 0.64]
         self.assertEqual(playbook.x_height(panel(7), box), 8)
         self.assertEqual(playbook.x_height(panel(15), box), 16)
         self.assertEqual(playbook.x_height(Image.new("RGB", (1280, 720), (248, 248, 248)), box), 0)

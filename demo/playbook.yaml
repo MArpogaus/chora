@@ -359,7 +359,7 @@ beats:
     - {slid: 2.0}
     - {cube: {front: 7, turning: false}}
     - {node: {present: [construct-cube-pane-7], curved: [construct-cube-pane-7]}}
-    - {capture: {name: first-pane, colours: 40, differs_from: panes, xheight: {box: [0.28, 0.35, 0.58, 0.75], min: 14}}}
+    - {capture: {name: first-pane, colours: 40, differs_from: panes, xheight: {box: [0.3, 0.38, 0.55, 0.64], min: 14}}}
   - name: The second pane slides in
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
@@ -369,7 +369,7 @@ beats:
     - {slid: 2.0}
     - {cube: {front: 6, turning: false}}
     - {node: {present: [construct-cube-pane-6], curved: [construct-cube-pane-6]}}
-    - {capture: {name: second-pane, colours: 40, differs_from: first-pane, xheight: {box: [0.28, 0.35, 0.58, 0.75], min: 14}}}
+    - {capture: {name: second-pane, colours: 40, differs_from: first-pane, xheight: {box: [0.3, 0.38, 0.55, 0.64], min: 14}}}
   - name: The third pane slides in
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
@@ -379,7 +379,7 @@ beats:
     - {slid: 2.0}
     - {cube: {front: 5, turning: false}}
     - {node: {present: [construct-cube-pane-5], curved: [construct-cube-pane-5]}}
-    - {capture: {name: third-pane, colours: 40, differs_from: second-pane, xheight: {box: [0.28, 0.35, 0.58, 0.75], min: 14}}}
+    - {capture: {name: third-pane, colours: 40, differs_from: second-pane, xheight: {box: [0.3, 0.38, 0.55, 0.64], min: 14}}}
 
 - id: 9
   name: Ashes

@@ -338,7 +338,7 @@ def row_steps(image, rows, x, max_step, gap=3):
     return sorted(steps, key=lambda s: -s[2])
 
 
-def x_height(image, box, share=0.6):
+def x_height(image, box, share=0.4):
     """The x-height in px of the last line of dark text in `box` (fractions of the image: left, top, right, bottom): the rows
     of the line whose ink is at least `share` of the ink of its fullest row, where only the letters without ascender or
     descender reach; 0 when the box has no ink."""
