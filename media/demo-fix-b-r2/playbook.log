@@ -1,0 +1,50 @@
+segment act: 50 frames in 3s (14.6 fps)
+known act 1 is green: drop known (A window is in a face, the person stands in front of it: I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md))
+segment aim: 7 frames in 1s (12.8 fps)
+segment act: 229 frames in 19s (12.1 fps)
+known act 2 is green: drop known (Pull the window out of its face: I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md))
+segment act: 125 frames in 9s (13.4 fps)
+known act 3 Fly out of the pane to the space: I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)
+segment show: 7 frames in 0s (15.2 fps)
+segment say: 46 frames in 3s (15.0 fps)
+segment act: 28 frames in 2s (12.6 fps)
+known act 4 Say "open a tiling desktop": I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)
+segment act: 79 frames in 4s (19.0 fps)
+known act 5 The window is on the tiling desktop: I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)
+segment give: 7 frames in 0s (17.7 fps)
+segment act: 95 frames in 6s (15.1 fps)
+known act 6 A terminal tiles in beside it: I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)
+segment give: 7 frames in 0s (16.6 fps)
+segment act: 95 frames in 7s (14.1 fps)
+known act 7 An editor tiles in as the third window: I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)
+segment config: 7 frames in 0s (15.1 fps)
+segment border: 11 frames in 1s (12.5 fps)
+segment border: 31 frames in 3s (12.1 fps)
+segment act: 40 frames in 3s (14.2 fps)
+RED act 8 The config is edited and saved, the gaps and the colours change: ['the focus border starts in #6d4aff, expected #f59e0b', 'the border had changed its colours at once, expected it to be on its way still 0.3 s after the reload']
+segment focus: 7 frames in 0s (14.9 fps)
+segment say: 2 frames in 0s (10.7 fps)
+segment act: 88 frames in 5s (16.2 fps)
+known act 9 is green: drop known (Say it back, the window is whole: I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md))
+segment act: 95 frames in 7s (13.1 fps)
+known act 10 Stand back from the pane: I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)
+playbook: RED pop: beat 4, 22.77 s: the picture changes by 50 in one frame, a pop
+playbook: RED pace: the take is 35 s, the playbook wants 140 to 240 s
+beat 3 Fly out to construct: PASS
+  stage 1 A window is in a face, the person stands in front of it: PASS (I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md))
+  stage 2 Pull the window out of its face: PASS (I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md))
+  stage 3 Fly out of the pane to the space: KNOWN (I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md))
+beat 4 A tiling desktop by voice: FAIL
+  stage 1 Say "open a tiling desktop": KNOWN (I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md))
+  stage 2 The window is on the tiling desktop: KNOWN (I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md))
+  stage 3 A terminal tiles in beside it: KNOWN (I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md))
+  stage 4 An editor tiles in as the third window: KNOWN (I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md))
+  stage 5 The config is edited and saved, the gaps and the colours change: FAIL (I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md))
+    RED the focus border starts in #6d4aff, expected #f59e0b
+    RED the border had changed its colours at once, expected it to be on its way still 0.3 s after the reload
+  stage 6 Say it back, the window is whole: PASS (I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md))
+  stage 7 Stand back from the pane: KNOWN (I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md))
+beat 0 pop: FAIL
+beat 0 pace: FAIL
+playbook: 1 PASS, 3 FAIL, 0 PENDING, 6 stage known
+done

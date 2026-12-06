@@ -58,3 +58,37 @@ Head 31979ff1b on claude/demo-fix-a-r1 (base 0a980f101). Sonnet lane, stopped at
 - Not run: full take, 4 fps sheet, tests/merge-gate.sh --only ci-check. Red first was not kept apart: the assertions and the fix are one commit; the red is judge 183 and the first beat-2 run (no toast, old path).
 
 `playbook.py --check --beats 1,2,3`: 3 PASS, 0 FAIL, 8 stage known. tests/test_tour.py: 118 passed (clock pins moved to 07:42).
+
+
+## demo-fix-b-r2
+
+Lane claude/demo-fix-b-r2 from 81f138a6b, head **94bf854f7** (pushed). Take of beats 3,4: media/demo-fix-b-r2/ (beats3-4.mp4,
+beat4-sheet-4fps.png, playbook.log). `tests/merge-gate.sh --only ci-check`: PASS (74 s). cargo test -p chora-tiling 247 passed,
+tests/test_playbook.py 65 and tests/test_tour.py 118 green. No full take.
+
+dm-22 closed (red 4062caf22, fixes 27b66c35c, 11c7913ce, eefda3c65, b5708b946):
+- demo/playbook.py: stage keys `mark` (first frame of the chunk, in `marks`) and `dissolve: N` (frames of the dissolve into the stage,
+  Tour.dissolve_frames); new unrecorded step `show` (window.show, then view.step_back, both on the wall clock outside a recording, so
+  the fly-in is never filmed but the pane is focused for `open_desktop`); `pop_red` covers beats 3 and 4; video check `dissolve`
+  (fade_red, 0.65 s = 20 frames) at marks tiling.in and tiling.out.
+- demo/playbook.yaml beat 4: stage 2 and stage 7 `mark` + `dissolve: 24` (0.8 s). Sheet: cube dissolves into the tiling desktop and back,
+  no lone pane, no XP sliver, no hard cut; no `dissolve` line red, the 82 step of the fly-in is gone.
+- Dropping window.show alone failed (take 1: `sunset is owned by construct`, open_desktop takes the focused window); hence `show`.
+
+dm-23 half done (red 4062caf22 services test, 6d02b5797 panel test):
+- services.py start_tiling drops --no-companions and gives chora-tiling CHORA_FLAVOR_DIR and PATH: the bar (waybar) and the wallpaper
+  (swaybg, Paper wallpaper in the light take) show on the tiling output.
+- Found by a repro (tests headless session): flavors/tiling/waybar/waybar.sh reset USR2 to the default (`trap - USR1 USR2 ...` after
+  the launch), so the first theme change (the rice stage, settings.reload with a palette) ended the script and the bar: fix 49cabb55a
+  (test a_theme_change_does_not_end_the_panel_script). The bar now stays to 33 s.
+- NOT closed: playbook line `pop: beat 4, 22.77 s: the picture changes by 50 in one frame` (limit 50) at the editor tile-in: the
+  reflow of the three tiles shows the new editor, a stretched sunset pane and a bare wallpaper strip in one frame, because the clients
+  redraw in real time while the scene steps 1/30 s per frame (the recording note of b-r1). An 85 % open opacity did not change it
+  (51); reverted (94bf854f7). Needs a harness fix (hold the resized windows until their commit) or the tiling plugin; not tried.
+
+Playbook beats 3,4 (recorded take, head 49cabb55a, same code as 94bf854f7): beat 3 PASS; beat 4 FAIL with `pop` above and, in this take, the
+dm-24 line (`the focus border starts in #6d4aff`, `changed its colours at once`; it was green in the next take, so flaky), and `pace`
+(a take of two beats is 35 s, the playbook wants 140 to 240 s: expected for a partial run). The `--check` run was not made apart:
+the recorded take runs the same asserts. Not mine: dm-24 editor.
+
+Rule note: the commit hook refuses Co-Authored-By and Claude-Session lines; none added.
