@@ -845,6 +845,9 @@ class Take:
             t.flush("show")
             self.S.call("construct", "window.show", {"name": s["window"]})
             time.sleep(float(s.get("seconds", 1.2)))
+            if s.get("back"):
+                self.S.call("construct", "view.step_back", {})
+                time.sleep(float(s["back"]))
         elif do == "give":
             t.flush("give")
             sid = self.surface(s["window"])
