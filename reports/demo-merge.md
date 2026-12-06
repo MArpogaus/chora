@@ -138,3 +138,13 @@ Commits (red first, each pair):
 
 Capture per claim: media/demo-merge-r5/playbook.mp4 (176.6 s, full take of 932e1052d), sheet-4fps.png (4 fps contact sheet, 12 columns), playbook.log (`playbook: 9 PASS, 0 FAIL, 0 PENDING, 39 stage known`, no `RED` line). Baseline of the same code before the fixes (this lane, same take): `RED pop: beat 4, 54.40 s ... 54`, `RED pop: 54.43 s ... 53`, `RED fade: 117.37 s ... 165`, `RED fade: 117.3 s ... 0.07 s` (as r4).
 Open: tiling now exports `clock.step` (new method; docs and other gates that list methods were not run); the 10 s `STALE` means a killed recording holds the clocks of plugins for 10 s instead of 2 s. Gate: run in a fresh session (selfcheck 12-06).
+
+## gate-r1
+Head 932e1052d (171 ahead, 0 behind `claude/autonomous-dev-session-3w-i33pg7`). Step 0: `cargo check --workspace` and `cargo build --workspace` green. The checkout was shallow (R18), so I ran `git fetch --unshallow` and refreshed the origin ref before the gate.
+- Full gate (`--jobs 2 --push`): every cell PASS except `layout-light-s` (359 s). Docs, package-lists, package-deps and ci-check (the clock.step cells) are green.
+- Rerun `--only layout-light-s,ci-check`: ci-check PASS, `layout-light-s` FAIL again with identical lines, so it is not a flake.
+  - `FAIL: light-1280x720: the notice of a refused give reads ''`
+  - `FAIL: the layout audit of the construct HUD has findings`
+- Source: tests/gate-construct-layout.sh:407-410. After `key Super+Alt+2` the notice "XP did not take the window: it is not running." never appears. Everything before it in the cell is ok.
+- Not docs or method-list, so no fix here: handed back with the cell and log.
+- Sha pushed: none. The session branch on origin is unchanged.
