@@ -989,13 +989,12 @@ class Take:
 
     def watch_reshape(self, before, seconds=0.3):
         """dm-24: whether the gaps and the inactive borders are still on their way `seconds` after the reload, in the time of the scene (it runs only while
-        a chunk records): the chunks run until the gaps or the colours start to move (the layout waits for the clients to commit their new sizes),
+        a chunk records): the scene is read on the wall clock until the gaps or the colours start to move (the layout waits for the clients to commit their new sizes; a chunk would let the fade run on),
         `seconds` more, the state is read, one second more, and read again (`faded`). Returns `seconds` when both were between the old and the new
         value, else 0: a change at once, or none. The accent of the focus border at the end is kept in `accents`."""
         t = self.t
-        for _ in range(90):
-            t.wait(1 / 30)
-            t.flush("reshape")
+        for _ in range(300):
+            time.sleep(0.02)
             now = self.reshape_state()
             if now["sizes"] != before["sizes"] or now["rings"] != before["rings"]:
                 break
