@@ -40,3 +40,32 @@ Left (not done):
 - Step 5: full gate (only acts-construct was run on the head; ci-check passed on the merge).
 - acts-construct 3/3 and the run on cb62d4456.
 - No judge round.
+
+## r2
+
+Lane claude/demo-merge-r2 from e7e7a85e5, head **0a980f101** (pushed; the gate cells ran on 24e60df94, the last
+commit changes a docstring only). Beats 7-8 edge and text closed; the full playbook is not 1x PASS (see below).
+
+Step 1, wallpaper edge (dm-14):
+- Red c585bf285: capture asserts `smooth` (rows 0.2 and 0.28, x 5 to 98 %, at most 4 luma over 3 px) on `cylinder` and
+  `panes`; red on the head with a hard edge at x 915, 8 luma over 3 px (live take, beats 7,8).
+- Cause (found live: `geometry.spawn blur 2` and an ambient shader that wrote uv gave the same step, blur 0 none): the
+  shader node of the wallpaper had no mesh, the core drew it in pieces and the uv jumped at 72 % of the width. The place of
+  the node was right (rect -152..1431 px, covers the view). Fix fe2cf534a: a flat mesh of one cell, as `blur_node` has
+  (unit tests `the_wallpaper_is_one_cell...`, `the_wallpaper_covers_the_view...`). Beats 7,8 PASS after.
+- The commits c585bf285 and fe2cf534a name dm-17 by mistake: the finding is dm-14 (history not rewritten).
+
+Step 2, pane text (dm-16): red 4993cdc4e and 0d41a3a3e (capture `xheight`: x-height of the last text line in the
+panel at least 14 px on first-pane, second-pane, third-pane; the head reads 9, 9, 9). Fix 24e60df94: body 6.8, title 7.2
+and edge 8 hundredths of the slot width (were 4.0, 6.4, 6; the camera is unchanged), facts shortened (titles at most
+18 characters, texts 75). The x-height reads 19, 18, 17 px. First try (edge 6) was red on I5 (two text boxes overlap by
+2.6 px at the far pane); edge 8 closes it.
+
+Step 3, take and gates:
+- Full take of 24e60df94 (media/demo-merge-r2/playbook.mp4, 152 s, sheets sheet-01..03.jpg at 4 fps, beats78.jpg): NOT
+  PASS, 7 PASS 3 FAIL: beat 4 "border had changed its colours at once" (the border fade of r1 was PASS in a beats 3,4
+  run, red in the full take), beat 9 "the helper got no answer", and the video check "fade: 100.53 s: the picture jumps by
+  40 in one frame after the switch to dark mode" (beat 6). Beats 7 and 8 are PASS; none of the three reds is in the diff
+  of this lane, not looked into. Log: media/demo-merge-r2/playbook.log.
+- `tests/merge-gate.sh --only ci-check,acts-construct` on 24e60df94: ci-check PASS 86 s, acts-construct PASS 970 s.
+- Not done: playbook 1x PASS; the full gate (the PM's train); a judge round.
