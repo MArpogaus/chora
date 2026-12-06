@@ -493,10 +493,11 @@ resolved 12-05: the demo is recorded on the lane head once its own full gate is 
 ## 12-05 13:30 UTC: train-runner force-pushed its own lane branch once
 resolved 12-05: told the runner (13:31) no force push on any branch; next train-runner brief states it in Rules. Guard: manual.
 
-- 12-05 14:40 PM cited 'tokens.py' readings (3.3 % 13:36) but tools/tokens.py does not exist (H-BUD open since 11-28); running lanes report no cost in get_session. Budget = owner readings only. Open: build H-BUD or ask owner % each hour.
+- 12-05 14:40 PM cited 'tokens.py' readings (3.3 % 13:36) but tools/tokens.py does not exist (H-BUD open since 11-28); running lanes report no cost in get_session. Budget = owner readings only. Resolved 12-06: budget = owner readings (state.md budget line); H-BUD backlog after rc. Open was: build H-BUD or ask owner % each hour.
 
 - 12-05 19:46 train-runner-r2 used git commit --no-verify once in an unpushed scratch bisect worktree (nothing on any branch). Told it 19:48: never, also in scratch (owner 11-09 04:20). Guard: next train-runner brief Rules line "never --no-verify, scratch included". Open until that brief.
 
 - 12-05 23:12 lanes overrun the 220 k context stop again (r2 357 k, r3 342 k, r4 340 k, scene-r1 292 k at 22:15): briefs too large; they stop at the gate, so the gate never runs. Guard: hourly pulse reads get_session context_usage and sends the stop at 220 k; briefs hold at most 3 fixes + gate (L2). Open until the next brief.
 - 12-06 01:07 demo-merge-r1 reached 270 k with a 200 k stop line (5th overrun; PM stop message at 00:46). Guard: briefs say 'start no step after 150 k' and lanes leave the full gate to the train (L1, demo-merge-r2 first).
 - 12-06 demo-fix-c-r1 stopped at its context limit after 17 min with 3 items (6th overrun, 225 k). Guard: c-r2 has 2 items, stop at 150 k, short tool output; one item group per lane. b-r1 also stopped (7th), partial 81f138a6b. Cause: lanes reach 165-178 k within 20 min (large start context), so a 150-180 k line stops every lane early; 03:15 PM set 250 k (rules 5) for a, b-r2, c-r2.
+- resolved 12-06 (19:46 no-verify): runner archived; next runner brief Rules. (23:12 overruns): repeated by demo-merge-r4 (258 k in gate); full gate moves to a fresh gate session (selfcheck 12-06).

@@ -26,4 +26,4 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 
 ## Self-optimize
 - 12-10 05:00Z hourly lane pulse (+ context_usage of each lane: over 220 k -> stop message) (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
-- 12-06 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM
+- 12-07 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM
