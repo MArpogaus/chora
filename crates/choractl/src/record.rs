@@ -5,7 +5,9 @@
 //! `clock.step`, and saves the picture of the output (`record.frame`).
 //! The frames then show the same motion on a fast and on a slow
 //! renderer. The methods of the core work only on the admin socket and
-//! only on the headless backend.
+//! only on the headless backend. With `--hold`, the scene clock stands
+//! still after the recording too, so that the next recording goes on
+//! where this one stopped.
 
 use std::path::{Path, PathBuf};
 
@@ -42,6 +44,11 @@ pub struct Recording {
     /// mark of injected input), arrow (a plain arrow, no mark) or none.
     #[arg(long, default_value = "mark", value_parser = ["mark", "arrow", "none"])]
     pointer: String,
+    /// Keep the scene clock of the core still after the recording, until
+    /// `record.hold` says otherwise: the stretches of one take then follow
+    /// each other, with no scene time in between (`record.hold`).
+    #[arg(long)]
+    hold: bool,
 }
 
 /// A request of a script, sent before the step of its frame.
@@ -156,6 +163,11 @@ fn frames(client: &mut Client, recording: &Recording, clocks: &[String]) -> Resu
 pub fn record(client: &mut Client, recording: &Recording) -> Result<(), String> {
     std::fs::create_dir_all(&recording.out)
         .map_err(|e| format!("{}: {e}", recording.out.display()))?;
+    if recording.hold {
+        client
+            .call::<_, Value>("record.hold", json!({"on": true}))
+            .map_err(|e| e.to_string())?;
+    }
     let clocks = clocks(client)?;
     let recorded = frames(client, recording, &clocks);
     let released = step_clocks(client, &clocks, None);
@@ -177,6 +189,22 @@ pub fn record(client: &mut Client, recording: &Recording) -> Result<(), String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[derive(clap::Parser)]
+    struct Wrapper {
+        #[command(flatten)]
+        recording: Recording,
+    }
+
+    #[test]
+    fn a_recording_holds_the_clock_only_when_asked() {
+        use clap::Parser;
+
+        let held = Wrapper::try_parse_from(["r", "--frames", "3", "--out", "d", "--hold"]).unwrap();
+        assert!(held.recording.hold);
+        let free = Wrapper::try_parse_from(["r", "--frames", "3", "--out", "d"]).unwrap();
+        assert!(!free.recording.hold);
+    }
 
     #[test]
     fn a_script_gives_its_cues_sorted_by_frame() {

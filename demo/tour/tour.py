@@ -377,6 +377,7 @@ class Tour:
         self.frames_wanted = []
         self.held = {}
         self.on_frames = None
+        self.hold_clock = False
 
     def begin(self, chapter, slug):
         self.chapter = chapter
@@ -746,6 +747,8 @@ class Tour:
         args = ["record", "--fps", str(FPS), "--frames", str(count), "--out", frames_dir, "--script", cue_file, "--pointer", "arrow"]
         if self.output:
             args += ["--output", self.output]
+        if self.hold_clock:
+            args.append("--hold")
         self.s.ctl(*args, timeout=3600)
         took = time.time() - started
         if self.on_frames:

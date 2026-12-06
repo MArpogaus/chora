@@ -645,6 +645,7 @@ class Take:
         self.t.scale = "1280:720"
         self.t.run_segment = self.counted(self.t.run_segment)
         self.t.on_frames = self.keep_frames
+        self.t.hold_clock = True
         self.services = Services(self.S, self.L.dir, BIN)
         self.t.begin("playbook: a morning with chora", "playbook")
         self.t.jump(900, 330)
