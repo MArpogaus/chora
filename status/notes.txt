@@ -129,3 +129,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-06T02:30Z judge 183 FIX (9 MAJOR); demo-fix-a/b/c briefs
 12-06T02:49Z demo-fix-c-r1 stopped at limit (red test cea089d8c); c-r2 starts on dm-25, dm-26
 12-06T02:54Z demo-fix-b-r1 stopped at limit (81f138a6b: tile-in, reshape fade); b-r2 on dm-22, dm-23
+12-06T03:01Z b-r2, c-r2 start checks passed

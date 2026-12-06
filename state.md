@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-06 02:54 UTC)
+## Now (2026-12-06 03:01 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 02:54 MISSING (never built, H-BUD; no measure); 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 03:01 MISSING (never built, H-BUD; no measure); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 t180 RED 19:26: settings-dark-paths launcher click misses (bisect: ti-majors-r1 08e67ece9 moved the row) -> fixed demo-hang-r2 bb11f515f (foot.desktop added a row)
@@ -26,7 +26,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 |---|---|---|
 | train-runner-r2.md (t183: demo-merge-r2 24e60df94, full gate + playbook 3x) | sonnet medium, dc6834319 | session_016iS3kN1oPXKY1YbDKno3o3 |
 | demo-fix-a-r1.md (dm-19..21, beats 1-3) | sonnet high, 0a980f101 | session_016iS3kMLsLPYURWiqAgVPbF |
-| demo-fix-b-r2.md (dm-22, 23, beat 4; b-r1 81f138a6b stopped at limit, dm-24 later) | sonnet high, 81f138a6b | starting |
+| demo-fix-b-r2.md (dm-22, 23, beat 4; b-r1 81f138a6b stopped at limit, dm-24 later) | sonnet high, 81f138a6b | session_016iS3kMY7zxXCDPwHAr21Uo |
 | demo-fix-c-r2.md (dm-25, 26, beat 9; dm-27 later) | sonnet high, 0a980f101 | session_016iS3kMq1WGQp4ecdtuGTAe |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
