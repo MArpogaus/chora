@@ -20,7 +20,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 12-06 09:00Z qc lane r8 (opus high, fresh) after the demo train on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
-- 12-06 07:29Z demo-merge-r3 (merges, beat 3/4 held-clock lines, take, full gate -> session branch) -> opus judge 2 | lane | send_later 30 min context checks
+- 12-06 07:59Z demo-merge-r3 (merges, beat 3/4 held-clock lines, take, full gate -> session branch) -> opus judge 2 | lane | send_later 30 min context checks
 
 ## Scheduled
 
