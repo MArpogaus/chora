@@ -484,17 +484,35 @@ const THEME_FADE_MS: f64 = 1000.0;
 struct ThemeFade {
     from: config::Theme,
     start: std::cell::Cell<Option<Instant>>,
+    /// When the fade was made, on the monotonic clock, and whether a stepped clock has been seen.
+    born: Instant,
+    stepped: std::cell::Cell<bool>,
 }
+
+/// How long after the change a recording that begins still takes the fade as its own: a
+/// `choractl record` starts some 0.5 s after the setting changed (dm-27).
+const RECORDING_GRACE: Duration = Duration::from_secs(2);
 
 impl ThemeFade {
     fn new(from: config::Theme) -> Self {
         Self {
             from,
             start: std::cell::Cell::new(None),
+            born: Instant::now(),
+            stepped: std::cell::Cell::new(false),
         }
     }
 
+    /// The time since the start. A recording that begins after the change stepped the clock
+    /// for the first time: the fade starts again with its first frame, so that the frames show
+    /// the whole fade and not what was left of it when the first frame came.
     fn since(&self, now: Instant) -> f64 {
+        if chora_kit::clock::held()
+            && !self.stepped.replace(true)
+            && self.born.elapsed() < RECORDING_GRACE
+        {
+            self.start.set(None);
+        }
         let start = self.start.get().unwrap_or_else(|| {
             self.start.set(Some(now));
             now
