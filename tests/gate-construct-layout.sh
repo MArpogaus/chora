@@ -95,6 +95,7 @@ pane_named() { ctl call construct construct.list | jq -e --arg n "$1" '.panes | 
 shows() { ctl query "id:$1" | jq -e '.[0].rects | length > 0' >/dev/null 2>&1; }
 hint_ids() { ctl query '*' | jq -r '[.[] | select(.kind == "rect" and (.id | test("^construct-hint-[a-z-]+$")) and (.rects | length > 0)) | .id | sub("construct-hint-"; "")] | sort | join(" ")'; }
 hints_are() { [ "$(hint_ids)" = "$1" ]; }
+construct_quiet() { ctl call construct state.get | jq -e '.busy | length == 0' >/dev/null 2>&1; }
 logical() {
     local scale=1 w=${1%x*} h=${1#*x}
     [[ $1 == *@* ]] && scale=${1#*@}
@@ -428,6 +429,7 @@ more_panes() {
     ok "$tag: a click on the hint Terminal started a terminal flown in"
     key Alt+Escape
     until_ok '! any_front' || { echo "FAIL: $tag: Alt+Escape after the hint did not step back"; failed=1; return; }
+    until_ok 'construct_quiet' || { echo "FAIL: $tag: the step back from the terminal did not end: $(ctl call construct state.get | jq -c .busy)"; failed=1; return; }
     ctl query 'kind:surface' | jq -e 'length == 4' >/dev/null ||
         { echo "FAIL: $tag: a window is lost: $(ctl query 'kind:surface' | jq -c '[.[].surface.app_id]')"; failed=1; }
     refused_give "$tag"
