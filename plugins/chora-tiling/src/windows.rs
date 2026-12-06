@@ -7,11 +7,15 @@ use chora_scene::{Command, Event, NodeKind, PropsUpdate, ipc::ClientError};
 
 use crate::{
     NAME, Tiling, closer,
-    commands::{changes, clip_of, frame_nodes, group_of, meta_change, styled},
+    commands::{changes, clip_of, configure, frame_nodes, group_of, meta_change, styled},
     dress::Dress,
     theme,
     wm::{Placement, WINDOW_KEY},
 };
+
+/// How long a window may take to commit the size it was asked for before
+/// the layout moves on without it.
+const HOLD: std::time::Duration = std::time::Duration::from_millis(300);
 
 impl Tiling {
     /// Takes a surface without an owner. A surface that another client took
@@ -94,9 +98,14 @@ impl Tiling {
     /// succeeds only with a claim, for example with `--output` for an
     /// output that came later (D55).
     pub(super) fn relayout(&mut self) -> Result<(), ClientError> {
+        self.relayout_at(std::time::Instant::now())
+    }
+
+    fn relayout_at(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
         let placements = self.wm.arrange();
+        let held = self.holding(&placements, now);
         let mut commands = Vec::new();
-        commands.extend(self.window_changes(&placements));
+        commands.extend(self.window_changes(&placements, &held));
         let order = self.stacked(&placements);
         if order != self.order {
             commands.extend(order.iter().enumerate().map(|(index, id)| Command::Move {
@@ -134,7 +143,7 @@ impl Tiling {
         let gained = self.claimed.is_none() && claim.is_some();
         self.saved = saved;
         self.claimed = claim;
-        self.sent = placements.into_iter().map(|p| (p.id.clone(), p)).collect();
+        self.sent = self.sent_after(placements, &held);
         self.last_tag = self.wm.current_tag_index();
         self.order = order;
         self.apply(commands)?;
@@ -149,15 +158,72 @@ impl Tiling {
     /// Lets go of the windows that waited for a commit past their time.
     pub(super) fn release(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
         if self.held.values().any(|until| *until <= now) {
-            self.relayout()
+            self.relayout_at(now)
         } else {
             Ok(())
         }
     }
 
+    /// What the transaction set: the placements, but a window in `held` is
+    /// where it was, with the size and the states it was asked for; a
+    /// window that is new and held is not set yet.
+    fn sent_after(
+        &mut self,
+        placements: Vec<Placement>,
+        held: &[String],
+    ) -> HashMap<String, Placement> {
+        let mut before = std::mem::take(&mut self.sent);
+        let mut sent = HashMap::new();
+        for p in placements {
+            if !held.contains(&p.id) {
+                sent.insert(p.id.clone(), p);
+            } else if let Some(s) = before.remove(&p.id) {
+                sent.insert(
+                    p.id.clone(),
+                    Placement {
+                        size: p.size,
+                        states: p.states,
+                        ..s
+                    },
+                );
+            }
+        }
+        sent
+    }
+
+    /// The windows that are asked for a new size and show it only when they
+    /// have committed it (dm-23): the clients redraw in real time, the scene
+    /// does not wait for them, so a box that moved to the new size would show
+    /// the old buffer in it, or none. A window that does not commit within
+    /// `HOLD` is let go.
+    fn holding(&mut self, placements: &[Placement], now: std::time::Instant) -> Vec<String> {
+        let waiting: Vec<&Placement> = placements
+            .iter()
+            .filter(|p| {
+                let sent = self.sent.get(&p.id);
+                let committed = self.wm.committed(&p.id);
+                p.at.is_some()
+                    && p.size.is_some()
+                    && committed.is_some_and(|c| Some(c) != p.size)
+                    && sent.is_none_or(|s| s.size != p.size || self.held.contains_key(&p.id))
+            })
+            .collect();
+        let until = now + HOLD;
+        let mut held = HashMap::new();
+        for p in waiting {
+            let at = *self.held.get(&p.id).unwrap_or(&until);
+            if at > now {
+                held.insert(p.id.clone(), at);
+            }
+        }
+        let ids = held.keys().cloned().collect();
+        self.held = held;
+        ids
+    }
+
     /// The commands that bring the windows from what was sent to their
-    /// placements.
-    pub(super) fn window_changes(&self, placements: &[Placement]) -> Vec<Command> {
+    /// placements; a window in `held` is only asked for its size.
+    pub(super) fn window_changes(&self, placements: &[Placement], held: &[String]) -> Vec<Command> {
         let c = &self.colors;
         let colors = [&c.accent, &c.accent_2, &c.line, &c.urgent].map(|h| theme::channels(h));
         let before = self
@@ -182,7 +248,13 @@ impl Tiling {
         };
         placements
             .iter()
-            .flat_map(|p| changes(self.sent.get(&p.id), p, &dress))
+            .flat_map(|p| {
+                if held.contains(&p.id) {
+                    vec![configure(&p.id, p.size, p.states)]
+                } else {
+                    changes(self.sent.get(&p.id), p, &dress)
+                }
+            })
             .collect()
     }
 

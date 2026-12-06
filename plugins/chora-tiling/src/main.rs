@@ -1087,7 +1087,8 @@ impl Tiling {
                 size: Some(size),
                 ..
             } => {
-                if !self.wm.set_size(&surface, size) {
+                let moves = self.wm.set_size(&surface, size);
+                if !moves && !self.held.contains_key(&surface) {
                     return Ok(());
                 }
             }
@@ -3202,7 +3203,15 @@ mod hold {
         tiling.wm.add_window("s1");
         tiling.wm.set_size("s1", [400, 300]);
         tiling.relayout().unwrap();
-        tiling.wm.set_size("s1", [400, 300]);
+        let first = since(&methods, 0)
+            .into_iter()
+            .find_map(|c| match c {
+                Command::Configure { size, .. } => size,
+                _ => None,
+            })
+            .unwrap();
+        tiling.wm.set_size("s1", first);
+        tiling.relayout().unwrap();
         tiling.wm.add_window("s2");
         tiling.wm.set_size("s2", [200, 200]);
         let before = since(&methods, 0).len();
@@ -3256,7 +3265,17 @@ mod hold {
         tiling.wm.add_window("s1");
         tiling.wm.set_size("s1", [400, 300]);
         tiling.relayout().unwrap();
+        let first = since(&methods, 0)
+            .into_iter()
+            .find_map(|c| match c {
+                Command::Configure { size, .. } => size,
+                _ => None,
+            })
+            .unwrap();
+        tiling.wm.set_size("s1", first);
+        tiling.relayout().unwrap();
         tiling.wm.add_window("s2");
+        tiling.wm.set_size("s2", [200, 200]);
         let before = since(&methods, 0).len();
         tiling.relayout().unwrap();
         assert!(!touches(&since(&methods, before), "tc-s1"));

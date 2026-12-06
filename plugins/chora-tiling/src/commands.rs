@@ -191,6 +191,7 @@ pub(super) fn changes(
     }
     let reshaping = reshaping(sent, placement, dress);
     commands.extend(clip_updates(sent, placement, reshaping));
+    commands.extend(surface_fit(sent, placement, reshaping));
     if let Some(look) = dress.button {
         commands.extend(closer::updates(sent, placement, look, dress.animate));
     }
@@ -238,6 +239,30 @@ fn clip_updates(sent: Option<&Placement>, placement: &Placement, reshaping: bool
         commands.push(dress::change(clip_of(id), size, Some(dress::RESHAPE)));
     }
     commands
+}
+
+/// A window that gets a new frame shows its surface, which the client has
+/// redrawn at the new size, scaled to the box that animates: it starts at
+/// the old frame over the new and comes to 1 with the box, so that the box
+/// never holds a bare strip or a cut picture (dm-23).
+fn surface_fit(sent: Option<&Placement>, placement: &Placement, reshaping: bool) -> Vec<Command> {
+    let Some(old) = sent.filter(|s| reshaping && s.frame != placement.frame) else {
+        return Vec::new();
+    };
+    let [sx, sy] =
+        [0, 1].map(|axis| f64::from(old.frame[axis]) / f64::from(placement.frame[axis].max(1)));
+    let to = |transform| PropsUpdate {
+        transform: Some(transform),
+        ..PropsUpdate::default()
+    };
+    vec![
+        update(placement.id.clone(), to(Transform::scale(sx, sy, 1.0))),
+        dress::change(
+            placement.id.clone(),
+            to(Transform::IDENTITY),
+            Some(dress::RESHAPE),
+        ),
+    ]
 }
 
 /// The commands of the borders, the shadows and the mark of a window: set at once, or the old colours on the old frame and
