@@ -365,7 +365,7 @@ class Asserts(unittest.TestCase):
                 for c in stage["assert"]:
                     if "capture" in c and "xheight" in c["capture"]:
                         named[c["capture"]["name"]] = c["capture"]["xheight"]["min"]
-        self.assertEqual(named, {"first-pane": 14, "second-pane": 14, "third-pane": 14})
+        self.assertEqual(named, {"rice-typing": 14, "first-pane": 14, "second-pane": 14, "third-pane": 14})
 
     def test_the_burn_sets_every_pane_on_fire_and_hides_them_all(self):
         face = {"id": "construct-cube-face-0", "rects": {"HEADLESS-1": [400, 200, 400, 260]}}
@@ -842,7 +842,7 @@ class Editing(unittest.TestCase):
                 read_until(fd, 1.5)
                 os.write(fd, f":e {path}\r/gap_inner:\rA\x7f\x7f24\x1b:w\r".encode())
                 shown = read_until(fd, 2.5)
-                self.assertIn("\x1bPq", shown.decode("latin-1"), "the editor is a sixel picture")
+                self.assertIn("\x1bPq", shown, "the editor is a sixel picture")
             finally:
                 os.kill(pid, signal.SIGKILL)
                 os.waitpid(pid, 0)
@@ -868,8 +868,7 @@ class Editing(unittest.TestCase):
 
     def test_beat_4_types_the_config_before_the_reload(self):
         beat = next(b for b in playbook.load()["beats"] if b["id"] == 4)
-        steps = [(s["name"], s["do"]) for st in beat["stages"] for s in st.get("steps", [])]
-        kinds = [d ]
+        kinds = [s["do"] for st in beat["stages"] for s in st.get("steps", [])]
         self.assertIn("edit", kinds)
         self.assertLess(kinds.index("edit"), kinds.index("config"))
         stage = next(st for st in beat["stages"] if any(s["do"] == "edit" for s in st["steps"]))

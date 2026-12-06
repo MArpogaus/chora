@@ -176,11 +176,20 @@ beats:
     - {windows: {same_as: take}}
     - {tiling: {windows: 3, outer: 12, inner: 12, border: 2}}
     - {capture: {name: rice-before, colours: 40, output: tiling}}
-  - name: The config is edited and saved, the gaps and the colours change
+  - name: The config is typed into the editor and saved
     output: tiling
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
-    - {do: config, look: tiling, set: {gap_outer: 32, gap_inner: 24, border: 6, palette: {accent: '#f59e0b', accent_2: '#ec4899'}}}
+    - {do: edit, look: tiling, window: wobbly.rs, set: {gap_outer: 32, gap_inner: 24, border: 6, palette: {accent: '#f59e0b', accent_2: '#ec4899', line: '#64748b'}}}
+    assert:
+    - {windows: {same_as: take}}
+    - {tiling: {windows: 3, outer: 12, inner: 12, border: 2}}
+    - {capture: {name: rice-typing, colours: 40, output: tiling, xheight: {window: wobbly.rs, min: 14, light: true}}}
+  - name: The look reloads the config, the gaps and the colours fade to the new ones
+    output: tiling
+    known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
+    steps:
+    - {do: config, look: tiling}
     - {do: wait, seconds: 0.4}
     assert:
     - {windows: {same_as: take}}
