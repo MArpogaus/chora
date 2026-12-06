@@ -858,6 +858,26 @@ fn a_fade_that_a_recording_finds_running_starts_with_its_first_frame() {
     );
 }
 
+/// dm-27 (take, beat 6): the change of the theme takes a while in a full take (the HUD host answers late) and no
+/// step comes for two seconds: the clock of the recording ends and the clock of the plugin runs again, far ahead of
+/// the time of the recording. The fade does not count that gap as its own time.
+#[test]
+fn a_fade_does_not_end_when_the_clock_of_a_recording_goes_away() {
+    let fade = crate::ThemeFade::new(crate::config::Theme::Light);
+    chora_kit::clock::set(Some(0.0));
+    assert!(
+        fade.share(chora_kit::clock::now()) < 0.01,
+        "the fade starts"
+    );
+    chora_kit::clock::set(None);
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let after = fade.share(chora_kit::clock::now());
+    assert!(
+        after < 0.01,
+        "the fade took the gap of the clocks for its time: {after}"
+    );
+}
+
 /// dm-12: dark mode is a cross-fade of the space of at least half a second, not a jump of the sky
 /// to black in one frame: right after the setting changes the sky is still light, half-way
 /// it is between the two, after the fade it is dark.
