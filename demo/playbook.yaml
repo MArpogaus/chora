@@ -441,5 +441,6 @@ beats:
     - {do: wait, seconds: 4.0, closing: That was a morning with chora.}
     assert:
     - {panes: {hidden: all}}
+    - {burn: {recorded: 1.0, film: true}}
     - {windows: {same_as: before}}
     - {capture: {name: settled, differs_from: before-burn}}

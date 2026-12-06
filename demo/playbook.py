@@ -473,11 +473,50 @@ def a_panes(take, arg):
     return check
 
 
+BURN_EMPTY = 2.0
+BURN_SLACK = 0.25
+BURN_JUMP = 0.5
+
+
+def film_diffs(thumbs):
+    """The distance of each thumbnail of the burn to the last one (the ashes gone), as (frame, mean grey-level difference) pairs."""
+    import numpy as np
+
+    last = thumbs[max(thumbs)].astype(np.int16)
+    return [(i, float(np.abs(thumbs[i].astype(np.int16) - last).mean())) for i in sorted(thumbs)]
+
+
+def burn_film_red(diffs, call, ms, ashes, closing_at, fps=30, empty=BURN_EMPTY, slack=BURN_SLACK, jump=BURN_JUMP):
+    """Dm-26: the frames of the video hold the whole burn. `diffs` are the distances of each frame from `call` on to the last one
+    of the take (the ashes gone, the closing caption is drawn later). The picture is gone from the frame after the last one that is
+    more than `empty` away from it. It is red when the cube is gone before the burn of `ms` ends (less `slack` s), when the
+    picture does not stay for `ashes` s after the burn, when it goes in one frame (a drop of more than `jump` of the whole
+    change) or when the closing caption comes before the picture is gone."""
+    if not diffs:
+        return ["no frame of the burn was recorded"]
+    live = [i for i, d in diffs if d > empty]
+    gone = (live[-1] + 1) if live else diffs[0][0]
+    end = call + ms / 1000 * fps
+    red = []
+    if gone < end - slack * fps:
+        red.append(f"the cube is gone {(gone - call) / fps:.1f} s after the burn starts, the burn runs {ms / 1000:.1f} s: it vanishes before it is burnt")
+    elif gone < end + ashes * fps:
+        red.append(f"the ashes show {max(0.0, (gone - end) / fps):.1f} s after the burn ends, the take wants {ashes} s")
+    peak = max(d for _, d in diffs)
+    steps = [(a, b) for (_, a), (i, b) in zip(diffs, diffs[1:]) if a - b > jump * peak]
+    if steps and peak > empty:
+        red.append(f"the picture drops by {max(a - b for a, b in steps):.0f} of {peak:.0f} in one frame: the cube vanishes at once")
+    if closing_at is not None and closing_at < gone:
+        red.append(f"the closing caption comes {(gone - closing_at) / fps:.1f} s before the picture is gone")
+    return red
+
+
 def a_burn(take, arg):
     """`burn: {recorded: SECONDS}` (dm-26): the take recorded the whole of the last burn of the effects and `recorded` seconds more
     (the ashes settle): the stages after its `call` add up to its `duration_ms` plus those seconds. The scene clock runs on
     the wall clock between two stages, where nothing is recorded, so a burn that outlasts the recorded stretch ends
-    unseen: the video cuts the cube off in the middle of the fire."""
+    unseen: the video cuts the cube off in the middle of the fire. With `film: true` it reads the frames of the take: the cube stays
+    until the burn ends, the ashes show `recorded` s longer, no frame drops the cube at once, the closing caption comes after."""
 
     def check(after):
         burn = take.burn
@@ -485,7 +524,11 @@ def a_burn(take, arg):
             return ["no burn was called in this take"]
         have = (take.recorded + take.t.frame - burn["frame"]) / FPS
         want = burn["ms"] / 1000 + float(arg["recorded"])
-        return [] if have >= want else [f"{have:.1f} s of the take follow the burn, it wants {want:.1f} s ({burn['ms']} ms of fire, {arg['recorded']} s of ashes)"]
+        red = [] if have >= want else [f"{have:.1f} s of the take follow the burn, it wants {want:.1f} s ({burn['ms']} ms of fire, {arg['recorded']} s of ashes)"]
+        if arg.get("film"):
+            closing = take.closing[-1].get("at") if take.closing else None
+            red += burn_film_red(film_diffs(take.thumbs) if take.thumbs else [], burn["frame"], burn["ms"], float(arg["recorded"]), closing, FPS)
+        return red
 
     return check
 
@@ -578,6 +621,7 @@ class Take:
         self.closing = []
         self.burn = None
         self.recorded = 0
+        self.thumbs = {}
         self.marks = {}
         self.looks = ["construct", "xp"]
         self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False)
@@ -590,6 +634,7 @@ class Take:
         self.t = Quick(self.S, out, f"{self.L.dir}/work", checker=checker_for(self.S, ["construct", "xp"], self.L.dir, wallpaper={self.screen}))
         self.t.scale = "1280:720"
         self.t.run_segment = self.counted(self.t.run_segment)
+        self.t.on_frames = self.keep_frames
         self.services = Services(self.S, self.L.dir, BIN)
         self.t.begin("playbook: a morning with chora", "playbook")
         self.t.jump(900, 330)
@@ -766,6 +811,20 @@ class Take:
         self.t.inject([{"button": {"button": 272, "state": "released"}}])
         self.t.wait(1.0)
 
+    def keep_frames(self, frames_dir, count):
+        """The thumbnails of the frames from the call of a burn on (dm-26): what the video shows of it, read by `burn: {film: true}`.
+        `run_segment` has counted this stretch already, so its frame k is the take's frame `recorded - count + k`."""
+        if not self.burn:
+            return
+        from PIL import Image
+        import numpy as np
+
+        first = self.recorded - count
+        for k in range(1, count + 1):
+            if first + k >= self.burn["frame"]:
+                with Image.open(os.path.join(frames_dir, f"frame-{k:05d}.png")) as image:
+                    self.thumbs[first + k] = np.asarray(image.convert("L").resize((96, 54), Image.BOX))
+
     def counted(self, run_segment):
         """`run_segment` of the tour that adds the frames it records to `recorded`, which `--check` (it records no chunk) keeps too."""
 
@@ -790,7 +849,7 @@ class Take:
         if s.get("said"):
             self.said_now(s["said"])
         if s.get("closing"):
-            self.closing.append({"text": s["closing"], "frame": t.chapter_frames + t.frame})
+            self.closing.append({"text": s["closing"], "frame": t.chapter_frames + t.frame, "at": self.recorded + t.frame})
         if do == "key":
             t.key(s["keys"])
         elif do == "call":

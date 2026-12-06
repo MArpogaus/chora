@@ -414,6 +414,28 @@ class Asserts(unittest.TestCase):
         take.burn = None
         self.assertTrue(any("no burn was called" in m for m in self.check([{"burn": {"recorded": 1.0}}], snap(), take)))
 
+    def test_the_video_holds_the_whole_burn_and_the_ashes_dm_26(self):
+        fps = 30
+
+        def diffs(gone, drop=30):
+            """A picture that fades away until frame `gone` (over `drop` frames), 100 frames of the burn call on."""
+            return [(100 + i, max(0.0, 15.0 * (gone - i) / drop) if i < gone else 0.0) for i in range(0, 400)]
+
+        def film(gone, closing=None):
+            return playbook.burn_film_red(diffs(gone), 100, 7000, 1.0, closing, fps)
+
+        self.assertEqual(film(7 * fps + 40), [])
+        cut = film(75, closing=300)
+        self.assertTrue(any("s after the burn starts, the burn runs 7.0 s" in m for m in cut), cut)
+        self.assertEqual(film(7 * fps + 40, closing=100 + 7 * fps + 40), [])
+        ashes = film(7 * fps + 10)
+        self.assertTrue(any("the ashes show" in m for m in ashes), ashes)
+        early = film(7 * fps + 40, closing=150)
+        self.assertTrue(any("closing caption comes" in m for m in early), early)
+        pop = playbook.burn_film_red([(100 + i, 15.0 if i < 280 else 0.0) for i in range(400)], 100, 7000, 1.0, None, fps)
+        self.assertTrue(any("in one frame" in m for m in pop), pop)
+        self.assertEqual(playbook.burn_film_red([], 100, 7000, 1.0, None, fps), ["no frame of the burn was recorded"])
+
     def test_the_stages_of_beat_9_record_the_burn_to_its_end_dm_26(self):
         beat = next(b for b in playbook.load()["beats"] if b["id"] == 9)
         steps = [s for stage in beat["stages"] for s in stage.get("steps") or []]
