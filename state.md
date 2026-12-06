@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-06 01:07 UTC)
+## Now (2026-12-06 01:16 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 01:07 MISSING (never built, H-BUD; no measure); 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 01:16 MISSING (never built, H-BUD; no measure); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 t180 RED 19:26: settings-dark-paths launcher click misses (bisect: ti-majors-r1 08e67ece9 moved the row) -> fixed demo-hang-r2 bb11f515f (foot.desktop added a row)
@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | Lane | Model, branch | State |
 |---|---|---|
 | train-runner-r2.md (idle, waits demo sha) | sonnet medium, 56e5528d7 | session_016iS3kN1oPXKY1YbDKno3o3 |
-| demo-merge-r2.md (wallpaper edge, pane text, take) | sonnet high, e7e7a85e5 | starting |
+| demo-merge-r2.md (wallpaper edge, pane text, take) | sonnet high, e7e7a85e5 | session_016iS3kQZmoca6kUZ1iFY286 (step 0 ok, 109 k at 01:15) |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
 0. (DEMO; goal: fresh opus judge 0 BLOCK/MAJOR/MINOR, then owner draft) merge-r1 e7e7a85e5: 3 branches merged, acts-construct PASS, border fade 600 ms. Running: merge-r2 (edge, text, take). Then demo train (full gate), opus judge.
