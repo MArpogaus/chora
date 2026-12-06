@@ -27,7 +27,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | demo-merge-r4.md PARTIAL c541d4976: 9/9 beats; dm-27 fade, beat 4 pop, cell drag red | sonnet high | archived |
 | demo-merge-r5.md DONE 932e1052d: cell drag, dm-27, beat 4 pop fixed; take 9/9 | sonnet high | archived |
 | demo-gate-r1.md BLOCKED: layout-light-s red 2/2 on 932e1052d (sh-63 now reproducible), all else green | sonnet medium | archived |
-| flake-sh63-r2.md (fix refused give -> put, cube_window; then full gate --push) | sonnet high | starting |
+| flake-sh63-r2.md (fix refused give -> put, cube_window; then full gate --push) | sonnet high, session_016iS3kQ6e9tvei2agpMuxKD | running (17:44: step 0) |
 | demo-clock-r1.md DONE 89d6f5b58: dm-26 closed (held clock, film check) | sonnet high | archived |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
