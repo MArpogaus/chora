@@ -342,6 +342,31 @@ class Asserts(unittest.TestCase):
                     if "capture" in c and c["capture"]["name"] in ("cylinder", "panes"):
                         self.assertIn("smooth", c["capture"], c)
 
+    def test_the_body_text_of_a_pane_has_an_x_height_that_reads_on_a_720p_take(self):
+        from PIL import Image, ImageDraw
+
+        def panel(x_rows):
+            image = Image.new("RGB", (1280, 720), (248, 248, 248))
+            draw = ImageDraw.Draw(image)
+            draw.rectangle((400, 200, 700, 200 + x_rows + 8), fill=(20, 20, 20))
+            draw.rectangle((402, 204, 698, 200 + x_rows + 4), fill=(248, 248, 248))
+            for x in range(410, 690, 12):
+                draw.rectangle((x, 400, x + 6, 400 + x_rows), fill=(20, 20, 20))
+                draw.rectangle((x + 8, 396, x + 9, 400 + x_rows + 4), fill=(20, 20, 20))
+            return image
+
+        box = [0.28, 0.35, 0.58, 0.75]
+        self.assertEqual(playbook.x_height(panel(7), box), 8)
+        self.assertEqual(playbook.x_height(panel(15), box), 16)
+        self.assertEqual(playbook.x_height(Image.new("RGB", (1280, 720), (248, 248, 248)), box), 0)
+        named = {}
+        for beat in playbook.load()["beats"]:
+            for stage in beat.get("stages", []):
+                for c in stage["assert"]:
+                    if "capture" in c and "xheight" in c["capture"]:
+                        named[c["capture"]["name"]] = c["capture"]["xheight"]["min"]
+        self.assertEqual(named, {"first-pane": 14, "second-pane": 14, "third-pane": 14})
+
     def test_the_burn_sets_every_pane_on_fire_and_hides_them_all(self):
         face = {"id": "construct-cube-face-0", "rects": {"HEADLESS-1": [400, 200, 400, 260]}}
         away = {"id": "construct-cube-face-2", "rects": {}, "visible": False}

@@ -313,10 +313,11 @@ def a_capture(take, arg):
     NAME; it has at least N colours (not a flat screen), differs from the capture NAME in at least 1 percent of its pixels,
     its mean luma (0 to 255) is within `luma`: a dark look is dark, xp keeps Luna; and the rows of `smooth` (fractions of
     the height, clear of panes) have no step of more than `max_step` luma over 3 px between the fractions `x` of the width:
-    a blurred wallpaper has no hard edge (dm-17)."""
+    a blurred wallpaper has no hard edge (dm-17). `xheight: {box, min}`: the x-height of the last line of text in the `box`
+    (fractions of the screen, left, top, right, bottom) is at least `min` px: a body text that reads on a 720p take (dm-16)."""
 
     def check(after):
-        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"), arg.get("output"), arg.get("luma"), arg.get("smooth"))
+        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"), arg.get("output"), arg.get("luma"), arg.get("smooth"), arg.get("xheight"))
 
     return check
 
@@ -335,6 +336,27 @@ def row_steps(image, rows, x, max_step, gap=3):
         if worst is not None and abs(line[worst + gap] - line[worst]) > max_step:
             steps.append((row, left + worst, abs(line[worst + gap] - line[worst])))
     return sorted(steps, key=lambda s: -s[2])
+
+
+def x_height(image, box, share=0.6):
+    """The x-height in px of the last line of dark text in `box` (fractions of the image: left, top, right, bottom): the rows
+    of the line whose ink is at least `share` of the ink of its fullest row, where only the letters without ascender or
+    descender reach; 0 when the box has no ink."""
+    width, height = image.size
+    grey = image.convert("L").crop((int(box[0] * width), int(box[1] * height), int(box[2] * width), int(box[3] * height)))
+    cols, rows = grey.size
+    ink = [sum(1 for x in range(cols) if grey.getpixel((x, y)) < 140) for y in range(rows)]
+    line = None
+    start = None
+    for y, count in enumerate(ink + [0]):
+        if count and start is None:
+            start = y
+        elif not count and start is not None:
+            line, start = (start, y), None
+    if line is None:
+        return 0
+    most = max(ink[line[0] : line[1]])
+    return sum(1 for y in range(*line) if ink[y] >= share * most)
 
 
 def hex_of(rgb):
@@ -626,7 +648,7 @@ class Take:
     def menu_rows(self, snap):
         return {str((n.get("meta") or {}).get("text")) for n in snap.nodes if str(n.get("id")).startswith("xp-item-")}
 
-    def capture(self, name, colours, differs_from, output=None, luma=None, smooth=None):
+    def capture(self, name, colours, differs_from, output=None, luma=None, smooth=None, xheight=None):
         from PIL import Image, ImageChops, ImageStat
 
         path = os.path.join(self.out, f"playbook-{name}.png")
@@ -643,6 +665,10 @@ class Take:
         if smooth:
             for row, at, step in row_steps(image, smooth["rows"], smooth["x"], smooth["max_step"])[:1]:
                 red.append(f"capture {name} has a hard edge at x {at} on the row {row:.2f} of its height: {step} luma over 3 px, expected at most {smooth['max_step']}: the blurred wallpaper is not smooth")
+        if xheight:
+            px = x_height(image, xheight["box"])
+            if px < xheight["min"]:
+                red.append(f"capture {name} has body text with an x-height of {px} px, expected at least {xheight['min']}: it does not read on a 720p take")
         small = image.resize((320, 180))
         bins = len({(r >> 3, g >> 3, b >> 3) for _, (r, g, b) in small.getcolors(maxcolors=320 * 180)})
         if bins < colours:
