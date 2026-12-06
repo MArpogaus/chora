@@ -45,6 +45,7 @@ class Take:
     """The part of `playbook.Take` that the asserts read, without a session."""
 
     remembered = {}
+    seen = {}
     screen = "HEADLESS-1"
     fill = staticmethod(lambda text: text.replace("{face}", "VIRTUAL-2"))
 

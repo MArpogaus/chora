@@ -96,7 +96,7 @@ beats:
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: call, client: construct, method: screencast.stop}
-    - {do: wait, seconds: 1.5}
+    - {do: wait, seconds: 0.5}
     assert:
     - {recording: false}
     - {video: {valid: true}}
