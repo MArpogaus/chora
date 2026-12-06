@@ -361,6 +361,7 @@ class Tour:
         self.stills_wanted = []
         self.chapter_frames = 0
         self.tail_of = None
+        self.dissolve_frames = None
         self.chunk_no = 0
         self.pair = None
         self.pointer_output = None
@@ -759,7 +760,7 @@ class Tour:
         count = self.apply_cuts(frames_dir, count)
         tail = os.path.join(self.work, "tail.png")
         if self.tail_of is not None and self.tail_of != (self.output or ""):
-            dissolve(frames_dir, count, tail)
+            dissolve(frames_dir, count, tail, self.dissolve_frames or DISSOLVE_FRAMES)
         shutil.copy(os.path.join(frames_dir, f"frame-{count:05d}.png"), tail)
         self.tail_of = self.output or ""
         self.chunk_no += 1

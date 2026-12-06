@@ -753,6 +753,13 @@ class Take:
         except Exception:  # noqa: BLE001
             return None
 
+    def begin_stage(self, stage):
+        """A stage with `mark: KEY` notes the first frame of its chunk in `marks` (a move between two screens of the take, which
+        the video checks find again) and `dissolve: N` is the number of frames that the move into the stage dissolves (dm-22)."""
+        if stage.get("mark"):
+            self.marks[stage["mark"]] = self.t.chapter_frames + self.t.frame
+        self.t.dissolve_frames = stage.get("dissolve")
+
     def step(self, s):
         """One step of a stage, as cues of the tour. `answer` takes a bare yes of the YAML file (it reads true) for yes; `say`
         flushes the cues before it (a window.show) so that the voice hears the person after they acted."""
@@ -925,6 +932,7 @@ class Take:
         beat["frames"] = [t.chapter_frames + t.frame, None]
         for n, stage in enumerate(beat["stages"], 1):
             t.output = getattr(self.services, OUTPUTS[stage["output"]]) if stage.get("output") else None
+            self.begin_stage(stage)
             steps = stage.get("steps") or []
             kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys", "voice": "look"}.get(steps[0]["do"] if steps else "", "look")
             row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=expect_of(stage["assert"], self), known=stage.get("known"), opens=stage.get("opens") or (), disconnects=stage.get("disconnects") or (), closes=stage.get("closes") or ())
@@ -934,6 +942,7 @@ class Take:
             t.flush("stage")
             stages.append((n, stage["name"], row))
         t.output = None
+        t.dissolve_frames = None
         beat["frames"][1] = t.chapter_frames
         return stages
 
@@ -1027,7 +1036,7 @@ def frame_steps(path):
     return steps
 
 
-def pop_red(steps, spans, beats=(3,), limit=POP_LIMIT):
+def pop_red(steps, spans, beats=(3, 4), limit=POP_LIMIT):
     """Dm-2, dm-9: the pull out of a face and the fly out of a pane are motions, never a pop: no step from one frame to the next
     of a beat in `beats` changes the picture by more than `limit`; the first frame of a flight that swaps the flat view for the 3D scene steps by about 46, so the limit is 50."""
     red = []
@@ -1095,6 +1104,7 @@ def static_red(stretches, spans, said, limit=STATIC_SECONDS):
 FADE_SECONDS = 0.5
 FADE_STEP = 30.0
 FADE_QUIET = 0.2
+DISSOLVE_SECONDS = 0.65
 
 
 def fade_red(steps, start, minimum=FADE_SECONDS, limit=FADE_STEP, fps=FPS):
@@ -1191,6 +1201,9 @@ def main(argv):
         found = [("static", static_red(frozen_stretches(video), spans, said + covers)), ("pop", pop_red(steps, spans)), ("flash", flash_red(steps, spans))]
         if "appearance.dark" in marks:
             found.append(("fade", fade_red(steps, marks["appearance.dark"])))
+        for key in ("tiling.in", "tiling.out"):
+            if key in marks:
+                found.append(("dissolve", [f"{key}: {m}" for m in fade_red(steps, marks[key], minimum=DISSOLVE_SECONDS)]))
         for kind, lines in found:
             for line in lines:
                 print(f"playbook: RED {kind}: {line}")

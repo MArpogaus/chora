@@ -167,7 +167,7 @@ agent_projects: {{demo: {work}}}
     def start_tiling(self):
         out = json.loads(self.s.ctl("add-output", OUTPUT))["name"]
         self.tiling_output = out
-        self.spawn([f"{self.bin}/chora-tiling", "--no-companions", "--output", out], "tiling.log")
+        self.spawn([f"{self.bin}/chora-tiling", "--output", out], "tiling.log")
         self.until(lambda: bool(self.s.query("owner:tiling")), 20, "chora-tiling does not start")
 
     def start_mc(self):
