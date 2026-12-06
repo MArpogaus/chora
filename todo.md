@@ -3,6 +3,7 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
+- settings-dark-paths fails 3/3 with only cargo check (stale chora-voice binary); passes after cargo build --workspace (train-runner t183 02:34): gate should build the workspace first or check binary age | PM
 - mc-remote chat-enter 1920x1080 flake (t180 run 1 step 69 "no field with a send label"; 3/3 alone; load) to flakes ledger | PM
 - layout-dark-s flake (dark twin of sh-63, refused-give notice reads ''; xp-61-r1 gate, 3/3 alone) to flakes ledger | PM
 - chora-kit volume::tests mixer test flaked once in co-majors-r2 run 3 (NoOutput for Level 30; 3/3 alone) to flakes ledger | PM
