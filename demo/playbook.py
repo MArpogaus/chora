@@ -313,7 +313,7 @@ def a_capture(take, arg):
     NAME; it has at least N colours (not a flat screen), differs from the capture NAME in at least 1 percent of its pixels,
     its mean luma (0 to 255) is within `luma`: a dark look is dark, xp keeps Luna; and the rows of `smooth` (fractions of
     the height, clear of panes) have no step of more than `max_step` luma over 3 px between the fractions `x` of the width:
-    a blurred wallpaper has no hard edge (dm-17). `xheight: {box, min}`: the x-height of the last line of text in the `box`
+    a blurred wallpaper has no hard edge (dm-14). `xheight: {box, min}`: the x-height of the last line of text in the `box`
     (fractions of the screen, left, top, right, bottom) is at least `min` px: a body text that reads on a 720p take (dm-16)."""
 
     def check(after):
