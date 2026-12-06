@@ -421,6 +421,74 @@ mod tests {
         assert_eq!(from_of(&commands, "tg-s1", true), Vec::<[f64; 3]>::new());
     }
 
+    /// Demo-fix-b dm-23: a tile-in is a motion that a viewer reads: at least 250 ms, eased, and never see-through.
+    #[test]
+    fn a_tile_in_lasts_250_ms_or_more_is_eased_and_stays_opaque() {
+        let new = placed(Some([20, 20]), Mark::Focus);
+        let opened = place(None, &new, [20, 20], &ON);
+        let before = placed(Some([20, 20]), Mark::Line);
+        let after = placed(Some([300, 20]), Mark::Line);
+        let moved = place(Some(&before), &after, [300, 20], &ON);
+        for commands in [&opened, &moved] {
+            let [
+                ..,
+                Command::Animate {
+                    duration,
+                    easing,
+                    props,
+                    ..
+                },
+            ] = &commands[..]
+            else {
+                panic!("{commands:?}")
+            };
+            assert!(*duration >= 250.0, "{duration} ms");
+            assert_eq!(*easing, Easing::EaseInOut);
+            assert_eq!(props.opacity, Some(1.0));
+        }
+        let Command::Update { props, .. } = &opened[0] else {
+            panic!("{opened:?}")
+        };
+        assert_eq!(
+            props.opacity,
+            Some(1.0),
+            "a window that opens is never see-through over its neighbours"
+        );
+    }
+
+    /// Demo-fix-b dm-24: a change of the gaps, of the border width or of the corners is a fade of the frame, the borders and the
+    /// shadows over at least 300 ms, never a jump; the window slides with them.
+    #[test]
+    fn a_reshape_fades_the_frame_the_borders_and_the_shadows_over_300_ms_or_more() {
+        let old = placed(Some([20, 20]), Mark::Focus);
+        let new = Placement {
+            frame: [140, 100],
+            border: 6,
+            ..placed(Some([32, 32]), Mark::Focus)
+        };
+        let colours = [[0.9; 3]; 4];
+        let dress = Dress {
+            colors: Some(&colours),
+            ..ON
+        };
+        let commands = crate::commands::changes(Some(&old), &new, &dress);
+        let moves: Vec<(&str, f64)> = animated(&commands);
+        for node in ["tw-s1", "tc-s1", "tb-s1", "tg-s1", "ts-s1", "tf-s1"] {
+            let got = moves.iter().find(|(id, _)| *id == node);
+            assert!(got.is_some_and(|(_, d)| *d >= 300.0), "{node}: {moves:?}");
+        }
+        let at_once_sizes = commands.iter().filter(|c| matches!(c, Command::Update { id, props } if id != "s1" && props.size.is_some() && props.visible.is_none() && !id.starts_with("ts-") ));
+        assert_eq!(at_once_sizes.count(), 0, "{commands:?}");
+        let off = Dress {
+            animate: false,
+            ..dress
+        };
+        assert_eq!(
+            animated(&crate::commands::changes(Some(&old), &new, &off)),
+            Vec::<(&str, f64)>::new()
+        );
+    }
+
     #[test]
     fn the_mark_cross_fades_in_120_ms() {
         let line = placed(Some([20, 20]), Mark::Line);
