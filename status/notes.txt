@@ -127,3 +127,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-06T02:15Z t183 started on demo-merge-r2 24e60df94
 2026-12-06T02:24Z demo-merge-r2 handback 0a980f101 (7 PASS 3 FAIL); opus judge started
 2026-12-06T02:30Z judge 183 FIX (9 MAJOR); demo-fix-a/b/c briefs
+12-06T02:49Z demo-fix-c-r1 stopped at limit (red test cea089d8c); c-r2 starts on dm-25, dm-26

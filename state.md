@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-06 02:30 UTC)
+## Now (2026-12-06 02:49 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 02:30 MISSING (never built, H-BUD; no measure); 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 02:49 MISSING (never built, H-BUD; no measure); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 t180 RED 19:26: settings-dark-paths launcher click misses (bisect: ti-majors-r1 08e67ece9 moved the row) -> fixed demo-hang-r2 bb11f515f (foot.desktop added a row)
@@ -27,10 +27,10 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | train-runner-r2.md (t183: demo-merge-r2 24e60df94, full gate + playbook 3x) | sonnet medium, dc6834319 | session_016iS3kN1oPXKY1YbDKno3o3 |
 | demo-fix-a-r1.md (dm-19..21, beats 1-3) | sonnet high, 0a980f101 | session_016iS3kMLsLPYURWiqAgVPbF |
 | demo-fix-b-r1.md (dm-22..24, beat 4) | sonnet high, 0a980f101 | session_016iS3kL6gXqkAoBGtUwK8L2 |
-| demo-fix-c-r1.md (dm-25..27, beats 6, 9) | sonnet high, 0a980f101 | session_016iS3kLBguVwwBXbnNYZJGq |
+| demo-fix-c-r2.md (dm-25, 26, beat 9; c-r1 stopped at limit, dm-27 later) | sonnet high, 0a980f101 | starting |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
-0. (DEMO; goal: fresh opus judge 0 BLOCK/MAJOR/MINOR, then owner draft) judge 183 on 0a980f101: FIX, 9 MAJOR 19 MINOR (dm-19..27). Running: demo-fix-a/b/c (1.5 % each), t183. Then train with a+b+c, judge 2 (last loop).
+0. (DEMO; goal: fresh opus judge 0 BLOCK/MAJOR/MINOR, then owner draft) judge 183 on 0a980f101: FIX, 9 MAJOR 19 MINOR (dm-19..27). Running: demo-fix-a/b, c-r2 (1.5 % each), t183; dm-27 MINOR after the MAJORs (rules 6). Then train with a+b+c, judge 2 (last loop).
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open; flake-sh63-r2 deferred until after the demo judge (20 % stop); next swarm after t180 with a cube-scene persona start (beats 1, 2, 7-9 unwalked).
 3. (rc 9, 1) CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
