@@ -365,7 +365,7 @@ class Asserts(unittest.TestCase):
                 for c in stage["assert"]:
                     if "capture" in c and "xheight" in c["capture"]:
                         named[c["capture"]["name"]] = c["capture"]["xheight"]["min"]
-        self.assertEqual(named, {"first-pane": 14, "second-pane": 14, "third-pane": 14})
+        self.assertEqual(named, {"rice-typing": 14, "first-pane": 14, "second-pane": 14, "third-pane": 14})
 
     def test_the_burn_sets_every_pane_on_fire_and_hides_them_all(self):
         face = {"id": "construct-cube-face-0", "rects": {"HEADLESS-1": [400, 200, 400, 260]}}
@@ -560,8 +560,9 @@ class Asserts(unittest.TestCase):
         spans = [{"beat": 3, "start": 0.0, "end": 20.0}, {"beat": 4, "start": 20.0, "end": 40.0}]
         steps = [(7.0, 5.0), (7.6, 28.0), (12.6, 62.0), (26.9, 140.0), (27.17, 110.0), (31.0, 90.0)]
         pops = playbook.pop_red(steps, spans)
-        self.assertEqual(len(pops), 1, pops)
+        self.assertEqual(len(pops), 4, pops)
         self.assertIn("12.60", pops[0])
+        self.assertEqual(len(playbook.pop_red(steps, spans, beats=(3,))), 1)
         flash = playbook.flash_red(steps, spans)
         self.assertEqual(len(flash), 1, flash)
         self.assertEqual(playbook.flash_red([(26.9, 140.0), (31.0, 90.0)], spans), [])
@@ -649,6 +650,33 @@ class Showcase(unittest.TestCase):
         self.assertTrue(any("jump" in m for m in playbook.fade_red(jump, 5.0)))
         short = [(5.0 + k / 30, 9.0) for k in range(6)] + [(5.0 + k / 30, 0.0) for k in range(6, 21)]
         self.assertTrue(any("0.5 s" in m for m in playbook.fade_red(short, 5.0)))
+
+    def test_the_move_into_tiling_and_back_is_one_dissolve_without_a_fly_in(self):
+        """Dm-22: no window.show of the lone pane (a fly-in through the cube, step 82), the two moves between the cube and
+        the tiling desktop are marked in the take and dissolve for at least 20 frames (a hard cut was a step of 30)."""
+        stages = self.beats()[4]["stages"]
+        shows = [s for st in stages for s in st.get("steps") or [] if s.get("method") == "window.show"]
+        self.assertEqual(shows, [], "the pane flies in through the cube")
+        marked = {st["mark"]: st for st in stages if st.get("mark")}
+        self.assertEqual(sorted(marked), ["tiling.in", "tiling.out"])
+        for key, st in marked.items():
+            self.assertGreaterEqual(st.get("dissolve", 0), 20, key)
+
+    def test_a_pop_in_beat_4_is_red_and_a_hard_cut_into_tiling_is_not_a_fade(self):
+        spans = [{"beat": 4, "start": 10.0, "end": 40.0}]
+        self.assertEqual(len(playbook.pop_red([(13.9, 82.0)], spans)), 1)
+        cut = [(15.4, 2.0), (15.47, 30.0)] + [(15.5 + k / 30, 10.0 if k < 12 else 0.0) for k in range(30)]
+        self.assertTrue(playbook.fade_red(cut, 15.47, minimum=0.5))
+        dissolve = [(15.47 + k / 30, 6.0) for k in range(24)] + [(16.5, 0.0)]
+        self.assertEqual(playbook.fade_red(dissolve, 15.47, minimum=0.5), [])
+
+    def test_a_stage_marks_its_first_frame_and_sets_the_dissolve_of_the_chunk(self):
+        take = types.SimpleNamespace(t=types.SimpleNamespace(chapter_frames=300, frame=0, dissolve_frames=None), marks={})
+        playbook.Take.begin_stage(take, {"mark": "tiling.in", "dissolve": 24})
+        self.assertEqual(take.marks, {"tiling.in": 300})
+        self.assertEqual(take.t.dissolve_frames, 24)
+        playbook.Take.begin_stage(take, {})
+        self.assertIsNone(take.t.dissolve_frames)
 
     def test_beat_6_shows_construct_tiling_and_mc_dark_and_xp_in_luna(self):
         beat = self.beats()[6]
@@ -796,6 +824,28 @@ class Pace(unittest.TestCase):
         self.assertTrue(playbook.pace_red(300, doc))
 
 
+class Tiling(unittest.TestCase):
+    """Dm-23: the tiling output of the take shows its wallpaper and its bar, so chora-tiling starts with its companions."""
+
+    def test_the_tiling_service_starts_the_companions(self):
+        import services
+
+        with tempfile.TemporaryDirectory() as config, tempfile.TemporaryDirectory() as scene:
+            os.makedirs(f"{config}/chora")
+            session = types.SimpleNamespace(env={"XDG_CONFIG_HOME": config, "CHORA_SOCKET": "x"})
+            s = services.Services(session, scene, "/bin")
+            spawned = []
+            s.spawn = lambda argv, log, env=None: spawned.append((argv, env))
+            s.s = types.SimpleNamespace(ctl=lambda *a, **k: '{"name": "HEADLESS-3"}', query=lambda *a, **k: [1])
+            s.start_tiling()
+            self.assertEqual(len(spawned), 1)
+            argv, env = spawned[0]
+            self.assertNotIn("--no-companions", argv)
+            self.assertEqual(argv[-2:], ["--output", "HEADLESS-3"])
+            self.assertTrue(env["CHORA_FLAVOR_DIR"].endswith("flavors/tiling"), "the bar scripts find no flavor folder")
+            self.assertTrue(env["PATH"].startswith("/bin:"), "the companions find no chora-tiling and choractl")
+
+
 class OneSystem(unittest.TestCase):
     """Every program of the take reads the one file of the system settings (chora/settings.yaml), also the looks and
     services that the take starts with a config folder of their own: dark mode switches every look at once."""
@@ -811,6 +861,84 @@ class OneSystem(unittest.TestCase):
             s = services.Services(session, scene, "/bin")
             with open(os.path.join(s.env["XDG_CONFIG_HOME"], "chora", "settings.yaml")) as f:
                 self.assertIn("dark: false", f.read())
+
+
+class Editing(unittest.TestCase):
+    """dm-24: the editor of beat 4 is key-driven (demo/content.py edit): the config is typed, never shown as a still."""
+
+    CONFIG = "look:\n  gap_outer: 12\n  gap_inner: 12\n  # border: the width\n  border: 2\n  palette: {}\n"
+
+    def editor(self, directory):
+        import content
+
+        path = os.path.join(directory, "chora-tiling.yaml")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(self.CONFIG)
+        return content, content.Editor(path), path
+
+    def test_the_keys_search_insert_and_write(self):
+        with tempfile.TemporaryDirectory() as d:
+            content, editor, path = self.editor(d)
+            for ch in "/border:\rA\x7f4":
+                editor.key(ch)
+            self.assertEqual((editor.mode, editor.row), ("INSERT", 4), "the search skips the comment and A inserts")
+            for ch in "\x1b:w\r":
+                editor.key(ch)
+            self.assertEqual(editor.mode, "NORMAL")
+            with open(path, encoding="utf-8") as f:
+                self.assertIn("  border: 4\n", f.read())
+            self.assertIn("written", editor.message)
+
+    def test_the_plan_types_every_value_over_the_old_one(self):
+        plan = playbook.edit_plan(self.CONFIG, {"gap_outer": 32, "palette": {"accent": "#f59e0b"}})
+        typed = "".join(text if kind == "type" else {"BackSpace": "<"}.get(text, "") for kind, text in plan)
+        self.assertIn("/gap_outer:\rA<<32", typed)
+        self.assertIn("/palette:\rA<<{accent: '#f59e0b'}", typed)
+        self.assertEqual(plan[-1], ("key", "Escape"))
+
+    def test_a_pane_that_shows_code_opens_the_file_with_colon_e(self):
+        with tempfile.TemporaryDirectory() as d:
+            _, _, path = self.editor(d)
+            pid, fd = pty.fork()
+            if pid == 0:
+                os.execvp("python3", ["python3", "-I", str(ROOT / "demo" / "content.py"), "--follow", "code", str(ROOT / "crates/chora-kit/src/wobbly.rs")])
+            try:
+                fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 640, 408))
+                read_until(fd, 1.5)
+                os.write(fd, f":e {path}\r/gap_inner:\rA\x7f\x7f24\x1b:w\r".encode())
+                shown = read_until(fd, 2.5)
+                self.assertIn("\x1bPq", shown, "the editor is a sixel picture")
+            finally:
+                os.kill(pid, signal.SIGKILL)
+                os.waitpid(pid, 0)
+                os.close(fd)
+            with open(path, encoding="utf-8") as f:
+                self.assertIn("  gap_inner: 24\n", f.read())
+
+    def test_light_text_on_a_dark_pane_has_an_x_height(self):
+        from PIL import Image, ImageDraw, ImageFont
+
+        image = Image.new("RGB", (400, 120), (26, 27, 38))
+        ImageDraw.Draw(image).text((10, 40), "morning", font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 28), fill=(192, 202, 245))
+        self.assertGreaterEqual(playbook.x_height(image, [0, 0, 1, 1], light=True), 14)
+        self.assertLess(playbook.x_height(image, [0, 0, 1, 1], light=True), 20)
+
+    def test_a_fade_is_on_its_way_in_the_gaps_and_in_the_ring(self):
+        before = {"sizes": {"tc-a": (100, 80)}, "rings": {"tb-a": "#334155"}}
+        late = {"sizes": {"tc-a": (140, 100)}, "rings": {"tb-a": "#64748b"}}
+        mid = {"sizes": {"tc-a": (118, 90)}, "rings": {"tb-a": "#4a5a6e"}}
+        self.assertTrue(playbook.faded(before, mid, late))
+        self.assertFalse(playbook.faded(before, late, late), "at once: the gaps are there already")
+        self.assertFalse(playbook.faded(before, {**mid, "rings": before["rings"]}, late), "the ring did not change")
+
+    def test_beat_4_types_the_config_before_the_reload(self):
+        beat = next(b for b in playbook.load()["beats"] if b["id"] == 4)
+        kinds = [s["do"] for st in beat["stages"] for s in st.get("steps", [])]
+        self.assertIn("edit", kinds)
+        self.assertLess(kinds.index("edit"), kinds.index("config"))
+        stage = next(st for st in beat["stages"] if any(s["do"] == "edit" for s in st["steps"]))
+        capture = next(a["capture"] for a in stage["assert"] if "capture" in a)
+        self.assertGreaterEqual(capture["xheight"]["min"], 14)
 
 
 class Content(unittest.TestCase):

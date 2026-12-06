@@ -326,6 +326,12 @@ impl Wm {
         self.window(id).is_some()
     }
 
+    /// The size that the client of a window has committed last.
+    #[must_use]
+    pub fn committed(&self, id: &str) -> Option<[i32; 2]> {
+        self.window(id).and_then(|w| w.size)
+    }
+
     /// Notes the size that a client chose. True when a window that does not
     /// tile must move to keep its place.
     pub fn set_size(&mut self, id: &str, size: [i32; 2]) -> bool {

@@ -38,7 +38,7 @@ CELL_SECONDS = 900
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "focus"}
+STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show"}
 ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
@@ -338,14 +338,14 @@ def row_steps(image, rows, x, max_step, gap=3):
     return sorted(steps, key=lambda s: -s[2])
 
 
-def x_height(image, box, share=0.4):
+def x_height(image, box, share=0.4, light=False):
     """The x-height in px of the last line of dark text in `box` (fractions of the image: left, top, right, bottom): the rows
     of the line whose ink is at least `share` of the ink of its fullest row, where only the letters without ascender or
-    descender reach; 0 when the box has no ink."""
+    descender reach; 0 when the box has no ink. With `light` the text is light on a dark pane."""
     width, height = image.size
     grey = image.convert("L").crop((int(box[0] * width), int(box[1] * height), int(box[2] * width), int(box[3] * height)))
     cols, rows = grey.size
-    ink = [sum(1 for x in range(cols) if grey.getpixel((x, y)) < 140) for y in range(rows)]
+    ink = [sum(1 for x in range(cols) if (grey.getpixel((x, y)) > 110 if light else grey.getpixel((x, y)) < 140)) for y in range(rows)]
     line = None
     start = None
     for y, count in enumerate(ink + [0]):
@@ -361,6 +361,28 @@ def x_height(image, box, share=0.4):
 
 def hex_of(rgb):
     return "#" + "".join(f"{round(c * 255):02x}" for c in rgb[:3])
+
+
+def edit_plan(text, settings):
+    """The keys that type `settings` (a key and its value, or `palette:` with a mapping of colours) over the lines of the config `text`
+    in the editor of demo/content.py: search the line (`/key:` and Return), append (`A`), Backspace over the old value, the new value, Escape."""
+    import re
+
+    plan = []
+    for key, value in settings.items():
+        if key == "palette":
+            value = "{" + ", ".join(f"{name}: '{color}'" for name, color in value.items()) + "}"
+        match = re.search(rf"^\s*{re.escape(key)}: (.*)$", text, flags=re.M)
+        if not match:
+            raise RuntimeError(f"the config has no line {key}")
+        plan += [("type", f"/{key}:\r"), ("type", "A")] + [("key", "BackSpace")] * len(match.group(1)) + [("type", str(value)), ("key", "Escape")]
+    return plan
+
+
+def faded(before, early, late):
+    """dm-24: a reshape and a recolour are fades: the size of a clip (the gaps) and the colour of an inactive ring were neither at the old value nor at
+    the new one when `early` was read, in the states `before` the reload, `early` and `late` (`sizes` and `rings`, by node)."""
+    return all(any(before[kind][n] != late[kind][n] and early[kind].get(n) not in (before[kind][n], late[kind][n]) for n in before[kind]) for kind in ("sizes", "rings"))
 
 
 def a_tiling(take, arg):
@@ -396,15 +418,15 @@ def a_tiling(take, arg):
             if abs(inner - arg["inner"]) > 1.5:
                 red.append(f"the inner gap is {inner:g} px, expected {arg['inner']}")
         if "accent" in arg:
-            got = hex_of(borders[0]["from"]) if borders and borders[0].get("from") else None
-            if got != arg["accent"]:
-                red.append(f"the focus border starts in {got}, expected {arg['accent']}")
+            got = sorted(set(getattr(take, "accents", None) or [hex_of(b["from"]) for b in borders if b.get("from")]))
+            if got != [arg["accent"]]:
+                red.append(f"the focus border starts in {', '.join(got) or 'none'}, expected {arg['accent']}")
         if "fade" in arg:
             took = getattr(take, "border_fade", None)
             if took is None:
-                red.append("the colours of the border were not watched after the reload")
+                red.append("the gaps and the borders were not watched after the reload")
             elif took < arg["fade"]:
-                red.append(f"the border had changed its colours at once, expected it to be on its way still {arg['fade']} s after the reload")
+                red.append(f"the gaps and the borders had changed at once, expected them to be on their way still {arg['fade']} s after the reload")
         return red
 
     return check
@@ -742,7 +764,8 @@ class Take:
             for row, at, step in row_steps(image, smooth["rows"], smooth["x"], smooth["max_step"])[:1]:
                 red.append(f"capture {name} has a hard edge at x {at} on the row {row:.2f} of its height: {step} luma over 3 px, expected at most {smooth['max_step']}: the blurred wallpaper is not smooth")
         if xheight:
-            px = x_height(image, xheight["box"])
+            box = xheight.get("box") or self.window_box(xheight["window"], image.size, output)
+            px = x_height(image, box, light=xheight.get("light", False))
             if px < xheight["min"]:
                 red.append(f"capture {name} has body text with an x-height of {px} px, expected at least {xheight['min']}: it does not read on a 720p take")
         small = image.resize((320, 180))
@@ -759,6 +782,16 @@ class Take:
                 if share < 0.01:
                     red.append(f"capture {name} differs from {differs_from} in {share:.4f} of its pixels, expected 1 percent")
         return red
+
+    def window_box(self, window, size, output, inset=0.02):
+        """The rectangle of a window of the output as fractions of a capture of `size`, a little inside."""
+        sid = self.surface(window)
+        out = getattr(self.services, OUTPUT_OF[output]) if output else self.screen
+        rect = next((n["rects"][out] for n in self.S.query(f"id:{sid}") if (n.get("rects") or {}).get(out)), None)
+        if not rect:
+            raise RuntimeError(f"no window {window} on {out}")
+        x, y, w, h = rect
+        return [(x + w * inset) / size[0], (y + h * inset) / size[1], (x + w * (1 - inset)) / size[0], (y + h * (1 - inset)) / size[1]]
 
     def centre(self, selector, output=None):
         self.t.flush("aim")
@@ -853,6 +886,13 @@ class Take:
         except Exception:  # noqa: BLE001
             return None
 
+    def begin_stage(self, stage):
+        """A stage with `mark: KEY` notes the first frame of its chunk in `marks` (a move between two screens of the take, which
+        the video checks find again) and `dissolve: N` is the number of frames that the move into the stage dissolves (dm-22)."""
+        if stage.get("mark"):
+            self.marks[stage["mark"]] = self.t.chapter_frames + self.t.frame
+        self.t.dissolve_frames = stage.get("dissolve")
+
     def step(self, s):
         """One step of a stage, as cues of the tour. `answer` takes a bare yes of the YAML file (it reads true) for yes; `say`
         flushes the cues before it (a window.show) so that the voice hears the person after they acted."""
@@ -937,6 +977,13 @@ class Take:
             t.flush("setting")
             self.marks[s["key"]] = t.chapter_frames + t.frame
             self.S.ctl("set", s["key"], json.dumps(s["value"]))
+        elif do == "show":
+            t.flush("show")
+            self.S.call("construct", "window.show", {"name": s["window"]})
+            time.sleep(float(s.get("seconds", 1.2)))
+            if s.get("back"):
+                self.S.call("construct", "view.step_back", {})
+                time.sleep(float(s["back"]))
         elif do == "give":
             t.flush("give")
             sid = self.surface(s["window"])
@@ -950,6 +997,9 @@ class Take:
             if not sid:
                 raise RuntimeError(f"no window {s['window']} to focus")
             t.call(s["look"], "focus", {"surface": sid})
+        elif do == "edit":
+            t.flush("edit")
+            self.edit_typed(s)
         elif do == "config":
             t.flush("config")
             self.edit_config(s)
@@ -958,21 +1008,56 @@ class Take:
         else:
             raise ValueError(f"no step {do}")
 
-    def edit_config(self, s):
-        """A plain-text config of a look, saved by hand: the file of the look (the printed defaults, with their comments, when
-        it has none) gets the lines of `set` (a key and its text, or `palette:` with a mapping of colours) and the look reloads it
-        (`settings.reload`, the method of MOD+Ctrl+r)."""
-        import re
-
+    def config_file(self, look):
+        """The path of the plain-text config of a look and its text (the printed defaults, with their comments, when it has none yet)."""
         from launch import BIN
 
-        look = s["look"]
         path = os.path.join(self.services.dir, "chora", f"chora-{look}.yaml")
-        if os.path.exists(path):
-            text = open(path, encoding="utf-8").read()
-        else:
+        if not os.path.exists(path):
             text = subprocess.run([f"{BIN}/chora-{look}", "--print-config"], capture_output=True, text=True, check=True).stdout
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        with open(path, encoding="utf-8") as f:
+            return path, f.read()
+
+    def edit_typed(self, s):
+        """dm-24: the config is edited by hand, as a person does: the editor window gets the focus, opens the file (`:e PATH`, one paste) and takes the
+        keys of `edit_plan` for the lines of `set`; `:w` writes the file, which the step then reads back. The look does not reload here (`config` does)."""
+        t = self.t
+        path, text = self.config_file(s["look"])
+        plan = edit_plan(text, s["set"])
+        sid = self.surface(s["window"])
+        if not sid:
+            raise RuntimeError(f"no window {s['window']} to edit in")
+        t.call(s["look"], "focus", {"surface": sid})
+        t.wait(0.4)
+        t.inject([{"text": {"text": f":e {path}"}}])
+        t.key("Return")
+        t.wait(0.8)
+        for kind, keys in plan + [("type", ":w\r")]:
+            if kind == "key":
+                t.key(keys)
+                t.wait(0.07)
+            else:
+                t.type_quick(keys.replace("\r", "\n"))
+                t.wait(0.15)
+        t.wait(0.4)
+        t.flush("written")
+        with open(path, encoding="utf-8") as f:
+            written = f.read()
         for key, value in s["set"].items():
+            wanted = "{" + ", ".join(f"{n}: '{c}'" for n, c in value.items()) + "}" if key == "palette" else str(value)
+            if f"{key}: {wanted}\n" not in written:
+                raise RuntimeError(f"the editor did not write {key}: {wanted} into {path}")
+
+    def edit_config(self, s):
+        """A plain-text config of a look, saved by hand: the file of the look gets the lines of `set` (a key and its text, or `palette:` with a mapping
+        of colours; without `set` the file is as it is) and the look reloads it (`settings.reload`, the method of MOD+Ctrl+r)."""
+        import re
+
+        look = s["look"]
+        path, text = self.config_file(look)
+        for key, value in (s.get("set") or {}).items():
             if key == "palette":
                 block = "".join(f"\n    {name}: '{color}'" for name, color in value.items())
                 text, n = re.subn(r"^(\s*)palette: \{\}$", lambda m: f"{m.group(1)}palette:{block}", text, count=1, flags=re.M)
@@ -980,35 +1065,52 @@ class Take:
                 text, n = re.subn(rf"^(\s*){re.escape(key)}: .*$", lambda m: f"{m.group(1)}{key}: {value}", text, count=1, flags=re.M)
             if n != 1:
                 raise RuntimeError(f"the config of {look} has no line {key}")
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(text)
-        before = self.focus_border()
+        if s.get("set"):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        before = self.reshape_state()
         self.t.call(look, "settings.reload", {})
-        self.border_fade = self.watch_border(before)
+        self.border_fade = self.watch_reshape(before)
 
-    def focus_border(self):
-        """The colour the focus border of the first window of tiling starts in now, `#rrggbb`, or None."""
-        for n in self.S.query("owner:tiling kind:shader"):
-            if str(n.get("id", "")).startswith("tg-"):
-                u = n.get("uniforms") or (n.get("props") or {}).get("uniforms") or n.get("props") or {}
-                if u.get("from"):
-                    return hex_of(u["from"])
-        return None
+    def reshape_state(self):
+        """What the tiling desktop shows now of its gaps and borders: the size of each clip (`sizes`), the colour of each inactive ring (`rings`) and the
+        start colour of each focus gradient (`accents`), by node id."""
 
-    def watch_border(self, before, seconds=0.3):
-        """dm-10: whether the focus border still changes its colour `seconds` after the reload, in the time of the scene: the
-        scene runs only while a chunk records, so the first chunk is `seconds` of frames long (a chunk adds a little of its own),
-        the border is read, the next chunk lets it end and the border is read again. Returns `seconds` when the first reading
-        is neither the colour before nor the colour at the end, else 0: a change at once, or none."""
-        self.t.wait(seconds)
-        self.t.flush("border")
-        early = self.focus_border()
-        self.t.wait(1.0)
-        self.t.flush("border")
-        late = self.focus_border()
+        def uniforms(n):
+            return n.get("uniforms") or (n.get("props") or {}).get("uniforms") or n.get("props") or {}
+
+        sizes, rings, accents = {}, {}, {}
+        for n in self.S.query("owner:tiling"):
+            name = str(n.get("id", ""))
+            if name.startswith("tc-"):
+                sizes[name] = tuple(round(v, 1) for v in (n.get("size") or (n.get("props") or {}).get("size") or ()))
+            elif name.startswith("tb-") and uniforms(n).get("from"):
+                rings[name] = hex_of(uniforms(n)["from"])
+            elif name.startswith("tg-") and uniforms(n).get("from"):
+                accents[name] = hex_of(uniforms(n)["from"])
+        return {"sizes": sizes, "rings": rings, "accents": accents}
+
+    def watch_reshape(self, before, seconds=0.3):
+        """dm-24: whether the gaps and the inactive borders are still on their way `seconds` after the reload, in the time of the scene (it runs only while
+        a chunk records): the scene is read on the wall clock until the gaps or the colours start to move (the layout waits for the clients to commit their new sizes; a chunk would let the fade run on),
+        `seconds` more, the state is read, one second more, and read again (`faded`). Returns `seconds` when both were between the old and the new
+        value, else 0: a change at once, or none. The accent of the focus border at the end is kept in `accents`."""
+        t = self.t
+        for _ in range(300):
+            time.sleep(0.02)
+            now = self.reshape_state()
+            if now["sizes"] != before["sizes"] or now["rings"] != before["rings"]:
+                break
+        t.wait(seconds)
+        t.flush("early")
+        early = self.reshape_state()
+        t.wait(1.0)
+        t.flush("late")
+        late = self.reshape_state()
+        self.accents = list(late["accents"].values())
         if os.environ.get("WATCH_DEBUG"):
-            print(f"watch before {before} after {seconds} s {early} at the end {late}", file=sys.stderr)
-        return seconds if late is not None and late != before and early not in (before, late) else 0.0
+            print(f"watch before {before} early {early} late {late}", file=sys.stderr)
+        return seconds if faded(before, early, late) else 0.0
 
     def said_now(self, text):
         """A sentence that the person says from this frame on: the recording shows it as a line of its own."""
@@ -1028,6 +1130,7 @@ class Take:
         beat["frames"] = [t.chapter_frames + t.frame, None]
         for n, stage in enumerate(beat["stages"], 1):
             t.output = getattr(self.services, OUTPUTS[stage["output"]]) if stage.get("output") else None
+            self.begin_stage(stage)
             steps = stage.get("steps") or []
             kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys", "voice": "look"}.get(steps[0]["do"] if steps else "", "look")
             row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=expect_of(stage["assert"], self), known=stage.get("known"), opens=stage.get("opens") or (), disconnects=stage.get("disconnects") or (), closes=stage.get("closes") or ())
@@ -1037,6 +1140,7 @@ class Take:
             t.flush("stage")
             stages.append((n, stage["name"], row))
         t.output = None
+        t.dissolve_frames = None
         beat["frames"][1] = t.chapter_frames
         return stages
 
@@ -1130,7 +1234,7 @@ def frame_steps(path):
     return steps
 
 
-def pop_red(steps, spans, beats=(3,), limit=POP_LIMIT):
+def pop_red(steps, spans, beats=(3, 4), limit=POP_LIMIT):
     """Dm-2, dm-9: the pull out of a face and the fly out of a pane are motions, never a pop: no step from one frame to the next
     of a beat in `beats` changes the picture by more than `limit`; the first frame of a flight that swaps the flat view for the 3D scene steps by about 46, so the limit is 50."""
     red = []
@@ -1198,6 +1302,7 @@ def static_red(stretches, spans, said, limit=STATIC_SECONDS):
 FADE_SECONDS = 0.5
 FADE_STEP = 30.0
 FADE_QUIET = 0.2
+DISSOLVE_SECONDS = 0.65
 
 
 def fade_red(steps, start, minimum=FADE_SECONDS, limit=FADE_STEP, fps=FPS):
@@ -1205,13 +1310,13 @@ def fade_red(steps, start, minimum=FADE_SECONDS, limit=FADE_STEP, fps=FPS):
     frame for at least `minimum` seconds (every step above FADE_QUIET) and no step is above `limit` (one frame of the whole change
     steps by about 150)."""
     after = [(t, c) for t, c in steps if start - 0.05 <= t <= start + 2.0]
-    red = [f"{t:.2f} s: the picture jumps by {c:.0f} in one frame after the switch to dark mode" for t, c in after if c > limit][:2]
+    red = [f"{t:.2f} s: the picture jumps by {c:.0f} in one frame after the switch" for t, c in after if c > limit][:2]
     run, longest = 0, 0
     for _, c in after:
         run = run + 1 if c > FADE_QUIET else 0
         longest = max(longest, run)
     if longest / fps < minimum - 1e-6:
-        red.append(f"{start:.1f} s: the switch to dark mode changes the picture for {longest / fps:.2f} s, the fade wants {minimum} s")
+        red.append(f"{start:.1f} s: the switch changes the picture for {longest / fps:.2f} s, the fade wants {minimum} s")
     return red
 
 
@@ -1294,6 +1399,9 @@ def main(argv):
         found = [("static", static_red(frozen_stretches(video), spans, said + covers)), ("pop", pop_red(steps, spans)), ("flash", flash_red(steps, spans))]
         if "appearance.dark" in marks:
             found.append(("fade", fade_red(steps, marks["appearance.dark"])))
+        for key in ("tiling.in", "tiling.out"):
+            if key in marks:
+                found.append(("dissolve", [f"{key}: {m}" for m in fade_red(steps, marks[key], minimum=DISSOLVE_SECONDS)]))
         for kind, lines in found:
             for line in lines:
                 print(f"playbook: RED {kind}: {line}")

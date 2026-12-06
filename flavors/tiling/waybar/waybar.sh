@@ -98,7 +98,8 @@ while :; do
     trap '' USR1 USR2 RTMIN+1 RTMIN+2
     waybar --config "$config" --style "$style/style.css" 9>&- &
     pid=$!
-    trap - USR1 USR2 RTMIN+1 RTMIN+2
+    trap - USR1 RTMIN+1 RTMIN+2
+    trap 'prepare; [ -z "$pid" ] || kill -USR2 "$pid" 2>/dev/null' USR2
     echo "$pid" >"$pids/waybar.pid"
     while kill -0 "$pid" 2>/dev/null; do
         sleep 2
