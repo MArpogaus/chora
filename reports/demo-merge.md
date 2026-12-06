@@ -69,3 +69,27 @@ Step 3, take and gates:
   of this lane, not looked into. Log: media/demo-merge-r2/playbook.log.
 - `tests/merge-gate.sh --only ci-check,acts-construct` on 24e60df94: ci-check PASS 86 s, acts-construct PASS 970 s.
 - Not done: playbook 1x PASS; the full gate (the PM's train); a judge round.
+
+## r3
+
+Lane claude/demo-merge-r3, head **9d6e51146** (pushed to claude/demo-merge-r3 only; NOT on the session branch). **Not done**: full take red on beat 9 and the
+take-level lines; the full gate was not run (context limit).
+
+Merges: dc6834319 (already an ancestor), 89d6f5b58 (clock-r1), f60132b92 (b-r3, conflict in demo/playbook.py STEPS/ASSERTS: union), bad5374b6 (a-r2, same
+lists and ASSERT_FUNCS: union). Merge fixes 766f98d5b: the test `Take` has `seen`; the stop wait of beat 2 is 0.5 s again (a-r2 carried 1.5 s, the r3 take
+test wants at most 0.6 s; the notice is awaited in the call step). Unit tests of chora-tiling, chora-construct, choractl, chora-xp green.
+
+Playbook with the held clock, `--check --beats 3,4` red on two lines, both fixed at the cause:
+- beat 4 `gaps and borders had changed at once`: not the clock. A reload cleared the sent state and ran with `still`, so the clips jumped and nothing faded; and
+  `watch_reshape` polled six seconds on the wall clock before the cue of the reload ever ran (the cue runs in the first chunk). Red 65b9fc965 + 042efe79e,
+  fix 2d258f087 (chora-tiling: reload keeps `sent`, animates; the focus ring and the glow carry their opacity in the recolor animation so no later update ends it),
+  a8b935459 (playbook records the reload in 0.1 s chunks until it moves).
+- beat 3 `XP frame is gone 267 ms after the pane shows`: the frame fade (core animation, 400 ms) is read 130 ms after it began. Red 350820c75, fix 9d6e51146
+  (LEAVE_MS 500). Beat 3 was green once before that change, so the line was phase dependent.
+`--check --beats 3,4`: 2 PASS. dm-21 and dm-24 closed in findings/demo.md.
+
+Full take (`demo/playbook.py`, 9 beats): beats 1 to 8 PASS, **beat 9 FAIL**: `the picture is still 6.3 s after the burn starts, the burn runs 7.0 s: the cube
+vanishes before it is burnt`. Take lines: `static 168.2 to 172.5 s: nothing moves for 4.3 s and no caption shows`, `fade 117.33 s: the picture jumps by 173 in one frame after
+the switch` (twice). No video is made from a red run, so no mp4 and no sheet; log: media/demo-merge-r3/playbook.log. Not looked at (out of context): whether the
+beat 9 line is the burn film check of clock-r1 reading a shorter picture in a full take (clock-r1 was green on `--beats 7,9`), and the 117 s switch is beat 5/6.
+Gate: not run. Flakes seen: none. Next lane: beat 9 film line and the two pace lines on 9d6e51146, then the full gate.
