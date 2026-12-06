@@ -92,3 +92,33 @@ dm-24 line (`the focus border starts in #6d4aff`, `changed its colours at once`;
 the recorded take runs the same asserts. Not mine: dm-24 editor.
 
 Rule note: the commit hook refuses Co-Authored-By and Claude-Session lines; none added.
+
+## demo-fix-b-r3
+
+Lane claude/demo-fix-b-r3 from 94bf854f7, head **f60132b92** (pushed). Take of beats 3,4: media/demo-fix-b-r3/ (beats3-4.mp4, beat4-sheet-4fps.png,
+beat4-editor-4fps.png, playbook-rice-typing.png, playbook.log). `tests/merge-gate.sh --only ci-check`: PASS (88 s). cargo test -p chora-tiling 250 passed,
+clippy -D warnings green, tests/test_playbook.py 71 and tests/test_tour.py 118 green. No full take, not the full gate.
+
+dm-23 closed (red a1716a8f0, fix f2a23c130): chora-tiling holds a tile that gets a new size: it sends the configure and keeps box, place and borders
+until the client has committed the new size (`surface.changed`; 300 ms at most, `HOLD`, `release` on the loop wake), then it reflows: the clip and the
+group animate as before and the surface (the new buffer) is scaled to the animated box, from old frame over new frame to 1 over RESHAPE
+(`commands::surface_fit`): no bare strip, no cut picture. A window that tiles in is shown after its commit the same way. Tests `hold::` (two) and
+`dress::a_resized_window_shows_its_surface_scaled_to_the_animated_box`. In the takes of 3,4 (b-r3 head and the one before) the playbook has no `pop` line;
+the b-r2 line was `beat 4, 22.77 s: changes by 50`.
+
+dm-24 half done (red a990c6e6c, fixes 5e2a05125, ad5731fba, f60132b92):
+- demo/content.py: `edit FILE` kind (modal editor as a sixel picture, DejaVu Sans Mono 28 px: x-height 15 px; NORMAL `/text` search that skips comments, `i a A o`,
+  `h j k l 0 $ x`, `:w` writes the real file, `:e PATH`; INSERT types, Backspace, Esc); a `code` pane (the wobbly.rs window) takes `:e PATH` and is then the
+  editor, so no window is added. `sixel()` is now bytes arithmetic (same output as before, checked, 3 times faster).
+- demo/playbook.py: step `edit` (focus the editor, paste `:e PATH`, type `edit_plan` keys over the old values, `:w`, read the file back); `config` without
+  `set` only reloads; `xheight` takes `window` and `light` (light text on a dark pane); beat 4 stage 5 types gap_outer 32, gap_inner 24, border 6 and the palette
+  (accent, accent_2, line), capture `rice-typing` x-height >= 14 (green), stage 6 reloads. The sheet (beat4-editor-4fps.png) shows INSERT, the typed text, `:w`,
+  `written`; then the reload.
+- NOT done: the fade check. `watch_reshape` reads the clip sizes and the inactive ring colours (new `reshape_state`, `faded`), but in the take they are
+  already at the new value when read (`early` = `late`; sizes within 0.2 px, rings final) and the line `the gaps and the borders had changed at once` is red in
+  every take (it is no longer flaky: it is always red). Cause found: the scene clock runs on the wall clock between recorded stretches (a poll, a query
+  and a chunk setup take longer than the 600 ms fade); that is demo-clock-r1's lane (core state.rs, playbook.py record path). With the clock held the same
+  reading should give the middle values; then `fade: 0.3` here is the check to rerun (3 takes in a row).
+
+Playbook beats 3,4 (recorded take, head f60132b92): beat 3 PASS; beat 4 FAIL with the one line above and `pace` (51 s, a take of two beats). The `--check` run
+(no video) shows the same fade line.
