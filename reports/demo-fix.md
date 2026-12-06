@@ -1,0 +1,40 @@
+# demo-fix
+
+## demo-fix-b-r1
+
+Lane claude/demo-fix-b-r1 from 0a980f101, head **81f138a6b** (pushed). **Not done**: stopped at the context limit
+with the plugin half of dm-23 and dm-24 in; dm-22, the wallpaper, the editor, the take and ci-check are open. Rows
+dm-22, dm-23 and dm-24 stay open in findings/demo.md.
+
+Done (tiling plugin, unit tests, cargo test -p chora-tiling green, clippy -D warnings green):
+- Red 5d672b05c (dress.rs: a tile-in is >= 250 ms, ease-in-out, never see-through; a reshape of gaps, border width or
+  corners animates the group, the clip, both borders and both shadows for >= 300 ms; no size update at once). Both new
+  tests failed on the head (`tw-s1` 200 ms, opacity 0).
+- Fix 81f138a6b: OPEN and MOVE 300 ms (were 180 and 200), EaseInOut (was EaseOut), a window opens opaque from 94 %
+  (was transparent, the see-through overlap of the judge), RESHAPE 600 ms: `changes` fades the frame, the borders
+  (inactive ring and focus ring) and the shadows to new gaps, so gaps and inactive borders no longer jump (dm-24
+  MINOR 56.6); `changes` split in `reshaping`, `clip_updates`, `border_commands` (clippy). Docs and tiling.yaml
+  say 300/600 ms.
+
+Found, not yet done (what the next lane needs):
+- dm-22: the fly-in at 44.3 s is `window.show` of stage 1 (camera.glide through the cube, 380 ms = 7 frames, step 82
+  luma; the XP sliver is the cube edge). Plan: drop that step, add a `mark` step (flush, then the frame of the next
+  chunk) at the start of stage 2 and of stage 7, make the dissolve of tour.py (12 frames, DISSOLVE_FRAMES) a stage
+  value of >= 20 frames, check it with `fade_red(steps, mark, minimum=0.5)` in the video checks and add beat 4 to
+  `pop_red`; baseline steps of beat 4 (frame_steps of the 3,4 take): fly 13.87-14.07 s up to 82, hard cut 15.47 s 30,
+  dissolve 16.4-16.8 s about 10 each (12 frames, 0.4 s).
+- Wallpaper and top bar: services.py `start_tiling` starts chora-tiling with `--no-companions`, which is why the
+  tiling output is black and has no bar. swaybg and waybar are installed; the shipped `flavors/tiling/wallpaper.png`
+  and waybar.sh (outputs of chora-tiling only) come with the companions. Untried: drop the flag.
+- dm-24 editor: the "editor" window is `wobbly.rs` (demo/content.py `code`, a static viewer with a fixed NORMAL bar,
+  scene-cube.sh line 129). Needs a key-driven `edit FILE` kind in content.py (modes, insert, `:w` writing the real
+  file) and the `config` step typing into it before `settings.reload`; plus `watch_border` generalised to read the
+  clip size (gaps) and the inactive ring colour 0.3 s after the reload.
+- Beat 4 needs beat 3 first: `--beats 4` alone fails stage 1 ("sunset is owned by xp"); use `--beats 3,4`. The
+  `--beats 3,4` take of 0a980f101 still shows `the border had changed its colours at once` (the red of dm-24 on the
+  head); the take of my head was not recorded.
+- Recording note: the scene steps 1/30 s per frame while clients redraw in real time (about 9 frames/s), so a client
+  that resizes during a motion shows stretched or black frames in a take; the plugin cannot fix that alone (hold the
+  window invisible until its first commit at the new size, or let the harness wait).
+
+Not done: take, 4 fps sheet, `tests/merge-gate.sh --only ci-check`, one full take.
