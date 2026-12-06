@@ -167,3 +167,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 12-06T17:36Z gate-r1 BLOCKED layout-light-s 2/2; flake-sh63-r2 started
 12-06T19:16Z sh-63 cause found (cell race), 5f2482157, full gate running
 12-06T20:22Z judge r1 FIX 4 MAJOR 12 MINOR; 17.1 % -> fix round held
+2026-12-06T21:31Z flake-sh63-r2 handed back: sh-63 fixed 5f2482157, full gate red (cube sh-70, flakes sh-71/72), not pushed; 17.4 %

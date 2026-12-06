@@ -507,14 +507,28 @@
   "id": "session_016iS3kLFcYmUQ3S8Zp7sDaN",
   "title": "PM",
   "created": "2026-11-14T16:20:00.155522Z",
-  "updated": "2026-12-06T19:16:36Z",
+  "updated": "2026-12-06T21:28:52Z",
   "model": "claude-opus-5-5",
   "usage": {
-   "cache_read_tokens": 3195862017,
-   "cache_write_tokens": 62639833,
-   "cost_usd": 1345.486491095,
-   "input_tokens": 2674197,
-   "output_tokens": 12659292
+   "cache_read_tokens": 3205864252,
+   "cache_write_tokens": 62770798,
+   "cost_usd": 1349.057846875,
+   "input_tokens": 2677744,
+   "output_tokens": 12684606
+  }
+ },
+ {
+  "id": "session_016iS3kQ6e9tvei2agpMuxKD",
+  "title": "chora lane flake-sh63-r2",
+  "created": "2026-12-06T17:36:33Z",
+  "updated": "2026-12-06T21:29:01Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cache_read_tokens": 15889103,
+   "cache_write_tokens": 180709,
+   "cost_usd": 2.81964216,
+   "input_tokens": 199,
+   "output_tokens": 50176
   }
  }
 ]

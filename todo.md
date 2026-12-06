@@ -3,6 +3,7 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
+- 12-07 sh-70 cube co-79 red 6/6 alone on 932e1052d+5f2482157 (lane container), green in demo-gate-r1: first item of the resume (cargo build --workspace, rerun cube) | PM
 - settings-dark-paths fails 3/3 with only cargo check (stale chora-voice binary); passes after cargo build --workspace (train-runner t183 02:34): gate should build the workspace first or check binary age | PM
 - mc-remote chat-enter 1920x1080 flake (t180 run 1 step 69 "no field with a send label"; 3/3 alone; load) to flakes ledger | PM
 - layout-dark-s flake (dark twin of sh-63, refused-give notice reads ''; xp-61-r1 gate, 3/3 alone) to flakes ledger | PM
@@ -19,7 +20,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 12-10 05:00Z qc lane r8 (opus high, fresh) after the demo train on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
-- 12-06 19:57Z flake-sh63-r2 full gate result -> green: opus judge | lane | send_later
 
 ## Scheduled
 
