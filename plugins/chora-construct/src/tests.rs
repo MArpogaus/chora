@@ -800,3 +800,48 @@ fn dark_mode_cross_fades_the_sky_over_half_a_second() {
     c.animation_frame().unwrap();
     assert!(sky(&c) < 0.01, "after the fade the sky is dark");
 }
+
+/// dm-27: the pills over the space (the capsule of the doors, the chips, the hints) cross-fade with the
+/// sky: right after the setting changes their glass is still the light one, half-way it is between,
+/// after the fade it is the dark glass, never a snap in one frame.
+#[test]
+fn dark_mode_cross_fades_the_pills_with_the_sky() {
+    use chora_kit::{runtime::Plugin as _, settings, testing::FakeCore};
+    let core = FakeCore::start();
+    let rt = core.runtime(NAME);
+    let dir = chora_kit::testing::TempDir::unmade("chora-construct-pill-fade").keep();
+    std::fs::create_dir_all(&dir).unwrap();
+    let system = |dark: bool| {
+        std::fs::write(
+            dir.join("settings.yaml"),
+            format!("appearance:\n  dark: {dark}\n"),
+        )
+        .unwrap();
+    };
+    system(false);
+    let file = dir.join("chora-construct.yaml");
+    let loaded = settings::File::load(file, config::DEFAULT).unwrap();
+    let shaders = |name: &str, _: &str| Ok(name.to_owned());
+    let mut c = Construct::new(rt, loaded, false, &shaders).unwrap();
+    c.settings.follow_system();
+    let tint = |c: &Construct| c.styled().glass.tint[0];
+    let light = tint(&c);
+    assert!(light > 0.9, "the light glass is {light}");
+    system(true);
+    c.settings_changed().unwrap();
+    let at_once = tint(&c);
+    assert!(
+        at_once > 0.8 * light,
+        "dm-27: the glass of the pills is {at_once} in the first frame of dark mode, a snap from {light}"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    c.animation_frame().unwrap();
+    let half = tint(&c);
+    assert!(
+        half > 0.05 && half < 0.85 * light,
+        "half-way the glass of the pills is {half}, between dark and {light}"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(600));
+    c.animation_frame().unwrap();
+    assert!(tint(&c) < 0.2, "after the fade the glass is dark");
+}

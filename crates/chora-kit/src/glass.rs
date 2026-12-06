@@ -289,6 +289,42 @@ const DARK: Material = Material {
 };
 
 impl Material {
+    /// The tokens `k` of the way from `self` to `to`, `k` from 0 to 1: the glass while a look
+    /// cross-fades from one theme to the other (dm-27).
+    #[must_use]
+    pub fn mix(&self, to: &Self, k: f64) -> Self {
+        let f = |a: f64, b: f64| a + (b - a) * k;
+        let c4 = |a: [f64; 4], b: [f64; 4]| std::array::from_fn(|i| f(a[i], b[i]));
+        let shade = |a: Shadow, b: Shadow| Shadow {
+            y: f(a.y, b.y),
+            blur: f(a.blur, b.blur),
+            alpha: f(a.alpha, b.alpha),
+        };
+        Self {
+            tint: c4(self.tint, to.tint),
+            strong: c4(self.strong, to.strong),
+            edge_out: c4(self.edge_out, to.edge_out),
+            edge_in: c4(self.edge_in, to.edge_in),
+            highlight: c4(self.highlight, to.highlight),
+            shadow_rgb: std::array::from_fn(|i| f(self.shadow_rgb[i], to.shadow_rgb[i])),
+            shadows: std::array::from_fn(|i| shade(self.shadows[i], to.shadows[i])),
+            text: c4(self.text, to.text),
+            muted: c4(self.muted, to.muted),
+            hover: c4(self.hover, to.hover),
+            select: c4(self.select, to.select),
+            well: c4(self.well, to.well),
+            cap: c4(self.cap, to.cap),
+            cap_edge: c4(self.cap_edge, to.cap_edge),
+            cap_low: c4(self.cap_low, to.cap_low),
+            scrim: c4(self.scrim, to.scrim),
+            separator: c4(self.separator, to.separator),
+            mark: c4(self.mark, to.mark),
+            bubble: c4(self.bubble, to.bubble),
+            accent: c4(self.accent, to.accent),
+            saturation: f(self.saturation, to.saturation),
+        }
+    }
+
     /// The tokens of the light or the dark theme.
     #[must_use]
     pub const fn of(dark: bool) -> Self {
@@ -408,6 +444,20 @@ mod tests {
             })
         );
         assert_eq!(dark.backdrop().map(|b| b.saturation), Some(1.6));
+    }
+
+    #[test]
+    fn the_mix_of_the_themes_runs_from_light_to_dark() {
+        let (light, dark) = (Material::of(false), Material::of(true));
+        assert_eq!(light.mix(&dark, 0.0), light);
+        assert_eq!(light.mix(&dark, 1.0), dark);
+        let half = light.mix(&dark, 0.5);
+        assert!((half.tint[0] - f64::midpoint(light.tint[0], dark.tint[0])).abs() < 1e-9);
+        assert!(
+            (half.edge_out[3] - 0.375).abs() < 1e-9,
+            "{:?}",
+            half.edge_out
+        );
         assert!((light.plain(true)[3] - 0.90).abs() < 1e-9, "the fallback");
     }
 
