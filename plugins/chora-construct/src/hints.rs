@@ -347,7 +347,7 @@ pub struct Item {
 const PAD: f64 = 8.0;
 const GAP: f64 = 8.0;
 const SEPARATOR: f64 = 9.0;
-const ITEM: f64 = 32.0;
+const ITEM: f64 = 24.0;
 
 fn width_of(look: &Look, item: &Item) -> f64 {
     let word = look.size(face(Type::Small, 400), &item.word, None)[0];
@@ -699,6 +699,12 @@ pub fn remove() -> Vec<Command> {
 mod tests {
     use super::*;
     use crate::{config::Config, hud::Metrics};
+
+    #[test]
+    fn a_hint_stands_a_whole_unit_inside_the_capsule_so_the_gaps_to_it_are_whole() {
+        let inset = (CAPSULE - ITEM) / 2.0;
+        assert!(inset > 0.0 && (inset / 8.0).fract() == 0.0, "inset {inset}");
+    }
 
     #[test]
     fn the_words_of_the_chips_hide_when_the_hints_of_a_cube_go() {
