@@ -577,6 +577,18 @@ def rest_then_click(node):
     return cue
 
 
+def no_hint_over_face(s):
+    """dm-1 (owner 12-05): the HUD of construct draws on the cube only. Stepped into a face, with the pointer resting low and
+    again after the 3 s the hints of a face once had and the 5 s of the resting chip (co-42, co-76), no hint shows."""
+    w, h = s.outputs()[0]["size"]
+    for wait_s in (1.0, 5.0):
+        s.inject([{"pointer_move": {"position": [w / 2, h - 10]}}])
+        time.sleep(wait_s)
+        shown = hint_rect(s, KEYS_HINT)
+        if shown is not None:
+            raise RuntimeError(f"the hint {KEYS_HINT} shows over a face at {shown} after {wait_s} s (dm-1: the HUD is on the cube only)")
+
+
 def keys_default_acts(s):
     """rck-1, rck-4: in a default session, with no grant, the hint Keys of a
     face and of the cube stood back names a key that opens the key list."""
@@ -588,26 +600,16 @@ def keys_default_acts(s):
     s.act("Return steps into a face", [plain("Return")], expect=Expect(cube={"mode": "use"}))
     s.act("xp gives the window of a face the keyboard", [activate_probe])
     s.act(
-        "the hint Keys of a face names a key that opens the key list",
+        "no hint Keys over a face, the pointer low or at rest (dm-1)",
         [
             key("Alt+Escape"),
             cube_navigates,
             plain("Return"),
             cube_uses,
-            hint_shown,
-            press_hinted("keys"),
+            no_hint_over_face,
         ],
-        opens=[SHEET],
-        expect=Expect(open=[SHEET]),
+        expect=Expect(cube={"mode": "use"}),
     )
-    s.act("Escape shuts the key list of the hint", [plain("Escape")], closes=[SHEET])
-    s.act(
-        "co-42: the hint Keys of a face stays after 3 s and opens the key list by a click",
-        [rest_then_click(KEYS_HINT)],
-        opens=[SHEET],
-        expect=Expect(open=[SHEET]),
-    )
-    s.act("Escape shuts the key list of the resting hint", [plain("Escape")], closes=[SHEET])
     s.act(
         "Alt+Escape stands back without a grant",
         [key("Alt+Escape")],
@@ -689,22 +691,15 @@ def keys_acts(s):
         expect=Expect(open=[]),
     )
     s.act(
-        "the hint Keys of a face opens the key list by a click",
+        "no hint Keys over a face after a step in either (dm-1)",
         [
             key("Alt+Escape"),
             cube_navigates,
             plain("Return"),
             cube_uses,
-            hint_click(KEYS_HINT, dwell=3.5),
+            no_hint_over_face,
         ],
-        opens=[SHEET],
-        expect=Expect(open=[SHEET]),
-    )
-    s.act(
-        "Escape shuts the key list opened by the hint",
-        [plain("Escape")],
-        closes=[SHEET],
-        expect=Expect(open=[]),
+        expect=Expect(cube={"mode": "use"}),
     )
     s.act(
         "Alt+Escape stands back for the key hints",
