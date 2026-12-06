@@ -1,13 +1,14 @@
 # Facts about chora for the panes of a geometry (beat 8 of design/demo-playbook.md):
 # `geometry.spawn {"shape": "cylinder", "panes": "demo/facts.yaml"}` puts one pane on each slot that
-# has no face. A pane has a title and a text; a click on it turns the geometry to it.
+# has no face. A pane has a title and a text; a click on it turns the geometry to it. The text is
+# big on the pane (a take is 720p), so a title has 18 characters at most and a text 75.
 - title: One scene
-  text: Every window and every shape is a node of one scene, which a program can read and change.
+  text: Every window and shape is a node of one scene a program can change.
 - title: Looks are plugins
-  text: Tiling, XP, mc and the construct are separate programs that place the windows.
+  text: Tiling, XP, mc and the construct are programs that place windows.
 - title: Windows keep state
-  text: A window stays itself when the look changes; only its place and its frame change.
-- title: Voice uses the same API
-  text: Speaking to chora calls the same methods that a script calls; there is no private way in.
-- title: Geometries are data
-  text: A cube or a cylinder is a list of slots; a pane is an ordinary node with text.
+  text: A window stays itself when the look changes; only its frame does.
+- title: Voice uses one API
+  text: Speaking to chora calls the same methods that a script calls.
+- title: Shapes are data
+  text: A cube or a cylinder is a list of slots; a pane is a node with text.

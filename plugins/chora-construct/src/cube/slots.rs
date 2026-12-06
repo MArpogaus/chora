@@ -17,12 +17,12 @@ const PANE: &str = "construct-cube-pane-";
 const MOST_BYTES: u64 = 64 << 10;
 /// The font sizes of the title and the text, and the edge around them, in
 /// units of a hundredth of the width of a slot.
-const TITLE_SIZE: f64 = 6.4;
-const TEXT_SIZE: f64 = 4.0;
+const TITLE_SIZE: f64 = 7.2;
+const TEXT_SIZE: f64 = 6.8;
 /// The width of a character of the title, in its size, at most: a long
 /// title takes more lines, and the text starts under the last.
 const CHAR_WIDTH: f64 = 0.6;
-const EDGE: f64 = 6.0;
+const EDGE: f64 = 8.0;
 
 /// A pane as the source file has it: the file is a list of these.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
