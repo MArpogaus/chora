@@ -3418,6 +3418,24 @@ exec sleep 30"#;
         assert_eq!(seen(&bin).matches("\"!B\"").count(), 2, "{}", seen(&bin));
     }
 
+    /// dm-23: the panel launch ignores the pushes for waybar, then gives the
+    /// script its own back: a bare `trap - ... USR2` there is the default
+    /// action, so that the first theme change ended the script and its panel.
+    #[test]
+    fn a_theme_change_does_not_end_the_panel_script() {
+        let script = std::fs::read_to_string(waybar_dir().join("waybar.sh")).expect("waybar.sh");
+        let bare: Vec<&str> = script
+            .lines()
+            .filter(|l| l.trim_start().starts_with("trap - ") && l.contains("USR2"))
+            .collect();
+        assert!(bare.is_empty(), "USR2 is the default again: {bare:?}");
+        let launch = script.rsplit_once("waybar --config").expect("the launch").1;
+        assert!(
+            launch.contains("kill -USR2 \"$pid\"") && launch.contains("' USR2"),
+            "the script has no USR2 trap after the launch: {launch}"
+        );
+    }
+
     #[test]
     fn the_signal_traps_stand_before_the_pids_are_written() {
         let flavor = waybar_dir().join("..");
