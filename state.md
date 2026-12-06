@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-06 04:08 UTC)
+## Now (2026-12-06 04:17 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 04:08 MISSING (never built, H-BUD; no measure); 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 04:17 MISSING (never built, H-BUD; no measure); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 t180 RED 19:26 settings-dark-paths: fixed demo-hang-r2 bb11f515f
@@ -24,13 +24,13 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| train-runner-r2.md (t183: demo-merge-r2 24e60df94, full gate + playbook 3x) | sonnet medium, dc6834319 | session_016iS3kN1oPXKY1YbDKno3o3 |
+| demo-lls-r1.md (t183 red: layout-light-s broken by demo-polish-r4 merge 064dc55fc) | sonnet high, 0a980f101 | starting |
 | demo-fix-a-r2.md (dm-21, beat 3; a-r1 31979ff1b fixed dm-19, 20) | sonnet high, 31979ff1b | session_016iS3kLszK2R9PAn3B6nmrX |
 | demo-fix-b-r3.md (dm-24 editor, tile-in pop; b-r2 closed dm-22) | sonnet high, 94bf854f7 | session_016iS3kMwShyXhMRjHxNKcUe |
 | demo-clock-r1.md (dm-26: held scene clock between takes; c-r2 28ba6ac4c closed dm-25) | sonnet high, 28ba6ac4c | session_016iS3kMLTnaRah8Ax748umy |
 ## Queue (% week; 5 % reserve)
 CAP (owner 05:27, 05:28): 20 % this week for today; demo first, then swarm tests + fixes; start nothing above 17 %.
-0. (DEMO; goal: fresh opus judge 0 BLOCK/MAJOR/MINOR, then owner draft) judge 183 on 0a980f101: FIX, 9 MAJOR 19 MINOR (dm-19..27). Running: a-r2, b-r3, clock-r1 (0.7 % each), t183; dm-27 MINOR: known issue unless budget allows. Then train with a+b+c, judge 2 (last loop).
+0. (DEMO; goal: fresh opus judge 0 BLOCK/MAJOR/MINOR, then owner draft) judge 183 on 0a980f101: FIX, 9 MAJOR 19 MINOR (dm-19..27). Running: a-r2, b-r3, clock-r1, lls-r1 (0.7 % each; t183 RED layout-light-s: 064dc55fc); dm-27 MINOR: known issue. Then train with a+b+clock+lls, judge 2 (last loop).
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open; flake-sh63-r2 deferred until after the demo judge (20 % stop); next swarm after t180 with a cube-scene persona start (beats 1, 2, 7-9 unwalked).
 3. (rc 9, 1) CALL-DEADLINE (ar-1); ar-4/5/6/9 into round-2 briefs (backlog: Code review 12-04).
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
