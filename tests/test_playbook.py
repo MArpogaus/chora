@@ -585,6 +585,33 @@ class Showcase(unittest.TestCase):
         short = [(5.0 + k / 30, 9.0) for k in range(6)] + [(5.0 + k / 30, 0.0) for k in range(6, 21)]
         self.assertTrue(any("0.5 s" in m for m in playbook.fade_red(short, 5.0)))
 
+    def test_the_move_into_tiling_and_back_is_one_dissolve_without_a_fly_in(self):
+        """Dm-22: no window.show of the lone pane (a fly-in through the cube, step 82), the two moves between the cube and
+        the tiling desktop are marked in the take and dissolve for at least 20 frames (a hard cut was a step of 30)."""
+        stages = self.beats()[4]["stages"]
+        shows = [s for st in stages for s in st.get("steps") or [] if s.get("method") == "window.show"]
+        self.assertEqual(shows, [], "the pane flies in through the cube")
+        marked = {st["mark"]: st for st in stages if st.get("mark")}
+        self.assertEqual(sorted(marked), ["tiling.in", "tiling.out"])
+        for key, st in marked.items():
+            self.assertGreaterEqual(st.get("dissolve", 0), 20, key)
+
+    def test_a_pop_in_beat_4_is_red_and_a_hard_cut_into_tiling_is_not_a_fade(self):
+        spans = [{"beat": 4, "start": 10.0, "end": 40.0}]
+        self.assertEqual(len(playbook.pop_red([(13.9, 82.0)], spans)), 1)
+        cut = [(15.4, 2.0), (15.47, 30.0)] + [(15.5 + k / 30, 10.0 if k < 12 else 0.0) for k in range(30)]
+        self.assertTrue(playbook.fade_red(cut, 15.47, minimum=0.5))
+        dissolve = [(15.47 + k / 30, 6.0) for k in range(24)] + [(16.5, 0.0)]
+        self.assertEqual(playbook.fade_red(dissolve, 15.47, minimum=0.5), [])
+
+    def test_a_stage_marks_its_first_frame_and_sets_the_dissolve_of_the_chunk(self):
+        take = types.SimpleNamespace(t=types.SimpleNamespace(chapter_frames=300, frame=0, dissolve_frames=None), marks={})
+        playbook.Take.begin_stage(take, {"mark": "tiling.in", "dissolve": 24})
+        self.assertEqual(take.marks, {"tiling.in": 300})
+        self.assertEqual(take.t.dissolve_frames, 24)
+        playbook.Take.begin_stage(take, {})
+        self.assertIsNone(take.t.dissolve_frames)
+
     def test_beat_6_shows_construct_tiling_and_mc_dark_and_xp_in_luna(self):
         beat = self.beats()[6]
         self.assertLessEqual({"mc", "tiling"}, set(beat.get("uses") or []))
@@ -729,6 +756,25 @@ class Pace(unittest.TestCase):
         self.assertTrue(playbook.pace_red(86, doc))
         self.assertEqual(playbook.pace_red(200, doc), [])
         self.assertTrue(playbook.pace_red(300, doc))
+
+
+class Tiling(unittest.TestCase):
+    """Dm-23: the tiling output of the take shows its wallpaper and its bar, so chora-tiling starts with its companions."""
+
+    def test_the_tiling_service_starts_the_companions(self):
+        import services
+
+        with tempfile.TemporaryDirectory() as config, tempfile.TemporaryDirectory() as scene:
+            os.makedirs(f"{config}/chora")
+            session = types.SimpleNamespace(env={"XDG_CONFIG_HOME": config, "CHORA_SOCKET": "x"})
+            s = services.Services(session, scene, "/bin")
+            spawned = []
+            s.spawn = lambda argv, log: spawned.append(argv)
+            s.s = types.SimpleNamespace(ctl=lambda *a, **k: '{"name": "HEADLESS-3"}', query=lambda *a, **k: [1])
+            s.start_tiling()
+            self.assertEqual(len(spawned), 1)
+            self.assertNotIn("--no-companions", spawned[0])
+            self.assertEqual(spawned[0][-2:], ["--output", "HEADLESS-3"])
 
 
 class OneSystem(unittest.TestCase):
