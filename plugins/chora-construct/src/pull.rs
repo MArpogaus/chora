@@ -7,7 +7,7 @@
 //! which puts it there. So a
 //! move from face to face stays inside that manager for the user.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use chora_kit::effects::Target;
 use chora_scene::{
@@ -774,17 +774,26 @@ impl Construct {
 
     /// The end of a lift: the pane is placed where the drag has it.
     pub(crate) fn lifted(&mut self) -> Result<(), ClientError> {
-        let Some((name, until)) = self.lift.clone() else {
-            return Ok(());
-        };
-        if chora_kit::clock::now() < until {
+        let commands = self.lift_end(chora_kit::clock::now());
+        if commands.is_empty() {
             return Ok(());
         }
-        self.lift = None;
-        let Ok(i) = self.pane_named(&name) else {
-            return Ok(());
+        self.rt.conn.apply(commands)
+    }
+
+    /// The commands for the end of a lift at `now`, none while it runs.
+    pub(crate) fn lift_end(&mut self, now: Instant) -> Vec<Command> {
+        let Some((name, until)) = self.lift.clone() else {
+            return Vec::new();
         };
-        self.rt.conn.apply(self.placed(&self.panes[i]))
+        if now < until {
+            return Vec::new();
+        }
+        self.lift = None;
+        match self.pane_named(&name) {
+            Ok(i) => self.placed(&self.panes[i]),
+            Err(_) => Vec::new(),
+        }
     }
 
     /// The press of `move` that comes with a window and its drag, at a

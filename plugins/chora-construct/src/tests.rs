@@ -724,6 +724,51 @@ fn a_window_pulled_during_the_flight_into_it_comes_at_1_to_1_where_the_camera_st
     );
 }
 
+/// dm-21: a drag that goes on at the end of the lift of its pane keeps the pane where the
+/// animation of the lift ends and shows the moves of the hand as the bend of the mesh; placing
+/// the pane at the pointer as well counts the moves twice, and the pane jumps by them in the
+/// frame the lift ends (the size jumps up and down in the take). Without a drag the end of the
+/// lift places the pane.
+#[test]
+fn the_end_of_a_lift_does_not_place_a_dragged_pane_again() {
+    let (mut construct, _methods) = on_fake_core("lift-end-drag");
+    construct.panes.push(Pane {
+        name: "probe".into(),
+        source: "s1".into(),
+        content: Content::Window { command: None },
+        at: [0.0, 2000.0],
+        yaw: 0.0,
+        size: [200.0, 200.0],
+        taken: true,
+        attached: false,
+        placed: true,
+    });
+    let node = construct.panes[0].node();
+    let moves_it = |commands: &[Command]| {
+        commands.iter().any(|c| {
+            matches!(c, Command::Update { id, props } if *id == node && props.transform.is_some())
+        })
+    };
+    let over = chora_kit::clock::now() + std::time::Duration::from_secs(1);
+    construct.lift = Some(("probe".into(), chora_kit::clock::now()));
+    let rest = construct.lift_end(over);
+    assert!(moves_it(&rest), "a lift without a drag ends in its place");
+    construct.lift = Some(("probe".into(), chora_kit::clock::now()));
+    construct.moving = Some(Moving {
+        name: "probe".into(),
+        from: [10.0, 10.0],
+        at: [0.0, 2000.0],
+        yaw: 0.0,
+    });
+    construct.panes[0].at = [120.0, 2000.0];
+    let dragged = construct.lift_end(over);
+    assert!(
+        !moves_it(&dragged),
+        "the end of the lift places the dragged pane at the pointer again: {dragged:?}"
+    );
+    assert!(construct.lift.is_none(), "the lift is over");
+}
+
 /// The line that a failed request leaves in the log (a guard of the move
 /// of `report` to the kit).
 #[test]

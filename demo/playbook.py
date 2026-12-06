@@ -39,7 +39,7 @@ BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
 STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "focus"}
-ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid"}
+ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "pulled"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 CAPTION_SECONDS = 6.0
@@ -524,6 +524,34 @@ def a_notice(take, arg):
     return check
 
 
+def a_pulled(take, arg):
+    """`pulled: {window, frame_ms, step_px}` (dm-21): the pull-out of the window, read in the scene after each 0.1 s (`pull`): the XP
+    frame stays for at least `frame_ms` after the pane shows, or fades, and does not vanish in one frame; and the pane moves by at most
+    `step_px` (its left edge and its width) between two readings and never back by more than 6 px: one smooth motion, no jump."""
+
+    def check(after):
+        rows = take.trace
+        shown = [k for k, row in enumerate(rows) if row[1]]
+        if not shown:
+            return ["the pane of the pulled window never showed"]
+        red = []
+        first = shown[0]
+        gone = next((k for k in range(first, len(rows)) if rows[k][2] is None), None)
+        kept = None if gone is None else rows[gone][0] - rows[first][0]
+        if kept is not None and kept * 1000 < arg["frame_ms"]:
+            red.append(f"the XP frame is gone {kept * 1000:.0f} ms after the pane shows, expected it to stay or fade for {arg['frame_ms']} ms")
+        for name, at in (("left edge", 0), ("width", 2)):
+            values = [rows[k][1][at] for k in shown]
+            for a, b, k in zip(values, values[1:], shown[1:]):
+                if abs(b - a) > arg["step_px"]:
+                    red.append(f"the {name} of the pane jumps by {abs(b - a):.0f} px in {rows[k][0] - rows[k - 1][0]:.2f} s at {rows[k][0]:.2f} s, expected at most {arg['step_px']}")
+                elif at == 0 and a - b > 6:
+                    red.append(f"the {name} of the pane goes back by {a - b:.0f} px at {rows[k][0]:.2f} s")
+        return red
+
+    return check
+
+
 def a_video(take, arg):
     """`video: {grows: true}`: the file of the recording is bigger a moment later; `{valid: true}`: ffprobe reads a length above zero."""
 
@@ -549,7 +577,7 @@ def a_slid(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling}
+ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled}
 
 
 class Take:
@@ -569,6 +597,8 @@ class Take:
         self.seen = {}
         self.closing = []
         self.marks = {}
+        self.trace = []
+        self.scene_t = 0.0
         self.looks = ["construct", "xp"]
         self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False, home=True)
         self.S = Session(self.L.env, [self.L.proc.pid], BIN)
@@ -758,6 +788,51 @@ class Take:
         if client == "effects":
             self.S.call("effects", "settings.set", {"enabled": True})
 
+
+    def sample(self, sid, frames):
+        """One reading of the pull-out of the window `sid` after a chunk of `frames` frames (a chunk records one more): (seconds of
+        the scene since the press, the pane rect on the screen, the opacity of the XP frame or None when it is gone, the opacity of the
+        pane or None)."""
+        self.scene_t += (frames + 1) / FPS
+        def one(selector):
+            for n in self.S.query(selector):
+                return n
+            return None
+
+        pane, frame = one(f"id:construct-pane-{sid}"), one(f"id:xp-win-{sid}")
+        rect = ((pane or {}).get("rects") or {}).get(self.screen)
+        row = round(self.scene_t, 3), rect, None if frame is None else frame.get("opacity", 1.0), None if pane is None else pane.get("opacity", 1.0)
+        if os.environ.get("PULL_DEBUG"):
+            print("pull", row, file=sys.stderr)
+        return row
+
+    def sampled_wait(self, sid, seconds, step=0.1):
+        """`seconds` of the scene in steps of `step`, the pull-out read after each (the take of a pull is a motion that the
+        scene shows at 30 frames a second, so the reading is at the time of the scene)."""
+        for _ in range(max(1, round(seconds / step))):
+            self.t.wait(step)
+            frames = self.t.frame
+            self.t.flush("pull")
+            self.trace.append(self.sample(sid, frames))
+
+    def sampled_move(self, sid, x, y, seconds, step=0.1):
+        """`Quick.move` in pieces of `step` seconds, the pull-out read after each piece."""
+        from tour import SMOOTH, MOVE
+
+        t = self.t
+        n = max(1, round(seconds * FPS * MOVE))
+        x0, y0 = t.px, t.py
+        per = max(1, round(step * FPS * MOVE))
+        for start in range(0, n, per):
+            size = min(per, n - start)
+            for j in range(1, size + 1):
+                k = SMOOTH((start + j) / n)
+                t.cue_at(j, "input.inject", {"events": [t._pm(x0 + (x - x0) * k, y0 + (y - y0) * k)]})
+            t.frame += size
+            self.t.flush("pull")
+            self.trace.append(self.sample(sid, size))
+        t.px, t.py = float(x), float(y)
+
     def press(self):
         self.t.inject([{"button": {"button": 272, "state": "pressed", "hold": True}}])
         self.t.wait(0.3)
@@ -810,13 +885,15 @@ class Take:
             x, y = self.centre(f"id:xp-title-{sid}", self.face_output())
             t.reach(x, y, hesitate=False)
             self.press()
-            t.move(1240, 300, 1.2)
+            self.trace = []
+            self.scene_t = 0.0
+            self.sampled_move(sid, 1240, 300, 1.2)
             t.inject([{"pointer_move": {"position": [8, 300], "output": self.edge}}])
-            t.wait(0.4)
+            self.sampled_wait(sid, 0.4)
             t.inject([{"pointer_move": {"position": [120, 320], "output": self.edge}}])
-            t.wait(0.5)
+            self.sampled_wait(sid, 0.5)
             t.inject([{"pointer_move": {"position": [260, 340], "output": self.edge}}])
-            t.wait(0.6)
+            self.sampled_wait(sid, 0.6)
             self.release()
         elif do == "drag_pull_back":
             sid = self.surface(s["window"])
