@@ -498,3 +498,4 @@ resolved 12-05: told the runner (13:31) no force push on any branch; next train-
 - 12-05 19:46 train-runner-r2 used git commit --no-verify once in an unpushed scratch bisect worktree (nothing on any branch). Told it 19:48: never, also in scratch (owner 11-09 04:20). Guard: next train-runner brief Rules line "never --no-verify, scratch included". Open until that brief.
 
 - 12-05 23:12 lanes overrun the 220 k context stop again (r2 357 k, r3 342 k, r4 340 k, scene-r1 292 k at 22:15): briefs too large; they stop at the gate, so the gate never runs. Guard: hourly pulse reads get_session context_usage and sends the stop at 220 k; briefs hold at most 3 fixes + gate (L2). Open until the next brief.
+- 12-06 01:07 demo-merge-r1 reached 270 k with a 200 k stop line (5th overrun; PM stop message at 00:46). Guard: briefs say 'start no step after 150 k' and lanes leave the full gate to the train (L1, demo-merge-r2 first).

@@ -122,3 +122,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 23:14Z demo-hang-r2 DONE bb11f515f: settings-dark-paths clicks the row by label (foot.desktop moved it); archived.
 23:50Z demo-scene-r1 stopped 36fada4f1 (cylinder morph, blur); start demo-merge-r1 on dc6834319.
 2026-12-06T00:00Z demo-merge-r1 start check ok: 3 merges, cargo check green
+2026-12-06T01:07Z demo-merge-r1 handback e7e7a85e5; demo-merge-r2 brief
