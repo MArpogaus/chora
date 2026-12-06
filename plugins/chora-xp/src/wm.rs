@@ -128,7 +128,7 @@ const FADE: Duration = Duration::from_millis(1500);
 
 /// How long the frame of a window that a drag carries to another client fades out, in
 /// milliseconds of the scene: longer than a blink, shorter than the lift of its pane (dm-21).
-const LEAVE_MS: f64 = 400.0;
+const LEAVE_MS: f64 = 500.0;
 
 /// How long after the fade began the frame goes whatever the core says, on the wall clock.
 const LEAVE_SAFETY: Duration = Duration::from_secs(8);
