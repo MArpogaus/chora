@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-06 06:18 UTC)
+## Now (2026-12-06 06:27 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 06:18 MISSING (never built, H-BUD; no measure); 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; STOP at 20 % weekly use, then tidy up, resume near week end (owner 20:34); owner reads 9 % at 20:35; tokens.py 06:27 MISSING (never built, H-BUD; no measure); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
@@ -24,7 +24,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | Lane | Model, branch | State |
 |---|---|---|
 | demo-lls-r1.md PARTLY 58bc15e07: layout cell follows dm-1 (passes); ~1/3 runs sh-63 refused-give flake left | sonnet high | archived |
-| demo-merge-r3.md (merge clock, b-r3, a-r2 + session head; beat 3/4 lines held; take; full gate -> session branch) | sonnet high, 58bc15e07 | starting |
+| demo-merge-r3.md (merge clock, b-r3, a-r2 + session head; beat 3/4 lines held; take; full gate -> session branch) | sonnet high, 58bc15e07 | session_016iS3kPtEJ4TP7dzMyppMUU |
 | demo-fix-a-r2.md PARTIAL bad5374b6: lift fixed; beat 3 fade line needs held clock | sonnet high | archived |
 | demo-fix-b-r3.md DONE f60132b92: dm-23 closed (no pop); dm-24 editor in, fade line waits on held clock | sonnet high | archived |
 | demo-clock-r1.md DONE 89d6f5b58: dm-26 closed (held clock, film check) | sonnet high | archived |

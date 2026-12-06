@@ -20,10 +20,10 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 12-06 07:00Z qc lane r8 (opus high, fresh) after the demo train on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
-- 12-06 05:50Z demo-lls-r1 (layout cell follows dm-1) -> demo-merge-r3 (merge lls, clock-r1, b-r3, a-r2; beat 3/4 lines with held clock; take) -> train + opus judge | lane | send_later
+- 12-06 06:57Z demo-merge-r3 (merges, beat 3/4 held-clock lines, take, full gate -> session branch) -> opus judge 2 | lane | send_later 30 min context checks
 
 ## Scheduled
 
 ## Self-optimize
-- 12-06 06:20Z hourly lane pulse (+ context_usage of each lane: over 220 k -> stop message) (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 12-06 07:20Z hourly lane pulse (+ context_usage of each lane: over 220 k -> stop message) (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
 - 12-06 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM
