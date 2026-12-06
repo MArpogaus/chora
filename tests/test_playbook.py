@@ -399,6 +399,41 @@ class Asserts(unittest.TestCase):
         self.assertEqual(cut, ["fx-1-0 ended at 0.58"])
         self.assertTrue(any("no burn ended" in m for m in ran_out([])))
 
+    def test_the_take_records_the_whole_burn_and_the_ashes_dm_26(self):
+        take = Take()
+        take.t = types.SimpleNamespace(frame=0)
+        take.burn = {"frame": 100, "ms": 7000}
+
+        def after(seconds):
+            take.recorded = 100 + round(seconds * playbook.FPS)
+            return self.check([{"burn": {"recorded": 1.0}}], snap(), take)
+
+        self.assertEqual(after(8.5), [])
+        short = after(4.2)
+        self.assertTrue(any("4.2 s of the take follow the burn" in m for m in short), short)
+        take.burn = None
+        self.assertTrue(any("no burn was called" in m for m in self.check([{"burn": {"recorded": 1.0}}], snap(), take)))
+
+    def test_the_stages_of_beat_9_record_the_burn_to_its_end_dm_26(self):
+        beat = next(b for b in playbook.load()["beats"] if b["id"] == 9)
+        steps = [s for stage in beat["stages"] for s in stage.get("steps") or []]
+        call = next(i for i, s in enumerate(steps) if s["do"] == "call" and s.get("method") == "burn")
+        ms = steps[call]["params"]["duration_ms"]
+        waited = sum(s["seconds"] for s in steps[call:] if s["do"] == "wait" and not s.get("closing"))
+        self.assertGreaterEqual(waited, ms / 1000 + 1.0)
+
+    def test_beat_9_answers_the_question_of_the_helper_by_the_card_dm_25(self):
+        beat = next(b for b in playbook.load()["beats"] if b["id"] == 9)
+        stages = beat["stages"]
+        steps = [s for stage in stages for s in stage.get("steps") or []]
+        self.assertFalse([s for s in steps if s["do"] == "key" and s["keys"] == "Alt+y"], "the card has buttons")
+        answer = next(i for i, stage in enumerate(stages) if {"do": "answer", "button": "yes"} in (stage.get("steps") or []))
+        asserts = stages[answer]["assert"]
+        self.assertIn({"answered": True}, asserts)
+        self.assertIn({"node": {"absent": ["hud-card"]}}, asserts)
+        burn = next(i for i, stage in enumerate(stages) if any(s.get("method") == "burn" for s in stage.get("steps") or []))
+        self.assertLess(answer, burn, "the card closes before the burn")
+
     def test_the_windows_of_the_take_are_kept(self):
         take = Take()
         take.remembered = {"take": {"s1", "s2"}}
