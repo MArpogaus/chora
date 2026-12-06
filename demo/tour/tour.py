@@ -376,6 +376,8 @@ class Tour:
         self._act_segment = 0
         self.frames_wanted = []
         self.held = {}
+        self.on_frames = None
+        self.hold_clock = False
 
     def begin(self, chapter, slug):
         self.chapter = chapter
@@ -688,7 +690,8 @@ class Tour:
         self.frames_wanted = []
 
     def run_segment(self, label=""):
-        """Record the pending cues as one chunk, keep the stills."""
+        """Record the pending cues as one chunk, keep the stills. `on_frames(frames_dir, count)` sees the frames of the chunk first,
+        before they are cut, encoded or (a `--check`) deleted."""
         if self.frame <= 0:
             return
         self.segments += 1
@@ -744,8 +747,12 @@ class Tour:
         args = ["record", "--fps", str(FPS), "--frames", str(count), "--out", frames_dir, "--script", cue_file, "--pointer", "arrow"]
         if self.output:
             args += ["--output", self.output]
+        if self.hold_clock:
+            args.append("--hold")
         self.s.ctl(*args, timeout=3600)
         took = time.time() - started
+        if self.on_frames:
+            self.on_frames(frames_dir, count)
         if checking():
             shutil.rmtree(frames_dir, ignore_errors=True)
             self.stills_wanted, self.cues, self.frame, self.cuts = [], [], 0, []
