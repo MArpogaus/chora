@@ -146,3 +146,5 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-06T05:26Z pulse: lls-r1 113 k, 3x layout runs; t183 waiting replaced by merge-r3 plan
 2026-12-06T06:18Z lls-r1 back 58bc15e07 (cell follows dm-1; sh-63 flake left); demo-merge-r3 starts
 2026-12-06T06:27Z merge-r3 started OK (step 1 merges)
+2026-12-06T06:59Z merge-r3 context 162 k at 06:58, writing a red test (beat 3/4 still red with held clock); next check 07:29
+2026-12-06T07:29Z merge-r3 context 193 k at 07:25, full 9-beat take running (step 3); next check 07:59
