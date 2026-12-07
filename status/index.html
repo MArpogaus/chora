@@ -69,11 +69,11 @@ video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 
 <div class="wrap">
 <header>
   <h1>chora demo: where it stands</h1>
-  <p class="meta">2026-12-07 07:15 UTC (08:15 CET) &middot; demo take of build 932e1052d &middot; PM session log on claude/session-log</p>
+  <p class="meta">2026-12-07 07:50 UTC (08:50 CET) &middot; last take: build 932e1052d &middot; PM session log on claude/session-log</p>
 </header>
 
 <section class="card verdict behind">
-  <b>Plays end to end, not yet clean.</b>
+  <b>Plays end to end, not yet clean; the story changes to free composition.</b>
   <p>The take runs all 9 beats of the playbook in one go (176.6 s, every beat checked PASS). A fresh opus judge went through it frame by frame: <b>0 BLOCK, 4 MAJOR, 12 MINOR, 4 COSMETIC</b>. The goal is zero BLOCK, MAJOR and MINOR, so it needs one more fix round.</p>
 </section>
 
@@ -98,19 +98,31 @@ video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 
 <section class="card">
   <h2>Budget</h2>
   <div class="bars">
-    <div class="row risk"><b>Week used</b><div class="track"><div class="fill" style="width:78%"></div><div class="mark" style="left:87%" title="20 % plan"></div></div><span class="v">18 %</span>
-      <small>Bar runs to your new ceiling of 23 %; the mark is the old 20 % plan. My calculation agrees with your reading: 17.7 % computed.</small></div>
+    <div class="row risk"><b>Week used</b><div class="track"><div class="fill" style="width:67%"></div><div class="mark" style="left:85%" title="23 % old cap"></div></div><span class="v">18 %</span>
+      <small>Bar runs to your cap of 27 % (interview r4); the mark is the old 23 % cap. Computed 17.7 % at 07:22.</small></div>
   </div>
 </section>
 
 <section class="card">
   <h2>Plan for today</h2>
   <ol>
-    <li><b>Fix round</b>, four sonnet lanes in parallel, about 1.3 %: construct (dj1-2, dj1-3, the beat 8&ndash;9 pops, and the cube gate check that failed last night), tiling (dj1-4, 5, 7, the clocks), playbook (dj1-1 and the pacing rows), shell and mc (cards, HUD, the heading).</li>
-    <li><b>One merge</b> of the four branches through the full gate, which also moves the session branch, about 0.3 %.</li>
-    <li><b>Judge r2</b>, a fresh opus, frame by frame, about 0.5 %.</li>
-    <li>If it still finds MAJOR or MINOR: <b>one more round and judge</b>, about 1.5 %. Then the final take goes up here.</li>
+    <li><b>Fix round 2</b> (running, you said let it finish): four sonnet lanes, about 1.4 %.</li>
+    <li><b>One merge</b> of the four through the full gate, about 0.3 %.</li>
+    <li><b>Scene-tools design</b>, one opus planning lane: spawn a live view as a pane by voice, add a cube or cylinder, place panes, move a window across looks. Gap analysis against the code, lane split, storyboard r2. About 0.5 %.</li>
+    <li><b>Build</b>, three sonnet lanes, about 3 %; then the <b>playbook r2 take</b> and <b>two opus judges</b> against design/demo-spec.md r2 (xp checked against real screenshots), about 1.5 %.</li>
   </ol>
-  <p class="meta" style="margin-top:10px">Estimate: 21 to 22 %, hard stop at 23 %. Still yours to decide: deleting claude/release-rc4 and claude/morning-r1.</p>
+  <p class="meta" style="margin-top:10px">Estimate: about 24 %, hard stop at 27 %. Still yours to decide: deleting claude/release-rc4 and claude/morning-r1.</p>
+</section>
+
+<section class="card">
+  <h2>Decision log</h2>
+  <div class="scroll"><table>
+  <tr><th>Time UTC</th><th>Decision</th><th>Why</th><th>Cost</th></tr>
+  <tr><td class="t">07:25</td><td>Spec first: design/demo-spec.md is the acceptance list for every take and judge</td><td>Judges had no expected behaviour; issues slipped (your 07:18)</td><td>PM only</td></tr>
+  <tr><td class="t">07:30</td><td>Two opus judges per take: spec checklist, and look authenticity</td><td>One judge missed drag, HUD, Start menu</td><td>1 % per take</td></tr>
+  <tr><td class="t">07:47</td><td>Spec r2: free composition; construct only a view; real apps; own paperclip</td><td>Interview r1-r6</td><td>PM only</td></tr>
+  <tr><td class="t">07:47</td><td>Rules rewritten: goal, decide-and-log, judges, cap 27 %</td><td>Interview r6 "Rewrite now"</td><td>PM only</td></tr>
+  <tr><td class="t">07:47</td><td>Scene tools by one opus design lane, then sonnet build lanes</td><td>Planning needs opus (11-19 rule); building is routine</td><td>0.5 % + 3 %</td></tr>
+  </table></div>
 </section>
 </div>

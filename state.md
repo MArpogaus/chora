@@ -29,6 +29,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | demo-fix2-b.md tiling B+D+dj1-17 | sonnet high, session_016iS3kN3teox14aV8LDbtTP | running (Step 0) |
 | demo-fix2-c.md playbook C | sonnet high, session_016iS3kQqJT22Wkro1JTctCB | running (Step 0) |
 | demo-fix2-e.md shell E+F | sonnet high, session_016iS3kPMkjAaabqwyySWE7u | running (Step 0) |
+| scene-design.md scene tools gap analysis + lane split | opus high | starting |
 ## Queue (% week; 5 % reserve)
 CAP (owner 12-07 r4): up to 27 %; demo-ready today as far as quality allows.
 0. (DEMO, RC 11) spec r2 = free composition (owner interview by 07:47). Round 2 lanes finish -> demo train, full gate (0.3 %) -> opus scene-tools design (0.5 %) -> 3 sonnet build lanes (3 %) -> playbook r2 + 2 opus judges (1.5 %). Est. 24 %.
