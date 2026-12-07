@@ -181,3 +181,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-07T08:49Z pm: demo-fix2-b done 90711a456; sh-73
 2026-12-07T09:04Z pm: friction stop messages; 08:48 request recorded
 2026-12-07T09:04Z pm: style-guide done 865925c3e, archived
+2026-12-07T09:13Z pm: demo-fix2-c done 5cae9f34e; train t184 started (a,b,e,c,style-guide); ratchet-raise dup 56, test-mods 111

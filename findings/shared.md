@@ -93,3 +93,5 @@ sh-70 | MAJOR (gate, rc 3) | flake-sh63-r2 full gate run 3 on 5f2482157 (product
 sh-71 | FLAKE (rc 3) | flake-sh63-r2 full gate run 1 | open: passed alone; same race as the inbox item (chat.show) | xp-readable "assistant.chat.show is no exported method" | reports/flake-sh63.md "## r2"
 sh-72 | FLAKE (rc 3) | flake-sh63-r2 full gate run 2 | open: passed alone | pull "a pane dropped over the front face did not go back to xp" | reports/flake-sh63.md "## r2"
 sh-73 | MAJOR (gate, rc 3) | demo-fix2-b 12-07 | open: train will show it | gate-tiling-focus.sh "after Super+j the old window keeps the accent", red on base 5f2482157 too (lane b) | reports/demo-fix2.md "## demo-fix2-b"
+sh-74 | MINOR (demo) | demo-fix2-c 12-07 | open: S1 or tiling lane | dj1-6 editor opens before its tile-in (pops by 54 px); held-tile 300 ms wait reverted (5cae9f34e) | reports/demo-fix2.md "## demo-fix2-c"
+sh-75 | MAJOR (demo, take line red) | demo-fix2-c 12-07 | open: cause not proven | pop at beat 4 43.83 s (57 px), third-window tile-in; r5 had none (lane b area) | media/demo-fix2-c/

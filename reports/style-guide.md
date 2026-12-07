@@ -248,6 +248,13 @@ below and call it from both places. Within one crate first, then the moves to a 
 After each row: `tools/style-ratchet --update`. Row 9 stays unless the owner decides otherwise; then the
 baseline ends at 2.
 
+### 2b. Added by the PM at train t184 (12-07 09:20)
+
+| # | Places | What | Home |
+|---|---|---|---|
+| 10 | plugins/chora-construct/src/cube/shape.rs:83 `share` = crates/chora-kit/src/geometry.rs:495 | the eased tween of dj1-16 (f24f6d97) copies the kit turn | the kit type with `slide`; shape.rs uses it |
+| 11 | test-mods +5: chora-kit geometry.rs, chora-effects burn.rs, chora-tiling dress.rs and main.rs, chora-xp apps.rs | grew past 150 in demo-fix2 | sibling files, recipe of sec 1 |
+
 ### 3. Not in this worklist
 
 The 104 undocumented `pub` items (`tools/style-ratchet --show missing-docs`) need words, not moves: a docs lane.
