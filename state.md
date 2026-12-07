@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-07 19:43 UTC)
+## Now (2026-12-07 19:44 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 18:24 week: 23.0 % (ledger); plan -> 26.8 %
+budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 19:44 week: 24.7 % (ledger); plan -> 27.0 % (tight: story r2 on sonnet medium if needed)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
