@@ -903,3 +903,69 @@ impl Spot<'_> {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use chora_kit::runtime::Plugin as _;
+    use serde_json::json;
+
+    use super::{Command, NodeKind};
+
+    /// The demo's "Overnight" panel, as demo/services.py sets it.
+    fn overnight() -> serde_json::Value {
+        json!({"scene": "morning", "panel": "overnight", "title": "Overnight",
+            "lines": ["Coder: tidied the notes for Friday.", "Coder: nothing needs you before the standup."]})
+    }
+
+    /// The top of every text of every panel of a page in the box of its
+    /// group, whose clip starts at 0: what is above it is cut.
+    fn tops(mc: &crate::Mc, scene: &str) -> Vec<(String, f64)> {
+        let texts = |command: Command| match command {
+            Command::Create {
+                id,
+                kind: NodeKind::Text,
+                props,
+                ..
+            } => props.transform.map(|t| (id, t.matrix()[13])),
+            _ => None,
+        };
+        let panels = &mc.scenes[scene].panels;
+        let made = panels.iter().flat_map(|p| mc.panel(scene, p));
+        made.filter_map(texts).collect()
+    }
+
+    /// The heading of a panel is never cut by the clip of its panel (dj1-12):
+    /// the baseline grid lifts a text by up to half a line, and the lift of
+    /// the title of "Overnight" went above the clip of its group, so that the
+    /// panel above it hid half the heading. Every size of the demo and
+    /// both looks.
+    #[test]
+    fn no_text_of_a_panel_starts_above_the_clip_of_its_panel() {
+        for (i, dark) in [false, true].into_iter().enumerate() {
+            for size in [
+                [1920, 1080],
+                [1280, 720],
+                [1440, 900],
+                [1366, 768],
+                [2560, 1440],
+            ] {
+                let core = chora_kit::testing::FakeCore::start().selecting();
+                core.answer_with("state.get", json!({"shown": []}));
+                let dir = format!("clip-top-{i}-{}x{}", size[0], size[1]);
+                let mut mc = crate::testing::mc_on(&core, &dir, size);
+                mc.settings.value.common.dark = Some(dark);
+                mc.method("panel.set", overnight()).unwrap();
+                let cut: Vec<_> = tops(&mc, "morning")
+                    .into_iter()
+                    .filter(|(_, y)| *y < 0.0)
+                    .map(|(id, y)| format!("{id} at {y}"))
+                    .collect();
+                assert!(
+                    cut.is_empty(),
+                    "dark {dark} at {size:?}: above its clip: {}",
+                    cut.join(", ")
+                );
+            }
+        }
+    }
+}
