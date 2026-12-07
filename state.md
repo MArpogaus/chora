@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-07 18:06 UTC)
+## Now (2026-12-07 18:14 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 16:17 week: 22.1 % (ledger; ~24 % est.); plan -> 26.3 %
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -28,7 +28,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | demo-fix2-c.md DONE 5cae9f34e: dj1-1, 9, 10, 15, 19 closed; take 9/9 PASS; dj1-6 open; beat-4 pop 43.8 s open | sonnet high | archived |
 | style-guide.md DONE 865925c3e: guide + guards a-e green; test-mods 106, dup 55, docs 104; worklist | opus high, $5.69 | archived |
 | dm1-hint.md DONE d25638c3f: sh-77 fixed, cube 3/3; gate red at cylinder (sh-78, train) | sonnet high | archived |
-| demo-judge-r2.md all glitches of the c take (owner 18:05) | opus high, session_016iS3kLqdSQDKujzRfzJkgJ | running (start 18:06) |
+| demo-judge-r2.md all glitches of the c take (owner 18:05) | opus high, session_016iS3kLqdSQDKujzRfzJkgJ | running (start ok 18:14) |
 | cyl-turn.md sh-78 (turn key lost in spawn morph), then full gate lands t184 | sonnet high, session_016iS3kNRQToKVRZVUWibihk | running (start ok 17:38) |
 ## Queue (% week; reserve 0.7 %)
 CAP (owner 12-07 r4): up to 27 %; demo-ready today as far as quality allows.
