@@ -57,7 +57,10 @@ beats:
     - {node: {absent: [hud-card]}}
   - name: The toast in the xp face is the balloon of the tray
     steps:
-    - {do: call, client: notify, method: notify.show, params: {summary: Screencast saved, body: ~/Videos/Screencasts/, expire_ms: 8000}}
+    - {do: call, client: notify, method: settings.set, params: {shortest: 60, longest: 60}}
+    - {do: call, client: construct, method: screencast.start}
+    - {do: wait, seconds: 1.0}
+    - {do: call, client: construct, method: screencast.stop}
     - {do: wait, seconds: 0.6}
     assert:
     - {notice: {summary: Screencast saved}}
