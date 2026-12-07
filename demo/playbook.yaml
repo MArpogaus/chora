@@ -265,7 +265,8 @@ beats:
     - {do: wait, seconds: 0.9}
     assert:
     - {open: [xp-menu]}
-    - {menu: {has: [Control Panel, Notepad]}}
+    - {menu: {has: [Control Panel, Notepad, Search, Run..., Log Off, Turn Off Computer], lacks: [Lock, Screenshot, Foot, Foot Client]}}
+    - {node: {absent: ['xp-pager-0-{face}', 'xp-pager-1-{face}', 'xp-pager-2-{face}', 'xp-pager-3-{face}']}}
   - name: Open the Control Panel
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:

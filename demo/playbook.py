@@ -354,11 +354,13 @@ def a_tray(take, arg):
 
 
 def a_menu(take, arg):
-    """`menu: {has: [TEXTS]}`: the rows of the menu that is open say every text."""
+    """`menu: {has: [TEXTS], lacks: [TEXTS]}`: the rows of the menu that is open say every text of `has` and none of `lacks` (dj2-10: no row that XP never had)."""
 
     def check(after):
         rows = take.menu_rows(after)
-        return [f"the menu has no row {w!r}: {sorted(rows)}" for w in arg.get("has") or [] if w not in rows]
+        return [f"the menu has no row {w!r}: {sorted(rows)}" for w in arg.get("has") or [] if w not in rows] + [
+            f"the menu has the row {w!r}, which XP never had: {sorted(rows)}" for w in arg.get("lacks") or [] if w in rows
+        ]
 
     return check
 
