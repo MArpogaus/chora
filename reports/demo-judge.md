@@ -86,3 +86,110 @@ Per beat, what holds (no finding): beat 1 date "SUNDAY 6 DECEMBER 07:42", weathe
 The beat 1 dead tail is also the same (13.47-19.43 s, only the pointer).
 
 Compared with "## r2 judge" (read after my pass): the old rows on dead time, cuts, the temp path, the morph, the cylinder, the burn vanish and the static end are gone on this take. Still seen: the internal method name on the card (dj1-13), "Foot"/"Foot Client" (dj1-17), Atlas vs Coder (dj1-18), and the clock mismatch (dj1-8, was a sub-row there).
+
+## r2
+
+Judge: opus, fresh eyes (design/demo-spec.md r2 first, then design/demo-playbook.md; "## r1" read only after my own pass). Take: media/demo-fix2-c/playbook.mp4 (163.1 s, 4894 frames, 1280x720 at 30 fps; take of 5cae9f34e, playbook.log 9 PASS, red `pop` at 43.83 s). Lane base 5cae9f34e; `cargo build --workspace` green; no retake (every MAJOR below is seen twice in the stored take). Frames: media/demo-judge-r2/ (34 images).
+
+**Verdict: FIX.** BLOCK 0, MAJOR 13, MINOR 24, COSMETIC 4. New rows dj2-1..dj2-19 (MAJOR 5, MINOR 11, COSMETIC 3); open or reopened from earlier rounds: MAJOR 8 (dj1-2, dj1-3, dj1-4, do-1..do-5), MINOR 13 (dj1-5..dj1-8, dj1-11..dj1-14, dj1-16..dj1-19, do-6), COSMETIC 1 (dj1-20). dj1-17, dj1-18, dj1-19 rise from COSMETIC to MINOR: spec r2 P5, P7 and beat 9 make them FAIL lines.
+
+How I read it: 4 fps over the whole take (19 sheets of 36 frames), the mean grey step of every frame pair (320x180) for pops and still stretches, then every frame (30 fps) at each step above 6, each cut, drag, tile-in, morph, fade, burn and caption, and full-size frames of every look.
+
+Spec r2 lines: P1 FAIL (dj2-1), P2 FAIL (dj2-2, dj2-13), P3 FAIL (dj1-2, dj1-3, dj2-3, dj2-4, dj1-7, dj1-14), P4 FAIL (do-4), P5 FAIL (do-6, dj1-17, dj2-10..12), P6 FAIL (dj2-6, dj2-14), P7 FAIL (dj1-18). Beat 1 FAIL (dj2-7, dj1-12), beat 2 FAIL (card not in mc: dj2-1), beat 3 FAIL (dj2-2, do-1, do-2, dj1-2, dj1-3), beat 4 FAIL (dj2-4, dj2-5, dj1-4..7), beat 5 FAIL (do-3, do-5, dj1-8, dj2-10..12), beat 6 FAIL (dj1-11; the crossfade itself PASS), beat 7 PASS (curved cylinder, blur fades in over about 0.5 s, 121.3-121.8), beat 8 PASS on time (each fact 3.2-4 s, last 3.2 s; text dj2-15), beat 9 FAIL (dj2-16, dj1-19).
+
+Fix groups (each one sonnet lane; order MAJOR first):
+- **A. chora-construct pull-out and float (MAJOR):** dj1-2, do-1, do-2 (beat 3, 25.8-30.8 s).
+- **B. chora-construct fly-out, drag-in, vanish (MAJOR):** dj1-3 (dm-2), do-3, dj2-3.
+- **C. demo/ playbook story and transitions (MAJOR):** dj2-1 (no dissolve between looks: fly out/in), dj2-2 (beat 3 of spec r2: mc as a live view, voice spawns), then dj2-6, dj2-7, dj2-9, dj2-14.
+- **D. chora-tiling windows and editor (MAJOR):** dj2-4, dj1-4, dj2-5, then dj1-5, dj1-6, dj1-7, dj2-15 (terminal), dj2-17.
+- **E. shell overlays in the xp costume (MAJOR):** do-4 (card, LISTENING pill, toast), then dj1-11, dj1-13, dj1-14, dj1-18, dj2-18.
+- **F. chora-xp helper and authenticity:** do-5 (MAJOR, paperclip), then do-6, dj1-17, dj2-10, dj2-11, dj2-12, dj2-13.
+- **G. take clock and mc page:** dj1-8 (xp tray, tiling bar date, construct and mc clock frozen at 07:42), dj1-12, dj2-8.
+- **H. construct scene beats 7-9:** dj1-16, dj2-15 (fact panes), dj2-16, dj1-19, dj1-20, dj2-19.
+
+### Findings per beat
+
+| id | beat | time (s, frame) | severity | element | one line | frame file |
+|---|---|---|---|---|---|---|
+| dj2-7 | 1 | 0.00 (f0) to 4.5 | MINOR | mc first frame | The first frame shows "No briefing yet." over a 180 px empty block; the brief and the lead task come only at 1.5-5 s (spec beat 1: first frame the settled page with the brief). | b1-first-frame-no-brief-overnight-f0-f225.jpg |
+| dj1-12 | 1, 6 | 0.0 (f0), 7.5 (f225), 113.0 (f3390) | MINOR | mc "Overnight" | **reopened**: the heading is still cut in half by the Mail block, light and dark. | b1-b6-overnight-clipped-f225-f3390.jpg |
+| dj2-8 | 1, 6 | 9.5 (f285), 113.0 (f3390) | MINOR | mc side column | The helper row shows the raw prompt ("... call the method screencast.start of the client mc and tell me the file ..."); at 113 s the task card still reads "Recording the screen · Stop" though "Screencast saved" showed at 19 s (stale state). | b6-mc-dark-stale-card-prompt-f3390.jpg |
+| dj2-1 | 2, 4, 6 | 10.83-11.30 (f325-f339); 37.4-38.3 (f1122-f1150); 69.7-70.3 (f2092-f2103); 109.4, 112.4, 115.4 (f3283, f3372, f3463) | MAJOR | transitions between looks | Seven cross-dissolves with double exposure between looks (mc->xp, construct->tiling, tiling->construct, construct->tiling->mc->cube in beat 6); P1 forbids any dissolve, beats 3-4 want fly out and fly in. The beat 2 question is asked on the xp desktop, not in mc. Reopens dm-6, dm-22 under spec r2. | b2-dissolve-mc-to-xp-f325-f339.jpg, b4-dissolve-construct-to-tiling-f1125-f1150.jpg, b4-dissolve-tiling-to-construct-f2092-f2103.jpg, b6-dissolves-construct-tiling-mc-cube-f3287-f3372-f3463.jpg |
+| do-4 | 2, 3, 5 | 12.0 (f360), 19.5 (f585), 80.5 (f2415) | MAJOR | overlays on xp | open: the question card, the "QUESTION FOR YOU" and "LISTENING" pills are construct glass and the "Screencast saved" toast a modern card on the xp desktop (P4). | b2-card-glass-method-clock-pager-f360.jpg, b2-toast-clock-f585.jpg |
+| dj1-13 | 2 | 11.3-16.8 (f339-f505) | MINOR | card text | **reopened**: "Coder wants to run Record the screen (screencast.start of mc). Allow?" and the box repeat the method name. | b2-card-glass-method-clock-pager-f360.jpg |
+| dj1-8 | 2-6 | 12.0 (f360), 44.0 (f1320), 80.5 (f2415), 123.0 (f3690) | MINOR | clocks | **reopened**: mc and the construct bar read 07:42 for the whole take (frozen), the xp tray 8:41-8:53 AM, the tiling bar "Mon 07 Dec 08:46-08:54" (wrong day: mc says Sunday 6 December); the saved file is 07-42. | b2-toast-clock-f585.jpg, b4-wobbly-then-yaml-f1320-f1429-f1430.jpg |
+| dj1-14 | 2, 9 | 16.83 (f505), 148.70 (f4460->f4461) | MINOR | card close | **reopened**: the question card vanishes in one frame in beat 2 and beat 9 (no 160 ms fade out). | b9-card-closes-one-frame-f4460-f4461.jpg |
+| dj2-6 | 2-9 | 13.2-16.6, 20.7-23.8, 27.8-30.8, 31.8-34.9, 44.4-47.6, 79.5-83.9, 87.2-90.3, 93.9-99.8, 143.8-146.6 | MINOR | dead time (P6) | Nine stretches of 3-5.9 s where only the pointer, a caption or one typed line moves (P6: none over 2 s); longest 93.9-99.8 on a blank white Notepad. | b5-notepad-f2790-f3045.jpg |
+| dj2-9 | 2-7 | 20.5 (Fly out over xp), 103.1 (f3094), 118.0 (f3540) | MINOR | captions | The next beat's caption shows over the old look: "Fly out" for 6 s on the xp desktop before anything flies, "One setting" and "Programmable scene" over the xp desktop before the fly out. | b5-b6-flyout-snaps-f3095-f3096-f3541-f3542.jpg |
+| dj2-2 | 3 | 11-36 s, 70-79 s, 103-106 s | MAJOR | story of beat 3 (spec r2) | mc never becomes a live view in the space and nothing is spawned by voice (no xp view, cube, foot or browser pane made by speaking); the take dissolves from mc to a ready xp desktop and every return to construct shows the same prebuilt 4-face cube. Seen in beat 3 and again at the construct entries of beats 5 and 6. | b3-flyout-snap-f925-f926.jpg |
+| dj1-2 | 3 | 25.80 (f773->f774), 25.90 (f776->f777) | MAJOR | pull-out (do-1) | open: the dragged sunset window snaps in one frame to a frameless tilted pane, larger, with a flat bright-blue block and a ghost outline behind it; three frames later it grows again by about 1.4x and the chora window under it goes blank. | b3-pull-snap-f773-f774-f777.jpg |
+| do-2 | 3 | 25.9-30.8 (f777-f925) | MAJOR | float while xp in use | open: the pulled pane floats tilted for 5 s in front of the full-screen xp desktop with its taskbar (xp in use). | b3-float-over-xp-in-use-f830-f900.jpg |
+| dj1-3 | 3, 5, 6 | 30.87 (f925->f926), 103.20 (f3095->f3096), 118.07 (f3541->f3542); also 76.10 | MAJOR | fly out (dm-2) | open: the first frame of every fly out drops the full screen to about 75 % in one frame (mean step 48-70); at 30.87 the floating pane shrinks from about 600 px to 70 px in the same frame. | b3-flyout-snap-f925-f926.jpg, b5-b6-flyout-snaps-f3095-f3096-f3541-f3542.jpg |
+| dj2-3 | 3->4, 5 | 36.63 (f1098->f1099); 74.5-75.2 (f2236-f2256) | MAJOR | a window vanishes (P3) | On "open a tiling desktop" the Sunset pane vanishes in one frame and reappears only at 44 s as a tile; on the drag in the pane is lost after it slides behind the cube edge and the face stays empty for 0.7 s until the step in. | b3-pane-vanish-f1098-f1099.jpg, b5-dragin-behind-cube-empty-face-f2232-f2244-f2260.jpg |
+| dj2-4 | 4 | 40.43 (f1212->f1213), 43.83 (f1314->f1316), 44.03-44.13 (f1321-f1324) | MAJOR | tile-in flash | The first tile-in fills the right half with flat lavender for one frame; the third paints the lower half lavender and grey for one frame, the terminal jumps to large stretched type, then the top-right tile is a blank light box for 4 frames. Reopens dm-23 (and dj1-5 below). | b4-tilein-flash-f1212-f1213-f1214.jpg, b4-tilein-pop-f1314-f1315-f1316-f1321.jpg |
+| dj1-5 | 4 | 40.43, 43.83 | MINOR | tile-in | **reopened**: windows still arrive at full tile size in one frame, no growth from the slot. | b4-tilein-flash-f1212-f1213-f1214.jpg |
+| dj1-6 | 4 | 44.0-47.6 (f1320-f1429), 47.67 (f1430) | MINOR | editor | open: wobbly.rs in small type for 3.6 s, then a one-frame snap to chora-tiling.yaml. | b4-wobbly-then-yaml-f1320-f1429-f1430.jpg |
+| dj2-5 | 4, 6 | 49-69.7 (f1560, f1830, f2025); 110.5 (f3315) | MAJOR | editor text clipped | The yaml lines run past the tile edge; from 57.7 s the view scrolls sideways so the colour edit reads "nt_2: '#ec4899', line: '#64748b"; the title bar is cut in half at the tile top and the save line reads "hora-tiling.yaml" 200L written"; the same clipped view in dark mode. The live edit, the point of beat 4, cannot be read. | b4-editor-clipped-f1560-f1830.jpg, b4-b6-grey-tile-f2025-f3315.jpg |
+| dj2-15 | 4, 8 | 52.0 (f1560), 131.0 (f3930) | MINOR | stretched text | The tiled terminal shows tall condensed glyphs (buffer scaled to the box); the fact panes on the cylinder show squeezed type. | b4-editor-clipped-f1560-f1830.jpg, b8-fact-text-squeezed-f3930.jpg |
+| dj1-7 | 4 | 63.53 (f1906->f1907) | MINOR | reload | open: on save all three tile contents jump in one frame (editor reflow, chora page rescaled small, sunset zooms out); only the gaps fade. | b4-reload-jump-f1906-f1907.jpg |
+| dj1-4 | 4, 6 | 66.73 (f2002) to 69.7; 110.5 (f3315) | MAJOR | grey tile | **reopened**: on "back to construct" the sunset tile vanishes and the right column becomes one tile whose lower 55 % is flat grey (dark void in beat 6), the chora page in it at about 6 px type. | b4-b6-grey-tile-f2025-f3315.jpg |
+| dj2-17 | 4, 6 | 40-70, 108-112 | COSMETIC | tiling bar | The bar reads "Looks: xp, mc, construct" next to Apps: a debug-like label in the rice. | b4-wobbly-then-yaml-f1320-f1429-f1430.jpg |
+| do-3 | 5 | 74.40 (f2232) | MAJOR | drag in | open: the held pane slides behind the cube's left edge (clipped by the face) while the pointer holds it over the face. | b5-dragin-behind-cube-empty-face-f2232-f2244-f2260.jpg |
+| dj2-14 | 5 | 75.2-79.3 (f2256-f2380), 77.1 (f2313->f2317) | MINOR | beat 5 entry | The person steps into XP 1, steps out after 0.9 s, the cube whips 90 degrees in 4 frames to XP 2 and steps in again; the dragged window is never used in xp. | b5-stepout-whip-turn-f2290-f2313-f2314-f2317.jpg |
+| do-5 | 5 | 79.3-103 (f2380-f3095) | MAJOR | paperclip helper | open: no paperclip greets on entry and none is clicked in the whole xp beat (only a clip icon in the tray). | b5-xp-no-helper-pager-fakeload-f2415.jpg |
+| dj2-11 | 2, 3, 5 | 12.0 (f360), 80.5 (f2415), 101.5 (f3045) | MINOR | xp taskbar | A "1 2 3 4" workspace pager stands in the xp taskbar; XP has none (P5). | b5-xp-no-helper-pager-fakeload-f2415.jpg |
+| dj2-13 | 5 | 79-103 (f2415) | MINOR | fake app (P2) | The "load — per core, last minute" window names its cores red, orange, yellow, green ... : a scripted stand-in, not a real app. | b5-xp-no-helper-pager-fakeload-f2415.jpg |
+| do-6 | 5 | 84-90 (f2550) | MINOR | Start menu | open: "Lock" beside Log Off and Turn Off Computer. | b5-start-menu-f2550.jpg |
+| dj1-17 | 5 | 84-90 (f2550) | MINOR | Start menu | **reopened** (raised, P5): "Foot" and "Foot Client" in the left column. | b5-start-menu-f2550.jpg |
+| dj2-10 | 5 | 84-90 (f2550, f2655) | MINOR | Start menu, Control Panel | Right column has "Screenshot" and lacks My Recent Documents, Search, Printers and Faxes; pinned "Terminal / Type commands" and "Chat with a helper"; Control Panel is a cascade of invented items (Desktop ▸, Effects ▸, Sound ▸, no XP applet names) and its window never opens. | b5-start-menu-f2550.jpg, b5-control-panel-cascade-f2655.jpg |
+| dj2-12 | 5 | 91.3-103 (f2790, f3045) | MINOR | Notepad | No menu bar (File Edit Format View Help), title "Notepad" not "Untitled - Notepad", a block caret; white and empty for 3 s, one line typed in 10 s. | b5-notepad-f2790-f3045.jpg |
+| dj1-11 | 6 | 106.63 (f3199->f3200) | MINOR | HUD pills (dm-27) | **reopened**: the LISTENING pill and the top bar go dark in one frame while the space starts its 0.6 s fade. | b6-pill-snap-f3199-f3200.jpg |
+| dj2-19 | 5-8 | 103-106 (f3150), 123 (f3690), 131 (f3930) | COSMETIC | construct scene | The light space is a flat white void behind the cube; windows stand off the cylinder as flat planes past its rim. | b7-cylinder-f3690.jpg |
+| dj1-16 | 8 | 137.40 (f4121->f4122), 140.67 (f4219->f4220) | MINOR | blurred background | **reopened**: a purple blurred block pops into the background in one frame and out again in one frame. | b8-blob-in-out-f4121-f4122-f4219-f4220.jpg |
+| dj1-20 | 8->9 | 140.6-141.3 (f4216-f4233) | COSMETIC | ring turn | open: the cylinder whips about three faces back in 0.6 s as it turns back into the cube. | b8-blob-in-out-f4121-f4122-f4219-f4220.jpg |
+| dj1-18 | 9 | 142.8-148.7 (f4365) | MINOR | helper name (P7) | **reopened** (raised): "Question from Atlas" in beat 9, "Question from Coder" in beat 2. | b9-atlas-card-f4365.jpg |
+| dj2-18 | 2, 9 | 12.0 (f360), 145.5 (f4365) | COSMETIC | card text | The card says "A spoken 'yes' does not count." while the spec story has the person say yes; the burn card says panes are "hidden until you restore it", the caption says burned to ashes. | b9-atlas-card-f4365.jpg |
+| dj2-16 | 9 | 155.5-157.5 (f4665->f4722) | MINOR | burn end, ashes | The burn does not reach 100 %: unburnt strips still glow while the whole cube dims out; no ash drifts, settles or stays visible (dm-17 remainder). | b9-burn-f4575-f4665.jpg, b9-no-ash-bar-pointer-closing-f4722-f4752.jpg |
+| dj1-19 | 9 | 157.4-158.5 (f4722-f4752) | MINOR | closing | **reopened** (raised, spec beat 9): the top bar and the pointer are on screen under the closing line as it fades in. | b9-no-ash-bar-pointer-closing-f4722-f4752.jpg |
+
+Per beat, what holds: beat 1 date line, weather, agenda, mail, voice lines as captions, reaction at 1.5-5 s; beat 2 Start pressed in mc (9.5 s), card fades in, toast path "~/Videos/Screencasts/2026-12-06_07-42-00.mp4"; beat 3 the xp drag across the desktop at constant size (24.2-25.8, every frame); beat 4 three tiles with gaps, gaps and borders fade over about 15 frames after the reload, new accent colours; beat 5 no construct HUD on xp, Luna frame, tray tooltip "Volume 40%"; beat 6 construct, tiling and mc dark, xp keeps Luna, background fade 0.6 s; beat 7 continuous morph and curved band (every frame distinct 121.0-123.4); beat 8 three facts 3.2-4 s each; beat 9 the burn from the edges with a warm glow over every face, card answered by its Yes button, fade to black.
+
+### dm and earlier rows on this take
+
+| row | state before | on this take | frame |
+|---|---|---|---|
+| dm-1 | closed | closed: no cube overlay, face strip or key hints on xp (79-103 s); the glass pills there are do-4. | b5-xp-no-helper-pager-fakeload-f2415.jpg |
+| dm-2 | fix landed, not judged | **open** as dj1-3 (three fly outs). | b5-b6-flyout-snaps-f3095-f3096-f3541-f3542.jpg |
+| dm-3 | closed | closed: burn in construct over every face, warm edges. | b9-burn-f4575-f4665.jpg |
+| dm-5 | partly | closed for beat 1 (it moves 0-7.5 s); the dead time left is dj2-6. | b1-first-frame-no-brief-overnight-f0-f225.jpg |
+| dm-6 | fix landed, not judged | **reopened** as dj2-1: the cut is a dissolve now, and spec r2 P1 forbids that too. | b2-dissolve-mc-to-xp-f325-f339.jpg |
+| dm-7 | closed, not judged | closed: no temp path. | b2-toast-clock-f585.jpg |
+| dm-8 | partly | partly: 3.1 s still after the yes (20.7-23.8); in dj2-6. | - |
+| dm-9 | fix landed, not judged | **open** as dj1-2. | b3-pull-snap-f773-f774-f777.jpg |
+| dm-10 | fix landed, not judged | closed: three tiles with gaps (44-69 s). | b4-editor-clipped-f1560-f1830.jpg |
+| dm-11 | fix landed, not judged | closed: no cube flash before "back to construct"; that moment has dj1-4 and dj2-1. | - |
+| dm-12 | fix landed, not judged | closed for the looks (0.6 s fade, xp Luna); pills are dj1-11. | b6-pill-snap-f3199-f3200.jpg |
+| dm-13 | fix landed, gate red | closed: continuous morph 121.0-123.4. | b7-cylinder-f3690.jpg |
+| dm-14 | closed (edge) | closed: curved band, blurred wallpaper. | b7-cylinder-f3690.jpg |
+| dm-15 | not closed | closed: no still stretch over 2 s in 119-143. | - |
+| dm-16 | closed (text) | closed: three facts turn in, readable 3.2-4 s each; squeezed type is dj2-15. | b8-fact-text-squeezed-f3930.jpg |
+| dm-17 | not judged | partly: closing line and fade to black hold; burn end and ashes are dj2-16. | b9-no-ash-bar-pointer-closing-f4722-f4752.jpg |
+| dm-18 | closed, not judged | closed: no one-frame vanish; the end is a 1 s dim (dj2-16). | b9-burn-f4575-f4665.jpg |
+| dm-19 | fixed | closed. | - |
+| dm-20 | closed | closed (path and date of the file); the clock contradiction is dj1-8. | b2-toast-clock-f585.jpg |
+| dm-21 | open | **open** as dj1-2. | b3-pull-snap-f773-f774-f777.jpg |
+| dm-22 | closed | **reopened** as dj2-1 (dissolves). | b4-dissolve-construct-to-tiling-f1125-f1150.jpg |
+| dm-23 | closed | **reopened** as dj2-4 and dj1-5. | b4-tilein-flash-f1212-f1213-f1214.jpg |
+| dm-24 | open, half done | open as dj1-6, dj1-7, and dj2-5 (edit unreadable). | b4-editor-clipped-f1560-f1830.jpg |
+| dm-25 | closed | closed: answered by the Yes button (148.7); closes in one frame: dj1-14. | b9-card-closes-one-frame-f4460-f4461.jpg |
+| dm-26 | closed | closed: no vanish. | b9-burn-f4575-f4665.jpg |
+| dm-27 | open, half done | open as dj1-11. | b6-pill-snap-f3199-f3200.jpg |
+| dj1-1 | closed 5cae9f34e | closed: opens on "Good morning", no end state; the empty brief is dj2-7. | b1-first-frame-no-brief-overnight-f0-f225.jpg |
+| dj1-4, dj1-5, dj1-8, dj1-11..14, dj1-16..19 | closed or fix landed | **reopened** with the frames in the table above. | - |
+| dj1-2, dj1-3, dj1-6, dj1-7, dj1-20 | open | open (table above). | - |
+| dj1-9 | closed | closed: beat 1 moves throughout. | - |
+| dj1-10 | closed | closed: closing line 0.8 s after the last visible ember; ashes are dj2-16. | - |
+| dj1-15 | closed | closed: Start is pressed on the mc card (9.5 s); the move to xp is dj2-1. | - |
+| do-1..do-6 | open | all open (do-1 = dj1-2 frames; do-2, do-3, do-4, do-5, do-6 in the table). | - |
+
+Compared with "## r1" (read after my pass): r1 accepted the dissolves (dm-6, dm-22) under the old playbook; spec r2 P1 now fails them. Rows r1 or the fix lanes closed but seen again here: dj1-4, dj1-5, dj1-8, dj1-11, dj1-12, dj1-13, dj1-14, dj1-16, dj1-17, dj1-18, dj1-19. New since r1: the flat-colour flashes of the tile-in, the clipped and sideways-scrolled editor, the pane that vanishes on "open a tiling desktop", the missing r2 beat 3 story, and the xp authenticity rows of spec P5 (pager, Start menu column, Control Panel, Notepad).
