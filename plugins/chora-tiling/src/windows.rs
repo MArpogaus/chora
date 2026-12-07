@@ -110,11 +110,13 @@ impl Tiling {
         self.relayout_at(chora_kit::clock::now())
     }
 
-    fn relayout_at(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
+    pub(super) fn relayout_at(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
         let placements = self.wm.arrange();
-        let held = self.holding(&placements, now);
-        let mut commands = Vec::new();
-        commands.extend(self.window_changes(&placements, &held));
+        let mut commands = self.cover(&placements, now);
+        let settling = self.snapshots.settling(now);
+        let held = self.holding(&placements, now, &settling);
+        commands.extend(self.uncover(&placements, &held, &settling, now));
+        commands.extend(self.window_changes(&placements, &held, &settling));
         let order = self.stacked(&placements);
         if order != self.order {
             commands.extend(order.iter().enumerate().map(|(index, id)| Command::Move {
@@ -143,13 +145,14 @@ impl Tiling {
         }
         commands.append(&mut self.meshes);
         commands.extend(self.leave(now));
+        commands.extend(self.snapshots.gone(now));
         if commands.is_empty() {
             return Ok(());
         }
         let gained = self.claimed.is_none() && claim.is_some();
         self.saved = saved;
         self.claimed = claim;
-        self.sent = self.sent_after(placements, &held);
+        self.sent = self.sent_after(placements, &held, &settling);
         self.last_tag = self.wm.current_tag_index();
         self.order = order;
         self.apply(commands)?;
@@ -159,6 +162,50 @@ impl Tiling {
             self.rt.end_grabs()?;
         }
         Ok(())
+    }
+
+    /// The snapshots of the tiles that are about to be asked for a new size: a tile that shows, has not committed what it is asked
+    /// for and is not held already (dj2-4). The old picture covers the surface before the client is asked.
+    fn cover(&mut self, placements: &[Placement], now: std::time::Instant) -> Vec<Command> {
+        if !self.wm.config.look.animations || self.still {
+            return Vec::new();
+        }
+        let mut commands = Vec::new();
+        for p in placements {
+            let Some(sent) = self.sent.get(&p.id).filter(|s| s.at.is_some()) else {
+                continue;
+            };
+            let resized = p.at.is_some()
+                && p.size.is_some()
+                && sent.size != p.size
+                && self.wm.committed(&p.id).is_some_and(|c| Some(c) != p.size);
+            if resized && !self.snapshots.has(&p.id) && !self.held.contains_key(&p.id) {
+                commands.extend(self.snapshots.take(&p.id, sent.frame, now));
+            }
+        }
+        commands
+    }
+
+    /// Notes the windows whose client is asked now, and fades the snapshot of a tile that is released out over its new picture.
+    fn uncover(
+        &mut self,
+        placements: &[Placement],
+        held: &[String],
+        settling: &[String],
+        now: std::time::Instant,
+    ) -> Vec<Command> {
+        let mut commands = Vec::new();
+        for p in placements {
+            if !self.snapshots.has(&p.id) || settling.contains(&p.id) {
+                continue;
+            }
+            if held.contains(&p.id) {
+                self.snapshots.asked(&p.id);
+            } else {
+                commands.extend(self.snapshots.release(p, now));
+            }
+        }
+        commands
     }
 
     /// The commands for the groups of windows that left: with animations a group fades out over `LEAVE` and goes after
@@ -208,6 +255,7 @@ impl Tiling {
             .values()
             .chain(self.leaving.values())
             .any(|until| *until <= now)
+            || self.snapshots.due(now)
         {
             self.relayout_at(now)
         } else {
@@ -222,11 +270,16 @@ impl Tiling {
         &mut self,
         placements: Vec<Placement>,
         held: &[String],
+        settling: &[String],
     ) -> HashMap<String, Placement> {
         let mut before = std::mem::take(&mut self.sent);
         let mut sent = HashMap::new();
         for p in placements {
-            if !held.contains(&p.id) {
+            if settling.contains(&p.id) {
+                if let Some(s) = before.remove(&p.id) {
+                    sent.insert(p.id.clone(), s);
+                }
+            } else if !held.contains(&p.id) {
                 sent.insert(p.id.clone(), p);
             } else if let Some(s) = before.remove(&p.id) {
                 sent.insert(
@@ -249,11 +302,19 @@ impl Tiling {
     /// `HOLD` is let go. A window that tiles in, and has committed, waits as
     /// long as another one is held, so that it does not cover a tile that
     /// still makes room for it (dj1-5).
-    fn holding(&mut self, placements: &[Placement], now: std::time::Instant) -> Vec<String> {
+    fn holding(
+        &mut self,
+        placements: &[Placement],
+        now: std::time::Instant,
+        settling: &[String],
+    ) -> Vec<String> {
         let waiting: Vec<&Placement> = placements
             .iter()
             .filter(|p| {
                 let sent = self.sent.get(&p.id);
+                if settling.contains(&p.id) {
+                    return false;
+                }
                 let committed = self.wm.committed(&p.id);
                 p.at.is_some()
                     && p.size.is_some()
@@ -269,7 +330,8 @@ impl Tiling {
                 held.insert(p.id.clone(), at);
             }
         }
-        if let Some(latest) = held.values().copied().max() {
+        let settled = (!settling.is_empty()).then(|| now + HOLD);
+        if let Some(latest) = held.values().copied().chain(settled).max() {
             let ready = placements
                 .iter()
                 .filter(|p| p.at.is_some() && !self.sent.contains_key(&p.id));
@@ -284,7 +346,12 @@ impl Tiling {
 
     /// The commands that bring the windows from what was sent to their
     /// placements; a window in `held` is only asked for its size.
-    pub(super) fn window_changes(&self, placements: &[Placement], held: &[String]) -> Vec<Command> {
+    pub(super) fn window_changes(
+        &self,
+        placements: &[Placement],
+        held: &[String],
+        settling: &[String],
+    ) -> Vec<Command> {
         let c = &self.colors;
         let colors = [&c.accent, &c.accent_2, &c.line, &c.urgent].map(|h| theme::channels(h));
         let before = self
@@ -310,7 +377,9 @@ impl Tiling {
         placements
             .iter()
             .flat_map(|p| {
-                if held.contains(&p.id) {
+                if settling.contains(&p.id) {
+                    Vec::new()
+                } else if held.contains(&p.id) {
                     vec![configure(&p.id, p.size, p.states)]
                 } else {
                     changes(self.sent.get(&p.id), p, &dress)
@@ -417,6 +486,7 @@ impl Tiling {
             self.focus.sent = false;
         }
         self.sent.remove(id);
+        self.snapshots.forget(id);
         self.saved.remove(id);
         if self.groups.remove(id) {
             self.stale.push(id.into());

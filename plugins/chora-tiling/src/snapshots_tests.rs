@@ -61,6 +61,7 @@ fn committed(tiling: &mut crate::Tiling, commands: &[Command]) {
 fn with_one_window(tag: &str) -> (crate::Tiling, chora_kit::testing::Log) {
     let (mut tiling, methods) = on_fake_core(tag);
     tiling.still = false;
+    tiling.snapshots = crate::snapshots::Snapshots::new(Some("/snapshot.frag".into()));
     tiling
         .wm
         .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
@@ -86,7 +87,7 @@ fn a_tile_that_resizes_is_covered_by_its_old_picture_before_the_client_is_asked(
     let (mut tiling, methods) = with_one_window("snapshot-cover");
     let start = Instant::now();
     let before = since(&methods, 0).len();
-    tiling.relayout().unwrap();
+    tiling.relayout_at(start).unwrap();
     let covered = since(&methods, before);
     let node = snapshot_node(&covered, "s1")
         .unwrap_or_else(|| panic!("a snapshot of s1 over its surface: {covered:?}"));
@@ -104,9 +105,12 @@ fn a_tile_that_resizes_is_covered_by_its_old_picture_before_the_client_is_asked(
             .any(|c| matches!(c, Command::Remove { id, .. } if *id == node)),
         "the snapshot stands until the tile is released: {asked:?}"
     );
+    committed(&mut tiling, &covered);
     committed(&mut tiling, &asked);
     let before = since(&methods, 0).len();
-    tiling.relayout().unwrap();
+    tiling
+        .relayout_at(start + Duration::from_millis(100))
+        .unwrap();
     let shown = since(&methods, before);
     assert!(
         shown
