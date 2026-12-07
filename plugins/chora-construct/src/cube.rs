@@ -1643,6 +1643,46 @@ mod tests {
         );
     }
 
+    /// dj1-3 (take, beats 3, 5, 6): a step back starts from the full screen and eases: the front
+    /// face is 100 % of the screen before it and, at 30 fps, at least 94 % of it one frame later and
+    /// at most 4 % smaller than the frame before in every frame of the step (the take's first
+    /// frame went to 75 % in one frame, an ease-out that starts at its fastest).
+    #[test]
+    fn a_step_back_starts_from_the_full_screen_and_eases() {
+        let at = Instant::now();
+        let mut host = host_of(4);
+        assert!(host.act(Act::StepBack, at));
+        let lens = lens_of(&host);
+        let home = host.home();
+        let step = host.step.expect("the step back runs");
+        let share = |host: &mut Host, ms: u64| {
+            host.stand = step.at(at + Duration::from_millis(ms));
+            lens.focal / host.front_depth(&home)
+        };
+        let mut last = share(&mut host, 0);
+        assert!(
+            (last - 1.0).abs() < 1e-9,
+            "the face is 1:1 before the step: {last}"
+        );
+        for ms in (33..=900).step_by(33) {
+            let now = share(&mut host, ms);
+            assert!(
+                now >= last * 0.96,
+                "{ms} ms: the front face is {:.0} % of the screen, {:.0} % the frame before",
+                now * 100.0,
+                last * 100.0
+            );
+            if ms == 33 {
+                assert!(
+                    now >= 0.94,
+                    "the first frame is {:.0} % of the screen",
+                    now * 100.0
+                );
+            }
+            last = now;
+        }
+    }
+
     pub(super) fn lens_of(host: &Host) -> super::super::space::Lens {
         super::super::space::Lens::new(host.width(), host.size_of(0)[1])
     }
