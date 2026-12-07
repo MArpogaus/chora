@@ -1,0 +1,126 @@
+//! The old picture of a tile that is resized (dj2-4, dj1-5, dj1-7).
+
+use std::time::{Duration, Instant};
+
+use chora_scene::{Command, NodeKind, Uniform};
+use serde_json::Value;
+
+use super::tests::on_fake_core;
+
+fn since(methods: &chora_kit::testing::Log, from: usize) -> Vec<Command> {
+    let calls = methods.lock().unwrap().clone();
+    calls
+        .iter()
+        .filter_map(|m| m.strip_prefix("scene.apply "))
+        .flat_map(|params| {
+            let params: Value = serde_json::from_str(params).unwrap();
+            params["commands"].as_array().cloned().unwrap_or_default()
+        })
+        .skip(from)
+        .map(|c| serde_json::from_value(c).unwrap())
+        .collect()
+}
+
+fn snapshot_node(commands: &[Command], window: &str) -> Option<String> {
+    commands.iter().find_map(|c| match c {
+        Command::Create {
+            id,
+            kind: NodeKind::Shader,
+            parent,
+            props,
+        } if parent == &format!("tz-{window}")
+            && props.snapshot == Some(true)
+            && matches!(props.uniforms.as_ref().and_then(|u| u.get("win")),
+                Some(Uniform::Texture(texture)) if texture.node == window) =>
+        {
+            Some(id.clone())
+        }
+        _ => None,
+    })
+}
+
+fn configures(commands: &[Command], window: &str) -> bool {
+    commands
+        .iter()
+        .any(|c| matches!(c, Command::Configure { surface, .. } if surface == window))
+}
+
+fn committed(tiling: &mut crate::Tiling, commands: &[Command]) {
+    for c in commands {
+        if let Command::Configure {
+            surface,
+            size: Some(size),
+            ..
+        } = c
+        {
+            tiling.wm.set_size(surface, *size);
+        }
+    }
+}
+
+fn with_one_window(tag: &str) -> (crate::Tiling, chora_kit::testing::Log) {
+    let (mut tiling, methods) = on_fake_core(tag);
+    tiling.still = false;
+    tiling
+        .wm
+        .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+    tiling.wm.add_window("s1");
+    tiling.wm.set_size("s1", [400, 300]);
+    for _ in 0..2 {
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let asked = since(&methods, before);
+        committed(&mut tiling, &asked);
+    }
+    tiling.wm.add_window("s2");
+    tiling.wm.set_size("s2", [200, 200]);
+    (tiling, methods)
+}
+
+/// dj2-4: the client commits the new size before the core has drawn it over the old box, and the box then showed the new buffer in
+/// the old frame: a bare lower half (the glow and the shadow of the old frame) for one frame. A tile that is resized is covered by a
+/// snapshot of its old picture first (a node over its surface, which the core draws once), then the client is asked, and the
+/// snapshot fades out over the new picture when the tile is released and goes after it.
+#[test]
+fn a_tile_that_resizes_is_covered_by_its_old_picture_before_the_client_is_asked() {
+    let (mut tiling, methods) = with_one_window("snapshot-cover");
+    let start = Instant::now();
+    let before = since(&methods, 0).len();
+    tiling.relayout().unwrap();
+    let covered = since(&methods, before);
+    let node = snapshot_node(&covered, "s1")
+        .unwrap_or_else(|| panic!("a snapshot of s1 over its surface: {covered:?}"));
+    assert!(
+        !configures(&covered, "s1"),
+        "s1 is asked for the new size after the snapshot is drawn: {covered:?}"
+    );
+    let before = since(&methods, 0).len();
+    tiling.release(start + Duration::from_millis(80)).unwrap();
+    let asked = since(&methods, before);
+    assert!(configures(&asked, "s1"), "s1 is asked: {asked:?}");
+    assert!(
+        !asked
+            .iter()
+            .any(|c| matches!(c, Command::Remove { id, .. } if *id == node)),
+        "the snapshot stands until the tile is released: {asked:?}"
+    );
+    committed(&mut tiling, &asked);
+    let before = since(&methods, 0).len();
+    tiling.relayout().unwrap();
+    let shown = since(&methods, before);
+    assert!(
+        shown
+            .iter()
+            .any(|c| matches!(c, Command::Animate { id, props, .. }
+            if *id == node && props.opacity == Some(0.0))),
+        "the snapshot fades out over the new picture: {shown:?}"
+    );
+    let before = since(&methods, 0).len();
+    tiling.release(start + Duration::from_secs(2)).unwrap();
+    let gone = since(&methods, before);
+    assert!(
+        gone.iter()
+            .any(|c| matches!(c, Command::Remove { id, .. } if *id == node)),
+        "the faded snapshot goes: {gone:?}"
+    );
+}

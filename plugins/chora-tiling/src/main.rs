@@ -3169,6 +3169,9 @@ mod tests {
 }
 
 #[cfg(test)]
+mod snapshots_tests;
+
+#[cfg(test)]
 mod hold {
     use super::tests::on_fake_core;
     use chora_scene::{Command, Transform};

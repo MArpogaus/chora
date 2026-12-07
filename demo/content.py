@@ -324,11 +324,6 @@ class Editor:
 YAML = re.compile(r"^(\s*)([A-Za-z_][\w.-]*)(:)(.*)$")
 
 
-def paint(draw, font, x, y, text, color):
-    draw.text((x, y), text, font=font, fill=color)
-    return x + draw.textlength(text, font=font)
-
-
 def line_colors(text):
     """The colour of each character of one line of YAML: comments muted, keys blue, strings green, numbers orange."""
     if text.lstrip().startswith("#"):
