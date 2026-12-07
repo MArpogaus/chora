@@ -29,10 +29,10 @@ screenshots online); any MINOR is FIX; the PM watches it first. Guard: manual.
 MERGE-OK branch merges within 12 h. Before a budget stop: merge first, start
 nothing. Guard: merge-gate.sh (lock, steps); lanes.py (12 h).
 9. Budget is the main job. Week cap in state.md (owner sets it; 12-07: 27 %), computed
-by tokens.py; each brief names model and effort (haiku tests; sonnet
-routine; opus complex, planning (reason); Fable by named need). Compact at 300 k;
-chat for questions and milestones; log once per merge or hour.
-Guard: start_lane.sh (Model line); lanes.py; pace manual.
+by tokens.py; each brief names model and effort (no haiku for code 12-07; sonnet
+routine, tests, low min; opus complex, planning (reason); Fable by named need). Compact 300 k;
+chat: questions, milestones; log once per merge or hour.
+Guard: start_lane.sh (Model); lanes.py; pace manual.
 10. Rules. Ten rules, 3,000 bytes. A Guard names a check or says manual. A new rule drops one. A rule changes at a merge boundary
 or when the owner says so. Guard: check_log.py.
 

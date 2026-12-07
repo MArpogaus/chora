@@ -172,3 +172,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-07T07:21Z owner bugs do-1..6; demo-spec.md r1; plan: round 3 to the spec, 2 judges
 2026-12-07T07:47Z pm: interview applied: rules, decisions, spec r2, cap 27 %
 2026-12-07T07:49Z pm: owner idea three-fold review -> backlog R3F
+2026-12-07T07:54Z pm: owner order no haiku for code

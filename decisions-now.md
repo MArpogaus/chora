@@ -6,6 +6,7 @@ screened-through: 2026-12-07T07:25:00Z
   build the scene tools now (rc waits for the demo); never sacrifice quality, all looks equal; budget up to 27 % this week
   autonomy: decide, log each decision on the status page decision log, go; open items when the owner is reachable; show takes only when feedback is needed or asked; 2 opus judges per take, xp judged against real screenshots found online; rules rewritten now
 - 12-05 05:22Z demo = design/demo-spec.md (r2 12-07) + demo-playbook.md beat table; STANDING, never prune
+- 12-07 07:54Z "...avoid haiku for any code related task, its to dump. Al least sonnet on low for review..." -> order: no haiku for code (build, test, review); sonnet low minimum
 - 12-07 07:18Z "The demo is still in a emberessing state..." (answers.md) -> bugs do-1..6; demo-spec; judges check the spec
 - 12-07 07:05Z "18% now..." -> reading 18 %; finish the demo as far as possible (cap since interview r4: 27 %)
 - 12-06 14:49Z "If you can't find it, build it. Never guess what can be calculated!" -> order: budget is computed, not guessed: tokens.py counts every session (lanes write hourly usage to usage/ledger.jsonl at handback) and fits % per token to owner readings
