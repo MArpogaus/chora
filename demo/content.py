@@ -16,6 +16,7 @@ Usage: demo/content.py [--follow] KIND [FILE]
   notes         a page of text only: headings, a list and small charts
   palette       a colour chart with bars
   bars          a bar chart from half-block characters
+  top           the program top itself, which shows the real load
 
 Everything is generated here: no asset has a licence of a third party.
 The pictures need Pillow. The terminal size comes from the terminal;
@@ -488,6 +489,8 @@ def main():
     follow = args[:1] == ["--follow"]
     if follow:
         args = args[1:]
+    if args[:1] == ["top"]:
+        os.execvp("top", ["top", "-d", "2"])
     draw(args)
     if not follow:
         return

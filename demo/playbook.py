@@ -766,7 +766,7 @@ class Take:
     """The live part: the one session, the tour harness on it, and what the steps and asserts need to look at."""
 
     def __init__(self, out):
-        from launch import BIN, SceneScript
+        from launch import BIN, SceneScript, notepad_app
         from human import Quick
         from tour import Session, checker_for
 
@@ -785,7 +785,7 @@ class Take:
         self.trace = []
         self.scene_t = 0.0
         self.looks = ["construct", "xp"]
-        self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False, home=True)
+        self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False, home=True, notepad=notepad_app)
         self.S = Session(self.L.env, [self.L.proc.pid], BIN)
         os.makedirs(os.path.dirname(FILES["letter"]), exist_ok=True)
         open(FILES["letter"], "w").close()
