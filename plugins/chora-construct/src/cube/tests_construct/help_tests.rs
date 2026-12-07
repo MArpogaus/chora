@@ -72,3 +72,22 @@ fn the_window_of_a_pane_is_kept_through_the_key_list_for_the_step_back() {
     );
     assert!(construct.pane_to_face().is_some());
 }
+
+/// The key list in a pane with no cube leaves the keyboard with the walk
+/// when it closes, so that Return flies into the pane again (doors).
+#[test]
+fn the_key_list_leaves_the_keyboard_with_the_walk_without_a_cube() {
+    let (mut construct, core) = in_the_pane("help-pane-walk");
+    construct.cube = None;
+    let before = core.model().lock().unwrap().focuses.len();
+    construct.grabbed_key(&System::Keys).unwrap();
+    construct.glide = None;
+    construct.toggle_help().unwrap();
+    assert!(!construct.help);
+    let focuses = core.model().lock().unwrap().focuses.split_off(before);
+    assert!(
+        !focuses.contains(&Some("s1".into())),
+        "no window is given the keyboard: {focuses:?}"
+    );
+    assert!(construct.walk_keys, "the walk has the keyboard");
+}

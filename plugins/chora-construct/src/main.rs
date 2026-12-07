@@ -644,6 +644,9 @@ struct Construct {
     /// The window that had the keyboard when the help took it, which gets
     /// it back when the help closes.
     help_back: Option<String>,
+    /// The window of the pane that the key list stepped out of, which the
+    /// close of the list notes for the step back (sh-77b).
+    help_left: Option<String>,
     /// Whether a window of a pane had the keyboard when the help opened:
     /// the help lists the keys that work there.
     help_window: bool,
@@ -816,6 +819,7 @@ impl Construct {
             help_query: String::new(),
             help_sel: 0,
             help_back: None,
+            help_left: None,
             help_window: false,
             pull_hint: false,
             hints: hints::State::default(),
