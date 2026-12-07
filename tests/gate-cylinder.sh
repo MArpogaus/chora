@@ -10,11 +10,13 @@
 #            shape and its 8 slots; the xp faces keep their windows.
 #   turn     Ctrl+Alt+Right turns the cylinder slot by slot through all 8
 #            slots and back to slot 0 (the cube has 4).
-#   blur     stood back, the space behind the cylinder shows blurred: the
-#            variance of the luminance beside it, at the height of the
-#            horizon, is below 0.6 of what the cube stood back shows there
-#            (the tint of the backdrop alone gives 0.72, a blur of 24 about
-#            0.5), and a backdrop node lies behind the cylinder.
+#   blur     stood back, the space behind the cylinder shows the wallpaper
+#            blurred: the high-pass energy (the mean absolute difference
+#            of neighbour pixels) of the strips beside it, at the height of
+#            the horizon, is below 0.6 of that of the same strips of the
+#            unblurred wallpaper (a capture of the xp face), and a sharp
+#            wallpaper does not pass that limit; a backdrop node lies
+#            behind the cylinder.
 #   turns    20 turns of the cylinder in use mode lose no window; each stays
 #            a window of xp on a face.
 #   despawn  `geometry.despawn` brings the cube back: 4 faces, the turn keys
@@ -65,18 +67,20 @@ turn_key() {
     key "$1"
     until_ok "rests_on $2 $3" 40 || fail "$1 did not turn to slot $2 in $3 mode: $(listing)"
 }
-variance() {
-    python3 -I -c '
+highpass() {
+    python3 -I -W ignore -c '
 import sys
 from PIL import Image
 im = Image.open(sys.argv[1]).convert("L")
 w, h = im.size
 total = []
 for x0 in (0, w - w // 10):
-    total += list(im.crop((x0, int(h * 0.30), x0 + w // 10, int(h * 0.55))).getdata())
-m = sum(total) / len(total)
-print(round(sum((p - m) ** 2 for p in total) / len(total), 2))' "$1"
+    px = im.crop((x0, int(h * 0.30), x0 + w // 10, int(h * 0.55))).load()
+    cw, ch = w // 10, int(h * 0.55) - int(h * 0.30)
+    total += [abs(px[x + 1, y] - px[x, y]) + abs(px[x, y + 1] - px[x, y]) for y in range(ch - 1) for x in range(cw - 1)]
+print(round(sum(total) / len(total), 3))' "$1"
 }
+blurred() { python3 -I -c 'import sys; sys.exit(not float(sys.argv[2]) < 0.6 * float(sys.argv[1]))' "$1" "$2"; }
 seam() {
     python3 -I -W ignore -c '
 import sys
@@ -161,11 +165,16 @@ ok "turn: Ctrl+Alt+Right turns the cylinder through its 8 slots"
 
 still_shot cylinder
 [ "$(nodes construct-cube-blur)" = 1 ] || fail "no backdrop node behind the cylinder"
-sharp=$(variance "$work/cube.png")
-soft=$(variance "$work/cylinder.png")
-python3 -I -c 'import sys; sys.exit(not float(sys.argv[2]) < 0.6 * float(sys.argv[1]))' "$sharp" "$soft" ||
-    fail "blur: the space beside the cylinder has the variance $soft, the cube stood back $sharp (want below 0.6 of it)"
-ok "blur: the space behind the cylinder shows blurred (variance $soft, unblurred $sharp)"
+first=$(ctl outputs | python3 -I -c 'import json, sys; print(next(o["name"] for o in json.load(sys.stdin) if o.get("virtual")))')
+ctl capture "$work/wallpaper.png" --output "$first" >/dev/null || fail "capture of the wallpaper of $first"
+sharp=$(highpass "$work/wallpaper.png")
+soft=$(highpass "$work/cylinder.png")
+python3 -I -c 'import sys; sys.exit(not float(sys.argv[1]) > 0.25)' "$sharp" ||
+    fail "blur: the unblurred wallpaper has the high-pass energy $sharp, too little to tell a blur from it (want over 0.25)"
+! blurred "$sharp" "$sharp" || fail "blur: a sharp wallpaper ($sharp against $sharp) passes the limit"
+blurred "$sharp" "$soft" ||
+    fail "blur: the space beside the cylinder has the high-pass energy $soft, the unblurred wallpaper $sharp (want below 0.6 of it)"
+ok "blur: the space behind the cylinder shows the wallpaper blurred (high-pass energy $soft, unblurred $sharp)"
 seam=$(seam "$work/cylinder.png")
 [ "$seam" -le 2 ] || fail "seam: a column beside the cylinder differs from its neighbour by $seam levels (want at most 2)"
 ok "seam: the backdrop has no seam (the largest step between columns is $seam levels)"
