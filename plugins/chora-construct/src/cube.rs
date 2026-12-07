@@ -164,6 +164,9 @@ pub(crate) struct Host {
     /// A turn that a person asked for during a turn took the place of
     /// the end of the running one; one such turn at most.
     queued: bool,
+    /// A turn that a person asked for while a morph runs waits for its
+    /// end (sh-78); one such turn at most.
+    after_morph: Option<i32>,
     /// The window switcher of the faces shows, and has the binding of
     /// the step back.
     pub(crate) switching: bool,
@@ -1211,15 +1214,21 @@ impl Host {
 
     /// Starts a turn by `by` faces. During a turn, a turn that a person
     /// asked for takes the place of the end of the running one, once
-    /// (`queue`); any other is ignored. Answers whether the cube turns
-    /// to a new face.
+    /// (`queue`); any other is ignored. During a morph, a turn that a
+    /// person asked for waits for its end, once (sh-78): a key is never
+    /// lost. Answers whether the cube turns to a new face, or will when
+    /// the morph ends.
     fn start_turn(&mut self, by: i32, duration: Duration, queue: bool, now: Instant) -> bool {
+        if self.morph.is_some() {
+            let waits = queue && by != 0 && self.after_morph.is_none();
+            if waits {
+                self.after_morph = Some(by);
+            }
+            return waits;
+        }
         let fresh = self.view.act(Act::Turn(by));
         let queues = queue && by != 0 && self.turn.is_some() && !self.queued;
         if !fresh && !queues {
-            return false;
-        }
-        if self.morph.is_some() {
             return false;
         }
         self.queued = !fresh;
@@ -1385,6 +1394,7 @@ mod tests {
             home: Pose::default(),
             focus: None,
             queued: false,
+            after_morph: None,
             switching: false,
             floats: vec![None; faces],
             landing: None,

@@ -134,6 +134,7 @@ impl Construct {
             home: self.pose,
             focus: None,
             queued: false,
+            after_morph: None,
             switching: false,
             landing: None,
             hover: None,

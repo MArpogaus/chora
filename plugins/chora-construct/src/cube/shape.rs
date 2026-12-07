@@ -242,7 +242,7 @@ impl Construct {
         let (sin, cos) = host.yaw.sin_cos();
         host.at = [host.at[0] + sin * deeper, host.at[1] + cos * deeper];
         (host.turn, host.live, host.press, host.queued) = (None, None, None, false);
-        (host.morph, host.fade) = (None, None);
+        (host.morph, host.fade, host.after_morph) = (None, None, None);
         host.backdrop = blur.map(|_| Morph::new(0.0, 1.0, chora_kit::clock::now(), BACKDROP_FADE));
         host.shape = shape;
         host.angle = host.rest_angle(host.front);
@@ -290,6 +290,7 @@ impl Construct {
             return Ok(false);
         }
         host.morph = None;
+        let waiting = host.after_morph.take();
         if host.bend <= 0.0 {
             let size = host.size_of(0);
             let faces = host.outputs.len();
@@ -300,6 +301,9 @@ impl Construct {
             );
             self.rt.conn.apply(commands)?;
             self.tell_cube();
+        }
+        if let Some(by) = waiting {
+            self.turn_cube(by, None, true)?;
         }
         Ok(true)
     }
