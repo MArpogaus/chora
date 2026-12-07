@@ -25,7 +25,7 @@
 # quiet     the most seconds the page of the beat stands still, pointer and waits aside (a lint of the steps)
 # before    steps that set the screen up for the first frame of the stage: they run, their frames are dropped but the last
 # start     asserts on the screen at the first frame of the stage (the take opens on the state the beat starts from)
-# assert    what the gate demands of the scene afterwards: cube, windows, owner, node, open, capture,
+# assert    what the gate demands of the scene afterwards: cube, windows, owner, title, node (present, absent, curved, on a screen), open, capture,
 #           file, look, new_window, tiling (gaps, border, accent of the windows of the tiling desktop), capture with
 #           `luma` (vocabulary: ASSERTS in demo/playbook.py)
 
@@ -87,7 +87,7 @@ beats:
     - {do: key, keys: Super+Shift+Print}
     - {do: wait, seconds: 3.5}
     assert:
-    - {node: {present: [hud-card, hud-card-yes, hud-card-no]}}
+    - {node: {present: [hud-card, hud-card-yes, hud-card-no], on: {mc: [hud-card]}}}
     - {recording: false}
     - {capture: {name: ask, colours: 40}}
   - name: The person says yes
@@ -188,6 +188,7 @@ beats:
     - {do: wait, seconds: 2.2}
     assert:
     - {owner: {window: wobbly.rs, look: tiling}}
+    - {title: {window: wobbly.rs, is: chora-tiling.yaml}}
     - {windows: {same_as: take}}
     - {tiling: {windows: 3, outer: 12, inner: 12, border: 2}}
     - {capture: {name: rice-before, colours: 40, output: tiling}}

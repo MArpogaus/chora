@@ -38,8 +38,8 @@ CELL_SECONDS = 900
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show"}
-ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled"}
+STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show", "open"}
+ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "title"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 BEFORE_SECONDS = 0.8
@@ -321,8 +321,25 @@ def a_node(take, arg):
             mesh = node.get("mesh") or (node.get("props") or {}).get("mesh") or {}
             return any(abs(z) > 0.5 for z in mesh.get("depth") or [])
 
+        by_rects = {n.get("id"): n.get("rects") or {} for n in after.nodes if n.get("visible", True)}
+        for name, ids in (arg.get("on") or {}).items():
+            out += [f"node {i} does not show on the screen of {name} ({sorted(by_rects.get(i) or {})})" for i in ids if take.output_of(name) not in (by_rects.get(i) or {})]
         out += [f"node {i} is flat, not on a curved surface" for i in map(take.fill, arg.get("curved") or []) if not bent(by_id.get(i) or {})]
         return out + [f"node {i} is still there" for i in map(take.fill, arg.get("absent") or []) if i in have]
+
+    return check
+
+
+def a_title(take, arg):
+    """`title: {window: APP_ID, is: TITLE}` (dj1-6): the title of the window is TITLE, the pane shows the file of that name."""
+
+    def check(after):
+        sid = take.surface(arg["window"], after)
+        node = after.by_id().get(sid) if sid else None
+        if node is None:
+            return [f"no window {arg['window']} in the scene"]
+        got = (node.get("surface") or {}).get("title")
+        return [] if got == arg["is"] else [f"the window {arg['window']} is titled {got!r}, expected {arg['is']!r}"]
 
     return check
 
@@ -552,6 +569,8 @@ BURN_EMPTY = 2.0
 BURN_SETTLED = 0.05
 BURN_SLACK = 0.25
 BURN_JUMP = 0.5
+BURN_VISIBLE = 0.5
+BURN_TAIL = 1.5
 
 
 def film_diffs(thumbs):
@@ -568,12 +587,13 @@ def last_above(diffs, limit):
     return (live[-1] + 1) if live else diffs[0][0]
 
 
-def burn_film_red(diffs, call, ms, ashes, closing_at, fps=30, empty=BURN_EMPTY, settled=BURN_SETTLED, slack=BURN_SLACK, jump=BURN_JUMP, fade=CLOSING_FADE):
+def burn_film_red(diffs, call, ms, ashes, closing_at, fps=30, empty=BURN_EMPTY, settled=BURN_SETTLED, slack=BURN_SLACK, jump=BURN_JUMP, fade=CLOSING_FADE, visible=BURN_VISIBLE, tail=BURN_TAIL):
     """Dm-26: the frames of the video hold the whole burn. `diffs` are the distances of each frame from `call` on to the last one of
     the take (the ashes gone; the closing caption and the fade to black are drawn later). The cube is gone from the frame after the
     last one that is more than `empty` away from it, the ashes are settled from the frame after the last one that differs at all
     (`settled`). Red when the ashes settle before the burn of `ms` ends (less `slack` s: the burn was cut), when they show less than
-    `ashes` s between the cube gone and settled, when the picture drops by more than `jump` of the whole change in one frame (the cube
+    `ashes` s between the cube gone and settled, when the stage stands empty (dj1-10: the closing caption comes more than `tail` s after the last
+    frame that is more than `visible` away from the end, the ashes a viewer still sees), when the picture drops by more than `jump` of the whole change in one frame (the cube
     vanishes at once), when the closing caption comes before the ashes settle, or when the take ends less than `fade` s after it."""
     if not diffs:
         return ["no frame of the burn was recorded"]
@@ -591,6 +611,9 @@ def burn_film_red(diffs, call, ms, ashes, closing_at, fps=30, empty=BURN_EMPTY, 
     if closing_at is not None:
         if closing_at < still:
             red.append(f"the closing caption comes {(still - closing_at) / fps:.1f} s before the ashes settle")
+        seen = last_above(diffs, visible)
+        if closing_at - seen > tail * fps:
+            red.append(f"the stage is empty for {(closing_at - seen) / fps:.1f} s between the last ash that shows and the closing caption, the take wants at most {tail} s")
         if diffs[-1][0] - closing_at < fade * fps:
             red.append(f"the take ends {(diffs[-1][0] - closing_at) / fps:.1f} s after the closing caption, the fade to black wants {fade} s")
     return red
@@ -719,7 +742,7 @@ def a_slid(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled}
+ASSERT_FUNCS = {"title": a_title, "slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled}
 
 
 class Take:
@@ -832,6 +855,14 @@ class Take:
 
     def front(self):
         return (self.S.call("construct", "cube.list") or {}).get("front", 0)
+
+    def output_of(self, name=None):
+        """The screen that a step or an assert names: `screen` (the output of the take), `mc` or `tiling` (the screens of those looks), else the front face."""
+        if name == "screen":
+            return self.screen
+        if name in OUTPUTS:
+            return getattr(self.services, OUTPUTS[name])
+        return self.face_output()
 
     def face_output(self):
         return FACE_OUTPUT.format(self.front() + 1)
@@ -1092,7 +1123,7 @@ class Take:
             t.reach(pane[0] + pane[2] / 2, pane[1] + pane[3] / 2, hesitate=False)
             t.click()
         elif do == "click":
-            t.reach(*self.centre(s["node"], self.screen if s.get("on") == "screen" else self.face_output()))
+            t.reach(*self.centre(s["node"], self.output_of(s.get("on"))))
             t.click()
         elif do == "hover":
             t.reach(*self.centre(s["node"], self.face_output()))
@@ -1180,10 +1211,21 @@ class Take:
         elif do == "config":
             t.flush("config")
             self.edit_config(s)
+        elif do == "open":
+            t.flush("open")
+            self.open_in(s)
         elif do == "start":
             self.start(s["client"])
         else:
             raise ValueError(f"no step {do}")
+
+    def open_in(self, s):
+        """Dj1-6: the pane of `window` opens the plain-text config of `look` at its next picture (the request file of demo/content.py): given to
+        the look afterwards, it tiles in as the editor on that file, not as the code it started with."""
+        path, _ = self.config_file(s["look"])
+        placed = os.path.join(self.L.env["XDG_CONFIG_HOME"], f"placed.open-{s['window']}")
+        with open(placed, "w", encoding="utf-8") as f:
+            f.write(path)
 
     def config_file(self, look):
         """The path of the plain-text config of a look and its text (the printed defaults, with their comments, when it has none yet)."""
@@ -1208,9 +1250,10 @@ class Take:
             raise RuntimeError(f"no window {s['window']} to edit in")
         t.call(s["look"], "focus", {"surface": sid})
         t.wait(0.4)
-        t.inject([{"text": {"text": f":e {path}"}}])
-        t.key("Return")
-        t.wait(0.8)
+        if not s.get("opened"):
+            t.inject([{"text": {"text": f":e {path}"}}])
+            t.key("Return")
+            t.wait(0.8)
         for kind, keys in plan + [("type", ":w\r")]:
             if kind == "key":
                 t.key(keys)
@@ -1505,6 +1548,29 @@ def closing_cover(closing, end):
     return [(c["start"], end) for c in closing]
 
 
+CLEAR_LUMA = 24
+CLEAR_AFTER = 1.0
+
+
+def closing_luma(path, start, end, fps=1):
+    """The brightest grey level (0 to 255) of the picture outside the middle band of the closing caption, at each of `fps` frames a second
+    from `start` to `end` seconds of a video, as (time, level) pairs."""
+    import numpy as np
+
+    width, height = 320, 180
+    done = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", f"{start:.3f}", "-t", f"{max(end - start, 0.1):.3f}", "-i", path, "-vf", f"fps={fps},scale={width}:{height}:flags=area,format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True)
+    frames = np.frombuffer(done.stdout, dtype=np.uint8).reshape(-1, height, width)
+    keep = np.ones(height, dtype=bool)
+    keep[int(height * 0.35):int(height * 0.65)] = False
+    return [(start + k / fps, int(f[keep].max())) for k, f in enumerate(frames)]
+
+
+def closing_clear_red(levels, after=CLEAR_AFTER, limit=CLEAR_LUMA, start=0.0):
+    """Dj1-19: from `after` s into the closing line the take shows the line and nothing else (the top bar and the pointer have faded with the
+    picture): no `levels` pair at or past `start` + `after` is brighter than `limit`."""
+    return [f"{t:.1f} s: the picture shows something (grey level {level}, the limit is {limit}) over the closing line, the top bar or the pointer" for t, level in levels if t >= start + after and level > limit][:3]
+
+
 def pace_red(seconds, doc):
     """A take that is shorter or longer than `take.seconds` of the playbook (3 to 4 minutes) is red."""
     low, high = (doc.get("take") or {}).get("seconds") or (180, 240)
@@ -1587,6 +1653,11 @@ def main(argv):
                 print(f"playbook: RED {kind}: {line}")
                 results.append({"beat": 0, "name": kind, "status": FAIL, "pending": None, "needs": None, "caption": {}, "red": [line], "stages": []})
         caption_video(video, spans, said, tempfile.mkdtemp(prefix="playbook-captions-"), closing)
+        if closing:
+            at, end = closing[-1]["start"], video_seconds(video)
+            for line in closing_clear_red(closing_luma(video, at, end - CLOSING_FADE - 0.1), start=at):
+                print(f"playbook: RED closing: {line}")
+                results.append({"beat": 0, "name": "closing", "status": FAIL, "pending": None, "needs": None, "caption": {}, "red": [line], "stages": []})
         for line in pace_red(video_seconds(video), doc):
             print(f"playbook: RED pace: {line}")
             results.append({"beat": 0, "name": "pace", "status": FAIL, "pending": None, "needs": None, "caption": {}, "red": [line], "stages": []})

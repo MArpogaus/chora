@@ -48,6 +48,7 @@ class Take:
     seen = {}
     screen = "HEADLESS-1"
     fill = staticmethod(lambda text: text.replace("{face}", "VIRTUAL-2"))
+    output_of = staticmethod(lambda name=None: {"mc": "HEADLESS-3", "tiling": "HEADLESS-2"}.get(name, "VIRTUAL-2"))
 
     def surface(self, app_id, snap=None):
         return {"sunset": "s1"}.get(app_id)
@@ -439,11 +440,65 @@ class Asserts(unittest.TestCase):
         self.assertTrue(any("the ashes show 0.5 s" in m for m in short), short)
         early = film(170, 215, closing=150)
         self.assertTrue(any("closing caption comes" in m for m in early), early)
+        empty = film(170, 215, closing=100 + 300)
+        self.assertTrue(any("the stage is empty for" in m for m in empty), empty)
         late = film(170, 215, closing=100 + 390)
         self.assertTrue(any("fade to black wants" in m for m in late), late)
         pop = playbook.burn_film_red([(100 + i, 15.0 if i < 215 else 0.0) for i in range(400)], 100, 7000, 1.0, None, fps)
         self.assertTrue(any("in one frame" in m for m in pop), pop)
         self.assertEqual(playbook.burn_film_red([], 100, 7000, 1.0, None, fps), ["no frame of the burn was recorded"])
+
+    def test_the_screencast_starts_from_the_task_card_in_mc_dj1_15(self):
+        """The r5 take pressed the key in construct and dissolved to xp for no reason a viewer can see: the click on Start of the task card in mc
+        asks, the card shows on the screen of mc, the person says yes there, and the take dissolves to construct with beat 3."""
+        beats = {b["id"]: b for b in playbook.load()["beats"]}
+        beat = beats[2]
+        self.assertIn("mc", beat.get("uses") or [])
+        for stage in beat["stages"]:
+            self.assertEqual(stage.get("output"), "mc", stage["name"])
+        first = beat["stages"][0]["steps"][0]
+        self.assertEqual((first["do"], first.get("on")), ("click", "mc"))
+        self.assertIn("screencast-door", first["node"])
+        card = [c["node"] for c in beat["stages"][0]["assert"] if "node" in c and c["node"].get("on")]
+        self.assertEqual(card[0]["on"], {"mc": ["hud-card"]})
+        self.assertNotIn("Super+Shift+Print", str(beat["stages"][0]["steps"]))
+        self.assertIsNone(beats[3]["stages"][0].get("output"), "beat 3 is the move to construct")
+
+    def test_a_node_assert_reads_the_screen_that_shows_it(self):
+        node = {"id": "hud-card", "visible": True, "rects": {"HEADLESS-1": [0, 0, 9, 9]}}
+        on_mc = {"node": {"on": {"mc": ["hud-card"]}}}
+        self.assertTrue(any("does not show on the screen of mc" in m for m in self.check([on_mc], snap(nodes=[node]))))
+        node["rects"] = {"HEADLESS-3": [0, 0, 9, 9]}
+        self.assertEqual(self.check([on_mc], snap(nodes=[node])), [])
+
+    def test_the_editor_opens_the_config_when_it_tiles_in_dj1_6(self):
+        """The r5 take showed wobbly.rs in tiny type for 3.8 s before a snap to the yaml: the window opens the file of the config before it is
+        given, and its title says so."""
+        beat = next(b for b in playbook.load()["beats"] if b["id"] == 4)
+        stage = next(st for st in beat["stages"] if st["name"] == "An editor tiles in as the third window")
+        steps = [s["do"] for s in stage["steps"]]
+        self.assertLess(steps.index("open"), steps.index("give"))
+        self.assertIn({"title": {"window": "wobbly.rs", "is": "chora-tiling.yaml"}}, stage["assert"])
+        typed = next(s for st in beat["stages"] for s in st["steps"] if s["do"] == "edit")
+        self.assertTrue(typed.get("opened"), "the typed edit does not open the file again")
+        node = {"id": "w1", "surface": {"app_id": "wobbly.rs", "title": "wobbly.rs"}}
+        take = Take()
+        take.surface = lambda app_id, snap=None: "w1"
+        red = self.check([{"title": {"window": "wobbly.rs", "is": "chora-tiling.yaml"}}], snap(nodes=[node]), take)
+        self.assertTrue(any("is titled 'wobbly.rs'" in m for m in red), red)
+        node["surface"]["title"] = "chora-tiling.yaml"
+        self.assertEqual(self.check([{"title": {"window": "wobbly.rs", "is": "chora-tiling.yaml"}}], snap(nodes=[node]), take), [])
+
+    def test_the_closing_line_stands_alone_on_black_dj1_19(self):
+        """The r5 take kept the top bar and the pointer over the closing line and the fade: from a second into the line the picture
+        outside its band is black."""
+        shown = [(171.7, 255), (172.7, 255), (173.7, 255), (174.7, 251)]
+        red = playbook.closing_clear_red(shown, start=171.7)
+        self.assertEqual(len(red), 3, red)
+        self.assertEqual(playbook.closing_clear_red([(171.7, 90), (172.7, 6), (173.7, 0)], start=171.7), [])
+        self.assertEqual(playbook.closing_clear_red([(171.7, 255)], start=171.7), [], "the first second is the fade")
+        graph = playbook.caption_filter([], [], tempfile.mkdtemp(), closing=[{"text": "x", "start": 10.0}], length=14.0)
+        self.assertIn("fade=t=out:st=10.000:d=", graph.split("drawtext")[0], "the picture fades to black before the line is drawn")
 
     def test_the_stages_of_beat_9_record_the_burn_to_its_end_dm_26(self):
         beat = next(b for b in playbook.load()["beats"] if b["id"] == 9)
