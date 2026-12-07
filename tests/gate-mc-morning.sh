@@ -12,6 +12,9 @@
 #   lead     the lead is the task due today, "Record a chora screencast"
 #   card     the task card of the screencast stands beside it with its door
 #            Start, so the lead leads to it
+#   heading  the panels the demo sets, "Overnight" among them, show their
+#            headings whole, as high as the heading of the mail, in the dark
+#            and in the light look: the panel above never cuts one (dj1-12)
 #
 # Usage: tests/gate-mc-morning.sh   BIN: directory with the binaries
 #   SHOTS  a directory that keeps a capture of the page as mc-morning.png
@@ -79,3 +82,17 @@ has_line "RECORD A CHORA SCREENCAST" || fail "card: no task card beside the lead
 has_line "Start" || fail "card: the card has no Start: $(texts | tr '\n' '|')"
 has_text "Not recording" || fail "card: the card does not say Not recording"
 ok "card: the task card of the screencast offers Start beside the lead"
+
+overnight='{"scene": "morning", "panel": "overnight", "title": "Overnight", "lines": ["Coder: tidied the notes for Friday.", "Coder: nothing needs you before the standup."]}'
+ctl call mc panel.set "$overnight" >/dev/null || fail "heading: no Overnight panel"
+text_height() { ctl query "owner:mc kind:text" | jq -r "[.[] | $shown | select(.text == \"$1\") | .rects[][3]] | first // 0"; }
+for look in dark light; do
+    write_dark "$work/chora" "$look"
+    until_ok 'has_text "Overnight"' 40 || fail "heading ($look): no Overnight on the page: $(texts | tr '\n' '|')"
+    settle
+    mail=$(text_height "Mail, 3 new")
+    over=$(text_height "Overnight")
+    [ "$mail" != 0 ] && [ "$over" = "$mail" ] ||
+        fail "heading ($look): Overnight is $over px high and the mail heading $mail px: the panel above cuts it"
+done
+ok "heading: Overnight shows whole beside the mail heading, in the dark and the light look"

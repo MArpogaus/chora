@@ -404,6 +404,22 @@ impl Mc {
         (top + ((room - top) / body.line).floor() * body.line).clamp(0.0, h)
     }
 
+    /// How far the group of a panel reaches above its box: the baseline grid
+    /// lifts a text by up to half a line, and the clip of the group, which
+    /// starts at its top, never cuts what the lift raised (dj1-12).
+    pub(crate) fn clip_pad(&self) -> f64 {
+        (self.settings.value.scale.baseline / 2.0).ceil()
+    }
+
+    /// The height of the group of a panel: its clip and the pad above; none
+    /// where the page edge takes the panel whole.
+    pub(crate) fn group_height(&self, name: &str, panel: &Panel, at: [f64; 2]) -> f64 {
+        match self.clip_height(name, panel, at) {
+            0.0 => 0.0,
+            clip => clip + self.clip_pad(),
+        }
+    }
+
     /// Whether the page edge takes a panel whole: its box holds all its
     /// lines and the room above the edge does not (mc-63).
     pub(crate) fn edge_takes(&self, name: &str, panel: &Panel, [y, h]: [f64; 2]) -> bool {
@@ -435,7 +451,7 @@ impl Mc {
         (scene.panels.iter())
             .flat_map(|p| {
                 let clip = self.place(name, p).map(|[_, y, w, h]| {
-                    let size = [w + indent, self.clip_height(name, p, [y, h])];
+                    let size = [w + indent, self.group_height(name, p, [y, h])];
                     let props = PropsUpdate {
                         size: Some(size),
                         ..PropsUpdate::default()
@@ -466,14 +482,15 @@ impl Mc {
             y,
             w,
             h,
+            pad: self.clip_pad(),
         };
         let mut commands = vec![create(
             &at.id,
             NodeKind::Group,
             &panels_id(name),
             PropsUpdate {
-                transform: Some(translate(x - at.indent, y)),
-                size: Some([w + at.indent, self.clip_height(name, panel, [y, h])]),
+                transform: Some(translate(x - at.indent, y - at.pad)),
+                size: Some([w + at.indent, self.group_height(name, panel, [y, h])]),
                 clip: Some(Some(chora_scene::Clip { radius: 0.0 })),
                 opacity: panel.opacity,
                 effects: self.blur_effect(panel).map(|e| vec![e]),
@@ -523,7 +540,7 @@ impl Mc {
         for (i, (time, line)) in rows.iter().take(shown).enumerate() {
             let row = row_top(top, i, body.line);
             let y = self.lift(at.y, row, body);
-            let hit = ([at.indent, y, at.w, body.line], body.ink());
+            let hit = ([at.indent, y + at.pad, at.w, body.line], body.ink());
             commands.extend(self.row_hit(at.name, &at.id, i, hit));
             let words = at.text(body, line, y, true);
             commands.push(at.add(&format!("line-{i}"), words));
@@ -539,7 +556,7 @@ impl Mc {
     fn panel_lines(&self, at: &Spot, panel: &Panel, top: f64, body: &Type) -> Vec<Command> {
         let mut commands = Vec::new();
         if at.name == manage::OVERVIEW {
-            let hit = [at.indent, top, at.w, body.line];
+            let hit = [at.indent, top + at.pad, at.w, body.line];
             commands.extend(self.overview_hits(at.name, &at.id, panel, hit));
         }
         let props = at.text(body, &panel.text(), self.lift(at.y, top, body), true);
@@ -636,6 +653,7 @@ impl Mc {
         };
         let rect = |id: &str| rects.get(id).copied();
         let indent = geo.note + geo.gap;
+        let pad = self.clip_pad();
         let mut commands = Vec::new();
         commands.extend(self.more_update(name, rects));
         commands.extend(self.align_head(name, &scene, &geo, &|id| rect(id)));
@@ -653,7 +671,7 @@ impl Mc {
                 if !panel.lines.is_empty() && y > self.lines_top(panel) {
                     let body = self.ty("body", panel.style.as_ref());
                     let at = self.lift(top_of_panel, y, &body);
-                    commands.push(move_to(format!("{id}-lines"), indent, at));
+                    commands.push(move_to(format!("{id}-lines"), indent, at + pad));
                 }
                 continue;
             };
@@ -665,10 +683,10 @@ impl Mc {
                     break;
                 };
                 let at = self.lift(top_of_panel, y, &body);
-                commands.push(move_to(format!("{id}-line-{i}"), indent, at));
+                commands.push(move_to(format!("{id}-line-{i}"), indent, at + pad));
                 let hit = region::hit_place(
                     &format!("{id}-row-{i}"),
-                    [0.0, at, wide, height.max(body.line)],
+                    [0.0, at + pad, wide, height.max(body.line)],
                     indent,
                     body.ink(),
                 );
@@ -679,7 +697,7 @@ impl Mc {
                 {
                     let x = (geo.note - width).max(0.0);
                     let at = self.lift(top_of_panel, y, &note);
-                    commands.push(move_to(note_id, x, at));
+                    commands.push(move_to(note_id, x, at + pad));
                 }
                 y += height.max(body.line);
             }
@@ -877,6 +895,7 @@ struct Spot<'a> {
     y: f64,
     w: f64,
     h: f64,
+    pad: f64,
 }
 
 impl Spot<'_> {
@@ -887,7 +906,7 @@ impl Spot<'_> {
 
     fn text_at(&self, ty: &Type, text: &str, [x, y]: [f64; 2], wrap: bool) -> PropsUpdate {
         PropsUpdate {
-            transform: Some(translate(x, y)),
+            transform: Some(translate(x, y + self.pad)),
             max_width: wrap.then_some(self.w),
             ..ty.props(text)
         }
