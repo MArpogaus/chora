@@ -1134,6 +1134,8 @@ class Take:
             if s["method"] == "screencast.stop":
                 t.flush("stop")
                 self.await_notice("Screencast saved")
+            if s["method"] == "notify.show":
+                self.await_notice(s["params"]["summary"])
         elif do == "click" and s.get("window"):
             sid = self.surface(s["window"])
             pane = self.S.rect(f"id:construct-pane-{sid}", self.screen)
