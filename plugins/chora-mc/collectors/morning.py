@@ -7,18 +7,33 @@ from agenda.sh, the mail of notmuch (a hint without it), what the agents
 of agent.set finished (nothing without them) and the reading list. All
 sources are only read.
 
+Without emacs the day comes from a plain reader of the org files: the
+timestamps and the SCHEDULED and DEADLINE dates of today, as agenda.sh
+gives them, but a repeating entry shows on its own date only and a range
+of dates is not expanded. A Maildir or an mbox file that MC_MAIL names
+takes the place of notmuch, and without notmuch ~/Maildir does.
+
 Usage: morning.py [--print] [ORG_FILE...]   (agenda.sh takes the files)
 
 Environment:
-  MC_WEATHER  a place for wttr.in, for example Konstanz (default: by IP)
+  MC_WEATHER  a place for wttr.in, for example Konstanz (default: by IP);
+              off asks nobody and shows no weather
+  MC_MAIL     a Maildir (a directory) or an mbox file whose unread mails
+              the mail panel shows, instead of notmuch
+  ORG_TODO    the TODO keywords, as in #+TODO, for files that have none
+              (default: PROJ TODO NEXT WAIT | DONE KILL)
   MC_READING  the reading list, one entry per line; markdown or org
               items, done ones ([x], DONE) left out
               (default: ~/Notes/reading.md)
 """
 
+import email.header
+import email.utils
 import json
+import mailbox
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -42,11 +57,61 @@ def run(*args, timeout=30):
 
 
 def day(org_files):
-    """Lines TIME<tab>TEXT of today from agenda.sh."""
+    """Lines TIME<tab>TEXT of today from agenda.sh, else from the plain reader of the files."""
     out = run(str(HERE / "agenda.sh"), "--print", *org_files, timeout=60)
-    if not out:
+    if out:
+        return json.loads(out.splitlines()[0])["lines"]
+    return org_day(org_files or [Path.home() / "Notes/agenda/gtd.org"])
+
+
+STAMP = re.compile(r"<(\d{4}-\d\d-\d\d)(?: [^\s>\d]+)?(?: (\d{1,2}:\d\d(?:-\d{1,2}:\d\d)?))?[^>]*>")
+PLANNING = re.compile(r"\b(?:SCHEDULED|DEADLINE): *" + STAMP.pattern)
+
+
+def org_keywords(text):
+    """The TODO keywords of #+TODO lines of a file, else of ORG_TODO; answer (all, done)."""
+    spec = re.findall(r"^#\+(?:SEQ_|TYP_)?TODO: *(.*)$", text, re.M)
+    spec = " ".join(spec) or os.environ.get("ORG_TODO", "PROJ TODO NEXT WAIT | DONE KILL")
+    words = [re.sub(r"\(.*\)$", "", w) for w in spec.split()]
+    todo, _, done = " ".join(words).partition("|")
+    return todo.split() + done.split(), done.split() or todo.split()[-1:]
+
+
+def org_entries(text, today):
+    """Entries (TIME, TEXT) of one org file that fall on the date today."""
+    keywords, done = org_keywords(text)
+    found = []
+    for block in re.split(r"^(?=\*+ )", text, flags=re.M):
+        head, _, body = block.partition("\n")
+        match = re.match(r"\*+ +(?:([A-Z]+) +)?(.*?)(?: +:[\w@#%:]+:)? *$", head)
+        if not match:
+            continue
+        state, title = match.groups()
+        if state not in keywords:
+            state, title = None, f"{state} {title}" if state else title
+        if state in done:
+            continue
+        stamps = [m.groups() for m in PLANNING.finditer(block)]
+        stamps += [m.groups() for m in STAMP.finditer(PLANNING.sub("", block))]
+        found += [(when or "", title) for date, when in stamps if date == today]
+    return found
+
+
+def org_day(org_files):
+    """Lines TIME<tab>TEXT of today from org files that are read as plain text; None when none is."""
+    today = time.strftime("%Y-%m-%d")
+    entries, read = [], False
+    for name in org_files:
+        try:
+            text = Path(name).expanduser().read_text(encoding="utf-8")
+        except OSError:
+            continue
+        read = True
+        entries += org_entries(text, today)
+    if not read:
         return None
-    return json.loads(out.splitlines()[0])["lines"]
+    timed = sorted((e for e in entries if e[0]), key=lambda e: e[0].zfill(5))
+    return [f"{t}\t{x}" for t, x in timed + [e for e in entries if not e[0]]]
 
 
 def split(lines):
@@ -95,6 +160,8 @@ def lead(lines):
 def weather():
     """One or two sentences, from the cache when it is young enough."""
     place = os.environ.get("MC_WEATHER", "")
+    if place == "off":
+        return None
     cache = CACHE / "weather.json"
     data = None
     if cache.exists() and time.time() - cache.stat().st_mtime < CACHE_SECONDS:
@@ -128,8 +195,48 @@ def weather():
     return lines
 
 
+def header(value):
+    """A header of a mail as text, its encoded words decoded."""
+    return str(email.header.make_header(email.header.decode_header(value or ""))).strip()
+
+
+def unread_mail(path):
+    """Answer the unread mails of a Maildir or an mbox file, the newest first, as (author, subject)."""
+    box = mailbox.Maildir(path, create=False) if path.is_dir() else mailbox.mbox(path, create=False)
+    found = []
+    try:
+        for message in box:
+            flags = message.get_flags()
+            if "S" in flags or "R" in flags:
+                continue
+            sent = email.utils.parsedate_tz(message["Date"] or "")
+            name, address = email.utils.parseaddr(header(message["From"]))
+            when = email.utils.mktime_tz(sent) if sent else 0
+            found.append((when, name or address, header(message["Subject"])))
+    finally:
+        box.close()
+    return [(who, subject) for _, who, subject in sorted(found, reverse=True)]
+
+
+def mail_of_files(path):
+    """Answer the title and the lines of the unread mail of a Maildir or an mbox file."""
+    try:
+        found = unread_mail(Path(path).expanduser())
+    except (OSError, mailbox.Error) as err:
+        return "Mail", [f"{path}: {err}."]
+    lines = [f"{who}: {subject}" for who, subject in found[:6]]
+    if len(found) > 6:
+        lines.append(f"… and {len(found) - 6} more.")
+    return (f"Mail, {len(found)} new" if found else "Mail"), lines or ["Nothing new."]
+
+
 def mail():
     """Answer the title and the lines of the unread mail in the inbox."""
+    files = os.environ.get("MC_MAIL")
+    if not files and not shutil.which("notmuch") and (Path.home() / "Maildir").is_dir():
+        files = str(Path.home() / "Maildir")
+    if files:
+        return mail_of_files(files)
     query = "tag:inbox and tag:unread"
     count = run("notmuch", "count", query)
     if count is None:

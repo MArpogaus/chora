@@ -3,9 +3,10 @@
 //! five (six stood back with a pane beside the cube, co-64), each the
 //! keycaps of its key and a word, apart by thin
 //! separators. They show only where they apply and fade: walking for 6 s after entering and while
-//! the pointer rests at the bottom, flown into a pane or a face of the
-//! cube `Alt Esc Step back` and `All keys` always (after 3 s as the resting
-//! chip, co-76), and stood back from the cube while it stands. A hint takes a
+//! the pointer rests at the bottom, and stood back from the cube while it
+//! stands. Flown into a pane or stepped into a face they never show: the
+//! HUD of construct draws on the cube view only, never over a flat look
+//! (owner 12-05, dm-1; it was the resting chip of co-42 and co-76). A hint takes a
 //! click and does its act (P3); the pointer over it shows the hover fill.
 #![allow(clippy::many_single_char_names, reason = "x, y, w of shapes")]
 
@@ -49,7 +50,6 @@ pub enum Set {
     /// back` and `All keys` (co-42, co-61, co-76).
     Rest,
     Cube,
-    Pull,
 }
 
 /// What the hints show and until when.
@@ -347,7 +347,7 @@ pub struct Item {
 const PAD: f64 = 8.0;
 const GAP: f64 = 8.0;
 const SEPARATOR: f64 = 9.0;
-const ITEM: f64 = 32.0;
+const ITEM: f64 = 24.0;
 
 fn width_of(look: &Look, item: &Item) -> f64 {
     let word = look.size(face(Type::Small, 400), &item.word, None)[0];
@@ -699,6 +699,12 @@ pub fn remove() -> Vec<Command> {
 mod tests {
     use super::*;
     use crate::{config::Config, hud::Metrics};
+
+    #[test]
+    fn a_hint_stands_a_whole_unit_inside_the_capsule_so_the_gaps_to_it_are_whole() {
+        let inset = (CAPSULE - ITEM) / 2.0;
+        assert!(inset > 0.0 && (inset / 8.0).fract() == 0.0, "inset {inset}");
+    }
 
     #[test]
     fn the_words_of_the_chips_hide_when_the_hints_of_a_cube_go() {

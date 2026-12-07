@@ -420,6 +420,7 @@ mod tests {
             front: 0,
             turning: false,
             mode: "use".into(),
+            turn_ms: None,
         }
     }
 

@@ -115,6 +115,9 @@ impl Wm {
             Event::PointerEntered { node, .. } => self.hovered(&node, true), // injected: hears drops an injected event unless xp accepts them
             Event::PointerLeft { node } => self.hovered(&node, false),
             Event::EffectsDropped { client } if is_own(&client) => self.effects_dropped(),
+            Event::AnimationDone {
+                node: Some(node), ..
+            } => self.frame_left(&node),
             _ => Vec::new(),
         };
         self.apply(commands)

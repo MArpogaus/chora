@@ -113,8 +113,11 @@ pub(super) fn layer_texture(
 
 /// The node textures of a shader node by the names of their uniforms: each
 /// node that a uniform names, rendered on its own at its size, once for
-/// all the nodes that read it. Inside a node texture, shader nodes get
-/// none, so that shader nodes that read each other do not recurse.
+/// all the nodes that read it. Inside a node texture, shader nodes get no
+/// node textures, so that shader nodes that read each other do not
+/// recurse; they keep the frames of the virtual outputs that they read,
+/// which read no node, so that a snapshot of a face of the cube shows the
+/// face as it is (dm-3).
 pub(super) fn node_textures(
     parts: &mut Parts<'_>,
     gles: &mut GlesRenderer,
@@ -122,11 +125,13 @@ pub(super) fn node_textures(
     scale: f64,
 ) -> Vec<mesh::Source> {
     let mut out = Vec::new();
-    if node.kind != NodeKind::Shader || parts.depth > 0 {
+    if node.kind != NodeKind::Shader {
         return out;
     }
-    for (name, uniform) in &node.props.uniforms {
+    let nested = parts.depth > 0;
+    for (index, (name, uniform)) in node.props.uniforms.iter().enumerate() {
         let source = match uniform {
+            chora_scene::Uniform::Texture(_) if nested => continue,
             chora_scene::Uniform::Texture(source) => source,
             chora_scene::Uniform::Output(read) => {
                 let reader = node.owner.as_deref();
@@ -140,44 +145,75 @@ pub(super) fn node_textures(
             }
             _ => continue,
         };
-        let Some(logical) = source_size(parts, &source.node) else {
-            continue;
-        };
-        let max = parts.assets.layers.max_side(gles);
-        let scale = mesh::fit_scale(logical, scale, max);
-        let Some(size) = mesh::pixel_size(logical, scale, max) else {
-            continue;
-        };
-        parts.assets.layers.reader = Some(node.id.clone());
-        let fits = parts.assets.layers.spend(&source.node, size, 1);
-        if !fits {
-            parts.assets.layers.reader = None;
-            continue;
-        }
-        let view = View {
-            camera: Transform::IDENTITY,
-            scale,
-            size: (size.w, size.h).into(),
-            near: mesh::NEAR,
-            stepped: true,
-        };
-        parts.depth += 1;
-        let content = flat_elements(parts, gles, &source.node, &view);
-        parts.depth -= 1;
-        parts.assets.layers.reader = None;
-        let Some(content) = content else { continue };
-        let assets = &mut *parts.assets;
-        let drawn = assets.layers.draw(
-            (gles, &mut assets.stats),
-            (&source.node, mesh::SOURCE_SLOT),
-            (size, scale),
-            &content,
-        );
-        if let Ok((texture, version)) = drawn {
-            out.push((name.clone(), texture, version));
-        }
+        out.extend(source_texture(
+            parts,
+            gles,
+            (node, index, name),
+            (&source.node, scale),
+        ));
     }
     out
+}
+
+/// The node texture of the node `source` for the uniform `name` of the
+/// shader node `reader`: the node rendered on its own, or for a snapshot
+/// the texture that its first frame kept.
+fn source_texture(
+    parts: &mut Parts<'_>,
+    gles: &mut GlesRenderer,
+    (reader, index, name): (&chora_scene::Node, usize, &str),
+    (source, scale): (&str, f64),
+) -> Option<mesh::Source> {
+    let snapshot = reader.props.snapshot;
+    if snapshot && let Some((texture, version)) = parts.assets.layers.frozen(&reader.id, name) {
+        return Some((name.to_string(), texture, version));
+    }
+    let logical = source_size(parts, source)?;
+    let max = parts.assets.layers.max_side(gles);
+    let scale = mesh::fit_scale(logical, scale, max);
+    let size = mesh::pixel_size(logical, scale, max)?;
+    parts.assets.layers.reader = Some(reader.id.clone());
+    let fits = parts.assets.layers.spend(source, size, 1);
+    if !fits {
+        parts.assets.layers.reader = None;
+        return None;
+    }
+    let view = View {
+        camera: Transform::IDENTITY,
+        scale,
+        size: (size.w, size.h).into(),
+        near: mesh::NEAR,
+        stepped: true,
+    };
+    let shader = (parts.scene.node(source)).is_some_and(|n| n.kind == NodeKind::Shader);
+    parts.depth += 1;
+    let content = if shader {
+        super::root_elements(parts, gles, source, &view)
+    } else {
+        flat_elements(parts, gles, source, &view)
+    };
+    parts.depth -= 1;
+    parts.assets.layers.reader = None;
+    let content = content?;
+    let assets = &mut *parts.assets;
+    let (owner, slot) = if snapshot {
+        (reader.id.as_str(), mesh::SNAPSHOT_SLOT + index)
+    } else {
+        (source, mesh::SOURCE_SLOT)
+    };
+    let drawn = assets.layers.draw(
+        (gles, &mut assets.stats),
+        (owner, slot),
+        (size, scale),
+        &content,
+    );
+    let (texture, version) = drawn.ok()?;
+    if snapshot {
+        assets
+            .layers
+            .freeze(&reader.id, name, (texture.clone(), version));
+    }
+    Some((name.to_string(), texture, version))
 }
 
 /// The logical size of a node as a node texture: its size, or the window

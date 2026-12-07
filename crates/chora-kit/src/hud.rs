@@ -137,19 +137,10 @@ pub struct DarkPanel {
     pub colours: Colours,
 }
 
-/// The event of a window manager that names its theme, `CLIENT.theme
-/// {theme: light|dark}`, as `events.emit` takes it. A window manager emits
-/// it at its start, on a change and on `assistant.ready` of the HUD host.
-#[must_use]
-pub fn theme_event(client: &str, dark: bool) -> serde_json::Value {
-    let theme = if dark { "dark" } else { "light" };
-    serde_json::json!({"event": format!("{client}.theme"), "data": {"theme": theme}})
-}
-
 /// The shared event `look.theme {theme: light|dark}` of a look, as
 /// `events.emit` takes it. The core adds the name of the emitter as
-/// `look`, so the HUD host learns a look by its name; a look emits it
-/// beside [`theme_event`] while hosts still read the old name.
+/// `look`, so the HUD host learns a look by its name. A look emits it at
+/// its start, on a change and on `assistant.ready` of the HUD host.
 #[must_use]
 pub fn look_theme_event(dark: bool) -> serde_json::Value {
     let theme = if dark { "dark" } else { "light" };
@@ -1826,12 +1817,7 @@ mod tests {
     }
 
     #[test]
-    fn a_window_manager_names_its_theme_in_one_event() {
-        assert_eq!(
-            theme_event("mc", true),
-            serde_json::json!({"event": "mc.theme", "data": {"theme": "dark"}})
-        );
-        assert_eq!(theme_event("construct", false)["data"]["theme"], "light");
+    fn a_look_names_its_theme_in_one_event() {
         assert_eq!(
             look_theme_event(true),
             serde_json::json!({"event": "look.theme", "data": {"theme": "dark"}})

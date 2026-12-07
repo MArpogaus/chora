@@ -29,8 +29,8 @@
 # after the act), and its close ends it.
 #
 # Then the use mode is driven: Alt+Escape during the fly-in steps back;
-# Return flies in and the hint Alt Esc Step back is up; a real press on
-# that hint steps back; Super+T from use mode steps back, places a second
+# Return flies in and no hint shows (dm-1: the HUD of construct draws on
+# the cube only, never over a flat look); Alt+Escape steps back; Super+T from use mode steps back, places a second
 # pane right of the first as far or farther, whole on the screen and flies into it; the
 # typed keys reach the right terminal; Alt+Escape steps back; the window
 # audit finds every terminal as a pane.
@@ -57,6 +57,8 @@
 #   SIZES   the outputs (default "1280x720 2560x1440@2")
 #   THEMES  the themes (default "light dark")
 #   CELLS   a regular expression of the cells that run (default all)
+#   FAST_GIVE  skips the audits between the first pane and the three panes
+#           (the quick way to the refused give of sh-63: 3 minutes)
 #   SHOTS   a directory that keeps a capture and the nodes of each cell
 #           as layout-CELL-THEME-SIZE.png and .json
 set -u
@@ -93,6 +95,7 @@ pane_named() { ctl call construct construct.list | jq -e --arg n "$1" '.panes | 
 shows() { ctl query "id:$1" | jq -e '.[0].rects | length > 0' >/dev/null 2>&1; }
 hint_ids() { ctl query '*' | jq -r '[.[] | select(.kind == "rect" and (.id | test("^construct-hint-[a-z-]+$")) and (.rects | length > 0)) | .id | sub("construct-hint-"; "")] | sort | join(" ")'; }
 hints_are() { [ "$(hint_ids)" = "$1" ]; }
+construct_quiet() { ctl call construct state.get | jq -e '.busy | length == 0' >/dev/null 2>&1; }
 logical() {
     local scale=1 w=${1%x*} h=${1#*x}
     [[ $1 == *@* ]] && scale=${1#*@}
@@ -123,6 +126,12 @@ press_at() {
 label_is() { [ "$(ctl query id:construct-label-body-text | jq -r '.[0].text // empty')" = "$1" ]; }
 label_gone() { ctl query id:construct-label-body | jq -e 'length == 0 or .[0].visible == false or (.[0].opacity // 1) < 0.05' >/dev/null 2>&1; }
 notice_is() { [ "$(notices)" = "$1" ]; }
+notice_seen() {
+    local n
+    n=$(notices)
+    [ -z "$n" ] || case "$seen" in *"[$n]"*) ;; *) seen="$seen [$n]@$SECONDS" ;; esac
+    [ "$n" = "$1" ]
+}
 has_node() { ctl query "id:$1" | jq -e 'length > 0' >/dev/null 2>&1; }
 frame_is_buffer() {
     local s=$1
@@ -154,7 +163,7 @@ parent_is() { [ "$(ctl query "id:$1" | jq -r '.[0].parent')" = "$2" ]; }
 front_count() { ctl query 'app_id:startcell kind:surface' | jq '[.[] | select(.parent == "construct-front")] | length'; }
 panes_n() { ctl call construct construct.list | jq '.panes | length'; }
 walk_hints_up() { local ids; ids=$(hint_ids); [ -n "$ids" ] && [[ $ids != *step-back* ]]; }
-hint_up() { ctl query id:construct-hint-step-back | jq -e 'length > 0 and (.[0].rects | length > 0)' >/dev/null 2>&1; }
+no_hint() { [ -z "$(hint_ids)" ]; }
 typed_is() { [ "$(cat "$work/typed" 2>/dev/null)" = "$1" ]; }
 until_shows() {
     for _ in $(seq 40); do
@@ -287,7 +296,7 @@ use_mode() {
     fi
     key Return
     until_ok 'front_is 1' || { echo "FAIL: $tag: Return did not fly into the pane"; failed=1; return; }
-    hint_up || { echo "FAIL: $tag: no hint Alt Esc Step back in use mode"; failed=1; return; }
+    no_hint || { echo "FAIL: $tag: a hint shows in use mode: '$(hint_ids)' (dm-1: no HUD over a look)"; failed=1; return; }
     until_ok label_gone || { echo "FAIL: $tag: a pane label shows in use mode"; failed=1; }
     flown=$(ctl call construct construct.list | jq -r '.panes[0].surface')
     until_ok "frame_is_buffer $flown" || { echo "FAIL: $tag: the flown-in frame is not the buffer of its window at 1:1: window $(ctl query "id:$flown" | jq -c '.[0].rects, .[0].surface.size') pane $(ctl query "id:construct-pane-$flown" | jq -c '.[0].rects')"; failed=1; }
@@ -298,13 +307,10 @@ use_mode() {
     until_ok 'front_is 0' || { echo "FAIL: $tag: Alt+Escape did not step back"; failed=1; return; }
     key Return
     until_ok 'front_is 1' || { echo "FAIL: $tag: Return did not fly in again"; failed=1; return; }
-    until_ok hint_up || { echo "FAIL: $tag: no hint after the second fly-in"; failed=1; return; }
-    hover_at construct-hint-step-back || { echo "FAIL: $tag: the hint Step back is not on the screen"; failed=1; return; }
-    was_at=
-    until_ok 'still_at construct-hint-step-back' || { echo "FAIL: $tag: the hint Step back does not rest under the pointer"; failed=1; return; }
-    press_at construct-hint-step-back || { echo "FAIL: $tag: the hint Step back is not on the screen"; failed=1; return; }
-    until_ok 'front_is 0' || { echo "FAIL: $tag: a click on the hint Step back did not step back"; failed=1; return; }
-    ok "$tag: a click on the hint Step back stepped back"
+    no_hint || { echo "FAIL: $tag: a hint shows after the second fly-in: '$(hint_ids)' (dm-1)"; failed=1; return; }
+    key Alt+Escape
+    until_ok 'front_is 0' || { echo "FAIL: $tag: Alt+Escape after the second fly-in did not step back"; failed=1; return; }
+    ok "$tag: no hint in use mode, Alt+Escape stepped back"
     echo '[{"pointer_move": {"position": [8, 8]}}]' | ctl inject >/dev/null
     key Return
     until_ok 'front_is 1' || { echo "FAIL: $tag: Return after the click did not fly in"; failed=1; return; }
@@ -363,6 +369,27 @@ hint_bar() {
     }' || { echo "FAIL: $tag: the hint bar $x,$y ${bw}x$bh is not centred and 32 from the bottom of ${w}x$h"; failed=1; }
 }
 
+refused_give() {
+    local tag=$1 t0
+    echo '[{"pointer_move": {"position": [24, 700]}}, {"click": {}}]' | ctl inject >/dev/null
+    until_ok '! hints_are "fly-in keys put-in terminal walk windows"' ||
+        { echo "FAIL: $tag: a press on the floor left the keyboard in the window of the pane: $(hint_ids)"; failed=1; }
+    seen=""
+    t0=$SECONDS
+    key Super+Alt+2
+    until_ok 'notice_seen "XP did not take the window: it is not running."' ||
+        { echo "FAIL: $tag: give: the notice of a refused give reads '$(notices)', seen: $seen"
+          echo "DIAG state: $(ctl call notify state.get 2>&1 | jq -c 'del(.texts)' 2>&1)"
+          echo "DIAG env: $(tail -n 12 "$GATE_ENV" 2>&1)"
+          echo "DIAG notify: $(tail -n 12 "$GATE_ENV.notify" 2>&1)"
+          echo "DIAG log: $(grep -i 'construct\|give\|notice' "$XDG_RUNTIME_DIR/chora.log" 2>&1 | tail -n 15 | cut -c1-300)"
+          failed=1; }
+    echo "give: notice after $((SECONDS - t0)) s, seen: $seen; put into a face: $(grep -c 'goes into the face' "$XDG_RUNTIME_DIR/chora.log" 2>/dev/null)"
+    key Alt+Escape
+    ctl query 'kind:surface' | jq -e 'length == 4' >/dev/null ||
+        { echo "FAIL: $tag: a refused give lost a window: $(ctl query 'kind:surface' | jq -c '[.[].surface.app_id]')"; failed=1; }
+}
+
 more_panes() {
     local tag=$1 size=$2 n
     for n in 1 2; do
@@ -402,17 +429,10 @@ more_panes() {
     ok "$tag: a click on the hint Terminal started a terminal flown in"
     key Alt+Escape
     until_ok '! any_front' || { echo "FAIL: $tag: Alt+Escape after the hint did not step back"; failed=1; return; }
+    until_ok 'construct_quiet' || { echo "FAIL: $tag: the step back from the terminal did not end: $(ctl call construct state.get | jq -c .busy)"; failed=1; return; }
     ctl query 'kind:surface' | jq -e 'length == 4' >/dev/null ||
         { echo "FAIL: $tag: a window is lost: $(ctl query 'kind:surface' | jq -c '[.[].surface.app_id]')"; failed=1; }
-    echo '[{"pointer_move": {"position": [24, 700]}}, {"click": {}}]' | ctl inject >/dev/null
-    until_ok '! hints_are "fly-in keys put-in terminal walk windows"' ||
-        { echo "FAIL: $tag: a press on the floor left the keyboard in the window of the pane: $(hint_ids)"; failed=1; }
-    key Super+Alt+2
-    until_ok 'notice_is "XP did not take the window: it is not running."' ||
-        { echo "FAIL: $tag: the notice of a refused give reads '$(notices)'"; failed=1; }
-    key Alt+Escape
-    ctl query 'kind:surface' | jq -e 'length == 4' >/dev/null ||
-        { echo "FAIL: $tag: a refused give lost a window: $(ctl query 'kind:surface' | jq -c '[.[].surface.app_id]')"; failed=1; }
+    refused_give "$tag"
 }
 
 round() {
@@ -422,7 +442,8 @@ round() {
 while IFS= read -rn1 k; do printf %s "\$k" >>$work/typed; done
 SCRIPT
     chmod +x "$work/startcell.sh"
-    printf 'theme: %s\nvoice_hud: host\nterminal: foot -a startcell %s/startcell.sh\n' "$theme" "$work" >"$work/chora/chora-construct.yaml"
+    write_dark "$work/chora" "$theme"
+    printf 'voice_hud: host\nterminal: foot -a startcell %s/startcell.sh\n' "$work" >"$work/chora/chora-construct.yaml"
     printf 'enabled: true\nposition: null\nhud: construct\nhuds:\n  - {when: {space: construct}, folder: construct}\n' \
         >"$work/chora/chora-assistant.yaml"
     entries >"$work/entries.json"
@@ -466,51 +487,53 @@ SCRIPT
     settle
     audit walk "$tag"
 
-    ask
-    until_shows hud-card || echo "FAIL: $tag: no question card"
-    audit question "$tag"
+    if [ -z "${FAST_GIVE:-}" ]; then
+        ask
+        until_shows hud-card || echo "FAIL: $tag: no question card"
+        audit question "$tag"
 
-    ctl call assistant chat.show '{"name": "atlas"}' >/dev/null 2>&1
-    until_shows hud-chat || echo "FAIL: $tag: no chat"
-    audit chat-ask "$tag"
-    answered
-    settle
-    audit chat "$tag"
-    ctl call assistant chat.hide '{}' >/dev/null 2>&1
-    settle
+        ctl call assistant chat.show '{"name": "atlas"}' >/dev/null 2>&1
+        until_shows hud-chat || echo "FAIL: $tag: no chat"
+        audit chat-ask "$tag"
+        answered
+        settle
+        audit chat "$tag"
+        ctl call assistant chat.hide '{}' >/dev/null 2>&1
+        settle
 
-    key Tab
-    settle
-    audit list "$tag"
-    typed sun
-    audit list-search "$tag"
-    key Escape
-    key Escape
-    settle
+        key Tab
+        settle
+        audit list "$tag"
+        typed sun
+        audit list-search "$tag"
+        key Escape
+        key Escape
+        settle
 
-    key Super+F1
-    settle
-    audit help "$tag"
-    help_contrast "$tag" "$size"
-    typed pane
-    audit help-search "$tag"
-    key Escape
-    key Escape
-    key Super+slash
-    if until_ok 'help_shown'; then
+        key Super+F1
+        settle
+        audit help "$tag"
+        help_contrast "$tag" "$size"
+        typed pane
+        audit help-search "$tag"
+        key Escape
+        key Escape
         key Super+slash
-        if until_ok '! help_shown'; then
-            ok "$tag: Super+slash shows and hides the help"
+        if until_ok 'help_shown'; then
+            key Super+slash
+            if until_ok '! help_shown'; then
+                ok "$tag: Super+slash shows and hides the help"
+            else
+                echo "FAIL: $tag: Super+slash does not hide the help"
+                failed=1
+            fi
         else
-            echo "FAIL: $tag: Super+slash does not hide the help"
+            echo "FAIL: $tag: Super+slash shows no help"
             failed=1
         fi
-    else
-        echo "FAIL: $tag: Super+slash shows no help"
-        failed=1
+        ctl query 'app_id:sunset kind:surface' | jq -e 'length == 1' >/dev/null ||
+            echo "FAIL: $tag: the window of the pane is lost"
     fi
-    ctl query 'app_id:sunset kind:surface' | jq -e 'length == 1' >/dev/null ||
-        echo "FAIL: $tag: the window of the pane is lost"
     more_panes "$tag" "$size"
 
     exec 3>&-

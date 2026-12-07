@@ -1182,12 +1182,12 @@ class FixedClock(unittest.TestCase):
 
     def test_the_stub_date_gives_one_time_to_every_call(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(self.run_date(tmp, "+%H:%M"), "18:51")
-            self.assertEqual(self.run_date(tmp, "+%H:%M"), "18:51")
+            self.assertEqual(self.run_date(tmp, "+%H:%M"), "07:42")
+            self.assertEqual(self.run_date(tmp, "+%H:%M"), "07:42")
 
     def test_the_stub_date_takes_the_formats_of_the_clocks(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(self.run_date(tmp, "+%a %d %b %H:%M"), "Mon 23 Nov 18:51")
+            self.assertEqual(self.run_date(tmp, "+%a %d %b %H:%M"), "Sun 06 Dec 07:42")
 
     def test_every_session_gets_the_stub(self):
         text = (ROOT / "demo" / "tour" / "launch.py").read_text()

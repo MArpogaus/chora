@@ -207,6 +207,8 @@ pub struct State {
     animated_at: Instant,
     /// The recording with a stepped scene clock, while one runs.
     pub recording: Option<crate::record::Recording>,
+    /// Whether `record.hold` keeps the scene clock still while no recording steps it.
+    pub scene_clock: crate::record::SceneClock,
     /// The last refresh of the pointer after a step of the animations.
     pointer_refreshed: Instant,
     /// The clock of presentation times.
@@ -433,6 +435,7 @@ impl State {
             start_time: Instant::now(),
             animated_at: Instant::now(),
             recording: None,
+            scene_clock: crate::record::SceneClock::default(),
             pointer_refreshed: Instant::now(),
             clock,
             time: Time::default(),
@@ -548,14 +551,15 @@ impl State {
     }
 
     /// Moves the animations of the scene forward to now, and tells the
-    /// plugins which ended. A recording moves them with its steps instead.
+    /// plugins which ended. A recording moves them with its steps instead,
+    /// and `record.hold` keeps them still between two recordings.
     pub fn advance_animations(&mut self) {
         let now = Instant::now();
         let last = std::mem::replace(&mut self.animated_at, now);
         if !self.scene.animating() {
             return;
         }
-        if self.recording.is_none() {
+        if self.recording.is_none() && self.scene_clock == crate::record::SceneClock::Running {
             self.animate_by(now.duration_since(last).as_secs_f64() * 1000.0);
         }
         self.refresh_pointer_at(now);

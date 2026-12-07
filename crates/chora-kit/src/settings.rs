@@ -34,8 +34,9 @@ use serde_json::{Map, Value, json};
 use crate::runtime;
 
 /// The settings that every look has (C10): the bindings, in the spelling
-/// of [`crate::actions`], and the switch of the tests. A look puts it in
-/// its own settings with `#[serde(flatten)]` and keeps its other keys.
+/// of [`crate::actions`], the switch of the tests and dark mode of the
+/// system. A look puts it in its own settings with `#[serde(flatten)]` and
+/// keeps its other keys.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields, bound(deserialize = "L: DeserializeOwned"))]
 pub struct Common<L> {
@@ -46,6 +47,13 @@ pub struct Common<L> {
     pub test_accept_injected_keys: bool,
     /// A binding and its action.
     pub bindings: std::collections::BTreeMap<String, crate::actions::Action<L>>,
+    /// Dark mode of the system (`appearance.dark` of [`crate::system`]):
+    /// the one theme setting of every look, `None` while the system
+    /// leaves it unset. Not in the file of the look: [`File::follow_system`]
+    /// reads it from the settings of the system, so that a change of that
+    /// one setting reaches every look.
+    #[serde(skip)]
+    pub dark: Option<bool>,
 }
 
 /// The settings type of a plugin.
@@ -63,6 +71,12 @@ pub trait Settings: Serialize + DeserializeOwned + schemars::JsonSchema {
     #[must_use]
     fn renamed() -> &'static [(&'static str, &'static str)] {
         &[]
+    }
+
+    /// Where the settings keep dark mode of the system: `Some` for a look
+    /// that has [`Common`], which [`File::follow_system`] then fills.
+    fn dark_mut(&mut self) -> Option<&mut Option<bool>> {
+        None
     }
 
     /// Drops what the plugin cannot act on, before [`Settings::check`];
@@ -143,6 +157,20 @@ impl<S: Settings> File<S> {
             previous: None,
             broken,
         })
+    }
+
+    /// Takes dark mode from the settings of the system, the file
+    /// `settings.yaml` in the folder of this file, into [`Common::dark`];
+    /// answers whether it changed. A look calls it at its start and at
+    /// each change of the settings, and on [`crate::system::EVENT`].
+    pub fn follow_system(&mut self) -> bool {
+        let dark = crate::system::load_beside(&self.path).appearance.dark;
+        let Some(slot) = self.value.dark_mut() else {
+            return false;
+        };
+        let changed = *slot != dark;
+        *slot = dark;
+        changed
     }
 
     /// Refuses a change while the file is broken, so that no save writes

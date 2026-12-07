@@ -124,7 +124,8 @@ cell_cube() {
 cell_drag() {
     local w x
     w=$(foot_of_tiling drag)
-    inject "[{\"pointer_move\": {\"node\": \"$w\", \"point\": [100, 60]}}]"
+    until_ok "echo '[{\"pointer_move\": {\"node\": \"$w\", \"point\": [100, 60]}}]' | ctl inject >/dev/null 2>&1" 80 ||
+        fail "drag: the node $w shows no point [100, 60] after 20 s: $(ctl query "id:$w" | jq -c '.[0].rects')"
     sleep 0.3
     inject '[{"key": {"key": "Super_L", "state": "pressed"}}, {"button": {"button": 272, "state": "pressed", "hold": true}}]'
     sleep 0.1

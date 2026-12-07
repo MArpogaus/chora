@@ -35,12 +35,16 @@ pub(crate) use self::aside::Aside;
 pub(crate) use self::shape::Spawn;
 use self::start::{Tail, launch};
 use super::{
-    ClientError, Command, Construct, FLY_MS, PANES, Pose, PropsUpdate, RpcError, Transform, create,
-    faces::Health, update,
+    ClientError, Command, Construct, FLY_MS, FLY_OUT_MS, PANES, Pose, PropsUpdate, RpcError,
+    Transform, create, faces::Health, update,
 };
 
 /// The group of the cube in the camera group, and the prefix of a face.
 pub(crate) const CUBE: &str = "construct-cube";
+/// A turn of this length or longer is a slide: it starts at rest too.
+const SLIDE: Duration = Duration::from_secs(1);
+/// The height of the face label.
+const LABEL_HIGH: f64 = 32.0;
 /// The prefix of every node of the cube: its faces and the planes of
 /// its floating windows.
 pub(crate) const CUBE_PREFIX: &str = "construct-cube-";
@@ -53,6 +57,9 @@ const EDGE_LIFT: f64 = 1.0;
 /// The glow around the lit edge: its node, its strength, and how long the
 /// edge and the glow take to go out.
 const EDGE_GLOW: &str = "construct-cube-edge-glow";
+/// The edges of the cube and their glow, which a burn hides with the
+/// first face (dm-3).
+pub(crate) const EDGES: [&str; 2] = [EDGE, EDGE_GLOW];
 pub(crate) const LIT_GLOW: f64 = 0.35;
 pub(crate) const EDGE_OUT: f64 = 120.0;
 /// How far the pointer moves at most between the press and the release
@@ -114,6 +121,18 @@ pub(crate) struct Host {
     blur: Option<f64>,
     /// The panes on the slots after the faces, from `geometry.spawn`.
     panes: Vec<slots::SlotPane>,
+    /// How far the faces bend from the cube toward a cylinder (dm-13),
+    /// 0 to 1, the running morph, whether the nodes of the slots have a
+    /// mesh now, and the fade of the panes as they come.
+    bend: f64,
+    morph: Option<shape::Morph>,
+    curved: bool,
+    fade: Option<shape::Morph>,
+    /// The fade-in of the backdrop and the wallpaper of a cylinder, made
+    /// anew with each spawn (dj1-16).
+    backdrop: Option<shape::Morph>,
+    /// How long the last turn by a key or a method took (`cube.list`).
+    turn_ms: Option<u64>,
     /// The centre on the ground, (x, z), and the yaw of the cube: face 0
     /// looks back along it.
     at: [f64; 2],
@@ -487,7 +506,13 @@ impl Host {
 
     /// Whether face `i` at `angle` shows its front to the eye.
     pub(crate) fn faces_eye_at(&self, i: usize, angle: f64, eye: [f64; 3]) -> bool {
-        self.facing_at(i, angle, eye) > 0.0
+        self.shape
+            .faces_eye(mirrored(i, self.shape.ring()), -angle, eye)
+    }
+
+    /// The angle at which face or slot `i` rests at the front.
+    pub(crate) fn rest_angle(&self, i: usize) -> f64 {
+        -self.shape.turn_of(mirrored(i, self.shape.ring()))
     }
 
     /// The angle at which the faces show: the angle of the turn, and the
@@ -508,11 +533,14 @@ impl Host {
             .to_vec()
     }
 
-    /// Where the face label hangs: on the view axis, at the lowest
-    /// corner of the cube on the screen; the label stands 8 below it.
+    /// Where the face label hangs: on the view axis at the bottom edge
+    /// of the screen, 8 over the capsule of the hints (the label stands 8
+    /// below the anchor and is 32 high), never in the middle of the
+    /// screen (dm-1). `None` while the cube shows nowhere.
     pub(crate) fn label_anchor(&self, lens: &super::space::Lens, pose: &Pose) -> Option<[f64; 2]> {
-        let (_, low) = self.outline(lens, pose)?;
-        Some([lens.w / 2.0, low])
+        self.outline(lens, pose)?;
+        let capsule = lens.h - chora_kit::glass::margin(lens.w) - chora_kit::glass::CAPSULE;
+        Some([lens.w / 2.0, capsule - 8.0 - LABEL_HIGH - 8.0])
     }
 
     /// The place of face `i` in the camera group: the cube group over the
@@ -657,12 +685,14 @@ impl Host {
                 *slot = shows;
             }
             let up = self.health.get(i) == Some(&Health::Up);
+            let mesh = self.mesh_of(i, eye, 1.0);
             commands.push(update(
                 &face_id(i),
                 PropsUpdate {
                     transform: Some(Transform::from_matrix(self.face_at(i, self.drawn_angle()))),
                     visible: changed.then_some(shows),
                     forward: Some(up && self.view.forwards() && self.stand <= 0.0),
+                    mesh: mesh.clone(),
                     ..PropsUpdate::default()
                 },
             ));
@@ -676,6 +706,7 @@ impl Host {
                         FILL_LIFT,
                     ))),
                     visible: Some(shows && !up),
+                    mesh,
                     ..PropsUpdate::default()
                 },
             ));
@@ -683,6 +714,7 @@ impl Host {
             commands.extend(self.planes(i, shows));
         }
         commands.extend(self.slot_updates(eye));
+        self.curved = self.bend > 0.0;
         commands
     }
 
@@ -690,11 +722,14 @@ impl Host {
     /// shows, which it does for a face that shows while the cube stands
     /// back.
     fn mirror(&self, i: usize, shows: bool, ground: f64) -> Command {
+        let size = self.size_of(i);
+        let k = size[0] / super::panes::mirror_size(size)[0];
         update(
             &mirror_id(i),
             PropsUpdate {
                 transform: shows.then(|| Transform::from_matrix(self.mirror_world(i, ground))),
                 visible: Some(shows),
+                mesh: self.mesh_of(i, self.seen_from, k),
                 ..PropsUpdate::default()
             },
         )
@@ -720,7 +755,7 @@ impl Host {
     /// The face whose edge the pointer lights: the face under it while
     /// the cube rests in navigate mode.
     fn lights(&self) -> Option<usize> {
-        let rests = self.rests() && !self.view.forwards();
+        let rests = self.rests() && !self.view.forwards() && self.bend <= 0.0;
         (self.hover).filter(|i| rests && self.shown.get(*i) == Some(&true))
     }
 
@@ -820,7 +855,7 @@ impl Host {
 
     /// Whether the cube rests: no turn and no step runs.
     pub(crate) fn rests(&self) -> bool {
-        self.turn.is_none() && self.step.is_none() && self.live.is_none()
+        self.turn.is_none() && self.step.is_none() && self.live.is_none() && self.morph.is_none()
     }
 
     /// The pointer is over a face, or over none.
@@ -879,7 +914,7 @@ impl Host {
         let velocity = released.map_or(0.0, |time| live.velocity(time));
         let by = settle_by(self.angle - live.base, velocity, self.step());
         self.front = next_front(self.front, by, self.slots);
-        let to = self.shape.turn_of(self.front);
+        let to = self.rest_angle(self.front);
         self.turn = Some(Turn::new(self.angle, to, now, SETTLE));
     }
 
@@ -1091,12 +1126,12 @@ impl Host {
             self.press = None;
             self.settle(now, None);
             let to = if act == Act::StepBack { 1.0 } else { 0.0 };
-            #[allow(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "380 ms"
-            )]
-            let time = Duration::from_millis(FLY_MS as u64);
+            let ms = if act == Act::StepBack {
+                FLY_OUT_MS
+            } else {
+                FLY_MS
+            };
+            let time = Duration::from_secs_f64(ms / 1000.0);
             self.step = Some(Turn::new(self.stand, to, now, time));
         }
         changed
@@ -1184,10 +1219,18 @@ impl Host {
         if !fresh && !queues {
             return false;
         }
+        if self.morph.is_some() {
+            return false;
+        }
         self.queued = !fresh;
         self.front = next_front(self.front, by, self.slots);
-        let to = self.shape.turn_of(self.front);
-        self.turn = Some(Turn::new(self.angle, to, now, duration));
+        let to = self.rest_angle(self.front);
+        self.turn_ms = u64::try_from(duration.as_millis()).ok();
+        self.turn = Some(if duration >= SLIDE {
+            Turn::slide(self.angle, to, now, duration)
+        } else {
+            Turn::new(self.angle, to, now, duration)
+        });
         true
     }
 
@@ -1320,6 +1363,12 @@ mod tests {
             slots: faces,
             blur: None,
             panes: Vec::new(),
+            bend: 0.0,
+            morph: None,
+            curved: false,
+            fade: None,
+            backdrop: None,
+            turn_ms: None,
             at: [0.0, 832.0 + 640.0],
             yaw: 0.0,
             front: 0,
@@ -1893,7 +1942,7 @@ mod tests {
     }
 
     #[test]
-    fn the_face_label_hangs_8_under_the_lowest_corner_on_the_view_axis() {
+    fn the_face_label_stands_on_the_bottom_edge_over_the_hints_not_under_the_cube() {
         let mut host = host_of(4);
         host.stand = 1.0;
         for front in 0..4_u8 {
@@ -1902,14 +1951,14 @@ mod tests {
             let at = host
                 .label_anchor(&lens, &Pose::default())
                 .expect("an anchor");
-            let (_, low) = host.outline(&lens, &Pose::default()).expect("outline");
             assert!((at[0] - lens.w / 2.0).abs() < 1e-9, "on the view axis");
-            assert!((at[1] - low).abs() < 1e-9, "at the lowest corner");
             let place = crate::hints::face_label_place(200.0, at);
+            let capsule = lens.h - chora_kit::glass::margin(lens.w) - chora_kit::glass::CAPSULE;
             assert!(
-                (place[1] - low.round() - 8.0).abs() < 1e-9,
-                "8 px below: {place:?} {low}"
+                (place[1] + LABEL_HIGH + 8.0 - capsule.round()).abs() <= 1.0,
+                "8 px over the hints: {place:?} {capsule}"
             );
+            assert!(place[1] > lens.h - 120.0, "at the bottom edge: {place:?}");
         }
     }
 }

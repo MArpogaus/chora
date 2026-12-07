@@ -143,6 +143,7 @@ const LIST_ROW: &str = "construct-list-row-";
 const FOG_SHADER: &str = include_str!("../fog.frag");
 const PANE_SHADER: &str = include_str!("../pane.frag");
 const SOURCE_SHADER: &str = include_str!("../source.frag");
+const AMBIENT_SHADER: &str = include_str!("../ambient.frag");
 const MIRROR_SHADER: &str = include_str!("../mirror.frag");
 const GLASS_SHADER: &str = include_str!("../glass.frag");
 /// The focus glow: the glow of `glass.frag` alone, without time.
@@ -176,6 +177,12 @@ const WHEEL: f64 = 4.0;
 /// The glide of a key step and of a fly-in or fly-out, in milliseconds.
 const STEP_MS: f64 = 160.0;
 const FLY_MS: f64 = 380.0;
+/// The flight out of a pane to the space (dm-2): a flight that the eye
+/// follows, not a snap.
+const FLY_OUT_MS: f64 = 900.0;
+/// How long a window lifts out of its face into a pane, in milliseconds
+/// (dm-2).
+const LIFT_MS: f64 = 700.0;
 /// The frame time of a glide.
 const FRAME: Duration = Duration::from_millis(16);
 /// How often a plugin pane looks again for the node of its plugin.
@@ -454,6 +461,9 @@ enum Grab {
     Swallow,
 }
 
+/// A node of the lift of a pane: its id and its props at the start and at the end.
+type LiftStep = (String, PropsUpdate, PropsUpdate);
+
 /// A drag with the modifier: the pane, the press, and its centre and
 /// yaw then.
 struct Moving {
@@ -461,6 +471,56 @@ struct Moving {
     from: [f64; 2],
     at: [f64; 2],
     yaw: f64,
+}
+
+/// How long the space takes to cross-fade to the other theme when the
+/// system turns dark mode on or off, in milliseconds.
+const THEME_FADE_MS: f64 = 1000.0;
+
+/// The cross-fade of the sky, the floor and the haze from the theme that
+/// showed to the theme of the settings. It starts with the first frame
+/// that draws it, not with the change: a recording that steps the clock
+/// begins its frames some time after the setting changed.
+struct ThemeFade {
+    from: config::Theme,
+    start: std::cell::Cell<Option<Instant>>,
+    /// Whether the clock was held by a recording at the last look.
+    held: std::cell::Cell<Option<bool>>,
+}
+
+impl ThemeFade {
+    fn new(from: config::Theme) -> Self {
+        Self {
+            from,
+            start: std::cell::Cell::new(None),
+            held: std::cell::Cell::new(None),
+        }
+    }
+
+    /// The time since the start. When the clock changes between the time of a recording and the
+    /// monotonic clock (a recording begins after the change, or none steps it for two seconds
+    /// while the change is applied), the two have nothing to do with each other: the fade starts
+    /// again with the next frame (dm-27).
+    fn since(&self, now: Instant) -> f64 {
+        let held = chora_kit::clock::held();
+        if self.held.replace(Some(held)).is_some_and(|was| was != held) {
+            self.start.set(None);
+        }
+        let start = self.start.get().unwrap_or_else(|| {
+            self.start.set(Some(now));
+            now
+        });
+        now.saturating_duration_since(start).as_secs_f64() * 1000.0
+    }
+
+    /// The eased share of the fade at `now`, from 0 to 1.
+    fn share(&self, now: Instant) -> f64 {
+        camera::ease_in_out((self.since(now) / THEME_FADE_MS).clamp(0.0, 1.0))
+    }
+
+    fn done(&self, now: Instant) -> bool {
+        self.since(now) >= THEME_FADE_MS
+    }
 }
 
 /// An eased camera move; at its end it may snap into a pane.
@@ -514,6 +574,7 @@ struct Construct {
     fog_shader: String,
     pane_shader: String,
     source_shader: String,
+    ambient_shader: String,
     mirror_shader: String,
     glass_shader: String,
     glow_shader: String,
@@ -550,6 +611,16 @@ struct Construct {
     fog_scale: f64,
     pose: Pose,
     glide: Option<Glide>,
+    /// The theme that the space shows, and the fade to the theme of the settings.
+    lit_theme: config::Theme,
+    theme_fade: Option<ThemeFade>,
+    /// The pane that lifts out of a face and when it has lifted.
+    lift: Option<(String, Instant)>,
+    /// The way of the lift, from its start: the node, its props at the
+    /// start and at the end. The plugin moves the pane along it one frame
+    /// at a time, as an animation of the core ends with the first update
+    /// of its node, which the wobble of the drag sends at once (dm-21).
+    lift_path: Option<(Instant, Vec<LiftStep>)>,
     /// The walk of the key that is down, or still stopping.
     stride: Option<stride::Stride>,
     panes: Vec<Pane>,
@@ -621,6 +692,12 @@ struct Construct {
     hovered: Option<String>,
     /// The panes that show their back to the camera and are hidden.
     backs: std::collections::BTreeSet<String>,
+    /// The windows that another client hid with the opacity 0 (D58): their
+    /// pane, mirror image and label are gone until the opacity comes back.
+    vanished: std::collections::BTreeSet<String>,
+    /// The panes of the scene that another client hid (D58, dm-3: the
+    /// burn of an effects plugin): no lit edge shows around them.
+    burnt: std::collections::BTreeSet<String>,
     /// The focus glow as last sent.
     glow: Option<PropsUpdate>,
     /// How far each pane that wobbles is from its place, for its shadow.
@@ -688,6 +765,7 @@ impl Construct {
         shaders: &dyn Fn(&str, &str) -> std::io::Result<String>,
     ) -> std::io::Result<Self> {
         let start = Pose::default();
+        let lit_theme = settings.value.theme();
         let mut construct = Self {
             fog_scale: fog_scale(rt.conn.software()),
             rt,
@@ -703,6 +781,7 @@ impl Construct {
             fog_shader: shaders("fog.frag", FOG_SHADER)?,
             pane_shader: shaders("pane.frag", PANE_SHADER)?,
             source_shader: shaders("source.frag", SOURCE_SHADER)?,
+            ambient_shader: shaders("ambient.frag", AMBIENT_SHADER)?,
             mirror_shader: shaders("mirror.frag", MIRROR_SHADER)?,
             glass_shader: shaders("glass.frag", GLASS_SHADER)?,
             glow_shader: shaders("glow.frag", GLOW_SHADER)?,
@@ -721,6 +800,10 @@ impl Construct {
             lens: Lens::new(1280.0, 800.0),
             pose: start,
             glide: None,
+            lit_theme,
+            theme_fade: None,
+            lift: None,
+            lift_path: None,
             stride: None,
             panes: Vec::new(),
             sent: None,
@@ -753,6 +836,8 @@ impl Construct {
             neighbours: std::collections::BTreeMap::new(),
             hovered: None,
             backs: std::collections::BTreeSet::new(),
+            vanished: std::collections::BTreeSet::new(),
+            burnt: std::collections::BTreeSet::new(),
             glow: None,
             drifts: HashMap::new(),
             asides: BTreeMap::new(),
@@ -775,7 +860,8 @@ impl Construct {
 
 fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings::File::<Config>::path(args.config.clone(), "chora-construct")?;
-    let settings = settings::File::<Config>::load(path, config::DEFAULT)?;
+    let mut settings = settings::File::<Config>::load(path, config::DEFAULT)?;
+    settings.follow_system();
     config::log_warnings(&settings.value);
     let rt = Runtime::connect(NAME, Vec::new())?;
     let mut construct = Construct::new(rt, settings, args.overlay, &shader)?;
@@ -785,7 +871,8 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// The events of the plugin.
-const EVENTS: [&str; 25] = [
+const EVENTS: [&str; 27] = [
+    chora_kit::system::EVENT,
     "voice.*",
     "assistant.ready",
     "assistant.chat",
@@ -800,6 +887,7 @@ const EVENTS: [&str; 25] = [
     "surface.changed",
     "surface.destroyed",
     "surface.detached",
+    "node.requested",
     "focus.changed",
     "focus.node",
     "output.changed",

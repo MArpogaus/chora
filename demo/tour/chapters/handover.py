@@ -114,8 +114,9 @@ def start_multi():
     os.makedirs(f"{L.dir}/stub", exist_ok=True)
     programs_yaml(f"{L.dir}/stub")
     env = L.start(None, voice=True, extra_config={
-        "chora-construct.yaml": "theme: light\nvoice_hud: false\ntest_accept_injected_keys: true\neffects: [wobbly]\n",
-        "chora-mc.yaml": "theme: light\ntest_accept_injected_keys: true\n",
+        "chora-construct.yaml": "voice_hud: host\ntest_accept_injected_keys: true\neffects: [wobbly]\n",
+        "chora-mc.yaml": "test_accept_injected_keys: true\n",
+        "settings.yaml": "appearance:\n  dark: false\n",
     })
     S = Session(env, L.pids, BIN)
     S.ctl("grant", "tourrec", "input.inject", "methods.call", "methods.privileged", "screen.capture")

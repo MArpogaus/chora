@@ -41,12 +41,12 @@ running() {
 sign() {
     if command -v choractl >/dev/null 2>&1; then
         reply=$(choractl call notify notify.show \
-            "{\"app\": \"Screencast\", \"summary\": $(json "$title"), \"body\": $(json "$1"), \"urgency\": \"critical\"}" 2>/dev/null) &&
+            "{\"app\": \"Screencast\", \"summary\": $(json "$title"), \"body\": $(json "$(basename "$1")"), \"urgency\": \"critical\"}" 2>/dev/null) &&
             printf '%s' "$reply" | sed -n 's/.*"id": *\([0-9][0-9]*\).*/\1/p' >"$noticefile" &&
             return 0
     fi
     command -v notify-send >/dev/null 2>&1 &&
-        notify-send -u critical -a Screencast "$title" "$1" 2>/dev/null
+        notify-send -u critical -a Screencast "$title" "$(basename "$1")" 2>/dev/null
 }
 say() {
     if command -v choractl >/dev/null 2>&1 &&
@@ -58,6 +58,12 @@ say() {
     command -v notify-send >/dev/null 2>&1 && notify-send -a Screencast "$1" "$2" 2>/dev/null && return 0
     echo "screencast.sh: $1 $2" >&2
     return 0
+}
+shown() {
+    case $1 in
+    "$HOME"/*) printf '%s/%s' '~' "${1#"$HOME"/}" ;;
+    *) printf '%s' "$1" ;;
+    esac
 }
 unsign() {
     id=$(cat "$noticefile" 2>/dev/null)
@@ -120,7 +126,7 @@ stop)
     kill -0 "$pid" 2>/dev/null && kill -KILL "$pid"
     rm -f "$pidfile" "$filefile"
     unsign
-    say "$saved" "$file"
+    say "$saved" "$(shown "$file")"
     echo "saved $file"
     ;;
 state)

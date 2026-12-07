@@ -381,7 +381,7 @@ impl Construct {
         let language = Language::of_session();
         Shown {
             out: [self.lens.w, self.lens.h],
-            dark: self.settings.value.theme == crate::config::Theme::Dark,
+            dark: self.settings.value.theme() == crate::config::Theme::Dark,
             plain: self.glass.plain,
             clock: self.doors.clock.clone(),
             words: (ALL.into_iter())

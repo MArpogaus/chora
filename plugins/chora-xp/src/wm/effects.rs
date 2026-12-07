@@ -51,7 +51,11 @@ impl Wm {
 
     /// Whether an effect needs frames.
     pub fn animating(&self) -> bool {
-        self.effects.driver.animating() || self.fading() || self.sliding() || self.resize_due()
+        self.effects.driver.animating()
+            || !self.leaving.is_empty()
+            || self.fading()
+            || self.sliding()
+            || self.resize_due()
     }
 
     /// Moves every effect one frame forward, in one transaction.
@@ -67,6 +71,7 @@ impl Wm {
         for surface in frame.lamps_done {
             commands.extend(self.end_lamp(&surface));
         }
+        commands.extend(self.leaving_frame(now));
         commands.extend(self.fade_frame(now));
         commands.extend(self.slide_frame(now, dt));
         self.apply(commands)

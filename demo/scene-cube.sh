@@ -56,11 +56,12 @@ trap 'exit 143' TERM HUP
 
 mkdir -p "$config/chora"
 cat >"$config/chora/chora-construct.yaml" <<YAML
-theme: $theme
 effects: [wobbly]
-voice_hud: false
+voice_hud: host
 test_accept_injected_keys: true
 YAML
+case $theme in dark) dark=true ;; *) dark=false ;; esac
+printf 'appearance:\n  dark: %s\n' "$dark" >"$config/chora/settings.yaml"
 
 env_file=$config/env
 XDG_CONFIG_HOME=$config CHORA_BIN=$bin PATH=$bin:$PATH CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000} \
@@ -114,7 +115,7 @@ window() {
     LANG=C.UTF-8 DEMO_PLACED=$config/placed foot --app-id="$name" --title="$name" --window-size-pixels="${width}x${height}" \
         -o pad=$pad -o colors.background=1a1b26 -o colors.foreground=c0caf5 \
         -o "font=DejaVu Sans Mono:size=$font" -o cursor.blink=no \
-        -e sh -c 'until [ -e "$DEMO_PLACED" ]; do sleep 0.2; done; python3 -I "$0" "$@"; exec sleep infinity' \
+        -e sh -c 'until [ -e "$DEMO_PLACED" ]; do sleep 0.2; done; exec python3 -I "$0" --follow "$@"' \
         "$repo/demo/content.py" "$@" \
         >/dev/null 2>&1 &
     until_ok "test -n \"\$(surface_of $name)\"" || die "the window $name did not open"
@@ -142,5 +143,6 @@ for face in 1 2 3 0; do
     sleep 1.5
 done
 cat "$env_file"
+echo "XDG_CONFIG_HOME=$config"
 echo "DEMO_READY=1"
 wait "$session"

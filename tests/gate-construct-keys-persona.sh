@@ -84,7 +84,7 @@ until_ok 'XDG_RUNTIME_DIR=$(env_of XDG_RUNTIME_DIR) session_pids -x fuzzel >/dev
 sleep 2
 act look
 cap programs
-act click 344 184
+act click 344 196
 until_ok '[ "$(shown foot)" -gt 0 ]' 120 || fail "the Foot row of Programs started no foot"
 sleep 2
 act look

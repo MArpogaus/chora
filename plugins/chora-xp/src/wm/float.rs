@@ -62,6 +62,12 @@ impl Floats {
         all.any(|w| w.surface == surface)
     }
 
+    /// Another client hid the window with an opacity of 0 (a burn): the
+    /// state does not say it shows.
+    pub(super) fn vanished(&self, surface: &str) -> bool {
+        self.asked.get(surface).is_some_and(|o| *o <= 0.0)
+    }
+
     fn landed(&self, surface: &str) -> f64 {
         self.asked.get(surface).copied().unwrap_or(1.0)
     }
@@ -199,5 +205,15 @@ mod tests {
         assert!((floats.landed("s2") - 1.0).abs() < 1e-9, "nobody asked");
         floats.forget("s1");
         assert!((floats.landed("s1") - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_window_asked_to_opacity_0_is_vanished_until_it_is_asked_again() {
+        let mut floats = Floats::default();
+        floats.ask("s1", 0.0);
+        assert!(floats.vanished("s1"));
+        assert!(!floats.vanished("s2"));
+        floats.ask("s1", 1.0);
+        assert!(!floats.vanished("s1"));
     }
 }

@@ -88,7 +88,8 @@ foot_pane() {
 round() {
     local theme=$1 size=$2
     local tag=$theme-$size
-    printf 'theme: %s\nvoice_hud: host\n' "$theme" >"$work/chora/chora-construct.yaml"
+    write_dark "$work/chora" "$theme"
+    printf 'voice_hud: host\n' >"$work/chora/chora-construct.yaml"
     CHORA_TEST_FLAGS=--test-injected-press-is-real \
         CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000} session_start "$size" -- "$bin/chora-construct"
     local session=${pids[-1]}
@@ -168,7 +169,8 @@ done
 
 # The watchdog takes the shaders of a client that makes the frames slow.
 for theme in ${THEMES:-light dark}; do
-    printf 'theme: %s\nvoice_hud: host\n' "$theme" >"$work/chora/chora-construct.yaml"
+    write_dark "$work/chora" "$theme"
+    printf 'voice_hud: host\n' >"$work/chora/chora-construct.yaml"
     CHORA_FRAME_BUDGET_US=1 session_start 1280x720 -- "$bin/chora-construct"
     session=${pids[-1]}
     grant screen.capture input.inject
@@ -185,7 +187,8 @@ done
 # The focused pane (rule 16 of the guide): the pane ahead shows clear,
 # with an accent hairline and a soft glow under it; two others beside.
 for theme in ${THEMES:-light dark}; do
-    printf 'theme: %s\nvoice_hud: host\n' "$theme" >"$work/chora/chora-construct.yaml"
+    write_dark "$work/chora" "$theme"
+    printf 'voice_hud: host\n' >"$work/chora/chora-construct.yaml"
     CHORA_FRAME_BUDGET_US=500000 session_start 1280x720 -- "$bin/chora-construct"
     session=${pids[-1]}
     grant screen.capture input.inject
@@ -216,7 +219,8 @@ done
 # No room in view (C7): a pane fills the view, so a new window becomes no
 # pane; it waits in the window list, the HUD says so, and window.show
 # makes its pane. No window gets lost.
-printf 'theme: light\nvoice_hud: host\n' >"$work/chora/chora-construct.yaml"
+write_dark "$work/chora" light
+printf 'voice_hud: host\n' >"$work/chora/chora-construct.yaml"
 CHORA_FRAME_BUDGET_US=500000 session_start 1280x720 -- "$bin/chora-construct"
 session=${pids[-1]}
 grant screen.capture input.inject
@@ -248,7 +252,8 @@ caps = sorted((i for i in nodes if row is not None and i.startswith(f"{body}{row
 print("+".join(nodes[i]["text"] for i in caps))' "$1"
 }
 for theme in ${THEMES:-light dark}; do
-    printf 'theme: %s\nvoice_hud: host\n' "$theme" >"$work/chora/chora-construct.yaml"
+    write_dark "$work/chora" "$theme"
+    printf 'voice_hud: host\n' >"$work/chora/chora-construct.yaml"
     CHORA_FRAME_BUDGET_US=500000 session_start 1280x720 -- "$bin/chora-construct"
     session=${pids[-1]}
     grant screen.capture input.inject

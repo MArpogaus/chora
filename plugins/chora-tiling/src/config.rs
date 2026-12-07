@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     layout::Layout,
-    theme::{self, Colors, Scheme, Theme},
+    theme::{self, Colors, Scheme},
 };
 
 /// The default configuration.
@@ -165,10 +165,6 @@ pub struct Look {
     pub animations: bool,
     /// Whether the windows have shadows.
     pub shadows: bool,
-    /// Which palette the look takes: `system` follows the colour scheme
-    /// of the system and takes Ink when it says nothing; `ink` and `paper`
-    /// are fixed.
-    pub theme: Theme,
     /// Colours that replace those of the theme.
     pub palette: Palette,
 }
@@ -273,7 +269,6 @@ impl Default for Look {
             border: 2,
             animations: true,
             shadows: true,
-            theme: Theme::System,
             palette: Palette::default(),
         }
     }
@@ -339,6 +334,10 @@ impl Config {
 }
 
 impl Settings for Config {
+    fn dark_mut(&mut self) -> Option<&mut Option<bool>> {
+        Some(&mut self.common.dark)
+    }
+
     fn refuse(&mut self) -> Vec<String> {
         let mut warnings = Vec::new();
         self.drop_alt_tab_under_alt();

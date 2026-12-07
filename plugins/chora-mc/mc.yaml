@@ -3,8 +3,6 @@
 # it with the method settings.set, which rewrites the file. Edits by
 # hand apply on the method settings.reload.
 
-# The colors of the theme: light or dark.
-theme: dark
 # For tests only: take the keys of input.inject as keys of the user. Off,
 # the bindings ignore injected keys; keep it off outside tests.
 test_accept_injected_keys: false

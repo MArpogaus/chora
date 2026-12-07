@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """The content of the panes of the demo scene, for a terminal with sixel.
 
-Usage: demo/content.py KIND [FILE]
+Usage: demo/content.py [--follow] KIND [FILE]
+  --follow        stay and draw again at each new size of the terminal
+                  (SIGWINCH), as a program does when its window is resized
   picture [SEED]  a generated landscape that fills the terminal
   mosaic [SEED]   the landscape from half-block characters, two pixels a
                   cell, for a terminal with a small font and no sixel
-  code FILE     a Rust file with syntax colours
+  code FILE     a Rust file with syntax colours; with --follow it takes the
+                keys `:e PATH` and then shows PATH in the editor
+  edit FILE     an editor on FILE, in large type (a sixel picture): NORMAL
+                has `/text` (search), `i a A o` (insert), `h j k l 0 $ x`
+                and `:w`; INSERT types, Backspace deletes, Esc leaves it
   page          a page with headings, text and two generated pictures
   notes         a page of text only: headings, a list and small charts
   palette       a colour chart with bars
@@ -21,12 +27,15 @@ import math
 import os
 import random
 import re
+import select
 import shutil
+import signal
 import struct
 import sys
 import termios
+import tty
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ESC = "\x1b"
 
@@ -46,15 +55,15 @@ def sixel(image, colors=128):
     for index in range(len(palette) // 3):
         r, g, b = (round(v * 100 / 255) for v in palette[index * 3 : index * 3 + 3])
         out.append(f"#{index};2;{r};{g};{b}")
+    data = quantized.tobytes()
+    shift = bytes(range(63, 127)) + bytes(192)
     for top in range(0, height, 6):
-        rows = range(top, min(top + 6, height))
-        used = sorted({pixels[x, y] for y in rows for x in range(width)})
-        for color in used:
-            line = []
-            for x in range(width):
-                bits = sum(1 << (y - top) for y in rows if pixels[x, y] == color)
-                line.append(chr(63 + bits))
-            out.append(f"#{color}" + compress("".join(line)) + "$")
+        band = [data[y * width : (y + 1) * width] for y in range(top, min(top + 6, height))]
+        for color in sorted(set().union(*band)):
+            table = bytes(int(c == color) for c in range(256))
+            bits = sum(int.from_bytes(row.translate(table), "big") << i for i, row in enumerate(band))
+            line = bits.to_bytes(width, "big").translate(shift).decode("ascii")
+            out.append(f"#{color}" + compress(line) + "$")
         out.append("-")
     out.append(f"{ESC}\\")
     return "".join(out)
@@ -199,6 +208,187 @@ def code(path):
     sys.stdout.write(bar((187, 154, 247), f"NORMAL  {start + 1}:1  utf-8", columns))
 
 
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
+FONT_PIXELS = 28
+BACK = (26, 27, 38)
+MODES = {"NORMAL": (187, 154, 247), "INSERT": (158, 206, 106), "COMMAND": (224, 175, 104), "SEARCH": (224, 175, 104)}
+
+
+class Editor:
+    """A small modal editor on a text file, driven by keys (`key`): the model of the pane `edit`."""
+
+    def __init__(self, path):
+        self.path = path
+        with open(path, encoding="utf-8") as file:
+            self.lines = file.read().split("\n")
+        if self.lines[-1] == "":
+            self.lines.pop()
+        self.row = self.col = 0
+        self.mode = "NORMAL"
+        self.line = ""
+        self.message = ""
+        self.changed = False
+
+    def key(self, ch):
+        """One key: a character, `\\r` for Return, `\\x7f` for Backspace, `\\x1b` for Escape."""
+        ch = "\r" if ch == "\n" else ch
+        self.message = "" if self.mode in ("NORMAL", "INSERT") else self.message
+        {"NORMAL": self.normal, "INSERT": self.insert, "COMMAND": self.command, "SEARCH": self.command}[self.mode](ch)
+
+    def move(self, row, col):
+        self.row = max(0, min(row, len(self.lines) - 1))
+        stop = len(self.lines[self.row]) - (0 if self.mode == "INSERT" else 1)
+        self.col = max(0, min(col, stop))
+
+    def normal(self, ch):
+        text = self.lines[self.row]
+        if ch in ":/":
+            self.mode, self.line = ("COMMAND" if ch == ":" else "SEARCH"), ""
+        elif ch in "iaAo":
+            self.mode = "INSERT"
+            if ch == "o":
+                self.lines.insert(self.row + 1, "")
+                self.row, self.col = self.row + 1, 0
+            else:
+                self.col = {"i": self.col, "a": min(self.col + 1, len(text)), "A": len(text)}[ch]
+        elif ch in "hjkl0$":
+            row, col = {"h": (self.row, self.col - 1), "l": (self.row, self.col + 1), "j": (self.row + 1, self.col), "k": (self.row - 1, self.col), "0": (self.row, 0), "$": (self.row, len(text))}[ch]
+            self.move(row, col)
+        elif ch == "x" and text:
+            self.lines[self.row] = text[: self.col] + text[self.col + 1 :]
+            self.changed = True
+            self.move(self.row, self.col)
+
+    def insert(self, ch):
+        text = self.lines[self.row]
+        if ch == "\x1b":
+            self.mode = "NORMAL"
+            self.move(self.row, self.col - 1)
+        elif ch == "\r":
+            self.lines[self.row : self.row + 1] = [text[: self.col], text[self.col :]]
+            self.row, self.col = self.row + 1, 0
+            self.changed = True
+        elif ch in "\x7f\x08":
+            if self.col:
+                self.lines[self.row] = text[: self.col - 1] + text[self.col :]
+                self.col -= 1
+                self.changed = True
+        elif ch.isprintable():
+            self.lines[self.row] = text[: self.col] + ch + text[self.col :]
+            self.col += 1
+            self.changed = True
+
+    def command(self, ch):
+        if ch == "\x1b":
+            self.mode = "NORMAL"
+        elif ch in "\x7f\x08":
+            self.line = self.line[:-1]
+            self.mode = self.mode if self.line else "NORMAL"
+        elif ch == "\r":
+            run, self.line, mode = self.line, "", self.mode
+            self.mode = "NORMAL"
+            self.search(run) if mode == "SEARCH" else self.execute(run)
+        elif ch.isprintable():
+            self.line += ch
+
+    def search(self, text):
+        """The first line below the cursor, from the top again at the end, with `text` that is no comment."""
+        order = list(range(self.row + 1, len(self.lines))) + list(range(self.row + 1))
+        hit = next((i for i in order if text in self.lines[i] and not self.lines[i].lstrip().startswith("#")), None)
+        if hit is None:
+            self.message = f"not found: {text}"
+            return
+        self.row, self.col = hit, len(self.lines[hit]) - len(self.lines[hit].lstrip())
+
+    def execute(self, run):
+        name, _, argument = run.strip().partition(" ")
+        if name in ("w", "wq", "x"):
+            self.write()
+        elif name == "e" and argument:
+            self.__init__(os.path.expanduser(argument.strip()))
+            self.message = f'"{os.path.basename(self.path)}" {len(self.lines)}L'
+        else:
+            self.message = f"not an editor command: {run}"
+
+    def write(self):
+        with open(self.path, "w", encoding="utf-8") as file:
+            file.write("\n".join(self.lines) + "\n")
+        self.changed = False
+        self.message = f'"{os.path.basename(self.path)}" {len(self.lines)}L written'
+
+    def prompt(self):
+        """The line under the picture: what is typed after `:` or `/`, else the message."""
+        return {"COMMAND": ":", "SEARCH": "/"}.get(self.mode, "") + self.line if self.mode in ("COMMAND", "SEARCH") else self.message
+
+
+YAML = re.compile(r"^(\s*)([A-Za-z_][\w.-]*)(:)(.*)$")
+
+
+def paint(draw, font, x, y, text, color):
+    draw.text((x, y), text, font=font, fill=color)
+    return x + draw.textlength(text, font=font)
+
+
+def edit_line(draw, font, x, y, text):
+    """One line of YAML with colours: comments muted, keys blue, strings green, numbers orange."""
+    if text.lstrip().startswith("#"):
+        paint(draw, font, x, y, text, PALETTE["comment"])
+        return
+    match = YAML.match(text)
+    if not match:
+        paint(draw, font, x, y, text, TEXT)
+        return
+    indent, key, colon, rest = match.groups()
+    x = paint(draw, font, x, y, indent, TEXT)
+    x = paint(draw, font, x, y, key, PALETTE["call"])
+    x = paint(draw, font, x, y, colon, PALETTE["comment"])
+    for part in re.split(r"(\'[^\']*\'|\"[^\"]*\"|\b\d+(?:\.\d+)?\b)", rest):
+        color = PALETTE["string"] if part[:1] in "'\"" and part else PALETTE["number"] if re.fullmatch(r"\d+(?:\.\d+)?", part) else TEXT
+        x = paint(draw, font, x, y, part, color)
+
+
+def edit_picture(editor, size):
+    """The editor as an image of `size`: a bar with the name, the lines around the cursor in large type, the mode bar and the line for `:`."""
+    width, height = size
+    font = ImageFont.truetype(FONT, FONT_PIXELS)
+    advance = font.getlength("m")
+    line_height = round(FONT_PIXELS * 1.4)
+    image = Image.new("RGB", size, BACK)
+    draw = ImageDraw.Draw(image)
+    top = line_height
+    rows = max(1, (height - 3 * line_height) // line_height)
+    columns = max(1, int(width // advance))
+    first = max(0, min(editor.row - rows // 2, len(editor.lines) - rows))
+    left = max(0, editor.col - columns + 3)
+    draw.rectangle([0, 0, width, line_height - 2], fill=(122, 162, 247))
+    draw.text((advance, 2), f"{os.path.basename(editor.path)}  yaml{'  [+]' if editor.changed else ''}", font=font, fill=BACK)
+    for index in range(first, min(first + rows, len(editor.lines))):
+        y = top + (index - first) * line_height
+        text = editor.lines[index][left:]
+        if index == editor.row:
+            draw.rectangle([0, y, width, y + line_height - 2], fill=(41, 46, 66))
+        edit_line(draw, font, 0, y, text)
+    cursor_x = (editor.col - left) * advance
+    cursor_y = top + (editor.row - first) * line_height
+    if editor.mode == "INSERT":
+        draw.rectangle([cursor_x, cursor_y, cursor_x + 3, cursor_y + line_height - 3], fill=MODES["INSERT"])
+    elif editor.mode == "NORMAL":
+        draw.rectangle([cursor_x, cursor_y, cursor_x + advance, cursor_y + line_height - 3], fill=(192, 202, 245))
+        draw.text((cursor_x, cursor_y + 1), (editor.lines[editor.row][editor.col : editor.col + 1] or " "), font=font, fill=BACK)
+    bar_y = height - 2 * line_height
+    mode = f" -- {editor.mode} -- " if editor.mode in ("INSERT", "NORMAL") else f" {editor.mode} "
+    draw.rectangle([0, bar_y, width, bar_y + line_height - 2], fill=MODES[editor.mode])
+    draw.text((0, bar_y + 2), f"{mode}  {editor.row + 1}:{editor.col + 1}", font=font, fill=BACK)
+    draw.text((advance, height - line_height + 2), editor.prompt()[-columns + 2 :], font=font, fill=TEXT)
+    return image
+
+
+def edit(editor):
+    columns, lines = cells()
+    width, height = cell()
+    sys.stdout.write(sixel(edit_picture(editor, (int(columns * width), int(lines * height) - 1)), 12))
+
+
 def picture(seed):
     columns, lines = cells()
     width, height = cell()
@@ -294,16 +484,77 @@ def palette():
 
 
 def main():
+    args = sys.argv[1:]
+    follow = args[:1] == ["--follow"]
+    if follow:
+        args = args[1:]
+    draw(args)
+    if not follow:
+        return
+    wake, poke = os.pipe()
+    os.set_blocking(poke, False)
+    signal.signal(signal.SIGWINCH, lambda *_: os.write(poke, b"w"))
+    fd = sys.stdin.fileno()
+    keyed = os.isatty(fd)
+    if keyed:
+        tty.setcbreak(fd)
+    while True:
+        ready = select.select([wake, fd] if keyed else [wake], [], [])[0]
+        again = False
+        if wake in ready:
+            os.read(wake, 64)
+            again = True
+        if fd in ready:
+            again |= typed(os.read(fd, 4096).decode("utf-8", "ignore"))
+        if again:
+            draw(args)
+
+
+EDITING = {"editor": None, "line": None}
+
+
+def typed(data):
+    """The keys that came in. A pane that shows `code` takes `:e PATH` and from then on is the editor; the editor takes every key. True when the picture changes."""
+    if data.startswith(("\x1b[", "\x1bO")):
+        return False
+    changed = False
+    for ch in data:
+        editor = EDITING["editor"]
+        line = EDITING["line"]
+        if editor:
+            editor.key(ch)
+            changed = True
+        elif line is None:
+            EDITING["line"] = "" if ch == ":" else None
+        elif ch == "\x1b":
+            EDITING["line"] = None
+        elif ch in "\r\n":
+            EDITING["line"] = None
+            name, _, path = line.partition(" ")
+            if name == "e" and os.path.isfile(os.path.expanduser(path.strip())):
+                EDITING["editor"] = Editor(os.path.expanduser(path.strip()))
+                changed = True
+        else:
+            EDITING["line"] = line + ch
+    return changed
+
+
+def draw(args):
+    """One picture of KIND at the size that the terminal has now."""
+    sys.argv[1:] = args
     kind = sys.argv[1] if len(sys.argv) > 1 else ""
-    sys.stdout.write(f"{ESC}[?25l{ESC}[2J{ESC}[H")
+    sys.stdout.write(f"{ESC}[?2026h{ESC}[?25l{ESC}[2J{ESC}[H")
     if kind == "picture":
         picture(int(sys.argv[2]) if len(sys.argv) > 2 else 7)
     elif kind == "mosaic":
         mosaic(scene(landscape, int(sys.argv[2]) if len(sys.argv) > 2 else 7))
     elif kind == "bars":
         mosaic(scene(chart, 11))
+    elif kind == "edit" and len(sys.argv) > 2:
+        EDITING["editor"] = EDITING["editor"] or Editor(sys.argv[2])
+        edit(EDITING["editor"])
     elif kind == "code" and len(sys.argv) > 2:
-        code(sys.argv[2])
+        edit(EDITING["editor"]) if EDITING["editor"] else code(sys.argv[2])
     elif kind == "page":
         page()
     elif kind == "notes":
@@ -312,6 +563,7 @@ def main():
         palette()
     else:
         sys.exit(__doc__)
+    sys.stdout.write(f"{ESC}[?2026l")
     sys.stdout.flush()
 
 

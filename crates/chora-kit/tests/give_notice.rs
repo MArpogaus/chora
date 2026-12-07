@@ -22,7 +22,12 @@ fn refused_notice(lang: &str) -> Vec<String> {
 /// the argument `arg` when a stand-in of `choractl` refuses, one argument
 /// a line, in the language `lang`.
 fn notice_of(script: &str, arg: &str, lang: &str) -> Vec<String> {
-    notice_in(&flavor_dir().join(script), arg, lang, &[]).0
+    let file = if script == "look.sh" {
+        flavor_dir().join("../shared").join(script)
+    } else {
+        flavor_dir().join(script)
+    };
+    notice_in(&file, arg, lang, &[]).0
 }
 
 /// The notice that the script at `path` shows with the argument `arg`

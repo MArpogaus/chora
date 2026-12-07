@@ -52,11 +52,12 @@ trap 'exit 143' TERM HUP
 
 mkdir -p "$config/chora/constructs"
 cat >"$config/chora/chora-construct.yaml" <<YAML
-theme: $theme
 effects: [wobbly]
-voice_hud: false
+voice_hud: host
 test_accept_injected_keys: true
 YAML
+case $theme in dark) dark=true ;; *) dark=false ;; esac
+printf 'appearance:\n  dark: %s\n' "$dark" >"$config/chora/settings.yaml"
 
 title() {
     case $1 in
@@ -77,7 +78,7 @@ pane() {
     command: >-
       exec foot --app-id=$name --title='$(title "$name")' -o pad=$pad -o colors.background=1a1b26 -o colors.foreground=c0caf5
       -o 'font=DejaVu Sans Mono:size=9' -o cursor.blink=no
-      -e sh -c 'sleep 1.5; python3 -I "\$0" "\$@"; exec sleep infinity'
+      -e sh -c 'sleep 1.5; exec python3 -I "\$0" --follow "\$@"'
       $(printf '%q ' "$repo/demo/content.py" "$@")
     at: [$at]
     yaw: $yaw

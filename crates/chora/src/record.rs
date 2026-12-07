@@ -13,6 +13,12 @@
 //! backend: a recording stops the animations of the whole session and
 //! shows every output. The recording ends with `record.stop` or with its
 //! connection.
+//!
+//! A take of several recordings, one for each stretch of a demo, holds the
+//! scene clock with `record.hold` in between: the animations of the scene
+//! and the shader time stand still while no recording steps them, so what
+//! one stretch started (a burn) goes on in the next where it stopped, and
+//! the time that the checks between the stretches take is no scene time.
 
 use chora_scene::ipc::{Capture, RpcError};
 use serde::Deserialize;
@@ -44,11 +50,28 @@ impl Recording {
     }
 }
 
+/// What the scene clock does while no recording steps it.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum SceneClock {
+    /// It runs on the wall clock.
+    #[default]
+    Running,
+    /// It stands still (`record.hold`).
+    Held,
+}
+
 /// The parameters of `record.step`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Step {
     fps: u32,
+}
+
+/// The parameters of `record.hold`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Hold {
+    on: bool,
 }
 
 /// The parameters of `record.frame`.
@@ -134,7 +157,7 @@ impl State {
         method: &str,
         params: Value,
     ) -> Result<Value, RpcError> {
-        if !["record.step", "record.frame", "record.stop"].contains(&method) {
+        if !["record.step", "record.frame", "record.stop", "record.hold"].contains(&method) {
             return Err(RpcError::new(
                 RpcError::METHOD_NOT_FOUND,
                 format!("no method {method:?}"),
@@ -150,6 +173,10 @@ impl State {
             return Err(rejected(format!(
                 "{method} works only on the headless backend"
             )));
+        }
+        if method == "record.hold" {
+            self.record_hold(&params_of(params)?);
+            return Ok(Value::Null);
         }
         if self.recording.as_ref().is_some_and(|r| r.conn != conn) {
             return Err(rejected("another connection records"));
@@ -225,11 +252,29 @@ impl State {
         Ok(json!({"frame": frame, "time_ms": time_ms}))
     }
 
-    /// Ends the recording of a connection: the clock runs again.
+    /// `record.hold`: the scene clock stands still while no recording
+    /// steps it (`on`), or runs on the wall clock between recordings
+    /// again. A hold belongs to no connection and ends only with
+    /// `record.hold` or with the session.
+    fn record_hold(&mut self, hold: &Hold) {
+        self.scene_clock = if hold.on {
+            SceneClock::Held
+        } else {
+            SceneClock::Running
+        };
+        if !hold.on && self.recording.is_none() {
+            self.assets.layers.clock = None;
+        }
+    }
+
+    /// Ends the recording of a connection: the clock runs again, unless
+    /// `record.hold` keeps it still.
     pub fn recording_closed(&mut self, conn: u64) {
         if self.recording.as_ref().is_some_and(|r| r.conn == conn) {
             self.recording = None;
-            self.assets.layers.clock = None;
+            if self.scene_clock == SceneClock::Running {
+                self.assets.layers.clock = None;
+            }
         }
     }
 }
@@ -459,5 +504,51 @@ mod tests {
         std::thread::sleep(Duration::from_millis(40));
         core.dispatch();
         assert!(opacity(&mut core, &mut wm) < 1.0);
+    }
+
+    #[test]
+    fn a_hold_keeps_the_scene_clock_still_between_two_recordings() {
+        let mut core = Core::with_renderer();
+        core.add_output("test-1", (64, 48));
+        let mut admin = core.admin();
+        admin.ok(&mut core, "record.hold", json!({"on": true}));
+        admin.ok(&mut core, "record.step", json!({"fps": 30}));
+        let mut wm = fading_rect(&mut core);
+        for _ in 0..15 {
+            admin.ok(&mut core, "record.step", json!({"fps": 30}));
+        }
+        admin.ok(&mut core, "record.stop", json!({}));
+        let half = opacity(&mut core, &mut wm);
+        assert!((half - 0.5).abs() < 1e-6, "{half}");
+        std::thread::sleep(Duration::from_millis(60));
+        core.dispatch();
+        assert!(
+            (opacity(&mut core, &mut wm) - half).abs() < 1e-9,
+            "the fade stands still between the recordings"
+        );
+        let mut next = core.admin();
+        next.ok(&mut core, "record.step", json!({"fps": 30}));
+        next.ok(&mut core, "record.step", json!({"fps": 30}));
+        assert!(opacity(&mut core, &mut wm) < half, "the next one goes on");
+        next.ok(&mut core, "record.stop", json!({}));
+        let stopped = opacity(&mut core, &mut wm);
+        admin.ok(&mut core, "record.hold", json!({"on": false}));
+        std::thread::sleep(Duration::from_millis(60));
+        core.dispatch();
+        assert!(
+            opacity(&mut core, &mut wm) < stopped,
+            "without the hold the clock runs again"
+        );
+    }
+
+    #[test]
+    fn a_hold_takes_a_boolean_and_works_only_for_the_admin() {
+        let mut core = Core::with_renderer();
+        let mut admin = core.admin();
+        admin.fails(&mut core, "record.hold", json!({"on": "yes"}));
+        admin.fails(&mut core, "record.hold", json!({}));
+        let mut agent = core.named("agent");
+        let (refused, _) = agent.fails(&mut core, "record.hold", json!({"on": true}));
+        assert_eq!(refused, RpcError::ADMIN_SOCKET_ONLY);
     }
 }

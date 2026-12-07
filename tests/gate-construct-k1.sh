@@ -25,7 +25,8 @@ temp_config
 work=$XDG_CONFIG_HOME
 shots=${SHOTS:-$work}
 mkdir -p "$work/chora" "$shots"
-printf 'theme: %s\n' "$theme" >"$work/chora/chora-construct.yaml"
+write_dark "$work/chora" "$theme"
+: >"$work/chora/chora-construct.yaml"
 
 # A debug core on the software renderer takes longer than a frame for the
 # fog and a pane; the watchdog would take their shaders away (as

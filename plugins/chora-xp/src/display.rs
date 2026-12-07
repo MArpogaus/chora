@@ -810,26 +810,31 @@ pub enum Effects {
     Redraw,
     /// Close without a change.
     Close,
-    /// Take the effects and close.
-    Take(Toggles),
+    /// Take the effects and dark mode, and close.
+    Take(Toggles, bool),
 }
 
 /// XP's Effects of Appearance, with the effects of chora-xp: wobbly
-/// windows, the magic lamp and the sounds.
+/// windows, the magic lamp and the sounds, and dark mode
+/// of the shared parts (the helper, the notices and the apps; Luna stays,
+/// XP had no dark theme).
 pub struct EffectsDialog {
     /// The window.
     pub dialog: Dialog,
     toggles: Toggles,
+    dark: bool,
 }
 
-const EFFECTS_SIZE: [i32; 2] = [345, 168];
+const EFFECTS_SIZE: [i32; 2] = [345, 192];
 
 impl EffectsDialog {
-    /// The dialog for the effects of the session, above a work area.
-    pub fn new(toggles: Toggles, area: Rect) -> Self {
+    /// The dialog for the effects of the session and dark mode of the
+    /// system, above a work area.
+    pub fn new(toggles: Toggles, dark: bool, area: Rect) -> Self {
         Self {
             dialog: Dialog::new("effects", "Effects", EFFECTS_SIZE, area),
             toggles,
+            dark,
         }
     }
 
@@ -854,6 +859,12 @@ impl EffectsDialog {
                     t.lamp,
                 ),
                 Control::check("sounds", "Play Windows XP's sounds", row(2), t.sounds),
+                Control::check(
+                    "dark",
+                    "Use dark mode for the helper and the apps",
+                    row(3),
+                    self.dark,
+                ),
                 Control::push("ok", "OK", [w - 2 * BUTTON[0] - 6 - 11, h - 34]).default(),
                 Control::push("cancel", "Cancel", [w - BUTTON[0] - 11, h - 34]),
             ],
@@ -871,7 +882,8 @@ impl EffectsDialog {
             "wobbly" => t.wobbly = !t.wobbly,
             "lamp" => t.lamp = !t.lamp,
             "sounds" => t.sounds = !t.sounds,
-            "ok" => return Effects::Take(self.toggles),
+            "dark" => self.dark = !self.dark,
+            "ok" => return Effects::Take(self.toggles, self.dark),
             "cancel" => return Effects::Close,
             _ => {}
         }
@@ -974,13 +986,14 @@ mod tests {
 
     #[test]
     fn the_effects_change_on_ok() {
-        let mut e = EffectsDialog::new(crate::config::defaults().effects, [0, 0, 800, 600]);
+        let mut e = EffectsDialog::new(crate::config::defaults().effects, false, [0, 0, 800, 600]);
         let hit = |n: &str| Hit::Control(n.into(), [1, 1]);
         assert_eq!(e.click(&hit("lamp")), Effects::Redraw);
-        let Effects::Take(t) = e.click(&hit("ok")) else {
+        assert_eq!(e.click(&hit("dark")), Effects::Redraw);
+        let Effects::Take(t, dark) = e.click(&hit("ok")) else {
             panic!("ok");
         };
-        assert!(!t.lamp && t.wobbly);
+        assert!(!t.lamp && t.wobbly && dark);
         assert_eq!(e.click(&Hit::Close), Effects::Close);
     }
 
@@ -1013,7 +1026,7 @@ mod tests {
                 &format!("display-{}", name.replace(' ', "")),
             );
         }
-        let mut e = EffectsDialog::new(crate::config::defaults().effects, [0, 0, 800, 600]);
+        let mut e = EffectsDialog::new(crate::config::defaults().effects, false, [0, 0, 800, 600]);
         let page = e.page();
         e.dialog.create(&mut theme, "root", page);
         preview(&mut theme, &e.dialog, "effects");

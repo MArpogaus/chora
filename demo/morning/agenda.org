@@ -1,0 +1,13 @@
+#+TITLE: A morning with chora
+#+TODO: PROJ TODO NEXT WAIT | DONE KILL
+
+* Standup with the team
+  <@TODAY@ 09:30-10:00>
+* Review the release notes with Anna
+  <@TODAY@ 14:00-15:00>
+* TODO Record a chora screencast
+  DEADLINE: <@TODAY@>
+* TODO Water the plants
+  SCHEDULED: <@TODAY@>
+* DONE Pay the invoice
+  SCHEDULED: <@TODAY@>

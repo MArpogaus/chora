@@ -305,6 +305,7 @@ alpha_of() { prop "$1" color | python3 -I -c 'import ast, sys; print(ast.literal
 stood_back='test "$(prop construct-cube-face-0 forward)" = False && test "$(width construct-cube-face-0)" -lt 1100 && test "$(width construct-cube-face-0)" -gt 300'
 stepped_in='test "$(prop construct-cube-face-0 forward)" = True && test "$(width construct-cube-face-0)" = 1280'
 
+no_pull_hint() { ctl query id:construct-hint-pull-out | jq -e 'length == 0' >/dev/null; }
 help_shown() { ctl query id:construct-help | python3 -I -c 'import json, sys; n = json.load(sys.stdin); sys.exit(0 if n and n[0].get("opacity") == 1.0 else 1)'; }
 before=$(keys_got 30)
 plain a
@@ -355,9 +356,9 @@ ok "co-71: the key list opened from a face closes by its Close, by a click outsi
 before=$(keys_got 30)
 plain a
 until_ok 'test "$(keys_got 30)" -gt "$before"' 20 || fail "after the key list the probe window has no keyboard"
-until_ok 'ctl query id:construct-hint-pull-out | grep -q construct-hint-pull-out' 20 ||
-    fail "co-79: in a face with the keyboard in its window the hint bar names no Super Alt 4 Pull out"
-ok "co-79: in a face with the keyboard in its window the hint bar names the pull key"
+until_ok 'no_pull_hint' 20 ||
+    fail "dm-1: in a face with the keyboard in its window the hint bar shows: the HUD draws over no flat look"
+ok "dm-1: in a face with the keyboard in its window no hint bar shows (the pull key stays bound, told on the cube stood back, co-79)"
 
 others() {
     ctl query kind:surface | python3 -I -c '
@@ -470,22 +471,22 @@ lowest() { ctl query "owner:construct" | python3 -I -c 'import json, sys; print(
 sleep 1
 read -r label_x label_y <<<"$(label_at)"
 python3 -I -c 'import sys; sys.exit(not abs(float(sys.argv[1]) - 640.0) <= 1.0)' "$label_x" || fail "the face label is not on the view axis: x $label_x"
-python3 -I -c 'import sys; sys.exit(not abs(float(sys.argv[1]) - float(sys.argv[2]) - 8.0) <= 1.0)' "$label_y" "$(lowest)" || fail "the face label is not 8 px under the lowest corner of the cube: label y $label_y, lowest $(lowest)"
+python3 -I -c 'import sys; sys.exit(not abs(float(sys.argv[1]) - (800.0 - 32.0 - 40.0 - 32.0 - 8.0)) <= 1.0)' "$label_y" || fail "the face label is not on the bottom edge, 8 over the hints: label y $label_y, cube lowest $(lowest)"
 cube_centre=$(ctl query "owner:construct" | python3 -I -c 'import json, sys; rs = [n["rects"]["HEADLESS-1"] for n in json.load(sys.stdin) if n["id"].startswith("construct-cube-face-") and n.get("visible")]; print("%.2f" % ((min(r[0] for r in rs) + max(r[0] + r[2] for r in rs)) / 2))')
 python3 -I -c 'import sys; sys.exit(not abs(float(sys.argv[1]) - 640.0) <= 1.0)' "$cube_centre" || fail "the cube is not centred on the view axis: centre $cube_centre"
-ok "the cube stood back is centred on the view axis, and the face label hangs on the axis 8 px under its lowest corner"
+ok "the cube stood back is centred on the view axis, and the face label stands on the axis at the bottom edge, 8 over the hints (dm-1)"
 call cube.turn '{"by": 1, "ms": 3000}' >/dev/null || fail "a slow cube.turn for the label"
 sleep 1
 read -r mid_x mid_y <<<"$(label_at)"
-python3 -I -c 'import sys; sys.exit(not max(abs(float(sys.argv[1]) - float(sys.argv[3])), abs(float(sys.argv[2]) - float(sys.argv[4]))) > 2.0)' "$label_x" "$label_y" "$mid_x" "$mid_y" || fail "the face label stays at its place while the cube turns: $label_x $label_y, then $mid_x $mid_y"
+python3 -I -c 'import sys; sys.exit(not max(abs(float(sys.argv[1]) - float(sys.argv[3])), abs(float(sys.argv[2]) - float(sys.argv[4]))) <= 2.0)' "$label_x" "$label_y" "$mid_x" "$mid_y" || fail "dm-1: the face label moves while the cube turns, it stands at the bottom edge: $label_x $label_y, then $mid_x $mid_y"
 until_ok 'prop construct-face-label-words text | grep -q "face 2 of 4"' 40 || fail "the slow turn did not end on face 2"
 sleep 3
 read -r end_x end_y <<<"$(label_at)"
-python3 -I -c 'import sys; sys.exit(not (abs(float(sys.argv[1]) - 640.0) <= 1.0 and abs(float(sys.argv[2]) - float(sys.argv[3]) - 8.0) <= 1.0))' "$end_x" "$end_y" "$(lowest)" || fail "after the turn the label is not on the axis 8 px under the cube: label $end_x $end_y, lowest $(lowest)"
+python3 -I -c 'import sys; sys.exit(not (abs(float(sys.argv[1]) - 640.0) <= 1.0 and abs(float(sys.argv[2]) - float(sys.argv[3])) <= 1.0))' "$end_x" "$end_y" "$label_y" || fail "after the turn the label is not where it stood on the axis at the bottom edge: label $end_x $end_y, was $label_y"
 key Ctrl+Alt+Left
 until_ok 'front_face0_label' 20 || fail "Ctrl+Alt+Left did not turn back after the label check"
 sleep 1
-ok "the face label follows the lowest corner of the cube while it turns and ends on the axis under it"
+ok "the face label stays on the bottom edge while the cube turns and ends on the axis over the hints (dm-1)"
 shadow_layers=$(prop construct-face-label-shadow uniforms | python3 -I -c '
 import ast, sys
 u = ast.literal_eval(sys.stdin.read())
@@ -932,7 +933,7 @@ sleep 2
 exit 1
 SH
 chmod +x "$work/fail/chora-xp"
-call settings.set "{\"cube_manager\": \"$work/fail/chora-xp\", \"theme\": \"light\"}" >/dev/null || fail "settings.set cube_manager to a manager that fails"
+call settings.set "{\"cube_manager\": \"$work/fail/chora-xp\"}" >/dev/null || fail "settings.set cube_manager to a manager that fails"
 call_ms() {
     local start=${EPOCHREALTIME/./}
     call "$@" >/dev/null || return 1
@@ -1025,8 +1026,8 @@ log=$(find "$work" -name "prog.*.log" -printf "%T@ %p\n" | sort -n | tail -n 1 |
 before=$(keys_in "$log")
 plain a
 until_ok 'test "$(keys_in "$log")" -gt "$before"' 20 || fail "co-79: after Super+Alt+2 the window in the face has no keyboard"
-until_ok 'ctl query id:construct-hint-pull-out | grep -q construct-hint-pull-out' 20 || fail "co-79: in the face with the window put in, the bar names no pull key"
-ok "co-79: Super+Alt+2 puts the window of the pane on face 1 at the front, steps in, the window takes keys, and the bar names the pull key"
+until_ok 'no_pull_hint' 20 || fail "dm-1: in the face with the window put in a hint bar shows"
+ok "co-79: Super+Alt+2 puts the window of the pane on face 1 at the front, steps in, the window takes keys, and no bar shows over the face (dm-1)"
 python3 -I - "$CHORA_SOCKET" "$log" <<'PY'
 import os, signal, sys
 for pid in filter(str.isdigit, os.listdir("/proc")):
@@ -1130,7 +1131,7 @@ until_ok 'test "$(call cube.list | jq -r .mode)" = use' 40 || fail "co-79: after
 before=$(keys_in "$work/term.log")
 plain a
 until_ok 'test "$(keys_in "$work/term.log")" -gt "$before"' 20 || fail "co-79: the window of the Terminal row put into the face has no keyboard"
-until_ok 'ctl query id:construct-hint-pull-out | grep -q construct-hint-pull-out' 20 || fail "co-79: in the face with the window of the Terminal row, the bar names no pull key"
+until_ok 'no_pull_hint' 20 || fail "dm-1: in the face with the window of the Terminal row a hint bar shows"
 ok "co-79: Terminal row, Alt+Escape, the told Super+C and the told Super+Alt+2: the window is in face 0 and takes keys"
 camera() { call construct.list | jq -c .camera; }
 # shellcheck disable=SC2034 # used in the until_ok string

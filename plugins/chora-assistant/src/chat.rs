@@ -523,6 +523,28 @@ fn rgba([r, g, b]: [u8; 3]) -> [u8; 4] {
 /// empty field: the surface is this much wider than the column.
 const FIELD_INSET: i32 = 6;
 
+/// The look of the field of the XP form: white, or in the flat dark
+/// palette of the helper.
+fn xp_field_look(dark: bool) -> Value {
+    let (background, text, border, hint) = if dark {
+        (
+            [36, 36, 40],
+            [235, 235, 240],
+            [120, 120, 130],
+            [170, 170, 180],
+        )
+    } else {
+        ([255, 255, 255], [0, 0, 0], [127, 157, 185], [77, 77, 77])
+    };
+    json!({
+        "background": rgba(background),
+        "text": rgba(text),
+        "border": rgba(border),
+        "hint": rgba(hint),
+        "pad": 4,
+    })
+}
+
 /// The `place` line of the field for a frame, with the token if there is
 /// one: at the bottom of the view, as wide as the view; in the margin
 /// column with the name of the helper that it writes to.
@@ -549,13 +571,7 @@ pub fn field_place_for(frame: &Frame, token: Option<&str>, to: Option<&str>) -> 
     });
     let mut width = w;
     if frame.look.form == chora_kit::hud::ChatForm::Xp {
-        look = json!({
-            "background": [255, 255, 255, 255],
-            "text": [0, 0, 0, 255],
-            "border": [127, 157, 185, 255],
-            "hint": [77, 77, 77, 255],
-            "pad": 4,
-        });
+        look = xp_field_look(frame.dark);
         width = w - view::XP_SEND[0] - view::GAP - 2;
     }
     let mut place = json!({
