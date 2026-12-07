@@ -254,9 +254,23 @@ beats:
     - {do: wait, seconds: 2.0}
     assert:
     - {cube: {mode: use, turning: false}}
-    - {node: {present: ['xp-start-{face}', 'xp-tray-{face}']}}
+    - {node: {present: ['xp-start-{face}', 'xp-tray-{face}', hud-figure, hud-line]}}
     - {tray: [7:42 AM]}
     - {windows: {same_as: take}}
+  - name: Click the paperclip, the helper opens
+    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
+    steps:
+    - {do: click, node: hud-figure}
+    - {do: wait, seconds: 0.8}
+    assert:
+    - {node: {present: [hud-chat-close]}}
+  - name: Close the helper
+    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
+    steps:
+    - {do: click, node: hud-chat-close}
+    - {do: wait, seconds: 0.5}
+    assert:
+    - {node: {absent: [hud-chat-close], present: [hud-figure]}}
   - name: Open the Start menu
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     opens: [xp-menu]

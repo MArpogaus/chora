@@ -1384,6 +1384,34 @@ mod tests {
         assert_eq!(before, after, "the test wrote {real:?}");
     }
 
+    /// do-5: a session that began in another look has not greeted: the paperclip greets when the figure of
+    /// xp shows the first time, the greeting is not spent while another look draws.
+    #[test]
+    fn the_greeting_waits_for_the_look_of_xp_do_5() {
+        let (mut agent, _dirs) = on_fake_core("greet-late", true);
+        assert_ne!(
+            agent.values.chat().form,
+            chora_kit::hud::ChatForm::Xp,
+            "another look draws"
+        );
+        let now = Instant::now();
+        agent.greet = Some(now);
+        agent.greet_step(now).unwrap();
+        assert!(agent.said.is_none(), "no balloon in another look");
+        assert!(agent.greet.is_some(), "the greeting is not spent");
+        let xp = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/assets/assistant");
+        agent.source.assets = Some(xp);
+        let (theme, values, _) = agent
+            .source
+            .load(NEUTRAL, &Context::default())
+            .expect("the XP folder loads");
+        agent.theme = theme;
+        agent.values = values;
+        agent.sync_assistant(now).unwrap();
+        agent.greet_step(now + Duration::from_secs(2)).unwrap();
+        assert!(agent.said.is_some(), "the paperclip greets in xp");
+    }
+
     /// xp-30: the paperclip does not greet over a window: it waits, and
     /// the greeting is not spent.
     #[test]
