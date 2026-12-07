@@ -212,6 +212,7 @@ beats:
     assert:
     - {owner: {window: sunset, look: construct}}
     - {windows: {same_as: take}}
+    - {tiling: {windows: 2, filled: true}}
   - name: Stand back from the pane
     mark: tiling.out
     dissolve: 24

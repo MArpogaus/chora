@@ -389,10 +389,10 @@ def faded(before, early, late):
 
 
 def a_tiling(take, arg):
-    """`tiling: {windows, outer, inner, border, accent, fade}` (dm-10): what the tiling desktop looks like, read from the scene: the
+    """`tiling: {windows, outer, inner, border, accent, fade, filled}` (dm-10): what the tiling desktop looks like, read from the scene: the
     surfaces of tiling on its output (`windows`), the gap from the edge of the work area to the border of a window (`outer`),
     the gap between two borders (`inner`), the width of the border, the accent of the focus border (`#rrggbb`) and the border still on its way to its new
-    colours `fade` seconds after the last reload of the config (a fade, not a change at once)."""
+    colours `fade` seconds after the last reload of the config (a fade, not a change at once); with `filled` the surface of each tile covers the box of its clip."""
 
     def uniforms(node):
         return node.get("uniforms") or (node.get("props") or {}).get("uniforms") or node.get("props") or {}
@@ -420,6 +420,12 @@ def a_tiling(take, arg):
             inner = min(gaps) - 2 * width
             if abs(inner - arg["inner"]) > 1.5:
                 red.append(f"the inner gap is {inner:g} px, expected {arg['inner']}")
+        if arg.get("filled"):
+            boxes = {n["id"]: n["rects"][out] for n in after.nodes if str(n.get("id", "")).startswith("tc-") and n.get("owner") == "tiling" and (n.get("rects") or {}).get(out)}
+            for n in wins:
+                box, own = boxes.get(f"tc-{n['id']}"), n["rects"][out]
+                if box and (own[2] < box[2] - 2 or own[3] < box[3] - 2):
+                    red.append(f"the tile {n['id']} shows its surface {own[2]:g} x {own[3]:g} in a box of {box[2]:g} x {box[3]:g}: a bare part of the box (dj1-4)")
         if "accent" in arg:
             got = sorted(set(getattr(take, "accents", None) or [hex_of(b["from"]) for b in borders if b.get("from")]))
             if got != [arg["accent"]]:
