@@ -243,6 +243,7 @@ beats:
     assert:
     - {cube: {mode: use, turning: false}}
     - {node: {present: ['xp-start-{face}', 'xp-tray-{face}']}}
+    - {tray: [7:42 AM]}
     - {windows: {same_as: take}}
   - name: Open the Start menu
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'

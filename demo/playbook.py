@@ -39,7 +39,7 @@ BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
 STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show"}
-ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled"}
+ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 CAPTION_SECONDS = 6.0
@@ -286,6 +286,16 @@ def a_text(take, arg):
         return [f"no visible text of {arg['owner']} says {want!r}" for want in arg.get("has") or [] if not any(want in line for line in shown)] + [
             f"a visible text of {arg['owner']} says {bad!r}, an empty or failure state" for bad in arg.get("lacks") or [] if any(bad in line for line in shown)
         ]
+
+    return check
+
+
+def a_tray(take, arg):
+    """`tray: [TEXTS]` (dj1-8): the tray of xp (`xp-tray-*`) says each text, as its clock says the time of the take and not the wall clock."""
+
+    def check(after):
+        shown = [str((n.get("meta") or {}).get("text") or n.get("text") or "") for n in after.nodes if str(n.get("id", "")).startswith("xp-tray-")]
+        return [f"the tray of xp says {shown}, expected {want!r}" for want in arg if not any(want in line for line in shown)]
 
     return check
 
@@ -675,7 +685,7 @@ def a_slid(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled}
+ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray}
 
 
 class Take:

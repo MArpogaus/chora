@@ -649,6 +649,13 @@ class Showcase(unittest.TestCase):
         red = Asserts.check(self, want, snap(nodes=nodes([648, 14, 618, 338])), take)
         self.assertTrue(any("s2" in m and "box" in m for m in red), red)
 
+    def test_the_tray_assert_reads_the_clock_of_the_tray(self):
+        take = Take()
+        tray = lambda text: [{"id": "xp-tray-1", "kind": "group", "owner": "xp", "meta": {"text": text}}]  # noqa: E731
+        want = [{"tray": ["7:42 AM"]}]
+        self.assertEqual(Asserts.check(self, want, snap(nodes=tray("7:42 AM")), take), [])
+        self.assertTrue(Asserts.check(self, want, snap(nodes=tray("4:07 PM")), take))
+
     def test_beat_4_tiles_three_windows_in_one_by_one_and_edits_the_config(self):
         steps = self.steps(4)
         gives = [s for s in steps if s["do"] == "give"]
