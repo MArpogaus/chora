@@ -554,7 +554,7 @@ impl Construct {
         let flown = self.in_pane();
         let in_face = (self.cube.as_ref()).is_some_and(|c| c.view().mode() == Mode::Use);
         let engaged = flown || in_face;
-        if !self.hints.started || flown != self.hints.flown {
+        if !self.hints.started || flown != self.hints.flown || engaged != self.hints.engaged {
             self.hints.announce = true;
         }
         if !self.hints.started || engaged != self.hints.engaged {
@@ -946,7 +946,11 @@ impl Construct {
         let set = self.hint_set();
         self.hint_hover = self.hint_hover.take().filter(|_| set.is_some());
         if std::mem::take(&mut self.hints.announce) {
-            let view = chora_kit::hud::view_event(NAME, self.hints.flown);
+            let view = chora_kit::hud::view_event(
+                NAME,
+                self.hints.flown,
+                self.hints.engaged && !self.hints.flown,
+            );
             if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", view) {
                 crate::log::log_warn!("chora-construct: emit the view: {err}");
             }
