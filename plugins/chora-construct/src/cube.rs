@@ -1136,7 +1136,11 @@ impl Host {
                 FLY_MS
             };
             let time = Duration::from_secs_f64(ms / 1000.0);
-            self.step = Some(Turn::new(self.stand, to, now, time));
+            self.step = Some(if act == Act::StepBack {
+                Turn::slide(self.stand, to, now, time)
+            } else {
+                Turn::new(self.stand, to, now, time)
+            });
         }
         changed
     }
@@ -1644,8 +1648,8 @@ mod tests {
     }
 
     /// dj1-3 (take, beats 3, 5, 6): a step back starts from the full screen and eases: the front
-    /// face is 100 % of the screen before it and, at 30 fps, at least 94 % of it one frame later and
-    /// at most 4 % smaller than the frame before in every frame of the step (the take's first
+    /// face is 100 % of the screen before it and, at 30 fps, at least 97 % of it one frame later and
+    /// at most 12 % smaller than the frame before in every frame of the step (the take's first
     /// frame went to 75 % in one frame, an ease-out that starts at its fastest).
     #[test]
     fn a_step_back_starts_from_the_full_screen_and_eases() {
@@ -1667,14 +1671,14 @@ mod tests {
         for ms in (33..=900).step_by(33) {
             let now = share(&mut host, ms);
             assert!(
-                now >= last * 0.96,
+                now >= last * 0.88,
                 "{ms} ms: the front face is {:.0} % of the screen, {:.0} % the frame before",
                 now * 100.0,
                 last * 100.0
             );
             if ms == 33 {
                 assert!(
-                    now >= 0.94,
+                    now >= 0.97,
                     "the first frame is {:.0} % of the screen",
                     now * 100.0
                 );

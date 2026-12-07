@@ -715,6 +715,9 @@ impl Construct {
         self.unsnap(flown.attached.then_some(&flown.surface), true)?;
         self.stepped_out = Some((flown.surface.clone(), flown.back));
         self.glide_to(flown.back, FLY_OUT_MS, None);
+        if let Some(glide) = self.glide.as_mut() {
+            glide.smooth = true;
+        }
         self.frame()
     }
 
