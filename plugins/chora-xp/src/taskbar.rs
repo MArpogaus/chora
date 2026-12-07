@@ -121,8 +121,15 @@ pub struct Settings {
     pub auto_hide: bool,
     /// Windows cannot cover the taskbar.
     pub on_top: bool,
+    /// The buttons of the desktops next to the tray; XP has none.
+    #[serde(default = "pager_on")]
+    pub pager: bool,
     /// The clock in the notification area.
     pub clock: bool,
+}
+
+fn pager_on() -> bool {
+    true
 }
 
 /// What shows an output: a screen, or the client that added a virtual
@@ -349,10 +356,12 @@ impl Bar {
     }
 
     /// Shows the buttons of the desktops or not, and tells whether that
-    /// changed; the caller redraws them and the task buttons.
-    pub fn show_pager(&mut self, on: bool) -> bool {
+    /// changed; the caller redraws them and the task buttons. A face of a
+    /// cube has them only when a client hosts the cube, and no taskbar
+    /// has them when the setting is off.
+    pub fn show_pager(&mut self, hosted: bool, wanted: bool) -> bool {
         let was = self.pager;
-        self.pager = on || !self.is_virtual();
+        self.pager = wanted && (hosted || !self.is_virtual());
         was != self.pager
     }
 
@@ -1390,6 +1399,23 @@ mod tests {
         assert_eq!(luna_rows()[0], LUNA_ROWS[0]);
         assert_eq!(luna_rows()[29], LUNA_ROWS[29]);
         assert_eq!(luna_rows()[28], LUNA_ROWS[28]);
+    }
+
+    #[test]
+    fn no_buttons_of_desktops_when_the_setting_is_off() {
+        let mut bar = bar(12);
+        let right = |bar: &Bar| {
+            let [x, _, w, _] = bar.task_rect(11);
+            x + w
+        };
+        assert!(right(&bar) <= 1280 - TRAY_WIDTH - PAGER_WIDTH);
+        assert!(!bar.show_pager(true, true), "a screen shows them already");
+        assert!(bar.show_pager(true, false), "off hides them");
+        assert!(
+            right(&bar) > 1280 - TRAY_WIDTH - PAGER_WIDTH,
+            "the tasks use the room"
+        );
+        assert!(bar.show_pager(false, true), "on shows them again");
     }
 
     #[test]
