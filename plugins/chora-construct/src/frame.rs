@@ -60,6 +60,14 @@ impl Construct {
         self.lit_theme = theme;
     }
 
+    /// The capsules of the doors and the hints once more, in the glass of
+    /// the frame (dj1-11).
+    fn redraw_pills(&mut self) -> Result<(), ClientError> {
+        self.doors.stale = true;
+        self.hints.stale = true;
+        self.draw_hints()
+    }
+
     /// One frame of the cross-fade; the fade ends after its time.
     pub(crate) fn fade_frame(&mut self) -> Result<(), ClientError> {
         let Some(fade) = &self.theme_fade else {
@@ -67,9 +75,11 @@ impl Construct {
         };
         let done = fade.done(chora_kit::clock::now());
         self.frame()?;
+        self.redraw_pills()?;
         if done {
             self.theme_fade = None;
             self.frame()?;
+            self.redraw_pills()?;
         }
         Ok(())
     }

@@ -179,6 +179,8 @@ struct Agent {
     deferred: Vec<&'static str>,
     /// Cache directories of looks that a figure on the screen still uses.
     stale: Vec<PathBuf>,
+    /// The nodes of a card that fades out, and when they go.
+    leaving: Option<(Instant, Vec<chora_scene::Command>)>,
     /// What the agent last said of each helper that it named.
     helpers: BTreeMap<String, rows::Helper>,
     /// The helper state machine of the kit: the one state of the helper,
@@ -438,6 +440,7 @@ impl Agent {
             failed: None,
             deferred: Vec::new(),
             stale: Vec::new(),
+            leaving: None,
             helpers: BTreeMap::new(),
             machine: chora_kit::helper::Helper::default(),
             slot: None,
@@ -677,6 +680,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         agent.flash_step(clock::now())?;
         agent.chat_step(Instant::now())?;
         agent.assistant_step(clock::now())?;
+        agent.leaving_step(clock::now())?;
         agent.switch_step(clock::now())?;
     }
 }
@@ -696,6 +700,7 @@ fn serve_wait(agent: &mut Agent) -> Duration {
             agent.switch_due(now),
             agent.greet_due(),
             agent.flash_due(),
+            agent.leaving_due(),
         ]
     };
     let timers = [agent.chat_due(real), agent.ask_due()];
@@ -1082,6 +1087,7 @@ mod tests {
             failed: None,
             deferred: Vec::new(),
             stale: Vec::new(),
+            leaving: None,
             helpers: BTreeMap::new(),
             machine: chora_kit::helper::Helper::default(),
             slot: None,

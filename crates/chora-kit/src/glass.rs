@@ -289,6 +289,46 @@ const DARK: Material = Material {
 };
 
 impl Material {
+    /// The tokens between two themes: `self` at 0, `other` at 1, each colour and
+    /// each layer of the shadow mixed in a line. The glass of the HUD takes
+    /// it while the space cross-fades (dj1-11).
+    #[must_use]
+    pub fn mix(&self, other: &Self, k: f64) -> Self {
+        let lerp = |a: f64, b: f64| a * (1.0 - k) + b * k;
+        let colour = |a: [f64; 4], b: [f64; 4]| [0, 1, 2, 3].map(|i| lerp(a[i], b[i]));
+        let shadows = [0, 1, 2].map(|i| {
+            let (a, b) = (self.shadows[i], other.shadows[i]);
+            Shadow {
+                y: lerp(a.y, b.y),
+                blur: lerp(a.blur, b.blur),
+                alpha: lerp(a.alpha, b.alpha),
+            }
+        });
+        Self {
+            tint: colour(self.tint, other.tint),
+            strong: colour(self.strong, other.strong),
+            edge_out: colour(self.edge_out, other.edge_out),
+            edge_in: colour(self.edge_in, other.edge_in),
+            highlight: colour(self.highlight, other.highlight),
+            shadow_rgb: [0, 1, 2].map(|i| lerp(self.shadow_rgb[i], other.shadow_rgb[i])),
+            shadows,
+            text: colour(self.text, other.text),
+            muted: colour(self.muted, other.muted),
+            hover: colour(self.hover, other.hover),
+            select: colour(self.select, other.select),
+            well: colour(self.well, other.well),
+            cap: colour(self.cap, other.cap),
+            cap_edge: colour(self.cap_edge, other.cap_edge),
+            cap_low: colour(self.cap_low, other.cap_low),
+            scrim: colour(self.scrim, other.scrim),
+            separator: colour(self.separator, other.separator),
+            mark: colour(self.mark, other.mark),
+            bubble: colour(self.bubble, other.bubble),
+            accent: colour(self.accent, other.accent),
+            saturation: lerp(self.saturation, other.saturation),
+        }
+    }
+
     /// The tokens of the light or the dark theme.
     #[must_use]
     pub const fn of(dark: bool) -> Self {
@@ -389,6 +429,21 @@ pub fn caps(chord: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    /// The mix of the two themes runs from the light glass to the dark one (dj1-11).
+    #[test]
+    fn a_mix_of_the_two_materials_runs_from_one_to_the_other() {
+        let (light, dark) = (Material::of(false), Material::of(true));
+        assert_eq!(light.mix(&dark, 0.0), light);
+        assert_eq!(light.mix(&dark, 1.0), dark);
+        let half = light.mix(&dark, 0.5);
+        assert!((half.tint[0] - f64::midpoint(light.tint[0], dark.tint[0])).abs() < 1e-12);
+        assert!(
+            (half.shadows[1].blur - f64::midpoint(light.shadows[1].blur, dark.shadows[1].blur))
+                .abs()
+                < 1e-12
+        );
+    }
+
     use super::*;
 
     #[test]

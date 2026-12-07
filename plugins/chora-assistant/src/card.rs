@@ -18,7 +18,7 @@ use chora_kit::{
     ask::{Button, Card, Press},
     words::{Language, Word},
 };
-use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
+use chora_scene::{Command, Easing, InputMode, NodeKind, PropsUpdate, Transform};
 use serde_json::{Value, json};
 
 use crate::chat::Face;
@@ -864,6 +864,71 @@ pub fn hide(shown: &Shown) -> Vec<Command> {
         .collect()
 }
 
+/// How long a card takes to fade in and out, in milliseconds: it never pops
+/// in or out in one frame (dj1-14).
+pub const FADE_MS: f64 = 160.0;
+
+/// The nodes of a card that fade.
+const FADING: [&str; 5] = [SHADOW, GLASS, CARD, YES, NO];
+
+/// The commands of a card that first shows, made so that the card fades in:
+/// its nodes are created clear and then animated to full.
+#[must_use]
+pub fn fade_in(mut commands: Vec<Command>) -> Vec<Command> {
+    let mut fades = Vec::new();
+    for command in &mut commands {
+        let Command::Create { id, props, .. } = command else {
+            continue;
+        };
+        if FADING.contains(&id.as_str()) {
+            props.opacity = Some(0.0);
+            fades.push(animate(id, 1.0, Easing::EaseOut));
+        }
+    }
+    commands.extend(fades);
+    commands
+}
+
+/// The commands that fade the card of `shown` out, and the ones that take it
+/// away when the fade is over.
+#[must_use]
+pub fn leave(shown: &Shown) -> (Vec<Command>, Vec<Command>) {
+    let away = hide(shown);
+    let fades = away
+        .iter()
+        .filter_map(|command| match command {
+            Command::Remove { id, .. } if FADING.contains(&id.as_str()) => Some(id),
+            _ => None,
+        })
+        .flat_map(|id| {
+            let pass = PropsUpdate {
+                input: Some(InputMode::Pass),
+                ..PropsUpdate::default()
+            };
+            [
+                Command::Update {
+                    id: id.clone(),
+                    props: pass,
+                },
+                animate(id, 0.0, Easing::EaseIn),
+            ]
+        })
+        .collect();
+    (fades, away)
+}
+
+fn animate(id: &str, opacity: f64, easing: Easing) -> Command {
+    Command::Animate {
+        id: id.to_owned(),
+        props: PropsUpdate {
+            opacity: Some(opacity),
+            ..PropsUpdate::default()
+        },
+        duration: FADE_MS,
+        easing,
+    }
+}
+
 /// What a press on a node of the card does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -1481,6 +1546,52 @@ mod tests {
             press(&s, YES, false, later),
             Some(Outcome::Answer(json!({"id": "51", "yes": true})))
         );
+    }
+
+    /// dj1-14: a card appears and leaves over at least 150 ms, never in one frame.
+    #[test]
+    fn a_card_fades_in_and_out_and_never_pops() {
+        let cache = cache("fade");
+        let mut theme = theme(&cache, "sans-serif").unwrap();
+        let s = shown(&notes(), Instant::now());
+        let made = fade_in(show(&mut theme, &s, Language::En, [1280, 800], true));
+        let created: Vec<&str> = made
+            .iter()
+            .filter_map(|c| match c {
+                Command::Create { id, props, .. }
+                    if props.opacity == Some(0.0) && FADING.contains(&id.as_str()) =>
+                {
+                    Some(id.as_str())
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(
+            created.contains(&CARD) && created.contains(&YES),
+            "{created:?}"
+        );
+        for id in &created {
+            let fade = made.iter().any(|c| {
+                matches!(c, Command::Animate { id: a, props, duration, .. }
+                if a == id && props.opacity == Some(1.0) && *duration >= 150.0)
+            });
+            assert!(fade, "{id} does not fade in over 150 ms");
+        }
+        let (out, away) = leave(&s);
+        assert!(away.iter().all(|c| matches!(c, Command::Remove { .. })));
+        for id in [CARD, YES, NO] {
+            let fade = out.iter().any(|c| {
+                matches!(c, Command::Animate { id: a, props, duration, .. }
+                if a == id && props.opacity == Some(0.0) && *duration >= 150.0)
+            });
+            assert!(fade, "{id} does not fade out over 150 ms");
+            let still = out.iter().any(|c| {
+                matches!(c, Command::Update { id: a, props }
+                if a == id && props.input == Some(InputMode::Pass))
+            });
+            assert!(still, "{id} still takes a click while it leaves");
+        }
+        let _ = std::fs::remove_dir_all(cache);
     }
 
     #[test]

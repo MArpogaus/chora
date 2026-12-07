@@ -15,7 +15,7 @@ use chora_draw::{
     text::{Font, Text, wrap},
     theme::{Picture, Rect, Theme},
 };
-use chora_scene::{Command, InputMode, NodeKind, OutputInfo, PropsUpdate, Transform};
+use chora_scene::{Command, Easing, InputMode, NodeKind, OutputInfo, PropsUpdate, Transform};
 
 use crate::{
     bus::{Note, Reason, Signal},
@@ -583,6 +583,55 @@ impl Card {
     }
 }
 
+/// How long a card takes to fade in and out, in milliseconds: it never pops
+/// in or out in one frame (dj1-14).
+pub const FADE_MS: f64 = 160.0;
+
+/// The commands of a card that first shows, made so that it fades in: its
+/// group is created clear and then animated to full.
+#[must_use]
+pub fn fade_in(mut commands: Vec<Command>) -> Vec<Command> {
+    let mut fades = false;
+    for command in &mut commands {
+        if let Command::Create { id, props, .. } = command
+            && id == GROUP
+        {
+            props.opacity = Some(0.0);
+            fades = true;
+        }
+    }
+    if fades {
+        commands.push(animate(1.0, Easing::EaseOut));
+    }
+    commands
+}
+
+/// The commands that fade the card out; it takes no click while it does.
+/// [`Card::remove`] follows when the fade is over.
+#[must_use]
+pub fn leave() -> Vec<Command> {
+    let pass = |id: &str| Command::Update {
+        id: id.into(),
+        props: PropsUpdate {
+            input: Some(InputMode::Pass),
+            ..PropsUpdate::default()
+        },
+    };
+    vec![pass(BODY), pass(CLOSE_ID), animate(0.0, Easing::EaseIn)]
+}
+
+fn animate(opacity: f64, easing: Easing) -> Command {
+    Command::Animate {
+        id: GROUP.into(),
+        props: PropsUpdate {
+            opacity: Some(opacity),
+            ..PropsUpdate::default()
+        },
+        duration: FADE_MS,
+        easing,
+    }
+}
+
 /// How long the main loop may sleep before it looks for new
 /// notifications: the bus thread cannot wake the read of the core socket,
 /// so the loop polls at 10 Hz until the client of chora-scene can wait on
@@ -602,6 +651,42 @@ mod tests {
             actions: Vec::new(),
             expire_ms,
         }
+    }
+
+    /// dj1-14: the toast fades in and out over at least 150 ms, never in one frame.
+    #[test]
+    fn the_toast_fades_in_and_out_and_never_pops() {
+        let made = fade_in(vec![Command::Create {
+            id: GROUP.into(),
+            kind: NodeKind::Group,
+            parent: "screen:X".into(),
+            props: PropsUpdate::default(),
+        }]);
+        assert!(
+            matches!(&made[0], Command::Create { props, .. } if props.opacity == Some(0.0)),
+            "the card is created clear"
+        );
+        let grows = |c: &Command| {
+            matches!(c, Command::Animate { id, props, duration, .. }
+                if id == GROUP && props.opacity == Some(1.0) && *duration >= 150.0)
+        };
+        assert!(made.iter().any(grows), "it fades in over 150 ms: {made:?}");
+        let out = leave();
+        let fades = |c: &Command| {
+            matches!(c, Command::Animate { id, props, duration, .. }
+                if id == GROUP && props.opacity == Some(0.0) && *duration >= 150.0)
+        };
+        assert!(out.iter().any(fades), "it fades out over 150 ms: {out:?}");
+        let ignores = |id: &str| {
+            out.iter().any(|c| {
+                matches!(c, Command::Update { id: i, props }
+                if i == id && props.input == Some(InputMode::Pass))
+            })
+        };
+        assert!(
+            ignores(BODY) && ignores(CLOSE_ID),
+            "it takes no click while it leaves"
+        );
     }
 
     fn queue() -> Queue {

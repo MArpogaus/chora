@@ -929,3 +929,59 @@ fn dark_mode_cross_fades_the_sky_over_half_a_second() {
     c.animation_frame().unwrap();
     assert!(sky(&c) < 0.01, "after the fade the sky is dark");
 }
+
+/// dj1-11 (take, beat 6): the pills of the HUD, the capsule of the doors and the hints, cross-fade
+/// with the space: the glass they draw with is the light one at once, between the two half-way and the
+/// dark one after the fade, and every frame of the fade draws them again.
+#[test]
+fn dark_mode_cross_fades_the_glass_of_the_hud_with_the_space() {
+    use chora_kit::{glass::Material, runtime::Plugin as _, settings, testing::FakeCore};
+    let core = FakeCore::start();
+    let rt = core.runtime(NAME);
+    let dir = chora_kit::testing::TempDir::unmade("chora-construct-glass-fade").keep();
+    std::fs::create_dir_all(&dir).unwrap();
+    let system = |dark: bool| {
+        std::fs::write(
+            dir.join("settings.yaml"),
+            format!("appearance:\n  dark: {dark}\n"),
+        )
+        .unwrap();
+    };
+    system(false);
+    let file = dir.join("chora-construct.yaml");
+    let loaded = settings::File::load(file, config::DEFAULT).unwrap();
+    let shaders = |name: &str, _: &str| Ok(name.to_owned());
+    let mut c = Construct::new(rt, loaded, false, &shaders).unwrap();
+    c.settings.follow_system();
+    let (light, dark) = (Material::of(false).tint[0], Material::of(true).tint[0]);
+    assert!(
+        (c.styled().glass.tint[0] - light).abs() < 1e-9,
+        "light glass"
+    );
+    system(true);
+    c.settings_changed().unwrap();
+    let at_once = c.styled().glass.tint[0];
+    assert!(
+        (at_once - light).abs() < 0.1 * (light - dark),
+        "dj1-11: the glass is {at_once} in the first frame of dark mode, a jump from {light}"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let half = c.styled().glass.tint[0];
+    assert!(
+        half < light - 0.2 * (light - dark) && half > dark + 0.2 * (light - dark),
+        "dj1-11: half-way the glass is {half}, between dark {dark} and light {light}"
+    );
+    c.doors.stale = false;
+    c.hints.stale = false;
+    c.fade_frame().unwrap();
+    assert!(
+        c.doors.stale && c.hints.stale,
+        "dj1-11: a frame of the fade leaves the doors and the hints as they were drawn"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(600));
+    c.animation_frame().unwrap();
+    assert!(
+        (c.styled().glass.tint[0] - dark).abs() < 1e-9,
+        "after the fade the glass is dark"
+    );
+}

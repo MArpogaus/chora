@@ -443,9 +443,12 @@ mod tests {
                         _ => None,
                     })
                 };
-                let clip = made(&id).and_then(|p| p.size).map_or(0.0, |s| s[1]);
+                let pad = mc.clip_pad();
+                let clip = made(&id)
+                    .and_then(|p| p.size)
+                    .map_or(0.0, |s| (s[1] - pad).max(0.0));
                 let lines = made(&format!("{id}-lines")).unwrap();
-                let top = lines.transform.map_or(0.0, |t| t.translation_2d().1);
+                let top = lines.transform.map_or(0.0, |t| t.translation_2d().1 - pad);
                 let [_, y, w, h] = mc.place(scene, panel).unwrap();
                 let line = mc.ty("body", panel.style.as_ref()).line;
                 let total = mc.text_height(panel, w) - mc.lines_top(panel);
