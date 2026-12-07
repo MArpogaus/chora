@@ -128,6 +128,9 @@ pub(crate) struct Host {
     morph: Option<shape::Morph>,
     curved: bool,
     fade: Option<shape::Morph>,
+    /// The fade-in of the backdrop and the wallpaper of a cylinder, made
+    /// anew with each spawn (dj1-16).
+    backdrop: Option<shape::Morph>,
     /// How long the last turn by a key or a method took (`cube.list`).
     turn_ms: Option<u64>,
     /// The centre on the ground, (x, z), and the yaw of the cube: face 0
@@ -1364,6 +1367,7 @@ mod tests {
             morph: None,
             curved: false,
             fade: None,
+            backdrop: None,
             turn_ms: None,
             at: [0.0, 832.0 + 640.0],
             yaw: 0.0,

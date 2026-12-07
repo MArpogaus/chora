@@ -162,7 +162,7 @@ impl Host {
                 transform: Some(Transform::from_matrix(self.face_at(i, angle))),
                 visible: Some(self.faces_eye_at(i, angle, eye)),
                 mesh: self.mesh_of(i, eye, 1.0),
-                opacity: Some(self.fade.map_or(1.0, |f| f.at(now))),
+                opacity: Some(self.fade.map_or(1.0, |f| f.at(now)) * self.slots_clear()),
                 ..PropsUpdate::default()
             },
         ))

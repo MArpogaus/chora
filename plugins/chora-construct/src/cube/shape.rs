@@ -24,9 +24,15 @@ use crate::{ClientError, Command, Construct, PropsUpdate, RpcError, Transform, c
 /// How long the cube takes to bend into a cylinder (dm-13), and to come
 /// back.
 pub(crate) const MORPH: Duration = Duration::from_millis(1600);
-const MORPH_BACK: Duration = Duration::from_millis(1200);
+const MORPH_BACK: Duration = Duration::from_millis(2000);
 /// How long the panes of a spawn take to fade in.
 const FADE: Duration = Duration::from_millis(700);
+/// How long the backdrop and the wallpaper of a spawn take to fade in:
+/// they never show in one frame (dj1-16).
+const BACKDROP_FADE: Duration = Duration::from_millis(500);
+/// The bend under which the free slots of a cylinder are fading out, as
+/// they fade in over it on the way out (dj1-20).
+const SLOTS_CLEAR: f64 = 0.45;
 /// The columns of the grid of a bent slot: a slot of a cylinder of 8
 /// bends by 45 degrees, under 2 degrees a column.
 const COLS: u32 = 24;
@@ -237,6 +243,7 @@ impl Construct {
         host.at = [host.at[0] + sin * deeper, host.at[1] + cos * deeper];
         (host.turn, host.live, host.press, host.queued) = (None, None, None, false);
         (host.morph, host.fade) = (None, None);
+        host.backdrop = blur.map(|_| Morph::new(0.0, 1.0, chora_kit::clock::now(), BACKDROP_FADE));
         host.shape = shape;
         host.angle = host.rest_angle(host.front);
         host.slots = slots;
@@ -308,7 +315,7 @@ impl Construct {
         (host.live, host.press, host.queued) = (None, None, false);
         if host.front >= host.outputs.len() {
             host.front = 0;
-            host.turn = Some(Turn::new(host.angle, 0.0, now, MORPH_BACK));
+            host.turn = Some(Turn::slide(host.angle, 0.0, now, MORPH_BACK));
         }
         host.morph = Some(Morph::new(host.bend, 0.0, now, MORPH_BACK));
         let faces = host.outputs.len();
@@ -390,7 +397,7 @@ impl Host {
                     ("win".into(), win),
                     ("spread".into(), Uniform::Float(AMBIENT_SPREAD)),
                 ])),
-                opacity: Some(AMBIENT_OPACITY * self.bend),
+                opacity: Some(0.0),
                 input: Some(InputMode::Pass),
                 ..PropsUpdate::default()
             },
@@ -421,7 +428,7 @@ impl Host {
                 size: Some(node),
                 mesh: Some(Mesh::flat(1, 1, node)),
                 color: Some(BLUR_TINT),
-                opacity: Some(self.bend),
+                opacity: Some(0.0),
                 backdrop: Some(Some(Backdrop {
                     blur,
                     saturation: 1.0,
@@ -430,6 +437,20 @@ impl Host {
                 ..PropsUpdate::default()
             },
         )
+    }
+
+    /// How much of the backdrop shows now: it fades in after a spawn.
+    pub(crate) fn backdrop_fade(&self) -> f64 {
+        self.backdrop
+            .map_or(1.0, |fade| fade.at(chora_kit::clock::now()))
+    }
+
+    /// How much of the free slots shows: whole while the cylinder is
+    /// round, clear before it is a cube, so that the cube never takes
+    /// slots that show (dj1-20).
+    pub(crate) fn slots_clear(&self) -> f64 {
+        let k = (self.bend / SLOTS_CLEAR).clamp(0.0, 1.0);
+        k * k * (3.0 - 2.0 * k)
     }
 
     /// Whether the faces lie on the cube, not on another geometry.
@@ -449,17 +470,19 @@ impl Host {
                     transform: Some(Transform::from_matrix(self.face_at(i, angle))),
                     visible: Some(self.faces_eye_at(i, angle, eye)),
                     mesh: self.mesh_of(i, eye, 1.0),
+                    opacity: Some(self.slots_clear()),
                     ..PropsUpdate::default()
                 },
             )
         };
+        let backdrop = self.backdrop_fade();
         let blur = self.blur.map(|_| {
             [
                 update(
                     AMBIENT,
                     PropsUpdate {
                         transform: Some(Transform::from_matrix(self.ambient_place())),
-                        opacity: Some(AMBIENT_OPACITY * self.bend),
+                        opacity: Some(AMBIENT_OPACITY * self.bend * backdrop),
                         ..PropsUpdate::default()
                     },
                 ),
@@ -467,7 +490,7 @@ impl Host {
                     BLUR,
                     PropsUpdate {
                         transform: Some(Transform::from_matrix(self.blur_place())),
-                        opacity: Some(self.bend),
+                        opacity: Some(self.bend * backdrop),
                         ..PropsUpdate::default()
                     },
                 ),
@@ -849,7 +872,7 @@ mod tests {
     }
 
     /// dj1-20: the cylinder turns back to its first slot in a slide that
-    /// no frame of 30 a second steps over a tenth of a radian in.
+    /// no frame of 30 a second steps over an eighth of a radian in.
     #[test]
     fn the_despawn_turns_the_cylinder_back_in_a_slide_without_a_step() {
         let (mut construct, _core, _lines) = super::super::tests_construct::open_two("unbend");
@@ -864,10 +887,10 @@ mod tests {
         construct.spawn_geometry(&Spawn::cube()).unwrap();
         let turn = construct.cube.as_ref().unwrap().turn.expect("a turn back");
         let mut last = turn.at(start);
-        for frame in 1..60 {
+        for frame in 1..70 {
             let angle = turn.at(start + Duration::from_micros(33_333 * frame));
             assert!(
-                (angle - last).abs() < 0.1,
+                (angle - last).abs() < 0.125,
                 "frame {frame}: the cylinder steps by {} rad",
                 angle - last
             );

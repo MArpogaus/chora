@@ -118,6 +118,7 @@ impl Construct {
             morph: None,
             curved: false,
             fade: None,
+            backdrop: None,
             turn_ms: None,
             at: [self.pose.x + fx * reach, self.pose.z + fz * reach],
             yaw: self.pose.yaw,
