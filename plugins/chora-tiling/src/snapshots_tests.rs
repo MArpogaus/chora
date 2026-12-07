@@ -160,3 +160,25 @@ fn a_window_that_leaves_stays_until_the_tiles_have_grown_into_its_place() {
         "the group of s2 fades out over the time its neighbours take to grow: {fade:?} in {asked:?}"
     );
 }
+
+/// dj1-4: the surface of a window that goes back to construct is gone and its frame still shows: the glow and the shadow fill the
+/// inside of the frame, a grey box that fades over the wallpaper. They go at once; the ring of the border fades.
+#[test]
+fn the_empty_frame_of_a_window_that_leaves_has_no_glow_and_no_shadow() {
+    let (mut tiling, methods) = with_one_window("leave-grey");
+    tiling.relayout_at(Instant::now()).unwrap();
+    tiling.groups.insert("s2".into());
+    tiling.forget_window("s2", &chora_kit::wm::Why::Detached);
+    let before = since(&methods, 0).len();
+    tiling.relayout().unwrap();
+    let asked = since(&methods, before);
+    for node in ["ts-s2", "tf-s2"] {
+        assert!(
+            asked
+                .iter()
+                .any(|c| matches!(c, Command::Update { id, props }
+                if id == node && props.visible == Some(false))),
+            "{node} is hidden when s2 leaves: {asked:?}"
+        );
+    }
+}
