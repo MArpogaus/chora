@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-07 20:34 UTC)
+## Now (2026-12-07 20:55 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 19:44 week: 24.7 % (ledger); plan -> 27.0 % (tight: story r2 on sonnet medium if needed)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -23,7 +23,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| cyl-turn-r3.md r2 84f021aed: blur by high-pass (0.22 vs 0.6), 50 cells green; r3: co-76 to dm-1, full gate lands t184 | sonnet high, session_016iS3kNRQToKVRZVUWibihk | r3 running 20:21 |
+| cyl-turn r4: r3 8914987bc k1, close, i3 to dm-1; r4: k2a fixed sleep -> strict 5 s poll (dm-2 fly-out), full gate lands t184 | sonnet high, session_016iS3kNRQToKVRZVUWibihk | r4 running 20:55 |
 | demo-fix3-construct.md A+B pull, float, fly-out, drag-in, vanish (6 MAJOR) | sonnet high, session_016iS3kL5dGvS7dkZpwfG4WE | running (18:28) |
 | demo-fix3-story.md PARTIAL de6835ec3: dj2-1, dj2-7 fixed, beats 1-2 PASS; beat 3 needs dj2-20, 21 (construct); $11.7 | opus high | archived |
 | demo-fix3-tiling.md D flash, editor, grey tile (3 MAJOR) | sonnet high, session_016iS3kQUES15SYWd1T3H7fr | running (18:28) |

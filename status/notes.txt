@@ -202,3 +202,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 - 18:35 decision: judge r2 FIX (13 MAJOR) -> 5 lanes fix3 A-F now on 2c9c0a665 (MAJOR first, rule 6); story lane opus (central spec story, 4 sonnet rounds failed); G, H MINOR and the style refactor after the 27 % cap; cost 2.4 %
 2026-12-07T19:43Z story PARTIAL de6835ec3 (dj2-1, 7 fixed); dj2-20, 21 to construct r2
 - 20:20 decision: co-76 (construct-extra) brought to dm-1, not the product (same cause as sh-70); red case kept; cyl-turn r3 in the same session; ~0.3 %
+- 20:55 decision: k2a fixed sleep 1 races the dm-2 fly-out -> strict poll up to 5 s (equality kept); same for any other such sleep, listed; cyl-turn r4 (~0.2 %)
