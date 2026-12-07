@@ -92,6 +92,16 @@ pub fn load(terminal: &str, editor: Option<&str>) -> Vec<Node> {
     nodes
 }
 
+/// The titles of the terminal emulators among the desktop files.
+pub fn terminal_emulators() -> Vec<String> {
+    emulator_titles(&desktop_entry::applications())
+}
+
+fn emulator_titles(entries: &[Entry]) -> Vec<String> {
+    let _ = entries;
+    Vec::new()
+}
+
 /// The editors that Notepad tries, in order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Editors {
@@ -318,6 +328,24 @@ mod tests {
         let mut nodes = Vec::new();
         add_notepad(&mut nodes, "gedit".into());
         assert_eq!(titles(&nodes), ["Accessories"]);
+    }
+
+    #[test]
+    fn the_terminal_emulators_are_the_entries_of_that_category() {
+        let entry = |name: &str, categories: &[&str], hidden| Entry {
+            name: name.into(),
+            exec: name.to_lowercase(),
+            categories: categories.iter().map(|c| (*c).to_string()).collect(),
+            hidden,
+            ..Entry::default()
+        };
+        let titles = emulator_titles(&[
+            entry("Foot", &["System", "TerminalEmulator"], false),
+            entry("Foot Client", &["TerminalEmulator"], false),
+            entry("Calc", &["Utility"], false),
+            entry("Hidden", &["TerminalEmulator"], true),
+        ]);
+        assert_eq!(titles, ["Foot", "Foot Client"]);
     }
 
     #[test]

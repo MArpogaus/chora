@@ -151,7 +151,7 @@ impl Menu {
     /// Lays out the menu.
     pub fn new(config: &Config, apps: Vec<Node>, theme: &Theme, icons: &mut Icons) -> Self {
         let places = places(config, icons);
-        let pool = fill_pool(config, &apps);
+        let pool = fill_pool(config, &apps, &apps::terminal_emulators());
         let right = right_height(&places);
         let mut extra = 0;
         let mut entries = programs(config, icons, &pool[..extra]);
@@ -977,7 +977,7 @@ fn programs(config: &Config, icons: &mut Icons, extra: &[&Node]) -> Vec<Entry> {
 /// settings list too few for it to reach the height of the right one:
 /// Notepad, the plain text editor, then the first programs of All
 /// Programs, none that the settings list.
-fn fill_pool<'a>(config: &Config, apps: &'a [Node]) -> Vec<&'a Node> {
+fn fill_pool<'a>(config: &Config, apps: &'a [Node], emulators: &[String]) -> Vec<&'a Node> {
     fn flatten<'a>(nodes: &'a [Node], out: &mut Vec<&'a Node>) {
         for node in nodes {
             match &node.kind {
@@ -989,6 +989,7 @@ fn fill_pool<'a>(config: &Config, apps: &'a [Node]) -> Vec<&'a Node> {
     }
     let mut pool = Vec::new();
     flatten(apps, &mut pool);
+    let _ = emulators;
     pool.retain(|n| {
         !config.programs.iter().any(|p| p.title == n.title)
             && (n.title == apps::NOTEPAD || pinnable(n, &config.terminal))
@@ -1498,7 +1499,7 @@ mod tests {
             run("Vim", "kitty -e vim"),
             run("ImageMagick (color depth=q16)", "display-im6.q16"),
         ];
-        let titles: Vec<&str> = fill_pool(&config(), &apps)
+        let titles: Vec<&str> = fill_pool(&config(), &apps, &[])
             .iter()
             .map(|n| n.title.as_str())
             .collect();
@@ -1517,11 +1518,24 @@ mod tests {
             },
             app("ImageMagick (color depth=q16)"),
         ];
-        let titles: Vec<&str> = fill_pool(&config(), &apps)
+        let titles: Vec<&str> = fill_pool(&config(), &apps, &[])
             .iter()
             .map(|n| n.title.as_str())
             .collect();
         assert_eq!(titles, ["Notepad", "Calc"]);
+    }
+
+    /// dj1-17: the left column has the pinned Terminal; the other terminal emulators of the desktop files ("Foot", "Foot Client")
+    /// are not pinned under it as raw program names.
+    #[test]
+    fn the_fill_does_not_pin_another_terminal_emulator_under_the_terminal() {
+        let apps: Vec<Node> = vec![app("Foot"), app("Foot Client"), app("Calc")];
+        let emulators = vec!["Foot".to_owned(), "Foot Client".to_owned()];
+        let titles: Vec<&str> = fill_pool(&config(), &apps, &emulators)
+            .iter()
+            .map(|n| n.title.as_str())
+            .collect();
+        assert_eq!(titles, ["Calc"]);
     }
 
     #[test]
