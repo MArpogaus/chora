@@ -501,3 +501,4 @@ The assistant pill drop under the header is unbounded and can leave the output i
 - L2 lane context stop 220 k enforced by smaller scopes (r2 357 k, r3 342 k; cache reads were 35 M tokens in r3).
 - L3 PM: no commit or message without a change; pulse only via the watchdog.
 - L4 one opus judge per merged head, never per lane.
+- R3F (owner 12-07 07:49 idea): three-fold review (arch / module / declaration), tools first, LLM on flagged items; after the demo, before rc review loop; replaces dev-conventions 4 loop for the rc if adopted; est. 2-3 %
