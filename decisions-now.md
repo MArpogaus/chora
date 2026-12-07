@@ -8,12 +8,12 @@ screened-through: 2026-12-07T07:25:00Z
 - 12-05 05:22Z demo = design/demo-spec.md (r2 12-07) + demo-playbook.md beat table; STANDING, never prune
 - 12-07 07:54Z "...avoid haiku for any code related task, its to dump. Al least sonnet on low for review..." -> order: no haiku for code (build, test, review); sonnet low minimum
 - 12-07 07:58Z "Yes, start the scoped architecture review. Have full scope review plant for after demo...aim for reduction and reduplication" -> arch-scene lane now; R3F after the demo; goal: less code, no duplicates
-- 12-07 08:21Z/08:23Z style guide + guards; cleanup right after each merge, no pile-up -> style-r0 after the demo-fix2 train, before S1-S3
+- 12-07 08:21Z/08:23Z style guide + guards; cleanup right after each merge, no pile-up -> style-r0 after the demo-fix2 train, before S1-S3; 08:25Z: opus writes guide+guards, sonnet refactors, opus judges once, sonnet cleans up
 - 12-07 07:18Z "The demo is still in a emberessing state..." (answers.md) -> bugs do-1..6; demo-spec; judges check the spec
 - 12-07 07:05Z "18% now..." -> reading 18 %; finish the demo as far as possible (cap since interview r4: 27 %)
 - 12-06 14:49Z "If you can't find it, build it. Never guess what can be calculated!" -> order: budget is computed, not guessed: tokens.py counts every session (lanes write hourly usage to usage/ledger.jsonl at handback) and fits % per token to owner readings
 - 12-05 20:37Z "Push to limits. Aim for perfection..." -> goal: demo with zero BLOCK/MAJOR/MINOR by fresh judges, then rc
-- 12-05 20:34Z owner answers: tiling = rice showcase (3 windows tile in, live config edit); dark mode = xp keeps Luna, the rest crossfades
+- 12-05 20:34Z tiling = rice showcase; dark mode: xp keeps Luna, rest crossfades
 - 12-05 20:31Z owner answers: cloud headless take is final; seeded agenda/mails, spoken lines as captions; smooth morph to a curved cylinder, blurred wallpaper; burn 100 %, ashes, closing caption, fade
 - 12-05 17:02Z opus frame judge; burn in construct, warm, all panes (answers.md)
 - 12-04 13:33Z "...du sollst auf englsich antworten..." -> chat in English always

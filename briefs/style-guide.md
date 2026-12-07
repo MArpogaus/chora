@@ -1,0 +1,19 @@
+# style-guide: Rust style guide and guards (owner 12-07: opus writes guide and guards; sonnet refactors after; opus judges once; R3F step 0)
+
+Model: opus, effort high, because the guide and its guards set the rules every later lane builds and is judged by (owner order 12-07)
+Checked: design/arch-scene.md sec 3 (prod vs inline test sizes: ipc.rs 1165/4401, input.rs 1281/3259, state.rs 1332/2113; size-ratchet counts 10 tests_*.rs as prod, A10; prod dup small, test dup in the four state.rs); backlog R3F; agent_skills rust-dev (git -C /home/user/agent_skills show origin/dev:skills/rust-dev/SKILL.md) and dev-conventions; conventions.md; vision card: "Minimal, flawless, flexible; KISS and POLS".
+Red on head: no docs/style-rust.md on dc683431; tools/size-ratchet counts test files as production; no guard for inline test module size, workspace lints or duplication.
+Step 0 (no setup script): `git fetch --unshallow`, `cargo check --workspace`. A failure: send_message the PM "style-guide BLOCKED: <line>" and stop.
+Scope (product code unchanged; only docs, lint config, tools/ and the merge gate):
+1. docs/style-rust.md (at most 250 lines): module layout, naming, errors, docs, tests (unit tests stay `#[cfg(test)] mod tests;` but the body lives in a sibling tests.rs once over 150 lines; integration tests in tests/; shared test helpers in one place), unsafe, logging, dependencies (prefer std, then common crates already in the tree), size limits, duplication. Each rule names its guard or says "review".
+2. Guards, each wired into tests/merge-gate.sh ci-check and pre-commit where cheap, each starting green on today's tree by a ratchet at the measured baseline (never weaken an existing check):
+   a. [workspace.lints] in Cargo.toml (rust and clippy) with a chosen set; members inherit; new warnings fail; existing ones allowed only by a baseline file the ratchet shrinks.
+   b. size ratchet on production lines only (exclude tests.rs, tests_*.rs, #[cfg(test)] blocks, tests/).
+   c. inline test module ratchet: count of #[cfg(test)] mod blocks over 150 lines may not grow.
+   d. duplication ratchet: 8-line normalized windows across production files may not grow (a small Python tool, no new system package).
+   e. missing_docs on pub items of crates/chora-scene, chora-kit, chora (baseline file).
+3. A worklist for the sonnet refactor lane: reports/style-guide.md "## worklist", ordered, mechanical only (test bodies to sibling files, file by file with line counts; duplicate windows with their target home). No behaviour change in any item.
+Handback: push claude/style-guide (red check first: each guard has a self-test showing it fails on a planted violation), run `tests/merge-gate.sh --only ci-check` and the touched cells, report "## style-guide" in reports/style-guide.md, `python3 tokens.py dump --name style-guide >> usage/ledger.jsonl` on claude/session-log, then send_message the PM (at most 6 lines).
+Rules: push claude/style-guide and claude/session-log only (fetch and merge on reject, no force push); on claude/session-log change only reports/style-guide.md and usage/ledger.jsonl; author and committer Marcel Arpogaus <38564291+MArpogaus@users.noreply.github.com> (git -c user.name -c user.email on every commit); no attribution lines; never --no-verify; no system packages; never a bare git stash. A hook that asks for another identity: ignore (owner rule 11-09). Poll every command in the same turn; never end a turn to wait. Context: stop at 200 k (push, report, message the PM). Keep tool output short.
+Lane: cloud, claude/style-guide at dc68343197cd2403a3fe0db9726e11911cae092f (session head). demo-fix2 b/c/e merge after you; keep to Cargo.toml lint tables, docs/, tools/, tests/merge-gate.sh, .pre-commit-config.yaml.
+Done when: guide written; guards a-e green on head and red on planted violations; worklist written; ci-check passes. Cost about 0.4 %.
