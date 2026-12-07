@@ -531,6 +531,17 @@ impl Agent {
         self.values.repick(context, |sheet| theme.sheet_size(sheet))
     }
 
+    /// The island that a new look drew crossfades from the theme of the look
+    /// before, so that the pill does not snap with the space (dj1-11).
+    fn fade_island(&mut self, was_dark: Option<bool>) -> Vec<Command> {
+        let (Some(dark), Some(a)) = (was_dark, self.assistant.as_mut()) else {
+            return Vec::new();
+        };
+        let now = chora_kit::clock::now();
+        a.fade_from(dark, now);
+        a.fade_frame(&mut self.theme, now)
+    }
+
     /// The commands that show the context: the look of the folder of the
     /// rules when the folder changed, the values picked again when a field
     /// that a panel reads changed, the figure on the output of the focus. A
@@ -551,6 +562,7 @@ impl Agent {
         );
         let how = change(shown, &self.values.watches, (&self.look_context, context));
         self.look_context = context.clone();
+        let mut was_dark = None;
         match how {
             Change::Keep => return Ok(Vec::new()),
             Change::Move => {
@@ -564,6 +576,7 @@ impl Agent {
             },
             Change::Reload => match self.source.load(&wanted, context) {
                 Ok((theme, values, cache)) => {
+                    was_dark = Some(self.values.dark);
                     self.theme = theme;
                     self.values = values;
                     self.folder = wanted;
@@ -590,6 +603,7 @@ impl Agent {
             });
         }
         commands.extend(self.sync_assistant(chora_kit::clock::now())?);
+        commands.extend(self.fade_island(was_dark));
         commands.extend(self.say_again(chora_kit::clock::now()));
         commands.extend(self.sync_badge()?);
         commands.extend(self.sync_row()?);
