@@ -618,6 +618,21 @@ class Asserts(unittest.TestCase):
         ramp = [(16.87, 44.0), (16.9, 69.0), (16.93, 82.0), (16.97, 13.0)]
         self.assertEqual(playbook.flash_red(ramp, spans), [])
 
+    def test_a_tile_that_paints_a_flat_colour_for_a_frame_is_red(self):
+        """Dj2-4: the box of a tile that was resized showed the glow or the shadow of the old frame, a flat light colour over a fifth of
+        the picture, for one frame. Wallpaper that shows while the tiles move stays for many frames; a fade of the whole picture too."""
+        spans = [{"beat": 3, "start": 0.0, "end": 20.0}, {"beat": 4, "start": 20.0, "end": 40.0}]
+        fps = 30
+        quiet = [(20.0 + k / fps, 0.002) for k in range(300)]
+        shares = [(t, 0.19 if k == 150 else s) for k, (t, s) in enumerate(quiet)]
+        red = playbook.flat_red(shares, spans)
+        self.assertEqual(len(red), 1, red)
+        self.assertIn("25.00", red[0])
+        wallpaper = [(t, 0.2 if 140 <= k < 160 else s) for k, (t, s) in enumerate(quiet)]
+        self.assertEqual(playbook.flat_red(wallpaper, spans), [], "wallpaper that stays for 20 frames is a window that moves")
+        self.assertEqual(playbook.flat_red([(t, 0.5 if k == 5 else s) for k, (t, s) in enumerate(quiet)], spans, beats=(3,)), [], "only the named beats")
+        self.assertEqual(len(playbook.flat_red(shares, spans, share=0.3)), 0)
+
     def test_the_video_of_a_recording(self):
         take = Take()
         take.video = lambda grows, valid: ["the file does not grow"] if grows else []
