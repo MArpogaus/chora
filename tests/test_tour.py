@@ -1193,6 +1193,11 @@ class FixedClock(unittest.TestCase):
         text = (ROOT / "demo" / "tour" / "launch.py").read_text()
         self.assertEqual(text.count("date_stub(f"), 2)
 
+    def test_every_session_pins_the_time_of_programs_that_do_not_run_date(self):
+        """dj1-8: the cube scene of the playbook (chora-xp: the tray) has its own environment, not that of `base_env`."""
+        text = (ROOT / "demo" / "tour" / "launch.py").read_text()
+        self.assertEqual(text.count("CHORA_NOW"), 2)
+
 
 class LauncherEnv(unittest.TestCase):
     """TOUR-LAUNCH: the launchers of the xp start menu (xp-item-N) come from PATH and XDG_DATA_DIRS;
