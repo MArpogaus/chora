@@ -1428,4 +1428,6 @@ mod face_start_tests;
 #[cfg(test)]
 mod help_tests;
 #[cfg(test)]
+mod morph_turn_tests;
+#[cfg(test)]
 mod reach_tests;
