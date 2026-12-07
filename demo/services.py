@@ -176,10 +176,11 @@ agent_projects: {{demo: {work}}}
 
     def take_clock(self):
         """The bar of the tiling look shows the clock of the take (dj1-8): the clock module of waybar reads the wall clock of the
-        machine, so waybar.json of the config folder swaps it for one that runs `date`, the stand-in of the take (07:42, a Sunday)."""
+        machine, so waybar.json of the config folder swaps it for one that runs `date`, the stand-in of the take (07:42, a Sunday). The Looks
+        word is the plain word, not the list of the looks that run (dj2-17)."""
         folder = os.path.join(self.dir, "chora", "tiling")
         os.makedirs(folder, exist_ok=True)
-        over = {"modules-center": ["custom/clock"], "custom/clock": {"exec": "date '+%a %d %b %H:%M'", "interval": 5, "tooltip": False}}
+        over = {"modules-center": ["custom/clock"], "custom/clock": {"exec": "date '+%a %d %b %H:%M'", "interval": 5, "tooltip": False}, "custom/looks": {"exec": "echo '{\"text\": \"Looks\"}'"}}
         with open(os.path.join(folder, "waybar.json"), "w", encoding="utf-8") as f:
             json.dump(over, f)
 
