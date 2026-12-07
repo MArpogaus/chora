@@ -86,14 +86,6 @@ impl Wm {
             Action::TurnOff => self.open_dialog(Mode::TurnOff, output),
             Action::Set(setting) => self.set(setting, output),
             Action::Help => self.open_help(0),
-            Action::Lock => {
-                self.run_shared("power", &["lock"]);
-                Vec::new()
-            }
-            Action::Screenshot => {
-                self.run_shared("screenshot", &[]);
-                Vec::new()
-            }
         }
     }
 

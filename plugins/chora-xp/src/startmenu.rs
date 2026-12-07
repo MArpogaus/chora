@@ -59,10 +59,6 @@ pub enum Action {
     Set(Setting),
     /// Opens Help and Support on its first topic.
     Help,
-    /// Locks the screen.
-    Lock,
-    /// Takes a screenshot.
-    Screenshot,
 }
 
 /// The column or the footer of an entry.
@@ -1038,8 +1034,8 @@ fn places(config: &Config, icons: &mut Icons) -> Vec<Entry> {
     // The user directories, else the folders of XP's names in the home
     // directory.
     let open = |dir: &Path| Action::Run(desktop_icons::open_with(&config.file_manager, dir));
+    let home = chora_scene::paths::home().unwrap_or_else(|| "/".into());
     let folder = |var: &str, name: &str| {
-        let home = chora_scene::paths::home().unwrap_or_else(|| "/".into());
         open(&desktop_icons::user_dir(var).unwrap_or_else(|| home.join(name)))
     };
     let run = |command: &str| Action::Run(command.into());
@@ -1063,8 +1059,8 @@ fn places(config: &Config, icons: &mut Icons) -> Vec<Entry> {
         (CONTROL_PANEL, run(""), "preferences-system", false),
         ("", run(""), "", false),
         ("Help and Support", Action::Help, "help-browser", false),
+        ("Search", open(&home), "system-search", false),
         ("Run...", run(&config.launcher), "system-run", false),
-        ("Screenshot", Action::Screenshot, "camera-photo", false),
     ];
     let mut y = HEADER + 1 + 5;
     let mut entries = Vec::new();
@@ -1136,7 +1132,7 @@ fn right_height(places: &[Entry]) -> i32 {
     bottom(places) + 6
 }
 
-/// Lock, Log Off and Turn Off Computer at the right of the footer.
+/// Log Off and Turn Off Computer at the right of the footer, as XP SP2 has them.
 fn footer(theme: &Theme, height: i32) -> Vec<Entry> {
     let y = height - FOOTER + 7;
     let button = |title: &str, icon: &str, action, x, w| Entry {
@@ -1150,13 +1146,6 @@ fn footer(theme: &Theme, height: i32) -> Vec<Entry> {
         rect: [x, y, w, 30],
     };
     vec![
-        button(
-            "Lock",
-            "winxp/lock.svg",
-            Action::Lock,
-            WIDTH - 5 - 176 - 8 - 96 - 8 - 72,
-            72,
-        ),
         button(
             "Log Off",
             "winxp/log-off.svg",
@@ -1717,7 +1706,7 @@ mod tests {
             .iter()
             .position(|t| *t == "Help and Support")
             .unwrap();
-        assert_eq!(titles[help + 1], "Run...");
+        assert_eq!(titles[help + 2], "Run...");
         assert_eq!(places[help].action, Action::Help);
     }
 
