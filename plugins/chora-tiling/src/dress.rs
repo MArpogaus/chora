@@ -514,7 +514,7 @@ mod tests {
         let commands = crate::commands::changes(Some(&old), &new, &ON);
         let on_surface: Vec<&Command> = commands
             .iter()
-            .filter(|c| matches!(c, Command::Update { id, .. } | Command::Animate { id, .. } if id == "s1"))
+            .filter(|c| matches!(c, Command::Update { id, .. } | Command::Animate { id, .. } if id == "tz-s1"))
             .collect();
         let scale = |c: &&Command| match c {
             Command::Update { props, .. } | Command::Animate { props, .. } => {
@@ -534,7 +534,7 @@ mod tests {
         assert_eq!(on_surface.last().and_then(scale), Some((1.0, 1.0)));
         let same = crate::commands::changes(Some(&old), &placed(Some([40, 20]), Mark::Line), &ON);
         assert!(
-            same.iter().all(|c| !matches!(c, Command::Update { id, .. } | Command::Animate { id, .. } if id == "s1")),
+            same.iter().all(|c| !matches!(c, Command::Update { id, .. } | Command::Animate { id, .. } if id == "tz-s1")),
             "a move alone leaves the surface: {same:?}"
         );
     }

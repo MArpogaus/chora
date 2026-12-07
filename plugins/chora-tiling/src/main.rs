@@ -3228,7 +3228,7 @@ mod hold {
         };
         let (one, two) = (configured("s1").unwrap(), configured("s2").unwrap());
         assert!(one[0] < 400, "s1 is asked to a smaller size: {asked:?}");
-        for node in ["tc-s1", "tw-s1", "tc-s2", "tw-s2", "s1"] {
+        for node in ["tc-s1", "tw-s1", "tc-s2", "tw-s2", "s1", "tz-s1"] {
             assert!(
                 !touches(&asked, node),
                 "{node} waits for its commit: {asked:?}"
@@ -3251,7 +3251,7 @@ mod hold {
         }
         assert!(
             shown.iter().any(|c| matches!(c, Command::Update { id, props }
-                if id == "s1" && props.transform.as_ref().is_some_and(|t| *t != Transform::IDENTITY))),
+                if id == "tz-s1" && props.transform.as_ref().is_some_and(|t| *t != Transform::IDENTITY))),
             "the new buffer is scaled into the old box: {shown:?}"
         );
     }

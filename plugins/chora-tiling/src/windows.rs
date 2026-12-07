@@ -7,7 +7,7 @@ use chora_scene::{Command, Event, NodeKind, PropsUpdate, ipc::ClientError};
 
 use crate::{
     NAME, Tiling, closer,
-    commands::{changes, clip_of, configure, frame_nodes, group_of, meta_change, styled},
+    commands::{changes, configure, fit_of, frame_nodes, group_of, meta_change, styled},
     dress::Dress,
     theme,
     wm::{Placement, WINDOW_KEY},
@@ -54,7 +54,7 @@ impl Tiling {
         }
         commands.push(Command::Attach {
             surface: surface.into(),
-            parent: clip_of(surface),
+            parent: fit_of(surface),
         });
         match self.call_apply(commands) {
             Ok(()) => {
