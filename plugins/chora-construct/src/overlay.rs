@@ -182,6 +182,21 @@ impl Construct {
         .into()
     }
 
+    /// The glass of the elements over the space: the one of the theme of the
+    /// settings, or the mix of it with the glass before while the space
+    /// cross-fades, so that the pills fade with it (dj1-11).
+    fn glass_now(&self) -> chora_kit::glass::Material {
+        use chora_kit::glass::Material;
+        let dark = |theme| theme == crate::config::Theme::Dark;
+        let now = Material::of(dark(self.settings.value.theme()));
+        match &self.theme_fade {
+            Some(fade) => {
+                Material::of(dark(fade.from)).mix(&now, fade.share(chora_kit::clock::now()))
+            }
+            None => now,
+        }
+    }
+
     /// What the elements over the space draw with.
     pub(crate) fn styled(&self) -> Look<'_> {
         let style = &self.settings.value.style;
@@ -191,9 +206,7 @@ impl Construct {
             plain: self.glass.plain,
             shader: &self.glass_shader,
             shadow: &self.shadow_shader,
-            glass: chora_kit::glass::Material::of(
-                self.settings.value.theme() == crate::config::Theme::Dark,
-            ),
+            glass: self.glass_now(),
             metrics: &self.metrics,
         }
     }
