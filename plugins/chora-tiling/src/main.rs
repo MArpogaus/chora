@@ -3316,6 +3316,60 @@ mod hold {
         }
     }
 
+    /// dj1-5: a window that tiles in waits for the tiles that are asked to make room, as long as they are held: it did cover the
+    /// lower half of its neighbour in the frame it committed, and the neighbour came out from behind it 7 frames later.
+    #[test]
+    fn a_new_window_waits_for_the_tiles_that_make_room() {
+        let (mut tiling, methods) = on_fake_core("new-waits");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        tiling.wm.add_window("s1");
+        tiling.wm.set_size("s1", [400, 300]);
+        for _ in 0..2 {
+            let before = since(&methods, 0).len();
+            tiling.relayout().unwrap();
+            for c in since(&methods, before) {
+                if let Command::Configure {
+                    surface,
+                    size: Some(size),
+                    ..
+                } = c
+                {
+                    tiling.wm.set_size(&surface, size);
+                }
+            }
+        }
+        tiling.wm.add_window("s2");
+        tiling.wm.set_size("s2", [200, 200]);
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let asked = since(&methods, before);
+        let size_of = |node: &str| {
+            asked.iter().find_map(|c| match c {
+                Command::Configure { surface, size, .. } if surface == node => *size,
+                _ => None,
+            })
+        };
+        tiling.wm.set_size("s2", size_of("s2").unwrap());
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let shown = since(&methods, before);
+        assert!(
+            !shown.iter().any(|c| matches!(c, Command::Update { id, props } if id == "tw-s2" && props.visible == Some(true))),
+            "s2 committed, s1 has not: s2 stays hidden: {shown:?}"
+        );
+        tiling.wm.set_size("s1", size_of("s1").unwrap());
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let shown = since(&methods, before);
+        assert!(
+            shown.iter().any(|c| matches!(c, Command::Update { id, props } if id == "tw-s2" && props.visible == Some(true))),
+            "both committed: s2 shows with s1 moving: {shown:?}"
+        );
+    }
+
     /// A reload that changes the gaps shows the new frames in a fade (dm-24),
     /// not in the frame of the reload.
     #[test]
