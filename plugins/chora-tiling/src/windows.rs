@@ -195,7 +195,9 @@ impl Tiling {
     /// have committed it (dm-23): the clients redraw in real time, the scene
     /// does not wait for them, so a box that moved to the new size would show
     /// the old buffer in it, or none. A window that does not commit within
-    /// `HOLD` is let go.
+    /// `HOLD` is let go. A window that tiles in, and has committed, waits as
+    /// long as another one is held, so that it does not cover a tile that
+    /// still makes room for it (dj1-5).
     fn holding(&mut self, placements: &[Placement], now: std::time::Instant) -> Vec<String> {
         let waiting: Vec<&Placement> = placements
             .iter()
@@ -214,6 +216,14 @@ impl Tiling {
             let at = *self.held.get(&p.id).unwrap_or(&until);
             if at > now {
                 held.insert(p.id.clone(), at);
+            }
+        }
+        if let Some(latest) = held.values().copied().max() {
+            let ready = placements
+                .iter()
+                .filter(|p| p.at.is_some() && !self.sent.contains_key(&p.id));
+            for p in ready {
+                held.entry(p.id.clone()).or_insert(latest);
             }
         }
         let ids = held.keys().cloned().collect();
