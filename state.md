@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-07 07:22 UTC)
+## Now (2026-12-07 07:47 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 07:05: 18 %, overshoot max 3 % (to ~23 %), finish the demo today; tokens.py 07:22 week: 17.7 % computed (fit 6/9/16/16/18 -> 6.8/9.4/15.2/15.9/17.7); 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 07:47 week: 17.7 % computed (fit 6/9/16/16/18 -> 6.8/9.4/15.2/15.9/17.7); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
@@ -18,7 +18,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | 7 | deny, machete | GUARD-3 (t118) |
 | 8 | Docs, CHANGELOG, known issues | DOCS-RC r2 37730187 |
 | 9 | Flakes, window loss | sl-1, sl-2: MEM-SETTLE r4 merged t172; end loop confirms |
-| 11 | Demo playbook: 9 beats 3x green, recorded, video published | open: settings-dark-paths -> demo-hang-r2; then playbook 3x, record |
+| 11 | rc = demo-ready (owner r3): spec r2 passes 2 opus judges; same bar on every user path | open: round 2 running; scene tools next |
 
 ## Lanes
 | Lane | Model, branch | State |
@@ -30,8 +30,8 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | demo-fix2-c.md playbook C | sonnet high, session_016iS3kQqJT22Wkro1JTctCB | running (Step 0) |
 | demo-fix2-e.md shell E+F | sonnet high, session_016iS3kPMkjAaabqwyySWE7u | running (Step 0) |
 ## Queue (% week; 5 % reserve)
-CAP (owner 12-07 07:05): 18 % read; max ~23 %; finish the demo today.
-0. (DEMO, RC 11) spec: design/demo-spec.md r1 (owner 07:18; construct = bridge). Round 2 (4 lanes, judge r1 rows) -> demo train, full gate (0.3 %) -> round 3 to the spec on the train head: drag do-1..3, xp do-4..6, playbook bridge (1.5 %) -> 2 opus judges vs spec (1 %). Est. 22.5 %.
+CAP (owner 12-07 r4): up to 27 %; demo-ready today as far as quality allows.
+0. (DEMO, RC 11) spec r2 = free composition (owner interview by 07:47). Round 2 lanes finish -> demo train, full gate (0.3 %) -> opus scene-tools design (0.5 %) -> 3 sonnet build lanes (3 %) -> playbook r2 + 2 opus judges (1.5 %). Est. 24 %.
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open.
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner

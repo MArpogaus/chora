@@ -1,4 +1,4 @@
-# Demo spec "A morning with chora" (r1, 12-07; acceptance for every take and every judge)
+# Demo spec "A morning with chora" (r2, 12-07 free composition; acceptance for every take and every judge)
 
 Source: the owner's demo prompts 11-11 ("windows float while standing back, flat at 1:1 in use"), 11-16 (clippy,
 wobbly), 11-17 11:47 (the story: "real world workflow e2e no breaks"), 11-17 10:35 (turn the cube from xp, clippy
@@ -9,8 +9,10 @@ below holds. The judge checks each line as PASS or FAIL with a frame number, the
 
 ## Principles (apply to every frame)
 P1 One story, no breaks: a person's morning, one take, no cut, no dissolve between looks.
-P2 Construct is the bridge: every change of look goes visibly through construct (fly out of a face, move in the
-   space, fly into a face). No look ever replaces another directly.
+P2 Free composition (owner interview 12-07): construct is only a view, nobody must use it; the demo uses it to
+   show the novelty: the agent builds live views side by side in the space by voice (a pane, an xp view, a cube,
+   a cylinder, mc plus panes); mouse and keys move and turn. A live window crossing looks is the central moment.
+   Everything shown is production ready: real apps (foot, a browser, xp-era classics), no scripted fakes.
 P3 Continuity: every motion is continuous at 30 fps: no frame where size, position, opacity or colour jumps; no
    window vanishes, doubles or shows a stale state; z-order never flips (a held window is always in front).
 P4 Each look in its own costume: inside a look, every chora overlay (hint bar, HUD, helper, cards, toasts) wears
@@ -26,11 +28,12 @@ P7 Honest: the helper asks before a risky act; one helper name in the whole take
   (the "Overnight" heading whole). The top task card "Record a chora screencast" leads.
 2 Screencast. The person presses Start on the task card; the helper card asks; the person says yes; recording
   shows. Cards fade in and out (>= 150 ms).
-3 Fly out to construct. From mc, the view flies out: mc becomes a face of the cube in the space (P2). The person
-  turns the cube to the xp face; while standing back, xp's windows float as planes in front of their face,
+3 Fly out to construct. From mc, the view flies out: mc becomes a live view in the space. By voice the person
+  spawns an xp view next to it, then a cube, then panes (foot, a browser), and arranges them with the mouse. The
+  person turns to the xp view; while standing back, xp's windows float as planes in front of their face,
   staggered by stacking (11-11). The person steps into xp: windows lie flat at 1:1; nothing floats while xp is
   in use (owner 12-07: "window already floating while xp in BG" is a FAIL).
-  Drag out: in construct the person grabs a window and pulls it off its face; it lifts and follows the pointer at
+  Drag out (both ways: from inside xp to the edge, and standing back): the person grabs a window and pulls it off its face; it lifts and follows the pointer at
   constant size, stays in front of the cube in every frame, and drops into the space as a pane. Seams of the
   cube never open.
 4 Tiling by voice. In construct the person says "open a tiling desktop"; a tiling face comes, the view flies in.
@@ -38,8 +41,8 @@ P7 Honest: the helper asks before a risky act; one helper name in the whole take
   opens chora-tiling.yaml; the person edits gaps and colours and saves; gaps and colours animate to the new
   values, window contents do not jump. Fly out back to construct with the tiling face intact (no grey tile).
 5 xp. Drag in: the person drags the pane onto the xp face; it stays in front of the cube until it lands, then
-  settles into the face at 1:1 (never behind the cube, never vanishing). The person steps into xp. The paperclip
-  helper greets on entry (welcome balloon) and opens on a click on itself, in xp costume. Start menu, Control
+  settles into the face at 1:1 (never behind the cube, never vanishing). The person steps into xp. Our own paperclip
+  helper (no MS art or name) greets on entry (welcome balloon) and opens on a click on itself, in xp costume. Start menu, Control
   Panel, Notepad, tray volume: authentic XP (P5); the tray clock reads the take clock.
 6 Dark mode. Back in construct (fly out); one setting switches dark: construct, tiling, mc and shared parts
   crossfade to dark; xp keeps Luna. HUD pills fade with the space (no one-frame drop).
@@ -50,7 +53,7 @@ P7 Honest: the helper asks before a risky act; one helper name in the whole take
   top bar or pointer over it; fade to black.
 
 ## Judge protocol (r2 on)
-- Two fresh opus viewers, independently: one checks P1-P7 and the beat lines above as a checklist, one is an
+- Two fresh opus viewers (the xp one compares with real XP screenshots found online), independently: one checks P1-P7 and the beat lines above as a checklist, one is an
   "XP and look authenticity" pass (P4, P5) on full-size frames of every look. Both also list anything else a
   first-time viewer would find odd. A finding names its frame and the spec line.
 - Verdict: any FAIL or BLOCK/MAJOR/MINOR is FIX; COSMETIC goes to the known issues. The PM watches the 1 fps sheet
