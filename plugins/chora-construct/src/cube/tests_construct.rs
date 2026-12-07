@@ -1424,4 +1424,6 @@ mod drop_tests;
 #[cfg(test)]
 mod face_start_tests;
 #[cfg(test)]
+mod help_tests;
+#[cfg(test)]
 mod reach_tests;
