@@ -39,6 +39,7 @@ class Services:
         self.llm_port = None
         self.fakes = None
         self.voice_proc = None
+        self.home = None
         os.makedirs(os.path.join(self.dir, "chora"), exist_ok=True)
         self.share_settings(session.env.get("XDG_CONFIG_HOME"))
         self.env = dict(
@@ -176,12 +177,12 @@ agent_projects: {{demo: {work}}}
         self.mc_output = out
         sources = os.path.join(self.dir, "morning")
         subprocess.run(["sh", f"{REPO}/demo/morning/seed.sh", sources], check=True)
-        home = os.path.join(self.dir, "home")
+        home = self.home or os.path.join(self.dir, "home")
         os.makedirs(home, exist_ok=True)
         cache = os.path.join(self.dir, "cache")
         self.seed_weather(os.path.join(cache, "chora-mc"))
         stub = os.path.join(os.path.dirname(self.dir), "stub")
-        env = dict(self.env, HOME=home, XDG_CACHE_HOME=cache, MC_WEATHER="Konstanz", MC_MAIL=f"{sources}/Maildir", MC_READING=f"{sources}/reading.md", PATH=f"{stub}:{self.bin}:{os.environ.get('PATH', '')}")
+        env = dict(self.env, HOME=home, XDG_VIDEOS_DIR=os.path.join(home, "Videos"), XDG_CACHE_HOME=cache, MC_WEATHER="Konstanz", MC_MAIL=f"{sources}/Maildir", MC_READING=f"{sources}/reading.md", PATH=f"{stub}:{self.bin}:{os.environ.get('PATH', '')}")
         with open(os.path.join(self.dir, "chora", "chora-mc.yaml"), "w") as f:
             f.write("theme: light\n")
         proc = subprocess.Popen([f"{self.bin}/chora-mc", "--output", out], env=env, stdout=open(os.path.join(self.dir, "mc.log"), "w"), stderr=subprocess.STDOUT, start_new_session=True)

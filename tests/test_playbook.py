@@ -449,24 +449,25 @@ class Asserts(unittest.TestCase):
         self.assertEqual(playbook.burn_film_red([], 100, 7000, 1.0, None, fps), ["no frame of the burn was recorded"])
 
     def test_the_screencast_starts_from_the_task_card_in_mc_dj1_15(self):
-        """The r5 take pressed the key in construct and dissolved to xp for no reason a viewer can see: the click on Start of the task card in mc
-        asks, the card shows on the screen of mc, the person says yes there, and the take dissolves to construct with beat 3."""
+        """The r5 take pressed the key in construct and dissolved to xp for no reason a viewer can see: the click on Start of the task card
+        in mc asks, and the take moves to the screen of the person, where the helper asks (the card shows there, on the first screen)."""
         beats = {b["id"]: b for b in playbook.load()["beats"]}
         beat = beats[2]
         self.assertIn("mc", beat.get("uses") or [])
-        for stage in beat["stages"]:
-            self.assertEqual(stage.get("output"), "mc", stage["name"])
-        first = beat["stages"][0]["steps"][0]
-        self.assertEqual((first["do"], first.get("on")), ("click", "mc"))
+        press, ask = beat["stages"][0], beat["stages"][1]
+        self.assertEqual(press.get("output"), "mc")
+        first = press["steps"][0]
+        self.assertEqual((first["do"], first.get("at")), ("click", "mc"))
         self.assertIn("screencast-door", first["node"])
-        card = [c["node"] for c in beat["stages"][0]["assert"] if "node" in c and c["node"].get("on")]
-        self.assertEqual(card[0]["on"], {"mc": ["hud-card"]})
-        self.assertNotIn("Super+Shift+Print", str(beat["stages"][0]["steps"]))
-        self.assertIsNone(beats[3]["stages"][0].get("output"), "beat 3 is the move to construct")
+        self.assertIsNone(ask.get("output"), "the helper asks on the screen of the person")
+        card = [c["node"] for c in ask["assert"] if "node" in c and c["node"].get("shown")]
+        self.assertEqual(card[0]["shown"], {"screen": ["hud-card"]})
+        self.assertNotIn("Super+Shift+Print", str([s["steps"] for s in beat["stages"]]))
+        self.assertIsNone(beats[3]["stages"][0].get("output"), "beat 3 stays on the screen of the person")
 
     def test_a_node_assert_reads_the_screen_that_shows_it(self):
         node = {"id": "hud-card", "visible": True, "rects": {"HEADLESS-1": [0, 0, 9, 9]}}
-        on_mc = {"node": {"on": {"mc": ["hud-card"]}}}
+        on_mc = {"node": {"shown": {"mc": ["hud-card"]}}}
         self.assertTrue(any("does not show on the screen of mc" in m for m in self.check([on_mc], snap(nodes=[node]))))
         node["rects"] = {"HEADLESS-3": [0, 0, 9, 9]}
         self.assertEqual(self.check([on_mc], snap(nodes=[node])), [])
@@ -505,8 +506,12 @@ class Asserts(unittest.TestCase):
         steps = [s for stage in beat["stages"] for s in stage.get("steps") or []]
         call = next(i for i, s in enumerate(steps) if s["do"] == "call" and s.get("method") == "burn")
         ms = steps[call]["params"]["duration_ms"]
-        waited = sum(s["seconds"] for s in steps[call:] if s["do"] == "wait" and not s.get("closing"))
-        self.assertGreaterEqual(waited, ms / 1000 + 1.0)
+        after = [st for st in beat["stages"] if any(s.get("method") == "burn" for s in st.get("steps") or [])]
+        later = beat["stages"][beat["stages"].index(after[0]):]
+        waited = sum(s["seconds"] for s in steps[call:] if s["do"] == "wait") + (playbook.STAGE_LEAD + playbook.STAGE_SETTLE) * (len(later) - 1)
+        self.assertGreaterEqual(waited, ms / 1000 + 1.0, "the stages from the call on record the burn, the ashes and the closing line")
+        before = sum(s["seconds"] for s in steps[call:] if s["do"] == "wait" and not s.get("closing")) + (playbook.STAGE_LEAD + playbook.STAGE_SETTLE) * (len(later) - 1)
+        self.assertLessEqual(before, ms / 1000 + 1.5, "dj1-10: the closing line follows the ashes within 1.5 s, the stage is not empty")
 
     def test_beat_9_answers_the_question_of_the_helper_by_the_card_dm_25(self):
         beat = next(b for b in playbook.load()["beats"] if b["id"] == 9)
@@ -811,7 +816,7 @@ class Morning(unittest.TestCase):
         beat = next(b for b in playbook.load()["beats"] if b["id"] == 1)
         self.assertEqual(beat.get("quiet"), 2.0)
         self.assertEqual(playbook.quiet_errors(playbook.load()), [])
-        slow = {"beats": [{"id": 1, "quiet": 2.0, "stages": [{"steps": [{"do": "call"}, {"do": "move", "seconds": 3.0}, {"do": "call"}]}]}]}
+        slow = {"beats": [{"id": 1, "quiet": 2.0, "stages": [{"steps": [{"do": "call"}, {"do": "move", "seconds": 3.0}, {"do": "call"}, {"do": "wait", "seconds": 3.0}]}]}]}
         self.assertEqual(len(playbook.quiet_errors(slow)), 2, playbook.quiet_errors(slow))
         quick = {"beats": [{"id": 1, "quiet": 2.0, "stages": [{"steps": [{"do": "call"}, {"do": "move", "seconds": 0.9}, {"do": "call"}, {"do": "wait", "seconds": 0.5}]}]}]}
         self.assertEqual(playbook.quiet_errors(quick), [])

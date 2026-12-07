@@ -308,7 +308,7 @@ def a_owner(take, arg):
 
 
 def a_node(take, arg):
-    """`node: {present: [IDS], absent: [IDS], curved: [IDS]}`; `{face}` in an id is the output of the front face.
+    """`node: {present: [IDS], absent: [IDS], curved: [IDS], shown: {LOOK: [IDS]}}` (each id of `shown` has a box on the screen of the look: mc or tiling); `{face}` in an id is the output of the front face.
     `curved` (dm-14): each node lies on a bent surface, a mesh whose points have a depth that is not all 0, never a flat
     plane."""
 
@@ -322,7 +322,7 @@ def a_node(take, arg):
             return any(abs(z) > 0.5 for z in mesh.get("depth") or [])
 
         by_rects = {n.get("id"): n.get("rects") or {} for n in after.nodes if n.get("visible", True)}
-        for name, ids in (arg.get("on") or {}).items():
+        for name, ids in (arg.get("shown") or {}).items():
             out += [f"node {i} does not show on the screen of {name} ({sorted(by_rects.get(i) or {})})" for i in ids if take.output_of(name) not in (by_rects.get(i) or {})]
         out += [f"node {i} is flat, not on a curved surface" for i in map(take.fill, arg.get("curved") or []) if not bent(by_id.get(i) or {})]
         return out + [f"node {i} is still there" for i in map(take.fill, arg.get("absent") or []) if i in have]
@@ -781,6 +781,7 @@ class Take:
         self.t.on_frames = self.keep_frames
         self.t.hold_clock = True
         self.services = Services(self.S, self.L.dir, BIN)
+        self.services.home = f"{self.L.dir}/home"
         self.t.begin("playbook: a morning with chora", "playbook")
         self.t.jump(900, 330)
 
@@ -1123,7 +1124,7 @@ class Take:
             t.reach(pane[0] + pane[2] / 2, pane[1] + pane[3] / 2, hesitate=False)
             t.click()
         elif do == "click":
-            t.reach(*self.centre(s["node"], self.output_of(s.get("on"))))
+            t.reach(*self.centre(s["node"], self.output_of(s.get("at"))))
             t.click()
         elif do == "hover":
             t.reach(*self.centre(s["node"], self.face_output()))
@@ -1427,6 +1428,7 @@ def caption_filter(spans, said, work, closing=(), length=None):
         a, b = c["start"], length if length is not None else c["start"] + 4.0
         parts.append(f"drawtext=textfile={text(f'closing-{n}', c['text'])}:fontfile={font}:fontcolor=white:fontsize=56:box=1:boxcolor=0x000000@0.55:boxborderw=18|30:x=(w-text_w)/2:y=(h-text_h)/2:alpha='{fade(a, b + 0.4)}':enable='between(t,{a:.3f},{b:.3f})'")
     if length is not None and closing:
+        parts.insert(0, f"fade=t=out:st={closing[0]['start']:.3f}:d={CLOSING_CLEAR_FADE}")
         parts.append(f"fade=t=out:st={length - CLOSING_FADE:.3f}:d={CLOSING_FADE}")
     return ",".join(parts)
 
@@ -1549,6 +1551,7 @@ def closing_cover(closing, end):
 
 
 CLEAR_LUMA = 24
+CLOSING_CLEAR_FADE = 0.8
 CLEAR_AFTER = 1.0
 
 
