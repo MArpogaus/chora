@@ -226,7 +226,7 @@ pub struct Switcher {
     look: Option<String>,
     /// The camera stands in a face of the cube: the look of the focused
     /// window is the look on the screen, whatever space holds the cube.
-    face: bool,
+    face: String,
     /// The folder and the theme that `assistant.look` last told.
     told: Option<(String, bool)>,
 }
@@ -263,7 +263,7 @@ impl Switcher {
             themes: BTreeMap::new(),
             system_dark: None,
             look: None,
-            face: false,
+            face: String::new(),
             told: None,
         }
     }
@@ -275,13 +275,13 @@ impl Switcher {
         self.told.replace(now.clone()).as_ref() != Some(&now)
     }
 
-    /// The camera of the construct stands in a face of the cube or leaves
-    /// it (`construct.view {face}`).
-    pub fn set_face(&mut self, face: bool, now: Instant) {
+    /// The camera of the construct stands in the face of a manager, named
+    /// by `construct.view {face}`, or leaves it (an empty name).
+    pub fn set_face(&mut self, face: &str, now: Instant) {
         if self.face == face {
             return;
         }
-        self.face = face;
+        face.clone_into(&mut self.face);
         self.touch(now);
     }
 
@@ -457,7 +457,7 @@ impl Switcher {
             self.app.clone_from(&place.app);
             let kept = place.screens.contains(&self.wanted.output);
             if place.focused || !kept || place.output == self.wanted.output {
-                let stepped = self.face && place.focused && !place.wm.is_empty();
+                let stepped = !self.face.is_empty() && place.focused && !place.wm.is_empty();
                 self.wanted.space = if stepped {
                     place.wm.clone()
                 } else {
@@ -862,19 +862,41 @@ mod tests {
             "construct",
             "standing back"
         );
-        switcher.set_face(true, now);
+        switcher.set_face("xp", now);
         switcher.resolve(Some(place.clone()), now);
         assert_eq!(
             shipped.folder(switcher.applied()),
             "xp",
             "stepped into the xp face"
         );
-        switcher.set_face(false, now);
+        switcher.set_face("", now);
         switcher.resolve(Some(place), now);
         assert_eq!(
             shipped.folder(switcher.applied()),
             "construct",
             "stepped out again"
+        );
+    }
+
+    #[test]
+    fn a_face_without_a_focus_still_wears_its_look() {
+        let claims = claims_of(&[group("construct", [0.0, 0.0, 1280.0, 800.0])]);
+        let place = place_of(None, &claims, &[output("HEADLESS-1", [0, 0])]);
+        let (shipped, now) = (rules(SHIPPED), Instant::now());
+        let mut switcher = Switcher::new();
+        switcher.set_face("xp", now);
+        switcher.resolve(Some(place.clone()), now);
+        assert_eq!(
+            shipped.folder(switcher.applied()),
+            "xp",
+            "nothing has the focus"
+        );
+        switcher.set_face("tiling", now);
+        switcher.resolve(Some(place), now);
+        assert_eq!(
+            shipped.folder(switcher.applied()),
+            "tiling",
+            "the next face"
         );
     }
 

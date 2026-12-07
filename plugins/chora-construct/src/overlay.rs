@@ -554,9 +554,11 @@ impl Construct {
         let flown = self.in_pane();
         let in_face = (self.cube.as_ref()).is_some_and(|c| c.view().mode() == Mode::Use);
         let engaged = flown || in_face;
-        if !self.hints.started || flown != self.hints.flown || engaged != self.hints.engaged {
+        let face = (self.cube.as_ref().filter(|_| in_face && !flown)).map_or("", |c| c.client());
+        if !self.hints.started || flown != self.hints.flown || face != self.hints.face {
             self.hints.announce = true;
         }
+        face.clone_into(&mut self.hints.face);
         if !self.hints.started || engaged != self.hints.engaged {
             self.hints.started = true;
             self.hints.until = Some(now + if engaged { FLOWN } else { WALK });
@@ -938,8 +940,7 @@ impl Construct {
     /// Tells `construct.view` with where the camera stands: in a pane, or
     /// in a face of the cube.
     fn emit_view(&mut self) {
-        let face = self.hints.engaged && !self.hints.flown;
-        let view = chora_kit::hud::view_event(NAME, self.hints.flown, face);
+        let view = chora_kit::hud::view_event(NAME, self.hints.flown, &self.hints.face);
         if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", view) {
             crate::log::log_warn!("chora-construct: emit the view: {err}");
         }

@@ -404,7 +404,8 @@ impl Agent {
             self.in_pane = data["pane"] == true;
             let dim = (self.assistant.as_ref()).and_then(|a| a.island_dimmed(self.in_pane));
             self.apply(dim.into_iter().collect())?;
-            self.switcher.set_face(data["face"] == true, clock::now());
+            self.switcher
+                .set_face(data["face"].as_str().unwrap_or_default(), clock::now());
         }
         Ok(())
     }

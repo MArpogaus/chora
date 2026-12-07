@@ -21,6 +21,7 @@ fn views(core: &chora_kit::testing::FakeCore) -> Vec<Value> {
 #[test]
 fn a_host_that_comes_up_in_a_face_is_told_the_face() {
     let (mut construct, core, _) = in_a_face_beside_a_pane("view-face", false);
+    construct.cube.as_mut().unwrap().program = "chora-xp".into();
     let before = views(&core).len();
     let ready = Event::Emitted {
         event: "assistant.ready".into(),
@@ -34,6 +35,9 @@ fn a_host_that_comes_up_in_a_face_is_told_the_face() {
         "no construct.view after assistant.ready"
     );
     let last = told.last().unwrap();
-    assert_eq!(last["data"]["face"], true, "{last}");
+    assert!(
+        last["data"]["face"].as_str().is_some_and(|f| !f.is_empty()),
+        "{last}"
+    );
     assert_eq!(last["data"]["pane"], false, "{last}");
 }
