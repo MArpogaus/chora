@@ -751,6 +751,16 @@ class Morning(unittest.TestCase):
             self.assertNotIn("cell", stage)
             self.assertEqual(stage.get("output"), "mc")
 
+    def test_beat_1_has_no_static_stretch_above_2_s_dj1_9(self):
+        """The r5 take stood still from 14.3 to 19.4 s (only the pointer moved): the lint of `quiet` reads the steps."""
+        beat = next(b for b in playbook.load()["beats"] if b["id"] == 1)
+        self.assertEqual(beat.get("quiet"), 2.0)
+        self.assertEqual(playbook.quiet_errors(playbook.load()), [])
+        slow = {"beats": [{"id": 1, "quiet": 2.0, "stages": [{"steps": [{"do": "call"}, {"do": "move", "seconds": 3.0}, {"do": "call"}]}]}]}
+        self.assertEqual(len(playbook.quiet_errors(slow)), 2, playbook.quiet_errors(slow))
+        quick = {"beats": [{"id": 1, "quiet": 2.0, "stages": [{"steps": [{"do": "call"}, {"do": "move", "seconds": 0.9}, {"do": "call"}, {"do": "wait", "seconds": 0.5}]}]}]}
+        self.assertEqual(playbook.quiet_errors(quick), [])
+
     def test_beat_1_opens_on_its_start_state_not_on_a_stale_page_dj1_1(self):
         """The r5 take opened on "2 entries today, none left." and "Also due", the live page of the clock of the machine, and
         snapped to the lead of the morning at 1.2 s: the first stage judges the screen at its first frame (`start`)."""

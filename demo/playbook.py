@@ -120,6 +120,43 @@ def validate(doc):
                 for check in stage.get(key) or []:
                     if len(check) != 1 or next(iter(check)) not in ASSERTS:
                         errors.append(f"{where}: {key} {check!r} is not one of {sorted(ASSERTS)}")
+    return errors + quiet_errors(doc)
+
+
+STAGE_LEAD = 0.2
+STAGE_SETTLE = 0.8
+STILL_STEPS = {"wait", "move", "hover", "show"}
+
+
+def step_seconds(step):
+    """The seconds that a step takes on the clock of the take: a wait, a move and a hover their own, any other step a frame."""
+    if step["do"] in STILL_STEPS:
+        return float(step.get("seconds", 1.4 if step["do"] == "hover" else 1.0))
+    return 1 / FPS
+
+
+def quiet_errors(doc):
+    """Dj1-9: a beat with `quiet: SECONDS` lets the page stand still for no longer than that, pointer moves and waits aside. From the
+    steps of its stages (each stage adds the lead and the settle of an act) the time between two steps that change the page, from
+    the first frame to the first change and from the last change to the end of the beat, is at most `quiet`."""
+    errors = []
+    for beat in doc.get("beats") or []:
+        limit = beat.get("quiet")
+        if not limit:
+            continue
+        clock = last = 0.0
+        where = f"beat {beat.get('id')}"
+        for n, stage in enumerate(beat.get("stages") or [], 1):
+            clock += STAGE_LEAD
+            for step in stage.get("steps") or []:
+                clock += step_seconds(step)
+                if step["do"] not in STILL_STEPS:
+                    if clock - last > limit + 1e-6:
+                        errors.append(f"{where} stage {n}: the page stands still for {clock - last:.1f} s before the {step['do']} step, the beat wants at most {limit}")
+                    last = clock
+            clock += STAGE_SETTLE
+        if clock - last > limit + 1e-6:
+            errors.append(f"{where}: the page stands still for {clock - last:.1f} s at the end of the beat, the beat wants at most {limit}")
     return errors
 
 

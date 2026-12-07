@@ -22,6 +22,7 @@
 # steps     what the person (or the voice) does: key, call, click, menu, pull, drag_pull, wait, voice; `give` hands a window to
 #           a look (window.give), `config` edits the plain-text config of a look and reloads it (a saved file),
 #           `closing:` on a wait is the closing caption in the middle, until the take fades to black
+# quiet     the most seconds the page of the beat stands still, pointer and waits aside (a lint of the steps)
 # before    steps that set the screen up for the first frame of the stage: they run, their frames are dropped but the last
 # start     asserts on the screen at the first frame of the stage (the take opens on the state the beat starts from)
 # assert    what the gate demands of the scene afterwards: cube, windows, owner, node, open, capture,
@@ -39,6 +40,7 @@ beats:
   name: Morning
   caption: {title: Morning brief, line: 'the content shapes the view, voice first'}
   look: mc
+  quiet: 2.0
   uses: [mc, screencast]
   stages:
   - name: The page of the morning shows the day and the mail
