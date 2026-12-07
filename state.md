@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-07 07:21 UTC)
+## Now (2026-12-07 07:22 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 07:05: 18 %, overshoot max 3 % (to ~23 %), finish the demo today; tokens.py 07:21 week: 17.7 % computed (fit 6/9/16/16/18 -> 6.8/9.4/15.2/15.9/17.7); 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 07:05: 18 %, overshoot max 3 % (to ~23 %), finish the demo today; tokens.py 07:22 week: 17.7 % computed (fit 6/9/16/16/18 -> 6.8/9.4/15.2/15.9/17.7); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
@@ -25,10 +25,10 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 |---|---|---|
 | flake-sh63-r2.md DONE-RED: sh-63 fixed 5f2482157 (test only, layout 4/4 PASS); full gate 3 runs red: xp-readable, pull (flakes sh-71/72), cube co-79 6/6 alone (sh-70); not pushed | sonnet high, $2.82 | archived |
 | demo-judge-r1.md FIX: 0 BLOCK, 4 MAJOR (dj1-1..4), 12 MINOR, 4 COSMETIC; groups A-G (reports/demo-judge.md r1) | opus high, $6.61 | archived |
-| demo-fix2-a.md construct A+G + sh-70 | sonnet high | starting |
-| demo-fix2-b.md tiling B+D+dj1-17 | sonnet high | starting |
-| demo-fix2-c.md playbook C | sonnet high | starting |
-| demo-fix2-e.md shell E+F | sonnet high | starting |
+| demo-fix2-a.md construct A+G + sh-70 | sonnet high, session_016iS3kPYDX5Pj26MJdEohGF | running (Step 0) |
+| demo-fix2-b.md tiling B+D+dj1-17 | sonnet high, session_016iS3kN3teox14aV8LDbtTP | running (Step 0) |
+| demo-fix2-c.md playbook C | sonnet high, session_016iS3kQqJT22Wkro1JTctCB | running (Step 0) |
+| demo-fix2-e.md shell E+F | sonnet high, session_016iS3kPMkjAaabqwyySWE7u | running (Step 0) |
 ## Queue (% week; 5 % reserve)
 CAP (owner 12-07 07:05): 18 % read; max ~23 %; finish the demo today.
 0. (DEMO, RC 11) spec: design/demo-spec.md r1 (owner 07:18; construct = bridge). Round 2 (4 lanes, judge r1 rows) -> demo train, full gate (0.3 %) -> round 3 to the spec on the train head: drag do-1..3, xp do-4..6, playbook bridge (1.5 %) -> 2 opus judges vs spec (1 %). Est. 22.5 %.
