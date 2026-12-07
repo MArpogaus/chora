@@ -191,3 +191,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-07T12:55Z pm: selfcheck 12-07; critic; sh70-cell stopped (weakened dm-1 checks); train step 0
 2026-12-07T13:08Z sh70-cell handback: reds are product (sh-77); dm1-hint lane (sonnet high) starts
 2026-12-07T13:16Z dm1-hint start check ok (step 0 green, tracing hint_set)
+2026-12-07T16:16Z watchdog: dm1-hint full gate red at doors-b from its own sh-77b change; lane fixing in scope

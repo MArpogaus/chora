@@ -531,3 +531,5 @@ first, the cube and the pull-out when D69, cube geometry and E3 land.
 - 12-07 08:25Z order: "Have opus write style guide and guards. Sonnet dos the dump refactoring. Opus then once judges and sonnet cleans up to get this right" -> style-r0 split: opus guide+guards now (0.4 %), sonnet mechanical refactor after the train (0.4 %), opus judge once (0.3 %), sonnet cleanup (0.3 %)
 - 12-07 08:48Z request: "give promt with new arch / style review startegy to pass to new agent on other poeject" -> done: portable prompt file sent (models, step 0 measure, fold 1, guide+guards, folds 2+3 per file group, order, lane rules); no cost to chora
 - 12-07 12:04Z question: "status? what are you working on?" -> answered in chat: t184 train waits on sh70-cell (cube cell to dm-1, then full gate --push); next style-r1; budget 21.5 %
+
+- 2026-12-07 15:16Z "status?" -> question; answered (dm1-hint: sh-77 fixed, cube green, full gate running; t184 not landed yet)

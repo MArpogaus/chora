@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-07 13:16 UTC)
+## Now (2026-12-07 16:18 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 12:55 week: 21.8 % computed (ledger only); open plan 4.5 % -> 26.0 %
+budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 16:17 week: 22.1 % (ledger; ~24 % est.); plan -> 26.3 %
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
@@ -29,7 +29,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | arch-scene.md DONE 2b8f3cf43: holds; BLOCK A1 (look field -> `inside`), MAJOR A2-A6 into S1/S2 briefs | opus high | archived |
 | style-guide.md DONE 865925c3e: guide + guards a-e green; test-mods 106, dup 55, docs 104; worklist | opus high, $5.69 | archived |
 | sh70-cell.md DONE c6e9ff8ed: strict checks restored; reds = product sh-77 | sonnet medium | archived |
-| dm1-hint.md sh-77 fix (no bar in face/pane, focus after key list), then full gate lands t184 | sonnet high, session_016iS3kPaKWoiMeR9hZ8WiGh | running (start ok 13:16) |
+| dm1-hint.md sh-77 fix (no bar in face/pane, focus after key list), then full gate lands t184 | sonnet high, session_016iS3kPaKWoiMeR9hZ8WiGh | gate red at doors-b (own sh-77b change), fixing |
 ## Queue (% week; reserve 0.7 %)
 CAP (owner 12-07 r4): up to 27 %; demo-ready today as far as quality allows.
 0. (DEMO, RC 11) t184 (a, b, e, c, style-guide): run 3 red only on cube (sh-70, base) -> dm1-hint fixes sh-77, lands it (0.5 %) -> sonnet refactor / opus judge / sonnet cleanup (1.0 %) -> S3, S1, S2 sonnet (2.2 %) -> S4 playbook r2 (0.6 %) + 2 opus judges (0.4 %). Est. 26.3 %.
