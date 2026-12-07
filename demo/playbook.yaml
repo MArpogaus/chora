@@ -420,8 +420,8 @@ beats:
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: start, client: effects}
-    - {do: voice, event: voice.state, data: {name: Atlas, state: question, task: Burn everything down, seq: 1}, said: Burn everything down}
-    - {do: voice, event: voice.confirm, data: {id: '91', prompt: Atlas wants to burn every pane to ashes., detail: 'burn everything down: every pane of the space is hidden until you restore it', physical: true, keys: {yes: Alt+y, no: Alt+n}, buttons: true}}
+    - {do: voice, event: voice.state, data: {name: Coder, state: question, task: Burn everything down, seq: 1}, said: Burn everything down}
+    - {do: voice, event: voice.confirm, data: {id: '91', prompt: Coder wants to burn every pane to ashes., detail: 'burn everything down: every pane of the space is hidden until you restore it', physical: true, keys: {yes: Alt+y, no: Alt+n}, buttons: true}}
     - {do: wait, seconds: 2.0}
     assert:
     - {windows: {remember: before}}
