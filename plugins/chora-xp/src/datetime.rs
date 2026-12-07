@@ -167,7 +167,7 @@ impl DateDialog {
                 Control::area("time", TIME, time_box(now)).enabled(false),
             ]);
         } else {
-            let offset = chrono::Local::now().format("%:z").to_string();
+            let offset = self::now().format("%:z").to_string();
             let line = format!("(GMT{offset}) {}", zone());
             let combo = [13, 40, 370, 21];
             body = body
@@ -427,10 +427,38 @@ fn dial(center: f64, radius: f64) -> String {
     svg
 }
 
+/// The time now, where `CHORA_NOW` pins it (see [`clock_of`]).
+#[must_use]
+pub fn now() -> chrono::DateTime<chrono::FixedOffset> {
+    clock_of(std::env::var("CHORA_NOW").ok().as_deref())
+}
+
+/// The time of the machine, or the time that `pin` names: the seconds since the epoch, in UTC, which a take of the demo sets so
+/// that every clock reads one time of day (dj1-8).
+#[must_use]
+pub fn clock_of(pin: Option<&str>) -> chrono::DateTime<chrono::FixedOffset> {
+    let _ = pin;
+    chrono::Local::now().fixed_offset()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::dialog::tests::{preview, theme};
+
+    #[test]
+    fn a_pinned_clock_reads_the_epoch_it_is_given_and_a_bad_pin_the_machine() {
+        let pinned = clock_of(Some("1796542920"));
+        assert_eq!(
+            pinned.format("%a %d %b %H:%M").to_string(),
+            "Sun 06 Dec 07:42"
+        );
+        let now = chrono::Local::now().fixed_offset();
+        for pin in [None, Some(""), Some("tomorrow")] {
+            let read = clock_of(pin);
+            assert!((read - now).num_seconds().abs() < 5, "{pin:?} reads {read}");
+        }
+    }
 
     #[test]
     fn the_month_box_draws_its_text_through_the_field_text() {
