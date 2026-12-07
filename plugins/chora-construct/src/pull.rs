@@ -568,6 +568,9 @@ impl Construct {
         } else {
             None
         };
+        if let Some(rect) = now {
+            self.window_seen = Some((surface.to_owned(), rect));
+        }
         let at = crate::stand::way_back(self.stands.of(surface, &output), now).map(point_on_face);
         self.way_back = at.map(|at| crate::stand::Way {
             surface: surface.to_owned(),
@@ -768,9 +771,16 @@ impl Construct {
         };
         let eye = [stays.x, stays.z];
         let (place, size) = (self.panes[i].at, self.panes[i].size);
-        let (start, ..) = space::lift_start((&self.lens, stays), size, face, (at, point), None);
+        let seen = self.window_seen.take();
+        let window = (seen.as_ref())
+            .filter(|(surface, _)| self.panes[i].window() == Some(surface))
+            .map(|(_, [x, y, ..])| [*x, *y]);
+        let (start, yaw, height) =
+            space::lift_start((&self.lens, stays), size, face, (at, point), window);
         self.panes[i].put(start, eye);
-        let from = self.placed(&self.panes[i]);
+        self.panes[i].yaw = yaw;
+        let mut from = self.placed(&self.panes[i]);
+        self.raise(&mut from, i, height);
         self.panes[i].put(place, eye);
         let to = self.placed(&self.panes[i]);
         let at_start = |id: &str| {
@@ -790,6 +800,30 @@ impl Construct {
         let until = chora_kit::clock::now() + Duration::from_secs_f64(LIFT_MS / 1000.0);
         self.lift = Some((self.panes[i].name.clone(), until));
         Ok(())
+    }
+
+    /// Lifts the pane `i` and its mirror image in the `commands` of its place by `height`
+    /// (a pane stands at the height of the eye; a window that was lower or higher in its
+    /// face starts there), the mirror image going the other way.
+    fn raise(&self, commands: &mut [Command], i: usize, height: f64) {
+        let pane = &self.panes[i];
+        for command in commands {
+            let Command::Update { id, props } = command else {
+                continue;
+            };
+            let sign = if *id == pane.node() {
+                1.0
+            } else if *id == pane.mirror() {
+                -1.0
+            } else {
+                continue;
+            };
+            if let Some(transform) = props.transform.as_mut() {
+                let mut matrix = *transform.matrix();
+                matrix[13] += sign * height;
+                *transform = chora_scene::Transform::from_matrix(matrix);
+            }
+        }
     }
 
     /// The end of a lift: the pane is placed where the drag has it.

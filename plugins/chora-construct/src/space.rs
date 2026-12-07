@@ -366,9 +366,16 @@ pub fn lift_start(
     hold: ([f64; 2], [f64; 2]),
     window: Option<[f64; 2]>,
 ) -> ([f64; 2], f64, f64) {
-    let _ = window;
-    let at = under_pointer(lens, pose, hold, size, d);
-    (at, facing([pose.x, pose.z], at), 0.0)
+    let Some([left, top]) = window else {
+        let at = under_pointer(lens, pose, hold, size, d);
+        return (at, facing([pose.x, pose.z], at), 0.0);
+    };
+    let k = lens.focal / d;
+    let offset = (left + size[0] * k / 2.0 - lens.w / 2.0) / k;
+    let [fx, fz] = pose.forward();
+    let [rx, rz] = right(pose.yaw);
+    let at = [pose.x + fx * d + rx * offset, pose.z + fz * d + rz * offset];
+    (at, pose.yaw, (lens.h / 2.0 - top - size[1] * k / 2.0) / k)
 }
 
 /// Whether the whole pane lies in front of the eye. A corner at or behind
