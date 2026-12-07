@@ -3256,6 +3256,66 @@ mod hold {
         );
     }
 
+    /// dj1-4, dj1-7: the scale that fits a new buffer to the box animates a node of its own: an update of the surface (its meta,
+    /// its style) ends an animation of it where it stands, and the tile stayed squeezed to the old height with a bare lower half.
+    #[test]
+    fn the_fit_of_a_window_that_grows_runs_on_a_node_no_update_cuts() {
+        let (mut tiling, methods) = on_fake_core("fit-leave");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        let commit = |tiling: &mut super::Tiling, from: usize| {
+            for c in since(&methods, from) {
+                if let Command::Configure {
+                    surface,
+                    size: Some(size),
+                    ..
+                } = c
+                {
+                    tiling.wm.set_size(&surface, size);
+                }
+            }
+        };
+        for id in ["s1", "s2", "s3"] {
+            tiling.wm.add_window(id);
+            tiling.wm.set_size(id, [400, 300]);
+            for _ in 0..3 {
+                let before = since(&methods, 0).len();
+                tiling.relayout().unwrap();
+                commit(&mut tiling, before);
+            }
+        }
+        let before = since(&methods, 0).len();
+        tiling.forget_window("s3", &chora_kit::wm::Why::Detached);
+        tiling.relayout().unwrap();
+        commit(&mut tiling, before);
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let asked = since(&methods, before);
+        let fits: Vec<usize> = asked
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| {
+                matches!(c, Command::Animate { id, props, .. }
+                if id.starts_with("tz-") && props.transform.is_some())
+            })
+            .map(|(i, _)| i)
+            .collect();
+        assert!(!fits.is_empty(), "the fit animates a node tz-: {asked:?}");
+        for at in fits {
+            let Command::Animate { id, .. } = &asked[at] else {
+                continue;
+            };
+            assert!(
+                !asked[at + 1..]
+                    .iter()
+                    .any(|c| matches!(c, Command::Update { id: other, .. } if other == id)),
+                "{id} is updated after its fit starts: {asked:?}"
+            );
+        }
+    }
+
     /// A reload that changes the gaps shows the new frames in a fade (dm-24),
     /// not in the frame of the reload.
     #[test]
