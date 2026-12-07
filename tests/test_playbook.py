@@ -991,6 +991,8 @@ class Tiling(unittest.TestCase):
             self.assertEqual(over["modules-center"], ["custom/clock"])
             self.assertIn("date", over["custom/clock"]["exec"])
             self.assertIn("%H:%M", over["custom/clock"]["exec"])
+            self.assertNotIn("xp", over["custom/looks"]["exec"], "dj2-17: the Looks word of the rice bar is the plain word, not the list of the looks that run")
+            self.assertIn("Looks", over["custom/looks"]["exec"])
 
 
 class OneSystem(unittest.TestCase):
