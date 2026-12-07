@@ -5,7 +5,7 @@ acts mc
 acts tiling
 acts unit
 acts xp
-bad=0; for r in sleep-ratchet "size-ratchet --base <merge-base>" lint-ratchet; do n=${r%% *}; tools/$r >"${TMPDIR:-/tmp}/ratchets.$$" 2>&1 || { bad=1; echo "FAIL: $n: $(tail -1 "${TMPDIR:-/tmp}/ratchets.$$")"; }; cat "${TMPDIR:-/tmp}/ratchets.$$"; rm -f "${TMPDIR:-/tmp}/ratchets.$$"; done; exit $bad
+bad=0; for r in sleep-ratchet "size-ratchet --base <merge-base>" lint-ratchet style-ratchet; do n=${r%% *}; tools/$r >"${TMPDIR:-/tmp}/ratchets.$$" 2>&1 || { bad=1; echo "FAIL: $n: $(tail -1 "${TMPDIR:-/tmp}/ratchets.$$")"; }; cat "${TMPDIR:-/tmp}/ratchets.$$"; rm -f "${TMPDIR:-/tmp}/ratchets.$$"; done; exit $bad
 cargo build --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
@@ -57,6 +57,7 @@ tests/2d-guard.sh 8742dee
 tests/agent-sandbox.sh
 tests/agent.sh "./target/debug" "$out"
 tests/cells-for-selftest.sh
+tests/clippy-ratchet-selftest.sh
 tests/cut-check-selftest.sh
 tests/flavor-notify.py
 tests/gate-0.7-9.sh
@@ -205,13 +206,16 @@ tests/screenshot-notice.sh
 tests/shard-selftest.sh; } & a=$!; [ x${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=$?; wait $a
 tests/size-ratchet-selftest.sh
 tests/sleep-ratchet-selftest.sh
+tests/style-ratchet-selftest.sh
 tests/tiling-scripts-selftest.sh
 tests/under-load-selftest.sh
 tests/voice-acp.sh
 tests/voice-events.sh
 tests/xp.sh "./target/debug"
+tools/clippy-ratchet
 tools/cut-check --base "<merge-base>"
 tools/lint-ratchet
 tools/size-ratchet --base "<merge-base>"
 tools/sleep-ratchet
+tools/style-ratchet
 { tests/gate-lib-selftest.sh

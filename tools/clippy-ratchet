@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Clippy ratchet (docs/style-rust.md): lints with debt may not gain a site.
+
+Usage: tools/clippy-ratchet [--root DIR] [--update] [--json FILE]
+  --root DIR   the workspace to check (default: the one holding this tool)
+  --update     rewrite the counts of tools/clippy-ratchet.list from the tree
+  --json FILE  read the clippy messages from FILE (cargo --message-format=json)
+               instead of running cargo clippy
+
+Every member of the workspace inherits the lints of [workspace.lints] in
+Cargo.toml (`[lints] workspace = true`); a member without it fails. The lints
+of [workspace.lints] have no debt: `cargo clippy -- -D warnings` (pre-commit
+and the merge gate) refuses any site. A lint with debt is listed in
+tools/clippy-ratchet.list, `LINT COUNT` per line, `#` starts a comment. The
+tool runs `cargo clippy --workspace --all-targets --locked` with `-W LINT` for
+each listed lint and counts the distinct sites (file, line, column) per lint.
+Fails (status 1) when a count is above the list, naming the new sites' files;
+a count below only prints "lower the list"; a count at 0 asks to move the lint
+to [workspace.lints]. Status 0 ok, 1 breach, 2 usage.
+"""
+
+import glob
+import json
+import subprocess
+import sys
+import tomllib
+from collections import Counter, defaultdict
+from pathlib import Path
+
+LIST = "tools/clippy-ratchet.list"
+
+
+def read_list(path):
+    out = {}
+    for raw in path.read_text().splitlines():
+        parts = raw.split("#", 1)[0].split()
+        if len(parts) >= 2:
+            out[parts[0]] = int(parts[1])
+    return out
+
+
+def write_list(path, counts):
+    head = [raw for raw in path.read_text().splitlines() if raw.startswith("#")]
+    body = [f"{lint} {n}" for lint, n in counts.items()]
+    path.write_text("\n".join(head + body) + "\n")
+
+
+def members_without_lints(root):
+    manifest = tomllib.loads((root / "Cargo.toml").read_text())
+    out = []
+    for pattern in manifest.get("workspace", {}).get("members", []):
+        for d in sorted(glob.glob(str(root / pattern))):
+            toml = Path(d) / "Cargo.toml"
+            if not toml.is_file():
+                continue
+            lints = tomllib.loads(toml.read_text()).get("lints", {})
+            if lints.get("workspace") is not True:
+                out.append(toml.relative_to(root).as_posix())
+    return out
+
+
+def clippy_messages(root, lints):
+    flags = [f for lint in lints for f in ("-W", lint)]
+    cmd = ["cargo", "clippy", "--workspace", "--all-targets", "--locked", "--message-format=json", "--", *flags]
+    run = subprocess.run(cmd, cwd=root, capture_output=True, text=True)
+    if run.returncode != 0:
+        tail = run.stderr.strip().splitlines()[-3:]
+        raise RuntimeError("cargo clippy failed: " + " | ".join(tail))
+    return run.stdout
+
+
+def sites(text, lints):
+    found = defaultdict(set)
+    for line in text.splitlines():
+        try:
+            m = json.loads(line)
+        except ValueError:
+            continue
+        if m.get("reason") != "compiler-message":
+            continue
+        msg = m["message"]
+        code = (msg.get("code") or {}).get("code")
+        if code not in lints:
+            continue
+        for span in msg["spans"]:
+            if span["is_primary"]:
+                found[code].add((span["file_name"], span["line_start"], span["column_start"]))
+    return found
+
+
+def main(argv):
+    root = Path(__file__).resolve().parent.parent
+    update = False
+    json_file = None
+    args = iter(argv)
+    for a in args:
+        if a == "--root":
+            root = Path(next(args, "")).resolve()
+        elif a == "--update":
+            update = True
+        elif a == "--json":
+            json_file = Path(next(args, ""))
+        else:
+            print(__doc__)
+            return 0 if a in ("-h", "--help") else 2
+    fail = False
+    for toml in members_without_lints(root):
+        print(f"FAIL: clippy-ratchet: {toml} does not inherit the workspace lints ([lints] workspace = true)")
+        fail = True
+    listed = read_list(root / LIST)
+    try:
+        text = json_file.read_text() if json_file else clippy_messages(root, listed)
+    except RuntimeError as e:
+        print(f"FAIL: clippy-ratchet: {e}")
+        return 1
+    found = sites(text, listed)
+    counts = {lint: len(found.get(lint, ())) for lint in listed}
+    if update:
+        write_list(root / LIST, counts)
+        return 1 if fail else 0
+    for lint, n in counts.items():
+        if n > listed[lint]:
+            files = Counter(f for f, _, _ in found[lint])
+            top = ", ".join(f"{f} ({c})" for f, c in files.most_common(5))
+            print(f"FAIL: clippy-ratchet: {lint} is {n}, the list holds {listed[lint]}")
+            print(f"  {lint}: sites in: {top}")
+            fail = True
+        elif n == 0:
+            print(f"lower the list: {lint} is 0; move it to [workspace.lints] in Cargo.toml")
+        elif n < listed[lint]:
+            print(f"lower the list: {lint} is {n}, listed {listed[lint]}; run tools/clippy-ratchet --update")
+    if fail:
+        return 1
+    print("ok: clippy-ratchet (" + ", ".join(f"{k.removeprefix('clippy::')} {v}" for k, v in counts.items()) + ")")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
