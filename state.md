@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-07 09:14 UTC)
+## Now (2026-12-07 09:25 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 07:47 week: 17.7 % computed (fit 6/9/16/16/18 -> 6.8/9.4/15.2/15.9/17.7); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -32,7 +32,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | style-guide.md DONE 865925c3e: guide + guards a-e green; test-mods 106, dup 55, docs 104; worklist | opus high, $5.69 | archived |
 ## Queue (% week; 5 % reserve)
 CAP (owner 12-07 r4): up to 27 %; demo-ready today as far as quality allows.
-0. (DEMO, RC 11) spec r2 = free composition. t184 = a, b, e, c + style-guide, full gate running 09:20 (0.3 %) -> sonnet refactor (worklist + rows 10-11) / opus judge / sonnet cleanup (1.0 %) -> S3, S1, S2 sonnet (2.2 %) -> S4 playbook r2 (0.6 %) + 2 opus judges (0.4 %). Est. 26.3 %.
+0. (DEMO, RC 11) t184 = a, b, e, c + style-guide, gate rerun 09:26 (clippy baseline 1->3, sh-76) (0.3 %) -> sonnet refactor / opus judge / sonnet cleanup (1.0 %) -> S3, S1, S2 sonnet (2.2 %) -> S4 playbook r2 (0.6 %) + 2 opus judges (0.4 %). Est. 26.3 %.
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open.
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
