@@ -38,6 +38,7 @@ READINGS = [
     ("2026-12-05T20:35", 9),
     ("2026-12-06T08:58", 16),
     ("2026-12-06T14:29", 16),
+    ("2026-12-07T07:05", 18),
 ]
 MODEL_WEIGHT = {"opus": 1.0, "fable": 2.0, "sonnet": 0.6, "haiku": 0.2}
 COST = (1.0, 1.25, 0.1, 5.0)  # input, cache write, cache read, output

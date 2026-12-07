@@ -55,143 +55,62 @@ details summary { cursor: pointer; font-weight: 700; }
 .tbl th, .tbl td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .tbl th { color: var(--muted); font-weight: 600; }
 details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.wrap > * + * { margin-top: 16px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+td, th { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; font-family: var(--font-data); }
+td.t { font-family: var(--font-data); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+.sev { font-family: var(--font-data); font-size: 12px; font-weight: 600; color: var(--state); }
+ol { margin: 0; padding-left: 22px; } li + li { margin-top: 6px; }
+video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); display: block; margin-top: 10px; }
 </style>
-
-<script>
-// The only part to update by hand. Time progress is computed from the clock.
-const S = {
-  updated: "2026-12-04T17:21:00Z",
-  start: "2026-11-28T04:00:00Z",   // budget reset (owner)
-  end: "2026-12-05T03:59:00Z",     // next reset; F5, F7 carried over
-  budget: 65,                       // % of the week used (owner 12-04 15:33 UTC)
-  goals: [
-    ["F1", "Plan in merge-sized slices", "done", "reviewed plan"],
-    ["F2", "Shared code in one kit, no copies", "done", "met by audit r2 (19:13): 0 copies; kit-report keeps it after debt-down"],
-    ["F3", "Window-manager core, first slices", "done", "met by audit r2: wm parts and records D107-D116"],
-    ["F4", "No file over 1,500 lines", "done", "met again by audit r6: 0 files over, debt 17 of 47; but sleep lines in tests are exactly at their limit (779), so a guard lane now freezes that count"],
-    ["F5", "No flaky tests, coverage over 80 %", "risk", "five full gates in a row green on 56ee05d5 (series r12, 29 Nov); the RC needs three greens on the final candidate, after the demo merges; two flakes seen once each stay open"],
-    ["F6", "Every change through the merge gate", "done", "114 green merges (one, 689bff45, without its test first: logged); train 172 (construct drop, memory settle r4) green at 10:44 UTC (11:44 German time); train 173 (screencast, voice switches looks) running since 10:45 UTC (11:45 German time). Reviews now in one loop at the end (owner 09:03)"],
-    ["F7", "No visual regression vs tour v8", "behind", "new v9 take today on the session head, video below. Against v8: 1 act same, 10 regressions (6 in mc, 4 in the handover) and 88 differences whose cause is not yet proven; the stricter check no longer lets a broad reason cover a difference it does not name. Two reviews on the strongest model now judge each act by eye, then one fix lane per look"],
-    ["F8", "Docs and decision records", "done", "met by audit r6 (01:40 UTC, 02:40 German time): the kit log module is documented and decision record D120 exists; every decision named in a commit has its record"]
-  ],
-  // [lane, what for, model and effort, started (UTC), state]
-  sessions: [
-    ["demo-gate-r1", "demo-gate-r1 (Queue 0, RC 11, F7; ~0.5 %)", "sonnet medium", "16:38", "running"],
-    ["flake-sh63-r2", "flake-sh63-r2 (Queue 0, RC 11 + RC 9, F7; ~0.4 %)", "sonnet high", "17:36", "running"],
-    ["demo-judge-r1", "demo-judge-r1 (Queue 0, RC 11, F7; ~1 %)", "opus high", "20:01", "running"],
-  ],
-  // [name, content, state]
-  trains: [
-    ["train 174", "voice look r1 base (043384c6) alone", "gate run 5 since 17:12 (18:12 German); runs 1-4 red on flakes sh-56..59"],
-    ["train 175", "screencast r2, call deadline, tidy s1, xp drop, cylinder r1, burn r2, tiling close, swarm 7, quality r1, dark mode, playbook, one cube", "queued after train 174"],
-  ],
-  now: [
-    "Resumed 4 Dec 08:45 UTC (09:45 German time) at full pace towards the demo (design/demo-playbook.md, nine beats).",
-    "Done in round 1: screencast from the task card (beat 2, mc) and voice switches looks (beat 4); both in train 173.",
-    "Times in the tables: UTC (German time in brackets). The PM keeps the backlog, this page and the balance of lanes; the swarm coordinator runs the user tests on its own.",
-    "Architecture and style reviews (12-04): 0 BLOCK, 9 MAJOR, ranked in the backlog; urgent ones go into round 2; one review loop at the end before the recording.",
-    "Beats 1, 7, 8 (morning cards, cylinder, slide panes) come after these.",
-  ],
-  needs: ["Delete the stale branches: 537 merged <code>claude/*</code> branches plus <code>claude/release-rc4</code>; the command is in reports/stale-branches.md (the session may not delete)."]
-};
-</script>
-
 <div class="wrap">
-  <header>
-    <p class="meta">chora · new week · F5 and F7 carried over · until Sat 5 Dec 04:00 UTC (05:00 German time) · focus: demo "A morning with chora"</p>
-    <h1>Are we on plan?</h1>
-  </header>
+<header>
+  <h1>chora demo: where it stands</h1>
+  <p class="meta">2026-12-07 07:15 UTC (08:15 CET) &middot; demo take of build 932e1052d &middot; PM session log on claude/session-log</p>
+</header>
 
-  <section class="card verdict" id="verdict" aria-live="polite"></section>
+<section class="card verdict behind">
+  <b>Plays end to end, not yet clean.</b>
+  <p>The take runs all 9 beats of the playbook in one go (176.6 s, every beat checked PASS). A fresh opus judge went through it frame by frame: <b>0 BLOCK, 4 MAJOR, 12 MINOR, 4 COSMETIC</b>. The goal is zero BLOCK, MAJOR and MINOR, so it needs one more fix round.</p>
+</section>
 
-  <section class="card" aria-label="Plan against actual">
-    <h2>Plan against actual</h2>
-    <div class="bars" id="bars"></div>
-  </section>
+<section class="card">
+  <h2>Current take</h2>
+  <p>Headless cloud take, 1280&times;720 at 30 fps, software rendering. Beats: 1 morning in mc, 2 screencast, 3 fly out to construct, 4 tiling by voice, 5 xp, 6 dark mode, 7 cylinder, 8 fact panes, 9 burn.</p>
+  <video src="video/demo-r5.mp4" controls preload="metadata" aria-label="Demo take r5, all nine beats"></video>
+</section>
 
-  <section class="card" aria-label="Goals">
-    <h2>Eight goals for Saturday</h2>
-    <div class="goals" id="goals"></div>
-    <div class="legend">
-      <span class="done"><i></i>met (measured, checked)</span>
-      <span class="track-ok"><i></i>on track</span>
-      <span class="risk"><i></i>at risk</span>
-      <span class="behind"><i></i>behind plan</span>
-    </div>
-  </section>
+<section class="card">
+  <h2>The four MAJOR findings</h2>
+  <div class="scroll"><table>
+  <tr><th>Id</th><th>Time</th><th>What the judge saw</th></tr>
+  <tr><td class="t">dj1-1</td><td class="t">0.0&ndash;1.2 s</td><td>The take opens on the end state of beat 1, then snaps back to its start.</td></tr>
+  <tr><td class="t">dj1-2</td><td class="t">36&ndash;38 s</td><td>Beat 3 pull-out: the view jumps three times, one frame each.</td></tr>
+  <tr><td class="t">dj1-3</td><td class="t">41.4 s</td><td>First frame of the fly-out shrinks the xp pane from 52 % to 18 % at once.</td></tr>
+  <tr><td class="t">dj1-4</td><td class="t">77&ndash;80 s</td><td>Back to construct: the sunset tile vanishes in one frame and leaves a grey half tile for 2.5 s.</td></tr>
+  </table></div>
+  <p class="meta" style="margin-top:10px">MINOR, among others: a wrong wall clock in the xp tray and tiling bar, one-frame pops of new tiles, cards and the HUD, the mc &ldquo;Overnight&rdquo; heading cut in half, 4.2 s of empty stage after the burn. Full list: findings/demo.md dj1-1 to dj1-20.</p>
+</section>
 
-  <section class="card" aria-label="Running now">
-    <h2>Running now</h2>
-    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Session</th><th>For</th><th>Model</th><th>Since</th><th>State</th></tr></thead><tbody id="sessions"></tbody></table></div>
-    <h2 style="margin-top:14px">Trains and tests</h2>
-    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>What</th><th>Content</th><th>State</th></tr></thead><tbody id="trains"></tbody></table></div>
-    <h2 style="margin-top:14px">Notes</h2>
-    <ul id="now"></ul>
-  </section>
+<section class="card">
+  <h2>Budget</h2>
+  <div class="bars">
+    <div class="row risk"><b>Week used</b><div class="track"><div class="fill" style="width:78%"></div><div class="mark" style="left:87%" title="20 % plan"></div></div><span class="v">18 %</span>
+      <small>Bar runs to your new ceiling of 23 %; the mark is the old 20 % plan. My calculation agrees with your reading: 17.7 % computed.</small></div>
+  </div>
+</section>
 
-  <section class="card" aria-label="Needs you">
-    <h2>Needs you</h2>
-    <ul id="needs"></ul>
-  </section>
-
-  <section class="card">
-    <details open>
-      <summary>Tour v9, take of 25 Nov (build e39448ad)</summary>
-      <video src="video/tour-v9.mp4" controls preload="none" aria-label="Tour v9 of all four looks and the handover" style="margin-top:10px"></video>
-      <p class="meta" style="margin-top:6px">xp, tiling, mc light and dark, construct, handover. Against v8: 1 act same, 10 regressions, 88 open; judged by two reviews now.</p>
-    </details>
-  </section>
-
-  <section class="card">
-    <details>
-      <summary>Baseline: tour v8 (the look that must not regress)</summary>
-      <video src="video/tour-v8.mp4" controls preload="none" aria-label="Tour v8 of all four looks" style="margin-top:10px"></video>
-      <p class="meta" style="margin-top:6px">Build 733967aa, 17 Nov, 4:04 min: xp, tiling, mc, construct, one window through all four.</p>
-    </details>
-  </section>
+<section class="card">
+  <h2>Plan for today</h2>
+  <ol>
+    <li><b>Fix round</b>, four sonnet lanes in parallel, about 1.3 %: construct (dj1-2, dj1-3, the beat 8&ndash;9 pops, and the cube gate check that failed last night), tiling (dj1-4, 5, 7, the clocks), playbook (dj1-1 and the pacing rows), shell and mc (cards, HUD, the heading).</li>
+    <li><b>One merge</b> of the four branches through the full gate, which also moves the session branch, about 0.3 %.</li>
+    <li><b>Judge r2</b>, a fresh opus, frame by frame, about 0.5 %.</li>
+    <li>If it still finds MAJOR or MINOR: <b>one more round and judge</b>, about 1.5 %. Then the final take goes up here.</li>
+  </ol>
+  <p class="meta" style="margin-top:10px">Estimate: 21 to 22 %, hard stop at 23 %. Still yours to decide: deleting claude/release-rc4 and claude/morning-r1.</p>
+</section>
 </div>
-
-<script>
-(function () {
-  const t = s => new Date(s).getTime();
-  const fmt = d => d.toISOString().slice(11, 16) + " UTC (" + new Date(d.getTime() + 1 * 3600e3).toISOString().slice(11, 16) + " German time)";
-  const now = Date.now();
-  const timePct = Math.max(0, Math.min(100, Math.round(100 * (now - t(S.start)) / (t(S.end) - t(S.start)))));
-  const hoursLeft = Math.max(0, Math.round((t(S.end) - now) / 3600e3));
-  const g = S.goals, n = g.length;
-  const count = k => g.filter(x => x[2] === k).length;
-  const met = count("done"), risk = count("risk"), behind = count("behind");
-  const forecast = n - risk - behind;
-  const metPct = Math.round(100 * met / n);
-  const spendOk = S.budget != null && S.budget >= timePct - 5;
-
-  const bar = (label, pct, cls, note, markPct) =>
-    '<div class="row ' + cls + '"><b>' + label + '</b><div class="track"><div class="fill" style="width:' + pct + '%"></div>' +
-    (markPct != null ? '<div class="mark" style="left:calc(' + markPct + '% - 1px)" title="plan"></div>' : '') +
-    '</div><span class="v">' + pct + ' %</span><small>' + note + '</small></div>';
-
-  document.getElementById("bars").innerHTML =
-    bar("Time", timePct, "track-ok", hoursLeft + " h left in the week") +
-    (S.budget == null
-      ? bar("Budget", 0, "risk", "Not measured: the session sees only its own share, not the lanes; a week % reading from you sets it", timePct)
-      : bar("Budget", S.budget, spendOk ? "done" : "risk",
-          (spendOk ? "Spending on pace" : "Spending too slowly") + " (the line marks where time is; the aim is to use the whole week)", timePct)) +
-    bar("Goals met", metPct, met * 100 / n >= timePct - 15 ? "track-ok" : "risk",
-        met + " of " + n + " met; forecast for Saturday: " + forecast + " of " + n, timePct);
-
-  const cls = behind ? "behind" : risk ? "risk" : "done";
-  const late = g.filter(x => x[2] === "risk" || x[2] === "behind").map(x => x[0]).join(", ");
-  const head = behind || risk ? "Mostly on plan; behind on " + late : "On plan";
-  const v = document.getElementById("verdict");
-  v.className = "card verdict " + cls;
-  v.innerHTML = "<h1>" + head + "</h1><p>" + forecast + " of " + n + " goals forecast for Saturday. Updated " + fmt(new Date(S.updated)) + ".</p>";
-
-  document.getElementById("goals").innerHTML = g.map(x =>
-    '<div class="goal ' + x[2] + '"><i class="dot"></i><b>' + x[0] + " " + x[1] + "</b><span>" + x[3] + "</span></div>").join("");
-  const cet = h => { const [a, b] = h.split(":"); return h + " UTC (" + String((+a + 1) % 24).padStart(2, "0") + ":" + b + ")"; };
-  document.getElementById("sessions").innerHTML = S.sessions.map(x => "<tr><td><b>" + x[0] + "</b></td><td>" + x[1] + "</td><td>" + x[2] + "</td><td>" + cet(x[3]) + "</td><td>" + x[4] + "</td></tr>").join("");
-  document.getElementById("trains").innerHTML = S.trains.map(x => "<tr><td><b>" + x[0] + "</b></td><td>" + x[1] + "</td><td>" + x[2] + "</td></tr>").join("");
-  document.getElementById("now").innerHTML = S.now.map(x => "<li>" + x + "</li>").join("");
-  document.getElementById("needs").innerHTML = S.needs.map(x => "<li>" + x + "</li>").join("");
-})();
-</script>

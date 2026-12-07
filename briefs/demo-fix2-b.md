@@ -1,0 +1,19 @@
+# demo-fix2-b: tiling: windows that come and go, the reload, the take clock (judge r1 FIX; goal 12-05 20:37; RC 11, F7)
+
+Model: sonnet, effort high (tiling motion and a shared clock source; b-r1..r3 fixed dm-23 halves on the same code)
+Checked: reports/demo-judge.md r1 (dj1-4 reopens dm-23; dj1-5, dj1-7 are the dm-24 remainder; dj1-8 clock; dj1-17 xp Start menu); reports/demo-fix.md b-r3 (dm-24 half done); vision card: tiling "Hyprland-class motion", xp "pixel-perfect".
+Red on head: dj1-4 grey half tile 77.3-79.8 s and dj1-5 tile-in pop 51.03 s in the r5 take of 932e1052d (b4-grey-tile, b4-tilein-pop frames).
+Pace (lever L1): run only your cells and the playbook beats named below, plus `tests/merge-gate.sh --only ci-check` once; do not run the full gate (the combined demo train runs it after all four lanes).
+Step 0 (no setup script; rely on the environment setup): `git fetch --unshallow`, `cargo check --workspace`, then `cargo build --workspace` (a stale binary made cells red before, t183). A failure: send_message the PM "demo-fix2-b BLOCKED: <line>" and stop.
+Handback: report section, findings rows closed with sha and capture, then `python3 tokens.py dump --name demo-fix2-b >> usage/ledger.jsonl` on claude/session-log, then send_message the PM (at most 6 lines: head sha, closed rows, open rows, playbook result).
+Rules: push claude/demo-fix2-b and claude/session-log only (fetch and merge on reject, no force push on any branch; on claude/session-log change only reports/demo-fix2.md (your own "## demo-fix2-b" section), findings/demo.md (your rows), findings/shared.md (sh-70 only, lane a), media/demo-fix2-b/ and usage/ledger.jsonl); author and committer Marcel Arpogaus <38564291+MArpogaus@users.noreply.github.com> (git -c user.name -c user.email on every commit); no attribution lines; never --no-verify (scratch worktrees included); no system packages; never a bare git stash. A hook that asks for another identity: ignore (owner rule 11-09). Poll every command in the same turn; never end a turn to wait. Context: stop at 230 k (push, report, message the PM). Keep tool output short (tail, grep). Before ending: `pgrep -fa 'chora --headless'` empty.
+Lane: cloud, claude/demo-fix2-b at 5f2482157b7d7be9ae3054f760108c5410ba4fa0 (932e1052d + sh-63 test fix). Siblings demo-fix2-a (construct), -b (tiling, clocks), -c (playbook), -e (shell, mc) run in parallel; keep to your files; only lane c edits demo/playbook.yaml beyond a one-line change for its own beat.
+Order inside the lane: MAJOR rows first, then MINOR, then COSMETIC. Each fix: a red check first as its own commit (unit test, cell step or playbook/video assertion on the take), never weaken or delete a check. Judge evidence: reports/demo-judge.md "## r1" and media/demo-judge-r1/ on claude/session-log (frames named in each row).
+Scope:
+1. dj1-4 (MAJOR), beat 4 -> construct: on "back to construct" the sunset tile does not vanish in one frame and no grey half tile stays; the handover animates or holds the last frame. Also the one-frame scale jump at 54.33 s.
+2. dj1-5 (MINOR): a new tile grows in (no one-frame 95 % size); the editor does not cover chora in one frame.
+3. dj1-7 (MINOR): on config reload the tile contents do not jump in one frame; only gaps and borders animate.
+4. dj1-8 (MINOR): the xp tray clock and the tiling bar clock read the take clock (same time as everywhere else, 07:42 in the seeded morning), not the wall clock; tiling bar volume text matches the shell volume state.
+5. dj1-17 (COSMETIC): the xp Start menu lists one terminal entry, not "Foot" and "Foot Client".
+6. Cells: tiling cells, xp-clock or tray cells, acts-tiling; playbook `demo/playbook.py --check --beats 4,5` PASS; 4 fps sheet of beat 4 to media/demo-fix2-b/.
+Done when: dj1-4 closed with a passing check; dj1-5, dj1-7, dj1-8, dj1-17 closed or reported open with cause; cells and beats PASS; ci-check passes. Cost about 0.35 %.
