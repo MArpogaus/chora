@@ -8,6 +8,7 @@ Usage: python3 -I tests/test_playbook.py [-v]
 
 import copy
 import fcntl
+import json
 import os
 import pathlib
 import pty
@@ -856,7 +857,25 @@ class Tiling(unittest.TestCase):
             self.assertNotIn("--no-companions", argv)
             self.assertEqual(argv[-2:], ["--output", "HEADLESS-3"])
             self.assertTrue(env["CHORA_FLAVOR_DIR"].endswith("flavors/tiling"), "the bar scripts find no flavor folder")
-            self.assertTrue(env["PATH"].startswith("/bin:"), "the companions find no chora-tiling and choractl")
+            self.assertTrue(env["PATH"].startswith(f"{scene}/stub:/bin:"), "the bar finds no stand-in wpctl and date first: it says No sound and the wall clock (dj1-8)")
+
+    def test_the_bar_of_the_take_reads_the_clock_of_the_take(self):
+        """dj1-8: the clock module of waybar reads the wall clock of the machine; the take wants its one time of day, so the config
+        folder of the tiling service holds a waybar.json that swaps the module for one that runs `date` (the stand-in of the take)."""
+        import services
+
+        with tempfile.TemporaryDirectory() as config, tempfile.TemporaryDirectory() as scene:
+            os.makedirs(f"{config}/chora")
+            session = types.SimpleNamespace(env={"XDG_CONFIG_HOME": config, "CHORA_SOCKET": "x"})
+            s = services.Services(session, scene, "/bin")
+            s.spawn = lambda argv, log, env=None: None
+            s.s = types.SimpleNamespace(ctl=lambda *a, **k: '{"name": "HEADLESS-3"}', query=lambda *a, **k: [1])
+            s.start_tiling()
+            with open(f"{s.dir}/chora/tiling/waybar.json", encoding="utf-8") as f:
+                over = json.load(f)
+            self.assertEqual(over["modules-center"], ["custom/clock"])
+            self.assertIn("date", over["custom/clock"]["exec"])
+            self.assertIn("%H:%M", over["custom/clock"]["exec"])
 
 
 class OneSystem(unittest.TestCase):
