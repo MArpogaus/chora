@@ -169,3 +169,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 12-06T20:22Z judge r1 FIX 4 MAJOR 12 MINOR; 17.1 % -> fix round held
 2026-12-06T21:31Z flake-sh63-r2 handed back: sh-63 fixed 5f2482157, full gate red (cube sh-70, flakes sh-71/72), not pushed; 17.4 %
 2026-12-07T07:11Z owner 18 %, max ~23 %; status page shows demo r5 take; fix round 2: 4 sonnet lanes on 5f2482157
+2026-12-07T07:21Z owner bugs do-1..6; demo-spec.md r1; plan: round 3 to the spec, 2 judges

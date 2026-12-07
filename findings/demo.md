@@ -46,3 +46,9 @@ dj1-17 | COSMETIC | demo-judge-r1 (beat 5, 95-101) | open | "Foot" and "Foot Cli
 dj1-18 | COSMETIC | demo-judge-r1 (beat 9, 154-159) | open | "Atlas" asks in beat 9, "Coder" in beat 2; Atlas is never introduced
 dj1-19 | COSMETIC | demo-judge-r1 (beat 9, 171.7-176.6; dm17-close-172s-176s.jpg) | open | the top bar and the pointer stay over the closing line and the fade
 dj1-20 | COSMETIC | demo-judge-r1 (beat 8->9, 151.57 f4547) | open | the cylinder whips three faces back in 0.6 s with a one-frame step; the last fact is on screen 3 s
+do-1 | MAJOR | owner 12-07 07:18 (r5 take, beat 3) | open | drag out not as expected (spec beat 3: lifts, follows the pointer at constant size, always in front of the cube) | owner
+do-2 | MAJOR | owner 12-07 07:18 (r5 take, beat 3) | open | a window already floats while xp is in use as the background (spec beat 3: flat at 1:1 in use, float only standing back) | owner
+do-3 | MAJOR | owner 12-07 07:18 (r5 take, beat 5) | open | on drag in the window disappears behind the cube (spec beat 5, P3 z-order) | owner
+do-4 | MAJOR | owner 12-07 07:18 (r5 take) | open | the HUD inside xp is not in the xp costume (spec P4) | owner
+do-5 | MAJOR | owner 12-07 07:18 (r5 take, beat 5) | open | no paperclip helper in xp (spec beat 5: greets on entry, opens on a click on itself) | owner
+do-6 | MINOR | owner 12-07 07:18 (r5 take, beat 5) | open | Lock button in the xp Start menu; XP has Log Off and Turn Off Computer (spec P5) | owner

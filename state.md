@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-07 07:11 UTC)
+## Now (2026-12-07 07:21 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 07:05: 18 %, overshoot max 3 % (to ~23 %), finish the demo today; tokens.py 07:11 week: 17.7 % computed (fit 6/9/16/16/18 -> 6.8/9.4/15.2/15.9/17.7); 0 opus lanes
+budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 07:05: 18 %, overshoot max 3 % (to ~23 %), finish the demo today; tokens.py 07:21 week: 17.7 % computed (fit 6/9/16/16/18 -> 6.8/9.4/15.2/15.9/17.7); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
@@ -31,7 +31,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | demo-fix2-e.md shell E+F | sonnet high | starting |
 ## Queue (% week; 5 % reserve)
 CAP (owner 12-07 07:05): 18 % read; max ~23 %; finish the demo today.
-0. (DEMO, RC 11) fix round 2: 4 sonnet high lanes (~1.4 %) on 5f2482157 -> combined demo train, full gate --push (0.3 %) -> judge r2 opus (0.5 %) -> if needed round 3 + judge (1.5 %); final take to status page.
+0. (DEMO, RC 11) spec: design/demo-spec.md r1 (owner 07:18; construct = bridge). Round 2 (4 lanes, judge r1 rows) -> demo train, full gate (0.3 %) -> round 3 to the spec on the train head: drag do-1..3, xp do-4..6, playbook bridge (1.5 %) -> 2 opus judges vs spec (1 %). Est. 22.5 %.
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open.
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
