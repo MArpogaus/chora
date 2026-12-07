@@ -515,10 +515,13 @@ mod tests {
         );
     }
 
-    /// dm-23: a tile that gets a new size shows its surface (the buffer the
-    /// client committed at the new size) scaled to the animated box, never
-    /// a box with a bare strip or a cut picture in it: the surface starts
-    /// at old frame / new frame and comes to 1 with the box.
+    /// dm-23, dj2-15: a tile that gets a new size shows its surface (the
+    /// buffer the client committed at the new size) fitted to the animated
+    /// box, never a box with a bare strip in it: along an axis that shrinks
+    /// the surface starts at old frame / new frame and comes to 1 with the
+    /// box; along an axis that grows the buffer is resized, not scaled (the
+    /// glyphs of a terminal that grows are not squashed), and the box
+    /// reveals it.
     #[test]
     fn a_resized_window_shows_its_surface_scaled_to_the_animated_box() {
         let old = placed(Some([20, 20]), Mark::Line);
@@ -540,7 +543,7 @@ mod tests {
         };
         assert_eq!(
             on_surface.first().and_then(scale),
-            Some((2.0, 0.5)),
+            Some((2.0, 1.0)),
             "starts at the old frame over the new: {commands:?}"
         );
         assert!(

@@ -128,3 +128,34 @@ fn a_tile_that_resizes_is_covered_by_its_old_picture_before_the_client_is_asked(
         "the faded snapshot goes: {gone:?}"
     );
 }
+
+/// dj1-4: a window that goes back to construct fades out while the tiles that make room for it grow: it did fade within 220 ms, and
+/// the wallpaper showed in its place until the neighbour had grown into it.
+#[test]
+fn a_window_that_leaves_stays_until_the_tiles_have_grown_into_its_place() {
+    let (mut tiling, methods) = with_one_window("leave-stays");
+    tiling.relayout_at(Instant::now()).unwrap();
+    for _ in 0..3 {
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let asked = since(&methods, before);
+        committed(&mut tiling, &asked);
+    }
+    tiling.forget_window("s2", &chora_kit::wm::Why::Detached);
+    let before = since(&methods, 0).len();
+    tiling.relayout().unwrap();
+    let asked = since(&methods, before);
+    let fade = asked.iter().find_map(|c| match c {
+        Command::Animate {
+            id,
+            props,
+            duration,
+            ..
+        } if id == "tw-s2" && props.opacity == Some(0.0) => Some(*duration),
+        _ => None,
+    });
+    assert!(
+        fade.is_some_and(|ms| ms >= crate::dress::RESHAPE),
+        "the group of s2 fades out over the time its neighbours take to grow: {fade:?} in {asked:?}"
+    );
+}
