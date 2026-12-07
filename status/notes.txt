@@ -194,3 +194,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-07T16:16Z watchdog: dm1-hint full gate red at doors-b from its own sh-77b change; lane fixing in scope
 2026-12-07T17:29Z dm1-hint DONE (sh-77 fixed) but gate red at cylinder (sh-78); cyl-turn lane (sonnet high) starts; a's 12 h limit 20:03 will be missed: no green split possible while cylinder is red
 2026-12-07T17:38Z cyl-turn start check ok
+2026-12-07T18:00Z owner asked for a demo; sent demo-fix2-c take

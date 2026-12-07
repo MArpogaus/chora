@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-07 17:38 UTC)
+## Now (2026-12-07 18:00 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 16:17 week: 22.1 % (ledger; ~24 % est.); plan -> 26.3 %
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens

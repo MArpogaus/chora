@@ -533,3 +533,4 @@ first, the cube and the pull-out when D69, cube geometry and E3 land.
 - 12-07 12:04Z question: "status? what are you working on?" -> answered in chat: t184 train waits on sh70-cell (cube cell to dm-1, then full gate --push); next style-r1; budget 21.5 %
 
 - 2026-12-07 15:16Z "status?" -> question; answered (dm1-hint: sh-77 fixed, cube green, full gate running; t184 not landed yet)
+- 2026-12-07 18:00Z "Eher are we? New demo version for me to look at?" -> question; answered: batch t184 not landed (cylinder sh-78 fix running); sent the newest take media/demo-fix2-c/playbook.mp4 (lane c only); next full take after S4
