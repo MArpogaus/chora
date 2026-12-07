@@ -185,3 +185,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-07T09:14Z pm: status page v308; brief style-r1 draft (BASE after t184)
 2026-12-07T09:25Z pm: t184 ci-check red on clippy-ratchet cold count (sh-76); baseline raised, gate rerun
 2026-12-07T10:09Z pm: t184 run 2 red on xp-readable chat.show (sh-71 flake), run 3; tokens.py 21.5 %
+2026-12-07T11:21Z pm: t184 run 3 red on cube (sh-70); lane sh70-cell starts on b5c97a195
