@@ -322,7 +322,7 @@ impl Wm {
     }
 
     pub(super) fn now(&self) -> String {
-        chrono::Local::now()
+        crate::datetime::now()
             .format(&self.settings.value.clock_format)
             .to_string()
     }

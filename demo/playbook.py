@@ -39,7 +39,7 @@ BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
 STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show"}
-ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled"}
+ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 CAPTION_SECONDS = 6.0
@@ -290,6 +290,16 @@ def a_text(take, arg):
     return check
 
 
+def a_tray(take, arg):
+    """`tray: [TEXTS]` (dj1-8): the tray of xp (`xp-tray-*`) says each text, as its clock says the time of the take and not the wall clock."""
+
+    def check(after):
+        shown = [str((n.get("meta") or {}).get("text") or n.get("text") or "") for n in after.nodes if str(n.get("id", "")).startswith("xp-tray-")]
+        return [f"the tray of xp says {shown}, expected {want!r}" for want in arg if not any(want in line for line in shown)]
+
+    return check
+
+
 def a_menu(take, arg):
     """`menu: {has: [TEXTS]}`: the rows of the menu that is open say every text."""
 
@@ -389,10 +399,10 @@ def faded(before, early, late):
 
 
 def a_tiling(take, arg):
-    """`tiling: {windows, outer, inner, border, accent, fade}` (dm-10): what the tiling desktop looks like, read from the scene: the
+    """`tiling: {windows, outer, inner, border, accent, fade, filled}` (dm-10): what the tiling desktop looks like, read from the scene: the
     surfaces of tiling on its output (`windows`), the gap from the edge of the work area to the border of a window (`outer`),
     the gap between two borders (`inner`), the width of the border, the accent of the focus border (`#rrggbb`) and the border still on its way to its new
-    colours `fade` seconds after the last reload of the config (a fade, not a change at once)."""
+    colours `fade` seconds after the last reload of the config (a fade, not a change at once); with `filled` the surface of each tile covers the box of its clip."""
 
     def uniforms(node):
         return node.get("uniforms") or (node.get("props") or {}).get("uniforms") or node.get("props") or {}
@@ -420,6 +430,12 @@ def a_tiling(take, arg):
             inner = min(gaps) - 2 * width
             if abs(inner - arg["inner"]) > 1.5:
                 red.append(f"the inner gap is {inner:g} px, expected {arg['inner']}")
+        if arg.get("filled"):
+            boxes = {n["id"]: n["rects"][out] for n in after.nodes if str(n.get("id", "")).startswith("tc-") and n.get("owner") == "tiling" and (n.get("rects") or {}).get(out)}
+            for n in wins:
+                box, own = boxes.get(f"tc-{n['id']}"), n["rects"][out]
+                if box and (own[2] < box[2] - 2 or own[3] < box[3] - 2):
+                    red.append(f"the tile {n['id']} shows its surface {own[2]:g} x {own[3]:g} in a box of {box[2]:g} x {box[3]:g}: a bare part of the box (dj1-4)")
         if "accent" in arg:
             got = sorted(set(getattr(take, "accents", None) or [hex_of(b["from"]) for b in borders if b.get("from")]))
             if got != [arg["accent"]]:
@@ -669,7 +685,7 @@ def a_slid(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled}
+ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray}
 
 
 class Take:

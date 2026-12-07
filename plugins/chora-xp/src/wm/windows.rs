@@ -742,7 +742,7 @@ impl Wm {
         };
         if node.starts_with("xp-tray-") {
             if let Some(clock) = bar.clock_rect() {
-                let date = chrono::Local::now().format("%A, %B %-d, %Y").to_string();
+                let date = crate::datetime::now().format("%A, %B %-d, %Y").to_string();
                 self.tip.rest(node, date, clock, Instant::now());
             }
             return Vec::new();

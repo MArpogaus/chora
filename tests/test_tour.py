@@ -1193,6 +1193,11 @@ class FixedClock(unittest.TestCase):
         text = (ROOT / "demo" / "tour" / "launch.py").read_text()
         self.assertEqual(text.count("date_stub(f"), 2)
 
+    def test_every_session_pins_the_time_of_programs_that_do_not_run_date(self):
+        """dj1-8: the cube scene of the playbook (chora-xp: the tray) has its own environment, not that of `base_env`."""
+        text = (ROOT / "demo" / "tour" / "launch.py").read_text()
+        self.assertEqual(text.count("CHORA_NOW"), 2)
+
 
 class LauncherEnv(unittest.TestCase):
     """TOUR-LAUNCH: the launchers of the xp start menu (xp-item-N) come from PATH and XDG_DATA_DIRS;
@@ -1210,6 +1215,10 @@ class LauncherEnv(unittest.TestCase):
         finally:
             launch.os.environ.clear()
             launch.os.environ.update(old)
+
+    def test_every_program_of_a_take_reads_the_one_time_of_day(self):
+        """dj1-8: the programs that read the time in their own process (the tray of chora-xp) read CHORA_NOW, as `date` reads the stand-in."""
+        self.assertEqual(self.env_of("/usr/bin", "/opt/a/share")["CHORA_NOW"], str(launch.CLOCK_EPOCH))
 
     def test_the_launcher_environment_does_not_follow_the_shell(self):
         a = self.env_of("/usr/bin:/opt/a/bin", "/opt/a/share")

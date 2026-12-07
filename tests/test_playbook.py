@@ -8,6 +8,7 @@ Usage: python3 -I tests/test_playbook.py [-v]
 
 import copy
 import fcntl
+import json
 import os
 import pathlib
 import pty
@@ -632,6 +633,29 @@ class Showcase(unittest.TestCase):
         self.assertTrue(any("outer gap" in m for m in red) and any("inner gap" in m for m in red) and any("border" in m for m in red), red)
         self.assertTrue(Asserts.check(self, [{"tiling": {"windows": 4}}], snap(nodes=nodes), take))
 
+    def test_the_tiling_assert_filled_reds_a_tile_whose_surface_does_not_fill_its_box(self):
+        """dj1-4: a tile that grew showed its old buffer in the top half and a grey box below, until the take ended."""
+        take = Take()
+        take.services = types.SimpleNamespace(tiling_output="HEADLESS-3")
+
+        def nodes(surface):
+            return [
+                {"id": "s2", "kind": "surface", "owner": "tiling", "rects": {"HEADLESS-3": surface}},
+                {"id": "tc-s2", "kind": "group", "owner": "tiling", "rects": {"HEADLESS-3": [648, 14, 618, 692]}},
+            ]
+
+        want = [{"tiling": {"windows": 1, "filled": True}}]
+        self.assertEqual(Asserts.check(self, want, snap(nodes=nodes([648, 14, 618, 692])), take), [])
+        red = Asserts.check(self, want, snap(nodes=nodes([648, 14, 618, 338])), take)
+        self.assertTrue(any("s2" in m and "box" in m for m in red), red)
+
+    def test_the_tray_assert_reads_the_clock_of_the_tray(self):
+        take = Take()
+        tray = lambda text: [{"id": "xp-tray-1", "kind": "group", "owner": "xp", "meta": {"text": text}}]  # noqa: E731
+        want = [{"tray": ["7:42 AM"]}]
+        self.assertEqual(Asserts.check(self, want, snap(nodes=tray("7:42 AM")), take), [])
+        self.assertTrue(Asserts.check(self, want, snap(nodes=tray("4:07 PM")), take))
+
     def test_beat_4_tiles_three_windows_in_one_by_one_and_edits_the_config(self):
         steps = self.steps(4)
         gives = [s for s in steps if s["do"] == "give"]
@@ -856,7 +880,25 @@ class Tiling(unittest.TestCase):
             self.assertNotIn("--no-companions", argv)
             self.assertEqual(argv[-2:], ["--output", "HEADLESS-3"])
             self.assertTrue(env["CHORA_FLAVOR_DIR"].endswith("flavors/tiling"), "the bar scripts find no flavor folder")
-            self.assertTrue(env["PATH"].startswith("/bin:"), "the companions find no chora-tiling and choractl")
+            self.assertTrue(env["PATH"].startswith(f"{scene}/stub:/bin:"), "the bar finds no stand-in wpctl and date first: it says No sound and the wall clock (dj1-8)")
+
+    def test_the_bar_of_the_take_reads_the_clock_of_the_take(self):
+        """dj1-8: the clock module of waybar reads the wall clock of the machine; the take wants its one time of day, so the config
+        folder of the tiling service holds a waybar.json that swaps the module for one that runs `date` (the stand-in of the take)."""
+        import services
+
+        with tempfile.TemporaryDirectory() as config, tempfile.TemporaryDirectory() as scene:
+            os.makedirs(f"{config}/chora")
+            session = types.SimpleNamespace(env={"XDG_CONFIG_HOME": config, "CHORA_SOCKET": "x"})
+            s = services.Services(session, scene, "/bin")
+            s.spawn = lambda argv, log, env=None: None
+            s.s = types.SimpleNamespace(ctl=lambda *a, **k: '{"name": "HEADLESS-3"}', query=lambda *a, **k: [1])
+            s.start_tiling()
+            with open(f"{s.dir}/chora/tiling/waybar.json", encoding="utf-8") as f:
+                over = json.load(f)
+            self.assertEqual(over["modules-center"], ["custom/clock"])
+            self.assertIn("date", over["custom/clock"]["exec"])
+            self.assertIn("%H:%M", over["custom/clock"]["exec"])
 
 
 class OneSystem(unittest.TestCase):

@@ -195,6 +195,8 @@ struct Tiling {
     groups: HashSet<String>,
     /// The windows that left and whose groups the next transaction removes.
     stale: Vec<String>,
+    /// The groups of windows that left and fade out, until when.
+    leaving: HashMap<String, std::time::Instant>,
     /// The path of the shader of the borders; none without a runtime
     /// directory, and the windows then have no border.
     border: Option<String>,
@@ -620,6 +622,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         volume: chora_kit::volume::Mixer::new(NAME),
         groups: HashSet::new(),
         stale: Vec::new(),
+        leaving: HashMap::new(),
         border: runtime_shader("border.frag", include_str!("../border.frag")),
         shadow: runtime_shader("shadow.frag", dress::SHADOW_SHADER),
         last_tag: 0,
@@ -1589,6 +1592,7 @@ mod tests {
             volume: chora_kit::volume::Mixer::new(NAME),
             groups: HashSet::new(),
             stale: Vec::new(),
+            leaving: HashMap::new(),
             border: None,
             shadow: None,
             last_tag: 0,
@@ -3228,7 +3232,7 @@ mod hold {
         };
         let (one, two) = (configured("s1").unwrap(), configured("s2").unwrap());
         assert!(one[0] < 400, "s1 is asked to a smaller size: {asked:?}");
-        for node in ["tc-s1", "tw-s1", "tc-s2", "tw-s2", "s1"] {
+        for node in ["tc-s1", "tw-s1", "tc-s2", "tw-s2", "s1", "tz-s1"] {
             assert!(
                 !touches(&asked, node),
                 "{node} waits for its commit: {asked:?}"
@@ -3251,8 +3255,166 @@ mod hold {
         }
         assert!(
             shown.iter().any(|c| matches!(c, Command::Update { id, props }
-                if id == "s1" && props.transform.as_ref().is_some_and(|t| *t != Transform::IDENTITY))),
+                if id == "tz-s1" && props.transform.as_ref().is_some_and(|t| *t != Transform::IDENTITY))),
             "the new buffer is scaled into the old box: {shown:?}"
+        );
+    }
+
+    /// dj1-4, dj1-7: the scale that fits a new buffer to the box animates a node of its own: an update of the surface (its meta,
+    /// its style) ends an animation of it where it stands, and the tile stayed squeezed to the old height with a bare lower half.
+    #[test]
+    fn the_fit_of_a_window_that_grows_runs_on_a_node_no_update_cuts() {
+        let (mut tiling, methods) = on_fake_core("fit-leave");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        let commit = |tiling: &mut super::Tiling, from: usize| {
+            for c in since(&methods, from) {
+                if let Command::Configure {
+                    surface,
+                    size: Some(size),
+                    ..
+                } = c
+                {
+                    tiling.wm.set_size(&surface, size);
+                }
+            }
+        };
+        for id in ["s1", "s2", "s3"] {
+            tiling.wm.add_window(id);
+            tiling.wm.set_size(id, [400, 300]);
+            for _ in 0..3 {
+                let before = since(&methods, 0).len();
+                tiling.relayout().unwrap();
+                commit(&mut tiling, before);
+            }
+        }
+        let before = since(&methods, 0).len();
+        tiling.forget_window("s3", &chora_kit::wm::Why::Detached);
+        tiling.relayout().unwrap();
+        commit(&mut tiling, before);
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let asked = since(&methods, before);
+        let fits: Vec<usize> = asked
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| {
+                matches!(c, Command::Animate { id, props, .. }
+                if id.starts_with("tz-") && props.transform.is_some())
+            })
+            .map(|(i, _)| i)
+            .collect();
+        assert!(!fits.is_empty(), "the fit animates a node tz-: {asked:?}");
+        for at in fits {
+            let Command::Animate { id, .. } = &asked[at] else {
+                continue;
+            };
+            assert!(
+                !asked[at + 1..]
+                    .iter()
+                    .any(|c| matches!(c, Command::Update { id: other, .. } if other == id)),
+                "{id} is updated after its fit starts: {asked:?}"
+            );
+        }
+    }
+
+    /// dj1-5: a window that tiles in waits for the tiles that are asked to make room, as long as they are held: it did cover the
+    /// lower half of its neighbour in the frame it committed, and the neighbour came out from behind it 7 frames later.
+    #[test]
+    fn a_new_window_waits_for_the_tiles_that_make_room() {
+        let (mut tiling, methods) = on_fake_core("new-waits");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        tiling.wm.add_window("s1");
+        tiling.wm.set_size("s1", [400, 300]);
+        for _ in 0..2 {
+            let before = since(&methods, 0).len();
+            tiling.relayout().unwrap();
+            for c in since(&methods, before) {
+                if let Command::Configure {
+                    surface,
+                    size: Some(size),
+                    ..
+                } = c
+                {
+                    tiling.wm.set_size(&surface, size);
+                }
+            }
+        }
+        tiling.wm.add_window("s2");
+        tiling.wm.set_size("s2", [200, 200]);
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let asked = since(&methods, before);
+        let size_of = |node: &str| {
+            asked.iter().find_map(|c| match c {
+                Command::Configure { surface, size, .. } if surface == node => *size,
+                _ => None,
+            })
+        };
+        tiling.wm.set_size("s2", size_of("s2").unwrap());
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let shown = since(&methods, before);
+        assert!(
+            !shown.iter().any(|c| matches!(c, Command::Update { id, props } if id == "tw-s2" && props.visible == Some(true))),
+            "s2 committed, s1 has not: s2 stays hidden: {shown:?}"
+        );
+        tiling.wm.set_size("s1", size_of("s1").unwrap());
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let shown = since(&methods, before);
+        assert!(
+            shown.iter().any(|c| matches!(c, Command::Update { id, props } if id == "tw-s2" && props.visible == Some(true))),
+            "both committed: s2 shows with s1 moving: {shown:?}"
+        );
+    }
+
+    /// dj1-4: the tile of a window that goes (to construct, or closed) does not vanish in one frame: its frame fades out while the
+    /// others make room, and it goes when the fade is over.
+    #[test]
+    fn the_frame_of_a_window_that_goes_fades_before_it_is_removed() {
+        let (mut tiling, methods) = on_fake_core("leave-fade");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        for id in ["s1", "s2"] {
+            tiling.wm.add_window(id);
+            tiling.wm.set_size(id, [200, 200]);
+            tiling.groups.insert(id.into());
+            tiling.relayout().unwrap();
+        }
+        let before = since(&methods, 0).len();
+        tiling.forget_window("s2", &chora_kit::wm::Why::Detached);
+        tiling.relayout().unwrap();
+        let asked = since(&methods, before);
+        assert!(
+            asked
+                .iter()
+                .any(|c| matches!(c, Command::Animate { id, props, .. }
+                if id == "tw-s2" && props.opacity == Some(0.0))),
+            "the group of s2 fades out: {asked:?}"
+        );
+        assert!(
+            !asked
+                .iter()
+                .any(|c| matches!(c, Command::Remove { id, .. } if id == "tw-s2")),
+            "and stays until the fade is over: {asked:?}"
+        );
+        let before = since(&methods, 0).len();
+        tiling
+            .release(chora_kit::clock::now() + std::time::Duration::from_secs(1))
+            .unwrap();
+        assert!(
+            since(&methods, before)
+                .iter()
+                .any(|c| matches!(c, Command::Remove { id, .. } if id == "tw-s2")),
+            "removed after the fade"
         );
     }
 

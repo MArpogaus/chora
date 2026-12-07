@@ -7,7 +7,7 @@ use chora_scene::{Command, Event, NodeKind, PropsUpdate, ipc::ClientError};
 
 use crate::{
     NAME, Tiling, closer,
-    commands::{changes, clip_of, configure, frame_nodes, group_of, meta_change, styled},
+    commands::{changes, configure, fit_of, frame_nodes, group_of, meta_change, styled},
     dress::Dress,
     theme,
     wm::{Placement, WINDOW_KEY},
@@ -16,6 +16,9 @@ use crate::{
 /// How long a window may take to commit the size it was asked for before
 /// the layout moves on without it.
 const HOLD: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// How long the group of a window that left stays to fade out.
+const LEAVE: std::time::Duration = std::time::Duration::from_millis(220);
 
 impl Tiling {
     /// Takes a surface without an owner. A surface that another client took
@@ -45,6 +48,12 @@ impl Tiling {
             return self.pass_on_reserved(surface).map(|()| false);
         }
         let mut commands = Vec::new();
+        if self.leaving.remove(surface).is_some() {
+            commands.push(Command::Remove {
+                id: group_of(surface),
+                to: None,
+            });
+        }
         if !self.groups.contains(surface) {
             commands.extend(frame_nodes(
                 surface,
@@ -54,7 +63,7 @@ impl Tiling {
         }
         commands.push(Command::Attach {
             surface: surface.into(),
-            parent: clip_of(surface),
+            parent: fit_of(surface),
         });
         match self.call_apply(commands) {
             Ok(()) => {
@@ -133,10 +142,7 @@ impl Tiling {
             });
         }
         commands.append(&mut self.meshes);
-        commands.extend(self.stale.drain(..).map(|id| Command::Remove {
-            id: group_of(&id),
-            to: None,
-        }));
+        commands.extend(self.leave(now));
         if commands.is_empty() {
             return Ok(());
         }
@@ -155,9 +161,54 @@ impl Tiling {
         Ok(())
     }
 
-    /// Lets go of the windows that waited for a commit past their time.
+    /// The commands for the groups of windows that left: with animations a group fades out over `LEAVE` and goes after
+    /// it (dj1-4), else it goes at once.
+    fn leave(&mut self, now: std::time::Instant) -> Vec<Command> {
+        let look = &self.wm.config.look;
+        let fade = look.animations && !self.still;
+        let mut commands = Vec::new();
+        for id in self.stale.drain(..) {
+            if fade {
+                commands.push(crate::dress::change(
+                    group_of(&id),
+                    PropsUpdate {
+                        opacity: Some(0.0),
+                        ..PropsUpdate::default()
+                    },
+                    Some(LEAVE.as_secs_f64() * 1000.0),
+                ));
+                self.leaving.insert(id, now + LEAVE);
+            } else {
+                commands.push(Command::Remove {
+                    id: group_of(&id),
+                    to: None,
+                });
+            }
+        }
+        let gone: Vec<String> = self
+            .leaving
+            .iter()
+            .filter(|(_, until)| **until <= now)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in gone {
+            self.leaving.remove(&id);
+            commands.push(Command::Remove {
+                id: group_of(&id),
+                to: None,
+            });
+        }
+        commands
+    }
+
+    /// Lets go of the windows that waited for a commit past their time, and of the groups that faded out.
     pub(super) fn release(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
-        if self.held.values().any(|until| *until <= now) {
+        if self
+            .held
+            .values()
+            .chain(self.leaving.values())
+            .any(|until| *until <= now)
+        {
             self.relayout_at(now)
         } else {
             Ok(())
@@ -195,7 +246,9 @@ impl Tiling {
     /// have committed it (dm-23): the clients redraw in real time, the scene
     /// does not wait for them, so a box that moved to the new size would show
     /// the old buffer in it, or none. A window that does not commit within
-    /// `HOLD` is let go.
+    /// `HOLD` is let go. A window that tiles in, and has committed, waits as
+    /// long as another one is held, so that it does not cover a tile that
+    /// still makes room for it (dj1-5).
     fn holding(&mut self, placements: &[Placement], now: std::time::Instant) -> Vec<String> {
         let waiting: Vec<&Placement> = placements
             .iter()
@@ -214,6 +267,14 @@ impl Tiling {
             let at = *self.held.get(&p.id).unwrap_or(&until);
             if at > now {
                 held.insert(p.id.clone(), at);
+            }
+        }
+        if let Some(latest) = held.values().copied().max() {
+            let ready = placements
+                .iter()
+                .filter(|p| p.at.is_some() && !self.sent.contains_key(&p.id));
+            for p in ready {
+                held.entry(p.id.clone()).or_insert(latest);
             }
         }
         let ids = held.keys().cloned().collect();

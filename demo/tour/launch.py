@@ -239,6 +239,7 @@ class Launcher:
         env["XDG_CONFIG_DIRS"] = LAUNCHER_CONFIG_DIRS
         env["CHORA_TEST_ACCEPT_INJECTED_KEYS"] = "1"
         env["CHORA_FRAME_BUDGET_US"] = "500000"
+        env["CHORA_NOW"] = str(CLOCK_EPOCH)
         env.pop("DBUS_SESSION_BUS_ADDRESS", None)
         env["XDG_CONFIG_HOME"] = f"{self.dir}/config"
         env["XDG_DATA_HOME"] = f"{self.dir}/data"
@@ -381,7 +382,7 @@ class SceneScript:
         path = os.environ["PATH"] if writers else without_writers(self.dir, os.environ["PATH"])
         if not writers:
             notepad_stub(f"{self.dir}/stub")
-        env = dict(os.environ, CHORA_BIN=BIN, PATH=f"{self.dir}/stub:{path}", XDG_VIDEOS_DIR=self.videos)
+        env = dict(os.environ, CHORA_BIN=BIN, PATH=f"{self.dir}/stub:{path}", XDG_VIDEOS_DIR=self.videos, CHORA_NOW=str(CLOCK_EPOCH))
         if home:
             env["HOME"] = f"{self.dir}/home"
         self.log = f"{self.dir}/scene.out"

@@ -162,7 +162,7 @@ impl Wm {
     pub(super) fn open_date_dialog(&mut self, area: Rect) -> Vec<Command> {
         let mut commands = self.raise_panel(|p| matches!(p, Panel::Clock(_)));
         if commands.is_none() {
-            let now = chrono::Local::now().naive_local();
+            let now = crate::datetime::now().naive_local();
             let mut panel = DateDialog::new(now, area);
             let page = panel.page(&self.theme, now);
             commands = Some(panel.dialog.create(&mut self.theme, DIALOGS, page));
@@ -537,7 +537,7 @@ impl Wm {
                 panel.dialog.show(&mut self.theme, page)
             }
             Panel::Clock(panel) => {
-                let page = panel.page(&self.theme, chrono::Local::now().naive_local());
+                let page = panel.page(&self.theme, crate::datetime::now().naive_local());
                 panel.dialog.show(&mut self.theme, page)
             }
             Panel::Display(panel) => {

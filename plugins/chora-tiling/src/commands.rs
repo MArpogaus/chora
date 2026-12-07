@@ -35,13 +35,18 @@ pub(super) fn clip_of(surface: &str) -> String {
     format!("tc-{surface}")
 }
 
+/// The id of the node that scales the surface of a window to its box: no update of the surface itself ends the animation of the scale.
+pub(super) fn fit_of(surface: &str) -> String {
+    format!("tz-{surface}")
+}
+
 /// The id of the node that draws the border of a window.
 pub(super) fn border_of(surface: &str) -> String {
     format!("tb-{surface}")
 }
 
-/// The nodes of a new window: the group that carries it, the border and
-/// the clip that holds the surface.
+/// The nodes of a new window: the group that carries it, the border, the
+/// clip and the node that fits the surface to it.
 pub(super) fn frame_nodes(
     surface: &str,
     border: Option<&str>,
@@ -90,15 +95,16 @@ pub(super) fn frame_nodes(
             focus,
         ));
     }
-    nodes.push(create(
-        clip_of(surface),
-        NodeKind::Group,
-        group_of(surface),
-        PropsUpdate {
-            size: Some([1.0, 1.0]),
-            ..PropsUpdate::default()
-        },
-    ));
+    let sized = PropsUpdate {
+        size: Some([1.0, 1.0]),
+        ..PropsUpdate::default()
+    };
+    for (id, parent) in [
+        (clip_of(surface), group_of(surface)),
+        (fit_of(surface), clip_of(surface)),
+    ] {
+        nodes.push(create(id, NodeKind::Group, parent, sized.clone()));
+    }
     nodes.extend(closer::nodes(surface, &group_of(surface)));
     nodes
 }
@@ -256,9 +262,9 @@ fn surface_fit(sent: Option<&Placement>, placement: &Placement, reshaping: bool)
         ..PropsUpdate::default()
     };
     vec![
-        update(placement.id.clone(), to(Transform::scale(sx, sy, 1.0))),
+        update(fit_of(&placement.id), to(Transform::scale(sx, sy, 1.0))),
         dress::change(
-            placement.id.clone(),
+            fit_of(&placement.id),
             to(Transform::IDENTITY),
             Some(dress::RESHAPE),
         ),
