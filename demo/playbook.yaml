@@ -22,7 +22,10 @@
 # steps     what the person (or the voice) does: key, call, click, menu, pull, drag_pull, wait, voice; `give` hands a window to
 #           a look (window.give), `config` edits the plain-text config of a look and reloads it (a saved file),
 #           `closing:` on a wait is the closing caption in the middle, until the take fades to black
-# assert    what the gate demands of the scene afterwards: cube, windows, owner, node, open, capture,
+# quiet     the most seconds the page of the beat stands still, pointer and waits aside (a lint of the steps)
+# before    steps that set the screen up for the first frame of the stage: they run, their frames are dropped but the last
+# start     asserts on the screen at the first frame of the stage (the take opens on the state the beat starts from)
+# assert    what the gate demands of the scene afterwards: cube, windows, owner, node (present, absent, curved, shown on a screen), open, capture,
 #           file, look, new_window, tiling (gaps, border, accent of the windows of the tiling desktop), capture with
 #           `luma` (vocabulary: ASSERTS in demo/playbook.py)
 
@@ -37,31 +40,33 @@ beats:
   name: Morning
   caption: {title: Morning brief, line: 'the content shapes the view, voice first'}
   look: mc
+  quiet: 2.0
   uses: [mc, screencast]
   stages:
   - name: The page of the morning shows the day and the mail
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     output: mc
+    before:
+    - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: lead, title: Good morning, lines: []}}
+    start:
+    - {text: {owner: mc, has: [Good morning], lacks: [none left, Also due]}}
     steps:
     - {do: wait, seconds: 1.0, said: Good morning. What is on my day.}
     - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: lead, title: Good morning, lines: ['3 entries today, the next at 09:30: Standup with the team.']}}
-    - {do: move, x: 360, y: 220, seconds: 2.5}
+    - {do: move, x: 360, y: 220, seconds: 1.4}
     - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: day, title: The day, lines: [09:30  Standup with the team, 14:00  Review the release notes with Anna, '', 'Due today: Record a chora screencast; Water the plants.', '', 'Next: 09:30, Standup with the team.']}}
-    - {do: move, x: 760, y: 300, seconds: 3.0}
-    - {do: move, x: 900, y: 460, seconds: 2.5}
+    - {do: move, x: 760, y: 300, seconds: 0.6}
     assert:
     - {text: {owner: mc, has: [Good morning, Standup with the team, 09:30, Notes for the demo, 3 new, 07:42, Sunny intervals, 'Next: 09:30'], lacks: [No weather yet, Sound unavailable, No helper, Nothing overnight, Nothing to read yet]}}
   - name: The lead is the task of today, and its card stands beside it
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     output: mc
     steps:
-    - {do: wait, seconds: 0.5, said: Record a chora screencast.}
+    - {do: wait, seconds: 0.3, said: Record a chora screencast.}
     - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: lead, title: Record a chora screencast, lines: ['3 entries today, the next at 09:30: Standup with the team.', '', 'Also due: Water the plants.']}}
     - {do: call, client: mc, method: region.put, params: {content: screencast, region: right, slot: -3}}
-    - {do: move, x: 640, y: 380, seconds: 2.5}
+    - {do: move, x: 1500, y: 220, seconds: 1.4}
     - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: day, title: The day, lines: [09:30  Standup with the team, 14:00  Review the release notes with Anna, '', 'Due today: Record a chora screencast; Water the plants.', '', 'Now: Record a chora screencast.']}}
-    - {do: move, x: 420, y: 520, seconds: 2.5}
-    - {do: move, x: 760, y: 560, seconds: 2.5}
     assert:
     - {text: {owner: mc, has: [Record a chora screencast, RECORD A CHORA SCREENCAST, Start, Not recording]}}
     - {capture: {name: mc-light, output: mc, colours: 20, luma: {min: 120}}}
@@ -69,17 +74,24 @@ beats:
 - id: 2
   name: Start the screencast
   caption: {title: Agent asks first, line: 'the agent acts, and asks before it takes a risk'}
-  look: construct
-  uses: [screencast]
+  look: mc
+  uses: [mc, screencast]
   stages:
-  - name: The helper is asked to record, and asks first
+  - name: The person presses Start on the task card
+    output: mc
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
-    - {do: wait, seconds: 1.5}
-    - {do: key, keys: Super+Shift+Print}
-    - {do: wait, seconds: 3.5}
+    - {do: click, node: mc-r1-right-screencast-door-hit, at: mc}
+    - {do: wait, seconds: 0.8}
     assert:
-    - {node: {present: [hud-card, hud-card-yes, hud-card-no]}}
+    - {recording: false}
+    - {text: {owner: mc, has: [Record a chora screencast, Start, Not recording]}}
+  - name: The helper asks first, on the screen of the person
+    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
+    steps:
+    - {do: wait, seconds: 3.0}
+    assert:
+    - {node: {present: [hud-card, hud-card-yes, hud-card-no], shown: {screen: [hud-card]}}}
     - {recording: false}
     - {capture: {name: ask, colours: 40}}
   - name: The person says yes
@@ -449,11 +461,8 @@ beats:
   - name: The panes burn through to ashes that drift and fade
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
-    - {do: wait, seconds: 6.0}
+    - {do: wait, seconds: 3.2}
     assert:
-    - {panes: {ran_out: true}}
-    - {burn: {recorded: 1.0}}
-    - {panes: {hidden: all}}
     - {windows: {same_as: before}}
     - {capture: {name: ashes, differs_from: before-burn}}
   - name: The ashes settle, the closing line, the take fades to black
@@ -462,6 +471,7 @@ beats:
     - {do: wait, seconds: 0.5}
     - {do: wait, seconds: 4.0, closing: That was a morning with chora.}
     assert:
+    - {panes: {ran_out: true}}
     - {panes: {hidden: all}}
     - {burn: {recorded: 1.0, film: true}}
     - {windows: {same_as: before}}

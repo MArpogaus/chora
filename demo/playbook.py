@@ -42,6 +42,7 @@ STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_bac
 ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
+BEFORE_SECONDS = 0.8
 CAPTION_SECONDS = 6.0
 SAID_SECONDS = 3.0
 CLOSING_FADE = 1.5
@@ -112,9 +113,50 @@ def validate(doc):
             for step in stage.get("steps") or []:
                 if step.get("do") not in STEPS:
                     errors.append(f"{where}: step {step.get('do')!r} is not one of {sorted(STEPS)}")
-            for check in stage.get("assert") or []:
-                if len(check) != 1 or next(iter(check)) not in ASSERTS:
-                    errors.append(f"{where}: assert {check!r} is not one of {sorted(ASSERTS)}")
+            for step in stage.get("before") or []:
+                if step.get("do") not in STEPS:
+                    errors.append(f"{where}: before step {step.get('do')!r} is not one of {sorted(STEPS)}")
+            for key in ("assert", "start"):
+                for check in stage.get(key) or []:
+                    if len(check) != 1 or next(iter(check)) not in ASSERTS:
+                        errors.append(f"{where}: {key} {check!r} is not one of {sorted(ASSERTS)}")
+    return errors + quiet_errors(doc)
+
+
+STAGE_LEAD = 0.2
+STAGE_SETTLE = 0.8
+STILL_STEPS = {"wait", "move", "hover", "show"}
+
+
+def step_seconds(step):
+    """The seconds that a step takes on the clock of the take: a wait, a move and a hover their own, any other step a frame."""
+    if step["do"] in STILL_STEPS:
+        return float(step.get("seconds", 1.4 if step["do"] == "hover" else 1.0))
+    return 1 / FPS
+
+
+def quiet_errors(doc):
+    """Dj1-9: a beat with `quiet: SECONDS` lets the page stand still for no longer than that, pointer moves and waits aside. From the
+    steps of its stages (each stage adds the lead and the settle of an act) the time between two steps that change the page, from
+    the first frame to the first change and from the last change to the end of the beat, is at most `quiet`."""
+    errors = []
+    for beat in doc.get("beats") or []:
+        limit = beat.get("quiet")
+        if not limit:
+            continue
+        clock = last = 0.0
+        where = f"beat {beat.get('id')}"
+        for n, stage in enumerate(beat.get("stages") or [], 1):
+            clock += STAGE_LEAD
+            for step in stage.get("steps") or []:
+                clock += step_seconds(step)
+                if step["do"] not in STILL_STEPS:
+                    if clock - last > limit + 1e-6:
+                        errors.append(f"{where} stage {n}: the page stands still for {clock - last:.1f} s before the {step['do']} step, the beat wants at most {limit}")
+                    last = clock
+            clock += STAGE_SETTLE
+        if clock - last > limit + 1e-6:
+            errors.append(f"{where}: the page stands still for {clock - last:.1f} s at the end of the beat, the beat wants at most {limit}")
     return errors
 
 
@@ -195,6 +237,14 @@ def expect_of(asserts, take):
     return Expect(**fields, verify=lambda after: [m for c in checks for m in c(after)])
 
 
+def with_start(expect, problems):
+    """The expectation of a stage with the mismatches of its first frame (`start`) as its own."""
+    if problems:
+        verify = expect.verify
+        expect.verify = lambda after: [f"at the first frame: {p}" for p in problems] + verify(after)
+    return expect
+
+
 HUD = ("construct-hints", "construct-face-label")
 HUD_BAND = 120
 
@@ -258,7 +308,7 @@ def a_owner(take, arg):
 
 
 def a_node(take, arg):
-    """`node: {present: [IDS], absent: [IDS], curved: [IDS]}`; `{face}` in an id is the output of the front face.
+    """`node: {present: [IDS], absent: [IDS], curved: [IDS], shown: {LOOK: [IDS]}}` (each id of `shown` has a box on the screen of the look: mc or tiling); `{face}` in an id is the output of the front face.
     `curved` (dm-14): each node lies on a bent surface, a mesh whose points have a depth that is not all 0, never a flat
     plane."""
 
@@ -271,6 +321,9 @@ def a_node(take, arg):
             mesh = node.get("mesh") or (node.get("props") or {}).get("mesh") or {}
             return any(abs(z) > 0.5 for z in mesh.get("depth") or [])
 
+        by_rects = {n.get("id"): n.get("rects") or {} for n in after.nodes if n.get("visible", True)}
+        for name, ids in (arg.get("shown") or {}).items():
+            out += [f"node {i} does not show on the screen of {name} ({sorted(by_rects.get(i) or {})})" for i in ids if take.output_of(name) not in (by_rects.get(i) or {})]
         out += [f"node {i} is flat, not on a curved surface" for i in map(take.fill, arg.get("curved") or []) if not bent(by_id.get(i) or {})]
         return out + [f"node {i} is still there" for i in map(take.fill, arg.get("absent") or []) if i in have]
 
@@ -518,6 +571,8 @@ BURN_EMPTY = 2.0
 BURN_SETTLED = 0.05
 BURN_SLACK = 0.25
 BURN_JUMP = 0.5
+BURN_VISIBLE = 0.5
+BURN_TAIL = 1.5
 
 
 def film_diffs(thumbs):
@@ -534,12 +589,13 @@ def last_above(diffs, limit):
     return (live[-1] + 1) if live else diffs[0][0]
 
 
-def burn_film_red(diffs, call, ms, ashes, closing_at, fps=30, empty=BURN_EMPTY, settled=BURN_SETTLED, slack=BURN_SLACK, jump=BURN_JUMP, fade=CLOSING_FADE):
+def burn_film_red(diffs, call, ms, ashes, closing_at, fps=30, empty=BURN_EMPTY, settled=BURN_SETTLED, slack=BURN_SLACK, jump=BURN_JUMP, fade=CLOSING_FADE, visible=BURN_VISIBLE, tail=BURN_TAIL):
     """Dm-26: the frames of the video hold the whole burn. `diffs` are the distances of each frame from `call` on to the last one of
     the take (the ashes gone; the closing caption and the fade to black are drawn later). The cube is gone from the frame after the
     last one that is more than `empty` away from it, the ashes are settled from the frame after the last one that differs at all
     (`settled`). Red when the ashes settle before the burn of `ms` ends (less `slack` s: the burn was cut), when they show less than
-    `ashes` s between the cube gone and settled, when the picture drops by more than `jump` of the whole change in one frame (the cube
+    `ashes` s between the cube gone and settled, when the stage stands empty (dj1-10: the closing caption comes more than `tail` s after the last
+    frame that is more than `visible` away from the end, the ashes a viewer still sees), when the picture drops by more than `jump` of the whole change in one frame (the cube
     vanishes at once), when the closing caption comes before the ashes settle, or when the take ends less than `fade` s after it."""
     if not diffs:
         return ["no frame of the burn was recorded"]
@@ -557,6 +613,9 @@ def burn_film_red(diffs, call, ms, ashes, closing_at, fps=30, empty=BURN_EMPTY, 
     if closing_at is not None:
         if closing_at < still:
             red.append(f"the closing caption comes {(still - closing_at) / fps:.1f} s before the ashes settle")
+        seen = last_above(diffs, visible)
+        if closing_at - seen > tail * fps:
+            red.append(f"the stage is empty for {(closing_at - seen) / fps:.1f} s between the last ash that shows and the closing caption, the take wants at most {tail} s")
         if diffs[-1][0] - closing_at < fade * fps:
             red.append(f"the take ends {(diffs[-1][0] - closing_at) / fps:.1f} s after the closing caption, the fade to black wants {fade} s")
     return red
@@ -724,6 +783,7 @@ class Take:
         self.t.on_frames = self.keep_frames
         self.t.hold_clock = True
         self.services = Services(self.S, self.L.dir, BIN)
+        self.services.home = f"{self.L.dir}/home"
         self.t.begin("playbook: a morning with chora", "playbook")
         self.t.jump(900, 330)
 
@@ -798,6 +858,14 @@ class Take:
 
     def front(self):
         return (self.S.call("construct", "cube.list") or {}).get("front", 0)
+
+    def output_of(self, name=None):
+        """The screen that a step or an assert names: `screen` (the output of the take), `mc` or `tiling` (the screens of those looks), else the front face."""
+        if name == "screen":
+            return self.screen
+        if name in OUTPUTS:
+            return getattr(self.services, OUTPUTS[name])
+        return self.face_output()
 
     def face_output(self):
         return FACE_OUTPUT.format(self.front() + 1)
@@ -1000,6 +1068,31 @@ class Take:
         except Exception:  # noqa: BLE001
             return None
 
+    def preroll(self, stage):
+        """Dj1-1: `before: [STEPS]` set the screen up for the first frame of the take: the steps run and BEFORE_SECONDS pass on the
+        clock (the page fades to its new state), the frames of that stretch are dropped but the last, and that one opens the take."""
+        steps = stage.get("before")
+        if not steps:
+            return
+        t = self.t
+        for s in steps:
+            self.step(s)
+        t.wait(BEFORE_SECONDS)
+        t.cuts.append((1, t.frame))
+        t.flush("before")
+
+    def start_red(self, stage):
+        """Dj1-1: what the stage says of the screen at its first frame (`start`, the asserts of the vocabulary), judged on the
+        scene as it stands before the first frame of the stage records: the take must open on the state that the beat starts from."""
+        if not stage.get("start"):
+            return []
+        self.t.flush("start")
+        try:
+            before = self.t.checker.snapshot()
+        except Exception as err:  # noqa: BLE001
+            return [f"the start of the stage could not be read: {err}"]
+        return expect_of(stage["start"], self).verify(before)
+
     def begin_stage(self, stage):
         """A stage with `mark: KEY` notes the first frame of its chunk in `marks` (a move between two screens of the take, which
         the video checks find again) and `dissolve: N` is the number of frames that the move into the stage dissolves (dm-22)."""
@@ -1033,7 +1126,7 @@ class Take:
             t.reach(pane[0] + pane[2] / 2, pane[1] + pane[3] / 2, hesitate=False)
             t.click()
         elif do == "click":
-            t.reach(*self.centre(s["node"], self.screen if s.get("on") == "screen" else self.face_output()))
+            t.reach(*self.centre(s["node"], self.output_of(s.get("at"))))
             t.click()
         elif do == "hover":
             t.reach(*self.centre(s["node"], self.face_output()))
@@ -1251,8 +1344,10 @@ class Take:
             t.output = getattr(self.services, OUTPUTS[stage["output"]]) if stage.get("output") else None
             self.begin_stage(stage)
             steps = stage.get("steps") or []
+            self.preroll(stage)
+            starts = self.start_red(stage)
             kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys", "voice": "look"}.get(steps[0]["do"] if steps else "", "look")
-            row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=expect_of(stage["assert"], self), known=stage.get("known"), opens=stage.get("opens") or (), disconnects=stage.get("disconnects") or (), closes=stage.get("closes") or ())
+            row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=with_start(expect_of(stage["assert"], self), starts), known=stage.get("known"), opens=stage.get("opens") or (), disconnects=stage.get("disconnects") or (), closes=stage.get("closes") or ())
             for s in steps:
                 self.step(s)
             t.done()
@@ -1323,6 +1418,7 @@ def caption_filter(spans, said, work, closing=(), length=None):
         a, b = c["start"], length if length is not None else c["start"] + 4.0
         parts.append(f"drawtext=textfile={text(f'closing-{n}', c['text'])}:fontfile={font}:fontcolor=white:fontsize=56:box=1:boxcolor=0x000000@0.55:boxborderw=18|30:x=(w-text_w)/2:y=(h-text_h)/2:alpha='{fade(a, b + 0.4)}':enable='between(t,{a:.3f},{b:.3f})'")
     if length is not None and closing:
+        parts.insert(0, f"fade=t=out:st={closing[0]['start']:.3f}:d={CLOSING_CLEAR_FADE}")
         parts.append(f"fade=t=out:st={length - CLOSING_FADE:.3f}:d={CLOSING_FADE}")
     return ",".join(parts)
 
@@ -1444,6 +1540,30 @@ def closing_cover(closing, end):
     return [(c["start"], end) for c in closing]
 
 
+CLEAR_LUMA = 24
+CLOSING_CLEAR_FADE = 0.8
+CLEAR_AFTER = 1.0
+
+
+def closing_luma(path, start, end, fps=1):
+    """The brightest grey level (0 to 255) of the picture outside the middle band of the closing caption, at each of `fps` frames a second
+    from `start` to `end` seconds of a video, as (time, level) pairs."""
+    import numpy as np
+
+    width, height = 320, 180
+    done = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", f"{start:.3f}", "-t", f"{max(end - start, 0.1):.3f}", "-i", path, "-vf", f"fps={fps},scale={width}:{height}:flags=area,format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True)
+    frames = np.frombuffer(done.stdout, dtype=np.uint8).reshape(-1, height, width)
+    keep = np.ones(height, dtype=bool)
+    keep[int(height * 0.35):int(height * 0.65)] = False
+    return [(start + k / fps, int(f[keep].max())) for k, f in enumerate(frames)]
+
+
+def closing_clear_red(levels, after=CLEAR_AFTER, limit=CLEAR_LUMA, start=0.0):
+    """Dj1-19: from `after` s into the closing line the take shows the line and nothing else (the top bar and the pointer have faded with the
+    picture): no `levels` pair at or past `start` + `after` is brighter than `limit`."""
+    return [f"{t:.1f} s: the picture shows something (grey level {level}, the limit is {limit}) over the closing line, the top bar or the pointer" for t, level in levels if t >= start + after and level > limit][:3]
+
+
 def pace_red(seconds, doc):
     """A take that is shorter or longer than `take.seconds` of the playbook (3 to 4 minutes) is red."""
     low, high = (doc.get("take") or {}).get("seconds") or (180, 240)
@@ -1526,6 +1646,11 @@ def main(argv):
                 print(f"playbook: RED {kind}: {line}")
                 results.append({"beat": 0, "name": kind, "status": FAIL, "pending": None, "needs": None, "caption": {}, "red": [line], "stages": []})
         caption_video(video, spans, said, tempfile.mkdtemp(prefix="playbook-captions-"), closing)
+        if closing:
+            at, end = closing[-1]["start"], video_seconds(video)
+            for line in closing_clear_red(closing_luma(video, at, end - CLOSING_FADE - 0.1), start=at):
+                print(f"playbook: RED closing: {line}")
+                results.append({"beat": 0, "name": "closing", "status": FAIL, "pending": None, "needs": None, "caption": {}, "red": [line], "stages": []})
         for line in pace_red(video_seconds(video), doc):
             print(f"playbook: RED pace: {line}")
             results.append({"beat": 0, "name": "pace", "status": FAIL, "pending": None, "needs": None, "caption": {}, "red": [line], "stages": []})
