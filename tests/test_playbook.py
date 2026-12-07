@@ -995,6 +995,27 @@ class OneSystem(unittest.TestCase):
                 self.assertIn("dark: false", f.read())
 
 
+class Notes(unittest.TestCase):
+    """dj1-4: the chora page of beat 4 grows with its tile: a tile that fills a column showed the page in its upper part and a dark void
+    below, which read as a grey tile."""
+
+    def bars(self, lines):
+        import contextlib
+        import io
+
+        import content
+
+        content.cells = lambda: (60, lines)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            content.notes()
+        return sum(1 for line in out.getvalue().split("\n") if "\u2581" in line or "\u2588" in line)
+
+    def test_the_bars_fill_the_rows_of_a_taller_pane(self):
+        self.assertEqual(self.bars(20), 4, "a pane of the size of a half column keeps its four rows of bars")
+        self.assertGreaterEqual(self.bars(40), 12, "a pane that fills the column fills it with bars, not with a dark void")
+
+
 class Editing(unittest.TestCase):
     """dm-24: the editor of beat 4 is key-driven (demo/content.py edit): the config is typed, never shown as a still."""
 
