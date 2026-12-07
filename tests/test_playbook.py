@@ -651,6 +651,74 @@ class Asserts(unittest.TestCase):
         self.assertTrue(bad)
 
 
+class OneTake(unittest.TestCase):
+    """Spec r2 P1 and beat 3 (dj2-1, dj2-2): one camera, no cut and no dissolve between looks; mc is a live view in the
+    space and the person spawns the other views by voice beside it."""
+
+    def beats(self):
+        return {b["id"]: b for b in playbook.load()["beats"]}
+
+    def steps(self, beat, key="steps"):
+        return [s for stage in self.beats()[beat]["stages"] for s in stage.get(key) or []]
+
+    def test_no_stage_films_another_screen_or_dissolves_dj2_1(self):
+        """P1: the take is filmed on its one screen from the first frame to the last; a look is reached by a flight
+        through the space, never by a cut or a dissolve to the output of the look."""
+        for beat in self.beats().values():
+            for stage in beat.get("stages") or []:
+                self.assertNotIn("output", stage, f"beat {beat['id']}: {stage['name']}")
+                self.assertNotIn("dissolve", stage, f"beat {beat['id']}: {stage['name']}")
+        doc = copy.deepcopy(playbook.load())
+        doc["beats"][0]["stages"][0]["dissolve"] = 24
+        self.assertTrue(any("P1" in e for e in playbook.validate(doc)), playbook.validate(doc))
+
+    def test_a_double_exposure_is_red_a_cut_a_flight_and_a_fade_to_black_are_not_dj2_1(self):
+        import numpy
+
+        rows, cols = numpy.mgrid[0:90, 0:160]
+        a = (rows * 2.5).astype(numpy.float32)
+        b = 230.0 - (cols * 1.3).astype(numpy.float32)
+        still = [a] * 10
+        dissolve = still + [a + (b - a) * k / 25 for k in range(1, 25)] + [b] * 10
+        red = playbook.blend_red(dissolve, fps=30)
+        self.assertTrue(red and "double exposure" in red[0], red)
+        self.assertEqual(playbook.blend_red(still + [b] * 20, fps=30), [], "a hard cut has no blended frame")
+        flight = [numpy.roll(a + b, 3 * k, axis=1) * (1 - 0.01 * k) for k in range(40)]
+        self.assertEqual(playbook.blend_red(flight, fps=30), [], "a motion is no blend")
+        black = still + [a * (1 - k / 30) for k in range(1, 31)]
+        self.assertEqual(playbook.blend_red(black, fps=30), [], "the fade to black of the ending")
+        self.assertEqual(playbook.blend_red(dissolve, fps=30, allowed=[(0.2, 1.4)]), [], "the dark crossfade of one look")
+
+    def test_beat_1_opens_flown_into_the_mc_pane_dj2_2(self):
+        before = self.steps(1, "before")
+        flights = [s for s in before if s.get("method") == "pane.fly"]
+        self.assertEqual([s["params"]["name"] for s in flights], ["mc"], before)
+
+    def test_beat_3_flies_out_of_mc_and_spawns_views_by_voice_dj2_2(self):
+        steps = self.steps(3)
+        self.assertEqual(steps[0], {"do": "key", "keys": "Alt+Escape"}, "beat 3 starts with the fly out of the mc pane")
+        said = [(s["tool"], s.get("args") or {}) for s in steps if s["do"] == "say"]
+        tools = [t for t, _ in said]
+        self.assertIn("construct.cube.open", tools)
+        argv = [a["argv"][0] for t, a in said if t == "run_program"]
+        self.assertIn("foot", argv)
+        self.assertTrue(any("chrom" in x for x in argv), argv)
+        self.assertTrue(any(s["do"] == "drag" for s in steps), "the person arranges the views with the mouse")
+        spaces = [c["space"] for st in self.beats()[3]["stages"] for c in st["assert"] if "space" in c]
+        self.assertTrue(spaces and {"mc", "foot"} <= set(spaces[0]["panes"]) and spaces[0].get("cube"), spaces)
+
+    def test_the_space_assert_wants_each_view_shown_side_by_side(self):
+        take = Take()
+        take.S = types.SimpleNamespace(rect=lambda sel, out=None: {"id:construct-manager-mc": [10, 100, 300, 200], "id:construct-pane-s3": [400, 100, 300, 200], "id:construct-cube-face-0": [720, 80, 400, 300]}.get(sel))
+        take.surface = lambda name, snap=None: {"foot": "s3"}.get(name)
+        check = playbook.a_space(take, {"panes": ["mc", "foot"], "cube": True})
+        self.assertEqual(check(None), [])
+        take.S = types.SimpleNamespace(rect=lambda sel, out=None: {"id:construct-manager-mc": [10, 100, 300, 200], "id:construct-pane-s3": [200, 100, 300, 200], "id:construct-cube-face-0": [720, 80, 400, 300]}.get(sel))
+        self.assertTrue(any("overlap" in m for m in check(None)), check(None))
+        take.S = types.SimpleNamespace(rect=lambda sel, out=None: None)
+        self.assertTrue(any("not shown" in m for m in check(None)), check(None))
+
+
 class Showcase(unittest.TestCase):
     """dm-10, dm-12, dm-17: the rice showcase of beat 4, the dark crossfade of beat 6, the ending of beat 9."""
 
@@ -723,16 +791,16 @@ class Showcase(unittest.TestCase):
         short = [(5.0 + k / 30, 9.0) for k in range(6)] + [(5.0 + k / 30, 0.0) for k in range(6, 21)]
         self.assertTrue(any("0.5 s" in m for m in playbook.fade_red(short, 5.0)))
 
-    def test_the_move_into_tiling_and_back_is_one_dissolve_without_a_fly_in(self):
-        """Dm-22: no window.show of the lone pane (a fly-in through the cube, step 82), the two moves between the cube and
-        the tiling desktop are marked in the take and dissolve for at least 20 frames (a hard cut was a step of 30)."""
+    def test_the_move_into_tiling_and_back_is_a_flight_through_the_space(self):
+        """Dm-22 under spec r2 P1 (dj2-1): the voice spawns the tiling view as a pane in the space, a click on it flies in
+        and the fly-out key flies back out; both moves are marked in the take and neither dissolves."""
         stages = self.beats()[4]["stages"]
-        shows = [s for st in stages for s in st.get("steps") or [] if s.get("method") == "window.show"]
-        self.assertEqual(shows, [], "the pane flies in through the cube")
+        said = [s for st in stages for s in st.get("steps") or [] if s["do"] == "say"]
+        self.assertEqual([(s["tool"], s["args"]) for s in said][0], ("construct.pane.manager", {"manager": "tiling"}))
         marked = {st["mark"]: st for st in stages if st.get("mark")}
         self.assertEqual(sorted(marked), ["tiling.in", "tiling.out"])
-        for key, st in marked.items():
-            self.assertGreaterEqual(st.get("dissolve", 0), 20, key)
+        self.assertEqual(marked["tiling.in"]["steps"][0], {"do": "click", "pane": "tiling"})
+        self.assertIn({"do": "key", "keys": "Alt+Escape"}, marked["tiling.out"]["steps"])
 
     def test_a_pop_in_beat_4_is_red_and_a_hard_cut_into_tiling_is_not_a_fade(self):
         spans = [{"beat": 4, "start": 10.0, "end": 40.0}]
@@ -815,12 +883,12 @@ class Steps(unittest.TestCase):
 
 
 class Morning(unittest.TestCase):
-    def test_beat_1_is_in_the_take_on_the_screen_of_mc(self):
+    def test_beat_1_is_in_the_take_in_the_pane_of_mc(self):
         beat = next(b for b in playbook.load()["beats"] if b["id"] == 1)
         self.assertIn("mc", beat.get("uses") or [])
         for stage in beat["stages"]:
             self.assertNotIn("cell", stage)
-            self.assertEqual(stage.get("output"), "mc")
+            self.assertNotIn("output", stage)
 
     def test_beat_1_has_no_static_stretch_above_2_s_dj1_9(self):
         """The r5 take stood still from 14.3 to 19.4 s (only the pointer moved): the lint of `quiet` reads the steps."""
