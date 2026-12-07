@@ -379,11 +379,12 @@ def a_capture(take, arg):
     NAME; it has at least N colours (not a flat screen), differs from the capture NAME in at least 1 percent of its pixels,
     its mean luma (0 to 255) is within `luma`: a dark look is dark, xp keeps Luna; and the rows of `smooth` (fractions of
     the height, clear of panes) have no step of more than `max_step` luma over 3 px between the fractions `x` of the width:
-    a blurred wallpaper has no hard edge (dm-14). `xheight: {box, min}`: the x-height of the last line of text in the `box`
+    a blurred wallpaper has no hard edge (dm-14). `ink: {node, at, rgb, tol}`: the pixel at the fractions `at` of the box of the node
+    (a card, a toast) has the colour `rgb` of its look (do-4). `xheight: {box, min}`: the x-height of the last line of text in the `box`
     (fractions of the screen, left, top, right, bottom) is at least `min` px: a body text that reads on a 720p take (dm-16)."""
 
     def check(after):
-        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"), arg.get("output"), arg.get("luma"), arg.get("smooth"), arg.get("xheight"))
+        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"), arg.get("output"), arg.get("luma"), arg.get("smooth"), arg.get("xheight"), arg.get("ink"))
 
     return check
 
@@ -402,6 +403,18 @@ def row_steps(image, rows, x, max_step, gap=3):
         if worst is not None and abs(line[worst + gap] - line[worst]) > max_step:
             steps.append((row, left + worst, abs(line[worst + gap] - line[worst])))
     return sorted(steps, key=lambda s: -s[2])
+
+
+def ink_red(image, rect, spec, name):
+    """The mismatches of the pixel of `image` at the fractions `spec["at"]` of `rect` (x, y, width, height) with the colour
+    `spec["rgb"]`, within `spec["tol"]` of each channel: a card or toast wears the colours of its look (do-4)."""
+    x, y, w, h = rect
+    if w <= 0 or h <= 0:
+        return [f"{name} has no box on the screen to read its colour"]
+    px = image.getpixel((min(image.size[0] - 1, int(x + w * spec["at"][0])), min(image.size[1] - 1, int(y + h * spec["at"][1]))))
+    if all(abs(a - b) <= spec.get("tol", 6) for a, b in zip(px, spec["rgb"])):
+        return []
+    return [f"{name} reads {tuple(px)} at {spec['at']} of its box, expected {tuple(spec['rgb'])}: it does not wear the colours of its look"]
 
 
 def x_height(image, box, share=0.4, light=False):
@@ -880,7 +893,7 @@ class Take:
     def menu_rows(self, snap):
         return {str((n.get("meta") or {}).get("text")) for n in snap.nodes if str(n.get("id")).startswith("xp-item-")}
 
-    def capture(self, name, colours, differs_from, output=None, luma=None, smooth=None, xheight=None):
+    def capture(self, name, colours, differs_from, output=None, luma=None, smooth=None, xheight=None, ink=None):
         from PIL import Image, ImageChops, ImageStat
 
         path = os.path.join(self.out, f"playbook-{name}.png")
@@ -902,6 +915,10 @@ class Take:
             px = x_height(image, box, light=xheight.get("light", False))
             if px < xheight["min"]:
                 red.append(f"capture {name} has body text with an x-height of {px} px, expected at least {xheight['min']}: it does not read on a 720p take")
+        if ink:
+            found = [n for n in self.S.query(f"id:{ink['node']}") if n.get("visible", True)]
+            rect = ((found[0].get("rects") or {}).get(self.screen) or [0, 0, 0, 0]) if found else [0, 0, 0, 0]
+            red += ink_red(image, rect, ink, ink["node"])
         small = image.resize((320, 180))
         bins = len({(r >> 3, g >> 3, b >> 3) for _, (r, g, b) in small.getcolors(maxcolors=320 * 180)})
         if bins < colours:
