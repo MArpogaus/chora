@@ -1236,7 +1236,7 @@ key Super+Alt+4
 until_ok 'probe | grep -q "^$term construct "' 40 || fail "co-79 r7: Super+Alt+4 did not pull the window out of the face: $(probe | grep "^$term ")"
 until_ok 'test "$(camera)" != "$cam_before" && test "$(camera)" = "$(camera)"' 40 || fail "co-79 r7: the camera did not fly into the pulled pane: $(camera)"
 until_ok 'in_pane' 20 ||
-    fail "dm-1: co-79 r7: in the pane pulled out of the face the camera is not in it (bar: $(hint_words))"
+    fail "dm-1: co-79 r7: in the pane pulled out of the face a hint bar shows (bar: $(hint_words))"
 key Super+Alt+2
 until_ok 'probe | grep -q "^$term xp $front0 "' 40 || fail "co-79 r7: the told Super+Alt+2 in the pulled pane did not put the window back on the face at the front: $(probe | grep "^$term ")"
 until_ok 'test "$(call cube.list | jq -r .mode)" = use' 40 || fail "co-79 r7: after the told Super+Alt+2 in the pulled pane the cube did not step into the face: $(call cube.list | jq -c '{mode, front}')"
