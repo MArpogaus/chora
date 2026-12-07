@@ -353,6 +353,7 @@ pub(crate) fn face_of(node: &str) -> Option<usize> {
     face_index(node)
         .or_else(|| super::float::plane_face(node))
         .or_else(|| node.strip_prefix(FILL)?.parse().ok())
+        .or_else(|| slots::slot_of_pane(node))
 }
 
 /// The transform of the cube group in the camera group: the space of the

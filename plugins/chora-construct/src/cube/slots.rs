@@ -50,6 +50,11 @@ pub(super) fn pane_id(i: usize) -> String {
     format!("{PANE}{i}")
 }
 
+/// The slot of a pane group node id, none for a node in the pane.
+pub(super) fn slot_of_pane(node: &str) -> Option<usize> {
+    node.strip_prefix(PANE)?.parse().ok()
+}
+
 impl Host {
     /// The pane on slot `i`, when the slot has none of a face.
     fn pane_of(&self, i: usize) -> Option<&SlotPane> {

@@ -1430,4 +1430,6 @@ mod help_tests;
 #[cfg(test)]
 mod morph_turn_tests;
 #[cfg(test)]
+mod pane_click_tests;
+#[cfg(test)]
 mod reach_tests;
