@@ -8,22 +8,25 @@ voice backends (tests/battle/w16-fakes.py: ASR, TTS and an LLM that answers by a
 
     screencast  chora-notify, chora-voice with the stand-in helper (started), chora-assistant (the card of the question)
     voice       the fakes, chora-voice with the LLM of the fakes (the typed question `chora-voice ask`)
-    tiling      chora-tiling on an output of its own
-    mc          chora-mc on an output of its own with the morning page (collectors/morning.py over the plain files of
-                demo/morning, as tests/gate-mc-morning.sh) and the task card of the screencast beside the lead
+    tiling      the environment of chora-tiling, for the pane that the voice spawns (`pane.manager tiling` of the construct)
+    mc          chora-mc as a pane of the construct (`pane.manager mc`, a live view in the space) with the morning page
+                (collectors/morning.py over the plain files of demo/morning, as tests/gate-mc-morning.sh) and the task card
+                of the screencast beside the lead
+The panes of mc and tiling start through the setting `managers` of the construct (demo/scene-cube.sh), which runs
+demo/manager.sh: it reads the environment that `look_env` writes here.
 """
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import time
 import urllib.request
+import wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-OUTPUT = "1280x720+1920+0"
-MC_OUTPUT = "1920x1080+3200+0"
 SERVICES = ("screencast", "voice", "tiling", "mc")
 
 
@@ -108,6 +111,9 @@ class Services:
         if self.fakes is None:
             self.fakes = os.path.join(self.dir, "fakes")
             os.makedirs(self.fakes, exist_ok=True)
+            with wave.open(f"{REPO}/services/voice/tests/data/corpus/hallo-chora/mic.wav") as w, open(os.path.join(self.fakes, "speech.pcm"), "wb") as out:
+                out.write(w.readframes(w.getnframes()))
+            open(os.path.join(self.fakes, "mic.cmd"), "w").close()
             self.spawn(["python3", "-I", f"{REPO}/tests/battle/w16-fakes.py", "servers", self.fakes], "fakes.log")
             self.until(lambda: os.path.getsize(os.path.join(self.fakes, "ports")) > 0 if os.path.exists(os.path.join(self.fakes, "ports")) else False, 15, "the fakes write no ports")
             with open(os.path.join(self.fakes, "ports")) as f:
@@ -118,7 +124,7 @@ class Services:
         return f"""asr_url: ws://127.0.0.1:{self.ports['asr']}
 tts_url: ws://127.0.0.1:{self.ports['tts']}
 llm_url: http://127.0.0.1:{self.llm_port}/v1
-capture_cmd: [tail, -f, /dev/null]
+capture_cmd: [python3, -I, {REPO}/tests/battle/w16-fakes.py, mic, {self.fakes}]
 playback_cmd: [sh, -c, exec cat >/dev/null]
 earcons: false
 indicator: false
@@ -136,7 +142,7 @@ agent_projects: {{demo: {work}}}
         with open(os.path.join(self.dir, "chora", "chora-voice.yaml"), "w") as f:
             f.write(self.voice_config(""))
         for name in ("voice-mcp", "vtext-mcp", "agent"):
-            self.s.ctl("grant", name, "methods.call", "methods.privileged")
+            self.s.ctl("grant", name, "methods.call", "methods.privileged", "activation.token")
         self.voice_proc = self.spawn([f"{self.bin}/chora-voice"], "voice.log")
         self.until(lambda: self.answers("voice", "state"), 40, "chora-voice does not answer")
 
@@ -165,14 +171,17 @@ agent_projects: {{demo: {work}}}
         self.until(lambda: bool(self.s.query("owner:assistant")), 20, "the HUD host does not start")
         self.s.call("voice", "agent", {"tool": "agent_start", "project": "demo", "name": "coder"})
 
+    def look_env(self, look, env):
+        """The environment of the pane of `look` for demo/manager.sh, in the config folder of the scene."""
+        config = self.s.env["XDG_CONFIG_HOME"]
+        with open(os.path.join(config, f"{look}.env"), "w", encoding="utf-8") as f:
+            f.write("".join(f"{k}={shlex.quote(v)}\n" for k, v in env.items() if k.isidentifier()))
+
     def start_tiling(self):
-        out = json.loads(self.s.ctl("add-output", OUTPUT))["name"]
-        self.tiling_output = out
+        """The voice spawns the tiling pane (beat 4); its output is known once the pane stands (`tiling_output`)."""
         stub = os.path.join(os.path.dirname(self.dir), "stub")
-        env = dict(self.env, CHORA_FLAVOR_DIR=f"{REPO}/flavors/tiling", PATH=f"{stub}:{self.bin}:{os.environ['PATH']}")
         self.take_clock()
-        self.spawn([f"{self.bin}/chora-tiling", "--output", out], "tiling.log", env)
-        self.until(lambda: bool(self.s.query("owner:tiling")), 20, "chora-tiling does not start")
+        self.look_env("tiling", dict(self.env, CHORA_FLAVOR_DIR=f"{REPO}/flavors/tiling", PATH=f"{stub}:{self.bin}:{os.environ['PATH']}"))
 
     def take_clock(self):
         """The bar of the tiling look shows the clock of the take (dj1-8): the clock module of waybar reads the wall clock of the
@@ -184,8 +193,6 @@ agent_projects: {{demo: {work}}}
             json.dump(over, f)
 
     def start_mc(self):
-        out = json.loads(self.s.ctl("add-output", MC_OUTPUT))["name"]
-        self.mc_output = out
         sources = os.path.join(self.dir, "morning")
         subprocess.run(["sh", f"{REPO}/demo/morning/seed.sh", sources], check=True)
         home = self.home or os.path.join(self.dir, "home")
@@ -196,8 +203,8 @@ agent_projects: {{demo: {work}}}
         env = dict(self.env, HOME=home, XDG_VIDEOS_DIR=os.path.join(home, "Videos"), XDG_CACHE_HOME=cache, MC_WEATHER="Konstanz", MC_MAIL=f"{sources}/Maildir", MC_READING=f"{sources}/reading.md", PATH=f"{stub}:{self.bin}:{os.environ.get('PATH', '')}")
         with open(os.path.join(self.dir, "chora", "chora-mc.yaml"), "w") as f:
             f.write("theme: light\n")
-        proc = subprocess.Popen([f"{self.bin}/chora-mc", "--output", out], env=env, stdout=open(os.path.join(self.dir, "mc.log"), "w"), stderr=subprocess.STDOUT, start_new_session=True)
-        self.procs.append(proc)
+        self.look_env("mc", env)
+        self.mc_output = self.s.call("construct", "pane.manager", {"manager": "mc", "size": [1280, 720]})["output"]
         self.until(lambda: self.answers("mc", "scene.list"), 40, "chora-mc does not answer")
         subprocess.run(["python3", "-I", f"{REPO}/plugins/chora-mc/collectors/morning.py", f"{sources}/agenda.org"], env=env, check=True, capture_output=True, timeout=60)
         self.s.call("mc", "panel.set", {"scene": "morning", "panel": "overnight", "title": "Overnight", "lines": ["Coder: tidied the notes for Friday.", "Coder: nothing needs you before the standup."]})
@@ -212,11 +219,24 @@ agent_projects: {{demo: {work}}}
         with open(os.path.join(folder, "weather.json"), "w") as f:
             json.dump(data, f)
 
-    def say(self, text, tool, args):
-        """A sentence by the typed path of the voice: the LLM of the fakes answers it with the tool call, then with one word."""
+    def hear(self, text, tool, args):
+        """A sentence by the spoken path of the voice of the take: the microphone of the fakes speaks, their ASR hears it, the LLM
+        of the fakes answers it with the tool call, and a tool that asks first shows its question on the screen (the person
+        answers it with a click, not with the voice)."""
+        for path, body in (("_llm", {"tool": tool, "args": args}), ("_llm", {"text": "Done."}), ("_asr", {"text": text})):
+            request = urllib.request.Request(f"http://127.0.0.1:{self.llm_port}/{path}", data=json.dumps(body).encode(), method="POST")
+            urllib.request.urlopen(request, timeout=5).read()
+        with open(os.path.join(self.fakes, "mic.cmd"), "a", encoding="utf-8") as f:
+            f.write("speech\n")
+
+    def say(self, text, tool, args, yes=False):
+        """A sentence by the typed path of the voice: the LLM of the fakes answers it with the tool call, then with one word.
+        `yes`: the person confirms the tool (cube.open and run_program ask first), as `chora-voice ask --yes`."""
         for body in ({"tool": tool, "args": args}, {"text": "Done."}):
             request = urllib.request.Request(f"http://127.0.0.1:{self.llm_port}/_llm", data=json.dumps(body).encode(), method="POST")
             urllib.request.urlopen(request, timeout=5).read()
-        done = subprocess.run([f"{self.bin}/chora-voice", "--name", "vtext", "ask", text], env=self.env, capture_output=True, text=True, timeout=60)
+        done = subprocess.run([f"{self.bin}/chora-voice", "--name", "vtext", "ask", *(["--yes"] if yes else []), text], env=self.env, capture_output=True, text=True, timeout=60)
+        with open(os.path.join(self.dir, "say.log"), "a", encoding="utf-8") as f:
+            f.write(f"{text!r} {tool} {json.dumps(args)}: {done.returncode}\n{done.stdout}{done.stderr}\n")
         if done.returncode != 0:
             raise RuntimeError(f"chora-voice ask {text!r}: {done.stdout[-300:]} {done.stderr[-300:]}")

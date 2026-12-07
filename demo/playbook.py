@@ -38,8 +38,8 @@ CELL_SECONDS = 900
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show"}
-ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray"}
+STEPS = {"walk", "scroll", "windows", "drag", "move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show"}
+ASSERTS = {"space", "panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 BEFORE_SECONDS = 0.8
@@ -51,6 +51,7 @@ FILES = {"letter": "/home/user/notes/letter.txt"}
 EDGE = "640x720+1280+0"
 FPS = 30
 FACE_OUTPUT = "VIRTUAL-{}"
+CHROMIUM = "/opt/pw-browsers/chromium-*/chrome-linux64/chrome"
 
 
 def load(path=DEFAULT_FILE):
@@ -106,10 +107,9 @@ def validate(doc):
                     errors.append(f"{where}: {err}")
             if not stage.get("assert"):
                 errors.append(f"{where}: no assert (a stage that claims nothing is no test)")
-            if stage.get("output") is not None and stage["output"] not in OUTPUTS:
-                errors.append(f"{where}: output {stage['output']!r} is not one of {sorted(OUTPUTS)}")
-            elif stage.get("output") and stage["output"] not in (beat.get("uses") or []):
-                errors.append(f"{where}: output {stage['output']} needs `uses: [{stage['output']}]` in the beat")
+            for key in ("output", "dissolve"):
+                if key in stage:
+                    errors.append(f"{where}: `{key}` films another screen or dissolves to it; spec r2 P1 wants one camera, a look is reached by a flight through the space (dj2-1)")
             for step in stage.get("steps") or []:
                 if step.get("do") not in STEPS:
                     errors.append(f"{where}: step {step.get('do')!r} is not one of {sorted(STEPS)}")
@@ -130,7 +130,7 @@ STILL_STEPS = {"wait", "move", "hover", "show"}
 
 def step_seconds(step):
     """The seconds that a step takes on the clock of the take: a wait, a move and a hover their own, any other step a frame."""
-    if step["do"] in STILL_STEPS:
+    if step["do"] in STILL_STEPS or step["do"] in ("scroll", "walk"):
         return float(step.get("seconds", 1.4 if step["do"] == "hover" else 1.0))
     return 1 / FPS
 
@@ -161,11 +161,15 @@ def quiet_errors(doc):
 
 
 def in_repo(value):
-    """A param of a call step with `{repo}` (the tree of the take) in its strings: the facts file of the panes."""
+    """A param of a call step with `{repo}` (the tree of the take) and `{chromium}` (the browser of the machine) in its
+    strings: the facts file of the panes, the browser that the voice starts."""
     if isinstance(value, str):
-        return value.replace("{repo}", REPO)
+        browser = next(iter(sorted(glob.glob(CHROMIUM))), "chromium")
+        return value.replace("{repo}", REPO).replace("{chromium}", browser)
     if isinstance(value, dict):
         return {k: in_repo(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [in_repo(v) for v in value]
     return value
 def cell_errors(where, stage):
     """The errors of a stage with `cell:`: the script exists, `assert` names the `ok: NAME:` lines it must print."""
@@ -290,6 +294,30 @@ def a_windows(take, arg):
                 return [f"no windows remembered as {arg['same_as']}"]
             return [] if after.toplevels == want else [f"the windows are {sorted(after.toplevels)}, expected {sorted(want)}"]
         return [] if len(after.toplevels) == arg["count"] else [f"{len(after.toplevels)} windows, expected {arg['count']}"]
+
+    return check
+
+
+def a_space(take, arg):
+    """`space: {panes: [NAMES], cube: true}`: spec r2 beat 3 (dj2-2): each view stands in the space side by side, shown on
+    the screen with no overlap: a window manager pane by its client name (mc, tiling), a window pane by its app id, and the
+    front face of the cube."""
+    def check(after):
+        boxes = {}
+        for name in arg.get("panes") or []:
+            sid = None if name in ("mc", "tiling", "xp") else take.surface(name)
+            boxes[name] = take.S.rect(f"id:construct-manager-{name}" if sid is None else f"id:construct-pane-{sid}", take.screen)
+        if arg.get("cube"):
+            boxes["cube"] = take.S.rect("id:construct-cube-face-0", take.screen)
+        red = [f"{name} is not shown in the space" for name, box in boxes.items() if not box]
+        shown = [(n, b) for n, b in boxes.items() if b]
+        for i, (n, b) in enumerate(shown):
+            for m, c in shown[i + 1:]:
+                w = min(b[0] + b[2], c[0] + c[2]) - max(b[0], c[0])
+                h = min(b[1] + b[3], c[1] + c[3]) - max(b[1], c[1])
+                if w > 0.1 * min(b[2], c[2]) and h > 0.1 * min(b[3], c[3]):
+                    red.append(f"{n} and {m} overlap on the screen ({w:.0f} x {h:.0f} px)")
+        return red
 
     return check
 
@@ -744,7 +772,7 @@ def a_slid(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray}
+ASSERT_FUNCS = {"space": a_space, "slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray}
 
 
 class Take:
@@ -769,15 +797,19 @@ class Take:
         self.marks = {}
         self.trace = []
         self.scene_t = 0.0
-        self.looks = ["construct", "xp"]
-        self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False, home=True)
+        self.looks = ["construct"]
+        os.environ["DEMO_SPACE"] = "1"
+        try:
+            self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False, home=True)
+        finally:
+            os.environ.pop("DEMO_SPACE", None)
         self.S = Session(self.L.env, [self.L.proc.pid], BIN)
         os.makedirs(os.path.dirname(FILES["letter"]), exist_ok=True)
         open(FILES["letter"], "w").close()
         self.S.ctl("set", "appearance.dark", "false")
         self.edge = json.loads(self.S.ctl("add-output", EDGE))["name"]
         self.screen = "HEADLESS-1"
-        self.t = Quick(self.S, out, f"{self.L.dir}/work", checker=checker_for(self.S, ["construct", "xp"], self.L.dir, wallpaper={self.screen}))
+        self.t = Quick(self.S, out, f"{self.L.dir}/work", checker=checker_for(self.S, self.looks, self.L.dir, wallpaper={self.screen}))
         self.t.scale = "1280:720"
         self.t.run_segment = self.counted(self.t.run_segment)
         self.t.on_frames = self.keep_frames
@@ -868,7 +900,29 @@ class Take:
         return self.face_output()
 
     def face_output(self):
-        return FACE_OUTPUT.format(self.front() + 1)
+        """The output of the front face of the cube: the cube's outputs follow those of the panes opened before it."""
+        cube = self.S.call("construct", "cube.list") or {}
+        faces = cube.get("faces") or []
+        front = cube.get("front", 0)
+        return faces[front]["output"] if front < len(faces) else FACE_OUTPUT.format(front + 1)
+
+    def pane_output(self, manager, seconds=20.0):
+        """The virtual output of the pane of a window manager, once the voice has opened it."""
+        end = time.time() + seconds
+        while time.time() < end:
+            for pane in (self.S.call("construct", "construct.list") or {}).get("panes") or []:
+                if pane.get("manager") == manager and pane.get("output"):
+                    return pane["output"]
+            time.sleep(0.25)
+        raise RuntimeError(f"no pane of {manager} in the space")
+
+    def pane_rect(self, name):
+        """The box on the screen of a pane: a window manager by its client name (mc, tiling), else a window by its app id."""
+        sid = None if name in ("mc", "tiling", "xp") else self.surface(name)
+        rect = self.S.rect(f"id:construct-manager-{name}" if sid is None else f"id:construct-pane-{sid}", self.screen)
+        if not rect:
+            raise RuntimeError(f"no pane {name} on the screen")
+        return rect
 
     def fill(self, text):
         return text.replace("{face}", self.face_output())
@@ -1094,11 +1148,10 @@ class Take:
         return expect_of(stage["start"], self).verify(before)
 
     def begin_stage(self, stage):
-        """A stage with `mark: KEY` notes the first frame of its chunk in `marks` (a move between two screens of the take, which
-        the video checks find again) and `dissolve: N` is the number of frames that the move into the stage dissolves (dm-22)."""
+        """A stage with `mark: KEY` notes the first frame of its chunk in `marks` (a flight between two views of the space, or a
+        crossfade of one look, which the video checks find again)."""
         if stage.get("mark"):
             self.marks[stage["mark"]] = self.t.chapter_frames + self.t.frame
-        self.t.dissolve_frames = stage.get("dissolve")
 
     def step(self, s):
         """One step of a stage, as cues of the tour. `answer` takes a bare yes of the YAML file (it reads true) for yes; `say`
@@ -1112,11 +1165,21 @@ class Take:
             t.key(s["keys"])
         elif do == "call":
             if s["method"] == "burn":
+                self.marks["burn"] = t.chapter_frames + t.frame
                 self.burn = {"frame": self.recorded + t.frame, "ms": (s.get("params") or {}).get("duration_ms", 1800)}
             t.call(s["client"], s["method"], in_repo(s.get("params") or {}))
             if s["method"] == "screencast.stop":
                 t.flush("stop")
                 self.await_notice("Screencast saved")
+        elif do == "click" and s.get("pane"):
+            t.flush("pane")
+            rect = self.pane_rect(s["pane"])
+            t.reach(rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
+            t.click()
+        elif do == "drag":
+            t.flush("drag")
+            rect = self.pane_rect(s["pane"])
+            t.drag(rect[0] + rect[2] / 2, rect[1] + rect[3] * 0.4, float(s["x"]), float(s["y"]), seconds=float(s.get("seconds", 1.0)), mods=("Super_L",), hold=0.2)
         elif do == "click" and s.get("window"):
             sid = self.surface(s["window"])
             pane = self.S.rect(f"id:construct-pane-{sid}", self.screen)
@@ -1151,7 +1214,7 @@ class Take:
             sid = self.surface(s["window"])
             pane = self.S.rect(f"id:construct-pane-{sid}", self.screen)
             t.flush("back-prep")
-            face = self.S.rect("id:construct-cube-face-0", self.screen)
+            face = self.S.rect(f"id:construct-cube-face-{self.front()}", self.screen)
             if not pane or not face:
                 raise RuntimeError(f"no pane of {s['window']} ({pane}) or no face ({face}) to drag it back to")
             t.reach(pane[0] + pane[2] / 2, pane[1] + pane[3] / 2, hesitate=False)
@@ -1161,6 +1224,13 @@ class Take:
             self.release()
         elif do == "move":
             t.move(float(s["x"]), float(s["y"]), float(s.get("seconds", 1.0)))
+        elif do == "walk":
+            t.hold(s["keys"], float(s.get("seconds", 1.0)))
+        elif do == "scroll":
+            notches = int(s["notches"])
+            for _ in range(abs(notches)):
+                t.inject([{"scroll": {"dy": 15 if notches > 0 else -15}}])
+                t.wait(float(s.get("seconds", 1.0)) / abs(notches))
         elif do == "type":
             t.type_quick(s["text"])
         elif do == "wait":
@@ -1169,10 +1239,14 @@ class Take:
             self.t.flush("answer")
             s = {**s, "button": {True: "yes", False: "no"}.get(s["button"], s["button"])}
             out, rect = None, None
-            found = self.S.query(f"id:hud-card-{s['button']}")
-            for node in found:
-                for out, rect in (node.get("rects") or {}).items():
+            for _ in range(40):
+                found = self.S.query(f"id:hud-card-{s['button']}")
+                for node in found:
+                    for out, rect in (node.get("rects") or {}).items():
+                        break
+                if rect is not None:
                     break
+                time.sleep(0.25)
             if rect is None:
                 raise RuntimeError(f"no button hud-card-{s['button']} on the screen: {[(n.get('id'), n.get('visible'), n.get('rects')) for n in found]}, cards {[n.get('id') for n in self.S.query('id:hud-card*')]}")
             t.reach(rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
@@ -1180,7 +1254,15 @@ class Take:
         elif do == "say":
             self.t.flush("say")
             self.said_now(s["text"])
-            self.services.say(s["text"], s["tool"], {"look": s["look"]})
+            if s.get("heard"):
+                self.services.hear(s["text"], s["tool"], in_repo(s.get("args") or {}))
+            else:
+                self.services.say(s["text"], s["tool"], in_repo(s.get("args") or {"look": s["look"]}), yes=bool(s.get("yes")))
+            if s.get("output"):
+                look = s["args"]["manager"]
+                setattr(self.services, OUTPUTS[look], self.pane_output(look))
+                self.looks.append(look)
+                self.judge_looks(self.looks)
         elif do == "voice":
             self.emit(s["event"], s.get("data") or {})
         elif do == "setting":
@@ -1216,6 +1298,14 @@ class Take:
             self.edit_config(s)
         elif do == "start":
             self.start(s["client"])
+        elif do == "windows":
+            t.flush("windows")
+            faces = [f["output"] for f in (self.S.call("construct", "cube.list") or {}).get("faces") or []]
+            outputs = [faces[k] if k is not None else "-" for k in s["faces"]]
+            subprocess.run([f"{ROOT}/demo/cube-windows.sh", self.L.env["XDG_CONFIG_HOME"], *outputs], env=self.L.env, check=True, timeout=120)
+            if "xp" not in self.looks:
+                self.looks.append("xp")
+                self.judge_looks(self.looks)
         else:
             raise ValueError(f"no step {do}")
 
@@ -1335,13 +1425,12 @@ class Take:
 
         t = self.t
         stages = []
-        looks = [u for u in self.services.need(beat.get("uses")) if u in OUTPUTS]
+        looks = [u for u in self.services.need(beat.get("uses")) if u in OUTPUTS and hasattr(self.services, OUTPUTS[u])]
         if looks:
             self.looks += looks
             self.judge_looks(self.looks)
         beat["frames"] = [t.chapter_frames + t.frame, None]
         for n, stage in enumerate(beat["stages"], 1):
-            t.output = getattr(self.services, OUTPUTS[stage["output"]]) if stage.get("output") else None
             self.begin_stage(stage)
             steps = stage.get("steps") or []
             self.preroll(stage)
@@ -1353,8 +1442,6 @@ class Take:
             t.done()
             t.flush("stage")
             stages.append((n, stage["name"], row))
-        t.output = None
-        t.dissolve_frames = None
         beat["frames"][1] = t.chapter_frames
         return stages
 
@@ -1520,6 +1607,58 @@ FADE_QUIET = 0.2
 DISSOLVE_SECONDS = 0.65
 
 
+BLEND_SPAN = 6
+BLEND_LOOKS = 12.0
+BLEND_DARK = 30.0
+BLEND_FIT = 0.15
+BLEND_SIZE = (160, 90)
+BLEND_ALLOWED = {"appearance.dark": 2.0, "geometry.in": 4.0, "geometry.out": 3.0}
+"""The crossfades of one look that P1 allows: the dark switch (beat 6) and the blur of the background that fades in and out
+with the cylinder (beats 7 and 9), from the mark of each for those seconds."""
+
+
+def film_frames(path, size=BLEND_SIZE):
+    """The frames of a video in grey at `size`, as float arrays."""
+    import numpy
+
+    done = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", path, "-vf", f"scale={size[0]}:{size[1]},format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True)
+    count = len(done.stdout) // (size[0] * size[1])
+    return list(numpy.frombuffer(done.stdout[: count * size[0] * size[1]], dtype=numpy.uint8).reshape(count, size[1], size[0]).astype(numpy.float32))
+
+
+def blend_red(frames, fps=FPS, allowed=(), span=BLEND_SPAN, looks=BLEND_LOOKS, dark=BLEND_DARK, fit=BLEND_FIT):
+    """Dj2-1 (spec r2 P1): no frame is a double exposure of two looks. A frame `f` that is the blend `a + w (b - a)` of the
+    frames `span` before and after it, with `w` well inside 0 to 1 and a residue under `fit` of the change, while that change
+    is a new picture (a mean step above `looks` grey levels), neither end is dark and the later is no dimmed copy of the
+    earlier (a fade to black is the ending), is two pictures at once; a cut, a flight or a turn moves the picture and fits no blend. `allowed` spans (seconds) are the
+    crossfade of one look (the dark switch) and the burn."""
+    import numpy
+
+    hits = []
+    for i in range(span, len(frames) - span):
+        t = i / fps
+        if any(lo <= t <= hi for lo, hi in allowed):
+            continue
+        a, b, f = frames[i - span], frames[i + span], frames[i]
+        d = b - a
+        change = float(numpy.abs(d).mean())
+        if change < looks or a.mean() < dark or b.mean() < dark:
+            continue
+        dim = float((a * b).sum() / max(float((a * a).sum()), 1e-6))
+        if float(numpy.abs(b - dim * a).mean()) < fit * change:
+            continue
+        w = float(((f - a) * d).sum() / max(float((d * d).sum()), 1e-6))
+        if 0.25 < w < 0.75 and float(numpy.abs(f - a - w * d).mean()) < fit * change:
+            hits.append(i)
+    runs = []
+    for i in hits:
+        if runs and i - runs[-1][1] <= 1:
+            runs[-1][1] = i
+        else:
+            runs.append([i, i])
+    return [f"{lo / fps:.2f} to {hi / fps:.2f} s: a double exposure, two pictures blended (a dissolve between looks, P1)" for lo, hi in runs if hi > lo]
+
+
 def fade_red(steps, start, minimum=FADE_SECONDS, limit=FADE_STEP, fps=FPS):
     """Dm-12: a switch of dark mode at `start` seconds is a cross-fade, never a jump: from `start` the picture changes in each
     frame for at least `minimum` seconds (every step above FADE_QUIET) and no step is above `limit` (one frame of the whole change
@@ -1640,7 +1779,9 @@ def main(argv):
             found.append(("fade", fade_red(steps, marks["appearance.dark"])))
         for key in ("tiling.in", "tiling.out"):
             if key in marks:
-                found.append(("dissolve", [f"{key}: {m}" for m in fade_red(steps, marks[key], minimum=DISSOLVE_SECONDS)]))
+                found.append(("flight", [f"{key}: {m}" for m in fade_red(steps, marks[key], minimum=DISSOLVE_SECONDS)]))
+        allowed = [(marks[k], marks[k] + s) for k, s in BLEND_ALLOWED.items() if k in marks]
+        found.append(("blend", blend_red(film_frames(video), allowed=allowed + [(marks.get("burn", 1e9), 1e9)])))
         for kind, lines in found:
             for line in lines:
                 print(f"playbook: RED {kind}: {line}")

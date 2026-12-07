@@ -461,7 +461,7 @@ class Asserts(unittest.TestCase):
         beat = beats[2]
         self.assertIn("mc", beat.get("uses") or [])
         press, ask = beat["stages"][0], beat["stages"][1]
-        self.assertEqual(press.get("output"), "mc")
+        self.assertIsNone(press.get("output"), "the mc page fills the screen as the pane flown into, no other screen is filmed")
         first = press["steps"][0]
         self.assertEqual((first["do"], first.get("at")), ("click", "mc"))
         self.assertIn("screencast-door", first["node"])
@@ -683,7 +683,8 @@ class OneTake(unittest.TestCase):
         red = playbook.blend_red(dissolve, fps=30)
         self.assertTrue(red and "double exposure" in red[0], red)
         self.assertEqual(playbook.blend_red(still + [b] * 20, fps=30), [], "a hard cut has no blended frame")
-        flight = [numpy.roll(a + b, 3 * k, axis=1) * (1 - 0.01 * k) for k in range(40)]
+        checker = (((rows // 8) + (cols // 8)) % 2 * 200 + 20).astype(numpy.float32)
+        flight = [numpy.roll(checker, 3 * k, axis=1) for k in range(40)]
         self.assertEqual(playbook.blend_red(flight, fps=30), [], "a motion is no blend")
         black = still + [a * (1 - k / 30) for k in range(1, 31)]
         self.assertEqual(playbook.blend_red(black, fps=30), [], "the fade to black of the ending")
@@ -699,13 +700,13 @@ class OneTake(unittest.TestCase):
         self.assertEqual(steps[0], {"do": "key", "keys": "Alt+Escape"}, "beat 3 starts with the fly out of the mc pane")
         said = [(s["tool"], s.get("args") or {}) for s in steps if s["do"] == "say"]
         tools = [t for t, _ in said]
-        self.assertIn("construct.cube.open", tools)
+        self.assertIn("construct__cube__open", tools)
         argv = [a["argv"][0] for t, a in said if t == "run_program"]
         self.assertIn("foot", argv)
         self.assertTrue(any("chrom" in x for x in argv), argv)
         self.assertTrue(any(s["do"] == "drag" for s in steps), "the person arranges the views with the mouse")
         spaces = [c["space"] for st in self.beats()[3]["stages"] for c in st["assert"] if "space" in c]
-        self.assertTrue(spaces and {"mc", "foot"} <= set(spaces[0]["panes"]) and spaces[0].get("cube"), spaces)
+        self.assertTrue(any({"mc", "foot"} <= set(sp["panes"]) and sp.get("cube") for sp in spaces), spaces)
 
     def test_the_space_assert_wants_each_view_shown_side_by_side(self):
         take = Take()
@@ -796,7 +797,7 @@ class Showcase(unittest.TestCase):
         and the fly-out key flies back out; both moves are marked in the take and neither dissolves."""
         stages = self.beats()[4]["stages"]
         said = [s for st in stages for s in st.get("steps") or [] if s["do"] == "say"]
-        self.assertEqual([(s["tool"], s["args"]) for s in said][0], ("construct.pane.manager", {"manager": "tiling"}))
+        self.assertEqual([(s["tool"], s["args"]) for s in said][0], ("construct__pane__manager", {"manager": "tiling", "size": [1280, 720]}))
         marked = {st["mark"]: st for st in stages if st.get("mark")}
         self.assertEqual(sorted(marked), ["tiling.in", "tiling.out"])
         self.assertEqual(marked["tiling.in"]["steps"][0], {"do": "click", "pane": "tiling"})
@@ -810,13 +811,11 @@ class Showcase(unittest.TestCase):
         dissolve = [(15.47 + k / 30, 6.0) for k in range(24)] + [(16.5, 0.0)]
         self.assertEqual(playbook.fade_red(dissolve, 15.47, minimum=0.5), [])
 
-    def test_a_stage_marks_its_first_frame_and_sets_the_dissolve_of_the_chunk(self):
+    def test_a_stage_marks_its_first_frame_and_never_dissolves_the_chunk(self):
         take = types.SimpleNamespace(t=types.SimpleNamespace(chapter_frames=300, frame=0, dissolve_frames=None), marks={})
-        playbook.Take.begin_stage(take, {"mark": "tiling.in", "dissolve": 24})
+        playbook.Take.begin_stage(take, {"mark": "tiling.in"})
         self.assertEqual(take.marks, {"tiling.in": 300})
-        self.assertEqual(take.t.dissolve_frames, 24)
-        playbook.Take.begin_stage(take, {})
-        self.assertIsNone(take.t.dissolve_frames)
+        self.assertIsNone(take.t.dissolve_frames, "P1: no dissolve into a stage")
 
     def test_a_setting_is_a_cue_of_the_recording_dm_27(self):
         """The plugins fade to dark with the clock of the recording only when the change reaches them inside it: the file is saved
@@ -833,8 +832,8 @@ class Showcase(unittest.TestCase):
     def test_beat_6_shows_construct_tiling_and_mc_dark_and_xp_in_luna(self):
         beat = self.beats()[6]
         self.assertLessEqual({"mc", "tiling"}, set(beat.get("uses") or []))
-        outputs = {st.get("output") for st in beat["stages"]}
-        self.assertLessEqual({"mc", "tiling"}, outputs)
+        outputs = {c["capture"].get("output") for st in beat["stages"] for c in st["assert"] if "capture" in c}
+        self.assertLessEqual({"mc", "tiling"}, outputs, "the dark pages of mc and tiling are read on their outputs, the camera stays in the space")
         names = {c["capture"]["name"]: c["capture"] for st in beat["stages"] for c in st["assert"] if "capture" in c}
         self.assertTrue(any("dark" in n and c.get("luma", {}).get("max") for n, c in names.items()), names)
         self.assertTrue(any("luna" in n and c.get("luma", {}).get("min") for n, c in names.items()), names)
@@ -914,7 +913,8 @@ class Morning(unittest.TestCase):
             return {"id": text, "kind": "text", "owner": "mc", "text": text, "rects": {"HEADLESS-3": [0, 0, 10, 10]}}
 
         stale = snap(nodes=[line("Record a chora screencast"), line("2 entries today, none left."), line("Also due: Water the plants.")])
-        fresh = snap(nodes=[line("Good morning"), line("The day")])
+        fresh = snap(nodes=[line("Good morning"), line("3 entries today, the next at 09:30: Standup with the team."), line("The day")])
+        self.assertTrue(playbook.expect_of(start, Take()).verify(snap(nodes=[line("Good morning"), line("No briefing yet.")])), "dj2-7: the first frame shows the brief")
         expect = playbook.with_start(playbook.expect_of(stage["assert"][:0] + [{"node": {"absent": ["nothing"]}}], Take()), playbook.expect_of(start, Take()).verify(stale))
         red = expect.verify(fresh)
         self.assertTrue(any("at the first frame" in m and "none left" in m for m in red), red)
@@ -1018,14 +1018,15 @@ class Tiling(unittest.TestCase):
             s = services.Services(session, scene, "/bin")
             spawned = []
             s.spawn = lambda argv, log, env=None: spawned.append((argv, env))
-            s.s = types.SimpleNamespace(ctl=lambda *a, **k: '{"name": "HEADLESS-3"}', query=lambda *a, **k: [1])
+            s.s = types.SimpleNamespace(env=session.env, ctl=lambda *a, **k: '{"name": "HEADLESS-3"}', query=lambda *a, **k: [1])
             s.start_tiling()
-            self.assertEqual(len(spawned), 1)
-            argv, env = spawned[0]
-            self.assertNotIn("--no-companions", argv)
-            self.assertEqual(argv[-2:], ["--output", "HEADLESS-3"])
+            self.assertEqual(spawned, [], "the voice spawns the tiling pane through the setting `managers` of the construct")
+            with open(f"{config}/tiling.env", encoding="utf-8") as f:
+                env = dict(line.rstrip("\n").split("=", 1) for line in f)
             self.assertTrue(env["CHORA_FLAVOR_DIR"].endswith("flavors/tiling"), "the bar scripts find no flavor folder")
-            self.assertTrue(env["PATH"].startswith(f"{scene}/stub:/bin:"), "the bar finds no stand-in wpctl and date first: it says No sound and the wall clock (dj1-8)")
+            self.assertTrue(env["PATH"].lstrip("'").startswith(f"{scene}/stub:/bin:"), "the bar finds no stand-in wpctl and date first: it says No sound and the wall clock (dj1-8)")
+            manager = (ROOT / "demo" / "scene-cube.sh").read_text()
+            self.assertIn("tiling: sh $repo/demo/manager.sh $config tiling chora-tiling", manager)
 
     def test_the_bar_of_the_take_reads_the_clock_of_the_take(self):
         """dj1-8: the clock module of waybar reads the wall clock of the machine; the take wants its one time of day, so the config
@@ -1037,7 +1038,7 @@ class Tiling(unittest.TestCase):
             session = types.SimpleNamespace(env={"XDG_CONFIG_HOME": config, "CHORA_SOCKET": "x"})
             s = services.Services(session, scene, "/bin")
             s.spawn = lambda argv, log, env=None: None
-            s.s = types.SimpleNamespace(ctl=lambda *a, **k: '{"name": "HEADLESS-3"}', query=lambda *a, **k: [1])
+            s.s = types.SimpleNamespace(env=session.env, ctl=lambda *a, **k: '{"name": "HEADLESS-3"}', query=lambda *a, **k: [1])
             s.start_tiling()
             with open(f"{s.dir}/chora/tiling/waybar.json", encoding="utf-8") as f:
                 over = json.load(f)
