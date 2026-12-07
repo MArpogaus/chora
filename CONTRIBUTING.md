@@ -171,7 +171,9 @@ cargo deny check
 ### Lints
 
 `[workspace.lints]` in `Cargo.toml` sets the lints of all crates. Clippy
-runs with `pedantic` and these further lints:
+runs with `pedantic` and further lints; `docs/style-rust.md` lists the
+rules of the Rust code and the guard of each, `tools/clippy-ratchet` the
+lints with debt. Among them:
 
 - `unwrap_used` and `expect_used`. Tests can use both (`clippy.toml`).
 - `print_stdout` and `print_stderr`. The core logs with `tracing`.
@@ -380,15 +382,19 @@ manager runs by hand on the reference machine.
 ### Size and cut checks
 
 `tools/size-ratchet` lists the Rust files over 1,500 production lines (the
-lines before the `#[cfg(test)] mod` of a file; test files count 0) in
-`tools/size-ratchet.list`. A listed file may not have more lines than at
+lines outside the items under `#[cfg(test)]`; test files count 0; see
+`docs/style-rust.md` "Ratchets") in `tools/size-ratchet.list`. A listed file may not have more lines than at
 the merge base (the lower of the list and the base counts holds, so a
 stale list entry after a split does not block), and a new file over the
 limit fails; run `tools/size-ratchet --update` after an extraction to
 lower the list. The list is sorted by path and `--update` edits only the
 changed lines, so parallel split branches merge cleanly. The test cut
-needs the rustfmt form: `#[cfg(test)]` on one line, then `mod x {` on the
-next; any other form counts the tests as production lines.
+needs the rustfmt form: `#[cfg(test)]` on its own line, the item after it
+and its closing `}` at the indentation of the item; any other form counts
+the tests as production lines. `tools/style-ratchet` counts inline test
+modules over 150 lines, duplicate windows of production lines and `pub`
+items without a doc; `tools/clippy-ratchet` counts the sites of the lints
+with debt. Both only fall, as the size list does.
 
 `tools/cut-check` asks whether a plugin could be packaged and moved to
 another repository alone. These block: a dependency of one crate under
