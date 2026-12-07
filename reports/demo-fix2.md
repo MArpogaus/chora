@@ -36,3 +36,17 @@ Both rows stay open.
 dj1-2, dj1-3 (reproduced, no fix), sh-70 (cause named, cell part 1 only), the cell `cylinder` line above, beat 9 stage 6 ashes 0.7 s (red before the change). dj1-16 and dj1-20 fixed, to be judged on a take.
 
 Sha: f24f6d972 on claude/demo-fix2-a (pushed): 2f158f266 cube cell part 1, ec71ee529 red tests, f24f6d972 fix.
+
+## demo-fix2-e
+
+Lane: claude/demo-fix2-e, base 5f2482157, head 433b7b905. Step 0: unshallow, `cargo check --workspace`, `cargo build --workspace` green.
+
+Result: all five rows closed (dj1-11 to dj1-14, dj1-18). Take of 433b7b905 (full, 176.7 s): 9 PASS; two `pop` REDs in beat 4 at 54.40 and 54.43 s (tiling, lane b), none in beats 1, 2, 6, 9. Cells (merge-gate --only): xp-readable, xp-chat-idle, hud, chat-keys, acts-mc, mc-morning, mc-host, mc-column, mc-sofa, screencast, construct-hud-light, construct-hud-dark, ci-check: all PASS (1311 s).
+
+- dj1-12 (mc heading). Cause: the baseline grid lifts a text by up to half a line, and a title with a negative lift went above the clip of its panel group (the clip starts at the group top); the Overnight title was 16 px of 28 high. Red 9572468ae (unit test over five sizes, light and dark), fix 2296ff26e: the group starts `clip_pad` (half a line) above its box, children keep their absolute places. `gate-mc-morning.sh` now checks that Overnight is as high as the mail heading in dark and light. Sheet: overnight-16s-124s.png (take), overnight-before.png (before).
+- dj1-11 (pills). Two plugins draw them: construct (capsule of the doors and the hints) and the assistant (island, "LISTENING"). `Material::mix` in chora-kit; construct `styled()` mixes the glass of the old and new theme over the space fade and redraws both capsules each fade frame (red bde03c092, fix 52e705977); the assistant island mixes its glass the same way and redraws per frame (cdb238f1d; its test landed with the fix: the stub was dead code for clippy). Sheet: pills-fade-116.9-119.2s.png (the bar and the pill go through grey over about a second).
+- dj1-14 (card, toast). Assistant card: created clear, fade-in 160 ms; on answer or end it fades out in 160 ms, takes no click, and is removed by `leaving_step` (11f0e6850). Notify toast the same (15f768008). Tests land with the fixes (new API). Fade-in of the card seen on the take (card-fade-in-20.8s.png); the fade-out and the toast were not looked at on frames.
+- dj1-13 (card text). The stand-in helper (tests/screencast-helper.sh) asked with a title "Record the screen (screencast.start of mc)", kind execute. Now "record the screen", kind other: "Coder wants to record the screen. Allow?" and the box says the same words once. Red 4565ae2d7 (screencast cell), fix 59b77d843. Take shows the new text.
+- dj1-18 (name). Beat 9 of playbook.yaml said Atlas; now Coder (one-line change of two fields, red d59132d92 in tests/test_playbook.py, fix 433b7b905). The xp tour chapter (demo/tour/chapters/xp.py, a test, not the take) and test fixtures still use Atlas.
+
+Notes: a local run of tests/gate-screencast.sh in this container failed at "yes: no recording" with the old helper too; the same cell passes in merge-gate. Ran no cell outside the brief. Not judged by eye: fade-out of card and toast, dark pills at full size.
