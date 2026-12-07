@@ -141,6 +141,7 @@ fn a_window_that_leaves_stays_until_the_tiles_have_grown_into_its_place() {
         let asked = since(&methods, before);
         committed(&mut tiling, &asked);
     }
+    tiling.groups.insert("s2".into());
     tiling.forget_window("s2", &chora_kit::wm::Why::Detached);
     let before = since(&methods, 0).len();
     tiling.relayout().unwrap();

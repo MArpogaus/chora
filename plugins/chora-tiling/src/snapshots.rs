@@ -32,6 +32,7 @@ const GONE: Duration = Duration::from_millis(260);
 /// The snapshot of a window: its node, when the core has drawn it and whether the client has been asked since.
 struct Snap {
     node: String,
+    frame: [i32; 2],
     ready: Instant,
     asked: bool,
 }
@@ -98,6 +99,7 @@ impl Snapshots {
             window.into(),
             Snap {
                 node: node.clone(),
+                frame,
                 ready: now + SETTLE,
                 asked: false,
             },
@@ -125,8 +127,9 @@ impl Snapshots {
         }]
     }
 
-    /// The commands that fade the snapshot of `window` out over its new picture, which fits `placement`: the node takes the new
-    /// frame, so that the fit of the surface scales it with the new picture.
+    /// The commands that fade the snapshot of `window` out over its new picture, which fits `placement`: the node has the smaller
+    /// side of the old and the new frame along each axis, so that the fit of the surface (it scales along an axis that shrinks only)
+    /// draws the old picture at its old size.
     pub fn release(&mut self, placement: &Placement, now: Instant) -> Vec<Command> {
         let Some(snap) = self.windows.remove(&placement.id) else {
             return Vec::new();
@@ -136,7 +139,9 @@ impl Snapshots {
             update(
                 snap.node.clone(),
                 PropsUpdate {
-                    size: Some(placement.frame.map(f64::from)),
+                    size: Some(
+                        [0, 1].map(|axis| f64::from(snap.frame[axis].min(placement.frame[axis]))),
+                    ),
                     ..PropsUpdate::default()
                 },
             ),

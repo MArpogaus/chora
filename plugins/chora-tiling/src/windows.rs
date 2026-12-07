@@ -17,8 +17,8 @@ use crate::{
 /// the layout moves on without it.
 const HOLD: std::time::Duration = std::time::Duration::from_millis(300);
 
-/// How long the group of a window that left stays to fade out.
-const LEAVE: std::time::Duration = std::time::Duration::from_millis(220);
+/// How long the group of a window that left stays to fade out: as long as the tiles take to grow into its place, `dress::RESHAPE` (dj1-4).
+const LEAVE: std::time::Duration = std::time::Duration::from_millis(600);
 
 impl Tiling {
     /// Takes a surface without an owner. A surface that another client took
@@ -216,14 +216,15 @@ impl Tiling {
         let mut commands = Vec::new();
         for id in self.stale.drain(..) {
             if fade {
-                commands.push(crate::dress::change(
-                    group_of(&id),
-                    PropsUpdate {
+                commands.push(Command::Animate {
+                    id: group_of(&id),
+                    props: PropsUpdate {
                         opacity: Some(0.0),
                         ..PropsUpdate::default()
                     },
-                    Some(LEAVE.as_secs_f64() * 1000.0),
-                ));
+                    duration: LEAVE.as_secs_f64() * 1000.0,
+                    easing: chora_scene::Easing::EaseIn,
+                });
                 self.leaving.insert(id, now + LEAVE);
             } else {
                 commands.push(Command::Remove {
