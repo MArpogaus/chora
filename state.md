@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-07 08:11 UTC)
+## Now (2026-12-07 08:21 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 07:47 week: 17.7 % computed (fit 6/9/16/16/18 -> 6.8/9.4/15.2/15.9/17.7); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -35,5 +35,5 @@ CAP (owner 12-07 r4): up to 27 %; demo-ready today as far as quality allows.
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open.
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
-- Delete claude/release-rc4, claude/morning-r1 (bad identity).
+- Delete claude/morning-r1 on GitHub (owner ok 12-07; proxy refuses; release-rc4 already gone).
 - rc.4 tag: local (owner).

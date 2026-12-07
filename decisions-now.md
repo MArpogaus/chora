@@ -8,19 +8,19 @@ screened-through: 2026-12-07T07:25:00Z
 - 12-05 05:22Z demo = design/demo-spec.md (r2 12-07) + demo-playbook.md beat table; STANDING, never prune
 - 12-07 07:54Z "...avoid haiku for any code related task, its to dump. Al least sonnet on low for review..." -> order: no haiku for code (build, test, review); sonnet low minimum
 - 12-07 07:58Z "Yes, start the scoped architecture review. Have full scope review plant for after demo...aim for reduction and reduplication" -> arch-scene lane now; R3F after the demo; goal: less code, no duplicates
+- 12-07 08:21Z "...We shall have a rust code style guid and guards to check where possible" -> order: docs/style-rust.md + guards (R3F step 0)
 - 12-07 07:18Z "The demo is still in a emberessing state..." (answers.md) -> bugs do-1..6; demo-spec; judges check the spec
 - 12-07 07:05Z "18% now..." -> reading 18 %; finish the demo as far as possible (cap since interview r4: 27 %)
 - 12-06 14:49Z "If you can't find it, build it. Never guess what can be calculated!" -> order: budget is computed, not guessed: tokens.py counts every session (lanes write hourly usage to usage/ledger.jsonl at handback) and fits % per token to owner readings
 - 12-05 20:37Z "Push to limits. Aim for perfection..." -> goal: demo with zero BLOCK/MAJOR/MINOR by fresh judges, then rc
 - 12-05 20:34Z owner answers: tiling = rice showcase (3 windows tile in, live config edit); dark mode = xp keeps Luna, the rest crossfades
 - 12-05 20:31Z owner answers: cloud headless take is final; seeded agenda/mails, spoken lines as captions; smooth morph to a curved cylinder, blurred wallpaper; burn 100 %, ashes, closing caption, fade
-- 12-05 17:02Z "Have opus judge RhE demo frame by frame. ..." (full: answers.md) -> order + bug: opus frame judge; burn in construct, warm, all panes
+- 12-05 17:02Z opus frame judge; burn in construct, warm, all panes (answers.md)
 - 12-04 13:33Z "...du sollst auf englsich antworten..." -> chat in English always
 - 11-19 06:56Z "Only use stringer models where needed (complex task or planning). Rely on sonnet for routine tasks. haiku fort testing. Agree? Fable bursn tokens extremely fast. Use with goof care. Don't waste our additional time" -> order: opus complex/planning, sonnet routine, haiku tests; Fable by named need
 
 
 - 11-15 09:27Z week resets Sat 03:59 UTC; "you decide on model and effort and manage the token budget. This is your main job." -> budget is the PM main job (models: 11-19 06:56)
-- 11-11 10:31Z "You may released when all clean." -> PM opens CI PR, tags, publishes when rc.md holds
 - 11-09 04:24Z "This shall never touch the main branches or dev branches." -> session files only on session-log
 - 11-09 08:20Z "You shall use my github email and name as in all previous commits." -> his identity; no AI lines
 - 11-09 04:20Z "Fix them instead of working around." -> hooks: never --no-verify
