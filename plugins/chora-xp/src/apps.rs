@@ -98,8 +98,11 @@ pub fn terminal_emulators() -> Vec<String> {
 }
 
 fn emulator_titles(entries: &[Entry]) -> Vec<String> {
-    let _ = entries;
-    Vec::new()
+    entries
+        .iter()
+        .filter(|e| !e.hidden && e.categories.iter().any(|c| c == "TerminalEmulator"))
+        .map(|e| e.name.clone())
+        .collect()
 }
 
 /// The editors that Notepad tries, in order.

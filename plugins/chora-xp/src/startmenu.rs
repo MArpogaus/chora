@@ -989,9 +989,9 @@ fn fill_pool<'a>(config: &Config, apps: &'a [Node], emulators: &[String]) -> Vec
     }
     let mut pool = Vec::new();
     flatten(apps, &mut pool);
-    let _ = emulators;
     pool.retain(|n| {
         !config.programs.iter().any(|p| p.title == n.title)
+            && !emulators.contains(&n.title)
             && (n.title == apps::NOTEPAD || pinnable(n, &config.terminal))
     });
     pool.sort_by_key(|n| n.title != apps::NOTEPAD);
