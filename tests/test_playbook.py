@@ -633,6 +633,22 @@ class Showcase(unittest.TestCase):
         self.assertTrue(any("outer gap" in m for m in red) and any("inner gap" in m for m in red) and any("border" in m for m in red), red)
         self.assertTrue(Asserts.check(self, [{"tiling": {"windows": 4}}], snap(nodes=nodes), take))
 
+    def test_the_tiling_assert_filled_reds_a_tile_whose_surface_does_not_fill_its_box(self):
+        """dj1-4: a tile that grew showed its old buffer in the top half and a grey box below, until the take ended."""
+        take = Take()
+        take.services = types.SimpleNamespace(tiling_output="HEADLESS-3")
+
+        def nodes(surface):
+            return [
+                {"id": "s2", "kind": "surface", "owner": "tiling", "rects": {"HEADLESS-3": surface}},
+                {"id": "tc-s2", "kind": "group", "owner": "tiling", "rects": {"HEADLESS-3": [648, 14, 618, 692]}},
+            ]
+
+        want = [{"tiling": {"windows": 1, "filled": True}}]
+        self.assertEqual(Asserts.check(self, want, snap(nodes=nodes([648, 14, 618, 692])), take), [])
+        red = Asserts.check(self, want, snap(nodes=nodes([648, 14, 618, 338])), take)
+        self.assertTrue(any("s2" in m and "box" in m for m in red), red)
+
     def test_beat_4_tiles_three_windows_in_one_by_one_and_edits_the_config(self):
         steps = self.steps(4)
         gives = [s for s in steps if s["do"] == "give"]
