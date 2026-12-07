@@ -455,7 +455,7 @@ def page():
 
 
 def notes():
-    columns, _ = cells()
+    columns, lines = cells()
     width = min(columns, 72) - 4
     heading, accent, muted = (192, 202, 245), (122, 162, 247), (130, 139, 184)
     colors = [(247, 118, 142), (255, 158, 100), (224, 175, 104), (158, 206, 106), (125, 207, 255), (187, 154, 247)]
@@ -476,7 +476,8 @@ def notes():
         print("  " + rgb(color, "●") + " " + rgb(heading, f"{name:<10}", bold=True) + rgb(muted, text[: width - 13]))
     print()
     print("  " + rgb(heading, "frames", bold=True) + rgb(muted, "  ms, last minute"))
-    for row, color in enumerate(colors[:4]):
+    for row in range(max(4, min(12, lines - 16))):
+        color = colors[row % 4]
         levels = [abs(math.sin(i / 6 + row * 1.3)) * (0.55 + 0.45 * rng.random()) for i in range(width)]
         print("  " + rgb(color, "".join("▁▂▃▄▅▆▇█"[min(int(v * 8), 7)] for v in levels)))
     print()
