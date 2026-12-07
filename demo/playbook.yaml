@@ -22,6 +22,8 @@
 # steps     what the person (or the voice) does: key, call, click, menu, pull, drag_pull, wait, voice; `give` hands a window to
 #           a look (window.give), `config` edits the plain-text config of a look and reloads it (a saved file),
 #           `closing:` on a wait is the closing caption in the middle, until the take fades to black
+# before    steps that set the screen up for the first frame of the stage: they run, their frames are dropped but the last
+# start     asserts on the screen at the first frame of the stage (the take opens on the state the beat starts from)
 # assert    what the gate demands of the scene afterwards: cube, windows, owner, node, open, capture,
 #           file, look, new_window, tiling (gaps, border, accent of the windows of the tiling desktop), capture with
 #           `luma` (vocabulary: ASSERTS in demo/playbook.py)
@@ -42,6 +44,8 @@ beats:
   - name: The page of the morning shows the day and the mail
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     output: mc
+    before:
+    - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: lead, title: Good morning, lines: []}}
     start:
     - {text: {owner: mc, has: [Good morning], lacks: [none left, Also due]}}
     steps:

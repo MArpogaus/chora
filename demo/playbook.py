@@ -42,6 +42,7 @@ STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_bac
 ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
+BEFORE_SECONDS = 0.8
 CAPTION_SECONDS = 6.0
 SAID_SECONDS = 3.0
 CLOSING_FADE = 1.5
@@ -112,6 +113,9 @@ def validate(doc):
             for step in stage.get("steps") or []:
                 if step.get("do") not in STEPS:
                     errors.append(f"{where}: step {step.get('do')!r} is not one of {sorted(STEPS)}")
+            for step in stage.get("before") or []:
+                if step.get("do") not in STEPS:
+                    errors.append(f"{where}: before step {step.get('do')!r} is not one of {sorted(STEPS)}")
             for key in ("assert", "start"):
                 for check in stage.get(key) or []:
                     if len(check) != 1 or next(iter(check)) not in ASSERTS:
@@ -993,6 +997,19 @@ class Take:
         except Exception:  # noqa: BLE001
             return None
 
+    def preroll(self, stage):
+        """Dj1-1: `before: [STEPS]` set the screen up for the first frame of the take: the steps run and BEFORE_SECONDS pass on the
+        clock (the page fades to its new state), the frames of that stretch are dropped but the last, and that one opens the take."""
+        steps = stage.get("before")
+        if not steps:
+            return
+        t = self.t
+        for s in steps:
+            self.step(s)
+        t.wait(BEFORE_SECONDS)
+        t.cuts.append((1, t.frame))
+        t.flush("before")
+
     def start_red(self, stage):
         """Dj1-1: what the stage says of the screen at its first frame (`start`, the asserts of the vocabulary), judged on the
         scene as it stands before the first frame of the stage records: the take must open on the state that the beat starts from."""
@@ -1256,6 +1273,7 @@ class Take:
             t.output = getattr(self.services, OUTPUTS[stage["output"]]) if stage.get("output") else None
             self.begin_stage(stage)
             steps = stage.get("steps") or []
+            self.preroll(stage)
             starts = self.start_red(stage)
             kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys", "voice": "look"}.get(steps[0]["do"] if steps else "", "look")
             row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=with_start(expect_of(stage["assert"], self), starts), known=stage.get("known"), opens=stage.get("opens") or (), disconnects=stage.get("disconnects") or (), closes=stage.get("closes") or ())
