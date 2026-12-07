@@ -447,8 +447,13 @@ impl Switcher {
             self.app.clone_from(&place.app);
             let kept = place.screens.contains(&self.wanted.output);
             if place.focused || !kept || place.output == self.wanted.output {
+                let stepped = self.face && place.focused && !place.wm.is_empty();
+                self.wanted.space = if stepped {
+                    place.wm.clone()
+                } else {
+                    place.space
+                };
                 self.wanted.wm = place.wm;
-                self.wanted.space = place.space;
             }
             if !kept {
                 self.wanted.output = place.output;

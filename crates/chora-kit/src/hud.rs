@@ -1825,4 +1825,12 @@ mod tests {
         assert_eq!(look_theme_event(false)["data"]["theme"], "light");
         assert_eq!(look_view_event(true)["data"]["pane"], true);
     }
+
+    #[test]
+    fn the_view_of_a_window_manager_names_the_pane_and_the_face() {
+        let view = view_event("construct", false);
+        assert_eq!(view["event"], "construct.view");
+        assert_eq!(view["data"]["pane"], false);
+        assert_eq!(view["data"]["face"], false, "stood back: no face");
+    }
 }
