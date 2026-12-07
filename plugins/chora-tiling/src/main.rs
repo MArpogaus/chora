@@ -3370,6 +3370,50 @@ mod hold {
         );
     }
 
+    /// dj1-4: the tile of a window that goes (to construct, or closed) does not vanish in one frame: its frame fades out while the
+    /// others make room, and it goes when the fade is over.
+    #[test]
+    fn the_frame_of_a_window_that_goes_fades_before_it_is_removed() {
+        let (mut tiling, methods) = on_fake_core("leave-fade");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        for id in ["s1", "s2"] {
+            tiling.wm.add_window(id);
+            tiling.wm.set_size(id, [200, 200]);
+            tiling.groups.insert(id.into());
+            tiling.relayout().unwrap();
+        }
+        let before = since(&methods, 0).len();
+        tiling.forget_window("s2", &chora_kit::wm::Why::Detached);
+        tiling.relayout().unwrap();
+        let asked = since(&methods, before);
+        assert!(
+            asked
+                .iter()
+                .any(|c| matches!(c, Command::Animate { id, props, .. }
+                if id == "tw-s2" && props.opacity == Some(0.0))),
+            "the group of s2 fades out: {asked:?}"
+        );
+        assert!(
+            !asked
+                .iter()
+                .any(|c| matches!(c, Command::Remove { id, .. } if id == "tw-s2")),
+            "and stays until the fade is over: {asked:?}"
+        );
+        let before = since(&methods, 0).len();
+        tiling
+            .release(chora_kit::clock::now() + std::time::Duration::from_secs(1))
+            .unwrap();
+        assert!(
+            since(&methods, before)
+                .iter()
+                .any(|c| matches!(c, Command::Remove { id, .. } if id == "tw-s2")),
+            "removed after the fade"
+        );
+    }
+
     /// A reload that changes the gaps shows the new frames in a fade (dm-24),
     /// not in the frame of the reload.
     #[test]
