@@ -523,16 +523,17 @@ impl Agent {
             self.chat_draw()?;
         }
         let language = self.language;
-        if let Some(old) = self.card.take() {
-            commands.extend(card::hide(&old));
+        commands.extend(self.flush_leaving());
+        let replaced = self.card.take();
+        if let Some(old) = &replaced {
+            commands.extend(card::hide(old));
         }
-        commands.extend(card::show(
-            &mut self.card_theme,
-            &shown,
-            language,
-            output.size,
-            true,
-        ));
+        let drawn = card::show(&mut self.card_theme, &shown, language, output.size, true);
+        commands.extend(if replaced.is_none() {
+            card::fade_in(drawn)
+        } else {
+            drawn
+        });
         if self.badge {
             let rect = card::rect(&self.card_theme, &shown, language, output.size);
             commands.push(card::badge_move(
@@ -619,7 +620,37 @@ impl Agent {
     fn close_card(&mut self) -> Vec<Command> {
         let old = self.card.take();
         self.chat.question_ended();
-        old.as_ref().map(card::hide).unwrap_or_default()
+        let Some(old) = old else {
+            return Vec::new();
+        };
+        let mut commands = self.flush_leaving();
+        let (fade, away) = card::leave(&old);
+        let wait = Duration::from_secs_f64(card::FADE_MS / 1000.0);
+        self.leaving = Some((chora_kit::clock::now() + wait, away));
+        commands.extend(fade);
+        commands
+    }
+
+    /// The commands that take away a card that finished fading out.
+    fn flush_leaving(&mut self) -> Vec<Command> {
+        self.leaving
+            .take()
+            .map(|(_, away)| away)
+            .unwrap_or_default()
+    }
+
+    /// When the card that leaves is gone.
+    pub fn leaving_due(&self) -> Option<Instant> {
+        self.leaving.as_ref().map(|(at, _)| *at)
+    }
+
+    /// Takes the card away once its fade is over.
+    pub fn leaving_step(&mut self, now: Instant) -> Result<(), ClientError> {
+        if self.leaving.as_ref().is_some_and(|(at, _)| *at <= now) {
+            let commands = self.flush_leaving();
+            self.apply(commands)?;
+        }
+        Ok(())
     }
 
     /// The width, the size and the corner of a new card; a card that
