@@ -201,6 +201,10 @@ pub fn change(
 
 /// The context of the host, and the time of its next re-evaluation.
 #[derive(Debug)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "four independent holds of one record"
+)]
 pub struct Switcher {
     applied: Context,
     wanted: Context,
@@ -220,6 +224,9 @@ pub struct Switcher {
     /// The client that holds the slot of the chat of the folder: its theme
     /// is the look's where no window manager claims the screen.
     look: Option<String>,
+    /// The camera stands in a face of the cube: the look of the focused
+    /// window is the look on the screen, whatever space holds the cube.
+    face: bool,
 }
 
 impl Default for Switcher {
@@ -254,7 +261,18 @@ impl Switcher {
             themes: BTreeMap::new(),
             system_dark: None,
             look: None,
+            face: false,
         }
+    }
+
+    /// The camera of the construct stands in a face of the cube or leaves
+    /// it (`construct.view {face}`).
+    pub fn set_face(&mut self, face: bool, now: Instant) {
+        if self.face == face {
+            return;
+        }
+        self.face = face;
+        self.touch(now);
     }
 
     /// The context that the HUD shows.
@@ -801,6 +819,38 @@ mod tests {
             ..place
         };
         assert_eq!(config.folder(&context(&tiling)), "tiling");
+    }
+
+    #[test]
+    fn a_face_stepped_into_wears_its_own_look() {
+        let claims = claims_of(&[group("construct", [0.0, 0.0, 1280.0, 800.0])]);
+        let place = place_of(
+            Some(&window("xp", "notepad", "HEADLESS-1")),
+            &claims,
+            &[output("HEADLESS-1", [0, 0])],
+        );
+        let (shipped, now) = (rules(SHIPPED), Instant::now());
+        let mut switcher = Switcher::new();
+        switcher.resolve(Some(place.clone()), now);
+        assert_eq!(
+            shipped.folder(switcher.applied()),
+            "construct",
+            "standing back"
+        );
+        switcher.set_face(true, now);
+        switcher.resolve(Some(place.clone()), now);
+        assert_eq!(
+            shipped.folder(switcher.applied()),
+            "xp",
+            "stepped into the xp face"
+        );
+        switcher.set_face(false, now);
+        switcher.resolve(Some(place), now);
+        assert_eq!(
+            shipped.folder(switcher.applied()),
+            "construct",
+            "stepped out again"
+        );
     }
 
     #[test]
