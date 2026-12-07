@@ -734,6 +734,12 @@ class Showcase(unittest.TestCase):
         for key, st in marked.items():
             self.assertGreaterEqual(st.get("dissolve", 0), 20, key)
 
+    def test_a_fly_out_that_steps_by_more_than_a_third_of_the_picture_is_a_pop_in_beats_3_5_6(self):
+        spans = [{"beat": 3, "start": 0.0, "end": 20.0}, {"beat": 5, "start": 20.0, "end": 40.0}, {"beat": 6, "start": 40.0, "end": 60.0}, {"beat": 4, "start": 60.0, "end": 80.0}]
+        steps = [(5.0, 21.0), (6.0, 46.0), (25.0, 46.0), (45.0, 53.0), (65.0, 46.0)]
+        pops = playbook.pop_red(steps, spans)
+        self.assertEqual([p.split(",")[0] for p in pops], ["beat 3", "beat 5", "beat 6"], pops)
+
     def test_a_pop_in_beat_4_is_red_and_a_hard_cut_into_tiling_is_not_a_fade(self):
         spans = [{"beat": 4, "start": 10.0, "end": 40.0}]
         self.assertEqual(len(playbook.pop_red([(13.9, 82.0)], spans)), 1)
