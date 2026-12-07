@@ -832,4 +832,71 @@ mod tests {
         assert_eq!((mesh.cols, mesh.rows), (1, 1));
         assert_eq!(mesh.points[3], size);
     }
+
+    /// dj1-16: the blurred wallpaper and its backdrop come in with a fade,
+    /// not in one frame: a node made for a finished cylinder starts clear.
+    #[test]
+    fn the_backdrop_and_the_wallpaper_start_clear_and_fade_in() {
+        let host = cylinder(1.0);
+        let Command::Create { props, .. } = host.blur_node(BLUR_PX) else {
+            panic!("the backdrop is created");
+        };
+        assert!(props.opacity.unwrap_or(1.0) < 0.01, "the backdrop pops in");
+        let Command::Create { props, .. } = host.ambient_node(String::new()) else {
+            panic!("the wallpaper is created");
+        };
+        assert!(props.opacity.unwrap_or(1.0) < 0.01, "the wallpaper pops in");
+    }
+
+    /// dj1-20: the cylinder turns back to its first slot in a slide that
+    /// no frame of 30 a second steps over a tenth of a radian in.
+    #[test]
+    fn the_despawn_turns_the_cylinder_back_in_a_slide_without_a_step() {
+        let (mut construct, _core, _lines) = super::super::tests_construct::open_two("unbend");
+        construct
+            .spawn_geometry(&spawn(Shape::Cylinder, Some(8)))
+            .unwrap();
+        morphed(&mut construct);
+        for _ in 0..5 {
+            turned(&mut construct);
+        }
+        let start = chora_kit::clock::now();
+        construct.spawn_geometry(&Spawn::cube()).unwrap();
+        let turn = construct.cube.as_ref().unwrap().turn.expect("a turn back");
+        let mut last = turn.at(start);
+        for frame in 1..60 {
+            let angle = turn.at(start + Duration::from_micros(33_333 * frame));
+            assert!(
+                (angle - last).abs() < 0.1,
+                "frame {frame}: the cylinder steps by {} rad",
+                angle - last
+            );
+            last = angle;
+        }
+        construct.close_cube().unwrap();
+    }
+
+    /// dj1-20: the free slots of a cylinder that bends back to the cube
+    /// fade out before the cube takes the faces, so that no frame removes
+    /// them while they show.
+    #[test]
+    fn the_free_slots_fade_out_while_the_cylinder_bends_back() {
+        let opacity_at = |bend: f64| {
+            let mut host = cylinder(1.0);
+            host.bend_to(bend);
+            let id = fill_id(host.outputs.len());
+            host.slot_updates(host.seen_from)
+                .into_iter()
+                .find_map(|command| match command {
+                    Command::Update { id: of, props } if of == id => props.opacity,
+                    _ => None,
+                })
+                .unwrap_or(1.0)
+        };
+        assert!(opacity_at(1.0) > 0.99, "a round cylinder shows its slots");
+        assert!(
+            opacity_at(0.05) < 0.1,
+            "a slot shows whole while the cylinder is nearly a cube"
+        );
+    }
 }
