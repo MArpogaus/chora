@@ -491,6 +491,19 @@ impl Agent {
         self.drop_kept_nodes()?;
         let ready = serde_json::json!({"event": "assistant.ready", "data": {}});
         self.rt.conn.call::<_, Value>("events.emit", ready)?;
+        self.tell_look()
+    }
+
+    /// Tells `assistant.look {folder, dark}` when the folder or the theme
+    /// of the look on the screen changed, so that the notices wear it.
+    pub(crate) fn tell_look(&mut self) -> Result<(), ClientError> {
+        let (folder, dark) = (self.folder.clone(), self.values.dark);
+        if !self.switcher.look_told(&folder, dark) {
+            return Ok(());
+        }
+        let data = serde_json::json!({"folder": folder, "dark": dark});
+        let look = serde_json::json!({"event": "assistant.look", "data": data});
+        self.rt.conn.call::<_, Value>("events.emit", look)?;
         Ok(())
     }
 

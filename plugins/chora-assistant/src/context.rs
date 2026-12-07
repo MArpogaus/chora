@@ -227,6 +227,8 @@ pub struct Switcher {
     /// The camera stands in a face of the cube: the look of the focused
     /// window is the look on the screen, whatever space holds the cube.
     face: bool,
+    /// The folder and the theme that `assistant.look` last told.
+    told: Option<(String, bool)>,
 }
 
 impl Default for Switcher {
@@ -262,7 +264,15 @@ impl Switcher {
             system_dark: None,
             look: None,
             face: false,
+            told: None,
         }
+    }
+
+    /// Whether the folder and the theme differ from the last that were
+    /// told; they are the last told from now on.
+    pub fn look_told(&mut self, folder: &str, dark: bool) -> bool {
+        let now = (folder.to_owned(), dark);
+        self.told.replace(now.clone()).as_ref() != Some(&now)
     }
 
     /// The camera of the construct stands in a face of the cube or leaves
@@ -631,6 +641,7 @@ impl Agent {
         commands.extend(self.sync_badge()?);
         commands.extend(self.sync_row()?);
         self.chat_restyle()?;
+        self.tell_look()?;
         Ok(commands)
     }
 }
@@ -824,6 +835,15 @@ mod tests {
             ..place
         };
         assert_eq!(config.folder(&context(&tiling)), "tiling");
+    }
+
+    #[test]
+    fn the_look_is_told_when_its_folder_or_theme_changes() {
+        let mut switcher = Switcher::new();
+        assert!(switcher.look_told("mc", false), "the first look");
+        assert!(!switcher.look_told("mc", false), "the same again");
+        assert!(switcher.look_told("mc", true), "the dark theme");
+        assert!(switcher.look_told("xp", true), "another folder");
     }
 
     #[test]

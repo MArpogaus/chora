@@ -1,0 +1,9 @@
+font: Inter
+margin: [16, 56]
+card:
+  fill: [255, 255, 255]
+  border: [213, 216, 225]
+  text: [27, 30, 39]
+  radius: 10
+  size: 14
+  tail: 0

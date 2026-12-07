@@ -138,8 +138,14 @@ impl Looks {
     /// folder, none when it is the one that shows or no folder is named so.
     fn pick(&self, data: &Value) -> Option<(String, PathBuf)> {
         let folder = data["folder"].as_str()?;
-        let dir = self.dirs.get(folder)?;
-        Some((folder.to_owned(), dir.clone()))
+        let dark = format!("{folder}-dark");
+        let name = if data["dark"] == true && self.dirs.contains_key(&dark) {
+            dark
+        } else {
+            folder.to_owned()
+        };
+        let dir = self.dirs.get(&name)?;
+        (self.shown != name).then(|| (name, dir.clone()))
     }
 }
 
@@ -654,6 +660,24 @@ mod tests {
         let (_, values) = load_assets(&dir, &cache).expect("the neutral folder loads");
         assert_eq!(values.card.tail, 0, "no tail");
         let _ = std::fs::remove_dir_all(cache);
+    }
+
+    #[test]
+    fn the_folders_of_the_looks_load() {
+        let looks = Path::new(env!("CARGO_MANIFEST_DIR")).join("looks");
+        for name in [
+            "construct",
+            "construct-dark",
+            "mc",
+            "mc-dark",
+            "tiling",
+            "tiling-dark",
+        ] {
+            let cache = cache(name);
+            let loaded = load_assets(&looks.join(name), &cache);
+            assert!(loaded.is_ok(), "{name}: {:?}", loaded.err());
+            let _ = std::fs::remove_dir_all(cache);
+        }
     }
 
     #[test]
