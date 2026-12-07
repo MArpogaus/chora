@@ -308,6 +308,22 @@ mod tests {
         assert_eq!(props.visible, Some(true));
     }
 
+    /// dj1-5: a new tile grows in, it does not pop in at 94 % of its size.
+    #[test]
+    fn a_new_window_grows_in_from_well_below_its_tile() {
+        let new = placed(Some([20, 20]), Mark::Focus);
+        let commands = place(None, &new, [20, 20], &ON);
+        let Command::Update { props, .. } = &commands[0] else {
+            panic!("{commands:?}")
+        };
+        let (sx, sy) = props
+            .transform
+            .as_ref()
+            .and_then(Transform::scale_2d)
+            .unwrap();
+        assert!(sx <= 0.75 && sy <= 0.75, "opens at {sx} x {sy} of its tile");
+    }
+
     #[test]
     fn a_moved_window_slides_over_the_move_time_and_the_size_is_not_animated() {
         let before = placed(Some([20, 20]), Mark::Line);
