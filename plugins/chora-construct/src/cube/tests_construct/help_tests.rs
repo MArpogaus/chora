@@ -91,3 +91,22 @@ fn the_key_list_leaves_the_keyboard_with_the_walk_without_a_cube() {
     );
     assert!(construct.walk_keys, "the walk has the keyboard");
 }
+
+/// The core may still name the window of the pane as the one with the
+/// keyboard as the key list opens: the close notes it too when the face
+/// covers the pane (rpc2-2).
+#[test]
+fn a_pane_window_that_still_has_the_keyboard_is_noted_when_the_list_closes() {
+    let (mut construct, _core) = in_the_pane("help-pane-held");
+    construct.grabbed_key(&System::Keys).unwrap();
+    construct.help_back = Some("s1".into());
+    construct.glide = None;
+    construct.pose = crate::space::Pose::default();
+    construct.panes[0].at = [0.0, 5000.0];
+    construct.toggle_help().unwrap();
+    assert_eq!(
+        construct.cube.as_ref().and_then(|c| c.noted_window()),
+        Some("s1"),
+        "the covered window is noted for the step back"
+    );
+}

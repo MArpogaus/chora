@@ -406,6 +406,9 @@ impl Construct {
         let flown = self.flown.as_ref().is_some_and(|f| f.surface == surface);
         let shown = (self.panes.iter()).any(|p| p.window() == Some(&surface) && self.in_sight(p));
         if !(flown || shown) {
+            if let Some(host) = &mut self.cube {
+                host.note_focus(Some(surface));
+            }
             return Ok(());
         }
         self.walk_keys = false;
