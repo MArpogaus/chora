@@ -68,3 +68,15 @@ Result: all five rows closed (dj1-11 to dj1-14, dj1-18). Take of 433b7b905 (full
 - dj1-18 (name). Beat 9 of playbook.yaml said Atlas; now Coder (one-line change of two fields, red d59132d92 in tests/test_playbook.py, fix 433b7b905). The xp tour chapter (demo/tour/chapters/xp.py, a test, not the take) and test fixtures still use Atlas.
 
 Notes: a local run of tests/gate-screencast.sh in this container failed at "yes: no recording" with the old helper too; the same cell passes in merge-gate. Ran no cell outside the brief. Not judged by eye: fade-out of card and toast, dark pills at full size.
+
+## demo-fix2-c
+
+Lane claude/demo-fix2-c from 5f2482157, head **5cae9f34e** (pushed). Full take of this head: media/demo-fix2-c/playbook.mp4 (163 s), sheet-1fps.png, playbook.log: **9 beats PASS**, one take line RED left: `pop: beat 4, 43.83 s, 57` (the tile-in of the third window, dm-27 family; it also showed with the dj1-6 change reverted, so it is not from that change; the r5 take on 932e1052d had no pop, this lane shifted the clock of beat 4 by about 10 s, not proven the cause). `tests/merge-gate.sh --only ci-check` PASS 184 s. tests/test_playbook.py 81 OK.
+
+**dj1-1 closed** (red c47c560a2, fix b33fa199c): a stage may have `before:` steps (page set up, 0.8 s on the clock, all frames dropped but the last) and `start:` asserts judged at the first frame; beat 1 sets the lead to Good morning. Red: `RED at the first frame: no visible text of mc says 'Good morning'` and `'Also due'`. Green; first 2.5 s of the take step at most 0.88.
+**dj1-9 closed** (red 1d3380208, fix dac32d9b4): a `quiet: 2.0` lint of the steps (`quiet_errors`, in `validate`); beat 1 timeline rebuilt, 7.2 s long.
+**dj1-15 closed** (red bb33c10e4, fix dac32d9b4): beat 2 presses Start of the task card in mc (`click ... at: mc`), the helper asks, the take dissolves to the screen with the card. The card shows only on the first screen (chora-assistant picks it), so the dissolve stays but follows the click. mc now runs on the home of the take, else the recording landed in another folder.
+**dj1-10 closed** (red bb33c10e4: `the stage is empty for 3.3 s`, fix dac32d9b4): `burn_film_red` has `visible`/`tail`; stage 5 waits 3.2 s (was 6.0); `ran_out` moved to the last stage. The static test `test_the_stages_of_beat_9...` now counts all waits and the act overhead and adds the upper bound; this changes its form (the closing wait counts), the film checks (`recorded: 1.0`, ashes 1.0 s) still hold on the take.
+**dj1-19 closed** (red bb33c10e4, on the r5 mp4 grey 255; fix dac32d9b4): the picture fades to black over 0.8 s as the closing line starts; `closing_clear_red` checks the take.
+**dj1-6 open.** The editor opened on chora-tiling.yaml before the tile-in (content.py request file, title assert) was done and then reverted (5cae9f34e): its sixel picture misses the 300 ms commit wait of the held tile and pops. Needs a faster pane or the tiling lane. Its red check is dropped with it.
+Note: the commit hook refuses attribution lines, none are added.
