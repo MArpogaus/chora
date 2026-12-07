@@ -80,3 +80,14 @@ Lane claude/demo-fix2-c from 5f2482157, head **5cae9f34e** (pushed). Full take o
 **dj1-19 closed** (red bb33c10e4, on the r5 mp4 grey 255; fix dac32d9b4): the picture fades to black over 0.8 s as the closing line starts; `closing_clear_red` checks the take.
 **dj1-6 open.** The editor opened on chora-tiling.yaml before the tile-in (content.py request file, title assert) was done and then reverted (5cae9f34e): its sixel picture misses the 300 ms commit wait of the held tile and pops. Needs a faster pane or the tiling lane. Its red check is dropped with it.
 Note: the commit hook refuses attribution lines, none are added.
+
+## sh70-cell
+Pushed claude/sh70-cell c6e9ff8ed (tests/gate-construct-cube.sh only, ~50 lines; no gate push, PM stop). The cell now has `no_hint_bar` (no construct-hint node with a rect) for use mode, the step-in, fly_out Escape, the face landings and every pane entry; the hint-only checks of the old stood-back kept (put-in/cube keys); the key list in a pane opens by Super+F1, not a click on the hint. Not asserted any more: the hint names a key (Alt Esc Step back, pull-out word/keys, Escape).
+`merge-gate.sh --only ci-check,cube`: red. First red (cell stops): cube.log line 1195 `rpc2-2`: after Super+F1 in a pane and Escape the cube is in use mode (camera back at the origin), Alt+Escape stands back, and the bar reads "Fly in, All keys", with no "Into face" (put-in keys empty); before dm-1 the bar named Super Alt 2. Run with fail() non-fatal (scratch copy, removed) the reds are:
+- 1195 rpc2-2: stood back after the key list: no put-in hint (product: the pane window has no keyboard focus after the list flew out).
+- 1218 co-79 r7: in the pane of the Terminal row a hint bar shows (product: bar over a pane).
+- 1221 co-79 r7: right after Alt+Escape out of that pane the bar names no Into face; cube.list shows mode use, 0 faces (later cascade of the line before? not proven).
+- 1239 co-79 r7: in the pane pulled out of the face a hint bar shows (bar empty at the time; pane not reached).
+- 1272 co-79 r8 (xp cannot start): in the pane of the Terminal row a hint bar shows.
+- 1374 co-79 r8: in the pane of Super+t a hint bar shows ("All keys, Pull out").
+Earlier runs showed the bar over a face too (co-80c "All keys, Put back" / "Pull out" with mode use and the program on the face; co-80b "All keys, Put back" in a pulled pane); it flickers: the hint follows whether the window has the keyboard, so it shows in a face or pane while the keyboard is not yet in the window. These are restored as asserted. Not proven whether that is dm-1's intent (hint while no keyboard) or a bug; the cell asserts none.
