@@ -1398,7 +1398,8 @@ mod tests {
         agent.greet = Some(now);
         agent.greet_step(now).unwrap();
         assert!(agent.said.is_none(), "no balloon in another look");
-        assert!(agent.greet.is_some(), "the greeting is not spent");
+        agent.greet_on_entry(now);
+        assert!(agent.greet.is_none(), "another look arms nothing");
         let xp = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/assets/assistant");
         agent.source.assets = Some(xp);
         let (theme, values, _) = agent
@@ -1408,6 +1409,8 @@ mod tests {
         agent.theme = theme;
         agent.values = values;
         agent.sync_assistant(now).unwrap();
+        agent.greet_on_entry(now);
+        assert!(agent.greet.is_some(), "xp arms the greeting");
         agent.greet_step(now + Duration::from_secs(2)).unwrap();
         assert!(agent.said.is_some(), "the paperclip greets in xp");
     }
