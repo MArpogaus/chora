@@ -204,3 +204,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 - 20:20 decision: co-76 (construct-extra) brought to dm-1, not the product (same cause as sh-70); red case kept; cyl-turn r3 in the same session; ~0.3 %
 - 20:55 decision: k2a fixed sleep 1 races the dm-2 fly-out -> strict poll up to 5 s (equality kept); same for any other such sleep, listed; cyl-turn r4 (~0.2 %)
 - 21:15 decision: tokens.py 27.4 % > cap 27 %: start nothing new (rules 8, 9); let cyl-turn r4 and fix3-construct finish (mostly gate time); ask owner for a cap for ~1.5 % more
+2026-12-07T22:14Z construct handback 8b1130048 PARTIAL; archived
