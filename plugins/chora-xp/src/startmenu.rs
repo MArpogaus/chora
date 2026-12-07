@@ -1675,6 +1675,39 @@ mod tests {
         let _ = std::fs::remove_dir_all(cache);
     }
 
+    /// dj2-10, do-6: the footer of XP SP2 has Log Off and Turn Off Computer, nothing else.
+    #[test]
+    fn the_footer_has_log_off_and_turn_off_computer_only() {
+        let (theme, cache) = crate::dialog::tests::theme("startfooter-xp");
+        let titles: Vec<String> = footer(&theme, 400).into_iter().map(|e| e.title).collect();
+        assert_eq!(titles, ["Log Off", "Turn Off Computer"]);
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// dj2-10: the right column of XP SP2 as far as the plugin has the function: the places, Control
+    /// Panel, Help and Support, Search, Run. No Screenshot (Print Screen is a key), no invented entry.
+    #[test]
+    fn the_right_column_lists_the_entries_of_xp_in_its_order() {
+        let mut icons = Icons::new(crate::icons::THEMES);
+        let titles: Vec<String> = places(&config(), &mut icons)
+            .into_iter()
+            .map(|e| e.title)
+            .collect();
+        assert_eq!(
+            titles,
+            [
+                "My Documents",
+                "My Pictures",
+                "My Music",
+                "My Computer",
+                "Control Panel",
+                "Help and Support",
+                "Search",
+                "Run...",
+            ]
+        );
+    }
+
     #[test]
     fn the_right_column_has_help_and_support_above_run() {
         let mut icons = Icons::new(crate::icons::THEMES);
