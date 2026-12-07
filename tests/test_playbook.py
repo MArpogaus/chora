@@ -95,6 +95,17 @@ class File(unittest.TestCase):
         text = (ROOT / "demo" / "playbook.yaml").read_text()
         self.assertNotIn("Atlas", text)
 
+    def test_the_burn_card_says_what_the_story_says_dj2_18(self):
+        """dj2-18: the person says yes to the burn by voice and the caption says ashes: the card does not say that a spoken yes
+        does not count, and does not promise that the panes come back."""
+        beat = next(b for b in playbook.load()["beats"] if b["id"] == 9)
+        asks = [s["data"] for st in beat["stages"] for s in st.get("steps", []) if s.get("event") == "voice.confirm"]
+        self.assertEqual(len(asks), 1)
+        self.assertFalse(asks[0].get("physical"), "a spoken yes answers it")
+        words = f"{asks[0]['prompt']} {asks[0]['detail']}".lower()
+        self.assertIn("ashes", words)
+        self.assertNotIn("restore", words)
+
 
 class Validate(unittest.TestCase):
     def setUp(self):
