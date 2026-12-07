@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-07 08:49 UTC)
+## Now (2026-12-07 09:04 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 07:47 week: 17.7 % computed (fit 6/9/16/16/18 -> 6.8/9.4/15.2/15.9/17.7); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 |---|---|---|
 | demo-fix2-a.md PARTIAL f24f6d972: dj1-16, 20 closed; dj1-2/3 -> S1 (opus); sh-70 follows dm-1 | sonnet high, $5.89 | archived |
 | demo-fix2-b.md DONE 90711a456: dj1-4, 5, 8, 17 closed; dj1-7 open (snapshot cross-fade); tiling-focus red on base (sh-73) | sonnet high | archived |
-| demo-fix2-c.md playbook C | sonnet high, session_016iS3kQqJT22Wkro1JTctCB | stop sent 08:10, 08:41 |
+| demo-fix2-c.md playbook C | sonnet high, session_016iS3kQqJT22Wkro1JTctCB | recording full take 09:04 (263 k); interrupt 09:15 |
 | demo-fix2-e.md DONE 433b7b905: dj1-11..14, 18 closed; take 9 beats PASS | sonnet high | archived |
 | scene-design.md DONE dd21fdd54: lanes S1 hold (0.7 %), S2 compose (0.8 %), S3 costume (0.4 %), S4 playbook (0.6 %) | opus high | archived |
 | arch-scene.md DONE 2b8f3cf43: holds; BLOCK A1 (look field -> `inside`), MAJOR A2-A6 into S1/S2 briefs; dup mostly tests | opus high | archived |
