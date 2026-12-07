@@ -437,8 +437,12 @@ pub fn now() -> chrono::DateTime<chrono::FixedOffset> {
 /// that every clock reads one time of day (dj1-8).
 #[must_use]
 pub fn clock_of(pin: Option<&str>) -> chrono::DateTime<chrono::FixedOffset> {
-    let _ = pin;
-    chrono::Local::now().fixed_offset()
+    pin.and_then(|epoch| epoch.trim().parse::<i64>().ok())
+        .and_then(|epoch| chrono::DateTime::from_timestamp(epoch, 0))
+        .map_or_else(
+            || chrono::Local::now().fixed_offset(),
+            |utc| utc.fixed_offset(),
+        )
 }
 
 #[cfg(test)]

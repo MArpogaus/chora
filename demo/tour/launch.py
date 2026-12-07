@@ -239,6 +239,7 @@ class Launcher:
         env["XDG_CONFIG_DIRS"] = LAUNCHER_CONFIG_DIRS
         env["CHORA_TEST_ACCEPT_INJECTED_KEYS"] = "1"
         env["CHORA_FRAME_BUDGET_US"] = "500000"
+        env["CHORA_NOW"] = str(CLOCK_EPOCH)
         env.pop("DBUS_SESSION_BUS_ADDRESS", None)
         env["XDG_CONFIG_HOME"] = f"{self.dir}/config"
         env["XDG_DATA_HOME"] = f"{self.dir}/data"

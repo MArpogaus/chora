@@ -1211,6 +1211,10 @@ class LauncherEnv(unittest.TestCase):
             launch.os.environ.clear()
             launch.os.environ.update(old)
 
+    def test_every_program_of_a_take_reads_the_one_time_of_day(self):
+        """dj1-8: the programs that read the time in their own process (the tray of chora-xp) read CHORA_NOW, as `date` reads the stand-in."""
+        self.assertEqual(self.env_of("/usr/bin", "/opt/a/share")["CHORA_NOW"], str(launch.CLOCK_EPOCH))
+
     def test_the_launcher_environment_does_not_follow_the_shell(self):
         a = self.env_of("/usr/bin:/opt/a/bin", "/opt/a/share")
         b = self.env_of("/usr/local/bin:/opt/b/bin", "/opt/b/share")
