@@ -1472,6 +1472,54 @@ def flash_red(steps, spans, beats=(4,), within=FLASH_SECONDS, limit=FLASH_LIMIT)
     return red
 
 
+FLAT_SHARE = 0.10
+FLAT_QUIET = 0.04
+FLAT_FRAMES = 2
+
+
+def flat_shares(path):
+    """The share of each frame of a video that is a flat light colour, as (time, share) pairs: the pixels that equal their right and
+    lower neighbour within 3 levels in every channel and are lighter than 90, the top bar aside (a picture of 160 by 90 from ffmpeg)."""
+    import numpy as np
+
+    width, height = 160, 90
+    done = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", path, "-vf", f"scale={width}:{height}:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True)
+    frames = np.frombuffer(done.stdout, dtype=np.uint8).reshape(-1, height, width, 3).astype(int)
+    shares = []
+    for k, frame in enumerate(frames):
+        right = np.abs(frame[:, :-1] - frame[:, 1:]).max(axis=2) <= 3
+        below = np.abs(frame[:-1] - frame[1:]).max(axis=2) <= 3
+        flat = right[:-1] & below[:, :-1] & (frame[:-1, :-1].mean(axis=2) > 90)
+        flat[:6] = False
+        shares.append((k / FPS, float(flat.mean())))
+    return shares
+
+
+def flat_red(shares, spans, beats=(4,), share=FLAT_SHARE, quiet=FLAT_QUIET, frames=FLAT_FRAMES):
+    """Dj2-4: a tile-in never paints a flat colour: a run of at most `frames` frames of a beat in `beats` in which more than `share` of
+    the picture is flat light colour, between frames in which less than `quiet` is, is the box of a tile that shows the glow or the
+    shadow of its old frame (a buffer smaller than the box). Wallpaper that shows while the tiles move stays for more frames."""
+    red = []
+    for span in spans:
+        if span["beat"] not in beats:
+            continue
+        inside = [(t, v) for t, v in shares if span["start"] <= t <= span["end"]]
+        k = 0
+        while k < len(inside):
+            if inside[k][1] <= share:
+                k += 1
+                continue
+            end = k
+            while end + 1 < len(inside) and inside[end + 1][1] > share:
+                end += 1
+            before = inside[k - 1][1] if k else None
+            after = inside[end + 1][1] if end + 1 < len(inside) else None
+            if end - k + 1 <= frames and before is not None and after is not None and before < quiet and after < quiet:
+                red.append(f"beat {span['beat']}, {inside[k][0]:.2f} s: a tile paints a flat colour over {inside[k][1]:.0%} of the picture for {end - k + 1} frames")
+            k = end + 1
+    return red
+
+
 STATIC_SECONDS = 4.0
 
 
@@ -1635,7 +1683,7 @@ def main(argv):
     if take and not check and os.path.exists(video):
         steps = frame_steps(video)
         covers = [{"start": a, "end": b} for a, b in closing_cover(closing, video_seconds(video))]
-        found = [("static", static_red(frozen_stretches(video), spans, said + covers)), ("pop", pop_red(steps, spans)), ("flash", flash_red(steps, spans))]
+        found = [("static", static_red(frozen_stretches(video), spans, said + covers)), ("pop", pop_red(steps, spans)), ("flash", flash_red(steps, spans)), ("flat", flat_red(flat_shares(video), spans))]
         if "appearance.dark" in marks:
             found.append(("fade", fade_red(steps, marks["appearance.dark"])))
         for key in ("tiling.in", "tiling.out"):
