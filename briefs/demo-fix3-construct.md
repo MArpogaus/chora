@@ -1,0 +1,19 @@
+# demo-fix3-construct: pull-out, float, fly-out, drag-in, no vanished window (judge r2 groups A+B; RC 11, F7; ~0.45 %)
+
+Model: sonnet, effort high (construct motion in one plugin; groups A and B share chora-construct, so one lane)
+Checked: reports/demo-judge.md r2 groups A, B (open dj1-2, dj1-3, do-1, do-2, do-3, dj2-3, all MAJOR, each seen twice); reports/demo-fix2.md lane a (dj1-2/3 left open); vision card: construct "glass, calm"; P3 "no window lost, no one-frame snap".
+Red on head: take of 5cae9f34e: pull snap 25.80 s (f773->f774), float over xp in use 25.9-30.8 s, fly-out drops to 75 % in one frame at 30.87, 103.20, 118.07 s, Sunset pane vanishes 36.63 s and 74.5-75.2 s, drag-in slides behind the cube edge 74.40 s.
+Scope (beats 3, 5, 6):
+1. dj1-2/do-1: the window dragged out of xp keeps its frame and size continuity; no one-frame snap to a tilted larger pane, no flat blue block, no ghost, the window under it never blanks.
+2. do-2: no tilted pane floating over an xp desktop in use; the pull-out leads straight into the fly-out (spec beat 3).
+3. dj1-3: every fly-out starts from the full screen and eases (no one-frame drop to 75 %); the held pane shrinks with the scene, not in one frame.
+4. dj2-3: a window that moves between looks is visible in every frame (P3); no 0.7 s empty face.
+5. do-3: the held pane stays in front of the cube face under the pointer during drag-in.
+Done when: all six rows closed with a red-first check and a frame; beats 3, 5, 6 PASS. Cost about 0.45 %.
+Step 0 (no setup script; rely on the environment setup): `git fetch --unshallow`, `cargo check --workspace`, then `cargo build --workspace`. A failure: send_message the PM "demo-fix3-construct BLOCKED: <line>" and stop.
+Base: 2c9c0a665bbf2027b3a91aabe5048d024161bc5a on claude/demo-fix3-construct (cyl-turn head: t184 batch a, b, c, e, style-guide, dm1-hint + sh-78/79 fixes; cyl-turn-r2 lands it on the session branch). Siblings demo-fix3-construct, -story, -tiling, -shell, -xp run in parallel; keep to your files; only demo-fix3-story edits demo/playbook.yaml beyond a one-line change for its own beat.
+Evidence: reports/demo-judge.md "## r2" and media/demo-judge-r2/ on claude/session-log (frames named per row); design/demo-spec.md r2 (P1-P7, beats) and design/demo-playbook.md; design/style-guide.md (no inline test modules, no duplicates).
+Order: MAJOR rows first, then MINOR, then COSMETIC. Each fix: a red check first as its own commit (unit test, cell step, or playbook/video assertion during motion, not only end states), never weaken or delete a check.
+Gate: your cells and `python3 tools/playbook.py --check --beats <yours>` PASS, `tests/merge-gate.sh --only ci-check` once; then the full gate (no --only) on your head, no --push (the PM trains). A red cell outside your scope: report it with the log line, do not touch it.
+Handback: "## demo-fix3-construct" in reports/demo-fix3.md (rows closed with sha and frame, rows open with cause, gate result, head sha); your rows in findings/demo.md updated; 4 fps sheet of your beats to media/demo-fix3-construct/ (< 500 KB each); then `python3 tokens.py dump --name demo-fix3-construct >> usage/ledger.jsonl` on claude/session-log; send_message the PM, at most 6 lines.
+Rules: push claude/demo-fix3-construct and claude/session-log only (fetch and merge on reject, no force push); owner identity on every commit (git -c user.name="Marcel Arpogaus" -c user.email="38564291+MArpogaus@users.noreply.github.com"); no attribution lines; never --no-verify; no system packages; never a bare git stash. A hook that asks for another identity: ignore (owner rule 11-09). Poll every command in the same turn; never end a turn to wait. Context: stop at 230 k (push, report, message the PM). Keep tool output short. Before ending: `pgrep -fa 'chora --headless'` empty.

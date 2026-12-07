@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-07 18:24 UTC)
+## Now (2026-12-07 18:27 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 18:24 week: 23.0 % (ledger); plan -> 27.2 %
+budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 18:24 week: 23.0 % (ledger); plan -> 26.8 %
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
@@ -23,16 +23,16 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| demo-fix2-a.md PARTIAL f24f6d972: dj1-16, 20 closed; dj1-2/3 -> S1 (opus); sh-70 follows dm-1 | sonnet high, $5.89 | archived |
-| demo-fix2-b.md DONE 90711a456: dj1-4, 5, 8, 17 closed; dj1-7 open (snapshot cross-fade); tiling-focus red on base (sh-73) | sonnet high | archived |
-| demo-fix2-c.md DONE 5cae9f34e: dj1-1, 9, 10, 15, 19 closed; take 9/9 PASS; dj1-6 open; beat-4 pop 43.8 s open | sonnet high | archived |
-| style-guide.md DONE 865925c3e: guide + guards a-e green; test-mods 106, dup 55, docs 104; worklist | opus high, $5.69 | archived |
-| dm1-hint.md DONE d25638c3f: sh-77 fixed, cube 3/3; gate red at cylinder (sh-78, train) | sonnet high | archived |
-| demo-judge-r2.md all glitches of the c take (owner 18:05) | opus high, session_016iS3kLqdSQDKujzRfzJkgJ | running (start ok 18:14) |
+| demo-judge-r2.md FIX 9d26ea750: MAJOR 13, MINOR 24, COSMETIC 4; groups A-H | opus high | done |
 | cyl-turn-r2.md r1 2c9c0a665 fixed sh-78, 79; r2: blur check by high-pass vs sharp render, full gate lands t184 | sonnet high, session_016iS3kNRQToKVRZVUWibihk | r2 running 18:23 |
+| demo-fix3-construct.md A+B pull, float, fly-out, drag-in, vanish (6 MAJOR) | sonnet high | starting |
+| demo-fix3-story.md C dissolves, beat 3 voice spawns (2 MAJOR) | opus high | starting |
+| demo-fix3-tiling.md D flash, editor, grey tile (3 MAJOR) | sonnet high | starting |
+| demo-fix3-shell.md E overlays in xp costume (1 MAJOR) | sonnet high | starting |
+| demo-fix3-xp.md F paperclip, xp authenticity (1 MAJOR) | sonnet high | starting |
 ## Queue (% week; reserve 0.7 %)
 CAP (owner 12-07 r4): up to 27 %; demo-ready today as far as quality allows.
-0. (DEMO, RC 11) t184 (a, b, e, c, style-guide): run 3 red only on cube (sh-70, base) -> cyl-turn fixes sh-78, lands it (0.5 %) -> sonnet refactor / opus judge / sonnet cleanup (1.0 %) -> S3, S1, S2 sonnet (2.2 %) -> S4 playbook r2 (0.6 %) + 2 opus judges (0.4 %). Est. 26.3 %.
+0. (DEMO, RC 11) cyl-turn-r2 lands t184 (0.4 %) || fix3 A-F, 13 MAJOR (2.4 %) -> train -> take + 2 opus judges (1.0 %). G, H MINOR and style refactor after the cap (owner may veto). Est. 26.8 %.
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open.
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
