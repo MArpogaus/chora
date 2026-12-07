@@ -34,6 +34,13 @@ const PUT_LIMIT: Duration = Duration::from_secs(20);
 /// its face manager draws, in pixels of the face (co-80a).
 pub(crate) const TITLE_ROOM: f64 = 32.0;
 
+/// The room left of a window of xp in the frame that xp draws around it: the shadow and the
+/// border, in pixels of the face (chora-xp `decoration.rs`: SHADOW 10 + BORDER 4).
+const FRAME_LEFT: f64 = 14.0;
+
+/// The room above a window of xp in that frame: the shadow and the title bar (SHADOW 10 + TITLE 25).
+const FRAME_TOP: f64 = 35.0;
+
 /// The room at the bottom of a face for the taskbar of its face manager,
 /// which a window dropped there never goes under (co-80a).
 pub(crate) const BAR_ROOM: f64 = 40.0;
@@ -568,9 +575,6 @@ impl Construct {
         } else {
             None
         };
-        if let Some(rect) = now {
-            self.window_seen = Some((surface.to_owned(), rect));
-        }
         let at = crate::stand::way_back(self.stands.of(surface, &output), now).map(point_on_face);
         self.way_back = at.map(|at| crate::stand::Way {
             surface: surface.to_owned(),
@@ -771,10 +775,7 @@ impl Construct {
         };
         let eye = [stays.x, stays.z];
         let (place, size) = (self.panes[i].at, self.panes[i].size);
-        let seen = self.window_seen.take();
-        let window = (seen.as_ref())
-            .filter(|(surface, _)| self.panes[i].window() == Some(surface))
-            .map(|(_, [x, y, ..])| [*x, *y]);
+        let window = self.window_in_face(i);
         let (start, yaw, height) =
             space::lift_start((&self.lens, stays), size, face, (at, point), window);
         self.panes[i].put(start, eye);
@@ -800,6 +801,21 @@ impl Construct {
         let until = chora_kit::clock::now() + Duration::from_secs_f64(LIFT_MS / 1000.0);
         self.lift = Some((self.panes[i].name.clone(), until));
         Ok(())
+    }
+
+    /// The top left of the window of pane `i` where its face showed it just now, in the use
+    /// mode, where the face at the front fills the screen: the frame that xp draws around the
+    /// window (`xp-win-`), less its shadow and borders (`FRAME_LEFT`, `FRAME_TOP`). None for a
+    /// face manager with no such frame, and while the cube stands back.
+    fn window_in_face(&mut self, i: usize) -> Option<[f64; 2]> {
+        let host = self.cube.as_ref()?;
+        if host.view().mode() != chora_kit::modes::Mode::Use {
+            return None;
+        }
+        let output = host.front_output();
+        let surface = self.panes[i].window()?.to_owned();
+        let [x, y, ..] = self.shown_on(&format!("xp-win-{surface}"), &output)?;
+        Some([x + FRAME_LEFT, y + FRAME_TOP])
     }
 
     /// Lifts the pane `i` and its mirror image in the `commands` of its place by `height`

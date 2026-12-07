@@ -595,8 +595,6 @@ struct Construct {
     /// way back of the window the person pulled out of one (co-drop r1).
     stands: stand::Stands,
     way_back: Option<stand::Way>,
-    /// The window that a face gave up for a pane and the rect it showed in (the lift starts there).
-    window_seen: Option<(String, [f64; 4])>,
     /// A window that opened out of sight, while the camera was in another
     /// pane or in a face, and when: the core's focus of it goes back to
     /// the window that had the keyboard (co-81b).
@@ -798,7 +796,6 @@ impl Construct {
             put_back: None,
             stands: stand::Stands::default(),
             way_back: None,
-            window_seen: None,
             opened_aside: None,
             stepped_out: None,
             keys_walked: None,
