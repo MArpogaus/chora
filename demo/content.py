@@ -329,64 +329,83 @@ def paint(draw, font, x, y, text, color):
     return x + draw.textlength(text, font=font)
 
 
-def edit_line(draw, font, x, y, text):
-    """One line of YAML with colours: comments muted, keys blue, strings green, numbers orange."""
+def line_colors(text):
+    """The colour of each character of one line of YAML: comments muted, keys blue, strings green, numbers orange."""
     if text.lstrip().startswith("#"):
-        paint(draw, font, x, y, text, PALETTE["comment"])
-        return
+        return [PALETTE["comment"]] * len(text)
     match = YAML.match(text)
     if not match:
-        paint(draw, font, x, y, text, TEXT)
-        return
+        return [TEXT] * len(text)
     indent, key, colon, rest = match.groups()
-    x = paint(draw, font, x, y, indent, TEXT)
-    x = paint(draw, font, x, y, key, PALETTE["call"])
-    x = paint(draw, font, x, y, colon, PALETTE["comment"])
+    colors = [TEXT] * len(indent) + [PALETTE["call"]] * len(key) + [PALETTE["comment"]] * len(colon)
     for part in re.split(r"(\'[^\']*\'|\"[^\"]*\"|\b\d+(?:\.\d+)?\b)", rest):
         color = PALETTE["string"] if part[:1] in "'\"" and part else PALETTE["number"] if re.fullmatch(r"\d+(?:\.\d+)?", part) else TEXT
-        x = paint(draw, font, x, y, part, color)
+        colors += [color] * len(part)
+    return colors
+
+
+def wrapped(text, columns):
+    """`text` in pieces of at most `columns` characters, one more row for each; an empty text is one empty piece."""
+    return [text[start : start + columns] for start in range(0, len(text), columns)] or [""]
+
+
+def edit_rows(editor, columns):
+    """The rows of the view: (line, first column, text) for each piece of each line, and the index of the row of the cursor. The cursor
+    past the end of a line that fills its last row has a row of its own."""
+    rows, at = [], 0
+    for index, line in enumerate(editor.lines):
+        pieces = wrapped(line, columns)
+        if index == editor.row:
+            pieces += [""] * (editor.col // columns + 1 - len(pieces))
+            at = len(rows) + editor.col // columns
+        rows += [(index, n * columns, piece) for n, piece in enumerate(pieces)]
+    return rows, at
 
 
 def edit_picture(editor, size):
-    """The editor as an image of `size`: a bar with the name, the lines around the cursor in large type, the mode bar and the line for `:`."""
+    """The editor as an image of `size`: a bar with the name, the lines in large type wrapped at the edge of the pane, so that the view
+    never scrolls sideways, the mode bar and the rows for the message or for what is typed after `:`."""
     width, height = size
     font = ImageFont.truetype(FONT, FONT_PIXELS)
     advance = font.getlength("m")
     line_height = round(FONT_PIXELS * 1.4)
     image = Image.new("RGB", size, BACK)
     draw = ImageDraw.Draw(image)
+    columns = max(2, int(width // advance))
+    prompt = wrapped(editor.prompt(), columns - 1)[-2:]
     top = line_height
-    rows = max(1, (height - 3 * line_height) // line_height)
-    columns = max(1, int(width // advance))
-    first = max(0, min(editor.row - rows // 2, len(editor.lines) - rows))
-    left = max(0, editor.col - columns + 3)
+    count = max(1, (height - (2 + len(prompt)) * line_height) // line_height)
+    rows, at = edit_rows(editor, columns)
+    first = max(0, min(at - count // 2, len(rows) - count))
     draw.rectangle([0, 0, width, line_height - 2], fill=(122, 162, 247))
     draw.text((advance, 2), f"{os.path.basename(editor.path)}  yaml{'  [+]' if editor.changed else ''}", font=font, fill=BACK)
-    for index in range(first, min(first + rows, len(editor.lines))):
-        y = top + (index - first) * line_height
-        text = editor.lines[index][left:]
+    for n in range(first, min(first + count, len(rows))):
+        index, start, piece = rows[n]
+        y = top + (n - first) * line_height
         if index == editor.row:
             draw.rectangle([0, y, width, y + line_height - 2], fill=(41, 46, 66))
-        edit_line(draw, font, 0, y, text)
-    cursor_x = (editor.col - left) * advance
-    cursor_y = top + (editor.row - first) * line_height
+        for offset, (char, color) in enumerate(zip(piece, line_colors(editor.lines[index])[start:])):
+            draw.text((offset * advance, y), char, font=font, fill=color)
+    cursor_x = (editor.col - rows[at][1]) * advance
+    cursor_y = top + (at - first) * line_height
     if editor.mode == "INSERT":
         draw.rectangle([cursor_x, cursor_y, cursor_x + 3, cursor_y + line_height - 3], fill=MODES["INSERT"])
     elif editor.mode == "NORMAL":
         draw.rectangle([cursor_x, cursor_y, cursor_x + advance, cursor_y + line_height - 3], fill=(192, 202, 245))
         draw.text((cursor_x, cursor_y + 1), (editor.lines[editor.row][editor.col : editor.col + 1] or " "), font=font, fill=BACK)
-    bar_y = height - 2 * line_height
+    bar_y = height - (1 + len(prompt)) * line_height
     mode = f" -- {editor.mode} -- " if editor.mode in ("INSERT", "NORMAL") else f" {editor.mode} "
     draw.rectangle([0, bar_y, width, bar_y + line_height - 2], fill=MODES[editor.mode])
     draw.text((0, bar_y + 2), f"{mode}  {editor.row + 1}:{editor.col + 1}", font=font, fill=BACK)
-    draw.text((advance, height - line_height + 2), editor.prompt()[-columns + 2 :], font=font, fill=TEXT)
+    for n, piece in enumerate(prompt):
+        draw.text((advance, height - (len(prompt) - n) * line_height + 2), piece, font=font, fill=TEXT)
     return image
 
 
 def edit(editor):
     columns, lines = cells()
     width, height = cell()
-    sys.stdout.write(sixel(edit_picture(editor, (int(columns * width), int(lines * height) - 1)), 12))
+    sys.stdout.write(sixel(edit_picture(editor, (int(columns * width), int((lines - 1) * height) - 1)), 12))
 
 
 def picture(seed):
