@@ -31,7 +31,7 @@ pub const RECOLOR: f64 = 600.0;
 pub const RESHAPE: f64 = RECOLOR;
 
 /// The scale from which a window opens, about its centre.
-const OPEN_SCALE: f64 = 0.94;
+const OPEN_SCALE: f64 = 0.6;
 
 /// Blur, offset down and opacity of the shadow of a window without the
 /// focus and of the glow of the one with it; the glow has the accent colour
@@ -193,7 +193,7 @@ pub fn scaled(at: [f64; 2], frame: [f64; 2], scale: f64) -> Transform {
 }
 
 /// The commands that put a window group at its place: a new window opens
-/// from 94 % (opaque, so that it is never see-through over a neighbour that slides away), a window that a tag switch brings back
+/// from 60 % (opaque, so that it is never see-through over a neighbour that slides away), a window that a tag switch brings back
 /// slides in, a window that moved slides, and without `animate` every one
 /// jumps. Every branch that is not an open carries the opacity 1: an update
 /// ends an open that still runs where it stands (a rebuild after a reload
@@ -297,7 +297,7 @@ mod tests {
     }
 
     #[test]
-    fn a_new_window_opens_over_the_open_time_from_94_percent() {
+    fn a_new_window_opens_over_the_open_time_from_its_open_scale() {
         let new = placed(Some([20, 20]), Mark::Focus);
         let commands = place(None, &new, [20, 20], &ON);
         assert_eq!(animated(&commands), [("tw-s1", OPEN)]);
