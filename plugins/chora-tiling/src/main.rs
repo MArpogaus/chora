@@ -195,6 +195,8 @@ struct Tiling {
     groups: HashSet<String>,
     /// The windows that left and whose groups the next transaction removes.
     stale: Vec<String>,
+    /// The groups of windows that left and fade out, until when.
+    leaving: HashMap<String, std::time::Instant>,
     /// The path of the shader of the borders; none without a runtime
     /// directory, and the windows then have no border.
     border: Option<String>,
@@ -620,6 +622,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         volume: chora_kit::volume::Mixer::new(NAME),
         groups: HashSet::new(),
         stale: Vec::new(),
+        leaving: HashMap::new(),
         border: runtime_shader("border.frag", include_str!("../border.frag")),
         shadow: runtime_shader("shadow.frag", dress::SHADOW_SHADER),
         last_tag: 0,
@@ -1589,6 +1592,7 @@ mod tests {
             volume: chora_kit::volume::Mixer::new(NAME),
             groups: HashSet::new(),
             stale: Vec::new(),
+            leaving: HashMap::new(),
             border: None,
             shadow: None,
             last_tag: 0,

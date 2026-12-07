@@ -17,6 +17,9 @@ use crate::{
 /// the layout moves on without it.
 const HOLD: std::time::Duration = std::time::Duration::from_millis(300);
 
+/// How long the group of a window that left stays to fade out.
+const LEAVE: std::time::Duration = std::time::Duration::from_millis(220);
+
 impl Tiling {
     /// Takes a surface without an owner. A surface that another client took
     /// first, or whose app id `--ignore` names, stays out of the layout.
@@ -45,6 +48,12 @@ impl Tiling {
             return self.pass_on_reserved(surface).map(|()| false);
         }
         let mut commands = Vec::new();
+        if self.leaving.remove(surface).is_some() {
+            commands.push(Command::Remove {
+                id: group_of(surface),
+                to: None,
+            });
+        }
         if !self.groups.contains(surface) {
             commands.extend(frame_nodes(
                 surface,
@@ -133,10 +142,7 @@ impl Tiling {
             });
         }
         commands.append(&mut self.meshes);
-        commands.extend(self.stale.drain(..).map(|id| Command::Remove {
-            id: group_of(&id),
-            to: None,
-        }));
+        commands.extend(self.leave(now));
         if commands.is_empty() {
             return Ok(());
         }
@@ -155,9 +161,54 @@ impl Tiling {
         Ok(())
     }
 
-    /// Lets go of the windows that waited for a commit past their time.
+    /// The commands for the groups of windows that left: with animations a group fades out over `LEAVE` and goes after
+    /// it (dj1-4), else it goes at once.
+    fn leave(&mut self, now: std::time::Instant) -> Vec<Command> {
+        let look = &self.wm.config.look;
+        let fade = look.animations && !self.still;
+        let mut commands = Vec::new();
+        for id in self.stale.drain(..) {
+            if fade {
+                commands.push(crate::dress::change(
+                    group_of(&id),
+                    PropsUpdate {
+                        opacity: Some(0.0),
+                        ..PropsUpdate::default()
+                    },
+                    Some(LEAVE.as_secs_f64() * 1000.0),
+                ));
+                self.leaving.insert(id, now + LEAVE);
+            } else {
+                commands.push(Command::Remove {
+                    id: group_of(&id),
+                    to: None,
+                });
+            }
+        }
+        let gone: Vec<String> = self
+            .leaving
+            .iter()
+            .filter(|(_, until)| **until <= now)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in gone {
+            self.leaving.remove(&id);
+            commands.push(Command::Remove {
+                id: group_of(&id),
+                to: None,
+            });
+        }
+        commands
+    }
+
+    /// Lets go of the windows that waited for a commit past their time, and of the groups that faded out.
     pub(super) fn release(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
-        if self.held.values().any(|until| *until <= now) {
+        if self
+            .held
+            .values()
+            .chain(self.leaving.values())
+            .any(|until| *until <= now)
+        {
             self.relayout_at(now)
         } else {
             Ok(())
