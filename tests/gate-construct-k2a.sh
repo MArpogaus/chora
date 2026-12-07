@@ -207,7 +207,10 @@ ok "after pane.fly, tiling gave the keyboard to the window of the pane, and the 
 echo '[{"pointer_move": {"position": [640, 400]}}, {"click": {}}]' | ctl inject || fail "inject click"
 sleep 1.5
 echo '[{"shortcut": {"keys": "Alt+Escape"}}]' | ctl inject || fail "inject Alt+Escape"
-sleep 1
+for _ in $(seq 20); do
+    [ "$(pane_rects)" = "$walk" ] && break
+    sleep 0.25
+done
 [ "$(node id:construct-look 'n[0]["focused"]')" = True ] || fail "the space has no keyboard after the fly-out"
 [ "$(pane_rects)" = "$walk" ] || fail "after a click inside, the fly-out went to $(pane_rects), not back to $walk"
 ok "after a click inside the pane, Alt+Escape flew back to the pose before"
