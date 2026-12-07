@@ -38,8 +38,8 @@ CELL_SECONDS = 900
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show", "open"}
-ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "title"}
+STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show"}
+ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 BEFORE_SECONDS = 0.8
@@ -326,20 +326,6 @@ def a_node(take, arg):
             out += [f"node {i} does not show on the screen of {name} ({sorted(by_rects.get(i) or {})})" for i in ids if take.output_of(name) not in (by_rects.get(i) or {})]
         out += [f"node {i} is flat, not on a curved surface" for i in map(take.fill, arg.get("curved") or []) if not bent(by_id.get(i) or {})]
         return out + [f"node {i} is still there" for i in map(take.fill, arg.get("absent") or []) if i in have]
-
-    return check
-
-
-def a_title(take, arg):
-    """`title: {window: APP_ID, is: TITLE}` (dj1-6): the title of the window is TITLE, the pane shows the file of that name."""
-
-    def check(after):
-        sid = take.surface(arg["window"], after)
-        node = after.by_id().get(sid) if sid else None
-        if node is None:
-            return [f"no window {arg['window']} in the scene"]
-        got = (node.get("surface") or {}).get("title")
-        return [] if got == arg["is"] else [f"the window {arg['window']} is titled {got!r}, expected {arg['is']!r}"]
 
     return check
 
@@ -742,7 +728,7 @@ def a_slid(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"title": a_title, "slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled}
+ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled}
 
 
 class Take:
@@ -1212,21 +1198,10 @@ class Take:
         elif do == "config":
             t.flush("config")
             self.edit_config(s)
-        elif do == "open":
-            t.flush("open")
-            self.open_in(s)
         elif do == "start":
             self.start(s["client"])
         else:
             raise ValueError(f"no step {do}")
-
-    def open_in(self, s):
-        """Dj1-6: the pane of `window` opens the plain-text config of `look` at its next picture (the request file of demo/content.py): given to
-        the look afterwards, it tiles in as the editor on that file, not as the code it started with."""
-        path, _ = self.config_file(s["look"])
-        placed = os.path.join(self.L.env["XDG_CONFIG_HOME"], f"placed.open-{s['window']}")
-        with open(placed, "w", encoding="utf-8") as f:
-            f.write(path)
 
     def config_file(self, look):
         """The path of the plain-text config of a look and its text (the printed defaults, with their comments, when it has none yet)."""
@@ -1251,10 +1226,9 @@ class Take:
             raise RuntimeError(f"no window {s['window']} to edit in")
         t.call(s["look"], "focus", {"surface": sid})
         t.wait(0.4)
-        if not s.get("opened"):
-            t.inject([{"text": {"text": f":e {path}"}}])
-            t.key("Return")
-            t.wait(0.8)
+        t.inject([{"text": {"text": f":e {path}"}}])
+        t.key("Return")
+        t.wait(0.8)
         for kind, keys in plan + [("type", ":w\r")]:
             if kind == "key":
                 t.key(keys)

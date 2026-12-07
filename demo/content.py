@@ -533,30 +533,10 @@ def typed(data):
             name, _, path = line.partition(" ")
             if name == "e" and os.path.isfile(os.path.expanduser(path.strip())):
                 EDITING["editor"] = Editor(os.path.expanduser(path.strip()))
-                title(EDITING["editor"].path)
                 changed = True
         else:
             EDITING["line"] = line + ch
     return changed
-
-
-def requested():
-    """The file that a take asked this pane to open (dj1-6): the path in the file `$DEMO_PLACED.open-$DEMO_NAME`, read once when the pane draws
-    again, so a pane that is given to a look shows the editor from its first picture, not the code it started with."""
-    placed, name = os.environ.get("DEMO_PLACED"), os.environ.get("DEMO_NAME")
-    if not placed or not name:
-        return None
-    try:
-        with open(f"{placed}.open-{name}", encoding="utf-8") as file:
-            path = file.read().strip()
-    except OSError:
-        return None
-    return path if os.path.isfile(path) else None
-
-
-def title(path):
-    """The title of the window: the name of the file that the pane shows."""
-    sys.stdout.write(f"{ESC}]2;{os.path.basename(path)}\x07")
 
 
 def draw(args):
@@ -572,17 +552,9 @@ def draw(args):
         mosaic(scene(chart, 11))
     elif kind == "edit" and len(sys.argv) > 2:
         EDITING["editor"] = EDITING["editor"] or Editor(sys.argv[2])
-        title(EDITING["editor"].path)
         edit(EDITING["editor"])
     elif kind == "code" and len(sys.argv) > 2:
-        asked = None if EDITING["editor"] else requested()
-        if asked:
-            EDITING["editor"] = Editor(asked)
-        if EDITING["editor"]:
-            title(EDITING["editor"].path)
-            edit(EDITING["editor"])
-        else:
-            code(sys.argv[2])
+        edit(EDITING["editor"]) if EDITING["editor"] else code(sys.argv[2])
     elif kind == "page":
         page()
     elif kind == "notes":

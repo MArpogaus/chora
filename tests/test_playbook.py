@@ -472,24 +472,6 @@ class Asserts(unittest.TestCase):
         node["rects"] = {"HEADLESS-3": [0, 0, 9, 9]}
         self.assertEqual(self.check([on_mc], snap(nodes=[node])), [])
 
-    def test_the_editor_opens_the_config_when_it_tiles_in_dj1_6(self):
-        """The r5 take showed wobbly.rs in tiny type for 3.8 s before a snap to the yaml: the window opens the file of the config before it is
-        given, and its title says so."""
-        beat = next(b for b in playbook.load()["beats"] if b["id"] == 4)
-        stage = next(st for st in beat["stages"] if st["name"] == "An editor tiles in as the third window")
-        steps = [s["do"] for s in stage["steps"]]
-        self.assertLess(steps.index("open"), steps.index("give"))
-        self.assertIn({"title": {"window": "wobbly.rs", "is": "chora-tiling.yaml"}}, stage["assert"])
-        typed = next(s for st in beat["stages"] for s in st["steps"] if s["do"] == "edit")
-        self.assertTrue(typed.get("opened"), "the typed edit does not open the file again")
-        node = {"id": "w1", "surface": {"app_id": "wobbly.rs", "title": "wobbly.rs"}}
-        take = Take()
-        take.surface = lambda app_id, snap=None: "w1"
-        red = self.check([{"title": {"window": "wobbly.rs", "is": "chora-tiling.yaml"}}], snap(nodes=[node]), take)
-        self.assertTrue(any("is titled 'wobbly.rs'" in m for m in red), red)
-        node["surface"]["title"] = "chora-tiling.yaml"
-        self.assertEqual(self.check([{"title": {"window": "wobbly.rs", "is": "chora-tiling.yaml"}}], snap(nodes=[node]), take), [])
-
     def test_the_closing_line_stands_alone_on_black_dj1_19(self):
         """The r5 take kept the top bar and the pointer over the closing line and the fade: from a second into the line the picture
         outside its band is black."""
