@@ -3,7 +3,7 @@
 # text after a fly-in, pixel-sharp at 1:1. chora starts into
 # chora-construct; foot becomes a pane; keys walk; Return flies into the
 # pane; the injected text reaches foot; the output then shows the window,
-# outside the resting hint Step back and All keys (co-76),
+# with no hint bar over it (dm-1, co-76),
 # pixel for pixel as a capture of the window alone; Alt+Escape flies out;
 # a walk during a drag keeps its place.
 #
@@ -109,8 +109,25 @@ for _ in $(seq 20); do
     sleep 0.5
 done
 [ "$diff" = "0 0" ] || fail "the output differs from the window alone outside the resting hint: $diff (pixels, worst channel)"
-[ -n "$(node id:construct-hint-step-back 'n[0]["rects"]')" ] || fail "co-76: no hint Step back rests over the pane"
-ok "the output shows the window at 1:1, pixel for pixel, outside the resting hint Step back (co-76)"
+[ -z "$(hint_boxes)" ] || fail "dm-1: a hint bar shows over the pane that has the keyboard: $(hint_boxes)"
+ok "the output shows the window at 1:1, pixel for pixel, with no hint bar over it (dm-1)"
+
+help_words() { ctl query '*' | python3 -I -c 'import json, sys; print("|".join(n["text"] for n in json.load(sys.stdin) if n["id"].startswith("construct-help") and n.get("text")))'; }
+help_shown() { [ "$(node id:construct-help 'n[0].get("opacity")')" = 1.0 ]; }
+key Super+F1
+for _ in $(seq 24); do
+    help_shown && break
+    sleep 0.25
+done
+help_shown || fail "co-76: Super+F1 in the pane shows no key list"
+help_words | grep -q "Step back out of a pane" || fail "co-76: the key list in the pane does not name the way out: $(help_words)"
+key Super+F1
+for _ in $(seq 24); do
+    help_shown || break
+    sleep 0.25
+done
+! help_shown || fail "co-76: Super+F1 does not close the key list in the pane"
+ok "the key list in the pane names the way out (co-76)"
 
 key Alt+Escape
 for _ in $(seq 24); do

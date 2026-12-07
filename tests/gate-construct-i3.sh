@@ -95,6 +95,7 @@ for n in json.load(sys.stdin):
 }
 box() { ctl query "id:$1" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); r = n[0]["rects"].get("HEADLESS-1") if n else None; print(" ".join(str(round(v)) for v in r) if r else "")'; }
 center() { ctl query "id:$1" | python3 -I -c 'import json, sys; r = next(iter(json.load(sys.stdin)[0]["rects"].values())); print(round(r[0] + r[2] / 2), round(r[1] + r[3] / 2))'; }
+no_hint_bar() { ctl query '*' | python3 -I -c 'import json, sys; sys.exit(1 if any(n["id"].startswith("construct-hint") and n.get("rects") for n in json.load(sys.stdin)) else 0)'; }
 prop() { ctl query "id:$1" | python3 -I -c "import json, sys; n = json.load(sys.stdin); print(n[0].get('$2', False) if n else 'gone')"; }
 quiet() { call state.get '{}' | python3 -I -c 'import json, sys; sys.exit(1 if json.load(sys.stdin)["busy"] else 0)'; }
 mode() { call cube.list 2>/dev/null | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["mode"])'; }
@@ -127,7 +128,7 @@ read -r x y <<<"$(center construct-start-row-0)"
 inject "[{\"pointer_move\": {\"position\": [$x, $y]}}, {\"click\": {}}]"
 until_ok 'probe | grep -q " construct "' 100 || fail "co-click: the Terminal row started no pane: $(probe)"
 read -r term _ <<<"$(probe | head -n 1)"
-until_ok 'test "$(prop construct-hint-step-back visible)" = True' 40 || fail "co-click: in the pane of the Terminal row no Step back shows"
+until_ok 'core_focus | grep -qx "$term" && no_hint_bar' 40 || fail "co-click: the pane of the Terminal row has no keyboard, or a hint bar shows over it (dm-1): $(core_focus | tr '\n' ' ')"
 key Super+c
 until_ok 'test "$(mode)" = navigate' 40 || fail "co-click: Super+C did not stand back: $(call cube.list 2>&1 | head -c 300)"
 until_ok quiet 80 || fail "co-click: the cube is still busy after Super+C: $(call state.get '{}')"
@@ -143,7 +144,7 @@ until_ok quiet 80 || fail "co-click: the cube is still busy after the drop: $(ca
 until_ok 'test "$(mode)" = use' 40 || fail "co-click: the drop on the front face did not step into it: $(call cube.list | head -c 200)"
 key Super+Alt+4
 until_ok 'probe | grep -q "^$term construct "' 40 || fail "co-click: Super+Alt+4 did not pull the window out of the face: $(probe | grep "^$term ")"
-until_ok 'test "$(prop construct-hint-step-back visible)" = True' 40 || fail "co-click: no Step back after the pull"
+until_ok 'core_focus | grep -qx "$term" && no_hint_bar' 40 || fail "co-click: after the pull the pane has no keyboard, or a hint bar shows over it (dm-1): $(core_focus | tr '\n' ' ')"
 until_ok 'test "$(mode)" = use' 40 || fail "co-click: the camera is not in the pulled pane (mode $(mode), step-back $(prop construct-hint-step-back visible), $(probe | tr '\n' ';'))"
 until_ok 'shown_holder' 40 || fail "co-click: before the click the window of the pane that the camera is in has no keyboard: $(core_focus | tr '\n' ' ') $(probe)"
 : >"$work/side.log"
