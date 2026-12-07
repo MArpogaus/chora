@@ -32,4 +32,4 @@ No per-lane review: a lane merges when its gate is green and its Done-when lines
 
 ## Ids
 Status page: status/index.html -> publish with url=https://claude.ai/artifact/GXmcSEwuzRMXF1QiyUXHFe (always pass url).
-PM watchdog trig_011UMxwYQRqwjHmDdYnz6mQa (every 2 h). PM transcript: /root/.claude/projects/-home-user/.
+PM watchdog trig_011UMxwYQRqwjHmDdYnz6mQa (2 h). Transcript: /root/.claude/projects/-home-user/.
