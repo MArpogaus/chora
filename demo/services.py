@@ -167,9 +167,20 @@ agent_projects: {{demo: {work}}}
     def start_tiling(self):
         out = json.loads(self.s.ctl("add-output", OUTPUT))["name"]
         self.tiling_output = out
-        env = dict(self.env, CHORA_FLAVOR_DIR=f"{REPO}/flavors/tiling", PATH=f"{self.bin}:{os.environ['PATH']}")
+        stub = os.path.join(os.path.dirname(self.dir), "stub")
+        env = dict(self.env, CHORA_FLAVOR_DIR=f"{REPO}/flavors/tiling", PATH=f"{stub}:{self.bin}:{os.environ['PATH']}")
+        self.take_clock()
         self.spawn([f"{self.bin}/chora-tiling", "--output", out], "tiling.log", env)
         self.until(lambda: bool(self.s.query("owner:tiling")), 20, "chora-tiling does not start")
+
+    def take_clock(self):
+        """The bar of the tiling look shows the clock of the take (dj1-8): the clock module of waybar reads the wall clock of the
+        machine, so waybar.json of the config folder swaps it for one that runs `date`, the stand-in of the take (07:42, a Sunday)."""
+        folder = os.path.join(self.dir, "chora", "tiling")
+        os.makedirs(folder, exist_ok=True)
+        over = {"modules-center": ["custom/clock"], "custom/clock": {"exec": "date '+%a %d %b %H:%M'", "interval": 5, "tooltip": False}}
+        with open(os.path.join(folder, "waybar.json"), "w", encoding="utf-8") as f:
+            json.dump(over, f)
 
     def start_mc(self):
         out = json.loads(self.s.ctl("add-output", MC_OUTPUT))["name"]

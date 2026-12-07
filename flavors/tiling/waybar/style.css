@@ -60,12 +60,14 @@ tooltip label {
 #network,
 #battery,
 #clock,
+#custom-clock,
 #tray {
   padding: 0 6px;
   color: @text;
 }
 
-#clock {
+#clock,
+#custom-clock {
   font-weight: 500;
   min-width: 127px;
 }
