@@ -86,15 +86,17 @@ pub fn since(earlier: Instant) -> Duration {
 /// Stops the clock at `ms` of a recording, or lets it run again with
 /// `None`. The first step of a recording stops the clock where it is, and
 /// the later steps move it on from there, so the time never goes back. A
-/// `ms` below the one before starts a new recording.
+/// `ms` below the one before starts a new recording, which goes on from the
+/// time where the stopped clock stands.
 pub fn set(ms: Option<f64>) {
     let Some(ms) = ms else {
         STEPPED.set(None);
         return;
     };
     let (ms, real) = (ms.clamp(0.0, MAX_MS), Instant::now());
-    let running = STEPPED.get().filter(|s| at(real) == s.time && ms >= s.last);
-    let (start, first) = running.map_or((real, ms), |s| (s.start, s.first));
+    let held = at(real);
+    let running = STEPPED.get().filter(|s| held == s.time && ms >= s.last);
+    let (start, first) = running.map_or((held, ms), |s| (s.start, s.first));
     STEPPED.set(Some(Stepped {
         time: start + Duration::from_secs_f64((ms - first) / 1000.0),
         since: real,
