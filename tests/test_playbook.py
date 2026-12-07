@@ -1047,6 +1047,41 @@ class Editing(unittest.TestCase):
             with open(path, encoding="utf-8") as f:
                 self.assertIn("  gap_inner: 24\n", f.read())
 
+    LONG = "look:\n  # The bar, the launcher, the terminal and the editor take the colours: chora-tiling writes them at a start and a reload, at most 16 of them.\n  gap_outer: 12\n  palette: {accent: '#6366f1', accent_2: '#ec4899', line: '#64748b'}\n"
+
+    def long_editor(self, directory, row, col=0):
+        import content
+
+        path = os.path.join(directory, "long.yaml")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(self.LONG)
+        editor = content.Editor(path)
+        editor.row, editor.col = row, col
+        return content, editor
+
+    def test_a_long_line_stays_inside_the_pane_and_the_view_never_scrolls_sideways(self):
+        """dj2-5: the lines of the config run past the tile edge and the view scrolled sideways, so the live edit could not be read. A pane of
+        the width of the tile in beat 4 (a bit more than 30 columns of the large type) shows every line whole, wrapped: no bright pixel of text
+        on the last column of the picture, and the cursor at the end of the longest line leaves the start of the line on show."""
+        from PIL import ImageChops
+
+        with tempfile.TemporaryDirectory() as d:
+            for row, col in ((1, 0), (1, 150), (3, 60)):
+                content, editor = self.long_editor(d, row, col)
+                image = content.edit_picture(editor, (600, 420))
+                height = image.size[1]
+                top, bar = round(content.FONT_PIXELS * 1.4), height - 2 * round(content.FONT_PIXELS * 1.4)
+                edge = image.crop((599, top, 600, bar)).convert("L")
+                self.assertLess(max(edge.getdata()), 100, f"row {row}, col {col}: text runs to the right edge of the pane")
+            content, near = self.long_editor(d, 1, 0)
+            _, end = self.long_editor(d, 1, 150)
+            first_row = (40, 78, 600, 117)
+            self.assertIsNone(
+                ImageChops.difference(content.edit_picture(near, (600, 420)).crop(first_row), content.edit_picture(end, (600, 420)).crop(first_row)).getbbox(),
+                "the cursor at the end of the line scrolls the view: the start of the line is gone",
+            )
+            self.assertEqual(content.wrapped("abcdefgh", 3), ["abc", "def", "gh"])
+
     def test_light_text_on_a_dark_pane_has_an_x_height(self):
         from PIL import Image, ImageDraw, ImageFont
 
