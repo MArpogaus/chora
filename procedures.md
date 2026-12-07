@@ -1,6 +1,6 @@
 # PM procedures (injected after compaction with rules, routines, state)
 
-Identity on every commit: git -c user.name="Marcel Arpogaus" -c user.email="38564291+MArpogaus@users.noreply.github.com".
+Identity: git -c user.name="Marcel Arpogaus" -c user.email="38564291+MArpogaus@users.noreply.github.com".
 
 ## Log commit
 fetch and merge origin/claude/session-log; commit; push HEAD:claude/session-log (reject: fetch, merge, push).
