@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-07 20:19 UTC)
+## Now (2026-12-07 20:34 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 19:44 week: 24.7 % (ledger); plan -> 27.0 % (tight: story r2 on sonnet medium if needed)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -27,7 +27,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | demo-fix3-construct.md A+B pull, float, fly-out, drag-in, vanish (6 MAJOR) | sonnet high, session_016iS3kL5dGvS7dkZpwfG4WE | running (18:28) |
 | demo-fix3-story.md PARTIAL de6835ec3: dj2-1, dj2-7 fixed, beats 1-2 PASS; beat 3 needs dj2-20, 21 (construct); $11.7 | opus high | archived |
 | demo-fix3-tiling.md D flash, editor, grey tile (3 MAJOR) | sonnet high, session_016iS3kQUES15SYWd1T3H7fr | running (18:28) |
-| demo-fix3-shell.md E overlays in xp costume (1 MAJOR) | sonnet high, session_016iS3kMuVdgHHYevh9WW65Q | running (18:28) |
+| demo-fix3-shell.md PARTIAL 8113756e5: do-4 closed (Luna card, XP balloon); beats 7, 8 red (glass chat over cylinder); beat 5 red (volume tooltip, base) | sonnet high | archived |
 | demo-fix3-xp.md PARTIAL 691028fa9: do-6, dj2-10, 11, 13 closed; do-5 open (greeting needs the shell xp-context switch); dj2-12 menus inert; no full gate | sonnet high | archived |
 ## Queue (% week; reserve 0.7 %)
 CAP (owner 12-07 r4): up to 27 %; demo-ready today as far as quality allows.
