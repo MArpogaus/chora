@@ -751,6 +751,26 @@ class Morning(unittest.TestCase):
             self.assertNotIn("cell", stage)
             self.assertEqual(stage.get("output"), "mc")
 
+    def test_beat_1_opens_on_its_start_state_not_on_a_stale_page_dj1_1(self):
+        """The r5 take opened on "2 entries today, none left." and "Also due", the live page of the clock of the machine, and
+        snapped to the lead of the morning at 1.2 s: the first stage judges the screen at its first frame (`start`)."""
+        stage = next(b for b in playbook.load()["beats"] if b["id"] == 1)["stages"][0]
+        self.assertEqual(playbook.validate(playbook.load()), [])
+        start = stage.get("start") or []
+        text = next((c["text"] for c in start if "text" in c), {})
+        self.assertIn("Good morning", text.get("has") or [])
+        self.assertIn("none left", text.get("lacks") or [])
+
+        def line(text):
+            return {"id": text, "kind": "text", "owner": "mc", "text": text, "rects": {"HEADLESS-3": [0, 0, 10, 10]}}
+
+        stale = snap(nodes=[line("Record a chora screencast"), line("2 entries today, none left."), line("Also due: Water the plants.")])
+        fresh = snap(nodes=[line("Good morning"), line("The day")])
+        expect = playbook.with_start(playbook.expect_of(stage["assert"][:0] + [{"node": {"absent": ["nothing"]}}], Take()), playbook.expect_of(start, Take()).verify(stale))
+        red = expect.verify(fresh)
+        self.assertTrue(any("at the first frame" in m and "none left" in m for m in red), red)
+        self.assertEqual(playbook.expect_of(start, Take()).verify(fresh), [])
+
     def test_a_text_assert_reads_the_visible_texts_of_a_look(self):
         def node(text, owner="mc", visible=True):
             return {

@@ -42,6 +42,8 @@ beats:
   - name: The page of the morning shows the day and the mail
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     output: mc
+    start:
+    - {text: {owner: mc, has: [Good morning], lacks: [none left, Also due]}}
     steps:
     - {do: wait, seconds: 1.0, said: Good morning. What is on my day.}
     - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: lead, title: Good morning, lines: ['3 entries today, the next at 09:30: Standup with the team.']}}

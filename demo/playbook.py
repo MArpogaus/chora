@@ -112,9 +112,10 @@ def validate(doc):
             for step in stage.get("steps") or []:
                 if step.get("do") not in STEPS:
                     errors.append(f"{where}: step {step.get('do')!r} is not one of {sorted(STEPS)}")
-            for check in stage.get("assert") or []:
-                if len(check) != 1 or next(iter(check)) not in ASSERTS:
-                    errors.append(f"{where}: assert {check!r} is not one of {sorted(ASSERTS)}")
+            for key in ("assert", "start"):
+                for check in stage.get(key) or []:
+                    if len(check) != 1 or next(iter(check)) not in ASSERTS:
+                        errors.append(f"{where}: {key} {check!r} is not one of {sorted(ASSERTS)}")
     return errors
 
 
@@ -193,6 +194,14 @@ def expect_of(asserts, take):
             checks.append(ASSERT_FUNCS[name](take, arg))
     checks.append(hud_rule(take))
     return Expect(**fields, verify=lambda after: [m for c in checks for m in c(after)])
+
+
+def with_start(expect, problems):
+    """The expectation of a stage with the mismatches of its first frame (`start`) as its own."""
+    if problems:
+        verify = expect.verify
+        expect.verify = lambda after: [f"at the first frame: {p}" for p in problems] + verify(after)
+    return expect
 
 
 HUD = ("construct-hints", "construct-face-label")
@@ -984,6 +993,18 @@ class Take:
         except Exception:  # noqa: BLE001
             return None
 
+    def start_red(self, stage):
+        """Dj1-1: what the stage says of the screen at its first frame (`start`, the asserts of the vocabulary), judged on the
+        scene as it stands before the first frame of the stage records: the take must open on the state that the beat starts from."""
+        if not stage.get("start"):
+            return []
+        self.t.flush("start")
+        try:
+            before = self.t.checker.snapshot()
+        except Exception as err:  # noqa: BLE001
+            return [f"the start of the stage could not be read: {err}"]
+        return expect_of(stage["start"], self).verify(before)
+
     def begin_stage(self, stage):
         """A stage with `mark: KEY` notes the first frame of its chunk in `marks` (a move between two screens of the take, which
         the video checks find again) and `dissolve: N` is the number of frames that the move into the stage dissolves (dm-22)."""
@@ -1235,8 +1256,9 @@ class Take:
             t.output = getattr(self.services, OUTPUTS[stage["output"]]) if stage.get("output") else None
             self.begin_stage(stage)
             steps = stage.get("steps") or []
+            starts = self.start_red(stage)
             kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys", "voice": "look"}.get(steps[0]["do"] if steps else "", "look")
-            row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=expect_of(stage["assert"], self), known=stage.get("known"), opens=stage.get("opens") or (), disconnects=stage.get("disconnects") or (), closes=stage.get("closes") or ())
+            row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=with_start(expect_of(stage["assert"], self), starts), known=stage.get("known"), opens=stage.get("opens") or (), disconnects=stage.get("disconnects") or (), closes=stage.get("closes") or ())
             for s in steps:
                 self.step(s)
             t.done()
