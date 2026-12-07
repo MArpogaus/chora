@@ -8,7 +8,7 @@ check_log: state, routines, rules, procedures <= 3000 bytes (procedures by hand)
 Now <= `date -u`; a session-branch change needs a status/ change; the budget line names tokens.py HH:MM.
 
 ## Train (owner 07:01: batch)
-0. No train while an open findings row says "red on base" for a gate cell: its fix lane first (12-07).
+0. No train while a findings row or lane report names a red gate cell on the base: row it at handback; fix lane first.
 1. git worktree add -q --detach /home/user/wt/trainN <session head sha>.
 2. Each MERGE-OK sha in merge order: git -c identity merge -q --no-ff <sha>
    -m "Merge branch 'claude/X' into claude/autonomous-dev-session-3w-i33pg7".

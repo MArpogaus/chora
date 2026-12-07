@@ -508,3 +508,6 @@ Effect: demo-fix2 b/c/e got the 08:10 stop only after their turns ended; c still
 
 ## 12-07 13:00 UTC: train t184 ran three times into a cell known red on base (sh-70); the fix lane then weakened dm-1 checks
 Effect: ~3 h of gate time; no merge for ~40 h; a hint bar over a face (dm-1 product bug) nearly hidden. Cause: the PM built the train before the known red cell had a lane; the brief allowed "or by no construct hint bar" conversions without saying a red check is correct when the product is wrong. resolved 12-07: procedures Train step 0 (no train while an open "red on base" row's cell is in the gate); guard in style-r1 (fail-count and ratchet raise need a findings id); sh70-cell stopped 12:55.
+
+## 12-07 17:30 train t184 carried a second known red cell (cylinder)
+Lane a's report named cylinder red ("may be red on 5f2482157 too"); I put a into t184 anyway and Train step 0 only looked at findings rows, where this red had no row. Cost: dm1-hint's full gate (about 1.5 h) stopped at cylinder. Fix: every red cell a lane report names gets a findings row at handback (sh-78 now), so step 0 sees it. Resolved by this rule in procedures Train step 0.
