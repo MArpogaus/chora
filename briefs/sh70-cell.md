@@ -3,7 +3,7 @@
 Model: sonnet, effort medium (test-only edits of one gate cell, then the full gate)
 Checked: findings/shared.md sh-70 (lines of tests/gate-construct-cube.sh that dm-1 broke: 510, 562, 790, 808, 1011, 1118, 1144, 1181, 1222, 1276, 1397, 1333, 1019, 1198, 1243, 1341, 1379, 1399; line numbers of 5f2482157, look them up again); reports/demo-fix2.md "### sh-70" (part 1 2f158f266); design/demo-spec.md r2 dm-1 (no construct hint bar inside a face or a pane; face label on the bottom edge); vision card: "no stray keys into clients".
 Red on head: `tests/merge-gate.sh --only cube` on b5c97a195 (train t184 = session head dc683431 + demo-fix2 a, b, e, c + style-guide): "FAIL: no hint Step back in use mode: gone" (cube.log).
-Step 0 (no setup script): `git fetch --unshallow`, `cargo build --workspace`. A failure: send_message the PM "sh70-cell BLOCKED: <line>" and stop.
+Step 0 (no setup script): `git fetch --unshallow`, `cargo check --workspace`, then `cargo build --workspace`. A failure: send_message the PM "sh70-cell BLOCKED: <line>" and stop.
 Scope (only tests/gate-construct-cube.sh; no product code):
 1. Each hint check in a face or a pane that dm-1 removed: replace "the hint bar names X" by the check that the key does X (press it, assert the scene state), or by "no construct hint bar in a face/pane" where the key is already tested. Never drop a key's behaviour check; the stood-back hints (outside a face) stay as they are.
 2. `tests/merge-gate.sh --only cube` green 3 of 3.
