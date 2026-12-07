@@ -115,17 +115,10 @@ ok "the output shows the window at 1:1, pixel for pixel, with no hint bar over i
 help_words() { ctl query '*' | python3 -I -c 'import json, sys; print("|".join(n["text"] for n in json.load(sys.stdin) if n["id"].startswith("construct-help") and n.get("text")))'; }
 help_shown() { [ "$(node id:construct-help 'n[0].get("opacity")')" = 1.0 ]; }
 key Super+F1
-for _ in $(seq 24); do
-    help_shown && break
-    sleep 0.25
-done
-help_shown || fail "co-76: Super+F1 in the pane shows no key list"
+until_ok help_shown 24 || fail "co-76: Super+F1 in the pane shows no key list"
 help_words | grep -q "Step back out of a pane" || fail "co-76: the key list in the pane does not name the way out: $(help_words)"
 key Super+F1
-for _ in $(seq 24); do
-    help_shown || break
-    sleep 0.25
-done
+until_ok '! help_shown' 24
 ! help_shown || fail "co-76: Super+F1 does not close the key list in the pane"
 ok "the key list in the pane names the way out (co-76)"
 

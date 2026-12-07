@@ -52,7 +52,9 @@ until_ok quiet 80 || fail "the construct is still busy after the pane"
 read -r pane < <(pane_sources)
 until_ok 'core_focus | grep -qx "$pane"' 8 || key Return
 until_ok 'core_focus | grep -qx "$pane"' 40 || fail "the camera is in no pane: $(dump)"
-sleep 3.5
+# shellcheck disable=SC2034 # until_ok reads it
+held=$SECONDS
+until_ok '[ $((SECONDS - held)) -ge 4 ]' 80 || true
 no_hint_bar || fail "dm-1: after the 3 s of the hints a hint bar shows over the pane: $(dump)"
 key Super+F1
 until_ok help_shown 40 || fail "co-76: Super+F1 in the pane shows no key list: $(dump)"
