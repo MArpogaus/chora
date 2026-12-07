@@ -158,9 +158,10 @@ fn frames(client: &mut Client, recording: &Recording, clocks: &[String]) -> Resu
     Ok(())
 }
 
-/// Whether the clocks of the plugins run again at the end of a recording.
-fn lets_clocks_run(_recording: &Recording) -> bool {
-    true
+/// Whether the clocks of the plugins run again at the end of a recording: not with `--hold`,
+/// which keeps them where they stand for the next stretch of the take.
+fn lets_clocks_run(recording: &Recording) -> bool {
+    !recording.hold
 }
 
 /// Records the frames, then lets the clocks of the core and of the
