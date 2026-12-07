@@ -511,3 +511,6 @@ Effect: ~3 h of gate time; no merge for ~40 h; a hint bar over a face (dm-1 prod
 
 ## 12-07 17:30 train t184 carried a second known red cell (cylinder)
 Lane a's report named cylinder red ("may be red on 5f2482157 too"); I put a into t184 anyway and Train step 0 only looked at findings rows, where this red had no row. Cost: dm1-hint's full gate (about 1.5 h) stopped at cylinder. Fix: every red cell a lane report names gets a findings row at handback (sh-78 now), so step 0 sees it. Resolved by this rule in procedures Train step 0.
+
+## 12-07 18:05 sent the owner a take without watching it (rules.md 7)
+I sent media/demo-fix2-c/playbook.mp4 at 18:00 with "known open: the beat-4 pop" after reading only the lane report; the owner found many more glitches. Fix: before any take goes to the owner, the PM extracts a frame sheet (2 fps) and a judge report must exist for that take; no "known open" list from lane reports alone. Guard: manual until a send check exists.

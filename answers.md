@@ -534,3 +534,4 @@ first, the cube and the pull-out when D69, cube geometry and E3 land.
 
 - 2026-12-07 15:16Z "status?" -> question; answered (dm1-hint: sh-77 fixed, cube green, full gate running; t184 not landed yet)
 - 2026-12-07 18:00Z "Eher are we? New demo version for me to look at?" -> question; answered: batch t184 not landed (cylinder sh-78 fix running); sent the newest take media/demo-fix2-c/playbook.mp4 (lane c only); next full take after S4
+- 2026-12-07 18:05Z "A lot more glitches in the demo, than you spotted" -> bug report (demo, RC 11); PM broke rules.md 7 (sent a take without watching it); demo-judge-r2 (opus high, ~0.5 %) lists every glitch of the take into findings/demo.md for the S1-S3 briefs

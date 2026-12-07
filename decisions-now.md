@@ -1,5 +1,5 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-07T18:00:00Z
+screened-through: 2026-12-07T18:05:00Z
 - 12-07 07:25Z "...not well align... Roast me on every aspect of the project, clarify each assumption Abd harden decitions and rules. Ask as mich as you need" -> interview r1-r6 (answers.md, by 07:47), STANDING:
   chora = showcase + daily driver; demo = pitch, all shown production ready (no scripted fakes, real apps: foot, a browser, xp classics); rc = demo-ready, every user-reachable path at the same bar; four looks now, more after 1.0
   demo = free composition in construct (construct is only a view, nobody must use it): fly out from mc, the agent builds live views side by side by voice (pane, xp, cube, cylinder, mc + panes); input mixed (voice spawns, mouse/keys move and turn); a live window crossing looks is central; keep mc morning + screencast, tiling rice, dark mode, burn; drag out of xp both from inside and standing back; own paperclip helper (no MS art or name)
