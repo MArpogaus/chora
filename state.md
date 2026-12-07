@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-07 09:13 UTC)
+## Now (2026-12-07 09:14 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 07:47 week: 17.7 % computed (fit 6/9/16/16/18 -> 6.8/9.4/15.2/15.9/17.7); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens

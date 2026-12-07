@@ -69,7 +69,7 @@ video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 
 <div class="wrap">
 <header>
   <h1>chora demo: where it stands</h1>
-  <p class="meta">2026-12-07 07:50 UTC (08:50 CET) &middot; last take: build 932e1052d &middot; PM session log on claude/session-log</p>
+  <p class="meta">2026-12-07 09:25 UTC (10:25 CET) &middot; last take: build 932e1052d; round-2 takes on lane heads 9/9 PASS &middot; PM session log on claude/session-log</p>
 </header>
 
 <section class="card verdict behind">
@@ -106,12 +106,12 @@ video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 
 <section class="card">
   <h2>Plan for today</h2>
   <ol>
-    <li><b>Fix round 2</b> (running, you said let it finish): four sonnet lanes, about 1.4 %.</li>
-    <li><b>One merge</b> of the four through the full gate, about 0.3 %.</li>
-    <li><b>Scene-tools design</b>, one opus planning lane: spawn a live view as a pane by voice, add a cube or cylinder, place panes, move a window across looks. Gap analysis against the code, lane split, storyboard r2. About 0.5 %.</li>
-    <li><b>Build</b>, three sonnet lanes, about 3 %; then the <b>playbook r2 take</b> and <b>two opus judges</b> against design/demo-spec.md r2 (xp checked against real screenshots), about 1.5 %.</li>
+    <li><b>Fix round 2 done</b>: lanes a, b, c, e closed 14 of 20 judge findings; open: dj1-2/3 (to S1, opus), dj1-6, dj1-7, one tile-in pop at beat 4.</li>
+    <li><b>Train t184 running</b> (09:20 UTC): the four fix lanes plus the style guide and its checks, full gate, about 0.3 %.</li>
+    <li><b>Style cleanup</b> (your order): sonnet moves 111 large inline test modules to sibling files and removes the duplicates; opus judges once; sonnet cleans up. About 1.0 %.</li>
+    <li><b>Scene tools</b>: S3 costume, S1 hold, S2 compose (sonnet, about 2.2 %); then the <b>playbook r2 take</b> and <b>two opus judges</b> (about 1 %).</li>
   </ol>
-  <p class="meta" style="margin-top:10px">Estimate: about 24 %, hard stop at 27 %. Still yours to decide: deleting claude/release-rc4 and claude/morning-r1.</p>
+  <p class="meta" style="margin-top:10px">Estimate: about 26.3 %, hard stop at 27 %. Still yours: delete claude/morning-r1 on GitHub (my delete was refused).</p>
 </section>
 
 <section class="card">
@@ -129,6 +129,10 @@ video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 
   <tr><td class="t">08:05</td><td>Build order S3 costume, S1 hold, S2 compose, then S4 playbook; S2's "fold xp into a cube" is the first cut</td><td>Design lane's cap order</td><td>2.5 %</td></tr>
   <tr><td class="t">08:05</td><td>sh-70: the cube gate follows dm-1 (no construct hint bar inside a face); the pull key is told by the look's own key list and helper</td><td>Your 12-05 report: construct HUD only in construct; reach stays (co-79) via the look's costume</td><td>in S3</td></tr>
   <tr><td class="t">08:05</td><td>dj1-2/dj1-3 (pull-out jumps) move to lane S1 with opus allowed</td><td>Sonnet could not find the cause (rule: opus after sonnet failed)</td><td>+0.3 %</td></tr>
+  <tr><td class="t">08:26</td><td>Style guide and five checks by opus first; sonnet does the mechanical refactor after the next merge</td><td>Your 08:23/08:25 orders; no pile-up of cleanup</td><td>0.4 % + 1.0 %</td></tr>
+  <tr><td class="t">08:49</td><td>sh-73 (tiling focus accent stays on the old window) logged; red on the base too, not from round 2</td><td>Severity first; it is fixed in a later lane, not hidden</td><td>later</td></tr>
+  <tr><td class="t">09:05</td><td>Stop messages go with priority &ldquo;next&rdquo;; every brief adds an hourly context self-check</td><td>08:10 stops arrived only after the lanes finished their turns</td><td>none</td></tr>
+  <tr><td class="t">09:20</td><td>Train t184: duplicate baseline 55&rarr;56 and large test modules 106&rarr;111 raised with a logged reason</td><td>Round-2 fixes grew five test modules and copied one easing function; the refactor lane next removes them all</td><td>none</td></tr>
   </table></div>
 </section>
 </div>

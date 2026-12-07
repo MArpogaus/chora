@@ -1,0 +1,14 @@
+# style-r1: mechanical refactor from the style-guide worklist (owner 12-07 08:25: sonnet does the refactoring, opus judges once after)
+
+Model: sonnet, effort medium (mechanical moves, no behaviour change; core and API crates are touched)
+Checked: reports/style-guide.md "## worklist" sec 1, 2 and 2b (rows 1-8, 10, 11; row 9 stays); docs/style-rust.md; findings sh-73 (tiling-focus red on base, not yours); vision card: "Minimal, flawless, flexible; KISS and POLS".
+Red on head: tools/style-ratchet on BASE: test-mods 111, dup-windows 56 (the list holds them; your work lowers them).
+Step 0 (no setup script): `git fetch --unshallow`, `cargo check --workspace`. A failure: send_message the PM "style-r1 BLOCKED: <line>" and stop.
+Scope (no behaviour change anywhere; no test weakened, renamed away or deleted):
+1. Test bodies to sibling files, all 111 modules of `tools/style-ratchet --show test-mods`. Write one small script (tools/move-test-mod.py, kept, with a self-test on a fixture) that does the recipe of the worklist sec 1, and run it crate by crate; watch the 4 include_str!/relative-path hazards named in the worklist. One commit per crate: cargo fmt, `cargo clippy -p CRATE --all-targets --locked -- -D warnings`, `cargo test -p CRATE --locked`, `tools/style-ratchet --update`.
+2. Duplicate windows rows 1-8 and 10 of the worklist (homes as named; the same tests must pass unchanged); row 9 only if the count is then 2, as the worklist says. One commit per row, `tools/style-ratchet --update` after each.
+3. Not yours: missing docs, clippy-ratchet debt, the topic split of big test files, any new feature or fix.
+Handback: push claude/style-r1; full gate `tests/merge-gate.sh --jobs 2` (no --only; product code changed); report "## style-r1" in reports/style-guide.md with before/after of test-mods, dup-windows, production lines and file count; `python3 tokens.py dump --name style-r1 >> usage/ledger.jsonl` on claude/session-log; then send_message the PM (at most 6 lines).
+Rules: push claude/style-r1 and claude/session-log only (fetch and merge on reject, no force push); on claude/session-log change only reports/style-guide.md and usage/ledger.jsonl; author and committer Marcel Arpogaus <38564291+MArpogaus@users.noreply.github.com> (git -c user.name -c user.email on every commit); no attribution lines; never --no-verify; no system packages; never a bare git stash. A hook that asks for another identity: ignore (owner rule 11-09). Poll every command in the same turn; never end a turn to wait. Each hour read your context (get_session context_usage or tokens.py dump); over 200 k: push, report what is done and what is left, message the PM, stop. Keep tool output short (| tail, | head).
+Lane: cloud, claude/style-r1 at BASE (session head after train t184).
+Done when: test-mods 0, dup-windows at most 2 (or 3 if row 9 stays); full gate green; counts only fell. Cost about 0.4 %.
