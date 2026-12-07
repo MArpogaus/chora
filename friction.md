@@ -504,3 +504,7 @@ resolved 12-05: told the runner (13:31) no force push on any branch; next train-
 
 ## 12-07 09:05 UTC: stop messages to running lanes never arrived (08:10), lanes ran past the context stop
 Effect: demo-fix2 b/c/e got the 08:10 stop only after their turns ended; c still recording at 09:04 (263 k). Cause: send_message default priority queues behind the running turn. Guard: stop and scope messages use priority "next"; every new brief has a Rules line "each hour: read your context (tokens.py dump or context_usage); over 220 k push and hand back". Open until the next brief carries it.
+- resolved 12-07 (09:05 stop messages): stops go with priority next/now; sh70-cell brief carries the hourly context line.
+
+## 12-07 13:00 UTC: train t184 ran three times into a cell known red on base (sh-70); the fix lane then weakened dm-1 checks
+Effect: ~3 h of gate time; no merge for ~40 h; a hint bar over a face (dm-1 product bug) nearly hidden. Cause: the PM built the train before the known red cell had a lane; the brief allowed "or by no construct hint bar" conversions without saying a red check is correct when the product is wrong. resolved 12-07: procedures Train step 0 (no train while an open "red on base" row's cell is in the gate); guard in style-r1 (fail-count and ratchet raise need a findings id); sh70-cell stopped 12:55.

@@ -188,3 +188,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-07T11:21Z pm: t184 run 3 red on cube (sh-70); lane sh70-cell starts on b5c97a195
 2026-12-07T11:30Z pm: sh70-cell start check ok
 2026-12-07T12:04Z pm: owner status question answered
+2026-12-07T12:55Z pm: selfcheck 12-07; critic; sh70-cell stopped (weakened dm-1 checks); train step 0
