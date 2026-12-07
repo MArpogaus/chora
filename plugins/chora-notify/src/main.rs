@@ -116,6 +116,8 @@ struct Notify {
     pending: Vec<Request>,
     queue: Queue,
     card: Option<(Note, Card)>,
+    /// When the card that fades out is taken away.
+    leaving: Option<Instant>,
     /// The output and the box of the open chat of the HUD host, which the
     /// card does not cover.
     chat: Option<(String, [i32; 4])>,
@@ -301,6 +303,7 @@ impl Notify {
             ids,
             pending: Vec::new(),
             card: None,
+            leaving: None,
             chat: None,
         }
     }
@@ -353,7 +356,8 @@ impl Notify {
     /// calls of the bus.
     fn due(&self, now: Instant) -> Instant {
         let poll = now + card::POLL;
-        self.queue.due().map_or(poll, |due| due.min(poll))
+        let due = self.queue.due().map_or(poll, |due| due.min(poll));
+        self.leaving.map_or(due, |at| at.min(due))
     }
 
     /// Takes the calls of the clients and closes an expired card.
@@ -370,7 +374,11 @@ impl Notify {
             }
         }
         signals.extend(self.queue.expire(now));
-        let commands = self.after(&signals)?;
+        let mut commands = self.after(&signals)?;
+        if self.leaving.is_some_and(|at| at <= now) {
+            self.leaving = None;
+            commands.push(Card::remove());
+        }
         self.apply(commands)
     }
 
@@ -408,11 +416,24 @@ impl Notify {
         }
         let current = current.cloned();
         let mut commands = Vec::new();
-        if self.card.take().is_some() {
+        if self.leaving.take().is_some() {
             commands.push(Card::remove());
         }
-        if let Some(note) = current {
-            commands.extend(self.show(note)?);
+        let had = self.card.take().is_some();
+        match current {
+            Some(note) => {
+                if had {
+                    commands.push(Card::remove());
+                }
+                let shown = self.show(note)?;
+                commands.extend(if had { shown } else { card::fade_in(shown) });
+            }
+            None if had => {
+                commands.extend(card::leave());
+                let wait = Duration::from_secs_f64(card::FADE_MS / 1000.0);
+                self.leaving = Some(Instant::now() + wait);
+            }
+            None => {}
         }
         Ok(commands)
     }
