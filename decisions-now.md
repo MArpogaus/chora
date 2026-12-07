@@ -1,5 +1,5 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-07T07:25:00Z
+screened-through: 2026-12-07T08:25:00Z
 - 12-07 07:25Z "...not well align... Roast me on every aspect of the project, clarify each assumption Abd harden decitions and rules. Ask as mich as you need" -> interview r1-r6 (answers.md, by 07:47), STANDING:
   chora = showcase + daily driver; demo = pitch, all shown production ready (no scripted fakes, real apps: foot, a browser, xp classics); rc = demo-ready, every user-reachable path at the same bar; four looks now, more after 1.0
   demo = free composition in construct (construct is only a view, nobody must use it): fly out from mc, the agent builds live views side by side by voice (pane, xp, cube, cylinder, mc + panes); input mixed (voice spawns, mouse/keys move and turn); a live window crossing looks is central; keep mc morning + screencast, tiling rice, dark mode, burn; drag out of xp both from inside and standing back; own paperclip helper (no MS art or name)
@@ -17,8 +17,7 @@ screened-through: 2026-12-07T07:25:00Z
 - 12-05 20:31Z owner answers: cloud headless take is final; seeded agenda/mails, spoken lines as captions; smooth morph to a curved cylinder, blurred wallpaper; burn 100 %, ashes, closing caption, fade
 - 12-05 17:02Z opus frame judge; burn in construct, warm, all panes (answers.md)
 - 12-04 13:33Z "...du sollst auf englsich antworten..." -> chat in English always
-- 11-19 06:56Z "Only use stringer models where needed (complex task or planning). Rely on sonnet for routine tasks. haiku fort testing. Agree? Fable bursn tokens extremely fast. Use with goof care. Don't waste our additional time" -> order: opus complex/planning, sonnet routine, haiku tests; Fable by named need
-
+- 11-19 06:56Z "Only use stringer models where needed (complex task or planning). Rely on sonnet for routine tasks. haiku fort testing. Agree? Fable bursn tokens extremely fast. Use with goof care. Don't waste our additional time" -> order: opus complex/planning, sonnet routine; Fable by named need (no haiku for code: 12-07)
 
 - 11-15 09:27Z week resets Sat 03:59 UTC; "you decide on model and effort and manage the token budget. This is your main job." -> budget is the PM main job (models: 11-19 06:56)
 - 11-09 04:24Z "This shall never touch the main branches or dev branches." -> session files only on session-log

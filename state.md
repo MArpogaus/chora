@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-07 08:25 UTC)
+## Now (2026-12-07 08:34 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 07:47 week: 17.7 % computed (fit 6/9/16/16/18 -> 6.8/9.4/15.2/15.9/17.7); 0 opus lanes
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -29,7 +29,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | demo-fix2-e.md shell E+F | sonnet high, session_016iS3kPMkjAaabqwyySWE7u | running (Step 0) |
 | scene-design.md DONE dd21fdd54: lanes S1 hold (0.7 %), S2 compose (0.8 %), S3 costume (0.4 %), S4 playbook (0.6 %) | opus high | archived |
 | arch-scene.md DONE 2b8f3cf43: holds; BLOCK A1 (look field -> `inside`), MAJOR A2-A6 into S1/S2 briefs; dup mostly tests | opus high | archived |
-| style-guide.md Rust guide + guards a-e + worklist | opus high | starting |
+| style-guide.md Rust guide + guards a-e + worklist | opus high, session_016iS3kQ3FWZzb9rhpHPmmd6 | running |
 ## Queue (% week; 5 % reserve)
 CAP (owner 12-07 r4): up to 27 %; demo-ready today as far as quality allows.
 0. (DEMO, RC 11) spec r2 = free composition. fix2 b/c/e handback -> demo train, full gate (0.3 %) -> style: opus guide+guards (now) / sonnet refactor / opus judge / sonnet cleanup (owner; 1.4 %) -> S3, S1, S2 sonnet (2.2 %) -> S4 playbook r2 (0.6 %) + 2 opus judges (0.4 %). Est. 26.3 %.
