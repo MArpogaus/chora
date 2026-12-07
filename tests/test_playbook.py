@@ -88,6 +88,11 @@ class File(unittest.TestCase):
         for word in ("Morning", "Fly out", "xp", "Notepad", "Control Panel", "Start"):
             self.assertIn(word, text)
 
+    def test_the_helper_has_one_name_across_the_demo(self):
+        """dj1-18: beat 9 asks as "Coder", the helper that beat 2 and the mc page name; Atlas is never introduced."""
+        text = (ROOT / "demo" / "playbook.yaml").read_text()
+        self.assertNotIn("Atlas", text)
+
 
 class Validate(unittest.TestCase):
     def setUp(self):
