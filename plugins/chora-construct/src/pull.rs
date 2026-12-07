@@ -35,7 +35,7 @@ const PUT_LIMIT: Duration = Duration::from_secs(20);
 pub(crate) const TITLE_ROOM: f64 = 32.0;
 
 /// The room left of a window of xp in the frame that xp draws around it: the shadow and the
-/// border, in pixels of the face (chora-xp `decoration.rs`: SHADOW 10 + BORDER 4).
+/// border, in pixels of the face (the decoration of the face manager: shadow 10 + border 4).
 const FRAME_LEFT: f64 = 14.0;
 
 /// The room above a window of xp in that frame: the shadow and the title bar (SHADOW 10 + TITLE 25).
