@@ -29,7 +29,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | demo-fix2-e.md DONE 433b7b905: dj1-11..14, 18 closed; take 9 beats PASS | sonnet high | archived |
 | scene-design.md DONE dd21fdd54: lanes S1 hold (0.7 %), S2 compose (0.8 %), S3 costume (0.4 %), S4 playbook (0.6 %) | opus high | archived |
 | arch-scene.md DONE 2b8f3cf43: holds; BLOCK A1 (look field -> `inside`), MAJOR A2-A6 into S1/S2 briefs; dup mostly tests | opus high | archived |
-| style-guide.md Rust guide + guards a-e + worklist | opus high, session_016iS3kQ3FWZzb9rhpHPmmd6 | running |
+| style-guide.md DONE 865925c3e: guide + guards a-e green; test-mods 106, dup 55, docs 104; worklist | opus high, $5.69 | archived |
 ## Queue (% week; 5 % reserve)
 CAP (owner 12-07 r4): up to 27 %; demo-ready today as far as quality allows.
 0. (DEMO, RC 11) spec r2 = free composition. fix2 b/c/e handback -> demo train, full gate (0.3 %) -> style: opus guide+guards (now) / sonnet refactor / opus judge / sonnet cleanup (owner; 1.4 %) -> S3, S1, S2 sonnet (2.2 %) -> S4 playbook r2 (0.6 %) + 2 opus judges (0.4 %). Est. 26.3 %.

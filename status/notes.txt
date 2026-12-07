@@ -180,3 +180,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-07T08:48Z pm: demo-fix2-e done 433b7b905
 2026-12-07T08:49Z pm: demo-fix2-b done 90711a456; sh-73
 2026-12-07T09:04Z pm: friction stop messages; 08:48 request recorded
+2026-12-07T09:04Z pm: style-guide done 865925c3e, archived
