@@ -398,7 +398,7 @@ is the client's (a terminal selects text). The grip is `txg-ID` with the
 bars `txh-ID` and `txi-ID`; `tests/gate-tiling-drag.sh` checks it.
 
 With `look.animations` (on by default) a new window opens in 300 ms from
-94 %, opaque so that it is never see-through over a neighbour, about its
+60 %, opaque so that it is never see-through over a neighbour, about its
 centre; a window that a layout change, a swap or a change of the master
 width moves slides to its tile in 300 ms while its size snaps when the
 client commits; a change of the gaps, of the border width or of the corners
