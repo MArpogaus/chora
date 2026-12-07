@@ -307,6 +307,7 @@ stepped_in='test "$(prop construct-cube-face-0 forward)" = True && test "$(width
 
 no_hint_bar() { ctl query '*' | jq -e '[.[] | select((.id | test("^construct-hints?-")) and (.rects | length > 0))] | length == 0' >/dev/null; }
 hint_words() { ctl query '*' | jq -r '[.[] | select((.id | test("^construct-hints-.*-word$")) and (.rects | length > 0)) | .text] | join(", ")'; }
+bar_state() { echo "cube $(call cube.list 2>/dev/null | jq -c '{mode, turning, front}' 2>&1), state $(call state.get '{}' 2>&1 | head -c 700)"; }
 no_pull_hint() { ctl query id:construct-hint-pull-out | jq -e 'length == 0' >/dev/null; }
 help_shown() { ctl query id:construct-help | python3 -I -c 'import json, sys; n = json.load(sys.stdin); sys.exit(0 if n and n[0].get("opacity") == 1.0 else 1)'; }
 before=$(keys_got 30)
@@ -1235,7 +1236,7 @@ cam_before=$(camera)
 key Super+Alt+4
 until_ok 'probe | grep -q "^$term construct "' 40 || fail "co-79 r7: Super+Alt+4 did not pull the window out of the face: $(probe | grep "^$term ")"
 until_ok 'test "$(camera)" != "$cam_before" && test "$(camera)" = "$(camera)"' 40 || fail "co-79 r7: the camera did not fly into the pulled pane: $(camera)"
-until_ok 'in_pane' 20 ||
+until_ok 'no_hint_bar' 20 ||
     fail "dm-1: co-79 r7: in the pane pulled out of the face a hint bar shows (bar: $(hint_words))"
 key Super+Alt+2
 until_ok 'probe | grep -q "^$term xp $front0 "' 40 || fail "co-79 r7: the told Super+Alt+2 in the pulled pane did not put the window back on the face at the front: $(probe | grep "^$term ")"
@@ -1269,7 +1270,7 @@ in_new_pane() {
     inject "[{\"pointer_move\": {\"position\": [$x, $y]}}, {\"click\": {}}]"
     until_ok 'fresh | grep -q " construct "' 100 || fail "co-79 r8 ($1): the Terminal row started no pane: $(probe)"
     read -r term _ <<<"$(fresh | head -n 1)"
-    until_ok 'no_hint_bar' 40 || fail "dm-1: co-79 r8 ($1): in the pane of the Terminal row a hint bar shows"
+    until_ok 'no_hint_bar' 40 || fail "dm-1: co-79 r8 ($1): in the pane of the Terminal row a hint bar shows (bar: $(hint_words); camera $(camera); panes $(call construct.list | jq -c "[.panes[].name]"); $(bar_state))"
 }
 in_new_pane "co-81a"
 key Super+c
@@ -1327,7 +1328,7 @@ until_ok 'test -n "$(fresh)"' 100 || fail "co-80c: the launcher started no windo
 read -r prog _ <<<"$(fresh | head -n 1)"
 seen=$(now_ms)
 until_ok 'probe | grep -q "^$prog xp $front0 " && test "$(call cube.list | jq -r .mode)" = use && no_hint_bar' 80 ||
-    fail "co-80c: a program started stood back is not on the face ahead, or a hint bar stays over the face (dm-1): $(probe | grep "^$prog "), mode $(call cube.list | jq -r .mode), bar: $(hint_words)"
+    fail "co-80c: a program started stood back is not on the face ahead, or a hint bar stays over the face (dm-1): $(probe | grep "^$prog "), mode $(call cube.list | jq -r .mode), bar: $(hint_words), cube $(call cube.list | jq -c '{mode, turning, front}'), nodes $(ctl query '*' | jq -c '[.[] | select((.id | test("^construct-hints?-")) and (.rects | length > 0)) | .id] | .[0:8]')"
 took=$(($(now_ms) - seen))
 [ "$took" -le 3000 ] || fail "co-80c: the window was on the face ahead and the bar clear $took ms after it came, not within 3 s"
 ok "co-80c: a program started stood back lands on the face ahead within 3 s ($took ms), and no hint bar shows over the face (dm-1)"
