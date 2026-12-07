@@ -174,3 +174,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-07T07:49Z pm: owner idea three-fold review -> backlog R3F
 2026-12-07T07:54Z pm: owner order no haiku for code
 2026-12-07T08:03Z pm: scene-design done; demo apps in setup.sh; D-sd1
+2026-12-07T08:03Z pm: demo-fix2-a partial; sh-70 follow dm-1

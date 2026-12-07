@@ -23,9 +23,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| flake-sh63-r2.md DONE-RED: sh-63 fixed 5f2482157 (test only, layout 4/4 PASS); full gate 3 runs red: xp-readable, pull (flakes sh-71/72), cube co-79 6/6 alone (sh-70); not pushed | sonnet high, $2.82 | archived |
-| demo-judge-r1.md FIX: 0 BLOCK, 4 MAJOR (dj1-1..4), 12 MINOR, 4 COSMETIC; groups A-G (reports/demo-judge.md r1) | opus high, $6.61 | archived |
-| demo-fix2-a.md construct A+G + sh-70 | sonnet high, session_016iS3kPYDX5Pj26MJdEohGF | running (Step 0) |
+| demo-fix2-a.md PARTIAL f24f6d972: dj1-16, dj1-20 closed; dj1-2/3 open (cause not found -> S1, opus allowed: sonnet failed); sh-70 = cell predates dm-1 (decided: follow dm-1) | sonnet high, $5.89 | archived |
 | demo-fix2-b.md tiling B+D+dj1-17 | sonnet high, session_016iS3kN3teox14aV8LDbtTP | running (Step 0) |
 | demo-fix2-c.md playbook C | sonnet high, session_016iS3kQqJT22Wkro1JTctCB | running (Step 0) |
 | demo-fix2-e.md shell E+F | sonnet high, session_016iS3kPMkjAaabqwyySWE7u | running (Step 0) |
