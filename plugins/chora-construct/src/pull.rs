@@ -768,7 +768,7 @@ impl Construct {
         };
         let eye = [stays.x, stays.z];
         let (place, size) = (self.panes[i].at, self.panes[i].size);
-        let start = space::under_pointer(&self.lens, stays, (at, point), size, face);
+        let (start, ..) = space::lift_start((&self.lens, stays), size, face, (at, point), None);
         self.panes[i].put(start, eye);
         let from = self.placed(&self.panes[i]);
         self.panes[i].put(place, eye);

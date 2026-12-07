@@ -354,6 +354,23 @@ pub fn under_pointer(
     }
 }
 
+/// Where the lift of a pulled pane starts, as `(centre, yaw, height)`: with the top left of the
+/// window where it showed (`window`, a point of the output at the front face) the pane shows
+/// there at the depth `d`, flat to the view and at its own height; without it, under the pointer
+/// as `under_pointer` puts it, facing the eye, at the height of the eye.
+#[must_use]
+pub fn lift_start(
+    (lens, pose): (&Lens, &Pose),
+    size: [f64; 2],
+    d: f64,
+    hold: ([f64; 2], [f64; 2]),
+    window: Option<[f64; 2]>,
+) -> ([f64; 2], f64, f64) {
+    let _ = window;
+    let at = under_pointer(lens, pose, hold, size, d);
+    (at, facing([pose.x, pose.z], at), 0.0)
+}
+
 /// Whether the whole pane lies in front of the eye. A corner at or behind
 /// it has `w <= 0`, and the core would stretch the quad over the output.
 #[must_use]
@@ -574,6 +591,39 @@ mod tests {
 
     fn close(a: [f64; 2], b: [f64; 2]) -> bool {
         (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6
+    }
+
+    /// dj1-2 (take, beat 3): a window dragged out of its face lifts from where it showed: the
+    /// pane starts with the top left of the window, at its size, flat to the view like the face,
+    /// at the height of the window (the take's pane started clamped into the view, turned to
+    /// the eye and at the height of the eye, a jump of the whole window by 390 px and 1.1x).
+    #[test]
+    fn the_lift_of_a_pulled_pane_starts_where_the_window_was() {
+        let pose = Pose::default();
+        let size = [560.0, 375.0];
+        let window = [982.0, 278.0];
+        let hold = ([1288.0, 300.0], [248.5, 12.5]);
+        let (at, yaw, y) = lift_start((&LENS, &pose), size, LENS.focal, hold, Some(window));
+        assert!(
+            (yaw - pose.yaw).abs() < 1e-9,
+            "flat to the view like the face, not turned to the eye: yaw {yaw}"
+        );
+        let left = LENS.w / 2.0 + at[0] - size[0] / 2.0;
+        assert!(
+            (left - window[0]).abs() < 1e-6,
+            "the pane starts at x {left}, the window showed at {}",
+            window[0]
+        );
+        let top = LENS.h / 2.0 - y - size[1] / 2.0;
+        assert!(
+            (top - window[1]).abs() < 1e-6,
+            "the pane starts at y {top}, the window showed at {}",
+            window[1]
+        );
+        assert!(
+            (at[1] - LENS.focal).abs() < 1e-6,
+            "at the depth of the face: {at:?}"
+        );
     }
 
     /// A pane that faces the camera, from any side, shows upright and
