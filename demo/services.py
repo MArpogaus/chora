@@ -157,7 +157,7 @@ agent_projects: {{demo: {work}}}
     def start_screencast(self):
         shutil.copytree(f"{REPO}/plugins/chora-mc/hud", os.path.join(self.dir, "data", "chora", "huds", "mc"), symlinks=False, dirs_exist_ok=True)
         with open(os.path.join(self.dir, "chora", "chora-assistant.yaml"), "w") as f:
-            f.write("enabled: true\nposition: null\nhud: mc\nhuds:\n- {when: {space: xp}, folder: xp}\n- {when: {wm: xp}, folder: xp}\n")
+            f.write("enabled: true\nposition: null\nhud: mc\n")
         self.spawn([f"{self.bin}/chora-notify", "--assets", f"{REPO}/plugins/chora-notify/assets"], "notify.log")
         self.until(lambda: self.answers("notify", "state.get"), 15, "chora-notify does not answer")
         self.need(["voice"])

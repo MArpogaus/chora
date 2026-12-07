@@ -135,7 +135,7 @@ window() {
 window sunset 1 70 64 560 375 mosaic
 window chora 1 690 262 520 400 notes
 window wobbly.rs 2 110 90 560 420 code "$repo/crates/chora-kit/src/wobbly.rs"
-window top 2 700 330 470 290 top
+window top 2 90 330 470 290 top
 window cube.rs 3 600 80 560 420 code "$repo/plugins/chora-construct/src/cube.rs"
 window chart 3 120 300 518 330 bars
 window wobble.rs 4 100 70 540 380 code "$repo/plugins/chora-construct/src/wobble.rs"

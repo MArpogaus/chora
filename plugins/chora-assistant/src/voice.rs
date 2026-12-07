@@ -122,19 +122,19 @@ impl Agent {
         {
             return Ok(());
         }
-        let covered = self.window_under_the_balloon();
+        let covered = !self.greet_over && self.window_under_the_balloon();
         self.greet_with(now, covered)
     }
 
     /// The look of xp draws now: when the paperclip has not greeted yet, because the session began in
     /// another look, it greets soon, as at the first start.
     pub fn greet_on_entry(&mut self, now: Instant) {
-        if self.greet.is_none()
-            && self.greeting.is_none()
+        if self.greeting.is_none()
             && self.values.chat().form == ChatForm::Xp
             && greeting_pending_in(self.state_home.clone())
         {
             self.greet = Some(now + GREET_ON_ENTRY);
+            self.greet_over = true;
         }
     }
 

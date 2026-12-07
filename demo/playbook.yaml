@@ -251,7 +251,8 @@ beats:
     - {do: key, keys: Ctrl+Alt+Right}
     - {do: wait, seconds: 2.0}
     - {do: key, keys: Return}
-    - {do: wait, seconds: 2.0}
+    - {do: call, client: assistant, method: settings.set, params: {hud: xp}}
+    - {do: wait, seconds: 2.5}
     assert:
     - {cube: {mode: use, turning: false}}
     - {node: {present: ['xp-start-{face}', 'xp-tray-{face}', hud-figure, hud-line]}}
@@ -324,6 +325,7 @@ beats:
   - name: Back in construct, the person stands in the space
     steps:
     - {do: key, keys: Alt+Escape}
+    - {do: call, client: assistant, method: settings.set, params: {hud: mc}}
     - {do: wait, seconds: 2.0}
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; as in beat 3); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     assert:
