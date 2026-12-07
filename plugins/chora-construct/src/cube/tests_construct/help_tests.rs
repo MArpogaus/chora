@@ -8,6 +8,7 @@ use std::sync::{
 
 use chora_kit::{
     actions::System,
+    modes::Act,
     testing::{FakeCore, focus_changed},
 };
 use serde_json::json;
@@ -44,21 +45,30 @@ fn in_the_pane(tag: &str) -> (Construct, FakeCore) {
 }
 
 /// sh-77b: the key list steps out of a pane, which takes the keyboard from
-/// its window to the walk; the window gets it back when the list closes, so
-/// that the cube stood back names the way into a face for it (rpc2-2).
+/// its window to the walk, and the pane is behind the face that the camera
+/// stands in front of; the window cannot hold the keyboard there, but the
+/// cube stood back names the way into a face for it (rpc2-2).
 #[test]
-fn the_window_of_a_pane_gets_the_keyboard_back_when_the_key_list_closes() {
-    let (mut construct, core) = in_the_pane("help-pane-back");
+fn the_window_of_a_pane_is_kept_through_the_key_list_for_the_step_back() {
+    let (mut construct, _core) = in_the_pane("help-pane-back");
     construct.grabbed_key(&System::Keys).unwrap();
     assert!(construct.help, "the key list shows");
     construct.glide = None;
     construct.pose = crate::space::Pose::default();
+    construct.panes[0].at = [0.0, 5000.0];
+    assert!(
+        !construct.in_sight(&construct.panes[0]),
+        "the face covers it"
+    );
     construct.toggle_help().unwrap();
     assert!(!construct.help);
-    let last = core.model().lock().unwrap().focuses.last().cloned();
+    construct
+        .mode_act(Act::StepBack, crate::modes::By::Person)
+        .unwrap();
     assert_eq!(
-        last,
-        Some(Some("s1".into())),
-        "the window of the pane has the keyboard again"
+        construct.put_window().as_deref(),
+        Some("s1"),
+        "the way into a face names the window of the pane"
     );
+    assert!(construct.pane_to_face().is_some());
 }

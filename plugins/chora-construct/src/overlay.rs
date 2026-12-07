@@ -385,7 +385,10 @@ impl Construct {
         self.rt.conn.apply(crate::modes::the_keyboard_to_the_look())
     }
 
-    /// The help closed: the window that had the keyboard gets it back.
+    /// The help closed: the window that had the keyboard gets it back. A
+    /// window of a pane that the cube covers cannot hold it (co-46): it is
+    /// noted, so that the step back names the way into a face for it
+    /// (sh-77b, rpc2-2).
     fn help_gives_keyboard(&mut self) -> Result<(), ClientError> {
         let Some(surface) = self.help_back.take() else {
             let in_face = (self.cube.as_ref())
@@ -398,6 +401,9 @@ impl Construct {
         let flown = self.flown.as_ref().is_some_and(|f| f.surface == surface);
         let shown = (self.panes.iter()).any(|p| p.window() == Some(&surface) && self.in_sight(p));
         if !(flown || shown) {
+            if let Some(host) = &mut self.cube {
+                host.note_focus(Some(surface));
+            }
             return Ok(());
         }
         self.walk_keys = false;
@@ -954,6 +960,7 @@ impl Construct {
         };
         if matches!(had, Some((crate::hints::Set::Cube, ..)))
             && set != Some(crate::hints::Set::Cube)
+            && self.cube.is_some()
         {
             let language = chora_kit::words::Language::of_session();
             commands.extend(crate::hints::hide_chip_words(&self.cube_hints(language)));

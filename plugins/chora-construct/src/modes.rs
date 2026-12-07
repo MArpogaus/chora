@@ -375,10 +375,16 @@ impl Construct {
     }
 
     /// The construct takes the keyboard for the keys of navigate mode,
-    /// because the person stepped back, and notes the window that had it.
+    /// because the person stepped back, and notes the window that had it;
+    /// with none having it, the window of a pane that is noted stays.
     pub(crate) fn take_the_keyboard(&mut self) -> Result<(), ClientError> {
         let window = self.focused_surface()?;
-        if let Some(host) = &mut self.cube {
+        let kept = (self.cube.as_ref())
+            .and_then(cube::Host::noted_window)
+            .is_some_and(|noted| self.own_window(noted));
+        if let Some(host) = &mut self.cube
+            && !(window.is_none() && kept)
+        {
             host.note_focus(window);
         }
         self.walk_keys = true;
