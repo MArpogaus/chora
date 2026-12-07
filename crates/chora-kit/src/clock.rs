@@ -193,6 +193,26 @@ mod tests {
         set(None);
     }
 
+    /// dj1-2 (take): the clock stands between two recordings, so that an animation of 700 ms
+    /// that a segment of the take left after four frames goes on with the next segment: a new
+    /// recording starts from the time where the stopped clock stands, not from the wall clock
+    /// of the second or so that the next segment takes to start (the lift of a pane then ended
+    /// in its first segment and the pane jumped to its place).
+    #[test]
+    fn a_new_recording_goes_on_where_the_stopped_clock_stands() {
+        step(json!({"ms": 0.0})).unwrap();
+        step(json!({"ms": 1000.0 / 30.0})).unwrap();
+        let stopped = now();
+        std::thread::sleep(Duration::from_millis(300));
+        step(json!({"ms": 0.0})).unwrap();
+        let gap = now().saturating_duration_since(stopped);
+        set(None);
+        assert!(
+            gap < Duration::from_millis(5),
+            "the next segment starts {gap:?} after where the clock stopped"
+        );
+    }
+
     #[test]
     fn a_new_recording_starts_from_the_time_of_the_plugin() {
         step(json!({"ms": 5000.0})).unwrap();
