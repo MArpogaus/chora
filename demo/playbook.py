@@ -39,7 +39,7 @@ BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
 STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show"}
-ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray"}
+ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray", "title"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 BEFORE_SECONDS = 0.8
@@ -338,6 +338,19 @@ def a_text(take, arg):
         shown = [str(n.get("text") or (n.get("meta") or {}).get("text") or "") for n in after.nodes if n.get("kind") == "text" and n.get("owner") == arg["owner"] and n.get("visible", True) and n.get("rects")]
         return [f"no visible text of {arg['owner']} says {want!r}" for want in arg.get("has") or [] if not any(want in line for line in shown)] + [
             f"a visible text of {arg['owner']} says {bad!r}, an empty or failure state" for bad in arg.get("lacks") or [] if any(bad in line for line in shown)
+        ]
+
+    return check
+
+
+def a_title(take, arg):
+    """`title: {has: [TITLES], lacks: [TITLES]}` (dj2-12, dj2-13): the windows of xp have a window titled so, and none titled as `lacks`;
+    the bar of a window draws its title as a picture, so the title is read from the surface."""
+
+    def check(after):
+        titles = [str((n.get("surface") or {}).get("title") or "") for n in after.nodes if n.get("owner") == "xp" and n.get("surface")]
+        return [f"no window of xp is titled {want!r}: {titles}" for want in arg.get("has") or [] if want not in titles] + [
+            f"a window of xp is titled {bad!r}, a stand-in: {titles}" for bad in arg.get("lacks") or [] if bad in titles
         ]
 
     return check
@@ -746,7 +759,7 @@ def a_slid(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray}
+ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray, "title": a_title}
 
 
 class Take:
