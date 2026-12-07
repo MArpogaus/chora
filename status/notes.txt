@@ -196,3 +196,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-07T17:38Z cyl-turn start check ok
 2026-12-07T18:00Z owner asked for a demo; sent demo-fix2-c take
 2026-12-07T18:05Z owner: many more glitches; demo-judge-r2 (opus) starts on the c take
+2026-12-07T18:06Z demo-judge-r2 started session_016iS3kLqdSQDKujzRfzJkgJ (opus high, ~0.5 %)
