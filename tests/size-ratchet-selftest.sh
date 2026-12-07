@@ -1,7 +1,8 @@
 #!/bin/bash
 # Self-test of tools/size-ratchet: a planted growth of a listed file fails,
-# an extraction passes, a new file over the limit fails, a test module does
-# not count.
+# an extraction passes, a new file over the limit fails, a test module, a
+# #[cfg(test)] item, tests_*.rs and the files of a testing module do not
+# count, production lines after a test module count.
 #
 # Usage: tests/size-ratchet-selftest.sh
 set -u
@@ -81,6 +82,18 @@ lines 1750 >crates/a/src/aaa.rs
 changed=$(diff "$work/before" tools/size-ratchet.list | grep -c '^[<>]')
 [ "$changed" = 2 ] || fail "--update changed $changed lines for one changed file, want 2"
 rm crates/a/src/aaa.rs crates/a/src/zzz.rs
+
+git checkout -q tools/size-ratchet.list
+lines 2000 >crates/a/src/tests_moved.rs
+mkdir -p crates/a/src/testing && lines 2000 >crates/a/src/testing/fake.rs
+expect 0 "tests_*.rs and the files of a testing module do not count" "$tool" --root "$work/repo" --base "$base"
+rm -r crates/a/src/tests_moved.rs crates/a/src/testing
+
+{ lines 1400; printf '#[cfg(test)]\nfn helper() {\n'; lines 300; printf '}\n'; lines 100; } >crates/a/src/mid.rs
+expect 0 "a #[cfg(test)] item inside the file does not count" "$tool" --root "$work/repo" --base "$base"
+{ lines 1400; printf '#[cfg(test)]\nmod tests {\n'; lines 300; printf '}\n'; lines 101; } >crates/a/src/mid.rs
+expect_fail "production lines after a test module count" '.*mid.rs: 1501 production lines' "$tool" --root "$work/repo" --base "$base"
+rm crates/a/src/mid.rs
 
 [ "$failures" = 0 ] || exit 1
 echo "ok: size-ratchet-selftest"

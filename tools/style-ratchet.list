@@ -1,0 +1,4 @@
+# Style debt counts (tools/style-ratchet). A count only falls.
+test-mods 106
+dup-windows 55
+missing-docs 104
