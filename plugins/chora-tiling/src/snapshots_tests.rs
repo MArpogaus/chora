@@ -172,7 +172,7 @@ fn the_empty_frame_of_a_window_that_leaves_has_no_glow_and_no_shadow() {
     let before = since(&methods, 0).len();
     tiling.relayout().unwrap();
     let asked = since(&methods, before);
-    for node in ["ts-s2", "tf-s2"] {
+    for node in ["ts-s2", "tf-s2", "tc-s2"] {
         assert!(
             asked
                 .iter()

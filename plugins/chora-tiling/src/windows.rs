@@ -7,7 +7,7 @@ use chora_scene::{Command, Event, NodeKind, PropsUpdate, ipc::ClientError};
 
 use crate::{
     NAME, Tiling, closer,
-    commands::{changes, configure, fit_of, frame_nodes, group_of, meta_change, styled},
+    commands::{changes, clip_of, configure, fit_of, frame_nodes, group_of, meta_change, styled},
     dress::Dress,
     theme,
     wm::{Placement, WINDOW_KEY},
@@ -210,7 +210,7 @@ impl Tiling {
 
     /// The commands for the groups of windows that left: with animations a group fades out over `LEAVE` and goes after
     /// it (dj1-4), else it goes at once. The surface is gone and the glow and the shadow would fill the frame with grey, so they go
-    /// at once and the ring of the border fades.
+    /// at once with the clip, and the ring of the border fades.
     fn leave(&mut self, now: std::time::Instant) -> Vec<Command> {
         let look = &self.wm.config.look;
         let fade = look.animations && !self.still;
@@ -218,14 +218,17 @@ impl Tiling {
         for id in self.stale.drain(..) {
             if fade {
                 commands.extend(
-                    [crate::dress::shadow_of(&id), crate::dress::glow_of(&id)].map(|node| {
-                        Command::Update {
-                            id: node,
-                            props: PropsUpdate {
-                                visible: Some(false),
-                                ..PropsUpdate::default()
-                            },
-                        }
+                    [
+                        crate::dress::shadow_of(&id),
+                        crate::dress::glow_of(&id),
+                        clip_of(&id),
+                    ]
+                    .map(|node| Command::Update {
+                        id: node,
+                        props: PropsUpdate {
+                            visible: Some(false),
+                            ..PropsUpdate::default()
+                        },
                     }),
                 );
                 commands.push(Command::Animate {
