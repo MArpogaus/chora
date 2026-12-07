@@ -40,8 +40,9 @@ beats:
   uses: [screencast]
   stages:
   - name: The question card in the xp face wears Luna
+    disconnects: [voice-mcp]
     steps:
-    - {do: wait, seconds: 1.0}
+    - {do: pause, seconds: 2.0}
     - {do: voice, event: voice.state, data: {name: Coder, state: question, task: Record the screen, seq: 1}}
     - {do: voice, event: voice.confirm, data: {id: '71', prompt: Coder wants to record the screen., buttons: true}}
     - {do: wait, seconds: 2.5}
@@ -56,6 +57,7 @@ beats:
     assert:
     - {node: {absent: [hud-card]}}
   - name: The toast in the xp face is the balloon of the tray
+    known: 'I6: the balloon of xp is Tahoma 11 px as in Windows XP (spec P5), the guide wants 14 px (findings/demo.md, do-4)'
     steps:
     - {do: call, client: notify, method: settings.set, params: {shortest: 60, longest: 60}}
     - {do: call, client: construct, method: screencast.start}
