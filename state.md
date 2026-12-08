@@ -28,7 +28,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 | demo-fix4-shell.md: 2 allows, cut-check, xp-helper, doors-a; beats 5, 7, 8 shell items | sonnet high, session_016iS3kME7HqDb2WVWT8aAog | running |
 | t184 train-runner-r3.md: 528542c82 ff on dc6834319; PM runs 1 (2 h tool limit, 35 PASS 0 red) and 2 (container restart 13:36) died | sonnet medium, session_016iS3kQ8xZfBfaRQ3CbaACi | running |
 | land-r1.md: tools/land.sh, fast tier, area cells, trunk-watch | sonnet high, session_016iS3kLyNGWstskpYHmATUn | running |
-| workflow-judge.md: Fable judges and improves the workflow (owner 14:36) | Fable high | starting |
+| workflow-judge.md: Fable judges and improves the workflow (owner 14:36) | Fable high, session_016iS3kPU5EgpB56xt9YhU6x | running |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (merge, owner 14:17, 14:36) land-r1 builds tools/land.sh; then trunk = dev (one merge), lanes land themselves; Fable workflow-judge (~1 %). Then demo: beat3-cause plan (<= 3 lanes), fix4-shell lands; dj2-3 blocks the take (renderer 1-3); take; 2 judges (~0.6)
