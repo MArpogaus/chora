@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-08 07:24 UTC)
+## Now (2026-12-08 07:31 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 % (owner +10 % for the day 07:20); tokens.py 07:11 week: 28.9 % (ledger)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -24,8 +24,8 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | Lane | Model, branch | State |
 |---|---|---|
 | cyl-turn r5: sh-82 pixels cells to dm-1, full gate --push lands t184 | sonnet high, session_016iS3kNRQToKVRZVUWibihk | r5 running 07:25 |
-| demo-int.md: merge 5 fix3 heads on 1ff1f5fe4, playbook conflicts, clippy restyle 61/60, full gate | sonnet high | starting 07:50 |
-| demo-fix4-construct.md: dj2-20, 21, do-2 (spec wins), do-3, dj2-3 on 8b1130048 | sonnet high | starting 07:50 |
+| demo-int.md: merge 5 fix3 heads on 1ff1f5fe4, playbook conflicts, clippy restyle 61/60, full gate | sonnet high, session_016iS3kQQdPm52yVZ5RvKiU2 | pending 07:31 |
+| demo-fix4-construct.md: dj2-20, 21, do-2 (spec wins), do-3, dj2-3 on 8b1130048 | sonnet high, session_016iS3kLgeS7U14ZaxWLi1oD | pending 07:31 |
 | demo-fix3-construct.md PARTIAL 8b1130048: dj1-2/do-1, dj1-3 closed; choractl record clock fix; do-2, 3, dj2-3 open; 55 gate steps unrun | sonnet high, $7.5 | archived |
 | demo-fix3-story PARTIAL de6835ec3 (beats 1-2 PASS), tiling DONE e33369184 | opus, sonnet | archived |
 | demo-fix3-shell.md PARTIAL 8113756e5: do-4 closed (Luna card, XP balloon); beats 7, 8 red; beat 5 red (volume tooltip, base) | sonnet high | archived |

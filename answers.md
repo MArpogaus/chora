@@ -538,3 +538,4 @@ first, the cube and the pull-out when D69, cube geometry and E3 land.
 - 12-08 07:10Z "Were are we, what is missing for the demo?" -> question; answered with status and missing list (cap answer still open)
 - 12-08 07:20Z "Ok, you have 10℅ for the day. Continue work. Have an agent sharpen our requirements. It shall reread all previous promos and collect open questions" -> order: day budget +10 % (cap 38.9 % today, from 28.9 % at 07:11); work resumes; opus reader collects open questions from all owner prompts into design/open-questions.md
 - 12-08 07:24Z "Send me a push when you have the qestions" -> order: push sent at once (questions were ready)
+- 12-08 07:25Z "Interview me" -> order: interview on design/open-questions.md, 4 questions per round
