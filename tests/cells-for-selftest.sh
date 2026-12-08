@@ -37,6 +37,13 @@ xp|tests/xp.sh target/debug
 hud|BIN=x tests/gate-hud.sh
 chat|BIN=x tests/gate-chat.sh
 new|tests/gate-x.sh
+docs|mkdocs build --strict
+demo|BIN=x tests/gate-demo.sh
+playbook|BIN=x tests/gate-playbook.sh
+package-deps|tests/gate-package-deps.sh
+package-lists|tests/gate-package-lists.sh
+e2e-1|tests/e2e-sequence.sh --shard 1/2
+e2e-2|tests/e2e-sequence.sh --shard 2/2
 STEPS
 STUB
 chmod +x tests/merge-gate.sh tests/cells-for.sh
@@ -51,6 +58,15 @@ echo a >plugins/chora-xp/a.rs
 echo a >services/voice/a.rs
 echo a >crates/chora/a.rs
 echo a >docs/a.md
+mkdir -p demo dist .github
+echo a >demo/a.py
+echo a >dist/a.toml
+echo a >.github/a.yaml
+echo a >tests/gate-demo.sh
+echo a >tests/gate-playbook.sh
+echo a >tests/gate-package-deps.sh
+echo a >tests/gate-package-lists.sh
+echo a >tests/e2e-sequence.sh
 "${g[@]}" add -A && "${g[@]}" commit -qm base || exit 1
 
 fixed=pre-commit,ci-check,build,test,clippy
@@ -68,7 +84,10 @@ case_ "hud script picks hud" tests/gate-hud.sh "$fixed,hud"
 case_ "hud lib picks hud" tests/hud-lib.sh "$fixed,hud"
 case_ "voice picks chat" services/voice/a.rs "$fixed,chat"
 case_ "xp plugin picks nothing extra" plugins/chora-xp/a.rs "$fixed"
-case_ "docs only" docs/a.md "$fixed"
+case_ "docs picks the docs step" docs/a.md "$fixed,docs"
+case_ "demo picks the demo steps" demo/a.py "$fixed,demo,playbook"
+case_ "dist picks the package and e2e steps" dist/a.toml "$fixed,package-deps,package-lists,e2e-1,e2e-2"
+case_ "the CI files pick the package and e2e steps" .github/a.yaml "$fixed,package-deps,package-lists,e2e-1,e2e-2"
 all=$(tests/merge-gate.sh --commands | cut -d'|' -f1 | paste -sd,)
 case_ "core picks all" crates/chora/a.rs "$all"
 
