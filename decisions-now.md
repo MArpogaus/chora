@@ -1,5 +1,5 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-08T07:20:00Z
+screened-through: 2026-12-08T07:24:00Z
 - 12-08 07:20Z "Ok, you have 10℅ for the day. Continue work. Have an agent sharpen our requirements. It shall reread all previous promos and collect open questions" -> cap 38.9 % on 12-08; resume; opus reader: open questions
 - 12-07 07:25Z "...not well align... Roast me on every aspect of the project, clarify each assumption Abd harden decitions and rules. Ask as mich as you need" -> interview r1-r6 (answers.md, by 07:47), STANDING:
   chora = showcase + daily driver; demo = pitch, all shown production ready (no scripted fakes, real apps: foot, a browser, xp classics); rc = demo-ready, every user-reachable path at the same bar; four looks now, more after 1.0
