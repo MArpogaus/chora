@@ -365,14 +365,25 @@ CHORA_LOG=$dir/chora.log "$repo/tests/headless-session.sh" "$outputs" -- "${star
     >"$out" 2>"$out.err" &
 session=$!
 
-for _ in $(seq 150); do
-    grep -q '^CHORA_SOCKET=' "$out" 2>/dev/null && break
+# shellcheck disable=SC2329 # called by wait_for
+socket_up() {
+    grep -q '^CHORA_SOCKET=' "$out" 2>/dev/null && return 0
     kill -0 "$session" 2>/dev/null || {
         cat "$out.err" >&2
         exit 1
     }
-    sleep 0.2
-done
+    return 1
+}
+wait_for() {
+    local tries=$1 step=$2 _
+    shift 2
+    for _ in $(seq "$tries"); do
+        "$@" && return 0
+        sleep "$step"
+    done
+    return 1
+}
+wait_for 150 0.2 socket_up || true
 grep -q '^CHORA_SOCKET=' "$out" || {
     echo "the session did not start; see $out.err" >&2
     exit 1
@@ -427,27 +438,25 @@ for line in "${companions[@]}"; do
     fi
 done
 
-panel_lives() {
-    local ctl=("$bin/choractl") pids=$runtime/chora-tiling pidfile pid _
-    for _ in $(seq 300); do
-        for pidfile in panel.pid waybar.pid; do
-            [[ -f $pids/$pidfile ]] || continue
-            pid=$(<"$pids/$pidfile")
-            kill -0 "$pid" 2>/dev/null || {
-                echo "panel died: $(tail -n 5 "$dir/companions.log" 2>/dev/null | tr '\n' ' ')" >&2
-                return 1
-            }
-        done
-        CHORA_SOCKET=$socket XDG_RUNTIME_DIR=$runtime "${ctl[@]}" outputs |
-            jq -e 'any(.[]; .work_area[1] > 0 or .work_area[0] > 0 or .work_area[2] < .size[0] or .work_area[3] < .size[1])' >/dev/null &&
-            return 0
-        sleep 0.1
+# shellcheck disable=SC2329 # called by wait_for
+panel_up() {
+    local pids=$runtime/chora-tiling pidfile pid
+    for pidfile in panel.pid waybar.pid; do
+        [[ -f $pids/$pidfile ]] || continue
+        pid=$(<"$pids/$pidfile")
+        kill -0 "$pid" 2>/dev/null || {
+            echo "panel died: $(tail -n 5 "$dir/companions.log" 2>/dev/null | tr '\n' ' ')" >&2
+            exit 1
+        }
     done
-    echo "panel did not take its place in the work area: $(tail -n 5 "$dir/companions.log" 2>/dev/null | tr '\n' ' ')" >&2
-    return 1
+    CHORA_SOCKET=$socket XDG_RUNTIME_DIR=$runtime "$bin/choractl" outputs |
+        jq -e 'any(.[]; .work_area[1] > 0 or .work_area[0] > 0 or .work_area[2] < .size[0] or .work_area[3] < .size[1])' >/dev/null
 }
 if has_flavor tiling && command -v waybar >/dev/null; then
-    panel_lives || exit 1
+    wait_for 300 0.1 panel_up || {
+        echo "panel did not take its place in the work area: $(tail -n 5 "$dir/companions.log" 2>/dev/null | tr '\n' ' ')" >&2
+        exit 1
+    }
 fi
 
 first_look_takes_the_keyboard() {
