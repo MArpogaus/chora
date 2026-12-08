@@ -13,7 +13,7 @@ Now <= `date -u`; a session-branch change needs a status/ change; the budget lin
 2. Each MERGE-OK sha in merge order: git -c identity merge -q --no-ff <sha>
    -m "Merge branch 'claude/X' into claude/autonomous-dev-session-3w-i33pg7".
    Then for r in sleep size lint: tools/$r-ratchet (secs); a breach: back to its lane, no train (t128).
-3. setsid nohup (Bash bg dies at 2 h), CARGO_BUILD_JOBS=2: (tests/merge-gate.sh --push claude/autonomous-dev-session-3w-i33pg7
+3. In the train-runner cloud session (PM box dies), CARGO_BUILD_JOBS=2: (tests/merge-gate.sh --push claude/autonomous-dev-session-3w-i33pg7
    > /tmp/claude-0/trainN.log 2>&1; echo EXIT $? >> /tmp/claude-0/trainN.log). --jobs 2. Oldest first.
 4. Red: bisect by halves; a real fault goes back to its lane. After: worktree remove --force,
    rm -rf ~/.cache/sccache, df -h /; state.md, status page, Queue realigned.
