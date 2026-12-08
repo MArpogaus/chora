@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-08 08:17 UTC)
+## Now (2026-12-08 09:17 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 % (owner +10 % for the day 07:20); tokens.py 07:11 week: 28.9 % (ledger)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 % (owner +10 % for the day 07:20); tokens.py 09:17 week: 31.2 % (ledger)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
@@ -23,7 +23,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| cyl-turn r5: sh-82 pixels cells to dm-1, full gate --push lands t184 | sonnet high, session_016iS3kNRQToKVRZVUWibihk | r5 running 07:25 |
+| cyl-turn r6: sh-82 fixed eccf0b2d2 (64 cells PASS); sh-83 launcher-click red, bisect from dc6834319 | sonnet high, session_016iS3kNRQToKVRZVUWibihk | r6 running 09:16 |
 | demo-int.md: merge 5 fix3 heads on 1ff1f5fe4, playbook conflicts, clippy restyle 61/60, full gate | sonnet high, session_016iS3kQQdPm52yVZ5RvKiU2 | running 07:35 |
 | demo-fix4-construct PARTIAL 9655e9135 (context cap): dj2-20, dj2-21, do-3 closed (unit tests); do-2 owner variant, dj2-3 open, routes in reports/demo-fix3.md; no gate, no playbook | sonnet high | archived |
 | demo-fix3-shell.md PARTIAL 8113756e5: do-4 closed (Luna card, XP balloon); beats 7, 8 red; beat 5 red (volume tooltip, base) | sonnet high | archived |
