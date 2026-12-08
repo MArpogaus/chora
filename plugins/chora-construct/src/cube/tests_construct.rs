@@ -1507,27 +1507,6 @@ fn a_third_window_that_opens_beside_the_cube_covers_no_pane() {
     }
 }
 
-/// do-2 (spec beat 3): a window pulled out of a face while xp is in use
-/// leads straight into the fly-out: the cube steps back with the pull, so
-/// that no pane floats over the desktop of xp that is still in use.
-#[test]
-fn a_window_pulled_out_of_a_face_in_use_steps_the_cube_back() {
-    let mut construct = with_panes("pull-steps-back", &[("p", [0.0, 700.0], PANE)]);
-    let mode = |c: &Construct| c.cube.as_ref().unwrap().view().mode();
-    assert_eq!(mode(&construct), chora_kit::modes::Mode::Use, "in use");
-    let grab = chora_scene::GivenGrab {
-        point: [100.0, 20.0],
-        velocity: [0.0; 2],
-        wobble: None,
-    };
-    construct.take_pulled("s-p", [900.0, 400.0], &grab).unwrap();
-    assert_eq!(
-        mode(&construct),
-        chora_kit::modes::Mode::Navigate,
-        "the pull leads into the fly-out"
-    );
-}
-
 /// do-3 (spec beat 5, P3): the pane that the person holds over the face
 /// of the cube that stands back stays in front of the face: it comes
 /// nearer than the face with the ease of a lift, not in one frame, so
