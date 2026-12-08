@@ -5,7 +5,7 @@
 # 1. fetch trunk; merge it into the lane with the owner identity
 #    (a conflict aborts the merge and stops: resolve it in the lane, run again);
 # 2. run `tests/merge-gate.sh --tier fast --areas TRUNK`: the fast tier and the
-#    steps of the areas the lane touched (tests/areas.toml);
+#    cells that tests/cells-for.sh picks for the lane;
 # 3. green: fetch trunk once more; when it moved, merge it and run the fast tier
 #    only (the areas passed on a near base), at most 3 retries in all;
 # 4. push `HEAD:TRUNK` (fast-forward, never forced), then the lane branch itself.

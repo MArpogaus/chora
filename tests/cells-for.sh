@@ -10,6 +10,9 @@
 #    a change to tests/merge-gate.sh or tests/gate-lib* also picks gate-lib;
 # 4. a change to crates/chora, crates/chora-kit, crates/chora-scene, or to a
 #    Cargo.toml or Cargo.lock at the root picks every cell.
+# 5. a path that no test file names picks by its tree: docs/, mkdocs.yml and the
+#    root documents pick docs; demo/ picks demo and playbook; dist/, examples/
+#    and .github/ pick package-deps, package-lists and the e2e shards.
 # A cfg(test)-only Rust change picks cells like any other: correctness over speed.
 #
 # Usage: tests/cells-for.sh [--base REF] [--head REF]
@@ -59,9 +62,13 @@ cmds=$(tests/merge-gate.sh --commands --base "$base") || exit 2
 fixed=(pre-commit ci-check build test clippy)
 all=0
 bins=()
+extra=()
 while IFS= read -r f; do
     case $f in
     crates/chora/* | crates/chora-kit/* | crates/chora-scene/* | Cargo.toml | Cargo.lock) all=1 ;;
+    docs/* | mkdocs.yml | README.md | CHANGELOG.md | CONTRIBUTING.md | plans/* | lychee.toml | _typos.toml | .vale*) extra+=(docs) ;;
+    demo/*) extra+=(demo playbook) ;;
+    dist/* | examples/* | .github/*) extra+=(package-deps package-lists e2e-1 e2e-2) ;;
     plugins/chora-*/*)
         f=${f#plugins/}
         bins+=("${f%%/*}")
@@ -138,7 +145,8 @@ while IFS='|' read -r name cmd; do
 done <<<"$cmds"
 
 out=()
-for n in "${fixed[@]}" "${picked[@]+"${picked[@]}"}"; do
+for n in "${fixed[@]}" "${picked[@]+"${picked[@]}"}" "${extra[@]+"${extra[@]}"}"; do
+    grep -q "^$n|" <<<"$cmds" || continue
     case " ${out[*]-} " in *" $n "*) ;; *) out+=("$n") ;; esac
 done
 (

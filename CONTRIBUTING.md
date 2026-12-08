@@ -359,14 +359,13 @@ tests/merge-gate.sh --push claude/session
 A lane lands itself with `tools/land.sh` (design/merge-strategy.md): it
 merges trunk into the lane with the owner identity, runs
 `tests/merge-gate.sh --tier fast --areas origin/TRUNK` (the fast tier,
-about 20 minutes, plus the steps that `tests/areas.toml` maps to the
-paths the lane changed; a core path, the gate libraries or a path no rule
-names map to the full gate) and pushes `HEAD` to trunk fast-forward, never
+about 20 minutes, plus the cells that `tests/cells-for.sh` picks for the
+paths the lane changed, the one map of area cells: a core path picks every
+cell) and pushes `HEAD` to trunk fast-forward, never
 forced. When trunk moved meanwhile it merges again and reruns the fast
 tier only, at most three retries. `--dry-run` pushes nothing; `--push-only`
 merges and pushes the branch without a gate (the session log).
-`tests/areas.py --unmapped` lists the tracked files that no rule names;
-`tests/merge-gate-tier-selftest.sh` holds that there are none. The full
+The full
 gate then runs once per trunk head: `tools/trunk-watch.sh` starts
 `tests/merge-gate.sh --keep-going` on the newest head that has not run
 (detached, one log per head) and `tools/trunk-watch.sh --report` prints the
