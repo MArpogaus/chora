@@ -94,6 +94,7 @@
 # the whole group of each running step on exit (TERM, KILL after 5 s) and waits.
 #
 # Usage: tests/merge-gate.sh [--only STEP,...] [--worker STEP,...] [--push BRANCH]
+#                            [--tier fast] [--areas REF]
 #                            [--base REF] [--jobs N] [--allow-skip STEP,...] [--red-first-check]
 #                            [--identity-check] [--list] [--commands]
 #   --only STEP,...  run only these steps; never pushes
@@ -102,6 +103,16 @@
 #                    never pushes
 #   --base REF       the base of the merged range (default
 #                    origin/claude/autonomous-dev-session-3w-i33pg7)
+#   --tier fast      run only the fast tier (the steps that every landing runs: red-first,
+#                    identity, ratchets, gate-lib, ci-check, build, test, clippy, 2d-guard,
+#                    package-deps, package-lists); never pushes
+#   --areas REF      run the steps that tests/areas.toml maps to the paths changed from the
+#                    merge base of REF and HEAD to HEAD (tests/areas.py): a core path
+#                    (crates/chora, kit, scene, draw, Cargo.*, the gate libs, flavors/shared) or a
+#                    path no rule names maps to the full gate; the harness (this script, the
+#                    areas table, tools/land.sh) maps to gate-lib. With --tier the union runs.
+#                    Never pushes; --list with either prints the steps that would run
+#                    (tools/land.sh runs both)
 #   --push BRANCH    after every step passed, `git push origin HEAD:BRANCH`;
 #                    refuses when the work tree has uncommitted changes
 #   --allow-skip STEP,...  steps that may be SKIP when --push runs; a SKIP
@@ -120,6 +131,8 @@
 #                     steps above (the self-test uses it). A line `alias:OLD|A,B,C`
 #                     is no step: `--only OLD` runs the steps A, B and C (the
 #                     shards of a step that was cut into parts).
+#   MERGE_GATE_AREAS_FILES  file of changed paths for --areas instead of the git diff (the
+#                     self-test tests/merge-gate-tier-selftest.sh uses it)
 #   MERGE_GATE_RUNS   directory for the run directories (default: /tmp)
 #   CHORA_GATE_LOCK   the lock file of the gates (see tests/gate-lock.sh)
 # A run that starts has at least 6 GB free on / (D90): under that the gate prints df and exits 1.
@@ -141,6 +154,8 @@ die() {
 }
 
 only=""
+tier=""
+areas_ref=""
 worker=""
 worker_mode=""
 push_branch=""
@@ -172,6 +187,16 @@ while [ $# -gt 0 ]; do
     --base)
         [ $# -ge 2 ] || die "--base needs a ref"
         base=$2
+        shift 2
+        ;;
+    --tier)
+        [ $# -ge 2 ] || die "--tier needs a tier name (fast)"
+        tier=$2
+        shift 2
+        ;;
+    --areas)
+        [ $# -ge 2 ] || die "--areas needs a ref"
+        areas_ref=$2
         shift 2
         ;;
     --red-first-check)
@@ -281,7 +306,7 @@ default_steps() {
 red-first|tests/merge-gate.sh --red-first-check --red-first-run --base "$base"
 identity|tests/merge-gate.sh --identity-check --base "$base"
 ratchets|bad=0; for r in sleep-ratchet "size-ratchet --base $(git merge-base "$base" HEAD)" lint-ratchet; do n=\${r%% *}; tools/\$r >"\${TMPDIR:-/tmp}/ratchets.\$\$" 2>&1 || { bad=1; echo "FAIL: \$n: \$(tail -1 "\${TMPDIR:-/tmp}/ratchets.\$\$")"; }; cat "\${TMPDIR:-/tmp}/ratchets.\$\$"; rm -f "\${TMPDIR:-/tmp}/ratchets.\$\$"; done; exit \$bad
-gate-lib|{ tests/gate-lib-selftest.sh && tests/under-load-selftest.sh && tests/cells-for-selftest.sh && tests/nested-diag-selftest.sh && tests/matrix-cap-selftest.sh && tests/red-first-selftest.sh && tests/shard-selftest.sh; } & a=\$!; [ x\${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=\$?; wait \$a && [ \$b = 0 ]
+gate-lib|{ tests/gate-lib-selftest.sh && tests/under-load-selftest.sh && tests/cells-for-selftest.sh && tests/nested-diag-selftest.sh && tests/matrix-cap-selftest.sh && tests/red-first-selftest.sh && tests/shard-selftest.sh && tests/merge-gate-tier-selftest.sh; } & a=\$!; [ x\${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=\$?; wait \$a && [ \$b = 0 ]
 selftests|tests/gate-ratchets-selftest.sh && tests/gate-leak-selftest.sh
 ci-check|tools/cut-check --base "$(git merge-base "$base" HEAD)" && tests/cut-check-selftest.sh && tests/grab-gap-check.py && tests/grab-gap-check-selftest.sh && tests/agent-sandbox.sh && tests/gate-0.7-9.sh && tests/gate-0.8-5.sh && tests/gate-0.8-8.sh && tests/gate-0.8-plugin-runtime.sh && tests/packaging-files.py && tests/flavor-notify.py && tests/screenshot-notice.sh && tests/tiling-scripts-selftest.sh && tests/runtime-dir-selftest.sh && tests/packaging-files-selftest.sh && tools/size-ratchet --base "$(git merge-base "$base" HEAD)" && tests/size-ratchet-selftest.sh && tools/lint-ratchet && tests/lint-ratchet-selftest.sh && tools/sleep-ratchet && tests/sleep-ratchet-selftest.sh && tests/ratchet-raise-selftest.sh
 build|cargo build --workspace --locked
@@ -392,6 +417,46 @@ while IFS='|' read -r name command; do
     step_commands+=("$command")
 done <<<"$steps"
 
+fast_tier="red-first,identity,ratchets,gate-lib,ci-check,build,test,clippy,2d-guard,package-deps,package-lists"
+tier_mode=""
+if [ -n "$tier$areas_ref" ]; then
+    [ -z "$only" ] && [ -z "$worker_mode" ] || die "--tier and --areas exclude --only and --worker"
+    [ -z "$push_branch" ] || die "--tier and --areas never push"
+    case $tier in "" | fast) ;; *) die "unknown tier $tier (the tiers: fast)" ;; esac
+    tier_mode=1
+    want=""
+    [ "$tier" != fast ] || want=$fast_tier
+    if [ -n "$areas_ref" ]; then
+        areas_plan=$(python3 -I "$repo/tests/areas.py" --base "$areas_ref") || die "tests/areas.py failed for $areas_ref"
+        if [ "$areas_plan" = full ]; then
+            want="$(printf '%s\n' "${step_names[@]}" | grep -v '^known-red-' | paste -sd, -)"
+        else
+            want="${want:+$want,}$areas_plan"
+        fi
+    fi
+    expanded=""
+    IFS=',' read -ra wanted_steps <<<"$want"
+    for w in "${wanted_steps[@]}"; do
+        [ -n "$w" ] || continue
+        expanded+=",$(sed -n "s/^alias:$w|//p" <<<"$aliases" | grep . || echo "$w")"
+    done
+    want=${expanded#,}
+    IFS=',' read -ra wanted_steps <<<"$want"
+    for w in "${wanted_steps[@]}"; do
+        [ -n "$w" ] || continue
+        found=0
+        for name in "${step_names[@]}"; do
+            [ "$name" != "$w" ] || found=1
+        done
+        [ "$found" = 1 ] || [ -n "${MERGE_GATE_STEPS:-}" ] || die "the tier names the unknown step $w"
+    done
+    picked_steps=()
+    for name in "${step_names[@]}"; do
+        case ",$want," in *",$name,"*) picked_steps+=("$name") ;; esac
+    done
+    only=$(IFS=,; echo "${picked_steps[*]-}")
+fi
+
 if [ -n "$list_commands" ]; then
     printf '%s\n' "$steps"
     exit 0
@@ -399,7 +464,16 @@ fi
 
 
 if [ -n "$list_steps" ]; then
-    printf '%s\n' "${step_names[@]}"
+    if [ -n "$tier_mode" ]; then
+        [ -z "$only" ] || tr ',' '\n' <<<"$only"
+    else
+        printf '%s\n' "${step_names[@]}"
+    fi
+    exit 0
+fi
+
+if [ -n "$tier_mode" ] && [ -z "$only" ]; then
+    echo "merge-gate: the tier and the changed paths pick no step"
     exit 0
 fi
 

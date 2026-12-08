@@ -24,7 +24,7 @@ check() {
     fi
 }
 plan() {
-    MERGE_GATE_AREAS_FILES="$work/changed" "$gate" --list "$@" 2>&1 | paste -sd, -
+    MERGE_GATE_AREAS_FILES="$work/changed" "$gate" --list "$@" 2>/dev/null | paste -sd, -
 }
 has() { case ",$1," in *",$2,"*) echo yes ;; *) echo no ;; esac; }
 

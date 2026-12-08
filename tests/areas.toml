@@ -1,0 +1,220 @@
+# The area cells of tests/merge-gate.sh --areas REF: which gate steps a lane
+# that changed a path has to run beside the fast tier. tests/areas.py reads it.
+#
+# A path of a change belongs to every rule whose `paths` has a prefix of it.
+# The steps of all rules that match the changed paths are united. A rule with
+# `full = true` maps to the full gate (the core and the harness every cell
+# stands on), and so does a path that no rule names (a new tree must get a
+# rule here: tests/merge-gate-tier-selftest.sh lists the files without one).
+# A rule with `cells_for = true` takes the cells that tests/cells-for.sh picks
+# for the diff (a gate script or a tool: the cells that run it).
+# The steps are names or aliases of tests/merge-gate.sh --list.
+
+[[area]]
+full = true
+name = "core"
+paths = [
+  "crates/chora/",
+  "crates/chora-kit/",
+  "crates/chora-scene/",
+  "crates/chora-draw/",
+  "Cargo.toml",
+  "Cargo.lock",
+  "rust-toolchain.toml",
+  "clippy.toml",
+  "plugins/clippy.toml",
+  "flavors/shared/",
+  "tests/gate-lib.sh",
+  "tests/gate-lock.sh",
+  "tests/proc-lib.sh",
+  "tests/under-load.sh",
+  "tests/xp.sh",
+  "tests/png-"
+]
+
+[[area]]
+name = "harness"
+paths = [
+  "tests/merge-gate.sh",
+  "tests/areas.",
+  "tests/tool-version.sh",
+  "tests/red-first.sh",
+  "tools/land.sh",
+  "tools/trunk-watch.sh"
+]
+steps = ["gate-lib", "pre-commit"]
+
+[[area]]
+cells_for = true
+name = "tests-and-tools"
+paths = ["tests/", "tools/"]
+
+[[area]]
+name = "xp"
+paths = ["plugins/chora-xp/", "flavors/xp/"]
+steps = [
+  "xp",
+  "xp-faces",
+  "xp-paperclip",
+  "xp-fields",
+  "xp-readable",
+  "xp-question",
+  "xp-chat-idle",
+  "xp-helper",
+  "xp-notepad",
+  "xp-run",
+  "xp-drop",
+  "acts-xp",
+  "doors-a",
+  "virtual",
+  "matrix",
+  "winit",
+  "screencast"
+]
+
+[[area]]
+name = "tiling"
+paths = ["plugins/chora-tiling/", "flavors/tiling/"]
+steps = [
+  "tiling-audit",
+  "tiling-look",
+  "tiling-empty",
+  "tiling-keys-more",
+  "tiling-windows",
+  "tiling-system",
+  "tiling-bar",
+  "tiling-theme",
+  "tiling-disc",
+  "acts-tiling",
+  "chat-keys",
+  "doors-a",
+  "launcher-click",
+  "matrix",
+  "handover",
+  "voice-look",
+  "screencast"
+]
+
+[[area]]
+name = "mc"
+paths = ["plugins/chora-mc/"]
+steps = [
+  "mc-paths",
+  "mc-sofa",
+  "mc-column",
+  "mc-handover",
+  "mc-remote",
+  "mc-scale",
+  "mc-host",
+  "launcher-mc",
+  "acts-mc",
+  "doors-b"
+]
+
+[[area]]
+name = "construct"
+paths = ["plugins/chora-construct/", "flavors/construct/"]
+steps = [
+  "acts-construct",
+  "pull",
+  "cube",
+  "one-cube",
+  "cylinder",
+  "placed",
+  "construct-hud",
+  "construct-extra",
+  "out",
+  "winit",
+  "wm-pane",
+  "pane-keys",
+  "walk",
+  "keys",
+  "pixels",
+  "layout",
+  "hud",
+  "doors-b",
+  "handover",
+  "launcher-click",
+  "demo",
+  "playbook",
+  "screencast",
+  "last-words",
+  "matrix",
+  "leak"
+]
+
+[[area]]
+name = "assistant"
+paths = ["plugins/chora-assistant/"]
+steps = ["chat-keys", "agent", "voice-acp", "xp-chat-idle", "hud", "persona-selftest"]
+
+[[area]]
+name = "notify"
+paths = ["plugins/chora-notify/"]
+steps = [
+  "tiling-bar",
+  "tiling-system",
+  "tiling-disc",
+  "chat-keys",
+  "mc-sofa",
+  "mc-column",
+  "construct-hud",
+  "keys",
+  "handover",
+  "hud"
+]
+
+[[area]]
+name = "voice"
+paths = ["services/voice/"]
+steps = ["voice-acp", "voice-events", "voice-look", "hud", "agent", "persona-selftest"]
+
+[[area]]
+name = "choractl"
+paths = ["crates/choractl/"]
+steps = ["agent", "e2e"]
+
+[[area]]
+name = "demo"
+paths = ["demo/"]
+steps = ["demo", "playbook", "pre-commit"]
+
+[[area]]
+name = "packages"
+paths = ["dist/", "examples/"]
+steps = ["package-deps", "package-lists", "e2e", "pre-commit"]
+
+[[area]]
+name = "docs"
+paths = [
+  "docs/",
+  "mkdocs.yml",
+  "README.md",
+  "CHANGELOG.md",
+  "CONTRIBUTING.md",
+  "LICENSE",
+  "LICENSES/",
+  "plans/",
+  ".vale",
+  "lychee.toml",
+  "_typos.toml"
+]
+steps = ["pre-commit", "docs"]
+
+[[area]]
+name = "repo-config"
+paths = [
+  ".config/",
+  ".cz.toml",
+  ".gitignore",
+  ".pre-commit-config.yaml",
+  ".shellcheckrc",
+  "ruff.toml",
+  "deny.toml"
+]
+steps = ["pre-commit"]
+
+[[area]]
+name = "ci"
+paths = [".github/"]
+steps = ["pre-commit", "e2e", "package-deps", "package-lists"]

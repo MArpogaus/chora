@@ -184,6 +184,7 @@ tests/last-words.sh
 tests/leak-verdict-selftest.sh
 tests/lint-ratchet-selftest.sh
 tests/matrix-cap-selftest.sh
+tests/merge-gate-tier-selftest.sh; } & a=$!; [ x${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=$?; wait $a
 tests/merge-gate.sh --identity-check --base "origin/claude/autonomous-dev-session-3w-i33pg7"
 tests/merge-gate.sh --red-first-check --red-first-run --base "origin/claude/autonomous-dev-session-3w-i33pg7"
 tests/nested-diag-selftest.sh
@@ -194,7 +195,7 @@ tests/ratchet-raise-selftest.sh
 tests/red-first-selftest.sh
 tests/runtime-dir-selftest.sh
 tests/screenshot-notice.sh
-tests/shard-selftest.sh; } & a=$!; [ x${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=$?; wait $a
+tests/shard-selftest.sh
 tests/size-ratchet-selftest.sh
 tests/sleep-ratchet-selftest.sh
 tests/tiling-scripts-selftest.sh
