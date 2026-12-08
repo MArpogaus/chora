@@ -5,7 +5,7 @@ Checked: design/workflow-r3.md "First landing: the demo stack" (Fable 12-08); re
 Red on head: pixels, mc-sofa, xp-run, effects, settings-dark, settings-dark-paths, e2e-2, tiling-windows (demo-int full gate on 1ff1f5fe4 base; reports/demo-fix3.md).
 Base: 0cb17d0d9 (claude/demo-fix5-construct, the stack head). No product code.
 Scope:
-1. `cargo build --workspace` first (stale binaries made settings-dark-paths red 3 of 3, todo.md). Then each of the eight steps alone with `tests/merge-gate.sh --only <step>` on trunk dc6834319 (a worktree) and on the stack head 0cb17d0d9. Rerun a red once alone.
+1. `cargo build --workspace` first (stale binaries made settings-dark-paths red 3 of 3, todo.md). Then each of the eight steps alone with `tests/merge-gate.sh --only ci-check,<step>` on trunk dc6834319 (a worktree) and on the stack head 0cb17d0d9. Rerun a red once alone.
 2. Name each: box (tool version or env; name it), flake (green on rerun), stale check (the check expects old behaviour the stack changed on purpose; name the commit and the spec line), or regression (red on the stack, green on trunk: `git bisect --first-parent` between trunk merge base and the stack head, each step `--only <step>` after a build; name the first bad lane merge).
 3. For each regression: the smallest fix as a one-line plan (file, cause) and the lane it belongs to. Do not fix.
 Context rule: gate output filtered to verdict lines (grep -E 'PASS|FAIL|SKIP|red|ok '); on red the last 20 lines of the step log only.
