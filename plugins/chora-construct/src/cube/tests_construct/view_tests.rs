@@ -21,7 +21,7 @@ fn views(core: &chora_kit::testing::FakeCore) -> Vec<Value> {
 #[test]
 fn a_host_that_comes_up_in_a_face_is_told_the_face() {
     let (mut construct, core, _) = in_a_face_beside_a_pane("view-face", false);
-    construct.cube.as_mut().unwrap().program = "chora-xp".into();
+    construct.cube.as_mut().unwrap().program = "chora-foo".into();
     let before = views(&core).len();
     let ready = Event::Emitted {
         event: "assistant.ready".into(),
