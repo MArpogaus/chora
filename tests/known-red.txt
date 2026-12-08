@@ -1,0 +1,7 @@
+# Known-red checks: one line `step|FAIL text|finding id|date` (date as UTC
+# YYYY-MM-DDTHH:MMZ) for a cell whose `fail "text"` is filed in findings/.
+# `fail` prints `KNOWN-RED: text` and the cell goes on; the gate fails the step
+# when the text did not fire (remove the entry). At most 3 entries, none older
+# than 48 hours; tools/land.sh refuses a landing that breaks either, unless it
+# removes an entry. The prefix known-red-STEP of a whole step counts against
+# the same cap. The file starts empty.

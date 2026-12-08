@@ -180,6 +180,7 @@ tests/gate-xp-run.sh
 tests/gate-xp-volume-knob.sh
 tests/grab-gap-check-selftest.sh
 tests/grab-gap-check.py
+tests/known-red-selftest.sh
 tests/land-selftest.sh
 tests/last-words.sh
 tests/leak-verdict-selftest.sh
