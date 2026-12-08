@@ -3,9 +3,8 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
+- 12-08 mc-remote volume-mouse 1920x1080 "door says Volume 50% at the start" red in land.sh gate --jobs 3 (land-r2 try 2), PASS 2/2 alone: flakes ledger (load) | PM
 - 12-08 PM box disk 3.6 G free stopped the gate (needs 6 G): land.sh keeps its worktree target (7.2 G) beside lane worktrees; one target per landing, remove lane targets after (friction) | PM
-- 12-08 fuzzel: cause codeberg HTTP 504 on download (stack-fix-r1 env log); setup.sh curl now retries 6x; lane step 0 keeps the >= 1.11 check (done 16:53) | PM
-- lane containers differ: panel-env box had fuzzel 1.9.2 (launcher-click SKIP), cyl-turn box 1.11.1: environment setup must pin fuzzel 1.11 (friction) | PM
 - pull cell red 2x in full gate on a 4-core lane box (panel-env), green alone 514 s: flakes ledger, load | PM
 - 12-07 sh-70 cube co-79 red 6/6 alone on 932e1052d+5f2482157 (lane container), green in demo-gate-r1: first item of the resume (cargo build --workspace, rerun cube) | PM
 - settings-dark-paths fails 3/3 with only cargo check (stale chora-voice binary); passes after cargo build --workspace (train-runner t183 02:34): gate should build the workspace first or check binary age | PM
