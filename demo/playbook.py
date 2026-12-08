@@ -39,7 +39,7 @@ BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
 STEPS = {"move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show"}
-ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray"}
+ASSERTS = {"panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray", "title"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 BEFORE_SECONDS = 0.8
@@ -343,6 +343,19 @@ def a_text(take, arg):
     return check
 
 
+def a_title(take, arg):
+    """`title: {has: [TITLES], lacks: [TITLES]}` (dj2-12, dj2-13): the windows of xp have a window titled so, and none titled as `lacks`;
+    the bar of a window draws its title as a picture, so the title is read from the surface."""
+
+    def check(after):
+        titles = [str((n.get("surface") or {}).get("title") or "") for n in after.nodes if n.get("owner") == "xp" and n.get("surface")]
+        return [f"no window of xp is titled {want!r}: {titles}" for want in arg.get("has") or [] if want not in titles] + [
+            f"a window of xp is titled {bad!r}, a stand-in: {titles}" for bad in arg.get("lacks") or [] if bad in titles
+        ]
+
+    return check
+
+
 def a_tray(take, arg):
     """`tray: [TEXTS]` (dj1-8): the tray of xp (`xp-tray-*`) says each text, as its clock says the time of the take and not the wall clock."""
 
@@ -354,11 +367,13 @@ def a_tray(take, arg):
 
 
 def a_menu(take, arg):
-    """`menu: {has: [TEXTS]}`: the rows of the menu that is open say every text."""
+    """`menu: {has: [TEXTS], lacks: [TEXTS]}`: the rows of the menu that is open say every text of `has` and none of `lacks` (dj2-10: no row that XP never had)."""
 
     def check(after):
         rows = take.menu_rows(after)
-        return [f"the menu has no row {w!r}: {sorted(rows)}" for w in arg.get("has") or [] if w not in rows]
+        return [f"the menu has no row {w!r}: {sorted(rows)}" for w in arg.get("has") or [] if w not in rows] + [
+            f"the menu has the row {w!r}, which XP never had: {sorted(rows)}" for w in arg.get("lacks") or [] if w in rows
+        ]
 
     return check
 
@@ -744,14 +759,14 @@ def a_slid(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray}
+ASSERT_FUNCS = {"slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray, "title": a_title}
 
 
 class Take:
     """The live part: the one session, the tour harness on it, and what the steps and asserts need to look at."""
 
     def __init__(self, out):
-        from launch import BIN, SceneScript
+        from launch import BIN, SceneScript, notepad_app
         from human import Quick
         from tour import Session, checker_for
 
@@ -770,7 +785,7 @@ class Take:
         self.trace = []
         self.scene_t = 0.0
         self.looks = ["construct", "xp"]
-        self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False, home=True)
+        self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False, home=True, notepad=notepad_app)
         self.S = Session(self.L.env, [self.L.proc.pid], BIN)
         os.makedirs(os.path.dirname(FILES["letter"]), exist_ok=True)
         open(FILES["letter"], "w").close()

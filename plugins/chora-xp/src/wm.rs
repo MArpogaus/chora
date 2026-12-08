@@ -1520,6 +1520,7 @@ mod tests {
             locked: true,
             auto_hide: true,
             on_top: true,
+            pager: true,
             clock: true,
         });
         assert_eq!(screen.reserve(), taskbar::HIDDEN_STRIP);

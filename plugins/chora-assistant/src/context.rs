@@ -603,6 +603,7 @@ impl Agent {
             });
         }
         commands.extend(self.sync_assistant(chora_kit::clock::now())?);
+        self.greet_on_entry(chora_kit::clock::now());
         commands.extend(self.fade_island(was_dark));
         commands.extend(self.say_again(chora_kit::clock::now()));
         commands.extend(self.sync_badge()?);

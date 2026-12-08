@@ -251,12 +251,28 @@ beats:
     - {do: key, keys: Ctrl+Alt+Right}
     - {do: wait, seconds: 2.0}
     - {do: key, keys: Return}
-    - {do: wait, seconds: 2.0}
+    - {do: call, client: assistant, method: settings.set, params: {hud: xp}}
+    - {do: wait, seconds: 2.5}
     assert:
     - {cube: {mode: use, turning: false}}
-    - {node: {present: ['xp-start-{face}', 'xp-tray-{face}']}}
+    - {node: {present: ['xp-start-{face}', 'xp-tray-{face}', hud-figure, hud-line]}}
+    - {title: {has: [top], lacks: [load]}}
     - {tray: [7:42 AM]}
     - {windows: {same_as: take}}
+  - name: Click the paperclip, the helper opens
+    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
+    steps:
+    - {do: click, node: hud-figure}
+    - {do: wait, seconds: 0.8}
+    assert:
+    - {node: {present: [hud-chat-close]}}
+  - name: Close the helper
+    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
+    steps:
+    - {do: click, node: hud-chat-close}
+    - {do: wait, seconds: 0.5}
+    assert:
+    - {node: {absent: [hud-chat-close], present: [hud-figure]}}
   - name: Open the Start menu
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     opens: [xp-menu]
@@ -265,7 +281,8 @@ beats:
     - {do: wait, seconds: 0.9}
     assert:
     - {open: [xp-menu]}
-    - {menu: {has: [Control Panel, Notepad]}}
+    - {menu: {has: [Control Panel, Notepad, Search, Run..., Log Off, Turn Off Computer], lacks: [Lock, Screenshot, Foot, Foot Client]}}
+    - {node: {absent: ['xp-pager-0-{face}', 'xp-pager-1-{face}', 'xp-pager-2-{face}', 'xp-pager-3-{face}']}}
   - name: Open the Control Panel
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
@@ -282,6 +299,7 @@ beats:
     - {do: wait, seconds: 1.8}
     assert:
     - {new_window: {owner: xp, focused: true}}
+    - {title: {has: [Untitled - Notepad]}}
     - {open: []}
   - name: Type in the Notepad
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
@@ -307,6 +325,7 @@ beats:
   - name: Back in construct, the person stands in the space
     steps:
     - {do: key, keys: Alt+Escape}
+    - {do: call, client: assistant, method: settings.set, params: {hud: mc}}
     - {do: wait, seconds: 2.0}
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; as in beat 3); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     assert:

@@ -667,7 +667,7 @@ impl Wm {
         let mut commands = Vec::new();
         let mut changed = false;
         for (bar, desk) in self.bars.iter_mut().zip(desks) {
-            changed |= bar.show_pager(hosted);
+            changed |= bar.show_pager(hosted, self.taskbar.pager);
             commands.extend(bar.pager(&mut self.theme, desk, hovered));
         }
         if changed {

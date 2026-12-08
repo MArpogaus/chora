@@ -201,6 +201,9 @@ struct Agent {
     assistant: Option<Assistant>,
     /// When the paperclip greets, at the first start of a session state.
     greet: Option<Instant>,
+    /// The greeting is for the entry into xp: it does not wait for a corner without a window, because the
+    /// person stepped in on purpose and windows fill the face.
+    greet_over: bool,
     /// Until when the greeting shows in the balloon; a press or a window
     /// under the balloon takes it away before.
     greeting: Option<Instant>,
@@ -374,7 +377,7 @@ impl Plugin for Agent {
             .and_then(|commands| self.apply(commands))
             .map_err(|e| rejected(e.to_string()));
         let _ = std::fs::remove_dir_all(old);
-        result
+        result.inspect(|&()| self.greet_on_entry(clock::now()))
     }
 }
 
@@ -419,6 +422,7 @@ impl Agent {
     /// Connects, subscribes to the events of the voice agent and exports
     /// the methods of the settings, and shows the figure if the agent is
     /// awake.
+    #[allow(clippy::too_many_lines, reason = "the fields of the agent, one by one")]
     fn start(
         (mut source, theme, values, look_cache): (Source, Theme, Values, PathBuf),
         (settings, folder): (settings::File<Config>, String),
@@ -452,6 +456,7 @@ impl Agent {
             assistant: None,
             greet: voice::greeting_pending().then(|| clock::now() + voice::GREET_AFTER),
             greeting: None,
+            greet_over: false,
             state_home: chora_scene::paths::state_home(),
             in_pane: false,
             voice: None,
@@ -1099,6 +1104,7 @@ mod tests {
             assistant: None,
             greet: None,
             greeting: None,
+            greet_over: false,
             state_home: Some(dir.join("state")),
             in_pane: false,
             voice: None,
@@ -1382,6 +1388,37 @@ mod tests {
         );
         let after = real.as_ref().is_some_and(|f| f.exists());
         assert_eq!(before, after, "the test wrote {real:?}");
+    }
+
+    /// do-5: a session that began in another look has not greeted: the paperclip greets when the figure of
+    /// xp shows the first time, the greeting is not spent while another look draws.
+    #[test]
+    fn the_greeting_waits_for_the_look_of_xp_do_5() {
+        let (mut agent, _dirs) = on_fake_core("greet-late", true);
+        assert_ne!(
+            agent.values.chat().form,
+            chora_kit::hud::ChatForm::Xp,
+            "another look draws"
+        );
+        let now = Instant::now();
+        agent.greet = Some(now);
+        agent.greet_step(now).unwrap();
+        assert!(agent.said.is_none(), "no balloon in another look");
+        agent.greet_on_entry(now);
+        assert!(agent.greet.is_none(), "another look arms nothing");
+        let xp = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/assets/assistant");
+        agent.source.assets = Some(xp);
+        let (theme, values, _) = agent
+            .source
+            .load(NEUTRAL, &Context::default())
+            .expect("the XP folder loads");
+        agent.theme = theme;
+        agent.values = values;
+        agent.sync_assistant(now).unwrap();
+        agent.greet_on_entry(now);
+        assert!(agent.greet.is_some(), "xp arms the greeting");
+        agent.greet_step(now + Duration::from_secs(2)).unwrap();
+        assert!(agent.said.is_some(), "the paperclip greets in xp");
     }
 
     /// xp-30: the paperclip does not greet over a window: it waits, and

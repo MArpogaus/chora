@@ -208,6 +208,20 @@ def notepad_stub(stub, letter="/home/user/notes/letter.txt"):
     return path
 
 
+def notepad_app(stub, letter="/home/user/notes/letter.txt"):
+    """The Notepad of the demo (a `mousepad` on PATH): demo/notepad.py in a white foot window titled "Untitled - Notepad", a menu
+    bar on its first row and a beam as caret; it writes the whole text to `letter` after each key. Returns the path."""
+    path = f"{stub}/mousepad"
+    app = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "notepad.py")
+    with open(path, "w") as f:
+        f.write(
+            f"#!/bin/sh\nexec foot --app-id=Notepad --title='Untitled - Notepad' -o pad=0x0 -o colors.background=ffffff -o colors.foreground=000000"
+            f" -o 'font=DejaVu Sans Mono:size=11' -o cursor.style=beam -o cursor.blink=no -e python3 -I {os.path.realpath(app)} {letter}\n"
+        )
+    os.chmod(path, 0o755)
+    return path
+
+
 FRIDAY = "# Friday\n\n- Release notes for 0.9 (Anna, by noon)\n- Review the cube merge request\n- Design review at 15:30\n"
 
 
@@ -366,7 +380,7 @@ class Launcher:
 class SceneScript:
     """Runs one of demo/scene-*.sh and takes its session as the one of the tour."""
 
-    def __init__(self, name, script, theme="light", writers=True, home=False):
+    def __init__(self, name, script, theme="light", writers=True, home=False, notepad=notepad_stub):
         """`writers=False`: the PATH of the scene has no LibreOffice and no mousepad (`without_writers`), and the stand-in
         editor of `notepad_stub` is first on it before the scene starts (xp looks for its editor once, at its start)."""
         os.makedirs(SCRATCH, exist_ok=True)
@@ -381,7 +395,7 @@ class SceneScript:
             os.makedirs(self.videos, exist_ok=True)
         path = os.environ["PATH"] if writers else without_writers(self.dir, os.environ["PATH"])
         if not writers:
-            notepad_stub(f"{self.dir}/stub")
+            notepad(f"{self.dir}/stub")
         env = dict(os.environ, CHORA_BIN=BIN, PATH=f"{self.dir}/stub:{path}", XDG_VIDEOS_DIR=self.videos, CHORA_NOW=str(CLOCK_EPOCH))
         if home:
             env["HOME"] = f"{self.dir}/home"

@@ -60,6 +60,14 @@ effects: [wobbly]
 voice_hud: host
 test_accept_injected_keys: true
 YAML
+cat >"$config/chora/chora-xp.yaml" <<YAML
+taskbar:
+  locked: true
+  auto_hide: false
+  on_top: true
+  pager: false
+  clock: true
+YAML
 case $theme in dark) dark=true ;; *) dark=false ;; esac
 printf 'appearance:\n  dark: %s\n' "$dark" >"$config/chora/settings.yaml"
 
@@ -127,7 +135,7 @@ window() {
 window sunset 1 70 64 560 375 mosaic
 window chora 1 690 262 520 400 notes
 window wobbly.rs 2 110 90 560 420 code "$repo/crates/chora-kit/src/wobbly.rs"
-window load 2 700 330 470 290 palette
+window top 2 90 330 470 290 top
 window cube.rs 3 600 80 560 420 code "$repo/plugins/chora-construct/src/cube.rs"
 window chart 3 120 300 518 330 bars
 window wobble.rs 4 100 70 540 380 code "$repo/plugins/chora-construct/src/wobble.rs"

@@ -75,8 +75,16 @@ fn greeted_file(home: Option<std::path::PathBuf>) -> Option<std::path::PathBuf> 
 
 /// Whether the paperclip has not greeted yet in this state of the session.
 pub fn greeting_pending() -> bool {
-    greeted_file(chora_scene::paths::state_home()).is_some_and(|file| !file.exists())
+    greeting_pending_in(chora_scene::paths::state_home())
 }
+
+/// The same for a state home that the caller names.
+fn greeting_pending_in(home: Option<std::path::PathBuf>) -> bool {
+    greeted_file(home).is_some_and(|file| !file.exists())
+}
+
+/// How long after the figure of xp shows the first time the paperclip greets.
+pub const GREET_ON_ENTRY: Duration = Duration::from_millis(600);
 
 /// Remembers the greeting; when that fails the paperclip greets again at
 /// the next start.
@@ -114,8 +122,20 @@ impl Agent {
         {
             return Ok(());
         }
-        let covered = self.window_under_the_balloon();
+        let covered = !self.greet_over && self.window_under_the_balloon();
         self.greet_with(now, covered)
+    }
+
+    /// The look of xp draws now: when the paperclip has not greeted yet, because the session began in
+    /// another look, it greets soon, as at the first start.
+    pub fn greet_on_entry(&mut self, now: Instant) {
+        if self.greeting.is_none()
+            && self.values.chat().form == ChatForm::Xp
+            && greeting_pending_in(self.state_home.clone())
+        {
+            self.greet = Some(now + GREET_ON_ENTRY);
+            self.greet_over = true;
+        }
     }
 
     /// The greeting itself, or a new try when a window lies under its
