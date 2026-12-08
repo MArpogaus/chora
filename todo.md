@@ -3,6 +3,7 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
+- 12-08 PM box disk 3.6 G free stopped the gate (needs 6 G): land.sh keeps its worktree target (7.2 G) beside lane worktrees; one target per landing, remove lane targets after (friction) | PM
 - 12-08 fuzzel: cause codeberg HTTP 504 on download (stack-fix-r1 env log); setup.sh curl now retries 6x; lane step 0 keeps the >= 1.11 check (done 16:53) | PM
 - lane containers differ: panel-env box had fuzzel 1.9.2 (launcher-click SKIP), cyl-turn box 1.11.1: environment setup must pin fuzzel 1.11 (friction) | PM
 - pull cell red 2x in full gate on a 4-core lane box (panel-env), green alone 514 s: flakes ledger, load | PM

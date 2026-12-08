@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-08 16:51 UTC)
+## Now (2026-12-08 17:58 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 %, then +5 %/day (owner 14:13); tokens.py 16:42 week: 38.2 % (ledger)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 %, then +5 %/day (owner 14:13); tokens.py 17:58 week: 38.5 % (ledger)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = demo (05:24) open
@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 |---|---|---|
 | demo-place-b.md: stopped at context cap; items 1-3 in, head 065f6bac0 (373 unit green); beats 1-4, cells, PULL_DEBUG not rerun | opus high | archived |
 | demo-fix4-shell.md: done at 230 k, head 35e44def9 (items 1-4 green; gate partial); lands via land.sh | sonnet high | archived |
-| land-r2.md: points 1-11 done, head be0460c8b, fast tier green; its box lacked fuzzel 1.11 (setup build failed): PM box lands it (land.sh, 16:35) | sonnet high | archived; landing on PM box |
+| land-r2.md: try 1 red on launcher-click (red on trunk too: sh-83 fix only on panel-env); sh-83 picks 3 onto land-r2 (48d6446a, cell green); land.sh again 18:05 | sonnet high | archived; landing on PM box |
 | stack-fix-r1.md: blocked 16:49 at step 0 (fuzzel: codeberg 504 in setup; curl now retries); restart 12-09 00:05 (day cap) | sonnet high | archived |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
