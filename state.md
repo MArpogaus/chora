@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-08 21:22 UTC)
+## Now (2026-12-08 23:10 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 %, then +5 %/day (owner 14:13); tokens.py 21:22 week: 38.8 % (ledger)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 %, then +5 %/day (owner 14:13); tokens.py 23:10 week: 39.0 % (cap 12-08 reached; PM only till 00:05)
 session branch: e6cbd2a87 (land-r2 landed 21:21, land.sh + flake rule); next: dev = trunk (claude/trunk-dev f00371ad)
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = demo (05:24) open
@@ -25,8 +25,9 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 |---|---|---|
 | demo-place-b.md: stopped at context cap; items 1-3 in, head 065f6bac0 (373 unit green); beats 1-4, cells, PULL_DEBUG not rerun | opus high | archived |
 | demo-fix4-shell.md: done at 230 k, head 35e44def9 (items 1-4 green; gate partial); lands via land.sh | sonnet high | archived |
-| land-r2.md: LANDED e6cbd2a87 21:21 (try 4; flakes matrix, mc-remote, playbook green alone: sh-84..86); full gate --keep-going --jobs 2 running; dev merge dce37ce0f + tests/trunk=dev f00371ad (claude/trunk-dev) gate after | sonnet high | archived; landed |
+| land-r2.md: LANDED e6cbd2a87 21:21 (try 4; flakes matrix, mc-remote, playbook green alone: sh-84..86); full gate on f00371ad: 5 red, rerun alone; gate-lib real (cec0ff3d fix) | sonnet high | archived; landed |
 | stack-fix-r1.md: blocked 16:49 at step 0 (fuzzel: codeberg 504 in setup; curl now retries); restart 12-09 00:05 (day cap) | sonnet high | archived |
+| demo-place-b-proof.md: proof of 065f6bac0 (beats 1-4, cells, stage 9 cause); start 12-09 00:05 | sonnet medium | queued |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (merge, owner 14:17, 14:36; design/workflow-r3.md) land-r1 hands back, land-r2 fixes it; then trunk = dev; workflow-r3 rules apply then. Demo stack lands first: stack-fix-r1 (restart 12-09 00:05), one landing; pull A done b544600fb; B 065f6bac0 unproven: proof lane 12-09 00:05 (~0.3 %)
