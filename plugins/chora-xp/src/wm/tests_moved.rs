@@ -37,7 +37,7 @@ fn sent(methods: &chora_kit::testing::Log, from: usize) -> Vec<String> {
 }
 
 /// The output that `wm_on_fake_core` lists, as a change of it.
-fn fake_output() -> chora_scene::OutputInfo {
+pub(super) fn fake_output() -> chora_scene::OutputInfo {
     chora_scene::OutputInfo {
         name: "X".into(),
         position: [0, 0],

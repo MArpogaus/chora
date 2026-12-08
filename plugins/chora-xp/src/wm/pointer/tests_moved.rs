@@ -219,6 +219,28 @@ mod parts {
         );
     }
 
+    /// Owner call 12-08: no drag-out of xp in use. A title drag that goes past the edge of its face
+    /// stays in xp: the window follows the pointer, is never given to the construct, and the drag
+    /// goes on. The person flies out and pulls the window from the face of the cube instead.
+    #[test]
+    fn a_title_drag_past_the_edge_of_its_face_keeps_the_window_in_xp() {
+        let (mut wm, _methods) = wm_on_fake_core("pointer-drag-face");
+        placed(&mut wm, "s1", [100, 100], [300, 200]);
+        let mut face = crate::wm::tests_moved::fake_output();
+        face.is_virtual = Some(true);
+        face.owner = Some("construct".into());
+        wm.bars = vec![crate::taskbar::Bar::new(&face)];
+        wm.press_node("xp-title-s1", LEFT_BUTTON, [150.0, 110.0]);
+        assert!(wm.drag.is_some(), "the drag began");
+        wm.dragged([1500.0, 110.0]);
+        assert!(wm.index("s1").is_some(), "s1 is still a window of xp");
+        let drag = wm.drag.as_ref().expect("the drag goes on in xp");
+        assert!(
+            !drag.kept,
+            "xp did not try to give the window away, the core never refused it"
+        );
+    }
+
     /// A drag of the desktop draws its selection, and a drag with nothing
     /// pressed changes nothing.
     #[test]

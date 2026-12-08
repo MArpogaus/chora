@@ -38,7 +38,7 @@ CELL_SECONDS = 900
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"walk", "scroll", "windows", "drag", "move", "key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show", "pause"}
+STEPS = {"walk", "scroll", "windows", "drag", "move", "key", "call", "click", "hover", "menu", "pull", "drag_edge", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show", "pause"}
 ASSERTS = {"space", "panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray", "title"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
@@ -1114,6 +1114,40 @@ class Take:
             self.trace.append(self.sample(sid, size))
         t.px, t.py = float(x), float(y)
 
+    def drag_edge(self, window):
+        """xp in use (do-2, owner call 12-08): the title bar dragged out over the edge of the face stays in xp, and goes back to
+        where it was; nothing leaves xp in use."""
+        t = self.t
+        sid = self.surface(window)
+        x, y = self.centre(f"id:xp-title-{sid}", self.face_output())
+        t.reach(x, y, hesitate=False)
+        self.press()
+        t.move(1240, 300, 1.2)
+        t.inject([{"pointer_move": {"position": [8, 300], "output": self.edge}}])
+        t.px, t.py = 8.0, 300.0
+        t.wait(0.3)
+        t.inject([{"pointer_move": {"position": [1240, 300], "output": self.screen}}])
+        t.px, t.py = 1240.0, 300.0
+        t.move(x, y, 1.0)
+        self.release()
+
+    def pull_standing_back(self, window):
+        """Stood back from the cube (do-2, owner call 12-08): the person flew out to the cube, then drags the window from its
+        face to the construct; the plane of the window takes the drag with the modifier held, a plain drag turns the cube."""
+        t = self.t
+        sid = self.surface(window)
+        x, y = self.centre(f"id:construct-cube-float-{self.front()}-{sid}", self.screen)
+        t.reach(x, y, hesitate=False)
+        t.inject([{"key": {"key": "Super_L", "state": "pressed"}}])
+        self.press()
+        self.trace = []
+        self.scene_t = 0.0
+        self.sampled_move(sid, 640, 420, 0.8)
+        self.sampled_wait(sid, 0.3)
+        self.sampled_move(sid, 260, 340, 1.2)
+        self.release()
+        t.inject([{"key": {"key": "Super_L", "state": "released"}}])
+
     def press(self):
         self.t.inject([{"button": {"button": 272, "state": "pressed", "hold": True}}])
         self.t.wait(0.3)
@@ -1230,19 +1264,10 @@ class Take:
         elif do == "menu":
             t.reach(*self.item(s["item"]))
             t.click()
+        elif do == "drag_edge":
+            self.drag_edge(s["window"])
         elif do == "pull":
-            sid = self.surface(s["window"])
-            x, y = self.centre(f"id:xp-title-{sid}", self.face_output())
-            t.reach(x, y, hesitate=False)
-            self.press()
-            self.trace = []
-            self.scene_t = 0.0
-            self.sampled_move(sid, 1240, 300, 1.2)
-            t.inject([{"pointer_move": {"position": [8, 300], "output": self.edge}}])
-            t.px, t.py = 8.0, 300.0
-            self.sampled_wait(sid, 0.3)
-            self.sampled_move(sid, 260, 340, 1.2, output=self.edge)
-            self.release()
+            self.pull_standing_back(s["window"])
         elif do == "drag_pull_back":
             sid = self.surface(s["window"])
             pane = self.S.rect(f"id:construct-pane-{sid}", self.screen)
