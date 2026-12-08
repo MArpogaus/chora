@@ -356,6 +356,29 @@ gate runs share its lock.
 tests/merge-gate.sh --push claude/session
 ```
 
+A lane lands itself with `tools/land.sh` (design/merge-strategy.md): it
+merges trunk into the lane with the owner identity, runs
+`tests/merge-gate.sh --tier fast --areas origin/TRUNK` (the fast tier,
+about 20 minutes, plus the steps that `tests/areas.toml` maps to the
+paths the lane changed; a core path, the gate libraries or a path no rule
+names map to the full gate) and pushes `HEAD` to trunk fast-forward, never
+forced. When trunk moved meanwhile it merges again and reruns the fast
+tier only, at most three retries. `--dry-run` pushes nothing; `--push-only`
+merges and pushes the branch without a gate (the session log).
+`tests/areas.py --unmapped` lists the tracked files that no rule names;
+`tests/merge-gate-tier-selftest.sh` holds that there are none. The full
+gate then runs once per trunk head: `tools/trunk-watch.sh` starts
+`tests/merge-gate.sh --keep-going` on the newest head that has not run
+(detached, one log per head) and `tools/trunk-watch.sh --report` prints the
+new red cells against the last green head, the flakes (green when run
+alone) and the landings in between. It pushes and reverts nothing.
+
+The gate checks the tools of its steps at the start: a fuzzel of at least
+1.11 in `CHORA_TOOLS_BIN` (default `$HOME/.local/bin`, where `setup.sh`
+puts it) goes first on `PATH`; with none the gate prints one line and
+exits 1 before any step runs, unless `--allow-skip STEP` names a step that
+may be SKIP.
+
 The other gate scripts `tests/gate-*.sh` take the binaries from
 `target/debug`, or from the directory in `BIN`. Their EXIT trap ends
 every program that they started, also one that a gate stopped with
