@@ -29,7 +29,7 @@ git_as() {
 cat >"$work/gate" <<'STUB'
 #!/bin/bash
 echo "$*" >>"$STUB_LOG"
-[ -z "${STUB_SLEEP:-}" ] || sleep "$STUB_SLEEP"
+[ -z "${STUB_HOLD:-}" ] || read -r _ <"$STUB_HOLD"
 case " $* " in
 *" --only "*)
     step=$2
@@ -81,12 +81,10 @@ watch_run() {
 }
 finished() { [ -s "$state/runs/$1/result" ]; }
 wait_for() {
-    local n
-    for ((n = 0; n < 100; n++)); do
-        finished "$1" && return 0
-        sleep 0.1
-    done
-    return 1
+    local pid
+    pid=$(cat "$state/runs/$1/pid" 2>/dev/null) || return 1
+    timeout 30 tail --pid="$pid" -f /dev/null
+    finished "$1"
 }
 
 [ -x "$watch" ] || { echo "FAIL: tools/trunk-watch.sh is missing"; exit 1; }
@@ -151,12 +149,14 @@ check "a green head is the last green head" "$(cat "$state/last-green")" "$h5"
 
 land f
 h6=$(head_sha)
-STUB_SLEEP=2 watch_run
+mkfifo "$work/hold"
+STUB_HOLD="$work/hold" watch_run
 land g
 h7=$(head_sha)
-STUB_SLEEP=2 watch_run
+watch_run
 check "a run in progress: the next head waits, it says so" "$(grep -c 'in progress' "$work/out")" 1
 check "a run in progress: no second run starts" "$(test -e "$state/runs/$h7" && echo started)" ""
+timeout 10 tee "$work/hold" <<<go >/dev/null
 wait_for "$h6"
 check "the run in progress ends" "$?" 0
 watch_run
