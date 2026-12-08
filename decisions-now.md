@@ -1,5 +1,5 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-08T08:00:00Z
+screened-through: 2026-12-08T08:03:00Z
 - 12-08 07:48Z interview (answers.md): voice lines call the tools; risky act = click Yes; no drag-out from xp in use ("We fly out to qibe, then drag the window from it to construct"); crossing window live; budget end: cut sub-steps; xp strict, cube keys + pager with visibility setting; feature captions; burn "Closes the apps"; dev 720p, final 1080p; mc hide in beat 1; rc = "Usable poc. Daili driver comes next", only when every path meets the demo bar; demo work to 12-12 in day caps; "Push rc.4 first"
 - 12-08 07:20Z "Ok, you have 10℅ for the day. Continue work. Have an agent sharpen our requirements. It shall reread all previous promos and collect open questions" -> cap 38.9 % on 12-08; resume; opus reader: open questions
 - 12-07 07:25Z "...not well align... Roast me on every aspect of the project, clarify each assumption Abd harden decitions and rules. Ask as mich as you need" -> interview r1-r6 (answers.md, by 07:47), STANDING:

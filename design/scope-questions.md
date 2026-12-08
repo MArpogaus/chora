@@ -67,10 +67,10 @@ Ranked by effect on rc and daily driver; [PM default].
 2. Daily driver tag: (a) v0.9.0 after its gate, rc.N stays poc, (b) rc becomes 0.9.0, daily driver 0.10? [a] ANSWERED: default.
 3. Daily-driver gate: 10 working days (RM 0.9), 30 days kept for 1.0, yes/no? [yes] ANSWERED: yes.
 4. Gates run only on the HP ZBook Ultra G1a, yes/no? [yes] ANSWERED: yes.
-5. Two monitors at the daily driver: (a) tiling per output, other looks on the primary only, (b) every look on two outputs? [a]
-6. Tiling daily driver keeps external waybar, fuzzel, mako, swaylock (D51), yes/no? [yes; own panel after 1.0]
-7. From the daily driver on, config changes ship a migration (not only a note), yes/no? [yes]
-8. Persona round 5 (voice-only en/de, two screens, hours) gates: (a) daily driver, (b) 1.0? [a]
+5. Two monitors at the daily driver: (a) tiling per output, other looks on the primary only, (b) every look on two outputs? [a] ANSWERED 12-08: outputs are cameras on one scene (D69): mirror or extend; any look per output, e.g. xp on one, construct viewing the cube on the other.
+6. Tiling daily driver keeps external waybar, fuzzel, mako, swaylock (D51), yes/no? [yes; own panel after 1.0] ANSWERED: yes.
+7. From the daily driver on, config changes ship a migration (not only a note), yes/no? [yes] ANSWERED: no, notes until 1.0.
+8. Persona round 5 (voice-only en/de, two screens, hours) gates: (a) daily driver, (b) 1.0? [a] ANSWERED: daily driver.
 9. Performance gate for daily use: every look holds 60 fps p99 and idles under 5 % CPU on the reference laptop, yes/no? [yes]
 10. Voice ships local models only; cloud endpoints are user opt-in, never preset, yes/no? [yes]
 11. Public demo and website: (a) fallback xp art only, (b) imported Microsoft art allowed? [a]
