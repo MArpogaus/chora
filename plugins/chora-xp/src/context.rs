@@ -70,6 +70,8 @@ pub enum Act {
     Refresh,
     /// Properties of the desktop.
     DesktopProperties,
+    /// Takes a screenshot, by the shared script.
+    Screenshot,
     /// A month of the month list of Date and Time, from 1.
     Month(u32),
     /// A position of the wallpaper in Display Properties, by index.
@@ -363,6 +365,7 @@ pub fn desktop() -> Vec<Entry> {
         Entry::gray("Paste"),
         Entry::gray("Paste Shortcut"),
         Entry::separator(),
+        Entry::item("Screenshot", Act::Screenshot),
         Entry::item("Properties", Act::DesktopProperties),
     ]
 }
@@ -576,6 +579,7 @@ const ACCESS: &[(&str, usize)] = &[
     ("Remove from This List", 17),
     ("Rename", 4),
     ("Restore", 0),
+    ("Screenshot", 0),
     ("Send To", 2),
     ("Show the Desktop", 0),
     ("Size", 0),
@@ -1441,8 +1445,8 @@ mod tests {
             down: None,
             cues: false,
         };
-        assert_eq!(menu.part("xp-ctx-0-6"), Some((0, 6)));
-        assert_eq!(menu.part("xp-ctx-0-7"), None);
+        assert_eq!(menu.part("xp-ctx-0-7"), Some((0, 7)));
+        assert_eq!(menu.part("xp-ctx-0-8"), None);
         assert_eq!(menu.part("xp-ctx-1-0"), None);
         assert_eq!(menu.part("xp-ctx-0-frame"), None);
     }

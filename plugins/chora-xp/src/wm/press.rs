@@ -409,6 +409,10 @@ impl Wm {
             }
             Act::Refresh => self.desk.reload(&mut self.theme, &mut self.icons),
             Act::DesktopProperties => self.open_display_dialog(area),
+            Act::Screenshot => {
+                self.run_shared("screenshot", &[]);
+                Vec::new()
+            }
             Act::TaskbarProperties => self.open_taskbar_dialog(area),
             Act::DateTime => self.open_date_dialog(area),
             Act::Window(sys) => self.act_window(sys),
