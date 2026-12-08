@@ -179,7 +179,7 @@ impl Construct {
     /// pane farther than that, at home for a pane that gave way, that
     /// shows on the screen then, would stand on no face and show nowhere.
     /// A pane in front of the face stays a pane and goes home, and so does
-    /// one off the screen. The windows that the manager cannot take, or
+    /// one off the screen, and a window that opened by itself (dj2-20). The windows that the manager cannot take, or
     /// that no manager runs for, stay panes.
     pub(crate) fn give_covered_asides(&mut self) {
         let Some(host) = self.cube.as_ref().filter(|h| h.works()) else {
@@ -195,6 +195,7 @@ impl Construct {
                         .is_some_and(|b| crate::frame::overlaps(screen, b))
             })
             .filter_map(|p| p.window().map(str::to_owned))
+            .filter(|surface| !self.spawned.contains(surface))
             .collect();
         let to = self.face_manager();
         for surface in covered {

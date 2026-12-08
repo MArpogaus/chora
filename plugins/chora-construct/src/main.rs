@@ -676,6 +676,10 @@ struct Construct {
     /// The windows of the panes that have no buffer yet, which show the
     /// placeholder.
     unfilled: Vec<String>,
+    /// The windows that opened by themselves (the voice or a shell
+    /// started the program) and became panes: they stay panes when the
+    /// cube steps in, and no manager of the faces adopts them (dj2-20).
+    spawned: Vec<String>,
     /// The id that the notification server gave the last notice of the construct,
     /// which the next one replaces.
     notice_id: Option<u32>,
@@ -833,6 +837,7 @@ impl Construct {
             label_drawn: false,
             label_text: String::new(),
             unfilled: Vec::new(),
+            spawned: Vec::new(),
             notice_id: None,
             glass: Glass::default(),
             pointer: None,
