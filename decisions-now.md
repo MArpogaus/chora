@@ -1,6 +1,7 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-08T14:17:00Z
-- 12-08 14:17Z "This whole mere train thing keeps firing back at us stopping real progress. Rerthink the merge strategy" -> lanes land themselves, fast tier + area cells; full gate after merge
+screened-through: 2026-12-08T14:33:00Z
+- 12-08 14:33Z "Wait: main branch for stable releases only. Developed one dev." -> main only at release; asked: trunk = dev?
+- 12-08 14:17Z "This whole mere train thing keeps firing back at us stopping real progress. Rerthink the merge strategy" -> lanes land themselves; full gate after landing
 - 12-08 14:13Z "5% per day is fine." -> +5 % per day 12-09..12-11
 - 12-08 08:13Z "...recheck our renderer decitions. We want a stable foundation. Not a hacky mess" -> opus judge on renderer, stable foundation; 08:16Z judge results accepted
 - 12-08 08:10Z scope interview: daily driver = v0.9.0, "All four looks", 10 days on the ZBook, 1.0 30 days; monitors = cameras on one scene (D69); perf 60 fps p99, idle < 5 %; voice local; fallback art in public; plugins: manifest + grant + sandbox; renderer gate-driven subset
@@ -13,12 +14,12 @@ screened-through: 2026-12-08T14:17:00Z
   autonomy: decide, log each decision on the status page decision log, go; open items when the owner is reachable; show takes only when feedback is needed or asked; 2 opus judges per take, xp judged against real screenshots found online; rules rewritten now
 - 12-05 05:22Z demo = design/demo-spec.md (r2 12-07) + demo-playbook.md beat table; STANDING, never prune
 - 12-07 07:54Z no haiku for code; sonnet low minimum
-- 12-07 07:58Z scoped architecture review; full scope after the demo; aim: less code, no duplicates
-- 12-07 08:21Z style guide + guards, cleanup after each merge
-- 12-06 14:49Z "Never guess what can be calculated!" -> tokens.py
+- 12-07 07:58Z scoped arch review; full after demo; less code
+- 12-07 08:21Z style guide, guards, cleanup per merge
+- 12-06 14:49Z "Never guess what can be calculated!"
 - 12-05 20:37Z "Push to limits. Aim for perfection..." -> demo: zero BLOCK/MAJOR/MINOR by fresh judges, then rc
 - 12-05 20:34Z tiling = rice; xp dark keeps Luna
-- 12-05 20:31Z headless take final; seeded agenda; spoken lines as captions; morph to cylinder; burn 100 %, ashes, caption, fade
+- 12-05 20:31Z headless take; seeded agenda; captions; cylinder morph; burn 100 %, ashes, fade
 - 12-04 13:33Z English
 - 11-19 06:56Z models: opus complex/planning, sonnet routine, Fable by named need (no haiku for code: 12-07)
 
