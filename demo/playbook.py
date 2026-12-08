@@ -750,7 +750,8 @@ def a_notice(take, arg):
 def a_pulled(take, arg):
     """`pulled: {window, frame_ms, step_px}` (dm-21): the pull-out of the window, read in the scene after each 0.1 s (`pull`): the XP
     frame stays for at least `frame_ms` after the pane shows, or fades, and does not vanish in one frame; and the pane moves by at most
-    `step_px` (its left edge and its width) between two readings and never back by more than 6 px: one smooth motion, no jump."""
+    `step_px` (its left edge and its width) between two readings: one smooth motion, no jump. The pane lifts from the window and eases in
+    to its place, so it may go back by what the lift takes (dj1-2); a snap shows in the video (`pop`, one frame, limit per beat)."""
 
     def check(after):
         rows = take.trace
@@ -768,8 +769,6 @@ def a_pulled(take, arg):
             for a, b, k in zip(values, values[1:], shown[1:]):
                 if abs(b - a) > arg["step_px"]:
                     red.append(f"the {name} of the pane jumps by {abs(b - a):.0f} px in {rows[k][0] - rows[k - 1][0]:.2f} s at {rows[k][0]:.2f} s, expected at most {arg['step_px']}")
-                elif at == 0 and a - b > 6:
-                    red.append(f"the {name} of the pane goes back by {a - b:.0f} px at {rows[k][0]:.2f} s")
         return red
 
     return check
@@ -1557,6 +1556,7 @@ def font_file():
 
 
 POP_LIMIT = 50.0
+POP_LIMITS = {3: 30.0, 5: 30.0, 6: 30.0}
 FLASH_SECONDS = 0.4
 FLASH_LIMIT = 40.0
 
@@ -1573,13 +1573,15 @@ def frame_steps(path):
     return steps
 
 
-def pop_red(steps, spans, beats=(3, 4), limit=POP_LIMIT):
+def pop_red(steps, spans, beats=(3, 4, 5, 6), limit=POP_LIMIT, limits=POP_LIMITS):
     """Dm-2, dm-9: the pull out of a face and the fly out of a pane are motions, never a pop: no step from one frame to the next
-    of a beat in `beats` changes the picture by more than `limit`; the first frame of a flight that swaps the flat view for the 3D scene steps by about 46, so the limit is 50."""
+    of a beat in `beats` changes the picture by more than its limit: 30 in the beats of the construct (3, 5, 6; dj1-3: a fly out eases in and
+    peaks at about 20 a frame, where the ease-out that stepped from the first frame was 46 to 53), `limit` (50) in the others."""
     red = []
     for span in spans:
         if span["beat"] in beats:
-            red += [f"beat {span['beat']}, {t:.2f} s: the picture changes by {c:.0f} in one frame, a pop" for t, c in steps if span["start"] <= t <= span["end"] and c > limit]
+            top = limits.get(span["beat"], limit)
+            red += [f"beat {span['beat']}, {t:.2f} s: the picture changes by {c:.0f} in one frame, a pop" for t, c in steps if span["start"] <= t <= span["end"] and c > top]
     return red
 
 

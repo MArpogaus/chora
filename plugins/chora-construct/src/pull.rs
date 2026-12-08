@@ -34,6 +34,13 @@ const PUT_LIMIT: Duration = Duration::from_secs(20);
 /// its face manager draws, in pixels of the face (co-80a).
 pub(crate) const TITLE_ROOM: f64 = 32.0;
 
+/// The room left of a window of xp in the frame that xp draws around it: the shadow and the
+/// border, in pixels of the face (the decoration of the face manager: shadow 10 + border 4).
+const FRAME_LEFT: f64 = 14.0;
+
+/// The room above a window of xp in that frame: the shadow and the title bar (SHADOW 10 + TITLE 25).
+const FRAME_TOP: f64 = 35.0;
+
 /// The room at the bottom of a face for the taskbar of its face manager,
 /// which a window dropped there never goes under (co-80a).
 pub(crate) const BAR_ROOM: f64 = 40.0;
@@ -768,9 +775,13 @@ impl Construct {
         };
         let eye = [stays.x, stays.z];
         let (place, size) = (self.panes[i].at, self.panes[i].size);
-        let start = space::under_pointer(&self.lens, stays, (at, point), size, face);
+        let window = self.window_in_face(i);
+        let (start, yaw, height) =
+            space::lift_start((&self.lens, stays), size, face, (at, point), window);
         self.panes[i].put(start, eye);
-        let from = self.placed(&self.panes[i]);
+        self.panes[i].yaw = yaw;
+        let mut from = self.placed(&self.panes[i]);
+        self.raise(&mut from, i, height);
         self.panes[i].put(place, eye);
         let to = self.placed(&self.panes[i]);
         let at_start = |id: &str| {
@@ -790,6 +801,45 @@ impl Construct {
         let until = chora_kit::clock::now() + Duration::from_secs_f64(LIFT_MS / 1000.0);
         self.lift = Some((self.panes[i].name.clone(), until));
         Ok(())
+    }
+
+    /// The top left of the window of pane `i` where its face showed it just now, in the use
+    /// mode, where the face at the front fills the screen: the frame that xp draws around the
+    /// window (`xp-win-`), less its shadow and borders (`FRAME_LEFT`, `FRAME_TOP`). None for a
+    /// face manager with no such frame, and while the cube stands back.
+    fn window_in_face(&mut self, i: usize) -> Option<[f64; 2]> {
+        let host = self.cube.as_ref()?;
+        if host.view().mode() != chora_kit::modes::Mode::Use {
+            return None;
+        }
+        let output = host.front_output();
+        let surface = self.panes[i].window()?.to_owned();
+        let [x, y, ..] = self.shown_on(&format!("xp-win-{surface}"), &output)?;
+        Some([x + FRAME_LEFT, y + FRAME_TOP])
+    }
+
+    /// Lifts the pane `i` and its mirror image in the `commands` of its place by `height`
+    /// (a pane stands at the height of the eye; a window that was lower or higher in its
+    /// face starts there), the mirror image going the other way.
+    fn raise(&self, commands: &mut [Command], i: usize, height: f64) {
+        let pane = &self.panes[i];
+        for command in commands {
+            let Command::Update { id, props } = command else {
+                continue;
+            };
+            let sign = if *id == pane.node() {
+                1.0
+            } else if *id == pane.mirror() {
+                -1.0
+            } else {
+                continue;
+            };
+            if let Some(transform) = props.transform.as_mut() {
+                let mut matrix = *transform.matrix();
+                matrix[13] += sign * height;
+                *transform = chora_scene::Transform::from_matrix(matrix);
+            }
+        }
     }
 
     /// The end of a lift: the pane is placed where the drag has it.

@@ -62,7 +62,8 @@ into_pane() {
 out_of_pane() {
     flown || return 0
     key Alt+Escape
-    until_ok '! flown' 20
+    until_ok '! flown' 20 || return 1
+    settle
 }
 walking_and_flown() {
     "$@" || return 1

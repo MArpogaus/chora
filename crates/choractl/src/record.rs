@@ -158,6 +158,12 @@ fn frames(client: &mut Client, recording: &Recording, clocks: &[String]) -> Resu
     Ok(())
 }
 
+/// Whether the clocks of the plugins run again at the end of a recording: not with `--hold`,
+/// which keeps them where they stand for the next stretch of the take.
+fn lets_clocks_run(recording: &Recording) -> bool {
+    !recording.hold
+}
+
 /// Records the frames, then lets the clocks of the core and of the
 /// plugins run again, also after a failure.
 pub fn record(client: &mut Client, recording: &Recording) -> Result<(), String> {
@@ -170,7 +176,11 @@ pub fn record(client: &mut Client, recording: &Recording) -> Result<(), String> 
     }
     let clocks = clocks(client)?;
     let recorded = frames(client, recording, &clocks);
-    let released = step_clocks(client, &clocks, None);
+    let released = if lets_clocks_run(recording) {
+        step_clocks(client, &clocks, None)
+    } else {
+        Ok(())
+    };
     let stopped = client
         .call::<_, Value>("record.stop", Value::Null)
         .map_err(|e| e.to_string());
@@ -204,6 +214,23 @@ mod tests {
         assert!(held.recording.hold);
         let free = Wrapper::try_parse_from(["r", "--frames", "3", "--out", "d"]).unwrap();
         assert!(!free.recording.hold);
+    }
+
+    /// dj1-2 (take): with `--hold` the stretches of one take follow each other with no time in
+    /// between, so the clocks of the plugins stand as well: an animation that a stretch left
+    /// half way (a lift of 700 ms after four frames) goes on with the next stretch instead of
+    /// running out on the wall clock in the second between them.
+    #[test]
+    fn a_held_recording_leaves_the_clocks_of_the_plugins_stopped() {
+        use clap::Parser;
+
+        let held = Wrapper::try_parse_from(["r", "--frames", "3", "--out", "d", "--hold"]).unwrap();
+        assert!(!lets_clocks_run(&held.recording), "held: the clocks stand");
+        let free = Wrapper::try_parse_from(["r", "--frames", "3", "--out", "d"]).unwrap();
+        assert!(
+            lets_clocks_run(&free.recording),
+            "not held: the clocks run again"
+        );
     }
 
     #[test]
