@@ -825,7 +825,8 @@ class Take:
         self.trace = []
         self.scene_t = 0.0
         self.looks = ["construct"]
-        os.environ["DEMO_SPACE"] = "1"
+        if not os.environ.get("PLAYBOOK_CUBE_SCENE"):
+            os.environ["DEMO_SPACE"] = "1"
         try:
             self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False, home=True, notepad=notepad_app)
         finally:
@@ -1114,6 +1115,25 @@ class Take:
             self.trace.append(self.sample(sid, size))
         t.px, t.py = float(x), float(y)
 
+    def free_spot(self, pane, rect, candidates):
+        """The first of the `candidates` (centres) where the pane of the size of `rect` overlaps no other pane and no face of the
+        cube on the screen; the first one when none is free."""
+        others = []
+        for node in self.S.query("kind:surface"):
+            box = (node.get("rects") or {}).get(self.screen)
+            if box and str(node["id"]) != self.surface(pane):
+                others.append(box)
+        for node in self.S.query("id:construct-cube-face-0") + self.S.query("id:construct-manager-mc"):
+            box = (node.get("rects") or {}).get(self.screen)
+            if box:
+                others.append(box)
+        for x, y in candidates:
+            mine = [x - rect[2] / 2, y - rect[3] * 0.4, rect[2], rect[3]]
+            clear = all(min(mine[0] + mine[2], b[0] + b[2]) - max(mine[0], b[0]) <= 0 or min(mine[1] + mine[3], b[1] + b[3]) - max(mine[1], b[1]) <= 0 for b in others)
+            if clear and 0 <= mine[0] and mine[0] + mine[2] <= 1280 and 0 <= mine[1] and mine[1] + mine[3] <= 720:
+                return x, y
+        return candidates[0]
+
     def drag_edge(self, window):
         """xp in use (do-2, owner call 12-08): the title bar dragged out over the edge of the face stays in xp, and goes back to
         where it was; nothing leaves xp in use."""
@@ -1131,12 +1151,28 @@ class Take:
         t.move(x, y, 1.0)
         self.release()
 
+    def uncovered(self, plane):
+        """A point of the floating plane `plane` that no other floating plane covers (the drag takes the plane under the pointer)."""
+        self.t.flush("aim")
+        mine = self.S.rect(f"id:{plane}", self.screen)
+        if mine is None:
+            raise RuntimeError(f"no node {plane} on {self.screen}")
+        prefix = plane.rsplit("-", 1)[0]
+        others = [(n.get("rects") or {}).get(self.screen) for n in self.S.query(f"id:{prefix}-*") if n["id"] != plane]
+        others = [box for box in others if box]
+        for fy in (0.5, 0.3, 0.7, 0.15, 0.85):
+            for fx in (0.5, 0.3, 0.7, 0.15, 0.85):
+                x, y = mine[0] + mine[2] * fx, mine[1] + mine[3] * fy
+                if not any(b[0] <= x <= b[0] + b[2] and b[1] <= y <= b[1] + b[3] for b in others):
+                    return x, y
+        return mine[0] + mine[2] / 2, mine[1] + mine[3] / 2
+
     def pull_standing_back(self, window):
         """Stood back from the cube (do-2, owner call 12-08): the person flew out to the cube, then drags the window from its
         face to the construct; the plane of the window takes the drag with the modifier held, a plain drag turns the cube."""
         t = self.t
         sid = self.surface(window)
-        x, y = self.centre(f"id:construct-cube-float-{self.front()}-{sid}", self.screen)
+        x, y = self.uncovered(f"construct-cube-float-{self.front()}-{sid}")
         t.reach(x, y, hesitate=False)
         t.inject([{"key": {"key": "Super_L", "state": "pressed"}}])
         self.press()
@@ -1246,7 +1282,8 @@ class Take:
         elif do == "drag":
             t.flush("drag")
             rect = self.pane_rect(s["pane"])
-            t.drag(rect[0] + rect[2] / 2, rect[1] + rect[3] * 0.4, float(s["x"]), float(s["y"]), seconds=float(s.get("seconds", 1.0)), mods=("Super_L",), hold=0.2)
+            x, y = self.free_spot(s["pane"], rect, [(float(s["x"]), float(s["y"])), *map(tuple, s.get("else") or [])]) if s.get("free") else (float(s["x"]), float(s["y"]))
+            t.drag(rect[0] + rect[2] / 2, rect[1] + rect[3] * 0.4, x, y, seconds=float(s.get("seconds", 1.0)), mods=("Super_L",), hold=0.2)
         elif do == "click" and s.get("window"):
             sid = self.surface(s["window"])
             pane = self.S.rect(f"id:construct-pane-{sid}", self.screen)

@@ -258,7 +258,7 @@ inject "[{\"pointer_move\": {\"position\": [$x, $y]}}, {\"click\": {}}]"
 until_ok 'rests_on 4 navigate' 40 || fail "click: a click on the pane of slot 4 did not turn the cylinder to it: $(listing)"
 ok "click: a click on a pane turns the cylinder to it"
 
-PLAYBOOK_BEATS=7,8 "$repo/tests/gate-playbook.sh" >"$work/playbook.log" 2>&1 ||
+PLAYBOOK_CUBE_SCENE=1 PLAYBOOK_BEATS=7,8 "$repo/tests/gate-playbook.sh" >"$work/playbook.log" 2>&1 ||
     fail "playbook: beats 7 and 8 are not green: $(grep -E 'RED|BROKE|playbook:|FAIL|not ok' "$work/playbook.log" | tail -n 5)"
 grep -q '^playbook: .*PASS, 0 FAIL' "$work/playbook.log" || fail "playbook: no summary: $(tail -n 3 "$work/playbook.log")"
 [ "$(grep -Ec '^beat [78] .*: PASS$' "$work/playbook.log")" = 2 ] || fail "playbook: beats 7 and 8 did not both pass: $(grep -E '^beat ' "$work/playbook.log")"

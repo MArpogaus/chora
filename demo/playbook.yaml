@@ -160,7 +160,7 @@ beats:
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: walk, keys: Down, seconds: 1.2}
-    - {do: drag, pane: chromium-browser, x: 1180, y: 330, seconds: 1.4}
+    - {do: drag, pane: chromium-browser, x: 1180, y: 330, free: true, else: [[100, 330], [640, 110], [640, 640]], seconds: 1.4}
     assert:
     - {space: {panes: [mc, foot, chromium-browser], cube: true}}
     - {capture: {name: arranged, colours: 40}}

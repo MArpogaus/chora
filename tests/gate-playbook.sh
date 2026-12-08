@@ -7,6 +7,8 @@
 # Usage: tests/gate-playbook.sh
 #   BIN  the directory with the binaries (default: target/debug)
 #   PLAYBOOK_BEATS  the beats to run, as `3,5` (default: all)
+#   PLAYBOOK_CUBE_SCENE  start from the cube scene (a cube of xp with windows on its faces) and not from the empty
+#                   space, for beats that run without beat 3, which builds the cube (the cylinder cell: beats 7, 8)
 #   PLAYBOOK_OUT    records the take there (playbook.mp4 with the captions, captions.json) instead of
 #                   --check; the length of the take is then checked too (`take.seconds` of the playbook)
 set -u
