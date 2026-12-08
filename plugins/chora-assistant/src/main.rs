@@ -1452,6 +1452,16 @@ mod tests {
         assert!(agent.greet.is_some(), "the greeting is still due");
     }
 
+    /// xp-30: an agent that starts in the look of xp does not greet over a
+    /// window; only the step into xp of a running agent does (do-5).
+    #[test]
+    fn a_start_in_xp_arms_no_greeting_over_a_window_xp_30() {
+        let (mut agent, _dirs) = xp_agent("greet-start-xp");
+        agent.greet_on_entry(Instant::now());
+        assert!(agent.greet.is_some(), "xp arms the greeting");
+        assert!(!agent.greet_over, "the start greets over a window");
+    }
+
     /// A window meets the area when one of its rectangles overlaps it.
     #[test]
     fn a_window_meets_the_area_of_the_balloon_only_when_it_overlaps_it() {
