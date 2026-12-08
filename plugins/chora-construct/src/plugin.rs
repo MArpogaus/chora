@@ -329,7 +329,7 @@ impl Construct {
                 }
                 Ok(())
             }
-            event if host_ready(&event) => self.name_theme(),
+            event if host_ready(&event) => self.name_theme().and_then(|()| self.tell_view()),
             event if chat_closed(&event) => self.keyboard_back(),
             event => self.other(event),
         }

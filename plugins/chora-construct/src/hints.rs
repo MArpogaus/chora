@@ -72,6 +72,9 @@ pub struct State {
     /// Whether the camera was in a pane or the cube stepped in at the
     /// last look.
     pub engaged: bool,
+    /// The client of the manager of the face that the camera stood in at
+    /// the last look; empty outside a face.
+    pub face: String,
     /// The construct drew its first frame.
     pub started: bool,
     /// The camera went into a pane or out of one: the host hears it.

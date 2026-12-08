@@ -19,6 +19,7 @@ mod config;
 mod log;
 
 use std::{
+    collections::BTreeMap,
     path::{Path, PathBuf},
     process::ExitCode,
     time::{Duration, Instant},
@@ -68,6 +69,11 @@ struct Args {
     /// if it exists, or the default.
     #[arg(long)]
     config: Option<PathBuf>,
+    /// The asset folder of a look, `NAME=DIR`; repeatable. `NAME-dark` is
+    /// the folder of the look in the dark theme. The cards wear the folder
+    /// that `assistant.look` of the HUD host names.
+    #[arg(long = "look", value_name = "NAME=DIR")]
+    looks: Vec<String>,
 }
 
 /// The parameters of `notify.show`.
@@ -104,6 +110,45 @@ struct Close {
     id: u32,
 }
 
+/// The asset folders of the looks and the one that shows.
+#[derive(Debug, Default)]
+struct Looks {
+    dirs: BTreeMap<String, PathBuf>,
+    shown: String,
+}
+
+impl Looks {
+    /// The folders of `NAME=DIR` specs.
+    fn parse(specs: &[String]) -> Result<Self, String> {
+        let mut dirs = BTreeMap::new();
+        for spec in specs {
+            let (name, dir) = spec
+                .split_once('=')
+                .filter(|(name, dir)| !name.is_empty() && !dir.is_empty())
+                .ok_or_else(|| format!("--look {spec}: expected NAME=DIR"))?;
+            dirs.insert(name.to_owned(), PathBuf::from(dir));
+        }
+        Ok(Self {
+            dirs,
+            shown: String::new(),
+        })
+    }
+
+    /// The look to load for `assistant.look {folder, dark}`: its name and
+    /// folder, none when it is the one that shows or no folder is named so.
+    fn pick(&self, data: &Value) -> Option<(String, PathBuf)> {
+        let folder = data["folder"].as_str()?;
+        let dark = format!("{folder}-dark");
+        let name = if data["dark"] == true && self.dirs.contains_key(&dark) {
+            dark
+        } else {
+            folder.to_owned()
+        };
+        let dir = self.dirs.get(&name)?;
+        (self.shown != name).then(|| (name, dir.clone()))
+    }
+}
+
 /// The plugin.
 struct Notify {
     rt: Runtime<()>,
@@ -121,6 +166,8 @@ struct Notify {
     /// The output and the box of the open chat of the HUD host, which the
     /// card does not cover.
     chat: Option<(String, [i32; 4])>,
+    /// The asset folders of the looks, which the HUD host picks.
+    looks: Looks,
 }
 
 impl Plugin for Notify {
@@ -156,6 +203,11 @@ impl Plugin for Notify {
                     self.redraw()?
                 }
             }
+            Event::Emitted {
+                event,
+                client,
+                data,
+            } if client == HOST && event == LOOK => self.wear(&data)?,
             _ => Vec::new(),
         };
         self.apply(commands)
@@ -305,6 +357,7 @@ impl Notify {
             card: None,
             leaving: None,
             chat: None,
+            looks: Looks::default(),
         }
     }
 
@@ -463,6 +516,34 @@ impl Notify {
         Ok(commands)
     }
 
+    /// Loads the folder of the look that `assistant.look` names and draws
+    /// the card again in it; a look without a folder, or one that does not
+    /// load, leaves the cards as they are.
+    fn wear(&mut self, data: &Value) -> Result<Vec<Command>, ClientError> {
+        let Some((name, dir)) = self.looks.pick(data) else {
+            return Ok(Vec::new());
+        };
+        let cache = match theme::cache_dir("chora-notify") {
+            Ok(cache) => cache.join(&name),
+            Err(err) => {
+                crate::log::log_warn!("look {name}: {err}; the cards stay");
+                return Ok(Vec::new());
+            }
+        };
+        match load_assets(&dir, &cache) {
+            Ok((theme, values)) => {
+                self.theme = theme;
+                self.values = values;
+                self.looks.shown = name;
+                self.redraw()
+            }
+            Err(err) => {
+                crate::log::log_warn!("look {name}: {err}; the cards stay");
+                Ok(Vec::new())
+            }
+        }
+    }
+
     /// Draws the card again, after a change of the outputs, of the corner
     /// or of the chat.
     fn redraw(&mut self) -> Result<Vec<Command>, ClientError> {
@@ -491,6 +572,7 @@ const EVENTS: &[&str] = &[
     "output.changed",
     "output.removed",
     CHAT,
+    LOOK,
 ];
 
 /// The client name of the HUD host, which draws the chat.
@@ -502,6 +584,10 @@ const READY: &str = "notify.ready";
 
 /// The event of the HUD host when its chat opens, closes or moves.
 const CHAT: &str = "assistant.chat";
+
+/// The event of the HUD host when the folder or the theme of its look
+/// changes: the cards wear the look of that folder.
+const LOOK: &str = "assistant.look";
 
 /// The output and the box of the chat that `assistant.chat {open, output,
 /// rect}` names; `None` when the chat closed or names no box.
@@ -534,6 +620,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let Some(mut notify) = Notify::start(theme, values, settings)? else {
         return Ok(());
     };
+    notify.looks = Looks::parse(&args.looks)?;
     loop {
         let wait = notify
             .due(Instant::now())
@@ -573,6 +660,24 @@ mod tests {
         let (_, values) = load_assets(&dir, &cache).expect("the neutral folder loads");
         assert_eq!(values.card.tail, 0, "no tail");
         let _ = std::fs::remove_dir_all(cache);
+    }
+
+    #[test]
+    fn the_folders_of_the_looks_load() {
+        let looks = Path::new(env!("CARGO_MANIFEST_DIR")).join("looks");
+        for name in [
+            "construct",
+            "construct-dark",
+            "mc",
+            "mc-dark",
+            "tiling",
+            "tiling-dark",
+        ] {
+            let cache = cache(name);
+            let loaded = load_assets(&looks.join(name), &cache);
+            assert!(loaded.is_ok(), "{name}: {:?}", loaded.err());
+            let _ = std::fs::remove_dir_all(cache);
+        }
     }
 
     #[test]
@@ -796,6 +901,25 @@ mod tests {
 
     /// `assistant.chat` of the HUD host names the box of its open chat;
     /// a closed chat or one without a box leaves the card where it is.
+    #[test]
+    fn the_look_of_the_host_picks_the_folder_of_its_cards() {
+        let specs = ["xp=/a/xp", "mc=/a/mc", "mc-dark=/a/mc-dark"].map(String::from);
+        let mut looks = Looks::parse(&specs).unwrap();
+        let light = json!({"folder": "mc", "dark": false});
+        let dark = json!({"folder": "mc", "dark": true});
+        assert_eq!(looks.pick(&light), Some(("mc".into(), "/a/mc".into())));
+        assert_eq!(
+            looks.pick(&dark),
+            Some(("mc-dark".into(), "/a/mc-dark".into()))
+        );
+        let xp_dark = json!({"folder": "xp", "dark": true});
+        assert_eq!(looks.pick(&xp_dark), Some(("xp".into(), "/a/xp".into())));
+        assert_eq!(looks.pick(&json!({"folder": "tiling"})), None, "no folder");
+        looks.shown = "mc".into();
+        assert_eq!(looks.pick(&light), None, "already shown");
+        assert!(Looks::parse(&["mc".into()]).is_err());
+    }
+
     #[test]
     fn the_chat_of_the_host_names_its_box() {
         let open = json!({"open": true, "name": "coder", "output": "HEADLESS-1",

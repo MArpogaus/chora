@@ -1,0 +1,9 @@
+font: TeX Gyre Pagella
+margin: [56, 34]
+card:
+  fill: [247, 245, 237]
+  border: [212, 207, 196]
+  text: [41, 38, 36]
+  radius: 0
+  size: 16
+  tail: 0

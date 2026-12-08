@@ -158,7 +158,10 @@ agent_projects: {{demo: {work}}}
         shutil.copytree(f"{REPO}/plugins/chora-mc/hud", os.path.join(self.dir, "data", "chora", "huds", "mc"), symlinks=False, dirs_exist_ok=True)
         with open(os.path.join(self.dir, "chora", "chora-assistant.yaml"), "w") as f:
             f.write("enabled: true\nposition: null\nhud: mc\n")
-        self.spawn([f"{self.bin}/chora-notify", "--assets", f"{REPO}/plugins/chora-notify/assets"], "notify.log")
+        looks = [f"{name}={REPO}/plugins/chora-notify/looks/{name}" for name in ("construct", "construct-dark", "mc", "mc-dark", "tiling", "tiling-dark")]
+        looks.append(f"xp={REPO}/flavors/xp/assets/notify")
+        notify = [f"{self.bin}/chora-notify", "--assets", f"{REPO}/plugins/chora-notify/assets"]
+        self.spawn(notify + [arg for look in looks for arg in ("--look", look)], "notify.log")
         self.until(lambda: self.answers("notify", "state.get"), 15, "chora-notify does not answer")
         self.need(["voice"])
         self.spawn([f"{self.bin}/chora-assistant"], "assistant.log")

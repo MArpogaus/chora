@@ -201,6 +201,10 @@ pub fn change(
 
 /// The context of the host, and the time of its next re-evaluation.
 #[derive(Debug)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "four independent holds of one record"
+)]
 pub struct Switcher {
     applied: Context,
     wanted: Context,
@@ -220,6 +224,11 @@ pub struct Switcher {
     /// The client that holds the slot of the chat of the folder: its theme
     /// is the look's where no window manager claims the screen.
     look: Option<String>,
+    /// The camera stands in a face of the cube: the look of the focused
+    /// window is the look on the screen, whatever space holds the cube.
+    face: String,
+    /// The folder and the theme that `assistant.look` last told.
+    told: Option<(String, bool)>,
 }
 
 impl Default for Switcher {
@@ -254,7 +263,26 @@ impl Switcher {
             themes: BTreeMap::new(),
             system_dark: None,
             look: None,
+            face: String::new(),
+            told: None,
         }
+    }
+
+    /// Whether the folder and the theme differ from the last that were
+    /// told; they are the last told from now on.
+    pub fn look_told(&mut self, folder: &str, dark: bool) -> bool {
+        let now = (folder.to_owned(), dark);
+        self.told.replace(now.clone()).as_ref() != Some(&now)
+    }
+
+    /// The camera of the construct stands in the face of a manager, named
+    /// by `construct.view {face}`, or leaves it (an empty name).
+    pub fn set_face(&mut self, face: &str, now: Instant) {
+        if self.face == face {
+            return;
+        }
+        face.clone_into(&mut self.face);
+        self.touch(now);
     }
 
     /// The context that the HUD shows.
@@ -429,8 +457,18 @@ impl Switcher {
             self.app.clone_from(&place.app);
             let kept = place.screens.contains(&self.wanted.output);
             if place.focused || !kept || place.output == self.wanted.output {
-                self.wanted.wm = place.wm;
-                self.wanted.space = place.space;
+                let stepped = !self.face.is_empty();
+                let held = place.focused && !place.wm.is_empty();
+                self.wanted.space = if stepped {
+                    self.face.clone()
+                } else {
+                    place.space
+                };
+                self.wanted.wm = if stepped && !held {
+                    self.face.clone()
+                } else {
+                    place.wm
+                };
             }
             if !kept {
                 self.wanted.output = place.output;
@@ -592,6 +630,13 @@ impl Agent {
                 }
             },
         }
+        self.redraw(was_dark)
+    }
+
+    /// The commands that draw the look again after it changed: the old
+    /// island and badge go, the new ones follow, the chat and the other
+    /// clients are told.
+    fn redraw(&mut self, was_dark: Option<bool>) -> Result<Vec<Command>, ClientError> {
         let mut commands = Vec::new();
         if self.assistant.take().is_some() {
             commands.push(Assistant::remove());
@@ -609,6 +654,7 @@ impl Agent {
         commands.extend(self.sync_badge()?);
         commands.extend(self.sync_row()?);
         self.chat_restyle()?;
+        self.tell_look()?;
         Ok(commands)
     }
 }
@@ -802,6 +848,69 @@ mod tests {
             ..place
         };
         assert_eq!(config.folder(&context(&tiling)), "tiling");
+    }
+
+    #[test]
+    fn the_look_is_told_when_its_folder_or_theme_changes() {
+        let mut switcher = Switcher::new();
+        assert!(switcher.look_told("mc", false), "the first look");
+        assert!(!switcher.look_told("mc", false), "the same again");
+        assert!(switcher.look_told("mc", true), "the dark theme");
+        assert!(switcher.look_told("xp", true), "another folder");
+    }
+
+    #[test]
+    fn a_face_stepped_into_wears_its_own_look() {
+        let claims = claims_of(&[group("construct", [0.0, 0.0, 1280.0, 800.0])]);
+        let place = place_of(
+            Some(&window("xp", "notepad", "HEADLESS-1")),
+            &claims,
+            &[output("HEADLESS-1", [0, 0])],
+        );
+        let (shipped, now) = (rules(SHIPPED), Instant::now());
+        let mut switcher = Switcher::new();
+        switcher.resolve(Some(place.clone()), now);
+        assert_eq!(
+            shipped.folder(switcher.applied()),
+            "construct",
+            "standing back"
+        );
+        switcher.set_face("xp", now);
+        switcher.resolve(Some(place.clone()), now);
+        assert_eq!(
+            shipped.folder(switcher.applied()),
+            "xp",
+            "stepped into the xp face"
+        );
+        switcher.set_face("", now);
+        switcher.resolve(Some(place), now);
+        assert_eq!(
+            shipped.folder(switcher.applied()),
+            "construct",
+            "stepped out again"
+        );
+    }
+
+    #[test]
+    fn a_face_without_a_focus_still_wears_its_look() {
+        let claims = claims_of(&[group("construct", [0.0, 0.0, 1280.0, 800.0])]);
+        let place = place_of(None, &claims, &[output("HEADLESS-1", [0, 0])]);
+        let (shipped, now) = (rules(SHIPPED), Instant::now());
+        let mut switcher = Switcher::new();
+        switcher.set_face("xp", now);
+        switcher.resolve(Some(place.clone()), now);
+        assert_eq!(
+            shipped.folder(switcher.applied()),
+            "xp",
+            "nothing has the focus"
+        );
+        switcher.set_face("tiling", now);
+        switcher.resolve(Some(place), now);
+        assert_eq!(
+            shipped.folder(switcher.applied()),
+            "tiling",
+            "the next face"
+        );
     }
 
     #[test]

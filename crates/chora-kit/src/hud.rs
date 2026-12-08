@@ -154,11 +154,16 @@ pub fn look_view_event(in_pane: bool) -> serde_json::Value {
     serde_json::json!({"event": "look.view", "data": {"pane": in_pane}})
 }
 
-/// The event `NAME.view {pane}` of a window manager of a space: whether its
-/// camera is in a pane, where the voice island of the host dims.
+/// The event `NAME.view {pane, face}` of a window manager of a space:
+/// whether its camera is in a pane, where the voice island of the host
+/// dims, and the manager of the face of the cube that it stands in, where
+/// the HUD wears the look of the face; empty outside a face.
 #[must_use]
-pub fn view_event(client: &str, in_pane: bool) -> serde_json::Value {
-    serde_json::json!({"event": format!("{client}.view"), "data": {"pane": in_pane}})
+pub fn view_event(client: &str, in_pane: bool, face: &str) -> serde_json::Value {
+    serde_json::json!({
+        "event": format!("{client}.view"),
+        "data": {"pane": in_pane, "face": face},
+    })
 }
 
 impl Hud {
@@ -1824,5 +1829,14 @@ mod tests {
         );
         assert_eq!(look_theme_event(false)["data"]["theme"], "light");
         assert_eq!(look_view_event(true)["data"]["pane"], true);
+    }
+
+    #[test]
+    fn the_view_of_a_window_manager_names_the_pane_and_the_face() {
+        let view = view_event("construct", false, "");
+        assert_eq!(view["event"], "construct.view");
+        assert_eq!(view["data"]["pane"], false);
+        assert_eq!(view["data"]["face"], "", "stood back: no face");
+        assert_eq!(view_event("construct", false, "xp")["data"]["face"], "xp");
     }
 }

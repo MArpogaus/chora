@@ -28,3 +28,9 @@ grep -E '^(beat |  stage |    RED |playbook:)' "$log"
 [ "$status" = 0 ] || fail "the playbook has a red stage (exit $status): $(grep -E 'RED|BROKE|playbook:' "$log" | tail -n 5)"
 grep -q '^playbook: [0-9]* PASS, 0 FAIL' "$log" || fail "the playbook gave no summary line: $(tail -n 3 "$log")"
 ok "$(grep '^playbook:' "$log")"
+
+TOUR_REPO=$repo CHORA_BIN=$bin python3 -I "$repo/demo/playbook.py" --check --file "$repo/tests/configs/costumes.yaml" --beats 5 >"$log" 2>&1
+status=$?
+grep -E '^(beat |  stage |    RED |playbook:)' "$log"
+[ "$status" = 0 ] || fail "the question and the toast do not wear Luna in the xp face (exit $status): $(grep -E 'RED|BROKE|playbook:' "$log" | tail -n 5)"
+ok "the question card and the toast in the xp face wear Luna (do-4): $(grep '^playbook:' "$log")"

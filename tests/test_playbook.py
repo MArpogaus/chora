@@ -95,6 +95,31 @@ class File(unittest.TestCase):
         text = (ROOT / "demo" / "playbook.yaml").read_text()
         self.assertNotIn("Atlas", text)
 
+    def test_a_card_wears_the_colours_of_its_look_do_4(self):
+        """do-4: a card or a toast that stands in xp is Luna: the pixel inside its box has the colour of XP's balloon or of its white
+        group box, not the glass of construct."""
+        from PIL import Image
+
+        image = Image.new("RGB", (200, 100), (30, 60, 200))
+        image.paste((255, 255, 225), (100, 50, 180, 90))
+        rect = [100, 50, 80, 40]
+        spec = {"at": [0.1, 0.1], "rgb": [255, 255, 225], "tol": 6}
+        self.assertEqual(playbook.ink_red(image, rect, spec, "toast"), [])
+        glass = {"at": [0.1, 0.1], "rgb": [248, 249, 251], "tol": 6}
+        self.assertTrue(any("toast" in m and "255, 255, 225" in m for m in playbook.ink_red(image, rect, glass, "toast")))
+        self.assertEqual(len(playbook.ink_red(image, [0, 0, 0, 0], spec, "toast")), 1, "no box")
+
+    def test_the_burn_card_says_what_the_story_says_dj2_18(self):
+        """dj2-18: the person says yes to the burn by voice and the caption says ashes: the card does not say that a spoken yes
+        does not count, and does not promise that the panes come back."""
+        beat = next(b for b in playbook.load()["beats"] if b["id"] == 9)
+        asks = [s["data"] for st in beat["stages"] for s in st.get("steps", []) if s.get("event") == "voice.confirm"]
+        self.assertEqual(len(asks), 1)
+        self.assertFalse(asks[0].get("physical"), "a spoken yes answers it")
+        words = f"{asks[0]['prompt']} {asks[0]['detail']}".lower()
+        self.assertIn("ashes", words)
+        self.assertNotIn("restore", words)
+
 
 class Validate(unittest.TestCase):
     def setUp(self):

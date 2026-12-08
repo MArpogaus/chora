@@ -1433,3 +1433,5 @@ mod morph_turn_tests;
 mod pane_click_tests;
 #[cfg(test)]
 mod reach_tests;
+#[cfg(test)]
+mod view_tests;

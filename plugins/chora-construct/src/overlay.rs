@@ -554,9 +554,11 @@ impl Construct {
         let flown = self.in_pane();
         let in_face = (self.cube.as_ref()).is_some_and(|c| c.view().mode() == Mode::Use);
         let engaged = flown || in_face;
-        if !self.hints.started || flown != self.hints.flown {
+        let face = (self.cube.as_ref().filter(|_| in_face && !flown)).map_or("", |c| c.client());
+        if !self.hints.started || flown != self.hints.flown || face != self.hints.face {
             self.hints.announce = true;
         }
+        face.clone_into(&mut self.hints.face);
         if !self.hints.started || engaged != self.hints.engaged {
             self.hints.started = true;
             self.hints.until = Some(now + if engaged { FLOWN } else { WALK });
@@ -935,6 +937,23 @@ impl Construct {
         }
     }
 
+    /// Tells `construct.view` with where the camera stands: in a pane, or
+    /// in a face of the cube.
+    fn emit_view(&mut self) {
+        let view = chora_kit::hud::view_event(NAME, self.hints.flown, &self.hints.face);
+        if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", view) {
+            crate::log::log_warn!("chora-construct: emit the view: {err}");
+        }
+    }
+
+    /// Tells the view again to a HUD host that came up after the last
+    /// change, from the hints of the last look at the camera.
+    pub(crate) fn tell_view(&mut self) -> Result<(), ClientError> {
+        self.draw_hints()?;
+        self.emit_view();
+        Ok(())
+    }
+
     /// The hints anew when their set or the hint of the pointer changed.
     pub(crate) fn draw_hints(&mut self) -> Result<(), ClientError> {
         if self.output.is_none() {
@@ -946,10 +965,7 @@ impl Construct {
         let set = self.hint_set();
         self.hint_hover = self.hint_hover.take().filter(|_| set.is_some());
         if std::mem::take(&mut self.hints.announce) {
-            let view = chora_kit::hud::view_event(NAME, self.hints.flown);
-            if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", view) {
-                crate::log::log_warn!("chora-construct: emit the view: {err}");
-            }
+            self.emit_view();
         }
         let stamp = self.hint_stamp(set);
         let wanted = set.map(|s| (s, self.hovered_hint(), stamp));
