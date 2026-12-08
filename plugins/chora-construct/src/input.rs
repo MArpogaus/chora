@@ -469,7 +469,7 @@ impl Construct {
     /// is fixed, and the cube must not leave it. The walk takes the keyboard.
     pub(crate) fn press(&mut self, at: [f64; 2], held: bool) -> Result<(), ClientError> {
         self.pointer = Some(at);
-        if held && (self.hand_press(at) || self.press_plane(at)) {
+        if held && self.hand_press(at) {
             return Ok(());
         }
         if self.flown.is_none() {

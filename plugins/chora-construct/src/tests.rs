@@ -807,6 +807,78 @@ fn the_lift_moves_the_pane_frame_by_frame_to_its_place() {
     assert!(construct.lift_frame(ms(2000.0)).is_empty(), "then no more");
 }
 
+/// The steps of a lift from the commands `from` to the commands `to`, for each node in both.
+fn lift_steps(from: &[Command], to: &[Command]) -> Vec<LiftStep> {
+    let props_of = |commands: &[Command], id: &str| {
+        commands.iter().find_map(|command| match command {
+            Command::Update { id: of, props } if of == id => Some(props.clone()),
+            _ => None,
+        })
+    };
+    (to.iter())
+        .filter_map(|command| match command {
+            Command::Update { id, props } => Some((id.clone(), props_of(from, id)?, props.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// P3 (probe 3 of the pull stood back): the pane follows the pointer during the lift, so that
+/// its left edge moves by at most 150 px in 0.1 s all the way, and where the lift ends it is
+/// where the drag has it: no jump of 126 px, and a rect in every reading.
+#[test]
+fn the_pane_follows_the_pointer_during_the_lift() {
+    let (mut construct, _methods) = on_fake_core("lift-follows");
+    construct.panes.push(Pane {
+        name: "p".into(),
+        source: "s1".into(),
+        content: Content::Window { command: None },
+        at: [0.0, 1200.0],
+        yaw: 0.0,
+        size: [300.0, 200.0],
+        taken: false,
+        attached: true,
+        placed: true,
+    });
+    let node = construct.panes[0].node();
+    let left = |commands: &[Command]| {
+        commands.iter().find_map(|command| match command {
+            Command::Update { id, props } if *id == node => {
+                Some(props.transform.as_ref()?.translation_2d().0)
+            }
+            _ => None,
+        })
+    };
+    let from = construct.placed_with(&construct.panes[0], false);
+    construct.panes[0].at = [-150.0, 1200.0];
+    let to = construct.placed_with(&construct.panes[0], false);
+    let start = chora_kit::clock::now();
+    construct.lift_path = Some((start, lift_steps(&from, &to)));
+    let until = start + std::time::Duration::from_secs_f64(LIFT_MS / 1000.0);
+    construct.lift = Some(("p".into(), until));
+    let mut last = left(&from).expect("the start");
+    let mut at = last;
+    for k in 1..=8_u32 {
+        construct.panes[0].put([-150.0 - 40.0 * f64::from(k), 1200.0], [0.0, 0.0]);
+        let now = start + std::time::Duration::from_millis(100 * u64::from(k));
+        let commands = match construct.lift_frame(now) {
+            lifting if !lifting.is_empty() => lifting,
+            _ => construct.placed_with(&construct.panes[0], false),
+        };
+        at = left(&commands).unwrap_or_else(|| panic!("no rect for the pane at {k}00 ms"));
+        assert!(
+            (at - last).abs() <= 150.0,
+            "the left edge jumps from {last} to {at} at {k}00 ms"
+        );
+        last = at;
+    }
+    let placed = left(&construct.placed_with(&construct.panes[0], false)).expect("the place");
+    assert!(
+        (at - placed).abs() < 1.0,
+        "the lift ends at {at}, the drag has the pane at {placed}"
+    );
+}
+
 /// The line that a failed request leaves in the log (a guard of the move
 /// of `report` to the kit).
 #[test]

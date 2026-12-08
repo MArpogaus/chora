@@ -7,11 +7,12 @@
 //! which puts it there. So a
 //! move from face to face stays inside that manager for the user.
 
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use chora_kit::effects::Target;
 use chora_scene::{
-    Command, GivenGrab, OutputInfo, PropsUpdate,
+    Command, GivenGrab, OutputInfo, PropsUpdate, Uniform,
     ipc::{MethodCall, Query},
 };
 use serde_json::{Value, json};
@@ -22,6 +23,8 @@ use super::{
 };
 
 /// How long the window manager of a face may take to place a window.
+/// How long the plane of a pulled window stays and fades.
+const HOLD: Duration = Duration::from_millis(600);
 const PLACE_WAIT: Duration = Duration::from_secs(2);
 
 /// How often a put that waits looks whether the face manager of a cube
@@ -725,50 +728,8 @@ impl Construct {
         })
     }
 
-    /// The press of the drag binding (the modifier and the left button) on the floating plane of a window of a
-    /// face while the cube rests stood back: the drag that follows pulls the window out
-    /// (`pull_plane`). Whether a plane took the press.
-    pub(crate) fn press_plane(&mut self, at: [f64; 2]) -> bool {
-        let Some(screen) = self.output.as_ref().map(|o| o.name.clone()) else {
-            return false;
-        };
-        let Some(host) = self.cube.as_ref() else {
-            return false;
-        };
-        let stood_back = host.view().mode() == chora_kit::modes::Mode::Navigate && host.rests();
-        let planes: Vec<(usize, String)> = (0..host.outputs().len())
-            .flat_map(|face| {
-                let windows = host.floats_of(face).unwrap_or_default();
-                windows.iter().map(move |w| (face, w.surface.clone()))
-            })
-            .collect();
-        if !stood_back {
-            return false;
-        }
-        let under = planes.into_iter().find(|(face, surface)| {
-            let query = Query::new(format!("id:{}", float::plane_id(*face, surface)));
-            let nodes: Vec<Value> = self.rt.conn.call("scene.query", query).unwrap_or_default();
-            nodes.first().is_some_and(|node| {
-                let r = node["rects"].get(&screen).and_then(Value::as_array);
-                let at_i = |i: usize| r.and_then(|r| r.get(i)).and_then(Value::as_f64);
-                let rect = [0, 1, 2, 3].map(|i| at_i(i).unwrap_or(0.0));
-                node["visible"] == true
-                    && (rect[0]..rect[0] + rect[2]).contains(&at[0])
-                    && (rect[1]..rect[1] + rect[3]).contains(&at[1])
-            })
-        });
-        let Some((face, surface)) = under else {
-            return false;
-        };
-        if let Some(host) = self.cube.as_mut() {
-            host.press(face, Some(surface), at);
-        }
-        true
-    }
-
     /// Pulls the window of a floating plane out of the stood-back cube (do-2, owner call 12-08: fly
-    /// out to the cube, then drag the window from its face to the construct). The press with the
-    /// modifier is on the plane, so the window manager of the face is asked to give the window, and
+    /// out to the cube, then drag the window from its face to the construct). The press is on the plane, so the window manager of the face is asked to give the window, and
     /// the construct goes on with the drag of the person, held at the point of the window under the
     /// pointer. A refused give leaves the window on its face.
     pub(crate) fn pull_plane(&mut self, surface: &str, at: [f64; 2]) -> Result<(), ClientError> {
@@ -806,8 +767,10 @@ impl Construct {
             method: give::METHOD.into(),
             params: json!({"surface": surface, "to": NAME}),
         };
+        self.hold_plane(face, surface, rect);
         let given: Result<Value, _> = (self.rt.conn).call_within("methods.call", call, PLACE_WAIT);
         if let Err(err) = given {
+            self.held_plane = None;
             crate::log::log_warn!("chora-construct: {surface} stays on its face: {err}");
             return Ok(());
         }
@@ -817,7 +780,66 @@ impl Construct {
             wobble: None,
         };
         self.take_pulled(surface, at, &grab)?;
+        self.held_plane_shows(face, surface)?;
         self.rt.conn.apply(crate::modes::the_keyboard_to_the_look())
+    }
+
+    /// The plane of a window that was pulled out stays and fades for `HOLD`, showing the window
+    /// itself, as the window manager no longer draws its frame: the cube never lacks the window
+    /// while its pane comes in (P3).
+    fn hold_plane(&mut self, face: usize, surface: &str, rect: [f64; 4]) {
+        let held = chora_kit::float::Floating {
+            node: surface.to_owned(),
+            surface: surface.to_owned(),
+            rect,
+        };
+        self.held_plane = Some((face, held, chora_kit::clock::now() + HOLD));
+    }
+
+    /// The plane of the pulled window shows the window itself and fades.
+    fn held_plane_shows(&mut self, face: usize, surface: &str) -> Result<(), ClientError> {
+        let plane = float::plane_id(face, surface);
+        let shows = Uniform::Texture(chora_scene::NodeTexture {
+            node: surface.to_owned(),
+        });
+        let commands = vec![
+            Command::Update {
+                id: plane.clone(),
+                props: PropsUpdate {
+                    uniforms: Some(BTreeMap::from([("win".into(), shows)])),
+                    ..PropsUpdate::default()
+                },
+            },
+            crate::hud::fade(&plane, 0.0, HOLD.as_secs_f64() * 1000.0),
+        ];
+        self.rt.conn.try_apply(commands).map(drop)
+    }
+
+    /// The end of the hold of a plane: the plane goes.
+    pub(crate) fn plane_held(&mut self) -> Result<(), ClientError> {
+        let over = self
+            .held_plane
+            .as_ref()
+            .is_some_and(|(_, _, until)| *until <= chora_kit::clock::now());
+        if !over {
+            return Ok(());
+        }
+        let Some((face, held, _)) = self.held_plane.take() else {
+            return Ok(());
+        };
+        if let Some(host) = self.cube.as_mut()
+            && let Some(rest) = host.floats_of(face).map(<[_]>::to_vec)
+        {
+            let rest = rest
+                .into_iter()
+                .filter(|w| w.surface != held.surface)
+                .collect();
+            host.set_floats(face, Some(rest));
+        }
+        self.rt.conn.apply(vec![Command::Remove {
+            id: float::plane_id(face, &held.surface),
+            to: None,
+        }])
     }
 
     /// The moves and the release of the drag of a window pulled from a
@@ -950,7 +972,9 @@ impl Construct {
 
     /// One frame of the lift at `now`: the pane, its mirror image and
     /// what else lifts are on their way from the face to their place,
-    /// slowing down (`EaseOut`). Updates of the nodes that the drag
+    /// slowing down (`EaseOut`), to where the drag has the pane at `now`,
+    /// so that the pane follows the pointer and no jump is left for the
+    /// end of the lift (P3). Updates of the nodes that the drag
     /// sends do not end it (dm-21).
     pub(crate) fn lift_frame(&mut self, now: Instant) -> Vec<Command> {
         let Some((start, path)) = &self.lift_path else {
@@ -958,10 +982,20 @@ impl Construct {
         };
         let k = (now.saturating_duration_since(*start).as_secs_f64() * 1000.0 / LIFT_MS).min(1.0);
         let e = 1.0 - (1.0 - k) * (1.0 - k);
+        let here = (self.lift.as_ref())
+            .and_then(|(name, _)| self.panes.iter().find(|p| p.name == *name))
+            .map(|pane| self.placed_with(pane, false))
+            .unwrap_or_default();
+        let at = |id: &str| {
+            here.iter().find_map(|command| match command {
+                Command::Update { id: of, props } if of == id => Some(props),
+                _ => None,
+            })
+        };
         let commands = (path.iter())
             .map(|(id, from, to)| Command::Update {
                 id: id.clone(),
-                props: blend(from, to, e),
+                props: blend(from, at(id).unwrap_or(to), e),
             })
             .collect();
         if k >= 1.0 {
@@ -971,11 +1005,9 @@ impl Construct {
     }
 
     /// The commands for the end of a lift at `now`, none while it runs.
-    /// A drag that goes on keeps its pane where the animation of the
-    /// lift ends and shows the moves of the hand as the bend of the
-    /// mesh: placing the pane at the pointer as well would count the
-    /// moves twice, and the pane would jump by them at the end of the
-    /// lift (dm-21). The drop places it.
+    /// A drag that goes on keeps its pane where the frames of the lift
+    /// left it, which is where the drag has it ([`Self::lift_frame`]
+    /// blends to that place), so that no jump is left for the end.
     pub(crate) fn lift_end(&mut self, now: Instant) -> Vec<Command> {
         let Some((name, until)) = self.lift.clone() else {
             return Vec::new();

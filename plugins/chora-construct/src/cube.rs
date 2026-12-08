@@ -215,7 +215,7 @@ fn fill_id(i: usize) -> String {
 #[derive(Clone)]
 struct Press {
     face: usize,
-    /// The window whose floating plane took a press with the modifier: the drag pulls it out.
+    /// The window whose floating plane took a press: the drag pulls it out.
     window: Option<String>,
     start: [f64; 2],
     dragged: bool,
@@ -227,13 +227,13 @@ pub(crate) enum Dragged {
     Nothing,
     /// The cube follows the hand: the drag so far in x.
     Yaw(f64),
-    /// The drag of a press with the modifier on the floating plane of a window pulls the window out.
+    /// The drag of a plain press on the floating plane of a window pulls the window out.
     Pull(String),
 }
 
 /// A move of the pointer to `at` during a press: once it went farther
 /// than a click, the cube follows the hand from the press, whatever is
-/// under the pointer; a press with the modifier on the floating plane of a
+/// under the pointer; a plain press on the floating plane of a
 /// window pulls the window out instead (do-2, owner call 12-08).
 fn drag_of(press: &mut Option<Press>, at: [f64; 2]) -> Dragged {
     let Some(press) = press else {
@@ -354,6 +354,12 @@ pub(crate) fn mirror_id(i: usize) -> String {
 /// The face of a node id of a face.
 pub(crate) fn face_index(node: &str) -> Option<usize> {
     node.strip_prefix(FACE)?.parse().ok()
+}
+
+/// The window a press on `node` carries out of the cube: the window of a floating plane while the
+/// cube rests stood back; a face or its fill turns the cube.
+pub(crate) fn press_window(node: &str, rests: bool) -> Option<String> {
+    super::float::plane_surface(node).filter(|_| rests)
 }
 
 /// The face of a node id of a face or of a floating plane on it.
@@ -1299,12 +1305,15 @@ mod tests {
         assert_eq!(drag_of(&mut none, [0.0, 0.0]), Dragged::Nothing);
     }
 
-    /// Owner call 12-08: stood back, the person pulls a window from the face of xp by dragging its
-    /// floating plane with the modifier; a plain drag still turns the cube (K12).
+    /// Owner call 12-08 (stood back): a plain drag on the floating plane of a window pulls the
+    /// window; a drag elsewhere on the cube, on a face or its fill, turns it. No modifier.
     #[test]
-    fn a_drag_with_the_modifier_on_a_floating_plane_pulls_its_window() {
+    fn a_plain_drag_on_a_floating_plane_pulls_its_window() {
+        let plane = "construct-cube-float-3-s1";
+        let window = press_window(plane, true);
+        assert_eq!(window.as_deref(), Some("s1"), "a plain press on a plane");
         let mut held = Some(Press {
-            window: Some("s1".into()),
+            window,
             ..PRESS.clone()
         });
         assert_eq!(
@@ -1316,6 +1325,20 @@ mod tests {
             drag_of(&mut held, [100.0, 300.0]),
             Dragged::Pull("s1".into())
         );
+    }
+
+    #[test]
+    fn a_press_on_a_face_or_its_fill_turns_the_cube() {
+        for node in ["construct-cube-face-3", "construct-cube-fill-3"] {
+            assert_eq!(press_window(node, true), None, "{node}");
+        }
+        assert_eq!(
+            press_window("construct-cube-float-3-s1", false),
+            None,
+            "a plane while the cube turns is no pull"
+        );
+        let mut held = Some(PRESS.clone());
+        assert_eq!(drag_of(&mut held, [560.0, 300.0]), Dragged::Yaw(-40.0));
     }
 
     fn floating(rect: [f64; 4]) -> Floating {

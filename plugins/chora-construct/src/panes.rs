@@ -456,10 +456,16 @@ impl Construct {
     /// The size and the transform of a pane, of its mirror image and of
     /// the shader node of its source, after a move or a resize.
     pub(crate) fn placed(&self, pane: &Pane) -> Vec<Command> {
-        let mirror = mirror_size(pane.size);
-        let k = pane.size[0] / mirror[0];
         let lifting = (self.lift.as_ref())
             .is_some_and(|(name, until)| *name == pane.name && chora_kit::clock::now() < *until);
+        self.placed_with(pane, lifting)
+    }
+
+    /// As [`Self::placed`], with no transform of the pane and its mirror image while `lifting`: the
+    /// lift places them itself.
+    pub(crate) fn placed_with(&self, pane: &Pane, lifting: bool) -> Vec<Command> {
+        let mirror = mirror_size(pane.size);
+        let k = pane.size[0] / mirror[0];
         let at = |model| (!lifting).then(|| Transform::from_matrix(model));
         let mut commands = vec![
             update(

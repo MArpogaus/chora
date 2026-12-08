@@ -92,6 +92,9 @@ impl Construct {
                     Instant::now() + until.saturating_duration_since(chora_kit::clock::now())
                 }))
                 .chain(self.hints.until)
+                .chain(self.held_plane.as_ref().map(|(_, _, until)| {
+                    Instant::now() + until.saturating_duration_since(chora_kit::clock::now())
+                }))
                 .chain(self.rising().then(|| Instant::now() + FRAME))
                 .chain(self.doors.deadline())
                 .fold(wait, |wait, t| {
@@ -104,6 +107,7 @@ impl Construct {
             }
             self.tick()?;
             self.lifted()?;
+            self.plane_held()?;
             self.hold_pane()?;
             self.check_cube()?;
             self.animation_frame()?;

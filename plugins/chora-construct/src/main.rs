@@ -636,6 +636,9 @@ struct Construct {
     /// at a time, as an animation of the core ends with the first update
     /// of its node, which the wobble of the drag sends at once (dm-21).
     lift_path: Option<(Instant, Vec<LiftStep>)>,
+    /// The plane of a window pulled from it, face and window, until the time: it shows the window
+    /// while the pane comes in and fades (the window is never lost from the cube, P3).
+    held_plane: Option<(usize, chora_kit::float::Floating, Instant)>,
     /// The walk of the key that is down, or still stopping.
     stride: Option<stride::Stride>,
     panes: Vec<Pane>,
@@ -826,6 +829,7 @@ impl Construct {
             theme_fade: None,
             lift: None,
             lift_path: None,
+            held_plane: None,
             stride: None,
             panes: Vec::new(),
             sent: None,

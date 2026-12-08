@@ -468,7 +468,8 @@ impl Construct {
         let face = cube::face_of(node).filter(|_| view.mode() == Mode::Navigate);
         let pressed = press_of(chip, face, injected && !self.rt.accepts_injected())?;
         if let (Pressed::Face(face), Some(host)) = (&pressed, &mut self.cube) {
-            host.press(*face, None, at);
+            let window = cube::press_window(node, host.rests());
+            host.press(*face, window, at);
             return Some(Pressed::Nothing);
         }
         Some(pressed)
