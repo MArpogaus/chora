@@ -50,7 +50,12 @@ case ",${STUB_MOVE_ON:-}," in
     git -C "$STUB_OTHER" push -q origin HEAD:trunk-branch
     ;;
 esac
-if [ "${STUB_RC:-0}" != 0 ]; then
+case " $* " in *" --only "*) only=1 ;; *) only= ;; esac
+if [ -n "${STUB_FLAKE:-}" ] && [ -n "$only" ]; then
+    echo "build      PASS     1s $STUB_DIR/build.log"
+    exit 0
+fi
+if [ "${STUB_RC:-0}" != 0 ] || [ -n "${STUB_FLAKE:-}" ]; then
     seq 1 40 | sed 's/^/log line /' >"$STUB_DIR/build.log"
     echo "build      FAIL     2s $STUB_DIR/build.log"
     echo "exit code 1; last 30 lines of $STUB_DIR/build.log:"
@@ -208,6 +213,16 @@ check "a red gate: the last 30 lines of the red log" "$(grep -c '^log line' "$wo
 check "a red gate: not the 10th line" "$(grep -c '^log line 10$' "$work/out")" 0
 check "a red gate: one work tree is kept" "$(git -C "$work/lane" worktree list | wc -l)" 2
 check "a red gate: the run is on the log branch as red" "$(runs_line | cut -f7)" red:build
+check "a red gate: the red step is rerun alone once" "$(grep -c -- '--only build' "$work/log")" 1
+check "a red gate: the landing gate keeps going past a red step" "$(head -n 1 "$work/log" | grep -c -- '--keep-going')" 1
+
+fresh
+STUB_FLAKE=1 run_land
+check "a red step green alone (flake): exit 0" "$rc" 0
+check "a flake: the lane lands" "$(remote show "$trunk:lane.txt")" lane
+check "a flake: the rerun is alone, with --only" "$(sed -n 2p "$work/log" | grep -c -- '--only build')" 1
+check "a flake: it says FLAKE and the step" "$(grep -c '^land: FLAKE build' "$work/out")" 1
+check "a flake: the run is on the log branch as green with the flake" "$(runs_line | cut -f7)" green:flake:build
 
 fresh
 STUB_SKIP=1 run_land
