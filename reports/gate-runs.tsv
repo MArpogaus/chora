@@ -1,1 +1,3 @@
+# utc	head	tree	lane	tier	cells	result	wall	box
+# one line per run of tools/land.sh (tier fast+cells) or per full gate run; a full green on a tree counts for every head with that tree
 2026-12-08T16:31:32Z	249e441cb70d75931ccb92c1deb21b14cee1f5f6	e812a0f26aa28753a90709ce50aeb3c2d52c7953	claude/land-r2	fast	red-first,identity,ratchets,gate-lib,ci-check,build,test,clippy,2d-guard,package-deps,package-lists	green	815	nproc=4 fuzzel=1.9.2
