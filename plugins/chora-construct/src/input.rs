@@ -930,6 +930,50 @@ impl Construct {
     /// and up the screen away from the camera, at the pace of the
     /// pointer at the pane's depth, turned to where the camera stays at
     /// the end of a glide.
+    /// `to` for a pane in the hand, brought in front of the front face of
+    /// the cube (do-3): a pane that stands farther than a little before the
+    /// face comes nearer along its line of sight, with the ease of a lift
+    /// from the start of the drag, so that it never slides behind the cube
+    /// and never changes its size in one frame.
+    fn before_the_face(&self, to: [f64; 2], since: Instant) -> [f64; 2] {
+        let pose = self.pose;
+        let (limit, depth) = (self.pull_depth(&pose), space::depth(&pose, to));
+        if self.cube.is_none() || depth <= limit {
+            return to;
+        }
+        let e = 1.0 - (1.0 - Self::rise(since)).powi(2);
+        let scale = (depth + (limit - depth) * e) / depth;
+        [
+            pose.x + (to[0] - pose.x) * scale,
+            pose.z + (to[1] - pose.z) * scale,
+        ]
+    }
+
+    /// How far the ease of the held pane has come, 0 to 1.
+    fn rise(since: Instant) -> f64 {
+        let ms = chora_kit::clock::now()
+            .saturating_duration_since(since)
+            .as_secs_f64()
+            * 1000.0;
+        (ms / crate::LIFT_MS).min(1.0)
+    }
+
+    /// Whether the ease of a held pane is still on, so that each frame
+    /// places the pane again.
+    pub(crate) fn rising(&self) -> bool {
+        let held = self.moving.as_ref().map(|moving| moving.since);
+        self.cube.is_some() && held.is_some_and(|since| Self::rise(since) < 1.0)
+    }
+
+    /// One frame of the ease of the held pane: it goes on under the
+    /// pointer that stands still.
+    pub(crate) fn hold_pane(&mut self) -> Result<(), ClientError> {
+        match self.pointer {
+            Some(at) if self.rising() => self.drag_pane(at),
+            _ => Ok(()),
+        }
+    }
+
     pub(crate) fn drag_pane(&mut self, position: [f64; 2]) -> Result<(), ClientError> {
         let Some(moving) = &self.moving else {
             return Ok(());
@@ -946,7 +990,8 @@ impl Construct {
             at[0] + fx * ahead + fz * right,
             at[1] + fz * ahead - fx * right,
         ];
-        let (from, yaw) = (moving.at, moving.yaw);
+        let (from, yaw, since) = (moving.at, moving.yaw, moving.since);
+        let to = self.before_the_face(to, since);
         let heads_to = self.target();
         self.move_pane_facing(i, to, [heads_to.x, heads_to.z])?;
         let pane = &self.panes[i];

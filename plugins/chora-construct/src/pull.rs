@@ -754,7 +754,7 @@ impl Construct {
     /// The depth of a pulled pane for the eye at `pose`: a little in front
     /// of the front face of the cube, so that the face never covers it,
     /// else at 1:1 ([`pull_depth`]).
-    fn pull_depth(&self, pose: &Pose) -> f64 {
+    pub(crate) fn pull_depth(&self, pose: &Pose) -> f64 {
         let face = self.cube.as_ref().map(|c| c.front_depth(pose));
         pull_depth(face, self.lens.focal)
     }

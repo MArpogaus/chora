@@ -471,7 +471,6 @@ struct Moving {
     from: [f64; 2],
     at: [f64; 2],
     yaw: f64,
-    #[expect(dead_code, reason = "read by the ease of the held pane (do-3)")]
     since: Instant,
 }
 
