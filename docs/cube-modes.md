@@ -47,7 +47,7 @@ in a construct without a cube and in xp (principle 1).
 | step back, from use mode or from a pane while a cube is open | a click on `STEP BACK` | `fly_out`: `Alt+Escape`; `Escape` alone when the grant `input.grab-any` lets the construct take it | "step back"; `view.step_back` |
 | step in, from navigate mode | a click on a face, or on `STEP IN` for the front face | `fly_in`: `Return` | "step in"; `view.step_in` |
 | fly into a pane beside the cube, in navigate mode, or from another pane in use mode | a click on the pane (in use mode, from a pane, the camera leaves that pane and flies into the one clicked: the keyboard goes where the camera is, co-click r1), or on the hint `Click Fly in` | `Tab`, then `Return` on its row | `window.show` |
-| pull a window out of a face into a pane | a title drag off the face; a click on the hint `Super Alt 4 Pull out`, which shows only while a window of a face is there to pull | `Super+Alt+4`, the give key of the construct | `window.give` |
+| pull a window out of a face into a pane | a drag with Super on the window that floats in front of the face, stood back (fly out of the face first: a title drag in use mode never leaves xp); a click on the hint `Super Alt 4 Pull out`, which shows only while a window of a face is there to pull | `Super+Alt+4`, the give key of the construct | `window.give` |
 | put the window of a pane into the face at the front, in navigate mode | a drag of the pane onto a face; a click on the hint `Super Alt 2 Into face`, which shows only while the window of a pane has the keyboard, in the pane or stepped out of it; with no cube open the key opens one first | the give key of the face manager, `Super+Alt+2` for xp | `window.give` |
 | turn the cube by one face | a click on `TURN LEFT` or `TURN RIGHT`; in navigate mode also a drag on the cube | `Ctrl+Alt+Left` and `Ctrl+Alt+Right`, in both modes | "turn left", "turn right"; `cube.turn` |
 | walk and look, in navigate mode | a drag on the empty space, the wheel | the walk keys of the construct | the methods of the walk |
@@ -212,7 +212,7 @@ A turn by `Ctrl+Alt+Left`, `Ctrl+Alt+Right` or a chip takes 360 ms,
 eased out; a second press during a turn queues one more turn, and a
 third does nothing. A turn by hand shows every pixel of the drag: no
 turn waits for the release. A drag that starts on a floating window
-turns the cube as well: stood back, a plain drag pulls no window out.
+turns the cube as well: stood back, a plain drag pulls no window out, a drag with Super does (do-2).
 
 While the cube turns in navigate mode the hints stay. The face label
 names the face nearest to the front, so it changes at 45 degrees; the
@@ -283,7 +283,9 @@ and then ends still closes the cube with its outputs, as before.
 ## What the construct does today
 
 In navigate mode a drag on a face or on a window that floats in front of
-it turns the cube. A press on a plane that moves less than 8 px is a
+it turns the cube; a drag with Super on a floating window pulls it out of
+its face, and the construct goes on with the drag (the owner's way: fly
+out to the cube, then drag the window from it to the construct). A press on a plane that moves less than 8 px is a
 click on its face. A pane of a pulled window moves by a plain drag
 and, dropped over a face, gives its window back to that face: while the
 cube stands back, the windows of the panes take no pointer input.

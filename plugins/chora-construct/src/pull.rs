@@ -17,8 +17,8 @@ use chora_scene::{
 use serde_json::{Value, json};
 
 use super::{
-    BTN_LEFT, ClientError, Construct, Event, FLY_MS, LIFT_MS, Moving, NAME, PressState, cube, give,
-    space, space::Pose,
+    BTN_LEFT, ClientError, Construct, Event, FLY_MS, LIFT_MS, Moving, NAME, PressState, cube,
+    float, give, space, space::Pose,
 };
 
 /// How long the window manager of a face may take to place a window.
@@ -723,6 +723,100 @@ impl Construct {
                 m["name"].as_str() == Some("window.move") && m["client"].as_str() == Some(to)
             })
         })
+    }
+
+    /// The press of the drag binding (the modifier and the left button) on the floating plane of a window of a
+    /// face while the cube rests stood back: the drag that follows pulls the window out
+    /// (`pull_plane`). Whether a plane took the press.
+    pub(crate) fn press_plane(&mut self, at: [f64; 2]) -> bool {
+        let Some(screen) = self.output.as_ref().map(|o| o.name.clone()) else {
+            return false;
+        };
+        let Some(host) = self.cube.as_ref() else {
+            return false;
+        };
+        let stood_back = host.view().mode() == chora_kit::modes::Mode::Navigate && host.rests();
+        let planes: Vec<(usize, String)> = (0..host.outputs().len())
+            .flat_map(|face| {
+                let windows = host.floats_of(face).unwrap_or_default();
+                windows.iter().map(move |w| (face, w.surface.clone()))
+            })
+            .collect();
+        if !stood_back {
+            return false;
+        }
+        let under = planes.into_iter().find(|(face, surface)| {
+            let query = Query::new(format!("id:{}", float::plane_id(*face, surface)));
+            let nodes: Vec<Value> = self.rt.conn.call("scene.query", query).unwrap_or_default();
+            nodes.first().is_some_and(|node| {
+                let r = node["rects"].get(&screen).and_then(Value::as_array);
+                let at_i = |i: usize| r.and_then(|r| r.get(i)).and_then(Value::as_f64);
+                let rect = [0, 1, 2, 3].map(|i| at_i(i).unwrap_or(0.0));
+                node["visible"] == true
+                    && (rect[0]..rect[0] + rect[2]).contains(&at[0])
+                    && (rect[1]..rect[1] + rect[3]).contains(&at[1])
+            })
+        });
+        let Some((face, surface)) = under else {
+            return false;
+        };
+        if let Some(host) = self.cube.as_mut() {
+            host.press(face, Some(surface), at);
+        }
+        true
+    }
+
+    /// Pulls the window of a floating plane out of the stood-back cube (do-2, owner call 12-08: fly
+    /// out to the cube, then drag the window from its face to the construct). The press with the
+    /// modifier is on the plane, so the window manager of the face is asked to give the window, and
+    /// the construct goes on with the drag of the person, held at the point of the window under the
+    /// pointer. A refused give leaves the window on its face.
+    pub(crate) fn pull_plane(&mut self, surface: &str, at: [f64; 2]) -> Result<(), ClientError> {
+        let Some(screen) = self.output.as_ref().map(|o| o.name.clone()) else {
+            return Ok(());
+        };
+        let found = (self.cube.as_ref()).and_then(|host| {
+            (0..host.outputs().len()).find_map(|i| {
+                let window = host.floats_of(i)?.iter().find(|w| w.surface == surface)?;
+                Some((i, window.rect))
+            })
+        });
+        let Some((face, rect)) = found else {
+            return Ok(());
+        };
+        let plane: Vec<Value> = (self.rt.conn).call(
+            "scene.query",
+            Query::new(format!("id:{}", float::plane_id(face, surface))),
+        )?;
+        let shown = plane.first().and_then(|node| {
+            let r = node["rects"].get(&screen)?;
+            Some([0, 1, 2, 3].map(|i| r.get(i).and_then(Value::as_f64).unwrap_or(0.0)))
+        });
+        let point = shown.filter(|r| r[2] > 0.0 && r[3] > 0.0).map_or(
+            [rect[2] / 2.0, rect[3] / 2.0],
+            |r| {
+                [
+                    (at[0] - r[0]) / r[2] * rect[2],
+                    (at[1] - r[1]) / r[3] * rect[3],
+                ]
+            },
+        );
+        let call = MethodCall {
+            client: self.face_manager(),
+            method: give::METHOD.into(),
+            params: json!({"surface": surface, "to": NAME}),
+        };
+        let given: Result<Value, _> = (self.rt.conn).call_within("methods.call", call, PLACE_WAIT);
+        if let Err(err) = given {
+            crate::log::log_warn!("chora-construct: {surface} stays on its face: {err}");
+            return Ok(());
+        }
+        let grab = GivenGrab {
+            point,
+            velocity: [0.0; 2],
+            wobble: None,
+        };
+        self.take_pulled(surface, at, &grab)
     }
 
     /// The moves and the release of the drag of a window pulled from a

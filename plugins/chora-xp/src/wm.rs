@@ -237,9 +237,6 @@ struct Drag {
     /// The pointer of the last move. The core reports the pointer again
     /// after each transaction, also when it did not move.
     last: [f64; 2],
-    /// The core refused to give this drag away: the window stays for the
-    /// rest of it.
-    kept: bool,
     /// The speed of the pointer in scene pixels per second, smoothed, and
     /// the time of its last move.
     speed: [f64; 2],
@@ -805,22 +802,6 @@ fn speed(before: [f64; 2], from: [f64; 2], to: [f64; 2], took: Duration) -> [f64
         let now = ((to[axis] - from[axis]) / seconds).clamp(-MAX_SPEED, MAX_SPEED);
         f64::midpoint(before[axis], now)
     })
-}
-
-/// How far past the edge of its face the pointer goes before a drag
-/// gives its window away, in pixels: a drag along the edge stays.
-const EXIT_MARGIN: i32 = 8;
-
-/// The client that gets a window whose drag started on a face: the owner
-/// of the virtual output, once the pointer is more than [`EXIT_MARGIN`]
-/// outside it. A screen has no owner, and a drag there gives at the
-/// release.
-fn pulled_out(face: Rect, owner: Option<&str>, [px, py]: [i32; 2]) -> Option<&str> {
-    let [left, top, w, h] = face;
-    let across = left - EXIT_MARGIN..left + w + EXIT_MARGIN;
-    let down = top - EXIT_MARGIN..top + h + EXIT_MARGIN;
-    let near = across.contains(&px) && down.contains(&py);
-    owner.filter(|_| !near)
 }
 
 fn moved([px, py]: [i32; 2], [fx, fy, ..]: Rect, [tx, ty, tw, th]: Rect) -> [i32; 2] {
@@ -1403,23 +1384,6 @@ mod tests {
         assert_eq!(speed(second, [0.0; 2], [50.0, 0.0], ms(0)), second);
         let jump = speed([0.0; 2], [0.0; 2], [1e9, 0.0], ms(10));
         assert_eq!(jump, [MAX_SPEED / 2.0, 0.0]);
-    }
-
-    /// E3: a drag that leaves its face gives the window to the client
-    /// that shows the face; on a screen and inside the face nothing goes.
-    #[test]
-    fn a_drag_out_of_a_face_goes_to_the_owner_of_the_face() {
-        let face = [-262_144, -262_144, 800, 600];
-        let construct = Some("construct");
-        assert_eq!(pulled_out(face, construct, [-262_000, -262_000]), None);
-        assert_eq!(pulled_out(face, construct, [-261_344, -262_000]), None);
-        assert_eq!(pulled_out(face, construct, [-262_000, -262_145]), None);
-        let past = EXIT_MARGIN + 1;
-        let right = [-261_344 + past, -262_000];
-        assert_eq!(pulled_out(face, construct, right), construct, "the margin");
-        let above = [-262_000, -262_144 - past];
-        assert_eq!(pulled_out(face, construct, above), construct, "the margin");
-        assert_eq!(pulled_out([0, 0, 800, 600], None, [900, 100]), None);
     }
 
     #[test]

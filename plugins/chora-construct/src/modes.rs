@@ -468,7 +468,7 @@ impl Construct {
         let face = cube::face_of(node).filter(|_| view.mode() == Mode::Navigate);
         let pressed = press_of(chip, face, injected && !self.rt.accepts_injected())?;
         if let (Pressed::Face(face), Some(host)) = (&pressed, &mut self.cube) {
-            host.press(*face, at);
+            host.press(*face, None, at);
             return Some(Pressed::Nothing);
         }
         Some(pressed)
@@ -500,6 +500,10 @@ impl Construct {
             cube::Dragged::Yaw(_) => {
                 self.frame()?;
                 self.sync_float()?;
+            }
+            cube::Dragged::Pull(window) => {
+                host.forget_press(now);
+                self.pull_plane(&window, at)?;
             }
             cube::Dragged::Nothing => {}
         }

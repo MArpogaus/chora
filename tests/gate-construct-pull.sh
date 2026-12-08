@@ -223,6 +223,22 @@ depth = (nodes[0].get("mesh") or {}).get("depth") or [] if nodes else []
 print(max((abs(z) for z in depth), default=0))'
 }
 
+plane_middle() {
+    ctl query "id:construct-cube-float-0-$surface" | python3 -I -c '
+import json, sys
+nodes = json.load(sys.stdin)
+r = nodes[0]["rects"].get("HEADLESS-1") if nodes and nodes[0].get("visible") else None
+print("%d %d" % (r[0] + r[2] / 2, r[1] + r[3] / 2) if r else "")'
+}
+
+plane_width() {
+    ctl query "id:construct-cube-float-0-$surface" | python3 -I -c '
+import json, sys
+nodes = json.load(sys.stdin)
+r = nodes[0]["rects"].get("HEADLESS-1") if nodes else None
+print(round(r[2]) if r else 0)'
+}
+
 pull() {
     env_file=$work/$1.env session_start 1280x800 -- "$bin/chora-construct"
     grant input.inject screen.capture
@@ -248,6 +264,29 @@ pull() {
         fail "the drag of the title bar does not move the window: $(probe)"
     [ "$(owner)" = xp ] || fail "the window left xp inside its face: $(probe)"
     [ -z "$(hint_text)" ] || fail "with a second output the title drag shows the pull hint: $(hint_text)"
+    inject "[{\"pointer_move\": {\"position\": [200, 300], \"output\": \"$edge\"}}]"
+    sleep 1
+    [ "$(owner)" = xp ] || fail "do-2: a title drag past the edge of the face in use gave the window away: $(probe)"
+    [ "$(pane_of "$surface")" = none ] || fail "do-2: a title drag past the edge of the face in use made a pane: $(pane_of "$surface")"
+    inject "[{\"pointer_move\": {\"position\": [$((x + 90)), $((y - 12))]}}, {\"button\": {\"state\": \"released\"}}]"
+    [ "${2:-}" != stay ] || return 0
+    pull_from_plane
+}
+pull_from_plane() {
+    call view.step_back '{}' >/dev/null || fail "view.step_back"
+    until_ok "$stood_back" 40 || fail "view.step_back did not stand back: forward $(prop construct-cube-face-0 forward)"
+    until_ok 'test -n "$(plane_middle)"' 40 || fail "no floating plane of the window"
+    settle
+    read -r px py <<<"$(plane_middle)"
+    plane_w=$(plane_width)
+    inject "[{\"pointer_move\": {\"position\": [$px, $py]}},
+        {\"key\": {\"key\": \"Super_L\", \"state\": \"pressed\"}},
+        {\"button\": {\"state\": \"pressed\", \"hold\": true}},
+        {\"pointer_move\": {\"position\": [$((px + 30)), $py]}},
+        {\"pointer_move\": {\"position\": [$((px + 60)), $py]}},
+        {\"pointer_move\": {\"position\": [900, 300]}}]"
+    until_ok 'test "$(owner)" = construct' 40 || fail "do-2: a drag with Super on the plane of the window stood back did not pull it out: $(probe)"
+    inject '[{"key": {"key": "Super_L", "state": "released"}}]'
     inject "[{\"pointer_move\": {\"position\": [200, 300], \"output\": \"$edge\"}}]"
 }
 end_session() {
@@ -358,8 +397,8 @@ import json, sys
 nodes = json.load(sys.stdin)
 print(round(nodes[0]["rects"].get("HEADLESS-1", [0, 0, 0, 0])[2]) if nodes else 0)'
 }
-until_ok '[ "$(shown_width)" -ge 200 ]' 40 ||
-    fail "the pane of the pulled window is not in front of the face at 1:1 or nearer: $(shown_width) px wide for 200"
+until_ok '[ "$(shown_width)" -ge "$plane_w" ]' 40 ||
+    fail "the pane of the pulled window is smaller than the plane it came from, so it shrank in the pull: $(shown_width) px wide for $plane_w"
 [ "$(pane_of "$surface")" = shown ] || fail "the pane of the pulled window is not in view: $(pane_of "$surface")"
 ok "the pulled window shows as a pane in front of the face, $(shown_width) px wide"
 sleep 2
@@ -420,7 +459,6 @@ for how in super plain side turned; do
     name=$(pane_name "$surface")
     call pane.move "{\"name\": \"$name\", \"right\": -700}" >/dev/null || fail "pane.move $name"
     call pane.resize "{\"name\": \"$name\", \"scale\": 3}" >/dev/null || fail "pane.resize $name"
-    home_rect=$(pane_rect)
     inject '[{"shortcut": {"keys": "Alt+Escape"}}]'
     until_ok "$stood_back" 40 || fail "Alt+Escape did not step back after the pull-out: forward $(prop construct-cube-face-0 forward), width $(width construct-cube-face-0)"
     settle
@@ -439,16 +477,23 @@ print(bool(nodes and nodes[0].get("visible") and nodes[0]["rects"].get("HEADLESS
     [ "$(window_count)" = "$windows_before" ] || fail "the window count changed with the step back: $windows_before, then $(window_count)"
     [ "$(owner)" = construct ] || fail "the window is not the construct's after the step back: $(probe)"
     ok "stepped back after the pull-out the pane of the window exists and is drawn, and no window is lost"
-    aside_rect=$(pane_rect)
     call view.step_in '{}' >/dev/null || fail "view.step_in"
     until_ok 'test "$(prop construct-cube-face-0 forward)" = True' 40 || fail "view.step_in did not step in: $(prop construct-cube-face-0 forward)"
     settle
-    [ "$(pane_rect)" = "$home_rect" ] || fail "the pane is not home after the step in: $(pane_rect), before the step back $home_rect"
+    until_ok 'probe | grep -q " xp VIRTUAL-1 "' 40 ||
+        fail "do-2: stepped in, the pane that the face covers did not go into the face (co-83): $(probe), pane $(pane_of "$surface")"
+    [ "$(pane_of "$surface")" = none ] || fail "do-2: the window is in the face and still a pane: $(pane_of "$surface")"
     call view.step_back '{}' >/dev/null || fail "view.step_back"
     until_ok "$stood_back" 40 || fail "the second step back did not stand back"
+    until_ok 'test -n "$(plane_middle)"' 40 || fail "no floating plane of the window"
     settle
-    [ "$(pane_rect)" = "$aside_rect" ] || fail "the pane is not beside the cube again: $(pane_rect), the first time $aside_rect"
-    ok "stepped in again the pane is home at $home_rect, and beside the cube again when stood back"
+    pull_from_plane
+    until_ok 'test "$(owner)" = construct' 40 || fail "do-2: the window did not come out of the face again: $(probe)"
+    inject "[{\"pointer_move\": {\"position\": [260, 340], \"output\": \"$edge\"}},
+        {\"button\": {\"state\": \"released\"}}]"
+    settle
+    [ "$(pane_of "$surface")" != none ] || fail "the pane went with the second pull: $(pane_of "$surface")"
+    ok "stepped in the pane that the face covers goes into the face (co-83), and stood back it comes out again by a drag with Super on its plane"
     if [ "$how" = turned ]; then
         call cube.turn '{"by": 1}' >/dev/null || fail "cube.turn to face 1"
         settle
@@ -522,13 +567,6 @@ until_ok 'test "$(task_on VIRTUAL-1)" = 1 && test "$(task_on VIRTUAL-2)" = 0' 20
 ok "a pane dropped over a face is a window of xp on that face again, at the drop point: $(probe)"
 end_session
 
-plane_middle() {
-    ctl query "id:construct-cube-float-0-$surface" | python3 -I -c '
-import json, sys
-nodes = json.load(sys.stdin)
-r = nodes[0]["rects"].get("HEADLESS-1") if nodes and nodes[0].get("visible") else None
-print("%d %d" % (r[0] + r[2] / 2, r[1] + r[3] / 2) if r else "")'
-}
 stood() {
     env_file=$work/$1.env session_start 1280x800 -- "$bin/chora-construct"
     grant input.inject screen.capture
@@ -603,7 +641,7 @@ face_right=$(right_of construct-cube-face-0)
 ok "stood back, a window half over the right edge shows in full, to $plane_right past the face at $face_right"
 end_session
 
-pull injected
+pull injected stay
 sleep 2
 [ "$(owner)" = xp ] || fail "an injected drag gave the window past the edge: $(probe)"
 [ "$(pane_of "$surface")" = none ] || fail "an injected drag made a pane: $(pane_of "$surface")"
