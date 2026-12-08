@@ -19,9 +19,8 @@
 #    only), where an injected press gives its drag: inside the face the window moves and
 #    stays with xp; past the edge it is a pane of the construct, and the
 #    mesh of the pane has a depth; after a drop beside the cube it is
-#    still its pane, with a name, shown beside the cube, which stands
-#    back with the pull (do-2: no pane floats over xp in use). Then the
-#    pane rests when the pointer
+#    still its pane, with a name, in front of the face at least at
+#    1:1. Then the pane rests when the pointer
 #    moves, and the camera is in no window; with the focus glow on the
 #    pane, a still desktop draws nothing (P1). A key typed during the
 #    fly-in into the pane reaches the window. The window exists at
@@ -359,12 +358,10 @@ import json, sys
 nodes = json.load(sys.stdin)
 print(round(nodes[0]["rects"].get("HEADLESS-1", [0, 0, 0, 0])[2]) if nodes else 0)'
 }
-until_ok '[ "$(call cube.list | jq -r .mode)" = navigate ]' 40 ||
-    fail "do-2: the pull-out did not lead into the fly-out, the cube is in $(call cube.list | jq -r .mode) mode and the pane floats over xp in use"
-until_ok '[ "$(shown_width)" -gt 0 ]' 40 ||
-    fail "the pane of the pulled window shows nowhere: $(shown_width) px wide"
+until_ok '[ "$(shown_width)" -ge 200 ]' 40 ||
+    fail "the pane of the pulled window is not in front of the face at 1:1 or nearer: $(shown_width) px wide for 200"
 [ "$(pane_of "$surface")" = shown ] || fail "the pane of the pulled window is not in view: $(pane_of "$surface")"
-ok "the pulled window shows as a pane beside the cube that stands back, $(shown_width) px wide"
+ok "the pulled window shows as a pane in front of the face, $(shown_width) px wide"
 sleep 2
 rests=$(node "construct-pane-$surface")
 [ "$(node "$surface" | python3 -I -c 'import json, sys; print(json.load(sys.stdin)[0])')" = "construct-pane-$surface" ] ||
