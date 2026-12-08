@@ -824,7 +824,7 @@ class Take:
         self.marks = {}
         self.trace = []
         self.scene_t = 0.0
-        self.looks = ["construct", "xp"]
+        self.looks = ["construct"]
         os.environ["DEMO_SPACE"] = "1"
         try:
             self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False, home=True, notepad=notepad_app)
