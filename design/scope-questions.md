@@ -71,10 +71,10 @@ Ranked by effect on rc and daily driver; [PM default].
 6. Tiling daily driver keeps external waybar, fuzzel, mako, swaylock (D51), yes/no? [yes; own panel after 1.0] ANSWERED: yes.
 7. From the daily driver on, config changes ship a migration (not only a note), yes/no? [yes] ANSWERED: no, notes until 1.0.
 8. Persona round 5 (voice-only en/de, two screens, hours) gates: (a) daily driver, (b) 1.0? [a] ANSWERED: daily driver.
-9. Performance gate for daily use: every look holds 60 fps p99 and idles under 5 % CPU on the reference laptop, yes/no? [yes]
-10. Voice ships local models only; cloud endpoints are user opt-in, never preset, yes/no? [yes]
-11. Public demo and website: (a) fallback xp art only, (b) imported Microsoft art allowed? [a]
-12. Third-party plugins at 1.0: (a) trusted like any installed program, (b) confined by grants like agents? [a; agents stay confined]
+9. Performance gate for daily use: every look holds 60 fps p99 and idles under 5 % CPU on the reference laptop, yes/no? [yes] ANSWERED: yes.
+10. Voice ships local models only; cloud endpoints are user opt-in, never preset, yes/no? [yes] ANSWERED: yes.
+11. Public demo and website: (a) fallback xp art only, (b) imported Microsoft art allowed? [a] ANSWERED: fallback only.
+12. Third-party plugins at 1.0: (a) trusted like any installed program, (b) confined by grants like agents? [a; agents stay confined] OWNER: discuss; manifests (D73).
 13. Accessibility at 1.0: (a) keyboard-only paths, large size, reduced motion, (b) plus screen reader support? [a]
 14. Renderer milestone (0.10) still required before 1.0, yes/no? [no; replaced by the performance gate of Q9]
 15. Packaging until 1.0: Fedora COPR + Arch release package + distrobox image; Nix and other distros after 1.0, yes/no? [yes]
