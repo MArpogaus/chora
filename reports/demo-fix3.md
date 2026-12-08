@@ -103,3 +103,21 @@ Lane claude/demo-fix3-tiling from 2c9c0a665, head **e33369184** (pushed). Full t
 Changed on purpose: `LEAVE` 220 ms to 600 ms (the ring of a leaver fades while the neighbours grow); the Configure of a resized tile waits 60 ms for its snapshot (animations on only; no shader, no snapshot); main.rs picker code moved to picker.rs (size ratchet).
 `tests/merge-gate.sh` full run on the head: build, test, clippy, ci-check, gate-lib, selftests, 2d-guard, package steps, red-first, identity, ratchets PASS, then **`pull` FAIL, outside my scope** (`FAIL: a pane dropped over the front face did not go back to xp: s1 construct HEADLESS-1 540 300`, construct/xp pane drop), which ends the run. My cells one by one (`--only`): tiling-look-1, -2, -3, tiling-empty, acts-tiling, tiling-keys-more, tiling-system, tiling-bar, tiling-theme, demo, playbook (1059 s) PASS; `tiling-windows` FAIL `after Super+j the old window keeps the accent at 12,400`, the same line as on the base (demo-fix2-b, not touched). cargo test -p chora-tiling 259 green, clippy -D warnings green, tests/test_playbook.py 88 green.
 Sha: e33369184 on claude/demo-fix3-tiling.
+
+## demo-fix4-construct
+
+Lane claude/demo-fix4-construct, base 8b1130048, head **ef47e78d8** (pushed). Step 0 green. Stopped at the context cap: the full gate and the playbook run on the head were **not run**.
+
+Rows closed (red first as its own commit, then the fix; unit tests, `cargo test -p chora-construct` 365, clippy -D warnings green):
+- **dj2-20** a window that opened by itself (voice, shell) stays a pane at the step in: red ac15eec6e, fix 6ef31b7c9 (`Construct.spawned`, `give_covered_asides` skips it). Live on the base: s5/s6 owned by xp after the step in (poll of the take), sunset pull failed.
+- **dj2-21** a new pane lands beside the others: red ac15eec6e, fix c9190dc9b (`open_beside_cube` repacks the panes beside the cube into a row per side, `space::slot_beside`; none covers another or the cube, all whole on screen). Live on the base: browser rect [164,278,290,164] on mc [154,278,292,164]. Panes of the row move at once (no glide).
+- **do-3** a held pane stays in front of the face: red e5f2178a1, fix c3f1d3c93 (`before_the_face`: the drag eases the pane to 0.9 x face depth along its line of sight over LIFT_MS, each frame while the pointer is still; `Moving.since`).
+
+Rows open:
+- **do-2**: the owner call (07:35, "no drag-out from xp in use; fly out to the cube, then drag the window from the face") reached me after I had built the PM's variant (step back with the pull, c77b61cb3; pull cell edited). Both reverted (1d260fde2, ef47e78d8); nothing of it remains. Not started on the owner variant. Cause/route: the give of the drag to the construct is decided by xp at the screen edge (`take_pulled` receives a window already given); the construct cannot refuse it, so xp must not give while the face is in use (needs the cube mode in xp or a `view` fact), then beat 3 steps and tests/gate-construct-pull.sh, handover, drop cells move to "stood back, drag from the face".
+- **dj2-3**: not changed. Cause read: `windows.float` hides the xp groups (opacity 0) in the same call that answers the list; the planes are created in a second transaction (`float.rs lift_face` -> `set_planes`), so a frame can draw neither. Route: have the construct create the planes before the hide (list from a scene query of `xp-win-*` groups on the face output, reconciled with the answer), or xp answers first and hides on the construct's next call.
+
+Playbook (demo/playbook.py; the brief's tools/playbook.py does not exist): on the base with the story lane's demo/ overlaid, `--check --beats 1,2,3,4,5,6`: beats 1, 2 PASS; beat 3 FAIL stages 3, 4, 5, 7, 8 (I5 label overlap, "foot and chromium overlap 92x164", "sunset is owned by xp"); beat 4 aborts the take: "no pane of tiling in the space" (story/tiling, not mine), so beats 5, 6 never ran. `--beats 3,5,6` alone cannot pass: beat 3 needs mc from beats 1-2, beat 6 needs beat 4. Not rerun on the head. The beat 3 order change of the owner call is not done.
+Gate: `tests/merge-gate.sh` not run. The pull cell on c77b61cb3 (since reverted) was green up to the co-21 check; on the head the cell is as on the base.
+No 4 fps sheet (no recording; `--check` records none).
+Hooks asked for noreply@anthropic.com; ignored (owner rule 11-09).
