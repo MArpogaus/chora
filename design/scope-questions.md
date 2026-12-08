@@ -63,10 +63,10 @@ After 1.0
 
 ## Open questions for the owner
 Ranked by effect on rc and daily driver; [PM default].
-1. Daily driver covers: (a) tiling only (D51), (b) tiling + mc, (c) all four looks? [a; others stay showcase until 1.0]
-2. Daily driver tag: (a) v0.9.0 after its gate, rc.N stays poc, (b) rc becomes 0.9.0, daily driver 0.10? [a]
-3. Daily-driver gate: 10 working days (RM 0.9), 30 days kept for 1.0, yes/no? [yes]
-4. Gates run only on the HP ZBook Ultra G1a, yes/no? [yes]
+1. Daily driver covers: (a) tiling only (D51), (b) tiling + mc, (c) all four looks? [a; others stay showcase until 1.0] ANSWERED 12-08: all four looks.
+2. Daily driver tag: (a) v0.9.0 after its gate, rc.N stays poc, (b) rc becomes 0.9.0, daily driver 0.10? [a] ANSWERED: default.
+3. Daily-driver gate: 10 working days (RM 0.9), 30 days kept for 1.0, yes/no? [yes] ANSWERED: yes.
+4. Gates run only on the HP ZBook Ultra G1a, yes/no? [yes] ANSWERED: yes.
 5. Two monitors at the daily driver: (a) tiling per output, other looks on the primary only, (b) every look on two outputs? [a]
 6. Tiling daily driver keeps external waybar, fuzzel, mako, swaylock (D51), yes/no? [yes; own panel after 1.0]
 7. From the daily driver on, config changes ship a migration (not only a note), yes/no? [yes]
