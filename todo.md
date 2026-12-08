@@ -12,7 +12,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - layout-dark-s flake (dark twin of sh-63, refused-give notice reads ''; xp-61-r1 gate, 3/3 alone) to flakes ledger | PM
 - chora-kit volume::tests mixer test flaked once in co-majors-r2 run 3 (NoOutput for Level 30; 3/3 alone) to flakes ledger | PM
 - ti-66 residual (press on bar strip leaves launcher open; needs core layer-press event) to backlog | PM
-- xp-readable chat.show race (mc-volume-r1 gate, passed alone 3x) to findings/shared.md | PM
+- xp-readable chat.show race (mc-volume-r1 gate, passed alone 3x; land-r2 try 3 12-08 19:45) to findings/shared.md | PM
 - qc4-1 COSMETIC (tiling close_when_left polls get_tags 150 ms) to known issues / backlog after rc | PM
 - lever: --jobs 5 trial after flake-load-r1 (shard floor 2626 s at --jobs 4; CPU 45 % idle) | PM
 - --jobs 4 load vs gate-shard numbers (sh-57..61 went to flake-load-r1 19:15)
