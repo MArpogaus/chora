@@ -9,6 +9,7 @@ set -u
 repo=$(cd "$(dirname "$0")/.." && pwd)
 land=$repo/tools/land.sh
 work=$(mktemp -d)
+export GIT_CONFIG_GLOBAL=/dev/null
 trap 'rm -rf "$work"' EXIT
 failures=0
 check() {
@@ -33,7 +34,7 @@ echo "$*" >>"$STUB_LOG"
 runs=$(wc -l <"$STUB_LOG")
 case ",${STUB_MOVE_ON:-}," in
 *",$runs,"* | *",all,"*)
-    git -C "$STUB_OTHER" commit -q --allow-empty -m "trunk moves $runs"
+    git -C "$STUB_OTHER" -c user.name=Hook -c user.email=hook@example.org commit -q --allow-empty -m "trunk moves $runs"
     git -C "$STUB_OTHER" push -q origin HEAD:trunk-branch
     ;;
 esac
@@ -88,7 +89,7 @@ check "a green lane lands: exit 0" "$rc" 0
 check "a green lane lands: trunk is the lane head" "$remote_trunk" "$lane_head"
 check "the first gate runs the fast tier and the areas of the lane" "$(head -n 1 "$work/log" | grep -c -- '--tier fast --areas origin/'"$trunk")" 1
 check "the gate runs once" "$gates" 1
-check "the lane branch is pushed too" "$(git --git-dir="$work/remote.git" rev-parse lane 2>/dev/null)" "$lane_head"
+check "the lane branch is pushed too" "$(git --git-dir="$work/remote.git" rev-parse --verify -q refs/heads/lane)" "$lane_head"
 
 fresh
 other_commit one
@@ -149,7 +150,7 @@ run_land --dry-run
 check "--dry-run: exit 0" "$rc" 0
 check "--dry-run: the gate runs" "$gates" 1
 check "--dry-run: nothing is pushed" "$(git --git-dir="$work/remote.git" rev-parse "$trunk")" "$before"
-check "--dry-run: no lane branch is pushed" "$(git --git-dir="$work/remote.git" rev-parse lane 2>/dev/null | wc -l)" 0
+check "--dry-run: no lane branch is pushed" "$(git --git-dir="$work/remote.git" show-ref --heads lane | wc -l)" 0
 check "--dry-run: it says it would push" "$(grep -c 'dry-run' "$work/out")" 1
 
 fresh
