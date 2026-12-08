@@ -376,8 +376,11 @@ after any turn, as a pane is on no face; the key sheet opened during the
 glide keeps the keyboard, so `Escape` closes it (co-80c r10). A window that opens stood back by its own key, or while the faces
 still start, opens beside the cube, clear of
 it and where the person sees it; it has no home inside the cube, so it
-stays there after `Alt+Escape` and after a step in, and `Tab` lists it. A pane that nobody placed and that
-still covers the cube that stands back gives way to it. A saved construct file keeps `placed: true` of a pane, so it stays in view after a restart.
+stays there after `Alt+Escape` and after a step in, and `Tab` lists it. One rule places every pane while the cube stands
+back: a new window, a manager pane, a pane of a construct file, a drop or a `pane.move` that would cover the cube or another
+pane, and every pane in front of the cube at the step back gets the nearest free slot beside the cube, a box that holds the
+pane and its label, clear of the cube in every turn and of the other panes with their labels. A pane that has to move there
+glides over 0.7 s, and no pane hides to make way. A saved construct file keeps `placed: true` of a pane, so it stays in view after a restart.
 
 While the cube stands back or turns, the windows on its faces float in
 front of them, the higher ones of the stack farther; in use mode at rest they lie in the face. A window that

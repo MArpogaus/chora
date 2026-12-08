@@ -301,7 +301,8 @@ def a_windows(take, arg):
 def a_space(take, arg):
     """`space: {panes: [NAMES], cube: true}`: spec r2 beat 3 (dj2-2): each view stands in the space side by side, shown on
     the screen with no overlap: a window manager pane by its client name (mc, tiling), a window pane by its app id, and the
-    front face of the cube."""
+    front face of the cube. No pane label (the pill under a pane, focused or not) lies over a view or another label
+    (design/beat3-cause.md cause 2)."""
     def check(after):
         boxes = {}
         for name in arg.get("panes") or []:
@@ -317,6 +318,22 @@ def a_space(take, arg):
                 h = min(b[1] + b[3], c[1] + c[3]) - max(b[1], c[1])
                 if w > 0.1 * min(b[2], c[2]) and h > 0.1 * min(b[3], c[3]):
                     red.append(f"{n} and {m} overlap on the screen ({w:.0f} x {h:.0f} px)")
+        labels = []
+        for node in after.nodes:
+            nid = str(node.get("id") or "")
+            if node.get("visible", True) and (nid == "construct-label" or nid.startswith("construct-label-n-")) and nid.count("-") <= 3:
+                box = take.S.rect(f"id:{nid}", take.screen)
+                if box and box[2] > 0 and box[3] > 0:
+                    labels.append((nid, box))
+        def over(b, c):
+            w = min(b[0] + b[2], c[0] + c[2]) - max(b[0], c[0])
+            h = min(b[1] + b[3], c[1] + c[3]) - max(b[1], c[1])
+            return (w, h) if w > 2 and h > 2 else None
+        for i, (n, b) in enumerate(labels):
+            for m, c in [*shown, *labels[i + 1:]]:
+                hit = over(b, c)
+                if hit:
+                    red.append(f"the label {n} and {m} overlap on the screen ({hit[0]:.0f} x {hit[1]:.0f} px)")
         return red
 
     return check
@@ -1115,25 +1132,6 @@ class Take:
             self.trace.append(self.sample(sid, size))
         t.px, t.py = float(x), float(y)
 
-    def free_spot(self, pane, rect, candidates):
-        """The first of the `candidates` (centres) where the pane of the size of `rect` overlaps no other pane and no face of the
-        cube on the screen; the first one when none is free."""
-        others = []
-        for node in self.S.query("kind:surface"):
-            box = (node.get("rects") or {}).get(self.screen)
-            if box and str(node["id"]) != self.surface(pane):
-                others.append(box)
-        for node in self.S.query("id:construct-cube-face-0") + self.S.query("id:construct-manager-mc"):
-            box = (node.get("rects") or {}).get(self.screen)
-            if box:
-                others.append(box)
-        for x, y in candidates:
-            mine = [x - rect[2] / 2, y - rect[3] * 0.4, rect[2], rect[3]]
-            clear = all(min(mine[0] + mine[2], b[0] + b[2]) - max(mine[0], b[0]) <= 0 or min(mine[1] + mine[3], b[1] + b[3]) - max(mine[1], b[1]) <= 0 for b in others)
-            if clear and 0 <= mine[0] and mine[0] + mine[2] <= 1280 and 0 <= mine[1] and mine[1] + mine[3] <= 720:
-                return x, y
-        return candidates[0]
-
     def drag_edge(self, window):
         """xp in use (do-2, owner call 12-08): the title bar dragged out over the edge of the face stays in xp, and goes back to
         where it was; nothing leaves xp in use."""
@@ -1283,7 +1281,7 @@ class Take:
         elif do == "drag":
             t.flush("drag")
             rect = self.pane_rect(s["pane"])
-            x, y = self.free_spot(s["pane"], rect, [(float(s["x"]), float(s["y"])), *map(tuple, s.get("else") or [])]) if s.get("free") else (float(s["x"]), float(s["y"]))
+            x, y = float(s["x"]), float(s["y"])
             t.drag(rect[0] + rect[2] / 2, rect[1] + rect[3] * 0.4, x, y, seconds=float(s.get("seconds", 1.0)), mods=("Super_L",), hold=0.2)
         elif do == "click" and s.get("window"):
             sid = self.surface(s["window"])
