@@ -41,10 +41,10 @@ Process
 
 ## Open questions for the owner
 Ranked by effect on the demo; [default if no answer].
-1. Who acts on a spoken sentence: (a) playbook calls the shipped agent tools, caption shown, or (b) a live model parses it? "No fakes" pulls to b, judging needs replay. [a]
-2. Confirming a risky act: (a) click Yes, spec text fixed, or (b) a spoken yes counts (loosens C14)? [a]
-3. In-xp drag-out: the view steps back (a) when the window crosses the screen edge, or (b) at the grab? Closes do-2. [a]
-4. Must the crossing window be a real app with visible live state (foot running a command)? Yes/no. [yes]
+1. Who acts on a spoken sentence: (a) playbook calls the shipped agent tools, caption shown, or (b) a live model parses it? "No fakes" pulls to b, judging needs replay. [a] ANSWERED 12-08: default.
+2. Confirming a risky act: (a) click Yes, spec text fixed, or (b) a spoken yes counts (loosens C14)? [a] ANSWERED 12-08: default.
+3. In-xp drag-out: the view steps back (a) when the window crosses the screen edge, or (b) at the grab? Closes do-2. [a] ANSWERED 12-08: neither; fly out to the cube, then drag from the face.
+4. Must the crossing window be a real app with visible live state (foot running a command)? Yes/no. [yes] ANSWERED 12-08: default.
 5. Budget runs out with only MINOR open: (a) shorten sub-steps (Control Panel, editor, Notepad) to a clean take, (b) show it with MINOR listed, (c) ask for budget? [a, then b]
 6. Chora-only items in xp (Lock, Screenshot, Terminal, helper chat, pager): (a) strict XP: keys (Win+L, PrtSc) and XP places (Log Off dialog, tray) only, or (b) allowed if XP-styled? 5 judge MINORs. [a]
 7. Turning the cube while in xp: (a) keys only (Ctrl+Alt+arrows), no taskbar pager, or (b) only from construct? [a]

@@ -3,11 +3,11 @@
 Model: sonnet, effort high (construct scene code, one plugin; same area as demo-fix3-construct)
 Checked: reports/demo-fix3.md "## demo-fix3-construct" open: do-2 (pull cell needs PM call), do-3 (cause read: input.rs drag_pane keeps the aside depth), dj2-3 (beat 6 xp windows blank 2 frames 46.17 s); "## demo-fix3-story": beat 3 needs dj2-20, dj2-21; vision card construct "glass, calm"; spec P3 "no window lost, no one-frame snap".
 Red on head: playbook beat 3 red on de6835ec3 (story lane: dj2-20, dj2-21); do-3 frame f2232 and dj2-3 46.17 s on 8b1130048 (demo-fix3-construct report)
-PM call on do-2: the spec wins. The pulled pane does not float over xp in use; the pull leads straight into the fly-out (spec r2 beat 3). Update tests/gate-construct-pull* (the cell that asserts the old in-front-in-use behaviour) to the spec in the same commit series, red case kept (the old float must turn it red).
+Owner call on do-2 (12-08 07:35, interview Q3, verbatim): "None. We fly out to qibe, then drag the window from it to construct. All other varionts would bring great suprize and make things like extra monitor an edge case". So: no drag-out from inside xp in use. A drag inside xp in use stays inside xp (the screen edge is a plain edge). The pull-out happens only standing back: fly out to the cube, then drag the window from the xp face into construct. Change the playbook beat 3 steps to this order (one line each) and bring every cell that asserts a pull from xp in use (tests/gate-construct-pull* and others; grep) to this behaviour, each red on the old behaviour.
 Scope (beats 3, 5, 6; all MAJOR):
 1. dj2-20: on step-in to xp, panes spawned by voice in construct stay construct panes; xp adopts none of them.
 2. dj2-21: placing a spawned pane accounts for the manager panes (mc); the browser lands beside mc, not on it.
-3. do-2: as above.
+3. do-2: as above (owner call).
 4. do-3: the held pane stays in front of the face under the pointer during drag-in (bring it to the face depth plus a margin).
 5. dj2-3: a window that moves between looks is drawn in every frame; xp windows never blank during the fly-out (beat 6, 46.17-46.23 s).
 Done when: the five rows closed, each with a red-first check during motion and a frame; beats 3, 5, 6 PASS with `python3 tools/playbook.py --check --beats 3,5,6`. Cost about 0.6 %.

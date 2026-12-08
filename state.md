@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-08 07:31 UTC)
+## Now (2026-12-08 07:35 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 % (owner +10 % for the day 07:20); tokens.py 07:11 week: 28.9 % (ledger)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens

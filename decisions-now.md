@@ -1,20 +1,20 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-08T07:25:00Z
+screened-through: 2026-12-08T07:35:00Z
+- 12-08 07:35Z interview r1: playbook calls tools; risky act = click Yes; Q3 "None. We fly out to qibe, then drag the window from it to construct..." -> no drag-out from xp in use; crossing window = live app
 - 12-08 07:20Z "Ok, you have 10℅ for the day. Continue work. Have an agent sharpen our requirements. It shall reread all previous promos and collect open questions" -> cap 38.9 % on 12-08; resume; opus reader: open questions
 - 12-07 07:25Z "...not well align... Roast me on every aspect of the project, clarify each assumption Abd harden decitions and rules. Ask as mich as you need" -> interview r1-r6 (answers.md, by 07:47), STANDING:
   chora = showcase + daily driver; demo = pitch, all shown production ready (no scripted fakes, real apps: foot, a browser, xp classics); rc = demo-ready, every user-reachable path at the same bar; four looks now, more after 1.0
-  demo = free composition in construct (construct is only a view, nobody must use it): fly out from mc, the agent builds live views side by side by voice (pane, xp, cube, cylinder, mc + panes); input mixed (voice spawns, mouse/keys move and turn); a live window crossing looks is central; keep mc morning + screencast, tiling rice, dark mode, burn; drag out of xp both from inside and standing back; own paperclip helper (no MS art or name)
+  demo = free composition in construct (construct is only a view, nobody must use it): fly out from mc, the agent builds live views side by side by voice (pane, xp, cube, cylinder, mc + panes); input mixed (voice spawns, mouse/keys move and turn); a live window crossing looks is central; keep mc morning + screencast, tiling rice, dark mode, burn; drag out of xp only standing back (12-08); own paperclip helper (no MS art or name)
   build the scene tools now (rc waits for the demo); never sacrifice quality, all looks equal; budget up to 27 % this week (12-08: +10 % for the day)
   autonomy: decide, log each decision on the status page decision log, go; open items when the owner is reachable; show takes only when feedback is needed or asked; 2 opus judges per take, xp judged against real screenshots found online; rules rewritten now
 - 12-05 05:22Z demo = design/demo-spec.md (r2 12-07) + demo-playbook.md beat table; STANDING, never prune
 - 12-07 07:54Z "...avoid haiku for any code related task, its to dump. Al least sonnet on low for review..." -> order: no haiku for code (build, test, review); sonnet low minimum
-- 12-07 07:58Z "Yes, start the scoped architecture review. Have full scope review plant for after demo...aim for reduction and reduplication" -> arch-scene lane now; R3F after the demo; goal: less code, no duplicates
+- 12-07 07:58Z scoped architecture review; full scope after the demo; aim: less code, no duplicates
 - 12-07 08:21Z/08:23Z style guide + guards; cleanup right after each merge, no pile-up -> style-r0 after the demo-fix2 train, before S1-S3; 08:25Z: opus writes guide+guards, sonnet refactors, opus judges once, sonnet cleans up
-- 12-06 14:49Z "If you can't find it, build it. Never guess what can be calculated!" -> order: budget is computed, not guessed: tokens.py counts every session (lanes write hourly usage to usage/ledger.jsonl at handback) and fits % per token to owner readings
+- 12-06 14:49Z "If you can't find it, build it. Never guess what can be calculated!" -> budget computed by tokens.py
 - 12-05 20:37Z "Push to limits. Aim for perfection..." -> goal: demo with zero BLOCK/MAJOR/MINOR by fresh judges, then rc
 - 12-05 20:34Z tiling = rice showcase; dark: xp keeps Luna
 - 12-05 20:31Z owner answers: cloud headless take is final; seeded agenda/mails, spoken lines as captions; smooth morph to a curved cylinder, blurred wallpaper; burn 100 %, ashes, closing caption, fade
-- 12-05 17:02Z opus frame judge; burn in construct, warm, all panes (answers.md)
 - 12-04 13:33Z "...du sollst auf englsich antworten..." -> chat in English always
 - 11-19 06:56Z "Only use stringer models where needed (complex task or planning). Rely on sonnet for routine tasks. haiku fort testing. Agree? Fable bursn tokens extremely fast. Use with goof care. Don't waste our additional time" -> order: opus complex/planning, sonnet routine; Fable by named need (no haiku for code: 12-07)
 
