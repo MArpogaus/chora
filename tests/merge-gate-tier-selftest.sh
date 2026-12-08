@@ -95,6 +95,13 @@ check "a run starts the step of the area" "$(test -e "$work/xp" && echo yes)" ye
 check "a run leaves the other area out" "$(test -e "$work/mc" && echo ran)" ""
 check "a tier run says it is partial" "$(grep -c 'partial run' "$work/out")" 1
 
+rules_of() { printf '%s\n' "$1" | "$repo/tests/areas.py" --rules 2>&1 | paste -sd' ' -; }
+check "rules: a gate script is in the rule of tests and tools" "$(rules_of tests/gate-xp-run.sh)" "tests/gate-xp-run.sh: tests-and-tools"
+check "rules: the gate script itself is the harness, not tests and tools" "$(rules_of tests/merge-gate.sh)" "tests/merge-gate.sh: harness"
+check "rules: the gate library is the core" "$(rules_of tests/gate-lib.sh)" "tests/gate-lib.sh: core"
+check "rules: tools/land.sh is the harness" "$(rules_of tools/land.sh)" "tools/land.sh: harness"
+check "rules: a plugin path is the plugin rule" "$(rules_of plugins/chora-mc/src/lib.rs)" "plugins/chora-mc/src/lib.rs: mc"
+
 run_fake() {
     rm -f "$work/ran-"*
     env -u CHORA_GATE_LOCK_HELD MERGE_GATE_NESTED=1 CHORA_GATE_LOCK="$work/gate.lock" MERGE_GATE_STEPS="$work/steps" \
