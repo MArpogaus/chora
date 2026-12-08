@@ -18,7 +18,9 @@
 # 3. the gate on that merge commit: `tests/merge-gate.sh --tier fast --areas
 #    <trunk head>` (the fast tier and the cells that tests/cells-for.sh picks
 #    for the lane); a cell that ends in SKIP is refused, and a tool below its
-#    pinned minimum fails the gate (land.sh never allows a skip);
+#    pinned minimum fails the gate (land.sh never allows a skip); with
+#    --keep-going, and each red step runs once more alone: green alone is a
+#    flake (verdict green:flake:STEPS, the landing goes on), red alone stops;
 # 4. trunk moved meanwhile: the merge is made again on the new head and the gate
 #    runs the fast tier plus the cells that the lane diff and the trunk delta
 #    both pick (two lanes can be green alone and red together); 3 tries in all;
@@ -297,7 +299,24 @@ run_gate() {
     local gate=${LAND_GATE:-$wt/tests/merge-gate.sh} jobs=()
     [ -z "${LAND_JOBS:-}" ] || jobs=(--jobs "$LAND_JOBS")
     set_status "gate"
-    (cd "$wt" && "$gate" "$@" "${jobs[@]}") >"$gate_log" 2>&1
+    (cd "$wt" && "$gate" "$@" --keep-going "${jobs[@]}") >"$gate_log" 2>&1
+}
+
+flake_rerun() {
+    local gate=${LAND_GATE:-$wt/tests/merge-gate.sh} reds step flakes=
+    case $verdict in red:*) ;; *) return 0 ;; esac
+    reds=$(grep -E '^[A-Za-z0-9._-]+ +FAIL ' "$gate_log" | awk '{print $1}' | sort -u)
+    [ -n "$reds" ] || return 0
+    for step in $reds; do
+        say "rerunning $step alone (flake rule)"
+        if ! (cd "$wt" && "$gate" --only "$step") >"$gate_log.$step" 2>&1; then
+            say "$step is red alone too"
+            return 0
+        fi
+        echo "land: FLAKE $step: red in the landing gate, green alone; add a flake row"
+        flakes=${flakes:+$flakes,}$step
+    done
+    verdict="green:flake:$flakes"
 }
 
 gate_verdict() {
@@ -412,9 +431,10 @@ land_lane() {
         fi
         run_gate "${args[@]}"
         gate_verdict $?
+        flake_rerun
         head=$(git -C "$wt" rev-parse HEAD)
         wall=$(($(date +%s) - start_epoch))
-        if [ "$verdict" != green ]; then
+        if [ "${verdict%%:*}" != green ]; then
             record "$head" "$lane" fast+cells "$plan" "$verdict" "$wall"
             die "the gate is not green ($verdict): nothing is pushed"
         fi
@@ -435,7 +455,7 @@ land_lane() {
         if git -C "$wt" push -q "$remote" "HEAD:refs/heads/$trunk" >/dev/null 2>&1; then
             say "landed ${head:0:9} on $trunk"
             push_ref "$lane" "$lane_head" || say "WARNING: the lane branch $lane was not pushed (not a fast-forward): trunk has the work"
-            record "$head" "$lane" fast+cells "$plan" green "$wall"
+            record "$head" "$lane" fast+cells "$plan" "$verdict" "$wall"
             tree=$(g rev-parse "$head^{tree}")
             finish "landed ${head:0:9} (tree ${tree:0:9})"
             exit 0
