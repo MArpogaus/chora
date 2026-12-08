@@ -99,7 +99,7 @@
 # the whole group of each running step on exit (TERM, KILL after 5 s) and waits.
 #
 # Usage: tests/merge-gate.sh [--only STEP,...] [--worker STEP,...] [--push BRANCH]
-#                            [--tier fast] [--areas REF]
+#                            [--tier fast] [--areas REF] [--keep-going]
 #                            [--base REF] [--jobs N] [--allow-skip STEP,...] [--red-first-check]
 #                            [--identity-check] [--list] [--commands]
 #   --only STEP,...  run only these steps; never pushes
@@ -118,6 +118,10 @@
 #                    areas table, tools/land.sh) maps to gate-lib. With --tier the union runs.
 #                    Never pushes; --list with either prints the steps that would run
 #                    (tools/land.sh runs both)
+#   --keep-going     a red step does not stop the gate: the steps after it run, the run ends
+#                    with `red steps: A B` and exit 1 (a red build still stops it: no binary,
+#                    no cell can run). The run of tools/trunk-watch.sh on a trunk head; never
+#                    pushes
 #   --push BRANCH    after every step passed, `git push origin HEAD:BRANCH`;
 #                    refuses when the work tree has uncommitted changes
 #   --allow-skip STEP,...  steps that may be SKIP when --push runs; a SKIP
@@ -159,6 +163,7 @@ die() {
 }
 
 only=""
+keep_going=""
 tier=""
 areas_ref=""
 worker=""
@@ -193,6 +198,10 @@ while [ $# -gt 0 ]; do
         [ $# -ge 2 ] || die "--base needs a ref"
         base=$2
         shift 2
+        ;;
+    --keep-going)
+        keep_going=1
+        shift
         ;;
     --tier)
         [ $# -ge 2 ] || die "--tier needs a tier name (fast)"
@@ -523,6 +532,7 @@ if [ -n "$only" ]; then
     done
 fi
 
+[ -z "$keep_going" ] || [ -z "$push_branch" ] || die "--keep-going never pushes"
 if [ -n "$push_branch" ] && [ -z "$only" ]; then
     dirty=$(cd "$repo" && git status --porcelain) || die "git status failed"
     if [ -n "$dirty" ]; then
@@ -649,6 +659,7 @@ declare -A running=()
 declare -A started=()
 skipped_steps=()
 skipped_reasons=()
+red_steps=()
 group_alive() {
     kill -0 -- "-$1" 2>/dev/null
 }
@@ -757,9 +768,17 @@ wait_step() {
     fi
     printf '%-10s %-4s %5ss %s\n' "$name" "$result" "$((SECONDS - started[$pid]))" "$log"
     if [ "$result" = FAIL ]; then
+        if [ -n "$keep_going" ] && [ "$name" != build ]; then
+            echo "exit code $code; last 30 lines of $log:"
+            tail -n 30 "$log"
+            red_steps+=("$name")
+            return 0
+        fi
         stop_children
         echo "exit code $code; last 30 lines of $log:"
         tail -n 30 "$log"
+        red_steps+=("$name")
+        [ -z "$keep_going" ] || echo "red steps: ${red_steps[*]}"
         exit 1
     fi
 }
@@ -783,6 +802,10 @@ for i in "${!skipped_steps[@]}"; do
 done
 
 echo "gate wall: $SECONDS s"
+if [ "${#red_steps[@]}" -gt 0 ]; then
+    echo "red steps: ${red_steps[*]}"
+    exit 1
+fi
 if [ -n "$only" ]; then
     echo "partial run: nothing is pushed"
     exit 0
