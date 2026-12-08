@@ -17,10 +17,10 @@ Looks
 11. construct: one hosted cube; glass HUD only in construct (11-19 10:52; 12-05 17:02). ANSWERED 12-08: yes.
 Shared
 12. Windows move between all looks without loss by keys, automation, voice (11-09). ANSWERED 12-08: every path.
-13. Every look: start program, key list, helper, lock, power, volume, screenshot, clock; overlays in the look's costume (vision card; 12-07 07:17).
+13. Every look: start program, key list, helper, lock, power, volume, screenshot, clock; overlays in the look's costume (vision card; 12-07 07:17). ANSWERED 12-08: usable poc; daily driver next.
 Quality
-14. Every user-reachable path meets the demo bar; rc waits (12-07 07:41).
-15. Less code, no duplicates, style guide + guards, no haiku for code (12-07 07:54-08:25).
+14. Every user-reachable path meets the demo bar; rc waits (12-07 07:41). ANSWERED 12-08: default.
+15. Less code, no duplicates, style guide + guards, no haiku for code (12-07 07:54-08:25). ANSWERED 12-08: push rc.4 first.
 Process
 16. Week cap 27 % (12-07 07:34) + 10 % on 12-08 (07:18), computed by tokens.py (12-06 14:49); PM decides and logs on the decision page (12-07 07:32).
 
@@ -53,9 +53,9 @@ Ranked by effect on the demo; [default if no answer].
 10. Final video: (a) 1280x720 30 fps or (b) 1920x1080 30 fps? b costs render time and budget. [b if render < 2x, else a] ANSWERED 12-08: dev 720p, final 1080p.
 11. Show the mc column hiding (Super+n) in beat 1, about 2 s? Yes/no. [yes if P6 holds] ANSWERED 12-08: yes.
 12. rc tag: (a) only when every user path meets the demo bar, or (b) when demo paths are clean, rest known issues? Record holds both; a may take weeks. [a; vision card and rc.md rewritten] ANSWERED 12-08: every path.
-13. rc claim: (a) showcase now, daily driving gates 1.0, or (b) daily driver too (multi-monitor, suspend)? Sets the "same bar" scope. [a]
-14. Demo work ends (a) with the 12-08 day budget, or (b) up to 12-12 within day caps you set? [b, draft at end of 12-08]
-15. Tag: (a) v0.9.0-rc.5 from the demo-ready head, drop local rc.4, or (b) push rc.4 first? [a]
+13. rc claim: (a) showcase now, daily driving gates 1.0, or (b) daily driver too (multi-monitor, suspend)? Sets the "same bar" scope. [a] ANSWERED 12-08: usable poc; daily driver next.
+14. Demo work ends (a) with the 12-08 day budget, or (b) up to 12-12 within day caps you set? [b, draft at end of 12-08] ANSWERED 12-08: default.
+15. Tag: (a) v0.9.0-rc.5 from the demo-ready head, drop local rc.4, or (b) push rc.4 first? [a] ANSWERED 12-08: push rc.4 first.
 Not asked: models, lanes, helper name, browser (12-07 07:34), M1 release Q4/5/12/13 (after the 30-day gate).
 
 ## Unmeasurable requirements

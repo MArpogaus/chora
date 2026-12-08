@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-08 07:43 UTC)
+## Now (2026-12-08 07:48 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 % (owner +10 % for the day 07:20); tokens.py 07:11 week: 28.9 % (ledger)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -36,5 +36,5 @@ CAP 12-08: 38.9 % (owner +10 % for the day).
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open.
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
-- Delete claude/morning-r1 on GitHub (owner ok 12-07; proxy refuses; release-rc4 already gone).
-- rc.4 tag: local (owner).
+- Delete claude/morning-r1 (proxy refuses).
+- Push tag v0.9.0-rc.4 (Q15; proxy refuses; on d060dc03).
