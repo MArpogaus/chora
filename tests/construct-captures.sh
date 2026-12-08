@@ -16,8 +16,8 @@
 # CAPTURE_LAG=N waits N seconds before each look: the slow capture of a loaded
 # host, as a knob (the hints of a face show for 3 s after the step in).
 #
-# The capsule of a face shows for 3 s after the step in, or while the pointer
-# rests at the bottom: the shot of the face rests it there.
+# No hint capsule shows over a face (dm-1): the step in is waited for by its
+# state (the cube in use mode and the construct quiet), not by a node.
 #
 # Needs the binaries of target/debug (cargo build --workspace). The flags
 # --test-injected-press-is-real let the injected keys reach the construct.
@@ -59,14 +59,16 @@ begin() {
     sleep 2
 }
 
-ctl() { (
+ctlo() { (
     # shellcheck source=/dev/null
     . "$PERSONA_ENV"
     export CHORA_SOCKET XDG_RUNTIME_DIR PATH
     choractl "$@"
-) >/dev/null; }
+); }
+ctl() { ctlo "$@" >/dev/null; }
 act() { python3 -I "$repo/tests/persona/act.py" "$@" >/dev/null; }
-key() { act key "$1"; sleep "${2:-1.5}"; }
+pause() { sleep "$1"; }
+key() { act key "$1"; pause "${2:-1.5}"; }
 lit() { python3 -I -c 'import sys; from PIL import Image; sys.exit(not sum(Image.open(sys.argv[1]).convert("L").resize((64, 40)).getdata()) > 20 * 64 * 40)' "$1"; }
 shot() {
     local path
@@ -131,9 +133,18 @@ fi
 if want stepped-into-face; then
     begin
     key Super+c 2.5
-    key Return 2.5
+    act key Return
+    entered=
+    for _ in $(seq 40); do
+        entered=$(ctlo call construct cube.list | jq -r .mode)
+        [[ $entered == use ]] && ctlo call construct state.get '{}' | jq -e '.busy | not' >/dev/null && break
+        pause 0.25
+    done
+    [[ $entered == use ]] || {
+        echo "stepped-into-face: Return did not step into the face: $(ctlo call construct cube.list | tr -d ' \n')" >&2
+        exit 1
+    }
     act move 100 745
-    ctl wait id:construct-hints
     shot stepped-into-face
     stop
 fi

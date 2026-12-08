@@ -6,9 +6,9 @@
 #    pixels of a name.
 # 2. A cube stood back with a pane beside it shows the pane, whole and
 #    with its label.
-# 3. A face stepped into at 2x is not black: the frame has more than a
-#    capsule of light in it. Its capsule has one rim and stands clear of
-#    the taskbar.
+# 3. A face stepped into at 2x is not black. At 1x no hint capsule shows
+#    over it (dm-1): the strip over its taskbar holds no dark pixel and is
+#    lit.
 # 4. No pane of the walk or beside a cube is cut by the screen, and the
 #    mirror image under a pane fades out at its ends.
 #
@@ -86,8 +86,8 @@ cell "the pane beside the cube has its label, under its bottom edge" '[ "$(count
 face=$work/r4-stepped-into-face-2x.png
 cell "a face stepped into at 2x is not black (mean $(mean "$face"))" '[ "$(mean "$face")" -ge 40 ]'
 flown=$work/r4-stepped-into-face-1x.png
-cell "the capsule over the face stands clear of the taskbar" '[ "$(lum "$flown" 640 708)" -le 60 ] && [ "$(lum "$flown" 640 756)" -ge 100 ]'
-cell "the capsule over the face has one rim: no light line on its top edge" '[ "$(lum "$flown" 640 705)" -le $(($(lum "$flown" 640 708) + 6)) ]'
+cell "no hint capsule over the face (dm-1): the strip over its taskbar holds no dark pixel" '[ "$(count "$flown" 480 700 800 750 60)" = 0 ]'
+cell "the face shows its wallpaper over its taskbar (dm-1): the strip is lit" '[ "$(lum "$flown" 640 708)" -ge 100 ] && [ "$(lum "$flown" 640 756)" -ge 100 ]'
 
 [ "$failed" = 0 ] || exit 1
 echo "PASS: construct pixels"
