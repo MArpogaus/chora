@@ -1491,6 +1491,10 @@ fn a_third_window_that_opens_beside_the_cube_covers_no_pane() {
     let cube = cube.screen_box(&lens, &pose).unwrap();
     for (i, a) in boxes.iter().enumerate() {
         assert!(
+            a[0] >= 0.0 && a[2] <= lens.w,
+            "pane {i} shows whole on the screen: {a:?}"
+        );
+        assert!(
             !crate::frame::overlaps(cube, *a),
             "pane {i} stays clear of the cube: {a:?} {cube:?}"
         );
