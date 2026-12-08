@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-08 16:23 UTC)
+## Now (2026-12-08 16:33 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 %, then +5 %/day (owner 14:13); tokens.py 16:23 week: 36.9 % (ledger)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 |---|---|---|
 | demo-place-b.md: free_slot, drops glide to a free slot (beat3-cause lane B); base b544600fb (pull-a done: items 1-3 green) | opus high, session_016iS3kPbFpgEXq4wdjFBzqR | running |
 | demo-fix4-shell.md: done at 230 k, head 35e44def9 (items 1-4 green; gate partial); lands via land.sh | sonnet high | archived |
-| land-r2.md: land-r1 head 14b6219a9 + workflow-r3 points 1-11 (one --no-ff merge, cells-for.sh, known-red per check), then first landing | sonnet high, session_016iS3kQLpSTQSez4rbfJpkz | running |
+| land-r2.md: points 1-11 done, head be0460c8b, fast tier green; its box lacked fuzzel 1.11 (setup build failed): PM box lands it (land.sh, 16:35) | sonnet high | archived; landing on PM box |
 | stack-triage.md: 8 base reds of the stack: box, flake, stale, regression | sonnet medium, session_016iS3kLAh889WY5s21MNyh8 | running |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
