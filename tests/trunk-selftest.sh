@@ -22,7 +22,7 @@ check "tests/trunk exists" "$([ -f "$file" ] && echo yes)" yes
 check "tests/trunk is one line" "$(wc -l <"$file" 2>/dev/null)" 1
 name=$(head -n 1 "$file" 2>/dev/null)
 check "tests/trunk names a branch" "$(grep -cE '^[A-Za-z0-9._/-]+$' <<<"$name")" 1
-check "tests/trunk is the session branch" "$name" claude/autonomous-dev-session-3w-i33pg7
+check "tests/trunk is dev (owner 12-08 14:33, 14:36)" "$name" dev
 
 for script in tools/land.sh tools/trunk-watch.sh tests/merge-gate.sh tests/cells-for.sh tests/red-first.sh tests/merge-gate-selftest.sh; do
     check "$script does not spell the trunk out" "$(grep -c "autonomous-dev-session" "$repo/$script")" 0
