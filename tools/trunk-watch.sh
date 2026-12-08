@@ -15,8 +15,7 @@
 #                   `still red` since then, the `flaky` cells (red in the full
 #                   run, green alone: the runner files a flakes row), the last
 #                   green head and the landings in between (first parent)
-#   --trunk BRANCH  the trunk (default TRUNK_WATCH_TRUNK or
-#                   claude/autonomous-dev-session-3w-i33pg7)
+#   --trunk BRANCH  the trunk (default TRUNK_WATCH_TRUNK or the branch in tests/trunk)
 # State in TRUNK_WATCH_DIR (default ~/.cache/chora-trunk-watch): runs/SHA/gate.log,
 # result (green or red), red, flaky; last-green; history; wt (the work tree).
 #   TRUNK_WATCH_REMOTE  the remote (default origin)
@@ -32,7 +31,7 @@ repo=$(git rev-parse --show-toplevel) || {
     exit 2
 }
 remote=${TRUNK_WATCH_REMOTE:-origin}
-trunk=${TRUNK_WATCH_TRUNK:-claude/autonomous-dev-session-3w-i33pg7}
+trunk=${TRUNK_WATCH_TRUNK:-$(head -n 1 "$repo/tests/trunk")}
 state=${TRUNK_WATCH_DIR:-$HOME/.cache/chora-trunk-watch}
 mode=start
 target=""

@@ -20,7 +20,7 @@ g=(git -c user.name=t -c user.email=t@example.org -c commit.gpgsign=false)
 cd "$work" || exit 1
 git init -q -b main . || exit 1
 mkdir -p tests plugins/chora-notify plugins/chora-xp services/voice crates/chora docs
-cp "$repo/tests/cells-for.sh" tests/
+cp "$repo/tests/cells-for.sh" "$repo/tests/trunk" tests/
 cat >tests/merge-gate.sh <<'STUB'
 #!/bin/bash
 [ "${1:-}" = --commands ] || exit 2

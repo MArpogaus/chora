@@ -50,7 +50,9 @@ fresh() {
         cd "$work/seed" || exit 1
         git_as checkout -q -b "$trunk"
         echo base >file
-        git_as add file
+        mkdir tests
+        echo "$trunk" >tests/trunk
+        git_as add file tests/trunk
         git_as commit -q -m "base"
         git_as push -q origin "$trunk"
     )
@@ -72,7 +74,7 @@ other_commit() {
 run_land() {
     (
         cd "$work/lane" || exit 1
-        env STUB_LOG="$work/log" STUB_OTHER="$work/other" LAND_GATE="$work/gate" LAND_TRUNK="$trunk" \
+        env STUB_LOG="$work/log" STUB_OTHER="$work/other" LAND_GATE="$work/gate" \
             LAND_REMOTE=origin "$land" "$@"
     ) >"$work/out" 2>&1
     rc=$?

@@ -611,7 +611,7 @@ git -C "$nb" push -q origin HEAD:work 2>/dev/null
 nb_commit "docs(y): note" y.md >/dev/null
 check "single-branch clone: a fix after a pushed test and a docs commit passes" "$(nb_commit "fix(y): green" y.rs)" 0
 check "single-branch clone: that pass names the merge gate" "$(grep -c '^red-first: .*merge gate' "$work/nb.out")" 1
-session=claude/autonomous-dev-session-3w-i33pg7
+session=$(head -n 1 "$repo/tests/trunk")
 git -C "$work/nb" push -q "$bare" "main:$session" 2>/dev/null
 nb=$work/session
 git clone -q --branch "$session" "file://$bare" "$nb"
@@ -780,9 +780,9 @@ check "shallow: no step runs in a shallow clone" "$(test -e "$work/ran" && echo 
 FAKE_GIT_SHALLOW=true run_gate --list
 check "shallow: --list needs no full history" "$rc" 0
 FAKE_GIT_LOCAL=aaaaaaaa11111111 FAKE_GIT_ORIGIN=bbbbbbbb22222222 run_gate
-check "drift: a session branch that differs from origin warns" "$(grep -c 'WARNING: drift: claude/autonomous-dev-session-3w-i33pg7 is at aaaaaaaa, origin/claude/autonomous-dev-session-3w-i33pg7 at bbbbbbbb' "$work/out")" 1
+check "drift: a session branch that differs from origin warns" "$(grep -c "WARNING: drift: $session is at aaaaaaaa, origin/$session at bbbbbbbb" "$work/out")" 1
 check "drift: the warning does not fail the gate" "$rc" 0
-check "drift: the gate fetches the branch first" "$(grep -c ' fetch -q origin claude/autonomous-dev-session-3w-i33pg7$' "$work/git.log")" 1
+check "drift: the gate fetches the branch first" "$(grep -c " fetch -q origin $session\$" "$work/git.log")" 1
 FAKE_GIT_LOCAL=aaaaaaaa11111111 FAKE_GIT_ORIGIN=aaaaaaaa11111111 run_gate
 check "drift: equal heads print no warning" "$(grep -c 'WARNING' "$work/out")" 0
 FAKE_GIT_ORIGIN=bbbbbbbb22222222 run_gate

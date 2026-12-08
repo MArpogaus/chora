@@ -13,13 +13,13 @@
 # A cfg(test)-only Rust change picks cells like any other: correctness over speed.
 #
 # Usage: tests/cells-for.sh [--base REF] [--head REF]
-#   --base REF  default origin/claude/autonomous-dev-session-3w-i33pg7
+#   --base REF  default origin/ and the branch in tests/trunk
 #   --head REF  compare REF with the base; default: the work tree against
 #               the merge base of the base and HEAD, plus untracked files
 set -u
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
-base=origin/claude/autonomous-dev-session-3w-i33pg7
+base=origin/$(head -n 1 "$repo/tests/trunk")
 head=""
 while [ $# -gt 0 ]; do
     case $1 in

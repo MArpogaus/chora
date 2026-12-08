@@ -12,12 +12,11 @@
 # There is no lock: two lanes that land at once race on the push, and the one
 # that loses merges the winner and reruns the fast tier.
 #
-# Usage: tools/land.sh [--dry-run] [--push-only] [--trunk BRANCH]
+# Usage: tools/land.sh [--dry-run] [--push-only]
+#   the trunk is the branch in tests/trunk; no other branch is a push target
 #   --dry-run     merge and run the gate, push nothing
 #   --push-only   no gate and no trunk: merge origin/<this branch> and push the
 #                 branch fast-forward (claude/session-log)
-#   --trunk BRANCH  the trunk (default LAND_TRUNK or
-#                 claude/autonomous-dev-session-3w-i33pg7)
 #   LAND_REMOTE   the remote (default origin)
 #   LAND_GATE     the gate script (default tests/merge-gate.sh; the self-test
 #                 tests/land-selftest.sh stubs it)
@@ -30,7 +29,7 @@ repo=$(git rev-parse --show-toplevel) || {
     exit 2
 }
 remote=${LAND_REMOTE:-origin}
-trunk=${LAND_TRUNK:-claude/autonomous-dev-session-3w-i33pg7}
+trunk=$(head -n 1 "$repo/tests/trunk")
 gate=${LAND_GATE:-$repo/tests/merge-gate.sh}
 max_retries=3
 dry_run=""
@@ -59,14 +58,6 @@ while [ $# -gt 0 ]; do
     --push-only)
         push_only=1
         shift
-        ;;
-    --trunk)
-        [ $# -ge 2 ] || {
-            echo "land: --trunk needs a branch" >&2
-            exit 2
-        }
-        trunk=$2
-        shift 2
         ;;
     *)
         echo "land: unknown argument $1" >&2
