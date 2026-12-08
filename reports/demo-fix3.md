@@ -106,7 +106,7 @@ Sha: e33369184 on claude/demo-fix3-tiling.
 
 ## demo-fix4-construct
 
-Lane claude/demo-fix4-construct, base 8b1130048, head **ef47e78d8** (pushed). Step 0 green. Stopped at the context cap: the full gate and the playbook run on the head were **not run**.
+Lane claude/demo-fix4-construct, base 8b1130048, head **9655e9135** (pushed; ef47e78d8 left the do-2 test in, removed after). Step 0 green. Stopped at the context cap: the full gate and the playbook run on the head were **not run**.
 
 Rows closed (red first as its own commit, then the fix; unit tests, `cargo test -p chora-construct` 365, clippy -D warnings green):
 - **dj2-20** a window that opened by itself (voice, shell) stays a pane at the step in: red ac15eec6e, fix 6ef31b7c9 (`Construct.spawned`, `give_covered_asides` skips it). Live on the base: s5/s6 owned by xp after the step in (poll of the take), sunset pull failed.
