@@ -74,8 +74,13 @@
 # PASS, and the summary after the steps lists each SKIP step with its reasons. A train
 # stays honest: `--push` refuses while any step is SKIP unless the step is named by
 # `--allow-skip` (a host gap the owner knows, e.g. `--allow-skip launcher-click`).
-# Before the steps, tool_minimums (one table: tool|minimum|steps|source) is checked: a tool
-# older than its minimum, or missing, makes its steps SKIP with `SKIP: <tool> <found> < <min>`.
+# Before the steps, tool_minimums (one table: tool|minimum|steps|source) is checked for the steps
+# that will run: a tool in CHORA_TOOLS_BIN (default $HOME/.local/bin, where setup.sh puts the
+# pinned fuzzel) that is new enough goes first on PATH for every step (the line `<tool> <found>
+# from <dir>`); else a tool on PATH that is new enough is used; else the gate prints one line
+# `merge-gate: <tool> <found> < <min> (<steps>)` and exits 1 before any step runs (no silent
+# SKIP). A step named by --allow-skip (a host gap the owner knows) is not refused: it prints
+# `SKIP: <tool> <found> < <min>`.
 # A step fails when its exit code is not 0, when its log has a line that
 # starts with `FAIL:` or `MISMATCH`, or when it has the line
 # `test result: FAILED`. One line per step: name, PASS or FAIL, seconds,
@@ -559,24 +564,54 @@ fuzzel|1.11|launcher-click,launcher-mc,mc-remote,keys|findings/mc.md mc-47 (1.9.
 TOOLS
 }
 
+tools_bin=${CHORA_TOOLS_BIN:-${HOME:-/root}/.local/bin}
+
+version_at_least() {
+    [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]
+}
+
 preflight_tools() {
-    local tool min need _source found i
+    local tool min need _source found i name wanted bad=0
     while IFS='|' read -r tool min need _source; do
         [ -n "$tool" ] || continue
-        found=$(command -v "$tool" >/dev/null 2>&1 &&
-            "$repo/tests/tool-version.sh" "$tool")
-        command -v "$tool" >/dev/null 2>&1 || found=missing
-        [ "$found" = missing ] || [ -n "$found" ] || found=unknown
+        wanted=()
+        for i in "${!step_names[@]}"; do
+            name=${step_names[$i]}
+            case ",$need," in *",$name,"*) ! selected "$name" || wanted+=("$name") ;; esac
+        done
+        [ "${#wanted[@]}" -gt 0 ] || continue
+        if [ -x "$tools_bin/$tool" ]; then
+            found=$("$repo/tests/tool-version.sh" "$tools_bin/$tool")
+            if [ -n "$found" ] && version_at_least "$min" "$found"; then
+                PATH="$tools_bin:$PATH"
+                export PATH
+                echo "merge-gate: $tool $found from $tools_bin"
+                continue
+            fi
+        fi
+        found=missing
+        command -v "$tool" >/dev/null 2>&1 && found=$("$repo/tests/tool-version.sh" "$tool")
+        [ -n "$found" ] || found=unknown
         case $found in
         missing | unknown) ;;
-        *) [ "$(printf '%s\n%s\n' "$min" "$found" | sort -V | head -n 1)" = "$min" ] && continue ;;
+        *) version_at_least "$min" "$found" && continue ;;
         esac
-        for i in "${!step_names[@]}"; do
-            case ",$need," in *",${step_names[$i]},"*)
-                step_commands[i]="echo 'SKIP: $tool $found < $min'" ;;
+        local blocked=()
+        for name in "${wanted[@]}"; do
+            case ",$allow_skip," in
+            *",$name,"*)
+                for i in "${!step_names[@]}"; do
+                    [ "${step_names[$i]}" != "$name" ] || step_commands[i]="echo 'SKIP: $tool $found < $min'"
+                done
+                ;;
+            *) blocked+=("$name") ;;
             esac
         done
+        [ "${#blocked[@]}" -gt 0 ] || continue
+        echo "merge-gate: $tool $found < $min ($(IFS=,; echo "${blocked[*]}")): put $tool $min or newer in $tools_bin (setup.sh does), or pass --allow-skip $(IFS=,; echo "${blocked[*]}") for a host gap you know" >&2
+        bad=1
     done < <(tool_minimums)
+    [ "$bad" = 0 ] || exit 1
 }
 
 check_free_space || exit 1
