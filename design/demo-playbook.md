@@ -3,7 +3,7 @@
 One take, no cuts, real apps, real voice. Each beat has a caption overlay (2-3 words plus one line on
 the specific: "one live API", "windows keep state across looks"). The playbook is also an e2e test:
 `demo/playbook.yaml` drives choractl and voice; it runs in the gate with captures, and the recording
-is only made from a green run. Target 3-4 min, 1080p60, real hardware (llvmpipe only for the gate).
+is only made from a green run. Target 3-4 min, 720p30 in development, final 1080p30, real hardware (llvmpipe only for the gate).
 
 | # | Beat | Look | Shows | Needs (backlog) | Exists today |
 |---|---|---|---|---|---|
