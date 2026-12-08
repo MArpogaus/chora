@@ -1,9 +1,9 @@
 # State
 
-## Now (2026-12-08 19:50 UTC)
+## Now (2026-12-08 21:22 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 %, then +5 %/day (owner 14:13); tokens.py 19:50 week: 38.6 % (ledger)
-session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 %, then +5 %/day (owner 14:13); tokens.py 21:22 week: 38.8 % (ledger)
+session branch: e6cbd2a87 (land-r2 landed 21:21, land.sh + flake rule); next: dev = trunk (claude/trunk-dev f00371ad)
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = demo (05:24) open
 
@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 |---|---|---|
 | demo-place-b.md: stopped at context cap; items 1-3 in, head 065f6bac0 (373 unit green); beats 1-4, cells, PULL_DEBUG not rerun | opus high | archived |
 | demo-fix4-shell.md: done at 230 k, head 35e44def9 (items 1-4 green; gate partial); lands via land.sh | sonnet high | archived |
-| land-r2.md: tries 1-3 red on base or flake cells (launcher-click: sh-83 picked; mc-remote; xp-readable); flake rule in land.sh b2cecb8c (point 14); try 4 20:10 on PM box | sonnet high | archived; PM landing |
+| land-r2.md: LANDED e6cbd2a87 21:21 (try 4; flakes matrix, mc-remote, playbook green alone: sh-84..86); full gate --keep-going --jobs 2 running; dev merge dce37ce0f + tests/trunk=dev f00371ad (claude/trunk-dev) gate after | sonnet high | archived; landed |
 | stack-fix-r1.md: blocked 16:49 at step 0 (fuzzel: codeberg 504 in setup; curl now retries); restart 12-09 00:05 (day cap) | sonnet high | archived |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
