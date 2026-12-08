@@ -1419,6 +1419,15 @@ mod tests {
         assert!(rows(Target::File).contains(&("Rename".into(), false)));
     }
 
+    /// The doors gate: the shared screenshot has one visible door in xp, and
+    /// the Start menu stays as XP SP2 has it (do-6), so it is a row of the
+    /// menu of the desktop.
+    #[test]
+    fn the_desktop_menu_has_the_door_of_the_screenshot() {
+        let titles: Vec<String> = desktop().into_iter().map(|e| e.title).collect();
+        assert!(titles.iter().any(|t| t == "Screenshot"), "{titles:?}");
+    }
+
     #[test]
     fn rows_parse_their_node() {
         let menu = Menu {
