@@ -637,11 +637,6 @@ impl Host {
         ])
     }
 
-    /// How far the middle of the cube is from `pose`, along the view.
-    pub(crate) fn depth_of(&self, pose: &Pose) -> f64 {
-        super::space::depth(pose, self.centre())
-    }
-
     /// Aims the cube that stands back: it moves sideways, across the
     /// view, until the corners that it covers on the screen are centred
     /// on the view axis, at the rest pose and in every turn. In use mode

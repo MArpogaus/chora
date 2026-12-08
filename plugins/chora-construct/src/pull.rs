@@ -901,21 +901,35 @@ impl Construct {
         self.raise(&mut from, i, height);
         self.panes[i].put(place, eye);
         let to = self.placed(&self.panes[i]);
-        let at_start = |id: &str| {
-            from.iter().find_map(|command| match command {
-                Command::Update { id: of, props } if of == id => Some(props.clone()),
-                _ => None,
-            })
-        };
-        let path: Vec<_> = (to.iter())
-            .filter_map(|command| match command {
-                Command::Update { id, props } => Some((id.clone(), at_start(id)?, props.clone())),
-                _ => None,
-            })
-            .collect();
+        let path = lift_steps(&from, &to);
         self.rt.conn.apply(from)?;
         self.lift_path = Some((chora_kit::clock::now(), path));
         let until = chora_kit::clock::now() + Duration::from_secs_f64(LIFT_MS / 1000.0);
+        self.lift = Some((self.panes[i].name.clone(), until));
+        Ok(())
+    }
+
+    /// The pane `i` glides to `to` over `LIFT_MS`, its face to the eye,
+    /// with a place in every frame (P3): from the place of the commands
+    /// `from`, or where a lift of it has it on the way.
+    pub(crate) fn glide_pane(
+        &mut self,
+        i: usize,
+        to: [f64; 2],
+        from: Vec<Command>,
+    ) -> Result<(), ClientError> {
+        let now = chora_kit::clock::now();
+        let lifting = (self.lift.as_ref()).is_some_and(|(name, _)| *name == self.panes[i].name);
+        let from = match lifting.then(|| self.lift_frame(now)) {
+            Some(frame) if !frame.is_empty() => frame,
+            _ => from,
+        };
+        self.panes[i].put(to, [self.pose.x, self.pose.z]);
+        self.asides.remove(&self.panes[i].name);
+        let path = lift_steps(&from, &self.placed_with(&self.panes[i], false));
+        self.rt.conn.apply(from)?;
+        self.lift_path = Some((now, path));
+        let until = now + Duration::from_secs_f64(LIFT_MS / 1000.0);
         self.lift = Some((self.panes[i].name.clone(), until));
         Ok(())
     }
@@ -1092,6 +1106,23 @@ impl Construct {
         }
         self.moved(at)
     }
+}
+
+/// The steps of a lift from the commands `from` to the commands `to`, for
+/// each node that both place.
+fn lift_steps(from: &[Command], to: &[Command]) -> Vec<crate::LiftStep> {
+    let at_start = |id: &str| {
+        from.iter().find_map(|command| match command {
+            Command::Update { id: of, props } if of == id => Some(props.clone()),
+            _ => None,
+        })
+    };
+    (to.iter())
+        .filter_map(|command| match command {
+            Command::Update { id, props } => Some((id.clone(), at_start(id)?, props.clone())),
+            _ => None,
+        })
+        .collect()
 }
 
 #[cfg(test)]

@@ -87,6 +87,12 @@ fn panes_beside_the_cube_keep_their_labels_clear_of_each_other() {
             (long, [250.0, 700.0], [300.0, 200.0]),
         ],
     );
+    for pane in &mut construct.panes {
+        pane.content = Content::Plugin {
+            plugin: "p".into(),
+            scene: pane.name.clone(),
+        };
+    }
     stepped_back(&mut construct);
     let cube = cube_box(&mut construct);
     let (mc, index) = (
@@ -107,7 +113,9 @@ fn left_of(construct: &Construct, i: usize, commands: &[Command]) -> Option<f64>
     let node = construct.panes[i].node();
     commands.iter().find_map(|command| match command {
         Command::Update { id, props } if *id == node => {
-            Some(props.transform.as_ref()?.translation_2d().0)
+            let world = *props.transform.as_ref()?.matrix();
+            let m = space::screen_matrix(&construct.lens, &construct.pose, &world);
+            Some(space::project(&m, 0.0, 0.0)[0])
         }
         _ => None,
     })

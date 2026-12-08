@@ -407,8 +407,7 @@ impl Construct {
             }
             return Ok(());
         }
-        let ringed = |i: &usize| self.flown.is_some() || !self.covers_cube(&self.panes[*i]);
-        match self.focus().filter(ringed) {
+        match self.focus() {
             Some(i) => self.remove_pane(i),
             None => Ok(()),
         }

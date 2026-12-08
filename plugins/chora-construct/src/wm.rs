@@ -127,7 +127,7 @@ impl Construct {
             child,
             connect_by: Some(Instant::now() + crate::faces::LIMIT),
         });
-        self.frame()?;
+        self.show_new_pane()?;
         Ok(answer)
     }
 

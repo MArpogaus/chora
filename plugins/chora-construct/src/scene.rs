@@ -258,6 +258,7 @@ impl Construct {
         };
         self.rt.conn.apply(self.pane_nodes(&pane))?;
         self.panes.push(pane);
+        self.make_room(self.panes.len() - 1, None)?;
         Ok(None)
     }
 

@@ -660,6 +660,10 @@ impl Construct {
             if let Err(err) = given {
                 crate::log::log_warn!("chora-construct: {surface} stays: {err}");
             }
+        } else if inside {
+            let from = self.placed_with(&self.panes[i], false);
+            let b = self.screen_box_of(&self.panes[i]);
+            self.make_room(i, Some((from, f64::midpoint(b[0], b[2]))))?;
         }
         self.frame()
     }
@@ -930,15 +934,34 @@ impl Construct {
     /// and up the screen away from the camera, at the pace of the
     /// pointer at the pane's depth, turned to where the camera stays at
     /// the end of a glide.
-    /// `to` for a pane in the hand, brought in front of the front face of
-    /// the cube (do-3): a pane that stands farther than a little before the
-    /// face comes nearer along its line of sight, with the ease of a lift
-    /// from the start of the drag, so that it never slides behind the cube
-    /// and never changes its size in one frame.
-    fn before_the_face(&self, to: [f64; 2], since: Instant) -> [f64; 2] {
+    /// `to` for a pane of `size` in the hand, brought in front of the
+    /// front face of the cube (do-3) while it is held over the box of the
+    /// cube that stands back, `cube`, or over the face that fills the view
+    /// (`None`): a pane that stands farther than a little before the face
+    /// comes nearer along its line of sight, with the ease of a lift from
+    /// the start of the drag, so that it never slides behind the cube and
+    /// never changes its size in one frame. A pane held beside the cube
+    /// keeps its depth and its size.
+    fn before_the_face(
+        &self,
+        (to, size): ([f64; 2], [f64; 2]),
+        cube: Option<[f64; 4]>,
+        since: Instant,
+    ) -> [f64; 2] {
         let pose = self.pose;
         let (limit, depth) = (self.pull_depth(&pose), space::depth(&pose, to));
-        if self.cube.is_none() || depth <= limit {
+        let mine = space::screen_box(
+            &self.lens,
+            &pose,
+            to,
+            size,
+            space::facing([pose.x, pose.z], to),
+        );
+        let over = match cube {
+            Some(cube) => mine.is_some_and(|mine| crate::frame::overlaps(cube, mine)),
+            None => self.cube.is_some(),
+        };
+        if !over || depth <= limit {
             return to;
         }
         let e = 1.0 - (1.0 - Self::rise(since)).powi(2);
@@ -991,7 +1014,9 @@ impl Construct {
             at[1] + fz * ahead - fx * right,
         ];
         let (from, yaw, since) = (moving.at, moving.yaw, moving.since);
-        let to = self.before_the_face(to, since);
+        let size = self.panes[i].size;
+        let cube = self.standing_cube().map(|(_, b)| b);
+        let to = self.before_the_face((to, size), cube, since);
         let heads_to = self.target();
         self.move_pane_facing(i, to, [heads_to.x, heads_to.z])?;
         let pane = &self.panes[i];

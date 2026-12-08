@@ -199,7 +199,7 @@ impl Construct {
     /// The label text of a pane: the title of its window, or what
     /// `names::pane_label` makes of a window without one; the name of a
     /// pane without a window.
-    fn pane_title(&mut self, k: usize) -> String {
+    pub(crate) fn pane_title(&mut self, k: usize) -> String {
         let pane = &self.panes[k];
         let fallback = pane.name.clone();
         let Some(surface) = pane.window().map(str::to_owned) else {
