@@ -465,12 +465,28 @@ enum Grab {
 type LiftStep = (String, PropsUpdate, PropsUpdate);
 
 /// A drag with the modifier: the pane, the press, and its centre and
-/// yaw then.
+/// yaw then, and when it started.
 struct Moving {
     name: String,
     from: [f64; 2],
     at: [f64; 2],
     yaw: f64,
+    #[expect(dead_code, reason = "read by the ease of the held pane (do-3)")]
+    since: Instant,
+}
+
+impl Moving {
+    /// The drag of the pane `name` that starts now at `from`, the pane at
+    /// `at` with `yaw`.
+    fn starting(name: &str, from: [f64; 2], at: [f64; 2], yaw: f64) -> Self {
+        Self {
+            name: name.into(),
+            from,
+            at,
+            yaw,
+            since: chora_kit::clock::now(),
+        }
+    }
 }
 
 /// How long the space takes to cross-fade to the other theme when the

@@ -967,12 +967,7 @@ impl Construct {
         }
         self.step_back_with_the_pull(i)?;
         let pane = &self.panes[i];
-        self.moving = Some(Moving {
-            name: pane.name.clone(),
-            from: at,
-            at: pane.at,
-            yaw: pane.yaw,
-        });
+        self.moving = Some(Moving::starting(&pane.name, at, pane.at, pane.yaw));
         if pane.attached {
             let target = Target {
                 node: pane.node(),

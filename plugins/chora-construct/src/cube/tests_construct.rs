@@ -1528,6 +1528,57 @@ fn a_window_pulled_out_of_a_face_in_use_steps_the_cube_back() {
     );
 }
 
+/// do-3 (spec beat 5, P3): the pane that the person holds over the face
+/// of the cube that stands back stays in front of the face: it comes
+/// nearer than the face with the ease of a lift, not in one frame, so
+/// that it never slides behind the cube and never jumps in size.
+#[test]
+fn a_pane_held_over_the_face_comes_in_front_of_it_with_an_ease() {
+    let pose = crate::Pose::default();
+    let far = [2600.0, 5200.0];
+    let mut construct = with_panes("drag-in", &[("p", far, PANE)]);
+    construct.panes[0].yaw = crate::space::facing([pose.x, pose.z], far);
+    construct.cube.as_mut().unwrap().stand = 1.0;
+    let face = construct.cube.as_ref().unwrap().front_depth(&pose);
+    let depth = |c: &Construct| crate::space::depth(&pose, c.panes[0].at);
+    assert!(depth(&construct) > face, "the pane stands behind the face");
+    let width = |c: &Construct| {
+        let b = c.screen_box_of(&c.panes[0]);
+        b[2] - b[0]
+    };
+    let over = |c: &Construct| {
+        let b = c.screen_box_of(&c.panes[0]);
+        [f64::midpoint(b[0], b[2]), f64::midpoint(b[1], b[3])]
+    };
+    let at = over(&construct);
+    let held = |construct: &mut Construct, ms: u64| {
+        let pane = &construct.panes[0];
+        let ago = std::time::Duration::from_millis(ms);
+        let since = chora_kit::clock::now().checked_sub(ago).unwrap();
+        construct.moving = Some(crate::Moving {
+            name: pane.name.clone(),
+            from: at,
+            at: pane.at,
+            yaw: pane.yaw,
+            since,
+        });
+        construct.drag_pane(at).unwrap();
+    };
+    let before = width(&construct);
+    held(&mut construct, 0);
+    let first = width(&construct);
+    assert!(
+        (first - before).abs() < before * 0.05,
+        "the first frame does not jump in size: {before} then {first}"
+    );
+    held(&mut construct, 1000);
+    assert!(
+        depth(&construct) < face,
+        "held over the face the pane is in front of it: {} deep, face at {face}",
+        depth(&construct)
+    );
+}
+
 #[cfg(test)]
 mod bar_tests;
 #[cfg(test)]

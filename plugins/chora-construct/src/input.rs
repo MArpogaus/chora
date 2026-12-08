@@ -478,12 +478,7 @@ impl Construct {
         }
         if let Some(i) = self.pane_at(at).filter(|_| held) {
             let pane = &self.panes[i];
-            self.moving = Some(Moving {
-                name: pane.name.clone(),
-                from: at,
-                at: pane.at,
-                yaw: pane.yaw,
-            });
+            self.moving = Some(Moving::starting(&pane.name, at, pane.at, pane.yaw));
             let grab = space::hit(&self.lens, &self.pose, at, pane.at, pane.size, pane.yaw);
             if let Some((_, [u, v])) = grab.filter(|_| pane.attached) {
                 let target = crate::wobble::wobble_target(pane);
@@ -537,12 +532,7 @@ impl Construct {
         let Some(pane) = self.panes.iter().find(|p| p.source == surface) else {
             return Ok(());
         };
-        self.moving = Some(Moving {
-            name: pane.name.clone(),
-            from: at,
-            at: pane.at,
-            yaw: pane.yaw,
-        });
+        self.moving = Some(Moving::starting(&pane.name, at, pane.at, pane.yaw));
         self.leave_window()
     }
 
