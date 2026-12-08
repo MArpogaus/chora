@@ -96,7 +96,7 @@ repos:
 
 # Python: lint with the complexity guards of ruff.toml, and format.
 - repo: https://github.com/astral-sh/ruff-pre-commit
-  rev: v0.17.5
+  rev: v0.17.6
   hooks:
   - id: ruff-check
     args: [--fix]
