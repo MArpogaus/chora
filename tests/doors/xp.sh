@@ -260,8 +260,8 @@ cell_screenshot_door() {
     settle
     rm -rf "$XDG_PICTURES_DIR/Screenshots"
     right_click 1100 120 || return 1
-    until_ok 'node_exists xp-ctx-0-6' || return 1
-    click_node xp-ctx-0-6
+    until_ok 'node_exists xp-ctx-0-8' || return 1
+    click_node xp-ctx-0-8
     until_ok shots
 }
 cell_volume_key() {

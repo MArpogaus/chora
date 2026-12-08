@@ -365,8 +365,9 @@ pub fn desktop() -> Vec<Entry> {
         Entry::gray("Paste"),
         Entry::gray("Paste Shortcut"),
         Entry::separator(),
-        Entry::item("Screenshot", Act::Screenshot),
         Entry::item("Properties", Act::DesktopProperties),
+        Entry::separator(),
+        Entry::item("Screenshot", Act::Screenshot),
     ]
 }
 
@@ -1445,8 +1446,8 @@ mod tests {
             down: None,
             cues: false,
         };
-        assert_eq!(menu.part("xp-ctx-0-7"), Some((0, 7)));
-        assert_eq!(menu.part("xp-ctx-0-8"), None);
+        assert_eq!(menu.part("xp-ctx-0-8"), Some((0, 8)));
+        assert_eq!(menu.part("xp-ctx-0-9"), None);
         assert_eq!(menu.part("xp-ctx-1-0"), None);
         assert_eq!(menu.part("xp-ctx-0-frame"), None);
     }
