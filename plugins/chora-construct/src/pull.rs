@@ -759,24 +759,6 @@ impl Construct {
         pull_depth(face, self.lens.focal)
     }
 
-    /// The pull out of a face while xp is in use leads straight into the
-    /// fly-out (spec beat 3, do-2): the cube steps back with the pull, so
-    /// that no pane floats over the desktop that is in use. The pulled
-    /// pane `i` is in the hand: it gives way to no place beside the cube.
-    fn step_back_with_the_pull(&mut self, i: usize) -> Result<(), ClientError> {
-        let in_use = (self.cube.as_ref())
-            .is_some_and(|host| host.view().mode() == chora_kit::modes::Mode::Use);
-        if !in_use {
-            return Ok(());
-        }
-        self.mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)?;
-        let name = self.panes.get(i).map(|pane| pane.name.clone());
-        if let Some(name) = name {
-            self.asides.remove(&name);
-        }
-        Ok(())
-    }
-
     /// A window that came out of a face lifts into its pane (dm-2): the
     /// pane starts in the plane of the front face, where the window was,
     /// and moves to its place in front of the face in `LIFT_MS`, so that
@@ -965,7 +947,6 @@ impl Construct {
         if boxed(self).is_none() {
             return Ok(());
         }
-        self.step_back_with_the_pull(i)?;
         let pane = &self.panes[i];
         self.moving = Some(Moving::starting(&pane.name, at, pane.at, pane.yaw));
         if pane.attached {
