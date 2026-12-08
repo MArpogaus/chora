@@ -1,8 +1,8 @@
 #!/bin/bash
 # The cells of the doors gate (tests/gate-doors.sh) for xp: the keys are
 # the bindings of chora-xp, the doors are the Start button and its menu,
-# the notification area (helper, speaker, clock) and the dialog Turn Off
-# Computer, clicked where the scene says they are. The key list is the
+# the notification area (helper, speaker, clock), the dialog Turn Off
+# Computer (Lock) and the menu of the desktop (Screenshot), clicked where the scene says they are. The key list is the
 # Help and Support window on the page Keyboard shortcuts, and the keys
 # show as key caps, so the cell reads them without regard to case. The
 # cell helper-none asks that the balloon without a helper says so in two
@@ -75,6 +75,9 @@ click_text() {
     at=$(text_at "$1") || return 1
     # shellcheck disable=SC2086 # two words, X and Y
     click $at
+}
+right_click() {
+    echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {\"button\": 273}}]" | ctl inject - >/dev/null
 }
 dialog_open() { node_exists xp-session; }
 dialog_cancel() {
@@ -223,6 +226,8 @@ cell_lock_door() {
     settle
     unmark
     menu_show || return 1
+    click_text "Turn Off Computer" || return 1
+    until_ok dialog_open || return 1
     click_text "Lock" || return 1
     marked '^swaylock'
 }
@@ -254,8 +259,9 @@ cell_screenshot_key() {
 cell_screenshot_door() {
     settle
     rm -rf "$XDG_PICTURES_DIR/Screenshots"
-    menu_show || return 1
-    click_text "Screenshot" || return 1
+    right_click 1100 120 || return 1
+    until_ok 'node_exists xp-ctx-0-6' || return 1
+    click_node xp-ctx-0-6
     until_ok shots
 }
 cell_volume_key() {
