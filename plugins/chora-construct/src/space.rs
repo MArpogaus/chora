@@ -469,6 +469,37 @@ pub fn place(
         .find(|&p| free(p))
 }
 
+/// The place of a pane of `size` whose box on the screen of `lens` is
+/// `wide` wide and has its inner edge `gap` clear of `edge`, on the left
+/// of it for `left`, else on the right, its face to the eye; and the box.
+/// The pane goes out along the line of sight until it is as narrow as
+/// asked, and across it until its edge sits where it should (dj2-21).
+#[must_use]
+pub fn slot_beside(
+    lens: &Lens,
+    pose: &Pose,
+    size: [f64; 2],
+    (edge, gap, wide): (f64, f64, f64),
+    left: bool,
+) -> Option<([f64; 2], [f64; 4])> {
+    let [fx, fz] = pose.forward();
+    let sign = if left { -1.0 } else { 1.0 };
+    let (mut depth, mut across) = (size[0] * lens.focal / wide, 0.0);
+    let mut found = None;
+    for _ in 0..8 {
+        let at = [
+            pose.x + fx * depth + fz * across,
+            pose.z + fz * depth - fx * across,
+        ];
+        let b = screen_box(lens, pose, at, size, facing([pose.x, pose.z], at))?;
+        found = Some((at, b));
+        let inner = if left { b[2] } else { b[0] };
+        across += (edge + sign * gap - inner) * depth / lens.focal;
+        depth *= (b[2] - b[0]) / wide;
+    }
+    found
+}
+
 /// The place of a pane of `width` that must come although no spot in
 /// the view is free, such as a pane of a construct file: `distance`
 /// ahead of the camera, or beside the panes in the way, right first,

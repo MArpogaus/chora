@@ -12,6 +12,9 @@ use crate::{ClientError, Command, Construct, Pose, space};
 /// The gap between the cube and a pane beside it, in widths of a face.
 const GAP: f64 = 0.15;
 
+/// The gap between the panes in a row beside the cube, in pixels.
+const ROW_GAP: f64 = 8.0;
+
 /// How many steps a pane that is too wide for the room shrinks its offset
 /// in, from the full offset to none.
 const SHRINKS: u32 = 20;
@@ -179,7 +182,7 @@ impl Construct {
     /// pane farther than that, at home for a pane that gave way, that
     /// shows on the screen then, would stand on no face and show nowhere.
     /// A pane in front of the face stays a pane and goes home, and so does
-    /// one off the screen. The windows that the manager cannot take, or
+    /// one off the screen, and a window that opened by itself (dj2-20). The windows that the manager cannot take, or
     /// that no manager runs for, stay panes.
     pub(crate) fn give_covered_asides(&mut self) {
         let Some(host) = self.cube.as_ref().filter(|h| h.works()) else {
@@ -195,6 +198,7 @@ impl Construct {
                         .is_some_and(|b| crate::frame::overlaps(screen, b))
             })
             .filter_map(|p| p.window().map(str::to_owned))
+            .filter(|surface| !self.spawned.contains(surface))
             .collect();
         let to = self.face_manager();
         for surface in covered {
@@ -259,7 +263,65 @@ impl Construct {
         let yaw = space::facing([pose.x, pose.z], to);
         self.panes[i].at = to;
         self.panes[i].yaw = yaw;
-        self.rt.conn.apply(self.placed(&self.panes[i]))
+        if self.covers_a_pane(i) {
+            self.row_beside_cube(cube);
+        }
+        self.rt
+            .conn
+            .apply(self.panes.iter().flat_map(|p| self.placed(p)).collect())
+    }
+
+    /// Whether the pane `i` covers another pane on the screen.
+    fn covers_a_pane(&self, i: usize) -> bool {
+        let mine = self.screen_box_of(&self.panes[i]);
+        (self.panes.iter().enumerate())
+            .any(|(k, p)| k != i && crate::frame::overlaps(mine, self.screen_box_of(p)))
+    }
+
+    /// The room beside the cube holds more panes than fit at their depths
+    /// (dj2-21): the panes there stand in a row on each side of the cube,
+    /// the nearest next to it, each as far from the eye as its width on
+    /// the screen needs to share the room with the others, so that none
+    /// covers another and none covers the cube. A pane keeps its side.
+    fn row_beside_cube(&mut self, cube: [f64; 4]) {
+        let (lens, pose) = (self.lens, self.pose);
+        let mut sides: [Vec<(usize, f64)>; 2] = [Vec::new(), Vec::new()];
+        for (i, pane) in self.panes.iter().enumerate() {
+            let b = self.screen_box_of(pane);
+            let centre = f64::midpoint(b[0], b[2]);
+            if space::depth(&pose, pane.at) > 0.0 && !crate::frame::overlaps(cube, b) {
+                sides[usize::from(centre > lens.w / 2.0)].push((i, (centre - lens.w / 2.0).abs()));
+            }
+        }
+        for (k, row) in sides.iter_mut().enumerate() {
+            row.sort_by(|a, b| a.1.total_cmp(&b.1));
+            let room = if k == 0 { cube[0] } else { lens.w - cube[2] };
+            let n = f64::from(u32::try_from(row.len()).unwrap_or(1)).max(1.0);
+            let each = (room - ROW_GAP * (n + 1.0)) / n;
+            let mut edge = cube[k * 2];
+            for (i, _) in row.iter() {
+                let slot = self.slot_in_row(*i, (edge, each), k == 0);
+                if let Some((at, b)) = slot {
+                    self.panes[*i].at = at;
+                    self.panes[*i].yaw = space::facing([pose.x, pose.z], at);
+                    edge = b[k * 2];
+                }
+            }
+        }
+    }
+
+    /// The slot of the pane `i` next to `edge` that is `each` wide at most.
+    fn slot_in_row(
+        &self,
+        i: usize,
+        (edge, each): (f64, f64),
+        left: bool,
+    ) -> Option<([f64; 2], [f64; 4])> {
+        let (lens, pose) = (self.lens, self.pose);
+        let pane = &self.panes[i];
+        let natural = pane.size[0] * lens.focal / space::depth(&pose, pane.at);
+        let wide = each.min(natural).max(1.0);
+        space::slot_beside(&lens, &pose, pane.size, (edge, ROW_GAP, wide), left)
     }
 
     /// The pane that shows beside the cube that stands back: in front of

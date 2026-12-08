@@ -754,7 +754,7 @@ impl Construct {
     /// The depth of a pulled pane for the eye at `pose`: a little in front
     /// of the front face of the cube, so that the face never covers it,
     /// else at 1:1 ([`pull_depth`]).
-    fn pull_depth(&self, pose: &Pose) -> f64 {
+    pub(crate) fn pull_depth(&self, pose: &Pose) -> f64 {
         let face = self.cube.as_ref().map(|c| c.front_depth(pose));
         pull_depth(face, self.lens.focal)
     }
@@ -948,12 +948,7 @@ impl Construct {
             return Ok(());
         }
         let pane = &self.panes[i];
-        self.moving = Some(Moving {
-            name: pane.name.clone(),
-            from: at,
-            at: pane.at,
-            yaw: pane.yaw,
-        });
+        self.moving = Some(Moving::starting(&pane.name, at, pane.at, pane.yaw));
         if pane.attached {
             let target = Target {
                 node: pane.node(),

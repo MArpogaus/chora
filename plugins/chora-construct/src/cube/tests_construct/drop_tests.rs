@@ -78,12 +78,7 @@ fn dragging_stood_back_on(tag: &str, faces: usize) -> (Construct, FakeCore, Log)
         .collect();
     xp.apply(desks).unwrap();
     drop(xp);
-    construct.moving = Some(Moving {
-        name: "foot".into(),
-        from: [0.0; 2],
-        at: [-200.0, 700.0],
-        yaw: 0.0,
-    });
+    construct.moving = Some(Moving::starting("foot", [0.0; 2], [-200.0, 700.0], 0.0));
     lines.lock().unwrap().clear();
     (construct, core, lines)
 }

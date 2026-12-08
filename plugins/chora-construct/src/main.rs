@@ -465,12 +465,27 @@ enum Grab {
 type LiftStep = (String, PropsUpdate, PropsUpdate);
 
 /// A drag with the modifier: the pane, the press, and its centre and
-/// yaw then.
+/// yaw then, and when it started.
 struct Moving {
     name: String,
     from: [f64; 2],
     at: [f64; 2],
     yaw: f64,
+    since: Instant,
+}
+
+impl Moving {
+    /// The drag of the pane `name` that starts now at `from`, the pane at
+    /// `at` with `yaw`.
+    fn starting(name: &str, from: [f64; 2], at: [f64; 2], yaw: f64) -> Self {
+        Self {
+            name: name.into(),
+            from,
+            at,
+            yaw,
+            since: chora_kit::clock::now(),
+        }
+    }
 }
 
 /// How long the space takes to cross-fade to the other theme when the
@@ -676,6 +691,10 @@ struct Construct {
     /// The windows of the panes that have no buffer yet, which show the
     /// placeholder.
     unfilled: Vec<String>,
+    /// The windows that opened by themselves (the voice or a shell
+    /// started the program) and became panes: they stay panes when the
+    /// cube steps in, and no manager of the faces adopts them (dj2-20).
+    spawned: Vec<String>,
     /// The id that the notification server gave the last notice of the construct,
     /// which the next one replaces.
     notice_id: Option<u32>,
@@ -833,6 +852,7 @@ impl Construct {
             label_drawn: false,
             label_text: String::new(),
             unfilled: Vec::new(),
+            spawned: Vec::new(),
             notice_id: None,
             glass: Glass::default(),
             pointer: None,

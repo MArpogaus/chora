@@ -1417,6 +1417,147 @@ fn a_window_that_opens_while_the_cube_stands_back_shows_beside_it() {
     assert_eq!(at_of(&construct, "foot"), put, "and the step in leaves it");
 }
 
+/// The window of a program that nobody asked the construct to start, as
+/// the voice or a shell starts it: no token, no reservation.
+fn free_window(surface: &str, app: &str) -> chora_kit::wm::Created {
+    chora_kit::wm::Created {
+        surface: surface.into(),
+        app_id: Some(app.into()),
+        title: None,
+        to: None,
+        pid: None,
+        token: None,
+        parent: None,
+    }
+}
+
+/// dj2-20: a program that the voice spawned while the cube stands back
+/// is a pane of the construct, and it stays one when the person steps
+/// in: the manager of the faces adopts none of them, so that the pane
+/// that covers the face keeps its place in the space (spec beat 3).
+#[test]
+fn a_window_that_opened_by_itself_is_not_given_to_the_faces_at_the_step_in() {
+    let (mut construct, core, lines) = on_core("aside-spawned", cube_core(json!([])));
+    construct.cube = Some(host_of(2));
+    stepped_back(&mut construct);
+    let info = chora_scene::SurfaceInfo::default();
+    core.model().lock().unwrap().scene.add_surface("s9", info);
+    construct.created(&free_window("s9", "foot"), true).unwrap();
+    construct.book.keep("s9");
+    assert_eq!(construct.panes.len(), 1, "the new window is a pane");
+    let host = construct.cube.as_mut().unwrap();
+    host.stand = 0.0;
+    host.step = None;
+    lines.lock().unwrap().clear();
+    construct.give_covered_asides();
+    let said = lines.lock().unwrap().join("\n");
+    assert!(
+        !said.contains(r#""remove":{"id":"s9""#),
+        "the step in gives the spawned window to no manager: {said}"
+    );
+    assert_eq!(construct.panes.len(), 1, "and it stays a pane");
+}
+
+/// dj2-21: windows that open one after the other while the cube stands
+/// back each get a place beside the cube that no pane covers, also when
+/// the room beside the cube is taken on both sides (a manager pane such
+/// as mc on one, a program on the other): the third lands clear of both.
+#[test]
+fn a_third_window_that_opens_beside_the_cube_covers_no_pane() {
+    let (mut construct, core, _lines) = on_core("aside-third", cube_core(json!([])));
+    construct.cube = Some(host_of(2));
+    stepped_back(&mut construct);
+    for (n, app) in ["mc", "foot", "browser"].into_iter().enumerate() {
+        let surface = format!("s{n}");
+        let info = chora_scene::SurfaceInfo::default();
+        core.model()
+            .lock()
+            .unwrap()
+            .scene
+            .add_surface(&surface, info);
+        construct
+            .adopt(&surface, app, None, crate::Hold::Taken, true)
+            .unwrap();
+    }
+    assert_eq!(construct.panes.len(), 3);
+    let (lens, pose) = (construct.lens, construct.pose);
+    let boxes: Vec<[f64; 4]> = construct
+        .panes
+        .iter()
+        .map(|p| construct.screen_box_of(p))
+        .collect();
+    let cube = construct.cube.as_mut().unwrap();
+    cube.aim(&lens, &pose);
+    let cube = cube.screen_box(&lens, &pose).unwrap();
+    for (i, a) in boxes.iter().enumerate() {
+        assert!(
+            a[0] >= 0.0 && a[2] <= lens.w,
+            "pane {i} shows whole on the screen: {a:?}"
+        );
+        assert!(
+            !crate::frame::overlaps(cube, *a),
+            "pane {i} stays clear of the cube: {a:?} {cube:?}"
+        );
+        for (j, b) in boxes.iter().enumerate().skip(i + 1) {
+            assert!(
+                !crate::frame::overlaps(*a, *b),
+                "pane {i} {a:?} covers pane {j} {b:?}"
+            );
+        }
+    }
+}
+
+/// do-3 (spec beat 5, P3): the pane that the person holds over the face
+/// of the cube that stands back stays in front of the face: it comes
+/// nearer than the face with the ease of a lift, not in one frame, so
+/// that it never slides behind the cube and never jumps in size.
+#[test]
+fn a_pane_held_over_the_face_comes_in_front_of_it_with_an_ease() {
+    let pose = crate::Pose::default();
+    let far = [2600.0, 5200.0];
+    let mut construct = with_panes("drag-in", &[("p", far, PANE)]);
+    construct.panes[0].yaw = crate::space::facing([pose.x, pose.z], far);
+    construct.cube.as_mut().unwrap().stand = 1.0;
+    let face = construct.cube.as_ref().unwrap().front_depth(&pose);
+    let depth = |c: &Construct| crate::space::depth(&pose, c.panes[0].at);
+    assert!(depth(&construct) > face, "the pane stands behind the face");
+    let width = |c: &Construct| {
+        let b = c.screen_box_of(&c.panes[0]);
+        b[2] - b[0]
+    };
+    let over = |c: &Construct| {
+        let b = c.screen_box_of(&c.panes[0]);
+        [f64::midpoint(b[0], b[2]), f64::midpoint(b[1], b[3])]
+    };
+    let at = over(&construct);
+    let held = |construct: &mut Construct, ms: u64| {
+        let pane = &construct.panes[0];
+        let ago = std::time::Duration::from_millis(ms);
+        let since = chora_kit::clock::now().checked_sub(ago).unwrap();
+        construct.moving = Some(crate::Moving {
+            name: pane.name.clone(),
+            from: at,
+            at: pane.at,
+            yaw: pane.yaw,
+            since,
+        });
+        construct.drag_pane(at).unwrap();
+    };
+    let before = width(&construct);
+    held(&mut construct, 0);
+    let first = width(&construct);
+    assert!(
+        (first - before).abs() < before * 0.05,
+        "the first frame does not jump in size: {before} then {first}"
+    );
+    held(&mut construct, 1000);
+    assert!(
+        depth(&construct) < face,
+        "held over the face the pane is in front of it: {} deep, face at {face}",
+        depth(&construct)
+    );
+}
+
 #[cfg(test)]
 mod bar_tests;
 #[cfg(test)]
