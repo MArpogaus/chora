@@ -2,6 +2,7 @@
 
 Model: sonnet, effort high (merge conflicts in demo/playbook.py, .yaml and demo/scene-cube.sh need judgment; no new features)
 Checked: reports/demo-fix3.md (five lanes, heads below; open points stay with their follow-up lanes); reports/cyl-turn r4 (sh-82); PM trial merge 12-08 07:40: tiling, xp, construct merge clean; shell conflicts in demo/playbook.py (STEPS/ASSERTS sets: union is right), story conflicts in demo/playbook.py, demo/playbook.yaml, demo/scene-cube.sh; shell head red at clippy: chora-assistant `restyle` 61/60 lines; vision card: "no lost window in any handover".
+Red on head: none (merge lane; clippy chora-assistant restyle 61/60 red on 8113756e5 per PM trial merge)
 Scope:
 1. On claude/demo-int (base 1ff1f5fe4, cyl-turn head; if cyl-turn r5 has pushed the session branch by then, merge origin/claude/autonomous-dev-session-3w-i33pg7 first), merge with --no-ff in this order: claude/demo-fix3-tiling e33369184, -xp 691028fa9, -shell 8113756e5, -story de6835ec3, -construct 8b1130048. Resolve conflicts keeping both sides' intent; story owns the beat order in demo/playbook.yaml, each other lane its own steps.
 2. Fix the clippy breach in chora-assistant `restyle` by splitting the function (no allow attribute, no clippy.toml change).
