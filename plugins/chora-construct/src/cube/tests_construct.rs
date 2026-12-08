@@ -1573,6 +1573,8 @@ mod morph_turn_tests;
 #[cfg(test)]
 mod pane_click_tests;
 #[cfg(test)]
+mod place_tests;
+#[cfg(test)]
 mod reach_tests;
 #[cfg(test)]
 mod view_tests;
