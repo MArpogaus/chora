@@ -77,3 +77,7 @@ Changes docs/roadmap.md in the chora repo needs to match this (not applied here)
 - Track: voice pipeline: add local models only and opt-in cloud endpoints (Q10).
 - Track: XP showroom: state that public media use fallback art only (Q11).
 - After 1.0: add Tiling's own panel (Q6), Nix flake and other distros (Q15).
+
+## Renderer amendment (12-08, opus judge, owner pre-accepted)
+Q14's list is replaced by design/renderer-plan.md: perf gate harness first, event-driven redraw, one frame clock, multi-client atomic transactions, D22 queues,
+no virtual-output GPU stall, mirror/extend as camera settings, render bugs. Monitors (Q5) = cameras on real outputs (D20).

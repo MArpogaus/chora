@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-08 08:16 UTC)
+## Now (2026-12-08 08:17 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 % (owner +10 % for the day 07:20); tokens.py 07:11 week: 28.9 % (ledger)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -30,8 +30,9 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 | demo-fix3-xp.md PARTIAL 691028fa9: do-6, dj2-10, 11, 13 closed; do-5 open (greeting needs the shell xp-context switch); dj2-12 menus inert; no full gate | sonnet high | archived |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08: 38.9 % (owner +10 % for the day).
-0. (DEMO, RC 11) owner 12-08 07:20 +10 %: r5, demo-int running; then fix4-shell (~0.5), fix5-construct (9655e9135 on demo-int: do-2, dj2-3, beats 3-6 ~0.6); train; take; 2 judges (~0.6). Reader: design/open-questions.md
+0. (DEMO, RC 11) owner 12-08 07:20 +10 %: r5, demo-int running; then fix4-shell (~0.5), fix5-construct (9655e9135 on demo-int: do-2, beats 3-6 ~0.6); train; take; 2 judges (~0.6). Reader: design/open-questions.md
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open.
+3. (renderer, design/renderer-plan.md) core lanes after the demo train: perf harness, event redraw, frame clock, atomic multi-client tx (dj2-3, no timer fix), D22, GPU stall
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
 - Delete claude/morning-r1 (proxy refuses).
