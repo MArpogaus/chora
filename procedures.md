@@ -1,35 +1,22 @@
 # PM procedures (injected after compaction with rules, routines, state)
 
 Identity: git -c user.name="Marcel Arpogaus" -c user.email="38564291+MArpogaus@users.noreply.github.com".
+Trunk: dev (owner 12-08). main: release only.
 
-## Log commit
-fetch and merge origin/claude/session-log; commit; push HEAD:claude/session-log (reject: fetch, merge, push).
-check_log: state, routines, rules, procedures <= 3000 bytes (procedures by hand), decisions-now <= 4000; state lines <= 300 chars;
-Now <= `date -u`; a session-branch change needs a status/ change; the budget line names tokens.py HH:MM.
+1. Log commit. Fetch and merge origin/claude/session-log; commit; push HEAD:claude/session-log (reject: fetch, merge, push).
+Guard: check_log.py (sizes; state lines <= 300 chars; Now <= `date -u`; the budget line names tokens.py HH:MM).
 
-## Train (owner 07:01: batch)
-0. No train while a findings row or lane report names a red gate cell on the base: row it at handback; fix lane first.
-1. git worktree add -q --detach /home/user/wt/trainN <session head sha>.
-2. Each MERGE-OK sha in merge order: git -c identity merge -q --no-ff <sha>
-   -m "Merge branch 'claude/X' into claude/autonomous-dev-session-3w-i33pg7".
-   Then for r in sleep size lint: tools/$r-ratchet (secs); a breach: back to its lane, no train (t128).
-3. In the train-runner cloud session, CARGO_BUILD_JOBS=2: (tests/merge-gate.sh --push claude/autonomous-dev-session-3w-i33pg7
-   > /tmp/claude-0/trainN.log 2>&1; echo EXIT $? >> /tmp/claude-0/trainN.log). --jobs 2. Oldest first.
-4. Red: bisect by halves; a real fault goes back to its lane. After: worktree remove --force,
-   rm -rf ~/.cache/sccache, df -h /; state.md, status page, Queue realigned.
+2. Lane start. Run the one command on dev first: green means no brief. Brief: Model line (opus or Fable "because <reason>"); `Red on head: <check id> red on <dev sha>`; `Base: <sha on dev>`; the command; Done when; at most 5 files to read, with line ranges; the third brief on one check id needs `Cause: <file>`. No Rules text: start_lane.sh adds lane-rules.md. Then: Lanes row -> commit, push -> git push origin <fullsha>:refs/heads/claude/X -> tools/start_lane.sh -> create_session(source_url https://github.com/MArpogaus/chora, source_revision claude/X, model claude-sonnet-5-5 | claude-opus-5-5, effort, tags ["chora-lane"], prompt = what start_lane.sh prints). PENDING after 15 min: recreate once.
+Guard: start_lane.sh.
 
-## Lane start (first: the finding is open and its cell red on the session head; briefs name only shas on origin)
-Brief (Model line `^Model: (haiku|sonnet|opus|Fable)`, opus/Fable "because <reason>"; `Checked:` line: predecessor report's open points + vision-card line) -> Lanes row naming the brief
--> commit, push -> git push origin <fullsha>:refs/heads/claude/X -> tools/start_lane.sh
--> create_session(source_url https://github.com/MArpogaus/chora, source_revision claude/X, model claude-sonnet-5-5 |
-claude-opus-5-5 | claude-haiku-5-5, effort, tags ["chora-lane"], prompt "You are a build lane of the chora session (PM <pm id>, your parent). Your brief is briefs/X.md on
-claude/session-log; its full text is below. Follow it exactly, in this same turn, until done or blocked." + the brief text
--> send_later 6-7 min
-start check; session id into Lanes at the next hourly commit. Step 0: no setup.sh; env setup. Handback: lane appends `tokens.py dump --name <lane>` to usage/ledger.jsonl (12-06), then archive. Product code: the lane runs the full gate, no --only (t99b).
+3. Land (by the lane; the PM never merges). tools/land.sh merges the lane into origin/dev as one --no-ff commit; runs the fast tier plus the tests/cells-for.sh cells (core or harness paths: the full gate); green: push HEAD:dev and append the run to reports/gate-runs.tsv. dev moved: redo the merge, rerun the fast tier and the cells the dev delta shares; 3 tries. Handback: lane-rules.md 10.
+Guard: land.sh (refuses another target, a SKIP, a ratchet raise or a removed check without a finding id).
 
-## Review (owner 12-04 09:03)
-No per-lane review: a lane merges when its gate is green and its Done-when lines hold (PM checks the report). One review loop (agent_skills dev, dev-conventions 4: sonnet high views, two clean rounds) at the end, before demo record and rc.
+4. Trunk red (the trunk-watch runner; an hourly cron wakes it). tools/trunk-watch.sh: the newest dev head without a full run in gate-runs.tsv; full gate with --keep-going as a tracked background task, polled in the same turn; each red rerun alone once (green: a flake row in findings/shared.md). A real red: `git bisect --first-parent` from the last full-green head with `--only <red steps>`; `tools/land.sh --revert <landing>`; a findings row; messages to lane and PM. The lane relands: revert the revert, red check first, fix, land. A cell with two flake rows in 7 days: a fix lane before any MINOR.
+Guard: trunk-watch.sh; the pulse (new heads and no full run for 6 h: alarm).
 
-## Ids
-Status page: status/index.html -> publish with url=https://claude.ai/artifact/GXmcSEwuzRMXF1QiyUXHFe (always pass url).
-PM watchdog trig_011UMxwYQRqwjHmDdYnz6mQa (2 h). Transcript: /root/.claude/projects/-home-user/.
+5. Review, take, release. No per-lane review (owner 12-04); one review loop (dev-conventions 4) before the demo record and the rc. A take: a full-green dev head; the PM reads the 2 fps frame sheet; 2 opus judges. Release: freeze landings; rc 3; `cz bump` on dev; CI PR dev -> main; merge; tag (the owner pushes it).
+Guard: gate-runs.tsv; manual.
+
+6. Ids. Status page: status/index.html -> publish with url=https://claude.ai/artifact/GXmcSEwuzRMXF1QiyUXHFe (always pass url). PM pulse trig_011UMxwYQRqwjHmDdYnz6mQa (hourly). Transcript: /root/.claude/projects/-home-user/.
+Guard: manual.

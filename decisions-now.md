@@ -1,6 +1,6 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
 screened-through: 2026-12-08T14:36:00Z
-- 12-08 14:36Z "Yes, land on dev. Have fable Jude you new worklflow. It shall read frictions etc and improve it" -> trunk = dev, main only at release (14:33); Fable judge
+- 12-08 14:36Z "Yes, land on dev. Have fable Jude you new worklflow. It shall read frictions etc and improve it" -> trunk = dev (cec0ff3d), main at release only (14:33); Fable judge
 - 12-08 14:17Z "This whole mere train thing keeps firing back at us stopping real progress. Rerthink the merge strategy" -> lanes land themselves; full gate after landing
 - 12-08 14:13Z "5% per day is fine." (day caps)
 - 12-08 08:13Z "...recheck our renderer decitions. We want a stable foundation. Not a hacky mess" -> opus judge on renderer, stable foundation; 08:16Z accepted

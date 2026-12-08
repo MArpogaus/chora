@@ -118,6 +118,7 @@ video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 
   <h2>Decision log</h2>
   <div class="scroll"><table>
   <tr><th>Time UTC</th><th>Decision</th><th>Why</th><th>Cost</th></tr>
+  <tr><td class="t">12-08 23:45 (00:45 CET)</td><td>dev is the trunk: cec0ff3d pushed to dev and once to the old session branch (now frozen); workflow-r3 rules, procedures, routines applied</td><td>Your 14:33, 14:36. Full gate: gate-lib was real (cells-all.sh read /dev/null as the trunk; fixed cec0ff3d), xp-readable, tiling-bar, playbook green alone (flakes); e2e-2 zebra click red on the old trunk too (sh-87, into stack-fix-r1)</td><td>PM only, ~0.1 %</td></tr>
   <tr><td class="t">12-08 21:30</td><td>land.sh reruns each red step alone once; green alone lands as a flake (sh-84..86). land-r2 landed e6cbd2a87; dev merge dce37ce0f and tests/trunk = dev prepared</td><td>Three landing tries died on three different flakes (your 14:17: the merge strategy keeps firing back)</td><td>PM only, box time</td></tr>
   <tr><td class="t">07:25</td><td>Spec first: design/demo-spec.md is the acceptance list for every take and judge</td><td>Judges had no expected behaviour; issues slipped (your 07:18)</td><td>PM only</td></tr>
   <tr><td class="t">07:30</td><td>Two opus judges per take: spec checklist, and look authenticity</td><td>One judge missed drag, HUD, Start menu</td><td>1 % per take</td></tr>

@@ -3,41 +3,18 @@
 Order: decisions-now.md, these rules, conventions.md.
 KISS and POLS first. Stability beats look; look and UX beat anything new.
 
-1. Goal (owner 12-07). The demo is the pitch: free composition of live views in construct
-(design/demo-spec.md); scene tools it needs are built now. rc = demo-ready, and every
-user-reachable path meets the same bar. Never sacrifice quality. Queue lines name
-their criterion; burn-down in state.md. Guard: lanes.py.
-2. Owner input. Classify each message in the reply: reading, question, bug, idea, goal
-change, order. Bug: findings ledger. Idea: backlog. Goal change: reply with the cost,
-apply after a yes, at the next lane start. Each request: cost and effect on
-the rc in the reply; push back if it risks it. Guard: check_log.py (`owner-ok:`, `cost:`).
-3. Ask or decide. Ask the owner only for: legal, branch deletion, force push,
-environment. All else: decide (KISS, POLS), log one line on the decision page
-(status page: time, decision, why, cost), go; open items asked when the owner is reachable.
-Show a take only when feedback is needed or asked. Guard: manual.
-4. State. state.md is rewritten, not appended: Now, RC, Lanes, Queue, Needs owner.
-Guard: check_log.py (sections, sizes).
-5. Lanes. One area each, one lane per look, at most 6 build lanes. One brief per round,
-fixed at start; no scope message to a running worker. Lanes run
-in the cloud; a local agent only reads. Stop at 250 k context.
-Guard: start_lane.sh, lanes.py, post-checkout.
-6. Severity first. No MINOR or COSMETIC work on a look with an open BLOCK or MAJOR. At most two pixel rounds per look per week. Guard: manual.
-7. Evidence. Each claim names its gate cell and capture; checks assert during
-motion, not only end states. A take is judged by 2 opus vs the spec (xp: real
-screenshots online); any MINOR is FIX; the PM watches it first. Guard: manual.
-8. Merge. Only through tests/merge-gate.sh. A fix has its red test commit first. A
-MERGE-OK branch merges within 12 h. Before a budget stop: merge first, start
-nothing. Guard: merge-gate.sh (lock, steps); lanes.py (12 h).
-9. Budget is the main job. Week cap in state.md (owner sets it; 12-07: 27 %), computed
-by tokens.py; each brief names model and effort (no haiku for code 12-07; sonnet
-routine, tests, low min; opus complex, planning (reason); Fable by named need). Compact 300 k;
-chat: questions, milestones; log once per merge or hour.
-Guard: start_lane.sh (Model); lanes.py; pace manual.
-10. Rules. Ten rules, 3,000 bytes. A Guard names a check or says manual. A new rule drops one. A rule changes at a merge boundary
-or when the owner says so. Guard: check_log.py.
+1. Goal (owner 12-07). The demo is the pitch (design/demo-spec.md). rc = demo-ready, a usable poc, every user path at the same bar. Never sacrifice quality. Queue lines name their criterion. Guard: lanes.py.
+2. Owner input. Record it verbatim in decisions-now.md the same turn; classify: reading, question, bug, idea, goal change, order. Reply with cost and effect on the rc; push back if it risks it. Guard: check_log.py (`owner-ok:`, `cost:`).
+3. Ask or decide. Ask only for: legal, branch deletion, force push, environment. All else: decide, log one line on the status page, go. Guard: manual.
+4. State. state.md is rewritten, not appended: Now, RC, Lanes, Queue, Needs owner; its trunk line: dev head, last full-green head. Guard: check_log.py.
+5. Lanes. One red check per brief: its id and one command; done = the command green and landed. Base on dev. At most 6 build lanes, one per look, in the cloud; no scope message to a running lane. Still red after two fix rounds: a read-only cause lane, never a third fix round. Guard: start_lane.sh (Model, Red on head, Base, Cause).
+6. Land. A lane lands itself on dev with tools/land.sh (one merge commit; fast tier plus its cells). Nothing reaches dev any other way; no stacked branch; main moves only at a release. Guard: land.sh; trunk-watch.sh.
+7. Trunk red. trunk-watch runs the full gate on dev heads. Green alone: a flake row. A real red: its landing is reverted once the bisect names it (fix forward only if the fix lands first; 12 h at most). Known-red: per check, with a finding id, at most 3, none older than 48 h; over that only a landing that removes one. Never weaken a check to land. Guard: trunk-watch.sh; land.sh.
+8. Evidence. A claim names its gate run and capture. A take or rc candidate comes from a full-green head; the PM watches a take, then 2 opus judge it; any MINOR is FIX. rc 3: three full runs on the frozen candidate with no red, no rerun, no known-red. No MINOR work on a look with an open BLOCK or MAJOR. Guard: gate-runs.tsv; manual.
+9. Budget is the main job. Day caps in state.md, computed by tokens.py; briefs name % cost, model and effort (sonnet builds; opus planning and cause lanes, with a reason; Fable by named need; no haiku for code). Before a budget stop: land or push, start nothing. Guard: start_lane.sh (Model); tokens.py.
+10. Rules. Ten rules, 3,000 bytes. A Guard names a tool check or says manual. A new rule drops one. A friction closes by a tool check or a deleted step, not by "manual". Rules change at a landing or on the owner's word. Guard: check_log.py.
 
-Routines: routines.md. Self-check: on the burn-down? unmerged > 12 h? running but not queued?
-Commits: by name; owner's identity; no attribution; never --no-verify; session
-files only on claude/session-log. Times: `date -u`, UTC.
+Routines: routines.md. Commits: by name; owner's identity; no attribution; never --no-verify;
+session files only on claude/session-log. Times: `date -u`.
 Chat: English; end with done, running, next, blocked, budget.
 After a compaction: lanes.py; do the first Queue line.

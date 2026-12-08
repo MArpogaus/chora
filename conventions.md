@@ -16,10 +16,7 @@ this file, the skills, CONTRIBUTING.md.
   `ntfy-channel` (no channel named), the others (other domains).
 
 ## Overrides (agreed; each with its source)
-1. Branches (11-09 04:24): code goes to `claude/autonomous-dev-session-3w-i33pg7` and `claude/<lane>`
-   branches, not to `dev`. Session files only on `claude/session-log`. `main` and `dev` change only
-   in the release: CI PR to `dev`, `cz bump` there, merge to `main`, tag, all by the PM once
-   design/rc.md holds (11-11 10:31, rules.md 3).
+1. Branches (owner 12-08 14:33, 14:36): `dev` is the trunk. Lanes branch from it and land on it only through tools/land.sh, one merge commit per lane. `main` changes only at a stable release: rc 3 on the frozen candidate, `cz bump` on dev, CI PR dev to main, merge, tag, by the PM once design/rc.md holds. Session files only on `claude/session-log` (11-09 04:24). `claude/autonomous-dev-session-3w-i33pg7` is frozen at the dev merge (cec0ff3d, 12-08 23:45).
 2. Push (charter 4): workers and the PM push their `claude/*` branches without asking; the cloud
    clone is the checkout, so "never push from a local copy" does not apply.
 3. Commits: the owner's identity (Marcel Arpogaus <38564291+MArpogaus@users.noreply.github.com>,
