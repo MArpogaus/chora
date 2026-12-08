@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-08 23:10 UTC)
+## Now (2026-12-08 23:34 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 %, then +5 %/day (owner 14:13); tokens.py 23:10 week: 39.0 % (cap 12-08 reached; PM only till 00:05)
 session branch: e6cbd2a87 (land-r2 landed 21:21, land.sh + flake rule); next: dev = trunk (claude/trunk-dev f00371ad)

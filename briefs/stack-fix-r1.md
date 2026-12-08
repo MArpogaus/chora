@@ -10,6 +10,7 @@ Scope (each: red test or the red step first, then the fix; at most two fix round
 3. settings-dark-paths after item 2; then effects ("6 of the three windows burned": the check or the code, decide by docs/ and design/demo-spec.md burn) and settings-dark ("glass light, want dark").
 4. pixels and gate-0.8-1: bisect first-parent (`--only pixels`, single gate), name the first bad commit, fix in its area.
 5. e2e-2 box skips (desktop-file-validate, xkeyboard-config fkeys) are box, also on trunk: an entry in tests/known-red.txt per the land.sh rules (at most 3, with date), not a code change.
+6. gate-tiling-apps-click in e2e-2 (sh-87): "a click on the Zebra row did not start zebra", red alone on trunk e6cbd2a87 and on dev cec0ff3d (PM box, fuzzel 1.11.1, 12-08 23:30); was sh-39 (fixed t130). Run the cell alone, name the cause (row y, pitch, fuzzel start), fix.
 Not yours: placement and pull (claude/demo-place-b runs on top of b544600fb); the renderer.
 Context rule: gate output filtered to verdict lines (grep -E 'PASS|FAIL|SKIP|EXIT'); code by grep and sed ranges.
 Done when: items 1-5 met (each check green alone, or stopped after two rounds with its cause in the report); then `git merge origin/dev` (dev is the trunk since 12-08 night: tests/trunk says dev, tools/land.sh with the flake rule is on it; if origin/dev lacks tests/trunk = dev, merge origin/claude/trunk-dev) and the stack lands once with `LAND_JOBS=3 tools/land.sh`; then `tests/merge-gate.sh --keep-going` once on the landed head, recorded with `tools/land.sh --record`.
