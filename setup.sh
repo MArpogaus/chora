@@ -50,7 +50,7 @@ if ! fuzzel_ok; then
         command -v meson >/dev/null 2>&1 || pip3 install -q --user --break-system-packages meson
         tmp=$(mktemp -d)
         trap 'rm -rf "$tmp"' EXIT
-        curl -fsSL -o "$tmp/f.tgz" "https://codeberg.org/dnkl/fuzzel/archive/$fuzzel_wanted.tar.gz" || exit 1
+        curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors --max-time 120 -o "$tmp/f.tgz" "https://codeberg.org/dnkl/fuzzel/archive/$fuzzel_wanted.tar.gz" || exit 1
         echo "$fuzzel_sha256  $tmp/f.tgz" | sha256sum -c --quiet - || exit 1
         tar -xzf "$tmp/f.tgz" -C "$tmp" || exit 1
         # the man pages need scdoc, which the container lacks (fuzzel r2); errors stay visible
