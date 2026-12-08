@@ -53,6 +53,7 @@ run_gate() {
     : >"$work/git.log"
     env -u CHORA_GATE_LOCK_HELD MERGE_GATE_NESTED=1 CHORA_GATE_LOCK="$work/gate.lock" \
         PATH="$work/bin:$PATH" FAKE_GIT_LOG="$work/git.log" MERGE_GATE_STEPS="$work/steps" \
+        CHORA_TOOLS_BIN="${CHORA_TOOLS_BIN:-$work/empty}" \
         MERGE_GATE_RUNS="$work/runs" "$gate" "$@" >"$work/out" 2>&1
     rc=$?
     pushes=$(grep -c '^push ' "$work/git.log")
@@ -64,16 +65,39 @@ printf '#!/bin/bash\necho "fuzzel version: 1.11.1 +cairo"\n' >"$work/new/fuzzel"
 chmod +x "$work/old/fuzzel" "$work/new/fuzzel"
 printf 'launcher-click|echo ran\nother|true\n' >"$work/steps"
 PATH="$work/old:$PATH" run_gate
-check "fuzzel 1.9.2: the step that needs it says SKIP" "$(grep -c 'launcher-click *SKIP' "$work/out")" 1
-check "fuzzel 1.9.2: the reason names tool, found and minimum" "$(grep -c 'skipped: launcher-click (fuzzel 1.9.2 < 1.11)' "$work/out")" 1
-check "fuzzel 1.9.2: other steps stay PASS" "$(grep -c 'other *PASS' "$work/out")" 1
-check "fuzzel 1.9.2: the run is not red" "$rc" 0
+check "fuzzel 1.9.2: the gate fails at the start" "$rc" 1
+check "fuzzel 1.9.2: the line names tool, found, minimum and the steps" \
+    "$(grep -c '^merge-gate: fuzzel 1.9.2 < 1.11 (launcher-click)' "$work/out")" 1
+check "fuzzel 1.9.2: the line names the pinned path and setup.sh" "$(grep -c "$work/empty.*setup.sh" "$work/out")" 1
+check "fuzzel 1.9.2: no step ran" "$(grep -c 'PASS\|SKIP' "$work/out")" 0
+PATH="$work/old:$PATH" run_gate --only other
+check "fuzzel 1.9.2: a run of steps that do not need it goes on" "$rc" 0
+PATH="$work/old:$PATH" run_gate --allow-skip launcher-click
+check "fuzzel 1.9.2 with --allow-skip: the step that needs it says SKIP" "$(grep -c 'launcher-click *SKIP' "$work/out")" 1
+check "fuzzel 1.9.2 with --allow-skip: the reason names tool, found and minimum" "$(grep -c 'skipped: launcher-click (fuzzel 1.9.2 < 1.11)' "$work/out")" 1
+check "fuzzel 1.9.2 with --allow-skip: other steps stay PASS" "$(grep -c 'other *PASS' "$work/out")" 1
+check "fuzzel 1.9.2 with --allow-skip: the run is not red" "$rc" 0
 PATH="$work/old:$PATH" run_gate --push session
-check "fuzzel 1.9.2: --push refuses without --allow-skip" "$rc" 1
+check "fuzzel 1.9.2: --push refuses" "$rc" 1
+check "fuzzel 1.9.2: --push does not push" "$pushes" 0
 PATH="$work/old:$PATH" run_gate --push session --allow-skip launcher-click
 check "fuzzel 1.9.2: --allow-skip lets --push go on" "$pushes" 1
 PATH="$work/new:$PATH" run_gate
 check "fuzzel 1.11.1: the step runs and passes" "$(grep -c 'launcher-click *PASS' "$work/out")" 1
+PATH="$work/old:$PATH" CHORA_TOOLS_BIN="$work/new" run_gate
+check "pinned fuzzel 1.11.1 before a 1.9.2 on PATH: the run passes" "$(grep -c 'launcher-click *PASS' "$work/out")" 1
+check "pinned fuzzel: the gate says which one it uses" "$(grep -c "^merge-gate: fuzzel 1.11.1 from $work/new" "$work/out")" 1
+printf 'launcher-click|fuzzel --version >%s/used\nother|true\n' "$work" >"$work/steps"
+PATH="$work/old:$PATH" CHORA_TOOLS_BIN="$work/new" run_gate
+check "pinned fuzzel: the step runs the pinned one" "$(cat "$work/used")" "fuzzel version: 1.11.1 +cairo"
+printf 'launcher-click|echo ran\nother|true\n' >"$work/steps"
+PATH="$work/old:$PATH" CHORA_TOOLS_BIN="$work/old" run_gate
+check "an old fuzzel in the pinned path fails too" "$rc" 1
+mkdir "$work/nofuzzel"
+for f in /usr/bin/*; do [ "${f##*/}" = fuzzel ] || ln -sf "$f" "$work/nofuzzel/"; done
+PATH="$work/nofuzzel" CHORA_TOOLS_BIN="$work/empty" run_gate
+check "no fuzzel: the gate fails at the start" "$rc" 1
+check "no fuzzel: the line says missing" "$(grep -c '^merge-gate: fuzzel missing < 1.11' "$work/out")" 1
 
 printf 'one|true\ntwo|true\n' >"$work/steps"
 run_gate
@@ -587,7 +611,7 @@ git -C "$nb" push -q origin HEAD:work 2>/dev/null
 nb_commit "docs(y): note" y.md >/dev/null
 check "single-branch clone: a fix after a pushed test and a docs commit passes" "$(nb_commit "fix(y): green" y.rs)" 0
 check "single-branch clone: that pass names the merge gate" "$(grep -c '^red-first: .*merge gate' "$work/nb.out")" 1
-session=claude/autonomous-dev-session-3w-i33pg7
+session=$(head -n 1 "$repo/tests/trunk")
 git -C "$work/nb" push -q "$bare" "main:$session" 2>/dev/null
 nb=$work/session
 git clone -q --branch "$session" "file://$bare" "$nb"
@@ -756,9 +780,9 @@ check "shallow: no step runs in a shallow clone" "$(test -e "$work/ran" && echo 
 FAKE_GIT_SHALLOW=true run_gate --list
 check "shallow: --list needs no full history" "$rc" 0
 FAKE_GIT_LOCAL=aaaaaaaa11111111 FAKE_GIT_ORIGIN=bbbbbbbb22222222 run_gate
-check "drift: a session branch that differs from origin warns" "$(grep -c 'WARNING: drift: claude/autonomous-dev-session-3w-i33pg7 is at aaaaaaaa, origin/claude/autonomous-dev-session-3w-i33pg7 at bbbbbbbb' "$work/out")" 1
+check "drift: a session branch that differs from origin warns" "$(grep -c "WARNING: drift: $session is at aaaaaaaa, origin/$session at bbbbbbbb" "$work/out")" 1
 check "drift: the warning does not fail the gate" "$rc" 0
-check "drift: the gate fetches the branch first" "$(grep -c ' fetch -q origin claude/autonomous-dev-session-3w-i33pg7$' "$work/git.log")" 1
+check "drift: the gate fetches the branch first" "$(grep -c " fetch -q origin $session\$" "$work/git.log")" 1
 FAKE_GIT_LOCAL=aaaaaaaa11111111 FAKE_GIT_ORIGIN=aaaaaaaa11111111 run_gate
 check "drift: equal heads print no warning" "$(grep -c 'WARNING' "$work/out")" 0
 FAKE_GIT_ORIGIN=bbbbbbbb22222222 run_gate

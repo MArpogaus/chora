@@ -74,8 +74,13 @@
 # PASS, and the summary after the steps lists each SKIP step with its reasons. A train
 # stays honest: `--push` refuses while any step is SKIP unless the step is named by
 # `--allow-skip` (a host gap the owner knows, e.g. `--allow-skip launcher-click`).
-# Before the steps, tool_minimums (one table: tool|minimum|steps|source) is checked: a tool
-# older than its minimum, or missing, makes its steps SKIP with `SKIP: <tool> <found> < <min>`.
+# Before the steps, tool_minimums (one table: tool|minimum|steps|source) is checked for the steps
+# that will run: a tool in CHORA_TOOLS_BIN (default $HOME/.local/bin, where setup.sh puts the
+# pinned fuzzel) that is new enough goes first on PATH for every step (the line `<tool> <found>
+# from <dir>`); else a tool on PATH that is new enough is used; else the gate prints one line
+# `merge-gate: <tool> <found> < <min> (<steps>)` and exits 1 before any step runs (no silent
+# SKIP). A step named by --allow-skip (a host gap the owner knows) is not refused: it prints
+# `SKIP: <tool> <found> < <min>`.
 # A step fails when its exit code is not 0, when its log has a line that
 # starts with `FAIL:` or `MISMATCH`, or when it has the line
 # `test result: FAILED`. One line per step: name, PASS or FAIL, seconds,
@@ -94,6 +99,7 @@
 # the whole group of each running step on exit (TERM, KILL after 5 s) and waits.
 #
 # Usage: tests/merge-gate.sh [--only STEP,...] [--worker STEP,...] [--push BRANCH]
+#                            [--tier fast] [--areas REF] [--cells STEP,...] [--keep-going]
 #                            [--base REF] [--jobs N] [--allow-skip STEP,...] [--red-first-check]
 #                            [--identity-check] [--list] [--commands]
 #   --only STEP,...  run only these steps; never pushes
@@ -101,7 +107,21 @@
 #                    named here (`--worker xp,hud`; `--worker ''` for none);
 #                    never pushes
 #   --base REF       the base of the merged range (default
-#                    origin/claude/autonomous-dev-session-3w-i33pg7)
+#                    origin/ and the branch in tests/trunk)
+#   --tier fast      run only the fast tier (the steps that every landing runs: red-first,
+#                    identity, ratchets, gate-lib, ci-check, build, test, clippy, 2d-guard,
+#                    package-deps, package-lists); never pushes
+#   --areas REF      run the cells that tests/cells-for.sh picks for the paths changed from the
+#                    merge base of REF and HEAD to HEAD (the one map of area cells: it always
+#                    holds pre-commit, ci-check, build, test, clippy and picks every cell for a
+#                    change of the core). With --tier the union runs. Never pushes; --list with
+#                    it prints the steps that would run (tools/land.sh runs both)
+#   --cells STEP,... run these steps too (with --tier or --areas, or alone); tools/land.sh uses it
+#                    for the cells that the lane diff and the trunk delta both pick
+#   --keep-going     a red step does not stop the gate: the steps after it run, the run ends
+#                    with `red steps: A B` and exit 1 (a red build still stops it: no binary,
+#                    no cell can run). The run of tools/trunk-watch.sh on a trunk head; never
+#                    pushes
 #   --push BRANCH    after every step passed, `git push origin HEAD:BRANCH`;
 #                    refuses when the work tree has uncommitted changes
 #   --allow-skip STEP,...  steps that may be SKIP when --push runs; a SKIP
@@ -120,6 +140,8 @@
 #                     steps above (the self-test uses it). A line `alias:OLD|A,B,C`
 #                     is no step: `--only OLD` runs the steps A, B and C (the
 #                     shards of a step that was cut into parts).
+#   MERGE_GATE_CELLS_FOR  a script instead of tests/cells-for.sh for --areas (the self-test
+#                     tests/merge-gate-tier-selftest.sh uses it)
 #   MERGE_GATE_RUNS   directory for the run directories (default: /tmp)
 #   CHORA_GATE_LOCK   the lock file of the gates (see tests/gate-lock.sh)
 # A run that starts has at least 6 GB free on / (D90): under that the gate prints df and exits 1.
@@ -141,10 +163,14 @@ die() {
 }
 
 only=""
+keep_going=""
+tier=""
+areas_ref=""
+cells_list=""
 worker=""
 worker_mode=""
 push_branch=""
-base=origin/claude/autonomous-dev-session-3w-i33pg7
+base=origin/$(head -n 1 "$repo/tests/trunk")
 red_check=""
 red_run=""
 id_check=""
@@ -172,6 +198,25 @@ while [ $# -gt 0 ]; do
     --base)
         [ $# -ge 2 ] || die "--base needs a ref"
         base=$2
+        shift 2
+        ;;
+    --keep-going)
+        keep_going=1
+        shift
+        ;;
+    --tier)
+        [ $# -ge 2 ] || die "--tier needs a tier name (fast)"
+        tier=$2
+        shift 2
+        ;;
+    --areas)
+        [ $# -ge 2 ] || die "--areas needs a ref"
+        areas_ref=$2
+        shift 2
+        ;;
+    --cells)
+        [ $# -ge 2 ] || die "--cells needs a list of steps"
+        cells_list=$2
         shift 2
         ;;
     --red-first-check)
@@ -281,7 +326,7 @@ default_steps() {
 red-first|tests/merge-gate.sh --red-first-check --red-first-run --base "$base"
 identity|tests/merge-gate.sh --identity-check --base "$base"
 ratchets|bad=0; for r in sleep-ratchet "size-ratchet --base $(git merge-base "$base" HEAD)" lint-ratchet; do n=\${r%% *}; tools/\$r >"\${TMPDIR:-/tmp}/ratchets.\$\$" 2>&1 || { bad=1; echo "FAIL: \$n: \$(tail -1 "\${TMPDIR:-/tmp}/ratchets.\$\$")"; }; cat "\${TMPDIR:-/tmp}/ratchets.\$\$"; rm -f "\${TMPDIR:-/tmp}/ratchets.\$\$"; done; exit \$bad
-gate-lib|{ tests/gate-lib-selftest.sh && tests/under-load-selftest.sh && tests/cells-for-selftest.sh && tests/nested-diag-selftest.sh && tests/matrix-cap-selftest.sh && tests/red-first-selftest.sh && tests/shard-selftest.sh; } & a=\$!; [ x\${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=\$?; wait \$a && [ \$b = 0 ]
+gate-lib|{ tests/gate-lib-selftest.sh && tests/under-load-selftest.sh && tests/cells-for-selftest.sh && tests/trunk-selftest.sh && tests/known-red-selftest.sh && tests/nested-diag-selftest.sh && tests/matrix-cap-selftest.sh && tests/red-first-selftest.sh && tests/shard-selftest.sh && tests/merge-gate-tier-selftest.sh && tests/land-selftest.sh && tests/trunk-watch-selftest.sh; } & a=\$!; [ x\${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=\$?; wait \$a && [ \$b = 0 ]
 selftests|tests/gate-ratchets-selftest.sh && tests/gate-leak-selftest.sh
 ci-check|tools/cut-check --base "$(git merge-base "$base" HEAD)" && tests/cut-check-selftest.sh && tests/grab-gap-check.py && tests/grab-gap-check-selftest.sh && tests/agent-sandbox.sh && tests/gate-0.7-9.sh && tests/gate-0.8-5.sh && tests/gate-0.8-8.sh && tests/gate-0.8-plugin-runtime.sh && tests/packaging-files.py && tests/flavor-notify.py && tests/screenshot-notice.sh && tests/tiling-scripts-selftest.sh && tests/runtime-dir-selftest.sh && tests/packaging-files-selftest.sh && tools/size-ratchet --base "$(git merge-base "$base" HEAD)" && tests/size-ratchet-selftest.sh && tools/lint-ratchet && tests/lint-ratchet-selftest.sh && tools/sleep-ratchet && tests/sleep-ratchet-selftest.sh && tests/ratchet-raise-selftest.sh
 build|cargo build --workspace --locked
@@ -392,6 +437,46 @@ while IFS='|' read -r name command; do
     step_commands+=("$command")
 done <<<"$steps"
 
+fast_tier="red-first,identity,ratchets,gate-lib,ci-check,build,test,clippy,2d-guard,package-deps,package-lists"
+tier_mode=""
+if [ -n "$tier$areas_ref$cells_list" ]; then
+    [ -z "$only" ] && [ -z "$worker_mode" ] || die "--tier, --areas and --cells exclude --only and --worker"
+    [ -z "$push_branch" ] || die "--tier, --areas and --cells never push"
+    case $tier in "" | fast) ;; *) die "unknown tier $tier (the tiers: fast)" ;; esac
+    tier_mode=1
+    want=""
+    [ "$tier" != fast ] || want=$fast_tier
+    if [ -n "$areas_ref" ]; then
+        cells_script=${MERGE_GATE_CELLS_FOR:-$repo/tests/cells-for.sh}
+        area_base=$areas_ref
+        [ -n "${MERGE_GATE_CELLS_FOR:-}" ] || area_base=$(git -C "$repo" merge-base "$areas_ref" HEAD) || die "no merge base of $areas_ref and HEAD"
+        areas_plan=$("$cells_script" --base "$area_base" --head HEAD) || die "tests/cells-for.sh failed for $areas_ref"
+        want="${want:+$want,}$areas_plan"
+    fi
+    want="${want:+$want,}$cells_list"
+    expanded=""
+    IFS=',' read -ra wanted_steps <<<"$want"
+    for w in "${wanted_steps[@]}"; do
+        [ -n "$w" ] || continue
+        expanded+=",$(sed -n "s/^alias:$w|//p" <<<"$aliases" | grep . || echo "$w")"
+    done
+    want=${expanded#,}
+    IFS=',' read -ra wanted_steps <<<"$want"
+    for w in "${wanted_steps[@]}"; do
+        [ -n "$w" ] || continue
+        found=0
+        for name in "${step_names[@]}"; do
+            [ "$name" != "$w" ] || found=1
+        done
+        [ "$found" = 1 ] || [ -n "${MERGE_GATE_STEPS:-}" ] || die "the tier names the unknown step $w"
+    done
+    picked_steps=()
+    for name in "${step_names[@]}"; do
+        case ",$want," in *",$name,"*) picked_steps+=("$name") ;; esac
+    done
+    only=$(IFS=,; echo "${picked_steps[*]-}")
+fi
+
 if [ -n "$list_commands" ]; then
     printf '%s\n' "$steps"
     exit 0
@@ -399,7 +484,16 @@ fi
 
 
 if [ -n "$list_steps" ]; then
-    printf '%s\n' "${step_names[@]}"
+    if [ -n "$tier_mode" ]; then
+        [ -z "$only" ] || tr ',' '\n' <<<"$only"
+    else
+        printf '%s\n' "${step_names[@]}"
+    fi
+    exit 0
+fi
+
+if [ -n "$tier_mode" ] && [ -z "$only" ]; then
+    echo "merge-gate: the tier and the changed paths pick no step"
     exit 0
 fi
 
@@ -444,6 +538,7 @@ if [ -n "$only" ]; then
     done
 fi
 
+[ -z "$keep_going" ] || [ -z "$push_branch" ] || die "--keep-going never pushes"
 if [ -n "$push_branch" ] && [ -z "$only" ]; then
     dirty=$(cd "$repo" && git status --porcelain) || die "git status failed"
     if [ -n "$dirty" ]; then
@@ -485,24 +580,54 @@ fuzzel|1.11|launcher-click,launcher-mc,mc-remote,keys|findings/mc.md mc-47 (1.9.
 TOOLS
 }
 
+tools_bin=${CHORA_TOOLS_BIN:-${HOME:-/root}/.local/bin}
+
+version_at_least() {
+    [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]
+}
+
 preflight_tools() {
-    local tool min need _source found i
+    local tool min need _source found i name wanted bad=0
     while IFS='|' read -r tool min need _source; do
         [ -n "$tool" ] || continue
-        found=$(command -v "$tool" >/dev/null 2>&1 &&
-            "$repo/tests/tool-version.sh" "$tool")
-        command -v "$tool" >/dev/null 2>&1 || found=missing
-        [ "$found" = missing ] || [ -n "$found" ] || found=unknown
+        wanted=()
+        for i in "${!step_names[@]}"; do
+            name=${step_names[$i]}
+            case ",$need," in *",$name,"*) ! selected "$name" || wanted+=("$name") ;; esac
+        done
+        [ "${#wanted[@]}" -gt 0 ] || continue
+        if [ -x "$tools_bin/$tool" ]; then
+            found=$("$repo/tests/tool-version.sh" "$tools_bin/$tool")
+            if [ -n "$found" ] && version_at_least "$min" "$found"; then
+                PATH="$tools_bin:$PATH"
+                export PATH
+                echo "merge-gate: $tool $found from $tools_bin"
+                continue
+            fi
+        fi
+        found=missing
+        command -v "$tool" >/dev/null 2>&1 && found=$("$repo/tests/tool-version.sh" "$tool")
+        [ -n "$found" ] || found=unknown
         case $found in
         missing | unknown) ;;
-        *) [ "$(printf '%s\n%s\n' "$min" "$found" | sort -V | head -n 1)" = "$min" ] && continue ;;
+        *) version_at_least "$min" "$found" && continue ;;
         esac
-        for i in "${!step_names[@]}"; do
-            case ",$need," in *",${step_names[$i]},"*)
-                step_commands[i]="echo 'SKIP: $tool $found < $min'" ;;
+        local blocked=()
+        for name in "${wanted[@]}"; do
+            case ",$allow_skip," in
+            *",$name,"*)
+                for i in "${!step_names[@]}"; do
+                    [ "${step_names[$i]}" != "$name" ] || step_commands[i]="echo 'SKIP: $tool $found < $min'"
+                done
+                ;;
+            *) blocked+=("$name") ;;
             esac
         done
+        [ "${#blocked[@]}" -gt 0 ] || continue
+        echo "merge-gate: $tool $found < $min ($(IFS=,; echo "${blocked[*]}")): put $tool $min or newer in $tools_bin (setup.sh does), or pass --allow-skip $(IFS=,; echo "${blocked[*]}") for a host gap you know" >&2
+        bad=1
     done < <(tool_minimums)
+    [ "$bad" = 0 ] || exit 1
 }
 
 check_free_space || exit 1
@@ -535,11 +660,17 @@ runs=${MERGE_GATE_RUNS:-/tmp}
 mkdir -p "$runs" || die "no run directory"
 run_dir=$(mktemp -d "$runs/merge-gate.XXXXXX") || die "no run directory"
 echo "run directory: $run_dir"
+plan=""
+for name in "${step_names[@]}"; do
+    ! selected "$name" || plan+="${plan:+,}$name"
+done
+echo "plan: $plan"
 
 declare -A running=()
 declare -A started=()
 skipped_steps=()
 skipped_reasons=()
+red_steps=()
 group_alive() {
     kill -0 -- "-$1" 2>/dev/null
 }
@@ -613,6 +744,17 @@ log_failed() {
     grep -Eq '^(FAIL:|MISMATCH|test result: FAILED)' "$1"
 }
 
+known_red_unfired() {
+    local file=${CHORA_KNOWN_RED:-$repo/tests/known-red.txt} step text id _date out=""
+    [ -r "$file" ] || return 0
+    while IFS='|' read -r step text id _date; do
+        case $step in "" | "#"*) continue ;; esac
+        [ "$step" = "$1" ] || continue
+        grep -qxF "KNOWN-RED: $text" "$2" || out+="$text ($id); "
+    done <"$file"
+    printf '%s' "${out%; }"
+}
+
 start_step() {
     local log=$run_dir/${step_names[$1]}.log
     (cd "$repo" && CHORA_GATE_STEP=${step_names[$1]} exec setsid bash -c "${step_commands[$1]}") >"$log" 2>&1 &
@@ -641,6 +783,13 @@ wait_step() {
         end_strays "$name"
         result=FAIL
     fi
+    if [ "$result" != FAIL ]; then
+        unfired=$(known_red_unfired "$name" "$log")
+        if [ -n "$unfired" ]; then
+            echo "FAIL: a known-red entry did not fire, remove the entry from tests/known-red.txt: $unfired" >>"$log"
+            result=FAIL
+        fi
+    fi
     if [ "$result" = PASS ] && grep -q '^SKIP: ' "$log"; then
         result=SKIP
         skipped_steps+=("$name")
@@ -648,9 +797,17 @@ wait_step() {
     fi
     printf '%-10s %-4s %5ss %s\n' "$name" "$result" "$((SECONDS - started[$pid]))" "$log"
     if [ "$result" = FAIL ]; then
+        if [ -n "$keep_going" ] && [ "$name" != build ]; then
+            echo "exit code $code; last 30 lines of $log:"
+            tail -n 30 "$log"
+            red_steps+=("$name")
+            return 0
+        fi
         stop_children
         echo "exit code $code; last 30 lines of $log:"
         tail -n 30 "$log"
+        red_steps+=("$name")
+        [ -z "$keep_going" ] || echo "red steps: ${red_steps[*]}"
         exit 1
     fi
 }
@@ -674,6 +831,10 @@ for i in "${!skipped_steps[@]}"; do
 done
 
 echo "gate wall: $SECONDS s"
+if [ "${#red_steps[@]}" -gt 0 ]; then
+    echo "red steps: ${red_steps[*]}"
+    exit 1
+fi
 if [ -n "$only" ]; then
     echo "partial run: nothing is pushed"
     exit 0

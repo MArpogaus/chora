@@ -88,6 +88,7 @@ cells_of() {
 all=$(
     "$repo/tests/merge-gate.sh" --commands | while IFS='|' read -r _ command; do
         command=${command//$repo/.}
+        command=${command//"$(head -n 1 "$repo/tests/trunk")"/TRUNK}
         command=$(sed -E 's/[0-9a-f]{40}/<merge-base>/g' <<<"$command")
         while IFS= read -r cell; do
             cells_of "$cell"

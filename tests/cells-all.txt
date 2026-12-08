@@ -9,7 +9,7 @@ bad=0; for r in sleep-ratchet "size-ratchet --base <merge-base>" lint-ratchet; d
 cargo build --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
-command -v mkdocs >/dev/null || { if git diff --quiet "$(git merge-base "origin/claude/autonomous-dev-session-3w-i33pg7" HEAD)" -- docs mkdocs.yml; then echo "SKIP: mkdocs is not installed (docs unchanged)"; exit 0; fi; echo "FAIL: mkdocs is not installed and docs changed"; exit 1; }; site=$(mktemp -d /tmp/chora-docs.XXXXXX)
+command -v mkdocs >/dev/null || { if git diff --quiet "$(git merge-base "origin/TRUNK" HEAD)" -- docs mkdocs.yml; then echo "SKIP: mkdocs is not installed (docs unchanged)"; exit 0; fi; echo "FAIL: mkdocs is not installed and docs changed"; exit 1; }; site=$(mktemp -d /tmp/chora-docs.XXXXXX)
 command -v pre-commit >/dev/null || { echo "FAIL: pre-commit is not installed"; exit 1; }; SKIP=cargo-clippy,lychee,vale pre-commit run --all-files
 doors construct
 doors mc
@@ -180,12 +180,15 @@ tests/gate-xp-run.sh
 tests/gate-xp-volume-knob.sh
 tests/grab-gap-check-selftest.sh
 tests/grab-gap-check.py
+tests/known-red-selftest.sh
+tests/land-selftest.sh
 tests/last-words.sh
 tests/leak-verdict-selftest.sh
 tests/lint-ratchet-selftest.sh
 tests/matrix-cap-selftest.sh
-tests/merge-gate.sh --identity-check --base "origin/claude/autonomous-dev-session-3w-i33pg7"
-tests/merge-gate.sh --red-first-check --red-first-run --base "origin/claude/autonomous-dev-session-3w-i33pg7"
+tests/merge-gate-tier-selftest.sh
+tests/merge-gate.sh --identity-check --base "origin/TRUNK"
+tests/merge-gate.sh --red-first-check --red-first-run --base "origin/TRUNK"
 tests/nested-diag-selftest.sh
 tests/packaging-files-selftest.sh
 tests/packaging-files.py
@@ -194,10 +197,12 @@ tests/ratchet-raise-selftest.sh
 tests/red-first-selftest.sh
 tests/runtime-dir-selftest.sh
 tests/screenshot-notice.sh
-tests/shard-selftest.sh; } & a=$!; [ x${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=$?; wait $a
+tests/shard-selftest.sh
 tests/size-ratchet-selftest.sh
 tests/sleep-ratchet-selftest.sh
 tests/tiling-scripts-selftest.sh
+tests/trunk-selftest.sh
+tests/trunk-watch-selftest.sh; } & a=$!; [ x${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=$?; wait $a
 tests/under-load-selftest.sh
 tests/voice-acp.sh
 tests/voice-events.sh
