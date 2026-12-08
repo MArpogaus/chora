@@ -72,7 +72,7 @@ inject "[{\"pointer_move\": {\"position\": [$px, $py]}},
     {\"pointer_move\": {\"position\": [$((px - 100)), $py]}},
     {\"pointer_move\": {\"position\": [$((px - 300)), $py]}},
     {\"button\": {\"state\": \"released\"}}]"
-sleep 1
+settle
 [ "$(windows | wc -l)" = "$(echo "$before" | wc -l)" ] || fail "a drag on a floating window lost a window: before $before, after $(windows)"
 until_ok 'windows | grep -q "^$surface construct"' 40 || fail "a plain drag on a floating window did not pull it out: $(windows)"
 prop construct-face-label-words text | grep -q "face 1 of 4" || fail "a pull on a floating window turned the cube: $(prop construct-face-label-words text)"

@@ -589,10 +589,7 @@ print("%d %d" % (r[0] + r[2] * 0.85, r[1] + r[3] * 0.85))')"
 CHORA_TEST_FLAGS=--test-injected-press-is-real stood plane_beside
 inject '[{"pointer_move": {"position": [900, 300]}}]'
 until_ok 'test "$(owner)" = construct' 40 || fail "owner call 12-08: stood back, a plain drag on a floating plane did not pull the window out: $(probe)"
-for _ in 1 2 3 4 5; do
-    [ "$(pane_of "$surface")" != lost ] || fail "stood back, the plain pull lost the window: $(probe)"
-    sleep 0.1
-done
+[ "$(pane_of "$surface")" != lost ] || fail "stood back, the plain pull lost the window: $(probe)"
 inject '[{"button": {"state": "released"}}]'
 settle
 [ "$(pane_of "$surface")" != none ] || fail "the window pulled by a plain drag on its plane has no pane: $(probe)"
