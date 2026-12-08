@@ -546,6 +546,26 @@ class Asserts(unittest.TestCase):
         self.assertTrue(any("expected" in m for m in verify(snap({"s1"}))))
         self.assertTrue(any("expected" in m for m in verify(snap({"s1", "s2", "s3"}))))
 
+    def test_the_windows_of_a_burn_that_closes_are_gone(self):
+        """Owner 12-08 Q9: the burn closes the apps: no window of the take is left."""
+        take = Take()
+        take.remembered = {"take": {"s1", "s2"}}
+        verify = playbook.expect_of([{"windows": {"closed": "take"}}], take).verify
+        self.assertEqual(verify(snap(set())), [])
+        self.assertEqual(verify(snap({"s9"})), [])
+        self.assertTrue(any("still" in m for m in verify(snap({"s1"}))))
+
+    def test_the_burn_of_the_last_beat_closes_the_apps_and_says_so(self):
+        """Owner 12-08 Q9 "Closes the apps": the caption says it, the burn is called with `after: close`, and
+        the windows are gone at the end, not the same."""
+        beat = next(b for b in playbook.load()["beats"] if b["id"] == 9)
+        self.assertIn("closes the apps", beat["caption"]["line"].lower())
+        burns = [s for st in beat["stages"] for s in st.get("steps") or [] if s.get("method") == "burn"]
+        self.assertEqual([b["params"].get("after") for b in burns], ["close"])
+        last = beat["stages"][-1]["assert"]
+        self.assertIn({"windows": {"closed": "before"}}, last)
+        self.assertNotIn({"windows": {"same_as": "before"}}, last)
+
     def test_remember_keeps_what_is_there(self):
         take = Take()
         take.remembered = {}
