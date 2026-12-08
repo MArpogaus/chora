@@ -1,0 +1,2026 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="chora is the space where forms appear. A Wayland compositor without policy.">
+      
+      
+      
+        <link rel="canonical" href="https://marpogaus.github.io/chora/dev/cube-modes/">
+      
+      
+        <link rel="prev" href="../xp-style/">
+      
+      
+        <link rel="next" href="../xp-split/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Standing back from a cube face - chora</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#standing-back-from-a-cube-face" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="chora" class="md-header__button md-logo" aria-label="chora" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            chora
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Standing back from a cube face
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/MArpogaus/chora" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="chora" class="md-nav__button md-logo" aria-label="chora" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    chora
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/MArpogaus/chora" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../known-issues/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Known issues
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../logs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logs and problem reports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concept
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concept
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vision and principles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design-principles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design principles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenarios
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mc-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    chora-mc style guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../construct-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    chora-construct style guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../xp-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    chora-xp style guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standing back from a cube face
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standing back from a cube face
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#persons-and-goal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Persons and goal
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#states" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        States
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#flows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flows
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-visible-way-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The visible way in
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#words" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Words
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hover-drag-voice-and-plain-escape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hover, drag, voice and plain Escape
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Turning
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-cube-at-rest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The cube at rest
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#other-geometries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other geometries
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#starting-and-failed-faces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Starting and failed faces
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-construct-does-today" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the construct does today
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../xp-split/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Split of chora-xp
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hud/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HUD folders
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../voice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Voice agent (draft)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Context
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Context
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dependencies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dependencies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../alternatives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alternatives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#persons-and-goal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Persons and goal
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#states" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        States
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#flows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flows
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-visible-way-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The visible way in
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#words" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Words
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hover-drag-voice-and-plain-escape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hover, drag, voice and plain Escape
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Turning
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-cube-at-rest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The cube at rest
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#other-geometries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other geometries
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#starting-and-failed-faces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Starting and failed faces
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-construct-does-today" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the construct does today
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="standing-back-from-a-cube-face">Standing back from a cube face<a class="headerlink" href="#standing-back-from-a-cube-face" title="Permanent link">&para;</a></h1>
+<p>This is the UX design note for step K4 of the construct on a cube: a
+person stands back from a face to see the cube, turns it, and steps into
+a face again. It follows the <a href="../design-principles/">design principles</a>
+and the <a href="../construct-style/">construct style guide</a>. It describes
+behavior; the code comes after it.</p>
+<h2 id="persons-and-goal">Persons and goal<a class="headerlink" href="#persons-and-goal" title="Permanent link">&para;</a></h2>
+<p>A person works in a window on the front face of a cube. Each face is a
+virtual output with its own window manager and taskbar. The front face
+fills the screen at 1:1 and holds the keyboard. The person wants to see
+the whole cube, turn it to another face, or pull a window out into the
+space, and then go on working. A first-time person has no key to
+remember. A person without a mouse and a person who only speaks reach
+the same states.</p>
+<h2 id="states">States<a class="headerlink" href="#states" title="Permanent link">&para;</a></h2>
+<p>The construct with a cube is in one of two modes. The mode belongs to
+the view, not to a window.</p>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>The person sees</th>
+<th>Input goes to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>use</td>
+<td>the front face at 1:1, and the control <code>STEP BACK</code></td>
+<td>the face: pointer and keys reach the window manager and its windows</td>
+</tr>
+<tr>
+<td>navigate</td>
+<td>the cube from a step back, with its edges, and the controls <code>TURN LEFT</code>, <code>TURN RIGHT</code> and <code>STEP IN</code></td>
+<td>the construct: the pointer and the keys move the view and turn the cube</td>
+</tr>
+</tbody>
+</table>
+<p>| turning, in either mode | the cube on its way to the next face | nothing: no face takes input; one more turn key or turn chip queues one turn |</p>
+<p>A turn is a part of both modes: while the cube turns, no face takes
+input, and the mode after the turn is the mode before it. A click on a
+face during a turn does nothing. A cube that the person opens, by
+<code>Super+C</code>, the row <code>A cube of desktops</code> of the start card or the hint
+<code>Cube</code>, starts in navigate mode: the person sees the cube of desktops
+and steps into a face. A cube that <code>cube.open</code> opens starts in use
+mode, as a fly-in ends today. A lock
+ends neither mode; an unlocked session shows the mode of before.</p>
+<h2 id="flows">Flows<a class="headerlink" href="#flows" title="Permanent link">&para;</a></h2>
+<p>Each act has every path (principle 2). The same act has the same key as
+in a construct without a cube and in xp (principle 1).</p>
+<table>
+<thead>
+<tr>
+<th>Act</th>
+<th>Mouse</th>
+<th>Keyboard</th>
+<th>Voice and API</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>step back, from use mode or from a pane while a cube is open</td>
+<td>a click on <code>STEP BACK</code></td>
+<td><code>fly_out</code>: <code>Alt+Escape</code>; <code>Escape</code> alone when the grant <code>input.grab-any</code> lets the construct take it</td>
+<td>"step back"; <code>view.step_back</code></td>
+</tr>
+<tr>
+<td>step in, from navigate mode</td>
+<td>a click on a face, or on <code>STEP IN</code> for the front face</td>
+<td><code>fly_in</code>: <code>Return</code></td>
+<td>"step in"; <code>view.step_in</code></td>
+</tr>
+<tr>
+<td>fly into a pane beside the cube, in navigate mode, or from another pane in use mode</td>
+<td>a click on the pane (in use mode, from a pane, the camera leaves that pane and flies into the one clicked: the keyboard goes where the camera is, co-click r1), or on the hint <code>Click Fly in</code></td>
+<td><code>Tab</code>, then <code>Return</code> on its row</td>
+<td><code>window.show</code></td>
+</tr>
+<tr>
+<td>pull a window out of a face into a pane</td>
+<td>a title drag off the face; a click on the hint <code>Super Alt 4 Pull out</code>, which shows only while a window of a face is there to pull</td>
+<td><code>Super+Alt+4</code>, the give key of the construct</td>
+<td><code>window.give</code></td>
+</tr>
+<tr>
+<td>put the window of a pane into the face at the front, in navigate mode</td>
+<td>a drag of the pane onto a face; a click on the hint <code>Super Alt 2 Into face</code>, which shows only while the window of a pane has the keyboard, in the pane or stepped out of it; with no cube open the key opens one first</td>
+<td>the give key of the face manager, <code>Super+Alt+2</code> for xp</td>
+<td><code>window.give</code></td>
+</tr>
+<tr>
+<td>turn the cube by one face</td>
+<td>a click on <code>TURN LEFT</code> or <code>TURN RIGHT</code>; in navigate mode also a drag on the cube</td>
+<td><code>Ctrl+Alt+Left</code> and <code>Ctrl+Alt+Right</code>, in both modes</td>
+<td>"turn left", "turn right"; <code>cube.turn</code></td>
+</tr>
+<tr>
+<td>walk and look, in navigate mode</td>
+<td>a drag on the empty space, the wheel</td>
+<td>the walk keys of the construct</td>
+<td>the methods of the walk</td>
+</tr>
+<tr>
+<td>show the keys, in navigate mode</td>
+<td>none</td>
+<td><code>F1</code>, and <code>Super+F1</code></td>
+<td>none</td>
+</tr>
+<tr>
+<td>close the cube, in navigate mode</td>
+<td>none</td>
+<td><code>Escape</code>; the key list names it</td>
+<td><code>cube.close</code></td>
+</tr>
+</tbody>
+</table>
+<p>In navigate mode a drag on the empty space looks around, as in the
+space without a cube (F5 of <code>plans/construct-requirements.md</code>). The
+drag grabs the world: the scene follows the hand, so a drag to the right
+turns the view to the left and a drag down tilts it up. A press that
+lands on the window of a pane gives that window the keyboard and starts
+no look.</p>
+<p><code>Ctrl+Alt+Left</code> and <code>Ctrl+Alt+Right</code> turn the cube of the construct, the
+one cube of chora (DB12): on virtual outputs xp does not grab them, and
+on a screen, where xp has no cube, they show its next and previous
+desktop. From inside a face of any manager, xp or tiling, the keys and
+the Super drag on the front face turn the cube without a step out.</p>
+<p><code>Escape</code> backs out of the current step (principle 1). In use mode the
+window on the face has the keyboard, and a program needs <code>Escape</code> for
+itself, so the construct takes <code>Escape</code> there only with the grant that
+the person gave; <code>Alt+Escape</code> always works. In navigate mode the
+construct has the keyboard, and <code>Escape</code> closes the cube, so that the
+person is never stuck in it; <code>Return</code> steps in. <code>F1</code> reaches the program
+of a pane, but stood back no program is there, so it shows the keys.
+An open key list takes <code>Escape</code> first and closes itself; a click on its
+<code>Close</code> or outside it closes it too, and a click never reaches the space
+or a pane behind it while it is open (co-71).</p>
+<p>In use mode the program of the face keeps <code>Super</code>: the press of <code>Super</code>
+reaches it, and so do its own <code>Super</code> chords, such as <code>Super+E</code> and
+<code>Super+D</code> of xp, and its tap of <code>Super</code>, which opens the Start menu of
+xp. A grabbed <code>Super</code> chord of the construct, such as <code>Super+F1</code>, is
+no tap: the core ends the tap that the program holds without its
+release, so the Start menu does not open unasked.</p>
+<h2 id="the-visible-way-in">The visible way in<a class="headerlink" href="#the-visible-way-in" title="Permanent link">&para;</a></h2>
+<p>The controls are glass chips of the construct style, in the role
+<code>text</code>, one line and at least 24 px high, in the overlay of the screen,
+so that no window covers them. They sit at the bottom right, above the
+taskbar of the face: there they cover no title band and no button of a
+window, so a click on the close button of a maximized window never
+steps back. In use mode they stay left of the desktop icons of the face
+in their row, so that they cover no label. In use mode one chip shows,
+<code>STEP BACK  Alt+Esc</code>, with its key. It is calm: it must not compete
+with the work on the face. The hint bar at the bottom centre names the
+way out as well: stepped into a face it shows <code>Alt Esc Step back</code> beside
+<code>Super F1 All keys</code>, also after the first 3 s, so the person who stepped
+in always sees how to step out. Between them it shows
+<code>Super Alt 4 Pull out</code> while the keyboard is in a window of the face,
+by the same rule as stood back: the hint is told wherever the key acts
+(<code>pull_acts</code>, co-79). A pane's window is the construct's own, so with
+the keyboard in a pane in front of the face the key is not told (co-68);
+the step out of the pane leads on, below. The same holds in a pane that the
+camera flew into from the cube stood back, or that a window pulled out
+of a face by <code>Super Alt 4</code> takes the camera into: the hint bar shows
+<code>Alt Esc Step back</code>, <code>Super Alt 2 Into face</code> (<code>Put back</code> for the window
+just pulled, co-80b) and <code>All keys</code>, never the hints of the cube, whose
+keys do not hold there. The
+turn chips carry an arrow, <code>← TURN LEFT</code> and <code>TURN RIGHT →</code>. In
+navigate mode three chips show, and each face of the cube is a control
+of its own: the pointer over a face lights its edge, and a click steps
+into it. A chip never takes the keyboard (principle 11): a click on
+<code>STEP BACK</code> moves the keyboard to the construct because the person
+clicked, and a click on a face moves it into the face. The methods
+<code>view.step_back</code> and <code>view.step_in</code> and the voice leave the keyboard
+where it is. A step in of the person, by <code>Return</code>, a click or a chip,
+gives the keyboard back to the window of before only when its face is
+at the front again; after a turn to another face, the person chooses a
+window there. While the camera is in a pane no chip shows: the keys
+of the cube do not hold there. A <code>cube.open</code> from inside a pane first
+leaves the pane, so the cube opens ahead of where the person stood.</p>
+<p>While no cube is open, <code>Super+C</code>, the key <code>cube</code>, opens a cube of four
+faces, as <code>cube.open</code> without params does, and stands back from it; the
+walk hints name it, <code>Super C  Cube</code>, while the window of a pane has the
+keyboard and there is room (with <code>Tab Windows</code> it gives way to
+<code>Super Alt 2 Into face</code>), and a click on that hint does the same. Stood back, the
+hints at the bottom centre are the chips of the cube: <code>Ctrl Alt ← Turn
+left</code>, <code>Return Step in</code> and <code>Turn right Ctrl Alt →</code>; while a pane shows
+beside the cube, also <code>Click Fly in</code>, the click on the pane, and, only
+where it acts, with a pane beside the cube or without one,
+<code>Super Alt 4 Pull out</code>, the key that pulls the window of
+a face that has the keyboard (or had it at the step back) out into a
+pane. The key gives a window to the construct, and the window of a pane
+is its own already, so with the keyboard in a pane, or in no window,
+the hint is not told (co-68); the same rule decides the hint and the key
+(co-70). <code>Alt+Escape</code> out of any pane stands back: from the cube when
+one is open, also from a pane flown into from a face, and there the bar
+names <code>Super Alt 2 Into face</code>, the give key of the face manager, which
+puts the window of the pane on the face at the front, steps in and gives
+it the keyboard; with no cube open into the space, where the bar names
+<code>Super C Cube</code> and, beside it, <code>Super Alt 2 Into face</code>. One key, one step
+(co-79 r7): wherever the window of a pane has the keyboard, in the pane
+(flown in by its <code>Fly in</code> click, from a face, or pulled out of one by a
+drag or <code>Super+Alt+4</code>) or right after <code>Alt+Escape</code> out of it, the bar
+names <code>Super Alt 2 Into face</code>, and that key puts that pane's window on
+the face at the front, steps in and gives it the keyboard, and opens the
+cube first when none is open (the window goes as soon as the face
+manager can place it: the bar keeps <code>Into face</code> while the cube starts
+and a second press keeps the same put; the wait ends after 20 s with
+the notice "XP did not place the window in time.", and earlier, with
+"XP did not place the window:" and the reason, when the face fails,
+the window closes, the cube closes or the person moves on by a step
+into a face, a fly into a pane or another window chosen at the cube,
+co-79 r8). While the face manager runs already with no cube, in a
+manager pane or as a client of its own, no cube can start beside it:
+the bar names <code>Super Alt 2 To XP</code> instead (no <code>Super C Cube</code>), and the
+key gives the window of the pane to that xp, as before r7. The face
+label under the cube names the window manager and the face, with a dot
+per face. Any other refusal shows in the HUD.</p>
+<h2 id="words">Words<a class="headerlink" href="#words" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>English</th>
+<th>German</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>step back</td>
+<td>Step back</td>
+<td>Zurücktreten</td>
+</tr>
+<tr>
+<td>step in</td>
+<td>Step in</td>
+<td>Hineingehen</td>
+</tr>
+<tr>
+<td>turn left</td>
+<td>Turn left</td>
+<td>Nach links drehen</td>
+</tr>
+<tr>
+<td>turn right</td>
+<td>Turn right</td>
+<td>Nach rechts drehen</td>
+</tr>
+<tr>
+<td>open a cube (hint)</td>
+<td>Cube</td>
+<td>Würfel</td>
+</tr>
+<tr>
+<td>put a pane into the face (hint)</td>
+<td>Into face</td>
+<td>In die Seite</td>
+</tr>
+<tr>
+<td>give a pane to the face manager that runs already (hint)</td>
+<td>To XP</td>
+<td>Zu XP</td>
+</tr>
+<tr>
+<td>put back the window just moved (hint)</td>
+<td>Put back</td>
+<td>Zurücklegen</td>
+</tr>
+</tbody>
+</table>
+<p>The voice agent says what happened in the same words: "I stepped back",
+"I turned the cube to the left".</p>
+<h2 id="checks">Checks<a class="headerlink" href="#checks" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a fresh session with a cube, no instructions: stand back</td>
+<td>the person finds <code>STEP BACK</code> and clicks it; the cube shows whole</td>
+</tr>
+<tr>
+<td>keyboard only: stand back, turn right, step in</td>
+<td><code>Alt+Escape</code>, <code>Ctrl+Alt+Right</code>, <code>Return</code>; the next face is at 1:1 and takes typed text</td>
+</tr>
+<tr>
+<td>voice only</td>
+<td>"step back", "turn right", "step in" reach the same states</td>
+</tr>
+<tr>
+<td>type in a terminal on a face, press <code>Escape</code> in an editor</td>
+<td>the editor gets <code>Escape</code>; the view stays</td>
+</tr>
+<tr>
+<td>a still cube in navigate mode</td>
+<td>the method <code>render.stats</code> counts no pass for any output between two looks</td>
+</tr>
+<tr>
+<td>a turn</td>
+<td>no face takes a click while it runs</td>
+</tr>
+<tr>
+<td>a slow drag across a face in navigate mode</td>
+<td>the yaw changes in every frame; a release at 30 degrees returns and at 50 degrees goes on, both within 320 ms</td>
+</tr>
+</tbody>
+</table>
+<h2 id="hover-drag-voice-and-plain-escape">Hover, drag, voice and plain Escape<a class="headerlink" href="#hover-drag-voice-and-plain-escape" title="Permanent link">&para;</a></h2>
+<p>The four acts that complete the flows above. Each has a second path
+(principle 2), and none takes the keyboard (principle 11).</p>
+<table>
+<thead>
+<tr>
+<th>Act</th>
+<th>The person does</th>
+<th>The person sees</th>
+<th>Rules</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>find the face to step into</td>
+<td>in navigate mode, moves the pointer over a face or over a window that floats in front of it</td>
+<td>the edge of that face lit in the accent colour, 2 px on the screen at any depth of the cube, with a glow that reaches 16 px out at 0.35, and the hint <code>Return Step in</code> with its hover fill; all light at once and go out over 120 ms when the pointer leaves</td>
+<td>not during a turn or a drag, where they are out at once, and not in use mode; the keyboard needs no edge, as <code>Return</code> always steps into the front face</td>
+</tr>
+<tr>
+<td>turn the cube by hand</td>
+<td>in navigate mode, presses on a face and drags sideways</td>
+<td>the cube follows the hand: a drag over the width of the view is a quarter turn, from the press, without a threshold and without lag; at the release it settles on the nearest face over 320 ms, eased out, or on the next face when the drag went past 45 degrees or the hand flicked faster than 1.5 widths of the view a second</td>
+<td>a press that moves less than 8 px in any direction is a click and steps in on the release; a press while the cube turns does nothing; the same turn as <code>TURN LEFT</code>, <code>TURN RIGHT</code> and the turn keys; an injected press, move or release does nothing outside a test session, and an injected move during a press of the person ends that press, which settles the cube</td>
+</tr>
+<tr>
+<td>speak</td>
+<td>says "step back", "step in", "turn left" or "turn right", or the German words of the table of words</td>
+<td>the same states as with the chips; the agent answers "I stepped back", "I stepped in", "I turned the cube to the left"</td>
+<td>the agent calls <code>view.step_back</code>, <code>view.step_in</code> and <code>cube.turn</code> as its other plugin tools; the keyboard stays where it is</td>
+</tr>
+<tr>
+<td>step back with <code>Escape</code> alone</td>
+<td>sets <code>fly_out: Escape</code> and grants <code>input.grab-any</code> to the construct</td>
+<td><code>Escape</code> steps back in use mode and closes the cube in navigate mode; the chip reads <code>STEP BACK  Esc</code></td>
+<td>the program on the face then never gets <code>Escape</code>, as in a pane; without the grant the chip names no key, and the click and the voice still work</td>
+</tr>
+</tbody>
+</table>
+<h2 id="turning">Turning<a class="headerlink" href="#turning" title="Permanent link">&para;</a></h2>
+<p>A turn keeps every window where it is (co-81a): each stays whole on its
+face, in a pane or in front; <code>Ctrl+Alt+Up</code> and <code>Ctrl+Alt+Down</code> turn
+nothing and move no window.</p>
+<p>A turn by <code>Ctrl+Alt+Left</code>, <code>Ctrl+Alt+Right</code> or a chip takes 360 ms,
+eased out; a second press during a turn queues one more turn, and a
+third does nothing. A turn by hand shows every pixel of the drag: no
+turn waits for the release. A drag that starts on a floating window
+turns the cube as well: stood back, a plain drag pulls no window out.</p>
+<p>While the cube turns in navigate mode the hints stay. The face label
+names the face nearest to the front, so it changes at 45 degrees; the
+dot of the face before the angle loses the accent that the dot of the
+next face gains; and the hint <code>Step in</code> dims to an opacity of 0.6. In
+use mode the hints stay hidden while the cube turns.</p>
+<h2 id="the-cube-at-rest">The cube at rest<a class="headerlink" href="#the-cube-at-rest" title="Permanent link">&para;</a></h2>
+<p>Stood back, the cube rests 14 degrees off square, turned toward the next
+face, so that its depth and a sliver of the next face show at the
+right. The faces stand to the right in the order of their numbers: a
+drag to the left, like the key <code>Ctrl+Alt+Right</code>, brings the next face. The camera
+stays at the mid height of the cube, and the cube stands back far enough
+that the next face shows at that angle. The turn by key or by hand
+starts from this pose and keeps it. A step in glides the 14 degrees away
+with the step, over 380 ms, so that in use mode the face is square and
+at 1:1: a 1 px line of the face is 1 px on the screen. The cube has the
+floor shadow and the mirror image in the floor that every pane has; a
+face that looks away has no mirror image, and none shows in use mode.</p>
+<h2 id="other-geometries">Other geometries<a class="headerlink" href="#other-geometries" title="Permanent link">&para;</a></h2>
+<p><code>geometry.spawn</code> with <code>shape: cylinder</code> lays the faces of the open cube on
+a cylinder (D76, beat 7 of the demo playbook): a ring of flat slots, 8 by
+default, a small gap apart. The front slot stands where the front face
+stood, so a step in shows it at 1:1 as before. The turn keys, the chips,
+the drag and <code>cube.turn</code> go round the slots as they go round the faces,
+the label counts the slots, and the slots without a face show the plain
+fill or, with <code>panes</code>, a pane of a file of titles and texts (beat 8): text
+nodes over the fill, which takes the click, so a click turns the cylinder to
+the slot. The key <code>Super+y</code> lays the cube on a cylinder and back, and the
+voice agent has the words "show me a cylinder" and "back to the cube". The
+space behind the cylinder shows blurred: a backdrop of the core faces the
+eye behind the farthest slot; it has a mesh so that the core draws it
+whole and not in pieces with a seam between them.
+<code>geometry.despawn</code> gives the faces back to the cube; no window leaves its
+face either way. The kit holds the shapes behind one trait,
+<code>chora_kit::geometry::Geometry</code>, which the construct uses.</p>
+<h2 id="starting-and-failed-faces">Starting and failed faces<a class="headerlink" href="#starting-and-failed-faces" title="Permanent link">&para;</a></h2>
+<p>A face whose window manager is starting shows its plain fill, never a
+black frame, and a flat glass card over it: the working ring and
+<code>Starting Media center</code>, with the display name of the manager (<code>XP</code>,
+<code>Tiling</code>, <code>Media center</code>, <code>Construct</code>; any other program is its name
+with a capital). The card shows within 300 ms of <code>cube.open</code>, centred on
+the face ahead, in use mode and stood back. It hides while the cube
+turns or steps and while a command surface shows.</p>
+<p>The faces fail when the manager exits before it connected, or has not
+connected within 10 s. The card then says what failed and the next step:
+<code>Media center did not start.</code>, the reason in a data well, such as
+<code>chora-mc stopped after 2 s: it needs foot 1.26 or later.</code> (the program
+and the last line it wrote to its error output) or <code>chora-mc did not
+connect within 10 s.</code>, and <code>Click or press Return to try again.</code>. The
+face label says <code>did not start</code>, the dot of the face is a hollow ring, and the
+middle hint reads <code>Return Try again</code>. No red shows anywhere: the word
+and the hollow dot carry the failure. The cube stays, with its virtual
+outputs, and the error shows on the face only.</p>
+<p>A click on the card or on the face, <code>Return</code> and a click on the middle
+hint try again: the manager starts anew, the card reads <code>Starting</code>
+again, and the faces work when it connects. A face
+that does not work forwards no pointer input. A manager that connected
+and then ends still closes the cube with its outputs, as before.</p>
+<h2 id="what-the-construct-does-today">What the construct does today<a class="headerlink" href="#what-the-construct-does-today" title="Permanent link">&para;</a></h2>
+<p>In navigate mode a drag on a face or on a window that floats in front of
+it turns the cube. A press on a plane that moves less than 8 px is a
+click on its face. A pane of a pulled window moves by a plain drag
+and, dropped over a face, gives its window back to that face: while the
+cube stands back, the windows of the panes take no pointer input.
+Dropped stood back onto the face at the front, the window ends as with
+the give key: the person steps in and it has the keyboard there. Dropped
+onto another face, or where the face manager could not place it (a
+notice says so, as for the give key), the cube stays stood back and
+keeps the keyboard, so no key reaches a window the person cannot see. A
+click on a pane stood back, a press that moves less than 8 px, flies
+into it, as <code>Tab</code> and <code>Return</code> do, and its window takes the keyboard.</p>
+<p>One rule decides where a dragged window ends (co-80a): what the drag
+shows is where it ends. A window dragged onto a face lands in that face,
+given to its face manager, at the point where the hand let it go, and
+moved in only as far as it takes to lie whole on the face, its title bar
+on the face and its bottom above the taskbar (<code>TITLE_ROOM</code> 32 px and
+<code>BAR_ROOM</code> 40 px of the face): it never hangs over an edge, floats in
+front of the cube stood back or shows as a sliver beside it after a
+turn. When the face manager refuses the window, the pane snaps back to
+where the drag took it, and the refusal is told; a window is never left
+loose in front of the cube. A drop beside the cube moves the pane there.</p>
+<p>The drop waits for its face manager (co-drop r1, rcrr11-1): a manager
+that just started lists <code>window.move</code> before it adopts windows and
+answers no call, so the construct does not ask it at once and be told
+<code>not placed</code> after 2 s, with the window left where the manager's start
+put it. The drop is queued like the put of the give key: once the manager
+lists <code>window.move</code> and answered a call that a thread asked, the window
+goes to the drop point, fitted by the size the manager shows for it, not
+by the size of the pane, which is as large as the screen. Only a wait of
+20 s that runs out is told. The same rule holds for the way back: the
+construct keeps where a window stood on its face (the point it asked for,
+and where the window showed then), and the key that puts a pulled window
+back, or a drag, returns it to where it stood before it was pulled out,
+also after the person moved it, not to where the face manager places a
+new window.</p>
+<p>Right after the person moved a window between a pane and a face, by a
+drag, by the give key or by the pull key, the bar tells the one key that
+puts it back, with the word <code>Put back</code> (co-80b): <code>Super Alt 4 Put back</code>
+in the face for a window that came from a pane, <code>Super Alt 2 Put back</code>
+in the pane, or stood back after it, for a window pulled out of a face,
+while that face is at the front: after a turn to another face the key
+puts the window into that face, and the bar says <code>Into face</code> (rcrr10-2).
+The hint is a click as well. It is told only while that key acts on that
+window, so a step to another window shows the plain words again; once
+the person put the window back, by the key, the click or a drag, the
+bar names <code>Pull out</code> and <code>Into face</code> again.</p>
+<p>A window that a title drag pulls out of a face becomes a pane under
+the pointer, a little in front of the face, so that the face never
+covers it; a pane behind the resting front face in use mode is in the
+window list as <code>covered</code>. On a single screen the drag cannot leave the
+face, so a press on a title bar shows the hint "Ask the helper to pull
+this window out" until the button goes up (<code>cube.pull</code> does it). A pane
+that was pulled out or moved stays in
+view when the cube stands back, and a drag drops it on a face again. A
+pane in front of the cube, placed or not, such as a terminal that stood
+where the cube opened, moves beside the cube while the cube stands back,
+so that the cube shows whole and no window is lost behind it, and goes
+home when the cube steps in or closes. A pane that the front face would
+cover there, farther from the eye than the face and on the screen, gives
+its window to the face manager at the step in (co-83): it shows on the
+face at the front and has its entry in the taskbar, so none is lost behind
+the face. The key of the cube, <code>Super+C</code>, with a cube open steps back to
+its overview from a pane and from a face (co-84), and stood back it steps
+in as <code>Return</code> does: one key toggles the cube (co-84 r2). <code>Alt+Escape</code> out
+of a pane in the space glides back to where the person stood before the
+first fly-in, and the pane left is the pane ahead while the person stands
+there and it shows, so that <code>Return</code> flies back into the window used
+before the step out (co-85). A fly from one pane into another, as a program started from the
+launcher in a pane does, puts the window of the pane left back into its
+pane first, so that no window stays flat in front of the space after the
+step out (co-86); the new pane stands beside the others, placed from where
+the person stood. The window flown into gets the keyboard after the chords
+of the construct are held, so that no chord reaches it (co-83 r2). A program started from <code>Programs</code> or the launcher while the cube stands
+back with every face up goes onto the desktop ahead (co-80c): its window
+is given to the face manager of the face at the front, the person steps
+into that face, the window has the keyboard there, and the bar names
+<code>Super Alt 4 Pull out</code> within 3 s, so the next step shows without the
+key list. It is no move of the person: the bar says <code>Pull out</code>, not <code>Put
+back</code>. This is the one rule for a program started stood back, and the
+window is never lost: after <code>Alt+Escape</code> it is on that face, ahead
+(co-67). Pulled out by the told key, the camera glides into its pane;
+<code>Alt+Escape</code> or <code>Step back</code>, also during that glide, leaves the pane and
+stands back, and the bar names <code>Super Alt 2</code> for the window of the pane
+after any turn, as a pane is on no face; the key sheet opened during the
+glide keeps the keyboard, so <code>Escape</code> closes it (co-80c r10). A window that opens stood back by its own key, or while the faces
+still start, opens beside the cube, clear of
+it and where the person sees it; it has no home inside the cube, so it
+stays there after <code>Alt+Escape</code> and after a step in, and <code>Tab</code> lists it. A pane that nobody placed and that
+still covers the cube that stands back gives way to it. A saved construct file keeps <code>placed: true</code> of a pane, so it stays in view after a restart.</p>
+<p>While the cube stands back or turns, the windows on its faces float in
+front of them, the higher ones of the stack farther; in use mode at rest they lie in the face. A window that
+hangs over an edge of its face shows in full: the overhang reaches out
+into the space in the plane of the face, never clipped and never
+wrapped onto the next face. Where the windows of two faces would meet
+at their shared edge, a window floats farther until its plane clears
+the planes of the other face, at most twice the lift of the top window;
+beyond that the planes cross. A face floats its windows by how
+squarely it looks at the eye: at a grazing angle during a turn they lie
+in the face, so no plane shows as a sliver beside the cube.</p>
+<p>The construct has the two modes, the four chips, the keys of the table
+and the methods <code>view.step_back</code> and <code>view.step_in</code>. A step in also
+brings the camera back to where the front face shows at 1:1. A click on
+a face in navigate mode turns the cube to that face and steps in. The
+help panel lists the keys of the cube while a cube is open. While the window switcher of xp
+shows, <code>Alt+Escape</code> belongs to the switcher.</p>
+<p>In navigate mode the edge of the face under the pointer is lit, and a
+drag on a face turns the cube. With <code>fly_out: Escape</code> and the grant
+<code>input.grab-any</code>, <code>Escape</code> alone steps back. The voice agent knows the
+words of the cube and calls the methods.</p>
+<p>Open: the agent answers in its own words, which a live session with a
+model must check against the words of this note.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "content.code.copy", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

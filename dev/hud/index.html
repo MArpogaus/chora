@@ -1,0 +1,2340 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="chora is the space where forms appear. A Wayland compositor without policy.">
+      
+      
+      
+        <link rel="canonical" href="https://marpogaus.github.io/chora/dev/hud/">
+      
+      
+        <link rel="prev" href="../xp-split/">
+      
+      
+        <link rel="next" href="../project-structure/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>HUD folders - chora</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#hud-folders" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="chora" class="md-header__button md-logo" aria-label="chora" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            chora
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              HUD folders
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/MArpogaus/chora" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="chora" class="md-nav__button md-logo" aria-label="chora" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    chora
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/MArpogaus/chora" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../known-issues/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Known issues
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../logs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logs and problem reports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concept
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concept
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vision and principles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design-principles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design principles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenarios
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mc-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    chora-mc style guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../construct-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    chora-construct style guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../xp-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    chora-xp style guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cube-modes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standing back from a cube face
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../xp-split/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Split of chora-xp
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HUD folders
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HUD folders
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Folder
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Folder">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#checking-a-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checking a folder
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#using-a-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Using a folder
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#folders-by-context" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Folders by context
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hudyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        hud.yaml
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="hud.yaml">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#panels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Panels
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#templates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Templates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#themes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Themes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#chat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chat
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pictures-fonts-and-colours" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pictures, fonts and colours
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-folder-cannot-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a folder cannot do
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What a folder cannot do">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-question-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The question card
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-mic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The mic
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../voice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Voice agent (draft)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Context
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Context
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dependencies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dependencies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../alternatives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alternatives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Folder
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Folder">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#checking-a-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checking a folder
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#using-a-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Using a folder
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#folders-by-context" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Folders by context
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hudyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        hud.yaml
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="hud.yaml">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#panels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Panels
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#templates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Templates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#themes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Themes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#chat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chat
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pictures-fonts-and-colours" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pictures, fonts and colours
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-folder-cannot-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a folder cannot do
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What a folder cannot do">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-question-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The question card
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-mic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The mic
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="hud-folders">HUD folders<a class="headerlink" href="#hud-folders" title="Permanent link">&para;</a></h1>
+<p>A HUD folder defines how the voice agent looks on the screen: the figure
+that shows its state, the sentence it says, the list of helpers and the
+look of the chat. The host plugin <code>chora-assistant</code> draws it. A folder
+holds data only. Nothing in it runs code, and a folder cannot change a
+word, a key or what a click does.</p>
+<p>The format described here is version 1. The code that reads it is the
+module <code>chora-kit::hud</code>.</p>
+<h2 id="folder">Folder<a class="headerlink" href="#folder" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>fancy/
+  hud.yaml        required
+  README.md       what the look is, its licence, the fonts it needs
+  dot.svg         pictures, one SVG file per figure
+  fonts/          optional
+</code></pre></div>
+<p>A shipped folder lives in <code>chora/huds/NAME</code> of a directory of
+<code>$XDG_DATA_DIRS</code>, by default <code>/usr/share/chora/huds/NAME</code>, a user folder
+in <code>$XDG_DATA_HOME/chora/huds/NAME</code>. A user folder wins over a shipped one
+of the same name. chora ships <code>neutral</code>, <code>tiling</code>, <code>xp</code>, <code>mc</code> and <code>construct</code>. A folder that is dropped in changes nothing until a
+setting names it.</p>
+<h3 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hud.yaml</code></td>
+<td>64 KiB</td>
+</tr>
+<tr>
+<td>panels</td>
+<td>32</td>
+</tr>
+<tr>
+<td>one file</td>
+<td>1 MiB</td>
+</tr>
+<tr>
+<td>all files of the folder</td>
+<td>8 MiB</td>
+</tr>
+<tr>
+<td>entries (files and folders)</td>
+<td>256</td>
+</tr>
+<tr>
+<td>depth of folders</td>
+<td>4</td>
+</tr>
+<tr>
+<td>YAML anchors and aliases</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>A link in the folder is allowed only if it leads to a regular file
+inside the folder. A link to another place, to a folder or to a device
+is refused, and so is a path with <code>..</code> or an absolute path in a key. A
+file with more than one hard link is refused. A folder that breaks a
+limit is refused as a whole, and <code>hud.yaml</code> is read only when the folder
+passes these checks.</p>
+<h3 id="checking-a-folder">Checking a folder<a class="headerlink" href="#checking-a-folder" title="Permanent link">&para;</a></h3>
+<p>A folder is checked when it loads: the limits above, <code>hud.yaml</code> with each
+error naming its file and key, and the pictures and fonts as listed under
+"Pictures, fonts and colours".</p>
+<p><code>chora-assistant --check-hud DIR</code> runs these checks without the host and
+adds the checks of the pictures (a link or an <code>href</code> that leaves the
+folder, an SVG that is too large) and of the colours of <code>chat:</code> against the
+neutral chat (<code>Chat::contrast_errors</code>). It prints one problem on each
+line, with its file and key, and exits 1 when there is one. A folder that
+is fine prints <code>OK. Turn it on: chora-assistant --use-hud NAME</code> and exits
+0; when <code>--use-hud</code> would not find it, because it lies outside the
+folders that <code>--list-huds</code> reads, it prints <code>OK, but</code> with those folders
+and the <code>cp -r</code> that puts it in the first one.</p>
+<h3 id="using-a-folder">Using a folder<a class="headerlink" href="#using-a-folder" title="Permanent link">&para;</a></h3>
+<p>One setting names the folder: <code>hud: NAME</code> in
+<code>~/.config/chora/chora-assistant.yaml</code>, <code>neutral</code> by default. The host
+looks for <code>NAME</code> in <code>$XDG_DATA_HOME/chora/huds</code>, then in <code>chora/huds</code> of
+each directory of <code>$XDG_DATA_DIRS</code> (<code>/usr/local/share</code> and <code>/usr/share</code>
+when the variable is empty), then, for a binary run from
+<code>target/&lt;profile&gt;/</code>, in the source tree: <code>neutral</code> in
+<code>plugins/chora-assistant/huds</code> and the folder of each look in the
+directory of that look (<code>plugins/chora-NAME/hud</code>, or <code>flavors/NAME/assets/assistant</code>
+for xp).</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>chora-assistant --list-huds</code></td>
+<td>Lists the folders by name, with their place.</td>
+</tr>
+<tr>
+<td><code>chora-assistant --use-hud NAME</code></td>
+<td>Checks the folder and writes <code>hud: NAME</code>; refuses a folder with problems. <code>default</code> takes the line out.</td>
+</tr>
+<tr>
+<td><code>choractl call assistant settings.reload</code></td>
+<td>Makes a running host take the new setting. A folder that fails keeps the look on the screen, and the host logs the error.</td>
+</tr>
+</tbody>
+</table>
+<p>The host reads a folder only through <code>Theme::load_hud</code>. The folder of a
+flavor (<code>--assets</code>, <code>CHORA_ASSISTANT_ASSETS</code>) is the one other way to
+name a look, and it replaces the folder of the setting. With a
+<code>hud.yaml</code> it is a HUD folder and is read as one, as the XP flavor does;
+without one it is an asset folder with <code>values.yaml</code>, which the host
+trusts.</p>
+<h3 id="folders-by-context">Folders by context<a class="headerlink" href="#folders-by-context" title="Permanent link">&para;</a></h3>
+<p>The setting <code>huds</code> maps the context to folders. The first rule whose
+<code>when</code> matches wins; <code>hud</code> draws when none does. A rule without <code>when</code>
+always matches. The shipped settings have these rules, so each look
+shows its own folder, and a look that is not listed shows its own folder
+too if it names itself with <code>look.theme</code> and ships one (rule <code>@look</code>, see
+Themes):</p>
+<div class="highlight"><pre><span></span><code><span class="nt">huds</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">when</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">space</span><span class="p">:</span><span class="w"> </span><span class="nv">construct</span><span class="p p-Indicator">},</span><span class="nt"> folder</span><span class="p">:</span><span class="w"> </span><span class="nv">construct</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">when</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">wm</span><span class="p">:</span><span class="w"> </span><span class="nv">mc</span><span class="p p-Indicator">},</span><span class="nt"> folder</span><span class="p">:</span><span class="w"> </span><span class="nv">mc</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">when</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">wm</span><span class="p">:</span><span class="w"> </span><span class="nv">xp</span><span class="p p-Indicator">},</span><span class="nt"> folder</span><span class="p">:</span><span class="w"> </span><span class="nv">xp</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">when</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">space</span><span class="p">:</span><span class="w"> </span><span class="nv">tiling</span><span class="p p-Indicator">},</span><span class="nt"> folder</span><span class="p">:</span><span class="w"> </span><span class="nv">tiling</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">folder</span><span class="p">:</span><span class="w"> </span><span class="s">'@look'</span><span class="p p-Indicator">}</span>
+</code></pre></div>
+<p>A matching rule overrides <code>hud</code>, and so <code>--use-hud</code>, which prints a warning
+when <code>huds</code> has rules.</p>
+<p>A rule with a key that is no field of the context, a value that a field
+with a closed list does not know, or a <code>folder</code> that is no folder name
+(see <code>--list-huds</code>) is an error that names <code>huds[N]</code> and the key; the
+setting is refused. A folder that is not found keeps the look on the
+screen and the host logs it.</p>
+<p>The host reads the context at its start. Then it reads it again 150 ms
+after the last change of a burst, at the latest 1 s after its first, so
+that a run of focus changes switches the look once; a look shows at least
+1 s before the next switch. Another folder loads only when a rule names
+it; a change of a field that a panel reads picks the panels again from the
+loaded folder, and the figure is built again only if they differ. A folder
+that fails to load keeps the look and is not asked for again.
+The look then changes for the folder and the panels of the new context,
+with the cross-fade of the figure, on the output of the focused window.
+The context stays as it is:</p>
+<ul>
+<li>while a question waits. The card never moves and its style never
+  changes. The change is evaluated 150 ms after the question ends.</li>
+<li>while the chat field has the keyboard.</li>
+</ul>
+<p>A switch never sends <code>focus</code> or <code>focus_node</code>: the keyboard stays where it
+is. Without a focus, the window manager that claims the first output
+counts as <code>wm</code> and <code>space</code>, and <code>app</code> is empty. The window manager of the
+space (<code>space</code>) is the owner of the largest claim at the centre of the work
+area of the output; it differs from <code>wm</code> when a window manager runs in a pane
+of the construct. Panels anchor in the work area of the output, which leaves
+out the panels and bars of the window managers.</p>
+<h2 id="hudyaml">hud.yaml<a class="headerlink" href="#hudyaml" title="Permanent link">&para;</a></h2>
+<p>Unknown keys are errors, at every level. Each error names the file and
+the key, for example <code>hud.yaml: chat.size: 11 is not from 14 to 48</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">hud</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="nt">font</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sans-serif</span>
+<span class="nt">figure</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">paperclip.svg</span>
+<span class="nt">panels</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">figure</span>
+<span class="w">    </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">voice</span>
+<span class="w">    </span><span class="nt">when</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">wm</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">xp</span><span class="p p-Indicator">]}</span>
+<span class="w">    </span><span class="nt">anchor</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bottom_right</span>
+<span class="w">    </span><span class="nt">margin</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">16</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">48</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">picture</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dot.svg#{state}</span>
+<span class="w">    </span><span class="nt">action</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mute</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">line</span>
+<span class="w">    </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">say</span>
+<span class="w">    </span><span class="nt">near</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">figure</span>
+<span class="w">    </span><span class="nt">style</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bubble</span>
+<span class="w">    </span><span class="nt">text</span><span class="p">:</span><span class="w"> </span><span class="s">"{text}"</span>
+<span class="w">    </span><span class="nt">max_chars</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">160</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">agents</span>
+<span class="w">    </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">agents</span>
+<span class="w">    </span><span class="nt">anchor</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">top_right</span>
+<span class="w">    </span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="s">"{name}</span><span class="nv">  </span><span class="s">{state}</span><span class="nv">  </span><span class="s">{task}"</span>
+<span class="w">    </span><span class="nt">max_rows</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span>
+<span class="w">    </span><span class="nt">action</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">chat</span>
+<span class="w">    </span><span class="nt">colours</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">text</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">32</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">32</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">32</span><span class="p p-Indicator">],</span><span class="nt"> muted</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">90</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">90</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">90</span><span class="p p-Indicator">],</span><span class="nt"> accent</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">80</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">160</span><span class="p p-Indicator">]}</span>
+<span class="nt">chat</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">style</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">plain</span>
+<span class="w">  </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">16</span>
+<span class="w">  </span><span class="nt">anchor</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">right</span>
+<span class="w">  </span><span class="nt">width</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">400</span>
+<span class="w">  </span><span class="nt">margin</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hud</code></td>
+<td>The version. Must be <code>1</code>; any other number is refused.</td>
+</tr>
+<tr>
+<td><code>font</code></td>
+<td>The default font family. Default <code>sans-serif</code>.</td>
+</tr>
+<tr>
+<td><code>figure</code></td>
+<td>The picture of the figure, for a folder that needs no place for it: an SVG file of the folder with one element for each state, named <code>idle</code>, <code>asleep</code>, <code>listening</code>, <code>thinking</code>, <code>working</code>, <code>speaking</code> and <code>question</code>; a missing one shows <code>idle</code>. It shows at the bottom right of the work area, 16 pixels from the edges, and a click on it mutes the mic. A panel with <code>source: voice</code> and a <code>picture</code> that shows in the context takes its place. Optional.</td>
+</tr>
+<tr>
+<td><code>panels</code></td>
+<td>A list of panels.</td>
+</tr>
+<tr>
+<td><code>chat</code></td>
+<td>The look of the chat. Optional.</td>
+</tr>
+<tr>
+<td><code>dark</code></td>
+<td>The colours of the dark theme; see Themes. Optional.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="panels">Panels<a class="headerlink" href="#panels" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td>A name, unique in the folder: 1 to 32 characters of <code>a-z</code>, <code>0-9</code>, <code>_</code> and <code>-</code>.</td>
+</tr>
+<tr>
+<td><code>source</code></td>
+<td>Where the data comes from: <code>voice</code>, <code>say</code>, <code>agents</code>, <code>chat</code>, <code>context</code>, <code>clock</code> or <code>event</code>.</td>
+</tr>
+<tr>
+<td><code>event</code></td>
+<td><code>CLIENT.EVENT</code>, for <code>source: event</code> and only there. The host checks the exact client name.</td>
+</tr>
+<tr>
+<td><code>when</code></td>
+<td>A condition on the context; see below. Optional.</td>
+</tr>
+<tr>
+<td><code>anchor</code></td>
+<td>One of <code>top_left</code>, <code>top</code>, <code>top_right</code>, <code>left</code>, <code>center</code>, <code>right</code>, <code>bottom_left</code>, <code>bottom</code>, <code>bottom_right</code>, in the work area of the output.</td>
+</tr>
+<tr>
+<td><code>margin</code></td>
+<td><code>[horizontal, vertical]</code> gap to the edges.</td>
+</tr>
+<tr>
+<td><code>near</code></td>
+<td>The <code>id</code> of another panel to stand beside. Use <code>anchor</code> or <code>near</code>, one of them. The chain of <code>near</code> must end at a panel with an <code>anchor</code>; a cycle is an error.</td>
+</tr>
+<tr>
+<td><code>picture</code></td>
+<td><code>FILE#ID</code>: an SVG file of the folder and an element id in it. Only the id is a template; the file name must not contain <code>{</code>. A missing id shows <code>idle</code>.</td>
+</tr>
+<tr>
+<td><code>action</code></td>
+<td>What a click does: <code>mute</code>, <code>cancel</code>, <code>sleep</code>, <code>wake</code> or <code>chat</code>. Nothing else exists. <code>mute</code> only on a panel with <code>source: voice</code>, and it only mutes. <code>chat</code> on a panel with <code>source: voice</code> opens the chat on a click on the figure, which then stands in for the "Chat ..." row.</td>
+</tr>
+<tr>
+<td><code>style</code></td>
+<td><code>bubble</code> or <code>plain</code>; <code>island</code> on a panel with <code>source: voice</code>.</td>
+</tr>
+<tr>
+<td><code>text</code></td>
+<td>A template for the text.</td>
+</tr>
+<tr>
+<td><code>max_chars</code></td>
+<td>The most characters of the text, 1 to 2000.</td>
+</tr>
+<tr>
+<td><code>size</code></td>
+<td>The text size in pixels of a <code>plain</code> sentence, 14 to 48, set in the font of the chat. Left out, the sentence is the small text of the host. A <code>bubble</code> sentence ignores it.</td>
+</tr>
+<tr>
+<td><code>width</code></td>
+<td>The widest line of a <code>plain</code> sentence in pixels, 1 to 1600. Left out, 420 pixels, or 640 with a <code>size</code>.</td>
+</tr>
+<tr>
+<td><code>rows</code></td>
+<td>A template for one row of a list.</td>
+</tr>
+<tr>
+<td><code>max_rows</code></td>
+<td>The most rows of a list, 1 to 200.</td>
+</tr>
+<tr>
+<td><code>colours</code></td>
+<td>The colours of the text, <code>[r, g, b]</code> each. For the rows of the helpers: <code>text</code> for the name, <code>accent</code> for the state word and <code>muted</code> for the task; a colour left out is the text colour of the chat. For a sentence: <code>text</code>. Each needs a contrast of 4.5:1 against the fill behind it.</td>
+</tr>
+<tr>
+<td><code>fill</code>, <code>border</code></td>
+<td>The colour inside the box of a sentence or of a row, and of its hairline. Left out, a sentence has the light card of the host, or with a <code>bubble</code> chat the fill, hairline and text of the chat, and a row the fill of the chat. The text needs 4.5:1 against the fill, the hairline 1.5:1.</td>
+</tr>
+<tr>
+<td><code>tail</code></td>
+<td><code>left</code> or <code>right</code>: the bubble of a sentence gets a tail that points at the figure, near that end; the bubble grows to the other side. Left out: no tail.</td>
+</tr>
+</tbody>
+</table>
+<p>A panel needs at least one of <code>picture</code>, <code>text</code> or <code>rows</code>.</p>
+<p>The <code>text</code> of a panel with <code>source: voice</code> is the state word beside the
+figure, toward the middle of the output, on the backing of a plain
+sentence (with no hairline of its own when the sentence is <code>plain</code>):
+<code>text: '{state}'</code> shows <code>Listening</code> in the language of the
+screen. There <code>{state}</code> is the word of the word table, not the name of
+the state. The neutral and the mc folders show it, so the state never
+depends on a colour alone. While the voice agent rests (asleep,
+listening or idle) and no helper runs, the word is <code>No helper</code>, in the
+island too: the host follows the helper events of the agent, so the
+word changes when the first helper starts and when the last one ends.
+The word is 11 pixels, next to a shape that
+shows the same state; in a folder that names a <code>slot</code> it is the 14
+pixels of text that a person reads, in the <code>accent</code> of the <code>colours</code> of
+the panel, and the margin that the folder gives keeps the word on the
+first line of the margin of the client.</p>
+<p>A sentence (<code>source: say</code>) shows in a bubble above the figure, or below
+a figure at the top. With <code>style: plain</code> it has no hairline and no
+tail: the text stands beside the figure, on the side of the middle of
+the output, in the text colour of the chat on a backing in the fill of
+the chat, so that it reads on any window behind it. A <code>plain</code> sentence with an <code>anchor</code> and no <code>near</code> stands at that place of the work area, not beside the figure, so that a long answer keeps off the rest of the screen: the mc folder puts it at the bottom left, 736 pixels wide. A sentence that the agent still speaks shows again
+when the look is built again.</p>
+<p>With <code>style: island</code> the voice panel is one glass capsule after the
+glass of the construct (<code>docs/construct-style.md</code>, rules 18 to 25), 40
+pixels high: the picture of the state at the left, 24 by 24, the state
+word in capitals, and while the agent thinks or works the task of the
+busy helper with its step, <code>Tidy notes · 1 of 2</code>, after a separator. A
+sentence of <code>voice.say</code> takes the place of the word and the task, at
+most two lines of 480 pixels with its end kept, and goes 2 seconds after
+its sound. The capsule hugs its content from the edge of its anchor; the
+figure does not move or blink, and the folder shows no rows of helpers.
+In a busy state the ring moves, drawn by the shader <code>ring.frag</code> of the
+host in its cache: it pulses while the agent listens or a question
+waits, and an arc turns while it thinks (1.2 s a turn) or works (2.4 s
+a turn). In every other state the picture of the folder stands still,
+so a still screen draws nothing.
+While the camera of the construct is in a pane, which it tells with its
+event <code>construct.view {pane: true}</code>, the island dims to 0.6 over 160 ms.</p>
+<p>A picture of a figure may hold an element <code>ID-shut</code> beside an element
+<code>ID</code>, for example <code>idle-shut</code>: the figure then blinks with it, a
+moment every few seconds.</p>
+<p>The host draws the rows of the helpers itself: a panel with
+<code>source: agents</code> and <code>action: chat</code> gives their place, <code>max_rows</code> (4 if
+left out) and <code>colours</code>. Below the "Chat ..." row stands one row for each
+helper, <code>Atlas · working · Write file (2/2)</code>: the name, the state word of
+the word table and the task with its step. A folder that names a <code>slot</code>
+in its <code>chat:</code> block has no row and no "Chat ..." row at all: the client
+of the slot draws the door and the helpers in its own margin, and the host
+never paints over its text. The neutral folder puts its rows 48 pixels from
+the top, below the islands of the bar of tiling, which reach y 40. The rows stack away from the edge of the anchor; while the <code>when</code> of the panel does not match, only
+the "Chat ..." row shows, in the same place. A folder whose figure
+opens the chat has no "Chat ..." row. A click on a row opens the chat with that helper.
+While the chat is open, no row shows: its header names the helper, and
+the rows would stand over it. The
+words and their order are the same in every folder; <code>rows</code> does not
+change them. The node of a row is <code>hud-row-NAME</code>. A helper whose name
+has other characters than letters, digits, <code>_</code> and <code>-</code>, or that is named
+<code>chat</code>, has no row.</p>
+<p>The data of a source is not computed in a folder. A person who needs
+other data writes an ordinary plugin that emits an event, and the folder
+shows it with <code>source: event</code>.</p>
+<h3 id="templates">Templates<a class="headerlink" href="#templates" title="Permanent link">&para;</a></h3>
+<p>A template has <code>{field}</code> and <code>{field.sub}</code> and nothing else. A value is
+inserted as plain text and never expanded again, so a value that
+contains <code>{state}</code> shows those characters. A field that does not exist
+is empty. There are no expressions, loops, method calls or scripts.</p>
+<p>The fields of each source:</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>voice</code></td>
+<td><code>state</code>, <code>awake</code>, <code>listen</code>, <code>muted</code></td>
+</tr>
+<tr>
+<td><code>say</code></td>
+<td><code>text</code>, the sentence of <code>voice.say</code></td>
+</tr>
+<tr>
+<td><code>agents</code></td>
+<td><code>name</code>, <code>state</code>, <code>task</code>, once per helper in <code>rows</code></td>
+</tr>
+<tr>
+<td><code>chat</code></td>
+<td><code>name</code>, once per open chat</td>
+</tr>
+<tr>
+<td><code>context</code></td>
+<td><code>wm</code>, <code>space</code>, <code>app</code>, <code>state</code>, <code>agents</code>, <code>chat</code>, <code>output</code>, <code>theme</code></td>
+</tr>
+<tr>
+<td><code>clock</code></td>
+<td><code>time</code></td>
+</tr>
+<tr>
+<td><code>event</code></td>
+<td>the fields of the data of the event, as <code>{field}</code> and <code>{field.sub}</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="when">When<a class="headerlink" href="#when" title="Permanent link">&para;</a></h3>
+<p><code>when</code> compares fields of the context with a value or a list of values.
+All keys must match. A value of <code>state</code>, <code>agents</code>, <code>chat</code> or <code>theme</code> that is not in the list below is an error that names the key, for example <code>when.chat: "opened" is not one of open, none</code>. The other fields take any name. The fields:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>wm</code></td>
+<td>Name of the window manager that owns the focused window: <code>tiling</code>, <code>xp</code>, <code>mc</code>, <code>construct</code>.</td>
+</tr>
+<tr>
+<td><code>space</code></td>
+<td>Name of the client that claims the real output of the focused window; it differs from <code>wm</code> when a window manager runs in a construct pane.</td>
+</tr>
+<tr>
+<td><code>app</code></td>
+<td>The <code>app_id</code> of the focused window. The client chooses it, so a rule on <code>app</code> is a style choice and no security boundary.</td>
+</tr>
+<tr>
+<td><code>state</code></td>
+<td><code>asleep</code>, <code>listening</code>, <code>thinking</code>, <code>working</code>, <code>question</code>, <code>speaking</code>.</td>
+</tr>
+<tr>
+<td><code>agents</code></td>
+<td><code>none</code>, <code>any</code>, <code>working</code>, <code>question</code>.</td>
+</tr>
+<tr>
+<td><code>chat</code></td>
+<td><code>open</code>, <code>none</code>.</td>
+</tr>
+<tr>
+<td><code>output</code></td>
+<td>The name of the output.</td>
+</tr>
+<tr>
+<td><code>theme</code></td>
+<td><code>light</code>, <code>dark</code>: the theme of the client of <code>space</code>, else of <code>wm</code>, else <code>light</code>.</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><span class="nt">when</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">wm</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">xp</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">mc</span><span class="p p-Indicator">],</span><span class="nt"> agents</span><span class="p">:</span><span class="w"> </span><span class="nv">any</span><span class="p p-Indicator">}</span>
+</code></pre></div>
+<h3 id="themes">Themes<a class="headerlink" href="#themes" title="Permanent link">&para;</a></h3>
+<p>A window manager names its theme with the event <code>look.theme {theme:
+light|dark}</code>, at its start, when its settings change and on the event
+<code>assistant.ready</code>, which the host emits once it listens. Any client emits
+<code>look.theme</code> and <code>look.view {pane}</code>; the core adds the name of the emitter
+as <code>look</code>. The host listens to <code>look.*</code> and, for the looks that still
+emit the old names, to <code>construct.theme</code>, <code>construct.view</code>, <code>mc.theme</code>,
+<code>tiling.theme</code> and <code>xp.theme</code>. The context field <code>theme</code> is the theme of
+the client of <code>space</code>, else of <code>wm</code>, else <code>light</code>.</p>
+<p>A look that names itself needs no rule for its folder: the folder name
+<code>@look</code> in a rule stands for the folder that has the name of the <code>space</code>
+of the context, else of its <code>wm</code>, if that look named itself and shipped one
+in its own directory (<code>plugins/chora-NAME/hud</code> of the source tree,
+<code>chora/huds/NAME</code> of the installed system). When there is none, the next
+rule decides. The shipped rules end with <code>{folder: '@look'}</code>; a setting
+<code>huds</code> of your own has no such rule unless you write it.</p>
+<p>The block <code>dark:</code> gives the colours of the dark theme over those of the
+folder: <code>chat</code> takes <code>fill</code>, <code>text</code>, <code>name</code>, <code>border</code>, <code>well</code> and <code>glow</code>, and
+<code>panels</code> takes, by the <code>id</code> of a panel, <code>fill</code>, <code>border</code> and <code>colours</code>.
+A colour left out stays as it is in the light theme. An id that no panel
+has is an error, and the dark colours pass the same contrast check.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">dark</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">chat</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">fill</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">28</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">28</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">28</span><span class="p p-Indicator">],</span><span class="nt"> text</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">217</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">212</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">201</span><span class="p p-Indicator">]}</span>
+<span class="w">  </span><span class="nt">panels</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">agents</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">colours</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">text</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">217</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">212</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">201</span><span class="p p-Indicator">]}}</span>
+</code></pre></div>
+<h3 id="chat">Chat<a class="headerlink" href="#chat" title="Permanent link">&para;</a></h3>
+<p>The block <code>chat:</code> styles the chat view and its input field. It holds
+values only. A folder without the block gets the neutral chat.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>style</code></td>
+<td><code>plain</code>, <code>bubble</code> or <code>glass</code>; <code>bubble</code> is the balloon of the figure, see below.</td>
+</tr>
+<tr>
+<td><code>fill</code>, <code>text</code>, <code>name</code>, <code>border</code></td>
+<td>Colours as <code>[r, g, b]</code>, 0 to 255. A colour left out takes the host's.</td>
+</tr>
+<tr>
+<td><code>font</code></td>
+<td>Font family. Default: the font of the folder. A plain chat that names one sets the text that a person reads, the messages, in it, with a serif behind it, <code>DejaVu Serif</code>, where the host does not have it, since the host reads no fontconfig directory; the names of the speakers stay in the sans of the folder.</td>
+</tr>
+<tr>
+<td><code>size</code></td>
+<td>Text size in pixels, 14 to 48; a value outside is refused. Default 14. A line of text is one and a half times as high, and a long message wraps at its words, never cut with an ellipsis.</td>
+</tr>
+<tr>
+<td><code>anchor</code></td>
+<td>The place. Default <code>right</code>.</td>
+</tr>
+<tr>
+<td><code>width</code></td>
+<td>The width in pixels, 1 to 1600. Default 400.</td>
+</tr>
+<tr>
+<td><code>margin</code></td>
+<td>The gap between the view and the edges of the work area in pixels, 0 to 128. Default 0. A <code>bubble</code> chat and the sentence of the figure keep it at the left and right edges too, so a folder can leave a column at the edge free, and the tail then ends left of the head.</td>
+</tr>
+<tr>
+<td><code>idle_stop</code></td>
+<td><code>hide</code> or <code>grey</code>. Stop shows only while a prompt runs, as <code>hide</code> does, the default; <code>grey</code> keeps it in its place, greyed and without a press, so that the header does not jump.</td>
+</tr>
+<tr>
+<td><code>form</code></td>
+<td><code>plain</code> or <code>xp</code>. <code>xp</code> draws the balloon as XP does: a close box at the top right, Stop and Send as push buttons, a white field with a 1 px rule of <code>#7F9DB9</code>, a header of two lines (the name and the state word, then the task and the step; outside of a chat the first sentence of the notice, then the rest), and the question in a group box. The words, the order and the keys do not change. Default <code>plain</code>.</td>
+</tr>
+<tr>
+<td><code>glow</code></td>
+<td>The colour of the glow around a <code>glass</code> chat, which falls to nothing within 16 pixels. Left out: no glow.</td>
+</tr>
+<tr>
+<td><code>radius</code></td>
+<td>The corner radius of a plain view, of the question card (with <code>card: chat</code>), of the buttons (2 less) and of the rows of the helpers, 0 to 24.</td>
+</tr>
+<tr>
+<td><code>well</code></td>
+<td>The colour of the field and of the buttons of the view and the card; the fill if left out. <code>dark:</code> takes it too.</td>
+</tr>
+<tr>
+<td><code>card</code></td>
+<td><code>host</code> (default) or <code>chat</code>: with <code>chat</code> the question card has the fill, hairline, text and <code>radius</code> of the chat and its buttons the <code>well</code>, as in the neutral folder of the tiling look.</td>
+</tr>
+<tr>
+<td><code>slot</code></td>
+<td>The name of a client, for example <code>mc</code>. The window manager with that name announces a box with its event <code>NAME.chat.slot {output, rect}</code>, and the host draws the view inside the box, <code>[x, y, width, height]</code> in pixels of the output, four numbers, exactly as announced: the view never steps aside in it, and it does not move or grow while a question shows. The host clips the box to the work area and to the widest chat, 1600 pixels; a box outside the work area is no box. Only the client of that name fills the slot; the core gives a name to one client. Without a box, and after <code>rect: null</code> or when the client leaves, the view stands at <code>anchor</code>. The client also gives the theme of the look where no window manager claims the screen. A folder with a slot draws no "Chat ..." row and no row of a helper, and its question card takes the page of the look, see below.</td>
+</tr>
+</tbody>
+</table>
+<p>An open without a name (Super+a, a click on the door) shows the chat of
+the only helper that runs, not a list of one, when the list has no other
+entry or when a person closed the chat of that helper before; the draft
+of that chat stays. Else the list shows. A text that a person types in
+the list reaches no helper: the field gets it back and says to pick a
+helper first. The helper that the person then picks gets the text, by a
+click on its entry or by its number typed after the text. After such a
+text only a click or a number picks: the name of a helper is text. A
+number that is no entry of the list is text too, and comes back with the
+same words. The text ends
+with the list: after Escape or a hide no helper gets it and the field is empty, and a chat that
+a question, <code>chat.show</code> or the only helper opens sends nothing.</p>
+<p>The empty-field hint of a plain chat is in the colour <code>name</code>. Its field
+paints at one pixel to a pixel, so that it is soft on an output of scale 2
+until <code>chora-chat</code> paints a plain field at the scale, as it does a glass one.</p>
+<p>A transcript that does not fit scrolls by whole messages: the oldest
+lines go with the line of their speaker, and the end of a message that fills
+the view alone stands under its speaker's line, so that no reply shows
+without who said it.</p>
+<p>A <code>glass</code> chat is the glass column of the construct style (rules 18 to
+25, the tokens of <code>chora_kit::glass</code>, light or dark after the theme): 28
+hundredths of the work area wide, from 400 to its <code>width</code>, corners of
+24, the strong tint and a long shadow. Its header names the state of the
+helper beside the ring of the folder's figure and, at the right, the
+helper, its task and its step. The person's messages stand at the right
+in accent bubbles, the helper's in Inter 16 under its name, its tool
+steps in the mono family with a check, the running one with an arc. The
+field is a well of 48 with the focus ring while it has the keyboard; the
+key line under it names Return (send), Ctrl+. (stop) and Esc (close),
+and a click on the words of Stop or Close does the same, without a
+button. The island of the folder hides while the chat is open: the
+header takes its place, and the meta <code>text</code> of the node <code>hud-chat</code>
+starts with the words of the header. A header without a state word,
+such as <code>No helper is set up.</code> and its second sentence, wraps at its
+words into two lines of the header; the helper and its task beside the
+state word take one line. A question card in the chat keeps its place,
+and the transcript flows under it. The text of a glass chat is checked
+against its <code>fill</code> over a black and over a white pane.</p>
+<p>The header of a plain view wraps at its words into at most two lines
+and always keeps the room of two; the buttons and the transcript stand
+under it, so that they do not move when a run starts, its step count
+appears or the task changes. In every look the header keeps to its
+lines: line breaks of a task count as spaces, and text that is longer
+ends in <code>…</code>. The meta <code>text</code> of the node <code>hud-chat</code> holds the header
+and the rows a line each, as drawn: a line that does not fit its width
+ends in <code>…</code>, and a line that leaves its band at the bottom is only <code>…</code>.</p>
+<p>The view never covers the figure, its bubble or the "Chat ..." row: a
+view that would, moves sideways beside them. A view in a slot does not: the
+client owns the box. A view at <code>left</code> or <code>right</code> is a side panel and keeps
+its edge.</p>
+<p>A plain view in a slot is the chat in the margin of a client: no box, only
+its fill, no header and no Close, which the client has in its head of the
+chat; Stop is a word without a box at the top right. The speaker stands on
+a line of its own over the message. A list without an entry says why
+in the place of the hint: <code>No helper is set up.</code> or that voice does not
+answer. What the person sends shows at once as
+a line of the transcript, and goes when voice has the message. Stop asks
+voice to cancel and the header stops saying <code>working</code> until voice says
+otherwise. The chat takes the pointer over its box, so a hover or a click
+never reaches the page under it, and a press on a button of the host gives
+the keyboard back to the field.</p>
+<p>The open chat is the one surface of the helpers in every look: a
+sentence of the agent shows inside it, under the transcript, not in a
+balloon of its own, and a question that it shows has its card inside.</p>
+<p>A <code>bubble</code> chat of a folder with a figure is the balloon of the figure
+itself, as in xp: it stands above the head of the figure, <code>width</code> wide
+and as high as its content, at most six tenths of the work area, so it
+grows with the transcript, inside the work area, with
+a tail that ends at the head, and the field inside it. A click on the
+balloon of a sentence or on a figure with <code>action: chat</code> expands the
+balloon into the chat; a click on the figure or Close collapses it, and
+it shows the last sentence again. A question opens it, with the card
+inside. A figure that opens the chat draws no rows:
+the balloon lists the helpers.</p>
+<p>A font family that the system does not have, such as TeX Gyre Pagella
+of the mc folder on a system without the TeX Gyre fonts, falls back to
+the default family of the system; the folder still loads.</p>
+<h2 id="pictures-fonts-and-colours">Pictures, fonts and colours<a class="headerlink" href="#pictures-fonts-and-colours" title="Permanent link">&para;</a></h2>
+<p>The host loads a folder with <code>chora_draw::theme::Theme::load_hud</code>.</p>
+<ul>
+<li>A file is read only inside the folder, through the same checks as the
+  loader: no link out, one name, at most 1 MiB. It is opened without
+  following a link in its last component, and refused if it is not the
+  file that was checked.</li>
+<li>The <code>href</code> of an image in an SVG is a relative path inside the folder.
+  An absolute path, <code>..</code>, <code>file:</code> and <code>http:</code> draw nothing. Only PNG and
+  JPEG load as images: an SVG in an image, by path or in a <code>data:</code> URI,
+  draws nothing, so that pictures do not nest.</li>
+<li>An SVG file is refused if it is over 2048 px on a side, has more than
+  10,000 nodes (copies made by <code>&lt;use&gt;</code> count), has more than 16 images
+  and filters, or has a pattern tile over 2048 px on a side. A parsed
+  file is kept, not parsed again for each draw.</li>
+<li>Fonts load from <code>fonts/</code> of the folder into a font database that only
+  the text of the folder uses. The first 256 entries are listed, at most
+  16 files load, and a <code>fonts</code> that is a link loads nothing. The question
+  card uses the host fonts (<code>Fonts::host</code>) and never a font of a folder.</li>
+<li>The host loads no folder with a colour below these contrasts, however
+  the folder is named: by <code>hud</code>, by a rule of <code>huds</code> or by <code>--assets</code>.</li>
+<li>Text colours need a contrast of 4.5:1 against their fill
+  (<code>chora_kit::hud::contrast</code>, <code>Hud::contrast_errors</code>): the <code>text</code> and
+  <code>name</code> of the chat and the <code>colours</code> of a panel. The key line and
+  the buttons of the question card are the host's and keep 7:1.</li>
+</ul>
+<h2 id="what-a-folder-cannot-do">What a folder cannot do<a class="headerlink" href="#what-a-folder-cannot-do" title="Permanent link">&para;</a></h2>
+<p>The host draws the question card, the muted badge and the words itself.
+A folder styles them and cannot hide, cut, relabel or move them. The
+card is always on top of every panel and of the chat view; neither a
+folder nor a client picks its place. A
+folder without a visible panel with <code>source: voice</code> gets the neutral
+dot. Words come from one table in English and German; they follow the
+<code>language</code> setting.</p>
+<h3 id="the-question-card">The question card<a class="headerlink" href="#the-question-card" title="Permanent link">&para;</a></h3>
+<p><code>voice.confirm</code> shows as a card above the figure, once, with the title, the
+prompt, the detail, and, for a question that only a key or a click may
+answer, the key line of the event and the note that a spoken yes does not
+count; the buttons Yes and No follow when the event has <code>buttons</code>. The
+card appears in one place and stays there until the question ends. It
+is drawn with the host fonts at 14 px, dark text on a light fill, with an
+even padding of 14 pixels at the sides and as much under the buttons as the
+ink of the first line stands under the top edge. A press
+on a button answers with <code>confirm.answer</code> and takes the card away, as the
+end of the question does, except an injected press, which
+shows "Please use your own mouse or keyboard." on the card, and a click in
+the first 400 ms after the card appeared, which does nothing. The card is
+at most 560 px wide and leaves 64 px at the sides of the output. The key
+line and the note are always there. When the whole text, with the whole
+detail, does not fit in 80 percent of the height of the output, the card
+shows no buttons and says "Too long to show. Refused.", and the host
+answers <code>confirm.answer {yes: false}</code> at once. The host removes control,
+bidi and zero-width characters from the prompt and the detail.</p>
+<p>In a folder that names a <code>slot</code>, the buttons of the card, Stop and the
+rows of the list of helpers show the one focus mark of mc while the pointer
+is over them: a frame of 2 pixels round a button of the card, a bar of 2 by
+20 pixels, 12 pixels left of Stop or of a row, in the text colour. A row of
+the list is a line of 28 pixels with its number in <code>name</code>, and the mark
+stays when the view is drawn again under the pointer. Stop is a word in
+<code>name</code>, flush right at the top of the view, and shows only while the helper
+works, thinks, speaks or asks.</p>
+<p>A folder that names a <code>slot</code> gets the card in the page of its look: the
+fill of its chat, one rule of a pixel in its text colour, square corners,
+buttons in the fill of the page with the same rule, 7:1 on both themes,
+as wide as the view and pinned above the field, 14 px of padding and a half
+line above the buttons. The title and the key line are set in Inter at
+weight 500, 14 px, the prompt in the reading face of the chat, the detail
+and the path in a mono face at 14 px, the note in <code>name</code>. The title is
+"Question from NAME" with the name of the helper that asks, also when the
+event has no <code>name</code>. The words, the order and the keys stay those of every
+look. In a dark theme the card is dark. The card follows the view when the
+field grows, so that it never covers the hint. While a question
+waits, a line above the field says that typing does not answer; it wraps
+at its words and is never cut. When the card is answered here, the line
+and the note "A question is waiting." of the field go at once, before voice
+ends the question.</p>
+<p>A folder whose chat has <code>form: xp</code> gets XP's card: a white group box with a
+1 px rule of <code>#ACA899</code> and corners of 3, 12 px of padding, every line in the
+face of the chat (the title in bold, the detail in a box with a rule of
+<code>#7F9DB9</code>, the notes in <code>#4D4D4D</code>), and Yes and No as push buttons of 80 by
+28 px, 8 px apart, white to <code>#E3E1D7</code> with a rim of <code>#003C74</code> and an orange
+ring under the pointer. No button is the default one: Enter answers nothing.
+The words, the order and the keys are those of every look. The same form
+draws the header of the balloon in two lines, the name in bold and the state
+word, then the task and the step in grey; a close box of 18 px; Stop and
+Send as push buttons, Stop greyed while no prompt runs and Send greyed while
+a question waits; and the field in white with a 1 px rule of <code>#7F9DB9</code>.</p>
+<p>A folder with a <code>glass</code> chat gets the glass card of the construct style:
+400 px wide, the title as a label, the prompt at 16 px, the detail in a
+well at 14 px in the mono family, the note, and Yes and No as key
+segments that hold the key line, <code>Alt Y  Yes</code> and <code>Alt N  No</code>; its
+hairline and glow are in the accent while it waits. It stands under the
+figure, and in an open chat 48 px below the top of the view. A question
+that names its helper (<code>name</code>) has the title "Question from NAME".</p>
+<h3 id="the-mic">The mic<a class="headerlink" href="#the-mic" title="Permanent link">&para;</a></h3>
+<p>A panel with <code>source: voice</code> and <code>action: mute</code> mutes the mic on a
+click and never unmutes it. While the mic is muted, the host draws a
+badge, "Microphone off. Click to turn it on.", beside the figure, above
+the card; a click on it that a person made turns the mic on. An injected
+click on the badge or the figure does not; it shows the line "Please use your own mouse or
+keyboard.". A folder whose voice panel has no <code>mute</code>
+action has a figure that takes no click, and the badge is still there.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "content.code.copy", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
