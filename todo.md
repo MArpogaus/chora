@@ -3,6 +3,8 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
+- lane containers differ: panel-env box had fuzzel 1.9.2 (launcher-click SKIP), cyl-turn box 1.11.1: environment setup must pin fuzzel 1.11 (friction) | PM
+- pull cell red 2x in full gate on a 4-core lane box (panel-env), green alone 514 s: flakes ledger, load | PM
 - 12-07 sh-70 cube co-79 red 6/6 alone on 932e1052d+5f2482157 (lane container), green in demo-gate-r1: first item of the resume (cargo build --workspace, rerun cube) | PM
 - settings-dark-paths fails 3/3 with only cargo check (stale chora-voice binary); passes after cargo build --workspace (train-runner t183 02:34): gate should build the workspace first or check binary age | PM
 - mc-remote chat-enter 1920x1080 flake (t180 run 1 step 69 "no field with a send label"; 3/3 alone; load) to flakes ledger | PM

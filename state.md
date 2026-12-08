@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-08 10:44 UTC)
+## Now (2026-12-08 11:18 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 % (owner +10 % for the day 07:20); tokens.py 10:44 week: 32.2 % (ledger)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -23,8 +23,8 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) op
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| panel-env.md: sh-83 waybar dies (portal crash, env), precheck red first, fix, full gate --push lands t184 (sh-82 eccf0b2d2) | sonnet high, session_016iS3kLE7zx8ZKf7y7wMwUT | fix green, gate --push running 10:44 |
-| cyl-turn r7 eccf0b2d2: sh-82 fixed; sh-83 cause found; $8.8 | sonnet high | archived |
+| panel-env PARTIAL 528542c82: sh-83 fixed (companions get standard XDG_DATA_DIRS); pull red 2x in full gate, green alone (load); $1.8 | sonnet high | archived |
+| t184 PM train: 528542c82 (sh-82 + sh-83) ff on dc6834319, --jobs 1, PM box fuzzel 1.11 | PM bash | running 11:20 |
 | demo-int.md: merge 5 fix3 heads on 1ff1f5fe4, playbook conflicts, clippy restyle 61/60, full gate | sonnet high, session_016iS3kQQdPm52yVZ5RvKiU2 | gate ~50/92 10:42 (reds: doors, cylinder, pixels; pixels = sh-82 not on base) |
 | demo-fix4-construct PARTIAL 9655e9135 (context cap): dj2-20, dj2-21, do-3 closed (unit tests); do-2 owner variant, dj2-3 open, routes in reports/demo-fix3.md; no gate, no playbook | sonnet high | archived |
 | demo-fix3-shell PARTIAL 8113756e5: beats 5, 7, 8 red | sonnet high | archived |
