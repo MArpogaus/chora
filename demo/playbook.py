@@ -1293,7 +1293,7 @@ class Take:
             if s.get("heard"):
                 self.services.hear(s["text"], s["tool"], in_repo(s.get("args") or {}))
             else:
-                self.services.say(s["text"], s["tool"], in_repo(s.get("args") or {"look": s["look"]}), yes=bool(s.get("yes")))
+                self.services.say(s["text"], s["tool"], in_repo(s.get("args") or {"look": s["look"]}), yes=bool(s.get("yes") or s.get(True)))
             if s.get("output"):
                 look = s["args"]["manager"]
                 setattr(self.services, OUTPUTS[look], self.pane_output(look))
