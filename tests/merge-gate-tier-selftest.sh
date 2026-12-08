@@ -38,6 +38,11 @@ check "--tier and --only exclude each other" "$?" 2
 "$gate" --areas origin/nosuch-ref >/dev/null 2>&1
 check "--areas with a ref that does not exist is an error" "$?" 2
 
+before_build=$("$gate" --commands | awk -F'|' '$1 == "build" { built = 1 } !built && index($0, "target/debug") { print $1 }' | paste -sd' ' -)
+check "the build step runs before every cell that needs a binary" "$before_build" ""
+check "land.sh and trunk-watch.sh never pass --allow-skip, so a tool below its minimum fails" \
+    "$(grep -c -- '--allow-skip' "$repo/tools/land.sh" "$repo/tools/trunk-watch.sh" | paste -sd' ' -)" "$repo/tools/land.sh:0 $repo/tools/trunk-watch.sh:0"
+
 all=$("$gate" --list | grep -v '^known-red-' | paste -sd, -)
 cat >"$work/cells-for" <<'STUB'
 #!/bin/bash
