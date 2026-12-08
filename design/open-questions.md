@@ -7,11 +7,11 @@ Demo
 2. Construct is optional; the demo builds live views side by side in it: mc flies out, voice spawns xp, cube, cylinder, panes; mouse/keys move them (12-07 07:25, 07:30, 07:40).
 3. A live window crosses looks and keeps its state; central (12-07 07:40).
 4. Production ready: shipped paths; real apps foot, a browser, own XP classics; seeded agenda/mail; spoken lines as captions, no audio; cloud headless take final (12-05 20:29; 12-07 07:30, 07:34).
-5. Cube morphs to a curved cylinder, blurred wallpaper, fact panes slide; every pane burns to 100 % in construct, warm, ashes, caption, fade (12-05 17:02, 20:29).
-6. 2 fresh opus judges; any BLOCK/MAJOR/MINOR = FIX; owner approves a draft; rc after (12-05 20:29, 20:37; 12-07 07:41).
+5. Cube morphs to a curved cylinder, blurred wallpaper, fact panes slide; every pane burns to 100 % in construct, warm, ashes, caption, fade (12-05 17:02, 20:29). ANSWERED 12-08: default.
+6. 2 fresh opus judges; any BLOCK/MAJOR/MINOR = FIX; owner approves a draft; rc after (12-05 20:29, 20:37; 12-07 07:41). ANSWERED 12-08: default.
 Looks
-7. xp: Luna replica, XP UX, own paperclip (no MS art/name), MS assets only by user import, Luna in dark mode (11-12 04:20, 04:25; 12-07 07:25; 12-05 20:32).
-8. xp windows float only standing back, flat 1:1 in use; drag-out from inside and standing back (11-11 ~08:00; 12-07 07:17, 07:25).
+7. xp: Luna replica, XP UX, own paperclip (no MS art/name), MS assets only by user import, Luna in dark mode (11-12 04:20, 04:25; 12-07 07:25; 12-05 20:32). ANSWERED 12-08: keys, pager kept with a visibility setting.
+8. xp windows float only standing back, flat 1:1 in use; drag-out from inside and standing back (11-11 ~08:00; 12-07 07:17, 07:25). ANSWERED 12-08: default.
 9. tiling: Hyprland motion, rice-styled bar, live plain-text config (11-11 18:40; 11-16 09:01; 12-05 20:32).
 10. mc: voice first, content shapes view; side column visible, toggled in demo (11-12 04:20; 11-16 10:05).
 11. construct: one hosted cube; glass HUD only in construct (11-19 10:52; 12-05 17:02).
@@ -45,10 +45,10 @@ Ranked by effect on the demo; [default if no answer].
 2. Confirming a risky act: (a) click Yes, spec text fixed, or (b) a spoken yes counts (loosens C14)? [a] ANSWERED 12-08: default.
 3. In-xp drag-out: the view steps back (a) when the window crosses the screen edge, or (b) at the grab? Closes do-2. [a] ANSWERED 12-08: neither; fly out to the cube, then drag from the face.
 4. Must the crossing window be a real app with visible live state (foot running a command)? Yes/no. [yes] ANSWERED 12-08: default.
-5. Budget runs out with only MINOR open: (a) shorten sub-steps (Control Panel, editor, Notepad) to a clean take, (b) show it with MINOR listed, (c) ask for budget? [a, then b]
-6. Chora-only items in xp (Lock, Screenshot, Terminal, helper chat, pager): (a) strict XP: keys (Win+L, PrtSc) and XP places (Log Off dialog, tray) only, or (b) allowed if XP-styled? 5 judge MINORs. [a]
-7. Turning the cube while in xp: (a) keys only (Ctrl+Alt+arrows), no taskbar pager, or (b) only from construct? [a]
-8. Feature captions on top of spoken-line captions (one line per beat), yes/no? [yes, after each look change ends]
+5. Budget runs out with only MINOR open: (a) shorten sub-steps (Control Panel, editor, Notepad) to a clean take, (b) show it with MINOR listed, (c) ask for budget? [a, then b] ANSWERED 12-08: default.
+6. Chora-only items in xp (Lock, Screenshot, Terminal, helper chat, pager): (a) strict XP: keys (Win+L, PrtSc) and XP places (Log Off dialog, tray) only, or (b) allowed if XP-styled? 5 judge MINORs. [a] ANSWERED 12-08: default.
+7. Turning the cube while in xp: (a) keys only (Ctrl+Alt+arrows), no taskbar pager, or (b) only from construct? [a] ANSWERED 12-08: keys, pager kept with a visibility setting.
+8. Feature captions on top of spoken-line captions (one line per beat), yes/no? [yes, after each look change ends] ANSWERED 12-08: default.
 9. Burn: (a) hides panes, restorable, card says so, or (b) closes the apps? [a]
 10. Final video: (a) 1280x720 30 fps or (b) 1920x1080 30 fps? b costs render time and budget. [b if render < 2x, else a]
 11. Show the mc column hiding (Super+n) in beat 1, about 2 s? Yes/no. [yes if P6 holds]

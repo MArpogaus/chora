@@ -1,6 +1,7 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-08T07:35:00Z
+screened-through: 2026-12-08T07:39:00Z
 - 12-08 07:35Z interview r1: playbook calls tools; risky act = click Yes; Q3 "None. We fly out to qibe, then drag the window from it to construct..." -> no drag-out from xp in use; crossing window = live app
+- 12-08 07:39Z interview r2: MINORs at budget end: cut sub-steps; xp strict; cube keys in xp, pager kept ("make visability confihurable"); feature captions after look changes
 - 12-08 07:20Z "Ok, you have 10℅ for the day. Continue work. Have an agent sharpen our requirements. It shall reread all previous promos and collect open questions" -> cap 38.9 % on 12-08; resume; opus reader: open questions
 - 12-07 07:25Z "...not well align... Roast me on every aspect of the project, clarify each assumption Abd harden decitions and rules. Ask as mich as you need" -> interview r1-r6 (answers.md, by 07:47), STANDING:
   chora = showcase + daily driver; demo = pitch, all shown production ready (no scripted fakes, real apps: foot, a browser, xp classics); rc = demo-ready, every user-reachable path at the same bar; four looks now, more after 1.0
@@ -8,7 +9,7 @@ screened-through: 2026-12-08T07:35:00Z
   build the scene tools now (rc waits for the demo); never sacrifice quality, all looks equal; budget up to 27 % this week (12-08: +10 % for the day)
   autonomy: decide, log each decision on the status page decision log, go; open items when the owner is reachable; show takes only when feedback is needed or asked; 2 opus judges per take, xp judged against real screenshots found online; rules rewritten now
 - 12-05 05:22Z demo = design/demo-spec.md (r2 12-07) + demo-playbook.md beat table; STANDING, never prune
-- 12-07 07:54Z "...avoid haiku for any code related task, its to dump. Al least sonnet on low for review..." -> order: no haiku for code (build, test, review); sonnet low minimum
+- 12-07 07:54Z no haiku for code; sonnet low minimum
 - 12-07 07:58Z scoped architecture review; full scope after the demo; aim: less code, no duplicates
 - 12-07 08:21Z/08:23Z style guide + guards; cleanup right after each merge, no pile-up -> style-r0 after the demo-fix2 train, before S1-S3; 08:25Z: opus writes guide+guards, sonnet refactors, opus judges once, sonnet cleans up
 - 12-06 14:49Z "If you can't find it, build it. Never guess what can be calculated!" -> budget computed by tokens.py
