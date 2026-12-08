@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-08 14:19 UTC)
+## Now (2026-12-08 14:20 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 %, then +5 %/day (owner 14:13); tokens.py 13:28 week: 33.6 % (ledger)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -27,7 +27,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 | beat3-cause.md: opus root cause beats 3-4, fix plan (no code) | opus high, session_016iS3kN7NmCVurcRz1YbF6C | running |
 | demo-fix4-shell.md: 2 allows, cut-check, xp-helper, doors-a; beats 5, 7, 8 shell items | sonnet high, session_016iS3kME7HqDb2WVWT8aAog | running |
 | t184 train-runner-r3.md: 528542c82 ff on dc6834319; PM runs 1 (2 h tool limit, 35 PASS 0 red) and 2 (container restart 13:36) died | sonnet medium, session_016iS3kQ8xZfBfaRQ3CbaACi | running |
-| land-r1.md: tools/land.sh, fast tier, area cells, trunk-watch | sonnet high | starting |
+| land-r1.md: tools/land.sh, fast tier, area cells, trunk-watch | sonnet high, session_016iS3kLyNGWstskpYHmATUn | running |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (merge, owner 14:17) design/merge-strategy.md: land-r1 builds tools/land.sh; lanes land themselves, no trains. Then demo: beat3-cause plan (<= 3 lanes), fix4-shell lands; dj2-3 blocks the take (renderer 1-3); take; 2 judges (~0.6)
