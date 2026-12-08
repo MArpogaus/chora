@@ -63,7 +63,7 @@ repo=$(git rev-parse --show-toplevel) || {
     exit 2
 }
 remote=${LAND_REMOTE:-origin}
-trunk=$(head -n 1 "$repo/tests/trunk")
+trunk=$(head -n 1 "$repo/tests/trunk" 2>/dev/null)
 log_branch=${LAND_LOG_BRANCH:-claude/session-log}
 max_tries=3
 dry_run=""
@@ -275,6 +275,7 @@ if [ "$mode" = record ]; then
     exit 0
 fi
 
+[ -n "$trunk" ] || die "no tests/trunk in $repo: land from a lane branch of the trunk"
 [ "$lane" != "$trunk" ] || [ "$mode" = revert ] || die "the lane is the trunk $trunk: land from a lane branch"
 
 wt=$common/land/wt
