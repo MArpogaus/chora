@@ -12,11 +12,11 @@ Demo
 Looks
 7. xp: Luna replica, XP UX, own paperclip (no MS art/name), MS assets only by user import, Luna in dark mode (11-12 04:20, 04:25; 12-07 07:25; 12-05 20:32). ANSWERED 12-08: keys, pager kept with a visibility setting.
 8. xp windows float only standing back, flat 1:1 in use; drag-out from inside and standing back (11-11 ~08:00; 12-07 07:17, 07:25). ANSWERED 12-08: default.
-9. tiling: Hyprland motion, rice-styled bar, live plain-text config (11-11 18:40; 11-16 09:01; 12-05 20:32).
-10. mc: voice first, content shapes view; side column visible, toggled in demo (11-12 04:20; 11-16 10:05).
-11. construct: one hosted cube; glass HUD only in construct (11-19 10:52; 12-05 17:02).
+9. tiling: Hyprland motion, rice-styled bar, live plain-text config (11-11 18:40; 11-16 09:01; 12-05 20:32). ANSWERED 12-08: closes the apps.
+10. mc: voice first, content shapes view; side column visible, toggled in demo (11-12 04:20; 11-16 10:05). ANSWERED 12-08: dev 720p, final 1080p.
+11. construct: one hosted cube; glass HUD only in construct (11-19 10:52; 12-05 17:02). ANSWERED 12-08: yes.
 Shared
-12. Windows move between all looks without loss by keys, automation, voice (11-09).
+12. Windows move between all looks without loss by keys, automation, voice (11-09). ANSWERED 12-08: every path.
 13. Every look: start program, key list, helper, lock, power, volume, screenshot, clock; overlays in the look's costume (vision card; 12-07 07:17).
 Quality
 14. Every user-reachable path meets the demo bar; rc waits (12-07 07:41).
@@ -49,10 +49,10 @@ Ranked by effect on the demo; [default if no answer].
 6. Chora-only items in xp (Lock, Screenshot, Terminal, helper chat, pager): (a) strict XP: keys (Win+L, PrtSc) and XP places (Log Off dialog, tray) only, or (b) allowed if XP-styled? 5 judge MINORs. [a] ANSWERED 12-08: default.
 7. Turning the cube while in xp: (a) keys only (Ctrl+Alt+arrows), no taskbar pager, or (b) only from construct? [a] ANSWERED 12-08: keys, pager kept with a visibility setting.
 8. Feature captions on top of spoken-line captions (one line per beat), yes/no? [yes, after each look change ends] ANSWERED 12-08: default.
-9. Burn: (a) hides panes, restorable, card says so, or (b) closes the apps? [a]
-10. Final video: (a) 1280x720 30 fps or (b) 1920x1080 30 fps? b costs render time and budget. [b if render < 2x, else a]
-11. Show the mc column hiding (Super+n) in beat 1, about 2 s? Yes/no. [yes if P6 holds]
-12. rc tag: (a) only when every user path meets the demo bar, or (b) when demo paths are clean, rest known issues? Record holds both; a may take weeks. [a; vision card and rc.md rewritten]
+9. Burn: (a) hides panes, restorable, card says so, or (b) closes the apps? [a] ANSWERED 12-08: closes the apps.
+10. Final video: (a) 1280x720 30 fps or (b) 1920x1080 30 fps? b costs render time and budget. [b if render < 2x, else a] ANSWERED 12-08: dev 720p, final 1080p.
+11. Show the mc column hiding (Super+n) in beat 1, about 2 s? Yes/no. [yes if P6 holds] ANSWERED 12-08: yes.
+12. rc tag: (a) only when every user path meets the demo bar, or (b) when demo paths are clean, rest known issues? Record holds both; a may take weeks. [a; vision card and rc.md rewritten] ANSWERED 12-08: every path.
 13. rc claim: (a) showcase now, daily driving gates 1.0, or (b) daily driver too (multi-monitor, suspend)? Sets the "same bar" scope. [a]
 14. Demo work ends (a) with the 12-08 day budget, or (b) up to 12-12 within day caps you set? [b, draft at end of 12-08]
 15. Tag: (a) v0.9.0-rc.5 from the demo-ready head, drop local rc.4, or (b) push rc.4 first? [a]

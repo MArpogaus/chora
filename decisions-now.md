@@ -1,7 +1,8 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-08T07:39:00Z
+screened-through: 2026-12-08T07:43:00Z
 - 12-08 07:35Z interview r1: playbook calls tools; risky act = click Yes; Q3 "None. We fly out to qibe, then drag the window from it to construct..." -> no drag-out from xp in use; crossing window = live app
 - 12-08 07:39Z interview r2: MINORs at budget end: cut sub-steps; xp strict; cube keys in xp, pager kept ("make visability confihurable"); feature captions after look changes
+- 12-08 07:43Z interview r3: burn "Closes the apps"; dev takes 720p, final 1080p; mc column hide in beat 1; rc only when every user path meets the demo bar
 - 12-08 07:20Z "Ok, you have 10℅ for the day. Continue work. Have an agent sharpen our requirements. It shall reread all previous promos and collect open questions" -> cap 38.9 % on 12-08; resume; opus reader: open questions
 - 12-07 07:25Z "...not well align... Roast me on every aspect of the project, clarify each assumption Abd harden decitions and rules. Ask as mich as you need" -> interview r1-r6 (answers.md, by 07:47), STANDING:
   chora = showcase + daily driver; demo = pitch, all shown production ready (no scripted fakes, real apps: foot, a browser, xp classics); rc = demo-ready, every user-reachable path at the same bar; four looks now, more after 1.0
@@ -15,7 +16,7 @@ screened-through: 2026-12-08T07:39:00Z
 - 12-06 14:49Z "If you can't find it, build it. Never guess what can be calculated!" -> budget computed by tokens.py
 - 12-05 20:37Z "Push to limits. Aim for perfection..." -> goal: demo with zero BLOCK/MAJOR/MINOR by fresh judges, then rc
 - 12-05 20:34Z tiling = rice showcase; dark: xp keeps Luna
-- 12-05 20:31Z owner answers: cloud headless take is final; seeded agenda/mails, spoken lines as captions; smooth morph to a curved cylinder, blurred wallpaper; burn 100 %, ashes, closing caption, fade
+- 12-05 20:31Z headless take final; seeded agenda; spoken lines as captions; morph to cylinder; burn 100 %, ashes, caption, fade
 - 12-04 13:33Z "...du sollst auf englsich antworten..." -> chat in English always
 - 11-19 06:56Z "Only use stringer models where needed (complex task or planning). Rely on sonnet for routine tasks. haiku fort testing. Agree? Fable bursn tokens extremely fast. Use with goof care. Don't waste our additional time" -> order: opus complex/planning, sonnet routine; Fable by named need (no haiku for code: 12-07)
 
