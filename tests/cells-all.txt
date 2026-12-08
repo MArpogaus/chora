@@ -180,7 +180,7 @@ tests/gate-xp-run.sh
 tests/gate-xp-volume-knob.sh
 tests/grab-gap-check-selftest.sh
 tests/grab-gap-check.py
-tests/land-selftest.sh; } & a=$!; [ x${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=$?; wait $a
+tests/land-selftest.sh
 tests/last-words.sh
 tests/leak-verdict-selftest.sh
 tests/lint-ratchet-selftest.sh
@@ -200,6 +200,7 @@ tests/shard-selftest.sh
 tests/size-ratchet-selftest.sh
 tests/sleep-ratchet-selftest.sh
 tests/tiling-scripts-selftest.sh
+tests/trunk-watch-selftest.sh; } & a=$!; [ x${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=$?; wait $a
 tests/under-load-selftest.sh
 tests/voice-acp.sh
 tests/voice-events.sh
