@@ -65,24 +65,11 @@ impl Host {
     }
 
     /// The box that the cube covers on the screen of `lens` and `pose`
-    /// once it stands back, in every turn, with a margin of `CLEAR` of its
-    /// width on each side; and its centre then.
+    /// once it stands back, at rest, with a margin of `CLEAR` of its width
+    /// on each side; and its centre then.
     fn stood_clear(&mut self, lens: &space::Lens, pose: &Pose) -> Option<([f64; 2], [f64; 4])> {
         let (centre, b) = self.stood(lens, pose);
-        let mut b = b?;
-        let yaw = self.yaw;
-        for turn in [0.5, -0.5] {
-            self.yaw = yaw + turn * self.step();
-            if let (_, Some(t)) = self.stood(lens, pose) {
-                b = [
-                    b[0].min(t[0]),
-                    b[1].min(t[1]),
-                    b[2].max(t[2]),
-                    b[3].max(t[3]),
-                ];
-            }
-        }
-        self.yaw = yaw;
+        let b = b?;
         let margin = CLEAR * (b[2] - b[0]);
         Some((centre, [b[0] - margin, b[1], b[2] + margin, b[3]]))
     }
