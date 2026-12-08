@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-08 14:39 UTC)
+## Now (2026-12-08 14:40 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 %, then +5 %/day (owner 14:13); tokens.py 14:39 week: 34.6 % (ledger)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -24,7 +24,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 | Lane | Model, branch | State |
 |---|---|---|
 | demo-fix5-construct STOPPED cap 0cb17d0d9: do-2 built (Super drag stood back), cylinder scene; beats 3 FAIL, 4 BROKE; no gate | sonnet high | archived |
-| demo-pull-a.md: plain pull stood back, lift follows (beat3-cause lane A; B after) | sonnet high | starting |
+| demo-pull-a.md: plain pull stood back, lift follows (beat3-cause lane A; B after) | sonnet high, session_016iS3kLUMWJpAaXgsARN8ze | running |
 | demo-fix4-shell.md: 2 allows, cut-check, xp-helper, doors-a; beats 5, 7, 8 shell items | sonnet high, session_016iS3kME7HqDb2WVWT8aAog | running |
 | t184 train-runner-r3.md: 528542c82 ff on dc6834319 | sonnet medium, session_016iS3kQ8xZfBfaRQ3CbaACi | running |
 | land-r1.md: tools/land.sh, fast tier, area cells, trunk-watch | sonnet high, session_016iS3kLyNGWstskpYHmATUn | running |
