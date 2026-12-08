@@ -75,6 +75,6 @@ Ranked by effect on rc and daily driver; [PM default].
 10. Voice ships local models only; cloud endpoints are user opt-in, never preset, yes/no? [yes] ANSWERED: yes.
 11. Public demo and website: (a) fallback xp art only, (b) imported Microsoft art allowed? [a] ANSWERED: fallback only.
 12. Third-party plugins at 1.0: (a) trusted like any installed program, (b) confined by grants like agents? [a; agents stay confined] ANSWERED: manifest + grant + process sandbox; asset packs no grant (host draws).
-13. Accessibility at 1.0: (a) keyboard-only paths, large size, reduced motion, (b) plus screen reader support? [a]
-14. Renderer milestone (0.10) still required before 1.0, yes/no? [no; replaced by the performance gate of Q9]
-15. Packaging until 1.0: Fedora COPR + Arch release package + distrobox image; Nix and other distros after 1.0, yes/no? [yes]
+13. Accessibility at 1.0: (a) keyboard-only paths, large size, reduced motion, (b) plus screen reader support? [a] ANSWERED: default.
+14. Renderer milestone (0.10) still required before 1.0, yes/no? [no; replaced by the performance gate of Q9] ANSWERED: gate-driven subset (damage-only redraw, output textures, virtual outputs, frame clock, render bugs).
+15. Packaging until 1.0: Fedora COPR + Arch release package + distrobox image; Nix and other distros after 1.0, yes/no? [yes] ANSWERED: yes.
