@@ -9,7 +9,7 @@
 - Drift from vision/rc: dj2-3 (window blank crossing looks) had been parked behind the demo train, while the owner calls the crossing central. Corrected: renderer steps 1-3 join the demo path, dj2-3 blocks the take.
 
 ## Critic (opus, independent) and actions
-1. PM runs t184 in its own shell (rule 5 "a local agent only reads"). Disagree in part: procedures Train step 3 makes the PM run trains in a background shell since 12-04; kept. Risk is the PM container dying: t184 is checked every pulse.
+1. PM runs t184 in its own shell. I disagreed; the critic was right: run 2 died with a PM container restart at 13:36 (friction 12-04 13:30 repeated). Trains now go to the cloud train-runner (procedures Train 3).
 2. Construct had fix3, fix4, fix5; briefs with 4 items overrun context. Action: fix5 is the last construct rebrief; red after it: opus root cause (Queue 0). Not a pixel round (rule 6 counts pixel rounds), but the loop is real: friction 12-08 13:00.
 3. dj2-3 deferred against "central": fixed (Queue 0, 3).
 4. state.md overstated F5 and RC rows 1, 11: rewritten (4 load flakes; judge r2 13 MAJOR; beats 3-4 red).

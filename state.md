@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-08 13:36 UTC)
+## Now (2026-12-08 13:37 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 % (owner +10 % for the day 07:20); tokens.py 13:28 week: 33.6 % (ledger)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -26,7 +26,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 | demo-fix5-construct STOPPED cap 0cb17d0d9: do-2 built (Super drag stood back), cylinder scene; beats 3 FAIL, 4 BROKE; no gate | sonnet high | archived |
 | beat3-cause.md: opus root cause beats 3-4, fix plan (no code) | opus high, session_016iS3kN7NmCVurcRz1YbF6C | running |
 | demo-fix4-shell.md: 2 allows, cut-check, xp-helper, doors-a; beats 5, 7, 8 shell items | sonnet high, session_016iS3kME7HqDb2WVWT8aAog | running |
-| t184 train-runner-r3.md: 528542c82 ff on dc6834319; PM runs 1 (2 h tool limit, 35 PASS 0 red) and 2 (container restart 13:36) died | sonnet medium, cloud | starting |
+| t184 train-runner-r3.md: 528542c82 ff on dc6834319; PM runs 1 (2 h tool limit, 35 PASS 0 red) and 2 (container restart 13:36) died | sonnet medium, session_016iS3kQ8xZfBfaRQ3CbaACi | running |
 | demo-int DONE 3615c5d51: beats 1-2 PASS, 3-4 red; gate 77/92; base reds (1ff1f5fe4): t184 decides | sonnet high | archived |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08: 38.9 % (owner +10 % for the day).
