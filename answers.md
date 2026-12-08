@@ -552,3 +552,4 @@ first, the cube and the pull-out when D69, cube geometry and E3 land.
 - 12-08 08:13Z "Have a opus judge recheck our renderer decitions. We want a stable foundation. Not a hacky mess" -> order: opus judge (read-only) on renderer decisions vs Q14 gate-driven subset; cost ~0.4 %
 - 12-08 08:16Z "Explain d75. Accepted opus judges results" -> question (D75) + order: apply the renderer judge's verdict to design/scope.md and the briefs without asking again
 - 2026-12-08 14:11 UTC "Status? New version to look at?" -> question; answer: no new build (session branch dc6834319 since 12-05); beats 1-2 sheets of demo-int sent; next look after t184 + beat3-cause plan
+- 2026-12-08 14:13 UTC "5% per day is fine. What is slowing down the progress? What are you struggling with?" -> order: day caps 12-09..12-11 +5 %/day; question answered in chat
