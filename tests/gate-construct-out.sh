@@ -2,9 +2,10 @@
 # Gate of the way out of a cube of the construct (co-18, co-19, co-20):
 # stood back, the cube is never a trap.
 #
-# 1. A drag that begins on a floating window turns the cube, where the
-#    window cannot be pulled out (an injected drag), and no window is
-#    lost: the window count, the owner and the output of each window are
+# 1. A drag that begins on a floating window pulls it (owner call 12-08),
+#    where the core refuses the give (an injected drag) it stays on its
+#    face and no window is lost; a drag that begins on the face turns the
+#    cube. The window count, the owner and the output of each window are
 #    the same before and after.
 # 2. F1, with no modifier, shows the bindings overlay stood back; Escape
 #    closes the overlay and leaves the cube.
@@ -72,10 +73,22 @@ inject "[{\"pointer_move\": {\"position\": [$px, $py]}},
     {\"pointer_move\": {\"position\": [$((px - 100)), $py]}},
     {\"pointer_move\": {\"position\": [$((px - 300)), $py]}},
     {\"button\": {\"state\": \"released\"}}]"
-until_ok 'prop construct-face-label-words text | grep -q "face 2 of 4"' 20 || fail "a drag that began on a floating window did not turn the cube: $(prop construct-face-label-words text), windows before $before, after $(windows); list $(call window.list "{}" | tr -d "\n "); pane $(ctl query "id:construct-pane-$surface" | tr -d "\n " | cut -c1-600)"
+sleep 1
+[ "$(windows)" = "$before" ] || fail "a drag on a floating window lost a window: before $before, after $(windows); list $(call window.list "{}" | tr -d "\n "); pane $(ctl query "id:construct-pane-$surface" | tr -d "\n " | cut -c1-600)"
+prop construct-face-label-words text | grep -q "face 1 of 4" || fail "a refused pull on a floating window turned the cube: $(prop construct-face-label-words text)"
+read -r bx by <<<"$(ctl query id:construct-cube-face-0 | python3 -I -c '
+import json, sys
+r = json.load(sys.stdin)[0]["rects"]["HEADLESS-1"]
+print("%d %d" % (r[0] + r[2] * 0.85, r[1] + r[3] * 0.85))')"
+inject "[{\"pointer_move\": {\"position\": [$bx, $by]}},
+    {\"button\": {\"state\": \"pressed\", \"hold\": true}},
+    {\"pointer_move\": {\"position\": [$((bx - 100)), $by]}},
+    {\"pointer_move\": {\"position\": [$((bx - 500)), $by]}},
+    {\"button\": {\"state\": \"released\"}}]"
+until_ok 'prop construct-face-label-words text | grep -q "face 2 of 4"' 20 || fail "a drag on the face did not turn the cube: $(prop construct-face-label-words text), windows before $before, after $(windows)"
 [ "$(windows)" = "$before" ] || fail "a drag on the cube changed its windows: before $before, after $(windows); list $(call window.list "{}" | tr -d "\n "); pane $(ctl query "id:construct-pane-$surface" | tr -d "\n " | cut -c1-600)"
 shot drag-turn
-ok "stood back, a drag that begins on a floating window turns the cube and loses no window: $(windows | tr '\n' ';')"
+ok "stood back, a refused pull on a floating window loses no window, and a drag on the face turns the cube: $(windows | tr '\n' ';')"
 key Ctrl+Alt+Left
 until_ok 'prop construct-face-label-words text | grep -q "face 1 of 4"' 20 || fail "no turn back to face 1"
 

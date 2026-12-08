@@ -1078,7 +1078,7 @@ class Take:
                 return n
             return None
 
-        pane, frame = one(f"id:construct-pane-{sid}"), one(f"id:xp-win-{sid}")
+        pane, frame = one(f"id:construct-pane-{sid}"), one(f"id:{getattr(self, 'frame_node', None) or f'xp-win-{sid}'}")
         rect = ((pane or {}).get("rects") or {}).get(self.screen)
         row = round(self.scene_t, 3), rect, None if frame is None else frame.get("opacity", 1.0), None if pane is None else pane.get("opacity", 1.0)
         if os.environ.get("PULL_DEBUG"):
@@ -1172,9 +1172,10 @@ class Take:
         face to the construct; the plane of the window takes the drag with the modifier held, a plain drag turns the cube."""
         t = self.t
         sid = self.surface(window)
-        x, y = self.uncovered(f"construct-cube-float-{self.front()}-{sid}")
+        plane = f"construct-cube-float-{self.front()}-{sid}"
+        x, y = self.uncovered(plane)
         t.reach(x, y, hesitate=False)
-        t.inject([{"key": {"key": "Super_L", "state": "pressed"}}])
+        self.frame_node = plane
         self.press()
         self.trace = []
         self.scene_t = 0.0
@@ -1182,7 +1183,7 @@ class Take:
         self.sampled_wait(sid, 0.3)
         self.sampled_move(sid, 260, 340, 1.2)
         self.release()
-        t.inject([{"key": {"key": "Super_L", "state": "released"}}])
+        self.frame_node = None
 
     def press(self):
         self.t.inject([{"button": {"button": 272, "state": "pressed", "hold": True}}])
