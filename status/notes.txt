@@ -206,3 +206,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 - 21:15 decision: tokens.py 27.4 % > cap 27 %: start nothing new (rules 8, 9); let cyl-turn r4 and fix3-construct finish (mostly gate time); ask owner for a cap for ~1.5 % more
 2026-12-07T22:14Z construct handback 8b1130048 PARTIAL; archived
 2026-12-07T22:32Z cyl-turn r4 handback 1ff1f5fe4: red at pixels (sh-82, stale dm-1); r5 waits on cap; lane kept idle
+2026-12-08T07:10Z owner question: where are we; answered

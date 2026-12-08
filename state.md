@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-07 22:32 UTC)
+## Now (2026-12-08 07:11 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 21:13 week: 27.4 % (ledger): CAP REACHED, start nothing new; running lanes finish (+~0.3 %); owner asked
+budget: week 12-05 04:00 to 12-12 04:00 UTC; owner 12-07 r4: cap up to 27 % (18 % read 07:05); tokens.py 07:11 week: 28.9 % (ledger): CAP PASSED, nothing running; owner asked
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green, no flake); F7 = demo (05:24) open
