@@ -95,6 +95,7 @@ fresh() {
         git_as commit -q -m "base"
         git_as push -q origin "$trunk"
         git_as checkout -q -b claude/session-log
+        git_as rm -q tests/trunk
         mkdir reports
         printf '# utc\thead\ttree\tlane\ttier\tcells\tresult\twall\tbox\n' >reports/gate-runs.tsv
         git_as add reports
@@ -269,6 +270,7 @@ run_land --push-only
 check "--push-only: exit 0" "$rc" 0
 check "--push-only: no gate runs" "$gates" 0
 check "--push-only: the branch holds both logs" "$(remote ls-tree --name-only claude/session-log | grep -c '^\(log\|mine\).md$')" 2
+check "--push-only: a branch without tests/trunk is no error" "$(grep -c 'No such file' "$work/out")" 0
 check "--push-only: trunk is not touched" "$(remote ls-tree "$trunk" | grep -c mine.md)" 0
 
 known=tests/known-red.txt
