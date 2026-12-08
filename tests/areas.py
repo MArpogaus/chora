@@ -10,6 +10,9 @@ Usage: tests/areas.py --base REF      the paths changed from the merge base of
        tests/areas.py --steps         every step the table names, one per line
        tests/areas.py --unmapped      read paths on stdin, print those that no
                                       rule names
+       tests/areas.py --rules         read paths on stdin, print `PATH: RULE...`
+                                      for each (the rules of its longest
+                                      matching prefix: the most specific wins)
        MERGE_GATE_AREAS_FILES=FILE    paths of FILE instead of the git diff
                                       (the self-test uses it; a cells_for rule
                                       then picks nothing, it needs git)
@@ -29,7 +32,14 @@ def load():
 
 
 def matching(areas, path):
-    return [a for a in areas if any(path.startswith(p) for p in a["paths"])]
+    """The rules whose longest matching prefix of the path is the longest of all."""
+    best = {}
+    for area in areas:
+        lengths = [len(p) for p in area["paths"] if path.startswith(p)]
+        if lengths:
+            best[area["name"]] = max(lengths)
+    longest = max(best.values(), default=0)
+    return [a for a in areas if best.get(a["name"]) == longest and longest]
 
 
 def git(*args):
@@ -104,6 +114,13 @@ def main(argv):
             path = line.strip()
             if path and not matching(areas, path):
                 print(path)
+    elif argv[:1] == ["--rules"]:
+        areas = load()
+        for line in sys.stdin:
+            path = line.strip()
+            if path:
+                names = " ".join(a["name"] for a in matching(areas, path))
+                print(f"{path}: {names or 'none'}")
     elif len(argv) == 2 and argv[0] == "--base":
         print(plan(argv[1]))
     else:

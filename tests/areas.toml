@@ -1,8 +1,9 @@
 # The area cells of tests/merge-gate.sh --areas REF: which gate steps a lane
 # that changed a path has to run beside the fast tier. tests/areas.py reads it.
 #
-# A path of a change belongs to every rule whose `paths` has a prefix of it.
-# The steps of all rules that match the changed paths are united. A rule with
+# A path of a change belongs to the rules with the longest prefix of it in
+# `paths` (the most specific rule wins; equal prefixes in two rules: both).
+# The steps of the rules of all the changed paths are united. A rule with
 # `full = true` maps to the full gate (the core and the harness every cell
 # stands on), and so does a path that no rule names (a new tree must get a
 # rule here: tests/merge-gate-tier-selftest.sh lists the files without one).
