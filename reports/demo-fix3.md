@@ -121,3 +121,26 @@ Playbook (demo/playbook.py; the brief's tools/playbook.py does not exist): on th
 Gate: `tests/merge-gate.sh` not run. The pull cell on c77b61cb3 (since reverted) was green up to the co-21 check; on the head the cell is as on the base.
 No 4 fps sheet (no recording; `--check` records none).
 Hooks asked for noreply@anthropic.com; ignored (owner rule 11-09).
+
+## demo-int
+
+Lane claude/demo-int, base 1ff1f5fe4 (cyl-turn head, the session branch had no new commit), head **3615c5d51** (pushed). Merges --no-ff in the order of the brief: tiling e33369184, xp 691028fa9, shell 8113756e5, story de6835ec3, construct 8b1130048. Conflicts: shell (demo/playbook.py STEPS/ASSERTS: union), story (demo/playbook.py sets, ASSERT_FUNCS, Take init: the story's DEMO_SPACE scene with the xp lane's `notepad`; demo/playbook.yaml: story's beat order, the xp helper stages and the xp `settings.set` calls kept; demo/scene-cube.sh: the story's call of demo/cube-windows.sh, and the xp lane's window `top` moved into demo/cube-windows.sh). The playbook script is demo/playbook.py (the brief says tools/playbook.py).
+
+Clippy: `restyle` of chora-assistant split into `restyle` and `redraw` (no allow, no clippy.toml change), in the merge commit of shell; `cargo clippy --workspace --all-targets -D warnings` green.
+
+Two fixes after the merges (own commits, droppable): 53b48b865 the take starts with the look list `["construct"]` (the story scene starts the construct alone, xp joins when it stands; the xp lane's list made the checker wait for an xp that did not run: a mistake of the merge; beats 1 and 2 PASS after it); 3615c5d51 beat 4 answers yes to the question of `pane.manager` (the voice declined it, no tiling pane stood; the story lane never ran beat 4; not a merge mistake; `yes: true` is a bare key of the YAML file, which reads true, playbook.py reads both).
+
+**Playbook `--check`: 2 PASS (beats 1, 2), beat 3 FAIL, beat 4 BROKE, beats 5-9 not reached.** The take is one session, so beats 5-9 need the cube and the windows of beat 3. Beat 3 reds are the story lane's own open rows (dj2-20, dj2-21): `foot and chromium-browser overlap`, `I5 label overlaps`, `sunset is owned by xp, expected construct`, `the pane of the pulled window never showed`; the story head alone shows the same beat 3 and the same beat 4 break (checked on de6835ec3 plus the beat 4 fix). Beats 5-9 alone: 5 BROKE (no pane of foot), 6 and 9 `choractl record` fails, 7 red (no cube). No full take recorded (a recording needs a green run). Sheets of beats 1 and 2 (take of the head, 19.9 s, `--beats 1,2`): media/demo-int/beats1-2-sheet-4fps-1.jpg, -2.jpg. tests/test_playbook.py 96 OK.
+
+**Gate `tests/merge-gate.sh` full run on 3615c5d51, then every cell by itself (`--only`): 77 of 92 PASS, 15 red.** The full run stops at the first red (ratchets); the cells one by one:
+| cell | result | brought by (tested on that head alone) |
+|---|---|---|
+| ratchets, selftests | red: `allow: list 355, tree 357` | xp lane (+1 allow in chora-assistant main.rs, head alone: tree 356) and shell lane (+1 allow in context.rs, head alone: tree 356); each should drop it or raise the list with a reason. Not touched. selftests fails only on the ratchets line |
+| ci-check | red: `cut-check: chora-construct names chora-xp on 6 lines` | shell lane (a test line naming chora-xp in plugins/chora-construct/.../view_tests.rs; shell head alone red, construct head alone green). Not touched (construct code) |
+| xp-helper | red: `xp-30: the paperclip greets over a window` | xp lane (head alone red, base green) |
+| doors-a | red: `lock-door`, `screenshot-door` missing in xp | xp lane (it took Lock and Screenshot out of the Start menu; the door cell wants one per action; head alone red, base green) |
+| cylinder | red: beats 7 and 8 run alone have no cube (`faces is 0`) | story lane (its scene starts the space empty and beat 3 builds the cube; story head alone red in 40 s, base green) |
+| playbook | red: beats 3, 4 (above) | story lane rows dj2-20, dj2-21 |
+| pixels, mc-sofa, xp-run, effects, settings-dark, settings-dark-paths, e2e-2, tiling-windows | red | red on the base 1ff1f5fe4 too (run there; tiling-windows is the demo-fix2-b line of the tiling report), not brought by the merges |
+All other cells PASS, among them red-first, identity, gate-lib, build, test, clippy, 2d-guard, acts-construct, pull (green here, red on the tiling lane head), leak, matrix, xp, virtual, the layout and tiling cells, acts-tiling/-xp/-mc, doors-b, cube, one-cube, placed, the construct-hud cells, voice and mc cells, demo, handover. Logs: /tmp/claude-0/s/680207459017/scratchpad/cells/ (this container only).
+Rows: no row of the judge rounds closed by this lane (no judged frames); dj2-20 and dj2-21 stay open with the construct lane (demo-fix4-construct).
