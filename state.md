@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-08 16:35 UTC)
+## Now (2026-12-08 16:36 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 %, then +5 %/day (owner 14:13); tokens.py 16:23 week: 36.9 % (ledger)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -26,7 +26,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 | demo-place-b.md: free_slot, drops glide to a free slot (beat3-cause lane B); base b544600fb (pull-a done: items 1-3 green) | opus high, session_016iS3kPbFpgEXq4wdjFBzqR | running |
 | demo-fix4-shell.md: done at 230 k, head 35e44def9 (items 1-4 green; gate partial); lands via land.sh | sonnet high | archived |
 | land-r2.md: points 1-11 done, head be0460c8b, fast tier green; its box lacked fuzzel 1.11 (setup build failed): PM box lands it (land.sh, 16:35) | sonnet high | archived; landing on PM box |
-| stack-fix-r1.md: stack reds (ci-check names, tiling-windows f2a23c130, pixels, 0.8-1, effects, settings-dark*), then one landing of the stack | sonnet high | starting |
+| stack-fix-r1.md: stack reds (ci-check names, tiling-windows f2a23c130, pixels, 0.8-1, effects, settings-dark*), then one landing of the stack | sonnet high, session_016iS3kPXEjaonnB7gya6Amz | running |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (merge, owner 14:17, 14:36; design/workflow-r3.md) land-r1 hands back, land-r2 fixes it; then trunk = dev; workflow-r3 rules apply then. Demo stack lands first: triage done (e9f743402), stack-fix-r1, one landing; pull A done b544600fb; B runs, C after
