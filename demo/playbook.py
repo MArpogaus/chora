@@ -824,7 +824,7 @@ class Take:
         self.marks = {}
         self.trace = []
         self.scene_t = 0.0
-        self.looks = ["construct"]
+        self.looks = ["construct", "xp"] if os.environ.get("PLAYBOOK_CUBE_SCENE") else ["construct"]
         if not os.environ.get("PLAYBOOK_CUBE_SCENE"):
             os.environ["DEMO_SPACE"] = "1"
         try:
