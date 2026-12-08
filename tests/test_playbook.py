@@ -618,6 +618,21 @@ class Asserts(unittest.TestCase):
         ramp = [(16.87, 44.0), (16.9, 69.0), (16.93, 82.0), (16.97, 13.0)]
         self.assertEqual(playbook.flash_red(ramp, spans), [])
 
+    def test_a_tile_that_paints_a_flat_colour_for_a_frame_is_red(self):
+        """Dj2-4: the box of a tile that was resized showed the glow or the shadow of the old frame, a flat light colour over a fifth of
+        the picture, for one frame. Wallpaper that shows while the tiles move stays for many frames; a fade of the whole picture too."""
+        spans = [{"beat": 3, "start": 0.0, "end": 20.0}, {"beat": 4, "start": 20.0, "end": 40.0}]
+        fps = 30
+        quiet = [(20.0 + k / fps, 0.002) for k in range(300)]
+        shares = [(t, 0.19 if k == 150 else s) for k, (t, s) in enumerate(quiet)]
+        red = playbook.flat_red(shares, spans)
+        self.assertEqual(len(red), 1, red)
+        self.assertIn("25.00", red[0])
+        wallpaper = [(t, 0.2 if 140 <= k < 160 else s) for k, (t, s) in enumerate(quiet)]
+        self.assertEqual(playbook.flat_red(wallpaper, spans), [], "wallpaper that stays for 20 frames is a window that moves")
+        self.assertEqual(playbook.flat_red([(t, 0.5 if k == 5 else s) for k, (t, s) in enumerate(quiet)], spans, beats=(3,)), [], "only the named beats")
+        self.assertEqual(len(playbook.flat_red(shares, spans, share=0.3)), 0)
+
     def test_the_video_of_a_recording(self):
         take = Take()
         take.video = lambda grows, valid: ["the file does not grow"] if grows else []
@@ -976,6 +991,8 @@ class Tiling(unittest.TestCase):
             self.assertEqual(over["modules-center"], ["custom/clock"])
             self.assertIn("date", over["custom/clock"]["exec"])
             self.assertIn("%H:%M", over["custom/clock"]["exec"])
+            self.assertNotIn("xp", over["custom/looks"]["exec"], "dj2-17: the Looks word of the rice bar is the plain word, not the list of the looks that run")
+            self.assertIn("Looks", over["custom/looks"]["exec"])
 
 
 class OneSystem(unittest.TestCase):
@@ -993,6 +1010,27 @@ class OneSystem(unittest.TestCase):
             s = services.Services(session, scene, "/bin")
             with open(os.path.join(s.env["XDG_CONFIG_HOME"], "chora", "settings.yaml")) as f:
                 self.assertIn("dark: false", f.read())
+
+
+class Notes(unittest.TestCase):
+    """dj1-4: the chora page of beat 4 grows with its tile: a tile that fills a column showed the page in its upper part and a dark void
+    below, which read as a grey tile."""
+
+    def bars(self, lines):
+        import contextlib
+        import io
+
+        import content
+
+        content.cells = lambda: (60, lines)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            content.notes()
+        return sum(1 for line in out.getvalue().split("\n") if "\u2581" in line or "\u2588" in line)
+
+    def test_the_bars_fill_the_rows_of_a_taller_pane(self):
+        self.assertEqual(self.bars(20), 4, "a pane of the size of a half column keeps its four rows of bars")
+        self.assertGreaterEqual(self.bars(40), 12, "a pane that fills the column fills it with bars, not with a dark void")
 
 
 class Editing(unittest.TestCase):
@@ -1046,6 +1084,37 @@ class Editing(unittest.TestCase):
                 os.close(fd)
             with open(path, encoding="utf-8") as f:
                 self.assertIn("  gap_inner: 24\n", f.read())
+
+    LONG = "look:\n  # The bar, the launcher, the terminal and the editor take the colours: chora-tiling writes them at a start and a reload, at most 16 of them.\n  gap_outer: 12\n  palette: {accent: '#6366f1', accent_2: '#ec4899', line: '#64748b'}\n"
+
+    def long_editor(self, directory, row, col=0):
+        import content
+
+        path = os.path.join(directory, "long.yaml")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(self.LONG)
+        editor = content.Editor(path)
+        editor.row, editor.col = row, col
+        return content, editor
+
+    def test_a_long_line_stays_inside_the_pane_and_the_view_never_scrolls_sideways(self):
+        """dj2-5: the lines of the config run past the tile edge and the view scrolled sideways, so the live edit could not be read. A pane of
+        the width of the tile in beat 4 (a bit more than 30 columns of the large type) shows every line whole, wrapped: no bright pixel of text
+        on the last column of the picture, and the cursor at the end of the longest line leaves the line whole, in rows."""
+        with tempfile.TemporaryDirectory() as d:
+            for row, col in ((1, 0), (1, 150), (3, 60)):
+                content, editor = self.long_editor(d, row, col)
+                image = content.edit_picture(editor, (600, 420))
+                height = image.size[1]
+                top, bar = round(content.FONT_PIXELS * 1.4), height - 2 * round(content.FONT_PIXELS * 1.4)
+                edge = image.crop((599, top, 600, bar)).convert("L")
+                self.assertLess(max(edge.getdata()), 100, f"row {row}, col {col}: text runs to the right edge of the pane")
+            content, end = self.long_editor(d, 1, 150)
+            rows, at = content.edit_rows(end, 34)
+            self.assertEqual("".join(piece for index, _, piece in rows if index == 1), end.lines[1], "the line is whole, in rows")
+            self.assertLessEqual(rows[at][1], 150 - 0)
+            self.assertLess(150 - rows[at][1], 34, "the cursor is in its row")
+            self.assertEqual(content.wrapped("abcdefgh", 3), ["abc", "def", "gh"])
 
     def test_light_text_on_a_dark_pane_has_an_x_height(self):
         from PIL import Image, ImageDraw, ImageFont

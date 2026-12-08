@@ -248,15 +248,18 @@ fn clip_updates(sent: Option<&Placement>, placement: &Placement, reshaping: bool
 }
 
 /// A window that gets a new frame shows its surface, which the client has
-/// redrawn at the new size, scaled to the box that animates: it starts at
-/// the old frame over the new and comes to 1 with the box, so that the box
-/// never holds a bare strip or a cut picture (dm-23).
+/// redrawn at the new size, fitted to the box that animates: along an axis
+/// that shrinks it starts at the old frame over the new and comes to 1 with
+/// the box, so that the box never holds a bare strip (dm-23); along an axis
+/// that grows the buffer is resized, not scaled, and the box reveals it
+/// (dj2-15).
 fn surface_fit(sent: Option<&Placement>, placement: &Placement, reshaping: bool) -> Vec<Command> {
     let Some(old) = sent.filter(|s| reshaping && s.frame != placement.frame) else {
         return Vec::new();
     };
-    let [sx, sy] =
-        [0, 1].map(|axis| f64::from(old.frame[axis]) / f64::from(placement.frame[axis].max(1)));
+    let [sx, sy] = [0, 1].map(|axis| {
+        (f64::from(old.frame[axis]) / f64::from(placement.frame[axis].max(1))).max(1.0)
+    });
     let to = |transform| PropsUpdate {
         transform: Some(transform),
         ..PropsUpdate::default()

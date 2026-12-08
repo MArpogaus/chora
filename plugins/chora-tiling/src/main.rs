@@ -21,7 +21,9 @@ mod log;
 mod looks;
 mod methods;
 mod overlay;
+mod picker;
 mod reload;
+mod snapshots;
 mod state;
 mod theme;
 mod windows;
@@ -197,6 +199,8 @@ struct Tiling {
     stale: Vec<String>,
     /// The groups of windows that left and fade out, until when.
     leaving: HashMap<String, std::time::Instant>,
+    /// The snapshots of the old pictures of the tiles that are resized (dj2-4).
+    snapshots: snapshots::Snapshots,
     /// The path of the shader of the borders; none without a runtime
     /// directory, and the windows then have no border.
     border: Option<String>,
@@ -352,7 +356,7 @@ fn launch(argv: &[String]) -> ExitCode {
         let flavor = dirs.iter().find(|d| d.join("applications").is_dir());
         let helper = chora_kit::launcher::helper_name();
         let window = window_has_focus(&mut launch_conn());
-        ask_while_watched(|| {
+        picker::ask_while_watched(|| {
             chora_kit::launcher::run_ordered(
                 &line,
                 "chora-tiling --launch foot",
@@ -443,73 +447,6 @@ fn looks_seen(language: chora_kit::words::Language) -> Result<(Vec<&'static str>
     Ok((looks::running(&clients), window))
 }
 
-/// Ends the fuzzel that this process started.
-fn close_fuzzel() {
-    let me = std::process::id().to_string();
-    let _ = std::process::Command::new("pkill")
-        .args(["-P", &me, "fuzzel"])
-        .status();
-}
-
-/// Waits while `running` and closes the fuzzel when the picker (the Looks menu,
-/// the Apps launcher) is left: a press
-/// anywhere on the screen outside it (a clear rect over each output, below
-/// the layers, takes the press as the scrim of the key list does) or a
-/// switch to another workspace. Escape and a row end it as before. The
-/// rects go with the connection. Without a connection it only waits
-/// (ti-63, ti-65).
-fn close_when_left(mut running: impl FnMut() -> bool) {
-    let Ok(mut conn) = launch_conn() else {
-        return;
-    };
-    if conn.listen(&["pointer.pressed"]).is_err() {
-        return;
-    }
-    let outputs = conn.outputs().unwrap_or_default();
-    let scrims = outputs.iter().map(|output| Command::Create {
-        id: format!("picker-scrim-{}", output.name),
-        kind: NodeKind::Rect,
-        parent: format!("screen:{}", output.name),
-        props: PropsUpdate {
-            size: Some(output.size.map(f64::from)),
-            color: Some([0.0, 0.0, 0.0, 0.0]),
-            ..PropsUpdate::default()
-        },
-    });
-    let _ = conn.apply(scrims.collect());
-    let view = |conn: &mut Conn| {
-        let params = json!({"client": NAME, "method": "get_tags", "params": {}});
-        conn.call_within::<_, Value>("methods.call", params, std::time::Duration::from_secs(1))
-            .map(|tags| looks::view(&tags))
-            .unwrap_or_default()
-    };
-    let shown = view(&mut conn);
-    while running() {
-        let pressed = matches!(
-            conn.next_event_timeout(std::time::Duration::from_millis(150)),
-            Ok(Some(Event::PointerPressed { .. })) // injected: any press leaves the picker, a test's too
-        );
-        if pressed || view(&mut conn) != shown {
-            close_fuzzel();
-        }
-    }
-}
-
-/// Runs `ask` (it shows a picker of fuzzel) and closes the fuzzel of this
-/// process when the picker is left, as [`close_when_left`] says (ti-65).
-fn ask_while_watched<T: Send>(ask: impl FnOnce() -> T + Send) -> T {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    let asked = AtomicBool::new(false);
-    std::thread::scope(|scope| {
-        scope.spawn(|| {
-            close_when_left(|| !asked.load(Ordering::Relaxed));
-        });
-        let answer = ask();
-        asked.store(true, Ordering::Relaxed);
-        answer
-    })
-}
-
 /// `--launch looks`: the menu of the Looks word of the bar. It lists the
 /// other looks that run (the clients of the core) as the rows that move the
 /// focused window there, under the prompt "Move this window to ", or says
@@ -549,7 +486,7 @@ fn launch_looks(dirs: &[std::path::PathBuf]) -> ExitCode {
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(rows.join("\n").as_bytes());
     }
-    close_when_left(|| child.try_wait().is_ok_and(|ended| ended.is_none()));
+    picker::close_when_left(|| child.try_wait().is_ok_and(|ended| ended.is_none()));
     let Ok(out) = child.wait_with_output() else {
         return ExitCode::FAILURE;
     };
@@ -623,6 +560,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         groups: HashSet::new(),
         stale: Vec::new(),
         leaving: HashMap::new(),
+        snapshots: snapshots::Snapshots::new(runtime_shader("snapshot.frag", snapshots::SHADER)),
         border: runtime_shader("border.frag", include_str!("../border.frag")),
         shadow: runtime_shader("shadow.frag", dress::SHADOW_SHADER),
         last_tag: 0,
@@ -1593,6 +1531,7 @@ mod tests {
             groups: HashSet::new(),
             stale: Vec::new(),
             leaving: HashMap::new(),
+            snapshots: snapshots::Snapshots::default(),
             border: None,
             shadow: None,
             last_tag: 0,
@@ -3167,6 +3106,9 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod snapshots_tests;
 
 #[cfg(test)]
 mod hold {
