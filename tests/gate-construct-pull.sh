@@ -357,7 +357,7 @@ until_ok 'test "$(pane_name_of "$second")" != ""' 20 || fail "the second window 
 call pane.move "{\"name\": \"$first\", \"right\": -700}" >/dev/null || fail "pane.move $first"
 call pane.resize "{\"name\": \"$first\", \"scale\": 3}" >/dev/null || fail "pane.resize $first"
 call pane.move "{\"name\": \"$second\", \"right\": -150}" >/dev/null || fail "pane.move $second"
-inject '[{"shortcut": {"keys": "Alt+Escape"}}]'
+eval "$stood_back" || inject '[{"shortcut": {"keys": "Alt+Escape"}}]'
 until_ok "$stood_back" 40 || fail "Alt+Escape did not step back with two panes: forward $(prop construct-cube-face-0 forward), width $(width construct-cube-face-0)"
 settle
 breaches=$(closed_cube_breaches)

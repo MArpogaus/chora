@@ -816,7 +816,8 @@ impl Construct {
             velocity: [0.0; 2],
             wobble: None,
         };
-        self.take_pulled(surface, at, &grab)
+        self.take_pulled(surface, at, &grab)?;
+        self.rt.conn.apply(crate::modes::the_keyboard_to_the_look())
     }
 
     /// The moves and the release of the drag of a window pulled from a
