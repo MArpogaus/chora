@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-08 14:56 UTC)
+## Now (2026-12-08 14:57 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 %, then +5 %/day (owner 14:13); tokens.py 14:56 week: 35.7 % (ledger)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -28,7 +28,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 | t184 train-runner-r3.md: 528542c82 ff on dc6834319 | sonnet medium, session_016iS3kQ8xZfBfaRQ3CbaACi | running |
 | land-r1.md: tools/land.sh, fast tier, area cells, trunk-watch | sonnet high, session_016iS3kLyNGWstskpYHmATUn | running |
 | workflow-judge.md: DONE design/workflow-r3.md: adopt r2 with fixes; land-r2 (21 points); land the demo stack first | Fable high | archived |
-| stack-triage.md: 8 base reds of the stack: box, flake, stale, regression | sonnet medium | starting |
+| stack-triage.md: 8 base reds of the stack: box, flake, stale, regression | sonnet medium, session_016iS3kLAh889WY5s21MNyh8 | running |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (merge, owner 14:17, 14:36; design/workflow-r3.md) land-r1 hands back, land-r2 fixes it (one --no-ff merge per landing, cells-for.sh, keep-going, known-red per check); then trunk = dev; workflow-r3 rules apply then. Demo stack lands first: stack-triage, fixes, one landing; pull A runs; B, C after
