@@ -1,6 +1,7 @@
 //! The files that every look shares, in the folder `shared` beside the
 //! flavors: `power.sh` (the power menu, lock, log out, restart and shut
-//! down), `screenshot.sh`, and `applications/` with the launcher entries
+//! down), `screenshot.sh`, `screencast.sh` (the recorder of the screencast door, see
+//! [`crate::screencast`]), and `applications/` with the launcher entries
 //! Chat with a helper, Screenshot and Screenshot of an area. A look runs
 //! the scripts from here and keeps no copy.
 
@@ -51,7 +52,7 @@ fn script_in(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
 }
 
 /// The shell command that runs a shared script with its arguments, for
-/// [`crate::run`]: `sh '/…/shared/power.sh' lock`. None when no folder
+/// [`crate::launch::run`]: `sh '/…/shared/power.sh' lock`. None when no folder
 /// has the script.
 #[must_use]
 pub fn command(name: &str, args: &[&str]) -> Option<String> {
@@ -138,7 +139,7 @@ mod tests {
     #[test]
     fn the_checkout_of_the_binary_has_the_shared_scripts() {
         let dirs = dirs();
-        for name in ["power", "screenshot"] {
+        for name in ["power", "screenshot", "screencast"] {
             assert!(script_in(name, &dirs).is_some(), "{name}: {dirs:?}");
         }
         assert!(script_in("nothing", &dirs).is_none());

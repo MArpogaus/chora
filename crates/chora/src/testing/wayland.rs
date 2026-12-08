@@ -393,6 +393,14 @@ impl Wayland {
         }
     }
 
+    /// Sets the xdg parent of a toplevel after its first commit and
+    /// commits.
+    pub fn reparent(&mut self, core: &mut Core, child: &Toplevel, parent: Option<&Toplevel>) {
+        child.role.set_parent(parent.map(|p| &p.role));
+        child.surface.commit();
+        self.roundtrip(core);
+    }
+
     /// A popup of a toplevel that grabs the input with a serial, after its
     /// first commit.
     pub fn popup(&mut self, core: &mut Core, parent: &Toplevel, serial: u32) -> Popup {
@@ -452,6 +460,30 @@ impl Wayland {
         let xdg = wm_base.get_xdg_surface(&surface, &qh, index);
         let popup = xdg.get_popup(Some(&parent.xdg), &positioner, &qh, index);
         popup.grab(self.app.seat.as_ref().expect("wl_seat"), serial);
+        surface.commit();
+        self.roundtrip(core);
+        Popup {
+            index,
+            surface,
+            xdg,
+        }
+    }
+
+    /// A popup of a layer surface that takes no grab, as the tooltip of a
+    /// bar, after its first commit.
+    pub fn layer_popup(&mut self, core: &mut Core, parent: &LayerSurface) -> Popup {
+        let qh = self.queue.handle();
+        let index = self.app.surfaces.len();
+        self.app.surfaces.push(Configures::default());
+        let compositor = self.app.compositor.as_ref().expect("wl_compositor");
+        let surface = compositor.create_surface(&qh, ());
+        let wm_base = self.app.wm_base.as_ref().expect("xdg_wm_base");
+        let positioner = wm_base.create_positioner(&qh, ());
+        positioner.set_size(50, 50);
+        positioner.set_anchor_rect(0, 0, 1, 1);
+        let xdg = wm_base.get_xdg_surface(&surface, &qh, index);
+        let popup = xdg.get_popup(None, &positioner, &qh, index);
+        parent.layer.get_popup(&popup);
         surface.commit();
         self.roundtrip(core);
         Popup {
@@ -1320,16 +1352,15 @@ pub fn fill(file: &std::fs::File, (w, h): (i32, i32), pixel: u32) {
 }
 
 fn tempfile() -> std::fs::File {
-    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!("chora-test-{}-{n}", std::process::id()));
+    let dir = chora_scene::testing::TempDir::new("chora-test");
+    let path = dir.join("file");
     let file = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
         .create_new(true)
         .open(&path)
         .expect("a temporary file");
-    std::fs::remove_file(&path).expect("the file goes");
+    drop(dir);
     file
 }
 delegate_noop!(App: ignore WlSurface);

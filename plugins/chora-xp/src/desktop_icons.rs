@@ -44,10 +44,13 @@ const LABEL_PX: i32 = 72;
 const LABEL_WIDTH: f64 = LABEL_PX as f64;
 /// The Recycle Bin from the bottom right of the work area: its cell is 8
 /// pixels from the right edge, on the centre line of the paperclip, and
-/// 8 pixels above the paperclip, which is 116 pixels high and 8 pixels
-/// above the taskbar.
+/// 8 pixels above the paperclip, which is 104 pixels high and 8 pixels
+/// above the taskbar. The balloons of the paperclip and the notices keep
+/// to the left of that column (`margin` of the chat of the xp folder, and
+/// of its notices), so none of them covers the bin.
 const BIN_FROM_RIGHT: i32 = MARGIN + CELL_W;
-const BIN_FROM_BOTTOM: i32 = MARGIN + 116 + MARGIN + CELL_H;
+const BIN_FROM_BOTTOM: i32 = MARGIN + PAPERCLIP + MARGIN + CELL_H;
+const PAPERCLIP: i32 = 104;
 /// A press moves this far before it drags the icon.
 const DRAG_START: f64 = 4.0;
 const WHITE: [u8; 4] = [255, 255, 255, 255];
@@ -150,6 +153,21 @@ impl DesktopIcons {
             band: None,
             by_type: false,
         }
+    }
+
+    /// How far the icons reach from the left edge of a work area: the
+    /// right edge of the last column of cells, 0 on any other area than
+    /// the one that shows the icons. New windows start right of it.
+    pub fn strip(&self, area: Rect) -> i32 {
+        if area != self.area {
+            return 0;
+        }
+        let (cells, _) = layout(self.items.len(), area);
+        cells
+            .iter()
+            .map(|c| c[0] + CELL_W - area[0])
+            .max()
+            .unwrap_or(0)
     }
 
     /// Whether a node is a desktop icon.
@@ -288,16 +306,10 @@ impl DesktopIcons {
         }
     }
 
-    /// The icons as layers of a picture of the work area, for the faces
-    /// of the cube: XP has one desktop, so every face shows its icons.
-    pub fn paint(&self, theme: &mut Theme, icons: &mut Icons, mut face: Picture) -> Picture {
-        for (item, [x, y]) in self.items.iter().zip(&self.places) {
-            let picture = picture(theme, icons, item, false, false);
-            let [w, h] = picture.size;
-            let file = PathBuf::from(theme.render(&picture));
-            face = face.file(&file, [x - self.area[0], y - self.area[1], w, h]);
-        }
-        face
+    /// Where the icons lie, for the tests.
+    #[cfg(test)]
+    pub fn places(&self) -> &[[i32; 2]] {
+        &self.places
     }
 
     /// The desktop gains or loses the focus: the selected labels show the
@@ -555,7 +567,10 @@ impl DesktopIcons {
         if !press.moving {
             return self.set_selection(theme, icons, vec![press.key]);
         }
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a rounded pointer delta in pixels"
+        )]
         let d = [
             (px - press.start[0]).round() as i32,
             (py - press.start[1]).round() as i32,
@@ -596,7 +611,10 @@ impl DesktopIcons {
 }
 
 /// The rectangle between two corners, in whole pixels.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "pointer positions in pixels, floored"
+)]
 fn band_rect([ax, ay]: [f64; 2], [bx, by]: [f64; 2]) -> Rect {
     let [x, y] = [ax.min(bx).floor() as i32, ay.min(by).floor() as i32];
     let [r, b] = [ax.max(bx).floor() as i32, ay.max(by).floor() as i32];
@@ -639,7 +657,7 @@ fn picture(
     let width = |s: &str| theme.text_width(s, Font::Ui);
     let lines = label(&item.title, if selected { usize::MAX } else { 2 }, width);
     let widths: Vec<f64> = lines.iter().map(|l| width(l).min(LABEL_WIDTH)).collect();
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
     let text = widths.iter().copied().fold(0.0, f64::max).ceil() as i32;
     let rows = i32::try_from(lines.len()).unwrap_or(1);
     // The box as on XP: 1 pixel of room left of the ink, 2 right of it.
@@ -662,7 +680,10 @@ fn picture(
         }
     }
     for ((line, w), row) in lines.iter().zip(&widths).zip(0..) {
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a pixel offset inside a cell"
+        )]
         let x = ((f64::from(CELL_W) - w) / 2.0).round() as i32;
         let rect = [x, LABEL_TOP + 1 + row * LINE, LABEL_PX, LINE];
         let mut text = Text::new(line, Font::Ui, WHITE, rect);
@@ -759,7 +780,7 @@ fn is_double(last: Option<(String, Instant)>, key: &str, now: Instant) -> bool {
 /// Desktop folder by name, folders first, and the Recycle Bin. My Network
 /// Places is left out: without a network browser it opens nothing.
 fn items(terminal: &str, icons: &mut Icons) -> Vec<Item> {
-    let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from);
+    let home = chora_scene::paths::home().unwrap_or_else(|| PathBuf::from("/"));
     let documents = user_dir("DOCUMENTS").unwrap_or_else(|| home.clone());
     let mut items = vec![
         Item {
@@ -902,11 +923,10 @@ pub fn user_dir(name: &str) -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os(&var) {
         return Some(dir.into());
     }
-    let home = std::env::var("HOME").ok()?;
-    let config = std::env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| format!("{home}/.config"));
-    let file = Path::new(&config).join("user-dirs.dirs");
+    let home = chora_scene::paths::home()?;
+    let file = chora_scene::paths::config_home()?.join("user-dirs.dirs");
     let text = chora_kit::read_text(&file, chora_kit::MAX_TEXT).ok()?;
-    parse_user_dir(&text, &var, &home)
+    parse_user_dir(&text, &var, &home.to_string_lossy())
 }
 
 /// The value of a line `XDG_DESKTOP_DIR="$HOME/Desktop"`.
@@ -921,7 +941,7 @@ fn parse_user_dir(text: &str, var: &str, home: &str) -> Option<PathBuf> {
 /// The files of the trash: `Trash/files` of `$XDG_DATA_HOME`; none
 /// without a data home.
 fn trash_dir() -> Option<PathBuf> {
-    chora_kit::xdg::data_home().map(|d| d.join("Trash/files"))
+    chora_scene::paths::data_home().map(|d| d.join("Trash/files"))
 }
 
 /// The folder that the Recycle Bin opens: the trash, made when it is
@@ -929,7 +949,7 @@ fn trash_dir() -> Option<PathBuf> {
 pub fn trash_to_open() -> PathBuf {
     trash_dir()
         .filter(|d| fs::create_dir_all(d).is_ok())
-        .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
+        .or_else(chora_scene::paths::home)
         .unwrap_or_else(|| "/".into())
 }
 
@@ -991,12 +1011,31 @@ mod tests {
     #[test]
     fn icons_fill_columns_and_the_bin_sits_bottom_right() {
         let (cells, bin) = layout(9, [0, 0, 800, 570]);
-        assert_eq!(bin, [712, 350]);
+        assert_eq!(bin, [712, 362]);
         assert_eq!(cells[..2], [[8, 8], [8, 96]]);
         assert_eq!(cells[6], [88, 8]);
         let (cells, bin) = layout(5, [0, 0, 200, 260]);
-        assert_eq!(bin, [112, 40]);
+        assert_eq!(bin, [112, 52]);
         assert_eq!(cells, [[8, 8], [8, 96], [8, 184], [88, 184], [168, 184]]);
+    }
+
+    #[test]
+    fn the_strip_of_icons_ends_at_the_right_edge_of_the_placed_icons() {
+        let mut desk = DesktopIcons::new("foot");
+        desk.items = vec![
+            Item {
+                key: String::new(),
+                title: String::new(),
+                icon: String::new(),
+                open: Open::Computer,
+            };
+            9
+        ];
+        desk.area = [0, 0, 800, 570];
+        assert_eq!(desk.strip([0, 0, 800, 570]), 168);
+        assert_eq!(desk.strip([800, 0, 800, 570]), 0);
+        desk.items.truncate(3);
+        assert_eq!(desk.strip([0, 0, 800, 570]), 88);
     }
 
     #[test]
@@ -1093,8 +1132,7 @@ mod tests {
 
     #[test]
     fn the_desktop_folder_lists_folders_first_and_runs_desktop_files() {
-        let dir = std::env::temp_dir().join(format!("chora-xp-desk-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+        let dir = chora_kit::testing::TempDir::unmade("chora-xp-desk");
         fs::create_dir_all(dir.join("zeta")).unwrap();
         fs::write(dir.join("Alpha.txt"), "").unwrap();
         fs::write(dir.join(".hidden"), "").unwrap();

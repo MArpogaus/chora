@@ -13,7 +13,7 @@
 # Usage: tests/gate-mc-column.sh   BIN: directory with the binaries
 # shellcheck disable=SC2016 # until_ok evaluates its first argument
 . "$(dirname "$0")/gate-lib.sh"
-need_bins chora choractl chora-mc
+need_bins chora choractl chora-mc chora-notify
 need jq
 export PATH=$bin:$PATH
 export CHORA_BIN=$bin
@@ -26,6 +26,15 @@ grant screen.capture input.inject
 "$bin/chora-mc" >"$XDG_CONFIG_HOME/mc.log" 2>&1 &
 pids+=($!)
 ctl wait owner:mc --timeout 20 >/dev/null || fail "mc does not start"
+notify_slot=$repo/plugins/chora-mc/notify
+"$bin/chora-notify" --assets "$notify_slot" --config "$notify_slot/notify.yaml" >"$XDG_CONFIG_HOME/notify.log" 2>&1 &
+pids+=($!)
+for _ in $(seq 80); do
+    ctl call notify state.get '{}' >/dev/null 2>&1 && break
+    sleep 0.25
+done
+ctl call notify state.get '{}' >/dev/null || fail "chora-notify does not start: $(tail -n 3 "$XDG_CONFIG_HOME/notify.log")"
+shown_notices() { ctl call notify state.get '{}' | jq -r '.shown[].summary'; }
 
 until_ok() {
     for _ in $(seq "${2:-40}"); do
@@ -47,7 +56,7 @@ shot() { ctl capture "${SHOTS:-/tmp}/mc-column-$1.png" >/dev/null || fail "captu
 until_ok 'has_text "AGENDA"' || fail "no first screen: $(texts | tr '\n' '|')"
 
 for t in "Super+F1" "All keys" "← →" "Turn the page" "Super+Space" "Start a program or run a command" \
-    "Super+n" "Hide this column" "Esc" "Back one step"; do
+    "Super+N" "Hide this column" "Esc" "Back one step"; do
     has_text "$t" || fail "the key list lacks \"$t\" on the first screen"
 done
 rect=$(text_rect "Start a program or run a command")
@@ -71,6 +80,9 @@ click_at() {
 center_of() {
     jq -r 'select(. != null) | "\(.[0] + 40) \(.[1] + .[3] / 2)"' <<<"$(text_rect "$1")"
 }
+first_line_of() {
+    jq -r 'select(. != null) | "\(.[0] + 40) \(.[1] + 14)"' <<<"$(text_rect "$1")"
+}
 hit_center() {
     ctl query "owner:mc kind:rect" | jq -r --arg s "$1-hit" \
         '[.[] | select((.id | endswith($s)) and (.rects | length) > 0)][0].rects | to_entries[0].value | "\(.[0] + 160) \(.[1] + .[3] / 2)"' 2>/dev/null
@@ -79,7 +91,7 @@ bars() { ctl query "owner:mc kind:rect" | jq -r '[.[] | select((.id | endswith("
 current() { ctl call mc scene.list '{}' | jq -r '.current'; }
 
 [ "$(bars)" = 0 ] || fail "a focus bar shows without the pointer"
-read -r x y <<<"$(center_of "Start a program or run a command")"
+read -r x y <<<"$(first_line_of "Start a program or run a command")"
 move_to "$x" "$y"
 until_ok '[ "$(bars)" = 1 ]' 8 || fail "no focus bar over the row Start a program or run a command"
 ok "the pointer over a key row shows the focus bar"
@@ -145,7 +157,7 @@ key Super+Home
 until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda to measure"
 sleep 1
 close_list
-expect_rect "right-keys-title-rule" "[888.0,490.0,336.0,1.0]"
+expect_rect "right-keys-title-rule" "[888.0,462.0,336.0,1.0]"
 expect_rect "right-edge" "[860.0,37.0,1.0,738.0]"
 ok "at 1280x800 the column stands at 888 to 1224 with its hairline at 860"
 
@@ -193,7 +205,7 @@ fits() {
     [ -z "$over" ] || fail "text beyond the output ${w}x${h}: $over"
 }
 column_at() {
-    local size=$1 left=$2 width=$3 w=${1%x*} h=${1#*x}
+    local size=$1 left=$2 width=$3 keys=$4 w=${1%x*} h=${1#*x}
     kill "${pids[@]}" 2>/dev/null
     wait 2>/dev/null
     pids=()
@@ -204,14 +216,14 @@ column_at() {
     ctl wait owner:mc --timeout 20 >/dev/null || fail "mc does not start at $size"
     until_ok 'has_text "AGENDA"' || fail "no first screen at $size"
     sleep 1
-    expect_rect "right-keys-title-rule" "[$left.0,$((h / 28 * 28 - 280 - 14)).0,$width.0,1.0]"
+    expect_rect "right-keys-title-rule" "[$left.0,$((h / 28 * 28 - keys - 14)).0,$width.0,1.0]"
     expect_rect "right-edge" "[$((left - 28)).0,37.0,1.0,$((h / 28 * 28 - 46)).0]"
     fits "$w" "$h"
     shot "$size"
     ok "at $size the column stands at $left to $((left + width)), nothing is clipped"
 }
 has_text "Chat with a helper" || fail "the key list does not name the chat"
-has_text "Super+a" || fail "the key list does not name Super+a"
+has_text "Super+A" || fail "the key list does not name Super+A"
 key Super+Return
 until_ok '[ "$(current)" = terminal ]' 20 || fail "Super+Return does not show the terminal scene: $(current)"
 key Super+Home
@@ -219,44 +231,60 @@ until_ok '[ "$(current)" = agenda ]' 20 || fail "Super+Home does not show the ag
 key Super+a
 until_ok 'grep -q "chat.show" "$XDG_CONFIG_HOME/mc.log"' 20 || fail "Super+a does not ask the host for the chat"
 [ "$(current)" = agenda ] || fail "Super+a left the agenda for $(current)"
-until_ok 'texts | grep -q "^Chat: The chat does not open"' 20 || fail "no notice that the chat does not open"
+until_ok 'shown_notices | grep -qx "Urgent: Chat"' 20 || fail "no notice of chora-notify that the chat does not open"
+has_text "Urgent: Chat: The chat does not open" && fail "mc draws a notice of its own"
 ctl call mc notify.clear '{}' >/dev/null || fail "notify.clear"
+until_ok '! shown_notices | grep -qx "Urgent: Chat"' 20 || fail "notify.clear leaves the notice"
 drawer=$(ctl call mc region.list '{}' | jq -r '.regions.drawer.contents | length')
 [ "$drawer" = 0 ] || fail "the default setup still has contents in the drawer"
 ok "Super+a asks for the chat and says so when the host is gone, Super+Home shows the agenda, Super+Return the terminal, and the drawer is empty"
 
-notices() { texts | grep -c '^Note [0-9]$'; }
-has_text "NOTIFICATIONS" || fail "no NOTIFICATIONS head on an empty column"
-has_text "Nothing new." || fail "the empty notifications do not say so"
-ok "an empty column says Nothing new. under its head"
-for n in 1 2 3 4; do
-    ctl call mc notify.push "{\"title\": \"Note $n\"}" >/dev/null || fail "notify.push"
-done
-until_ok '[ "$(notices)" = 3 ]' 20 || fail "the column shows $(notices) notifications, not 3: $(texts | tr '\n' '|')"
-has_text "Nothing new." && fail "Nothing new. stays beside notifications"
-shot notifications
-ok "three notifications show, the newest first, and no Nothing new."
+has_text "NOTIFICATIONS" && fail "mc has a NOTIFICATIONS head"
+has_text "Nothing new." && fail "mc says Nothing new."
+ctl call mc notify.push '{"title": "Update ready"}' >/dev/null || fail "notify.push"
+until_ok 'shown_notices | grep -qx "Update ready"' 20 || fail "notify.push does not reach chora-notify"
+has_text "Update ready" && fail "mc draws the notice itself"
+ok "notify.push shows in chora-notify and mc draws no column of notifications"
 ctl call mc notify.clear '{}' >/dev/null
-until_ok 'has_text "Nothing new."' 20 || fail "Nothing new. does not come back"
+until_ok '! shown_notices | grep -qx "Update ready"' 20 || fail "notify.clear leaves the notice"
 
-column_at 1280x720 888 336
-column_at 1920x1080 1416 448
+column_at 1280x720 888 336 308
+column_at 1920x1080 1416 448 280
 
-own_session() {
+head_at() {
+    local size=$1
     kill "${pids[@]}" 2>/dev/null
     wait 2>/dev/null
     pids=()
-    printf 'theme: %s\ntest_accept_injected_keys: true\nvoice_hud: own\n' "$1" >"$XDG_CONFIG_HOME/chora/chora-mc.yaml"
+    env_file=$(mktemp /tmp/gate-env.XXXXXX) session_start "$size"
+    grant screen.capture input.inject
+    "$bin/chora-mc" >"$XDG_CONFIG_HOME/mc-head-$size.log" 2>&1 &
+    pids+=($!)
+    ctl wait owner:mc --timeout 20 >/dev/null || fail "mc does not start at $size"
+    until_ok 'has_text "AGENDA"' || fail "no first screen at $size"
+    sleep 1
+    has_text "1  AGENDA" || fail "the running head is cut at $size: $(texts | grep AGEN | tr '\n' '|')"
+    texts | grep -qE '[0-9]{2}:[0-9]{2}$' || fail "the clock lost its time at $size: $(texts | grep -E 'NOV|:' | tr '\n' '|')"
+    shot "head-$size"
+    ok "at $size the running head stands whole beside the time of the clock"
+}
+head_at 1024x768
+
+alone_session() {
+    kill "${pids[@]}" 2>/dev/null
+    wait 2>/dev/null
+    pids=()
+    printf 'theme: %s\ntest_accept_injected_keys: true\n' "$1" >"$XDG_CONFIG_HOME/chora/chora-mc.yaml"
     env_file=$(mktemp /tmp/gate-env.XXXXXX) session_start 1280x800
     grant screen.capture input.inject
-    "$bin/chora-mc" >"$XDG_CONFIG_HOME/mc-own.log" 2>&1 &
+    "$bin/chora-mc" >"$XDG_CONFIG_HOME/mc-alone.log" 2>&1 &
     pids+=($!)
     ctl wait owner:mc --timeout 20 >/dev/null || fail "mc does not start"
     until_ok 'has_text "AGENDA"' || fail "no first screen"
 }
 text_y() { text_rect "$1" | jq -r '.[1]'; }
 text_x() { text_rect "$1" | jq -r '.[0]'; }
-own_session light
+alone_session light
 ctl call mc hud.set '{"state": "Listening", "text": ""}' >/dev/null
 for a in 'Atlas working "Tidy notes"' 'Vega thinking ""' 'Orion idle ""' 'Mira done ""' 'Juno idle ""' 'Kai idle ""'; do
     eval set -- "$a"
@@ -305,8 +333,6 @@ chat_session() {
     host_session "$theme"
     has_text "Chat with a helper ..." || fail "no door of the chat in the column"
     has_text "Back one step" || fail "no key list before the chat"
-    ctl call mc notify.push '{"title": "Note 1"}' >/dev/null
-    ctl call mc notify.push '{"title": "Note 2"}' >/dev/null
     sleep 1
     page_shot "$before"
     ctl call assistant chat.show '{"name": "atlas"}' >/dev/null || fail "chat.show"
@@ -318,14 +344,21 @@ chat_session() {
     jq -ne --argjson c "$chat" '$c[0] >= 888 and $c[0] + $c[2] <= 1224 and $c[1] > 56' >/dev/null ||
         fail "the chat is not in the column: $chat"
     until_ok '! has_text "Back one step"' 20 || fail "the key list stays beside the open chat"
-    has_text "NOTIFICATIONS  2" || fail "the notifications do not fold into their count: $(texts | tr '\n' '|')"
-    texts | grep -q "Note 2" && fail "a notification stays open beside the chat"
     shot "chat-$theme"
-    ok "the open chat fills the column ($chat), the page is the same, the keys go and the notifications fold ($theme)"
+    ok "the open chat fills the column ($chat), the page is the same, and the keys go ($theme)"
+    until_ok 'has_text "Power"' 20 || fail "no door of the column beside the open chat"
+    jq -ne --argjson c "$chat" --argjson p "$(text_rect Power)" '$p[1] >= $c[1] + $c[3]' >/dev/null ||
+        fail "the door Power lies under the chat: $(text_rect Power) $chat"
+    read -r dx dy <<<"$(hit_center doors-volume)"
+    [ -n "$dx" ] || fail "the door Volume takes no pointer beside the open chat"
+    click_at "$dx" "$dy"
+    sleep 1
+    ctl call mc scene.list '{}' >/dev/null || fail "mc does not answer after a click on a door"
+    ctl query id:hud-chat | jq -e "length > 0" >/dev/null || fail "the chat closed with a click on a door"
+    ok "the doors stay below the open chat and a click on Volume reaches mc ($theme)"
     ctl call assistant chat.hide '{}' >/dev/null || fail "chat.hide"
     until_ok 'has_text "Back one step"' 40 || fail "the column does not come back"
-    until_ok 'texts | grep -q "Note 2"' 20 || fail "the notifications do not unfold"
-    ok "closing the chat brings the key list and the notifications back"
+    ok "closing the chat brings the key list back"
 }
 chat_session light
 chat_session dark

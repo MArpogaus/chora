@@ -40,6 +40,18 @@ with input, effects and ownership. The overlay root stays when its output
 goes, with its nodes, for the return of the output; the emergency reset
 empties it.
 
+The children of `root` draw by their `order` (D89), bottom first:
+`background`, `normal`, `held`, `overlay`, `lock`. A root group of a
+higher order draws above every root group of a lower order, whatever the
+order in which the plugins built them; a surface under `root` is
+`normal`. Inside one order, `create`, `attach` and `move` place a node as
+before, but only between the first and the last root of its order: an
+`index` outside that band goes to its nearest end. A new `order` puts the
+group on top of its new order. `lock` is reserved: no node holds
+it, the lock draws outside the scene, and a client that asks for it
+fails with code 1, so no plugin draws above the lock. The order of a
+group deeper in the tree has no effect.
+
 This table is the one list of node properties.
 
 | Property | Nodes | Meaning |
@@ -57,6 +69,7 @@ This table is the one list of node properties.
 | `input` | all | `accept`, `pass` or `block`; `pass` and `block` apply to all descendants |
 | `meta` | all | free key/value pairs to tag and find nodes; an empty value removes a key; at most 32 keys, 1 KiB per key or value and 4 KiB in all per node |
 | `size` | group, rect, image, shader | width and height; an image without a size has the size of its file; for a group, the area of its layer |
+| `order` | group | `background`, `normal` (the default, left out), `held`, `overlay`; for a group under `root`, the band it draws in (see above): background for a page under the windows of other window managers, held for the window a person drags, overlay for bars and menus; `lock` fails |
 | `perspective` | group | from 1 to 10^6 logical pixels, on a group with a `size`: the distance of the eye in front of the centre of the group, which makes it a 3D context (see below); `null` removes it |
 | `mesh` | group, rect, image | `cols` and `rows` from 1 to 64, and `points`: the place of each grid point in node coordinates, row by row from the top left; optional `depth`: the z of each point, which the transform of the node projects; the node becomes a layer that shows through the grid; `points: []` removes the mesh |
 | `color` | rect, text | RGBA, each from 0 to 1, with straight alpha: `[1, 1, 1, 0.5]` is white at half opacity |
@@ -388,7 +401,11 @@ cases:
 - A surface gets the focus, by a command or by the core.
 
 A layer surface that takes the keyboard exclusively, for example a
-launcher, gets the keys before the node. Some layer surfaces take the
+launcher, gets the keys before the node. The node keeps the focus under
+it: `focus.node` tells no node while the layer has the keys and the node
+again when the layer goes, so a look that holds the keyboard with a node
+asks `scene.query` with the filter `focused` before it says that it lost
+it (kit `Focus::refresh_node`, I3). Some layer surfaces take the
 keyboard on demand, for example the search field of a panel. A click on
 such a surface ends the focus of the node and gives it the keyboard.
 
@@ -403,20 +420,76 @@ a toplevel, the core reserves it for one window manager:
    it holds a claim;
 3. else the owner of the node or surface with the keyboard focus, if it
    holds a claim;
-4. else the owner of the smallest claim that contains the pointer.
+4. else the owner of the smallest claim that contains the pointer;
+5. else the window manager that connected first, if it holds a claim.
+
+A window manager that joins a session where another one holds a claim
+does not take the keyboard from it (D119): it takes the keyboard when the
+person clicks it, gives it a window (`Super+Alt+N`) or focuses one of its
+windows, and when no other look holds a claim. chora-xp holds the
+keyboard with its desktop icons while it has no window, but not when it
+starts beside another look, not after a window of that look closes, and
+not for a click on its wallpaper in a smaller claim of that look, which
+the click chose; rule 5 keeps the next new window with the look that was
+there first.
+
+A give that the person makes, a menu row or a give key, keeps the
+keyboard with the giver (D119): a window that goes to a window manager
+on another output leaves the keyboard with the look that the person
+acted in, on its next window or, without one, on its desktop (its root
+node), until the person clicks on that output. The person's give runs
+through `chora_kit::give::Windows::hand_kept`: the give keys and the
+rows "window to" of the Control Panel of chora-xp (`give::focused`; a
+give key on a window of another look calls its `window.give` with
+`stay: true`), and the rows of a menu (`window.give` with `stay: true`
+from `give.sh` of the Looks door and the Apps rows of tiling, and
+`choractl give TO --stay`). The giver keeps the keyboard in a
+transaction before the give when no claim of the receiver overlaps the
+output of the window (`chora_kit::wm::give::claims_over`), and gives it
+back to the window when the give fails. A receiver gives a window that
+comes while a window or the desktop (the root node) of another look
+holds the keyboard no focus; a passing node, such as the walk of the
+construct, does not count (`Focus::takes_given`, `Book::confirm_keys`).
+chora-tiling, chora-xp and chora-mc keep and yield (mc on the window
+of the scene that shows next, else on its root node `mc`); the
+construct hands as before and takes a window given in with the
+keyboard (open). A
+give without `stay` (a drag, automation, the voice, the MCP tool) goes
+with the window, as below, when it gives the focused window, since the
+core then focuses none; a give of a window that does not hold the
+keyboard leaves the keyboard with its holder.
 
 A press of a real pointer button on a point of a claim with no window
 under it chooses the owner of the smallest such claim, unless that one
 has the keyboard focus anyway: who clicks the empty screen of another
-window manager gets the next new windows there. A key of the user that
+window manager gets the next new windows there. That press also takes
+the keyboard from whatever had it (a window, or a node of any plugin),
+so that no key typed next strays into the look the person left, unless
+an input node lies under the press or the session is locked; until the
+chosen manager focuses a window, no client gets a key, and only the
+grabs of managers of virtual outputs wait for it (sh-23). A key of the user that
 a window manager grabbed chooses that one in the same way when its
 claim holds the pointer or the keyboard focus, unless it has the
 keyboard focus anyway: the window that its key starts, such as the
-terminal of `Super+Return`, opens where the person is. Elsewhere the
-key changes nothing. The choice ends with
+terminal of `Super+Return`, opens where the person is, also while a
+window of a face of a cube or a pane has the keyboard. Elsewhere the
+key changes nothing. The grabs of the manager that owns the keyboard
+focus never wait for the choice, so a chord of the screen's manager
+takes no key from the program on a face: the next chord of the face
+reaches it, and ends a choice that a key made. The choice ends with
 the next press of the user that chooses nobody, and when the keyboard
 focus changes, for example when the chosen manager focuses its new
-window. An injected press neither chooses nor ends a choice.
+window. An injected press neither chooses nor ends a choice, except
+in the test mode of the headless backend, where it counts as a press
+of the user, as it does for a button.
+
+Two looks on two screens each take the keys of their own screen. A key
+that another look grabbed for its screen goes to the node with the
+keyboard focus when that node belongs to the look where the person is
+(the walk of the construct beside xp) and both manage screens: the walk
+gets `Super+T`, `Super+C` and `Super+F1` as it does alone, and xp opens
+no Help and no terminal on the other screen (co-93). The give keys
+`Super+Alt+1` to `4` stay with their grabs.
 
 One case differs. When the pointer is over a pane that forwards into a
 virtual output, no click chose a manager, and the rule of the keyboard
@@ -446,9 +519,10 @@ Every window manager of the repository exports `window.give` with
 `surface` and `to`, and answers with the surface id. The method is
 privileged, because the receiver can focus, close or configure the
 window. It hands the window over with a `remove` with `to`, and the
-receiver focuses it. A `to` that is not connected or holds no claim
+receiver focuses it, unless `stay` is true and the receiver is on another
+output (D119, above). A `to` that is not connected or holds no claim
 fails, and the window stays. `choractl give
-TO [--surface ID]` calls `window.give` of the owner of the window, by
+TO [--surface ID] [--stay]` calls `window.give` of the owner of the window, by
 default of the focused one. A window dropped outside the claim of its
 window manager goes to the owner of the smallest other claim that holds
 the drop point, as for a new toplevel; `chora_kit::give` finds it in
@@ -456,6 +530,43 @@ the claims of `scene.query`. chora-tiling claims one box around all its
 outputs, so it tests a drop against the outputs themselves: a drop on an
 output of another window manager between two tiling outputs hands the
 window over.
+
+The actions that every look shares are one enum, `chora_kit::actions::System`
+(`run`, `terminal`, `launcher`, `keys`, `chat`, `lock`, `power`, `screenshot`,
+`volume`, `close`, `give`, `drag`, `desk`, `cube`), with one spelling in a
+binding. A look adds its own actions as a second enum and binds both with
+`chora_kit::actions::Action<Look>`; its settings take the shared keys
+`bindings` and `test_accept_injected_keys` from `chora_kit::settings::Common`
+through `#[serde(flatten)]`. A look drops a binding to a `System` value that
+it has no act for, with one warning that names the key. `desk` and `cube`
+are values only in mc and construct. xp acts on `cube` as a quarter turn of
+its cube. mc, construct and xp read `bindings`; tiling follows. xp has had
+the setting since KIT2d, with the keys that it had hard-coded as its
+defaults.
+
+The key list of every look is made from the same rows, `chora_kit::keysheet::rows`:
+one row per wording, with the chords that do it (`chords`), the action of the
+first binding and that binding, as a click on the row acts like it. The words of
+an action of `System` are in `keysheet::words`, one wording per action in English
+and German (`keys` is "All keys", `lock` "Lock the screen", `power` "Power menu",
+`screenshot` "Take a screenshot", `chat` "Chat with a helper", `launcher` and `run: fuzzel`
+"Start a program or run a command", `close` "Close window", `volume` "Volume up",
+"Volume down" and "Mute", `give: NAME` "Give window to NAME"). A key is spelled
+as its cap, `keysheet::caps` and `keysheet::chord`: `Esc`, `Return`, `Space`, `/`, `.`,
+`←`, `→`, `Vol+`, `Vol-`, `Mute`, `drag`, a letter in capital, and a thin space
+between the plus and an arrow. A look names its own actions and may give one binding
+its own words (the `labels` of tiling), and draws the rows in its own costume: its
+groups, its caps, its order, as `Super+Alt+1-4` for the give keys that no file binds
+(`keysheet::give_row`, which says "Give window to a look" in the words of `give`; tiling
+draws one row with `keysheet::move_row`, "Move window to another look", under a title that
+names them, and its launcher one row per look in the words of `give::move_words`, "Move window
+to the xp desktop").
+The four looks take every row of a bound action from `keysheet::rows`: mc and tiling
+draw them as a list, construct groups them in its help, xp in its table of keys; the
+keys that no binding holds (the move modifier, `Alt+y`) stay rows of the look. The key
+list of tiling shows a binding only when it names `MOD`, and the media keys of the volume. The act `the key list of LOOK speaks the keysheet` of
+`tests/acts` and the cell of the help of xp read the drawn texts of each look against
+`tests/keysheet/words.table`.
 
 The key action `give` is the same on every window manager. A binding
 `give: NAME` gives the focused window to the window manager `NAME`.
@@ -632,20 +743,56 @@ everything;
 
 `choractl wait SELECTOR` polls the query every 100 ms until something
 matches, then prints the matches as one JSON line and exits 0. `--gone`
-waits until nothing matches. `--timeout SECS` limits the wait, 10 seconds
-by default; a timeout exits 1 with the reason on stderr.
+waits until nothing matches. `--visible` counts only the nodes that show
+on some output, as the `visible` filter of `scene.query` does. `--timeout
+SECS` limits the wait, 10 seconds by default; a timeout exits 1 with the
+reason on stderr.
+
+## Boxes
+
+`scene.boxes` answers what each output shows, as boxes, for checks such
+as overlapping text or the seams of a cube. It is read-only, holds no
+policy and changes nothing. The answer maps each output name, virtual
+outputs too, to `size`, its logical size, and `boxes`, bottom first in
+the order the output stacks them:
+
+```json
+{"HEADLESS-1": {"size": [1280, 800], "boxes": [
+  {"node": "bar", "kind": "rect", "owner": "xp", "layer": "scene",
+   "rect": [0, 770, 1280, 30], "opaque": true},
+  {"node": "clock", "kind": "text", "owner": "mc", "layer": "overlay",
+   "rect": [1200, 776, 62, 19], "opaque": false, "text": "12:04",
+   "font_size": 16}]}}
+```
+
+| Field | Meaning |
+|-------|---------|
+| `node`, `kind`, `owner` | the node, its kind and the client name of its owner; a layer surface has `namespace` instead |
+| `layer` | `background` and `bottom` (layer surfaces below the scene), `scene` (the nodes below the root, through the camera), `overlay` (the nodes under `screen:NAME`), `top` and `shell_overlay` (layer surfaces above) |
+| `order` | for a node under `root`: the `order` of the root group that holds it |
+| `rect` | `[x, y, w, h]` in logical pixels of the output, the same box as the `rects` of `scene.query` |
+| `opaque` | `true` for a window, or a rect with an opaque fill, square corners and no backdrop, each at full opacity after its ancestors; images, text, shaders and layer surfaces are never opaque |
+| `corners` | for a node that draws as a plane, or a node in a 3D context: the corners of its size after its transforms, the camera and the perspective, top left, top right, bottom right, bottom left; left out when a corner lies at or behind the near plane |
+| `text`, `font_size` | for a text node: its text and its font size in its own logical pixels |
+
+A node that is hidden, fully clear or outside the output has no box on
+it. A client socket gets only its own nodes and no layer surface, as with
+`scene.query`. Text that a plugin paints into an image is not a text
+node; a plugin reports such runs in the `texts` of its `state.get`.
 
 ## Events
 
 | Event | Data |
 |-------|------|
-| `surface.created` | a toplevel waits for a plugin: surface id, `app_id`, title, and `decoration`: `server` when the client asked for a frame of the plugins through `xdg-decoration`, `client` when it draws its own. `to` names the window manager that the core reserved it for (see [Window managers](#window-managers)). `pid` is the process of the client as the socket reports it, a hint that a pid namespace can hide; `token` is the activation token that mapped the surface, when one did. A token only reaches this event when the client asked for activation before its first commit. An activation in the same batch of requests counts too, as in foot. The core sends the event at the end of that batch. |
+| `surface.created` | a toplevel waits for a plugin: surface id, `app_id`, title, and `decoration`: `server` when the client asked for a frame of the plugins through `xdg-decoration`, `client` when it draws its own. `to` names the window manager that the core reserved it for (see [Window managers](#window-managers)). `pid` is the process of the client as the socket reports it, a hint that a pid namespace can hide; `token` is the activation token that mapped the surface, when one did. A token only reaches this event when the client asked for activation before its first commit. An activation in the same batch of requests counts too, as in foot. The core sends the event at the end of that batch. `parent` is the surface of the xdg parent of a dialog, as it is at the first commit, when it has one; a later `set_parent` sends no event. |
 | `surface.changed` | surface id, `app_id`, title, size and `decoration`, after any of them changed |
 | `surface.destroyed`, `surface.detached` | surface id. `surface.destroyed` follows only a `surface.created`. A toplevel that its client unmaps with a commit without a buffer also counts as destroyed. At its next initial commit, the core sends `surface.created` with the same id. After a `remove` with `to`, only `to` gets `surface.detached`. When `to` disconnects, or does not attach the surface within 5 seconds, the surface is free again, and all clients get `surface.detached`. With `resume`, a disconnect frees it at the end of the grace time. |
-| `focus.changed` | the focused surface changed, by a `focus` of a client or by the core: `surface`, or `null`. Window managers draw their frames from it (D55). |
+| `focus.changed` | the focused surface changed, by a `focus` of a client or by the core: `surface`, or `null`. Window managers draw their frames from it (D55). A node that takes the keyboard with `focus_node` sends none: the focused surface stays, and the keyboard returns to it when the node lets go. |
+| `focus.node` | a node took the keyboard with `focus_node`, or no node has it any more (its client let go, a click, the lock, its client went): `node` and its `owner`, or both `null`. The focused surface stays, so a window manager whose window is that surface learns here that another client holds the keys meanwhile, and says so in `state.get` (one holder, I3). |
 | `surface.requested` | surface id and `request`: `activate`, `close`, `fullscreen`, `unfullscreen`, `maximize`, `unmaximize` or `minimize`; a client or a taskbar asks, and plugins decide |
 | `node.requested` | a client asks to change a node of another client: `node`, the asking `client`, `action` and `args`. The actions are `focus`, `move`, `resize`, `close` and `update`, with the arguments of the command; the arguments of `update` are its props. The core checks the props before it sends the request. Only the owner of the node gets it, and decides by doing the change or not (D31). An `update` of an owner that does not subscribe to `node.requested` fails with the error `belongs to`. Other changes of a foreign node stay refused. |
-| `input.key` | the grabbed `binding` and its `state`: `pressed` each time its key goes down with its modifiers, `released` once when Ctrl, Alt or Super of the binding goes up; `injected: true` when the key came from `input.inject`, which a client that takes a key for the user, such as a confirmation, must ignore (see [IPC methods](#ipc-methods)) |
+| `input.key` | the grabbed `binding` and its `state`: `pressed` each time its key goes down with its modifiers, `released` once when Ctrl, Alt or Super of the binding goes up; the press of a button or key binding of another client ends a binding of a lone modifier, such as `Super+Super_L`, without a `released`, so a drag or a chord with Super is no tap of Super; `injected: true` when the key came from `input.inject`, which a client that takes a key for the user, such as a confirmation, must ignore (see [IPC methods](#ipc-methods)) |
+| `input.ungrabbed` | a grab ended, with `input.ungrab`, with its connection (exit or crash of the holder) or with the revoke of `input.grab-any`: the `binding` as the client grabbed it, to every connection that subscribed to it (D117). A client that was refused a binding because another client holds it asks again on it. A `move` grab is not told. A button binding that window managers share (D55) is told while another window manager still holds it, so a client that hears the event may not get the binding yet and must be ready for another refusal |
 | `input.button`, `input.moved` | the button of a grabbed button binding went down or up, or the pointer moved while it is down: `binding`, `state` (not for `input.moved`), `position` in scene coordinates, `output` and `local`, the position in the output; at the press of `move`, `surface`, the window that asked for the move, and after a `give_grab` also `grab` with `point`, `velocity` and `wobble` as the giver sent them; only to the connection of the grab; `injected: true` (absent otherwise) when the press of the grab, or for `input.moved` the move, came from `input.inject`, which a window manager that takes a drag for the user must ignore |
 | `node.key` | a key while a node of the client has the keyboard focus: node, keysym name, Linux code, state, modifiers and text (see [Keyboard focus of nodes](#keyboard-focus-of-nodes)) |
 | `pointer.entered`, `pointer.left` | the pointer came over or left the top node under it that takes input: node, and for `pointer.entered` `moved`: false when the scene moved under a pointer that stood still; not during a drag of a node or while locked; `pointer.entered` has `injected: true` when the move of the pointer came from `input.inject`, which a client that takes a hover for the user, such as a window manager that focuses the window under the pointer, must ignore; `pointer.left` has no flag, as it only ends a hover |
@@ -687,6 +834,13 @@ voice agent that tells a HUD its state:
   no client sends a core event or the event of another name. A client
   whose name starts as a core namespace, such as `surface` or `output`,
   cannot emit.
+- The exception is the shared events of the looks, `look.theme` (`theme`:
+  `light` or `dark`) and `look.view` (`pane`: whether the camera of the
+  space is in a pane). Any client emits them, and the core sets the field
+  `look` of their data to the name of the emitter, whatever the client
+  sent. A HUD host subscribes to `look.*` once and learns each look by its
+  name; a new look needs no change in the host. No other `look.` name is
+  accepted.
 - A connection subscribes to the name, for example `voice.state`, or to
   a pattern `PREFIX.*`, for example `voice.*`. A pattern also works for
   core events, for example `surface.*`. An empty list means every core
@@ -764,10 +918,19 @@ client goes. Later milestones add events for size limits.
 
 JSON-RPC 2.0, one message per line, on the socket in `CHORA_SOCKET`. A
 client sends `hello` first. A method that changes the session or needs a
-grant fails before `hello`. `scene.query`, `events.subscribe`,
+grant fails before `hello`. `scene.query`, `scene.boxes`, `events.subscribe`,
 `output.list`, `clients.list`, `clients.create`, `methods.list`, `camera.release`,
 `grants.set`, `grants.revoke` and `grants.list` also work before it,
 for tools.
+
+A client may send several requests before it reads their responses: the
+core handles every line that one wake of the connection brings, in order,
+so the requests cost one round trip and not one each. The responses keep
+the ids of the requests; an error answers its request alone. In a plugin,
+`chora_kit::conn::Conn::call_all(&[(method, params), ...])` sends them so
+and gives one answer per call, in the order of the calls; chora-construct
+adds the outputs of the faces of a cube with it, so that `cube.open`
+waits for one frame of the core and not for four.
 
 The core opens an admin socket next to the IPC socket, for example
 `wayland-1.admin.sock` next to `wayland-1.sock` (D40). It offers all
@@ -792,11 +955,12 @@ answers every request.
 |--------|---------|
 | `hello(name, keep_nodes, resume, protocol, features, confined)` | name the client (lowercase letters, digits, `_`, `-` and `.`, from a letter, at most 64 bytes); `keep_nodes` keeps its nodes and cameras after the disconnect, `resume` keeps them for a grace time (see below); `protocol` and `features` say what the client speaks (see [Protocol versions](#protocol-versions)); `confined: true` gives this connection the capability rules of a client socket also on the main socket (see [Client sockets](#client-sockets)), and `choractl mcp` sends it; returns `{"version": ..., "protocol": ..., "features": [...], "software": ...}`, where `software` is `true` when the core renders in software, as on llvmpipe, so that a client can choose a cheaper look |
 | `scene.query(selector, filter)` | read nodes |
+| `scene.boxes` | read the boxes that each output shows, bottom first (see [Boxes](#boxes)) |
 | `scene.apply(commands)` | apply a transaction |
 | `events.subscribe(events)` | stream the named events, or all core events for an empty list, as notifications; a name can be the event of a client, such as `voice.state`, or a pattern such as `voice.*` (D65); answers with a snapshot of the scene first (see [Events](#events)); each subscribed connection gets each event, also when several connections share a client name; an unknown core name is refused |
-| `events.emit(event, data)` | send an event of this client, named `NAME.something` after its client name, with `data` of at most 64 KiB to its subscribers; at most 32 per second per client name, the rest fails with code 6 (see [Events](#events), D65) |
-| `input.grab(binding)` | get the events of a key or a pointer button with modifiers, for example `Super+Return` or `Super+BTN_LEFT`, or `move` for the interactive moves of the own windows; a binding needs Ctrl, Alt or Super unless the client has the capability `input.grab-any`, or the key is a media key below and the client is an unconfined window manager with a claim; window managers with claims on the main socket can share a button binding (D55); `Ctrl+Alt` with a key of the safety layer stays refused either way; an unknown key fails with code -32602; a connection holds at most 256 grabs, and a further grab fails with code 6; returns the binding as `input.key` and `input.button` name it |
-| `input.ungrab(binding)` | end a grab of this connection; a grab also ends with its connection |
+| `events.emit(event, data)` | send an event of this client, named `NAME.something` after its client name or `look.theme` or `look.view` (the core adds `look` to their data), with `data` of at most 64 KiB to its subscribers; at most 32 per second per client name, the rest fails with code 6 (see [Events](#events), D65) |
+| `input.grab(binding)` | get the events of a key or a pointer button with modifiers, for example `Super+Return` or `Super+BTN_LEFT`, or `move` for the interactive moves of the own windows; a binding needs Ctrl, Alt or Super unless the client has the capability `input.grab-any`, or the key is a media key below and the client is an unconfined window manager with a claim; window managers with claims on the main socket can share a button binding (D55); `Ctrl+Alt` with a key of the safety layer stays refused either way; an unknown key fails with code -32602; a connection holds at most 1024 grabs, and a further grab fails with code 6; returns the binding as `input.key` and `input.button` name it |
+| `input.ungrab(binding)` | end a grab of this connection, and tell the subscribers of `input.ungrabbed`; a grab also ends with its connection, which tells the same |
 | `input.inject(events)` | send synthetic input: pointer, buttons, scrolling, keys, shortcuts and text; needs a grant; injected input is no activity for `ext-idle-notify`, so it does not keep the session from locking |
 | `input.configure(keyboard, touchpad, mouse)` | set the input devices of the session (D35): `keyboard` has `repeat_rate` (0 to 100 per second, 0 for no repeat) and `repeat_delay` (100 to 5000 ms), which every `wl_keyboard` gets as `repeat_info` and which the keys of nodes follow; `touchpad` (devices that can tap) and `mouse` (the other pointer devices) have `tap`, `natural_scroll`, `left_handed`, `accel_profile` (`flat` or `adaptive`) and `accel_speed` (-1 to 1), which the core sets through libinput on the tty backend, also on devices that come later; the settings last until the session ends; a device that lacks a setting skips it; a missing field keeps its value, so empty params only read; `null` resets a field, the key repeat to the 25 per second and 200 ms of the core, a libinput setting to the default of each device; returns all settings that are set; a value out of range fails with code -32602; a client socket needs the capability `methods.privileged`; the `input` of a view calls it ([Views](configuration.md#views)) |
 | `screen.capture(output, node, max_side)` | capture an output or a node as a PNG file; needs a grant |
@@ -815,7 +979,7 @@ answers every request.
 | `methods.call(client, method, params)` | call a method of another client; the answer is the result of the method; a client socket needs the capability `methods.call`, and for a privileged method, such as `settings.set`, `settings.reload` or one that the export marks `privileged`, also `methods.privileged`; fails with code 6 when the caller waits for 64 calls or the output buffer of the exporter has no room for the call |
 | `methods.return(call, result, error)` | answer a `method.called` event |
 | `session.quit` | end chora as Ctrl+Alt+Backspace does, after the answer; a client socket needs the capability `session.quit`, the main socket may always; `choractl quit` calls it |
-| `activation.token` | answer an xdg activation token of no client, for `choractl run` (D42, see [Programs](#programs)); the next toplevel that activates with it shows the token in `surface.created`; one use ends it; an unused token of no client is forgotten after 10 s; a client socket needs the capability `activation.token`; the token carries the act of the person (a grabbed key or button, a key to a node, a press on a node that is no window) when the caller is unconfined, is a connection that received the act (the connection of the grab, a connection of the owner of the node at the press), handles no method call of a confined caller, the act is under 2 s old and no token carries it yet, and only such a token gives the keyboard to an on-demand layer surface (see [input flow](architecture.md#input-flow)); another token still starts programs |
+| `activation.token` | answer an xdg activation token of no client, for `choractl run` (D42, see [Programs](#programs)); the next toplevel that activates with it shows the token in `surface.created`; one use ends it; an unused token of no client is forgotten after 10 s; a client socket needs the capability `activation.token`; the token carries the act of the person (a grabbed key or button, a key to a node, a press on a node that is no window, a real press on a layer surface, to the manager of the claim at the point) when the caller is unconfined, is a connection that received the act (the connection of the grab, a connection of the owner of the node at the press), handles no method call of a confined caller, the act is under 2 s old and no token carries it yet, and only such a token gives the keyboard to an on-demand layer surface (see [input flow](architecture.md#input-flow)); another token still starts programs |
 | `assets.put(name, data)` | store a file in base64 for image nodes, shader nodes and effects; returns its `path` |
 | `assets.remove(name)` | remove a file of `assets.put` |
 
@@ -893,6 +1057,8 @@ node end as at any disconnect, and `client.disconnected` follows at once.
   for surfaces without an owner.
 - The emergency reset and a disconnect of the watchdog end the grace time
   at once.
+- The kept nodes stay shown during the grace time: the core does not hide
+  them, so a quick restart causes no flicker.
 
 A reserve of `output.reserve` belongs to a connection and ends with it,
 also when its client crashes. The reserves of all connections on an
@@ -906,9 +1072,19 @@ unconfined client that holds a claim, grabs these media keys without a
 modifier, as they type nothing: `XF86AudioRaiseVolume`,
 `XF86AudioLowerVolume`, `XF86AudioMute`, `XF86AudioMicMute`,
 `XF86AudioPlay`, `XF86AudioNext`, `XF86AudioPrev`,
-`XF86MonBrightnessUp` and `XF86MonBrightnessDown`. The
+`XF86MonBrightnessUp`, `XF86MonBrightnessDown` and the keys of a
+remote without Super, `XF86Back` and `XF86HomePage`. The
 bindings of the safety layer, Ctrl+Alt with BackSpace, Escape, i or F1 to
-F12, belong to no client. A key binding has one owner at a time. A pointer button binding has one
+F12, belong to no client. A key binding has one owner at a time. A
+window manager whose claims all lie on virtual outputs, as one in a pane
+or on a face of a cube, gets its key only where the person is: the
+manager that a click on its empty claim chose, else the owner of the
+keyboard focus (of a node or a window), else the owner of the smallest
+claim under the pointer. Elsewhere the key goes to nobody, not to the
+focused window. The keyboard goes before the pointer, which may rest
+on another pane while the person types. An injected key follows the
+same rule without the pointer, which an injection moves too: with no
+click choice and no keyboard focus of a manager it goes to the grab. A pointer button binding has one
 owner too, unless each client that grabs it holds a claim and is on the
 main socket (D55): then a
 press goes to the client of the smallest claim that contains the pointer,
@@ -1049,7 +1225,9 @@ privileged methods, `reserve_space` and `configure_output`, and
 
 A client socket fixes the name of its clients (D33). `clients.create`
 on the admin socket opens `clients/NAME/ipc.sock` below the directory of
-the main socket, which has mode 0700. `capabilities` says what a
+the main socket, which has mode 0700. The core refuses a directory that
+another user owns, that has group or other bits, or that is a symlink,
+and logs the reason. `capabilities` says what a
 connection through it may do; `clients.yaml` and `clients up` fill it
 in. `choractl clients create agent` prints its path:
 
@@ -1484,15 +1662,131 @@ $ choractl call tiling settings.set '{"bindings": {"MOD+u": null}}'
 $ choractl call tiling settings.reload
 ```
 
+A plugin that implements `Plugin::state` also exports `state.get`, which
+answers what it shows and holds: its windows, the focus, what is open
+and what still moves (`busy`). `choractl state mc` prints it. All four
+looks answer it. `focus.holder` names the look only while the focus is
+on one of its windows or on one of its own nodes (the construct on its
+space, mc on its page), else it is null; `focus.surface` names the
+window. A field that a look does not fill is left out, never empty. Every
+look fills `open`, the menus, popups, dialogs, sheets, launchers and
+switchers that show: each entry has `id`, `kind` (`menu`, `popup`,
+`dialog`, `sheet`, `launcher` or `switcher`), `modal` and, for a
+surface that belongs to a window, `by` (the surface of that window).
+The list runs newest first, the order in which Escape shuts the
+surfaces: a surface that opens again moves to the front. xp and tiling
+add `desks` (counted from 1) and `z`, xp also `title` and `app_id`;
+the construct adds `views`, the panes of windows, plugin nodes and
+virtual outputs that it shows but does not own. Every look adds the
+`origin` of each window: `new`, `given` (another window manager gave it)
+or `kept` (over a restart). xp and chora-notify add `texts`, the runs
+of text that `chora_draw` painted into their image nodes: `node`,
+`text` (the line as drawn, with its ellipsis), `rect` (`[x, y, w, h]`
+of its ink in the logical pixels of the node at its own size), `px` (the
+font size) and `fg` (RGBA). chora-notify answers `shown`, the
+notification on screen with its `id`, `summary`, `body`, the `node` of
+its card picture (`notify-card-body`) and the `rect` of the card on its
+output (`[x, y, w, h]`); `accepted`, `waiting` and `closed`, the ids
+that it took, that wait for their turn and that went; `chat`, the box of
+the open chat of the HUD host that the card keeps clear, or null; and an
+empty `busy`, since a card shows and goes without an animation.
+
+Every look and the presenter chora-assistant answer `helper`, the state
+of the helper machine of the kit (`chora_kit::helper`, from the events
+of voice): `no_helper` (no helper exists, or voice does not run; the
+voice agent alone is no helper, and its thinking and speaking show only
+in the figure), `working` (a helper works, whoever reported after it),
+`answered` (no helper works and the latest report of a helper is an
+answer: spoken, a question, done or blocked; the voice agent listening
+again changes nothing, a new utterance of the person, recording or
+transcribing, clears it to `idle` or `listening`, and it is never
+`working` after it until a helper works again), else `idle` or
+`listening`, by the latest report. chora-assistant, the only presenter
+of the helper, adds `door`, the words of a helper door (`No helper`, or
+the name and state of the helper that works and reported last, else of
+the helper that reported last), which `chora-chat --door` prints for a
+panel, and `shown`, the helper surfaces on screen (`hud-figure`,
+`hud-card`, `hud-chat`). Each of them hears `voice.state`, `voice.say`
+and `voice.remove`, and asks voice for its `state` when it starts and
+when voice connects, so that a look that starts after voice says what
+the presenter says.
+
+A look built on `chora_kit::wm` (tiling, mc, the construct, xp) emits
+`<look>.window` with `{surface, node, phase, rect}` when a window becomes
+its own (`opened`), closes (`closed`) or goes to another window manager
+(`given`). `node` is the group that carries the window, or the surface
+itself where a look has no groups (mc, the construct). `rect` is where
+the window showed, or null (mc and the construct tell no rect: their
+windows lie in a scene or a pane; xp tells none while the window has no
+size yet). Such a look applies a foreign `update` of opacity,
+effects and meta (D58) on its windows, on the groups that carry them and
+on its root group, without its own meta keys. It keeps its restart state
+in node meta under the keys `kept.1.*` and reads the keys of before. Its focus
+comes from `chora_kit::wm::focus` (tiling, mc): after another window
+manager took the keyboard the look holds no focus and sends none until
+one of its windows takes it back, and the look's policy names the window
+that gets the keyboard after the focused one goes.
+
+```console
+$ choractl state mc
+```
+
+The cube role (D71): the client that hosts a cube of faces, today the
+construct, exports `cube.list`, `cube.turn` and `cube.pull`, and emits
+`<client>.cube` with `{front, turning}` whenever the front face or the
+turning changes. `cube.list` answers the faces in turn order, each with
+its virtual `output`, the client name of its window `manager` and its
+`health` (`starting`, `up`, `failed`), and the `front` face, `turning`
+and the `mode` (`use` at 1:1, else `navigate`). `cube.turn` takes either
+`by` quarter turns, positive to the right, or `to` a face, the short
+way, with an optional `ms` a quarter, and answers whether the cube took
+the turn: `false` when it is ignored, because a turn runs or `to` names
+the front face. `cube.pull` takes the `surface` of a window on a face and
+makes it a pane in the space, and answers `{pane}`, the name of the pane,
+which `pane.remove` takes; the window goes back to the manager of the
+faces when the pane goes. It is refused for a window that is not on a face
+and while no cube is open. A look reaches the cube through
+`chora_kit::cube`, which finds the exporter with `methods.list`, and
+never names the plugin:
+
+```console
+$ choractl call construct cube.list
+$ choractl call construct cube.turn '{"to": 2}'
+```
+
 `chora-xp` exports `start_menu`, `minimize`, `restore`, `activate`,
 `turn_to`, `window.move`, `windows.float` and `restart`, and its settings: the wallpaper, the taskbar, the
 effects, the programs of the start menu and the commands of Log Off and
 Turn Off. [The XP flavor](configuration.md#the-xp-flavor) lists them.
-Its dialogs change the settings in the same way as `settings.set`. The
+Its dialogs change the settings in the same way as `settings.set`.
+On the virtual outputs of a cube host, `chora-xp` is hosted: it finds
+the host by the cube role, the pager of each face calls `cube.turn` with
+`to`, and the host holds the keys and the drag of the turn. When the host
+disconnects, `chora-xp` goes flat on the screens, with the windows of each
+face on the desktop of that face, and when the host lists the same faces
+again, the windows go back to them. On virtual outputs without a host, there is no desk switch. The
 method `restart` runs `chora-xp` again, which also reads the file again:
 
 ```console
 $ choractl call xp settings.set '{"effects": {"wobbly": false, "sounds": false}}'
+```
+
+`chora-notify` connects as `notify` and is the one server of notices:
+a look calls these two through `chora_kit::notice` and draws none of its
+own. The ids are the ones of `org.freedesktop.Notifications` on the
+session bus, so a `notify.close` of an id that a bus client got closes
+that notification too. Without the bus name (another server owns it, or
+there is no session bus) the two methods still serve the plugins.
+
+| Method | Parameters | Result |
+|--------|------------|--------|
+| `notify.show` | `summary`, the bold title (required); `body`, the text under it; `app`, the caller; `icon`, a name of the icon theme or a path; `replaces`, the id of an earlier notice to replace in place, or null; `expire_ms`, how long it shows: `-1` (the default) for the shortest time of the settings, another time held between the shortest and the longest, `0` until a click; `urgency`, `normal` or `critical` (a critical one stays until a click, whatever `expire_ms` says) | `{id}`, the id of the notice; it shows after the cards before it |
+| `notify.close` | `id` | null; the notice goes, from the screen or from the queue |
+
+```console
+$ choractl call notify notify.show '{"app": "me", "summary": "Saved", "body": "notes.md"}'
+{"id": 3}
+$ choractl call notify notify.close '{"id": 3}'
 ```
 
 ## Plugins
@@ -1552,6 +1846,8 @@ nodes that it does not need (D61).
 | `run_program` | start a program as `choractl run` does, on the machine of the MCP server; answers pid, unit and token, or the error of the start; the output of the program never comes back |
 | `reserve_space` | space at the edges of an output, as `output.reserve`, while the server runs |
 | `configure_output` | the scale or the transform of an output, as `output.configure` |
+| `switch_look` | switch the screen to a look (`tiling`, `xp`, `mc` or `construct`): every window of the other looks goes there through the `window.give` of its owner, as the keys `Super+Alt+1` to `4` do for one window; answers what moved, or that the look does not run; no window is lost, a window that does not arrive is an error |
+| `open_desktop` | open the desktop of a look with the focused window alone, the same switch for one window; the other windows stay |
 | `put_asset` | a file for image nodes, shader nodes and effects, as `assets.put`: `name`, and `text` for a shader or `base64` for a PNG; returns the path |
 | `subscribe_events` | start to collect events, and grab keys and buttons; `events` and `keys` as in `events.subscribe` and `input.grab`; replaces the current subscription, which stays if the new one fails |
 | `wait_events` | the collected events: waits up to `timeout_ms` (5000 by default, at most 30000) for the first one, and returns at most `max` (50 by default, at most 500, 0 takes nothing) |
@@ -1570,7 +1866,10 @@ socket, `call_method` and the tools of plugin methods need the capability
 `methods.call`, and privileged methods, such as `settings.set` and
 `settings.reload`, also `methods.privileged`. `reserve_space` and
 `configure_output` need `methods.privileged` too, and their tools carry
-`"privileged": true` in `_meta`. `run_program` needs the grant `activation.token` on
+`"privileged": true` in `_meta`. `switch_look` and `open_desktop` need
+`methods.call` and `methods.privileged` for the `window.give` that they
+call, and carry no flag: the person who says "open a tiling desktop"
+asked for it, so the voice agent asks no question. `run_program` needs the grant `activation.token` on
 every socket, because a started program can do all that the user can.
 On the main socket, `choractl grant agent activation.token` gives it; a
 client socket lists it in `clients.yaml`. The program starts where the

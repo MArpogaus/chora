@@ -27,9 +27,11 @@ const GROUP: &str = "hud";
 /// The group that moves: leans, wobbles and bounces.
 const BODY: &str = "hud-body";
 /// The image of the figure, which takes the clicks.
-const CLIP: &str = "hud-figure";
+pub const CLIP: &str = "hud-figure";
 /// The balloon of the spoken sentence.
 const SPEECH: &str = "hud-line";
+/// The tail of the balloon of the sentence where it leans out of its box.
+const SPEECH_TAIL: &str = "hud-line-tail";
 /// The node that names the state in words, for readers of the scene.
 const STATE: &str = "hud-state";
 /// The state word beside the figure, if the folder shows one.
@@ -309,6 +311,8 @@ pub struct Assistant {
     blinks_at: Instant,
     /// The balloon exists.
     speech: bool,
+    /// The leaning tail of the balloon exists.
+    leans: bool,
     /// When the balloon fades out.
     fades_at: Option<Instant>,
     /// The size of the state word, none without one.
@@ -321,6 +325,9 @@ pub struct Assistant {
     /// then stays a still picture.
     ring_shader: Option<String>,
 }
+
+/// The leaning tail of a balloon and its top-left corner, if it has one.
+type Leaning = Option<(Picture, [i32; 2])>;
 
 /// Where a balloon goes: its top-left corner, the x of its tail tip in it
 /// and whether it hangs below the figure without a tail. A balloon sits
@@ -340,7 +347,7 @@ fn place(
         let right = (tip_x + style.tail_inset).min(ax + aw - 2);
         (right - w).max(ax)
     };
-    let tail = (tip_x - left).clamp(style.radius + style.tail_base, w - style.radius);
+    let tail = (tip_x - left).max(style.radius + style.tail_base);
     let above = tip_y - style.tail - h;
     if above >= ay {
         ([left, above], tail, false)
@@ -356,11 +363,11 @@ fn speech(
     (style, tail_left): (&Style, bool),
     text: &str,
     (tip, anchor): ([i32; 2], ([i32; 4], i32)),
-) -> (Picture, [i32; 2], i32) {
+) -> (Picture, [i32; 2], i32, Leaning) {
     let width = |s: &str| theme.text_width(s, Font::Ui);
     let lines = wrap(text, MAX_SPEECH, width);
     let text_width = lines.iter().map(|l| width(l)).fold(0.0, f64::max);
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
     let w = (PAD + (text_width.ceil() as i32) + PAD).max(MIN_WIDTH);
     let h = PAD + i32::try_from(lines.len()).unwrap_or(0) * LINE + PAD;
     let (origin, tail, below) = place((style, tail_left), [w, h], tip, anchor);
@@ -377,7 +384,11 @@ fn speech(
             [PAD, y, w - 2 * PAD, LINE],
         ));
     }
-    (picture, origin, style.tail)
+    let lean = style.lean([w, h], tail).map(|lean| {
+        let tail = Picture::new(lean.size[0], lean.size[1]).svg(lean.svg);
+        (tail, [origin[0] + lean.at[0], origin[1] + lean.at[1]])
+    });
+    (picture, origin, style.tail, lean)
 }
 
 impl Assistant {
@@ -426,6 +437,7 @@ impl Assistant {
             step: 0,
             blinks: 0,
             speech: false,
+            leans: false,
             fades_at: None,
             word: [0, 0],
             island_size,
@@ -687,8 +699,11 @@ impl Assistant {
 
     /// Moves the figure and its word clear of an open chat panel (x, y,
     /// width, height), `PANEL_GAP` away from its side, and back to its
-    /// place when there is none; the move, if the place changed.
-    pub fn clear_of(&mut self, panel: Option<[i32; 4]>) -> Option<Command> {
+    /// place when there is none; the move, if the place changed. Where
+    /// that puts it over one of the `texts` of the other servers (the
+    /// header of a page), it stands below the lowest of them instead
+    /// (rmmr2-1).
+    pub fn clear_of(&mut self, panel: Option<[i32; 4]>, texts: &[[i32; 4]]) -> Option<Command> {
         let before = self.origin;
         self.origin = self.home;
         let mut origin = self.home;
@@ -702,6 +717,8 @@ impl Assistant {
                 } else {
                     px + pw + PANEL_GAP - x
                 };
+                self.origin = origin;
+                origin[1] += below(self.with_word(), texts);
             }
         }
         self.origin = origin;
@@ -754,8 +771,9 @@ impl Assistant {
         self.relayout(theme)
     }
 
-    /// The picture of the state word on the backing of a plain sentence,
-    /// beside the figure, toward the middle of the area; none for a folder
+    /// The picture of the state word on the backing of the sentence,
+    /// beside the figure, toward the middle of the area: a plain sentence has
+    /// no hairline, so its word has none (rpx1-16); none for a folder
     /// without a word.
     fn word(&mut self, theme: &mut Theme, label: &str) -> Option<PropsUpdate> {
         if self.island.is_some() {
@@ -775,13 +793,19 @@ impl Assistant {
         self.word = size;
         let [x, y, ..] = self.word_at(size);
         let [red, green, blue] = self.values.speech.fill;
-        let [edge_red, edge_green, edge_blue] = self.values.speech.border;
         let [w, h] = size;
-        let backing = format!(
-            r#"<rect x="0.5" y="0.5" width="{}" height="{}" rx="{WORD_RADIUS}" fill="rgb({red},{green},{blue})" stroke="rgb({edge_red},{edge_green},{edge_blue})"/>"#,
-            w - 1,
-            h - 1
-        );
+        let backing = if self.values.line.plain {
+            format!(
+                r#"<rect width="{w}" height="{h}" rx="{WORD_RADIUS}" fill="rgb({red},{green},{blue})"/>"#
+            )
+        } else {
+            let [edge_red, edge_green, edge_blue] = self.values.speech.border;
+            format!(
+                r#"<rect x="0.5" y="0.5" width="{}" height="{}" rx="{WORD_RADIUS}" fill="rgb({red},{green},{blue})" stroke="rgb({edge_red},{edge_green},{edge_blue})"/>"#,
+                w - 1,
+                h - 1
+            )
+        };
         let place = [WORD_PAD, BACKING, w - 2 * WORD_PAD, WORD_LINE];
         let colour = self.values.word_ink.map_or_else(
             || self.values.speech.text_rgba(),
@@ -954,13 +978,17 @@ impl Assistant {
         if !self.speech {
             return Vec::new();
         }
-        vec![Command::Update {
-            id: SPEECH.into(),
-            props: PropsUpdate {
-                visible: Some(false),
-                ..PropsUpdate::default()
-            },
-        }]
+        [SPEECH, SPEECH_TAIL]
+            .into_iter()
+            .filter(|id| self.leans || *id == SPEECH)
+            .map(|id| Command::Update {
+                id: id.into(),
+                props: PropsUpdate {
+                    visible: Some(false),
+                    ..PropsUpdate::default()
+                },
+            })
+            .collect()
     }
 
     /// Whether a node is the balloon of the sentence.
@@ -981,14 +1009,20 @@ impl Assistant {
         }
         let [x, y, w, h] = self.with_word();
         if self.values.line.plain {
-            #[allow(clippy::cast_possible_truncation)]
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "small constant sizes, far below i32::MAX"
+            )]
             let most = [MAX_PLAIN as i32 + 2 * BACKING, BALLOON_REACH];
             let [left, top] = beside(most, [x, y, w, h], self.area);
             let from = left.min(x);
             let to = (left + most[0]).max(x + w);
             return [from, top, to - from, most[1].max(h)];
         }
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a small constant size, far below i32::MAX"
+        )]
         let widest = PAD + MAX_SPEECH as i32 + PAD;
         let style = (&self.values.speech, self.values.line.tail_left);
         let tip = [x + self.values.figure.head()[0], y];
@@ -1021,9 +1055,10 @@ impl Assistant {
         let (most, row) = face
             .as_ref()
             .map_or((MAX_PLAIN, LINE), |face| (MAX_PLAIN_SIZED, face.line()));
+        let most = self.values.line.width.map_or(most, f64::from);
         let lines = wrap(text, most, width);
         let widest = lines.iter().map(|l| width(l)).fold(0.0, f64::max);
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
         let w = (widest.ceil() as i32).max(1) + 2 * BACKING;
         let h = i32::try_from(lines.len()).unwrap_or(0).max(1) * row + 2 * BACKING;
         let [red, green, blue] = self.values.speech.fill;
@@ -1042,8 +1077,16 @@ impl Assistant {
                 picture.text(Text::new(line, Font::Ui, colour, place))
             };
         }
-        let [bx, by] = beside([w, h], self.with_word(), self.area);
-        self.speech_node(theme, &picture, [bx - self.origin[0], by - self.origin[1]])
+        let [bx, by] = match self.values.line.place {
+            Some((anchor, margin)) => origin(anchor, self.area, [w, h], margin),
+            None => beside([w, h], self.with_word(), self.area),
+        };
+        self.speech_node(
+            theme,
+            (&picture, &None),
+            text,
+            [bx - self.origin[0], by - self.origin[1]],
+        )
     }
 
     /// The balloon of a sentence.
@@ -1054,21 +1097,62 @@ impl Assistant {
         let [x, y] = self.origin;
         let [head_x, head_y] = self.values.figure.head();
         let tip = [x + head_x, y + head_y];
-        let anchor = (self.area, y + self.values.figure.size()[1]);
+        let chat = self.values.chat();
+        let area = if chat.style == chora_kit::hud::ChatStyle::Bubble {
+            crate::chat::narrowed(self.area, chat.margin)
+        } else {
+            self.area
+        };
+        let anchor = (area, y + self.values.figure.size()[1]);
         let style = (&self.values.speech, self.values.line.tail_left);
-        let (picture, [bx, by], _) = speech(theme, style, text, (tip, anchor));
-        self.speech_node(theme, &picture, [bx - x, by - y])
+        let (picture, [bx, by], _, lean) = speech(theme, style, text, (tip, anchor));
+        let lean = lean.map(|(picture, [lx, ly])| (picture, [lx - x, ly - y]));
+        self.speech_node(theme, (&picture, &lean), text, [bx - x, by - y])
     }
 
     /// The node of the balloon picture at `at` in the group.
     fn speech_node(
         &mut self,
         theme: &mut Theme,
-        picture: &Picture,
+        (picture, lean): (&Picture, &Leaning),
+        text: &str,
         [bx, by]: [i32; 2],
     ) -> Vec<Command> {
+        let mut leaning = Vec::new();
+        if let Some((tail, [lx, ly])) = lean {
+            let props = PropsUpdate {
+                image: Some(theme.render(tail)),
+                transform: Some(Transform::translate(f64::from(*lx), f64::from(*ly), 0.0)),
+                opacity: Some(1.0),
+                visible: Some(true),
+                input: Some(InputMode::Pass),
+                ..PropsUpdate::default()
+            };
+            leaning.push(if std::mem::replace(&mut self.leans, true) {
+                Command::Update {
+                    id: SPEECH_TAIL.into(),
+                    props,
+                }
+            } else {
+                Command::Create {
+                    id: SPEECH_TAIL.into(),
+                    kind: NodeKind::Image,
+                    parent: GROUP.into(),
+                    props,
+                }
+            });
+        } else if self.leans {
+            leaning.push(Command::Update {
+                id: SPEECH_TAIL.into(),
+                props: PropsUpdate {
+                    visible: Some(false),
+                    ..PropsUpdate::default()
+                },
+            });
+        }
         let props = PropsUpdate {
             image: Some(theme.render(picture)),
+            meta: Some([("text".to_owned(), text.to_owned())].into()),
             transform: Some(Transform::translate(f64::from(bx), f64::from(by), 0.0)),
             opacity: Some(1.0),
             visible: Some(true),
@@ -1079,18 +1163,20 @@ impl Assistant {
             }),
             ..PropsUpdate::default()
         };
-        if std::mem::replace(&mut self.speech, true) {
-            return vec![Command::Update {
+        let balloon = if std::mem::replace(&mut self.speech, true) {
+            Command::Update {
                 id: SPEECH.into(),
                 props,
-            }];
-        }
-        vec![Command::Create {
-            id: SPEECH.into(),
-            kind: NodeKind::Image,
-            parent: GROUP.into(),
-            props,
-        }]
+            }
+        } else {
+            Command::Create {
+                id: SPEECH.into(),
+                kind: NodeKind::Image,
+                parent: GROUP.into(),
+                props,
+            }
+        };
+        [vec![balloon], leaning].concat()
     }
 
     /// When the next move, blink or fade is due.
@@ -1137,16 +1223,21 @@ impl Assistant {
         }
         if self.fades_at.is_some_and(|at| at <= now) {
             self.fades_at = None;
-            commands.push(Command::Animate {
-                id: SPEECH.into(),
-                props: PropsUpdate {
-                    opacity: Some(0.0),
-                    visible: Some(false),
-                    ..PropsUpdate::default()
-                },
-                duration: FADE,
-                easing: Easing::EaseIn,
-            });
+            commands.extend(
+                [SPEECH, SPEECH_TAIL]
+                    .into_iter()
+                    .filter(|id| self.leans || *id == SPEECH)
+                    .map(|id| Command::Animate {
+                        id: id.into(),
+                        props: PropsUpdate {
+                            opacity: Some(0.0),
+                            visible: Some(false),
+                            ..PropsUpdate::default()
+                        },
+                        duration: FADE,
+                        easing: Easing::EaseIn,
+                    }),
+            );
         }
         commands
     }
@@ -1168,6 +1259,23 @@ fn group(id: &str, parent: String, transform: Transform) -> Command {
 /// Whether a picture of a size at a corner lies inside an output of a size.
 fn inside([x, y]: [i32; 2], [w, h]: [i32; 2], [sw, sh]: [i32; 2]) -> bool {
     x >= 0 && y >= 0 && x + w <= sw && y + h <= sh
+}
+
+/// How far down a picture (x, y, width, height) goes to stand `PANEL_GAP`
+/// under every one of the `texts` that it covers; 0 when it covers none.
+fn below([x, y, w, h]: [i32; 4], texts: &[[i32; 4]]) -> i32 {
+    let covered = |top: i32| {
+        texts
+            .iter()
+            .filter(|[tx, ty, tw, th]| x < tx + tw && *tx < x + w && top < ty + th && *ty < top + h)
+            .map(|[_, ty, _, th]| ty + th)
+            .max()
+    };
+    let mut top = y;
+    while let Some(bottom) = covered(top) {
+        top = bottom + PANEL_GAP;
+    }
+    top - y
 }
 
 /// The top-left corner of the figure of `values` on an output of a size.
@@ -1238,6 +1346,7 @@ mod tests {
             moves_at: None,
             blinks_at: now,
             speech: false,
+            leans: false,
             fades_at: None,
             word: [0, 0],
             island: None,
@@ -1261,17 +1370,48 @@ mod tests {
             before[0] + before[2] > panel[0],
             "the panel covers it: {before:?}"
         );
-        let moved = figure.clear_of(Some(panel));
+        let moved = figure.clear_of(Some(panel), &[]);
         assert!(moved.is_some());
         let [x, _, w, _] = figure.with_word();
         assert_eq!(x + w, panel[0] - PANEL_GAP, "beside the panel, 12 away");
         assert_eq!(figure.origin[1], 740, "at its height");
         assert!(
-            figure.clear_of(Some(panel)).is_none(),
+            figure.clear_of(Some(panel), &[]).is_none(),
             "nothing moved again"
         );
-        assert!(figure.clear_of(None).is_some());
+        assert!(figure.clear_of(None, &[]).is_some());
         assert_eq!(figure.origin, [976, 740], "home again");
+    }
+
+    /// Whether two rectangles, x, y, width and height, share no pixel.
+    fn apart([ax, ay, aw, ah]: [i32; 4], [bx, by, bw, bh]: [i32; 4]) -> bool {
+        ax + aw <= bx || bx + bw <= ax || ay + ah <= by || by + bh <= ay
+    }
+
+    /// The pill that steps aside of the open chat panel at the top right
+    /// stands below the header line, never over its date or its clock
+    /// (rmmr2-1), at both sizes of the review.
+    #[test]
+    fn the_pill_beside_the_chat_panel_stands_below_the_header() {
+        let now = Instant::now();
+        let (_, values, _) = crate::tests::loaded("dodge");
+        for [w, h] in [[1280, 720], [1024, 768]] {
+            let mut figure = assistant(&values, "listening", now);
+            figure.word = [85, 26];
+            figure.home = [w - 56 - figure.rect()[2] - 85, 29];
+            figure.origin = figure.home;
+            figure.area = [0, 0, w, h];
+            let panel = [w - 400, 0, 400, h];
+            let header = [[160, 28, 103, 28], [panel[0] - 100 - 310, 28, 310, 28]];
+            assert!(figure.clear_of(Some(panel), &header).is_some());
+            let pill = figure.with_word();
+            assert_eq!(pill[0] + pill[2], panel[0] - PANEL_GAP, "beside: {w}x{h}");
+            for t in header {
+                assert!(apart(pill, t), "{pill:?} covers {t:?} at {w}x{h}");
+            }
+            assert!(figure.clear_of(Some(panel), &[]).is_some());
+            assert_eq!(figure.origin[1], figure.home[1], "no text, no drop");
+        }
     }
 
     /// Inside a pane of the construct the island dims to 0.6 (HUD spec,
@@ -1413,6 +1553,33 @@ mod tests {
         assert!(top >= fy - 8 && top + height <= fy + fh + 8, "beside it");
         let thinking = figure.set_state(&mut theme, ("thinking", "Thinking"), now);
         assert!(word(&thinking, "Thinking"), "{thinking:?}");
+    }
+
+    /// The state word stands on the backing of its sentence: a plain
+    /// sentence has no hairline, so its word has none either, and a hairline
+    /// of another colour never changes the picture; a sentence in a bubble
+    /// keeps its hairline (rpx1-16).
+    #[test]
+    fn the_state_word_of_a_plain_sentence_has_no_border() {
+        let (mut theme, values, _) = crate::tests::loaded("word-border");
+        let now = Instant::now();
+        let mut picture = |plain: bool, border: [u8; 3]| {
+            let mut values = values.clone();
+            values.line.plain = plain;
+            values.speech.border = border;
+            let mut a = assistant(&values, "listening", now);
+            a.word(&mut theme, "Listening").unwrap().image.unwrap()
+        };
+        assert_eq!(
+            picture(true, [10, 10, 10]),
+            picture(true, [200, 20, 20]),
+            "a plain sentence strokes no word"
+        );
+        assert_ne!(
+            picture(false, [10, 10, 10]),
+            picture(false, [200, 20, 20]),
+            "a bubble keeps the hairline of its word"
+        );
     }
 
     #[test]
@@ -1606,6 +1773,57 @@ mod tests {
             .expect("the sentence is drawn")
     }
 
+    /// The place of the sentence balloon of a folder, and the place it
+    /// has at the whole work area.
+    fn balloon_places(folder: &std::path::Path, test: &str) -> (f64, f64) {
+        let cache = crate::tests::cache(test);
+        let (mut theme, values) =
+            crate::load_folder(folder, &chora_kit::hud::Context::default(), &cache)
+                .expect("the folder loads");
+        let mut a = assistant(&values, "speaking", Instant::now());
+        a.area = [0, 0, 1280, 770];
+        a.origin = origin_of(&values, a.area);
+        a.home = a.origin;
+        let drawn = a.say(
+            &mut theme,
+            "Hello there, I am here.",
+            Duration::ZERO,
+            Instant::now(),
+        );
+        let x = drawn
+            .iter()
+            .find_map(|c| match c {
+                Command::Create { id, props, .. } if id == SPEECH => props.transform,
+                _ => None,
+            })
+            .map(|t| t.translation_2d().0)
+            .expect("the sentence is drawn");
+        let [hx, hy] = values.figure.head();
+        let tip = [a.origin[0] + hx, a.origin[1] + hy];
+        let style = (&values.speech, values.line.tail_left);
+        let anchor = (a.area, a.origin[1] + values.figure.size()[1]);
+        let (_, [wide, _], ..) =
+            speech(&mut theme, style, "Hello there, I am here.", (tip, anchor));
+        let _ = std::fs::remove_dir_all(cache);
+        (x + f64::from(a.origin[0]), f64::from(wide))
+    }
+
+    /// Only a folder that keeps a column free at the edge (a bubble chat,
+    /// xp) narrows the sentence balloon: neutral and tiling stand where
+    /// they did (rxr-6).
+    #[test]
+    fn only_a_bubble_folder_narrows_the_sentence_balloon() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let (x, wide) = balloon_places(&root.join("huds/neutral"), "balloon-neutral");
+        assert_eq!(x, wide, "neutral: the balloon stands as in the whole area");
+        let xp = root.join("../../flavors/xp/assets/assistant");
+        let (x, wide) = balloon_places(&xp, "balloon-xp");
+        assert!(
+            x < wide,
+            "xp: the balloon leaves the column free: {x} {wide}"
+        );
+    }
+
     #[test]
     fn a_sentence_with_a_size_is_drawn_larger_than_the_small_text_of_the_host() {
         let text = "Tomorrow it will be dry in Zurich.";
@@ -1614,6 +1832,110 @@ mod tests {
         assert!(
             small - large >= 50.0,
             "the sentence starts at {small} small and {large} at 19 px"
+        );
+    }
+
+    /// rv9kb-2: the tail of the greeting ends over the paperclip head
+    /// (x 1213..1256) although the balloon stops 96 px short of the edge.
+    #[test]
+    fn the_tail_of_the_greeting_ends_over_the_paperclip_head() {
+        let style = Style {
+            tail: 18,
+            ..Style::default()
+        };
+        for height in [770, 690] {
+            let area = ([0, 0, 1184, height], height - 40);
+            let (origin, tail, _) = place((&style, false), [300, 40], [1234, height - 112], area);
+            let tip = origin[0] + tail;
+            assert!(
+                (1213..=1256).contains(&tip),
+                "{height}: the tail tip {tip} is not over the paperclip head"
+            );
+        }
+    }
+
+    /// The xp folder at the work area of a laptop, with its figure at the
+    /// right edge: the greeting balloon leans its tail out of the corner.
+    fn xp_leaning(test: &str) -> (Theme, Assistant, chora_kit::testing::TempDir) {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let folder = root.join("../../flavors/xp/assets/assistant");
+        let cache = crate::tests::cache(test);
+        let (theme, values) =
+            crate::load_folder(&folder, &chora_kit::hud::Context::default(), &cache)
+                .expect("the folder loads");
+        let mut a = assistant(&values, "speaking", Instant::now());
+        a.area = [0, 0, 1280, 770];
+        a.origin = origin_of(&values, a.area);
+        a.home = a.origin;
+        (theme, a, cache)
+    }
+
+    fn index_of(commands: &[Command], id: &str) -> Option<usize> {
+        commands.iter().position(|c| match c {
+            Command::Create { id: i, .. } | Command::Update { id: i, .. } => i == id,
+            _ => false,
+        })
+    }
+
+    /// rxt-1: the tail is drawn after the balloon, so that no black seam of
+    /// the box edge shows where they meet, whatever came before.
+    #[test]
+    fn the_leaning_tail_is_drawn_after_the_balloon() {
+        let (mut theme, mut a, _cache) = xp_leaning("tail-order");
+        let now = Instant::now();
+        for text in ["Hello there, I am here.", "A second sentence follows."] {
+            let commands = a.say(&mut theme, text, Duration::ZERO, now);
+            let balloon = index_of(&commands, SPEECH).expect("the balloon");
+            let tail = index_of(&commands, SPEECH_TAIL).expect("a leaning tail");
+            assert!(tail > balloon, "tail {tail} under balloon {balloon}");
+        }
+    }
+
+    /// rxt-2: the life of the tail node.
+    #[test]
+    fn the_leaning_tail_follows_the_balloon_through_its_life() {
+        let (mut theme, mut a, _cache) = xp_leaning("tail-life");
+        let now = Instant::now();
+        let props_of = |commands: &[Command]| {
+            commands.iter().find_map(|c| match c {
+                Command::Create { id, props, .. } | Command::Update { id, props }
+                    if id == SPEECH_TAIL =>
+                {
+                    Some(props.clone())
+                }
+                _ => None,
+            })
+        };
+        let commands = a.say(&mut theme, "Hello there, I am here.", Duration::ZERO, now);
+        let tail = props_of(&commands).expect("a tail");
+        assert_eq!(tail.input, Some(InputMode::Pass), "input passes through");
+        let ly = tail.transform.expect("placed").translation_2d().1;
+        let [_, head_y] = a.values.figure.head();
+        assert_eq!(
+            f64::from(a.values.speech.tail + 1) + ly,
+            f64::from(head_y),
+            "the tip stands at the head"
+        );
+        let hushed = a.hush();
+        assert_eq!(
+            props_of(&hushed).and_then(|p| p.visible),
+            Some(false),
+            "hush"
+        );
+        a.say(&mut theme, "Hello again.", Duration::ZERO, now);
+        a.fades_at = Some(now);
+        let faded = a.step(&mut theme, now);
+        let fade = faded.iter().any(|c| {
+            matches!(c, Command::Animate { id, props, .. }
+                if id == SPEECH_TAIL && props.opacity == Some(0.0))
+        });
+        assert!(fade, "the tail fades with the balloon: {faded:?}");
+        a.values.line.plain = true;
+        let plain = a.say(&mut theme, "Plain.", Duration::ZERO, now);
+        assert_eq!(
+            props_of(&plain).and_then(|p| p.visible),
+            Some(false),
+            "a plain balloon hides the tail"
         );
     }
 

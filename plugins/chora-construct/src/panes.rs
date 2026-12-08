@@ -207,6 +207,18 @@ impl Construct {
 
     /// Moves a pane to `to`, inside the leash (C4).
     pub(crate) fn move_pane(&mut self, i: usize, to: [f64; 2]) -> Result<(), ClientError> {
+        self.move_pane_facing(i, to, [self.pose.x, self.pose.z])
+    }
+
+    /// As [`Self::move_pane`], with the pane turned to an eye at `eye`
+    /// on the ground: the place where the camera stays at the end of a
+    /// glide.
+    pub(crate) fn move_pane_facing(
+        &mut self,
+        i: usize,
+        to: [f64; 2],
+        eye: [f64; 2],
+    ) -> Result<(), ClientError> {
         let len = to[0].hypot(to[1]);
         let r = self.radius();
         let to = if len > r {
@@ -214,7 +226,8 @@ impl Construct {
         } else {
             to
         };
-        self.panes[i].put(to, [self.pose.x, self.pose.z]);
+        self.panes[i].put(to, eye);
+        self.asides.remove(&self.panes[i].name);
         self.rt.conn.apply(self.placed(&self.panes[i]))?;
         self.frame()
     }
@@ -261,7 +274,7 @@ impl Construct {
             return self.frame();
         };
         if let Some(err) = self.rt.conn.try_apply(vec![Command::Close { surface }])? {
-            eprintln!("chora-construct: close: {err}");
+            crate::log::log_warn!("chora-construct: close: {err}");
         }
         Ok(())
     }
@@ -286,6 +299,7 @@ impl Construct {
         match self.rt.conn.query(&format!("id:{NAME}"))?.first() {
             None => {
                 commands = space_nodes(&self.fog_shader, &root);
+                self.walk_keys = true;
                 if !self.glass.plain {
                     commands.push(create(
                         FOCUS,
@@ -359,8 +373,6 @@ impl Construct {
         ]);
         commands.extend(self.panes.iter().flat_map(|p| self.placed(p)));
         self.rt.conn.apply(commands)?;
-        self.draw_hud()?;
-        self.draw_ask()?;
         self.draw_modes()?;
         self.frame()
     }
@@ -381,16 +393,18 @@ impl Construct {
     ) -> Option<[f64; 2]> {
         let distance = self.settings.value.pane_distance;
         let others: Vec<_> = self.panes.iter().map(|p| (p.at, p.size, p.yaw)).collect();
-        at.or_else(|| space::place(&self.lens, &self.pose, distance, size, &others))
+        let stand = self.stand();
+        at.or_else(|| space::place(&self.lens, &stand, distance, size, &others))
             .or_else(|| {
                 let widths: Vec<_> = others.iter().map(|(at, size, _)| (*at, size[0])).collect();
-                force.then(|| space::beside(&self.lens, &self.pose, distance, size[0], &widths))
+                force.then(|| space::beside(&self.lens, &stand, distance, size[0], &widths))
             })
     }
 
     /// The yaw of a new pane at `at`: its file's, else facing the camera.
     pub(crate) fn yaw_at(&self, file: Option<&PaneFile>, at: [f64; 2]) -> f64 {
-        (file.and_then(|f| f.yaw)).unwrap_or_else(|| space::facing([self.pose.x, self.pose.z], at))
+        let stand = self.stand();
+        (file.and_then(|f| f.yaw)).unwrap_or_else(|| space::facing([stand.x, stand.z], at))
     }
 
     /// The look that the panes have now, or the look of no focus before

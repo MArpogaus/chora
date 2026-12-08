@@ -37,7 +37,154 @@ const ASK_WAIT: Duration = Duration::from_millis(500);
 /// The most tries to ask the voice agent for its state after it connected.
 const ASK_TRIES: u8 = 20;
 
+/// How long after the start the paperclip greets, when no question to the
+/// voice agent is open.
+pub const GREET_AFTER: Duration = Duration::from_millis(1500);
+
+/// How long the greeting stays in the balloon.
+const GREET_FOR: Duration = Duration::from_secs(12);
+
+/// How long the greeting waits, when a window lies under its balloon, before
+/// it looks again.
+const GREET_RETRY: Duration = Duration::from_millis(500);
+
+/// Whether a window of a query lies on an area (x, y, width, height): a
+/// visible surface with a rectangle that meets it.
+pub fn window_meets(nodes: &[Value], [x, y, w, h]: [i32; 4]) -> bool {
+    nodes
+        .iter()
+        .filter(|node| node["visible"].as_bool().unwrap_or(true))
+        .filter_map(|node| node["rects"].as_object())
+        .flat_map(|rects| rects.values())
+        .any(|rect| {
+            let side = |at: usize| rect[at].as_f64().unwrap_or(0.0);
+            let [rx, ry, rw, rh] = [side(0), side(1), side(2), side(3)];
+            rw > 0.0
+                && rh > 0.0
+                && rx < f64::from(x + w)
+                && f64::from(x) < rx + rw
+                && ry < f64::from(y + h)
+                && f64::from(y) < ry + rh
+        })
+}
+
+/// The file whose presence says that the paperclip greeted.
+fn greeted_file(home: Option<std::path::PathBuf>) -> Option<std::path::PathBuf> {
+    Some(home?.join("chora").join("assistant-greeted"))
+}
+
+/// Whether the paperclip has not greeted yet in this state of the session.
+pub fn greeting_pending() -> bool {
+    greeted_file(chora_scene::paths::state_home()).is_some_and(|file| !file.exists())
+}
+
+/// Remembers the greeting; when that fails the paperclip greets again at
+/// the next start.
+fn remember_greeting(home: Option<std::path::PathBuf>) {
+    let Some(file) = greeted_file(home) else {
+        return;
+    };
+    let dir = file.parent().map(chora_scene::paths::private_dir);
+    if dir.is_some_and(|made| made.is_ok()) {
+        let _ = std::fs::write(&file, b"1\n");
+    }
+}
+
 impl Agent {
+    /// When the greeting is due.
+    pub fn greet_due(&self) -> Option<Instant> {
+        self.greet
+    }
+
+    /// The first time that the figure of xp shows, the paperclip greets in
+    /// its balloon: how to ask and how to close, or that no helper is set
+    /// up. It never greets twice.
+    pub fn greet_step(&mut self, now: Instant) -> Result<(), ClientError> {
+        if self.greet.is_none_or(|at| at > now) {
+            return Ok(());
+        }
+        if self.state_ask.is_some() {
+            self.greet = Some(now + ASK_EVERY);
+            return Ok(());
+        }
+        self.greet = None;
+        if self.assistant.is_none()
+            || self.values.chat().form != ChatForm::Xp
+            || self.card.is_some()
+        {
+            return Ok(());
+        }
+        let covered = self.window_under_the_balloon();
+        self.greet_with(now, covered)
+    }
+
+    /// The greeting itself, or a new try when a window lies under its
+    /// balloon: the greeting is not spent then.
+    pub fn greet_with(&mut self, now: Instant, covered: bool) -> Result<(), ClientError> {
+        if covered {
+            self.greet = Some(now + GREET_RETRY);
+            return Ok(());
+        }
+        let helper = self.voice.is_some() || !self.helpers.is_empty();
+        let word = if helper {
+            Word::Greeting
+        } else {
+            Word::GreetingNoHelper
+        };
+        let text = word.text(self.language);
+        remember_greeting(self.state_home.clone());
+        self.greeting = Some(now + GREET_FOR);
+        self.said = Some((text.to_owned(), now + GREET_FOR));
+        let commands = self.say(text, GREET_FOR, now);
+        self.apply(commands)
+    }
+
+    /// Whether a window of a client lies where the balloon of the greeting
+    /// stands: the greeting never covers what a person works in.
+    fn window_under_the_balloon(&mut self) -> bool {
+        let Some(area) = self.assistant.as_ref().map(Assistant::reach) else {
+            return false;
+        };
+        let nodes: Vec<Value> = self
+            .rt
+            .conn
+            .call("scene.query", chora_scene::ipc::Query::new("kind:surface"))
+            .unwrap_or_default();
+        window_meets(&nodes, area)
+    }
+
+    /// Any press takes the greeting out of the balloon, and it does not
+    /// come back with a helper that connects later.
+    pub fn greeting_gone(&mut self, now: Instant) -> Vec<Command> {
+        let Some(until) = self.greeting.take() else {
+            return Vec::new();
+        };
+        if until <= now {
+            return Vec::new();
+        }
+        let ours = |word: Word| {
+            self.said
+                .as_ref()
+                .is_some_and(|(t, _)| t == word.text(self.language))
+        };
+        if !ours(Word::Greeting) && !ours(Word::GreetingNoHelper) {
+            return Vec::new();
+        }
+        self.said = None;
+        self.assistant
+            .as_mut()
+            .map(Assistant::hush)
+            .unwrap_or_default()
+    }
+
+    /// A window that opens under the balloon of the greeting takes it away.
+    pub fn greeting_under_a_window(&mut self, now: Instant) -> Vec<Command> {
+        if self.greeting.is_some_and(|until| until > now) && self.window_under_the_balloon() {
+            return self.greeting_gone(now);
+        }
+        Vec::new()
+    }
+
     /// Asks the voice agent for its state, so that the figure shows after
     /// a start or restart of chora-assistant while the agent is awake.
     pub fn ask_voice(&mut self) -> Result<(), ClientError> {
@@ -67,8 +214,11 @@ impl Agent {
         };
         self.voice = Some((VOICE.to_owned(), assistant::context_state(name)));
         self.muted = state["muted"]["mic"].as_bool().unwrap_or(false);
-        let mut commands = self.sync_assistant(Instant::now())?;
+        self.machine.seed(&state);
+        let now = chora_kit::clock::now();
+        let mut commands = self.sync_assistant(now)?;
         commands.extend(self.sync_badge()?);
+        commands.extend(self.greeting_follows_helper(now));
         self.apply(commands)?;
         Ok(true)
     }
@@ -126,7 +276,7 @@ impl Agent {
         }
         self.claim_indicator(true);
         let kind = event.strip_prefix(client).and_then(|e| e.strip_prefix('.'));
-        let now = Instant::now();
+        let now = chora_kit::clock::now();
         if let Some(helper) = helper_of(kind, data, client) {
             if kind == Some("state") {
                 self.helper_state(helper, data, now);
@@ -139,6 +289,7 @@ impl Agent {
             let mut commands = self.sync_assistant(now)?;
             commands.extend(self.sync_row()?);
             commands.extend(self.sync_task());
+            commands.extend(self.greeting_follows_helper(now));
             return Ok(commands);
         }
         match kind {
@@ -150,6 +301,7 @@ impl Agent {
                 }
                 let mut commands = self.sync_assistant(now)?;
                 commands.extend(self.sync_badge()?);
+                commands.extend(self.greeting_follows_helper(now));
                 Ok(commands)
             }
             Some("say") => {
@@ -164,12 +316,29 @@ impl Agent {
                 Ok(commands)
             }
             Some("confirm") => {
-                let commands = self.confirm(data, now)?;
+                let commands = self.confirm(data)?;
                 self.chat_voice(event, data);
                 Ok(commands)
             }
             _ => Ok(Vec::new()),
         }
+    }
+
+    /// The greeting that said "no helper is set up" is said again as the
+    /// plain greeting once the agent or a helper is there, for what is left
+    /// of its time; it never stays to be wrong.
+    fn greeting_follows_helper(&mut self, now: Instant) -> Vec<Command> {
+        if self.voice.is_none() && self.helpers.is_empty() {
+            return Vec::new();
+        }
+        let no_helper = Word::GreetingNoHelper.text(self.language);
+        let until = match &self.said {
+            Some((text, until)) if *until > now && text == no_helper => *until,
+            _ => return Vec::new(),
+        };
+        let text = Word::Greeting.text(self.language);
+        self.said = Some((text.to_owned(), until));
+        self.say(text, until - now, now)
     }
 
     /// Notes the state of a helper for the context; the helpers that the
@@ -228,7 +397,7 @@ impl Agent {
             return;
         }
         if let Err(err) = self.chat_show(self.asking().as_deref(), None) {
-            eprintln!("chora-assistant: the balloon for the question: {err}");
+            crate::log::log_warn!("chora-assistant: the balloon for the question: {err}");
         }
     }
 
@@ -241,15 +410,18 @@ impl Agent {
     /// The chat opened or closed. Open, it is the one surface: it takes
     /// in the sentence, the last one when it is the balloon of the figure,
     /// else the one still spoken, and the balloon of the sentence goes.
-    /// Closed, the balloon of the figure shows the last sentence again, and
-    /// another look the sentence that the agent still speaks.
+    /// A sentence whose time is over does not go in: it is not in the
+    /// balloon any more. Closed, the balloon of the figure shows the last
+    /// sentence again, and another look the sentence that the agent still
+    /// speaks.
     pub fn chat_toggled(&mut self, open: bool, now: Instant) -> Vec<Command> {
         let balloon = self.balloon_chat();
         let last = (self.said.as_ref())
             .filter(|(_, until)| balloon || *until > now)
             .map(|(text, _)| text.clone());
         if open {
-            if let Some(text) = &last {
+            let current = (self.said.as_ref()).filter(|(_, until)| *until > now);
+            if let Some((text, _)) = current {
                 self.chat.agent_said(text);
             }
             return self
@@ -302,11 +474,11 @@ impl Agent {
     }
 
     /// A card for a question on an output, not placed yet.
-    fn new_card(&self, question: Question, (buttons, output): (bool, &str), now: Instant) -> Shown {
+    fn new_card(&self, question: Question, (buttons, output): (bool, &str)) -> Shown {
         let (ink, face) = self.card_ink();
         Shown {
             id: question.answer_id.clone(),
-            card: chora_kit::ask::Card::new(question, now),
+            card: chora_kit::ask::Card::new(question, Instant::now()),
             buttons,
             output: output.to_owned(),
             origin: [0, 0],
@@ -323,7 +495,7 @@ impl Agent {
     /// The question of `voice.confirm` as a card, once and in one place
     /// until it ends; its end takes the card away. A question whose whole
     /// text does not fit has no buttons and is refused at once.
-    fn confirm(&mut self, data: &Value, now: Instant) -> Result<Vec<Command>, ClientError> {
+    pub(crate) fn confirm(&mut self, data: &Value) -> Result<Vec<Command>, ClientError> {
         let Some(mut question) = Question::from_event(data, None) else {
             return Ok(self.end_card(data));
         };
@@ -345,7 +517,7 @@ impl Agent {
         let top = self.ensure_top(&output.name);
         self.apply(top)?;
         let mut commands = Vec::new();
-        let mut shown = self.new_card(question, (data["buttons"] == true, &output.name), now);
+        let mut shown = self.new_card(question, (data["buttons"] == true, &output.name));
         self.place_card(&mut shown, figure, &output)?;
         if self.chat.question_asked() == Where::Chat && self.chat.is_open() {
             self.chat_draw()?;
@@ -372,8 +544,8 @@ impl Agent {
         }
         if shown.too_long {
             let refusal = json!({"id": shown.id, "yes": false});
-            if let Err(err) = self.voice_call("confirm.answer", &refusal) {
-                eprintln!("chora-assistant: voice: confirm.answer: {err}");
+            if let Err(err) = self.voice_call(chora_kit::ask::ANSWER_METHOD, &refusal) {
+                crate::log::log_warn!("chora-assistant: voice: confirm.answer: {err}");
             }
         }
         self.card = Some(shown);
@@ -398,7 +570,7 @@ impl Agent {
                 self.card_theme = theme;
                 self.card_family = want;
             }
-            Err(err) => eprintln!("chora-assistant: card fonts: {err}"),
+            Err(err) => crate::log::log_warn!("chora-assistant: card fonts: {err}"),
         }
     }
 
@@ -597,15 +769,39 @@ impl Agent {
         }
         self.voice = None;
         self.helpers.clear();
-        self.switcher.set_agents("none", Instant::now());
-        let mut commands = self.sync_assistant(Instant::now())?;
+        self.switcher.set_agents("none", chora_kit::clock::now());
+        let mut commands = self.sync_assistant(chora_kit::clock::now())?;
         commands.extend(self.sync_row()?);
         Ok(commands)
     }
 
     /// The words of a state, in the language of the screen.
     fn state_label(&self, state: &str) -> String {
-        door_label(self.language, state, self.helpers.is_empty())
+        door_label(self.language, state, self.machine.named().is_none())
+    }
+
+    /// The answer of `state.get` (KIT7): the state of the helper machine,
+    /// the words of a helper door and the helper surfaces that show, the
+    /// one presenter of the helper. While a chat is open on a helper, the
+    /// door says the state of its header, so that the bar and the chat
+    /// never say two states (rpt3-2); the `helper` word stays the one of
+    /// the machine, which tells an answer from rest.
+    pub fn presented(&self) -> Value {
+        let mut shown = Vec::new();
+        if self.assistant.is_some() {
+            shown.push(assistant::CLIP);
+        }
+        if self.card.is_some() {
+            shown.push(card::CARD);
+        }
+        if self.chat.is_open() {
+            shown.push(chat::CHAT);
+        }
+        let door = match self.chat.shown_state() {
+            Some((name, state)) => chora_kit::words::row(self.language, &name, state, ""),
+            None => self.machine.door(self.language, false),
+        };
+        json!({"helper": self.machine.word(), "door": door, "shown": shown})
     }
 
     /// Shows, moves into its state or removes the figure, as the agent,
@@ -657,9 +853,12 @@ impl Agent {
         }
     }
 
-    /// Takes the card, the badge and their group away.
+    /// Takes the card, the badge and their group away. The question of the
+    /// card ends with it: the chat then no longer waits on it.
     fn drop_top(&mut self) -> Vec<Command> {
-        self.card = None;
+        if self.card.take().is_some() {
+            self.chat.question_ended();
+        }
         self.badge = false;
         if self.top.take().is_none() {
             return Vec::new();
@@ -674,7 +873,7 @@ impl Agent {
     /// settings. A card stays in its place on its output; on another output
     /// it appears anew, and its buttons take no click for a moment.
     pub fn replace_assistant(&mut self) -> Result<Vec<Command>, ClientError> {
-        let now = Instant::now();
+        let now = chora_kit::clock::now();
         let had_figure = self.assistant.take().is_some();
         let card = self.card.take();
         let mut commands = if had_figure {
@@ -690,7 +889,12 @@ impl Agent {
             commands.extend(self.ensure_top(&output.name));
             let theme = (&self.card_theme, self.language, figure);
             let area = assistant::work_area(&output);
-            card::settle(&mut shown, (&output.name, output.size, area), theme, now);
+            card::settle(
+                &mut shown,
+                (&output.name, output.size, area),
+                theme,
+                Instant::now(),
+            );
             commands.extend(card::show(
                 &mut self.card_theme,
                 &shown,
@@ -780,7 +984,7 @@ impl Agent {
         }
         if injected {
             let text = Word::Injected.text(self.language);
-            return self.say(text, Duration::ZERO, Instant::now());
+            return self.say(text, Duration::ZERO, chora_kit::clock::now());
         }
         let muted = self.voice_call("mute", &json!({"mic": true})).map(|_| true);
         self.mic_says(muted.as_ref().ok().copied(), &muted)
@@ -791,7 +995,7 @@ impl Agent {
     pub fn press_badge(&mut self, injected: bool) -> Vec<Command> {
         if injected {
             let text = Word::Injected.text(self.language);
-            return self.say(text, Duration::ZERO, Instant::now());
+            return self.say(text, Duration::ZERO, chora_kit::clock::now());
         }
         let result = self
             .voice_call("mute", &json!({"mic": false}))
@@ -807,7 +1011,7 @@ impl Agent {
         result: &Result<bool, ClientError>,
     ) -> Vec<Command> {
         if let Err(err) = result {
-            eprintln!("chora-assistant: voice: {err}");
+            crate::log::log_warn!("chora-assistant: voice: {err}");
         }
         let word = match now_muted {
             Some(true) => Word::Muted,
@@ -818,7 +1022,7 @@ impl Agent {
             self.muted = muted;
         }
         let text = word.text(self.language);
-        let mut commands = self.say(text, Duration::ZERO, Instant::now());
+        let mut commands = self.say(text, Duration::ZERO, chora_kit::clock::now());
         commands.extend(self.sync_badge().unwrap_or_default());
         commands
     }
@@ -840,16 +1044,18 @@ impl Agent {
         };
         match outcome {
             Outcome::Answer(params) => {
-                let answered = self.voice_call("confirm.answer", &params);
+                let answered = self.voice_call(chora_kit::ask::ANSWER_METHOD, &params);
                 if let Err(err) = &answered {
-                    eprintln!("chora-assistant: voice: confirm.answer: {err}");
+                    crate::log::log_warn!("chora-assistant: voice: confirm.answer: {err}");
                     return Ok((true, Vec::new()));
                 }
                 Ok((true, self.close_card()))
             }
             Outcome::TooSoon => {
-                eprintln!("chora-assistant: a press on {node} came too soon after the card");
-                self.flash = Some((node.to_owned(), Instant::now() + card::FLASH));
+                crate::log::log_warn!(
+                    "chora-assistant: a press on {node} came too soon after the card"
+                );
+                self.flash = Some((node.to_owned(), chora_kit::clock::now() + card::FLASH));
                 Ok((true, vec![card::pressed(node, true)]))
             }
             Outcome::Notice => {
@@ -873,8 +1079,7 @@ impl Agent {
     /// Calls a method of the voice agent.
     pub fn voice_call(&mut self, method: &str, params: &Value) -> Result<Value, ClientError> {
         let client = self.voice.as_ref().map_or(VOICE, |(c, _)| c.as_str());
-        let call = json!({"client": client, "method": method, "params": params});
-        self.rt.conn.call("methods.call", call)
+        self.rt.conn.call_agent(client, method, params)
     }
 }
 

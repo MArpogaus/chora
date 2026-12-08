@@ -5,7 +5,7 @@ use std::{
     collections::{HashMap, VecDeque},
     fs,
     io::{Read, Write},
-    os::unix::fs::{DirBuilderExt, OpenOptionsExt},
+    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
 };
 
@@ -15,10 +15,25 @@ pub struct Icons {
     found: HashMap<String, Option<PathBuf>>,
     /// Private copies of sender icons, oldest first.
     copies: VecDeque<PathBuf>,
+    /// The private folder in the temp directory, made at the first copy
+    /// without a runtime directory; its name has a random part.
+    temp_dir: Option<PathBuf>,
 }
 
 /// Numbers the copies of all `Icons` of a process.
 static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// A random number as hex, for a name that no other user can guess. The
+/// keys of `RandomState` come from the system.
+fn random_suffix() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    format!(
+        "{:016x}",
+        std::collections::hash_map::RandomState::new()
+            .build_hasher()
+            .finish()
+    )
+}
 
 /// Copies of sender icons kept at once.
 const KEPT_COPIES: usize = 16;
@@ -27,6 +42,9 @@ impl Drop for Icons {
     fn drop(&mut self) {
         for copy in self.copies.drain(..) {
             let _ = fs::remove_file(copy);
+        }
+        if let Some(dir) = self.temp_dir.take() {
+            let _ = fs::remove_dir(dir);
         }
     }
 }
@@ -41,6 +59,7 @@ impl Icons {
             themes: themes.into_iter().map(Into::into).collect(),
             found: HashMap::new(),
             copies: VecDeque::new(),
+            temp_dir: None,
         }
     }
 
@@ -73,16 +92,24 @@ impl Icons {
 
     /// Writes bytes to a new file of mode 0600 in a private folder.
     fn private_copy(&mut self, bytes: &[u8]) -> Option<PathBuf> {
-        let base = std::env::var_os("XDG_RUNTIME_DIR")
-            .map(PathBuf::from)
-            .filter(|d| d.is_dir())
-            .unwrap_or_else(std::env::temp_dir);
-        let dir = base.join(format!("chora-icons-{}", std::process::id()));
-        match fs::DirBuilder::new().mode(0o700).create(&dir) {
-            Ok(()) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(_) => return None,
-        }
+        self.private_copy_in(chora_scene::paths::runtime_home(), bytes)
+    }
+
+    /// [`Self::private_copy`] below a given runtime directory.
+    fn private_copy_in(&mut self, runtime: Option<PathBuf>, bytes: &[u8]) -> Option<PathBuf> {
+        let name = format!("chora-icons-{}", std::process::id());
+        let dir = if let Some(runtime) = runtime.filter(|d| d.is_dir()) {
+            chora_scene::paths::runtime_subdir_in(Some(runtime), &name).ok()?
+        } else {
+            let dir = self
+                .temp_dir
+                .get_or_insert_with(|| {
+                    std::env::temp_dir().join(format!("{name}-{}", random_suffix()))
+                })
+                .clone();
+            chora_scene::paths::private_dir(&dir).ok()?;
+            dir
+        };
         let serial = SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let path = dir.join(format!("{serial}.png"));
         let mut file = fs::OpenOptions::new()
@@ -264,23 +291,61 @@ mod tests {
         bytes
     }
 
-    fn file(name: &str, bytes: &[u8]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("chora-icons-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
+    fn file(name: &str, bytes: &[u8]) -> (crate::testing::TempDir, PathBuf) {
+        let dir = crate::testing::TempDir::new("chora-icons-src");
         let path = dir.join(name);
         fs::write(&path, bytes).unwrap();
-        path
+        (dir, path)
+    }
+
+    fn runtime_with(tag: &str, mode: u32) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = crate::testing::TempDir::new(&format!("chora-icons-rt-{tag}")).keep();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(mode)).unwrap();
+        dir
+    }
+
+    #[test]
+    fn no_copy_is_made_in_a_runtime_dir_that_others_write() {
+        let runtime = runtime_with("open", 0o777);
+        let mut icons = Icons::new(["none"]);
+        assert_eq!(icons.private_copy_in(Some(runtime.clone()), b"png"), None);
+        assert_eq!(
+            fs::read_dir(&runtime).unwrap().count(),
+            0,
+            "nothing is made"
+        );
+        fs::remove_dir_all(runtime).unwrap();
+    }
+
+    #[test]
+    fn a_copy_is_private_below_a_runtime_dir_of_the_user() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let runtime = runtime_with("ok", 0o700);
+        let mut icons = Icons::new(["none"]);
+        let copy = icons
+            .private_copy_in(Some(runtime.clone()), b"png")
+            .unwrap();
+        assert!(copy.starts_with(&runtime), "{}", copy.display());
+        let dir = fs::metadata(copy.parent().unwrap())
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(dir & 0o7777, 0o700);
+        let file = fs::metadata(&copy).unwrap().permissions().mode();
+        assert_eq!(file & 0o7777, 0o600);
+        fs::remove_dir_all(runtime).unwrap();
     }
 
     #[test]
     fn a_sender_path_to_an_svg_is_refused() {
-        let svg = file("sender.svg", b"<svg xmlns='http://www.w3.org/2000/svg'/>");
+        let (_svg_dir, svg) = file("sender.svg", b"<svg xmlns='http://www.w3.org/2000/svg'/>");
         assert_eq!(Icons::new(["none"]).for_sender(svg.to_str().unwrap()), None);
     }
 
     #[test]
     fn a_sender_path_to_an_svg_named_png_is_refused() {
-        let svg = file(
+        let (_svg_dir, svg) = file(
             "sender-lie.png",
             b"<svg xmlns='http://www.w3.org/2000/svg'/>",
         );
@@ -289,8 +354,8 @@ mod tests {
 
     #[test]
     fn an_oversized_sender_png_is_refused() {
-        let wide = file("wide.png", &png(MAX_SENDER_PIXELS + 1, 8, 0));
-        let heavy = file("heavy.png", &png(8, 8, MAX_SENDER_BYTES));
+        let (_wide_dir, wide) = file("wide.png", &png(MAX_SENDER_PIXELS + 1, 8, 0));
+        let (_heavy_dir, heavy) = file("heavy.png", &png(8, 8, MAX_SENDER_BYTES));
         let mut icons = Icons::new(["none"]);
         assert_eq!(icons.for_sender(wide.to_str().unwrap()), None);
         assert_eq!(icons.for_sender(heavy.to_str().unwrap()), None);
@@ -298,7 +363,7 @@ mod tests {
 
     #[test]
     fn a_small_sender_png_still_shows() {
-        let small = file("small.png", &png(48, 48, 100));
+        let (_small_dir, small) = file("small.png", &png(48, 48, 100));
         let mut icons = Icons::new(["none"]);
         let shown = icons.for_sender(small.to_str().unwrap()).unwrap();
         assert_eq!(fs::read(shown).unwrap(), png(48, 48, 100));
@@ -306,7 +371,7 @@ mod tests {
 
     #[test]
     fn a_fifo_as_a_sender_path_falls_back_at_once() {
-        let dir = std::env::temp_dir().join(format!("chora-icons-fifo-{}", std::process::id()));
+        let dir = crate::testing::TempDir::new("chora-icons-fifo");
         fs::create_dir_all(&dir).unwrap();
         let fifo = dir.join("pipe.png");
         let _ = fs::remove_file(&fifo);
@@ -326,7 +391,7 @@ mod tests {
 
     #[test]
     fn a_sender_file_swapped_after_the_check_is_not_read() {
-        let path = file("swap.png", &png(32, 32, 0));
+        let (_path_dir, path) = file("swap.png", &png(32, 32, 0));
         let mut icons = Icons::new(["none"]);
         let shown = icons.for_sender(path.to_str().unwrap()).unwrap();
         fs::write(&path, b"<svg xmlns='http://www.w3.org/2000/svg'/>").unwrap();
@@ -340,7 +405,7 @@ mod tests {
     fn the_limits_hold_at_their_edges() {
         let mut icons = Icons::new(["none"]);
         let at = |icons: &mut Icons, name: &str, bytes: &[u8]| {
-            let path = file(name, bytes);
+            let (_path_dir, path) = file(name, bytes);
             icons.for_sender(path.to_str().unwrap()).is_some()
         };
         assert!(at(&mut icons, "e512.png", &png(512, 512, 0)));
@@ -353,12 +418,162 @@ mod tests {
     }
 
     #[test]
+    fn the_temp_fallback_dir_has_a_random_name_and_goes_with_the_icons() {
+        let predictable = format!("chora-icons-{}", std::process::id());
+        let mut first = Icons::new(["none"]);
+        let mut second = Icons::new(["none"]);
+        let one = first.private_copy_in(None, b"png").expect("a copy");
+        let two = second.private_copy_in(None, b"png").expect("a copy");
+        let (one_dir, two_dir) = (one.parent().unwrap(), two.parent().unwrap());
+        assert_ne!(
+            one_dir.file_name().unwrap(),
+            predictable.as_str(),
+            "a name another user can guess"
+        );
+        assert_ne!(one_dir, two_dir, "one dir for each of the icons");
+        let name = one_dir.file_name().unwrap().to_string_lossy();
+        assert!(name.starts_with("chora-icons-"), "{name}");
+        drop(first);
+        drop(second);
+        assert!(!one_dir.exists() && !two_dir.exists(), "the dirs go too");
+    }
+
+    #[test]
     fn the_copies_are_removed_with_the_icons() {
-        let path = file("gone.png", &png(8, 8, 0));
+        let (_path_dir, path) = file("gone.png", &png(8, 8, 0));
         let mut icons = Icons::new(["none"]);
         let copy = icons.for_sender(path.to_str().unwrap()).unwrap();
         assert!(copy.is_file());
         drop(icons);
         assert!(!copy.exists());
+    }
+
+    /// A theme of the freedesktop layout with a PNG of each size, as
+    /// `SIZE/apps/NAME.png`, and an SVG in `scalable/apps` if asked.
+    fn theme_with(tag: &str, name: &str, pngs: &[u32], svg: bool) -> crate::testing::TempDir {
+        let theme = crate::testing::TempDir::new(&format!("chora-icons-theme-{tag}"));
+        for size in pngs {
+            let apps = theme.path().join(format!("{size}x{size}")).join("apps");
+            fs::create_dir_all(&apps).unwrap();
+            fs::write(apps.join(format!("{name}.png")), png(*size, *size, 0)).unwrap();
+        }
+        if svg {
+            let apps = theme.path().join("scalable/apps");
+            fs::create_dir_all(&apps).unwrap();
+            fs::write(apps.join(format!("{name}.svg")), b"<svg/>").unwrap();
+        }
+        theme
+    }
+
+    #[test]
+    fn a_theme_gives_its_svg_first_and_else_its_largest_png_up_to_64() {
+        let theme = theme_with("svg", "calc", &[16, 48], true);
+        assert_eq!(
+            search(theme.path(), "calc", None),
+            Some(theme.path().join("scalable/apps/calc.svg"))
+        );
+        let theme = theme_with("png", "calc", &[16, 48], false);
+        assert_eq!(
+            search(theme.path(), "calc", None),
+            Some(theme.path().join("48x48/apps/calc.png"))
+        );
+    }
+
+    #[test]
+    fn a_wanted_size_wins_over_the_svg_and_a_png_above_64_is_refused() {
+        let theme = theme_with("wanted", "calc", &[16, 48], true);
+        assert_eq!(
+            search(theme.path(), "calc", Some(16)),
+            Some(theme.path().join("16x16/apps/calc.png"))
+        );
+        let big = theme_with("big", "calc", &[128], false);
+        assert_eq!(search(big.path(), "calc", None), None, "128 is above 64");
+    }
+
+    #[test]
+    fn a_symbolic_theme_directory_and_a_missing_name_give_no_icon() {
+        let theme = crate::testing::TempDir::new("chora-icons-theme-dark");
+        let apps = theme.path().join("symbolic/apps");
+        fs::create_dir_all(&apps).unwrap();
+        fs::write(apps.join("calc.png"), png(16, 16, 0)).unwrap();
+        assert_eq!(
+            search(theme.path(), "calc", None),
+            None,
+            "symbolic is skipped"
+        );
+        let theme = theme_with("missing", "calc", &[16], true);
+        assert_eq!(search(theme.path(), "other", None), None);
+    }
+
+    #[test]
+    fn an_icon_is_remembered_once_found() {
+        let (_dir, path) = file("remembered.png", &png(8, 8, 0));
+        let name = path.to_str().unwrap();
+        let mut icons = Icons::new(["none"]);
+        let first = icons.find(name);
+        assert_eq!(first, Some(path.clone()));
+        fs::remove_file(&path).unwrap();
+        assert_eq!(icons.find(name), first, "the answer is kept");
+
+        let (_dir, path) = file("sized.png", &png(8, 8, 0));
+        let name = path.to_str().unwrap();
+        let first = icons.find_sized(name, 16);
+        assert_eq!(first, Some(path.clone()));
+        fs::remove_file(&path).unwrap();
+        assert_eq!(
+            icons.find_sized(name, 16),
+            first,
+            "the sized answer is kept"
+        );
+    }
+
+    #[test]
+    fn a_name_with_a_slash_is_no_theme_icon_and_a_path_is_its_own_file() {
+        let mut icons = Icons::new(["none"]);
+        assert_eq!(icons.find("apps/calc"), None);
+        assert_eq!(icons.find(""), None);
+        assert_eq!(icons.find("/chora-no-such-dir/calc.png"), None);
+        assert_eq!(Icons::new(["none"]).for_sender("a/b"), None);
+    }
+
+    #[test]
+    fn a_program_without_an_icon_takes_the_generic_program_icon() {
+        let missing = "chora-no-such-icon-xyz";
+        let mut icons = Icons::new(["none"]);
+        assert_eq!(
+            icons.program(missing),
+            icons.find("application-x-executable")
+        );
+        assert_eq!(
+            icons.program_sized(missing, 16),
+            icons.find_sized("application-x-executable", 16)
+        );
+    }
+
+    #[test]
+    fn the_first_sized_icon_of_a_list_is_the_first_one_found() {
+        let (_dir, path) = file("first.png", &png(24, 24, 0));
+        let mut icons = Icons::new(["none"]);
+        let names = ["chora-no-such-icon-xyz", path.to_str().unwrap()];
+        assert_eq!(icons.first_sized(&names, 24), Some(path));
+    }
+
+    #[test]
+    fn the_copies_past_the_limit_go_the_oldest_first() {
+        let runtime = runtime_with("evict", 0o700);
+        let mut icons = Icons::new(["none"]);
+        let mut copies = Vec::new();
+        for n in 0..=KEPT_COPIES {
+            let bytes = format!("png{n}");
+            copies.push(
+                icons
+                    .private_copy_in(Some(runtime.clone()), bytes.as_bytes())
+                    .unwrap(),
+            );
+        }
+        assert!(!copies[0].exists(), "the oldest copy is removed");
+        assert!(copies[KEPT_COPIES].exists(), "the newest stays");
+        drop(icons);
+        fs::remove_dir_all(runtime).unwrap();
     }
 }

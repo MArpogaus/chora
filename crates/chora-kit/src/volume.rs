@@ -16,7 +16,8 @@ use std::{
 };
 
 use crate::{
-    notify::{Message, Notifier},
+    conn::Conn,
+    notice::{self, Notice, Urgency},
     words::{Language, Word},
 };
 
@@ -212,6 +213,30 @@ enum Job {
     Change(Change, bool),
 }
 
+/// Shows the reading as a notice on a connection of the volume worker,
+/// which opens at the first notice and again after a failure.
+fn indicate_on(
+    conn: &mut Option<Conn>,
+    app: &str,
+    shown: Option<u32>,
+    message: &Notice<'_>,
+) -> Option<u32> {
+    if conn.is_none() {
+        *conn = Conn::connect(&format!("{app}.volume"))
+            .inspect_err(|err| eprintln!("{app}: the volume notice cannot connect: {err}"))
+            .ok();
+    }
+    let shown = notice::show(conn.as_mut()?, shown, message);
+    match shown {
+        Ok(id) => Some(id),
+        Err(err) => {
+            eprintln!("{app}: volume notice: {err}");
+            *conn = None;
+            None
+        }
+    }
+}
+
 /// The worker that runs `wpctl`: [`Mixer::refresh`] and [`Mixer::change`]
 /// return at once, and [`Mixer::take`] answers the newest reading once.
 pub struct Mixer {
@@ -237,7 +262,7 @@ impl Mixer {
         let spawned = std::thread::Builder::new()
             .name("chora-volume".into())
             .spawn(move || {
-                let mut notifier = Notifier::new();
+                let mut conn: Option<Conn> = None;
                 let mut shown = None;
                 for job in inbox {
                     let (reading, indicate) = match job {
@@ -247,13 +272,15 @@ impl Mixer {
                     if indicate {
                         let language = Language::of_session();
                         let body = reading.words(language);
-                        let message = Message {
+                        let message = Notice {
+                            app: &owner,
                             icon: "audio-volume-medium",
                             summary: Word::Volume.text(language),
                             body: &body,
                             expire_ms: SHOWN_MS,
+                            urgency: Urgency::Normal,
                         };
-                        shown = notifier.show(&owner, shown, &message);
+                        shown = indicate_on(&mut conn, &owner, shown, &message);
                     }
                     if let Ok(mut newest) = shared.lock() {
                         *newest = Some(reading);
@@ -373,13 +400,12 @@ mod tests {
 
     /// A stand-in of `wpctl` in a directory of its own: `code` runs for
     /// every call.
-    fn fake_wpctl(name: &str, code: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("chora-wpctl-{name}-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a directory");
+    fn fake_wpctl(name: &str, code: &str) -> (crate::testing::TempDir, PathBuf) {
+        let dir = crate::testing::TempDir::new(&format!("chora-wpctl-{name}"));
         let path = dir.join("wpctl");
         std::fs::write(&path, format!("#!/bin/sh\n{code}\n")).expect("a stand-in");
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("mode");
-        path
+        (dir, path)
     }
 
     fn next(mixer: &Mixer) -> Option<Reading> {
@@ -396,7 +422,7 @@ mod tests {
     #[test]
     fn the_mixer_reads_off_the_main_loop_and_names_each_failure() {
         let wait = Duration::from_millis(300);
-        let ok = fake_wpctl(
+        let (_ok_dir, ok) = fake_wpctl(
             "ok",
             r#"case "$1" in get-volume) echo 'Volume: 0.30' ;; esac"#,
         );
@@ -413,18 +439,18 @@ mod tests {
         };
         assert_eq!(next(&mixer), Some(Reading::Level(thirty)));
         assert_eq!(mixer.take(), None, "a reading comes once");
-        let none = fake_wpctl("none", "echo 'Translate ID error' >&2; exit 1");
+        let (_none_dir, none) = fake_wpctl("none", "echo 'Translate ID error' >&2; exit 1");
         let mixer = Mixer::with(none, "test", wait);
         mixer.refresh();
         assert_eq!(next(&mixer), Some(Reading::NoOutput));
-        let refused = fake_wpctl(
+        let (_refused_dir, refused) = fake_wpctl(
             "refused",
             r#"case "$1" in get-volume) echo 'Volume: 0.30' ;; *) exit 1 ;; esac"#,
         );
         let mixer = Mixer::with(refused, "test", wait);
         mixer.change(Change::Up, false);
         assert_eq!(next(&mixer), Some(Reading::Failed));
-        let hung = fake_wpctl("hung", "sleep 5");
+        let (_hung_dir, hung) = fake_wpctl("hung", "sleep 5");
         let mixer = Mixer::with(hung, "test", wait);
         mixer.refresh();
         assert_eq!(next(&mixer), Some(Reading::Failed));

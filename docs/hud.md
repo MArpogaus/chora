@@ -67,8 +67,10 @@ One setting names the folder: `hud: NAME` in
 looks for `NAME` in `$XDG_DATA_HOME/chora/huds`, then in `chora/huds` of
 each directory of `$XDG_DATA_DIRS` (`/usr/local/share` and `/usr/share`
 when the variable is empty), then, for a binary run from
-`target/<profile>/`, in its own `plugins/chora-assistant/huds` of the
-source tree, which links the folders of xp, mc and construct.
+`target/<profile>/`, in the source tree: `neutral` in
+`plugins/chora-assistant/huds` and the folder of each look in the
+directory of that look (`plugins/chora-NAME/hud`, or `flavors/NAME/assets/assistant`
+for xp).
 
 | Command | Does |
 |---|---|
@@ -88,7 +90,9 @@ trusts.
 The setting `huds` maps the context to folders. The first rule whose
 `when` matches wins; `hud` draws when none does. A rule without `when`
 always matches. The shipped settings have these rules, so each look
-shows its own folder:
+shows its own folder, and a look that is not listed shows its own folder
+too if it names itself with `look.theme` and ships one (rule `@look`, see
+Themes):
 
 ```yaml
 huds:
@@ -96,6 +100,7 @@ huds:
   - {when: {wm: mc}, folder: mc}
   - {when: {wm: xp}, folder: xp}
   - {when: {space: tiling}, folder: tiling}
+  - {folder: '@look'}
 ```
 
 A matching rule overrides `hud`, and so `--use-hud`, which prints a warning
@@ -194,6 +199,7 @@ chat:
 | `text` | A template for the text. |
 | `max_chars` | The most characters of the text, 1 to 2000. |
 | `size` | The text size in pixels of a `plain` sentence, 14 to 48, set in the font of the chat. Left out, the sentence is the small text of the host. A `bubble` sentence ignores it. |
+| `width` | The widest line of a `plain` sentence in pixels, 1 to 1600. Left out, 420 pixels, or 640 with a `size`. |
 | `rows` | A template for one row of a list. |
 | `max_rows` | The most rows of a list, 1 to 200. |
 | `colours` | The colours of the text, `[r, g, b]` each. For the rows of the helpers: `text` for the name, `accent` for the state word and `muted` for the task; a colour left out is the text colour of the chat. For a sentence: `text`. Each needs a contrast of 4.5:1 against the fill behind it. |
@@ -204,7 +210,8 @@ A panel needs at least one of `picture`, `text` or `rows`.
 
 The `text` of a panel with `source: voice` is the state word beside the
 figure, toward the middle of the output, on the backing of a plain
-sentence: `text: '{state}'` shows `Listening` in the language of the
+sentence (with no hairline of its own when the sentence is `plain`):
+`text: '{state}'` shows `Listening` in the language of the
 screen. There `{state}` is the word of the word table, not the name of
 the state. The neutral and the mc folders show it, so the state never
 depends on a colour alone. While the voice agent rests (asleep,
@@ -221,7 +228,7 @@ A sentence (`source: say`) shows in a bubble above the figure, or below
 a figure at the top. With `style: plain` it has no hairline and no
 tail: the text stands beside the figure, on the side of the middle of
 the output, in the text colour of the chat on a backing in the fill of
-the chat, so that it reads on any window behind it. A sentence that the agent still speaks shows again
+the chat, so that it reads on any window behind it. A `plain` sentence with an `anchor` and no `near` stands at that place of the work area, not beside the figure, so that a long answer keeps off the rest of the screen: the mc folder puts it at the bottom left, 736 pixels wide. A sentence that the agent still speaks shows again
 when the look is built again.
 
 With `style: island` the voice panel is one glass capsule after the
@@ -308,12 +315,22 @@ when: {wm: [xp, mc], agents: any}
 
 ### Themes
 
-A window manager names its theme with its event `NAME.theme {theme:
+A window manager names its theme with the event `look.theme {theme:
 light|dark}`, at its start, when its settings change and on the event
-`assistant.ready`, which the host emits once it listens; mc and
-construct do. The host listens to `construct.theme`,
-`mc.theme`, `tiling.theme` and `xp.theme`, and the context field `theme`
-is the theme of the client of `space`, else of `wm`, else `light`.
+`assistant.ready`, which the host emits once it listens. Any client emits
+`look.theme` and `look.view {pane}`; the core adds the name of the emitter
+as `look`. The host listens to `look.*` and, for the looks that still
+emit the old names, to `construct.theme`, `construct.view`, `mc.theme`,
+`tiling.theme` and `xp.theme`. The context field `theme` is the theme of
+the client of `space`, else of `wm`, else `light`.
+
+A look that names itself needs no rule for its folder: the folder name
+`@look` in a rule stands for the folder that has the name of the `space`
+of the context, else of its `wm`, if that look named itself and shipped one
+in its own directory (`plugins/chora-NAME/hud` of the source tree,
+`chora/huds/NAME` of the installed system). When there is none, the next
+rule decides. The shipped rules end with `{folder: '@look'}`; a setting
+`huds` of your own has no such rule unless you write it.
 
 The block `dark:` gives the colours of the dark theme over those of the
 folder: `chat` takes `fill`, `text`, `name`, `border`, `well` and `glow`, and
@@ -341,7 +358,7 @@ values only. A folder without the block gets the neutral chat.
 | `size` | Text size in pixels, 14 to 48; a value outside is refused. Default 14. A line of text is one and a half times as high, and a long message wraps at its words, never cut with an ellipsis. |
 | `anchor` | The place. Default `right`. |
 | `width` | The width in pixels, 1 to 1600. Default 400. |
-| `margin` | The gap between the view and the edges of the work area in pixels, 0 to 128. Default 0. |
+| `margin` | The gap between the view and the edges of the work area in pixels, 0 to 128. Default 0. A `bubble` chat and the sentence of the figure keep it at the left and right edges too, so a folder can leave a column at the edge free, and the tail then ends left of the head. |
 | `idle_stop` | `hide` or `grey`. Stop shows only while a prompt runs, as `hide` does, the default; `grey` keeps it in its place, greyed and without a press, so that the header does not jump. |
 | `form` | `plain` or `xp`. `xp` draws the balloon as XP does: a close box at the top right, Stop and Send as push buttons, a white field with a 1 px rule of `#7F9DB9`, a header of two lines (the name and the state word, then the task and the step; outside of a chat the first sentence of the notice, then the rest), and the question in a group box. The words, the order and the keys do not change. Default `plain`. |
 | `glow` | The colour of the glow around a `glass` chat, which falls to nothing within 16 pixels. Left out: no glow. |
@@ -360,7 +377,7 @@ click on its entry or by its number typed after the text. After such a
 text only a click or a number picks: the name of a helper is text. A
 number that is no entry of the list is text too, and comes back with the
 same words. The text ends
-with the list: after Escape or a hide no helper gets it, and a chat that
+with the list: after Escape or a hide no helper gets it and the field is empty, and a chat that
 a question, `chat.show` or the only helper opens sends nothing.
 
 The empty-field hint of a plain chat is in the colour `name`. Its field

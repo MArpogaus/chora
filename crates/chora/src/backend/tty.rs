@@ -676,7 +676,10 @@ fn create_output(
 /// The size, make, model and serial number of a monitor, from its EDID.
 // The type of the EDID info is private in smithay-drm-extras, so the
 // closures cannot name its methods.
-#[allow(clippy::redundant_closure_for_method_calls)]
+#[expect(
+    clippy::redundant_closure_for_method_calls,
+    reason = "the EDID type is private in smithay-drm-extras, so the closures cannot name its methods"
+)]
 fn properties(device: &Device, connector: &connector::Info) -> PhysicalProperties {
     let info = display_info::for_connector(device.manager.device(), connector.handle());
     let text = |v: Option<String>| v.unwrap_or_else(|| "Unknown".into());
@@ -745,7 +748,7 @@ fn render(state: &mut State, node: DrmNode, crtc: crtc::Handle) {
     };
     let view = View::of(state, &output);
     let pointer = pointer_on(state, &output);
-    let frame = crate::safety::FrameClock::start();
+    let frame = state.watchdog.clock(&output.name());
     let queued = draw(state, node, crtc, &view, pointer)
         .and_then(|damaged| Ok(damaged && queue(state, node, crtc, &output)?))
         .unwrap_or_else(|err| {

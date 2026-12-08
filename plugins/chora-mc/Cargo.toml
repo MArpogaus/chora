@@ -6,7 +6,11 @@ schemars.workspace = true
 serde.workspace = true
 serde-saphyr.workspace = true
 serde_json.workspace = true
+tracing.workspace = true
 ttf-parser.workspace = true
+
+[dev-dependencies]
+chora-kit = { workspace = true, features = ["testing"] }
 
 [lints]
 workspace = true

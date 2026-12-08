@@ -22,7 +22,11 @@
 //! longest wait of one thread, never the sum: waits side by side would add
 //! up to more than the frame and excuse a costly scene. A thread that ends
 //! between the two readings of a frame takes its wait with it, which only
-//! makes the watchdog stricter.
+//! makes the watchdog stricter. The wait counts only in a frame that is
+//! over its budget, and reading the threads takes about 0.13 ms, so the
+//! clock reads them only after a frame that was over the budget: a calm
+//! output reads nothing, and the first frame of a slow run has no wait
+//! to excuse, which only makes the watchdog stricter.
 
 use calloop::{
     LoopHandle,
@@ -73,12 +77,19 @@ const PROC_TASKS: &str = "/proc/self/task";
 
 /// The folder that the frame clock reads. The tests of the core run in
 /// parallel in one process, and the wait of the other tests would count
-/// as host load, so there the clock reads no folder.
-const TASKS: &str = if cfg!(test) {
-    "/nonexistent"
-} else {
-    PROC_TASKS
-};
+/// as host load, so there the clock reads an empty folder, which reads
+/// like a process without threads.
+fn tasks() -> &'static Path {
+    #[cfg(test)]
+    {
+        static EMPTY: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+        EMPTY.get_or_init(|| crate::testing::scratch_dir("chora-no-tasks"))
+    }
+    #[cfg(not(test))]
+    {
+        Path::new(PROC_TASKS)
+    }
+}
 
 /// The time that each thread of the process waited on a run queue for a
 /// CPU since its start, by thread id: the second field of its
@@ -86,12 +97,20 @@ const TASKS: &str = if cfg!(test) {
 /// it. A thread that cannot be read is left out, which only makes the
 /// watchdog stricter.
 fn waits_in(tasks: &Path) -> Option<HashMap<std::ffi::OsString, Duration>> {
+    #[cfg(test)]
+    READS.with(|reads| reads.set(reads.get() + 1));
     let threads = std::fs::read_dir(tasks).ok()?.filter_map(|task| {
         let path = task.ok()?.path();
         let schedstat = std::fs::read_to_string(path.join("schedstat")).ok()?;
         Some((path.file_name()?.to_owned(), wait_of(&schedstat)?))
     });
     Some(threads.collect())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How often this thread read the folder of the threads.
+    static READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// The run queue wait of a `schedstat` line: run time, wait, time slices.
@@ -112,11 +131,6 @@ pub struct FrameClock {
 }
 
 impl FrameClock {
-    /// Starts the clock of a frame.
-    pub fn start() -> Self {
-        Self::start_in(Path::new(TASKS))
-    }
-
     fn start_in(tasks: &Path) -> Self {
         Self {
             start: Instant::now(),
@@ -124,21 +138,30 @@ impl FrameClock {
         }
     }
 
+    /// A clock of a frame with no wait to excuse: it reads no thread.
+    fn unmeasured() -> Self {
+        Self {
+            start: Instant::now(),
+            waits: None,
+        }
+    }
+
     /// How long the frame took, and how long of that the process waited
     /// for a CPU.
     fn stop(self) -> (Duration, Duration) {
-        self.stop_in(Path::new(TASKS))
+        self.stop_in(tasks())
     }
 
     fn stop_in(self, tasks: &Path) -> (Duration, Duration) {
         let took = self.start.elapsed();
         let waited = self
             .waits
-            .zip(waits_in(tasks))
-            .and_then(|(before, now)| {
-                now.into_iter()
-                    .map(|(thread, wait)| {
-                        wait.saturating_sub(before.get(&thread).copied().unwrap_or_default())
+            .and_then(|before| {
+                waits_in(tasks)?
+                    .into_iter()
+                    .filter_map(|(thread, wait)| {
+                        let before = before.get(&thread)?;
+                        Some(wait.saturating_sub(*before))
                     })
                     .max()
             })
@@ -181,8 +204,13 @@ impl Default for Watchdog {
 struct Run {
     /// The first frame of the current run of slow frames.
     since: Option<Instant>,
-    /// The last slow frame.
+    /// The last slow frame that was measured: the first one of a run is
+    /// not (see `Watchdog::clock_in`), so it proves nothing about a
+    /// suspect.
     last: Option<Instant>,
+    /// Whether the newest frame took longer than the budget, with the
+    /// time that it waited for a CPU.
+    over: bool,
 }
 
 impl Watchdog {
@@ -203,6 +231,30 @@ impl Watchdog {
         }
     }
 
+    /// Forgets the frames of an output that went away: a run of slow
+    /// frames cut by an unplug must not blame at the first slow frame
+    /// after a replug.
+    pub fn forget(&mut self, output: &str) {
+        self.outputs.remove(output);
+    }
+
+    /// The clock for the next frame of an output.
+    pub fn clock(&self, output: &str) -> FrameClock {
+        self.clock_in(output, tasks())
+    }
+
+    /// The clock for the next frame of an output, reading the threads in
+    /// `tasks`, but only if the last frame of the output was over its
+    /// budget: a wait counts only in a frame that is over the budget, and
+    /// the read costs about 0.13 ms on the frame path.
+    fn clock_in(&self, output: &str, tasks: &Path) -> FrameClock {
+        if self.outputs.get(output).is_some_and(|run| run.over) {
+            FrameClock::start_in(tasks)
+        } else {
+            FrameClock::unmeasured()
+        }
+    }
+
     /// Counts a frame of an output that took a time, against a budget.
     /// The part of the time that the thread `waited` for a CPU does not
     /// count: a frame that is over the budget only with it is not slow,
@@ -216,6 +268,8 @@ impl Watchdog {
     ) -> Option<Action> {
         let budget = self.budget.unwrap_or(budget);
         let run = self.outputs.entry(output.into()).or_default();
+        let measured = run.over;
+        run.over = took > budget;
         if took.saturating_sub(waited) <= budget {
             run.since = None;
             if took > budget && waited >= took / 2 {
@@ -228,7 +282,9 @@ impl Watchdog {
             }
             return None;
         }
-        run.last = Some(now);
+        if measured {
+            run.last = Some(now);
+        }
         let since = *run.since.get_or_insert(now);
         if now - since < SLOW_FOR {
             return None;
@@ -710,15 +766,75 @@ mod tests {
         assert!(before.contains_key(std::ffi::OsStr::new(&std::process::id().to_string())));
     }
 
+    /// Writes the `schedstat` of the thread `id` under a `/proc/self/task`.
+    fn schedstat(tasks: &Path, id: &str, line: &str) {
+        let dir = tasks.join(id);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("schedstat"), line).unwrap();
+    }
+
+    #[test]
+    fn the_waits_of_the_threads_come_from_their_schedstat() {
+        let tasks = crate::testing::TempDir::unmade("chora-waits");
+        schedstat(&tasks, "1", "3759000000 7000000 1234\n");
+        schedstat(&tasks, "2", "100 0 1\n");
+        let waits = waits_in(&tasks).unwrap();
+        assert_eq!(waits.len(), 2);
+        assert_eq!(waits[std::ffi::OsStr::new("1")], Duration::from_millis(7));
+        assert_eq!(waits[std::ffi::OsStr::new("2")], Duration::ZERO);
+    }
+
+    #[test]
+    fn a_malformed_schedstat_gives_no_wait_and_a_missing_folder_no_waits() {
+        for line in ["", "3759000000\n", "3759000000 soon 1234\n"] {
+            assert_eq!(wait_of(line), None, "{line:?}");
+        }
+        let tasks = crate::testing::TempDir::unmade("chora-malformed");
+        schedstat(&tasks, "1", "3759000000 7000000 1234\n");
+        schedstat(&tasks, "2", "3759000000 soon 1234\n");
+        let waits = waits_in(&tasks).unwrap();
+        assert_eq!(waits.len(), 1, "the thread that cannot be read is left out");
+        let missing = crate::testing::TempDir::unmade("chora-no-such-folder");
+        assert_eq!(waits_in(&missing), None);
+    }
+
+    #[test]
+    fn the_wait_of_a_frame_is_the_growth_of_the_waits_between_its_reads() {
+        let tasks = crate::testing::TempDir::unmade("chora-growth");
+        schedstat(&tasks, "1", "1 10000000 1\n");
+        schedstat(&tasks, "2", "1 5000000 1\n");
+        let clock = FrameClock::start_in(&tasks);
+        std::thread::sleep(Duration::from_millis(40));
+        schedstat(&tasks, "1", "1 25000000 1\n");
+        schedstat(&tasks, "2", "1 6000000 1\n");
+        let (took, waited) = clock.stop_in(&tasks);
+        assert!(took >= Duration::from_millis(40), "{took:?}");
+        assert_eq!(
+            waited,
+            Duration::from_millis(15),
+            "the longest growth: thread 1 waited 15 ms more, thread 2 1 ms"
+        );
+    }
+
+    #[test]
+    fn a_thread_that_appears_mid_frame_is_not_credited_its_whole_wait() {
+        let tasks = crate::testing::TempDir::unmade("chora-new-thread");
+        schedstat(&tasks, "1", "1 0 1\n");
+        let clock = FrameClock::start_in(&tasks);
+        std::thread::sleep(Duration::from_millis(40));
+        schedstat(&tasks, "1", "1 0 1\n");
+        schedstat(&tasks, "2", "1 400000000 1\n");
+        let (_, waited) = clock.stop_in(&tasks);
+        assert_eq!(waited, Duration::ZERO, "a thread the first read missed");
+    }
+
     /// A `/proc/self/task` of the main thread and four renderer threads,
     /// each with a wait in milliseconds.
-    struct Tasks(std::path::PathBuf);
+    struct Tasks(crate::testing::TempDir);
 
     impl Tasks {
         fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("chora-{name}-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
-            Self(dir)
+            Self(crate::testing::TempDir::unmade(&format!("chora-{name}")))
         }
 
         fn wait(&self, main_ms: u64, renderer_ms: u64) {
@@ -741,12 +857,6 @@ mod tests {
             std::thread::sleep(Duration::from_millis(40));
             self.wait(main_ms, renderer_ms);
             clock.stop_in(&self.0)
-        }
-    }
-
-    impl Drop for Tasks {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
         }
     }
 
@@ -789,9 +899,113 @@ mod tests {
         assert_eq!(actions, [Action::Blame], "{times:?}");
     }
 
+    fn reads() -> usize {
+        READS.with(std::cell::Cell::get)
+    }
+
+    #[test]
+    fn calm_frames_read_no_threads() {
+        let tasks = Tasks::new("calm");
+        tasks.wait(0, 0);
+        let mut watchdog = Watchdog::default();
+        let start = Instant::now();
+        let before = reads();
+        for i in 0..100 {
+            let clock = watchdog.clock_in("out", &tasks.0);
+            let times = clock.stop_in(&tasks.0);
+            assert_eq!(
+                watchdog.note("out", REFRESH, times, start + REFRESH * i),
+                None
+            );
+        }
+        assert_eq!(
+            reads() - before,
+            0,
+            "reads of /proc/self/task in 100 calm frames"
+        );
+    }
+
+    #[test]
+    fn slow_frames_read_the_threads_twice_each() {
+        let tasks = Tasks::new("slow-reads");
+        tasks.wait(0, 0);
+        let mut watchdog = Watchdog::default();
+        let start = Instant::now();
+        watchdog.note("out", REFRESH, (SLOW, Duration::ZERO), start);
+        let before = reads();
+        for i in 1..=10 {
+            let clock = watchdog.clock_in("out", &tasks.0);
+            let times = (SLOW, clock.stop_in(&tasks.0).1);
+            watchdog.note("out", REFRESH, times, start + REFRESH * i);
+        }
+        assert_eq!(reads() - before, 20, "start and stop of 10 slow frames");
+    }
+
+    #[test]
+    fn a_starved_frame_after_a_slow_one_is_measured_and_blames_nobody() {
+        let tasks = Tasks::new("primed");
+        tasks.wait(0, 0);
+        let mut watchdog = Watchdog::default();
+        let start = Instant::now();
+        watchdog.note("out", REFRESH, (SLOW, Duration::ZERO), start);
+        let clock = watchdog.clock_in("out", &tasks.0);
+        std::thread::sleep(Duration::from_millis(40));
+        tasks.wait(1, 400);
+        let times = clock.stop_in(&tasks.0);
+        assert!(times.1 >= times.0 / 2, "{times:?}");
+        let actions: Vec<Action> = (1..2100 / 16)
+            .filter_map(|i| watchdog.note("out", REFRESH, times, start + REFRESH * i))
+            .collect();
+        assert!(
+            !actions.contains(&Action::Blame),
+            "{actions:?} for {times:?}"
+        );
+    }
+
+    /// After a blame the load comes in single starved frames, a few
+    /// seconds apart, with fast frames between: each is the first of its
+    /// run, so nothing measured it and nothing proves a slow client. The
+    /// suspect clears after `CALM_FOR` of such frames.
+    #[test]
+    fn an_unmeasured_slow_frame_is_no_sign_that_a_suspect_stays_guilty() {
+        let mut watchdog = Watchdog::default();
+        let start = Instant::now();
+        assert_eq!(
+            slow_for(&mut watchdog, start, 2100, Some("a")),
+            [Action::Blame]
+        );
+        let slow = (SLOW, Duration::ZERO);
+        let fast = (Duration::from_millis(1), Duration::ZERO);
+        let begin = start + Duration::from_millis(2100);
+        for i in 0..2000u32 {
+            let times = if i % 300 == 0 { slow } else { fast };
+            watchdog.note("out", REFRESH, times, begin + REFRESH * i);
+        }
+        assert_eq!(watchdog.suspect, None, "32 s of single starved frames");
+    }
+
+    #[test]
+    fn an_output_that_went_starts_a_new_run_when_it_returns() {
+        let mut core = Core::new();
+        let output = core.add_output("HDMI-1", (800, 600));
+        for _ in 0..60 {
+            core.state.time.advance(REFRESH);
+            core.state
+                .frame_took("HDMI-1", REFRESH, (SLOW, Duration::ZERO));
+        }
+        assert!(core.state.watchdog.slow("HDMI-1"), "a run of slow frames");
+        core.state.remove_output(&output);
+        core.state.time.advance(Duration::from_secs(5));
+        core.add_output("HDMI-1", (800, 600));
+        assert!(
+            !core.state.watchdog.slow("HDMI-1"),
+            "the run of the plug before is not forgotten"
+        );
+    }
+
     #[test]
     fn a_frame_clock_never_waits_longer_than_it_took() {
-        let (took, waited) = FrameClock::start().stop();
+        let (took, waited) = Watchdog::default().clock("out").stop();
         assert!(waited <= took);
     }
 

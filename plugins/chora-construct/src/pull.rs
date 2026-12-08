@@ -18,10 +18,57 @@ use serde_json::{Value, json};
 
 use super::{
     BTN_LEFT, ClientError, Construct, Event, FLY_MS, Moving, NAME, PressState, cube, give, space,
+    space::Pose,
 };
 
 /// How long the window manager of a face may take to place a window.
 const PLACE_WAIT: Duration = Duration::from_secs(2);
+
+/// How often a put that waits looks whether the face manager of a cube
+/// that the give key opened can place the window (co-79 r7), and how long
+/// it waits at most.
+const PUT_POLL: Duration = Duration::from_millis(150);
+const PUT_LIMIT: Duration = Duration::from_secs(20);
+
+/// The room above a window dropped onto a face for the title bar that
+/// its face manager draws, in pixels of the face (co-80a).
+pub(crate) const TITLE_ROOM: f64 = 32.0;
+
+/// The room at the bottom of a face for the taskbar of its face manager,
+/// which a window dropped there never goes under (co-80a).
+pub(crate) const BAR_ROOM: f64 = 40.0;
+
+/// The way back of a window that the person just moved (co-80b): the
+/// key that puts it back where it was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Back {
+    /// It went from a pane into a face: the pull key puts it back into a
+    /// pane.
+    Pull,
+    /// It came out of a face into a pane: the give key of the face
+    /// manager puts it back into the face.
+    Put,
+}
+
+/// Where a window of `size` dropped at `point` of a face of `face` goes
+/// (co-80a): the middle of its title bar at the drop point, moved in only
+/// as far as it takes for the whole window, its title bar
+/// (`TITLE_ROOM`) and the taskbar of the face (`BAR_ROOM`) to fit, so the
+/// window lands whole on the face where the hand let it go. A window
+/// larger than the face keeps its top left on the face.
+pub(crate) fn whole_on_face(point: [f64; 2], size: [f64; 2], face: [f64; 2]) -> [i32; 2] {
+    let [w, h] = size;
+    let x = point[0].min(face[0] - w / 2.0).max(w / 2.0);
+    let low = face[1] - BAR_ROOM - h - TITLE_ROOM / 2.0;
+    let y = point[1].min(low).max(TITLE_ROOM / 2.0);
+    point_on_face([x, y])
+}
+
+/// A point of a face, in whole pixels.
+#[allow(clippy::cast_possible_truncation, reason = "a point of an output")]
+pub(crate) fn point_on_face([x, y]: [f64; 2]) -> [i32; 2] {
+    [x.round() as i32, y.round() as i32]
+}
 
 /// The share of the depth of the front face at which a pulled pane
 /// comes, toward the eye.
@@ -116,7 +163,52 @@ fn pull_depth(face: Option<f64>, focal: f64) -> f64 {
     }
 }
 
+/// The ids of the title bars of the windows of xp start with this.
+const TITLE: &str = "xp-title-";
+
 impl Construct {
+    /// The hint of a title drag that cannot leave its face: in use mode
+    /// on a single screen the press on a title bar shows the path that
+    /// works today, the helper, until the button goes up. With a second
+    /// output the designed drag works, and stood back a drag turns the
+    /// cube, so no hint shows there.
+    pub(crate) fn title_hint(&mut self, event: &Event) -> Result<(), ClientError> {
+        let held = match event {
+            Event::PointerPressed { node, button, .. } // injected: a hint draws, nothing acts
+                if *button == BTN_LEFT && node.starts_with(TITLE) =>
+            {
+                true
+            }
+            Event::PointerReleased { node, button, .. } // injected: a hint goes, nothing acts
+                if *button == BTN_LEFT && node.starts_with(TITLE) =>
+            {
+                false
+            }
+            _ => return Ok(()),
+        };
+        let in_use = self
+            .cube
+            .as_ref()
+            .is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Use);
+        let show = held && in_use && self.on_one_screen()?;
+        if show == self.pull_hint {
+            return Ok(());
+        }
+        self.pull_hint = show;
+        self.draw_hints()
+    }
+
+    /// Whether the session has one real output, so that no drag can
+    /// leave a face over a screen edge onto another.
+    fn on_one_screen(&mut self) -> Result<bool, ClientError> {
+        let outputs = self.rt.all_outputs()?;
+        Ok(outputs
+            .iter()
+            .filter(|o| o.is_virtual != Some(true))
+            .count()
+            == 1)
+    }
+
     /// Takes the press of `move` that comes with a window and its drag,
     /// and the release of a moved pane that the space would not take: a
     /// drop over a face of the cube, and a release while the camera is in
@@ -174,7 +266,6 @@ impl Construct {
     /// of the output of the face, as a drop on a screen does (D55), and
     /// that manager is asked to put it at the drop point. Returns whether
     /// the window went; else the drop of the space takes the pane.
-    #[allow(clippy::cast_possible_truncation, reason = "a point of an output")]
     pub(crate) fn drop_on_a_face(
         &mut self,
         output: &str,
@@ -182,9 +273,10 @@ impl Construct {
     ) -> Result<bool, ClientError> {
         let dragged = self.moving.as_ref().and_then(|moving| {
             let pane = self.panes.iter().find(|p| p.name == moving.name)?;
-            pane.window().filter(|_| pane.attached).map(String::from)
+            let window = pane.window().filter(|_| pane.attached)?;
+            Some((window.to_owned(), pane.size))
         });
-        let Some(surface) = dragged else {
+        let Some((surface, size)) = dragged else {
             return Ok(false);
         };
         let outputs = self.rt.outputs()?;
@@ -214,26 +306,399 @@ impl Construct {
             return Ok(false);
         };
         if let Err(err) = self.give(&surface, &to) {
-            eprintln!("chora-construct: {surface} stays a pane: {err}");
-            return Ok(false);
+            crate::log::log_warn!("chora-construct: {surface} stays a pane: {err}");
+            return self.snap_back(&to, &err.to_string()).map(|()| true);
         }
         if let Some(moving) = self.moving.take() {
             self.effects.release(&moving.name);
         }
-        let at = point.map(|v| v.round() as i32);
+        let face = corner.size.map(f64::from);
+        let late =
+            crate::stand::LateDrop::new((&surface, &to, &output), (point, size, face), PUT_LIMIT);
+        if let Some(host) = self.cube.as_mut() {
+            host.drops_later.push(late);
+        }
+        self.drops_when_ready()?;
+        Ok(true)
+    }
+
+    /// The drops that wait (`drop_on_a_face`, rcrr11-1): a face manager
+    /// that just started lists `window.move` before it adopts windows and
+    /// answers no call until then, so the drop waits like the put of the
+    /// give key (`put_when_ready`): once the manager lists `window.move`
+    /// and answered a question that a thread asked, it puts the window at
+    /// the drop point, and the keyboard goes where a drop sends it
+    /// (`given_from_a_pane`). Only a wait that runs out is told.
+    pub(crate) fn drops_when_ready(&mut self) -> Result<(), ClientError> {
+        let waiting = match self.cube.as_mut() {
+            Some(host) if !host.drops_later.is_empty() => std::mem::take(&mut host.drops_later),
+            _ => return Ok(()),
+        };
+        let now = std::time::Instant::now();
+        let mut kept = Vec::new();
+        for mut late in waiting {
+            if late.wait.at > now {
+                kept.push(late);
+                continue;
+            }
+            let ready =
+                self.exports_move(&late.to) && late.wait.answered(self.socket.as_deref(), &late.to);
+            let over = late.wait.until <= now;
+            if !ready && !over {
+                late.wait.at = now + PUT_POLL;
+                kept.push(late);
+                continue;
+            }
+            let unplaced = if ready {
+                let shown = self.shown_on(&late.surface, &late.output);
+                let size = shown.map_or(late.pane, |[.., w, h]| [w, h]);
+                let at = whole_on_face(late.point, size, late.face);
+                self.place_on(&late.surface, &late.to, &late.output, Some(at))
+            } else {
+                let why = format!("it did not answer within {} s", PUT_LIMIT.as_secs());
+                crate::log::log_warn!(
+                    "chora-construct: {} is a window of {}, not on {}: {why}",
+                    late.surface,
+                    late.to,
+                    late.output
+                );
+                Err(why)
+            };
+            self.given_from_a_pane(
+                &late.surface,
+                &late.to,
+                &late.output,
+                unplaced.err().as_deref(),
+            )?;
+        }
+        if let Some(host) = self.cube.as_mut() {
+            host.drops_later.extend(kept);
+        }
+        Ok(())
+    }
+
+    /// A drop over a face that the face manager `to` refused, for
+    /// `reason` (co-80a): the pane goes back to where the drag took it,
+    /// so the window is never left loose in front of the cube, and the
+    /// refusal is told.
+    fn snap_back(&mut self, to: &str, reason: &str) -> Result<(), ClientError> {
+        let Some(moving) = self.moving.take() else {
+            return Ok(());
+        };
+        self.effects.release(&moving.name);
+        if let Some(i) = self.panes.iter().position(|p| p.name == moving.name) {
+            let pane = &mut self.panes[i];
+            (pane.at, pane.yaw) = (moving.at, moving.yaw);
+            self.rt.conn.apply(self.placed(&self.panes[i]))?;
+        }
+        let language = chora_kit::words::Language::of_session();
+        self.tell(&crate::input::refusal(language, to, reason));
+        self.frame()
+    }
+
+    /// Asks the window manager `to`, which got `surface`, to put it on
+    /// `output`, with the middle of its title bar at `at`, else at the
+    /// same place there. When it cannot, the window stays where that
+    /// manager put it, the construct logs why, and the answer is the
+    /// reason.
+    pub(crate) fn place_on(
+        &mut self,
+        surface: &str,
+        to: &str,
+        output: &str,
+        at: Option<[i32; 2]>,
+    ) -> Result<(), String> {
         let place = MethodCall {
-            client: to.clone(),
+            client: to.to_owned(),
             method: "window.move".into(),
             params: json!({"surface": surface, "output": output, "at": at}),
         };
         let placed: Result<Value, _> =
             (self.rt.conn).call_within("methods.call", place, PLACE_WAIT);
-        if let Err(err) = placed {
-            eprintln!(
-                "chora-construct: {surface} is a window of {to}, not at the drop point: {err}"
-            );
+        if placed.is_ok() {
+            self.keep_stand(surface, output, at);
         }
-        Ok(true)
+        placed.map(drop).map_err(|err| {
+            crate::log::log_warn!(
+                "chora-construct: {surface} is a window of {to}, not on {output}: {err}"
+            );
+            err.to_string()
+        })
+    }
+
+    /// Where the keyboard goes once the window of a pane went to the face
+    /// manager `to`, by a drop or the give key (rcr5-1, rcr5-2): a window
+    /// that `to` could not place on `output`, for the reason `unplaced`,
+    /// is told. Stood back, a window
+    /// placed on the face at the front gets the keyboard there as the
+    /// person steps in (co-79); on another face, or not placed, the cube
+    /// stays stood back and the construct keeps the keyboard, so no key
+    /// goes into a window on a face that the person does not see, and the
+    /// step in gives it none. Stepped in, the keyboard stays where it is.
+    fn given_from_a_pane(
+        &mut self,
+        surface: &str,
+        to: &str,
+        output: &str,
+        unplaced: Option<&str>,
+    ) -> Result<(), ClientError> {
+        self.moved_by_hand(surface, Back::Pull);
+        if let Some(err) = unplaced {
+            let language = chora_kit::words::Language::of_session();
+            let reason = crate::names::reason(err, language);
+            self.tell(&crate::names::not_placed(language, to, &reason));
+        }
+        let Some(host) = self.cube.as_mut() else {
+            return Ok(());
+        };
+        if host.view().mode() != chora_kit::modes::Mode::Navigate {
+            return Ok(());
+        }
+        if unplaced.is_none() && host.front_output() == output {
+            host.note_focus(Some(surface.to_owned()));
+            return self.mode_act(chora_kit::modes::Act::StepIn, crate::modes::By::Person);
+        }
+        host.forget_focus(surface);
+        self.walk_keys = true;
+        self.rt.conn.apply(crate::modes::the_keyboard_to_the_look())
+    }
+
+    /// The give key of the face manager, stood back with the window of a
+    /// pane (co-79): the window goes to the face at the front, the
+    /// person steps into that face, and the window has the keyboard
+    /// there. A refusal is a notice, and the pane stays; a window that
+    /// the face manager could not place is told, and the cube stays
+    /// stood back with the keyboard (rcr5-1).
+    pub(crate) fn put_in_face(&mut self, surface: &str, to: &str) -> Result<(), ClientError> {
+        let Some(output) = self.cube.as_ref().map(cube::Host::front_output) else {
+            return Ok(());
+        };
+        if let Err(err) = self.give(surface, to) {
+            crate::log::log_warn!("chora-construct: {surface} stays a pane: {err}");
+            let language = chora_kit::words::Language::of_session();
+            let words = crate::input::refusal(language, to, &err.to_string());
+            self.tell(&words);
+            return Ok(());
+        }
+        let way = (self.way_back.take())
+            .filter(|way| way.surface == surface && way.output == output)
+            .map(|way| way.at);
+        let placed = self.place_on(surface, to, &output, way);
+        self.given_from_a_pane(surface, to, &output, placed.err().as_deref())
+    }
+
+    /// The window of a pane that the give key handed to the face manager
+    /// `to`, which runs: it goes back to the point it was pulled out of
+    /// (co-drop r1), while that face is at the front.
+    pub(crate) fn placed_back(&mut self, surface: &str, to: &str) {
+        let ahead = self.cube.as_ref().map(cube::Host::front_output);
+        let way = (self.way_back.take())
+            .filter(|way| way.surface == surface && Some(&way.output) == ahead.as_ref());
+        if let Some(way) = way {
+            let _ = self.place_on(surface, to, &way.output, Some(way.at));
+        }
+    }
+
+    /// The top left and the size of the window `surface` on `output`, as
+    /// the scene shows it.
+    fn shown_on(&mut self, surface: &str, output: &str) -> Option<[f64; 4]> {
+        let query = Query {
+            selector: format!("id:{surface}"),
+            filter: None,
+        };
+        let nodes: Vec<Value> = self.rt.conn.call("scene.query", query).ok()?;
+        let rect = nodes.first()?["rects"][output].as_array()?;
+        let at = |i: usize| rect.get(i).and_then(Value::as_f64);
+        Some([at(0)?, at(1)?, at(2)?, at(3)?])
+    }
+
+    /// Keeps where the window `surface` went on `output`: the point `at`
+    /// that `window.move` asked for, with where it showed then.
+    fn keep_stand(&mut self, surface: &str, output: &str, at: Option<[i32; 2]>) {
+        let Some(at) = at else {
+            self.stands.forget(surface);
+            return;
+        };
+        let seen = self.shown_on(surface, output).map(|[x, y, ..]| [x, y]);
+        self.stands.keep(crate::stand::Stand {
+            surface: surface.to_owned(),
+            output: output.to_owned(),
+            at,
+            seen,
+        });
+    }
+
+    /// The window `surface` is about to leave the face at the front for a
+    /// pane (the pull key, a drag out): the point that puts it back where
+    /// it stands now, or, once it left, where the construct put it last
+    /// (co-drop r1: a put back returns to the place, not to where the face
+    /// manager puts a new window).
+    pub(crate) fn mark_the_way_back(&mut self, node: Option<&chora_scene::Node>, to: &str) {
+        let Some(node) = node.filter(|n| to == NAME && n.owner.as_deref() != Some(to)) else {
+            return;
+        };
+        self.way_of(&node.id, true);
+    }
+
+    /// The way back of `surface` (`mark_the_way_back`): `shown` when the
+    /// window still shows on the face.
+    pub(crate) fn way_of(&mut self, surface: &str, shown: bool) {
+        let Some(output) = self.cube.as_ref().map(cube::Host::front_output) else {
+            return;
+        };
+        let now = if shown {
+            self.shown_on(surface, &output)
+        } else {
+            None
+        };
+        let at = crate::stand::way_back(self.stands.of(surface, &output), now).map(point_on_face);
+        self.way_back = at.map(|at| crate::stand::Way {
+            surface: surface.to_owned(),
+            output,
+            at,
+        });
+    }
+
+    /// The give key of the face manager with the window of a pane
+    /// (`pane_to_face`, co-79 r7): one key from every pane into a
+    /// face. In the pane the camera steps out first (`step_out`); with no
+    /// cube open the key opens one, stood back (`cube_key`), and the
+    /// window goes to the face at the front as soon as the face manager
+    /// can place it, also stood back with every face up, where it answers
+    /// at once. A second key while that put waits keeps it (r8).
+    pub(crate) fn put_pane(&mut self, surface: &str) -> Result<(), ClientError> {
+        if self.put_waiting().as_deref() == Some(surface) {
+            return Ok(());
+        }
+        if self.in_pane() {
+            self.step_out()?;
+        }
+        if self.cube.is_none() {
+            self.cube_key();
+        }
+        let Some(host) = self.cube.as_mut() else {
+            return Ok(());
+        };
+        host.note_focus(Some(surface.to_owned()));
+        let now = std::time::Instant::now();
+        host.put_later = Some(crate::put::Put::new(surface, now, PUT_LIMIT));
+        crate::log::log_info!("chora-construct: {surface} goes into the face at the front");
+        self.put_when_ready()
+    }
+
+    /// The put that waits (`put_pane`): once every face is up, the face
+    /// manager exports `window.move` and it answered a question that a
+    /// thread asked (`put::Put::answered`, r8: the frame loop never waits
+    /// on it), the window goes into the face at the front, and the person
+    /// steps in (`put_in_face`). It ends unput, told (`unput`, r8), when
+    /// the person moved on (stepped into a face, flew into a pane, another
+    /// window noted at the cube), the window is no pane's any more, the
+    /// face at the front failed or the wait is over.
+    pub(crate) fn put_when_ready(&mut self) -> Result<(), ClientError> {
+        let now = std::time::Instant::now();
+        let Some(mut put) = (self.cube.as_mut()).and_then(|host| host.put_later.take()) else {
+            return Ok(());
+        };
+        if put.at > now {
+            self.keep_put(put);
+            return Ok(());
+        }
+        if let Some(told) = self.unput(&put.surface, put.until <= now) {
+            crate::log::log_info!("chora-construct: {} stays a pane: {told}", put.surface);
+            self.tell(&told);
+            return Ok(());
+        }
+        let to = self.face_manager();
+        let works = (self.cube.as_ref()).is_some_and(crate::cube::Host::works);
+        let ready = works && self.exports_move(&to) && put.answered(self.socket.as_deref(), &to);
+        if !ready {
+            put.at = now + PUT_POLL;
+            self.keep_put(put);
+            return Ok(());
+        }
+        self.put_in_face(&put.surface, &to)?;
+        if put.launched {
+            self.put_back = None;
+        }
+        Ok(())
+    }
+
+    /// The person moved `surface` between a pane and a face (co-80b): the
+    /// bar tells `Put back` on the key of `back` while that key acts on
+    /// it. A move that puts back the window of the last move ends the
+    /// telling: the person acted. The face at the front is kept, as a
+    /// window pulled out of it goes back only there (rcrr10-2).
+    pub(crate) fn moved_by_hand(&mut self, surface: &str, back: Back) {
+        let undo = match back {
+            Back::Pull => Back::Put,
+            Back::Put => Back::Pull,
+        };
+        let put_back = self.put_back.take();
+        if !put_back.is_some_and(|(s, b, _)| s == surface && b == undo) {
+            let face = self.cube.as_ref().map(cube::Host::front_output);
+            self.put_back = Some((surface.to_owned(), back, face));
+        }
+    }
+
+    /// The window whose way back the key of `back` is now (co-80b). The
+    /// give key puts a pulled window back only while the face it came
+    /// from is at the front; on another face it puts it into that face
+    /// (rcrr10-2).
+    pub(crate) fn put_back_of(&self, back: Back) -> Option<&str> {
+        let ahead = self.cube.as_ref().map(cube::Host::front_output);
+        (self.put_back.as_ref())
+            .filter(|(_, b, face)| *b == back && (back == Back::Pull || *face == ahead))
+            .map(|(s, ..)| s.as_str())
+    }
+
+    /// The put waits on.
+    fn keep_put(&mut self, put: crate::put::Put) {
+        if let Some(host) = self.cube.as_mut() {
+            host.put_later = Some(put);
+        }
+    }
+
+    /// Why the put of `surface` that waits ends now without the put, as
+    /// the notice that tells it (co-79 r8); `late` once its 20 s are over.
+    fn unput(&self, surface: &str, late: bool) -> Option<String> {
+        use crate::names::{Unput, not_put};
+        let host = self.cube.as_ref()?;
+        let language = chora_kit::words::Language::of_session();
+        let stood_back = host.view().mode() == chora_kit::modes::Mode::Navigate;
+        let moved = if !self.own_window(surface) {
+            Some(Unput::Gone)
+        } else if self.in_pane() {
+            Some(Unput::InPane)
+        } else if !stood_back {
+            Some(Unput::SteppedIn)
+        } else if host.noted_window() != Some(surface) {
+            Some(Unput::OtherWindow)
+        } else {
+            None
+        };
+        let failed = match host.health_of(host.front_face().0) {
+            crate::faces::Health::Failed(reason) => Some(reason),
+            _ => None,
+        };
+        let reason = (moved.map(|why| why.words(language).to_owned())).or(failed);
+        let told = |reason: Option<&str>| not_put(language, &self.face_manager(), reason);
+        match reason {
+            Some(reason) => Some(told(Some(&reason))),
+            None => late.then(|| told(None)),
+        }
+    }
+
+    /// Whether the face manager `to` exports `window.move`, as the core
+    /// lists it. A manager that just started exports its methods before
+    /// it grabs its keys and adopts the windows, and answers no call until
+    /// then (co-79 r7), so the put also waits for an answer (`put`).
+    fn exports_move(&mut self, to: &str) -> bool {
+        let listed: Result<Value, _> = self.rt.conn.call("methods.list", Value::Null);
+        listed.is_ok_and(|listed| {
+            (listed.as_array().into_iter().flatten()).any(|m| {
+                m["name"].as_str() == Some("window.move") && m["client"].as_str() == Some(to)
+            })
+        })
     }
 
     /// The moves and the release of the drag of a window pulled from a
@@ -262,11 +727,11 @@ impl Construct {
         self.release(at, None)
     }
 
-    /// The depth of a pulled pane: a little in front of the front face of
-    /// the cube, so that the face never covers it, else at 1:1
-    /// ([`pull_depth`]).
-    fn pull_depth(&self) -> f64 {
-        let face = self.cube.as_ref().map(|c| c.front_depth(&self.pose));
+    /// The depth of a pulled pane for the eye at `pose`: a little in front
+    /// of the front face of the cube, so that the face never covers it,
+    /// else at 1:1 ([`pull_depth`]).
+    fn pull_depth(&self, pose: &Pose) -> f64 {
+        let face = self.cube.as_ref().map(|c| c.front_depth(pose));
         pull_depth(face, self.lens.focal)
     }
 
@@ -278,7 +743,10 @@ impl Construct {
     /// of a drag it turns back and stays where the user stands, and the
     /// keyboard stays where the flight left it. The pane
     /// comes under the pointer, with the point of the window that the
-    /// giver names there, in front of the front face of the cube, and the moves and the release of
+    /// giver names there, in front of the front face of the cube and
+    /// turned to the eye, all for the pose where the camera stays: a drag that comes during the
+    /// flight places the pane for the end of the turn back, not for the
+    /// pose the flight passed (F21). The moves and the release of
     /// `move` drag and drop it as a drag with the modifier does. A pane
     /// of an own window wobbles on in 3D, from the springs of the giver
     /// when it sent some.
@@ -291,7 +759,9 @@ impl Construct {
         let of_window =
             |construct: &Self| (construct.panes.iter()).position(|p| p.window() == Some(surface));
         if of_window(self).is_none() {
-            self.take_detached(surface, false)?;
+            self.way_of(surface, false);
+            self.take_free(surface, false)?;
+            self.moved_by_hand(surface, Back::Put);
         }
         if self.inside().as_deref() == Some(surface) {
             if self.flown.is_some() {
@@ -304,25 +774,14 @@ impl Construct {
             return Ok(());
         };
         self.pane_input()?;
+        let stays = self.target();
         let boxed = |construct: &Self| {
             let pane = &construct.panes[i];
-            space::screen_box(
-                &construct.lens,
-                &construct.pose,
-                pane.at,
-                pane.size,
-                pane.yaw,
-            )
+            space::screen_box(&construct.lens, &stays, pane.at, pane.size, pane.yaw)
         };
-        let d = self.pull_depth();
-        let to = space::under_pointer(
-            &self.lens,
-            &self.pose,
-            (at, grab.point),
-            self.panes[i].size,
-            d,
-        );
-        self.move_pane(i, to)?;
+        let d = self.pull_depth(&stays);
+        let to = space::under_pointer(&self.lens, &stays, (at, grab.point), self.panes[i].size, d);
+        self.move_pane_facing(i, to, [stays.x, stays.z])?;
         if boxed(self).is_none() {
             return Ok(());
         }

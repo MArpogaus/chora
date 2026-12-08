@@ -115,7 +115,10 @@ is the one place with `unsafe` code besides the GL calls in `gl.rs`.
 ### Scene
 
 The scene is a tree of nodes with stable ids. [API](api.md#nodes) lists the
-node properties. The order of the children sets the stacking order. The crate
+node properties. The order of the children sets the stacking order; the
+children of `root` stay sorted by their `order` (background, normal, held,
+overlay; lock belongs to the core, D89), and inside one order the clients
+order them. The crate
 `chora-scene` holds the scene model (see
 [Project structure](project-structure.md)).
 
@@ -228,7 +231,7 @@ quad, with the full transform of the node and the camera. The vertices go
 to the GPU in homogeneous coordinates, so textures map correctly under
 perspective. Wobbly windows move the points of a mesh, in 3D
 with a `depth` for each point (`Wobble::new_3d`, a smaller z is nearer), a
-magic lamp animates them, and a desktop cube turns layers in 3D. A layer has no depth
+magic lamp animates them, and the cube of the construct turns its faces in 3D. A layer has no depth
 test: the order of the siblings decides what is in front, and a plugin
 hides the faces that turn away. A node with a size, or with a content size
 such as a window, an image or a text, whose transform relative to its nearest
@@ -345,7 +348,7 @@ Limits keep a buggy client from exhausting the core:
 | line length | 1 MiB | the core answers with an error and closes the connection |
 | output buffer of a connection | 8 MiB | the core closes the connection; an answer that does not fit becomes an error |
 | waiting transactions of a connection | 16 | the core rejects the transaction |
-| grabs of a connection | 256 | the core rejects the `input.grab` |
+| grabs of a connection | 1024 | the core rejects the `input.grab` |
 | exported methods of a connection | 64, each with at most 64 KiB of description and schema | the core rejects the `methods.export` |
 | waiting calls of a connection | 64 | the core rejects the `methods.call`, also when the output buffer of the exporter has no room for it |
 | nodes other than surfaces | 16,384 | the core rejects the `create` |
@@ -437,7 +440,9 @@ The layer surface keeps it until one of these occurs:
 A layer surface that takes the keyboard on demand also gets it from an
 activation token that carries an act of the person. An act is a press that
 the core or a client took as a command: a grabbed key or button (Super+a),
-a key to a node with the focus, or a press on a node that is no window. A
+a key to a node with the focus, a press on a node that is no window, or a
+real press on a layer surface, which goes to the manager of the claim at
+the point. A
 key or button that goes to a window is no act, nor is a press while the
 session is locked, nor an injected press; an injected press also ends the
 act before it. The act belongs to the connections that received it: the
@@ -445,7 +450,7 @@ connection of the grab, or those of the owner of the node at the press.
 `activation.token` stamps one token with the act: the first one that such
 a connection mints, unconfined and outside a method call of a confined
 caller, while the act is under 2 s old; the kit gives a plugin no token at
-all during such a call. `chora_kit::run` and `chora_kit::launch` mint on the
+all during such a call. `chora_kit::launch::run` and `chora_kit::launch::start` mint on the
 connection of the plugin and hand the token to `choractl run` in
 `CHORA_RUN_TOKEN`. The
 layer surface of an unnamed client gets the keyboard on

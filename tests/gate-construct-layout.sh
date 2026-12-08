@@ -81,11 +81,13 @@ rect_of() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | @tsv' 
 card_shows() { ctl query id:construct-start | jq -e 'length > 0 and (.[0].visible != false) and (.[0].opacity // 1) > 0.9' >/dev/null 2>&1; }
 card_gone() { ! ctl query id:construct-start | jq -e '.[0] | (.visible != false) and (.opacity // 1) > 0.05' >/dev/null 2>&1; }
 until_ok() {
-    for _ in $(seq 40); do
+    local rounds=${2:-40}
+    local end=$((SECONDS + rounds / 2))
+    while :; do
         eval "$1" && return 0
+        [ "$SECONDS" -lt "$end" ] || return 1
         sleep 0.25
     done
-    return 1
 }
 pane_named() { ctl call construct construct.list | jq -e --arg n "$1" '.panes | any(.name | test($n; "i"))' >/dev/null 2>&1; }
 shows() { ctl query "id:$1" | jq -e '.[0].rects | length > 0' >/dev/null 2>&1; }
@@ -104,6 +106,13 @@ hover_at() {
     [ -n "${x:-}" ] || return 1
     echo "[{\"pointer_move\": {\"position\": [$((${x%.*} + ${w%.*} / 2)), $((${y%.*} + ${h%.*} / 2))]}}]" | ctl inject >/dev/null
 }
+still_at() {
+    local now
+    now=$(rect_of "$1")
+    [ -n "$now" ] && [ "$now" = "${was_at:-}" ] && return 0
+    was_at=$now
+    return 1
+}
 filled() { ctl query "id:$1" | jq -e '.[0].color[3] > 0' >/dev/null 2>&1; }
 press_at() {
     local x y w h
@@ -113,7 +122,7 @@ press_at() {
 }
 label_is() { [ "$(ctl query id:construct-label-body-text | jq -r '.[0].text // empty')" = "$1" ]; }
 label_gone() { ctl query id:construct-label-body | jq -e 'length == 0 or .[0].visible == false or (.[0].opacity // 1) < 0.05' >/dev/null 2>&1; }
-notice_is() { [ "$(ctl query id:construct-notice-text | jq -r '.[0].text // empty')" = "$1" ]; }
+notice_is() { [ "$(notices)" = "$1" ]; }
 has_node() { ctl query "id:$1" | jq -e 'length > 0' >/dev/null 2>&1; }
 frame_is_buffer() {
     local s=$1
@@ -144,6 +153,7 @@ panes_are() { [ "$(panes_n)" = "$1" ]; }
 parent_is() { [ "$(ctl query "id:$1" | jq -r '.[0].parent')" = "$2" ]; }
 front_count() { ctl query 'app_id:startcell kind:surface' | jq '[.[] | select(.parent == "construct-front")] | length'; }
 panes_n() { ctl call construct construct.list | jq '.panes | length'; }
+walk_hints_up() { local ids; ids=$(hint_ids); [ -n "$ids" ] && [[ $ids != *step-back* ]]; }
 hint_up() { ctl query id:construct-hint-step-back | jq -e 'length > 0 and (.[0].rects | length > 0)' >/dev/null 2>&1; }
 typed_is() { [ "$(cat "$work/typed" 2>/dev/null)" = "$1" ]; }
 until_shows() {
@@ -179,7 +189,7 @@ answered() {
 audit() {
     local cell=$1 tag=$2 out
     [[ $cell =~ ^(${CELLS:-.*})$ ]] || return 0
-    sleep 0.8
+    settle
     ctl outputs >"$shots/layout-$cell-$tag.outputs.json"
     ctl query '*' >"$shots/layout-$cell-$tag.json"
     ctl capture "$shots/layout-$cell-$tag.png" >/dev/null 2>&1
@@ -234,9 +244,9 @@ first_floor() {
     : >"$work/typed"
     typed c
     until_ok 'typed_is c' || { echo "FAIL: $tag: a key typed after the click did not reach the terminal"; failed=1; }
-    sleep 1
+    settle
     key Alt+Escape
-    sleep 1
+    settle
     key Super+x
     until_ok 'ctl call construct construct.list | jq -e ".panes | length == 0" >/dev/null' ||
         { echo "FAIL: $tag: the terminal pane did not close: $(ctl call construct construct.list | jq -c .panes)"; failed=1; return; }
@@ -245,9 +255,9 @@ first_floor() {
     until_ok 'pane_named startcell' || { echo "FAIL: $tag: Super+T after the click started no terminal"; failed=1; return; }
     until_ok card_gone || { echo "FAIL: $tag: the card stays after Super+T"; failed=1; }
     ok "$tag: Super+T started a terminal and the card went"
-    sleep 1
+    settle
     key Alt+Escape
-    sleep 1
+    settle
     key Super+x
     until_ok 'ctl query app_id:startcell | jq -e "length == 0" >/dev/null' ||
         { echo "FAIL: $tag: the window of the start cell is left"; failed=1; }
@@ -289,9 +299,10 @@ use_mode() {
     key Return
     until_ok 'front_is 1' || { echo "FAIL: $tag: Return did not fly in again"; failed=1; return; }
     until_ok hint_up || { echo "FAIL: $tag: no hint after the second fly-in"; failed=1; return; }
-    read -r x y w h < <(rect_of construct-hint-step-back)
-    [ -n "${x:-}" ] || { echo "FAIL: $tag: the hint Step back is not on the screen"; failed=1; return; }
-    echo "[{\"pointer_move\": {\"position\": [$((${x%.*} + ${w%.*} / 2)), $((${y%.*} + ${h%.*} / 2))]}}, {\"click\": {}}]" | ctl inject >/dev/null
+    hover_at construct-hint-step-back || { echo "FAIL: $tag: the hint Step back is not on the screen"; failed=1; return; }
+    was_at=
+    until_ok 'still_at construct-hint-step-back' || { echo "FAIL: $tag: the hint Step back does not rest under the pointer"; failed=1; return; }
+    press_at construct-hint-step-back || { echo "FAIL: $tag: the hint Step back is not on the screen"; failed=1; return; }
     until_ok 'front_is 0' || { echo "FAIL: $tag: a click on the hint Step back did not step back"; failed=1; return; }
     ok "$tag: a click on the hint Step back stepped back"
     echo '[{"pointer_move": {"position": [8, 8]}}]' | ctl inject >/dev/null
@@ -319,6 +330,7 @@ use_mode() {
     until_ok 'typed_is e' || { echo "FAIL: $tag: a key typed after the second terminal did not reach it: $(cat "$work/typed")"; failed=1; }
     key Alt+Escape
     until_ok 'front_is 0' || { echo "FAIL: $tag: Alt+Escape after the second terminal did not step back"; failed=1; return; }
+    until_ok walk_hints_up || { echo "FAIL: $tag: no hints of the walk after Alt+Escape: '$(hint_ids)'"; failed=1; return; }
     key Super+t
     until_ok 'panes_are 3' || { echo "FAIL: $tag: Super+T in the walk started no third terminal"; failed=1; return; }
     until_ok 'front_is 1' || { echo "FAIL: $tag: the third terminal did not open flown in"; failed=1; return; }
@@ -337,7 +349,7 @@ use_mode() {
     done
     until_ok 'ctl query app_id:startcell | jq -e "length == 0" >/dev/null' ||
         { echo "FAIL: $tag: a terminal window is left after the close"; failed=1; }
-    sleep 0.4
+    settle
     label_gone || { echo "FAIL: $tag: a pane label is left 400 ms after the last pane closed"; failed=1; }
 }
 
@@ -362,7 +374,7 @@ more_panes() {
     until_ok any_front || { echo "FAIL: $tag: Return did not fly into a pane of three"; failed=1; return; }
     key Alt+Escape
     until_ok '! any_front' || { echo "FAIL: $tag: Alt+Escape did not step back from a pane of three"; failed=1; return; }
-    if until_ok 'hints_are "fly-in keys terminal walk windows"'; then
+    if until_ok 'hints_are "fly-in keys put-in terminal walk windows"'; then
         ok "$tag: three panes: $(hint_ids)"
     else
         echo "FAIL: $tag: the hints with three panes are: $(hint_ids)"
@@ -373,7 +385,7 @@ more_panes() {
     until_ok 'filled construct-hint-fly-in' || { echo "FAIL: $tag: the hint Fly in has no hover fill under the pointer"; failed=1; }
     key Tab
     until_shows construct-list-row-1 || { echo "FAIL: $tag: the window list shows no second row"; failed=1; return; }
-    sleep 0.5
+    settle
     hover_at construct-list-row-1 || { echo "FAIL: $tag: no second row on the screen"; failed=1; return; }
     until_ok 'filled construct-list-row-1' || { echo "FAIL: $tag: the second row has no hover fill under the pointer"; failed=1; }
     press_at construct-list-row-1 || { echo "FAIL: $tag: no second row on the screen"; failed=1; return; }
@@ -382,7 +394,7 @@ more_panes() {
     ok "$tag: a click on a row of the window list flew into its window"
     key Alt+Escape
     until_ok '! any_front' || { echo "FAIL: $tag: Alt+Escape after the row did not step back"; failed=1; return; }
-    until_ok 'hints_are "fly-in keys terminal walk windows"' ||
+    until_ok 'hints_are "fly-in keys put-in terminal walk windows"' ||
         { echo "FAIL: $tag: the hints after the step back are: $(hint_ids)"; failed=1; return; }
     press_at construct-hint-terminal || { echo "FAIL: $tag: no hint Terminal on the screen"; failed=1; return; }
     until_ok 'pane_named startcell' || { echo "FAIL: $tag: a click on the hint Terminal started no terminal"; failed=1; return; }
@@ -392,9 +404,12 @@ more_panes() {
     until_ok '! any_front' || { echo "FAIL: $tag: Alt+Escape after the hint did not step back"; failed=1; return; }
     ctl query 'kind:surface' | jq -e 'length == 4' >/dev/null ||
         { echo "FAIL: $tag: a window is lost: $(ctl query 'kind:surface' | jq -c '[.[].surface.app_id]')"; failed=1; }
+    echo '[{"pointer_move": {"position": [24, 700]}}, {"click": {}}]' | ctl inject >/dev/null
+    until_ok '! hints_are "fly-in keys put-in terminal walk windows"' ||
+        { echo "FAIL: $tag: a press on the floor left the keyboard in the window of the pane: $(hint_ids)"; failed=1; }
     key Super+Alt+2
     until_ok 'notice_is "XP did not take the window: it is not running."' ||
-        { echo "FAIL: $tag: the notice of a refused give reads '$(ctl query id:construct-notice-text | jq -r '.[0].text')'"; failed=1; }
+        { echo "FAIL: $tag: the notice of a refused give reads '$(notices)'"; failed=1; }
     key Alt+Escape
     ctl query 'kind:surface' | jq -e 'length == 4' >/dev/null ||
         { echo "FAIL: $tag: a refused give lost a window: $(ctl query 'kind:surface' | jq -c '[.[].surface.app_id]')"; failed=1; }
@@ -414,6 +429,7 @@ SCRIPT
     CHORA_TEST_FLAGS=--test-injected-press-is-real session_start "$size" -- "$bin/chora-construct"
     local session=${pids[-1]}
     grant screen.capture input.inject methods.call
+    notify_start
     ctl wait id:construct-look --timeout 20 >/dev/null || fail "$tag: no space: $(tail -n 5 "$GATE_ENV")"
     first_floor "$tag" "$size"
     use_mode "$tag"
@@ -433,15 +449,13 @@ SCRIPT
     foot -a sunset -T 'Sunset over the Donaudampfschifffahrtsgesellschaft harbour' \
         -f 'DejaVu Sans Mono:size=10' sh -c 'sleep 600' >/dev/null 2>&1 &
     run_pid $!
-    for _ in $(seq 40); do
-        ctl call construct construct.list | grep -q '"name": "sunset' && break
-        sleep 0.25
-    done
+    until_ok "ctl call construct construct.list | grep -q '\"name\": \"sunset'" ||
+        { echo "FAIL: $tag: the construct has no pane of the sunset"; failed=1; }
     key Return
     until_ok any_front || { echo "FAIL: $tag: Return did not fly into the pane of the sunset"; failed=1; }
     key Alt+Escape
     until_ok '! any_front' || { echo "FAIL: $tag: Alt+Escape did not step back from the pane of the sunset"; failed=1; }
-    if until_ok 'hints_are "fly-in keys terminal walk"'; then
+    if until_ok 'hints_are "cube fly-in keys put-in terminal walk"'; then
         ok "$tag: one pane: $(hint_ids)"
     else
         echo "FAIL: $tag: the hints with one pane are: $(hint_ids)"
@@ -449,7 +463,7 @@ SCRIPT
     fi
     hint_bar "$tag" "$size"
     echo '[{"pointer_move": {"position": [24, 712]}}]' | ctl inject >/dev/null
-    sleep 0.5
+    settle
     audit walk "$tag"
 
     ask
@@ -460,22 +474,22 @@ SCRIPT
     until_shows hud-chat || echo "FAIL: $tag: no chat"
     audit chat-ask "$tag"
     answered
-    sleep 0.5
+    settle
     audit chat "$tag"
     ctl call assistant chat.hide '{}' >/dev/null 2>&1
-    sleep 0.5
+    settle
 
     key Tab
-    sleep 0.6
+    settle
     audit list "$tag"
     typed sun
     audit list-search "$tag"
     key Escape
     key Escape
-    sleep 0.4
+    settle
 
     key Super+F1
-    sleep 0.6
+    settle
     audit help "$tag"
     help_contrast "$tag" "$size"
     typed pane

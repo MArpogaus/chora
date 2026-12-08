@@ -51,7 +51,7 @@ const CONTROL_PANEL: &str = "Control Panel";
 pub enum Action {
     /// Runs a shell command.
     Run(String),
-    /// Opens the Log Off Windows dialog.
+    /// Opens the Log Off dialog.
     LogOff,
     /// Opens the Turn off computer dialog.
     TurnOff,
@@ -260,7 +260,7 @@ impl Menu {
         let footer = theme
             .size(sheets::WINXP, "startmenu-footer")
             .unwrap_or([WIDTH, 41]);
-        let face = std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".face"));
+        let face = chora_scene::paths::home().map(|h| h.join(".face"));
         let name = Text::new(
             &self.user,
             Font::Name,
@@ -359,6 +359,22 @@ impl Menu {
     /// Whether a node belongs to the menu or its cascades.
     pub fn owns(node: &str) -> bool {
         node.starts_with("xp-menu") || node.starts_with("xp-item-")
+    }
+
+    /// The full title of an entry whose title the row cuts with an ellipsis,
+    /// and the row in the scene, for a tooltip.
+    pub fn cut_title(&self, theme: &Theme, node: &str) -> Option<(String, Rect)> {
+        let entry = self.entries.get(item_index(node)?)?;
+        let font = if entry.bold { Font::UiBold } else { Font::Ui };
+        let (_, width) = text_box(entry);
+        if theme.text_width(&entry.title, font) <= f64::from(width) {
+            return None;
+        }
+        let [x, y, w, h] = entry.rect;
+        Some((
+            entry.title.clone(),
+            [self.origin[0] + x, self.origin[1] + y, w, h],
+        ))
     }
 
     /// What a node of the menu is.
@@ -982,11 +998,17 @@ fn fill_pool<'a>(config: &Config, apps: &'a [Node]) -> Vec<&'a Node> {
 }
 
 /// Whether a program of the desktop files fits the left column: it does
-/// not run in the terminal and its title has no raw suffix such as
-/// "(color depth=q16)".
+/// not run in the terminal (its command is `terminal -e ...`) and its
+/// title has no raw suffix, a setting such as "(color depth=q16)"; a
+/// title with a plain bracket, "Calculator (GNOME)", fits.
 fn pinnable(node: &Node, terminal: &str) -> bool {
-    let runs_in_terminal = matches!(&node.kind, apps::Kind::Run(c) if c.starts_with(terminal));
-    !runs_in_terminal && !node.title.contains('(')
+    let in_terminal = format!("{terminal} -e ");
+    let runs_in_terminal = matches!(&node.kind, apps::Kind::Run(c) if c.starts_with(&in_terminal));
+    let raw = node
+        .title
+        .rsplit_once('(')
+        .is_some_and(|(_, suffix)| suffix.contains('='));
+    !runs_in_terminal && !raw
 }
 
 /// The name that the header shows: the full name of the account, else its
@@ -1016,7 +1038,7 @@ fn places(config: &Config, icons: &mut Icons) -> Vec<Entry> {
     // directory.
     let open = |dir: &Path| Action::Run(desktop_icons::open_with(&config.file_manager, dir));
     let folder = |var: &str, name: &str| {
-        let home = std::env::var_os("HOME").map_or_else(|| "/".into(), PathBuf::from);
+        let home = chora_scene::paths::home().unwrap_or_else(|| "/".into());
         open(&desktop_icons::user_dir(var).unwrap_or_else(|| home.join(name)))
     };
     let run = |command: &str| Action::Run(command.into());
@@ -1175,24 +1197,18 @@ fn header_art(theme: &Theme, face: Option<&Path>, height: i32) -> Picture {
 
 /// The picture of an entry, normal or highlighted.
 fn picture(theme: &Theme, entry: &Entry, down: bool) -> Picture {
-    let [_, _, w, h] = entry.rect;
+    let [_, _, _, h] = entry.rect;
     let mut picture = background(entry, down);
     if entry.kind == Kind::AllPrograms {
         return all_programs(theme, picture, entry, down);
     }
-    let icon_size = match entry.kind {
-        Kind::Program => 32,
-        Kind::Place | Kind::AllPrograms | Kind::Footer => 24,
-    };
-    let pad = if entry.kind == Kind::Program { 3 } else { 5 };
+    let (pad, icon_size) = icon_box(entry.kind);
     if let Some(icon) = &entry.icon {
         picture = picture.file(icon, [pad, (h - icon_size) / 2, icon_size, icon_size]);
     }
-    let x = pad + icon_size + if entry.kind == Kind::Footer { 6 } else { 3 };
-    let mut width = w - x - 4;
+    let (x, width) = text_box(entry);
     if entry.cascade {
         picture = cascade::arrow(theme, picture, down);
-        width -= 12;
     }
     let color = text_color(entry.kind, down);
     let font = if entry.bold { Font::UiBold } else { Font::Ui };
@@ -1207,6 +1223,22 @@ fn picture(theme: &Theme, entry: &Entry, down: bool) -> Picture {
             )),
         None => picture.text(Text::new(&entry.title, font, color, [x, 0, width, h])),
     }
+}
+
+/// The left pad and the side of the icon of an entry.
+fn icon_box(kind: Kind) -> (i32, i32) {
+    match kind {
+        Kind::Program => (3, 32),
+        Kind::Place | Kind::AllPrograms | Kind::Footer => (5, 24),
+    }
+}
+
+/// Where the text of an entry starts and how wide the row leaves it.
+fn text_box(entry: &Entry) -> (i32, i32) {
+    let (pad, icon_size) = icon_box(entry.kind);
+    let x = pad + icon_size + if entry.kind == Kind::Footer { 6 } else { 3 };
+    let arrow = if entry.cascade { 12 } else { 0 };
+    (x, entry.rect[2] - x - 4 - arrow)
 }
 
 /// An empty entry, or its highlight.
@@ -1229,7 +1261,7 @@ fn all_programs(theme: &Theme, picture: Picture, entry: &Entry, down: bool) -> P
     let arrow = theme
         .size(sheets::WINXP, "startmenu-allprograms-arrow")
         .unwrap_or([17, 22]);
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
     let label = theme.text_width(&entry.title, Font::UiBold).ceil() as i32;
     let x = (w - label - 18 - arrow[0]) / 2;
     let color = text_color(entry.kind, down);
@@ -1450,6 +1482,29 @@ mod tests {
         let _ = std::fs::remove_dir_all(cache);
     }
 
+    /// DB8: only a program that the terminal runs is left out (not one
+    /// whose command starts with the same letters), and only a raw suffix
+    /// (a setting, as in "(color depth=q16)") is, not every bracket.
+    #[test]
+    fn the_fill_leaves_out_what_is_raw_and_nothing_else() {
+        let run = |title: &str, command: &str| Node {
+            title: title.into(),
+            icon: String::new(),
+            kind: apps::Kind::Run(command.into()),
+        };
+        let apps: Vec<Node> = vec![
+            run("Kittycad", "kittycad"),
+            run("Calculator (GNOME)", "gnome-calculator"),
+            run("Vim", "kitty -e vim"),
+            run("ImageMagick (color depth=q16)", "display-im6.q16"),
+        ];
+        let titles: Vec<&str> = fill_pool(&config(), &apps)
+            .iter()
+            .map(|n| n.title.as_str())
+            .collect();
+        assert_eq!(titles, ["Kittycad", "Calculator (GNOME)"]);
+    }
+
     #[test]
     fn the_fill_does_not_pin_terminal_programs_or_raw_entries_next_to_notepad() {
         let apps: Vec<Node> = vec![
@@ -1572,6 +1627,37 @@ mod tests {
             .filter(|(x, y)| image.pixel(*x, *y).is_some_and(|p| p.alpha() > 0))
             .count();
         assert_eq!(right, 0, "ink in the last 4 columns of the row");
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// xp-15: a name that the row cuts with an ellipsis has its full name
+    /// in a tooltip over the row; a name that fits has none.
+    #[test]
+    fn a_cut_title_has_its_full_name_for_a_tooltip() {
+        let (theme, cache) = crate::dialog::tests::theme("startmenu-cut");
+        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut config = with_programs(3);
+        config.programs[0].title = "ImageMagick (color depth=q16) and other settings".into();
+        let menu = Menu::new(&config, Vec::new(), &theme, &mut icons);
+        let node = |prefix: &str| {
+            let i = menu
+                .entries
+                .iter()
+                .position(|e| e.title.starts_with(prefix))
+                .unwrap_or_else(|| panic!("no entry {prefix}"));
+            format!("xp-item-{i}")
+        };
+        let (full, row) = menu
+            .cut_title(&theme, &node("ImageMagick"))
+            .expect("the long name has a tooltip");
+        assert_eq!(full, "ImageMagick (color depth=q16) and other settings");
+        assert!(row[2] > 0 && row[3] > 0, "{row:?}");
+        let short = menu
+            .entries
+            .iter()
+            .position(|e| !e.title.starts_with("ImageMagick"));
+        let short = format!("xp-item-{}", short.expect("a short entry"));
+        assert_eq!(menu.cut_title(&theme, &short), None, "a name that fits");
         let _ = std::fs::remove_dir_all(cache);
     }
 
@@ -1720,7 +1806,7 @@ mod tests {
 
     #[test]
     fn art_that_is_a_fragment_is_told_from_art_that_fills_its_square() {
-        let dir = std::env::temp_dir().join(format!("chora-xp-art-{}", std::process::id()));
+        let dir = chora_kit::testing::TempDir::new("chora-xp-art");
         std::fs::create_dir_all(&dir).expect("a folder");
         let draw = |name: &str, side: u32, ink: u32| {
             let mut image = resvg::tiny_skia::Pixmap::new(side, side).expect("a pixmap");
@@ -1744,7 +1830,7 @@ mod tests {
 
     #[test]
     fn art_of_a_white_page_with_a_few_marks_is_a_fragment() {
-        let dir = std::env::temp_dir().join(format!("chora-xp-page-{}", std::process::id()));
+        let dir = chora_kit::testing::TempDir::new("chora-xp-page");
         std::fs::create_dir_all(&dir).expect("a folder");
         let draw = |name: &str, every: u32| {
             let mut image = resvg::tiny_skia::Pixmap::new(64, 64).expect("a pixmap");

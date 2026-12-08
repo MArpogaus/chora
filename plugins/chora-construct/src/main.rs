@@ -46,18 +46,24 @@ mod hints;
 mod hud;
 mod input;
 mod keys;
+mod lifecycle;
 mod list;
+mod log;
 mod methods;
 mod modes;
 mod names;
+mod notice;
 mod overlay;
 mod panes;
 mod placeholder;
 mod plugin;
 mod pull;
+mod put;
 mod scene;
 mod space;
+mod stand;
 mod start;
+mod state;
 mod stride;
 mod voice;
 mod wm;
@@ -71,13 +77,14 @@ use std::{
 };
 
 use chora_kit::{
+    actions::System,
     effects,
     give::{self, Give},
     runtime::{self, Plugin, Runtime},
     settings::{self, Store},
 };
 use chora_scene::{
-    Command, Event, InputMode, NodeKind, NodeTexture, OutputInfo, OutputTexture, PropsUpdate,
+    Command, Event, InputMode, Node, NodeKind, NodeTexture, OutputInfo, OutputTexture, PropsUpdate,
     ToplevelState, Transform, Uniform,
     ipc::{ClientError, ExportMethod, Filter, PressState, Query, RpcError},
     overlay_id,
@@ -88,12 +95,10 @@ use serde_json::{Value, json};
 
 use crate::{
     camera::{moved, takes_the_camera, window_flown_into},
-    config::{Action, Config},
+    config::{Action, Config, Own},
     file::{Kind, PaneFile},
-    hud::{Claim, LIST, LIST_ROWS, Look, Metrics, Voice},
-    methods::{
-        GlideTo, ManagerPane, MovePane, Named, OpenCube, ResizePane, TurnCube, exported_methods,
-    },
+    hud::{LIST, LIST_ROWS, Look, Metrics},
+    methods::{GlideTo, ManagerPane, MovePane, Named, OpenCube, ResizePane, exported_methods},
     panes::{PaneLook, configure, create, handed_over, mirror_size, shadow_w, update, vec3},
     space::{Lens, Pose},
 };
@@ -151,6 +156,8 @@ const NO_ROOM: &str = "No room in view: in the window list (Tab)";
 /// How long the notice of a typed key that does nothing waits before it
 /// shows again.
 const KEYS_WALK_AGAIN: Duration = Duration::from_secs(10);
+/// How long a notice of the construct shows, in milliseconds.
+const NOTICE_MS: i32 = 4000;
 /// The client name of the voice agent (docs/voice.md, section 10).
 const VOICE: &str = "voice";
 /// The left button, as Linux names it.
@@ -280,6 +287,9 @@ struct ListState {
     query: String,
     /// The row under the pointer.
     hovered: Option<usize>,
+    /// When the list opened: a redraw within its fade-in carries on the
+    /// fade, as an update of a node ends the animation of it where it is.
+    opened: Instant,
 }
 
 /// A unique label from `base`, at most 32 characters, with `-2`, `-3`
@@ -425,17 +435,23 @@ impl Waiting {
 /// The grabbed bindings: the drag with the modifier, which the flavor
 /// grabs so that it shares it with the window managers of other outputs
 /// (D55), and the fly-out.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Grab {
     Drag,
     FlyOut,
     /// A key that starts a terminal or is a key of every look, grabbed
     /// while the camera is in a pane.
-    Key(Action),
+    Key(System),
     Give(&'static str),
     /// With a cube: the step back from its face, and a turn of it.
     StepBack,
     Turn(i32),
+    /// A chord of the modifier that the construct binds to an action of
+    /// its own, held while the keyboard may be with a window.
+    Own(Own),
+    /// A chord of the modifier that nothing binds: held, so that no
+    /// window gets it, and it does nothing (`swallow`).
+    Swallow,
 }
 
 /// A drag with the modifier: the pane, the press, and its centre and
@@ -489,6 +505,9 @@ struct Construct {
     current: Option<String>,
     radius: Option<f64>,
     waiting: Vec<Waiting>,
+    /// The tokens of terminals that a face waits for: their windows go to
+    /// the manager of the faces, no pane (rcr1-1).
+    face_tokens: Vec<String>,
     /// Windows that found no room: attached and hidden, with no pane yet.
     hidden: Vec<String>,
     moving: Option<Moving>,
@@ -506,6 +525,23 @@ struct Construct {
     launcher: Option<(String, Option<u32>)>,
     launcher_window: Option<String>,
     launched: Option<Instant>,
+    /// The window that the person just moved between a pane and a face,
+    /// the key that puts it back (co-80b), told `Put back` until the
+    /// person acts, and the output of the face at the front at the move,
+    /// the face a pulled window came from (rcrr10-2).
+    put_back: Option<(String, crate::pull::Back, Option<String>)>,
+    /// The windows that the construct put on a face with a point, and the
+    /// way back of the window the person pulled out of one (co-drop r1).
+    stands: stand::Stands,
+    way_back: Option<stand::Way>,
+    /// A window that opened out of sight, while the camera was in another
+    /// pane or in a face, and when: the core's focus of it goes back to
+    /// the window that had the keyboard (co-81b).
+    opened_aside: Option<(String, Instant)>,
+    /// The window of the pane that the person stepped out of and the pose
+    /// that the step out went to: that pane is the pane ahead while the
+    /// camera stays there (co-85).
+    stepped_out: Option<(String, Pose)>,
     /// When the notice of the walk keys last showed.
     keys_walked: Option<Instant>,
     output: Option<OutputInfo>,
@@ -527,9 +563,6 @@ struct Construct {
     /// The window that had the keyboard when an overlay took the output;
     /// it gets it back on leave (F31).
     focus_before: Option<String>,
-    /// The voice agent: its state, sentence and question (F28), and the
-    /// claim of its indicator.
-    voice: Voice,
     /// The sizes of the texts over the space, as the core measures them.
     metrics: Metrics,
     /// Whether the help panel shows.
@@ -537,6 +570,12 @@ struct Construct {
     /// The search of the help and its chosen row.
     help_query: String,
     help_sel: usize,
+    /// The window that had the keyboard when the help took it, which gets
+    /// it back when the help closes.
+    help_back: Option<String>,
+    /// Whether a window of a pane had the keyboard when the help opened:
+    /// the help lists the keys that work there.
+    help_window: bool,
     /// The context hints at the bottom centre.
     hints: hints::State,
     /// The corner capsule with the clock and the doors.
@@ -553,6 +592,9 @@ struct Construct {
     asked: bool,
     /// The hint under the pointer.
     hint_hover: Option<String>,
+    /// A title bar of a face is held on a single screen: the drag cannot
+    /// leave the face, so the hint names the path that works.
+    pull_hint: bool,
     /// The capsule of the pane label exists.
     label_drawn: bool,
     /// The text of the label that is drawn.
@@ -560,9 +602,9 @@ struct Construct {
     /// The windows of the panes that have no buffer yet, which show the
     /// placeholder.
     unfilled: Vec<String>,
-    /// The notice under the island exists.
-    notice_drawn: bool,
-    claim: Claim,
+    /// The id that the notification server gave the last notice of the construct,
+    /// which the next one replaces.
+    notice_id: Option<u32>,
     glass: Glass,
     /// The last point of the pointer over the space that the core told:
     /// it tells the place only from a press to its release.
@@ -583,6 +625,8 @@ struct Construct {
     glow: Option<PropsUpdate>,
     /// How far each pane that wobbles is from its place, for its shadow.
     drifts: HashMap<String, [f64; 2]>,
+    /// The panes that gave way to the cube that stands back, by name.
+    asides: BTreeMap<String, cube::Aside>,
     /// The pane whose mesh the focus glow has.
     glow_bend: wobble::GlowBend,
     /// The wobble of the panes of own windows that the modifier drags.
@@ -591,6 +635,27 @@ struct Construct {
     cube: Option<cube::Host>,
     /// The window managers of the panes (`wm.rs`).
     managed: Vec<wm::Managed>,
+    /// The names of the clients that are connected, from `clients.list` at
+    /// the start and the events since: a face manager among them runs
+    /// beside the construct (co-79 r8).
+    clients: std::collections::BTreeSet<String>,
+    /// The socket of the core, for the question of a put that waits, on a
+    /// connection of its own (`put`, co-79 r8).
+    socket: Option<std::path::PathBuf>,
+    /// The surface with the keyboard as `focus.changed` last told: read by
+    /// `state.get`, and by `regrab` for a pane whose window has it.
+    core_focus: Option<String>,
+    /// The node of another client with the keyboard, as `focus.node` told.
+    kit_focus: chora_kit::wm::focus::Focus,
+    /// Whether the walk took the keyboard with `focus_node` since a window
+    /// of a pane got it: the core keeps the focus of that surface then, but
+    /// its keys go to the look (`keys_with_pane`).
+    walk_keys: bool,
+    /// The word of `state.get`; only reads.
+    voiced: chora_kit::helper::Helper,
+    /// Which windows are the construct's, and where each came from
+    /// (`kit::wm::book`).
+    book: chora_kit::wm::Book,
 }
 
 #[allow(clippy::print_stdout, reason = "--print-config prints the default")]
@@ -603,35 +668,10 @@ fn main() -> ExitCode {
     runtime::run(NAME, || play(&args))
 }
 
-/// Writes a shader to `$XDG_RUNTIME_DIR/{dir}/{name}` when it differs,
-/// through a new file of mode 0600. Without an absolute runtime
-/// directory it refuses: the shared temporary directory would let another
-/// local user plant the shader first.
-fn shader_file(
-    runtime: Option<std::ffi::OsString>,
-    dir: &str,
-    name: &str,
-    text: &str,
-) -> std::io::Result<PathBuf> {
-    let runtime = (runtime.map(PathBuf::from))
-        .filter(|p| p.is_absolute())
-        .ok_or_else(|| std::io::Error::other("no absolute $XDG_RUNTIME_DIR for the shaders"))?;
-    let path = runtime.join(dir).join(name);
-    if chora_kit::read_text(&path, chora_kit::MAX_TEXT)
-        .ok()
-        .as_deref()
-        != Some(text)
-    {
-        chora_kit::write_file(&path, text.as_bytes())?;
-    }
-    Ok(path)
-}
-
 /// Writes a shader of the plugin into the runtime directory and returns
 /// its path.
 fn shader(name: &str, text: &str) -> std::io::Result<String> {
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR");
-    shader_file(runtime, "chora-construct", name, text).map(|p| p.to_string_lossy().into_owned())
+    chora_kit::runtime_file("chora-construct", name, text).map(|p| p.to_string_lossy().into_owned())
 }
 
 impl Construct {
@@ -657,6 +697,7 @@ impl Construct {
             current: None,
             radius: None,
             waiting: Vec::new(),
+            face_tokens: Vec::new(),
             hidden: Vec::new(),
             moving: None,
             fog_shader: shaders("fog.frag", FOG_SHADER)?,
@@ -670,6 +711,11 @@ impl Construct {
             launcher: None,
             launcher_window: None,
             launched: None,
+            put_back: None,
+            stands: stand::Stands::default(),
+            way_back: None,
+            opened_aside: None,
+            stepped_out: None,
             keys_walked: None,
             output: None,
             lens: Lens::new(1280.0, 800.0),
@@ -682,11 +728,13 @@ impl Construct {
             drag: None,
             list: None,
             focus_before: None,
-            voice: Voice::default(),
             metrics: Metrics::default(),
             help: false,
             help_query: String::new(),
             help_sel: 0,
+            help_back: None,
+            help_window: false,
+            pull_hint: false,
             hints: hints::State::default(),
             doors: doors::State::new(),
             mixer: chora_kit::volume::Mixer::new(NAME),
@@ -698,8 +746,7 @@ impl Construct {
             label_drawn: false,
             label_text: String::new(),
             unfilled: Vec::new(),
-            notice_drawn: false,
-            claim: Claim { due: true },
+            notice_id: None,
             glass: Glass::default(),
             pointer: None,
             labelled: None,
@@ -708,10 +755,18 @@ impl Construct {
             backs: std::collections::BTreeSet::new(),
             glow: None,
             drifts: HashMap::new(),
+            asides: BTreeMap::new(),
             glow_bend: wobble::GlowBend::default(),
             effects: effects::Driver::default(),
             cube: None,
             managed: Vec::new(),
+            clients: std::collections::BTreeSet::new(),
+            socket: std::env::var_os(chora_scene::ipc::SOCKET_ENV).map(Into::into),
+            core_focus: None,
+            kit_focus: chora_kit::wm::focus::Focus::default(),
+            walk_keys: true,
+            voiced: chora_kit::helper::Helper::default(),
+            book: chora_kit::wm::Book::new(NAME, false),
         };
         construct.effects.set(&construct.settings.value.effects);
         Ok(construct)
@@ -730,7 +785,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// The events of the plugin.
-const EVENTS: [&str; 22] = [
+const EVENTS: [&str; 25] = [
     "voice.*",
     "assistant.ready",
     "assistant.chat",
@@ -738,12 +793,15 @@ const EVENTS: [&str; 22] = [
     modes::FLOATING,
     "client.connected",
     "client.disconnected",
+    "input.ungrabbed",
     "effects.dropped",
     "layers.dropped",
     "surface.created",
     "surface.changed",
     "surface.destroyed",
     "surface.detached",
+    "focus.changed",
+    "focus.node",
     "output.changed",
     "output.removed",
     "node.key",
@@ -761,8 +819,6 @@ struct Glass {
     /// After the watchdog took the shaders: no more glow nodes until the
     /// settings change (D57).
     plain: bool,
-    /// They hide while a layer of the elements stays out.
-    hidden: bool,
 }
 
 /// A drag with the button held, in output coordinates.

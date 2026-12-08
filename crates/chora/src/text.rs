@@ -31,7 +31,7 @@ use smithay::{
 use crate::{images::Placement, mesh::MeshRenderer, render::SceneElement};
 
 /// The font size of a text node without `font_size`, in logical pixels.
-const FONT_SIZE: f64 = 16.0;
+pub(crate) const FONT_SIZE: f64 = 16.0;
 /// The line height as a multiple of the font size.
 const LINE_HEIGHT: f64 = 1.2;
 /// The largest raster of a text node, in bytes, per physical scale;
@@ -62,6 +62,14 @@ struct Key {
 #[derive(Default)]
 pub struct Texts {
     cache: Mutex<Cache>,
+}
+
+impl Texts {
+    /// The counts of what it holds, for `render.stats` "held".
+    pub fn held(&self) -> Vec<(&'static str, usize)> {
+        let n = self.cache.lock().map_or(0, |c| c.nodes.len());
+        vec![("texts.nodes", n)]
+    }
 }
 
 struct Cache {
@@ -162,7 +170,11 @@ impl Cache {
 }
 
 /// The bytes of a raster of this size.
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a glyph raster size, non-negative and far below usize::MAX"
+)]
 fn bytes([w, h]: [f32; 2]) -> usize {
     w as usize * h as usize * 4
 }
@@ -241,7 +253,10 @@ fn props_key(node: &Node) -> Option<Key> {
 }
 
 /// The attributes cosmic-text shapes a key with.
-#[allow(clippy::cast_possible_truncation)] // a letter spacing within 1 em
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "a letter spacing within 1 em"
+)]
 fn attrs(key: &Key) -> Attrs<'_> {
     let mut features = FontFeatures::new();
     for (tag, value) in &key.features {
@@ -302,7 +317,11 @@ fn within_limit(w: usize, h: usize) -> bool {
 /// Lays out one key at a physical scale and measures it; `None` for
 /// empty text, a line under [`MIN_LINE`] or a raster beyond [`MAX_RASTER_BYTES`]. Returns the
 /// buffer, the layout size in logical pixels and the raster size.
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "layout sizes are non-negative pixel values from cosmic-text"
+)]
 fn layout(fonts: &mut Fonts, key: &Key, scale: f32) -> Option<(Buffer, [f64; 2], [f32; 2])> {
     // Without any font, cosmic-text panics in the shaping.
     if fonts.system.db().is_empty() {
@@ -338,11 +357,7 @@ fn layout(fonts: &mut Fonts, key: &Key, scale: f32) -> Option<(Buffer, [f64; 2],
 
 /// Rasterizes one key at a physical scale into premultiplied RGBA and
 /// wraps it in a render buffer.
-#[allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::cast_possible_wrap
-)] // at most the raster limit
+#[expect(clippy::cast_possible_truncation, reason = "at most the raster limit")]
 fn rasterize(
     fonts: &mut Fonts,
     key: &Key,
@@ -363,7 +378,11 @@ fn rasterize(
 /// Lays out one key at a physical scale and paints its glyphs into
 /// premultiplied RGBA, next to the layout size in logical pixels and
 /// the raster size.
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "scaled pixel sizes of a glyph run, non-negative"
+)]
 fn paint(fonts: &mut Fonts, key: &Key, scale: f64) -> Option<([f64; 2], [f32; 2], Vec<u8>)> {
     let color = straight(key.color.as_ref());
     let (buffer, size, [width, height]) = layout(fonts, key, scale as f32)?;
@@ -386,7 +405,10 @@ fn paint(fonts: &mut Fonts, key: &Key, scale: f64) -> Option<([f64; 2], [f32; 2]
 
 /// Paints all layout runs into the premultiplied RGBA buffer; the
 /// number of glyphs that no font drew.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the glyph painter takes its inputs flat, as the caller passes them"
+)]
 fn paint_runs(
     fonts: &mut Fonts,
     rgba: &mut [u8],
@@ -422,7 +444,10 @@ fn paint_runs(
 /// Draws one glyph into the raster; when the laid out font draws
 /// nothing for it, for example a `COLRv1` glyph, asks the other fonts
 /// of the database. Whether any pixel landed.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the glyph painter takes its inputs flat, as the caller passes them"
+)]
 fn paint_glyph(
     fonts: &mut Fonts,
     rgba: &mut [u8],
@@ -495,7 +520,11 @@ fn redraw(fonts: &mut Fonts, family: Option<&str>, word: &str, from: CacheKey) -
 }
 
 /// The node color as straight-alpha RGBA bytes, white by default.
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "clamped to 0..=1, then scaled to a byte"
+)]
 fn straight(color: Option<&[f64; 4]>) -> [u8; 4] {
     let [r, g, b, a] = color.copied().unwrap_or([1.0; 4]);
     let byte = |c: f64| (c.clamp(0.0, 1.0) * 255.0).round() as u8;
@@ -505,11 +534,11 @@ fn straight(color: Option<&[f64; 4]>) -> [u8; 4] {
 /// Draws one glyph image into the premultiplied RGBA buffer at `x`, `y`.
 /// Overlapping pixels keep the larger value per channel, so a combining
 /// mark keeps the pixels of the glyph below it.
-#[allow(
-    clippy::cast_possible_truncation,
+#[expect(
     clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)] // glyph boxes are small, see MAX_RASTER_BYTES
+    clippy::cast_sign_loss,
+    reason = "glyph boxes are small, see MAX_RASTER_BYTES"
+)]
 fn blit(
     rgba: &mut [u8],
     (width, height): (usize, usize),
@@ -588,7 +617,10 @@ where
 {
     let (buffer, size, pixels) = texts.laid_out(node, placement.output_scale)?;
     let src = Rectangle::from_size(Size::from((f64::from(pixels[0]), f64::from(pixels[1]))));
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a rounded text size in pixels, at least 1"
+    )]
     let size = Size::from((
         (size[0] * placement.scale.0).max(1.0).round() as i32,
         (size[1] * placement.scale.1).max(1.0).round() as i32,
@@ -623,8 +655,8 @@ pub(crate) fn fonts_present() -> bool {
         .filter(|dir| !dir.is_empty())
         .map(std::path::PathBuf::from)
         .collect();
-    if let Some(home) = std::env::var_os("HOME") {
-        dirs.push(std::path::PathBuf::from(home).join(".local/share/fonts"));
+    if let Some(home) = chora_scene::paths::home() {
+        dirs.push(home.join(".local/share/fonts"));
     }
     dirs.extend(["/usr/share/fonts".into(), "/usr/local/share/fonts".into()]);
     dirs.iter().any(|dir| has_fonts(dir, 3))
@@ -884,7 +916,11 @@ mod tests {
     /// The render buffer takes the raster size as whole pixels; a part
     /// of a pixel in it shifts each row and slants the text.
     #[test]
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the test's raster sizes are small and positive"
+    )]
     fn the_raster_has_whole_pixels() {
         if !fonts_present() {
             println!("SKIP: no fonts for the layout");

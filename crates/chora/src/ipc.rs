@@ -10,7 +10,7 @@ use std::{
     collections::{HashMap, HashSet},
     io::{self, ErrorKind, Read, Write},
     os::unix::{
-        fs::{DirBuilderExt, MetadataExt, PermissionsExt},
+        fs::PermissionsExt,
         net::{UnixListener, UnixStream},
     },
     path::{Path, PathBuf},
@@ -22,6 +22,7 @@ use chora_scene::{
     ipc::{
         Apply, Capability, Edges, Emit, Grab, Hello, Message, Query, Request, RpcError, Subscribe,
     },
+    paths::{self, private_dir},
 };
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -47,6 +48,13 @@ mod clients;
 
 pub use clients::window_client;
 
+mod boxes;
+mod closing;
+mod emit;
+mod grabs;
+mod hello;
+mod query;
+
 const MAX_CONNECTIONS: usize = 128;
 /// The most connections of one process, so that one client cannot take
 /// every slot.
@@ -63,13 +71,10 @@ const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long the core keeps the nodes of a client with `resume` after its
 /// last connection closed, so that a restart gets them back.
 const GRACE: Duration = Duration::from_secs(10);
-/// The most bytes of the data of one emitted event (D65).
-const MAX_EMIT: usize = 64 << 10;
-/// The most events that one client name emits per `EMIT_WINDOW` (D65).
-const MAX_EMITS: u32 = 32;
-/// The most grabs of one connection.
-const MAX_GRABS: usize = 256;
-const EMIT_WINDOW: Duration = Duration::from_secs(1);
+/// The most grabs of one connection: the swallow of a look holds about
+/// 600 chords of Super with every other modifier (rpt2-1) beside its
+/// own bindings.
+const MAX_GRABS: usize = 1024;
 
 /// The connections of the IPC socket.
 #[derive(Default)]
@@ -93,6 +98,19 @@ pub struct Ipc {
     /// The emitted events per client name in the current window: its start
     /// and the count (D65).
     emits: HashMap<String, (Instant, u32)>,
+}
+
+impl Ipc {
+    /// The counts of what the IPC holds, for `render.stats` "held".
+    pub fn held(&self) -> Vec<(&'static str, usize)> {
+        vec![
+            ("ipc.conns", self.conns.len()),
+            ("ipc.grabs", self.grabs.len()),
+            ("ipc.graces", self.graces.len()),
+            ("ipc.clients", self.clients.len()),
+            ("ipc.emits", self.emits.len()),
+        ]
+    }
 }
 
 /// What a grab waits for: a key or a pointer button.
@@ -146,8 +164,9 @@ fn trigger(binding: &Binding) -> Result<Trigger, RpcError> {
 }
 
 /// The media keys that a window manager grabs without a modifier: they
-/// type no text, and a person expects the session to answer them.
-const MEDIA_KEYS: [Keysym; 9] = [
+/// type no text, and a person expects the session to answer them. The
+/// Back and Home keys of a remote are among them: a remote has no Super.
+const MEDIA_KEYS: [Keysym; 11] = [
     Keysym::XF86_AudioRaiseVolume,
     Keysym::XF86_AudioLowerVolume,
     Keysym::XF86_AudioMute,
@@ -157,6 +176,8 @@ const MEDIA_KEYS: [Keysym; 9] = [
     Keysym::XF86_AudioPrev,
     Keysym::XF86_MonBrightnessUp,
     Keysym::XF86_MonBrightnessDown,
+    Keysym::XF86_Back,
+    Keysym::XF86_HomePage,
 ];
 
 /// Whether a key is one of [`MEDIA_KEYS`].
@@ -165,7 +186,10 @@ fn media_key(trigger: Trigger) -> bool {
 }
 
 // Each bool is one fact of the connection; no state machine joins them.
-#[allow(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the connection keeps several independent flags"
+)]
 struct Conn {
     stream: UnixStream,
     /// The process of the client; `None` if the core cannot see it.
@@ -200,12 +224,14 @@ struct Conn {
     reader: Option<RegistrationToken>,
 }
 
-/// Opens the socket in `$XDG_RUNTIME_DIR/chora/` and returns its path.
+/// Opens the socket in `chora/` of the runtime directory and returns its path.
 pub fn listen(state: &mut State) -> io::Result<PathBuf> {
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR")
-        .ok_or_else(|| io::Error::other("XDG_RUNTIME_DIR is not set"))?;
-    let dir = Path::new(&runtime).join("chora");
-    private_dir(&dir)?;
+    listen_in(state, paths::runtime_home())
+}
+
+/// [`listen`] below a given runtime directory.
+fn listen_in(state: &mut State, runtime: Option<PathBuf>) -> io::Result<PathBuf> {
+    let dir = paths::runtime_subdir_in(runtime, "chora")?;
     let mut path = dir.join(&state.socket_name);
     path.set_extension("sock");
     let mut assets = path.clone();
@@ -250,24 +276,6 @@ fn bind(state: &State, path: &Path, socket: Socket) -> io::Result<RegistrationTo
             },
         )
         .map_err(|err| io::Error::other(err.to_string()))
-}
-
-/// Creates a directory with mode 0700, or sets that mode on an old one,
-/// and checks that it is a real directory of the owner of its parent.
-fn private_dir(dir: &Path) -> io::Result<()> {
-    let parent = dir.parent().ok_or_else(|| io::Error::other("no parent"))?;
-    std::fs::DirBuilder::new()
-        .mode(0o700)
-        .recursive(true)
-        .create(dir)?;
-    let meta = std::fs::symlink_metadata(dir)?;
-    if !meta.is_dir() || meta.uid() != std::fs::metadata(parent)?.uid() {
-        return Err(io::Error::other(format!(
-            "{} is no directory of the owner of its parent",
-            dir.display()
-        )));
-    }
-    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
 }
 
 impl Drop for Ipc {
@@ -405,11 +413,33 @@ impl Ipc {
     }
 
     /// Drops the registrations of a connection for bindings without Ctrl,
-    /// Alt or Super, as happens when `input.grab-any` is revoked.
-    pub fn drop_free_grabs(&mut self, conn: u64) {
+    /// Alt or Super, as happens when `input.grab-any` is revoked. Returns
+    /// the bindings of the dropped grabs, except `move`.
+    pub fn drop_free_grabs(&mut self, conn: u64) -> Vec<Binding> {
+        self.drop_grabs_where(|b, t, c| {
+            c == conn && t != Trigger::Move && crate::input::free_binding(b)
+        })
+    }
+
+    /// Drops all the registrations of a connection, as happens when it
+    /// closes. Returns the bindings of the dropped grabs; `tell_ungrabbed` skips `move`.
+    pub fn drop_grabs(&mut self, conn: u64) -> Vec<Binding> {
+        self.drop_grabs_where(|_, _, c| c == conn)
+    }
+
+    fn drop_grabs_where(
+        &mut self,
+        dropped: impl Fn(&Binding, Trigger, u64) -> bool,
+    ) -> Vec<Binding> {
+        let mut told = Vec::new();
         self.grabs.retain(|(b, t, c)| {
-            !(*c == conn && *t != Trigger::Move && crate::input::free_binding(b))
+            let gone = dropped(b, *t, *c);
+            if gone {
+                told.push(b.clone());
+            }
+            !gone
         });
+        told
     }
 
     /// The connection that grabbed the pressed binding, and the binding.
@@ -441,13 +471,15 @@ impl Ipc {
 
     /// The connection that grabbed a pressed pointer button with the
     /// modifiers, and the binding. Of several grabs, the one whose client
-    /// holds the smallest claim under `pointer` wins, else the first (D55).
+    /// owns the node under the pointer or its nearest ancestor of a
+    /// grabber wins; over no node of a grabber, the one whose client holds
+    /// the smallest claim under the pointer, else the first (D55, co-30).
     pub fn button_grab_for(
         &self,
         mods: &ModifiersState,
         button: u32,
         scene: &Scene,
-        pointer: [f64; 2],
+        pointer: &Pointer<'_>,
     ) -> Option<(u64, Binding)> {
         let first = self.grab_of(mods, |t| t == Trigger::Button(button), |_| true)?;
         let grabbers: Vec<u64> = (self.grabs.iter())
@@ -455,8 +487,15 @@ impl Ipc {
             .map(|(_, _, conn)| *conn)
             .collect();
         let grabber = |name: &str| grabbers.iter().find(|c| self.name(**c) == Some(name));
-        let conn = chora_scene::claimant_at(scene.nodes(), pointer, |n| grabber(n).is_some())
-            .and_then(grabber)
+        let owner = (pointer.node.into_iter())
+            .flat_map(|id| scene.ancestors(id))
+            .filter_map(|id| scene.node(id)?.owner.as_deref())
+            .find_map(grabber);
+        let conn = owner
+            .or_else(|| {
+                chora_scene::claimant_at(scene.nodes(), pointer.point, |n| grabber(n).is_some())
+                    .and_then(grabber)
+            })
             .map_or(first.0, |c| *c);
         Some((conn, first.1))
     }
@@ -698,29 +737,6 @@ fn line(message: &Message) -> Vec<u8> {
 
 /// The line of an event notification with the sequence number of the
 /// connection (D32): every connection numbers its events from 1.
-/// Whether the first part of a name is that of core events, such as
-/// `surface` or `output`.
-fn core_namespace(name: &str) -> bool {
-    let first = |n: &str| n.split('.').next().unwrap_or_default().to_owned();
-    let head = first(name);
-    chora_scene::EVENT_NAMES.iter().any(|e| first(e) == head)
-}
-
-/// Whether `events.subscribe` takes a name: a core event, the event of a
-/// client, `NAME.something`, or a pattern `PREFIX.*` (D65). A typo in the
-/// name of a core event is refused.
-fn subscribable(name: &str) -> bool {
-    use chora_scene::ipc::valid_name;
-    if chora_scene::EVENT_NAMES.contains(&name) {
-        return true;
-    }
-    if let Some(prefix) = name.strip_suffix(".*") {
-        return valid_name(prefix);
-    }
-    !core_namespace(name)
-        && (name.split_once('.')).is_some_and(|(head, rest)| valid_name(head) && valid_name(rest))
-}
-
 fn stamped(message: &Message, seq: u64) -> Vec<u8> {
     let mut message = message.clone();
     if let Some(Value::Object(params)) = message.params.as_mut() {
@@ -913,6 +929,7 @@ impl State {
         Some(match request.method.as_str() {
             "hello" => params_of(params).and_then(|h| self.ipc_hello(conn, h)),
             "scene.query" => params_of::<Query>(params).and_then(|q| self.query(conn, &q)),
+            "scene.boxes" => Ok(self.boxes(conn)),
             "scene.apply" => {
                 let apply = match params_of::<Apply>(params) {
                     Ok(a) => a,
@@ -1030,588 +1047,6 @@ impl State {
         self.quit(&reason);
         Ok(Value::Null)
     }
-
-    /// Streams the named events, or all of them for an empty list. An
-    /// unknown name is a mistake that answers, not silence. The answer is
-    /// a snapshot of the scene as `scene.query` gives it (D32), so that no
-    /// change between the snapshot and the first event is lost.
-    fn ipc_subscribe(&mut self, conn: u64, subscription: Subscribe) -> Result<Value, RpcError> {
-        if let Some(unknown) = subscription.events.iter().find(|n| !subscribable(n)) {
-            return Err(rejected(format!("there is no event {unknown:?}")));
-        }
-        if let Some(c) = self.ipc.conns.get_mut(&conn) {
-            c.events = Some(subscription.events);
-        }
-        self.query(conn, &Query::new(""))
-    }
-
-    /// Sends an event of the client to the connections that subscribed to
-    /// its name or a pattern of it (D65). The name starts with the client
-    /// name and a dot, so no client sends a core event or one of another
-    /// name. The data has at most `MAX_EMIT` bytes, and a name emits at most
-    /// `MAX_EMITS` events per second; the core refuses the rest with code 6.
-    fn ipc_emit(&mut self, conn: u64, emit: Emit) -> Result<Value, RpcError> {
-        let client = self
-            .ipc
-            .name(conn)
-            .ok_or_else(|| rejected("send hello first"))?
-            .to_owned();
-        if core_namespace(&client) {
-            return Err(rejected(format!(
-                "the events of {client:?} would look like core events; \
-                 emit as a client whose name starts otherwise"
-            )));
-        }
-        let own = (emit.event.strip_prefix(client.as_str()))
-            .and_then(|rest| rest.strip_prefix('.'))
-            .is_some_and(chora_scene::ipc::valid_name);
-        if !own {
-            return Err(rejected(format!(
-                "an event of {client:?} is named {client}.NAME, with NAME in lowercase \
-                 letters, digits, _, - and ., from a letter, not {:?}",
-                emit.event
-            )));
-        }
-        let size = serde_json::to_vec(&emit.data).map_or(usize::MAX, |d| d.len());
-        if size > MAX_EMIT {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!("the data has {size} bytes, more than {MAX_EMIT}"),
-            ));
-        }
-        let now = self.time.now();
-        let emits = &mut self.ipc.emits;
-        emits.retain(|_, (start, _)| now.duration_since(*start) < EMIT_WINDOW);
-        let (_, count) = emits.entry(client.clone()).or_insert((now, 0));
-        if *count >= MAX_EMITS {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!(
-                    "{client:?} emitted {MAX_EMITS} events in this second; the core drops \
-                     this one, so send only the last state of a burst"
-                ),
-            ));
-        }
-        *count += 1;
-        let event = Event::Emitted {
-            event: emit.event,
-            client,
-            data: emit.data,
-        };
-        self.ipc.send_subscribed(None, &event, |_| None);
-        Ok(Value::Null)
-    }
-
-    /// The methods of grants and client sockets. Only the admin socket of
-    /// `choractl` changes them (D40); any connection lists the grants.
-    fn ipc_admin(&mut self, conn: u64, method: &str, params: Value) -> Result<Value, RpcError> {
-        if method != "grants.list" && !self.ipc.admin(conn) {
-            return Err(RpcError::new(
-                RpcError::ADMIN_SOCKET_ONLY,
-                format!("{method} works only on the admin socket of choractl"),
-            ));
-        }
-        if method == "clients.create" {
-            return params_of(params).and_then(|c| self.ipc_client_socket(&c));
-        }
-        if method == "camera.release" {
-            let output = params
-                .get("output")
-                .and_then(Value::as_str)
-                .ok_or_else(|| rejected("camera.release wants {\"output\": NAME}"))?;
-            return match self.scene.release_camera(output) {
-                Some(owner) => {
-                    tracing::warn!(output, %owner, "the admin released the camera");
-                    Ok(serde_json::json!({"output": output, "was": owner}))
-                }
-                None => Err(rejected(format!("no client owns the camera of {output:?}"))),
-            };
-        }
-        self.ipc_grants(method, params)
-    }
-
-    /// Checks a `hello` of `conn` against the live connections of its
-    /// name: they share effective confinement (a connection on a client
-    /// socket is confined whatever its `hello` says), `keep_nodes` and
-    /// `resume`. Resume is for a name without a live connection: a second
-    /// instance must not take the nodes of a running one. Answers whether
-    /// the name is connected.
-    fn check_peers(&self, conn: u64, hello: &Hello) -> Result<bool, RpcError> {
-        let (peer_conn, peer) = self
-            .ipc
-            .conns
-            .iter()
-            .find(|(_, c)| c.name.as_deref() == Some(&hello.name))
-            .map_or((None, None), |(id, c)| (Some(*id), Some(c)));
-        let confined = hello.confined || self.ipc.fixed(conn).is_some();
-        if peer.is_some()
-            && self.ipc.fixed(conn).is_none()
-            && !self.ipc.same_program(conn, &hello.name)
-        {
-            return Err(name_taken(format!(
-                "{:?} is connected from another program",
-                hello.name
-            )));
-        }
-        if let Some(peer_confined) = peer_conn
-            .map(|id| self.ipc.confined(id))
-            .filter(|p| *p != confined)
-        {
-            return Err(name_taken(format!(
-                "{:?} is in use with confined {peer_confined}",
-                hello.name
-            )));
-        }
-        if let Some(peer) =
-            peer.filter(|p| (p.keep_nodes, p.resume) != (hello.keep_nodes, hello.resume))
-        {
-            return Err(name_taken(format!(
-                "{:?} is in use with keep_nodes {} and resume {}",
-                hello.name, peer.keep_nodes, peer.resume
-            )));
-        }
-        if hello.resume && peer.is_some() {
-            return Err(name_taken(format!(
-                "{:?} is connected; resume needs a name without a live connection",
-                hello.name
-            )));
-        }
-        Ok(peer.is_some())
-    }
-
-    /// Names a connection. All connections of a name share one
-    /// `keep_nodes` and one `resume` setting. With `resume`, a name in its
-    /// grace time gets its nodes back; without, they go first.
-    fn ipc_hello(&mut self, conn: u64, hello: Hello) -> Result<Value, RpcError> {
-        check_protocol(hello.protocol)?;
-        if self.ipc.name(conn).is_some() {
-            return Err(rejected("hello was sent already"));
-        }
-        if !crate::methods::valid_name(&hello.name) {
-            return Err(rejected(
-                "a client name has lowercase letters, digits, _, - and ., from a letter",
-            ));
-        }
-        // A client socket fixes the name (D33).
-        match self.ipc.fixed(conn) {
-            Some(fixed) if fixed != hello.name => {
-                return Err(socket_rule(format!("this socket belongs to {fixed:?}")));
-            }
-            None if self.ipc.clients.contains_key(&hello.name) => {
-                return Err(name_taken(format!(
-                    "{:?} has a client socket and connects only through it",
-                    hello.name
-                )));
-            }
-            _ => {}
-        }
-        let known = self.check_peers(conn, &hello)?;
-        if hello.resume {
-            self.ipc.graces.remove(&hello.name);
-        } else if self.ipc.graces.contains_key(&hello.name) {
-            self.drop_nodes(&hello.name);
-        }
-        if let Some(c) = self.ipc.conns.get_mut(&conn) {
-            c.name = Some(hello.name.clone());
-            (c.keep_nodes, c.resume) = (hello.keep_nodes, hello.resume);
-            c.confined = hello.confined;
-        }
-        self.ipc.greeted = true;
-        if !known {
-            self.emit(&Event::ClientConnected { name: hello.name });
-        }
-        let software = self
-            .backend
-            .as_mut()
-            .and_then(|b| b.with_gles(crate::gl::is_software).ok())
-            .unwrap_or(false);
-        Ok(serde_json::json!({
-            "version": chora_scene::ipc::VERSION,
-            "protocol": chora_scene::ipc::PROTOCOL,
-            "features": chora_scene::ipc::FEATURES,
-            "software": software,
-        }))
-    }
-
-    /// Removes the nodes, the cameras and the assets of a client name, and
-    /// ends its grace time.
-    pub fn drop_nodes(&mut self, name: &str) {
-        self.ipc.graces.remove(name);
-        self.drop_virtuals_of(name);
-        let effects = self.scene.disconnect(name);
-        self.execute_gone(effects, name);
-        self.ipc.uploads.drop_client(name);
-    }
-
-    /// Ends every grace time and removes the kept nodes.
-    pub fn end_graces(&mut self) {
-        let names: Vec<String> = self.ipc.graces.keys().cloned().collect();
-        for name in names {
-            self.drop_nodes(&name);
-        }
-    }
-
-    /// The nodes of a selector and a JSON filter (D32); for a client
-    /// socket only its own.
-    fn query(&self, conn: u64, query: &Query) -> Result<Value, RpcError> {
-        let selector: Selector = query
-            .selector
-            .parse()
-            .map_err(|e| RpcError::new(RpcError::INVALID_PARAMS, format!("{e}")))?;
-        let fixed = self.ipc.fixed(conn);
-        let mut nodes = self.scene.query(&selector);
-        nodes.retain(|n| fixed.is_none_or(|f| clients::own_node(n, f)));
-        // (D33): only the nodes that survived the filter can show a focus.
-        let focus = [self.scene.focused_surface(), self.scene.focused_node()];
-        if nodes.is_empty() {
-            return Ok(Value::Array(Vec::new()));
-        }
-        let matched: HashSet<&str> = nodes.iter().map(|n| n.id.as_str()).collect();
-        let rects = self.screen_rects(&matched);
-        if let Some(filter) = &query.filter {
-            nodes.retain(|n| {
-                filter.matches(
-                    n,
-                    focus.contains(&Some(n.id.as_str())),
-                    rects.get(n.id.as_str()).unwrap_or(&Value::Null),
-                )
-            });
-        }
-        let nodes: Vec<Value> = nodes
-            .into_iter()
-            .map(|n| {
-                let mut node = serde_json::json!(n);
-                if focus.contains(&Some(n.id.as_str())) {
-                    node["focused"] = Value::Bool(true);
-                }
-                node["rects"] = rects
-                    .get(n.id.as_str())
-                    .cloned()
-                    .unwrap_or_else(|| serde_json::json!({}));
-                node
-            })
-            .collect();
-        Ok(Value::Array(nodes))
-    }
-
-    /// The screen rectangles by node: the output name maps to
-    /// `[x, y, w, h]` in the logical pixels of that output, after the
-    /// parent transforms and the camera of the output. Outputs where the
-    /// node does not show are left out. Only the nodes `of` get a
-    /// rectangle: a box costs a text layout or a projection, which a
-    /// query for one node must not pay for the whole scene.
-    fn screen_rects(&self, of: &HashSet<&str>) -> HashMap<&str, Value> {
-        let mut found: HashMap<&str, serde_json::Map<String, Value>> = HashMap::new();
-        for output in &self.all_outputs() {
-            let name = output.name();
-            let screen = Rectangle::from_size(output_area(output).size).to_f64();
-            // The overlay sits in the coordinates of its output, without
-            // its camera (D43).
-            let views = [
-                (Transform::IDENTITY, self.scene.overlay_draw_list(&name)),
-                (self.camera(output), self.scene.draw_list()),
-            ];
-            for (camera, list) in &views {
-                // The absolute transform by node, for the boxes of the
-                // layers in this list.
-                let at: HashMap<&str, Transform> = list
-                    .iter()
-                    .map(|placed| (placed.node.id.as_str(), camera.then(&placed.transform)))
-                    .collect();
-                let wanted = list.iter().filter(|p| of.contains(p.node.id.as_str()));
-                let shown = wanted.filter_map(|placed| {
-                    Some((
-                        placed.node.id.as_str(),
-                        self.screen_rect(placed, &at, screen)?,
-                    ))
-                });
-                for (id, rect) in shown {
-                    let rect = [rect.loc.x, rect.loc.y, rect.size.w, rect.size.h];
-                    found
-                        .entry(id)
-                        .or_default()
-                        .insert(name.clone(), serde_json::json!(rect));
-                }
-            }
-        }
-        found
-            .into_iter()
-            .map(|(id, rects)| (id, Value::Object(rects)))
-            .collect()
-    }
-
-    /// The rectangle of one placed node on an output, as the renderer
-    /// draws it there. A layer, and with a size also a shader, shows
-    /// through its mesh, so its box is the box of the projected shape.
-    /// Any other node draws as a plane when its transform is not a plain
-    /// translation with a positive scale, so its box is the box of its
-    /// projected corners; every ancestor layer or plane cuts the box like a
-    /// clip does. A quad that is edge on or collapsed shows nowhere, and in
-    /// a 3D context a quad shows only in front of its near plane. The mesh
-    /// of a layer does not move the boxes of descendants.
-    fn screen_rect(
-        &self,
-        placed: &Placed<'_>,
-        at: &HashMap<&str, Transform>,
-        screen: Rectangle<f64, Logical>,
-    ) -> Option<Rectangle<f64, Logical>> {
-        let node = placed.node;
-        let transform = at.get(node.id.as_str())?;
-        let (layers, near) = self.lineage(node, at)?;
-        if node.props.mesh.is_none() && !transform.is_plain() {
-            transform.plane_inverse()?;
-        }
-        let mut rect = if is_texture(node, transform) {
-            layer_box(node, transform, near)?
-        } else {
-            self.content_box(node, transform, near)?
-        };
-        // Every ancestor layer cuts the box like a clip does.
-        for ancestor in layers {
-            let ancestor_at = at.get(ancestor.id.as_str())?;
-            rect = intersect(rect, layer_box(ancestor, ancestor_at, near)?)?;
-        }
-        rect.overlaps(screen).then_some(rect)
-    }
-
-    /// Every ancestor layer or plane, and the near w of the node: 1/64 in
-    /// a 3D context. The node shows only inside every layer and plane: each
-    /// composes into a texture of its size. A clip makes a layer and cuts
-    /// through the same box.
-    fn lineage(&self, node: &Node, at: &HashMap<&str, Transform>) -> Option<(Vec<&Node>, f64)> {
-        let mut layers = Vec::new();
-        let mut near = crate::mesh::NEAR;
-        let mut parent = node.parent.as_deref();
-        while let Some(id) = parent {
-            let ancestor = self.scene.node(id)?;
-            if at.get(id).is_some_and(|t| is_texture(ancestor, t)) {
-                layers.push(ancestor);
-            }
-            if ancestor.is_context() {
-                near = crate::space::NEAR_W;
-            }
-            parent = ancestor.parent.as_deref();
-        }
-        Some((layers, near))
-    }
-
-    /// The box of a node that is not a layer or plane itself. A surface
-    /// has the box of its buffer, subsurfaces and decorations, and under a
-    /// plane the box of its geometry, which its texture holds.
-    fn content_box(
-        &self,
-        node: &Node,
-        transform: &Transform,
-        near: f64,
-    ) -> Option<Rectangle<f64, Logical>> {
-        let bounding_box = |transform, size| bounding_box_from(transform, size, near);
-        match node.kind {
-            NodeKind::Surface if !transform.is_plain() => {
-                let size = self.windows.get(node.id.as_str())?.geometry().size;
-                Some(bounding_box(
-                    transform,
-                    [f64::from(size.w), f64::from(size.h)],
-                ))
-            }
-            NodeKind::Surface => Some(window_rect(self.windows.get(node.id.as_str())?, transform)),
-            NodeKind::Rect => Some(bounding_box(transform, node.props.size?)),
-            NodeKind::Image => {
-                // Without the file the renderer draws nothing.
-                let image = self.assets.images.get(node.props.image.as_deref()?)?;
-                let [w, h] = node
-                    .props
-                    .size
-                    .unwrap_or([f64::from(image.size[0]), f64::from(image.size[1])]);
-                Some(bounding_box(transform, [w, h]))
-            }
-            NodeKind::Text => {
-                // A text node reports its layout size, like an image
-                // without a size.
-                let size = self.assets.texts.size(node)?;
-                Some(bounding_box(transform, size))
-            }
-            // A group without a layer of its own draws nothing, and
-            // so does a shader without a size.
-            NodeKind::Group | NodeKind::Shader => None,
-        }
-    }
-
-    /// Grabs a binding of a key or a pointer button for a named connection.
-    /// A binding needs Ctrl, Alt or Super, so that typing and clicking still
-    /// work; `input.grab-any` lifts this (D45), and a media key of
-    /// [`MEDIA_KEYS`] needs none for an unconfined client with a claim. Ctrl+Alt with the keys of
-    /// the safety layer belongs to the safety layer either way. The result
-    /// is the binding in the normal form of `input.key`.
-    fn ipc_grab(&mut self, conn: u64, binding: Binding) -> Result<Value, RpcError> {
-        let Some(name) = self.ipc.name(conn).map(str::to_owned) else {
-            return Err(rejected("send hello first"));
-        };
-        let m = binding.mods;
-        let trigger = trigger(&binding)?;
-        let window_manager = !self.ipc.confined(conn) && self.scene.holds_claim(&name);
-        let free = trigger == Trigger::Move
-            || (media_key(trigger) && window_manager)
-            || self.grants.allows(&name, Capability::GrabAny);
-        if !(m.ctrl || m.alt || m.logo || free) {
-            return Err(RpcError::new(
-                RpcError::MISSING_CAPABILITY,
-                format!("{binding} needs Ctrl, Alt or Super or the capability input.grab-any"),
-            ));
-        }
-        if m.ctrl && m.alt && matches!(trigger, Trigger::Key(sym) if is_safety_key(sym)) {
-            return Err(rejected(format!("{binding} belongs to the safety layer")));
-        }
-        // A button binding may have several grabs while each client holds a
-        // claim; a press then goes by the claim under the pointer (D55).
-        // Only on the main socket: a confined client could claim a little
-        // less than an output and so take every press of the binding.
-        let claims = |c: u64| {
-            !self.ipc.confined(c) && (self.ipc.name(c)).is_some_and(|n| self.scene.holds_claim(n))
-        };
-        // Each window manager gets the moves of its own windows.
-        let own = trigger == Trigger::Move;
-        let mut holders = (self.ipc.grabs.iter())
-            .filter(|(b, t, c)| b.mods == binding.mods && *t == trigger && (!own || *c == conn))
-            .map(|(_, _, c)| *c)
-            .peekable();
-        let shared = matches!(trigger, Trigger::Button(_)) && claims(conn);
-        if holders.peek().is_some() && !(shared && holders.all(|c| c != conn && claims(c))) {
-            return Err(rejected(format!("{binding} is grabbed already")));
-        }
-        if self.ipc.grabs.iter().filter(|(_, _, c)| *c == conn).count() >= MAX_GRABS {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!("a connection holds at most {MAX_GRABS} grabs"),
-            ));
-        }
-        let normal = binding.to_string();
-        self.ipc.grabs.push((binding, trigger, conn));
-        Ok(Value::String(normal))
-    }
-
-    /// Ends a grab of a connection (D45).
-    fn ipc_ungrab(&mut self, conn: u64, binding: &Binding) -> Result<Value, RpcError> {
-        let trigger = trigger(binding)?;
-        let before = self.ipc.grabs.len();
-        self.ipc
-            .grabs
-            .retain(|(b, t, c)| !(*c == conn && b.mods == binding.mods && *t == trigger));
-        if self.ipc.grabs.len() == before {
-            return Err(rejected(format!("{binding} is no grab of this connection")));
-        }
-        Ok(Value::Null)
-    }
-
-    /// Ends a connection for good with an error: the core reads no more
-    /// of it, the client reads the error, then the connection closes
-    /// without a grace time.
-    pub fn ipc_end(&mut self, conn: u64, error: &RpcError) {
-        self.ipc
-            .respond(conn, &Message::error(Value::Null, error.clone()));
-        let Some(c) = self.ipc.conns.get_mut(&conn) else {
-            return;
-        };
-        (c.keep_nodes, c.resume) = (false, false);
-        if let Some(reader) = c.reader.take() {
-            self.loop_handle.remove(reader);
-        }
-    }
-
-    /// Closes a connection. Without `keep_nodes`, the nodes and the assets
-    /// of its name go when the last connection of the name closes; with
-    /// `resume`, they go after the grace time.
-    pub fn ipc_close(&mut self, conn: u64) {
-        let Some(closed) = self.ipc.conns.remove(&conn) else {
-            return;
-        };
-        // The client sees the end at once, also while a child that the core
-        // forks holds a copy of the socket until its exec.
-        let _ = closed.stream.shutdown(std::net::Shutdown::Both);
-        if let Some(reader) = closed.reader {
-            self.loop_handle.remove(reader);
-        }
-        self.ipc.grabs.retain(|(_, _, c)| *c != conn);
-        if self.button_grab.take_if(|g| g.conn == conn).is_some() {
-            self.refresh_pointer();
-        }
-        if !closed.reserves.is_empty() {
-            self.output_changed();
-        }
-        self.methods_closed(conn);
-        self.recording_closed(conn);
-        let held = self.transactions.drop_conn(conn);
-        self.release(&held);
-        // A dropped head lets the next transaction start.
-        self.complete_transactions();
-        let Some(name) = closed.name else { return };
-        if self
-            .ipc
-            .conns
-            .values()
-            .any(|c| c.name.as_ref() == Some(&name))
-        {
-            return;
-        }
-        if self.scene.focused_node_owner() == Some(name.as_str()) {
-            self.scene.unfocus_node();
-            self.update_focus();
-        }
-        if closed.resume && !closed.keep_nodes {
-            let end = self.time.now() + GRACE;
-            let _ = self.expire_at(end);
-            self.ipc.graces.insert(name.clone(), end);
-        } else if !closed.keep_nodes {
-            self.drop_nodes(&name);
-        } else {
-            // Kept nodes stay, but a surface reserved for the name is free.
-            self.drop_virtuals_of(&name);
-            let effects = self.scene.unreserve(&name);
-            self.execute_gone(effects, &name);
-        }
-        self.emit(&Event::ClientDisconnected { name });
-    }
-
-    /// Writes all pending IPC output. Closes the connections that failed or
-    /// overflowed, and those without a reader once their answers are out. A
-    /// close can send events to the other connections, so this repeats until
-    /// no connection closes.
-    pub fn ipc_flush(&mut self) {
-        loop {
-            let closing = self.ipc_write();
-            if closing.is_empty() {
-                return;
-            }
-            for conn in closing {
-                self.ipc_close(conn);
-            }
-        }
-    }
-
-    /// Writes the output of every connection and returns those to close.
-    fn ipc_write(&mut self) -> Vec<u64> {
-        let transactions = &self.transactions;
-        let methods = &self.methods;
-        self.ipc
-            .conns
-            .iter_mut()
-            .filter_map(|(id, conn)| {
-                let broken = !conn.flush();
-                if broken && conn.overflow {
-                    tracing::warn!(
-                        id,
-                        name = ?conn.name,
-                        "the output passed {} MiB; the connection closes",
-                        MAX_OUTPUT >> 20,
-                    );
-                }
-                let answered = conn.reader.is_none()
-                    && conn.output.is_empty()
-                    && !transactions.waits_for(*id)
-                    && !methods.waits_for(*id);
-                (broken || answered).then_some(*id)
-            })
-            .collect()
-    }
 }
 
 pub fn params_of<T: DeserializeOwned>(params: Value) -> Result<T, RpcError> {
@@ -1717,6 +1152,16 @@ fn refused_at_info(conn: u64, client: &str, code: i64) {
     tracing::info!(conn, client, code, "refused");
 }
 
+/// Where a press of a button grab happens: the point in the scene and the
+/// node of the scene under it that takes pointer input.
+#[derive(Debug, Clone, Copy)]
+pub struct Pointer<'a> {
+    /// The pointer in scene coordinates.
+    pub point: [f64; 2],
+    /// The node under the pointer.
+    pub node: Option<&'a str>,
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -1724,7 +1169,7 @@ mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
 
-    use crate::testing::{Client, Core, rect, wayland::Wayland};
+    use crate::testing::{Client, Core, logged, rect, wayland::Wayland};
 
     const REJECTED: i64 = RpcError::REJECTED;
 
@@ -1858,7 +1303,7 @@ mod tests {
         let window = wayland.toplevel(&mut core, "win");
         wayland.attach(&mut core, &window, (40, 30));
         let mut wm = core.named("wm");
-        let path = png("mirror", 8);
+        let (_dir, path) = png("mirror", 8);
         let sent = wm.send(
             "scene.apply",
             json!({"commands": [
@@ -1999,7 +1444,7 @@ mod tests {
         let mut core = Core::new();
         core.add_output("out", (800, 600));
         let mut wm = core.named("wm");
-        let path = png("asset", 4);
+        let (_dir, path) = png("asset", 4);
         let sent = wm.send(
             "scene.apply",
             json!({"commands": [
@@ -2029,9 +1474,9 @@ mod tests {
     }
 
     /// Writes a gray PNG file of a size and returns its path.
-    fn png(name: &str, side: u32) -> String {
-        let path =
-            std::env::temp_dir().join(format!("chora-ipc-{name}-{}.png", std::process::id()));
+    fn png(name: &str, side: u32) -> (chora_scene::testing::TempDir, String) {
+        let dir = chora_scene::testing::TempDir::new("chora-ipc");
+        let path = dir.join(format!("{name}.png"));
         let file = std::io::BufWriter::new(std::fs::File::create(&path).unwrap());
         let mut encoder = png::Encoder::new(file, side, side);
         encoder.set_color(png::ColorType::Grayscale);
@@ -2039,7 +1484,8 @@ mod tests {
         writer
             .write_image_data(&vec![128; (side * side) as usize])
             .unwrap();
-        path.to_str().unwrap().to_owned()
+        let path = path.to_str().unwrap().to_owned();
+        (dir, path)
     }
 
     #[test]
@@ -2154,6 +1600,52 @@ mod tests {
     /// The ids a filter of the query on the fixture.
     fn filtered(f: &mut Fixture, filter: &Value) -> Vec<String> {
         query_ids(&mut f.wm, &mut f.core, json!({"filter": filter}))
+    }
+
+    #[test]
+    fn the_lock_order_stays_above_every_plugin() {
+        let mut core = Core::new();
+        core.add_output("out", (800, 600));
+        let mut mc = core.named("mc");
+        let mut bar = core.named("bar");
+        let (status, message) = mc.fails(
+            &mut core,
+            "scene.apply",
+            json!({"commands": [{"create": {"id": "mc", "kind": "group", "parent": "root",
+                "props": {"order": "lock"}}}]}),
+        );
+        assert_eq!(status, 1, "SceneError::Invalid: {message}");
+        assert!(message.contains("lock"), "{message}");
+        bar.ok(
+            &mut core,
+            "scene.apply",
+            json!({"commands": [{"create": {"id": "bar", "kind": "group", "parent": "root",
+                "props": {"order": "overlay"}}}]}),
+        );
+        mc.ok(
+            &mut core,
+            "scene.apply",
+            json!({"commands": [{"create": {"id": "mc", "kind": "group", "parent": "root",
+                "props": {"order": "background"}}}]}),
+        );
+        let root = mc.ok(&mut core, "scene.query", json!({"selector": "id:root"}));
+        assert_eq!(root[0]["children"], json!(["mc", "bar"]), "bottom first");
+    }
+
+    #[test]
+    fn an_unknown_order_is_refused_at_the_parse_and_not_defaulted() {
+        let mut core = Core::new();
+        core.add_output("out", (800, 600));
+        let mut mc = core.named("mc");
+        let (status, message) = mc.fails(
+            &mut core,
+            "scene.apply",
+            json!({"commands": [{"create": {"id": "mc", "kind": "group", "parent": "root",
+                "props": {"order": "top"}}}]}),
+        );
+        assert_eq!(status, -32602, "{message}");
+        let root = mc.ok(&mut core, "scene.query", json!({"selector": "id:root"}));
+        assert_eq!(root[0]["children"], json!([]), "nothing was created");
     }
 
     #[test]
@@ -2517,32 +2009,6 @@ mod tests {
         assert!(message.contains("only on the admin socket"), "{message}");
     }
 
-    struct Sink(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
-
-    impl std::io::Write for Sink {
-        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-            self.0.lock().unwrap().extend_from_slice(buf);
-            Ok(buf.len())
-        }
-
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-
-    /// The log lines of every level that `run` writes in this thread.
-    fn logged(run: impl FnOnce()) -> String {
-        let lines = std::sync::Arc::default();
-        let sink = std::sync::Arc::clone(&lines);
-        let subscriber = tracing_subscriber::fmt()
-            .with_ansi(false)
-            .with_max_level(tracing::Level::TRACE)
-            .with_writer(move || Sink(std::sync::Arc::clone(&sink)))
-            .finish();
-        tracing::subscriber::with_default(subscriber, run);
-        String::from_utf8_lossy(&lines.lock().unwrap()).into_owned()
-    }
-
     /// A refused request leaves a line at info with the client and the
     /// code, and nothing of its parameters, which can carry typed text.
     #[test]
@@ -2798,203 +2264,6 @@ mod tests {
         assert_eq!(watcher.event_names(&mut core), ["client.disconnected"]);
     }
 
-    /// A typo in a name is an answer, not silence until the end of time.
-    #[test]
-    fn subscribe_wants_known_event_names() {
-        let mut core = Core::new();
-        let mut client = core.named("client");
-        client.ok(&mut core, "events.subscribe", json!({"events": []}));
-        client.ok(
-            &mut core,
-            "events.subscribe",
-            json!({"events": ["surface.created", "output.changed"]}),
-        );
-        let (_, message) = client.fails(
-            &mut core,
-            "events.subscribe",
-            json!({"events": ["surface.created", "surface.creatd"]}),
-        );
-        assert!(message.contains("no event \"surface.creatd\""), "{message}");
-        // Outside the core names, a name is the event of a client (D65).
-        let clients = json!({"events": ["voice.state", "voice.*", "surface.*"]});
-        client.ok(&mut core, "events.subscribe", clients);
-        for bad in ["voice", "Voice.state", ".*", "output.state"] {
-            let events = json!({"events": [bad]});
-            client.fails(&mut core, "events.subscribe", events);
-        }
-    }
-
-    /// D65: a client emits only under its own name, and the core events
-    /// stay the core's.
-    #[test]
-    fn a_client_emits_events_of_its_own_name_only() {
-        let mut core = Core::new();
-        let mut voice = core.named("voice");
-        let state = json!({"event": "voice.state", "data": {"state": "listening"}});
-        voice.ok(&mut core, "events.emit", state);
-        for event in ["mc.state", "voice", "voice.", "voicex.state", "voice.State"] {
-            let (error_code, message) =
-                voice.fails(&mut core, "events.emit", json!({"event": event}));
-            assert_eq!(error_code, RpcError::REJECTED, "{event}: {message}");
-        }
-        let mut impostor = core.named("surface");
-        let created = json!({"event": "surface.created", "data": {"surface": "s1"}});
-        let (_, message) = impostor.fails(&mut core, "events.emit", created);
-        assert!(message.contains("core events"), "{message}");
-        let mut silent = core.connect();
-        silent.fails(&mut core, "events.emit", json!({"event": "voice.state"}));
-    }
-
-    /// D65: an emitted event reaches the connections that named it or a
-    /// pattern of it, not those of every core event; it carries the
-    /// emitter and the data.
-    #[test]
-    fn an_emitted_event_reaches_its_subscribers_only() {
-        let mut core = Core::new();
-        let mut exact = core.named("exact");
-        exact.ok(
-            &mut core,
-            "events.subscribe",
-            json!({"events": ["voice.state"]}),
-        );
-        let mut pattern = core.named("pattern");
-        pattern.ok(
-            &mut core,
-            "events.subscribe",
-            json!({"events": ["voice.*"]}),
-        );
-        let mut all = core.named("all");
-        all.ok(&mut core, "events.subscribe", json!({"events": []}));
-        let mut other = core.named("other");
-        other.ok(&mut core, "events.subscribe", json!({"events": ["mc.*"]}));
-        let mut voice = core.named("voice");
-        let state = json!({"event": "voice.state", "data": {"state": "speaking"}});
-        voice.ok(&mut core, "events.emit", state);
-        voice.ok(&mut core, "events.emit", json!({"event": "voice.say"}));
-        let got = exact.events_now(&mut core);
-        assert_eq!(got.len(), 1, "{got:?}");
-        let params = &got[0]["params"];
-        assert_eq!(params["event"], "voice.state");
-        assert_eq!(params["client"], "voice");
-        assert_eq!(params["data"]["state"], "speaking");
-        assert!(params["seq"].is_u64());
-        assert_eq!(pattern.event_names(&mut core), ["voice.state", "voice.say"]);
-        let core_only = all.event_names(&mut core);
-        assert!(
-            core_only.iter().all(|e| e == "client.connected"),
-            "{core_only:?}"
-        );
-        assert_eq!(other.event_names(&mut core), Vec::<String>::new());
-    }
-
-    /// D65: the data has at most 64 KiB, and a name emits at most 32
-    /// events per second; the rest is refused with code 6.
-    #[test]
-    fn emitted_events_have_a_size_and_a_rate_limit() {
-        let mut core = Core::new();
-        core.state.time.stop();
-        let mut watcher = core.named("watcher");
-        watcher.ok(
-            &mut core,
-            "events.subscribe",
-            json!({"events": ["voice.*"]}),
-        );
-        let mut voice = core.named("voice");
-        let big = json!({"event": "voice.big", "data": "x".repeat(MAX_EMIT)});
-        // The line is longer than one read of the core.
-        let id = voice.send("events.emit", big);
-        let answer = std::iter::repeat_with(|| voice.answer(&mut core, id))
-            .flatten()
-            .next()
-            .expect("an answer");
-        assert_eq!(answer.unwrap_err()["code"], RpcError::LIMIT_REACHED);
-        for _ in 0..MAX_EMITS {
-            voice.ok(&mut core, "events.emit", json!({"event": "voice.tick"}));
-        }
-        let mut twin = core.named("voice");
-        let tick = json!({"event": "voice.tick"});
-        let (error_code, message) = twin.fails(&mut core, "events.emit", tick.clone());
-        assert_eq!(error_code, RpcError::LIMIT_REACHED, "the limit is per name");
-        assert!(message.contains("last state"), "{message}");
-        core.advance(EMIT_WINDOW);
-        voice.ok(&mut core, "events.emit", tick);
-        let ticks = watcher.event_names(&mut core);
-        assert_eq!(
-            ticks.len(),
-            MAX_EMITS as usize + 1,
-            "refused events never arrive"
-        );
-    }
-
-    /// Gate check 5 of 0.8: a subscription that starts while transactions
-    /// run misses no event and sees no event twice.
-    #[test]
-    fn a_subscription_answers_with_a_snapshot_and_numbers_its_events() {
-        const TOTAL: usize = 1000;
-        const BEFORE: usize = 512;
-        let mut core = Core::new();
-        core.add_output("DP-1", (800, 600));
-        let mut watcher = core.named("watcher");
-        watcher.ok(&mut core, "scene.apply", rect("kept"));
-        // Every camera transaction sends one `output.changed`.
-        let camera = json!({"commands": [{"camera": {"output": "DP-1"}}]});
-        // The subscription lands between two transactions of a waiting
-        // list of `TOTAL`. Batches keep the socket buffers free.
-        let mut sub = 0;
-        let mut messages: Vec<Value> = Vec::new();
-        for sent in 0..TOTAL {
-            watcher.send("scene.apply", camera.clone());
-            if sent + 1 == BEFORE {
-                sub = watcher.send("events.subscribe", json!({"events": ["output.changed"]}));
-            }
-            if (sent + 1) % 64 == 0 {
-                core.dispatch();
-                messages.extend(watcher.read().unwrap_or_default());
-            }
-        }
-        loop {
-            core.dispatch();
-            let more = watcher.read().unwrap_or_default();
-            if more.is_empty() {
-                break;
-            }
-            messages.extend(more);
-        }
-        let events = TOTAL - BEFORE;
-        assert_eq!(messages.len(), TOTAL + 1 + events, "all answers and events");
-        let at = messages
-            .iter()
-            .position(|m| m["id"] == sub)
-            .expect("the subscribe answer");
-        assert!(messages[..at].iter().all(|m| m["method"] != "event"));
-        let snapshot = messages[at]["result"].as_array().expect("a snapshot");
-        assert!(snapshot.iter().any(|n| n["id"] == "kept"));
-        let seqs: Vec<u64> = messages[at..]
-            .iter()
-            .filter(|m| m["method"] == "event")
-            .map(|m| m["params"]["seq"].as_u64().expect("a sequence number"))
-            .collect();
-        assert_eq!(seqs, (1..=events as u64).collect::<Vec<u64>>());
-    }
-
-    #[test]
-    fn a_subscription_names_its_events_or_takes_all() {
-        let mut core = Core::new();
-        let mut some = core.named("some");
-        let only = json!({"events": ["client.disconnected"]});
-        some.ok(&mut core, "events.subscribe", only);
-        let mut quiet = core.named("quiet");
-        let mut all = core.named("all");
-        all.ok(&mut core, "events.subscribe", json!({"events": []}));
-        drop(core.named("bar"));
-        assert_eq!(some.event_names(&mut core), ["client.disconnected"]);
-        assert_eq!(
-            all.event_names(&mut core),
-            ["client.connected", "client.disconnected"]
-        );
-        assert_eq!(quiet.event_names(&mut core), Vec::<String>::new());
-    }
-
     #[test]
     fn the_nodes_of_a_name_go_with_its_last_connection() {
         let mut core = Core::new();
@@ -3086,6 +2355,21 @@ mod tests {
         core.state.pointer_layout = (150.0, 150.0).into();
         wayland.toplevel(&mut core, "three");
         assert_eq!(reserved_for(&core, "s3").as_deref(), Some("a"), "the focus");
+    }
+
+    /// With no focus and the pointer in no claim, a new toplevel goes to
+    /// the window manager that connected first, not to the one that joined
+    /// last nor to the first name (ti-38).
+    #[test]
+    fn a_new_toplevel_with_the_pointer_in_no_claim_goes_to_the_first_manager() {
+        let mut core = Core::new();
+        core.add_output("A", (800, 600));
+        let _first = claimer(&mut core, "tiling", [0.0, 40.0, 800.0, 530.0]);
+        let _joined = claimer(&mut core, "a-look", [0.0, 40.0, 800.0, 560.0]);
+        let mut wayland = Wayland::connect(&mut core);
+        core.state.pointer_layout = (0.0, 0.0).into();
+        wayland.toplevel(&mut core, "one");
+        assert_eq!(reserved_for(&core, "s1").as_deref(), Some("tiling"));
     }
 
     /// A click of a button at a point of the scene, real or injected.
@@ -3185,6 +2469,45 @@ mod tests {
         wayland.toplevel(&mut core, "three");
         let three = reserved_for(&core, "s3");
         assert_eq!(three.as_deref(), Some("a"), "the pointer is in a");
+    }
+
+    /// The same key where a window of a manager of a face has the
+    /// keyboard and the pointer rests on the claim of the screen's
+    /// manager: its chord still chooses it for the next new window (M4),
+    /// a window in the look the person pointed at, and the keys of the
+    /// face stay with the face: its own chord ends that choice.
+    #[test]
+    fn a_grabbed_key_of_the_screen_chooses_it_over_the_window_of_a_face() {
+        use crate::input::tests::key_presses;
+        use crate::input::tests::{E, F1, SUPER, face_window_with_a_chord_on_the_screen};
+        use smithay::backend::input::{InputTime, KeyState};
+        let (mut core, mut face, mut space, mut wayland) = face_window_with_a_chord_on_the_screen();
+        let chord = |core: &mut Core, code: u32| {
+            for (code, state) in [
+                (SUPER, KeyState::Pressed),
+                (code, KeyState::Pressed),
+                (code, KeyState::Released),
+                (SUPER, KeyState::Released),
+            ] {
+                let keycode = (code + 8).into();
+                crate::input::key(&mut core.state, keycode, state, InputTime::now(), false);
+            }
+        };
+        chord(&mut core, F1);
+        let got = key_presses(&mut space, &mut core);
+        assert_eq!(got.len(), 1, "the screen gets its chord: {got:?}");
+        wayland.toplevel(&mut core, "two");
+        let two = reserved_for(&core, "s2");
+        assert_eq!(two.as_deref(), Some("space"), "the pointer is in space");
+        chord(&mut core, E);
+        let got = key_presses(&mut face, &mut core);
+        assert!(
+            got.iter().any(|e| e["binding"] == "Super+e"),
+            "the face gets its chord: {got:?}"
+        );
+        wayland.toplevel(&mut core, "three");
+        let three = reserved_for(&core, "s3");
+        assert_eq!(three.as_deref(), Some("face"), "its chord ends the choice");
     }
 
     /// Where a surface is: `(owner, parent, reserved for)`.
@@ -3518,6 +2841,38 @@ mod tests {
             core.state.scene.node("g").is_some(),
             "the timer of the old grace time removes nothing"
         );
+    }
+
+    /// The kept nodes of a window manager with `resume` stay shown during
+    /// the grace time: no hide, no flicker on a quick restart.
+    #[test]
+    fn kept_nodes_stay_visible_during_the_resume_grace() {
+        let mut core = Core::new();
+        let mut reader = core.named("reader");
+        let (wm, _wayland) = resumable(&mut core);
+        let shown = |reader: &mut Client, core: &mut Core| {
+            let all = owned(reader, core);
+            let hidden = all
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|n| n["visible"] != json!(true))
+                .count();
+            (all, hidden)
+        };
+        let (all, hidden) = shown(&mut reader, &mut core);
+        assert_eq!(all.as_array().map(Vec::len), Some(4));
+        assert_eq!(hidden, 0, "shown before the disconnect");
+        drop(wm);
+        core.dispatch();
+        core.advance(GRACE.saturating_sub(Duration::from_millis(1)));
+        let (during, hidden) = shown(&mut reader, &mut core);
+        assert_eq!(during, all, "the nodes are kept");
+        assert_eq!(hidden, 0, "and still visible in the grace");
+        let _wm = hello_resume(&mut core);
+        let (after, hidden) = shown(&mut reader, &mut core);
+        assert_eq!(after, all, "unchanged after the resume hello");
+        assert_eq!(hidden, 0);
     }
 
     /// A core whose main socket would be in a fresh directory.
@@ -3945,13 +3300,10 @@ mod tests {
     fn a_client_socket_dir_is_private_and_fits_a_socket_path() {
         // A long directory, so that a long name passes no socket path.
         let (mut core, dir) = socket_dir("dirs-long");
-        let old = dir.join("clients/agent");
-        std::fs::create_dir_all(&old).unwrap();
-        std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o777)).unwrap();
         let mut admin = core.admin();
         fixed(&mut core, &mut admin, "agent");
-        let mode = std::fs::metadata(&old).unwrap().permissions().mode() & 0o777;
-        assert_eq!(mode, 0o700);
+        let made = std::fs::metadata(dir.join("clients/agent")).unwrap();
+        assert_eq!(made.permissions().mode() & 0o777, 0o700);
         let long = "a".repeat(64);
         let (_, message) = admin.fails(&mut core, "clients.create", json!({"name": long}));
         assert!(message.contains("too long"), "{message}");
@@ -3965,6 +3317,78 @@ mod tests {
         }
         let (_, message) = admin.fails(&mut core, "clients.create", json!({"name": "c64"}));
         assert!(message.contains("64 client sockets"), "{message}");
+        drop(core);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn listen_refuses_a_runtime_dir_that_others_can_write() {
+        let runtime = crate::testing::scratch_dir("chora-listen-open");
+        std::fs::set_permissions(&runtime, std::fs::Permissions::from_mode(0o777)).unwrap();
+        let mut core = Core::new();
+        let error = listen_in(&mut core.state, Some(runtime.clone())).expect_err("refused");
+        let text = error.to_string();
+        assert!(text.contains(&runtime.display().to_string()), "{text}");
+        assert!(text.contains("0777"), "{text}");
+        assert!(!runtime.join("chora").exists(), "no directory is made");
+        assert!(core.state.ipc.path.is_none(), "no socket is bound");
+        drop(core);
+        std::fs::remove_dir_all(&runtime).unwrap();
+    }
+
+    #[test]
+    fn the_wayland_socket_binds_below_the_given_dir_not_the_env_one() {
+        let good = crate::testing::scratch_dir("chora-wl-good");
+        let evil = crate::testing::scratch_dir("chora-wl-evil");
+        let link = good.with_extension("link");
+        let _ = std::fs::remove_file(&link);
+        std::os::unix::fs::symlink(&good, &link).unwrap();
+        let canonical = std::fs::canonicalize(&link).unwrap();
+        std::fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(&evil, &link).unwrap();
+        let mut core = Core::new();
+        core.state.listen_in(&canonical).expect("bound");
+        let name = core.state.socket_name.clone();
+        assert!(
+            good.join(&name).exists(),
+            "the socket is below the checked dir"
+        );
+        assert!(!evil.join(&name).exists(), "none below the swapped link");
+        drop(core);
+        std::fs::remove_file(&link).unwrap();
+        std::fs::remove_dir_all(&good).unwrap();
+        std::fs::remove_dir_all(&evil).unwrap();
+    }
+
+    #[test]
+    fn listen_binds_below_a_runtime_dir_of_the_user() {
+        let runtime = crate::testing::scratch_dir("chora-listen-ok");
+        let mut core = Core::new();
+        core.state.socket_name = "wayland-1".into();
+        let path = listen_in(&mut core.state, Some(runtime.clone())).expect("bound");
+        assert!(
+            path.starts_with(runtime.join("chora")),
+            "{}",
+            path.display()
+        );
+        let mode = std::fs::metadata(runtime.join("chora"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o700);
+        drop(core);
+        std::fs::remove_dir_all(&runtime).unwrap();
+    }
+
+    #[test]
+    fn a_client_socket_dir_with_group_bits_is_refused() {
+        let (mut core, dir) = socket_dir("dirs-loose");
+        let old = dir.join("clients/agent");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o770)).unwrap();
+        let mut admin = core.admin();
+        let (_, message) = admin.fails(&mut core, "clients.create", json!({"name": "agent"}));
+        assert!(message.contains("mode"), "{message}");
         drop(core);
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -4165,6 +3589,8 @@ mod tests {
             "XF86AudioPrev",
             "XF86MonBrightnessUp",
             "XF86MonBrightnessDown",
+            "XF86Back",
+            "XF86HomePage",
         ] {
             let grabbed = wm.ok(&mut core, "input.grab", json!({"binding": key}));
             assert_eq!(grabbed, key);
@@ -4229,12 +3655,19 @@ mod tests {
         let mut core = Core::new();
         let mut client = core.named("wm");
         let mods = ["Super", "Ctrl", "Alt", "Super+Ctrl", "Super+Alt"];
-        let keys = "abcdefghijklmnopqrstuvwxyz0123456789";
+        let named = "minus equal comma period slash semicolon apostrophe grave backslash \
+            bracketleft bracketright space Tab Return Left Right Up Down Home End Prior Next \
+            Insert Delete Print";
+        let keys: Vec<String> = ("abcdefghijklmnopqrstuvwxyz0123456789".chars())
+            .map(String::from)
+            .chain((1..=35).map(|f| format!("F{f}")))
+            .chain((0..=9).map(|n| format!("KP_{n}")))
+            .chain(named.split_whitespace().map(String::from))
+            .collect();
         let mut bindings = mods
             .iter()
             .flat_map(|m| [format!("{m}+"), format!("{m}+Shift+")])
-            .flat_map(|m| keys.chars().map(move |k| format!("{m}{k}")))
-            .chain((1..=12).map(|f| format!("Super+F{f}")));
+            .flat_map(|m| keys.iter().map(move |k| format!("{m}{k}")));
         for binding in bindings.by_ref().take(MAX_GRABS) {
             client.ok(&mut core, "input.grab", json!({"binding": binding}));
         }
@@ -4259,6 +3692,139 @@ mod tests {
         second.ok(&mut core, "input.grab", grab.clone());
         second.ok(&mut core, "input.ungrab", grab.clone());
         second.ok(&mut core, "input.grab", grab);
+    }
+
+    /// A client that gave a grab up says so to the others, so that one that
+    /// was refused the key can ask again (D117). The core does not know
+    /// who waits: every subscriber hears it, and a refused ungrab says
+    /// nothing.
+    #[test]
+    fn an_ungrab_is_told_to_the_subscribers() {
+        let mut core = Core::new();
+        let mut holder = core.named("holder");
+        let mut waiting = core.named("waiting");
+        waiting.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["input.ungrabbed"]}),
+        );
+        let grab = json!({"binding": "Alt+Escape"});
+        holder.ok(&mut core, "input.grab", grab.clone());
+        let told = |waiting: &mut crate::testing::Client, core: &mut Core| {
+            (waiting.events_now(core).into_iter())
+                .map(|e| e["params"].clone())
+                .filter(|e| e["event"] == "input.ungrabbed")
+                .collect::<Vec<_>>()
+        };
+        assert!(
+            told(&mut waiting, &mut core).is_empty(),
+            "a grab is not told"
+        );
+        let (_, _) = waiting.fails(&mut core, "input.ungrab", grab.clone());
+        assert!(
+            told(&mut waiting, &mut core).is_empty(),
+            "a refused ungrab is not told"
+        );
+        holder.ok(&mut core, "input.ungrab", grab);
+        let events = told(&mut waiting, &mut core);
+        assert_eq!(events.len(), 1, "{events:?}");
+        assert_eq!(events[0]["binding"], "Alt+Escape");
+    }
+
+    /// A `move` grab is not told: it is the own moves of a window manager
+    /// and nobody waits for it (docs/api.md, `input.ungrabbed`; rd-9).
+    #[test]
+    fn an_explicit_ungrab_of_move_is_not_told() {
+        let mut core = Core::new();
+        let mut holder = core.named("holder");
+        let mut waiting = core.named("waiting");
+        waiting.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["input.ungrabbed"]}),
+        );
+        holder.ok(&mut core, "input.grab", json!({"binding": "move"}));
+        holder.ok(&mut core, "input.ungrab", json!({"binding": "move"}));
+        let told = (waiting.events_now(&mut core).into_iter())
+            .map(|e| e["params"].clone())
+            .filter(|e| e["event"] == "input.ungrabbed")
+            .collect::<Vec<_>>();
+        assert!(told.is_empty(), "{told:?}");
+    }
+
+    /// The `move` filter is one rule in one place, `tell_ungrabbed` (rd-9b):
+    /// whichever path ends a grab, a `move` binding is not told.
+    #[test]
+    fn tell_ungrabbed_does_not_tell_a_move_binding() {
+        let mut core = Core::new();
+        let mut waiting = core.named("waiting");
+        waiting.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["input.ungrabbed"]}),
+        );
+        core.state.tell_ungrabbed(["move".parse().unwrap()]);
+        let told = (waiting.events_now(&mut core).into_iter())
+            .map(|e| e["params"].clone())
+            .filter(|e| e["event"] == "input.ungrabbed")
+            .collect::<Vec<_>>();
+        assert!(told.is_empty(), "{told:?}");
+    }
+
+    /// A `move` grab that ends with its connection is not told (rd-9b).
+    #[test]
+    fn a_move_grab_that_ends_with_its_connection_is_not_told() {
+        let mut core = Core::new();
+        let mut holder = core.named("holder");
+        let mut waiting = core.named("waiting");
+        waiting.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["input.ungrabbed"]}),
+        );
+        holder.ok(&mut core, "input.grab", json!({"binding": "move"}));
+        waiting.events_now(&mut core);
+        holder.shut_down_writes();
+        assert!(holder.closed(&mut core), "the holder is gone");
+        let told = (waiting.events_now(&mut core).into_iter())
+            .map(|e| e["params"].clone())
+            .filter(|e| e["event"] == "input.ungrabbed")
+            .collect::<Vec<_>>();
+        assert!(told.is_empty(), "{told:?}");
+    }
+
+    /// A grab that ends with its connection is told as an explicit
+    /// release is (rd-7), and the key is free for the next to grab.
+    #[test]
+    fn a_grab_that_ends_with_its_connection_is_told() {
+        let mut core = Core::new();
+        let mut holder = core.named("holder");
+        let mut waiting = core.named("waiting");
+        waiting.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["input.ungrabbed"]}),
+        );
+        let grab = json!({"binding": "Alt+Escape"});
+        holder.ok(&mut core, "input.grab", grab.clone());
+        holder.ok(&mut core, "input.grab", json!({"binding": "Super+a"}));
+        holder.ok(
+            &mut core,
+            "input.grab",
+            json!({"binding": "Super+BTN_LEFT"}),
+        );
+        let (_, _) = waiting.fails(&mut core, "input.grab", grab.clone());
+        waiting.events_now(&mut core);
+        holder.shut_down_writes();
+        assert!(holder.closed(&mut core), "the holder is gone");
+        let mut told = (waiting.events_now(&mut core).into_iter())
+            .map(|e| e["params"].clone())
+            .filter(|e| e["event"] == "input.ungrabbed")
+            .map(|e| e["binding"].as_str().unwrap_or_default().to_string())
+            .collect::<Vec<_>>();
+        told.sort();
+        assert_eq!(told, ["Alt+Escape", "Super+BTN_LEFT", "Super+a"]);
+        waiting.ok(&mut core, "input.grab", grab);
     }
 
     #[test]
@@ -4659,6 +4225,160 @@ mod tests {
         assert_eq!(
             heard(&mut b, &mut core),
             [json!({"event": "focus.changed", "surface": null})]
+        );
+    }
+
+    /// A node that takes the keyboard does not change the focused surface:
+    /// the focus returns to it when the node lets go (docs/api.md, Keyboard
+    /// focus of nodes), so `focus.changed` says nothing for the node (rw-3).
+    #[test]
+    fn a_node_that_takes_the_keyboard_sends_no_focus_changed() {
+        let mut core = Core::new();
+        let mut wayland = Wayland::connect(&mut core);
+        wayland.toplevel(&mut core, "one");
+        let mut a = core.named("a");
+        let mut b = core.named("b");
+        b.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["focus.changed"]}),
+        );
+        let setup = json!({"commands": [
+            {"create": {"id": "menu", "kind": "rect", "parent": "root",
+                "props": {"size": [10, 10]}}},
+            {"attach": {"surface": "s1", "parent": "root"}},
+            {"focus": {"surface": "s1"}},
+        ]});
+        a.ok(&mut core, "scene.apply", setup);
+        b.events_now(&mut core);
+        let node = json!({"commands": [{"focus_node": {"node": "menu"}}]});
+        a.ok(&mut core, "scene.apply", node);
+        let back = json!({"commands": [{"focus_node": {}}]});
+        a.ok(&mut core, "scene.apply", back);
+        let heard = (b.events_now(&mut core).into_iter())
+            .filter(|e| e["params"]["event"] == "focus.changed")
+            .collect::<Vec<_>>();
+        assert!(heard.is_empty(), "{heard:?}");
+    }
+
+    /// A node of another client that takes the keyboard is told with
+    /// `focus.node`, node and owner, and so is its end: a window manager
+    /// whose window stays the focused surface holds no keyboard meanwhile
+    /// (I3 of tests/acts, p2r2 ricer).
+    #[test]
+    fn a_node_that_takes_the_keyboard_is_told_with_its_owner() {
+        let mut core = Core::new();
+        let mut wayland = Wayland::connect(&mut core);
+        wayland.toplevel(&mut core, "one");
+        let mut a = core.named("a");
+        let mut b = core.named("b");
+        b.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["focus.node"]}),
+        );
+        let setup = json!({"commands": [
+            {"create": {"id": "menu", "kind": "rect", "parent": "root",
+                "props": {"size": [10, 10]}}},
+            {"attach": {"surface": "s1", "parent": "root"}},
+            {"focus": {"surface": "s1"}},
+        ]});
+        a.ok(&mut core, "scene.apply", setup);
+        b.events_now(&mut core);
+        let told = |b: &mut Client, core: &mut Core| -> Vec<Value> {
+            (b.events_now(core).into_iter())
+                .map(|e| e["params"].clone())
+                .filter(|e| e["event"] == "focus.node")
+                .map(|mut e| {
+                    e.as_object_mut().map(|o| o.remove("seq"));
+                    e
+                })
+                .collect()
+        };
+        let node = json!({"commands": [{"focus_node": {"node": "menu"}}]});
+        a.ok(&mut core, "scene.apply", node);
+        assert_eq!(
+            told(&mut b, &mut core),
+            [json!({"event": "focus.node", "node": "menu", "owner": "a"})]
+        );
+        let back = json!({"commands": [{"focus_node": {}}]});
+        a.ok(&mut core, "scene.apply", back);
+        assert_eq!(
+            told(&mut b, &mut core),
+            [json!({"event": "focus.node", "node": null, "owner": null})]
+        );
+    }
+
+    /// A transaction that lets the surface go and gives the keyboard to a
+    /// node of its own (the step back of the construct) tells `focus.node`
+    /// before `focus.changed`: a window manager that hears the surface go
+    /// then knows that a node of another client has the keys, and does not
+    /// give them to its icons (co-38).
+    #[test]
+    fn a_node_that_takes_the_keyboard_is_told_before_the_surface_goes() {
+        let mut core = Core::new();
+        let mut wayland = Wayland::connect(&mut core);
+        wayland.toplevel(&mut core, "one");
+        let mut a = core.named("a");
+        let mut b = core.named("b");
+        b.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["focus.node", "focus.changed"]}),
+        );
+        let setup = json!({"commands": [
+            {"create": {"id": "menu", "kind": "rect", "parent": "root",
+                "props": {"size": [10, 10]}}},
+            {"attach": {"surface": "s1", "parent": "root"}},
+            {"focus": {"surface": "s1"}},
+        ]});
+        a.ok(&mut core, "scene.apply", setup);
+        b.events_now(&mut core);
+        let step = json!({"commands": [{"focus": {}}, {"focus_node": {"node": "menu"}}]});
+        a.ok(&mut core, "scene.apply", step);
+        let heard: Vec<String> = (b.events_now(&mut core).into_iter())
+            .filter_map(|e| e["params"]["event"].as_str().map(str::to_owned))
+            .collect();
+        assert_eq!(heard, ["focus.node", "focus.changed"]);
+    }
+
+    /// `surface.created` carries the `parent` of a dialog as it is at the
+    /// first commit; a later `set_parent` sends no event (docs/api.md,
+    /// D116; rc-6).
+    #[test]
+    fn surface_created_carries_the_parent_of_the_first_commit() {
+        let mut core = Core::new();
+        core.add_output("A", (800, 600));
+        let mut wm = core.named("wm");
+        wm.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["surface.created"]}),
+        );
+        let mut wayland = Wayland::connect(&mut core);
+        let created = |wm: &mut crate::testing::Client, core: &mut Core| {
+            (wm.events_now(core).into_iter())
+                .map(|e| e["params"].clone())
+                .filter(|e| e["event"] == "surface.created")
+                .collect::<Vec<_>>()
+        };
+        let parent = wayland.toplevel(&mut core, "app");
+        let first = created(&mut wm, &mut core);
+        assert_eq!(first.len(), 1, "{first:?}");
+        assert!(first[0].get("parent").is_none(), "{first:?}");
+        let child = wayland.child(&mut core, &parent);
+        let second = created(&mut wm, &mut core);
+        assert_eq!(second.len(), 1, "{second:?}");
+        assert_eq!(second[0]["surface"], "s2");
+        assert_eq!(second[0]["parent"], "s1");
+        let late = wayland.toplevel(&mut core, "other");
+        assert_eq!(created(&mut wm, &mut core).len(), 1, "the late toplevel");
+        wayland.reparent(&mut core, &late, Some(&parent));
+        wayland.reparent(&mut core, &child, None);
+        let after = created(&mut wm, &mut core);
+        assert!(
+            after.is_empty(),
+            "a later set_parent sends no event: {after:?}"
         );
     }
 

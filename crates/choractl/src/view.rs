@@ -8,7 +8,6 @@
 
 use std::{
     collections::{HashMap, HashSet, VecDeque},
-    ffi::OsString,
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
@@ -96,31 +95,14 @@ fn is_default(props: &PropsUpdate) -> bool {
 }
 
 /// The directories of a kind of file, for example `views`: the one in
-/// `$XDG_CONFIG_HOME/chora/` first, then the one of the package.
+/// `chora/` of the config home first, then the one of the package.
 fn dirs(kind: &str) -> Vec<PathBuf> {
-    let config = config_home(
-        std::env::var_os("XDG_CONFIG_HOME"),
-        std::env::var_os("HOME"),
-    );
-    let mut dirs: Vec<PathBuf> = config
+    let mut dirs: Vec<PathBuf> = chora_scene::paths::config_home()
         .map(|c| c.join("chora").join(kind))
         .into_iter()
         .collect();
     dirs.push(Path::new("/usr/share/chora").join(kind));
     dirs
-}
-
-/// The configuration directory of the user: `$XDG_CONFIG_HOME`, else
-/// `$HOME/.config`; `None` without an absolute one.
-fn config_home(xdg: Option<OsString>, home: Option<OsString>) -> Option<PathBuf> {
-    absolute(xdg).or_else(|| absolute(home).map(|h| h.join(".config")))
-}
-
-/// The directory of an environment variable, if it is an absolute path.
-/// Empty and relative values do not count, as the XDG specification
-/// says, so that no path resolves against the current directory.
-pub fn absolute(value: Option<OsString>) -> Option<PathBuf> {
-    value.map(PathBuf::from).filter(|p| p.is_absolute())
 }
 
 /// The file of a name: a path as it is, or `NAME.yaml` in the first
@@ -493,7 +475,6 @@ fn shorten(transform: &mut Value) {
         return;
     };
     let identity = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    #[allow(clippy::float_cmp)] // exact values of an identity
     let moves = m.len() == 16
         && m[..12]
             .iter()
@@ -632,29 +613,13 @@ mod tests {
         assert!(find("views", "..").is_err());
     }
 
-    /// An empty or relative `$XDG_CONFIG_HOME` or `$HOME` would read
-    /// views and manifests from the current directory.
-    #[test]
-    fn empty_and_relative_directories_do_not_count() {
-        let some = |s: &str| Some(OsString::from(s));
-        assert_eq!(config_home(some("/c"), some("/h")), Some("/c".into()));
-        assert_eq!(config_home(None, some("/h")), Some("/h/.config".into()));
-        assert_eq!(config_home(some(""), some("/h")), Some("/h/.config".into()));
-        assert_eq!(
-            config_home(some("c"), some("/h")),
-            Some("/h/.config".into())
-        );
-        assert_eq!(config_home(some(""), some("")), None);
-        assert_eq!(config_home(None, some("h")), None);
-    }
-
     const SAVED: &str = "name: work\nplugins:\n- name: tiling\nscene:\n- {id: old, kind: rect}\n";
 
-    fn saved(name: &str, text: &str) -> PathBuf {
-        let path =
-            std::env::temp_dir().join(format!("choractl-{name}-{}.yaml", std::process::id()));
+    fn saved(name: &str, text: &str) -> (chora_scene::testing::TempDir, PathBuf) {
+        let dir = chora_scene::testing::TempDir::new(&format!("choractl-{name}"));
+        let path = dir.join("saved.yaml");
         std::fs::write(&path, text).unwrap();
-        path
+        (dir, path)
     }
 
     fn owned_node() -> Node {
@@ -675,7 +640,7 @@ mod tests {
     /// the saved one.
     #[test]
     fn a_save_of_an_unloaded_view_keeps_the_saved_scene() {
-        let path = saved("unloaded", SAVED);
+        let (_dir, path) = saved("unloaded", SAVED);
         let view = to_save("work", Some(&path), &[owned_node()]).unwrap();
         assert_eq!(view.plugins[0].name, "tiling");
         assert_eq!(view.scene[0].id, "bar");
@@ -689,7 +654,7 @@ mod tests {
     /// would drop its plugins and its input.
     #[test]
     fn a_save_over_a_broken_file_is_an_error() {
-        let path = saved("broken", &format!("{SAVED}color: red\n"));
+        let (_dir, path) = saved("broken", &format!("{SAVED}color: red\n"));
         let err = to_save("work", Some(&path), &[owned_node()]).unwrap_err();
         assert!(err.contains("choractl-broken-"), "{err}");
         std::fs::remove_file(path).unwrap();

@@ -9,11 +9,22 @@
     reason = "a plugin logs to stderr, which the session keeps"
 )]
 
+mod closer;
+mod commands;
 mod config;
+mod drag;
 mod dress;
 mod keys;
 mod layout;
+mod lifecycle;
+mod log;
+mod looks;
+mod methods;
+mod overlay;
+mod reload;
+mod state;
 mod theme;
+mod windows;
 mod wm;
 
 use std::{
@@ -23,25 +34,34 @@ use std::{
 };
 
 use chora_kit::{
+    actions::{
+        System,
+        perform::{Failure, Host, perform},
+    },
+    conn::Conn,
     effects::{Driver, Target},
-    give::{self, Give, MOVE},
+    give::{self, MOVE},
+    notice,
     runtime::{self, Plugin, Runtime},
     settings::{self, Store},
+    wm::{Book, give::pass_on, kept},
 };
 use chora_scene::{
-    Clip, Command, Event, GivenGrab, InputMode, NodeKind, OutputInfo, PropsUpdate, ROOT,
-    SurfaceRequest, ToplevelState, Transform, Uniform,
-    ipc::{ClientError, ExportMethod, PressState, Query, RpcError},
+    Command, Event, NodeKind, OutputInfo, PropsUpdate, ROOT, SurfaceRequest,
+    ipc::{ClientError, PressState, Query, RpcError},
 };
 use clap::Parser;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use chora_kit::wm::focus::Focus;
+
 use crate::{
-    config::{Action, Config},
-    dress::Dress,
+    commands::{GROUP, answers, leaves_tiling, runtime_shader},
+    config::{Action, Config, Own},
     layout::Layout,
-    wm::{Effect, Mark, OutputTags, Placement, States, WINDOW_KEY, Wm},
+    methods::exported_methods,
+    wm::{Effect, OutputTags, Placement, WINDOW_KEY, Wm},
 };
 
 /// The client name, and the group that holds the windows.
@@ -66,6 +86,15 @@ struct Args {
     /// window managers; all outputs without it. Repeatable.
     #[arg(long = "output", value_name = "NAME")]
     outputs: Vec<String>,
+    /// Accepted and ignored: the panel (waybar.sh) and the wallpaper
+    /// (wallpaper.sh) of the flavor start by default, each once (not when
+    /// its pid file names a running one).
+    #[arg(long = "with-companions", hide = true, action = clap::ArgAction::Count)]
+    _with_companions: u8,
+    /// Starts no panel and no wallpaper, for a session or a gate that
+    /// starts them itself.
+    #[arg(long)]
+    no_companions: bool,
     /// Write the files of the palette (the colours of the panel, the
     /// launcher, the terminal and the lock screen) and exit.
     #[arg(long)]
@@ -126,6 +155,8 @@ struct LayoutInfo {
 struct Tiling {
     rt: Runtime<Action>,
     wm: Wm,
+    /// Which windows are tiling's (`kit::wm::book`).
+    book: chora_kit::wm::Book,
     /// The configuration, as the file has it.
     settings: settings::File<Config>,
     /// The app ids of windows to leave to other clients.
@@ -134,7 +165,7 @@ struct Tiling {
     /// only.
     sent: HashMap<String, Placement>,
     order: Vec<String>,
-    focus: ShownFocus,
+    focus: Focus,
     /// The meta that the core has, by node: what a restart rebuilds from.
     saved: HashMap<String, BTreeMap<String, String>>,
     /// The claim that the core has (D55).
@@ -142,6 +173,9 @@ struct Tiling {
     /// The window that the binding of `drag` or a move of its client
     /// holds, and the pointer relative to the window.
     dragged: Option<(String, [f64; 2])>,
+    /// The window whose grip is held down: it swaps with the tile under the
+    /// pointer where the button goes up (ti-60).
+    gripped: Option<String>,
     /// The springs of a window that came with its drag from another
     /// window manager, until its first move bends it.
     springs: Option<(String, Value)>,
@@ -172,13 +206,21 @@ struct Tiling {
     /// The pid of the panel and whether it was told to hide for a
     /// fullscreen window.
     bar_hidden: Option<(u32, bool)>,
+    bar_check: Option<(std::time::Instant, u8)>,
     /// Whether the next placement is a rebuild, not a change a person made:
     /// nothing moves.
     still: bool,
-    /// Whether the key list shows, and holds the keyboard.
-    keys_open: bool,
+    /// The open shell surfaces: the key list, a sheet that holds the
+    /// keyboard.
+    open: chora_kit::wm::open::Open,
+    /// The word of `state.get`; only reads.
+    voiced: chora_kit::helper::Helper,
     /// When the layout chip leaves.
     chip_until: Option<std::time::Instant>,
+    /// When the hint of an unbound chord showed last.
+    hinted: Option<std::time::Instant>,
+    /// The notice of the last failed reload, which the next one dismisses.
+    reload_notice: Option<u32>,
     /// The colours of the look, and the scheme they come from.
     colors: theme::Colors,
     scheme: theme::Scheme,
@@ -217,6 +259,60 @@ fn main() -> ExitCode {
     runtime::run(NAME, || play(&args))
 }
 
+/// Shows why a program does not start as a critical notice of
+/// the notification server; when the core or the server is gone, the line on stderr
+/// is the only message.
+fn tell_launch_error(err: &theme::LaunchError) {
+    let (title, text) = err.notice();
+    tell_launch(title, text);
+}
+
+/// Shows a critical notice of a launch that could not start.
+fn tell_launch(title: &str, text: &str) {
+    let notice = notice::Notice {
+        app: "chora-tiling",
+        icon: "",
+        summary: title,
+        body: text,
+        expire_ms: 0,
+        urgency: notice::Urgency::Critical,
+    };
+    match launch_conn() {
+        Ok(mut conn) => {
+            notice::show_or_log(&mut conn, None, &notice);
+        }
+        Err(err) => eprintln!("chora-tiling: notice {title:?}: {err}"),
+    }
+}
+
+/// The connection of a launch: it only shows one notice or asks tiling to
+/// close the key list, and ends, so it is no plugin.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "a launch is no plugin: it only shows one notice or asks one thing and ends"
+)]
+fn launch_conn() -> Result<Conn, chora_scene::ipc::ClientError> {
+    Conn::connect(&launch_name(std::process::id()))
+}
+
+/// The client name of a launch. It carries the process id: the word of the
+/// bar asks every 2 seconds, and a click must not meet the name of a launch
+/// that is still open.
+fn launch_name(pid: u32) -> String {
+    format!("chora-tiling.launch-{pid}")
+}
+
+/// Asks tiling to close the key list before the launcher or the power menu
+/// opens, so that one overlay shows at a time; without a session or a tiling
+/// that answers it does nothing.
+fn close_key_list() {
+    let Ok(mut conn) = launch_conn() else {
+        return;
+    };
+    let call = json!({"client": NAME, "method": "hide_keys", "params": {}});
+    let _ = conn.call_within::<_, Value>("methods.call", call, std::time::Duration::from_secs(1));
+}
+
 /// `--launch PROGRAM [ARGS]`: starts foot, fuzzel or swaylock with the
 /// config file of the flavor, in the palette; another program as it is.
 /// `fuzzel` without arguments is the Apps list: the installed programs
@@ -227,22 +323,39 @@ fn launch(argv: &[String]) -> ExitCode {
         eprintln!("usage: chora-tiling --launch PROGRAM [ARGS]");
         return ExitCode::from(2);
     };
+    if program == "looks-word" {
+        return launch_looks_word();
+    }
     let dirs = theme::config_dirs();
     let line = match theme::launch_line(program, rest, &dirs, theme::written_scheme(&dirs)) {
         Ok(line) => line,
         Err(err) => {
-            eprintln!("chora-tiling: cannot start {program}: {err}");
-            let (title, text) = err.notice();
-            let _ = std::process::Command::new("notify-send")
-                .args(["-a", "chora-tiling", "-u", "critical", title, text])
-                .stdin(std::process::Stdio::null())
-                .status();
-            return ExitCode::FAILURE;
+            tell_launch_error(&err);
+            return cannot_start(program, &err);
         }
     };
+    if program == "power" || program == "looks" || (program == "fuzzel" && rest.is_empty()) {
+        close_key_list();
+    }
+    if program == "looks" {
+        return launch_looks(&dirs);
+    }
     if program == "fuzzel" && rest.is_empty() {
         let flavor = dirs.iter().find(|d| d.join("applications").is_dir());
-        chora_kit::launcher::run(&line, "chora-tiling --launch foot", flavor.cloned());
+        let helper = chora_kit::launcher::helper_name();
+        let window = window_has_focus(&mut launch_conn());
+        ask_while_watched(|| {
+            chora_kit::launcher::run_ordered(
+                &line,
+                "chora-tiling --launch foot",
+                flavor.cloned(),
+                Some(chora_kit::launcher::Tiling {
+                    helper: helper.as_deref(),
+                    window,
+                    language: chora_kit::words::Language::of_session(),
+                }),
+            );
+        });
         return ExitCode::SUCCESS;
     }
     let mut command = std::process::Command::new(&line[0]);
@@ -253,18 +366,199 @@ fn launch(argv: &[String]) -> ExitCode {
             .env("CHORA_LOCKER", "chora-tiling --launch swaylock -f")
             .env("CHORA_SCREENSHOT", "chora-tiling --launch screenshot");
     }
-    if program == "screenshot" {
-        command.env("CHORA_NOTIFIER", "chora-tiling --launch mako");
-    }
     if program == "fuzzel" {
         let current = std::env::var("XDG_DATA_DIRS").ok();
         if let Some(data) = theme::data_dirs(&dirs, current.as_deref()) {
             command.env("XDG_DATA_DIRS", data);
         }
     }
-    let err = command.exec();
+    cannot_start(program, &command.exec())
+}
+
+/// Says on stderr why a program of a launch did not start.
+fn cannot_start(program: &str, err: &dyn std::fmt::Display) -> ExitCode {
     eprintln!("chora-tiling: cannot start {program}: {err}");
     ExitCode::FAILURE
+}
+
+/// `--launch looks-word`: prints the word of the Looks door as the JSON of
+/// a custom module of waybar: "Looks" and the names of the other looks that
+/// run, or "Looks" alone (also when the core does not answer).
+fn launch_looks_word() -> ExitCode {
+    use std::io::Write as _;
+    let clients = launch_conn()
+        .and_then(|mut conn| {
+            conn.call_within::<_, Value>(
+                "clients.list",
+                Value::Null,
+                std::time::Duration::from_secs(1),
+            )
+        })
+        .unwrap_or(Value::Null);
+    let text = looks::word(&looks::running(&clients));
+    let said = writeln!(std::io::stdout(), "{}", json!({ "text": text }));
+    if said.is_ok() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// Whether a window has the focus, as the rows that move it need to know
+/// in the Apps list and in the Looks menu. A connection or a focus that
+/// cannot be read counts as a window, so that the rows stay.
+fn window_has_focus(conn: &mut Result<Conn, chora_scene::ipc::ClientError>) -> bool {
+    conn.as_mut().map_or(true, |conn| {
+        conn.focused_surface().map_or(true, |w| w.is_some())
+    })
+}
+
+/// The other looks that run and whether a window has the focus, as the
+/// Looks menu needs them; the notice and the failure when the core does not
+/// list its clients. A focus that cannot be read counts as a window, so
+/// that the rows stay.
+fn looks_seen(language: chora_kit::words::Language) -> Result<(Vec<&'static str>, bool), ExitCode> {
+    let mut conn = launch_conn();
+    let clients = conn
+        .as_mut()
+        .map_err(|err| err.to_string())
+        .and_then(|conn| {
+            conn.call::<_, Value>("clients.list", Value::Null)
+                .map_err(|e| e.to_string())
+        });
+    let clients = clients.map_err(|err| {
+        let (title, text) = looks::unreachable_notice(language);
+        tell_launch(title, text);
+        cannot_start("looks", &err)
+    })?;
+    let window = window_has_focus(&mut conn);
+    Ok((looks::running(&clients), window))
+}
+
+/// Ends the fuzzel that this process started.
+fn close_fuzzel() {
+    let me = std::process::id().to_string();
+    let _ = std::process::Command::new("pkill")
+        .args(["-P", &me, "fuzzel"])
+        .status();
+}
+
+/// Waits while `running` and closes the fuzzel when the picker (the Looks menu,
+/// the Apps launcher) is left: a press
+/// anywhere on the screen outside it (a clear rect over each output, below
+/// the layers, takes the press as the scrim of the key list does) or a
+/// switch to another workspace. Escape and a row end it as before. The
+/// rects go with the connection. Without a connection it only waits
+/// (ti-63, ti-65).
+fn close_when_left(mut running: impl FnMut() -> bool) {
+    let Ok(mut conn) = launch_conn() else {
+        return;
+    };
+    if conn.listen(&["pointer.pressed"]).is_err() {
+        return;
+    }
+    let outputs = conn.outputs().unwrap_or_default();
+    let scrims = outputs.iter().map(|output| Command::Create {
+        id: format!("picker-scrim-{}", output.name),
+        kind: NodeKind::Rect,
+        parent: format!("screen:{}", output.name),
+        props: PropsUpdate {
+            size: Some(output.size.map(f64::from)),
+            color: Some([0.0, 0.0, 0.0, 0.0]),
+            ..PropsUpdate::default()
+        },
+    });
+    let _ = conn.apply(scrims.collect());
+    let view = |conn: &mut Conn| {
+        let params = json!({"client": NAME, "method": "get_tags", "params": {}});
+        conn.call_within::<_, Value>("methods.call", params, std::time::Duration::from_secs(1))
+            .map(|tags| looks::view(&tags))
+            .unwrap_or_default()
+    };
+    let shown = view(&mut conn);
+    while running() {
+        let pressed = matches!(
+            conn.next_event_timeout(std::time::Duration::from_millis(150)),
+            Ok(Some(Event::PointerPressed { .. })) // injected: any press leaves the picker, a test's too
+        );
+        if pressed || view(&mut conn) != shown {
+            close_fuzzel();
+        }
+    }
+}
+
+/// Runs `ask` (it shows a picker of fuzzel) and closes the fuzzel of this
+/// process when the picker is left, as [`close_when_left`] says (ti-65).
+fn ask_while_watched<T: Send>(ask: impl FnOnce() -> T + Send) -> T {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let asked = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            close_when_left(|| !asked.load(Ordering::Relaxed));
+        });
+        let answer = ask();
+        asked.store(true, Ordering::Relaxed);
+        answer
+    })
+}
+
+/// `--launch looks`: the menu of the Looks word of the bar. It lists the
+/// other looks that run (the clients of the core) as the rows that move the
+/// focused window there, under the prompt "Move this window to ", or says
+/// that no other look runs; the row that the person chooses runs `give.sh`.
+fn launch_looks(dirs: &[std::path::PathBuf]) -> ExitCode {
+    use std::io::Write as _;
+    use std::os::unix::process::CommandExt as _;
+    let language = chora_kit::words::Language::of_session();
+    let (running, window) = match looks_seen(language) {
+        Ok(seen) => seen,
+        Err(code) => return code,
+    };
+    let scheme = theme::written_scheme(dirs);
+    let fuzzel = match theme::launch_line("fuzzel", &[], dirs, scheme) {
+        Ok(line) => line,
+        Err(err) => {
+            tell_launch_error(&err);
+            return ExitCode::FAILURE;
+        }
+    };
+    let rows = looks::rows(&running, window, language);
+    let spawned = std::process::Command::new(&fuzzel[0])
+        .args(&fuzzel[1..])
+        .args([
+            "--dmenu",
+            "--prompt",
+            looks::prompt(looks::chosen_rows(&running, window), language),
+        ])
+        .args(["--lines", &rows.len().to_string()])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn();
+    let mut child = match spawned {
+        Ok(child) => child,
+        Err(err) => return cannot_start("fuzzel", &err),
+    };
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(rows.join("\n").as_bytes());
+    }
+    close_when_left(|| child.try_wait().is_ok_and(|ended| ended.is_none()));
+    let Ok(out) = child.wait_with_output() else {
+        return ExitCode::FAILURE;
+    };
+    let line = String::from_utf8_lossy(&out.stdout);
+    let Some(look) = looks::chosen(&running, language, &line) else {
+        return ExitCode::SUCCESS;
+    };
+    match theme::launch_line("give", &[look.to_owned()], dirs, scheme) {
+        Ok(give) => cannot_start(
+            "give.sh",
+            &std::process::Command::new(&give[0]).args(&give[1..]).exec(),
+        ),
+        Err(err) => {
+            tell_launch_error(&err);
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// `--apply-theme`: the files of the palette of the configuration.
@@ -302,18 +596,21 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let mut methods = exported_methods();
     methods.extend(settings::File::<Config>::methods());
     let rt = Runtime::start(NAME, args.outputs.clone(), &EVENTS, methods)?;
+    let book = lifecycle::book(rt.filters());
     let settings_effects = settings.value.effects.clone();
     let mut tiling = Tiling {
         rt,
         wm: Wm::new(settings.value.clone()),
+        book,
         settings,
         ignore: args.ignore.clone(),
         sent: HashMap::new(),
         order: Vec::new(),
-        focus: ShownFocus::default(),
+        focus: Focus::default(),
         saved: HashMap::new(),
         claimed: None,
         dragged: None,
+        gripped: None,
         springs: None,
         effects: Driver::new(&settings_effects),
         bent: HashMap::new(),
@@ -326,9 +623,13 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         last_tag: 0,
         bar: None,
         bar_hidden: None,
+        bar_check: None,
         still: true,
-        keys_open: false,
+        open: chora_kit::wm::open::Open::default(),
+        voiced: chora_kit::helper::Helper::default(),
         chip_until: None,
+        hinted: None,
+        reload_notice: None,
         colors: theme::Colors::of(theme::Scheme::Ink),
         scheme: theme::Scheme::Ink,
         theme_check: None,
@@ -339,6 +640,9 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     tiling.system = system_for(tiling.settings.value.look.theme);
     tiling.apply_theme(false);
     tiling.start()?;
+    if !args.no_companions {
+        theme::start_companions();
+    }
     tiling.still = false;
     Ok(serve(&mut tiling)?)
 }
@@ -355,6 +659,18 @@ const WALLPAPER_UNIT: &str = "chora-tiling-swaybg.service";
 
 /// How long the layout chip shows.
 const CHIP_TIME: std::time::Duration = std::time::Duration::from_millis(700);
+
+/// How long the hint of an unbound chord shows on the chip: long enough for
+/// slow eyes and for a look 4.3 s after the key.
+const HINT_TIME: std::time::Duration = std::time::Duration::from_secs(8);
+
+/// How long after a hint the next one may show.
+const HINT_AGAIN: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// How long after a toggle of the panel the output must show it, and how
+/// often it looks again (sh-53).
+const BAR_CHECK: std::time::Duration = std::time::Duration::from_secs(3);
+const BAR_TRIES: u8 = 3;
 
 /// The time between two frames of the effects, 60 Hz.
 const FRAME: std::time::Duration = std::time::Duration::from_micros(16_667);
@@ -384,26 +700,20 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
         }
         tiling.end_chip(now)?;
         tiling.follow_system(now)?;
-    }
-}
-
-/// Whether the chat of the assistant opened or closed, when `event` says so:
-/// the notifications step aside of the panel while it is open.
-fn chat_open(event: &Event) -> Option<bool> {
-    match event {
-        Event::Emitted {
-            event,
-            client,
-            data,
-        } if event == "assistant.chat" && client == "assistant" => data["open"].as_bool(),
-        _ => None,
+        tiling.check_bar(now);
     }
 }
 
 /// The events that tiling handles.
-const EVENTS: [&str; 15] = [
+const EVENTS: [&str; 24] = [
+    "voice.state",
+    "voice.say",
+    "voice.remove",
+    "client.connected",
+    "client.disconnected",
     "assistant.ready",
     "assistant.chat",
+    "assistant.door",
     "surface.created",
     "surface.destroyed",
     "surface.detached",
@@ -414,8 +724,11 @@ const EVENTS: [&str; 15] = [
     "output.removed",
     "pointer.entered",
     "pointer.pressed",
+    "pointer.released",
     "focus.changed",
+    "focus.node",
     "input.button",
+    "input.ungrabbed",
     "node.key",
 ];
 
@@ -451,6 +764,22 @@ impl Plugin for Tiling {
         Some(&mut self.settings)
     }
 
+    /// Drops the desktop node that tiling holds the keyboard with when the
+    /// core does not focus it any more: a lock, a click on a layer
+    /// surface or a node of another client end it, but a picker over it
+    /// does not (`Focus::refresh_node`, as mc). The key list of tiling
+    /// holds the keyboard over the desktop and gives it back when it
+    /// hides, so the desktop stays while it shows.
+    fn refresh(&mut self) {
+        if !self.keys_open() {
+            self.focus.refresh_node(&mut self.rt.conn, NAME);
+        }
+    }
+
+    fn state(&self) -> Option<Value> {
+        Some(self.state_value())
+    }
+
     fn settings_changed(&mut self) -> Result<(), RpcError> {
         self.reconfigure()
             .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))
@@ -475,39 +804,75 @@ impl give::Windows for Tiling {
     fn hand(&mut self, surface: &str, to: &str) -> Result<Value, RpcError> {
         Tiling::hand(self, surface, to)
     }
+
+    fn hand_kept(&mut self, surface: &str, to: &str) -> Result<Value, RpcError> {
+        Tiling::hand_kept(self, surface, to)
+    }
+}
+
+/// What tiling does for the actions of every look that it has: a command,
+/// a close, the volume, the key list and a give. The rest has no meaning
+/// here, and the settings drop its bindings.
+impl Host for Tiling {
+    type Error = ClientError;
+
+    fn volume(&mut self, change: chora_kit::volume::Change) -> Result<(), ClientError> {
+        self.volume.change(change, true);
+        Ok(())
+    }
+
+    fn keys(&mut self) -> Result<(), ClientError> {
+        self.toggle_keys()
+    }
+
+    fn chat(&mut self) -> Result<(), ClientError> {
+        Ok(())
+    }
+
+    fn run(&mut self, command: &str) -> Result<(), ClientError> {
+        chora_kit::launch::run(command, self.rt.conn.activation_token().as_deref());
+        Ok(())
+    }
+
+    fn close(&mut self) -> Result<(), ClientError> {
+        let Some(surface) = self.wm.focused().map(String::from) else {
+            return Ok(());
+        };
+        self.apply(vec![Command::Close { surface }])
+    }
+
+    fn failed(&mut self, failure: Failure) -> Result<(), ClientError> {
+        match failure {
+            Failure::NoScript(script) | Failure::NotStarted(script) => {
+                crate::log::log_warn!("chora-tiling: {script} did not start");
+            }
+            Failure::NotGiven { to, why } => {
+                crate::log::log_warn!("chora-tiling: give to {to}: {why}");
+            }
+        }
+        Ok(())
+    }
 }
 
 impl Tiling {
     /// Whether `--output` names outputs and none of them is there: the
     /// plugin then leaves all windows to other window managers.
     fn without_outputs(&self) -> bool {
-        self.rt.filters() && self.wm.outputs.is_empty()
+        self.book.released()
     }
 
-    /// Gives all windows away with a remove without `to`, so that another
-    /// window manager adopts them, when the last output of `--output`
-    /// goes.
-    fn give_all_away(&mut self) -> Result<(), ClientError> {
-        let ids: Vec<String> = self.wm.windows.iter().map(|w| w.id.clone()).collect();
-        let commands = ids
-            .iter()
-            .map(|id| Command::Remove {
-                id: id.clone(),
-                to: None,
-            })
-            .collect();
-        self.apply(commands)?;
-        for id in &ids {
-            self.forget_window(id);
-        }
-        Ok(())
-    }
-
+    /// Grabs the keys, then creates the group of tiling and takes the
+    /// windows: a chord that comes while the nodes stand and no key is held
+    /// has no holder, and the core drops it. The relayout grabs again when
+    /// it sets the claim (D55).
     fn start(&mut self) -> Result<(), ClientError> {
+        self.voiced.ask(&mut self.rt.conn);
         for output in self.rt.outputs()? {
             self.wm
                 .set_output(&output.name, output.layout_area(), full_area(&output));
+            let _ = self.book.set_output(&output.name);
         }
+        self.grab_without_claim()?;
         // The nodes that the core kept over a restart with resume.
         let kept = self.query(&format!("owner:{NAME}"))?;
         if kept.iter().any(|n| n["id"] == NAME) {
@@ -524,9 +889,9 @@ impl Tiling {
         // Free surfaces, and those the core reserved for tiling, for example
         // during the grace time of a restart.
         for node in self.query("kind:surface")? {
-            let ours = node["to"].is_null() || node["to"] == NAME;
-            if let (Some(id), None, true) = (node["id"].as_str(), node["owner"].as_str(), ours) {
-                self.adopt(id)?;
+            if let (Some(id), None) = (node["id"].as_str(), node["owner"].as_str()) {
+                let changes = self.book.claim(id, node["to"].as_str(), None);
+                self.settle(changes)?;
             }
         }
         // The relayout grabs when it sets the claim: with a claim, a
@@ -538,32 +903,21 @@ impl Tiling {
         Ok(())
     }
 
-    /// Rebuilds the model from the meta of the kept nodes. A kept window
-    /// without meta comes back as a new one.
-    fn restore(&mut self, kept: &[Value]) {
-        let meta = |node: &Value| {
-            serde_json::from_value::<BTreeMap<String, String>>(node["meta"].clone())
-                .unwrap_or_default()
-        };
-        let group = kept
-            .iter()
-            .find(|n| n["id"] == NAME)
-            .map(meta)
-            .unwrap_or_default();
-        let windows: Vec<(String, String)> = kept
-            .iter()
-            .filter(|n| n["kind"] == "surface")
-            .filter_map(|n| {
-                let text = meta(n).remove(WINDOW_KEY).unwrap_or_default();
-                Some((n["id"].as_str()?.to_owned(), text))
-            })
+    /// Rebuilds the model from the meta of the kept nodes
+    /// (`kit::wm::kept`, which reads the keys of before too). A kept
+    /// window without meta comes back as a new one.
+    pub(crate) fn restore(&mut self, nodes: &[Value]) {
+        let kept = kept::read(nodes, NAME, wm::legacy_key);
+        let windows: Vec<(String, String)> = (kept.windows.into_iter())
+            .map(|(id, mut meta)| (id, meta.remove(WINDOW_KEY).unwrap_or_default()))
             .collect();
-        for node in kept {
+        for node in nodes {
             let surface = node["id"].as_str().and_then(|id| id.strip_prefix(GROUP));
             self.groups.extend(surface.map(str::to_owned));
         }
-        self.wm.restore(&group, &windows);
+        self.wm.restore(&kept.root, &windows);
         for (id, _) in &windows {
+            self.book.keep(id);
             if !self.wm.has(id) {
                 self.wm.add_window(id);
             }
@@ -572,13 +926,30 @@ impl Tiling {
 
     /// Grabs every binding of the configuration. A binding that another
     /// client holds only logs.
-    #[allow(clippy::expect_used, reason = "the configuration checks its bindings")]
     fn grab_all(&mut self) -> Result<(), ClientError> {
-        let bindings = self.wm.config.bindings.clone();
-        self.rt.give_keys(Some(|to| Action::Give(to.into())));
+        self.grab_bindings(|_| true)
+    }
+
+    /// Grabs the bindings that need no claim, as [`Self::grab_all`], before
+    /// the first node exists. The pointer buttons and the media keys wait
+    /// for the claim, which the relayout sets and grabs for. Tiling swallows
+    /// at once too: a window manager that came earlier lets its swallow go
+    /// only when it hears that tiling swallows (D118), so a chord of a look
+    /// that joins is never free in between.
+    fn grab_without_claim(&mut self) -> Result<(), ClientError> {
+        self.grab_bindings(|key| !chora_kit::runtime::needs_claim(key))
+    }
+
+    /// Grabs the bindings of the configuration that `wanted` accepts, the
+    /// give keys, the drag of the title bars and the swallowed chords.
+    #[allow(clippy::expect_used, reason = "the configuration checks its bindings")]
+    fn grab_bindings(&mut self, wanted: impl Fn(&str) -> bool) -> Result<(), ClientError> {
+        let bindings = self.wm.config.common.bindings.clone();
         self.rt
-            .accept_injected(self.wm.config.test_accept_injected_keys);
-        for (text, action) in bindings {
+            .give_keys(Some(|to| Action::System(System::Give(to.into()))));
+        self.rt
+            .accept_injected(self.wm.config.common.test_accept_injected_keys);
+        for (text, action) in bindings.into_iter().filter(|(text, _)| wanted(text)) {
             let binding = self
                 .wm
                 .config
@@ -587,15 +958,10 @@ impl Tiling {
             self.rt.grab(binding, action)?;
         }
         self.rt.grab_give_keys()?;
-        // The title bars of the clients drag as `drag` does.
         let moves = MOVE.parse().expect("move is a binding");
-        self.rt.grab(moves, Action::Drag)?;
-        let swallowed: Vec<_> = self.wm.config.swallowed().collect();
-        for binding in swallowed {
-            if self.rt.action(&binding.to_string()).is_none() {
-                self.rt.grab(binding, Action::Swallow)?;
-            }
-        }
+        self.rt.grab(moves, Action::System(System::Drag))?;
+        self.rt
+            .grab_swallowed(&self.wm.config.modifier, &Action::Look(Own::Swallow))?;
         Ok(())
     }
 
@@ -612,7 +978,7 @@ impl Tiling {
         self.sent.clear();
         self.grab_all()?;
         self.rt.end_grabs()?;
-        if self.keys_open {
+        if self.keys_open() {
             self.hide_keys()?;
             self.toggle_keys()?;
         }
@@ -627,40 +993,66 @@ impl Tiling {
     }
 
     fn handle(&mut self, event: Event) -> Result<(), ClientError> {
+        self.voiced.hear_asking(&event, &mut self.rt.conn);
         if matches!(&event, Event::Emitted { event, client, .. } if event == "assistant.ready" && client == "assistant")
         {
+            self.clear_panel()?;
             return self.name_theme();
         }
-        if let Some(open) = chat_open(&event) {
-            let _ = std::process::Command::new("makoctl")
-                .args(["mode", if open { "-a" } else { "-r" }, "chat"])
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status();
+        if matches!(&event, Event::ClientDisconnected { name } if name == "assistant") {
+            return self.clear_panel();
+        }
+        if matches!(&event, Event::Emitted { event, client, .. } if event == "assistant.door" && client == "assistant")
+        {
+            Self::push_helper();
             return Ok(());
         }
-        match self.overlay_event(&event) {
+        if let Event::Emitted {
+            event: name,
+            client,
+            data,
+        } = &event
+            && name == "assistant.chat"
+            && client == "assistant"
+        {
+            return self.helper_panel(data);
+        }
+        match (self.overlay_event(&event)).or_else(|| self.button_event(&event)) {
             Some(done) => done,
             None => self.handle_scene(event),
         }
     }
 
-    #[allow(clippy::too_many_lines, reason = "one arm per event")]
+    /// The open helper panel keeps its width: the tiles shrink beside it,
+    /// and the width comes back when it closes.
+    fn helper_panel(&mut self, data: &Value) -> Result<(), ClientError> {
+        let rect: Option<[i32; 4]> = serde_json::from_value(data["rect"].clone())
+            .ok()
+            .filter(|_| data["open"] == true);
+        let output = data["output"].as_str().unwrap_or_default();
+        if rect.is_some() && self.keys_open() {
+            self.hide_keys()?;
+        }
+        if self.wm.set_panel(output, rect) {
+            self.relayout()?;
+        }
+        Ok(())
+    }
+
+    /// Gives the width of the helper panel back on every output.
+    fn clear_panel(&mut self) -> Result<(), ClientError> {
+        if self.wm.set_panel("", None) {
+            self.relayout()?;
+        }
+        Ok(())
+    }
+
     fn handle_scene(&mut self, event: Event) -> Result<(), ClientError> {
+        if self.focus.hear(&event).is_some() || matches!(event, Event::FocusNode { .. }) {
+            return Ok(());
+        }
         match event {
-            // The start adopts surfaces that the events then announce.
-            Event::SurfaceCreated { surface, .. } if self.wm.has(&surface) => return Ok(()),
-            // The core reserved it for another window manager.
-            Event::SurfaceCreated { to: Some(to), .. } if to != NAME => return Ok(()),
-            // A detached surface has no owner any more, so it is free to take.
-            Event::SurfaceCreated { surface, .. } | Event::SurfaceDetached { surface } => {
-                self.wm.remove_window(&surface);
-                self.adopt(&surface)?;
-            }
-            Event::SurfaceDestroyed { surface } => {
-                self.forget_window(&surface);
-            }
+            event if Book::hears(&event) => return self.lifecycle(&event),
             Event::SurfaceChanged {
                 surface,
                 size: Some(size),
@@ -670,15 +1062,6 @@ impl Tiling {
                     return Ok(());
                 }
             }
-            Event::OutputChanged { output } => {
-                self.wm
-                    .set_output(&output.name, output.layout_area(), full_area(&output));
-            }
-            Event::FocusChanged { surface } => {
-                self.focus_changed(surface.as_deref());
-                return Ok(());
-            }
-            Event::OutputRemoved { name } => self.output_removed(&name)?,
             Event::InputKey {
                 binding,
                 state: PressState::Pressed,
@@ -764,7 +1147,7 @@ impl Tiling {
         if !commands.is_empty() {
             let applied = self.apply_report(commands)?;
             if leaves_tiling(applied, action, args) {
-                self.forget_window(node);
+                self.forget_window(node, &chora_kit::wm::Why::Detached);
             }
         }
         self.relayout()
@@ -778,8 +1161,16 @@ impl Tiling {
         if method == give::METHOD {
             return self.give(params);
         }
+        if method.starts_with("screencast.") {
+            return chora_kit::screencast::answer(method);
+        }
         if method == "get_tags" {
-            return Ok(json!({"outputs": self.wm.tags()}));
+            return Ok(json!({"outputs": self.wm.tags(), "keys": self.keys_open()}));
+        }
+        if method == "show_helper" {
+            Host::run(self, chora_kit::launcher::HELPER_PROGRAM)
+                .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+            return Ok(Value::Null);
         }
         if method != "get_layout" {
             let before = self.wm.focused().map(String::from);
@@ -824,6 +1215,11 @@ impl Tiling {
         Ok(match method {
             "show_keys" => {
                 self.toggle_keys()
+                    .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+                false
+            }
+            "hide_keys" => {
+                self.hide_keys_if_open()
                     .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
                 false
             }
@@ -891,11 +1287,11 @@ impl Tiling {
                 text: _,
                 injected: _, // injected: hears drops an injected key unless tiling accepts them
             } => {
-                let escape = self.keys_open && key == "Escape" && *state == PressState::Pressed;
+                let escape = self.keys_open() && key == "Escape" && *state == PressState::Pressed;
                 Some(if escape { self.hide_keys() } else { Ok(()) })
             }
             Event::PointerPressed { node, .. } // injected: hears drops an injected press unless tiling accepts them
-                if self.keys_open && node.starts_with(keys::KEYS) =>
+                if self.keys_open() && node.starts_with(keys::KEYS) =>
             {
                 Some(if node.ends_with("scrim") {
                     self.hide_keys()
@@ -907,309 +1303,10 @@ impl Tiling {
         }
     }
 
-    /// When the loop must wake without an event: the next frame of an
-    /// effect, or the end of the layout chip.
-    fn wake(&self, frame: std::time::Instant) -> Option<std::time::Instant> {
-        let frame = self.effects.animating().then_some(frame);
-        [frame, self.chip_until, self.theme_check]
-            .into_iter()
-            .flatten()
-            .min()
-    }
-
-    /// Takes the colours of the theme and writes the files of the flavor
-    /// that carry them; `reload` asks the panel to read its style again,
-    /// which it must when the colours changed under it, and the wallpaper
-    /// to start again when the scheme changed. A panel or wallpaper that
-    /// `waybar.sh` or `wallpaper.sh` runs gets `SIGUSR2`, else the unit is
-    /// reloaded or restarted; without a user manager there is nothing
-    /// to do.
-    fn apply_theme(&mut self, reload: bool) {
-        let look = &self.settings.value.look;
-        let scheme = look.theme.scheme(
-            (look.theme == theme::Theme::System)
-                .then_some(self.system)
-                .flatten(),
-        );
-        let colors = look.palette.over(scheme);
-        let changed = colors != self.colors;
-        let new_scheme = scheme != self.scheme;
-        self.theme_check =
-            (look.theme == theme::Theme::System).then(|| std::time::Instant::now() + THEME_CHECK);
-        self.scheme = scheme;
-        self.colors = colors;
-        let _ = self.name_theme();
-        let Some(dir) = theme::default_dir() else {
-            return;
-        };
-        if let Err(err) = theme::apply(&dir, &self.colors, scheme) {
-            eprintln!("chora-tiling: the files of the theme: {err}");
-            return;
-        }
-        let user_unit = |verb: &str, unit: &str| {
-            let _ = std::process::Command::new("systemctl")
-                .args(["--user", "--no-block", verb, unit])
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status();
-        };
-        if reload && changed {
-            match theme::companion("panel", "waybar.sh") {
-                Some(pid) => theme::signal(pid, "USR2"),
-                None => user_unit("reload", PANEL_UNIT),
-            }
-        }
-        if reload && changed {
-            let _ = std::process::Command::new("makoctl")
-                .arg("reload")
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status();
-        }
-        if reload && new_scheme {
-            match theme::companion("wallpaper", "wallpaper.sh") {
-                Some(pid) => theme::signal(pid, "USR2"),
-                None => user_unit("restart", WALLPAPER_UNIT),
-            }
-        }
-    }
-
-    /// Asks the system for its colour scheme when it is time, in a thread
-    /// so that the loop never waits for the answer, and takes the new
-    /// colours of the theme when the answer changed them.
-    fn follow_system(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
-        use std::sync::mpsc::TryRecvError;
-        let Some(query) = &self.theme_query else {
-            if self.theme_check.is_none_or(|at| now < at) {
-                return Ok(());
-            }
-            let (send, receive) = std::sync::mpsc::channel();
-            let ask = self.ask_system;
-            std::thread::spawn(move || {
-                let _ = send.send(ask());
-            });
-            self.theme_query = Some(receive);
-            self.theme_check = Some(now + ANSWER_CHECK);
-            return Ok(());
-        };
-        match query.try_recv() {
-            Ok(answer) => self.system = answer,
-            Err(TryRecvError::Empty) => {
-                self.theme_check = Some(now + ANSWER_CHECK);
-                return Ok(());
-            }
-            Err(TryRecvError::Disconnected) => {}
-        }
-        self.theme_query = None;
-        let before = self.colors.clone();
-        self.apply_theme(true);
-        if self.colors != before {
-            self.sent.clear();
-            self.still = true;
-            let done = self.relayout();
-            self.still = false;
-            done?;
-            if self.keys_open {
-                self.hide_keys()?;
-                self.toggle_keys()?;
-            }
-        }
-        Ok(())
-    }
-
-    /// Tells the panel at once when the tags or the layout changed, with
-    /// `SIGRTMIN+1` to waybar, which the modules of the tags and of the
-    /// layout answer by asking again; without a panel nothing happens.
-    fn push_bar(&mut self) {
-        self.hide_bar_for_fullscreen();
-        if !self.bar_changed() {
-            return;
-        }
-        if let Some(pid) = theme::companion("waybar", "waybar") {
-            theme::signal(pid, "RTMIN+1");
-        }
-    }
-
-    /// Names the theme to the HUD host, which colours its panels, chat and
-    /// question card by it.
-    fn name_theme(&mut self) -> Result<(), ClientError> {
-        let emit = chora_kit::hud::theme_event(NAME, self.scheme == theme::Scheme::Ink);
-        self.rt.conn.call::<_, Value>("events.emit", emit).map(drop)
-    }
-
-    /// Hides the panel with `SIGUSR1` while a window is fullscreen and shows
-    /// it again after: the islands never float over the content.
-    fn hide_bar_for_fullscreen(&mut self) {
-        let want = self.wm.fullscreen_shown();
-        if self.bar_hidden.is_some_and(|(_, hidden)| hidden == want)
-            || (!want && self.bar_hidden.is_none())
-        {
-            return;
-        }
-        let Some(pid) = theme::companion("waybar", "waybar") else {
-            self.bar_hidden = None;
-            return;
-        };
-        let hidden = self
-            .bar_hidden
-            .filter(|(old, _)| *old == pid)
-            .is_some_and(|(_, hidden)| hidden);
-        if hidden != want {
-            theme::signal(pid, "USR1");
-        }
-        self.bar_hidden = Some((pid, want));
-    }
-
-    /// Whether the layout or the tags differ from what the panel was last
-    /// told; takes the new state.
-    fn bar_changed(&mut self) -> bool {
-        let layout = self.wm.current().map(|(layout, _)| layout);
-        let state = (layout, self.wm.tags());
-        if self.bar.as_ref() == Some(&state) {
-            return false;
-        }
-        self.bar = Some(state);
-        true
-    }
-
-    /// Shows the chip that names the layout of the current tag for 700 ms.
-    fn show_chip(&mut self) -> Result<(), ClientError> {
-        let (Some((output, size)), Some((layout, _))) =
-            (self.wm.current_output(), self.wm.current())
-        else {
-            return Ok(());
-        };
-        let lang = chora_kit::words::Language::of_session();
-        let mut commands = Vec::new();
-        if self.chip_until.is_some() {
-            commands.push(Command::Remove {
-                id: keys::CHIP.into(),
-                to: None,
-            });
-        }
-        commands.extend(keys::chip(
-            &format!("screen:{output}"),
-            size,
-            keys::layout_word(layout, lang),
-            &self.colors,
-        ));
-        self.chip_until = Some(std::time::Instant::now() + CHIP_TIME);
-        if self.apply_report(commands)? {
-            let guess = keys::guess(keys::layout_word(layout, lang));
-            let measured = self.measured(&format!("{}-word", keys::CHIP));
-            let animate = self.wm.config.look.animations;
-            self.apply(keys::chip_fit(size, measured.unwrap_or(guess), animate))?;
-        }
-        Ok(())
-    }
-
-    /// The size that the renderer gave a text node, in logical pixels.
-    fn measured(&mut self, id: &str) -> Option<[f64; 2]> {
-        let nodes = self.query(&format!("id:{id}")).ok()?;
-        let rect = nodes
-            .first()
-            .and_then(|n| n["rects"].as_object())
-            .and_then(|r| r.values().next())
-            .and_then(Value::as_array);
-        rect.and_then(|r| Some([r.get(2)?.as_f64()?, r.get(3)?.as_f64()?]))
-    }
-
-    /// Takes the chip away when its time is up.
-    fn end_chip(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
-        if self.chip_until.is_some_and(|at| now >= at) {
-            self.chip_until = None;
-            self.apply(vec![Command::Remove {
-                id: keys::CHIP.into(),
-                to: None,
-            }])?;
-        }
-        Ok(())
-    }
-
-    /// Shows the key list when it is hidden, and hides it when it shows.
-    fn toggle_keys(&mut self) -> Result<(), ClientError> {
-        if self.keys_open {
-            return self.hide_keys();
-        }
-        let Some((output, size)) = self.wm.current_output() else {
-            return Ok(());
-        };
-        let lang = chora_kit::words::Language::of_session();
-        let rows = keys::rows(&self.wm.config, lang);
-        let commands = keys::key_list(&format!("screen:{output}"), size, &rows, &self.colors, lang);
-        if self.apply_report(commands)? {
-            let fit = self.key_list_fit(size);
-            if !fit.is_empty() {
-                self.apply(fit)?;
-            }
-        }
-        let fade = self.wm.config.look.animations.then_some(dress::FADE);
-        let mut commands = vec![dress::change(
-            keys::KEYS.into(),
-            PropsUpdate {
-                opacity: Some(1.0),
-                ..PropsUpdate::default()
-            },
-            fade,
-        )];
-        commands.push(Command::FocusNode {
-            node: Some(keys::KEYS.into()),
-        });
-        self.apply(commands)?;
-        self.keys_open = true;
-        Ok(())
-    }
-
-    /// The updates that make the panel of the key list as wide as the
-    /// longest word that the renderer drew; none when it reports nothing.
-    fn key_list_fit(&mut self, output: [f64; 2]) -> Vec<Command> {
-        let rect = |node: &Value| {
-            let r = node["rects"].as_object()?.values().next()?.as_array()?;
-            Some([
-                r.first()?.as_f64()?,
-                r.get(1)?.as_f64()?,
-                r.get(2)?.as_f64()?,
-                r.get(3)?.as_f64()?,
-            ])
-        };
-        let Some(panel) = self
-            .query(&format!("id:{}-panel", keys::KEYS))
-            .ok()
-            .and_then(|nodes| nodes.first().and_then(rect))
-        else {
-            return Vec::new();
-        };
-        let words = self.query("kind:text").unwrap_or_default();
-        let right = words
-            .iter()
-            .filter(|n| n["id"].as_str().is_some_and(keys::sets_width))
-            .filter_map(rect)
-            .map(|r| r[0] + r[2] - panel[0])
-            .fold(0.0, f64::max);
-        if right <= 0.0 {
-            return Vec::new();
-        }
-        keys::fit_list(output, panel[3], right)
-    }
-
-    /// Hides the key list and gives the keyboard back.
-    fn hide_keys(&mut self) -> Result<(), ClientError> {
-        self.keys_open = false;
-        self.apply(vec![
-            Command::FocusNode { node: None },
-            Command::Remove {
-                id: keys::KEYS.into(),
-                to: None,
-            },
-        ])
-    }
-
     /// `set_layout` and `next_layout`.
     fn change_layout(&mut self, method: &str, params: Value) -> Result<(), RpcError> {
         if method == "next_layout" {
-            self.wm.act(&Action::NextLayout);
+            self.wm.act(&Own::NextLayout);
             return Ok(());
         }
         let change: SetLayout = runtime::params(params)?;
@@ -1233,169 +1330,9 @@ impl Tiling {
         ))
     }
 
-    /// `window.give`: hands a window to another window manager, and
-    /// answers with its id.
-    fn give(&mut self, params: Value) -> Result<Value, RpcError> {
-        let Give { surface, to, grab } = runtime::params(params)?;
-        self.hand_dragged(&surface, &to, grab)
-    }
-
-    /// A press of `move` that came with a window and its drag from
-    /// another window manager: the pointer holds the point of the window
-    /// that the giver names, kept inside the window, and the window
-    /// wobbles on from its springs.
-    fn take_given_drag(&mut self, grab: Option<GivenGrab>) {
-        let (Some(grab), Some((id, _))) = (grab, self.dragged.clone()) else {
-            return;
-        };
-        let size = self.target(&id, [0.0; 2]).map_or([0.0; 2], |t| t.size);
-        let point = [0, 1].map(|axis| grab.point[axis].clamp(0.0, size[axis].max(0.0)));
-        self.dragged = Some((id.clone(), point));
-        self.springs = grab.wobble.map(|springs| (id, springs));
-    }
-
-    /// Hands a window to the window manager `to` with a remove with `to`
-    /// (D55); the receiver gives it the focus. The answer of
-    /// `window.give`.
-    fn hand(&mut self, surface: &str, to: &str) -> Result<Value, RpcError> {
-        self.hand_dragged(surface, to, None)
-    }
-
-    /// As [`Self::hand`]; with `grab` the drag of the window goes too,
-    /// with the springs of its wobble unless the caller sent some, and
-    /// the drag of tiling ends.
-    fn hand_dragged(
-        &mut self,
-        surface: &str,
-        to: &str,
-        mut grab: Option<GivenGrab>,
-    ) -> Result<Value, RpcError> {
-        only(self.wm.has(surface), || {
-            format!("tiling has no window {surface}")
-        })?;
-        let bent = self.bent.remove(surface);
-        if let (Some(grab), Some(target)) = (&mut grab, &bent) {
-            let springs = self.effects.springs(surface, target);
-            grab.wobble = grab.wobble.take().or(springs);
-        }
-        if let Some(flat) = self.effects.unbend(surface, surface) {
-            self.apply(vec![flat])
-                .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
-        }
-        let dragged = grab.is_some();
-        let answer = self.rt.conn.give_dragged(surface, to, grab)?;
-        if dragged {
-            self.dragged.take_if(|(id, _)| id == surface);
-        }
-        self.focus.gave(surface);
-        self.forget_window(surface);
-        self.relayout()
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
-        Ok(answer)
-    }
-
-    /// The key `give`: the focused window goes to the window manager `to`.
-    /// A refusal only logs.
-    fn give_focused(&mut self, to: &str) {
-        if let Err(err) = give::focused(self, to) {
-            eprintln!("chora-tiling: give to {to}: {}", err.message);
-        }
-    }
-
-    /// Whether a binding drags: the one of `drag`, or `move`, the
-    /// interactive move of a client, for example from its title bar.
-    fn drags(&self, binding: &str) -> bool {
-        matches!(self.rt.action(binding), Some(Action::Drag))
-    }
-
-    /// A drag: the press takes the window that asked for a move, else the
-    /// window under the pointer, and a release outside the claim of tiling
-    /// hands it to the window manager whose claim holds the point (D55).
-    /// Without one there, the window stays.
-    fn drag(&mut self, binding: &str, state: PressState, point: [f64; 2], asked: Option<String>) {
-        if !self.drags(binding) {
-            return;
-        }
-        if state == PressState::Pressed {
-            if let Some((old, _)) = self.dragged.take() {
-                self.effects.release(&old);
-            }
-            let grabbed = taken(asked, |id| self.wm.has(id), || self.window_at(point));
-            self.dragged = grabbed.map(|id| {
-                let [x, y] = (self.sent.get(&id))
-                    .and_then(|p| p.at)
-                    .map_or(point, |at| at.map(f64::from));
-                (id, [point[0] - x, point[1] - y])
-            });
-            return;
-        }
-        let Some((surface, _)) = self.dragged.take() else {
-            return;
-        };
-        self.effects.release(&surface);
-        if self.wm.output_at(point).is_some() {
-            return;
-        }
-        let given = match self.rt.conn.claimant_at(point) {
-            Ok(Some(to)) => self.hand(&surface, &to).map(drop),
-            Ok(None) => Err(RpcError::new(RpcError::REJECTED, "no claim there")),
-            Err(err) => Err(err),
-        };
-        if let Err(err) = given {
-            eprintln!("chora-tiling: {surface} stays: {}", err.message);
-            // Back from where the pointer left it.
-            self.wm.unplace(&surface);
-        }
-    }
-
-    /// A move of a drag: a window that does not tile follows the pointer.
-    /// True when it moved.
-    #[allow(clippy::cast_possible_truncation, reason = "scene coordinates")]
-    fn drag_to(&mut self, binding: &str, [px, py]: [f64; 2]) -> bool {
-        let Some((id, [dx, dy])) = self.dragged.clone().filter(|_| self.drags(binding)) else {
-            return false;
-        };
-        let at = [(px - dx).round() as i32, (py - dy).round() as i32];
-        let placed = self.wm.place(&id, at, [px, py]);
-        if placed {
-            self.bend(&id, at.map(f64::from), [px, py]);
-        }
-        placed
-    }
-
-    /// The window as the effects bend it: at an origin, with its size.
-    fn target(&self, id: &str, origin: [f64; 2]) -> Option<Target> {
-        let window = self.wm.windows.iter().find(|w| w.id == id)?;
-        let size = self.sent.get(id).and_then(|p| p.size).or(window.size)?;
-        Some(Target {
-            node: id.into(),
-            origin,
-            size: size.map(f64::from),
-            set_size: false,
-        })
-    }
-
-    /// A dragged window wobbles: it starts to at the first move, and each
-    /// move bends its mesh.
-    fn bend(&mut self, id: &str, origin: [f64; 2], pointer: [f64; 2]) {
-        let Some(target) = self.target(id, origin) else {
-            return;
-        };
-        if !self.effects.wobbles(id) {
-            let springs = self.springs.take_if(|(of, _)| of == id).map(|(_, s)| s);
-            (self.effects).grab_given(id, &target, pointer, springs.as_ref());
-        }
-        let mesh = self.effects.motion(id, &target);
-        self.meshes.extend(mesh);
-        if self.effects.wobbles(id) {
-            self.bent.insert(id.into(), target);
-        }
-    }
-
     /// The watchdog of the core removed the meshes: the effects end.
     #[allow(clippy::unnecessary_wraps, reason = "an event handler")]
     fn effects_dropped(&mut self) -> Result<(), ClientError> {
-        eprintln!("chora-tiling: frames were slow, the core dropped the effects");
         self.effects.dropped();
         self.bent.clear();
         Ok(())
@@ -1439,25 +1376,13 @@ impl Tiling {
         self.order.iter().rev().find(hit).cloned()
     }
 
-    fn focus_changed(&mut self, surface: Option<&str>) {
-        self.focus.moved(surface);
-    }
-
-    /// An output goes; without one of `--output` the windows go too.
-    fn output_removed(&mut self, name: &str) -> Result<(), ClientError> {
-        self.wm.remove_output(name);
-        if self.without_outputs() {
-            self.give_all_away()?;
-        }
-        Ok(())
-    }
-
     /// Focuses a window under the pointer. While another window manager
     /// has the focus, the focused window of tiling takes it again.
     fn pointer_focus(&mut self, node: &str, clicked: bool, moved: bool) -> bool {
-        let took = self.wm.pointer_focus(node, clicked, moved, self.focus.lost);
-        if took {
-            self.focus.take();
+        let lost = self.focus.lost_to_other(NAME);
+        let took = self.wm.pointer_focus(node, clicked, moved, lost);
+        if took && lost {
+            self.focus.reclaim();
         }
         took
     }
@@ -1466,39 +1391,37 @@ impl Tiling {
         let Some(action) = self.rt.action(binding).cloned() else {
             return Ok(());
         };
-        if let Action::Give(to) = &action {
-            self.give_focused(to);
-            return Ok(());
+        match action {
+            Action::System(system) => perform(self, &system),
+            Action::Look(Own::Swallow) => self.hint_unbound(binding),
+            Action::Look(own) => self.turn(&own),
         }
-        if action == Action::ShowKeys {
-            return self.toggle_keys();
-        }
+    }
+
+    /// Does an action of tiling: a change of the windows, the layouts or
+    /// the tags.
+    fn turn(&mut self, action: &Own) -> Result<(), ClientError> {
         let before = self.wm.focused().map(String::from);
-        let effect = self.wm.act(&action);
+        let effect = self.wm.act(action);
         // A binding that moves the focus of tiling takes it back.
         if self.wm.focused() != before.as_deref() {
             self.focus.take();
         }
-        let layout_key = matches!(action, Action::NextLayout | Action::PreviousLayout);
+        let layout_key = matches!(action, Own::NextLayout | Own::PreviousLayout);
         match effect {
             Some(Effect::Relayout) if layout_key => {
                 self.relayout()?;
                 self.show_chip()
             }
             Some(Effect::Relayout) => self.relayout(),
-            Some(Effect::Run(command)) => {
-                chora_kit::run(&command, self.rt.conn.activation_token().as_deref());
-                Ok(())
-            }
-            Some(Effect::Close(surface)) => self.apply(vec![Command::Close { surface }]),
-            Some(Effect::Volume(change)) => {
-                self.volume.change(change, true);
-                Ok(())
-            }
             // The same path as the method `settings.reload`.
             Some(Effect::Reload) => {
-                if let Err(err) = runtime::reload_settings(self) {
-                    eprintln!("chora-tiling: {}", err.message);
+                match runtime::reload_settings(self) {
+                    Ok(_) => self.dismiss_reload_notice(),
+                    Err(err) => {
+                        crate::log::log_warn!("chora-tiling: {}", err.message);
+                        self.tell_reload_failed(&err.message);
+                    }
                 }
                 Ok(())
             }
@@ -1517,683 +1440,8 @@ impl Tiling {
         if !reserved {
             return Ok(());
         }
-        self.apply(pass_on(surface))
+        self.apply(pass_on(surface, NAME))
     }
-
-    /// Takes a surface without an owner. A surface that another client took
-    /// first, or whose app id `--ignore` names, stays out of the layout.
-    fn adopt(&mut self, surface: &str) -> Result<(), ClientError> {
-        if self.without_outputs() {
-            return self.pass_on_reserved(surface);
-        }
-        let nodes = self.query(&format!("id:{surface}"))?;
-        let ignored = nodes.iter().any(|node| {
-            node["surface"]["app_id"]
-                .as_str()
-                .is_some_and(|app| self.ignore.iter().any(|i| i == app))
-        });
-        // The size of a window that comes with one, as from another window
-        // manager: it floats at that size, centered, and a drag hits it.
-        let size = nodes
-            .first()
-            .and_then(|n| serde_json::from_value(n["surface"]["size"].clone()).ok());
-        if ignored {
-            return self.pass_on_reserved(surface);
-        }
-        let mut commands = Vec::new();
-        if !self.groups.contains(surface) {
-            commands.extend(frame_nodes(
-                surface,
-                self.border.as_deref(),
-                self.shadow.as_deref(),
-            ));
-        }
-        commands.push(Command::Attach {
-            surface: surface.into(),
-            parent: clip_of(surface),
-        });
-        match self.call_apply(commands) {
-            Ok(()) => {
-                self.groups.insert(surface.into());
-                // A new window of tiling takes the focus.
-                self.wm.add_window(surface);
-                if let Some(size) = size {
-                    self.wm.set_size(surface, size);
-                }
-                self.focus.take();
-                self.style(surface)
-            }
-            Err(ClientError::Rpc(err)) => {
-                eprintln!("chora-tiling: {surface}: {err}");
-                Ok(())
-            }
-            Err(err) => Err(err),
-        }
-    }
-
-    /// Gives a new window the style of the settings. A shader that fails
-    /// only logs, and the window stays.
-    fn style(&mut self, surface: &str) -> Result<(), ClientError> {
-        self.apply(vec![styled(&self.wm.config.style, surface)])
-    }
-
-    /// Sends what changed since the last transaction: sizes and states,
-    /// positions, visibility, the stacking order and the focus.
-    fn relayout(&mut self) -> Result<(), ClientError> {
-        let placements = self.wm.arrange();
-        let mut commands = Vec::new();
-        commands.extend(self.window_changes(&placements));
-        let order: Vec<String> = placements.iter().map(|p| p.id.clone()).collect();
-        if order != self.order {
-            commands.extend(order.iter().enumerate().map(|(index, id)| Command::Move {
-                id: group_of(id),
-                parent: None,
-                index: Some(index),
-            }));
-        }
-        let focus = self.wm.focused().map(String::from);
-        let send_focus = self.focus.sends(focus.as_deref());
-        if send_focus {
-            commands.push(Command::Focus {
-                surface: focus.clone(),
-            });
-        }
-        let saved = self.meta();
-        for (id, meta) in &saved {
-            commands.extend(meta_change(self.saved.get(id), id, meta));
-        }
-        let claim = self.wm.claim();
-        if claim != self.claimed {
-            commands.push(Command::Update {
-                id: NAME.into(),
-                props: PropsUpdate {
-                    // No outputs: no claim, so `null`.
-                    claim: Some(claim),
-                    ..PropsUpdate::default()
-                },
-            });
-        }
-        commands.append(&mut self.meshes);
-        commands.extend(self.stale.drain(..).map(|id| Command::Remove {
-            id: group_of(&id),
-            to: None,
-        }));
-        if commands.is_empty() {
-            return Ok(());
-        }
-        let gained = self.claimed.is_none() && claim.is_some();
-        self.saved = saved;
-        self.claimed = claim;
-        self.sent = placements.into_iter().map(|p| (p.id.clone(), p)).collect();
-        self.last_tag = self.wm.current_tag_index();
-        self.order = order;
-        if send_focus {
-            self.focus.sent(focus);
-        }
-        self.apply(commands)?;
-        // A grab of a pointer binding that another window manager holds
-        // succeeds only with a claim, for example with `--output` for an
-        // output that came later (D55).
-        if gained && self.claimed.is_some() {
-            self.rt.start_grabs();
-            self.grab_all()?;
-            self.rt.end_grabs()?;
-        }
-        Ok(())
-    }
-
-    /// The commands that bring the windows from what was sent to their
-    /// placements.
-    fn window_changes(&self, placements: &[Placement]) -> Vec<Command> {
-        let c = &self.colors;
-        let colors = [&c.accent, &c.accent_2, &c.line, &c.urgent].map(|h| theme::channels(h));
-        let look = &self.wm.config.look;
-        let width = self.wm.current_output().map_or(0.0, |(_, size)| size[0]);
-        let tag = self.wm.current_tag_index();
-        let dress = Dress {
-            colors: self.border.is_some().then_some(&colors),
-            shadows: look.shadows,
-            animate: look.animations && !self.still,
-            slide: match tag.cmp(&self.last_tag) {
-                std::cmp::Ordering::Greater => width,
-                std::cmp::Ordering::Less => -width,
-                std::cmp::Ordering::Equal => 0.0,
-            },
-        };
-        placements
-            .iter()
-            .flat_map(|p| changes(self.sent.get(&p.id), p, &dress))
-            .collect()
-    }
-
-    /// The meta of the group and of each window, by node.
-    fn meta(&self) -> HashMap<String, BTreeMap<String, String>> {
-        let windows = self.wm.window_meta().into_iter();
-        windows
-            .map(|(id, text)| (id, BTreeMap::from([(WINDOW_KEY.to_owned(), text)])))
-            .chain([(NAME.to_owned(), self.wm.group_meta())])
-            .collect()
-    }
-
-    /// Forgets a window that left tiling: its place in the model, and
-    /// what the core shows of it.
-    fn forget_window(&mut self, id: &str) {
-        self.wm.remove_window(id);
-        self.sent.remove(id);
-        self.saved.remove(id);
-        if self.groups.remove(id) {
-            self.stale.push(id.into());
-        }
-        self.effects.cancel_wobble(id);
-        self.bent.remove(id);
-        // The focus on it is no longer that of tiling: when the window
-        // comes back, tiling sends it again.
-        if self.focus.surface.as_deref() == Some(id) {
-            self.focus.surface = None;
-            self.focus.sent = false;
-        }
-    }
-
-    /// Forgets what the core shows, so that the next transaction sends all.
-    fn forget(&mut self) {
-        self.sent.clear();
-        self.saved.clear();
-        self.claimed = None;
-        self.order.clear();
-        self.focus.sent = false;
-    }
-
-    /// Has the core compile the shaders of the style, on a node that the
-    /// same transaction removes again, so that `settings.set` refuses a
-    /// shader that does not compile instead of each new window.
-    fn check_shaders(&mut self) -> Result<(), ClientError> {
-        let effects = self.settings.value.style.effects.clone();
-        if effects.is_empty() {
-            return Ok(());
-        }
-        let id = "tiling-shader-check";
-        self.call_apply(vec![
-            Command::Create {
-                id: id.into(),
-                kind: NodeKind::Rect,
-                parent: NAME.into(),
-                props: PropsUpdate {
-                    effects: Some(effects),
-                    ..PropsUpdate::default()
-                },
-            },
-            Command::Remove {
-                id: id.into(),
-                to: None,
-            },
-        ])
-    }
-
-    fn call_apply(&mut self, commands: Vec<Command>) -> Result<(), ClientError> {
-        match self.rt.conn.try_apply(commands)? {
-            None => Ok(()),
-            Some(err) => Err(ClientError::Rpc(err)),
-        }
-    }
-
-    /// Applies a transaction. A rejected transaction only logs, and the next
-    /// one sends everything again: a surface can disappear between an event
-    /// and the answer to it, and the event that follows corrects the layout.
-    fn apply(&mut self, commands: Vec<Command>) -> Result<(), ClientError> {
-        self.apply_report(commands).map(|_| ())
-    }
-
-    /// Like `apply`, but `Ok(false)` when the core rejected the transaction.
-    fn apply_report(&mut self, commands: Vec<Command>) -> Result<bool, ClientError> {
-        match self.call_apply(commands) {
-            Err(ClientError::Rpc(err)) => {
-                if !err.is_gone_surface() {
-                    eprintln!("chora-tiling: {err}");
-                }
-                self.forget();
-                Ok(false)
-            }
-            Ok(()) => Ok(true),
-            Err(err) => Err(err),
-        }
-    }
-}
-
-/// The window that a drag takes: the window of tiling that asked for a
-/// move, from its title bar for example, else the window `under` the
-/// pointer, which may be another window where windows overlap.
-fn taken(
-    asked: Option<String>,
-    ours: impl Fn(&str) -> bool,
-    under: impl FnOnce() -> Option<String>,
-) -> Option<String> {
-    match asked {
-        Some(id) => ours(&id).then_some(id),
-        None => under(),
-    }
-}
-
-/// The prefix of the id of the group that frames a window.
-const GROUP: &str = "tw-";
-
-/// The id of the node that clips a window to its corners.
-fn clip_of(surface: &str) -> String {
-    format!("tc-{surface}")
-}
-
-/// The id of the node that draws the border of a window.
-fn border_of(surface: &str) -> String {
-    format!("tb-{surface}")
-}
-
-/// The nodes of a new window: the group that carries it, the border and
-/// the clip that holds the surface.
-fn frame_nodes(surface: &str, border: Option<&str>, shadow: Option<&str>) -> Vec<Command> {
-    let create = |id: String, kind, parent: String, props| Command::Create {
-        id,
-        kind,
-        parent,
-        props,
-    };
-    let hidden = PropsUpdate {
-        size: Some([1.0, 1.0]),
-        visible: Some(false),
-        ..PropsUpdate::default()
-    };
-    let mut nodes = vec![create(
-        group_of(surface),
-        NodeKind::Group,
-        NAME.into(),
-        hidden.clone(),
-    )];
-    if let Some(shader) = shadow {
-        nodes.extend(dress::shadow_nodes(surface, shader, &group_of(surface)));
-    }
-    if let Some(shader) = border {
-        let props = PropsUpdate {
-            shader: Some(shader.into()),
-            input: Some(InputMode::Pass),
-            ..hidden
-        };
-        nodes.push(create(
-            border_of(surface),
-            NodeKind::Shader,
-            group_of(surface),
-            props.clone(),
-        ));
-        let focus = PropsUpdate {
-            opacity: Some(0.0),
-            ..props
-        };
-        nodes.push(create(
-            dress::focus_of(surface),
-            NodeKind::Shader,
-            group_of(surface),
-            focus,
-        ));
-    }
-    nodes.push(create(
-        clip_of(surface),
-        NodeKind::Group,
-        group_of(surface),
-        PropsUpdate {
-            size: Some([1.0, 1.0]),
-            ..PropsUpdate::default()
-        },
-    ));
-    nodes
-}
-
-/// A shader of the plugin, written into the runtime directory of the user;
-/// none when there is none, or it is no absolute path (the shared temporary
-/// directory would let another user plant it first).
-fn runtime_shader(name: &str, text: &str) -> Option<String> {
-    let runtime = std::path::PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
-    let path = runtime.join("chora-tiling").join(name);
-    runtime.is_absolute().then_some(())?;
-    if chora_kit::read_text(&path, chora_kit::MAX_TEXT)
-        .ok()
-        .as_deref()
-        != Some(text)
-    {
-        chora_kit::write_file(&path, text.as_bytes()).ok()?;
-    }
-    Some(path.to_string_lossy().into_owned())
-}
-
-/// The id of the group of a window: it holds the surface, clips it to the
-/// rounded corners and carries its position.
-fn group_of(surface: &str) -> String {
-    format!("{GROUP}{surface}")
-}
-
-/// Whether an answered request takes the window out of tiling: the core
-/// accepted a `move` to a parent that is not the tiling group. A rejected
-/// transaction leaves the window managed (D31).
-fn leaves_tiling(applied: bool, action: &str, args: &Value) -> bool {
-    applied
-        && action == "move"
-        && args
-            .get("parent")
-            .and_then(Value::as_str)
-            .is_some_and(|parent| parent != NAME)
-}
-
-/// The answer to a request of another client for one of the windows
-/// (D31): the commands that do it. `focus` goes through the model and
-/// answers without commands. `None`: the action, for example `resize`,
-/// stays unanswered, as does an `update` with nothing left to change.
-fn answers(wm: &mut Wm, node: &str, action: &str, args: &Value) -> Option<Vec<Command>> {
-    match action {
-        "focus" => {
-            wm.focus(node);
-            Some(Vec::new())
-        }
-        "close" => Some(vec![Command::Close {
-            surface: node.into(),
-        }]),
-        "move" => Some(vec![Command::Move {
-            id: node.into(),
-            parent: args.get("parent").and_then(Value::as_str).map(|p| {
-                if p == NAME {
-                    group_of(node)
-                } else {
-                    p.to_owned()
-                }
-            }),
-            index: args
-                .get("index")
-                .and_then(Value::as_u64)
-                .and_then(|i| usize::try_from(i).ok()),
-        }]),
-        "update" => looked(node, args).map(|update| vec![update]),
-        _ => None,
-    }
-}
-
-/// The update of the look of a window that another client asks for
-/// (D58): opacity, effects and meta, without the meta key of tiling. No
-/// relayout sends opacity or effects, so the look stays across layouts,
-/// tags and restarts with resume, and wins over the style.
-fn looked(node: &str, args: &Value) -> Option<Command> {
-    let asked: PropsUpdate = serde_json::from_value(args.clone()).ok()?;
-    let mut meta = asked.meta;
-    if let Some(meta) = &mut meta {
-        meta.remove(WINDOW_KEY);
-    }
-    let props = PropsUpdate {
-        opacity: asked.opacity,
-        effects: asked.effects,
-        meta: meta.filter(|m| !m.is_empty()),
-        ..PropsUpdate::default()
-    };
-    (props != PropsUpdate::default()).then(|| Command::Update {
-        id: node.into(),
-        props,
-    })
-}
-
-/// The update that gives a new window a style.
-fn styled(style: &config::Style, surface: &str) -> Command {
-    Command::Update {
-        id: surface.into(),
-        props: PropsUpdate {
-            opacity: Some(style.opacity),
-            effects: Some(style.effects.clone()),
-            ..PropsUpdate::default()
-        },
-    }
-}
-
-/// The commands that bring a window from what was sent to its placement.
-/// `colors` are the colours of the palette when the window has a border.
-fn changes(sent: Option<&Placement>, placement: &Placement, dress: &Dress) -> Vec<Command> {
-    let id = &placement.id;
-    let Some(at) = placement.at else {
-        return hide(sent, id);
-    };
-    let mut commands = Vec::new();
-    if sent.is_none_or(|s| s.size != placement.size || s.states != placement.states) {
-        commands.push(configure(id, placement.size, placement.states));
-    }
-    if sent.is_none_or(|s| s.at != placement.at) {
-        commands.extend(dress::place(sent, placement, at, dress));
-    }
-    let reshaped = sent.is_none_or(|s| s.frame != placement.frame);
-    let rounded = sent.is_none_or(|s| s.radius != placement.radius);
-    if reshaped || rounded {
-        let mut props = PropsUpdate::default();
-        if reshaped {
-            props.size = Some(placement.frame.map(f64::from));
-        }
-        if rounded {
-            props.clip = Some((placement.radius > 0).then(|| Clip {
-                radius: f64::from(placement.radius),
-            }));
-        }
-        commands.push(update(clip_of(id), props));
-    }
-    if let Some(colors) = dress.colors {
-        let restyled = sent.is_none_or(|s| {
-            s.frame != placement.frame
-                || s.radius != placement.radius
-                || s.border != placement.border
-                || s.mark != placement.mark
-        });
-        if restyled {
-            commands.extend(border_updates(placement, colors));
-            commands.extend(dress::shadow_updates(placement, dress.shadows, colors[0]));
-        }
-        commands.extend(dress::fade(sent, placement, dress.animate, restyled));
-    }
-    commands
-}
-
-fn update(id: String, props: PropsUpdate) -> Command {
-    Command::Update { id, props }
-}
-
-/// The updates of the two border nodes of a window: the ring in the line
-/// colour (urgent for a window that asked for attention) and the gradient
-/// of the focus, which shows through its opacity.
-fn border_updates(placement: &Placement, colors: &[[f64; 3]; 4]) -> Vec<Command> {
-    let line = match placement.mark {
-        Mark::Urgent => colors[3],
-        Mark::Line | Mark::Focus => colors[2],
-    };
-    vec![
-        ring_update(border_of(&placement.id), placement, [line, line]),
-        ring_update(
-            dress::focus_of(&placement.id),
-            placement,
-            [colors[0], colors[1]],
-        ),
-    ]
-}
-
-/// The update of a border node: its size and place around the window, its
-/// colours and whether it shows.
-fn ring_update(node: String, placement: &Placement, [from, to]: [[f64; 3]; 2]) -> Command {
-    let width = f64::from(placement.border);
-    let color = |[r, g, b]: [f64; 3]| Uniform::Vector(vec![r, g, b, 1.0]);
-    let [w, h] = placement.frame.map(f64::from);
-    update(
-        node,
-        PropsUpdate {
-            visible: Some(placement.border > 0),
-            size: Some([w + 2.0 * width, h + 2.0 * width]),
-            transform: Some(Transform::translate(-width, -width, 0.0)),
-            uniforms: Some(BTreeMap::from([
-                ("from".to_owned(), color(from)),
-                ("to".to_owned(), color(to)),
-                (
-                    "radius".to_owned(),
-                    Uniform::Float(f64::from(placement.radius) + width),
-                ),
-                ("width".to_owned(), Uniform::Float(width)),
-                (
-                    "logical".to_owned(),
-                    Uniform::Vector(vec![w + 2.0 * width, h + 2.0 * width]),
-                ),
-            ])),
-            ..PropsUpdate::default()
-        },
-    )
-}
-
-/// The update from the saved meta of a node to its new meta. A key that
-/// went stays in the core; the restore skips it.
-fn meta_change(
-    saved: Option<&BTreeMap<String, String>>,
-    id: &str,
-    meta: &BTreeMap<String, String>,
-) -> Option<Command> {
-    (saved != Some(meta)).then(|| Command::Update {
-        id: id.into(),
-        props: PropsUpdate {
-            meta: Some(meta.clone()),
-            ..PropsUpdate::default()
-        },
-    })
-}
-
-/// Hides a window that showed or is new to the core, and takes its focus
-/// state away.
-fn hide(sent: Option<&Placement>, id: &str) -> Vec<Command> {
-    if sent.is_some_and(|s| s.at.is_none()) {
-        return Vec::new();
-    }
-    let mut commands = Vec::new();
-    if let Some(sent) = sent.filter(|s| s.states.activated) {
-        let states = States {
-            activated: false,
-            ..sent.states
-        };
-        commands.push(configure(id, sent.size, states));
-    }
-    commands.push(Command::Update {
-        id: group_of(id),
-        props: PropsUpdate {
-            visible: Some(false),
-            ..PropsUpdate::default()
-        },
-    });
-    commands
-}
-
-fn configure(id: &str, size: Option<[i32; 2]>, states: States) -> Command {
-    let states = [
-        (states.tiled, ToplevelState::Tiled),
-        (states.maximized, ToplevelState::Maximized),
-        (states.fullscreen, ToplevelState::Fullscreen),
-        (states.activated, ToplevelState::Activated),
-    ];
-    Command::Configure {
-        surface: id.into(),
-        size,
-        states: states
-            .into_iter()
-            .filter(|(on, _)| *on)
-            .map(|(_, s)| s)
-            .collect(),
-    }
-}
-
-/// The layout values that `set_layout` accepts.
-fn layout_schema() -> Value {
-    json!({
-        "enum": [
-            "tile", "tile_left", "tile_bottom", "tile_top", "fair",
-            "fair_horizontal", "spiral", "dwindle", "max", "fullscreen",
-            "magnifier", "floating",
-        ],
-        "description": "The layout of the current tag.",
-    })
-}
-
-/// The methods that other clients call, with description and schema of
-/// their parameters, as `methods.list` answers them.
-fn exported_methods() -> Vec<ExportMethod> {
-    let mut methods = layout_methods();
-    methods.extend(window_methods());
-    methods
-}
-
-/// The methods about layouts, tags and the key list.
-fn layout_methods() -> Vec<ExportMethod> {
-    let field = |ty: &str, description: &str| json!({"type": ty, "description": description});
-    vec![
-        runtime::method(
-            "set_layout",
-            "Sets the layout and the gap of the current tag.",
-            json!({
-                "layout": layout_schema(),
-                "gap": field("integer", "The gap in logical pixels."),
-            }),
-            &[],
-        ),
-        runtime::method(
-            "show_keys",
-            "Shows the list of all keys, or hides it, as the binding does.",
-            json!({}),
-            &[],
-        ),
-        runtime::method(
-            "next_layout",
-            "Goes to the next layout of the current tag, as the binding does.",
-            json!({}),
-            &[],
-        ),
-        runtime::method(
-            "get_layout",
-            "Answers the layout of the current tag.",
-            json!({}),
-            &[],
-        ),
-        runtime::method(
-            "get_tags",
-            "Answers the tags of each output: shown, focused, occupied and urgent.",
-            json!({}),
-            &[],
-        ),
-        give::method(),
-    ]
-}
-
-/// The methods about tags and windows.
-fn window_methods() -> Vec<ExportMethod> {
-    let field = |ty: &str, description: &str| json!({"type": ty, "description": description});
-    let window = || field("string", "The surface id of the window.");
-    let tag = || field("integer", "The tag number, from 1.");
-    let on_surface = json!({"surface": window()});
-    vec![
-        runtime::method(
-            "view_tag",
-            "Shows a tag on the current output.",
-            json!({"tag": tag()}),
-            &["tag"],
-        ),
-        runtime::method(
-            "move_to_tag",
-            "Moves a window to a tag.",
-            json!({"surface": window(), "tag": tag()}),
-            &["surface", "tag"],
-        ),
-        runtime::method(
-            "focus",
-            "Focuses a window.",
-            on_surface.clone(),
-            &["surface"],
-        ),
-        runtime::method("focus_next", "Focuses the next window.", json!({}), &[]),
-        runtime::method("focus_prev", "Focuses the previous window.", json!({}), &[]),
-        runtime::method(
-            "swap_master",
-            "Swaps a window into the master slot.",
-            on_surface,
-            &["surface"],
-        ),
-    ]
 }
 
 /// Whether a rect `[x, y, w, h]` holds a point.
@@ -2207,156 +1455,99 @@ fn only(ok: bool, err: impl FnOnce() -> String) -> Result<(), RpcError> {
         .ok_or_else(|| RpcError::new(RpcError::REJECTED, err()))
 }
 
-/// Takes a surface and lets it go at once, without `to`: the core then
-/// announces it as detached, free for any window manager.
-fn pass_on(surface: &str) -> Vec<Command> {
-    vec![
-        Command::Attach {
-            surface: surface.into(),
-            parent: NAME.into(),
-        },
-        Command::Remove {
-            id: surface.into(),
-            to: None,
-        },
-    ]
-}
-
-/// The keyboard focus as tiling shows it to the core.
-#[derive(Debug, Default)]
-struct ShownFocus {
-    /// The focus of the last transaction that sent one.
-    surface: Option<String>,
-    /// Whether the core has `surface`.
-    sent: bool,
-    /// Another window manager took the focus since. Tiling sends none
-    /// until one of its windows takes the focus back, so that no relayout
-    /// takes it.
-    lost: bool,
-}
-
-impl ShownFocus {
-    /// The core moved the focus. An empty focus is no loss: it happens
-    /// when the focused window of tiling itself exits, and tiling must
-    /// then still focus its next window.
-    fn moved(&mut self, surface: Option<&str>) {
-        match surface {
-            None => {}
-            Some(s) if Some(s) == self.surface.as_deref() => self.lost = false,
-            Some(_) => self.lost = true,
-        }
-    }
-
-    /// Tiling hands the window with its focus to another window manager,
-    /// which focuses it. Tiling sends no focus until one of its windows
-    /// takes it back, whether the receiver set it before or after.
-    fn gave(&mut self, surface: &str) {
-        if self.surface.as_deref() == Some(surface) {
-            self.lost = true;
-        }
-    }
-
-    /// A window of tiling takes the focus back: by the pointer, a binding
-    /// or as a new window. The next transaction sends it, even when it is
-    /// the one sent before.
-    fn take(&mut self) {
-        if self.lost {
-            self.lost = false;
-            self.sent = false;
-        }
-    }
-
-    /// Whether a transaction sends a focus.
-    fn sends(&self, focus: Option<&str>) -> bool {
-        !self.lost && (!self.sent || self.surface.as_deref() != focus)
-    }
-
-    /// A transaction sent a focus.
-    fn sent(&mut self, focus: Option<String>) {
-        self.surface = focus;
-        self.sent = true;
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use std::{
-        io::{BufRead, BufReader, Write},
-        os::unix::net::UnixListener,
-        sync::{Arc, Mutex},
+    use crate::{
+        commands::{changes, styled, taken},
+        dress::Dress,
+        wm::{Mark, States},
     };
+    use std::path::Path;
 
-    #[test]
-    fn the_notifications_follow_the_chat_of_the_assistant() {
-        let said = |client: &str, open: bool| Event::Emitted {
-            event: "assistant.chat".into(),
-            client: client.into(),
-            data: serde_json::json!({"open": open}),
-        };
-        assert_eq!(chat_open(&said("assistant", true)), Some(true));
-        assert_eq!(chat_open(&said("assistant", false)), Some(false));
-        assert_eq!(chat_open(&said("other", true)), None);
-    }
-
-    use chora_kit::conn::Conn;
+    use chora_kit::testing::{FakeCore, Log};
 
     use super::*;
 
+    /// rtd3-1: the pid is the only input of the name, and one process has one
+    /// pid, so two real connects of one machine cannot be made in a test; the
+    /// pure name function is the guard against a constant name.
+    #[test]
+    fn two_launches_of_one_machine_connect_under_different_names() {
+        let (a, b) = (crate::launch_name(1), crate::launch_name(2));
+        assert_ne!(a, b);
+        assert!(a.starts_with("chora-tiling.launch") && b.starts_with("chora-tiling.launch"));
+    }
+
     /// A tiling on a fake core that answers every request, `input.grab`
     /// with its binding, and keeps the names of the methods called.
-    fn on_fake_core(tag: &str) -> (Tiling, Arc<Mutex<Vec<String>>>) {
+    pub(crate) fn on_fake_core(tag: &str) -> (Tiling, Log) {
         on_fake_core_with(tag, &[])
     }
 
-    #[allow(clippy::too_many_lines, reason = "a fake core and a whole plugin")]
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "the test connects to its fake core"
-    )]
-    fn on_fake_core_with(
-        tag: &str,
-        effects: &[chora_kit::effects::Kind],
-    ) -> (Tiling, Arc<Mutex<Vec<String>>>) {
-        let dir = std::env::temp_dir().join(format!("chora-tiling-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+    /// A tiling on a fake core as [`on_fake_core`], with the effects
+    /// `effects`. The windows of these cells are not in the scene: the fake
+    /// core takes the commands as they come, and the test reads them.
+    fn on_fake_core_with(tag: &str, effects: &[chora_kit::effects::Kind]) -> (Tiling, Log) {
+        let dir = chora_kit::testing::TempDir::new(&format!("chora-tiling-{tag}")).keep();
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("core.sock");
-        let listener = UnixListener::bind(&path).unwrap();
-        let methods = Arc::new(Mutex::new(Vec::new()));
-        let seen = methods.clone();
-        std::thread::spawn(move || {
-            let (stream, _) = listener.accept().unwrap();
-            let mut writer = stream.try_clone().unwrap();
-            for line in BufReader::new(&stream).lines().map_while(Result::ok) {
-                let request: Value = serde_json::from_str(&line).unwrap();
-                let method = request["method"].as_str().unwrap_or_default().to_owned();
-                let result = match method.as_str() {
-                    "hello" => json!({"version": chora_scene::ipc::VERSION}),
-                    "input.grab" => request["params"]["binding"].clone(),
-                    _ => Value::Null,
-                };
-                seen.lock()
-                    .unwrap()
-                    .push(format!("{method} {}", request["params"]));
-                let answer = json!({"jsonrpc": "2.0", "id": request["id"], "result": result});
-                writeln!(writer, "{answer}").unwrap();
-            }
+        let core = FakeCore::start();
+        core.respond(|method, _| (method == "scene.apply").then_some(Value::Null));
+        let methods = core.record(|method, params| Some(format!("{method} {params}")));
+        (tiling_on(core.runtime(NAME), &dir, effects), methods)
+    }
+
+    /// A chord that arrives while the group of tiling stands and no key is
+    /// held has no holder, and the core drops it (sh-44, sh-47: the gates
+    /// take the nodes of the owner for the start). So tiling holds its keys
+    /// before its first node exists.
+    #[test]
+    fn tiling_holds_its_keys_before_its_first_node_exists() {
+        let dir = chora_kit::testing::TempDir::new("chora-tiling-grabs-first").keep();
+        std::fs::create_dir_all(&dir).unwrap();
+        let core = FakeCore::start().selecting();
+        let calls = core.record(|method, params| match method {
+            "input.grab" => Some("grab".to_owned()),
+            "scene.apply" if params.to_string().contains("\"create\"") => Some("create".to_owned()),
+            _ => None,
         });
-        let conn = Conn::connect_at(NAME, &path).unwrap();
+        let mut tiling = tiling_on(core.runtime(NAME), &dir, &[]);
+        tiling.start().unwrap();
+        let calls = calls.lock().unwrap().clone();
+        let grab = calls.iter().position(|m| m == "grab");
+        let create = calls.iter().position(|m| m == "create");
+        assert!(
+            grab.is_some() && create.is_some(),
+            "tiling grabs and builds: {calls:?}"
+        );
+        assert!(
+            grab < create,
+            "the first node exists before the first key is held: {:?}",
+            &calls[..calls.len().min(4)]
+        );
+    }
+
+    /// A tiling on the runtime `rt`, with its settings file in `dir`.
+    pub(crate) fn tiling_on(
+        rt: Runtime<Action>,
+        dir: &Path,
+        effects: &[chora_kit::effects::Kind],
+    ) -> Tiling {
         let file = dir.join("chora-tiling.yaml");
         let mut settings = settings::File::<Config>::load(file, config::DEFAULT).unwrap();
         settings.value.effects = effects.to_vec();
-        let tiling = Tiling {
-            rt: Runtime::with(conn, NAME, Vec::new()),
+        Tiling {
+            rt,
             wm: Wm::new(settings.value.clone()),
+            book: crate::lifecycle::book(false),
             settings,
             ignore: Vec::new(),
             sent: HashMap::new(),
             order: Vec::new(),
-            focus: ShownFocus::default(),
+            focus: Focus::default(),
             saved: HashMap::new(),
             claimed: None,
             dragged: None,
+            gripped: None,
             springs: None,
             effects: Driver::new(effects),
             bent: HashMap::new(),
@@ -2369,17 +1560,20 @@ mod tests {
             last_tag: 0,
             bar: None,
             bar_hidden: None,
+            bar_check: None,
             still: true,
-            keys_open: false,
+            open: chora_kit::wm::open::Open::default(),
+            voiced: chora_kit::helper::Helper::default(),
             chip_until: None,
+            hinted: None,
+            reload_notice: None,
             colors: theme::Colors::of(theme::Scheme::Ink),
             scheme: theme::Scheme::Ink,
             theme_check: None,
             system: None,
             theme_query: None,
             ask_system: || None,
-        };
-        (tiling, methods)
+        }
     }
 
     /// Presses on a window, moves the pointer through the points and lets
@@ -2412,12 +1606,13 @@ mod tests {
 
     /// Drags a floating window of 40 by 20 from its place to another and
     /// lets go; the transactions that tiling sent are the answer.
-    fn drag_a_floating_window(tiling: &mut Tiling, methods: &Arc<Mutex<Vec<String>>>) -> String {
+    fn drag_a_floating_window(tiling: &mut Tiling, methods: &Log) -> String {
         tiling
             .wm
             .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
         tiling.wm.add_window("s1");
-        tiling.wm.act(&Action::ToggleFloating);
+        tiling.book.keep("s1");
+        tiling.wm.act(&Own::ToggleFloating);
         assert!(tiling.wm.set_size("s1", [40, 20]));
         tiling.relayout().unwrap();
         drag(
@@ -2429,7 +1624,7 @@ mod tests {
     }
 
     /// The commands of the transactions that tiling sent, in order.
-    fn sent_commands(methods: &Arc<Mutex<Vec<String>>>) -> Vec<Value> {
+    fn sent_commands(methods: &Log) -> Vec<Value> {
         let calls = methods.lock().unwrap().clone();
         let applies = calls.iter().filter_map(|m| m.strip_prefix("scene.apply "));
         applies
@@ -2441,7 +1636,7 @@ mod tests {
     }
 
     /// The updates of a node that set a mesh with points.
-    fn bends(methods: &Arc<Mutex<Vec<String>>>, node: &str) -> usize {
+    fn bends(methods: &Log, node: &str) -> usize {
         let meshes = sent_commands(methods);
         let bent = |c: &&Value| {
             let update = &c["update"];
@@ -2454,7 +1649,7 @@ mod tests {
     }
 
     /// The updates of a node that remove its mesh.
-    fn unbends(methods: &Arc<Mutex<Vec<String>>>, node: &str) -> usize {
+    fn unbends(methods: &Log, node: &str) -> usize {
         let unmesh = |c: &&Value| {
             let update = &c["update"];
             update["id"] == node
@@ -2488,7 +1683,7 @@ mod tests {
         let info = tiling.run("get_layout", json!({})).unwrap();
         assert_eq!(
             (info["gap_outer"].as_i64(), info["gap_inner"].as_i64()),
-            (Some(12), Some(10))
+            (Some(12), Some(12))
         );
         let info = tiling.run("set_layout", json!({"gap": 3})).unwrap();
         assert_eq!(
@@ -2639,7 +1834,7 @@ mod tests {
             .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
         for id in ["s1", "s2"] {
             tiling.wm.add_window(id);
-            tiling.wm.act(&Action::ToggleFloating);
+            tiling.wm.act(&Own::ToggleFloating);
             assert!(tiling.wm.set_size(id, [40, 20]));
         }
         tiling.relayout().unwrap();
@@ -2669,13 +1864,13 @@ mod tests {
     }
 
     /// tiling with the floating window s1 of 40 by 20 on the output X.
-    fn with_a_floating_window(tag: &str) -> (Tiling, Arc<Mutex<Vec<String>>>) {
+    fn with_a_floating_window(tag: &str) -> (Tiling, Log) {
         let (mut tiling, methods) = on_fake_core_with(tag, &WOBBLY);
         tiling
             .wm
             .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
         tiling.wm.add_window("s1");
-        tiling.wm.act(&Action::ToggleFloating);
+        tiling.wm.act(&Own::ToggleFloating);
         assert!(tiling.wm.set_size("s1", [40, 20]));
         tiling.relayout().unwrap();
         (tiling, methods)
@@ -2723,6 +1918,78 @@ mod tests {
         let offsets = grab["wobble"]["offsets"].as_array();
         assert_eq!(offsets.map(Vec::len), Some(16), "{grab}");
         assert!(tiling.dragged.is_none());
+    }
+
+    /// I12 (WM5): the held window lies on top of the order of tiling while
+    /// the person drags it, also below a window that was raised later.
+    #[test]
+    fn the_held_window_lies_on_top_while_it_is_dragged() {
+        let (mut tiling, _methods) = with_a_floating_window("held-on-top");
+        tiling.wm.add_window("s2");
+        tiling.wm.act(&Own::ToggleFloating);
+        assert!(tiling.wm.set_size("s2", [40, 20]));
+        tiling.relayout().unwrap();
+        assert_eq!(tiling.order.last().map(String::as_str), Some("s2"));
+        press_and_move(&mut tiling, None);
+        assert_eq!(
+            tiling.dragged.as_ref().map(|(id, _)| id.as_str()),
+            Some("s1")
+        );
+        tiling.relayout().unwrap();
+        assert_eq!(
+            tiling.order.last().map(String::as_str),
+            Some("s1"),
+            "{:?}",
+            tiling.order
+        );
+    }
+
+    /// I12 (WM5 r2): the press of a drag raises the window as a click does,
+    /// so it stays on top after the release, also over a window that was
+    /// raised later.
+    #[test]
+    fn a_dragged_window_stays_on_top_after_the_release() {
+        let (mut tiling, _methods) = with_a_floating_window("held-release");
+        tiling.wm.add_window("s2");
+        tiling.wm.act(&Own::ToggleFloating);
+        assert!(tiling.wm.set_size("s2", [40, 20]));
+        tiling.relayout().unwrap();
+        assert_eq!(tiling.order.last().map(String::as_str), Some("s2"));
+        drag(&mut tiling, "s1", &[[190.0, 150.0], [230.0, 170.0]]);
+        tiling.relayout().unwrap();
+        assert!(tiling.dragged.is_none());
+        assert_eq!(
+            tiling.order.last().map(String::as_str),
+            Some("s1"),
+            "{:?}",
+            tiling.order
+        );
+    }
+
+    /// I12 (WM5 r2): `state.get` names the dragged window as `held`, as the
+    /// acts read it, with a floating window under another one. The state
+    /// goes to the file of `CHORA_STATE_DUMP` for the cell of the acts.
+    #[test]
+    fn state_get_names_the_dragged_window_as_held() {
+        let (mut tiling, _methods) = with_a_floating_window("held-state");
+        tiling.wm.add_window("s2");
+        tiling.wm.act(&Own::ToggleFloating);
+        assert!(tiling.wm.set_size("s2", [40, 20]));
+        tiling.relayout().unwrap();
+        press_and_move(&mut tiling, None);
+        tiling.relayout().unwrap();
+        let state = tiling.state_value();
+        if let Some(path) = std::env::var_os("CHORA_STATE_DUMP") {
+            std::fs::write(path, state.to_string()).unwrap();
+        }
+        let held: Vec<&str> = state["windows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|w| w["held"] == json!(true))
+            .filter_map(|w| w["surface"].as_str())
+            .collect();
+        assert_eq!(held, ["s1"], "{state}");
     }
 
     /// E3: the press of `move` that comes with a window and its drag puts
@@ -2807,7 +2074,7 @@ mod tests {
     #[test]
     fn a_window_passed_on_is_free_for_any_window_manager() {
         assert!(matches!(
-            &pass_on("s1")[..],
+            &pass_on("s1", NAME)[..],
             [
                 Command::Attach { surface, parent },
                 Command::Remove { id, to: None },
@@ -2826,7 +2093,7 @@ mod tests {
 
     #[test]
     fn a_relayout_takes_no_focus_from_another_window_manager() {
-        let mut shown = ShownFocus::default();
+        let mut shown = Focus::default();
         assert!(shown.sends(Some("s3")));
         shown.sent(Some("s3".into()));
         assert!(!shown.sends(Some("s3")));
@@ -2866,9 +2133,347 @@ mod tests {
         );
     }
 
+    /// A tiling on output A (0..100) beside xp, whose claim is `xp_claim`;
+    /// the windows `ids` open on A, the last has the keyboard. The core
+    /// refuses a give to `gone`.
+    fn beside_xp(tag: &str, xp_claim: [f64; 4], ids: &[&str]) -> (Tiling, Log) {
+        let (tiling, methods, _) = beside_xp_desk(tag, xp_claim, ids);
+        (tiling, methods)
+    }
+
+    /// [`beside_xp`], and whether the scene of the core focuses the
+    /// desktop of tiling, its root node, as `scene.query` of `id:tiling`
+    /// with the filter `focused` answers it; at first it does not.
+    fn beside_xp_desk(
+        tag: &str,
+        xp_claim: [f64; 4],
+        ids: &[&str],
+    ) -> (Tiling, Log, std::sync::Arc<std::sync::atomic::AtomicBool>) {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        };
+        let dir = chora_kit::testing::TempDir::new(&format!("chora-tiling-{tag}")).keep();
+        std::fs::create_dir_all(&dir).unwrap();
+        let core = FakeCore::start();
+        core.respond(|method, params| {
+            let refused = params.to_string().contains(r#""to":"gone""#);
+            (method == "scene.apply" && !refused).then_some(Value::Null)
+        });
+        let desk = Arc::new(AtomicBool::new(false));
+        let focused_desk = Arc::clone(&desk);
+        core.respond(move |method, params| {
+            let asks = method == "scene.query" && params["selector"] == format!("id:{NAME}");
+            let node = json!({"id": NAME, "kind": "group", "owner": NAME});
+            asks.then(|| {
+                let focused = focused_desk.load(Ordering::SeqCst);
+                if focused { json!([node]) } else { json!([]) }
+            })
+        });
+        let xp = chora_scene::Node {
+            id: "xp".into(),
+            kind: chora_scene::NodeKind::Group,
+            owner: Some("xp".into()),
+            parent: Some(chora_scene::ROOT.into()),
+            children: Vec::new(),
+            props: chora_scene::Props {
+                claim: Some(xp_claim),
+                ..chora_scene::Props::default()
+            },
+            surface: None,
+            to: None,
+        };
+        let claim = json!([xp]);
+        let mut held = chora_scene::Node {
+            kind: chora_scene::NodeKind::Surface,
+            owner: Some(NAME.into()),
+            props: chora_scene::Props::default(),
+            ..xp
+        };
+        held.id = ids.last().copied().unwrap_or_default().into();
+        let focused = json!([held]);
+        core.respond(
+            move |method, params| match (method, params["selector"].as_str()) {
+                ("scene.query", Some("*")) => Some(claim.clone()),
+                ("scene.query", Some("kind:surface")) => Some(focused.clone()),
+                _ => None,
+            },
+        );
+        let methods = core.record(|method, params| Some(format!("{method} {params}")));
+        let mut tiling = tiling_on(core.runtime(NAME), &dir, &[]);
+        tiling.wm.set_output("A", [0, 0, 100, 60], [0, 0, 100, 80]);
+        for id in ids {
+            tiling.wm.add_window(id);
+            tiling.book.keep(id);
+        }
+        tiling.relayout().unwrap();
+        (tiling, methods, desk)
+    }
+
+    /// The commands that tiling sent from the call `from` on.
+    fn commands_from(methods: &Log, from: usize) -> Vec<Value> {
+        let calls = methods.lock().unwrap().clone();
+        (calls[from..].iter())
+            .filter_map(|m| m.strip_prefix("scene.apply "))
+            .flat_map(|params| {
+                let params: Value = serde_json::from_str(params).unwrap();
+                params["commands"].as_array().cloned().unwrap_or_default()
+            })
+            .collect()
+    }
+
+    /// `window.give` of `surface` to xp with `stay`, as `give.sh` of the
+    /// Looks door calls it.
+    fn stay(tiling: &mut Tiling, surface: &str) {
+        let params = json!({"surface": surface, "to": "xp", "stay": true});
+        tiling.give(params).unwrap();
+    }
+
+    /// The holder that `state.get` of tiling tells: the runtime calls
+    /// `refresh` before it answers.
+    fn holder(tiling: &mut Tiling) -> chora_kit::wm::state::Focus {
+        use chora_kit::runtime::Plugin as _;
+        tiling.refresh();
+        tiling.focus.state(NAME, |s| tiling.wm.has(s))
+    }
+
+    /// D119, ti-57: a window that goes to xp on another output leaves the
+    /// keyboard with tiling, where the person looks: the window focused
+    /// before it gets it, before the window goes, so that xp sees another
+    /// holder when the window comes.
+    #[test]
+    fn a_window_handed_to_a_look_on_another_output_leaves_the_keyboard_with_tiling() {
+        let (mut tiling, methods) =
+            beside_xp("keep-next", [100.0, 0.0, 100.0, 80.0], &["s1", "s2"]);
+        assert_eq!(tiling.focus.surface.as_deref(), Some("s2"));
+        let from = methods.lock().unwrap().len();
+        stay(&mut tiling, "s2");
+        let sent = commands_from(&methods, from);
+        let at = |wanted: &dyn Fn(&Value) -> bool| sent.iter().position(wanted);
+        let give =
+            at(&|c| c["remove"]["id"] == "s2" && c["remove"]["to"] == "xp").expect("the give");
+        let kept = at(&|c| c["focus"]["surface"] == "s1");
+        assert!(
+            kept.is_some_and(|k| k < give),
+            "s1 takes the keyboard before s2 goes: {sent:?}"
+        );
+        let held = holder(&mut tiling);
+        assert_eq!(
+            (held.holder.as_deref(), held.surface.as_deref()),
+            (Some(NAME), Some("s1")),
+            "holder after the move"
+        );
+    }
+
+    /// The last window of tiling goes to xp on another output: tiling
+    /// holds the keyboard with its own desktop, the root of its nodes.
+    #[test]
+    fn the_last_window_handed_to_another_output_leaves_the_keyboard_with_the_desktop() {
+        use std::sync::atomic::Ordering;
+        let (mut tiling, methods, desk) =
+            beside_xp_desk("keep-desk", [100.0, 0.0, 100.0, 80.0], &["s1"]);
+        desk.store(true, Ordering::SeqCst);
+        let from = methods.lock().unwrap().len();
+        stay(&mut tiling, "s1");
+        let sent = commands_from(&methods, from);
+        let at = |wanted: &dyn Fn(&Value) -> bool| sent.iter().position(wanted);
+        let give = at(&|c| c["remove"]["id"] == "s1").expect("the give");
+        let kept = at(&|c| c["focus_node"]["node"] == NAME);
+        assert!(
+            kept.is_some_and(|k| k < give),
+            "the desktop takes the keyboard before s1 goes: {sent:?}"
+        );
+        let held = holder(&mut tiling);
+        assert_eq!((held.holder.as_deref(), held.surface), (Some(NAME), None));
+        tiling.toggle_keys().unwrap();
+        desk.store(false, Ordering::SeqCst);
+        let open = holder(&mut tiling).holder;
+        assert_eq!(open.as_deref(), Some(NAME), "the key list holds it");
+        desk.store(true, Ordering::SeqCst);
+        let from = methods.lock().unwrap().len();
+        tiling.hide_keys().unwrap();
+        let back = commands_from(&methods, from);
+        assert!(
+            back.iter().any(|c| c["focus_node"]["node"] == NAME),
+            "the key list gives the keyboard back to the desktop: {back:?}"
+        );
+        desk.store(false, Ordering::SeqCst);
+        tiling
+            .event(Event::FocusNode {
+                node: None,
+                owner: None,
+            })
+            .unwrap();
+        assert_eq!(
+            holder(&mut tiling).holder,
+            None,
+            "a click elsewhere took the keyboard from the desktop"
+        );
+    }
+
+    /// tiling-focus r4 (ti-57, ricer run 2 of p2-r12): the picker of the
+    /// Looks door, opened again on the empty desktop, is a layer surface
+    /// that takes the keyboard exclusively. The core then tells
+    /// `focus.node` without a node, but its scene still focuses the
+    /// desktop of tiling under the picker, and tells it again when Escape
+    /// closes the picker: tiling says that it holds the keyboard all the
+    /// while, and after Super+2 and Super+1 (I3, L3).
+    #[test]
+    fn the_desktop_holds_the_keyboard_under_and_after_the_picker() {
+        use std::sync::atomic::Ordering;
+        let (mut tiling, methods, desk) =
+            beside_xp_desk("picker", [100.0, 0.0, 100.0, 80.0], &["s1"]);
+        stay(&mut tiling, "s1");
+        assert!(
+            commands_from(&methods, 0)
+                .iter()
+                .any(|c| c["focus_node"]["node"] == NAME),
+            "the desktop took the keyboard"
+        );
+        desk.store(true, Ordering::SeqCst);
+        let held = holder(&mut tiling);
+        assert_eq!((held.holder.as_deref(), held.surface), (Some(NAME), None));
+        let told = |node: Option<&str>| Event::FocusNode {
+            node: node.map(String::from),
+            owner: node.map(String::from),
+        };
+        tiling.event(told(None)).unwrap();
+        let held = holder(&mut tiling);
+        assert_eq!(held.holder.as_deref(), Some(NAME), "under the picker");
+        tiling.event(told(Some(NAME))).unwrap();
+        let held = holder(&mut tiling);
+        assert_eq!(held.holder.as_deref(), Some(NAME), "after Escape");
+        for tag in [2, 1] {
+            tiling.turn(&Own::ViewTag(tag)).unwrap();
+            let held = holder(&mut tiling);
+            assert_eq!(held.holder.as_deref(), Some(NAME), "after Super+{tag}");
+        }
+    }
+
+    /// rtf1-1: the give key Super+Alt+2 is a give of the person, as the
+    /// row of the Looks door: the window goes to xp on another output and
+    /// the keyboard stays with tiling, on the window focused before it.
+    #[test]
+    fn the_give_key_leaves_the_keyboard_with_tiling() {
+        let (mut tiling, methods) = beside_xp("key-keep", [100.0, 0.0, 100.0, 80.0], &["s1", "s2"]);
+        let from = methods.lock().unwrap().len();
+        give::focused(&mut tiling, "xp").unwrap();
+        let sent = commands_from(&methods, from);
+        let at = |wanted: &dyn Fn(&Value) -> bool| sent.iter().position(wanted);
+        let give = at(&|c| c["remove"]["id"] == "s2").expect("the give");
+        let kept = at(&|c| c["focus"]["surface"] == "s1");
+        assert!(
+            kept.is_some_and(|k| k < give),
+            "s1 takes the keyboard before s2 goes: {sent:?}"
+        );
+        let held = holder(&mut tiling);
+        assert_eq!(
+            (held.holder.as_deref(), held.surface.as_deref()),
+            (Some(NAME), Some("s1")),
+            "holder after the give key"
+        );
+    }
+
+    /// rtf1-2: a window that xp gives to tiling while a window of xp or
+    /// the desktop of xp holds the keyboard (the person moved it from a
+    /// row of xp on another output) comes without the keyboard: tiling
+    /// sends no focus for it, and the keyboard stays with xp.
+    #[test]
+    fn a_window_given_in_while_xp_holds_the_keyboard_comes_without_it() {
+        let focus = chora_kit::testing::focus_changed;
+        let desk = Event::FocusNode {
+            node: Some("xp".into()),
+            owner: Some("xp".into()),
+        };
+        let xp_holds = [
+            vec![focus(Some("x1"))],
+            vec![focus(Some("x1")), focus(None), desk],
+        ];
+        for (n, held) in xp_holds.into_iter().enumerate() {
+            let tag = format!("given-in-{n}");
+            let (mut tiling, methods) = beside_xp(&tag, [100.0, 0.0, 100.0, 80.0], &["s1"]);
+            for event in held {
+                tiling.event(event).unwrap();
+            }
+            let from = methods.lock().unwrap().len();
+            tiling
+                .event(Event::SurfaceDetached {
+                    surface: "s5".into(),
+                })
+                .unwrap();
+            assert!(tiling.wm.has("s5"), "tiling took the window");
+            let sent = commands_from(&methods, from);
+            assert!(
+                sent.iter().all(|c| c.get("focus").is_none()),
+                "tiling focused a window given in while xp holds the keyboard: {sent:?}"
+            );
+            assert_eq!(
+                holder(&mut tiling).holder,
+                None,
+                "tiling holds the keyboard"
+            );
+        }
+    }
+
+    /// rtf1-4: a give of the person that the core refuses leaves the
+    /// window with tiling, and it takes the keyboard back from the window
+    /// that kept it.
+    #[test]
+    fn a_refused_give_of_the_person_gives_the_keyboard_back() {
+        let (mut tiling, methods) =
+            beside_xp("keep-back", [100.0, 0.0, 100.0, 80.0], &["s1", "s2"]);
+        let from = methods.lock().unwrap().len();
+        let params = json!({"surface": "s2", "to": "gone", "stay": true});
+        assert!(tiling.give(params).is_err(), "the core refuses the give");
+        let sent = commands_from(&methods, from);
+        let focus: Vec<&Value> = sent.iter().filter_map(|c| c.get("focus")).collect();
+        assert_eq!(
+            focus.first().map(|f| &f["surface"]),
+            Some(&json!("s1")),
+            "{sent:?}"
+        );
+        assert_eq!(
+            focus.last().map(|f| &f["surface"]),
+            Some(&json!("s2")),
+            "{sent:?}"
+        );
+        assert!(tiling.wm.has("s2"), "s2 stays with tiling");
+        assert_eq!(holder(&mut tiling).surface.as_deref(), Some("s2"));
+    }
+
+    /// A give without `stay` (automation, the voice, MCP) leaves the
+    /// keyboard to the receiver, also on another output (D55).
+    #[test]
+    fn a_give_without_stay_leaves_the_keyboard_to_the_receiver() {
+        let (mut tiling, methods) = beside_xp("no-stay", [100.0, 0.0, 100.0, 80.0], &["s1", "s2"]);
+        let from = methods.lock().unwrap().len();
+        tiling.hand("s2", "xp").unwrap();
+        let sent = commands_from(&methods, from);
+        assert!(
+            sent.iter()
+                .all(|c| c.get("focus").is_none() && c.get("focus_node").is_none()),
+            "tiling sent a focus: {sent:?}"
+        );
+    }
+
+    /// A receiver whose claim lies on the output of the window gets the
+    /// keyboard with it, as before: tiling sends no focus.
+    #[test]
+    fn a_window_handed_to_a_look_on_the_same_output_takes_the_keyboard_along() {
+        let (mut tiling, methods) = beside_xp("follow", [20.0, 0.0, 60.0, 80.0], &["s1", "s2"]);
+        let from = methods.lock().unwrap().len();
+        stay(&mut tiling, "s2");
+        let sent = commands_from(&methods, from);
+        assert!(
+            sent.iter()
+                .all(|c| c.get("focus").is_none() && c.get("focus_node").is_none()),
+            "tiling sent a focus: {sent:?}"
+        );
+    }
+
     #[test]
     fn a_focus_emptied_by_a_closed_window_is_no_loss() {
-        let mut shown = ShownFocus::default();
+        let mut shown = Focus::default();
         shown.sent(Some("s3".into()));
         // The focused window of tiling exits: the core empties the focus.
         shown.moved(None);
@@ -2877,6 +2482,21 @@ mod tests {
         // Another window manager still takes it with its own window.
         shown.moved(Some("s9"));
         assert!(shown.lost && !shown.sends(Some("s4")));
+    }
+
+    /// The policy of tiling (`kit::wm::focus`): after the focused window
+    /// goes, the window focused before it gets the keyboard.
+    #[test]
+    fn the_window_focused_before_gets_the_keyboard_after_a_close() {
+        let (mut tiling, _) = on_fake_core("after");
+        tiling.wm.set_output("A", [0, 0, 100, 60], [0, 0, 100, 80]);
+        tiling.wm.add_window("s1");
+        tiling.wm.add_window("s2");
+        tiling.relayout().unwrap();
+        assert_eq!(tiling.focus.surface.as_deref(), Some("s2"));
+        tiling.forget_window("s2", &chora_kit::wm::Why::Destroyed);
+        assert_eq!(tiling.focus.surface.as_deref(), Some("s1"));
+        assert!(tiling.focus.sends(Some("s1")), "the next relayout sends it");
     }
 
     /// A press on a window took the focus, and Escape hid the key list,
@@ -2979,7 +2599,7 @@ mod tests {
             json!({"event": "input.moved", "binding": give::MOVE, "position": [90.0, 90.0],
                 "output": "X", "local": [90.0, 90.0], "injected": injected})
         };
-        tiling.wm.act(&Action::ToggleFloating);
+        tiling.wm.act(&Own::ToggleFloating);
         tiling.relayout().unwrap();
         send(&mut tiling, grab(false));
         assert!(
@@ -2994,6 +2614,151 @@ mod tests {
             methods.lock().unwrap().len() > before,
             "the move of the person"
         );
+    }
+
+    /// The words of the hint chips that tiling drew so far.
+    fn hints_shown(methods: &Log) -> Vec<String> {
+        let chips = sent_commands(methods).into_iter().map(|c| c.to_string());
+        chips
+            .filter(|c| c.contains("tiling-chip-word") && c.contains("does nothing here"))
+            .collect()
+    }
+
+    /// A tiling with one output and its grabs, as a person starts it.
+    fn tiling_with_grabs(tag: &str) -> (Tiling, Log) {
+        let (mut tiling, methods) = on_fake_core(tag);
+        tiling.grab_all().unwrap();
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        tiling.wm.add_window("s1");
+        (tiling, methods)
+    }
+
+    #[test]
+    fn an_unbound_chord_shows_the_hint_on_the_chip_ti_56() {
+        let (mut tiling, methods) = tiling_with_grabs("stray-hint");
+        tiling.act("Super+q").unwrap();
+        let hints = hints_shown(&methods);
+        assert_eq!(hints.len(), 1, "{hints:?}");
+        assert!(
+            hints[0].contains("Super+Q does nothing here. Super+F1 shows all keys."),
+            "{hints:?}"
+        );
+        assert!(tiling.chip_until.is_some(), "the chip has a time to go");
+    }
+
+    /// rpt3-1: the chip spells the chord as the key list does: Super first,
+    /// the keys of the keyboard and not their names in the core.
+    #[test]
+    fn the_hint_spells_the_chord_as_the_key_list_does_rpt3_1() {
+        for (pressed, spelled) in [
+            ("Alt+Super+x", "Super+Alt+X does nothing here."),
+            ("Super+bracketleft", "Super+[ does nothing here."),
+            (
+                "Ctrl+Shift+Super+Next",
+                "Super+Ctrl+Shift+Page Down does nothing here.",
+            ),
+            (
+                "Ctrl+Alt+Shift+Super+Prior",
+                "Super+Ctrl+Alt+Shift+Page Up does nothing here.",
+            ),
+        ] {
+            let (mut tiling, methods) = tiling_with_grabs("stray-spelled");
+            tiling.act(pressed).unwrap();
+            let hints = hints_shown(&methods);
+            assert_eq!(hints.len(), 1, "{pressed}: {hints:?}");
+            assert!(hints[0].contains(spelled), "{pressed}: {hints:?}");
+        }
+    }
+
+    /// rtd1-3: the hint names the help key that the person bound.
+    #[test]
+    fn the_hint_names_a_rebound_help_key_rtd1_3() {
+        let (mut tiling, methods) = tiling_with_grabs("stray-rebound");
+        let keys = Action::System(System::Keys);
+        let config = &mut tiling.wm.config.common;
+        config
+            .bindings
+            .retain(|text, action| *action != keys || text == "MOD+slash");
+        tiling.act("Super+q").unwrap();
+        let hints = hints_shown(&methods);
+        assert_eq!(hints.len(), 1, "{hints:?}");
+        assert!(hints[0].contains("Super+/ shows all keys."), "{hints:?}");
+    }
+
+    /// rtd1-3: with no key bound to the key list the hint does not name
+    /// Super+F1, which would be a swallowed chord itself.
+    #[test]
+    fn the_hint_names_no_help_key_when_none_is_bound_rtd1_3() {
+        let (mut tiling, methods) = tiling_with_grabs("stray-no-help");
+        let keys = Action::System(System::Keys);
+        tiling
+            .wm
+            .config
+            .common
+            .bindings
+            .retain(|_, action| *action != keys);
+        tiling.act("Super+q").unwrap();
+        let hints = hints_shown(&methods);
+        assert_eq!(hints.len(), 1, "{hints:?}");
+        assert!(hints[0].contains("Super+Q does nothing here."), "{hints:?}");
+        assert!(!hints[0].contains("Super+F1"), "{hints:?}");
+        assert!(!hints[0].contains("shows all keys"), "{hints:?}");
+    }
+
+    #[test]
+    fn the_hint_shows_7_seconds_after_the_key_and_is_gone_at_9_ti_56() {
+        let (mut tiling, _methods) = tiling_with_grabs("stray-long");
+        let key = std::time::Instant::now();
+        tiling.act("Super+q").unwrap();
+        tiling
+            .end_chip(key + std::time::Duration::from_secs(7))
+            .unwrap();
+        assert!(
+            tiling.chip_until.is_some(),
+            "the hint is gone 7 s after the key"
+        );
+        tiling
+            .end_chip(key + std::time::Duration::from_secs(9))
+            .unwrap();
+        assert!(
+            tiling.chip_until.is_none(),
+            "the hint still shows 9 s after the key"
+        );
+    }
+
+    #[test]
+    fn a_second_unbound_chord_within_ten_seconds_shows_no_hint_ti_56() {
+        let (mut tiling, methods) = tiling_with_grabs("stray-twice");
+        tiling.act("Super+q").unwrap();
+        tiling.act("Super+x").unwrap();
+        assert_eq!(hints_shown(&methods).len(), 1, "once in ten seconds");
+    }
+
+    #[test]
+    fn an_unbound_chord_shows_no_hint_while_the_key_list_shows_ti_56() {
+        let (mut tiling, methods) = tiling_with_grabs("stray-keys");
+        tiling.toggle_keys().unwrap();
+        assert!(tiling.keys_open());
+        tiling.act("Super+q").unwrap();
+        assert_eq!(hints_shown(&methods), Vec::<String>::new());
+    }
+
+    /// rth-4: with no notification server a failed reload still shows its
+    /// reason, on the chip of tiling.
+    #[test]
+    fn a_failed_reload_without_a_notice_server_shows_the_reason_on_the_chip() {
+        let (mut tiling, methods) = tiling_with_grabs("reload-chip");
+        tiling.tell_reload_failed("/x/chora-tiling.yaml: simple key expected ':' at line 24");
+        let chips: Vec<String> = sent_commands(&methods)
+            .iter()
+            .map(ToString::to_string)
+            .filter(|c| c.contains("tiling-chip-word") && c.contains("chora-tiling.yaml"))
+            .collect();
+        assert_eq!(chips.len(), 1, "{chips:?}");
+        assert!(chips[0].contains("Settings not applied"), "{chips:?}");
+        assert!(tiling.chip_until.is_some(), "the chip has a time to go");
     }
 
     #[test]
@@ -3023,6 +2788,177 @@ mod tests {
         assert_eq!(tiling.dragged, None, "an injected press");
         send(&mut tiling, true, true);
         assert!(tiling.dragged.is_some(), "an injected press in a test");
+    }
+
+    fn panel_data(open: bool, rect: &Value) -> Event {
+        Event::Emitted {
+            event: "assistant.chat".into(),
+            client: "assistant".into(),
+            data: serde_json::json!({"output": "A", "open": open, "rect": rect}),
+        }
+    }
+
+    /// A tiling with one output whose panel is open.
+    fn with_open_panel(tag: &str) -> Tiling {
+        let (mut tiling, _) = on_fake_core_with(tag, &[]);
+        tiling.wm.set_output("A", [0, 0, 100, 60], [0, 0, 100, 80]);
+        tiling
+            .handle(panel_data(true, &serde_json::json!([60, 0, 40, 60])))
+            .unwrap();
+        tiling
+    }
+
+    #[test]
+    fn a_null_rect_or_a_closed_chat_gives_the_panel_back() {
+        let mut tiling = with_open_panel("panel-null");
+        assert!(!tiling.wm.set_panel("A", Some([60, 0, 40, 60])), "open");
+        tiling.handle(panel_data(true, &Value::Null)).unwrap();
+        assert!(!tiling.wm.set_panel("A", None), "null rect cleared it");
+        tiling
+            .handle(panel_data(true, &serde_json::json!([60, 0, 40, 60])))
+            .unwrap();
+        tiling
+            .handle(panel_data(false, &serde_json::json!([60, 0, 40, 60])))
+            .unwrap();
+        assert!(!tiling.wm.set_panel("A", None), "open false cleared it");
+    }
+
+    #[test]
+    fn the_panel_goes_with_the_assistant() {
+        let gone = Event::ClientDisconnected {
+            name: "assistant".into(),
+        };
+        let ready = Event::Emitted {
+            event: "assistant.ready".into(),
+            client: "assistant".into(),
+            data: Value::Null,
+        };
+        for (tag, event) in [("panel-gone", gone), ("panel-ready", ready)] {
+            let mut tiling = with_open_panel(tag);
+            tiling.handle(event).unwrap();
+            assert!(!tiling.wm.set_panel("A", None), "{tag}: still reserved");
+        }
+    }
+
+    /// The client that the child of [`the_assistant_door_signals_the_bar_rtmr1_2`]
+    /// hears `assistant.door` from.
+    const DOOR_FROM: &str = "CHORA_TEST_DOOR_FROM";
+
+    /// Makes a fifo `name` in `dir`.
+    fn fifo(dir: &Path, name: &str) -> PathBuf {
+        let path = dir.join(name);
+        let made = std::process::Command::new("mkfifo").arg(&path).status();
+        assert!(made.unwrap().success());
+        path
+    }
+
+    /// A stand-in of waybar for a runtime directory `runtime`, which writes
+    /// `door` for each SIGRTMIN+2 and `end` for each SIGRTMIN+3 to the fifo
+    /// `lines`, and `up` once its traps stand.
+    fn bar_stand_in(dir: &Path, runtime: &Path, lines: &Path) -> std::process::Child {
+        let hold = fifo(dir, "hold");
+        let script = dir.join("waybar");
+        std::fs::write(
+            &script,
+            format!(
+                "trap 'echo door >{0}' RTMIN+2\ntrap 'echo end >{0}' RTMIN+3\n\
+                 exec 3<>{1}\necho up >{0}\nwhile :; do read -r -u 3 -t 30 _; done\n",
+                lines.display(),
+                hold.display()
+            ),
+        )
+        .unwrap();
+        let bar = std::process::Command::new("bash")
+            .arg(&script)
+            .spawn()
+            .unwrap();
+        std::fs::write(
+            runtime.join("chora-tiling").join("waybar.pid"),
+            bar.id().to_string(),
+        )
+        .unwrap();
+        bar
+    }
+
+    /// Runs the tiling of this test binary in a child process with the
+    /// runtime directory `runtime`, which hears `assistant.door` from
+    /// `client`.
+    fn hear_door_from(client: &str, runtime: &Path) {
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "tests::the_assistant_door_signals_the_bar_rtmr1_2",
+                "--test-threads=1",
+            ])
+            .env(DOOR_FROM, client)
+            .env(chora_scene::paths::RUNTIME_ENV, runtime)
+            .status()
+            .unwrap();
+        assert!(status.success(), "the child of {client} failed");
+    }
+
+    /// rtmr1-2: an `assistant.door` of the assistant makes tiling send
+    /// SIGRTMIN+2 to the panel (the helper word asks again at once, so that
+    /// the bar word cannot drift from the chat header, rpt3-2); the same
+    /// event of another client sends nothing. A stand-in of waybar in the
+    /// runtime directory of the test writes a line for each signal to a
+    /// fifo; the child test process that is tiling hears the event, and the
+    /// parent ends with SIGRTMIN+3, which a pending SIGRTMIN+2 precedes.
+    #[test]
+    fn the_assistant_door_signals_the_bar_rtmr1_2() {
+        use std::{io::BufRead as _, os::unix::fs::PermissionsExt as _};
+        if let Ok(client) = std::env::var(DOOR_FROM) {
+            let (mut tiling, _) = on_fake_core("door-signal");
+            let door = Event::Emitted {
+                event: "assistant.door".into(),
+                client,
+                data: Value::Null,
+            };
+            tiling.handle(door).unwrap();
+            return;
+        }
+        let dir = chora_kit::testing::TempDir::new("chora-door-signal").keep();
+        let runtime = dir.join("runtime");
+        std::fs::create_dir_all(runtime.join("chora-tiling")).unwrap();
+        for private in [&dir, &runtime, &runtime.join("chora-tiling")] {
+            std::fs::set_permissions(private, std::fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let lines = fifo(&dir, "lines");
+        let open = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&lines)
+            .unwrap();
+        let mut bar = bar_stand_in(&dir, &runtime, &lines);
+        let mut reader = std::io::BufReader::new(open);
+        let mut line = String::new();
+        reader.read_line(&mut line).unwrap();
+        assert_eq!(line.trim(), "up");
+        let mut said = |client: &str| -> Vec<String> {
+            hear_door_from(client, &runtime);
+            let pid = bar.id().to_string();
+            let end = std::process::Command::new("kill")
+                .args(["-s", "RTMIN+3", &pid])
+                .status();
+            assert!(end.unwrap().success());
+            let mut got = Vec::new();
+            while got.last().map(String::as_str) != Some("end") {
+                line.clear();
+                reader.read_line(&mut line).unwrap();
+                got.push(line.trim().to_owned());
+            }
+            got
+        };
+        let other = said("other");
+        let assistant = said("assistant");
+        let _ = bar.kill();
+        let _ = bar.wait();
+        assert_eq!(other, ["end"], "another client signalled the bar");
+        assert_eq!(
+            assistant,
+            ["door", "end"],
+            "the door of the assistant did not signal the bar"
+        );
     }
 
     fn tiler(windows: &[&str]) -> Wm {
@@ -3084,20 +3020,15 @@ mod tests {
         ));
     }
 
+    /// The book passes a requested look through (D58, cells in
+    /// lifecycle.rs); a relayout sends no look to the window, so it keeps it
+    /// (the group of the window carries the opacity 1 of a jump and is not
+    /// the window).
     #[test]
-    fn a_requested_look_applies_without_the_meta_of_tiling() {
+    fn a_requested_look_stays_across_a_relayout() {
         let mut tiler = tiler(&["s1"]);
-        let args = serde_json::json!({"opacity": 0.5, "meta": {WINDOW_KEY: "x", "role": "a"}});
-        let commands = answers(&mut tiler, "s1", "update", &args).expect("update answers");
-        assert!(matches!(
-            &commands[..],
-            [Command::Update { id, props }] if id == "s1"
-                && props.opacity == Some(0.5)
-                && props.meta == Some(BTreeMap::from([("role".into(), "a".into())]))
-        ));
-        let own = serde_json::json!({"meta": {WINDOW_KEY: "x"}});
-        assert!(answers(&mut tiler, "s1", "update", &own).is_none());
-        // A relayout sends no look, so it keeps the requested one.
+        let args = serde_json::json!({"opacity": 0.5});
+        assert!(answers(&mut tiler, "s1", "update", &args).is_none());
         let placed = Placement {
             id: "s1".into(),
             at: Some([0, 0]),
@@ -3112,7 +3043,8 @@ mod tests {
             changes(None, &placed, &Dress::default())
                 .iter()
                 .all(|c| !matches!(c,
-            Command::Update { props, .. } if props.opacity.is_some() || props.effects.is_some()))
+            Command::Update { id, props }
+                if id == "s1" && (props.opacity.is_some() || props.effects.is_some())))
         );
     }
 
@@ -3147,6 +3079,7 @@ mod tests {
         let colors = [[0.5; 3]; 4];
         let dress = Dress {
             colors: Some(&colors),
+            button: None,
             shadows: true,
             animate: true,
             slide: 0.0,
@@ -3230,9 +3163,8 @@ mod panel {
 
     /// A directory with the tools, jq when `jq`, and the stand-ins
     /// `(name, shell code)`.
-    fn bin(name: &str, jq: bool, fakes: &[(&str, &str)]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("chora-panel-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+    fn bin(name: &str, jq: bool, fakes: &[(&str, &str)]) -> chora_kit::testing::TempDir {
+        let dir = chora_kit::testing::TempDir::new(&format!("chora-panel-{name}"));
         std::fs::create_dir_all(&dir).expect("a directory");
         let tools = TOOLS.iter().copied().chain(jq.then_some("jq"));
         for tool in tools {
@@ -3261,7 +3193,7 @@ mod panel {
             .env_clear()
             .env("PATH", bin)
             .env("LANG", lang)
-            .env("XDG_RUNTIME_DIR", bin);
+            .env(chora_scene::paths::RUNTIME_ENV, bin);
         command
     }
 
@@ -3279,6 +3211,17 @@ mod panel {
         printed(&run(&bin(name, false, &fakes), "volume.sh", &[], lang))
     }
 
+    /// rpt3-3: the tooltip of the volume said the word again, and under a
+    /// resting pointer it stood over the key list and the tiles. Only a
+    /// reason, which the word cannot say, is a tooltip.
+    #[test]
+    fn the_volume_has_a_tooltip_only_for_a_reason_rpt3_3() {
+        let loud = said(&volume("tip-loud", Some("echo 'Volume: 0.40'"), "C"));
+        assert_eq!(loud[1], "", "the level is in the word");
+        let gone = said(&volume("tip-gone", None, "C"));
+        assert_eq!(gone[1], "wpctl not found", "the reason is not");
+    }
+
     #[test]
     fn the_volume_always_has_honest_words() {
         let (en, de) = ("C.UTF-8", "de_DE.UTF-8");
@@ -3287,9 +3230,9 @@ mod panel {
         let unavailable = "No sound";
         let (lautlos, keiner) = ("Kein Ton", "Kein Ausgabegerät");
         for (name, wpctl, lang, words) in [
-            ("loud", Some("echo 'Volume: 0.40'"), en, ["Volume 40%"; 2]),
-            ("muted", muted, en, ["Muted"; 2]),
-            ("muted-de", muted, de, ["Stumm"; 2]),
+            ("loud", Some("echo 'Volume: 0.40'"), en, ["Volume 40%", ""]),
+            ("muted", muted, en, ["Muted", ""]),
+            ("muted-de", muted, de, ["Stumm", ""]),
             ("missing", None, en, [unavailable, "wpctl not found"]),
             ("missing-de", None, de, [lautlos, "wpctl nicht gefunden"]),
             ("none", none, en, [unavailable, "No output device"]),
@@ -3314,6 +3257,24 @@ mod panel {
         );
         let took = start.elapsed();
         assert!(took < Duration::from_secs(5), "{took:?}");
+    }
+
+    /// rpt3-2: the helper word of the panel changes when the assistant
+    /// tells that the door changed (SIGRTMIN+2), not at the next poll.
+    #[test]
+    fn the_helper_word_follows_the_door_at_once_rpt3_2() {
+        let config = std::fs::read_to_string(waybar_dir().join("config.jsonc")).expect("config");
+        let (_, helper) = config
+            .split_once("\"custom/helper\": {")
+            .expect("the module");
+        let helper = helper.split_once('}').expect("its end").0;
+        assert!(helper.contains("\"signal\": 2"), "{helper}");
+        let script = std::fs::read_to_string(waybar_dir().join("waybar.sh")).expect("waybar.sh");
+        assert!(
+            script.contains("trap '' USR1 USR2 RTMIN+1 RTMIN+2"),
+            "{script}"
+        );
+        assert!(super::EVENTS.contains(&"assistant.door"));
     }
 
     #[test]

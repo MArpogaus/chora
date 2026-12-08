@@ -1,12 +1,20 @@
 #!/bin/bash
 # Gate of the main paths of chora-mc for a person with arrows, Escape and a
-# mouse: chora-mc with `voice_hud: host`, the mc folder of the HUD host and
+# mouse: chora-mc with `--manage-windows` (it holds the claim of its output,
+# as in a session of the mc look, so the core reserves new windows for mc)
+# and `voice_hud: host`, the mc folder of the HUD host and
 # a fake voice agent on a headless output of 1280x800, where an injected
 # press is an act of the person (--test-injected-press-is-real). One cell
 # for each path; a cell that fails prints `FAIL:` and the next one runs.
 #
 #   first-page     the first page says how to start and no text is under
 #                  14 px
+#   first-turn     in a fresh session (no terminal yet) the first plain
+#                  Right from page 4 shows page 5, the terminal page that
+#                  the footer names, and its window lands in that page,
+#                  not in a page of its own; Right, Left and Escape then
+#                  act on the page (mc-42, persona round 4: mc claims its
+#                  output, so the core reserves the window for mc)
 #   arrows         plain Right and Left turn the page, Escape goes back one
 #                  step, and the key list names the same keys as the footer
 #   terminal-keys  on the terminal page the arrows belong to the shell, the
@@ -29,11 +37,32 @@
 #   chat-click-close  (a second output with chora-tiling) with the chat
 #                  open a click on a window of tiling, that window closes,
 #                  the chat closes: the page of mc gets the keyboard
-#   all-keys       with notifications the full key list stays in the
-#                  column and on the screen, and its rule crosses no text
-#   urgent         a critical notification is a card in the column, named Urgent,
-#                  in full and at 14 px or more; a press on it takes it away
-#                  and the arrows still work
+#   terminal-back  a program that mc adopted has a page with the column
+#                  beside it; the page is reached by Right, then Left and
+#                  Escape of the remote go back to the page before and
+#                  the doors of the column are on the screen; Return
+#                  gives the keyboard to the window, and the key list
+#                  shows on the page of a window (mc-42, mc-43)
+#   terminal-turn  the page of the terminal that a plain Right starts keeps
+#                  the keyboard as a page reached by a plain key does:
+#                  Left, Right, Escape and XF86Back of a remote act on the
+#                  page, XF86Back one step back as Escape (mc-42, mc-46);
+#                  also Right, Left, Right before the window maps (rv-1)
+#   window-chat    the chat opens over a window that holds the keyboard:
+#                  state.get of mc names the surface that the core still
+#                  focuses under the field (I3); after Escape the window
+#                  holds it again
+#   chat-focus     after a request to the helper and Escape in the chat
+#                  the page holds the keyboard again, state.get says mc
+#                  (mc-45)
+#   stray-super    Super+x, Super+k, Super+m and Super+q, which mc binds
+#                  to nothing, type nothing into the window of a page
+#                  that holds the keyboard (mc-60); Super+F1 still acts
+#   all-keys       the full key list stays in the column and on the
+#                  screen, and its rule crosses no text
+#
+#   page-edges     no line of any built-in scene, every panel full, is cut at
+#                  the edge of its page at 1280x800 (rmm1-1)
 #
 # The gate ends with the window audit: the terminal of the terminal page
 # is still there.
@@ -133,7 +162,7 @@ FAKE_VOICE_ENTRIES=$work/entries.json python3 -I "$repo/tests/fake-voice.py" "$w
     <"$work/voice.in" >"$work/voice.log" 2>&1 &
 pids+=($!)
 exec 3>"$work/voice.in"
-"$bin/chora-mc" >"$work/mc.log" 2>&1 &
+"$bin/chora-mc" --manage-windows >"$work/mc.log" 2>&1 &
 pids+=($!)
 ctl wait owner:mc --timeout 20 >/dev/null || fail "mc does not start"
 "$bin/chora-assistant" >"$work/assistant.log" 2>&1 &
@@ -144,7 +173,7 @@ sleep 2
 
 cell_first_page() {
     local small
-    says 'Say “Atlas” or press Super+a.' || fail "the first page does not say how to start: $(texts | tr '\n' '|')"
+    says 'Say “Atlas” or press Super+A.' || fail "the first page does not say how to start: $(texts | tr '\n' '|')"
     has_text "Chat with a helper ..." || fail "the first page has no door to a helper"
     small=$(small_texts)
     [ -z "$small" ] || fail "text under 14 px on the first page: $small"
@@ -177,7 +206,7 @@ cell_terminal_keys() {
     until_ok '[ "$(current)" = terminal ]' 20 || fail "Super+Return does not show the terminal: $(current)"
     until_ok '[ "$(ctl query kind:surface | jq length)" -ge 1 ]' 40 || fail "no terminal window"
     sleep 2
-    until_ok 'has_text "Super+ ← →"' 20 || fail "the key list of the terminal page does not name Super with the arrows: $(texts | grep -F '←' | tr '\n' '|')"
+    until_ok 'has_text "Super+← →"' 20 || fail "the key list of the terminal page does not name Super with the arrows: $(texts | grep -F '←' | tr '\n' '|')"
     key Left
     key Escape
     key Ctrl+g
@@ -189,11 +218,166 @@ cell_terminal_keys() {
     until_ok '[ "$(current)" = agents ]' 20 || fail "Left does not turn the page after the terminal: $(current)"
 }
 
+focus_holder() { ctl call mc state.get '{}' | jq -r '.focus.holder'; }
+cell_chat_focus() {
+    key Super+a
+    until_ok 'node_exists hud-chat' 40 || fail "Super+a does not open the chat"
+    sleep 1
+    type_line "tidy"
+    until_ok 'chat_has_sent tidy' 20 || fail "the request does not reach the chat"
+    key Escape
+    until_ok '! node_exists hud-chat' 40 || fail "Escape does not close the chat"
+    sleep 1
+    until_ok '[ "$(focus_holder)" = mc ]' 20 || fail "after the chat closed the focus is with $(focus_holder), not mc: $(ctl call mc state.get '{}' | jq -c .focus)"
+    key Right
+    until_ok '[ "$(current)" = morning ]' 20 || fail "after the chat closed Right does not turn the page: $(current)"
+}
+
+core_window() { ctl query kind:surface | jq -r '[.[] | select(.focused) | .id][0] // "none"'; }
+mc_focus() { ctl call mc state.get '{}' | jq -c .focus; }
+cell_window_chat() {
+    local core focus
+    key Super+Return
+    until_ok '[ "$(current)" = terminal ] && [ "$(core_window)" != none ]' 40 || fail "Super+Return gives no terminal the keyboard: $(current)"
+    sleep 1
+    core=$(core_window)
+    [ "$(mc_focus)" = "{\"holder\":\"mc\",\"surface\":\"$core\"}" ] || fail "the terminal of Super+Return holds no keyboard: $(mc_focus)"
+    key Super+a
+    until_ok 'node_exists hud-chat' 40 || fail "Super+a does not open the chat over the terminal"
+    sleep 1
+    core=$(core_window)
+    focus=$(mc_focus)
+    if [ "$core" = none ]; then
+        [ "$(jq -r .holder <<<"$focus")" = null ] || fail "with the chat open the core focuses nothing, mc says $focus"
+    else
+        [ "$focus" = "{\"holder\":\"mc\",\"surface\":\"$core\"}" ] || fail "with the chat open over the terminal the core focuses $core, mc says $focus (I3)"
+    fi
+    key Escape
+    until_ok '! node_exists hud-chat' 40 || fail "Escape does not close the chat over the terminal"
+    until_ok '[ "$(mc_focus)" = "{\"holder\":\"mc\",\"surface\":\"$(core_window)\"}" ]' 20 || fail "after the chat the terminal does not hold the keyboard: $(mc_focus), core $(core_window)"
+}
+
+back_alive() { session_pids -f -- "--app-id=mcback" >/dev/null; }
+back_end() {
+    local pid
+    for pid in $(session_pids -f -- "--app-id=mcback"); do kill "$pid"; done
+    until_ok '! back_alive' 20
+}
+cell_terminal_back() {
+    local mark=mcbackkey i
+    rmdir $mark 2>/dev/null
+    foot --app-id=mcback &
+    until_ok 'back_alive && [ "$(current)" = mcback ]' 40 || { back_end; fail "the window of a program has no page: $(current)"; }
+    sleep 2
+    has_text "Chat with a helper ..." || { back_end; fail "the page of the window has no column: $(texts | tr '\n' '|')"; }
+    has_text "Programs" || { back_end; fail "the page of the window has no door Programs"; }
+    shot terminal-back
+    key Super+Home
+    until_ok '[ "$(current)" = agenda ]' 20 || { back_end; fail "no agenda: $(current)"; }
+    for i in 1 2 3 4 5 6; do key Right; sleep 0.4; done
+    until_ok '[ "$(current)" = mcback ]' 20 || { back_end; fail "Right does not reach the page of the window: $(current)"; }
+    key Left
+    until_ok '[ "$(current)" = overview ]' 20 || { back_end; fail "Left on the page of a window does not go to the page before: $(current)"; }
+    key Right
+    until_ok '[ "$(current)" = mcback ]' 20 || { back_end; fail "Right does not come back to the page of the window: $(current)"; }
+    key Escape
+    until_ok '[ "$(current)" = overview ]' 20 || { back_end; fail "Escape on the page of a window does not go back: $(current)"; }
+    key Right
+    until_ok '[ "$(current)" = mcback ]' 20 || { back_end; fail "no page of the window again: $(current)"; }
+    sleep 1
+    has_text "Chat with a helper ..." || { back_end; fail "after the turns the page of the window has no column"; }
+    key Super+F1
+    until_ok 'has_text "Show overview"' 20 || { back_end; fail "Super+F1 on the page of a window draws no key list: $(texts | tr '\n' '|')"; }
+    shot terminal-back-keys
+    key Super+F1
+    until_ok '! has_text "Show overview"' 20 || { back_end; fail "Super+F1 does not close the key list on the page of a window"; }
+    key Return
+    sleep 1
+    type_line "mkdir $mark"
+    until_ok "[ -e $mark ]" 20 || { back_end; fail "after Return typed text does not reach the window"; }
+    rmdir $mark 2>/dev/null
+    back_end
+    return 0
+}
+
+foot_alive() { session_pids -x foot >/dev/null; }
+foot_end() {
+    local pid
+    for pid in $(session_pids -x foot); do kill "$pid"; done
+    until_ok '! foot_alive' 20
+}
+turn_arrive() {
+    key Super+Home
+    until_ok '[ "$(current)" = agenda ]' 20 || return 1
+    for _ in 1 2 3 4; do key Right; sleep 0.4; done
+    until_ok '[ "$(current)" = terminal ] && foot_alive' 40 || return 1
+    sleep 2
+}
+no_page_of_its_own() {
+    local scenes
+    scenes=$(ctl call mc scene.list '{}' | jq -r '[.scenes[] | .name? // .] | join(" ")')
+    [[ " $scenes " != *" foot "* ]] || { echo "the window has a page of its own: $scenes"; return 1; }
+}
+cell_first_turn() {
+    local k page why
+    foot_alive && fail "a terminal runs before the first turn"
+    for _ in 1 2 3; do key Right; sleep 0.4; done
+    until_ok '[ "$(current)" = mission ]' 20 || fail "no page 4 by Right x3: $(current)"
+    until_ok 'has_text "→ 5  Terminal"' 20 || fail "the footer of page 4 does not name page 5 Terminal: $(texts | grep -F '→' | tr '\n' '|')"
+    key Right
+    until_ok '[ "$(ctl query kind:surface | jq length)" -ge 1 ]' 40 || { foot_end; fail "the first Right from page 4 starts no terminal"; }
+    sleep 2
+    page=$(current)
+    [ "$page" = terminal ] || { foot_end; fail "the first Right from page 4 shows $page, not the terminal page 5"; }
+    why=$(no_page_of_its_own) || { foot_end; fail "the first Right from page 4: $why"; }
+    texts | grep -qE '^←.*→$' || { foot_end; fail "the page of the first start names no plain arrows: $(texts | grep -F '←' | tr '\n' '|')"; }
+    key Right
+    until_ok '[ "$(current)" = overview ]' 20 || { foot_end; fail "Right on the page of the first start does not go on: $(current)"; }
+    foot_end
+    for k in Left:mission Escape:mission; do
+        key Super+Home
+        until_ok '[ "$(current)" = agenda ]' 20 || fail "no first page before $k: $(current)"
+        for _ in 1 2 3 4; do key Right; sleep 0.4; done
+        until_ok '[ "$(ctl query kind:surface | jq length)" -ge 1 ]' 40 || { foot_end; fail "Right x4 starts no terminal before $k"; }
+        sleep 2
+        page=$(current)
+        why=$(no_page_of_its_own) && [ "$page" = terminal ] || { foot_end; fail "Right x4 before $k shows $page: $why"; }
+        key "${k%%:*}"
+        until_ok "[ \"\$(current)\" = ${k##*:} ]" 20 || { foot_end; fail "${k%%:*} on the page that Right started does not go to ${k##*:}: $(current)"; }
+        foot_end
+    done
+}
+cell_terminal_turn() {
+    local k want
+    for k in Left:mission Right:overview Escape:mission XF86Back:mission; do
+        turn_arrive || { foot_end; fail "no terminal page by Right x4 before $k: $(current)"; }
+        texts | grep -qE '^←.*→$' || { foot_end; fail "the page that Right started names no plain arrows: $(texts | grep -F '←' | tr '\n' '|')"; }
+        key "${k%%:*}"
+        want=${k##*:}
+        until_ok "[ \"\$(current)\" = $want ]" 20 || { foot_end; fail "${k%%:*} on the terminal page reached by Right does not go to $want: $(current)"; }
+        foot_end
+    done
+    turn_arrive || fail "no terminal page by Right x4 at the end: $(current)"
+    foot_end
+    key Super+Home
+    until_ok '[ "$(current)" = agenda ]' 20 || fail "no first page before the quick turn: $(current)"
+    for _ in 1 2 3; do key Right; sleep 0.4; done
+    echo '[{"shortcut": {"keys": "Right"}}, {"shortcut": {"keys": "Left"}}, {"shortcut": {"keys": "Right"}}]' |
+        ctl inject >/dev/null || fail "inject Right, Left, Right"
+    until_ok '[ "$(current)" = terminal ] && foot_alive' 40 || { foot_end; fail "no terminal page after Right, Left, Right: $(current)"; }
+    sleep 2
+    for k in Left:mission Right:terminal Escape:mission; do
+        key "${k%%:*}"
+        until_ok "[ \"\$(current)\" = ${k##*:} ]" 20 || { foot_end; fail "${k%%:*} after Right, Left, Right before the window mapped does not go to ${k##*:}: $(current)"; }
+    done
+    foot_end
+}
+
 cell_mouse_back() {
     key Super+Right
     until_ok '[ "$(current)" = morning ]' 20 || fail "no page 2"
     until_ok 'has_text "← 1  Agenda"' 20 || fail "the footer of page 2 has no line back"
-    has_text "→ 3  Agents" || fail "the footer of page 2 has no line on"
+    has_text "→ 3  Helpers" || fail "the footer of page 2 has no line on"
     shot mouse-back
     sleep 1
     click_rect "$(text_rect "← 1  Agenda")"
@@ -373,9 +557,6 @@ cell_chat_click_close() {
 
 cell_all_keys() {
     local rule over crossed
-    for n in 1 2 3; do
-        ctl call mc notify.push "{\"title\": \"Note $n\"}" >/dev/null || fail "notify.push"
-    done
     key Super+F1
     until_ok 'has_text "Show overview"' 20 || fail "Super+F1 does not show all keys"
     sleep 1
@@ -389,32 +570,38 @@ cell_all_keys() {
     [ -z "$crossed" ] || fail "the rule of the full list crosses: $crossed"
     key Super+F1
     until_ok '! has_text "Show overview"' 20 || fail "Super+F1 does not close the list"
-    ctl call mc notify.clear '{}' >/dev/null
 }
 
-cell_urgent() {
-    local hit card full
-    full="Urgent: Disk is full: The notes have no room left, free some space before the night copy."
-    ctl call mc notify.push '{"title": "Update ready"}' >/dev/null || fail "notify.push"
-    ctl call mc notify.push '{"title": "Disk is full", "body": "The notes have no room left, free some space before the night copy.", "urgency": "critical"}' >/dev/null || fail "notify.push critical"
-    until_ok 'says "Disk is full"' 20 || fail "no critical notification"
-    sleep 1
-    shot urgent
-    [ "$(texts | grep -cxF "$full")" = 2 ] ||
-        fail "the card and the list do not both say the whole notice: $(texts | grep -iF 'disk' | tr '\n' '|')"
-    card=$(ctl query "owner:mc kind:text" | jq -c --arg t "$full" '[.[] | select(.visible and (.rects | length) > 0 and .text == $t) | {r: (.rects | to_entries[0].value), size: .font_size}] | min_by(.r[1])')
-    jq -ne --argjson c "$card" '$c.r[0] >= 860 and $c.r[0] + $c.r[2] <= 1230 and $c.r[1] + $c.r[3] <= 740 and $c.size >= 14' >/dev/null ||
-        fail "the notice is not a card in the column of at least 14 px: $card"
-    jq -ne --argjson c "$card" '$c.r[3] >= 40' >/dev/null || fail "the card does not wrap its notice: $card"
-    hit=$(hit_rect urgent)
-    jq -ne --argjson r "$hit" '$r[0] >= 860 and $r[2] >= 28 and $r[3] >= 28' >/dev/null || fail "the card takes a press on less than 28 by 28 in the column: $hit"
-    click_rect "$hit"
-    until_ok '[ "$(texts | grep -cxF "$full")" = 1 ]' 20 || fail "a press on the card does not take it away"
-    has_text "Update ready" || fail "the press took the other notifications too"
-    key Right
-    until_ok '[ "$(current)" = morning ]' 20 || fail "Right does not turn the page after the press: $(current)"
-    ctl call mc notify.clear '{}' >/dev/null
+stray_alive() { session_pids -f -- "--app-id=mcstray" >/dev/null; }
+stray_end() {
+    local pid
+    for pid in $(session_pids -f -- "--app-id=mcstray"); do kill "$pid"; done
+    until_ok '! stray_alive' 20
 }
+cell_stray_super() {
+    local log=$work/mcstray typed chord
+    rm -f "$log"
+    foot --app-id=mcstray sh -c "stty raw -echo; cat >$log" &
+    until_ok 'stray_alive && [ "$(current)" = mcstray ]' 40 || { stray_end; fail "the window of a program has no page: $(current)"; }
+    key Return
+    until_ok '[ "$(jq -r .surface <<<"$(mc_focus)")" != null ]' 20 || { stray_end; fail "Return does not give the keyboard to the window: $(mc_focus)"; }
+    echo '[{"text": {"text": "start:"}}]' | ctl inject >/dev/null || { stray_end; fail "inject text"; }
+    for chord in Super+x Super+k Super+m Super+q; do
+        key "$chord"
+    done
+    echo '[{"text": {"text": ":end"}}]' | ctl inject >/dev/null || { stray_end; fail "inject text"; }
+    until_ok '[ "$(tr -d "\r" <"$log" 2>/dev/null)" = "start::end" ]' 20
+    typed=$(tr -d '\r' <"$log" 2>/dev/null)
+    stray_end
+    [ "$typed" = "start::end" ] || fail "mc-60: the window page typed '$typed' and not start::end"
+    key Super+F1
+    until_ok 'has_text "Show overview"' 20 || fail "Super+F1 no longer shows the key list"
+    key Super+F1
+    until_ok '! has_text "Show overview"' 20 || fail "Super+F1 does not close the key list"
+}
+
+. "$repo/tests/mc-edges.sh"
+cell_page_edges() { page_edges 1280x800; }
 
 failed=()
 run_cell() {
@@ -427,7 +614,7 @@ run_cell() {
         failed+=("$name")
     fi
 }
-for name in first-page arrows terminal-keys mouse-back mute terminal-chat chat-click-turn all-keys urgent; do
+for name in first-page first-turn arrows terminal-keys terminal-back terminal-turn mouse-back mute terminal-chat window-chat chat-click-turn chat-focus all-keys stray-super page-edges; do
     run_cell "$name"
 done
 if [[ chat-click-close =~ ${CELLS:-.} ]]; then

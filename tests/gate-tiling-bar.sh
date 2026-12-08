@@ -54,7 +54,7 @@ PY
 ok "every label of the bar, empty tags included, passes 4.5:1"
 
 temp_config
-session_start 1280x800 -- "$bin/chora-tiling"
+session_start 1280x800 -- "$bin/chora-tiling" --no-companions
 PATH=$bin:$PATH CHORA_FLAVOR_DIR=$flavor setsid dbus-run-session -- sh "$flavor/waybar/waybar.sh" "$flavor/waybar" >/tmp/claude-0/wb.log 2>&1 &
 run_pid $!
 shot=$(mktemp /tmp/gate-bar.XXXXXX.png)
@@ -78,22 +78,38 @@ isbar 20 39 || fail "the island does not reach 39"
 isbar 20 40 && fail "the island is higher than 32"
 isbar 12 8 && fail "no rounded corner at 12,8"
 isbar 640 24 || fail "no centre island"
-isbar 480 24 && isbar 520 24 && fail "the gap between the left and the centre island is filled"
+isbar 545 24 && isbar 557 24 && fail "the gap between the left and the centre island is filled"
 ok "three islands, 32 high, 8 from the top, 12 from the sides, corner radius"
 
-sep=$(for x in $(seq 60 140); do [ "$(pixel "$shot" "$x" 24)" = "46 51 68 255" ] && { echo "$x"; break; }; done)
+sep=$(for x in $(seq 60 170); do [ "$(pixel "$shot" "$x" 24)" = "46 51 68 255" ] && { echo "$x"; break; }; done)
 [ -n "$sep" ] || fail "no separator after Apps"
 [ "$(pixel "$shot" "$sep" 15)" != "46 51 68 255" ] || fail "the separator touches the top hairline"
 [ "$(pixel "$shot" "$sep" 16)" = "46 51 68 255" ] && [ "$(pixel "$shot" "$sep" 31)" = "46 51 68 255" ] || fail "the separator is not 16 high from y 16"
 [ "$(pixel "$shot" "$sep" 32)" != "46 51 68 255" ] || fail "the separator is higher than 16"
 ok "the separator is 16 px high and clear of the island hairline"
 
-isend=$(for x in $(seq 100 600); do [ "$(pixel "$shot" "$x" 24)" = "$bg" ] && { echo "$x"; break; }; done)
+chip=$(sed -n 's/^@define-color surface-2 #\(..\)\(..\)\(..\);.*/\1 \2 \3/p' "$flavor/waybar/colors.css")
+# shellcheck disable=SC2207
+chip=($(for h in $chip; do printf '%d ' "0x$h"; done))
+chipw=""
+chip_centred() {
+    read -r gl gr gw < <(python3 -I "$repo/tests/chip-gaps.py" "$shot" "${chip[@]}")
+    [ -n "$gw" ] || fail "no layout chip of colour ${chip[*]} in the capture of $1"
+    echo "chip $1: left gap $gl, right gap $gr, width $gw"
+    d=$((gl - gr))
+    [ "${d#-}" -le 2 ] || fail "the word of $1 sits off centre in its chip: gaps $gl and $gr"
+    [ -z "$chipw" ] && chipw=$gw
+    [ "$gw" = "$chipw" ] || fail "the layout chip is $gw wide with $1, $chipw with tile"
+}
+chip_centred tile
+isend=$(for x in $(seq 160 600); do [ "$(pixel "$shot" "$x" 24)" = "$bg" ] && { echo "$x"; break; }; done)
 for layout in tile_left fair spiral max; do
     ctl call tiling set_layout "{\"layout\": \"$layout\"}" >/dev/null || fail "set_layout $layout"
     sleep 2.5
     ctl capture --output HEADLESS-1 "$shot" >/dev/null || fail "the capture"
-    now=$(for x in $(seq 100 600); do [ "$(pixel "$shot" "$x" 24)" = "$bg" ] && { echo "$x"; break; }; done)
+    now=$(for x in $(seq 160 600); do [ "$(pixel "$shot" "$x" 24)" = "$bg" ] && { echo "$x"; break; }; done)
     [ "$now" = "$isend" ] || fail "the left island ends at $now with $layout, at $isend with tile"
+    chip_centred "$layout"
 done
 ok "the left island keeps its width through four layout words"
+ok "the layout word sits in the middle of its chip, which keeps its width"

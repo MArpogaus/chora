@@ -7,6 +7,10 @@ serde.workspace = true
 serde-saphyr.workspace = true
 zune-jpeg = "0.5"
 
+[dev-dependencies]
+chora-kit = { workspace = true, features = ["testing"] }
+serde_json.workspace = true
+
 [lints]
 workspace = true
 

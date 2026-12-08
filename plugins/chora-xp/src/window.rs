@@ -19,7 +19,7 @@ const CORNER: i32 = 16;
 const MIN_FRAME: [i32; 2] = [112, decoration::TITLE + BORDER + 1];
 
 /// The edges that a drag of the border of a frame moves.
-#[allow(clippy::struct_excessive_bools)] // four edges
+#[allow(clippy::struct_excessive_bools, reason = "four edges")]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Edges {
     /// The left edge.
@@ -36,7 +36,10 @@ pub struct Edges {
 /// frame or [`GRIP`] pixels outside it. Near a corner both of its edges
 /// move. `None` when the point is not on the border.
 pub fn edges_at([x, y, w, h]: Rect, inside: i32, [px, py]: [f64; 2]) -> Option<Edges> {
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a pointer position in pixels"
+    )]
     let [px, py] = [px.floor() as i32, py.floor() as i32];
     let near = |p: i32, from: i32, to: i32| (from - GRIP..to + GRIP).contains(&p);
     if !near(px, x, x + w) || !near(py, y, y + h) {
@@ -81,7 +84,10 @@ fn edge([pos, size]: [i32; 2], d: i32, [low, high]: [bool; 2], min: i32) -> (i32
 }
 
 /// A window that the plugin manages.
-#[allow(clippy::struct_excessive_bools)] // independent states of a window
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent states of a window"
+)]
 pub struct Window {
     /// The surface node.
     pub surface: String,
@@ -99,9 +105,9 @@ pub struct Window {
     pub restore: Option<Rect>,
     /// The window is minimized.
     pub minimized: bool,
-    /// The desktop of the window, a face of the cube.
+    /// The desktop of the window.
     pub desktop: usize,
-    /// An effect moves the group: the magic lamp or the cube.
+    /// An effect moves the group: the magic lamp.
     pub held: bool,
     /// The plugin draws the frame; false for a client that draws its own.
     pub framed: bool,
@@ -393,8 +399,8 @@ pub fn title_of(title: Option<&str>, app_id: Option<&str>) -> String {
 }
 
 /// The places of new windows: cascaded from the top-left corner of an
-/// area, 30 pixels per window, back at the corner when a window would
-/// leave the area.
+/// area, right of the desktop icons, 30 pixels per window, back at the
+/// corner when a window would leave the area.
 #[derive(Default)]
 pub struct Places {
     next: i32,
@@ -410,10 +416,17 @@ impl Places {
 
     /// The place of the window of a turn, once the window has a size:
     /// the windows cascade in the order of their turns, also when a
-    /// later one has its size first. A window larger than the area
+    /// later one has its size first. `icons` is how far the desktop icons
+    /// reach into the area (0 with none). A window larger than the area
     /// starts at its corner.
-    pub fn place(&mut self, turn: i32, [w, h]: [i32; 2], [ax, ay, aw, ah]: Rect) -> [i32; 2] {
-        let at = |n: i32| [ax + 24 + 30 * n, ay + 24 + 30 * n];
+    pub fn place(
+        &mut self,
+        turn: i32,
+        [w, h]: [i32; 2],
+        [ax, ay, aw, ah]: Rect,
+        icons: i32,
+    ) -> [i32; 2] {
+        let at = |n: i32| [ax + icons + 24 + 30 * n, ay + 24 + 30 * n];
         let mut pos = at((turn - self.corner).max(0));
         if pos[0] + w > ax + aw || pos[1] + h > ay + ah {
             self.corner = turn;
@@ -430,7 +443,7 @@ impl Places {
 /// the other, or in columns side by side. The last one takes the pixels
 /// that the division leaves.
 // ponytail: strips only; XP tiles four and more windows in a grid.
-#[allow(clippy::many_single_char_names)] // coordinates
+#[allow(clippy::many_single_char_names, reason = "coordinates")]
 pub fn tile(count: usize, [x, y, w, h]: Rect, columns: bool) -> Vec<Rect> {
     let n = i32::try_from(count.max(1)).unwrap_or(i32::MAX);
     (0..n)
@@ -576,12 +589,22 @@ mod tests {
         let area = [0, 0, 1280, 770];
         let mut place = |size| {
             let turn = places.turn();
-            places.place(turn, size, area)
+            places.place(turn, size, area, 88)
         };
-        assert_eq!(place([600, 400]), [24, 24]);
-        assert_eq!(place([600, 400]), [54, 54]);
-        assert_eq!(place([600, 700]), [24, 24]);
-        assert_eq!(place([600, 400]), [54, 54]);
+        assert_eq!(place([600, 400]), [112, 24]);
+        assert_eq!(place([600, 400]), [142, 54]);
+        assert_eq!(place([600, 700]), [112, 24]);
+        assert_eq!(place([600, 400]), [142, 54]);
+    }
+
+    #[test]
+    fn windows_start_right_of_the_icons_of_their_area() {
+        let area = [0, 0, 1280, 770];
+        let mut places = Places::default();
+        let turn = places.turn();
+        assert_eq!(places.place(turn, [600, 400], area, 0), [24, 24]);
+        let turn = places.turn();
+        assert_eq!(places.place(turn, [600, 400], area, 168), [222, 54]);
     }
 
     #[test]
@@ -589,8 +612,8 @@ mod tests {
         let mut places = Places::default();
         let area = [0, 0, 1280, 770];
         let (first, second) = (places.turn(), places.turn());
-        assert_eq!(places.place(second, [600, 400], area), [54, 54]);
-        assert_eq!(places.place(first, [600, 400], area), [24, 24]);
+        assert_eq!(places.place(second, [600, 400], area, 88), [142, 54]);
+        assert_eq!(places.place(first, [600, 400], area, 88), [112, 24]);
     }
 
     #[test]
@@ -598,7 +621,7 @@ mod tests {
         let mut places = Places::default();
         let turn = places.turn();
         assert_eq!(
-            places.place(turn, [2000, 1000], [10, 20, 1280, 770]),
+            places.place(turn, [2000, 1000], [10, 20, 1280, 770], 88),
             [10, 20]
         );
     }

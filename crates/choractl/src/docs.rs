@@ -54,7 +54,7 @@ fn check(kind: &str, code: &str) -> Result<(), String> {
         _ => None,
     };
     if let Some((schema, input)) = tool_input
-        && !schema::fits(&schema, &input)
+        && !crate::testing::fits(&schema, &input)
     {
         return Err("it does not fit the schema of its MCP tool".into());
     }

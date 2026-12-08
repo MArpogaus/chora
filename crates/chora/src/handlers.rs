@@ -191,6 +191,7 @@ impl State {
             };
             let info = self.surface_info(&id);
             let (pid, token) = self.created_origin(toplevel.wl_surface());
+            let parent = toplevel.parent().and_then(|p| self.surface_id(&p));
             self.emit(&Event::SurfaceCreated {
                 surface: id.clone(),
                 app_id: info.app_id,
@@ -199,6 +200,7 @@ impl State {
                 to,
                 pid,
                 token,
+                parent,
             });
             self.send_early_requests(&id);
         }
@@ -232,6 +234,7 @@ impl State {
                 .and_then(|pane| self.scene.node(pane)?.owner.clone());
             let focused = self.focused_surface().map(String::from);
             let parent = toplevel.parent().and_then(|p| self.surface_id(&p));
+            let first = self.first_manager();
             let ipc = &self.ipc;
             // A client socket manages only the windows of its own name.
             let own = |n: &str| !ipc.has_socket(n) || info.client.as_deref() == Some(n);
@@ -241,6 +244,7 @@ impl State {
                 focused: focused.as_deref(),
                 chosen: self.chosen_manager(),
                 point: pointer,
+                first: first.as_deref(),
             };
             let to = (self.scene).manager_of_new(&new, live).map(String::from);
             let host = host.filter(|_| parent.is_none());

@@ -5,10 +5,20 @@
 use std::time::Duration;
 
 use chora_scene::{
-    Command, Event, Node,
+    Command, Event, Node, OutputInfo,
     ipc::{Client, ClientError, Hello, Query, RpcError},
 };
 use serde_json::Value;
+
+/// How long [`Conn::call_agent`] waits for the voice agent: its own bound
+/// for the core is one second (`ANSWER` in services/voice client.rs) and
+/// an answer inside it must not count as failed, so this is that bound
+/// plus half a second; still below the five seconds of a reservation.
+pub const AGENT_DEADLINE: Duration = Duration::from_millis(1500);
+
+/// How long [`Conn::call_method`] waits for a peer: well below the five
+/// seconds of a handover reservation (state.rs `RESERVATION`).
+pub const CALL_DEADLINE: Duration = Duration::from_millis(800);
 
 /// A connection with the name of the plugin, for the log lines.
 pub struct Conn {
@@ -63,7 +73,7 @@ impl Conn {
         &self.name
     }
 
-    /// An activation token of the plugin for [`crate::run`] and
+    /// An activation token of the plugin for [`crate::launch::run`] and
     /// [`crate::launch`]. It carries the act of the person when the act
     /// went to this plugin: a key or button it grabbed, a key to its node
     /// or a press on its node. `None` when the core refuses one, and while
@@ -76,6 +86,27 @@ impl Conn {
         }
         let answer: Value = self.call("activation.token", Value::Null).ok()?;
         answer["token"].as_str().map(str::to_owned)
+    }
+
+    /// Subscribes the connection to events of the core, for a short-lived
+    /// client (a launch) that reads them with [`Self::next_event_timeout`];
+    /// a plugin subscribes with its runtime.
+    ///
+    /// # Errors
+    ///
+    /// The socket fails, or the core answers with an error.
+    pub fn listen(&mut self, events: &[&str]) -> Result<(), ClientError> {
+        self.call::<_, Value>("events.subscribe", serde_json::json!({ "events": events }))
+            .map(drop)
+    }
+
+    /// The outputs of the core.
+    ///
+    /// # Errors
+    ///
+    /// The socket fails, or the core answers with an error.
+    pub fn outputs(&mut self) -> Result<Vec<OutputInfo>, ClientError> {
+        self.call("output.list", Value::Null)
     }
 
     /// Sends a request and waits for its response.
@@ -104,6 +135,58 @@ impl Conn {
         timeout: Duration,
     ) -> Result<R, ClientError> {
         self.client.call_within(method, params, timeout)
+    }
+
+    /// Calls `method` of the plugin `client` through `methods.call` and
+    /// gives up after [`CALL_DEADLINE`]. A look serves frames and keys on
+    /// one thread, so a peer that does not answer must not hold it: the
+    /// core waits ten seconds for a peer, a handover reservation lasts
+    /// five. The caller logs what failed and leaves things where they are.
+    ///
+    /// # Errors
+    ///
+    /// The socket fails, the peer or the core answers with an error, or
+    /// the peer does not answer within [`CALL_DEADLINE`].
+    pub fn call_method<R: serde::de::DeserializeOwned>(
+        &mut self,
+        client: &str,
+        method: &str,
+        params: impl serde::Serialize,
+    ) -> Result<R, ClientError> {
+        let call = serde_json::json!({"client": client, "method": method, "params": params});
+        self.call_within("methods.call", call, CALL_DEADLINE)
+    }
+
+    /// Calls `method` of the voice agent `client` as [`Self::call_method`]
+    /// does, but waits [`AGENT_DEADLINE`]: the agent has its own answer
+    /// bound, and an answer inside it must reach the caller.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::call_method`], with the longer wait.
+    pub fn call_agent<R: serde::de::DeserializeOwned>(
+        &mut self,
+        client: &str,
+        method: &str,
+        params: impl serde::Serialize,
+    ) -> Result<R, ClientError> {
+        let call = serde_json::json!({"client": client, "method": method, "params": params});
+        self.call_within("methods.call", call, AGENT_DEADLINE)
+    }
+
+    /// Sends all calls at once and waits for their answers in one round
+    /// trip, as a plugin does that asks the core several things in a row
+    /// (`output.add` for each face of a cube). Each answer stands in the
+    /// place of its call; an error answers that call alone.
+    ///
+    /// # Errors
+    ///
+    /// The socket fails or closes.
+    pub fn call_all(
+        &mut self,
+        calls: &[(&str, Value)],
+    ) -> Result<Vec<Result<Value, RpcError>>, ClientError> {
+        self.client.call_all(calls)
     }
 
     /// Answers a call of an exported method.
@@ -243,5 +326,33 @@ pub(crate) mod fake_core {
             methods
         });
         (path, thread)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use crate::testing::FakeCore;
+
+    /// The calls go out together and each answer stands in the place of its
+    /// call: a refused one fails alone, the others pass.
+    #[test]
+    fn call_all_answers_each_call_in_its_place() {
+        let core = FakeCore::start();
+        let mut conn = core.connect("test");
+        core.refuse_next("events.emit");
+        let calls: Vec<(&str, Value)> = vec![
+            ("input.grab", json!({"binding": 1})),
+            ("events.emit", json!({"name": "a"})),
+            ("input.grab", json!({"binding": 3})),
+        ];
+        let answers = conn.call_all(&calls).unwrap();
+        assert_eq!(answers.len(), 3);
+        assert_eq!(answers[0].as_ref().ok(), Some(&json!(1)));
+        assert!(answers[1].is_err(), "{answers:?}");
+        assert_eq!(answers[2].as_ref().ok(), Some(&json!(3)));
+        let after: Value = conn.call("input.grab", json!({"binding": 4})).unwrap();
+        assert_eq!(after, json!(4), "a call after them gets its own answer");
     }
 }

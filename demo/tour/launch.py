@@ -5,6 +5,7 @@ companions, a stand-in wpctl, the fake voice agent. Every pid is kept, and
 
 import json
 import os
+import pathlib
 import shutil
 import signal
 import subprocess
@@ -12,10 +13,11 @@ import sys
 import tempfile
 import time
 
-REPO = os.environ.get("TOUR_REPO", "/home/user/chora")
+REPO = os.environ.get("TOUR_REPO") or str(pathlib.Path(__file__).resolve().parents[2])
 BIN = f"{REPO}/target/debug"
 SCRATCH = os.environ.get("TOUR_SCRATCH", "/tmp/claude-0/tour")
 CONTENT = f"{REPO}/demo/content.py"
+SAMPLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample.rs")
 
 ENTRIES = [
     {"seq": 1, "role": "user", "text": "Please tidy the notes for Friday."},
@@ -23,6 +25,91 @@ ENTRIES = [
     {"seq": 3, "role": "tool", "text": "Read notes/friday.md"},
     {"seq": 4, "role": "agent", "text": "Friday has three items now. I would like to write the summary."},
 ]
+
+
+NOTICE_SECONDS = 600
+NOTIFY_WAIT = 15
+
+LAUNCHER_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+LAUNCHER_DATA_DIRS = "/usr/local/share:/usr/share"
+LAUNCHER_CONFIG_DIRS = "/etc/xdg"
+"""TOUR-LAUNCH: the xp start menu lists the desktop files that PATH and XDG_DATA_DIRS reach, so a
+run that took the environment of its shell showed other launchers than another run (xp-item-3
+"UXTerm" in the replay, "Foot" in the take). Every session of the tour gets this one."""
+
+
+MIN_FUZZEL = (1, 11)
+"""The package minimum (tests/gate-package-deps.sh, merge-gate tool_minimums): fuzzel 1.9.2 ignores clicks."""
+
+
+TOOL_VERSION = pathlib.Path(__file__).resolve().parents[2] / "tests/tool-version.sh"
+"""The version parse of the harness's own tree, not of TOUR_REPO: the v8 tree of the replay has none (rtr4-5)."""
+
+
+def fuzzel_version(binary):
+    out = subprocess.run([str(TOOL_VERSION), binary], capture_output=True, text=True).stdout.strip()
+    return tuple(int(x) for x in out.split(".")) if out else ()
+
+
+def supported_fuzzel():
+    """The first fuzzel of the shell PATH or LAUNCHER_PATH that is MIN_FUZZEL or later; the tour stops
+    with one line when there is none, because it would judge an unsupported setup (rml1-1)."""
+    seen = []
+    for d in (os.environ.get("PATH", "") + ":" + LAUNCHER_PATH).split(":"):
+        path = shutil.which("fuzzel", path=d) if d else None
+        if path and path not in seen:
+            seen.append(path)
+            if fuzzel_version(path) >= MIN_FUZZEL:
+                return path
+    raise RuntimeError("harness: no fuzzel >= %d.%d on PATH (found: %s)" % (*MIN_FUZZEL, ", ".join(seen) or "none"))
+
+
+def notify_config(position="bottom_right"):
+    """The chora-notify.yaml of every session of the tour, in one place. chora-notify expires a card
+    on the wall clock (default 10 s) and `choractl record` steps the scene clock (a frame takes
+    seconds of wall time), so a card was gone before its frames were reached (tour r1 F-1, rt-2).
+    This keeps it for NOTICE_SECONDS. Notify on the scene clock is the product fix (backlog)."""
+    return f"position: {position}\nshortest: {NOTICE_SECONDS}\nlongest: {NOTICE_SECONDS}\n"
+
+
+def tiling_argv(binary, *args):
+    """The command of chora-tiling. A build that knows `--no-companions` (ccf7ebab: chora-tiling starts
+    its own bar and wallpaper) gets it, because a chapter starts the companions itself: two bars on one
+    output put the tiles 40 px lower and left the second bar without its modules. A build that does not
+    know it (733967aa) is started as it is."""
+    help_text = subprocess.run([binary, "--help"], capture_output=True, text=True).stdout
+    return [binary, *(["--no-companions"] if "--no-companions" in help_text else []), *args]
+
+
+TILE_WAIT = 3
+"""Seconds a content window waits for its tile: it reads its size at the start, and a tile that still
+animates to its place gave the baseline and the candidate another size (and scroll) of one window."""
+
+
+def foot_stub(directory, history, sample):
+    """The `foot` of the tiling chapter: the first terminal is a shell with a fixed prompt in the
+    notes folder, the others show code, notes and page of the tour once their tile is in place."""
+    return f"""#!/bin/sh
+c={directory}/count; n=$(cat $c 2>/dev/null || echo 0); echo $((n+1)) >$c
+colors="-o colors.background=1a1b26 -o colors.foreground=c0caf5 -o pad=14x12 -o cursor.blink=no"
+if [ $n = 0 ]; then exec env HISTFILE={history} PS1='$ ' PROMPT_COMMAND='history -a' /usr/bin/foot --app-id=shell --title=shell $colors -o 'font=DejaVu Sans Mono:size=10' sh -c 'cd /home/user/notes; exec bash --norc --noprofile -i'; fi
+case $((n % 3)) in 1) k=code;; 2) k=notes;; 0) k=page;; esac
+args=""; [ $k = code ] && args={sample}
+exec /usr/bin/foot --app-id=$k --title=$k $colors -o 'font=DejaVu Sans Mono:size=9' -e sh -c "sleep {TILE_WAIT}; python3 -I {CONTENT} $k $args; exec sleep infinity"
+"""
+
+
+CLOCK_EPOCH = 1795459860
+"""2026-11-23 18:51 UTC: the one time of day of every take."""
+
+
+def date_stub(directory):
+    """A `date` first on PATH that tells CLOCK_EPOCH in UTC, whatever the format: mc runs `date` for its
+    clocks (plugins/chora-mc/src/region.rs), so two takes an hour apart would show two times."""
+    path = os.path.join(directory, "date")
+    with open(path, "w") as f:
+        f.write(f"#!/bin/sh\nexec env TZ=UTC /bin/date -d @{CLOCK_EPOCH} \"$@\"\n")
+    os.chmod(path, 0o755)
 
 
 def wpctl_stub(directory):
@@ -38,7 +125,14 @@ read -r vol mute <"$state"
 case "$1" in
 get-volume)
     if [ "$mute" = 1 ]; then echo "Volume: $vol [MUTED]"; else echo "Volume: $vol"; fi ;;
-set-volume) vol=$(printf '%%s' "$3" | sed 's/%%$//'); case "$3" in *%%) vol=$(awk "BEGIN{printf \\"%%.2f\\", $vol/100}") ;; *) vol=$3 ;; esac; echo "$vol $mute" >"$state" ;;
+set-volume) last=${@: -1}
+    case "$last" in
+    *%%+) vol=$(awk "BEGIN{printf \\"%%.2f\\", $vol+${last%%%%?+}/100}") ;;
+    *%%-) vol=$(awk "BEGIN{printf \\"%%.2f\\", $vol-${last%%%%?-}/100}") ;;
+    *%%) vol=$(awk "BEGIN{printf \\"%%.2f\\", ${last%%%%?}/100}") ;;
+    *) vol=$last ;;
+    esac
+    echo "$vol $mute" >"$state" ;;
 set-mute) case "$3" in 1) mute=1 ;; 0) mute=0 ;; toggle) mute=$((1-mute)) ;; esac; echo "$vol $mute" >"$state" ;;
 esac
 """
@@ -68,11 +162,50 @@ def programs_yaml(stub):
     return out
 
 
+def without_writers(directory, path):
+    """PATH without the writers: every PATH entry that resolves to /usr/bin (/bin is a link
+    to it) is replaced by one link farm that lacks lowriter and mousepad. This container has
+    LibreOffice, which opens no window in the headless session, so Notepad would try it first
+    and say nothing (tour v7 F-1: /bin was left in PATH and leaked it). Without a GUI editor
+    Notepad shows its honest notice. Asserts the leak is gone."""
+    farm = f"{directory}/usrbin"
+    if not os.path.isdir(farm):
+        os.makedirs(farm)
+        for name in os.listdir("/usr/bin"):
+            if name not in ("lowriter", "mousepad", "soffice", "libreoffice"):
+                os.symlink(f"/usr/bin/{name}", f"{farm}/{name}")
+    real = os.path.realpath("/usr/bin")
+    out = []
+    for p in path.split(":"):
+        if p and os.path.isdir(p) and os.path.realpath(p) == real:
+            if farm not in out:
+                out.append(farm)
+        else:
+            out.append(p)
+    joined = ":".join(out)
+    if shutil.which("lowriter", path=joined):
+        raise RuntimeError("harness: lowriter still on PATH: " + joined)
+    return joined
+
+
+def notepad_stub(stub, letter="/home/user/notes/letter.txt"):
+    """The GUI editor that Notepad of xp finds (a `mousepad` on PATH): a foot window that appends what is typed to
+    `letter`, so a gate reads the text from a file. Returns the path of the stub."""
+    path = f"{stub}/mousepad"
+    with open(path, "w") as f:
+        f.write(f"#!/bin/sh\nexec foot --app-id=Notepad --title=Notepad -o pad=14x12 -o colors.background=ffffff -o colors.foreground=000000 -o 'font=DejaVu Sans Mono:size=11' -o cursor.blink=no -e sh -c \'cat >>{letter}\'\n")
+    os.chmod(path, 0o755)
+    return path
+
+
 FRIDAY = "# Friday\n\n- Release notes for 0.9 (Anna, by noon)\n- Review the cube merge request\n- Design review at 15:30\n"
 
 
 class Launcher:
-    def __init__(self, name, size="1280x720"):
+    def __init__(self, name, size="1280x720", entries=None):
+        """`entries`: the transcript of the fake voice agent, `ENTRIES` unless the chapter says another (rtr7-1:
+        a chapter never changes the list itself, `run.py` runs them in one process)."""
+        self.entries = ENTRIES if entries is None else entries
         os.makedirs(SCRATCH, exist_ok=True)
         self.dir = tempfile.mkdtemp(prefix=f"{name}.", dir=SCRATCH)
         os.makedirs("/home/user/notes", exist_ok=True)
@@ -87,7 +220,13 @@ class Launcher:
 
     def base_env(self):
         env = dict(os.environ)
-        env["PATH"] = f"{self.dir}/stub:{BIN}:{env['PATH']}"
+        fuzzel_dir = f"{self.dir}/fuzzel"
+        os.makedirs(fuzzel_dir, exist_ok=True)
+        if not os.path.lexists(f"{fuzzel_dir}/fuzzel"):
+            os.symlink(supported_fuzzel(), f"{fuzzel_dir}/fuzzel")
+        env["PATH"] = f"{self.dir}/stub:{BIN}:{fuzzel_dir}:{self.path_without_writer(LAUNCHER_PATH)}"
+        env["XDG_DATA_DIRS"] = LAUNCHER_DATA_DIRS
+        env["XDG_CONFIG_DIRS"] = LAUNCHER_CONFIG_DIRS
         env["CHORA_TEST_ACCEPT_INJECTED_KEYS"] = "1"
         env["CHORA_FRAME_BUDGET_US"] = "500000"
         env.pop("DBUS_SESSION_BUS_ADDRESS", None)
@@ -102,6 +241,10 @@ class Launcher:
             env["__EGL_VENDOR_LIBRARY_FILENAMES"] = f"{egl}/usr/share/glvnd/egl_vendor.d/50_mesa.json"
         return env
 
+    def path_without_writer(self, path):
+        """PATH without the writers: see `without_writers`."""
+        return without_writers(self.dir, path)
+
     def spawn(self, argv, env, log, **kw):
         out = open(os.path.join(self.dir, log), "w")
         p = subprocess.Popen(argv, env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True, cwd="/home/user/notes", **kw)
@@ -112,7 +255,8 @@ class Launcher:
         os.makedirs(f"{self.dir}/stub", exist_ok=True)
         os.makedirs(f"{self.dir}/config/chora", exist_ok=True)
         wpctl_stub(f"{self.dir}/stub")
-        for name, text in (extra_config or {}).items():
+        date_stub(f"{self.dir}/stub")
+        for name, text in {"chora-notify.yaml": notify_config(), **(extra_config or {})}.items():
             with open(f"{self.dir}/config/chora/{name}", "w") as f:
                 f.write(text)
         env = self.base_env()
@@ -124,6 +268,7 @@ class Launcher:
             addr = f"unix:path={self.dir}/bus"
             self.spawn(["dbus-daemon", "--session", "--nofork", f"--address={addr}"], env, "dbus.log")
             env["DBUS_SESSION_BUS_ADDRESS"] = addr
+            env["CHORA_TEST_KEEP_BUS"] = "1"
             time.sleep(0.5)
         head = self.spawn([f"{REPO}/tests/headless-session.sh", outputs or self.size] + (["--", *startup] if startup else []), env, "headless.out")
         self.session_pid = head.pid
@@ -147,12 +292,32 @@ class Launcher:
             self.start_voice(env)
         for argv in companions:
             subprocess.run([f"{BIN}/choractl", "run", "setsid", *argv], env=dict(env, CHORA_FLAVOR_DIR=f"{REPO}/flavors/{flavor}") if flavor else env, check=False, capture_output=True)
+        if not any(argv[0].endswith("chora-notify") for argv in companions):
+            self.ensure_notify(env)
         return env
+
+    def ensure_notify(self, env):
+        """Every product starts chora-notify; a look without it shows no notice and no launcher failure.
+        Returns once `choractl call notify state.get` answers, or stops with one line (rtl1-1). On the v8 replay
+        (TOUR_BASELINE) it does nothing: the 733967aa chora-notify has no method to ask, and a v8 look that did
+        not start it ran without it, as the r3 replay did (rtr4-4)."""
+        if os.environ.get("TOUR_BASELINE"):
+            return
+        state = [f"{BIN}/choractl", "call", "notify", "state.get"]
+        serving = lambda: subprocess.run(state, env=env, capture_output=True).returncode == 0
+        if serving():
+            return
+        subprocess.run([f"{BIN}/choractl", "run", "setsid", f"{BIN}/chora-notify"], env=env, check=False, capture_output=True)
+        end = time.monotonic() + NOTIFY_WAIT
+        while not serving():
+            if time.monotonic() > end:
+                raise RuntimeError("harness: chora-notify does not answer notify state.get after %d s" % NOTIFY_WAIT)
+            time.sleep(0.2)
 
     def start_voice(self, env):
         entries = f"{self.dir}/entries.json"
         with open(entries, "w") as f:
-            json.dump(ENTRIES, f)
+            json.dump(self.entries, f)
         fifo = f"{self.dir}/voice.in"
         os.mkfifo(fifo)
         venv = dict(env)
@@ -190,12 +355,18 @@ class Launcher:
 class SceneScript:
     """Runs one of demo/scene-*.sh and takes its session as the one of the tour."""
 
-    def __init__(self, name, script, theme="light"):
+    def __init__(self, name, script, theme="light", writers=True):
+        """`writers=False`: the PATH of the scene has no LibreOffice and no mousepad (`without_writers`), and the stand-in
+        editor of `notepad_stub` is first on it before the scene starts (xp looks for its editor once, at its start)."""
         os.makedirs(SCRATCH, exist_ok=True)
         self.dir = tempfile.mkdtemp(prefix=f"{name}.", dir=SCRATCH)
         os.makedirs(f"{self.dir}/stub", exist_ok=True)
         wpctl_stub(f"{self.dir}/stub")
-        env = dict(os.environ, CHORA_BIN=BIN, PATH=f"{self.dir}/stub:{os.environ['PATH']}")
+        date_stub(f"{self.dir}/stub")
+        path = os.environ["PATH"] if writers else without_writers(self.dir, os.environ["PATH"])
+        if not writers:
+            notepad_stub(f"{self.dir}/stub")
+        env = dict(os.environ, CHORA_BIN=BIN, PATH=f"{self.dir}/stub:{path}")
         self.log = f"{self.dir}/scene.out"
         out = open(self.log, "w")
         self.proc = subprocess.Popen([f"{REPO}/demo/{script}", theme], env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)

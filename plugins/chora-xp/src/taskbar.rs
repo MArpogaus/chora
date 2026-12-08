@@ -7,11 +7,13 @@ use std::{collections::HashMap, fmt::Write as _, path::PathBuf};
 use chora_scene::{Command, NodeKind, OutputInfo, PropsUpdate, Transform};
 
 use crate::{
-    cube::DESKTOPS,
     sheets,
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
+
+/// The number of desktops, one per button of the pager.
+pub const DESKTOPS: usize = 4;
 
 /// The height of the taskbar.
 pub const HEIGHT: i32 = 30;
@@ -79,12 +81,34 @@ const SLIDE_TIME: f64 = 0.15;
 const PAGER_BUTTON: i32 = 22;
 const PAGER_TOP: i32 = (HEIGHT - PAGER_BUTTON) / 2;
 const PAGER_GAP: i32 = 2;
-#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)] // four
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "four"
+)]
 const PAGER_WIDTH: i32 = DESKTOPS as i32 * PAGER_BUTTON + (DESKTOPS as i32 - 1) * PAGER_GAP + 6;
 const WHITE: [u8; 4] = [255, 255, 255, 255];
 
+/// The fill and the edge of a workspace button: the blue of the Luna tray
+/// (#0D8DEA) darkened until a white digit reads on it at 4.5:1, also when
+/// Turn off computer takes the color from the screen. The one in use is
+/// pressed, a deep navy at 3:1 and more from the others, the one under the
+/// pointer lighter.
+fn pager_colors(current: bool, hovered: bool) -> (&'static str, &'static str) {
+    match (current, hovered) {
+        (true, true) => ("#0A2A5C", "#041634"),
+        (true, false) => ("#06204A", "#041634"),
+        (false, true) => ("#0B76CD", "#0A4F96"),
+        (false, false) => ("#0A74CA", "#0A4F96"),
+    }
+}
+
+/// The light line along the top of a workspace button that is not in use,
+/// the one of the Luna tray.
+const PAGER_LIGHT: &str = "#3AA9F0";
+
 /// The settings of Taskbar and Start Menu Properties.
-#[allow(clippy::struct_excessive_bools)] // independent check boxes
+#[allow(clippy::struct_excessive_bools, reason = "independent check boxes")]
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize, schemars::JsonSchema,
 )]
@@ -207,8 +231,8 @@ pub struct Bar {
     auto_hide: bool,
     /// The clock shows.
     clock: bool,
-    /// The buttons of the desktops show: not on a virtual output, where
-    /// the plugin has no cube of its own.
+    /// The buttons of the desktops show: on a screen, and on the faces of
+    /// a cube that another client hosts.
     pager: bool,
     /// What shows the output.
     kind: Kind,
@@ -324,9 +348,12 @@ impl Bar {
         }
     }
 
-    /// Whether the taskbar shows the buttons of the desktops.
-    pub fn has_pager(&self) -> bool {
-        self.pager
+    /// Shows the buttons of the desktops or not, and tells whether that
+    /// changed; the caller redraws them and the task buttons.
+    pub fn show_pager(&mut self, on: bool) -> bool {
+        let was = self.pager;
+        self.pager = on || !self.is_virtual();
+        was != self.pager
     }
 
     /// Whether the output is a virtual one, which a client shows.
@@ -467,12 +494,7 @@ impl Bar {
         (0..DESKTOPS)
             .zip(0..)
             .map(|(desktop, i)| {
-                let prefix = match (desktop == current, hovered == Some(desktop)) {
-                    (true, true) => "focus-hover",
-                    (true, false) => "focus",
-                    (false, true) => "hover",
-                    (false, false) => "normal",
-                };
+                let (fill, edge) = pager_colors(desktop == current, hovered == Some(desktop));
                 let label = Text::new(
                     &(i + 1).to_string(),
                     Font::UiBold,
@@ -480,8 +502,19 @@ impl Bar {
                     [0, 0, PAGER_BUTTON, PAGER_BUTTON],
                 )
                 .centered();
+                let size = f64::from(PAGER_BUTTON) - 1.0;
+                let light = if desktop == current {
+                    String::new()
+                } else {
+                    format!(
+                        r#"<path d="M3.5 1.5H{}" stroke="{PAGER_LIGHT}" stroke-opacity="0.7"/>"#,
+                        size - 2.5
+                    )
+                };
                 let picture = Picture::new(PAGER_BUTTON, PAGER_BUTTON)
-                    .frame(sheets::TASKS, prefix, [0, 0, PAGER_BUTTON, PAGER_BUTTON])
+                    .svg(format!(
+                        r#"<rect x="0.5" y="0.5" width="{size}" height="{size}" rx="3" fill="{fill}" stroke="{edge}"/>{light}"#
+                    ))
                     .text(label);
                 update(
                     &self.pager_id(desktop),
@@ -669,7 +702,7 @@ fn tray(theme: &Theme, width: i32, clock: Option<&str>, icons: Icons) -> Picture
         r#"<g transform="translate({TRAY_PAD} {top})">{helper}</g><g transform="translate({speaker_left} {top})">{speaker}</g>"#
     ));
     if let Some(clock) = clock {
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
         let ink = theme.text_width(clock, Font::Ui).ceil() as i32;
         let left = width - TRAY_PAD - ink + CLOCK_BEARING;
         picture = picture.text(Text::new(
@@ -928,7 +961,7 @@ mod tests {
     #[test]
     fn the_start_button_draws_no_flag() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/theme");
-        let cache = std::env::temp_dir().join(format!("chora-xp-start-{}", std::process::id()));
+        let cache = chora_kit::testing::TempDir::unmade("chora-xp-start");
         let theme =
             Theme::load(&dir, &cache, &sheets::ALL, sheets::FAMILY).expect("the theme loads");
         for look in ["normal", "hover", "pressed"] {
@@ -1283,6 +1316,45 @@ mod tests {
             assert_eq!(pair[0][0] + 22 + 2, pair[1][0]);
         }
         assert!(rects[DESKTOPS - 1][0] + 22 <= 1280 - bar.tray_width());
+    }
+
+    /// The WCAG 2 contrast of two `#RRGGBB` colors.
+    fn ratio(a: &str, b: &str) -> f64 {
+        let channels = |hex: &str| {
+            std::array::from_fn(|i| {
+                f64::from(u8::from_str_radix(&hex[1 + 2 * i..3 + 2 * i], 16).unwrap()) / 255.0
+            })
+        };
+        chora_kit::wcag::contrast(channels(a), channels(b))
+    }
+
+    #[test]
+    fn the_current_desktop_button_differs_from_the_others_by_3_to_1_rv9j_1() {
+        for hovered in [false, true] {
+            let current = pager_colors(true, false).0;
+            let other = pager_colors(false, hovered).0;
+            assert!(
+                ratio(current, other) >= 3.0,
+                "current {current} on {other} (hovered {hovered}): {:.2}:1",
+                ratio(current, other)
+            );
+        }
+    }
+
+    /// The tray of Luna is #0D8DEA (13, 141, 234) at its middle row; a button
+    /// is that hue darkened for the white digit, not a blue square of its own.
+    #[test]
+    fn the_desktop_buttons_keep_the_tray_tone_and_a_readable_digit_xp_19() {
+        for hovered in [false, true] {
+            let fill = pager_colors(false, hovered).0;
+            assert!(
+                ratio(fill, "#FFFFFF") >= 4.5,
+                "{fill} under the white digit"
+            );
+            let [r, g, b] = [1, 3, 5].map(|i| i32::from_str_radix(&fill[i..i + 2], 16).unwrap());
+            assert!(b > g && g > r + 60, "{fill} is not of the tray hue");
+        }
+        assert!(ratio(pager_colors(true, false).0, "#FFFFFF") >= 4.5);
     }
 
     #[test]

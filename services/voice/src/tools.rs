@@ -317,7 +317,7 @@ impl Tools {
     /// Runs a tool and answers the content of the tool message: the text,
     /// and the pictures when the LLM reads them. An error is a text that
     /// starts with `error:`, which the LLM reads.
-    #[allow(clippy::too_many_lines)] // one early return per own tool
+    #[allow(clippy::too_many_lines, reason = "one early return per own tool")]
     pub async fn call(&mut self, function: &str, args: &Value) -> Value {
         let Some(name) = self.mcp_name(function).map(str::to_owned) else {
             return format!("error: no tool {function}").into();
@@ -956,7 +956,7 @@ pub mod tests {
         let yes = json!({"id": "1", "yes": true});
         let answer = tools.call(&button, &yes).await;
         assert!(answer.as_str().unwrap().starts_with("error:"), "{answer}");
-        let args = json!({"client": "voice", "method": "confirm.answer", "params": yes});
+        let args = chora_kit::ask::answer_call(&yes);
         let answer = tools.call("call_method", &args).await;
         assert!(answer.as_str().unwrap().starts_with("error:"), "{answer}");
         assert_eq!(calls.load(Ordering::SeqCst), 2);
@@ -1198,9 +1198,8 @@ pub mod tests {
     /// A project `proj` with `a.txt`, `sub/`, `bin`, `latin1`, `big.txt`
     /// and a link `link` to the folder `outside` next to it, which has
     /// `secret.txt`.
-    fn read_fixture(name: &str) -> (PathBuf, BTreeMap<String, PathBuf>) {
-        let data = std::env::temp_dir().join(format!("chora-voice-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&data);
+    fn read_fixture(name: &str) -> (chora_kit::testing::TempDir, BTreeMap<String, PathBuf>) {
+        let data = chora_kit::testing::TempDir::unmade(&format!("chora-voice-{name}"));
         let (proj, outside) = (data.join("proj"), data.join("outside"));
         std::fs::create_dir_all(proj.join("sub")).unwrap();
         std::fs::create_dir_all(&outside).unwrap();
@@ -1216,7 +1215,7 @@ pub mod tests {
 
     #[test]
     fn read_lists_folders_and_reads_text() {
-        let (_, roots) = read_fixture("read");
+        let (_dir, roots) = read_fixture("read");
         let read = |path: &str| read(&roots, &json!({ "path": path }));
         assert_eq!(read(""), "proj/");
         assert_eq!(read("Proj/"), "a.txt\nbig.txt\nbin\nlatin1\nlink/\nsub/");
@@ -1228,7 +1227,7 @@ pub mod tests {
 
     #[test]
     fn read_refuses_dot_dot_out_of_a_project() {
-        let (_, roots) = read_fixture("dotdot");
+        let (_dir, roots) = read_fixture("dotdot");
         let answer = read(&roots, &json!({"path": "proj/../outside/secret.txt"}));
         assert!(answer.contains("outside the project folders"), "{answer}");
         let answer = read(&roots, &json!({"path": "proj/.."}));
@@ -1237,7 +1236,7 @@ pub mod tests {
 
     #[test]
     fn read_refuses_a_symbolic_link_out_of_a_project() {
-        let (_, roots) = read_fixture("link");
+        let (_dir, roots) = read_fixture("link");
         for path in ["proj/link/secret.txt", "proj/link"] {
             let answer = read(&roots, &json!({ "path": path }));
             assert!(answer.contains("outside the project folders"), "{answer}");
@@ -1257,7 +1256,7 @@ pub mod tests {
 
     #[test]
     fn read_cuts_a_large_file_and_reads_on_from_a_line() {
-        let (_, roots) = read_fixture("large");
+        let (_dir, roots) = read_fixture("large");
         let answer = read(&roots, &json!({"path": "proj/big.txt"}));
         assert!(answer.len() < READ_BYTES + 100, "{}", answer.len());
         assert!(answer.ends_with("read on with line 656]"), "{answer}");

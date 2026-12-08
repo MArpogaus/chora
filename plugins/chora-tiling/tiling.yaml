@@ -19,7 +19,7 @@ gap: 4
 # corners. The max and fullscreen layouts have no gap and no corners.
 look:
   gap_outer: 12
-  gap_inner: 10
+  gap_inner: 12
   radius: 10
   # The width of the border around each window, outside it; 0 for none. The
   # max and fullscreen layouts have none.
@@ -84,6 +84,9 @@ bindings:
   # Windows
   MOD+j: focus_next
   MOD+k: focus_previous
+  # Alt+Tab as in other desktops. With `modifier: Alt` this key is MOD+Tab
+  # and the line is ignored.
+  Alt+Tab: focus_next
   MOD+Tab: focus_back
   MOD+u: focus_urgent
   MOD+Shift+j: swap_next
@@ -163,6 +166,9 @@ bindings:
   MOD+space: {run: chora-tiling --launch fuzzel}
   MOD+r: {run: chora-tiling --launch fuzzel}
   MOD+a: {run: chora-chat}
+  # The settings door: chora-tiling.yaml in the terminal editor ($EDITOR,
+  # else vi). MOD+Ctrl+r reads the file again.
+  MOD+s: {run: chora-tiling --launch settings}
   # swayidle of the tiling flavor runs swaylock on this request
   MOD+Shift+Escape: {run: loginctl lock-session}
   # The power menu: Lock, Log out, Restart, Shut down.
@@ -171,6 +177,7 @@ bindings:
   # on the clipboard. Print alone needs a grant that the core does not give
   # yet, so these are the keys with MOD.
   MOD+Print: {run: chora-tiling --launch screenshot}
+  MOD+Shift+Print: screencast
   MOD+Shift+s: {run: chora-tiling --launch screenshot area}
   # Sound: the media keys need no modifier, as they type nothing.
   XF86AudioRaiseVolume: {volume: up}
@@ -178,18 +185,20 @@ bindings:
   XF86AudioMute: {volume: mute}
   # The plugin
   MOD+Ctrl+r: reload
-  MOD+F1: show_keys
-  MOD+slash: show_keys
+  MOD+F1: keys
+  MOD+slash: keys
 
 # The words of a binding in the key list (MOD+F1): the binding as it is
 # spelled above, and its words. Without an entry a binding gets the words
 # of its action, and run its command.
 labels:
-  MOD+Return: Terminal
-  MOD+space: Run a program or a typed command
+  MOD+Return: Open a terminal
+  MOD+space: Start a program or run a command
   MOD+a: Chat with a helper
-  MOD+r: Run a program or a typed command
+  MOD+s: Edit settings
+  MOD+r: Start a program or run a command
   MOD+Shift+Escape: Lock the screen
   MOD+Shift+e: Power menu
-  MOD+Print: Screenshot
+  MOD+Print: Take a screenshot
+  MOD+Shift+Print: Record the screen
   MOD+Shift+s: Screenshot of an area

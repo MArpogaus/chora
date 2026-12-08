@@ -57,7 +57,7 @@ impl Floats {
         self.asked.remove(surface);
     }
 
-    fn floats(&self, surface: &str) -> bool {
+    pub(super) fn floats(&self, surface: &str) -> bool {
         let mut all = self.sent.values().flatten();
         all.any(|w| w.surface == surface)
     }
@@ -170,7 +170,7 @@ impl Wm {
         for floated in changed {
             let event = serde_json::json!({"event": float::event(NAME), "data": floated});
             if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", event) {
-                eprintln!("chora-xp: {err}");
+                chora_kit::runtime::report(crate::wm::NAME, &err);
             }
         }
     }

@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 use super::{
     Action, BTN_LEFT, ClientError, Command, Construct, Duration, FLY_MS, Grab, InputMode, LOOK,
-    NAME, NodeKind, PropsUpdate, Query, RpcError, create, cube,
+    NAME, NodeKind, Own, PropsUpdate, Query, RpcError, System, create, cube,
     faces::{self, Health},
     input::walk_key,
 };
@@ -23,7 +23,7 @@ use super::{
 /// The group of the chips, and the prefix of a chip.
 pub(crate) const MODES: &str = "construct-modes";
 const CHIP: &str = "construct-mode-";
-/// The turn keys of a cube, as on the cube of xp on a screen.
+/// The turn keys of the cube, the one cube of chora (DB12).
 const TURN_KEYS: [(&str, i32); 2] = [("Ctrl+Alt+Left", -1), ("Ctrl+Alt+Right", 1)];
 /// The event of the window manager of the cube while its window
 /// switcher shows; the switcher needs the binding of the step back.
@@ -100,14 +100,6 @@ fn chip_text(word: Word, language: Language, step_back: Option<&str>) -> String 
     }
 }
 
-/// The language of the words, from the locale of the session.
-fn language() -> Language {
-    let tag = ["LC_ALL", "LC_MESSAGES", "LANG"]
-        .iter()
-        .find_map(|name| std::env::var(name).ok().filter(|v| !v.is_empty()));
-    tag.map_or(Language::En, |tag| Language::from_tag(&tag))
-}
-
 /// The name of a mode in an answer.
 fn mode_name(mode: Mode) -> &'static str {
     match mode {
@@ -149,7 +141,8 @@ fn clear_right(width: f64, [top, bottom]: [f64; 2], icons: &[[f64; 4]]) -> f64 {
         .fold(width, f64::min)
 }
 
-fn no_cube() -> ClientError {
+/// The refusal of a method of the cube while none is open.
+pub(crate) fn no_cube() -> ClientError {
     ClientError::Rpc(RpcError::new(
         RpcError::REJECTED,
         "no cube is open; cube.open first",
@@ -159,7 +152,7 @@ fn no_cube() -> ClientError {
 impl Construct {
     /// The texts of the chips, in the order of `CHIPS`.
     fn chip_texts(&self) -> Vec<(Word, String)> {
-        let language = language();
+        let language = Language::of_session();
         let key = self.cube.as_ref().and_then(cube::Host::step_back_key);
         (CHIPS.into_iter())
             .map(|word| (word, chip_text(word, language, key)))
@@ -222,7 +215,7 @@ impl Construct {
         let Some(output) = self.cube.as_ref().map(cube::Host::front_output) else {
             return Ok(self.lens.h);
         };
-        let selector = format!("id:{}-panel-{output}", cube::MANAGER);
+        let selector = format!("id:{}-panel-{output}", self.face_manager());
         let bars: Vec<Value> = (self.rt.conn).call("scene.query", Query::new(&selector))?;
         let top = bars
             .first()
@@ -239,7 +232,7 @@ impl Construct {
         else {
             return Ok(Vec::new());
         };
-        let selector = format!("owner:{} kind:image", cube::MANAGER);
+        let selector = format!("owner:{} kind:image", self.face_manager());
         let images: Vec<Value> = (self.rt.conn).call("scene.query", Query::new(&selector))?;
         let icon = |node: &Value| {
             let id = node["id"].as_str()?;
@@ -299,25 +292,43 @@ impl Construct {
         let wanted = cube_bindings(host.view().mode(), host.switching, step_back);
         let mut step_back = None;
         for (binding, action) in wanted {
+            let is_step_back = matches!(action, Grab::StepBack);
             let grabbed = (binding.parse().map_err(|e| format!("{e}")))
                 .and_then(|parsed| self.rt.grab(parsed, action).map_err(|e| e.to_string()));
             match grabbed {
-                Ok(true) if matches!(action, Grab::StepBack) => step_back = Some(binding),
+                Ok(true) if is_step_back => step_back = Some(binding),
                 Ok(_) => {}
-                Err(err) => eprintln!("chora-construct: the cube key {binding}: {err}"),
+                Err(err) => crate::log::log_warn!("chora-construct: the cube key {binding}: {err}"),
             }
         }
         if let Some(host) = self.cube.as_mut() {
             host.set_step_back_key(step_back);
         }
         if let Err(err) = self.draw_modes() {
-            eprintln!("chora-construct: the chips of the cube: {err}");
+            crate::log::log_warn!("chora-construct: the chips of the cube: {err}");
         }
+    }
+
+    /// The step of the person out of a pane, by the fly-out key or the
+    /// hint `Step back`: the camera leaves the pane, and with a cube open
+    /// the person stands back from it in every case, also when the pane
+    /// was flown into from a face, so one state follows every pane, where
+    /// the bar names the way into a face (co-79).
+    pub(crate) fn step_out(&mut self) -> Result<(), ClientError> {
+        let from_pane = self.in_pane();
+        self.fly_out()?;
+        let in_face = (self.cube.as_ref()).is_some_and(|c| c.view().mode() == Mode::Use);
+        if from_pane && in_face {
+            return self.mode_act(Act::StepBack, By::Person);
+        }
+        Ok(())
     }
 
     /// Does an act on the view of the cube, by a chip, a key, the voice
     /// or a method. An act that the mode has no use for does nothing. A
-    /// step back from inside a pane flies out of the pane first.
+    /// step back from inside a pane flies out of the pane first, also
+    /// while the camera is still gliding into it, as right after a pull
+    /// (co-80c r10): the key of the cube holds the step back then.
     pub(crate) fn mode_act(&mut self, act: Act, by: By) -> Result<(), ClientError> {
         if let Act::Turn(turns) = act {
             return self.turn_cube(turns, None, by == By::Person).map(drop);
@@ -325,7 +336,7 @@ impl Construct {
         if self.cube.is_none() {
             return Err(no_cube());
         }
-        if act == Act::StepBack && self.flown.is_some() {
+        if act == Act::StepBack && self.in_pane() {
             self.fly_out()?;
         }
         let changed =
@@ -333,7 +344,11 @@ impl Construct {
         if !changed {
             return Ok(());
         }
+        if act == Act::StepBack {
+            self.make_way();
+        }
         if act == Act::StepIn {
+            self.give_covered_asides();
             if by == By::Person {
                 self.give_the_keyboard_back();
             }
@@ -361,30 +376,35 @@ impl Construct {
 
     /// The construct takes the keyboard for the keys of navigate mode,
     /// because the person stepped back, and notes the window that had it.
-    fn take_the_keyboard(&mut self) -> Result<(), ClientError> {
+    pub(crate) fn take_the_keyboard(&mut self) -> Result<(), ClientError> {
         let window = self.focused_surface()?;
         if let Some(host) = &mut self.cube {
             host.note_focus(window);
         }
-        self.rt.conn.apply(vec![Command::FocusNode {
-            node: Some(LOOK.into()),
-        }])
+        self.walk_keys = true;
+        self.rt.conn.apply(the_keyboard_to_the_look())
     }
 
     /// The window that had the keyboard before the step back gets it
     /// again, through its window manager, when the person steps in and
     /// the face of then is at the front again. After a turn to another
     /// face it stays without. A step in by a method moves no keyboard.
-    fn give_the_keyboard_back(&mut self) {
+    pub(crate) fn give_the_keyboard_back(&mut self) {
         let Some(surface) = self.cube.as_mut().and_then(cube::Host::take_focus) else {
             return;
         };
-        let call = json!({"client": cube::MANAGER, "method": "activate",
+        self.activate_in_face(&surface);
+    }
+
+    /// The window of a face gets the keyboard, through the window manager
+    /// of the faces.
+    pub(crate) fn activate_in_face(&mut self, surface: &str) {
+        let call = json!({"client": self.face_manager(), "method": "activate",
             "params": {"surface": surface}});
         let wait = super::float::ANSWER;
         let activated: Result<Value, _> = (self.rt.conn).call_within("methods.call", call, wait);
         if let Err(err) = activated {
-            eprintln!("chora-construct: the focus after the step in: {err}");
+            crate::log::log_warn!("chora-construct: the focus after the step in: {err}");
         }
     }
 
@@ -422,9 +442,9 @@ impl Construct {
             .settings
             .value
             .action(key, modifiers)
-            .is_some_and(|action| {
-                matches!(action, Action::Terminal | Action::Windows)
-                    || Action::SHARED.contains(&action)
+            .is_some_and(|action| match action {
+                Action::System(system) => *system == System::Terminal || system.in_every_look(),
+                Action::Look(own) => *own == Own::Windows,
             });
         (view.mode() == Mode::Use && !opens).then_some(Pressed::Nothing)
     }
@@ -700,7 +720,7 @@ impl Construct {
         else {
             return None;
         };
-        if client != cube::MANAGER {
+        if *client != self.face_manager() {
             return None;
         }
         match event.as_str() {
@@ -719,6 +739,9 @@ impl Construct {
         let by = self.cube.as_ref().map_or(0, |c| c.turns_to(face));
         if by != 0 {
             self.turn_cube(by, None, false)?;
+        }
+        if self.cube.as_ref().is_some_and(|c| !c.has_face(face)) {
+            return Ok(());
         }
         self.mode_act(Act::StepIn, By::Person)
     }
@@ -749,6 +772,18 @@ enum Pressed {
     Nothing,
 }
 
+/// The commands that give the keyboard to the look node of the
+/// construct: first no surface has the focus, so that the window manager
+/// of the window that had it draws it inactive and holds it no more (I3).
+pub(crate) fn the_keyboard_to_the_look() -> Vec<Command> {
+    vec![
+        chora_kit::wm::focus::release(),
+        Command::FocusNode {
+            node: Some(LOOK.into()),
+        },
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -759,6 +794,16 @@ mod tests {
         let turns = wanted.iter().filter(|(_, g)| matches!(g, Grab::Turn(_)));
         assert_eq!(turns.count(), 2, "the turn keys are bound in every state");
         (wanted.iter()).any(|(b, g)| b == "Alt+Escape" && matches!(g, Grab::StepBack))
+    }
+
+    /// The step back focuses no surface before the look node takes the
+    /// keyboard, so that the window manager of the window that had it
+    /// learns that it lost it (I3).
+    #[test]
+    fn the_step_back_takes_the_focus_from_the_window() {
+        let commands = serde_json::to_value(the_keyboard_to_the_look()).unwrap();
+        let expected = json!([{"focus": {"surface": null}}, {"focus_node": {"node": LOOK}}]);
+        assert_eq!(commands, expected);
     }
 
     #[test]

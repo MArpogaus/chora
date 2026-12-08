@@ -8,12 +8,6 @@ theme: dark
 # For tests only: take the keys of input.inject as keys of the user. Off,
 # the bindings ignore injected keys; keep it off outside tests.
 test_accept_injected_keys: false
-# Who draws the voice HUD: host, the HUD host chora-assistant draws the
-# state, the sentence and the question of the voice agent with the folder
-# plugins/chora-mc/hud, and mc holds the chat of the host in its margin
-# column;
-# own, mc shows them itself.
-voice_hud: host
 # Each color is RGBA from 0 to 1. A style names a color of the theme;
 # each theme needs a background.
 themes:
@@ -171,7 +165,8 @@ order: [agenda, morning, agents, mission, terminal, overview]
 # the scripts that every look shares, or {volume: up|down|mute}, which
 # changes the volume of the default sound output.
 # On a page, which has no program, Right and Left alone also turn the
-# page, and Escape goes back one step; these three keys are not bindings.
+# page, Home and XF86HomePage alone go to the first page, and Escape goes
+# back one step; these keys are not bindings.
 # With --output, beside other window managers, a page takes no keyboard
 # and only the bindings turn it.
 bindings:
@@ -190,15 +185,19 @@ bindings:
   Super+Shift+Escape: lock
   Super+Shift+e: power
   Super+Print: screenshot
+  # Stops the screencast; while none runs, asks a helper to start one.
+  Super+Shift+Print: screencast
   XF86AudioRaiseVolume: {volume: up}
   XF86AudioLowerVolume: {volume: down}
   XF86AudioMute: {volume: mute}
+  XF86Back: back
+  XF86HomePage: {scene: agenda}
   Super+F12: {solo: {content: overlay, region: drawer}}
   Super+BTN_LEFT: drag
 # The states of an agent of agent.set: the sign and the color of each,
 # and a label for the agents scene; without a label, the name.
 states:
-  idle: {sign: ○, color: faint}
+  idle: {sign: ○, color: muted}
   listening: {sign: ◉, color: blue}
   thinking: {sign: ◌, color: blue}
   working: {sign: ●, color: green}
@@ -206,7 +205,7 @@ states:
   question: {sign: ●, color: amber, label: has a question}
   blocked: {sign: ✕, color: red}
   done: {sign: ✓, color: green}
-  asleep: {sign: ☾, color: faint}
+  asleep: {sign: ☾, color: muted}
 # The regions around the page, as in the Emacs package auto-side-windows:
 # a header and a footer line, sizes in lines of the baseline grid; a left
 # and a right side, sizes in lines of the grid as well, and the right side
@@ -228,12 +227,9 @@ regions:
 # app: can name such a content), chat (the door of the chat and its box),
 # keys (the key list) and doors (the launcher, lock, power, screenshot and
 # volume, two lines at the foot of a side). Each may set a style. In a side, state
-# also holds the word Mute for the microphone of the voice agent. notify.push fills
-# the texts notify and urgent; urgent shows as a card on top of the column,
-# in the footer where the column does not show. A critical notification
-# starts with the word Urgent in both, and a click on the card takes it
-# away; the notification stays in notify, whose oldest lines give way when
-# the column is full.
+# also holds the word Mute for the microphone of the voice agent. Notices are
+# not a content: notify.push hands them to chora-notify, which draws each as
+# a card in the slot of plugins/chora-mc/notify.
 contents:
   head: {kind: head}
   clock: {kind: clock, format: '%A %-d %B  %H:%M'}
@@ -242,18 +238,18 @@ contents:
   state: {kind: state}
   hud: {kind: hud}
   agents: {kind: agents, title: Helpers}
-  notify: {kind: text, title: Notifications, empty: true, folds: true, style: {base: body}}
-  urgent: {kind: text, style: {base: body, color: red}}
   # The chat of the HUD host in the margin column: a door while it is
   # closed, and the box that mc names to the host while it is open.
   chat: {kind: chat}
-  # A spoken confirmation of voice.confirm, alone in the drawer.
-  confirm: {kind: text, style: {base: mono}}
   overlay: {kind: text, title: Tests, style: {base: mono, color: muted}}
   next: {kind: text}
   prev: {kind: text}
   keys: {kind: keys}
   doors: {kind: doors}
+  # The task card of the screencast: Start asks a helper, which asks you
+  # before it records; Stop ends it. No rule puts it on the screen; add
+  # one, such as {content: screencast, region: right, slot: -3}.
+  screencast: {kind: screencast}
   notes: {kind: text, title: Notes}
   outline: {kind: text, title: Outline}
   # foot in the colors of the theme, also in the terminal scene, at 15
@@ -285,16 +281,14 @@ contents:
 rules:
 - {content: head, region: header, slot: -1}
 - {content: hud, scenes: ['@app'], region: header, slot: 0}
-- {content: urgent, region: right, slot: -3}
 - {content: agents, scenes: ['@app'], region: header, slot: 1}
 - {content: clock, region: header, slot: 3}
 - {content: hud, region: footer, slot: -1}
-- {content: prev, scenes: ['@page'], region: footer, slot: -2}
+- {content: prev, scenes: ['@page', '@app'], region: footer, slot: -2}
 - {content: next, scenes: ['@page'], region: footer, slot: 1}
 - {content: state, region: right, slot: -4}
 - {content: agents, region: right, slot: -2}
 - {content: notes, region: right}
-- {content: notify, region: right, slot: 1}
 - {content: chat, region: right, slot: 5}
 - {content: keys, region: right, slot: 9}
 - {content: doors, region: right, slot: 10}
@@ -311,7 +305,6 @@ presets:
     rules:
     - {content: head, region: header, slot: -1}
     - {content: hud, region: header, slot: 0}
-    - {content: urgent, region: header, slot: -2}
     - {content: agents, region: header, slot: 1}
     - {content: state, region: header, slot: 2}
     - {content: time, region: header, slot: 3}
@@ -321,28 +314,24 @@ presets:
     rules:
     - {content: head, region: header, slot: -1}
     - {content: hud, scenes: ['@app'], region: header, slot: 0}
-    - {content: urgent, region: footer, slot: 0}
     - {content: agents, region: header, slot: 1}
     - {content: state, region: header, slot: 2}
     - {content: clock, region: header, slot: 3}
     - {content: hud, region: footer, slot: -1}
-    - {content: prev, scenes: ['@page'], region: footer, slot: -2}
+    - {content: prev, scenes: ['@page', '@app'], region: footer, slot: -2}
     - {content: next, scenes: ['@page'], region: footer, slot: 1}
     - {content: outline, region: left, slot: 0}
     - {content: notes, region: left, slot: 1}
-    - {content: notify, region: left, slot: 2}
     - {content: shell, region: drawer}
   book:
     rules:
     - {content: head, region: header, slot: -1}
-    - {content: urgent, region: right, slot: -3}
     - {content: agents, region: header, slot: 1}
     - {content: date, region: header, slot: 2}
     - {content: hud, region: footer, slot: -1}
     - {content: time, region: footer, slot: 0}
     - {content: state, region: footer, slot: 1}
     - {content: notes, region: right}
-    - {content: notify, region: right, slot: 1}
     - {content: chat, region: right, slot: 5}
     - {content: keys, region: right, slot: 9}
     - {content: doors, region: right, slot: 10}

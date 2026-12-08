@@ -18,7 +18,11 @@ fn granted(core: &mut Core) -> Client {
 fn shot(core: &mut Core, wm: &mut Client, output: &str) -> impl Fn(f64, f64) -> [u8; 4] + use<> {
     let picture = wm.ok(core, "screen.capture", json!({"output": output}));
     let (width, rgba) = decode(&picture);
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "x and y are pixel positions inside the frame, so non-negative"
+    )]
     move |x: f64, y: f64| {
         let at = (y as usize * width + x as usize) * 4;
         rgba[at..at + 4].try_into().expect("a pixel")
@@ -123,8 +127,7 @@ fn a_plane_left_out_on_another_output_takes_input_on_this_one() {
 
 #[test]
 fn a_window_whose_mirror_does_not_fit_takes_input() {
-    let dir = std::env::temp_dir().join(format!("chora-mirror-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::testing::TempDir::new("chora-mirror");
     let shader = dir.join("mirror.frag");
     std::fs::write(
         &shader,
@@ -168,8 +171,7 @@ fn a_window_whose_mirror_does_not_fit_takes_input() {
 
 #[test]
 fn a_shader_and_a_layer_that_drew_take_input_when_a_source_does_not_fit() {
-    let dir = std::env::temp_dir().join(format!("chora-nested-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::testing::TempDir::new("chora-nested");
     let shader = dir.join("mirror.frag");
     std::fs::write(
         &shader,

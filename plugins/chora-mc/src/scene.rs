@@ -273,8 +273,8 @@ pub fn load(dir: &Path) -> BTreeMap<String, Scene> {
             Ok(scene) if check_name(name).is_ok() => {
                 scenes.insert(name.into(), scene);
             }
-            Ok(_) => eprintln!("chora-mc: {}: a wrong name", path.display()),
-            Err(err) => eprintln!("chora-mc: {}: {err}", path.display()),
+            Ok(_) => tracing::warn!("{}: a wrong name", path.display()),
+            Err(err) => tracing::warn!("{}: {err}", path.display()),
         }
     }
     scenes
@@ -333,10 +333,19 @@ pub fn flow(cells: &[[u32; 4]], cols: u32) -> (Vec<[u32; 4]>, u32) {
 mod tests {
     use super::*;
 
-    fn dir(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("chora-mc-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        dir
+    /// The word table says helper: no visible head of a shipped scene
+    /// says agent (mc-55).
+    #[test]
+    fn no_shipped_chapter_title_says_agent() {
+        for (name, text) in BUILT_IN {
+            let scene = parse(text).unwrap();
+            let title = scene.chapter.title.unwrap_or_default().to_lowercase();
+            assert!(!title.contains("agent"), "{name}: {title}");
+        }
+    }
+
+    fn dir(name: &str) -> chora_kit::testing::TempDir {
+        chora_kit::testing::TempDir::unmade(&format!("chora-mc-{name}"))
     }
 
     #[test]

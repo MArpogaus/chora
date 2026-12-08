@@ -75,6 +75,13 @@ pub struct Images {
     worker: Option<mpsc::Sender<Job>>,
 }
 
+impl Images {
+    /// The counts of what it holds, for `render.stats` "held".
+    pub fn held(&self) -> Vec<(&'static str, usize)> {
+        vec![("images.cache", self.cache.len())]
+    }
+}
+
 /// A file for the worker to decode, for the transaction of a ticket.
 struct Job {
     ticket: u64,
@@ -375,7 +382,10 @@ fn decode(file: File, budget: u64) -> Result<(Vec<u8>, [u32; 2]), Error> {
 
 /// The buffer of RGBA pixels; a side has at most `MAX_SIDE` pixels.
 fn memory(pixels: &[u8], size: [u32; 2]) -> MemoryBuffer {
-    #[allow(clippy::cast_possible_wrap)]
+    #[expect(
+        clippy::cast_possible_wrap,
+        reason = "an image side in pixels, far below i32::MAX"
+    )]
     let buffer_size = (size[0] as i32, size[1] as i32);
     MemoryBuffer::from_slice(pixels, Fourcc::Abgr8888, buffer_size)
 }
@@ -530,7 +540,10 @@ where
             (src.loc.x * factor(0), src.loc.y * factor(1)).into(),
             (src.size.w * factor(0), src.size.h * factor(1)).into(),
         );
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a rounded logical side in pixels, far below i32::MAX"
+        )]
         let logical = |side: i32| ((f64::from(side) / at.output_scale).round() as i32).max(1);
         let element = MemoryRenderBufferRenderElement::from_buffer(
             renderer,
@@ -562,7 +575,10 @@ where
 fn cell_area(dst: &Edges, at: &Placement) -> Option<Rectangle<i32, Physical>> {
     let (sx, sy) = at.scale;
     let scale = at.output_scale;
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a rounded pixel coordinate, far below i32::MAX"
+    )]
     let round = |v: f64| v.round() as i32;
     let x = |edge: f64| round(at.origin.x + edge * sx * scale);
     let y = |edge: f64| round(at.origin.y + edge * sy * scale);
@@ -587,7 +603,11 @@ fn step_index(
     steps: usize,
 ) -> usize {
     let ratio = (f64::from(area.w) / src.size.w).min(f64::from(area.h) / src.size.h);
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the ratio is below 1, so -log2 is positive and the step count is small"
+    )]
     let wanted = if ratio < 1.0 {
         (-ratio.log2()).floor() as usize
     } else {
@@ -599,7 +619,11 @@ fn step_index(
         (src.loc.y, file[1]),
         (src.loc.y + src.size.h, file[1]),
     ];
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "edges are whole, non-negative steps (checked by fract just above)"
+    )]
     let aligned = |k: usize| {
         edges.iter().all(|(edge, end)| {
             let at_end = (edge - f64::from(*end)).abs() < f64::EPSILON;
@@ -705,7 +729,7 @@ where
 
 /// Blocks SIGUSR1 for the calling thread, so that the emergency reset
 /// reaches the signal source of the loop and not this thread.
-#[allow(unsafe_code)] // a pthread call, nothing else
+#[allow(unsafe_code, reason = "a pthread call, nothing else")]
 fn block_usr1() {
     let rc = unsafe {
         let mut set: libc::sigset_t = std::mem::zeroed();
@@ -887,6 +911,29 @@ mod tests {
         assert_eq!(rgba(png::ColorType::Grayscale, &[7]), [7, 7, 7, 255]);
     }
 
+    /// Whether a thread of this process that is named `chora-images` has
+    /// SIGUSR1 blocked. The tests of this binary run in one process, so
+    /// the threads of other tests are in the list too, and one of them can
+    /// end between the read of its name and the read of its status.
+    fn some_worker_blocks_usr1() -> bool {
+        std::fs::read_dir("/proc/self/task")
+            .unwrap()
+            .flatten()
+            .any(|task| {
+                let dir = task.path();
+                let comm = std::fs::read_to_string(dir.join("comm")).unwrap_or_default();
+                if !comm.starts_with("chora-images") {
+                    return false;
+                }
+                let Ok(status) = std::fs::read_to_string(dir.join("status")) else {
+                    return false;
+                };
+                let line = status.lines().find(|l| l.starts_with("SigBlk")).unwrap();
+                let mask = u64::from_str_radix(line.split(':').nth(1).unwrap().trim(), 16).unwrap();
+                mask & (1 << 9) != 0
+            })
+    }
+
     /// The worker of `Images` blocks the emergency signal on its own,
     /// because it starts before the loop owns SIGUSR1.
     #[test]
@@ -894,27 +941,46 @@ mod tests {
         let (done, _watch) = channel::channel();
         let mut images = Images::default();
         images.start_worker(done);
-        let blocked = || {
-            std::fs::read_dir("/proc/self/task")
-                .unwrap()
-                .flatten()
-                .any(|task| {
-                    let dir = task.path();
-                    let comm = std::fs::read_to_string(dir.join("comm")).unwrap_or_default();
-                    if !comm.starts_with("chora-images") {
-                        return false;
-                    }
-                    let status = std::fs::read_to_string(dir.join("status")).unwrap();
-                    let line = status.lines().find(|l| l.starts_with("SigBlk")).unwrap();
-                    let mask =
-                        u64::from_str_radix(line.split(':').nth(1).unwrap().trim(), 16).unwrap();
-                    mask & (1 << 9) != 0
-                })
-        };
         let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while !blocked() {
+        while !some_worker_blocks_usr1() {
             assert!(std::time::Instant::now() < end, "the worker blocks SIGUSR1");
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
+    }
+
+    /// Starts and ends threads named `chora-images` until `stop`.
+    fn churn_workers(stop: &std::sync::atomic::AtomicBool) {
+        while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+            let started = std::thread::Builder::new()
+                .name("chora-images".into())
+                .spawn(|| ());
+            let _ = started.map(std::thread::JoinHandle::join);
+        }
+    }
+
+    /// The other tests of the binary start and end workers of their own
+    /// (FLAKE-SIG): the scan of the threads must go on when one of them is
+    /// gone by the time its status is read.
+    #[test]
+    fn the_scan_of_the_workers_survives_a_worker_that_ends() {
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let churn: Vec<_> = (0..4)
+            .map(|_| {
+                let stop = stop.clone();
+                std::thread::spawn(move || churn_workers(&stop))
+            })
+            .collect();
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(1);
+        let scans = std::thread::spawn(move || {
+            while std::time::Instant::now() < end {
+                let _ = some_worker_blocks_usr1();
+            }
+        });
+        let scanned = scans.join();
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        for t in churn {
+            let _ = t.join();
+        }
+        assert!(scanned.is_ok(), "a scan of the threads panicked");
     }
 }

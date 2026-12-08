@@ -17,6 +17,17 @@ action appends one JSON line to its PERSONA_LOG: time, action,
 arguments, ok, result. Exit status 0 on success, 1 on a failed action,
 2 on a bad command.
 
+With PERSONA_CHECK=1 each action is followed by tests/persona/check.py, which
+runs the invariants of the acts and writes $PERSONA_DIR/breaches.jsonl; the
+persona sees nothing of it and does not wait for it: the check runs in a
+process of its own, and only the next input (not a look) and `check.py end`
+wait for the checks before them.
+
+A click, and the press of a drag, come after four small moves that end on
+the target, each sent alone, as a hand moves: a launcher (fuzzel) selects the
+row under the pointer only from its second motion on, and a click after one
+move starts the row that was highlighted before.
+
 Coordinates of click, move and drag are pixels of the last capture, as the
 persona sees them on the PNG; act.py scales them to the logical pixels of
 the output (the capture size divided by the scale that `look` printed).
@@ -25,6 +36,8 @@ is never scaled.
 """
 
 import argparse
+import contextlib
+import fcntl
 import json
 import os
 import subprocess
@@ -33,7 +46,17 @@ import time
 
 BUTTONS = {"left": 272, "right": 273}
 TIMEOUT = 20
+CHECK_TIMEOUT = 60
 LAST_LOOK = "last_look.json"
+PENDING = "checks.pending"
+CHAIN = "checks.chain"
+TICKET = "checks.ticket"
+TURN_POLL = 0.05
+TURN_LIMIT = 4 * CHECK_TIMEOUT
+APPROACH_STEPS = 3
+APPROACH_PAUSE = 0.05
+SETTLE_PAUSE = 0.1
+SETTLE_LIMIT = 1.5
 
 
 def load_env(path):
@@ -83,6 +106,14 @@ def to_screen(env, x, y):
             last = json.load(f)
     except FileNotFoundError:
         return x, y
+    width, height = last.get("width"), last.get("height")
+    if width and height and not (0 <= x <= width and 0 <= y <= height):
+        msg = (
+            f"the point ({x:g}, {y:g}) is outside the last capture ({width}x{height}): "
+            "positions are pixels of that capture, not of the screen; "
+            "`look --max-side 1280` gives a capture of the logical size"
+        )
+        raise ValueError(msg)
     ox, oy = last["origin"]
     return ox + x / last["scale"], oy + y / last["scale"]
 
@@ -92,41 +123,96 @@ def inject(env, events):
     return choractl(env, "inject", "-", stdin=json.dumps(events))
 
 
+def settled_capture(env, path, max_side):
+    """Capture until two frames SETTLE_PAUSE apart are equal (at most
+    SETTLE_LIMIT s): a capture right after an action reads animation frames
+    that a person would not see as the result. The last frame is kept."""
+    cmd = ["capture", path]
+    if max_side:
+        cmd += ["--max-side", str(max_side)]
+    ok, text = choractl(env, *cmd)
+    if not ok:
+        return False, text
+    tmp = path + ".settle"
+    deadline = time.monotonic() + SETTLE_LIMIT
+    while True:
+        time.sleep(SETTLE_PAUSE)
+        cmd[1] = tmp
+        ok2, text2 = choractl(env, *cmd)
+        if not ok2:
+            break
+        with open(path, "rb") as a, open(tmp, "rb") as b:
+            same = a.read() == b.read()
+        os.replace(tmp, path)
+        text = text2
+        if same or time.monotonic() >= deadline:
+            break
+    with contextlib.suppress(OSError):
+        os.remove(tmp)
+    return True, text
+
+
 def look(env, args):
     """Capture the screen to a numbered PNG file."""
     shots = env["PERSONA_SHOTS"]
     n = len([f for f in os.listdir(shots) if f.endswith(".png")]) + 1
     path = os.path.join(shots, f"{n:03d}.png")
-    cmd = ["capture", path]
-    if args.max_side:
-        cmd += ["--max-side", str(args.max_side)]
-    ok, text = choractl(env, *cmd)
+    ok, text = settled_capture(env, path, args.max_side)
     if not ok:
         return False, text
     info = json.loads(text)
     with open(last_look_path(env), "w", encoding="utf-8") as f:
-        json.dump({"scale": info["scale"], "origin": info["origin"]}, f)
+        json.dump(
+            {
+                "scale": info["scale"],
+                "origin": info["origin"],
+                "width": info["width"],
+                "height": info["height"],
+            },
+            f,
+        )
     return True, {"path": path, "info": info}
 
 
+def approach(env, x, y):
+    """Move the pointer onto (x, y) as a hand does: several small moves, each
+    sent alone with a pause, that end on the target. A program that reads the
+    first motion as the start of the pointer (fuzzel) selects the row under it
+    only from the second motion on, a move that enters its surface is an
+    enter, not a motion, and moves that arrive in one frame count as one."""
+    for d in range(APPROACH_STEPS, 0, -1):
+        ok, text = inject(env, [{"pointer_move": {"position": [x - d, y - d]}}])
+        if not ok:
+            return False, text
+        time.sleep(APPROACH_PAUSE)
+    return inject(env, [{"pointer_move": {"position": [x, y]}}])
+
+
 def do_click(env, args):
-    """Move, then click once or twice."""
+    """Approach, then click once or twice."""
     b = BUTTONS[args.button]
     x, y = to_screen(env, args.x, args.y)
-    events = [{"pointer_move": {"position": [x, y]}}, {"click": {"button": b}}]
+    ok, text = approach(env, x, y)
+    if not ok:
+        return False, text
+    time.sleep(APPROACH_PAUSE)
+    events = [{"click": {"button": b}}]
     if args.double:
         events.append({"click": {"button": b}})
     return inject(env, events)
 
 
 def do_drag(env, args):
-    """Press at the start, move to the end, release."""
+    """Approach the start, press, move to the end, release."""
     x1, y1 = to_screen(env, args.x1, args.y1)
     x2, y2 = to_screen(env, args.x2, args.y2)
+    ok, text = approach(env, x1, y1)
+    if not ok:
+        return False, text
+    time.sleep(APPROACH_PAUSE)
     return inject(
         env,
         [
-            {"pointer_move": {"position": [x1, y1]}},
             {"button": {"state": "pressed", "hold": True}},
             {"pointer_move": {"position": [(x1 + x2) / 2, (y1 + y2) / 2]}},
             {"pointer_move": {"position": [x2, y2]}},
@@ -191,8 +277,108 @@ def run(env, args):
     return ok, text or "ok"
 
 
+def lock_file(env, name):
+    """Open (create) the lock file `name` in the session folder."""
+    return open(os.path.join(env["PERSONA_DIR"], name), "a", encoding="utf-8")  # noqa: SIM115
+
+
+def wait_for_checks(env):
+    """Return when no check of an earlier action is still running: an input
+    changes the scene a check of the action before it has not read yet."""
+    with lock_file(env, PENDING) as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+
+
+def take_ticket(env):
+    """Number this check among the checks of the session, in the order of the
+    actions: the processes that run them start in any order."""
+    with lock_file(env, TICKET) as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        path = os.path.join(env["PERSONA_DIR"], TICKET + ".n")
+        try:
+            with open(path, encoding="utf-8") as n:
+                ticket = int(n.read() or 0) + 1
+        except (FileNotFoundError, ValueError):
+            ticket = 1
+        with open(path, "w", encoding="utf-8") as n:
+            n.write(str(ticket))
+    return ticket
+
+
+def read_done(env):
+    """The number of the last check that ended."""
+    try:
+        with open(os.path.join(env["PERSONA_DIR"], CHAIN + ".done"), encoding="utf-8") as f:
+            return int(f.read() or 0)
+    except (FileNotFoundError, ValueError):
+        return 0
+
+
+def check(env, env_path, action):
+    """Start tests/persona/check.py on what the action changed, as a process
+    of its own: the checker waits for a quiet scene (the hint chip of tiling
+    keeps it busy for 8 s) and the persona must not wait with it. Its answer
+    goes to $PERSONA_DIR/breaches.jsonl and never to the persona; a checker
+    that fails changes nothing for the persona. The shared lock on PENDING
+    that the process inherits ends with it: the next input and `check.py
+    end` wait for it, so no check is lost or run against a later scene."""
+    pending = lock_file(env, PENDING)
+    with contextlib.suppress(OSError):
+        fcntl.flock(pending, fcntl.LOCK_SH)
+        subprocess.Popen(  # noqa: S603
+            [
+                sys.executable,
+                "-I",
+                os.path.abspath(__file__),
+                "--check",
+                action,
+                str(take_ticket(env)),
+            ],
+            env={**os.environ, "PERSONA_ENV": env_path},
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            pass_fds=[pending.fileno()],
+            start_new_session=True,
+        )
+    pending.close()
+
+
+def run_check(action, ticket):
+    """The process of one check: one at a time, in the order of the tickets
+    (the order of the actions), each against the snapshot the check before
+    it saved. A check whose turn does not come in TURN_LIMIT seconds (an
+    earlier one was killed) runs anyway."""
+    env_path = os.environ["PERSONA_ENV"]
+    env = load_env(env_path)
+    here = os.path.dirname(os.path.abspath(__file__))
+    deadline = time.monotonic() + TURN_LIMIT
+    with lock_file(env, CHAIN) as chain:
+        while True:
+            fcntl.flock(chain, fcntl.LOCK_EX)
+            if read_done(env) >= ticket - 1 or time.monotonic() > deadline:
+                break
+            fcntl.flock(chain, fcntl.LOCK_UN)
+            time.sleep(TURN_POLL)
+        with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+            subprocess.run(
+                [sys.executable, "-I", os.path.join(here, "check.py"), "after", action],
+                env={**os.environ, "PERSONA_ENV": env_path},
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=CHECK_TIMEOUT,
+                check=False,
+            )
+        last = max(ticket, read_done(env))
+        with open(os.path.join(env["PERSONA_DIR"], CHAIN + ".done"), "w", encoding="utf-8") as f:
+            f.write(str(last))
+
+
 def main():
     """Parse, run, log, report."""
+    if sys.argv[1:2] == ["--check"]:
+        run_check(sys.argv[2], int(sys.argv[3]))
+        return
     args = parser().parse_args(type_takes_the_rest(sys.argv[1:]))
     if args.action == "type":
         args.text = " ".join(args.text)
@@ -201,6 +387,9 @@ def main():
         sys.exit("act.py: PERSONA_ENV is not set")
     env = load_env(path)
     arguments = {k: v for k, v in vars(args).items() if k != "action"}
+    checking = (env.get("PERSONA_CHECK") or os.environ.get("PERSONA_CHECK")) == "1"
+    if checking and args.action != "look":
+        wait_for_checks(env)
     started = time.time()
     try:
         ok, result = run(env, args)
@@ -216,6 +405,8 @@ def main():
     }
     with open(env["PERSONA_LOG"], "a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
+    if checking:
+        check(env, path, args.action)
     if not ok:
         print(f"failed: {result}", file=sys.stderr)
         sys.exit(1)

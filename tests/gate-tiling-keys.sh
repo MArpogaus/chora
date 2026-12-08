@@ -10,7 +10,7 @@ set -u
 need foot
 need_bins chora choractl chora-tiling
 temp_config
-session_start 1280x800 -- "$bin/chora-tiling"
+session_start 1280x800 -- "$bin/chora-tiling" --no-companions
 grant input.inject
 log=$XDG_CONFIG_HOME/typed
 ctl run foot sh -c "stty raw -echo; cat >$log" >/dev/null || fail "the run of foot"
@@ -31,7 +31,7 @@ ctl call tiling settings.reload >/dev/null || fail "settings.reload"
 keys Super+slash
 sleep 2
 shown=$(list)
-for word in "Next window" "Super+j" "Say hello" "Super+x" "Closes it" ; do
+for word in "Move focus" "Super+J" "Say hello" "Super+X" "Closes it" ; do
     case $word in "Closes it") word="Esc closes it" ;; esac
     grep -q "$word" <<<"$shown" || fail "the key list does not show '$word'"
 done
@@ -52,12 +52,12 @@ mono = [n for n in nodes if n["id"].endswith("-k")]
 if not mono:
     fail("no keycap text")
 for n in mono:
-    got, want = rect(n)[2], len(n["text"]) * 7.8
+    got, want = rect(n)[2], (len(n["text"]) - 0.56 * n["text"].count("\u2009")) * 8.4
     if abs(got - want) > 1.5:
         fail("the keycap %r is %s wide, a monospace face has %s" % (n["text"], got, want))
 ' || fail "the key list is drawn badly"
 ok "no two texts of the key list overlap and the keycaps are monospace"
-for word in "Mouse" "Apps starts a program" "click a tag" "Super+drag" "power icon"; do
+for word in "Mouse" "Apps starts a program" "click a tag" "closes a window" "Super+drag" "power icon"; do
     grep -q "$word" <<<"$shown" || fail "the key list has no mouse line with '$word'"
 done
 ctl query 'kind:rect' >"$XDG_CONFIG_HOME/mouse-rects.json"
@@ -82,7 +82,7 @@ ok "the key list stays clear of the bar"
 
 keys Escape
 sleep 1
-grep -q "Next window" <<<"$(list)" && fail "Esc did not close the key list"
+grep -q "Move focus" <<<"$(list)" && fail "Esc did not close the key list"
 [ ! -s "$log" ] || fail "Esc reached the window while the list was open"
 keys Escape
 sleep 1

@@ -127,15 +127,20 @@ pub fn token_of(token: Option<String>, confined: bool) -> Option<String> {
     token.filter(|_| !confined)
 }
 
-/// What `assistant.chat` said last: open, with whom, and where.
-pub type Announced = (bool, Option<String>, String);
+/// The event of the notification server when it listens: a late reader
+/// of `assistant.chat`.
+pub const NOTIFY_READY: &str = "notify.ready";
+
+/// What `assistant.chat` said last: open, with whom, where, and the box
+/// of the open view on that output, which a notice does not cover.
+pub type Announced = (bool, Option<String>, String, Option<[i32; 4]>);
 
 /// The data of `assistant.chat` when it differs from the last one.
 pub fn announcement(last: &mut Option<Announced>, now: Announced) -> Option<Value> {
     if last.as_ref() == Some(&now) {
         return None;
     }
-    let data = json!({"open": now.0, "name": now.1, "output": now.2});
+    let data = json!({"open": now.0, "name": now.1, "output": now.2, "rect": now.3});
     *last = Some(now);
     Some(data)
 }
@@ -148,10 +153,9 @@ struct Bridge<'a> {
 
 impl Outside for Bridge<'_> {
     fn voice(&mut self, method: &str, params: Value) -> Result<Value, String> {
-        let call = json!({"client": self.client, "method": method, "params": params});
-        self.conn
-            .call("methods.call", call)
-            .map_err(|err| err.to_string())
+        (self.conn)
+            .call_agent(&self.client, method, params)
+            .map_err(|err| format!("{}.{method}: {err}", self.client))
     }
 
     fn token(&mut self) -> Option<String> {
@@ -276,6 +280,35 @@ impl Agent {
         held_box(self.slot.as_ref(), slot.as_deref(), output)
     }
 
+    /// The rects, on an output, of the texts that the other servers draw
+    /// there: what the pill must not stand over when it steps aside of the
+    /// chat panel (rmmr2-1).
+    fn texts_of_others(&mut self, output: &str) -> Vec<[i32; 4]> {
+        let query = chora_scene::ipc::Query {
+            selector: "kind:text".into(),
+            filter: Some(chora_scene::ipc::Filter {
+                visible: true,
+                ..chora_scene::ipc::Filter::default()
+            }),
+        };
+        let nodes: Vec<Value> = (self.rt.conn)
+            .call("scene.query", query)
+            .unwrap_or_default();
+        let others = nodes
+            .iter()
+            .filter(|n| n["owner"].as_str().is_some_and(|o| o != crate::NAME));
+        others
+            .filter_map(|n| {
+                let rect = n["rects"][output].as_array()?;
+                let [x, y, w, h] =
+                    <[f64; 4]>::try_from(rect.iter().filter_map(Value::as_f64).collect::<Vec<_>>())
+                        .ok()?;
+                #[allow(clippy::cast_possible_truncation, reason = "pixels of an output")]
+                Some([x, y, w, h].map(|v| v.round() as i32))
+            })
+            .collect()
+    }
+
     /// Draws the view again, and tells the context and the drawer of mc.
     pub fn chat_draw(&mut self) -> Result<(), ClientError> {
         let Some(frame) = self.chat_frame()? else {
@@ -295,17 +328,23 @@ impl Agent {
             && frame.look.style == ChatStyle::Plain
             && frame.slot.is_none();
         let panel = (open && at_edge).then(|| frame.rect());
-        commands.extend((self.assistant.as_mut()).and_then(|a| a.clear_of(panel)));
+        let texts = if panel.is_some() {
+            self.texts_of_others(&frame.output)
+        } else {
+            Vec::new()
+        };
+        commands.extend((self.assistant.as_mut()).and_then(|a| a.clear_of(panel, &texts)));
         commands.extend(self.card_follows()?);
         commands.extend(self.card_clears(panel)?);
         self.apply(commands)?;
         self.chat.restyle(&frame);
-        self.switcher.set_chat(self.chat.is_open(), Instant::now());
+        self.switcher
+            .set_chat(self.chat.is_open(), chora_kit::clock::now());
         let was_open = self.announced.as_ref().is_some_and(|(open, ..)| *open);
         self.chat_announce(&frame)?;
         if self.chat.is_open() != was_open {
             let mut commands = self.sync_row()?;
-            commands.extend(self.chat_toggled(self.chat.is_open(), Instant::now()));
+            commands.extend(self.chat_toggled(self.chat.is_open(), chora_kit::clock::now()));
             self.apply(commands)?;
         }
         Ok(())
@@ -316,6 +355,7 @@ impl Agent {
             self.chat.is_open(),
             self.chat.helper().map(str::to_owned),
             frame.output.clone(),
+            self.chat.is_open().then(|| frame.rect()),
         );
         let Some(data) = announcement(&mut self.announced, now) else {
             return Ok(());
@@ -417,6 +457,21 @@ impl Agent {
         }
     }
 
+    /// The notification server came (`notify.ready`) after the chat
+    /// opened: it hears `assistant.chat` with the box of the open chat
+    /// again, so that its card steps aside. A closed chat is not said
+    /// again: a look gives the keyboard back on it.
+    pub fn chat_again(&mut self, event: &str, client: &str) -> Result<(), ClientError> {
+        if event != NOTIFY_READY || client != "notify" || !self.chat.is_open() {
+            return Ok(());
+        }
+        let Some(frame) = self.chat_seen.clone() else {
+            return Ok(());
+        };
+        self.announced = None;
+        self.chat_announce(&frame)
+    }
+
     /// A press on a node of the host while the chat is open: the field has
     /// the keyboard again, with the token of the press.
     pub fn chat_refocus(&mut self) {
@@ -445,7 +500,7 @@ impl Agent {
             client: voice_client(self.voice.as_ref()),
         };
         if let Err(err) = self.chat.clicked_row(&mut bridge, &frame) {
-            eprintln!("chora-assistant: chat: {err}");
+            crate::log::log_warn!("chora-assistant: chat: {err}");
         }
         self.chat_draw()
     }
@@ -459,7 +514,7 @@ impl Agent {
             client: voice_client(self.voice.as_ref()),
         };
         if let Err(err) = self.chat.clicked_pick(&mut bridge, index, &frame) {
-            eprintln!("chora-assistant: chat: {err}");
+            crate::log::log_warn!("chora-assistant: chat: {err}");
         }
         self.chat_draw()
     }
@@ -497,8 +552,37 @@ impl Agent {
         })
     }
 
+    /// Tells with `assistant.door {door}` when the word of the helper door
+    /// is not the one that was told last, so that a panel that shows it
+    /// changes with the header of the chat and not at its next poll. A
+    /// refusal of the core, such as its limit of events per second, is no
+    /// error: the next step tells it again.
+    ///
+    /// # Errors
+    ///
+    /// The socket fails.
+    pub fn announce_door(&mut self) -> Result<(), ClientError> {
+        let door = self.presented()["door"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
+        if self.door_told.as_deref() == Some(door.as_str()) {
+            return Ok(());
+        }
+        let emit = json!({"event": "assistant.door", "data": {"door": door}});
+        match self.rt.conn.call::<_, Value>("events.emit", emit) {
+            Ok(_) => {
+                self.door_told = Some(door);
+                Ok(())
+            }
+            Err(ClientError::Rpc(_)) => Ok(()),
+            Err(err) => Err(err),
+        }
+    }
+
     /// Takes what the field told and keeps the chat alive.
     pub fn chat_step(&mut self, now: Instant) -> Result<(), ClientError> {
+        self.announce_door()?;
         self.announce_keyboard()?;
         if !self.chat.is_open() && !self.chat.keyboard() {
             return Ok(());
@@ -516,25 +600,31 @@ impl Agent {
             self.chat_pulled = now;
             changed |= self.chat.pull(&mut bridge);
         }
-        if self.chat.offline() && self.chat_retried + RETRY <= now {
-            self.chat_retried = now;
+        if self.chat.offline() && self.chat_retried + RETRY <= Instant::now() {
+            self.chat_retried = Instant::now();
             changed |= self.chat.retry(&mut bridge);
         }
         self.announce_keyboard()?;
+        self.announce_door()?;
         if changed {
             self.chat_draw()?;
         }
         Ok(())
     }
 
-    /// Tells with `assistant.chat.keyboard {on}` when the field got or lost
-    /// the keyboard, so that a test waits for it and not for a time.
+    /// Tells with `assistant.chat.keyboard {on}` each time the field got or
+    /// lost the keyboard, in their order, so that a test waits for it and
+    /// not for a time. A loss and a return that the host reads together
+    /// (a click on a node of the host, then the refocus) are both told.
     fn announce_keyboard(&mut self) -> Result<(), ClientError> {
-        let Some(data) = keyboard_change(&mut self.keyboard_told, self.chat.keyboard()) else {
-            return Ok(());
-        };
-        let emit = json!({"event": "assistant.chat.keyboard", "data": data});
-        self.rt.conn.call::<_, Value>("events.emit", emit).map(drop)
+        for on in self.chat.take_keyboard_edges() {
+            let Some(data) = keyboard_change(&mut self.keyboard_told, on) else {
+                continue;
+            };
+            let emit = json!({"event": "assistant.chat.keyboard", "data": data});
+            self.rt.conn.call::<_, Value>("events.emit", emit)?;
+        }
+        Ok(())
     }
 
     /// The "Chat ..." row and one row for each helper, drawn again on the
@@ -649,7 +739,7 @@ impl Agent {
             .chat
             .show(&mut bridge, Some(name), token.as_deref(), &frame)
         {
-            eprintln!("chora-assistant: chat: {err}");
+            crate::log::log_warn!("chora-assistant: chat: {err}");
         }
         self.chat_pulled = Instant::now();
         self.chat_draw()
@@ -660,7 +750,7 @@ impl Agent {
     pub fn watch_slot(&mut self) -> Result<(), ClientError> {
         let wanted = chat_look(&self.values).slot;
         self.switcher
-            .set_look_client(wanted.clone(), Instant::now());
+            .set_look_client(wanted.clone(), chora_kit::clock::now());
         if wanted.is_none() || wanted == self.slot_client {
             return Ok(());
         }
@@ -777,11 +867,34 @@ mod tests {
     #[test]
     fn mc_hears_of_a_chat_that_moves_to_another_output() {
         let mut last = None;
-        let first = (true, Some("atlas".to_owned()), "DP-1".to_owned());
+        let rect = Some([856, 24, 400, 752]);
+        let first = (true, Some("atlas".to_owned()), "DP-1".to_owned(), rect);
         assert!(announcement(&mut last, first.clone()).is_some());
         assert!(announcement(&mut last, first).is_none());
-        let moved = (true, Some("atlas".to_owned()), "DP-2".to_owned());
+        let moved = (true, Some("atlas".to_owned()), "DP-2".to_owned(), rect);
         let said = announcement(&mut last, moved).unwrap();
         assert_eq!(said["output"], "DP-2");
+        assert_eq!(said["rect"], json!([856, 24, 400, 752]));
+    }
+
+    /// The voice side answers an `agent` method after 900 ms, inside its own
+    /// one-second bound: the chat sees the answer, so that it does not
+    /// count a sent request as failed and send it again.
+    #[test]
+    fn an_agent_answer_inside_its_bound_is_not_a_failure() {
+        let core = chora_kit::testing::FakeCore::start();
+        core.respond(|method, _| {
+            (method == "methods.call").then(|| {
+                std::thread::sleep(std::time::Duration::from_millis(900));
+                serde_json::json!({"ok": true})
+            })
+        });
+        let mut conn = core.connect("chat-host");
+        let mut bridge = Bridge {
+            conn: &mut conn,
+            client: "voice".to_owned(),
+        };
+        let answer = bridge.voice("agent.read", serde_json::json!({}));
+        assert!(answer.is_ok(), "{answer:?}");
     }
 }

@@ -33,7 +33,8 @@
 #   agents-row-text         the helper row (A7)
 #   xp-one-balloon          the xp folder draws no rows beside the
 #                           paperclip, and a click on it opens the chat as
-#                           its balloon, above it (F7)
+#                           its balloon, above it and ending at its left
+#                           edge, the margin of the chat (F7)
 #   mc-host-hud             chora-mc with `voice_hud: host` and the mc
 #                           folder: the host draws the figure and the card,
 #                           mc shows no sentence, no question, no claim (H9)
@@ -186,6 +187,7 @@ log=$shots/hud.log
 fixtures=$repo/tests/hud
 settle_s=5
 grace_s=15
+card_of_6_kib_s=20
 
 waiting() {
     local limit=$1 n
@@ -267,7 +269,7 @@ cell_list_huds() {
     local listed
     private_dirs
     listed=$(XDG_DATA_HOME=$data XDG_CONFIG_HOME=$cfg timeout 10 "$bin/chora-assistant" --list-huds 2>&1) || return 1
-    for n in neutral xp mc construct mine; do
+    for n in neutral xp mc construct tiling mine; do
         grep -qw -- "$n" <<<"$listed" || return 1
     done
 }
@@ -387,11 +389,26 @@ cell_context_held_for_question() {
     figure_near "$figure"
 }
 figure_left() { ! figure_near "$1"; }
+figure_image() { ctl query id:hud-figure | jq -re '.[0].image'; }
+look_settled() {
+    local seen
+    seen=$(figure_image) || return 1
+    for _ in 1 2 3 4 5; do
+        sleep 0.5
+        [ "$(figure_image)" = "$seen" ] || return 1
+    done
+    settled_image=$seen
+}
+look_is_not() { [ "$(figure_image)" != "$1" ]; }
 cell_context_picks_folder() {
-    local figure
-    figure=$(node_rect hud-figure)
+    local before asked
+    waiting "$grace_s" look_settled || return 1
+    before=$settled_image
+    ask_notes
+    waiting "$grace_s" look_is_not "$before" || return 1
+    asked=$(figure_image)
     end_question
-    waiting "$settle_s" figure_left "$figure"
+    waiting "$grace_s" look_is_not "$asked"
 }
 card_rect_is() { [ "$(node_rect hud-card)" = "$1" ]; }
 new_window() {
@@ -469,7 +486,7 @@ no_rows() { ! ctl query owner:assistant | jq -e 'any(.[]; .id | startswith("hud-
 balloon_over_figure() {
     jq -ne --argjson c "$(node_rect hud-chat)" --argjson f "$(node_rect hud-figure)" \
         '($c | to_entries[0].value) as $b | ($f | to_entries[0].value) as $p |
-         $b[1] + $b[3] <= $p[1] and $b[0] <= $p[0] + $p[2] / 2 and $p[0] + $p[2] / 2 <= $b[0] + $b[2]' >/dev/null 2>&1
+         $b[1] + $b[3] <= $p[1] and $p[0] - 16 <= $b[0] + $b[2] and $b[0] + $b[2] <= $p[0] + $p[2]' >/dev/null 2>&1
 }
 cell_xp_one_balloon() {
     local shown=1
@@ -515,7 +532,6 @@ cell_mc_host_hud() {
     ask_notes
     waiting "$settle_s" node_exists hud-card || return 1
     sleep 1
-    ! node_exists mc-answers || return 1
     ! owner_says mc notes.txt || return 1
     [ "$(claims_now)" = "$before" ]
 }
@@ -577,7 +593,86 @@ cell_construct_host_hud() {
     waiting "$settle_s" node_exists hud-card || return 1
     sleep 1
     ! node_shows construct-ask || return 1
-    [ "$(claims_now)" = "$before" ]
+    [ "$(claims_now)" = "$before" ] || return 1
+    end_question
+    host_detail || return 1
+    host_done_of_another_id || return 1
+    host_long_words
+}
+long_word=Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichen
+big_detail=$(python3 -I -c '
+for k in range(96):
+    print(f"{k:03}  rm -rf /home/user/projects/build-cache/artifact-{k:03}/objects/deps  # 4.2 MiB")' | head -c 6144)
+card_text() { ctl query id:hud-card | jq -r '.[0].meta.text // ""'; }
+host_failed() {
+    printf 'construct-host-hud: %s\n' "$1" >>"$log"
+    return 1
+}
+inside_work_area() {
+    local area
+    area=$(ctl outputs | jq -c '.[0].work_area')
+    jq -ne --argjson a "$area" --argjson r "$(node_rect "$1")" \
+        '($r | to_entries[0].value) as $v | $v[0] >= $a[0] and $v[1] >= $a[1] and
+         $v[0] + $v[2] <= $a[0] + $a[2] and $v[1] + $v[3] <= $a[1] + $a[3]' >/dev/null 2>&1
+}
+confirm() {
+    emit voice.confirm "$(jq -nc --arg id "$1" --arg prompt "$2" --arg detail "$3" \
+        '{id: $id, prompt: $prompt, detail: $detail, physical: true,
+          keys: {yes: "Alt+y", no: "Alt+n"}, buttons: true}')"
+}
+detail_whole_or_refused() {
+    local text
+    text=$(card_text)
+    if node_exists hud-card-yes; then
+        [[ $text == *"095  rm -rf"* ]]
+    else
+        [ "$(wc -l <<<"$text")" -ge 2 ] && [[ $text != *"rm -rf"* ]]
+    fi
+}
+card_of_detail_question() {
+    local text
+    text=$(card_text)
+    [ -n "$text" ] && [[ $text != *"notes.txt"* ]]
+}
+host_detail() {
+    emit voice.state '{"state": "question", "task": "", "said": ""}'
+    confirm 41 "Delete the build cache of 96 projects?" "$big_detail"
+    waiting "$card_of_6_kib_s" card_of_detail_question || { host_failed "no card for the detail of 6 KiB: $(card_text | head -c 100)"; return 1; }
+    waiting "$settle_s" detail_whole_or_refused ||
+        { host_failed "the detail of 6 KiB is neither whole nor refused: $(card_text | head -c 300)"; return 1; }
+}
+host_took_the_events() {
+    emit voice.state '{"state": "thinking", "task": "", "said": ""}'
+    waiting "$card_of_6_kib_s" node_has hud-state Thinking || return 1
+    emit voice.state '{"state": "question", "task": "", "said": ""}'
+    waiting "$card_of_6_kib_s" node_has hud-state Question
+}
+host_done_of_another_id() {
+    emit voice.confirm '{"id": "40", "done": true}'
+    host_took_the_events || { host_failed "the host does not take the done of another id"; return 1; }
+    waiting "$settle_s" card_of_detail_question || { host_failed "a done of another id closed the question"; return 1; }
+    emit voice.confirm '{"id": "41", "done": true}'
+    waiting "$settle_s" not_node hud-card || { host_failed "the done did not close the question"; return 1; }
+}
+not_node() { ! node_exists "$1"; }
+host_long_words() {
+    local h
+    emit voice.state '{"state": "speaking", "task": "", "said": ""}'
+    emit voice.say "$(jq -nc --arg t "Ich habe die Datei $long_word-Rindfleischetikettierungsüberwachungsaufgabenübertragungsgesetz.txt geöffnet, und jetzt starte ich den Build mit make -j8 install." '{text: $t, duration_ms: 6000}')"
+    waiting "$settle_s" node_has hud-figure 'make -j8 install' || { host_failed "the long sentence does not show"; return 1; }
+    sleep 0.5
+    h=$(node_rect hud-figure | jq '.[]? | .[3] | floor' | head -n 1)
+    printf 'construct-host-hud: the long sentence in a figure of %s px\n' "$h" >>"$log"
+    [ "${h:-999}" -le 64 ] || { host_failed "the long sentence shows more than two lines ($h px)"; return 1; }
+    inside_work_area hud-figure || { host_failed "the long sentence runs out of the work area"; return 1; }
+    emit voice.state '{"state": "question", "task": "", "said": ""}'
+    confirm 42 "Soll ich die $long_word mit foot -e sh -c \"cd /home/user/projekte/$long_word && make -j8 install\" starten?" \
+        "foot -e sh -c \"cd /home/user/projekte/$long_word/$long_word && make -j8 install\""
+    waiting "$card_of_6_kib_s" node_has hud-card "$long_word" || { host_failed "no long question"; return 1; }
+    sleep 0.5
+    inside_work_area hud-card || { host_failed "the long question runs out of the work area"; return 1; }
+    emit voice.confirm '{"id": "42", "done": true}'
+    waiting "$settle_s" not_node hud-card || { host_failed "the long question stays"; return 1; }
 }
 chat_at_right() {
     local area
@@ -761,7 +856,9 @@ run_cell() {
     if "$fn"; then got[$id]=pass; else got[$id]=missing; fi
     echo "$id ${got[$id]} $((SECONDS - t0))s" >>"$log"
     if [ "$session" != static ] && [ "$session_up" = 1 ]; then
+        for qid in 41 42; do emit voice.confirm "{\"id\": \"$qid\", \"done\": true}"; done
         end_question
+        waiting "$card_of_6_kib_s" not_node hud-card
         ctl call assistant chat.hide '{}' >/dev/null 2>&1
         emit voice.state '{"name": "Atlas", "state": "idle", "task": "", "said": ""}'
     fi

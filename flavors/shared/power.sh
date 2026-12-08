@@ -13,8 +13,8 @@
 #   CHORA_SCREENSHOT  the screenshot command (default screenshot.sh
 #                 beside this file)
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
-de*) lock="Sperren" logout="Abmelden" restart="Neustart" shutdown="Herunterfahren" shot="Bildschirmfoto" prompt="Ausschalten  " nolock="Sperren fehlgeschlagen" ;;
-*) lock="Lock" logout="Log out" restart="Restart" shutdown="Shut down" shot="Screenshot" prompt="Power  " nolock="Cannot lock the screen" ;;
+de*) lock="Sperren" logout="Abmelden" restart="Neustart" shutdown="Herunterfahren" shot="Bildschirmfoto" prompt="Ausschalten  " nolock="Sperren fehlgeschlagen" unlocked="Der Bildschirm ist nicht gesperrt." ;;
+*) lock="Lock" logout="Log out" restart="Restart" shutdown="Shut down" shot="Screenshot" prompt="Power  " nolock="Cannot lock the screen" unlocked="The screen is not locked." ;;
 esac
 choice=$1
 if [ -z "$choice" ]; then
@@ -26,7 +26,7 @@ case $choice in
     locker=${CHORA_LOCKER:-swaylock -f}
     $locker && exit 0
     echo "power.sh: $locker did not lock the screen" >&2
-    command -v notify-send >/dev/null 2>&1 && notify-send -a Power -u critical "$nolock" "$locker"
+    command -v notify-send >/dev/null 2>&1 && notify-send -a Power -u critical "$nolock" "$unlocked"
     exit 1
     ;;
 "$logout" | logout)

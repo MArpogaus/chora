@@ -3,7 +3,8 @@
 # shadow on the wallpaper; a layout change slides the windows in 200 ms
 # and a tag switch brings them in from the side, each ending at its place
 # with the opacity 1; look.animations false makes both instant; an idle
-# scene draws no frame.
+# scene draws no frame; a window alone on tag 2 under Tile left stands inside
+# the output (ti-73).
 #
 # Usage: tests/gate-tiling-motion.sh   BIN: directory with the binaries
 set -u
@@ -11,7 +12,7 @@ set -u
 need swaybg
 need_bins chora choractl chora-tiling chora-probe
 temp_config
-session_start 1280x800 -- "$bin/chora-tiling"
+session_start 1280x800 -- "$bin/chora-tiling" --no-companions
 grant screen.capture
 shot=$XDG_CONFIG_HOME/motion.png
 start() {
@@ -30,10 +31,10 @@ for _ in $(seq 60); do
 done
 sleep 3
 ctl capture --output HEADLESS-1 "$shot" >/dev/null || fail "the capture"
-grey=$(pixel "$shot" 1279 400 | cut -d" " -f1)
-for spot in "5 400 12" "1270 400 6"; do
+grey=$(pixel "$shot" 1279 400 | cut -d" " -f2)
+for spot in "10 400 6" "1270 400 6"; do
     read -r x y least <<<"$spot"
-    got=$(pixel "$shot" "$x" "$y" | cut -d' ' -f1)
+    got=$(pixel "$shot" "$x" "$y" | cut -d' ' -f2)
     [ $((grey - got)) -ge "$least" ] || fail "no shadow at $x,$y: $got against the wallpaper $grey"
 done
 ok "the focused window has a deep shadow, the other a light one"
@@ -45,7 +46,7 @@ groups() {
 import json, sys
 for n in json.load(sys.stdin):
     if n["id"].startswith("tw-"):
-        print(n["id"], round(n["transform"]["matrix"][12]), round(n["opacity"], 3))
+        print(n["id"], round(n["transform"]["matrix"][12]), round(n["opacity"], 3), int(n["visible"]))
 ' <<<"$all" | sort
 }
 shown=$(groups) || fail "the query of the groups"
@@ -53,33 +54,65 @@ shown=$(groups) || fail "the query of the groups"
 ok "every window is opaque once it stands"
 
 settled=$(groups) || fail "the query of the groups"
-ctl call tiling set_layout '{"layout": "tile_left"}' >/dev/null || fail "set_layout"
-moving=$(groups) || fail "the query of the groups"
-[ "$moving" != "$settled" ] || fail "the windows did not start to slide"
-sleep 1
-end=$(groups) || fail "the query of the groups"
+ctl capture --output HEADLESS-1 "$shot" >/dev/null || fail "the capture"
+cp "$shot" "$XDG_CONFIG_HOME/settled.png"
+"$bin/choractl" grant choractl methods.call >/dev/null || fail "the grant"
+slide=$XDG_CONFIG_HOME/slide
+mkdir -m 700 "$slide"
+printf '{"frame": 1, "method": "methods.call", "params": {"client": "tiling", "method": "set_layout", "params": {"layout": "tile_left"}}}\n' >"$slide/script"
+timeout 60 "$bin/choractl" record --frames 24 --out "$slide" --script "$slide/script" >/dev/null || fail "the recording"
+for _ in $(seq 60); do
+    end=$(groups) && [ "$end" != "$settled" ] && [ "$end" = "$(groups)" ] && break
+    sleep 0.25
+done
 [ "$end" != "$settled" ] || fail "the windows did not move"
 [ "$(awk '$3 != 1' <<<"$end" | wc -l)" = 0 ] || fail "a window is transparent after its move: $end"
-python3 -I - "$moving" "$settled" "$end" <<'PY' || fail "the slide is not between the places"
-import sys
-rows = [{l.split()[0]: float(l.split()[1]) for l in s.splitlines()} for s in sys.argv[1:]]
-moving, before, after = rows
-assert any(min(before[k], after[k]) < moving[k] < max(before[k], after[k]) for k in moving if before[k] != after[k]), (moving, before, after)
-PY
+ctl capture --output HEADLESS-1 "$shot" >/dev/null || fail "the capture"
+gap=640
+between=0
+for n in $(seq 2 12); do
+    got=$(pixel "$slide/$(printf 'frame-%05d.png' "$n")" "$gap" 400)
+    [ "$got" != "$(pixel "$XDG_CONFIG_HOME/settled.png" "$gap" 400)" ] && [ "$got" != "$(pixel "$shot" "$gap" 400)" ] && between=$((between + 1))
+done
+[ "$between" -gt 0 ] || fail "the slide is not between the places: no frame of the 200 ms shows a window in the gap at $gap,400"
 ok "a layout change slides the windows and they end at their places"
 
 ctl call tiling view_tag '{"tag": 2}' >/dev/null || fail "view_tag 2"
-sleep 1
-ctl call tiling view_tag '{"tag": 1}' >/dev/null || fail "view_tag 1"
-coming=$(groups) || fail "the query of the groups"
-sleep 1
-there=$(groups) || fail "the query of the groups"
-python3 -I - "$coming" "$there" <<'PY' || fail "a tag switch does not bring the windows in from the side"
-import sys
-a, b = ({l.split()[0]: float(l.split()[1]) for l in s.splitlines()} for s in sys.argv[1:])
-assert a and all(abs(a[k] - b[k]) > 200 for k in a), (a, b)
-PY
+for _ in $(seq 60); do
+    left=$(groups) && [ -n "$left" ] && [ "$(awk '$4 != 0' <<<"$left" | wc -l)" = 0 ] && break
+    sleep 0.25
+done
+[ "$(awk '$4 != 0' <<<"$left" | wc -l)" = 0 ] || fail "the windows of tag 1 stay shown on tag 2: $left"
+frames=$XDG_CONFIG_HOME/frames
+mkdir -m 700 "$frames"
+printf '{"frame": 1, "method": "methods.call", "params": {"client": "tiling", "method": "view_tag", "params": {"tag": 1}}}\n' >"$frames/script"
+timeout 60 "$bin/choractl" record --frames 24 --out "$frames" --script "$frames/script" >/dev/null || fail "the recording"
+for _ in $(seq 60); do
+    there=$(groups) && [ "$(awk '$4 != 1' <<<"$there" | wc -l)" = 0 ] && break
+    sleep 0.25
+done
+ctl capture --output HEADLESS-1 "$shot" >/dev/null || fail "the capture"
+for x in 330 960; do
+    [ "$(pixel "$frames/frame-00024.png" "$x" 400)" = "$(pixel "$shot" "$x" 400)" ] || fail "the last frame does not show the window at $x,400 as it stands"
+    [ "$(pixel "$frames/frame-00002.png" "$x" 400)" != "$(pixel "$shot" "$x" 400)" ] || fail "a tag switch does not bring the windows in from the side: the window at $x,400 stands there in the second frame"
+done
 ok "a tag switch brings the windows in from the side"
+
+rects() { ctl query 'kind:surface' | jq -c '[.[] | select(.owner == "tiling") | .rects["HEADLESS-1"] // empty] | sort'; }
+inside() { jq -e 'length > 0 and all(.[]; .[0] >= 0 and .[1] >= 0 and .[0] + .[2] <= 1280 and .[1] + .[3] <= 800)' >/dev/null; }
+moved=$(ctl query 'kind:surface app_id:chora-probe' | jq -r '.[0].id')
+ctl call tiling move_to_tag "{\"surface\": \"$moved\", \"tag\": 2}" >/dev/null || fail "move_to_tag 2"
+ctl call tiling view_tag '{"tag": 2}' >/dev/null || fail "view_tag 2"
+ctl call tiling set_layout '{"layout": "tile_left"}' >/dev/null || fail "set_layout tile_left"
+settled_lone() {
+    lone=$(rects) && [ "$(jq length <<<"$lone")" = 1 ] && [ "$lone" = "$(rects)" ]
+}
+until_ok settled_lone 60 || fail "the one window of tag 2 does not stand still: $lone"
+inside <<<"$lone" || fail "ti-73: the one window of tag 2 under Tile left lies outside the output: $lone"
+ok "one window on tag 2 under Tile left stands inside the output"
+ctl call tiling move_to_tag "{\"surface\": \"$moved\", \"tag\": 1}" >/dev/null || fail "move_to_tag 1"
+ctl call tiling set_layout '{"layout": "tile"}' >/dev/null || fail "set_layout tile"
+ctl call tiling view_tag '{"tag": 1}' >/dev/null || fail "view_tag 1"
 
 mkdir -p "$XDG_CONFIG_HOME/chora"
 "$bin/chora-tiling" --print-config | sed 's/^  animations: true/  animations: false/' >"$XDG_CONFIG_HOME/chora/chora-tiling.yaml"

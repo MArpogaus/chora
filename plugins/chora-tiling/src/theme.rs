@@ -196,28 +196,6 @@ pub fn channels(text: &str) -> [f64; 3] {
     rgb(text).unwrap_or_default()
 }
 
-/// The relative luminance of WCAG 2.
-#[must_use]
-#[cfg(test)]
-pub fn luminance(text: &str) -> f64 {
-    let [r, g, b] = channels(text).map(|c| {
-        if c <= 0.039_28 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    });
-    0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-/// The contrast ratio of two colours, from 1 to 21.
-#[must_use]
-#[cfg(test)]
-pub fn contrast(a: &str, b: &str) -> f64 {
-    let (a, b) = (luminance(a), luminance(b));
-    (a.max(b) + 0.05) / (a.min(b) + 0.05)
-}
-
 /// The colour scheme that the system asks for, from the answer of the
 /// settings portal (`v u 1`: 1 dark, 2 light, 0 no preference).
 #[must_use]
@@ -328,7 +306,6 @@ pub fn files(colors: &Colors) -> Vec<(&'static str, String)> {
         ("fuzzel.ini", fuzzel(colors)),
         ("foot.ini", foot(colors)),
         ("swaylock.conf", swaylock(colors)),
-        ("mako.conf", mako(colors)),
         ("icons/apps.svg", icon(&colors.text, APPS, 16)),
         ("icons/apps@2.svg", icon(&colors.text, APPS, 32)),
         ("icons/keys.svg", icon(&colors.text, KEYS_ICON, 16)),
@@ -386,46 +363,6 @@ fn fuzzel(c: &Colors) -> String {
          radius=12\n"
     )
 }
-
-fn mako(c: &Colors) -> String {
-    format!(
-        "# The notifications of the tiling flavor: an island in the palette, above\n\
-         # the dot of the helper and 12 inside the border of a tile. Written by\n\
-         # chora-tiling --apply-theme from the palette of chora-tiling.yaml.\n\
-         font=Inter 14\n\
-         layer=overlay\n\
-         anchor=bottom-right\n\
-         margin=24,24,62,24\n\
-         padding=12\n\
-         width=360\n\
-         border-size=1\n\
-         border-radius=10\n\
-         icons=0\n\
-         default-timeout=10000\n\
-         background-color={surface}\n\
-         text-color={text}\n\
-         border-color={line}\n\
-         progress-color=over {accent}\n\
-         \n\
-         [mode=chat]\n\
-         margin=24,{beside},62,24\n\
-         \n\
-         [urgency=high]\n\
-         border-color={urgent}\n\
-         default-timeout=0\n",
-        surface = c.surface,
-        text = c.text,
-        line = c.line,
-        accent = c.accent,
-        urgent = c.urgent,
-        beside = CHAT_BESIDE,
-    )
-}
-
-/// The right margin of a notification while the chat panel is open: the
-/// panel is 400 wide, 13 from the edge, and the notification stands 12
-/// left of it.
-const CHAT_BESIDE: i32 = 424;
 
 fn foot(c: &Colors) -> String {
     let b = bare;
@@ -545,11 +482,11 @@ pub fn apply(dir: &Path, colors: &Colors, scheme: Scheme) -> std::io::Result<()>
 }
 
 /// `chora-tiling` in the runtime directory of the user: the theme that
-/// [`apply`] writes and the pids of the panel.
+/// [`apply`] writes and the pids of the panel; a private directory, so
+/// that `runtime_file` of the same name finds it as it needs it.
 #[must_use]
 pub fn runtime_dir() -> Option<std::path::PathBuf> {
-    let runtime = std::path::PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
-    runtime.is_absolute().then(|| runtime.join("chora-tiling"))
+    chora_scene::paths::runtime_subdir("chora-tiling").ok()
 }
 
 /// The directory that [`apply`] writes by default: `chora-tiling/theme`
@@ -588,6 +525,60 @@ pub fn companion(name: &str, word: &str) -> Option<u32> {
     runs(&line, word).then_some(pid)
 }
 
+/// The panel and the wallpaper of the flavor as scripts: the file of the
+/// pid, the script in the flavor directory, and whether it takes the folder
+/// of the script as its argument (waybar.sh takes its folder).
+const COMPANIONS: [(&str, &str, bool); 2] = [
+    ("panel", "waybar/waybar.sh", true),
+    ("wallpaper", "wallpaper.sh", false),
+];
+
+/// Starts the panel and the wallpaper of the flavor, each when its pid
+/// file names no running one, so that a session whose units, gate or
+/// earlier tiling started them gets no second panel. A panel in a session
+/// with no D-Bus session bus, which waybar needs, runs in
+/// `dbus-run-session`; a login session has a bus and needs no wrapper.
+/// Without a runtime directory, which the scripts need for their pid
+/// files, or without the script in a flavor directory, it writes a line to
+/// stderr and starts nothing.
+pub fn start_companions() {
+    use std::os::unix::process::CommandExt;
+    if runtime_dir().is_none() {
+        crate::log::log_warn!(
+            "chora-tiling: the companions need the runtime directory; no panel, no wallpaper"
+        );
+        return;
+    }
+    let dirs = flavor_dirs();
+    for (name, script, folder) in COMPANIONS {
+        let word = script.rsplit('/').next().unwrap_or(script);
+        if companion(name, word).is_some() {
+            continue;
+        }
+        let Some(file) = dirs.iter().map(|d| d.join(script)).find(|f| f.is_file()) else {
+            crate::log::log_warn!("chora-tiling: companions: no {script} in {dirs:?}");
+            continue;
+        };
+        let bus =
+            folder && std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_none_or(|v| v.is_empty());
+        let mut command = std::process::Command::new(if bus { "dbus-run-session" } else { "sh" });
+        if bus {
+            command.args(["--", "sh"]);
+        }
+        command.arg(&file);
+        if folder {
+            command.args(file.parent());
+        }
+        command.stdin(std::process::Stdio::null()).process_group(0);
+        match command.spawn() {
+            Ok(mut child) => {
+                std::thread::spawn(move || child.wait());
+            }
+            Err(err) => crate::log::log_warn!("chora-tiling: companions: {script}: {err}"),
+        }
+    }
+}
+
 /// Sends a signal, by the name that `kill -s` takes, to a process.
 pub fn signal(pid: u32, name: &str) {
     let _ = std::process::Command::new("kill")
@@ -605,11 +596,7 @@ pub fn signal(pid: u32, name: &str) {
 #[must_use]
 pub fn config_dirs() -> Vec<std::path::PathBuf> {
     let mut dirs = Vec::new();
-    let config = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|v| !v.is_empty())
-        .map(std::path::PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".config")));
-    dirs.extend(config.map(|c| c.join("chora").join("tiling")));
+    dirs.extend(chora_scene::paths::config_home().map(|c| c.join("chora").join("tiling")));
     dirs.extend(default_dir());
     dirs.extend(flavor_dirs());
     dirs.extend(chora_kit::shared::dirs());
@@ -703,13 +690,11 @@ impl LaunchError {
     /// The title and the text of the notice for a person.
     #[must_use]
     pub fn notice(&self) -> (&'static str, &'static str) {
-        let german = matches!(
-            std::env::var("LC_ALL")
-                .or_else(|_| std::env::var("LC_MESSAGES"))
-                .or_else(|_| std::env::var("LANG"))
-                .as_deref(),
-            Ok(l) if l.starts_with("de")
-        );
+        self.notice_in(chora_kit::words::Language::of_session())
+    }
+
+    fn notice_in(&self, language: chora_kit::words::Language) -> (&'static str, &'static str) {
+        let german = language == chora_kit::words::Language::De;
         let Self::Missing { program, .. } = self;
         match (program.as_str(), german) {
             ("power", false) => (
@@ -721,12 +706,20 @@ impl LaunchError {
                 "Die Datei power.sh des gemeinsamen Ordners fehlt.",
             ),
             ("look", false) => (
-                "Look switch not installed",
+                "Theme switch not installed",
                 "The file look.sh of the tiling flavor was not found.",
             ),
             ("look", true) => (
-                "Look-Umschalter nicht installiert",
+                "Design-Umschalter nicht installiert",
                 "Die Datei look.sh des Tiling-Flavors fehlt.",
+            ),
+            ("settings", false) => (
+                "Settings door not installed",
+                "The file settings.sh of the tiling flavor was not found.",
+            ),
+            ("settings", true) => (
+                "Einstellungen nicht installiert",
+                "Die Datei settings.sh des Tiling-Flavors fehlt.",
             ),
             (_, false) => (
                 "Screenshot not installed",
@@ -780,12 +773,7 @@ pub fn launch_line(
                 .into_iter()
                 .flat_map(|f| ["-C".into(), f]),
         ),
-        "mako" => line.extend(
-            find(&["mako.conf"])
-                .into_iter()
-                .flat_map(|f| ["--config".into(), f]),
-        ),
-        "screenshot" | "power" | "look" => line = script_line(program, dirs)?,
+        "screenshot" | "power" | "look" | "settings" | "give" => line = script_line(program, dirs)?,
         "swaybg" => {
             let names = [scheme_wallpaper(scheme), "wallpaper.png"];
             match find(&names) {
@@ -822,6 +810,65 @@ pub fn written_scheme(dirs: &[std::path::PathBuf]) -> Scheme {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The contrast ratio of two `#rrggbb` colours, from 1 to 21 (WCAG 2).
+    fn contrast(a: &str, b: &str) -> f64 {
+        chora_kit::wcag::contrast(channels(a), channels(b))
+    }
+
+    #[test]
+    fn the_notice_of_a_missing_script_follows_the_language() {
+        use chora_kit::words::Language;
+        let missing = LaunchError::Missing {
+            program: "power".into(),
+            name: "power.sh".into(),
+            searched: Vec::new(),
+        };
+        let english = missing.notice_in(Language::En);
+        let german = missing.notice_in(Language::De);
+        assert_eq!(english.0, "Power menu not installed");
+        assert_eq!(german.0, "Ausschaltmenü nicht installiert");
+    }
+
+    #[test]
+    fn the_titles_of_every_missing_script_are_pinned_in_both_languages() {
+        use chora_kit::words::Language;
+        let titles = |program: &str, language| {
+            LaunchError::Missing {
+                program: program.into(),
+                name: String::new(),
+                searched: Vec::new(),
+            }
+            .notice_in(language)
+            .0
+        };
+        let want = [
+            (
+                "power",
+                "Power menu not installed",
+                "Ausschaltmenü nicht installiert",
+            ),
+            (
+                "look",
+                "Theme switch not installed",
+                "Design-Umschalter nicht installiert",
+            ),
+            (
+                "settings",
+                "Settings door not installed",
+                "Einstellungen nicht installiert",
+            ),
+            (
+                "screenshot",
+                "Screenshot not installed",
+                "Bildschirmfoto nicht installiert",
+            ),
+        ];
+        for (program, english, german) in want {
+            assert_eq!(titles(program, Language::En), english, "{program}");
+            assert_eq!(titles(program, Language::De), german, "{program}");
+        }
+    }
 
     const LABELS: [(&str, &str); 4] = [
         ("text", "surface"),
@@ -894,7 +941,7 @@ mod tests {
 
     #[test]
     fn a_program_starts_with_the_file_of_the_user_before_the_others() {
-        let temp = std::env::temp_dir().join(format!("tiling-launch-{}", std::process::id()));
+        let temp = chora_kit::testing::TempDir::unmade("tiling-launch");
         let (user, generated, flavor) = (temp.join("u"), temp.join("g"), temp.join("f"));
         for dir in [&user, &generated, &flavor] {
             std::fs::create_dir_all(dir).unwrap();
@@ -961,8 +1008,7 @@ mod tests {
     #[test]
     fn the_files_of_the_theme_are_written_only_when_they_change() {
         use std::os::unix::fs::MetadataExt;
-        let dir = std::env::temp_dir().join(format!("tiling-apply-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = chora_kit::testing::TempDir::unmade("tiling-apply");
         let ink = Colors::of(Scheme::Ink);
         apply(&dir, &ink, Scheme::Ink).unwrap();
         let inode = |name: &str| std::fs::metadata(dir.join(name)).unwrap().ino();
@@ -1005,7 +1051,7 @@ mod tests {
 
     #[test]
     fn the_launcher_lists_the_applications_of_the_flavor() {
-        let temp = std::env::temp_dir().join(format!("tiling-data-{}", std::process::id()));
+        let temp = chora_kit::testing::TempDir::unmade("tiling-data");
         let (bare_dir, flavor) = (temp.join("b"), temp.join("f"));
         std::fs::create_dir_all(flavor.join("applications")).unwrap();
         std::fs::create_dir_all(&bare_dir).unwrap();
@@ -1028,9 +1074,9 @@ mod tests {
         assert!(shot.contains("\nName=Screenshot\n"));
         assert!(shot.contains("\nExec=chora-tiling --launch screenshot\n"));
         for (file, name, word) in [
-            ("chora-look-light.desktop", "Light look", "light"),
-            ("chora-look-dark.desktop", "Dark look", "dark"),
-            ("chora-look-system.desktop", "System look", "system"),
+            ("chora-look-light.desktop", "Light theme", "light"),
+            ("chora-look-dark.desktop", "Dark theme", "dark"),
+            ("chora-look-system.desktop", "System theme", "system"),
         ] {
             let apps = flavors.join("tiling/applications");
             let entry = std::fs::read_to_string(apps.join(file)).unwrap();
@@ -1043,9 +1089,75 @@ mod tests {
     }
 
     #[test]
+    fn the_foot_row_starts_the_terminal_as_the_terminal_key_does() {
+        let flavors = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors");
+        let entry = std::fs::read_to_string(flavors.join("tiling/applications/foot.desktop"))
+            .expect("a Foot entry of the flavor");
+        assert!(entry.contains("\nName=Foot\n"));
+        assert!(entry.contains("\nExec=chora-tiling --launch foot\n"));
+    }
+
+    #[test]
+    fn a_launcher_row_per_other_desktop_moves_the_window_in_the_words_of_the_key_list() {
+        let flavors = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors");
+        let apps = flavors.join("tiling/applications");
+        for (to, en, de) in [
+            (
+                "xp",
+                "Move window to the xp desktop",
+                "Fenster auf den xp-Desktop verschieben",
+            ),
+            (
+                "mc",
+                "Move window to the media center desktop",
+                "Fenster auf den Mediencenter-Desktop verschieben",
+            ),
+            (
+                "construct",
+                "Move window to the construct desktop",
+                "Fenster auf den Construct-Desktop verschieben",
+            ),
+        ] {
+            let entry = std::fs::read_to_string(apps.join(format!("chora-give-{to}.desktop")))
+                .unwrap_or_else(|e| panic!("no launcher row for {to}: {e}"));
+            assert!(entry.contains(&format!("\nName={en}\n")), "{to}: {entry}");
+            assert!(
+                entry.contains(&format!("\nName[de]={de}\n")),
+                "{to}: {entry}"
+            );
+            assert!(
+                entry.contains(&format!("\nExec=chora-tiling --launch give {to}\n")),
+                "{to}: {entry}"
+            );
+        }
+        assert!(!apps.join("chora-give-tiling.desktop").exists());
+        let dirs = [flavors.join("tiling")];
+        let line = launch_line("give", &["xp".into()], &dirs, Scheme::Ink).unwrap();
+        assert!(line[1].ends_with("flavors/tiling/give.sh"), "{line:?}");
+        assert_eq!(line[2], "xp");
+    }
+
+    #[test]
+    fn the_settings_door_is_a_script_and_an_entry_of_the_flavor() {
+        let flavors = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors");
+        let dirs = [flavors.join("tiling")];
+        let line = launch_line("settings", &[], &dirs, Scheme::Ink).unwrap();
+        assert_eq!(line[0], "sh");
+        assert!(line[1].ends_with("flavors/tiling/settings.sh"), "{line:?}");
+        let entry =
+            std::fs::read_to_string(flavors.join("tiling/applications/chora-settings.desktop"))
+                .unwrap();
+        assert!(entry.contains("\nName=Edit settings\n"), "{entry}");
+        assert!(
+            entry.contains("\nExec=chora-tiling --launch settings\n"),
+            "{entry}"
+        );
+    }
+
+    #[test]
     fn a_missing_script_is_an_error_and_never_true() {
         let none = [std::path::PathBuf::from("/nonexistent/flavor")];
-        for program in ["power", "screenshot", "look"] {
+        for program in ["power", "screenshot", "look", "settings"] {
             let err = launch_line(program, &[], &none, Scheme::Ink).unwrap_err();
             assert!(err.to_string().contains(&format!("{program}.sh")));
             let (title, text) = err.notice();
@@ -1066,10 +1178,6 @@ mod tests {
         let text = |n: &str| all.iter().find(|(k, _)| *k == n).unwrap().1.clone();
         assert!(text("fuzzel.ini").contains("background=1a1d27ff"));
         assert!(!text("fuzzel.ini").contains("selection-radius"));
-        let mako = text("mako.conf");
-        assert!(mako.contains("background-color=#1a1d27"));
-        assert!(mako.contains("border-color=#2e3344"));
-        assert!(mako.contains("border-radius=10"));
         assert!(text("foot.ini").contains("pad=16x16"));
         assert!(text("foot.ini").contains("font=JetBrains Mono:size=10.5"));
     }
@@ -1091,11 +1199,25 @@ mod tests {
     }
 
     #[test]
-    fn the_notifications_keep_clear_of_the_dot_and_the_border() {
-        let all = files(&Colors::of(Scheme::Ink));
-        let mako = &all.iter().find(|(k, _)| *k == "mako.conf").unwrap().1;
-        assert!(mako.contains("margin=24,24,62,24"));
-        assert!(mako.contains("[mode=chat]\nmargin=24,424,62,24"));
-        assert!(!mako.contains("max-icon-size"), "mako refuses a size of 0");
+    fn the_palette_files_are_those_of_the_programs_the_flavor_starts() {
+        let names: Vec<&str> = files(&Colors::of(Scheme::Ink))
+            .iter()
+            .map(|(k, _)| *k)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "colors.css",
+                "fuzzel.ini",
+                "foot.ini",
+                "swaylock.conf",
+                "icons/apps.svg",
+                "icons/apps@2.svg",
+                "icons/keys.svg",
+                "icons/keys@2.svg",
+                "icons/power.svg",
+                "icons/power@2.svg",
+            ]
+        );
     }
 }

@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 
+use chora_kit::actions::System;
 use chora_scene::{
     Command, Easing, NodeKind, PropsUpdate, ToplevelState, Transform, ipc::ClientError,
 };
@@ -16,13 +17,23 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     Mc,
-    config::{Style, Type},
+    config::{Look, Style, Type},
     create,
     fonts::{self, Ink},
     move_to,
     scene::{MAX_TEXT, Scene, check_name},
     title_of,
 };
+
+mod fit;
+mod hits;
+mod items;
+
+use fit::{clock_gives_way, fit, lines_of, park, props_ink, shed_updates, shorten, trailing};
+pub use fit::{column_width, lines, place, rect};
+use hits::{close_nodes, close_place, lead, left_of};
+pub use hits::{hit_nodes, hit_place, mark_shown};
+pub use items::{DOORS, Item, Plan, Put};
 
 /// The group of all regions, over the scenes. It holds the parked apps and
 /// the regions of the last two renders, which cross-fade.
@@ -38,6 +49,13 @@ const PROBE: &str = "mc-probe";
 pub fn probe(id: &str) -> String {
     format!("{id}-probe")
 }
+
+/// The width that a text of a side wraps at: what is left of the side
+/// right of the item, as for the item and for its probe alike.
+fn room(item: &Item, width: f64) -> f64 {
+    (width - item.x - lead(item)).max(1.0)
+}
+
 /// How long a new docked app waits for a size that fits, in milliseconds.
 pub const FIT_MS: f64 = 1000.0;
 /// The most lines that `content.add` keeps.
@@ -145,6 +163,10 @@ pub enum Kind {
     /// the power menu, the screenshot and the volume, in two lines at the
     /// foot of a side.
     Doors,
+    /// The task card "Record a chora screencast" in a side: its title, the
+    /// state of the recording, and the door Start or Stop. Start asks a
+    /// helper, which asks the person before it records.
+    Screencast,
 }
 
 /// A content of the regions.
@@ -301,12 +323,19 @@ pub fn put_check(content: &Content, region: Region) -> Result<(), String> {
     if content.kind == Kind::App && region.is_line() {
         return Err(format!("an app cannot go to the {}", region.name()));
     }
+    if content.kind == Kind::Screencast && region.is_line() {
+        return Err(format!("a task card cannot go to the {}", region.name()));
+    }
     Ok(())
 }
 
 /// A color as RRGGBB.
 fn hex(rgba: [f64; 4]) -> String {
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0 to 255
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "0 to 255"
+    )]
     let [r, g, b] = [0, 1, 2].map(|i| (rgba[i].clamp(0.0, 1.0) * 255.0).round() as u8);
     format!("{r:02x}{g:02x}{b:02x}")
 }
@@ -341,119 +370,10 @@ pub fn to_next_minute() -> f64 {
 
 /// `to_next_minute` at `now` milliseconds since the epoch.
 fn next_minute_after(now: u128) -> f64 {
-    #[allow(clippy::cast_precision_loss)] // below 60000
+    #[allow(clippy::cast_precision_loss, reason = "below 60000")]
     let ms = (60_000 - now % 60_000) as f64;
     (ms + 50.0).min(chora_scene::MAX_DURATION)
 }
-
-/// Where the words of a row of the full key list begin, so that
-/// `Super+Shift+Escape` fits before them.
-const FULL_LIST_WORDS: f64 = 152.0;
-/// How many doors stand in a line.
-const DOORS_PER_LINE: usize = 3;
-/// The space from one door of a line to the next, in pixels.
-const DOOR_STEP: f64 = 100.0;
-
-/// The content that names the next entry of the day in the footer.
-const NEXT: &str = "next";
-
-/// The content that names the previous page in the footer.
-const PREV: &str = "prev";
-const URGENT: &str = "urgent";
-
-/// The content of the last notifications, which give way in a full side.
-const NOTIFY: &str = "notify";
-
-/// One text node of a region.
-pub struct Item {
-    pub id: String,
-    pub slot: i32,
-    /// The props, without the place.
-    pub props: PropsUpdate,
-    /// Where a stack in a side puts space before it: a new content.
-    pub first: bool,
-    /// The place across a side, from its left edge.
-    pub x: f64,
-    pub put: Put,
-    /// Space before the item in a stack, in pixels.
-    pub before: f64,
-    /// What a click on it does: a binding as `key:Super+n`, a helper as
-    /// `agent:NAME`; it also shows the focus mark under the pointer.
-    pub hit: Option<String>,
-    /// A close mark stands before the text: two bars, drawn, not a glyph.
-    pub mark: bool,
-    /// The item gives way when its side is too full, the last first.
-    pub shed: bool,
-}
-
-/// Where an item of a side stands.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Put {
-    /// One under the other from the top.
-    Stack,
-    /// At the foot of the side, above its lower edge.
-    Foot,
-    /// At the foot, with a hairline over the width of the side above it.
-    FootRule,
-    /// At the foot, in the line of the item before it.
-    FootRow,
-    /// At the foot, the first of a line whose items take the pointer by
-    /// their own width.
-    FootStart,
-    /// In the line of the item before it, at `x`.
-    Row,
-    /// In the line of the item before it, flush right.
-    End,
-    /// In the line of the item before it, right after it.
-    After,
-    /// Where the box of the chat begins: it runs to the foot of the side.
-    Slot,
-}
-
-impl Put {
-    fn foot(self) -> bool {
-        matches!(
-            self,
-            Self::Foot | Self::FootRule | Self::FootRow | Self::FootStart
-        )
-    }
-
-    fn own_width(self) -> bool {
-        matches!(
-            self,
-            Self::End | Self::After | Self::Row | Self::FootRow | Self::FootStart
-        )
-    }
-
-    fn at_left(self) -> bool {
-        matches!(self, Self::End | Self::After)
-    }
-
-    fn row(self) -> bool {
-        matches!(self, Self::FootRow | Self::Row | Self::End | Self::After)
-    }
-}
-
-impl Item {
-    /// A text item that stacks in a side.
-    pub fn text(id: String, slot: i32, props: PropsUpdate, first: bool) -> Self {
-        Self {
-            id,
-            slot,
-            props,
-            first,
-            x: 0.0,
-            put: Put::Stack,
-            before: 0.0,
-            hit: None,
-            mark: false,
-            shed: false,
-        }
-    }
-}
-
-/// The items and the docked app of each region.
-pub type Plan = BTreeMap<Region, (Vec<Item>, Option<String>)>;
 
 /// The boxes of the regions and of the window of an app scene, x, y,
 /// width and height on the output.
@@ -514,17 +434,6 @@ impl Mc {
                 .into_iter()
                 .map(|(r, v)| (r, v.into_iter().map(|(s, n)| (s, n.into())).collect()))
                 .collect();
-        if !self.shown(Region::Right, name)
-            && let Some(slots) = placed.get_mut(&Region::Right)
-            && let Some(at) = slots.iter().position(|(_, c)| c == URGENT)
-        {
-            slots.remove(at);
-            placed
-                .entry(Region::Footer)
-                .or_default()
-                .push((0, URGENT.into()));
-            placed.retain(|_, slots| !slots.is_empty());
-        }
         if let Some(solo) = &self.solo {
             for slots in placed.values_mut() {
                 slots.retain(|(_, c)| *c != solo.content);
@@ -562,8 +471,7 @@ impl Mc {
             self.toggled.insert(region, true);
             // A docked app of the region waits hidden: the keyboard goes
             // back to the scene.
-            if user && (self.focused.as_ref()).is_some_and(|f| self.docks.values().any(|d| d == f))
-            {
+            if user && self.focused_dock().is_some() {
                 let name = self.current.clone().unwrap_or_default();
                 let window = self.windows.get(&name).cloned();
                 self.focus(window)?;
@@ -571,265 +479,6 @@ impl Mc {
         }
         self.render()?;
         Ok(new)
-    }
-
-    /// The type of a content: its own style on the base of its kind.
-    pub fn content_type(&self, content: &Content, title: bool) -> Type {
-        let base = match content.kind {
-            _ if title => "label",
-            Kind::Head | Kind::Clock => "running_head",
-            Kind::Hud | Kind::Agents => "hud",
-            Kind::Chat => "body",
-            Kind::State | Kind::Text | Kind::App | Kind::Keys | Kind::Doors => "margin",
-        };
-        let style = content.style.as_ref().filter(|_| !title);
-        let mut ty = self.ty(base, style);
-        // The state of the agent in the accent, as long as no style says
-        // otherwise.
-        if content.kind == Kind::State && style.is_none_or(|s| s.color.is_none()) {
-            ty.color = (self.settings.value.colors())
-                .get("accent")
-                .copied()
-                .unwrap_or(ty.color);
-        }
-        ty
-    }
-
-    /// The title and the text of a content now in a scene; an empty text
-    /// hides it.
-    fn content_text(&self, name: &str, content: &Content, scene: &str) -> (String, String) {
-        match content.kind {
-            Kind::Head => (String::new(), self.head(scene)),
-            Kind::Clock => (
-                String::new(),
-                self.clocks.get(name).cloned().unwrap_or_default(),
-            ),
-            Kind::State => (String::new(), self.hud.state.clone()),
-            Kind::Hud => (String::new(), self.hud.text.clone()),
-            Kind::Agents => (String::new(), self.agent_line().join("  ")),
-            Kind::Text => self
-                .texts
-                .get(name)
-                .map(|(title, lines)| (title.clone(), lines.join("\n")))
-                .unwrap_or_default(),
-            Kind::App | Kind::Keys | Kind::Chat | Kind::Doors => (String::new(), String::new()),
-        }
-    }
-
-    /// The running head of a scene: the one of its chapter, or its number
-    /// and title.
-    fn head(&self, name: &str) -> String {
-        let Some(scene) = self.scenes.get(name) else {
-            return String::new();
-        };
-        let chapter = &scene.chapter;
-        chapter.running_head.clone().unwrap_or_else(|| {
-            let title = chapter.title.clone().unwrap_or_else(|| title_of(name));
-            format!("{}  {title}", self.number(name))
-        })
-    }
-
-    /// Whether a region shows in a scene: as the toggle says, else as the
-    /// scene says, else as the settings say; over a window without a
-    /// scene the sides show only by a toggle, so that the window keeps its
-    /// width. The window of an app scene fills its text block, so that the
-    /// column shows beside it as beside a page.
-    fn shown(&self, region: Region, name: &str) -> bool {
-        let scene = self.scenes.get(name);
-        let side = matches!(region, Region::Left | Region::Right);
-        self.toggled
-            .get(&region)
-            .or_else(|| scene.and_then(|s: &Scene| s.regions.get(&region)))
-            .copied()
-            .unwrap_or_else(|| {
-                let config = &self.settings.value;
-                let preset = config.presets.get(&config.preset);
-                let shown = (preset.and_then(|p| p.shown.get(&region)).copied())
-                    .unwrap_or(config.regions.get(region).shown);
-                let bare = scene.is_none_or(|s| !Self::has_chapter(s));
-                shown && !(side && bare)
-            })
-    }
-
-    /// The binding of an action, as the key list names it.
-    fn key_of(&self, action: &crate::config::Action) -> Option<String> {
-        (self.settings.value.bindings.iter())
-            .find(|(_, a)| *a == action)
-            .map(|(key, _)| format!("key:{key}"))
-    }
-
-    /// The items of the regions of a scene, and the docked app of each.
-    /// The list of all keys has its side to itself under the state line,
-    /// so that it fits a small screen; the other sides keep their content.
-    pub fn items(&self, name: &str) -> Plan {
-        let contents = &self.settings.value.contents;
-        let mut out = Plan::new();
-        for (region, slots) in self.placed(name) {
-            let dock = (slots.iter().map(|(_, c)| c))
-                .find(|c| contents[*c].kind == Kind::App && self.docks.contains_key(*c))
-                .cloned();
-            let keys = |c: &String| contents[c].kind == Kind::Keys;
-            let whole = self.keys == crate::keys::List::All && slots.iter().any(|(_, c)| keys(c));
-            let stays = |c: &String| {
-                let kind = contents[c].kind;
-                !whole || matches!(kind, Kind::State | Kind::Keys | Kind::Doors)
-            };
-            let items: Vec<Item> = (slots.iter())
-                .filter(|(_, c)| stays(c))
-                .flat_map(|(slot, c)| self.content_items(region, *slot, c, name))
-                .collect();
-            if !items.is_empty() || dock.is_some() {
-                out.insert(region, (items, dock));
-            }
-        }
-        // The sides show only where they fit.
-        let [left, right] = self.side_widths(name);
-        out.retain(|region, _| match region {
-            Region::Left => left > 0.0,
-            Region::Right => right > 0.0,
-            _ => true,
-        });
-        out
-    }
-
-    /// The text items of a content in a region: one in a line, else its
-    /// title and its lines.
-    fn content_items(&self, region: Region, slot: i32, name: &str, scene: &str) -> Vec<Item> {
-        let content = &self.settings.value.contents[name];
-        let side = !region.is_line();
-        match content.kind {
-            Kind::Agents => self.agent_items(region, slot, name, content),
-            Kind::State if side => self.state_items(region, slot, (name, scene)),
-            Kind::Chat if side => self.chat_items(slot, name, content, region),
-            Kind::Keys if side => self.key_items(slot, name, content, region),
-            Kind::Doors if side => self.door_items(slot, name, content, region),
-            Kind::App | Kind::Chat | Kind::Keys | Kind::Doors => Vec::new(),
-            _ => self.text_items(region, slot, (name, scene)),
-        }
-    }
-
-    /// The text of a content that has none of its own: a free line for the
-    /// state word of the host, the line to the next page in the footer.
-    fn filled(
-        &self,
-        region: Region,
-        (name, scene): (&str, &str),
-        text: &str,
-    ) -> (String, Option<String>) {
-        let content = &self.settings.value.contents[name];
-        let host = self.settings.value.voice_hud == crate::config::VoiceHud::Host;
-        if !text.is_empty() {
-            return (text.to_owned(), None);
-        }
-        if content.kind == Kind::State && !region.is_line() && host {
-            return (" ".to_owned(), None);
-        }
-        if name == NEXT && region.is_line() {
-            let line = self.next_page_line(scene).unwrap_or_default();
-            return (line, self.key_of(&crate::config::Action::NextScene));
-        }
-        if name == PREV && region.is_line() {
-            let line = self.previous_page_line(scene).unwrap_or_default();
-            return (line, self.key_of(&crate::config::Action::PreviousScene));
-        }
-        (String::new(), None)
-    }
-
-    /// The state line of a side: the state word that mc draws, if any,
-    /// and the word for the microphone. Where the HUD host draws the
-    /// state word at the right, the word for the microphone takes the
-    /// free line at the left.
-    fn state_items(&self, region: Region, slot: i32, (name, scene): (&str, &str)) -> Vec<Item> {
-        let mut items = self.text_items(region, slot, (name, scene));
-        let id = format!("{}-{name}", self.region_id(region));
-        let blank = |item: &Item| {
-            item.props
-                .text
-                .as_deref()
-                .is_none_or(|t| t.trim().is_empty())
-        };
-        let alone = items.iter().all(blank);
-        if let Some(word) = self.mic_item(&id, slot, alone) {
-            if alone {
-                items.clear();
-            }
-            items.push(word);
-        }
-        items
-    }
-
-    /// The token of the hit `node`, as its item names it.
-    fn hit_token(&self, node: &str) -> Option<String> {
-        let base = node.strip_suffix("-hit")?;
-        let name = self.current.clone().unwrap_or_default();
-        (self.items(&name).into_values())
-            .flat_map(|(items, _)| items)
-            .find(|i| i.id == base)
-            .and_then(|i| i.hit)
-    }
-
-    /// A press on the word for the microphone; see [`Mc::press_mic`].
-    pub fn click_mic(&mut self, node: &str, injected: bool) -> bool {
-        (self.hit_token(node)).is_some_and(|token| self.press_mic(&token, injected))
-    }
-
-    fn text_items(&self, region: Region, slot: i32, (name, scene): (&str, &str)) -> Vec<Item> {
-        let mut items = self.text_items_of(region, slot, (name, scene));
-        let notifications = name == NOTIFY && !region.is_line();
-        for item in &mut items {
-            item.shed = notifications;
-        }
-        items
-    }
-
-    fn text_items_of(&self, region: Region, slot: i32, (name, scene): (&str, &str)) -> Vec<Item> {
-        let content = &self.settings.value.contents[name];
-        let (title, text) = self.content_text(name, content, scene);
-        let (mut text, hit) = self.filled(region, (name, scene), &text);
-        let id = format!("{}-{name}", self.region_id(region));
-        if content.folds && self.chat == crate::Chat::Open && !region.is_line() {
-            return self.folded_items(slot, &id, content, (&title, &text));
-        }
-        let quiet = content.empty && text.is_empty() && !region.is_line();
-        if quiet {
-            text = crate::keys::nothing_new(chora_kit::words::Language::of_session()).into();
-        }
-        if content.folds && !region.is_line() && !quiet && !text.is_empty() {
-            return self.note_items(slot, &id, content, (&title, &text));
-        }
-        let item = |id: String, is_title: bool, text: &str, first: bool| {
-            let mut props = self.content_type(content, is_title).props(text);
-            if quiet && !is_title {
-                props.color = self.settings.value.colors().get("muted").copied();
-            }
-            let urgent = name == URGENT;
-            Item {
-                hit: if urgent {
-                    Some("urgent:clear".into())
-                } else {
-                    hit.clone()
-                },
-                mark: urgent,
-                ..Item::text(id, slot, props, first)
-            }
-        };
-        if region.is_line() {
-            let text = text.replace('\n', "  ·  ");
-            return (!text.is_empty())
-                .then(|| item(id, false, &text, true))
-                .into_iter()
-                .collect();
-        }
-        let opened = self.toggled.get(&region) == Some(&true) && region != Region::Right;
-        let mut items = Vec::new();
-        if !title.is_empty() && (opened || !text.is_empty()) {
-            items.push(item(format!("{id}-title"), true, &title, true));
-        }
-        if !text.is_empty() {
-            let first = items.is_empty();
-            items.push(item(id, false, &text, first));
-        }
-        items
     }
 
     /// The widths of the left and the right side of a scene, 0 for a side
@@ -875,8 +524,7 @@ impl Mc {
         let config = &self.settings.value;
         let b = config.scale.baseline;
         let beside = column_width(config.regions.get(Region::Right).size, b, width) + 2.0 * b;
-        let host = config.voice_hud == crate::config::VoiceHud::Host;
-        [column || host, column].map(|ends| {
+        [true, column].map(|ends| {
             let end = if ends { beside } else { 0.0 };
             (2.0 * b, (width - 4.0 * b - end).max(b))
         })
@@ -911,10 +559,12 @@ impl Mc {
         let [x, top, width, _] = geo.text;
         let (note, gap) = (geo.note, geo.gap);
         let mut regions = BTreeMap::new();
+        let column = on(Region::Right);
+        let end = self.header_end(w) - x;
         let [header, footer] = if headless {
-            self.app_lines(w, on(Region::Right))
+            self.app_lines(w, column)
         } else {
-            [(x, width); 2]
+            [(x, width.min(end).max(b)), (x, width)]
         };
         regions.insert(Region::Header, [header.0, 0.0, header.1, head]);
         regions.insert(Region::Footer, [footer.0, h - foot, footer.1, foot]);
@@ -937,10 +587,8 @@ impl Mc {
             // Each side has a box, also one that fades out.
             regions.insert(Region::Left, [b, side_top, lw, side_h]);
             regions.insert(Region::Right, column);
-            if on(Region::Left) {
-                window[0] = lw + 2.0 * b;
-            }
-            let right = if on(Region::Right) { rw + 4.0 * b } else { 0.0 };
+            window[0] = 2.0 * b + if on(Region::Left) { lw } else { 0.0 };
+            let right = 2.0 * b + if on(Region::Right) { rw + 2.0 * b } else { 0.0 };
             window[2] = (w - window[0] - right).max(b);
         } else {
             // The window of an app scene fills its text block, above the
@@ -967,6 +615,16 @@ impl Mc {
         self.boxes(name, &visible)
             .map(|b| b.regions)
             .unwrap_or_default()
+    }
+
+    /// The box of the margin column in the current scene, while it shows.
+    pub(crate) fn column_box(&self) -> Option<[f64; 4]> {
+        let name = self.current.clone()?;
+        let visible = self.visible_in(&name, &self.items(&name));
+        let boxes = self.boxes(&name, &visible)?;
+        visible
+            .contains(&Region::Right)
+            .then(|| boxes.regions.get(&Region::Right).copied())?
     }
 
     /// The box of the chat in the margin column, while it is open and the
@@ -1000,18 +658,6 @@ impl Mc {
         Ok(())
     }
 
-    /// The box of the drawer of the current scene, while it shows.
-    pub fn drawer_box(&self) -> Option<[f64; 4]> {
-        let name = self.current.clone()?;
-        let items = self.items(&name);
-        let visible = self.visible(&items);
-        visible.contains(&Region::Drawer).then_some(())?;
-        self.boxes(&name, &visible)?
-            .regions
-            .get(&Region::Drawer)
-            .copied()
-    }
-
     /// The regions with `items` that show in a scene.
     fn visible_in(&self, name: &str, items: &Plan) -> Vec<Region> {
         (items.keys().copied())
@@ -1030,6 +676,7 @@ impl Mc {
     pub fn render(&mut self) -> Result<(), ClientError> {
         let commands = self.regions()?;
         self.apply(commands)?;
+        self.level_sync()?;
         self.send_slot()
     }
 
@@ -1113,7 +760,7 @@ impl Mc {
             let width = boxes.regions[region][2];
             for item in region_items {
                 let props = PropsUpdate {
-                    max_width: (!region.is_line()).then_some(width),
+                    max_width: (!region.is_line()).then(|| room(item, width)),
                     ..item.props.clone()
                 };
                 probes.push(create(&probe(&item.id), NodeKind::Text, PROBE, props));
@@ -1232,7 +879,7 @@ impl Mc {
         let [_, _, width, height] = boxes.regions[region];
         let text = items.get(region).is_some_and(|(i, _)| !i.is_empty());
         let [_, _, w, h] = dock_box(width, height, text, self.settings.value.scale.baseline);
-        #[allow(clippy::cast_possible_truncation)] // pixels of a screen
+        #[allow(clippy::cast_possible_truncation, reason = "pixels of a screen")]
         Some([w.round() as i32, h.round() as i32])
     }
 
@@ -1289,16 +936,16 @@ impl Mc {
         }
         let faint = colors.get("faint").copied().unwrap_or(config.background());
         for item in items {
-            let room = (width - item.x - lead(item)).max(1.0);
             let props = PropsUpdate {
-                max_width: (!region.is_line()).then_some(room),
+                max_width: (!region.is_line()).then(|| room(item, width)),
                 ..item.props.clone()
             };
             commands.push(create(&item.id, NodeKind::Text, &id, props));
             commands.extend(close_nodes(item, &id, faint));
             if item.hit.is_some() {
                 let ink = colors.get("text").copied().unwrap_or(faint);
-                commands.extend(hit_nodes(&item.id, &id, ink));
+                let marked = item.hit == self.door_hit();
+                commands.extend(hit_nodes(&item.id, &id, ink, marked));
             }
             if item.put == Put::FootRule {
                 commands.push(rect(
@@ -1342,16 +989,11 @@ impl Mc {
         probed: bool,
     ) -> Result<Vec<Command>, ClientError> {
         let baseline = self.settings.value.scale.baseline;
-        let gap = self.settings.value.page.gap * self.settings.value.scale.base;
-        let (mut heights, mut widths, mut lefts) = (Vec::new(), Vec::new(), Vec::new());
-        for item in items {
-            let [_, _, w, h] = self.measure(&item.id, probed)?;
-            heights.push(h.max(baseline));
-            widths.push(w);
-            let after = lefts.last().zip(widths.last()).map(|(l, w)| l + w + gap);
-            let at = left_of(item, width - w + trailing(&item.props), after);
-            lefts.push(at);
-        }
+        let Measures {
+            heights,
+            widths,
+            lefts,
+        } = self.measure_side(items, width, probed)?;
         let (_, foot_end) = lines(items, &heights, true, baseline);
         let keep = fit(items, &heights, height - foot_end - baseline, baseline);
         let (flow, end) = lines_of(items, &heights, false, baseline, &keep);
@@ -1361,295 +1003,121 @@ impl Mc {
         if let Some(at) = items.iter().position(|i| i.put == Put::Slot)
             && let Some((_, y)) = flow.iter().find(|(i, _)| *i == at)
         {
-            self.slot = Some([left, top + y, width, (height - y).max(baseline)]);
+            let end = if foot.is_empty() {
+                height
+            } else {
+                foot_top - baseline
+            };
+            self.slot = Some([left, top + y, width, (end - y).max(baseline)]);
         }
         for (item, y) in flow
             .into_iter()
             .chain(foot.into_iter().map(|(i, y)| (i, y + foot_top)))
         {
-            let idx = item;
-            let item = &items[idx];
-            let ink = props_ink(&item.props);
-            let shift = self.to_grid(top + y + ink.top + ink.height);
-            commands.push(move_to(item.id.clone(), lefts[idx] + lead(item), y + shift));
-            let centre = y + shift + ink.top + ink.height / 2.0;
-            commands.extend(close_place(item, [lefts[idx], centre]));
-            if item.hit.is_some() {
-                let [x, w] = if item.put.own_width() {
-                    [lefts[idx], widths[idx]]
-                } else {
-                    [0.0, width]
-                };
-                let at = if item.put.at_left() { x } else { item.x };
-                let ink = Ink {
-                    top: ink.top + shift,
-                    ..ink
-                };
-                commands.extend(hit_place(&item.id, [x, y, w, heights[idx]], at, ink));
-            }
-            if item.put == Put::FootRule {
-                let y = y - (baseline / 2.0).round();
-                commands.push(move_to(format!("{}-rule", item.id), 0.0, y));
-                commands.push(Command::Update {
-                    id: format!("{}-rule", item.id),
-                    props: PropsUpdate {
-                        size: Some([width, 1.0]),
-                        ..PropsUpdate::default()
-                    },
-                });
-            }
+            let side = Side {
+                top,
+                width,
+                heights: &heights,
+                widths: &widths,
+                lefts: &lefts,
+            };
+            commands.extend(self.stack_item(items, item, y, &side));
         }
         Ok(commands)
     }
 
-    /// The chat in a side: while it is closed a door, `Chat with a helper`
-    /// and the key of the chat flush right, under a head with the state
-    /// word of the helper; while it is open the head with `Esc  Close` and
-    /// the place of the box of the host, whose header says so when no
-    /// helper is set up.
-    fn chat_items(&self, slot: i32, name: &str, content: &Content, region: Region) -> Vec<Item> {
-        let id = format!("{}-{name}", self.region_id(region));
-        let head = self.content_type(content, true).props("Chat");
-        let mut items = vec![Item::text(format!("{id}-title"), slot, head, true)];
-        let margin = self.ty("margin", None);
-        let open = self.chat == crate::Chat::Open;
-        let end = |part: &str, text: &str, hit: Option<&str>| Item {
-            put: Put::End,
-            hit: hit.map(str::to_owned),
-            ..Item::text(format!("{id}-{part}"), slot, margin.props(text), false)
-        };
-        if open {
-            items.push(Item {
-                put: Put::End,
-                ..end("close", "Esc  Close", Some("chat:close"))
-            });
-            let blank = Item::text(format!("{id}-slot"), slot, margin.props(" "), false);
-            items.push(Item {
-                put: Put::Slot,
-                ..blank
-            });
-            return items;
-        }
-        items.push(end("state", &self.helper_state_word(), None));
-        let door = self
-            .content_type(content, false)
-            .props("Chat with a helper ...");
-        items.push(Item {
-            hit: Some("chat:open".into()),
-            ..Item::text(format!("{id}-door"), slot, door, false)
-        });
-        let key = (self.settings.value.bindings.iter())
-            .find(|(_, a)| **a == crate::config::Action::Chat)
-            .map(|(k, _)| crate::keys::human(k));
-        items.extend(key.map(|key| end("key", &key, None)));
-        items
-    }
-
-    /// The state word of the helper door: the state of the first helper,
-    /// or that there is none.
-    fn helper_state_word(&self) -> String {
-        let Some(agent) = self.agents.first() else {
-            let language = chora_kit::words::Language::of_session();
-            return chora_kit::words::Word::NoHelperDoor
-                .text(language)
-                .to_owned();
-        };
-        let state = self.settings.value.states.get(&agent.state);
-        let words = state
-            .and_then(|s| s.label.as_deref())
-            .unwrap_or(&agent.state);
-        let mut letters = words.chars();
-        letters
-            .next()
-            .map(|first| first.to_uppercase().chain(letters).collect())
-            .unwrap_or_default()
-    }
-
-    /// The notes of a list that folds: each on one line, the time in the
-    /// margin style and the words in the reading face beside it, a longer
-    /// note wrapping under its first word.
-    fn note_items(
-        &self,
-        slot: i32,
-        id: &str,
-        content: &Content,
-        (title, text): (&str, &str),
-    ) -> Vec<Item> {
-        let mut items = Vec::new();
-        if !title.is_empty() {
-            let props = self.content_type(content, true).props(title);
-            items.push(Item::text(format!("{id}-title"), slot, props, true));
-        }
+    /// The heights, widths and left edges of the items of a side.
+    fn measure_side(
+        &mut self,
+        items: &[Item],
+        width: f64,
+        probed: bool,
+    ) -> Result<Measures, ClientError> {
         let baseline = self.settings.value.scale.baseline;
-        let note = self.ty("margin", None);
-        let body = self.content_type(content, false);
-        let x = chora_kit::hud::LABEL_COLUMN;
-        let lines = text.lines().filter(|line| !line.trim().is_empty());
-        for (i, line) in lines.enumerate() {
-            let Some((time, words)) = split_time(line) else {
-                let props = body.props(line);
-                items.push(Item::text(format!("{id}-{i}"), slot, props, false));
-                continue;
-            };
-            items.push(Item {
-                before: if i > 0 { baseline } else { 0.0 },
-                ..Item::text(format!("{id}-{i}-time"), slot, note.props(time), false)
-            });
-            items.push(Item {
-                put: Put::Row,
-                x,
-                ..Item::text(format!("{id}-{i}"), slot, body.props(words), false)
-            });
+        let gap = self.settings.value.page.gap * self.settings.value.scale.base;
+        let (mut heights, mut widths, mut lefts) = (Vec::new(), Vec::new(), Vec::new());
+        for item in items {
+            let [_, _, w, h] = self.measure(&item.id, probed)?.unwrap_or_default();
+            heights.push(h.max(baseline));
+            widths.push(w);
+            let after = lefts.last().zip(widths.last()).map(|(l, w)| l + w + gap);
+            let at = left_of(item, width - w + trailing(&item.props), after);
+            lefts.push(at);
         }
-        items
+        Ok(Measures {
+            heights,
+            widths,
+            lefts,
+        })
     }
 
-    /// A text that folds while the chat is open: its head with the count
-    /// of its lines, and `Show` flush right.
-    fn folded_items(
-        &self,
-        slot: i32,
-        id: &str,
-        content: &Content,
-        (title, text): (&str, &str),
-    ) -> Vec<Item> {
-        let count = text.lines().filter(|l| !l.trim().is_empty()).count();
-        let head = format!("{title}  {count}");
-        let props = self.content_type(content, true).props(&head);
-        let mut items = vec![Item::text(format!("{id}-title"), slot, props, true)];
-        if count > 0 {
-            let props = self.ty("margin", None).props("Show");
-            items.push(Item {
-                put: Put::End,
-                hit: Some("chat:close".into()),
-                ..Item::text(format!("{id}-show"), slot, props, false)
-            });
-        }
-        items
-    }
-
-    /// The rows of the key list: the key in the text color, its words in
-    /// the margin color beside it, and a head over them.
-    fn key_items(&self, slot: i32, name: &str, content: &Content, region: Region) -> Vec<Item> {
-        if self.chat == crate::Chat::Open {
-            return Vec::new();
-        }
-        let config = &self.settings.value;
-        let full = self.keys == crate::keys::List::All;
-        let page = (self.current.as_deref()).is_some_and(|scene| !self.is_app(scene));
-        let plain = self.page_keys == crate::keys::PageKeys::Plain && page;
-        let rows = if full {
-            crate::keys::all(config, plain)
-        } else {
-            crate::keys::short(config, plain)
-        };
-        let id = format!("{}-{name}", self.region_id(region));
-        let title = if full { "All keys" } else { "Keys" };
-        let head = self.content_type(content, true).props(title);
-        let mut items = vec![Item {
-            put: Put::FootRule,
-            ..Item::text(format!("{id}-title"), slot, head, true)
-        }];
-        let mut ty = self.content_type(content, false);
-        let words_x = if full {
-            FULL_LIST_WORDS
-        } else {
-            chora_kit::hud::LABEL_COLUMN
-        };
-        let words = ty.clone();
-        ty.color = config.colors().get("text").copied().unwrap_or(ty.color);
-        for (i, row) in rows.iter().enumerate() {
-            let mut props = ty.props(&row.key);
-            props.weight = Some(500);
-            items.push(Item {
-                put: Put::Foot,
-                hit: row.binding.as_ref().map(|b| format!("key:{b}")),
-                ..Item::text(format!("{id}-{i}-key"), slot, props, false)
-            });
-            items.push(Item {
-                put: Put::FootRow,
-                x: words_x,
-                ..Item::text(
-                    format!("{id}-{i}-words"),
-                    slot,
-                    words.props(&row.words),
-                    false,
-                )
-            });
-        }
-        items
-    }
-
-    /// The doors at the foot of a side: a word for each action that has a
-    /// key, three in a line, clicked like its key.
-    fn door_items(&self, slot: i32, name: &str, content: &Content, region: Region) -> Vec<Item> {
-        let id = format!("{}-{name}", self.region_id(region));
-        let mut ty = self.content_type(content, false);
-        ty.color = self
-            .settings
-            .value
-            .colors()
-            .get("text")
-            .copied()
-            .unwrap_or(ty.color);
-        let volume = self.volume_words();
-        let words = [
-            ("programs", "Programs"),
-            ("lock", "Lock"),
-            ("power", "Power"),
-            ("screenshot", "Screenshot"),
-            ("volume", volume.as_str()),
-        ];
-        let mut items = Vec::new();
-        for (i, (door, text)) in words.into_iter().enumerate() {
-            let column = i % DOORS_PER_LINE;
-            #[allow(clippy::cast_precision_loss, reason = "below 3")]
-            let x = column as f64 * DOOR_STEP;
-            let put = if column == 0 {
-                Put::FootStart
+    /// The commands that put item `idx` of a side at `y`.
+    fn stack_item(&self, items: &[Item], idx: usize, y: f64, side: &Side) -> Vec<Command> {
+        let baseline = self.settings.value.scale.baseline;
+        let Side {
+            top,
+            width,
+            heights,
+            widths,
+            lefts,
+        } = *side;
+        let item = &items[idx];
+        let ink = props_ink(&item.props);
+        let shift = self.to_grid(top + y + ink.top + ink.height);
+        let mut commands = vec![move_to(item.id.clone(), lefts[idx] + lead(item), y + shift)];
+        let centre = y + shift + ink.top + ink.height / 2.0;
+        commands.extend(close_place(item, [lefts[idx], centre]));
+        if item.hit.is_some() {
+            let [x, w] = if item.put.own_width() {
+                [lefts[idx], widths[idx]]
             } else {
-                Put::FootRow
+                [0.0, width]
             };
-            items.push(Item {
-                put,
-                x,
-                hit: Some(format!("door:{door}")),
-                ..Item::text(format!("{id}-{door}"), slot, ty.props(text), i == 0)
+            let at = if item.put.at_left() { x } else { item.x };
+            let ink = Ink {
+                top: ink.top + shift,
+                ..ink
+            };
+            let beside = items[idx + 1..]
+                .iter()
+                .zip(&heights[idx + 1..])
+                .take_while(|(i, _)| i.put == Put::FootRow && i.hit.is_none())
+                .map(|(_, h)| *h)
+                .fold(heights[idx], f64::max);
+            commands.extend(hit_place(&item.id, [x, y, w, beside], at, ink));
+        }
+        if item.put == Put::FootRule {
+            let y = y - (baseline / 2.0).round();
+            commands.push(move_to(format!("{}-rule", item.id), 0.0, y));
+            commands.push(Command::Update {
+                id: format!("{}-rule", item.id),
+                props: PropsUpdate {
+                    size: Some([width, 1.0]),
+                    ..PropsUpdate::default()
+                },
             });
         }
-        items
-    }
-
-    /// The words of the volume door: the level, or why there is none.
-    fn volume_words(&self) -> String {
-        let language = chora_kit::words::Language::of_session();
-        let title = chora_kit::words::Word::Volume.text(language);
-        match self.volume_reading {
-            Some(reading @ chora_kit::volume::Reading::Level(volume)) if !volume.muted => {
-                format!("{title} {}", reading.words(language))
-            }
-            Some(reading) => reading.words(language),
-            None => title.to_owned(),
-        }
+        commands
     }
 
     /// What a click on a door does: the action of its key.
-    fn door(&mut self, what: &str) {
-        use crate::config::Action;
+    pub(crate) fn door(&mut self, what: &str) {
         let action = match what {
-            "programs" => Action::Run("fuzzel".into()),
-            "lock" => Action::Lock,
-            "power" => Action::Power,
-            "screenshot" => Action::Screenshot,
-            "volume" => Action::Volume(chora_kit::volume::Change::Mute),
+            "programs" => System::Run("fuzzel".into()).into(),
+            "lock" => System::Lock.into(),
+            "power" => System::Power.into(),
+            "screenshot" => System::Screenshot.into(),
+            "volume" => return self.level_toggle(),
             _ => return,
         };
         self.perform(action);
+        self.door_start = (what == "programs").then(std::time::Instant::now);
     }
 
     /// Places the items of a line: the end keeps its place, the start ends
     /// before it, and the middle sits between them; what does not fit is
-    /// cut.
+    /// cut. A probe of a shown item that the core did not lay out yet
+    /// leaves the line where it is, not measured as 0 wide (rmmr1-2).
     #[allow(
         clippy::too_many_lines,
         reason = "one pass over the three groups of a line"
@@ -1664,7 +1132,13 @@ impl Mc {
         let (baseline, gap) = (config.scale.baseline, config.page.gap * config.scale.base);
         let mut sizes = Vec::new();
         for item in items {
-            let [_, _, w, h] = self.measure(&item.id, probed)?;
+            let Some([_, _, w, h]) = self.measure(&item.id, probed)? else {
+                if probed && item.props.visible != Some(false) {
+                    return Ok(Vec::new());
+                }
+                sizes.push((item, lead(item), 0.0));
+                continue;
+            };
             sizes.push((item, w + lead(item), h));
         }
         let group = |pick: fn(i32) -> bool| -> Vec<(&Item, f64, f64)> {
@@ -1674,11 +1148,14 @@ impl Mc {
                 .collect()
         };
         let span = |g: &[(&Item, f64, f64)]| -> f64 {
-            #[allow(clippy::cast_precision_loss)] // a few items
+            #[allow(clippy::cast_precision_loss, reason = "a few items")]
             let gaps = g.len().saturating_sub(1) as f64 * gap;
             g.iter().map(|(_, w, _)| w).sum::<f64>() + gaps
         };
-        let (start, middle, end) = (group(|s| s < 0), group(|s| s == 0), group(|s| s > 0));
+        let (start, middle, mut end) = (group(|s| s < 0), group(|s| s == 0), group(|s| s > 0));
+        let taken = [&start, &middle].map(|g| if g.is_empty() { 0.0 } else { span(g) + gap });
+        let over = span(&end) - (width - taken.iter().sum::<f64>());
+        let mut commands = clock_gives_way(&mut end, over);
         let end_x = (width - span(&end)).max(0.0);
         let high = if end.is_empty() { end_x } else { end_x - gap };
         let low = if start.is_empty() {
@@ -1690,7 +1167,6 @@ impl Mc {
             .round()
             .min(high - span(&middle))
             .max(low);
-        let mut commands = Vec::new();
         for (group, x0, room, flush) in [
             (start, 0.0, high, false),
             (middle, mid_x, high - mid_x, false),
@@ -1748,7 +1224,7 @@ impl Mc {
             && shown.is_none()
             && visible
             && let Some(surface) = &surface
-            && self.focused.as_ref() != Some(surface)
+            && self.focus.surface.as_ref() != Some(surface)
         {
             self.focus(Some(surface.clone()))?;
             return Ok(true);
@@ -1767,7 +1243,7 @@ impl Mc {
                 }
             }
         }
-        if user && !new && surface.is_some() && self.focused == surface {
+        if user && !new && surface.is_some() && self.focus.surface == surface {
             let window = self.windows.get(&name).cloned();
             self.focus(window)?;
         }
@@ -1776,94 +1252,6 @@ impl Mc {
             self.rebuild_pages()?;
         }
         Ok(new)
-    }
-
-    /// Shows the focus mark of a hit while the pointer is over it, and
-    /// hides it when the pointer leaves.
-    pub fn mark(&mut self, node: &str, on: bool) -> Result<(), ClientError> {
-        let Some(base) = node
-            .strip_suffix("-hit")
-            .filter(|_| node.starts_with("mc-"))
-        else {
-            return Ok(());
-        };
-        self.apply(vec![Command::Update {
-            id: mark_id(base),
-            props: PropsUpdate {
-                opacity: Some(if on { 1.0 } else { 0.0 }),
-                ..PropsUpdate::default()
-            },
-        }])
-    }
-
-    /// What a click on a hit does: a key row acts as its key, a helper
-    /// opens the chat with it, a row of the overview shows its scene, a
-    /// row of another page is announced as `mc.row.chosen`. Answers
-    /// whether the node is a hit.
-    pub fn click_hit(&mut self, node: &str) -> bool {
-        let Some(base) = node.strip_suffix("-hit") else {
-            return false;
-        };
-        if base.ends_with("-chapter-head") {
-            return self.show_overview();
-        }
-        let token = self.hit_token(node);
-        match token.as_deref().and_then(|t| t.split_once(':')) {
-            Some(("key", binding)) => self.act(binding),
-            Some(("agent", agent)) => self.chat_with(Some(agent)),
-            Some(("chat", "open")) => self.chat_with(None),
-            Some(("chat", "close")) => self.chat_close(),
-            Some(("door", what)) => self.door(what),
-            Some(("urgent", "clear")) => {
-                if let Err(err) = self.clear_urgent() {
-                    eprintln!("chora-mc: urgent: {}", err.message);
-                }
-            }
-            _ => return self.click_row(base),
-        }
-        true
-    }
-
-    /// Shows the page list, as a click on the head of a page does.
-    fn show_overview(&mut self) -> bool {
-        if let Err(err) = self.show(crate::manage::OVERVIEW, true) {
-            eprintln!("chora-mc: {}: {}", crate::manage::OVERVIEW, err.message);
-        }
-        true
-    }
-
-    /// A click on a row of a page: `mc-s-SCENE-panels-PANEL-row-N`.
-    fn click_row(&mut self, base: &str) -> bool {
-        let Some((scene, rest)) = base
-            .strip_prefix("mc-s-")
-            .and_then(|b| b.split_once("-panels-"))
-        else {
-            return false;
-        };
-        let Some((panel, index)) = rest.rsplit_once("-row-") else {
-            return false;
-        };
-        let Ok(index) = index.parse::<usize>() else {
-            return false;
-        };
-        if scene == crate::manage::OVERVIEW {
-            if let Some(target) = self.order().get(index).cloned()
-                && let Err(err) = self.show(&target, true)
-            {
-                eprintln!("chora-mc: {target}: {}", err.message);
-            }
-            return true;
-        }
-        let emit = serde_json::json!({"event": "mc.row.chosen",
-            "data": {"scene": scene, "panel": panel, "index": index}});
-        if let Err(err) = self
-            .rt
-            .conn
-            .call::<_, serde_json::Value>("events.emit", emit)
-        {
-            eprintln!("chora-mc: mc.row.chosen: {err}");
-        }
-        true
     }
 
     /// Starts the docked apps of the regions that show in the current
@@ -1890,15 +1278,15 @@ impl Mc {
         let config = &self.settings.value;
         let command = command(&config.contents[app].command, config.colors());
         let mint = self.rt.conn.activation_token();
-        if let Some((token, _)) = crate::launch(&command, mint.as_deref()) {
+        if let Some((token, _)) = crate::launch::start(&command, mint.as_deref()) {
             self.starting.insert(token, crate::Target::Dock(app.into()));
         }
     }
 
     /// Gives the keyboard to a surface, or to none.
     pub fn focus(&mut self, surface: Option<String>) -> Result<(), ClientError> {
-        self.focused.clone_from(&surface);
-        self.apply(vec![Command::Focus { surface }])
+        let focus = self.focus.to(surface);
+        self.apply(vec![focus])
     }
 
     /// The clocks anew, and a tick at the next minute.
@@ -1956,319 +1344,6 @@ impl Mc {
     }
 }
 
-/// The width of the margin column on an output of `output` pixels: 26 per
-/// cent of it in whole lines of the grid, from `lines` lines up to a
-/// third more.
-pub fn column_width(lines: f64, baseline: f64, output: f64) -> f64 {
-    let most = (lines * 4.0 / 3.0).round() * baseline;
-    ((0.26 * output / baseline).round() * baseline).clamp(lines * baseline, most)
-}
-
-/// The id of the focus mark of a hit.
-pub fn mark_id(base: &str) -> String {
-    format!("{base}-mark")
-}
-
-/// The transparent rect that takes the pointer over something that a
-/// click acts on, and the focus mark that shows beside it under the
-/// pointer: a bar of 2 pixels in the color `ink`, as high as the capitals that it
-/// marks, which `hit_place` sets.
-pub fn hit_nodes(base: &str, parent: &str, ink: [f64; 4]) -> [Command; 2] {
-    let mark = PropsUpdate {
-        input: Some(chora_scene::InputMode::Pass),
-        opacity: Some(0.0),
-        ..PropsUpdate::default()
-    };
-    [
-        rect(
-            &format!("{base}-hit"),
-            parent,
-            [0.0, 0.0, 1.0, 1.0],
-            [0.0; 4],
-        ),
-        Command::Create {
-            id: mark_id(base),
-            kind: NodeKind::Rect,
-            parent: parent.into(),
-            props: PropsUpdate {
-                size: Some([MARK_WIDTH, MARK_WIDTH]),
-                color: Some(ink),
-                ..mark
-            },
-        },
-    ]
-}
-
-/// Sizes the hit of an item to its box, and puts its mark 12 pixels left
-/// of the item at `item_x`, as high as the capitals of its text, which
-/// start `top` pixels below the box.
-pub fn hit_place(base: &str, [x, y, w, h]: [f64; 4], item_x: f64, ink: Ink) -> [Command; 4] {
-    [
-        move_to(format!("{base}-hit"), x, y),
-        Command::Update {
-            id: format!("{base}-hit"),
-            props: PropsUpdate {
-                size: Some([w.max(1.0), h.max(1.0)]),
-                ..PropsUpdate::default()
-            },
-        },
-        move_to(mark_id(base), item_x - MARK_GAP, y + ink.top),
-        Command::Update {
-            id: mark_id(base),
-            props: PropsUpdate {
-                size: Some([MARK_WIDTH, ink.height.max(1.0)]),
-                ..PropsUpdate::default()
-            },
-        },
-    ]
-}
-
-/// The side of the close mark of an urgent line and its hit; the bars are
-/// as thick as the hairline of the hover mark.
-pub const CLOSE: f64 = 14.0;
-/// The space between the close mark and the words.
-const CLOSE_GAP: f64 = 8.0;
-
-/// The left edge of an item of a side: flush right at `flush`, right
-/// after the item before it at `after`, else at its own `x`.
-fn left_of(item: &Item, flush: f64, after: Option<f64>) -> f64 {
-    match item.put {
-        Put::End => flush.max(0.0),
-        Put::After => after.unwrap_or(item.x),
-        _ => item.x,
-    }
-}
-
-/// The room that an item keeps before its text for its close mark.
-fn lead(item: &Item) -> f64 {
-    if item.mark { CLOSE + CLOSE_GAP } else { 0.0 }
-}
-
-/// The id of a bar of the close mark of an item: `n` is 0 or 1.
-pub fn close_id(base: &str, n: usize) -> String {
-    format!("{base}-close-{n}")
-}
-
-/// The two bars of the close mark of an item, if it has one, in the color
-/// of its text; `close_place` crosses them at 45 degrees.
-fn close_nodes(item: &Item, parent: &str, fallback: [f64; 4]) -> Vec<Command> {
-    let color = item.props.color.unwrap_or(fallback);
-    (0..2)
-        .filter(|_| item.mark)
-        .map(|n| {
-            let mut bar = rect(
-                &close_id(&item.id, n),
-                parent,
-                [0.0, 0.0, CLOSE, 2.0],
-                color,
-            );
-            if let Command::Create { props, .. } = &mut bar {
-                props.input = Some(chora_scene::InputMode::Pass);
-            }
-            bar
-        })
-        .collect()
-}
-
-/// Puts the bars on the cross of a mark whose left edge is `x` and whose
-/// centre stands at `y`.
-fn close_place(item: &Item, [x, y]: [f64; 2]) -> Vec<Command> {
-    let centre = [x + CLOSE / 2.0, y];
-    (0..2)
-        .filter(|_| item.mark)
-        .map(|n| {
-            let turn = if n == 0 { 45.0 } else { -45.0 };
-            let at = Transform::translate(centre[0], centre[1], 0.0)
-                .then(&Transform::rotate_z(turn))
-                .then(&Transform::translate(-CLOSE / 2.0, -1.0, 0.0));
-            Command::Update {
-                id: close_id(&item.id, n),
-                props: PropsUpdate {
-                    transform: Some(at),
-                    ..PropsUpdate::default()
-                },
-            }
-        })
-        .collect()
-}
-
-/// The time and the words of a note, `18:51  Update ready`.
-fn split_time(line: &str) -> Option<(&str, &str)> {
-    let (time, words) = line.split_once("  ")?;
-    let digits = |part: &str| part.len() == 2 && part.bytes().all(|b| b.is_ascii_digit());
-    let (hour, minute) = time.split_once(':')?;
-    (digits(hour) && digits(minute)).then_some((time, words.trim_start()))
-}
-
-/// The space that a text carries after its last letter: the tracking, which
-/// an item flush right gives back so that its ink meets the edge.
-fn trailing(props: &PropsUpdate) -> f64 {
-    props.letter_spacing.unwrap_or(0.0) * props.font_size.unwrap_or(0.0)
-}
-
-/// The capitals of the text that the props describe, from the top of its box.
-fn props_ink(props: &PropsUpdate) -> Ink {
-    let size = props.font_size.unwrap_or(16.0);
-    let line = size * props.line_height.unwrap_or(1.2);
-    fonts::ink(props.family.as_deref(), props.weight, size, line)
-}
-
-/// The size of the focus mark, and its distance from what it marks.
-const MARK_WIDTH: f64 = 2.0;
-const MARK_GAP: f64 = 12.0;
-
-/// The vertical places of the items that sit in the foot, or of those
-/// that do not, from 0, and where they end.
-pub fn lines(
-    items: &[Item],
-    heights: &[f64],
-    foot: bool,
-    baseline: f64,
-) -> (Vec<(usize, f64)>, f64) {
-    lines_of(items, heights, foot, baseline, &vec![true; items.len()])
-}
-
-fn lines_of(
-    items: &[Item],
-    heights: &[f64],
-    foot: bool,
-    baseline: f64,
-    keep: &[bool],
-) -> (Vec<(usize, f64)>, f64) {
-    let (mut y, mut line, mut out) = (0.0, 0.0, Vec::new());
-    for (i, item) in items
-        .iter()
-        .enumerate()
-        .filter(|(i, it)| keep[*i] && it.put.foot() == foot)
-    {
-        if item.put.row() {
-            out.push((i, line));
-            y = f64::max(y, line + heights[i]);
-            continue;
-        }
-        if item.first && y > 0.0 {
-            y += baseline;
-        }
-        y += item.before;
-        line = y;
-        out.push((i, y));
-        y += heights[i];
-    }
-    (out, y)
-}
-
-/// Shows the items that give way where they stay and hides the others.
-fn shed_updates(items: &[Item], keep: &[bool]) -> Vec<Command> {
-    (items.iter().zip(keep))
-        .filter(|(item, _)| item.shed)
-        .map(|(item, kept)| Command::Update {
-            id: item.id.clone(),
-            props: PropsUpdate {
-                visible: Some(*kept),
-                ..PropsUpdate::default()
-            },
-        })
-        .collect()
-}
-
-/// Which items of a side stay when its flow must end within `room`: the
-/// items that give way go from the last one, and a title with no entry
-/// left goes with them.
-pub fn fit(items: &[Item], heights: &[f64], room: f64, baseline: f64) -> Vec<bool> {
-    let mut keep = vec![true; items.len()];
-    let end = |keep: &[bool]| lines_of(items, heights, false, baseline, keep).1;
-    while end(&keep) > room {
-        let Some(last) = (0..items.len()).rev().find(|&i| keep[i] && items[i].shed) else {
-            return keep;
-        };
-        keep[last] = false;
-    }
-    let shed = |i: &usize| items[*i].shed && keep[*i];
-    let left: Vec<usize> = (0..items.len()).filter(shed).collect();
-    let dropped = items
-        .iter()
-        .zip(&keep)
-        .any(|(item, kept)| item.shed && !kept);
-    if dropped && left.iter().all(|&i| items[i].id.ends_with("-title")) {
-        for i in left {
-            keep[i] = false;
-        }
-    }
-    keep
-}
-
-/// Cuts the text of an item to a share of its width, with an ellipsis;
-/// nothing below a few letters.
-// ponytail: by the share of the letters, not by their widths, and one
-// frame shows the whole text first; an ellipsis of the core would fix both.
-fn shorten(item: &Item, share: f64) -> Command {
-    let text = item.props.text.as_deref().unwrap_or_default();
-    let count = text.chars().count();
-    #[allow(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        clippy::cast_precision_loss
-    )] // a line of a screen
-    let keep = (count as f64 * share).floor().max(0.0) as usize;
-    let short = if keep < 4 {
-        " ".to_owned()
-    } else {
-        let cut: String = text.chars().take(keep - 1).collect();
-        format!("{}…", cut.trim_end())
-    };
-    Command::Update {
-        id: item.id.clone(),
-        props: PropsUpdate {
-            text: Some(short),
-            ..PropsUpdate::default()
-        },
-    }
-}
-
-/// Moves a surface under a group.
-fn park(surface: &str, parent: &str) -> Command {
-    Command::Move {
-        id: surface.into(),
-        parent: Some(parent.into()),
-        index: None,
-    }
-}
-
-/// Puts a window at a box of its parent: full screen at the size of the
-/// output, else tiled.
-pub fn place(surface: &str, [x, y, w, h]: [f64; 4], output: [i32; 2]) -> [Command; 2] {
-    #[allow(clippy::cast_possible_truncation)] // pixels of a screen
-    let size = [w.round() as i32, h.round() as i32];
-    let full = size == output && x == 0.0 && y == 0.0;
-    let state = if full {
-        ToplevelState::Fullscreen
-    } else {
-        ToplevelState::Tiled
-    };
-    [
-        move_to(surface.into(), x, y),
-        Command::Configure {
-            surface: surface.into(),
-            size: Some(size),
-            states: vec![state],
-        },
-    ]
-}
-
-pub fn rect(id: &str, parent: &str, [x, y, w, h]: [f64; 4], color: [f64; 4]) -> Command {
-    create(
-        id,
-        NodeKind::Rect,
-        parent,
-        PropsUpdate {
-            transform: Some(crate::translate(x, y)),
-            size: Some([w, h]),
-            color: Some(color),
-            ..PropsUpdate::default()
-        },
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use chora_kit::settings::parse;
@@ -2297,57 +1372,6 @@ mod tests {
             .collect()
     }
 
-    fn stacked(id: &str, shed: bool, first: bool) -> Item {
-        Item {
-            shed,
-            ..Item::text(id.into(), 0, PropsUpdate::default(), first)
-        }
-    }
-
-    #[test]
-    fn the_oldest_notifications_give_way_when_the_side_is_full() {
-        let items = [
-            stacked("door", false, true),
-            stacked("notify-title", true, true),
-            stacked("notify-0", true, false),
-            stacked("notify-1", true, false),
-        ];
-        let heights = [28.0; 4];
-        let kept = |room| fit(&items, &heights, room, 28.0);
-        assert_eq!(kept(400.0), [true; 4], "all fit");
-        assert_eq!(
-            kept(130.0),
-            [true, true, true, false],
-            "the oldest goes first"
-        );
-        assert_eq!(
-            kept(60.0),
-            [true, false, false, false],
-            "no title stands over no entry"
-        );
-        assert_eq!(
-            kept(10.0),
-            [true, false, false, false],
-            "the rest never gives way"
-        );
-    }
-
-    #[test]
-    fn a_critical_notice_stands_in_the_column_and_in_the_footer_without_one() {
-        let (mut mc, _model) = crate::testing::mc("urgent-card", [1280, 800]);
-        mc.show("agenda", false).unwrap();
-        assert!(mc.shown(Region::Right, "agenda"), "a column");
-        let at = |mc: &crate::Mc| -> Vec<Region> {
-            (mc.placed("agenda").into_iter())
-                .filter(|(_, slots)| slots.iter().any(|(_, c)| c == URGENT))
-                .map(|(region, _)| region)
-                .collect()
-        };
-        assert_eq!(at(&mc), [Region::Right]);
-        mc.toggle(Region::Right, Some(false), false).unwrap();
-        assert_eq!(at(&mc), [Region::Footer]);
-    }
-
     #[test]
     fn the_first_rule_wins_by_content_kind_and_scene() {
         let config = parse::<Config>(DEFAULT).unwrap();
@@ -2357,20 +1381,19 @@ mod tests {
         assert_eq!(names(&page, Region::Footer), ["prev", "hud", "next"]);
         assert_eq!(
             names(&page, Region::Right),
-            [
-                "state", "urgent", "agents", "notes", "notify", "chat", "keys", "doors"
-            ]
+            ["state", "agents", "notes", "chat", "keys", "doors"]
         );
         assert!(!page.contains_key(&Region::Drawer), "no drawer by default");
         assert_eq!(
             names(&app, Region::Header),
             ["head", "hud", "agents", "clock"]
         );
-        assert!(
-            !app.contains_key(&Region::Footer),
-            "no footer line in an app"
+        assert_eq!(
+            names(&app, Region::Footer),
+            ["prev"],
+            "the Back of a page stands under a window too (mc-74)"
         );
-        assert_eq!(names(&app, Region::Right)[..2], ["state", "urgent"]);
+        assert_eq!(names(&app, Region::Right)[..2], ["state", "notes"]);
     }
 
     #[test]
@@ -2387,9 +1410,7 @@ mod tests {
         let moved = layout(&rules, &config.contents, "agenda", false);
         assert_eq!(
             names(&moved, Region::Left),
-            [
-                "confirm", "next", "notes", "notify", "outline", "overlay", "prev", "urgent"
-            ]
+            ["next", "notes", "outline", "overlay", "prev"]
         );
         assert_eq!(
             names(&moved, Region::Right),
@@ -2398,20 +1419,9 @@ mod tests {
         let other = layout(&rules, &config.contents, "mail", false);
         assert_eq!(
             names(&other, Region::Right),
-            [
-                "state", "urgent", "agents", "notes", "notify", "chat", "keys", "doors"
-            ]
+            ["state", "agents", "notes", "chat", "keys", "doors"]
         );
     }
-
-    #[test]
-    fn the_column_grows_with_the_output_in_whole_lines() {
-        assert_eq!(column_width(12.0, 28.0, 1280.0), 336.0);
-        assert_eq!(column_width(12.0, 28.0, 1920.0), 448.0);
-        assert_eq!(column_width(12.0, 28.0, 1440.0), 364.0);
-        assert_eq!(column_width(12.0, 28.0, 800.0), 336.0);
-    }
-
     #[test]
     fn mistakes_fail() {
         let config = parse::<Config>(DEFAULT).unwrap();
@@ -2510,6 +1520,227 @@ mod tests {
         assert!(!crate::testing::has(&model, PROBE));
     }
 
+    /// How a core that wraps lays out a text: its width, its lines and the
+    /// height of a line. A letter is 0.6 em wide, a line 1.2 em high.
+    fn wrapped(props: &chora_scene::Props) -> (f64, f64, f64) {
+        let size = props.font_size.unwrap_or(16.0);
+        let letters = f64::from(u16::try_from(props.text.as_deref().map_or(0, str::len)).unwrap());
+        let natural = letters * 0.6 * size;
+        let room = props.max_width.unwrap_or(natural).max(1.0);
+        let line = size * props.line_height.unwrap_or(1.2);
+        (natural.min(room), (natural / room).ceil().max(1.0), line)
+    }
+
+    /// Live at 1280 x 800 (net3-m1): the words of a row of the key column
+    /// that wrap ("Start a program or run a command") ran over the row
+    /// below, when the items only changed their texts. The probe that
+    /// measures the new texts must wrap where the item itself wraps.
+    #[test]
+    fn a_wrapped_row_of_the_key_column_leaves_room_for_the_next_row() {
+        let core = chora_kit::testing::FakeCore::start();
+        let seen = core.model();
+        core.respond(move |method, params| {
+            let id = params["selector"].as_str()?.strip_prefix("id:")?;
+            let model = seen.lock().unwrap();
+            let (width, lines, line) = wrapped(&model.scene.node(id)?.props);
+            let rect = [0.0, 0.0, width, lines * line];
+            (method == "scene.query").then(|| serde_json::json!([{"rects": {"test": rect}}]))
+        });
+        let mut mc = crate::testing::mc_on(&core, "wrapped-keys", [1280, 800]);
+        mc.show("agenda", true).unwrap();
+        let moves = mc.regions().unwrap();
+        let id =
+            |row: usize, part: &str| format!("{}-keys-{row}-{part}", mc.region_id(Region::Right));
+        let top = |id: &str| {
+            moves.iter().find_map(|command| match command {
+                Command::Update { id: at, props } if at == id => {
+                    (props.transform.as_ref()).map(|t| t.translation_2d().1)
+                }
+                _ => None,
+            })
+        };
+        let model = core.model();
+        let mut wraps = 0;
+        for row in 0..5 {
+            let words = id(row, "words");
+            let props = model
+                .lock()
+                .unwrap()
+                .scene
+                .node(&words)
+                .unwrap()
+                .props
+                .clone();
+            let (_, lines, line) = wrapped(&props);
+            wraps += usize::from(lines > 1.0);
+            let (this, next) = (top(&words).unwrap(), top(&id(row + 1, "key")).unwrap());
+            assert!(
+                this + lines * line <= next,
+                "row {row} ({:?}, {lines} lines) ends at {} over the next row at {next}",
+                props.text,
+                this + lines * line
+            );
+        }
+        assert!(
+            wraps > 0,
+            "no row of the key column wraps: the test sees nothing"
+        );
+    }
+
+    type Pill = std::sync::Arc<std::sync::Mutex<crate::HashMap<String, f64>>>;
+
+    /// mc on a core whose HUD nodes stand at the left edges of `pill`; the
+    /// chat node lies on the output of mc ("test"), the others on "T".
+    fn mc_with_pill(size: [i32; 2], pill: &Pill) -> crate::Mc {
+        let core = chora_kit::testing::FakeCore::start().selecting();
+        let seen = std::sync::Arc::clone(pill);
+        core.respond(move |method, params| {
+            let id = params["selector"].as_str()?.strip_prefix("id:")?;
+            let x = *seen.lock().unwrap().get(id)?;
+            let output = if id == "hud-chat" { "test" } else { "T" };
+            let rects = serde_json::json!({output: [x, 27.0, 40.0, 32.0]});
+            (method == "scene.query").then(|| serde_json::json!([{"id": id, "rects": rects}]))
+        });
+        crate::testing::mc_on(&core, "header-chat", size)
+    }
+
+    /// Super+a with the chat opening: the host moves the word of the pill
+    /// into the chat for a moment, and the header end and the date stay
+    /// where they are, with the column shown and hidden (Super+n), the
+    /// pill alone and with the badge of a muted mic, at 1280x720 and
+    /// 1024x768 (rmmr1-1, rpm2-5 a); a badge that appears while the chat
+    /// is open may still move the end to the left.
+    #[test]
+    fn the_header_end_stays_while_the_chat_opens_over_the_pill() {
+        let cases = [[1280, 720], [1024, 768]]
+            .into_iter()
+            .flat_map(|size| [false, true].map(|badge| (size, badge)))
+            .flat_map(|(size, badge)| [false, true].map(|shown| (size, badge, shown)));
+        for (size, badge, shown) in cases {
+            let right = f64::from(size[0]) - 160.0;
+            let pill = Pill::default();
+            pill.lock().unwrap().insert("hud-word".into(), right);
+            if badge {
+                (pill.lock().unwrap()).insert("hud-badge".into(), right - 173.0);
+            }
+            let mut mc = mc_with_pill(size, &pill);
+            mc.learn_rooms().unwrap();
+            mc.toggled.insert(Region::Right, shown);
+            let case = format!("{size:?} badge {badge} column shown {shown}");
+            let before = mc.boxes_of("agenda")[&Region::Header];
+            mc.chat = crate::Chat::Open;
+            pill.lock().unwrap().insert("hud-word".into(), 764.0);
+            mc.learn_rooms().unwrap();
+            let open = mc.boxes_of("agenda")[&Region::Header];
+            assert_eq!(open, before, "Super+a moves the date: {case}");
+            pill.lock().unwrap().insert("hud-badge".into(), 300.0);
+            mc.learn_rooms().unwrap();
+            let moved = mc.boxes_of("agenda")[&Region::Header][2];
+            assert!(moved < before[2], "the badge may move it left: {case}");
+        }
+    }
+
+    /// The host draws the chat and moves the word of the pill in one
+    /// transaction, and tells mc by `assistant.chat` only after it: a round
+    /// of the rooms that reads in between sees the moved word while mc
+    /// still counts the chat as closed. The chat that stands on the output
+    /// is a chat that is open, whatever the event says yet, so the header
+    /// end stays (sh-50: the clock moved from 612 to 430 as the chat opened).
+    #[test]
+    fn a_chat_that_mc_has_not_heard_of_yet_does_not_move_the_header_end_sh_50() {
+        let pill = Pill::default();
+        pill.lock().unwrap().insert("hud-word".into(), 1120.0);
+        let mut mc = mc_with_pill([1280, 720], &pill);
+        mc.learn_rooms().unwrap();
+        let before = mc.boxes_of("agenda")[&Region::Header];
+        assert_eq!(mc.chat, crate::Chat::Closed, "no event has come");
+        pill.lock().unwrap().insert("hud-chat".into(), 860.0);
+        pill.lock().unwrap().insert("hud-word".into(), 764.0);
+        mc.learn_rooms().unwrap();
+        assert_eq!(
+            mc.boxes_of("agenda")[&Region::Header],
+            before,
+            "the header end follows the word into the chat"
+        );
+        let open = serde_json::json!({"output": "test", "open": true});
+        mc.chat_drawer(&open).unwrap();
+        let closed = serde_json::json!({"output": "test", "open": false});
+        pill.lock().unwrap().remove("hud-chat");
+        pill.lock().unwrap().insert("hud-word".into(), 1120.0);
+        mc.chat_drawer(&closed).unwrap();
+        assert_eq!(mc.boxes_of("agenda")[&Region::Header], before);
+    }
+
+    /// The word of the pill changes its width while the chat is open
+    /// (Working, then Idle): the edge counts as the chat closes, not at the
+    /// next round of the rooms (rmmr2-3).
+    #[test]
+    fn a_pill_that_changed_while_the_chat_was_open_counts_as_it_closes() {
+        let pill = Pill::default();
+        pill.lock().unwrap().insert("hud-word".into(), 1000.0);
+        let mut mc = mc_with_pill([1280, 720], &pill);
+        mc.learn_rooms().unwrap();
+        let open = serde_json::json!({"output": "test", "open": true});
+        mc.chat_drawer(&open).unwrap();
+        pill.lock().unwrap().insert("hud-word".into(), 940.0);
+        mc.learn_rooms().unwrap();
+        assert_eq!(mc.rooms.pill_left, Some(1000.0), "kept while open");
+        let closed = serde_json::json!({"output": "test", "open": false});
+        mc.chat_drawer(&closed).unwrap();
+        assert_eq!(mc.rooms.pill_left, Some(940.0), "read as the chat closed");
+    }
+
+    /// How many items of the header an update of the regions moves.
+    fn header_moves(mc: &mut crate::Mc) -> usize {
+        let header = mc.region_id(Region::Header);
+        let commands = mc.regions().unwrap();
+        let places = |c: &&Command| {
+            matches!(c, Command::Update { id, props }
+                if id.starts_with(&header) && props.transform.is_some())
+        };
+        commands.iter().filter(places).count()
+    }
+
+    /// A header item whose probe the core did not lay out yet counts no
+    /// 0 wide: the header keeps its places for that update, and the clock
+    /// does not jump by its width and gap (rmmr1-2).
+    #[test]
+    fn a_probe_without_a_rect_keeps_the_places_of_the_header() {
+        let core = chora_kit::testing::FakeCore::start();
+        let seen = core.model();
+        let lost: std::sync::Arc<std::sync::Mutex<Option<String>>> = std::sync::Arc::default();
+        let missing = std::sync::Arc::clone(&lost);
+        core.respond(move |method, params| {
+            let id = params["selector"].as_str()?.strip_prefix("id:")?;
+            if missing.lock().unwrap().as_deref() == Some(id) {
+                return None;
+            }
+            let model = seen.lock().unwrap();
+            let (width, lines, line) = wrapped(&model.scene.node(id)?.props);
+            let rect = [0.0, 0.0, width, lines * line];
+            (method == "scene.query").then(|| serde_json::json!([{"rects": {"test": rect}}]))
+        });
+        let mut mc = crate::testing::mc_on(&core, "probe-no-rect", [1280, 720]);
+        mc.show("agenda", true).unwrap();
+        assert!(header_moves(&mut mc) > 0, "the control: the header moves");
+        let items = mc.items("agenda");
+        let end = items[&Region::Header]
+            .0
+            .iter()
+            .find(|i| i.slot > 0)
+            .unwrap();
+        *lost.lock().unwrap() = Some(probe(&end.id));
+        assert_eq!(header_moves(&mut mc), 0, "{} has no rect", end.id);
+    }
+
+    #[test]
+    fn a_window_that_no_scene_started_keeps_off_the_edge() {
+        let (mc, _) = crate::testing::mc("window-inset", [1280, 720]);
+        let b = mc.settings.value.scale.baseline;
+        let window = mc.window_box("window-without-scene").unwrap();
+        assert!(window[0] >= 2.0 * b, "the window starts at x {}", window[0]);
+    }
+
     #[test]
     fn colors_go_into_the_command() {
         let colors = [("background".to_owned(), [1.0, 0.5, 0.0, 1.0])].into();
@@ -2518,4 +1749,21 @@ mod tests {
             "foot -o bg=ff8000 {x}"
         );
     }
+}
+
+/// The heights, widths and left edges of the items of a side.
+struct Measures {
+    heights: Vec<f64>,
+    widths: Vec<f64>,
+    lefts: Vec<f64>,
+}
+
+/// The measures of the items of a side, borrowed.
+#[derive(Clone, Copy)]
+struct Side<'a> {
+    top: f64,
+    width: f64,
+    heights: &'a [f64],
+    widths: &'a [f64],
+    lefts: &'a [f64],
 }

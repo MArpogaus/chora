@@ -1,4 +1,4 @@
-//! XP's Log Off Windows and Turn off computer dialogs: a dark blue title
+//! XP's Log Off and Turn off computer dialogs: a dark blue title
 //! band with the flag, a light blue band with the big buttons, and Cancel
 //! below. They sit in the middle of the overlay root of an output, above a
 //! clear shield that takes the clicks outside. The measurements follow the
@@ -7,6 +7,7 @@
 use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
 
 use crate::{
+    decoration::TITLE_SHADOW,
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
@@ -18,6 +19,10 @@ pub const SIZE: [i32; 2] = [314, 200];
 const BUTTON_HEIGHT: i32 = 54;
 const ICON: i32 = 33;
 const ICON_Y: i32 = 81;
+/// The backing of the captions of our own buttons (Lock, Log Off, Restart): the tone of the workspace
+/// buttons of the taskbar, a little darker, 7.5:1 under the white caption where the panel alone gives 2.4 to 3.7.
+/// Stand By and Turn Off keep the Luna panel behind them.
+const CAPTION_BACKING: &str = "#1C4FB0";
 const CANCEL: Rect = [222, 164, 80, 28];
 const GROUP: &str = "xp-session";
 const SHIELD: &str = "xp-session-shield";
@@ -43,7 +48,7 @@ void main() {
 /// Which dialog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
-    /// Log Off Windows: Switch User and Log Off.
+    /// Log Off: Switch User and Log Off.
     LogOff,
     /// Turn off computer: Lock, Log Off, Stand By, Turn Off and Restart.
     TurnOff,
@@ -91,7 +96,8 @@ pub struct Button {
 type Spec = (Choice, &'static str, &'static str, bool, i32);
 
 /// The buttons of a dialog, Cancel last. Stand By is enabled only when its
-/// command is on `$PATH`.
+/// command is on `$PATH`. The five of Turn off stand 58 px apart, not XP's
+/// 56: at 56 the 14 px captions of Stand By and Turn Off were 3 px apart (rxm1-1).
 pub fn buttons(mode: Mode, suspend: bool) -> Vec<Button> {
     // The left edges of the icons in XP's screenshots.
     let (width, list): (i32, &[Spec]) = match mode {
@@ -109,10 +115,10 @@ pub fn buttons(mode: Mode, suspend: bool) -> Vec<Button> {
             ],
         ),
         Mode::TurnOff => (
-            56,
+            58,
             &[
-                (Choice::Lock, "Lock", "winxp/lock.svg", true, 28),
-                (Choice::LogOff, "Log Off", "winxp/log-off.svg", true, 84),
+                (Choice::Lock, "Lock", "winxp/lock.svg", true, 24),
+                (Choice::LogOff, "Log Off", "winxp/log-off.svg", true, 82),
                 (
                     Choice::StandBy,
                     "Stand By",
@@ -120,8 +126,8 @@ pub fn buttons(mode: Mode, suspend: bool) -> Vec<Button> {
                     suspend,
                     140,
                 ),
-                (Choice::TurnOff, "Turn Off", "winxp/turn-off.svg", true, 196),
-                (Choice::Restart, "Restart", "winxp/restart.svg", true, 252),
+                (Choice::TurnOff, "Turn Off", "winxp/turn-off.svg", true, 198),
+                (Choice::Restart, "Restart", "winxp/restart.svg", true, 256),
             ],
         ),
     };
@@ -164,6 +170,10 @@ pub struct Dialog {
 }
 
 impl Dialog {
+    /// The node that holds the keyboard while the dialog shows, so that
+    /// Escape cancels it.
+    pub const FOCUS: &'static str = GROUP;
+
     /// A dialog in the middle of an output of a size.
     pub fn new(mode: Mode, output: &str, size: [i32; 2], suspend: bool) -> Self {
         Self {
@@ -185,10 +195,7 @@ impl Dialog {
     /// Creates the shield, the dialog and its buttons on the overlay root
     /// of the output.
     pub fn create(&self, theme: &mut Theme) -> Vec<Command> {
-        let title = match self.mode {
-            Mode::LogOff => "Log Off Windows",
-            Mode::TurnOff => "Turn off computer",
-        };
+        let title = title(self.mode);
         let frame = Picture::new(SIZE[0], SIZE[1])
             .file(&theme.path("winxp/dialog.svg"), [0, 0, SIZE[0], SIZE[1]])
             .text(Text::new(
@@ -359,8 +366,23 @@ impl Dialog {
                 } else {
                     [178, 196, 240, 255]
                 };
-                picture
-                    .text(Text::new(button.title, Font::UiBold, color, [0, 37, w, 16]).centered())
+                let mut label =
+                    Text::new(button.title, Font::BodyBold, color, [0, 37, w, 16]).centered();
+                if button.enabled {
+                    label = label.shadow(TITLE_SHADOW);
+                }
+                if button.enabled
+                    && matches!(
+                        button.choice,
+                        Choice::Lock | Choice::LogOff | Choice::Restart
+                    )
+                {
+                    picture = picture.svg(format!(
+                        r#"<rect x="2" y="37" width="{}" height="16" rx="3" fill="{CAPTION_BACKING}"/>"#,
+                        w - 4
+                    ));
+                }
+                picture.text(label)
             }
         };
         theme.render(&picture)
@@ -386,22 +408,38 @@ pub fn run(command: String) {
             .args(["-c", &command])
             .status()
         {
-            Ok(status) if !status.success() => eprintln!("chora-xp: {command}: {status}"),
+            Ok(status) if !status.success() => warn_status(&command, &status),
             Ok(_) => {}
-            Err(err) => eprintln!("chora-xp: {command}: {err}"),
+            Err(err) => error_start(&command, &err),
         },
     ));
 }
 
-/// Whether a program is on `$PATH`.
-pub fn on_path(program: &str) -> bool {
-    std::env::var_os("PATH")
-        .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(program).is_file()))
+fn warn_status(command: &str, status: &dyn std::fmt::Display) {
+    tracing::warn!("{command}: {status}");
+}
+
+fn error_start(command: &str, err: &dyn std::fmt::Display) {
+    tracing::error!("{command}: {err}");
+}
+
+/// The title of the dialog of a mode.
+fn title(mode: Mode) -> &'static str {
+    match mode {
+        Mode::LogOff => "Log Off",
+        Mode::TurnOff => "Turn off computer",
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_titles_do_not_name_windows() {
+        assert_eq!(title(Mode::LogOff), "Log Off");
+        assert_eq!(title(Mode::TurnOff), "Turn off computer");
+    }
 
     #[test]
     fn cancel_is_a_push_button_of_80_by_28_inside_the_dialog() {
@@ -413,13 +451,58 @@ mod tests {
     fn the_buttons_sit_where_xp_has_them() {
         let turn_off = buttons(Mode::TurnOff, true);
         let lefts: Vec<i32> = turn_off.iter().map(|b| b.rect[0]).collect();
-        assert_eq!(lefts, [28 - 11, 84 - 11, 140 - 11, 196 - 11, 252 - 11, 222]);
+        assert_eq!(lefts, [24 - 12, 82 - 12, 140 - 12, 198 - 12, 256 - 12, 222]);
         assert_eq!(turn_off[5].choice, Choice::Cancel);
         let log_off = buttons(Mode::LogOff, true);
         assert_eq!(log_off.len(), 3);
         assert!(!log_off[0].enabled && log_off[1].enabled);
         // Stand By is disabled without a way to suspend.
         assert!(!buttons(Mode::TurnOff, false)[2].enabled);
+    }
+
+    #[test]
+    fn every_caption_of_a_big_button_fits_it_at_14_px() {
+        let (theme, cache) = crate::dialog::tests::theme("session-captions");
+        for mode in [Mode::LogOff, Mode::TurnOff] {
+            for button in buttons(mode, true).iter().filter(|b| b.icon.is_some()) {
+                let width = theme.text_width(button.title, Font::BodyBold);
+                assert!(
+                    width <= f64::from(button.rect[2]),
+                    "{} is {width} px wide in a button of {}",
+                    button.title,
+                    button.rect[2]
+                );
+            }
+        }
+        assert!(theme.fonts().size(Font::BodyBold) >= 14);
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// A caption is centered in its button.
+    #[test]
+    fn neighbouring_captions_of_the_big_buttons_keep_4_px_apart_rxm1_1() {
+        let (theme, cache) = crate::dialog::tests::theme("session-gaps");
+        for mode in [Mode::LogOff, Mode::TurnOff] {
+            let big: Vec<Button> = buttons(mode, true)
+                .into_iter()
+                .filter(|b| b.icon.is_some())
+                .collect();
+            for pair in big.windows(2) {
+                let edge = |b: &Button, side: f64| {
+                    let [x, _, w, _] = b.rect;
+                    let half = theme.text_width(b.title, Font::BodyBold) / 2.0;
+                    f64::from(x) + f64::from(w) / 2.0 + side * half
+                };
+                let gap = edge(&pair[1], -1.0) - edge(&pair[0], 1.0);
+                assert!(
+                    gap >= 4.0,
+                    "{} and {} are {gap:.1} px apart, XP leaves a visible gap of 4 or more",
+                    pair[0].title,
+                    pair[1].title
+                );
+            }
+        }
+        let _ = std::fs::remove_dir_all(cache);
     }
 
     #[test]

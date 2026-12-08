@@ -1,10 +1,12 @@
 //! The `Plugin` implementation: events, methods and settings of the
 //! construct.
 
+use chora_kit::cube;
+
 use super::{
-    ClientError, Command, Construct, Entry, Event, Give, GlideTo, Grab, LOOK, ManagerPane,
-    MovePane, Named, OpenCube, Plugin, Pose, ResizePane, RpcError, Runtime, Store, TurnCube, Value,
-    file, give, json, moved, runtime,
+    ClientError, Construct, Entry, Event, Give, GlideTo, Grab, ManagerPane, MovePane, Named,
+    OpenCube, Plugin, Pose, ResizePane, RpcError, Runtime, Store, Value, file, give, json, moved,
+    runtime,
 };
 
 impl Plugin for Construct {
@@ -14,70 +16,20 @@ impl Plugin for Construct {
         &mut self.rt
     }
 
-    #[allow(clippy::too_many_lines, reason = "one arm per event")]
+    /// An event, and a regrab when it changed whether the window of a
+    /// pane has the keyboard (`keys_with_pane`): a press on a pane in the
+    /// walk, a `focus.changed`, or the walk that takes the keyboard back.
     fn event(&mut self, event: Event) -> Result<(), ClientError> {
-        if !chora_kit::runtime::hears_pointer(&event, self.rt.accepts_injected()) {
-            return Ok(());
+        let held = self.keys_with_pane();
+        self.on_event(event)?;
+        if held != self.keys_with_pane() {
+            self.regrab()?;
         }
-        let Some(event) = self.pulled(event)? else {
-            return Ok(());
-        };
-        match event {
-            Event::SurfaceCreated {
-                surface,
-                app_id,
-                title,
-                to,
-                pid,
-                token,
-                ..
-            } => {
-                let label = app_id.or(title).unwrap_or_default();
-                self.created(&surface, &label, to.as_deref(), pid, token.as_deref())
-            }
-            Event::SurfaceDetached { surface } => self.detached(&surface),
-            Event::SurfaceDestroyed { surface }
-                if self.launcher_window.as_deref() == Some(&surface) =>
-            {
-                self.launcher_window = None;
-                self.rt.conn.apply(vec![Command::FocusNode {
-                    node: Some(LOOK.into()),
-                }])
-            }
-            Event::SurfaceDestroyed { surface } => {
-                self.hidden.retain(|s| *s != surface);
-                self.forget(&surface)
-            }
-            Event::SurfaceChanged {
-                surface,
-                size: Some([w, h]),
-                ..
-            } => self.resize(&surface, [f64::from(w), f64::from(h)]),
-            Event::OutputChanged { output }
-                if output.is_virtual != Some(true)
-                    && self.output.as_ref().is_none_or(|o| o.name == output.name) =>
-            {
-                let same = self
-                    .output
-                    .as_ref()
-                    .is_some_and(|o| o.size == output.size && o.position == output.position);
-                self.output = Some(output);
-                if same { Ok(()) } else { self.build() }
-            }
-            Event::OutputRemoved { name }
-                if self.output.as_ref().is_some_and(|o| o.name == name) =>
-            {
-                self.output = (self.rt.outputs()?.into_iter())
-                    .find(|o| o.name != name && o.is_virtual != Some(true));
-                if self.output.is_some() {
-                    self.build()?;
-                }
-                Ok(())
-            }
-            event if host_ready(&event) => self.name_theme(),
-            event if chat_closed(&event) => self.keyboard_back(),
-            event => self.other(event),
-        }
+        Ok(())
+    }
+
+    fn state(&self) -> Option<Value> {
+        Some(self.state_value())
     }
 
     #[allow(clippy::too_many_lines, reason = "one arm per method")]
@@ -102,6 +54,7 @@ impl Plugin for Construct {
                 Ok(Value::Null)
             }
             "construct.list" => Ok(self.list()),
+            m if m.starts_with("screencast.") => chora_kit::screencast::answer(m),
             chora_kit::clock::METHOD => {
                 chora_kit::clock::step(params)?;
                 self.animation_frame().map_err(rejected)?;
@@ -111,13 +64,26 @@ impl Plugin for Construct {
                 let OpenCube { faces } = runtime::params(params)?;
                 self.open_cube(faces).map_err(rejected)
             }
-            "cube.turn" => {
-                let TurnCube { by, ms } = runtime::params(params)?;
-                self.turn_cube(by, ms, false).map_err(rejected)?;
-                Ok(Value::Null)
+            cube::LIST => Ok(json!(self.cube_listing())),
+            cube::TURN => {
+                let turn: cube::Turn = runtime::params(params)?;
+                Ok(json!(self.turn_method(turn)?))
+            }
+            cube::PULL => {
+                let cube::Pull { surface } = runtime::params(params)?;
+                let pane = self.pull(&surface).map_err(rejected)?;
+                Ok(json!({"pane": pane}))
             }
             "view.step_back" => self.mode_method(chora_kit::modes::Act::StepBack),
             "view.step_in" => self.mode_method(chora_kit::modes::Act::StepIn),
+            "geometry.spawn" => {
+                let spawn: crate::cube::Spawn = runtime::params(params)?;
+                self.spawn_geometry(&spawn).map_err(rejected)
+            }
+            "geometry.despawn" => {
+                let cube = crate::cube::Spawn::cube();
+                self.spawn_geometry(&cube).map_err(rejected)
+            }
             "cube.close" => {
                 self.close_cube().map_err(rejected)?;
                 Ok(Value::Null)
@@ -180,7 +146,9 @@ impl Plugin for Construct {
                 Ok(json!({"pane": pane}))
             }
             give::METHOD => {
-                let Give { surface, to, grab } = runtime::params(params)?;
+                let Give {
+                    surface, to, grab, ..
+                } = runtime::params(params)?;
                 self.give_dragged(&surface, &to, grab).map_err(rejected)
             }
             "help.toggle" => {
@@ -245,4 +213,102 @@ fn host_ready(event: &Event) -> bool {
 fn chat_closed(event: &Event) -> bool {
     matches!(event, Event::Emitted { event, client, data }
         if client == "assistant" && event == "assistant.chat" && data["open"] == false)
+}
+
+impl Construct {
+    /// The core focused `surface`: the walk lets go of the keys when a
+    /// pane window has them, and a window of a face that takes them from
+    /// the open key sheet is the sheet's to take back (co-78).
+    fn focus_heard(&mut self, surface: Option<&str>) -> Result<(), ClientError> {
+        let before = self.core_focus.take();
+        self.core_focus = surface.map(String::from);
+        if let Some(back) = self.focus_stays(surface, before) {
+            return self.rt.conn.apply(vec![chora_kit::wm::focus::give(&back)]);
+        }
+        if surface.is_some_and(|s| self.own_window(s)) {
+            self.walk_keys = false;
+        }
+        match surface.filter(|s| self.help && self.in_a_face() && !self.owns(s)) {
+            Some(window) => self.help_retakes_keyboard(window),
+            None => Ok(()),
+        }
+    }
+
+    /// The window that keeps the keyboard when the core focuses `surface`,
+    /// a window that just opened out of sight (`opened_aside`, co-81b):
+    /// the camera is in another pane or in a face, so the person does not
+    /// see it, and no key may go into it; the window that had the
+    /// keyboard, `before`, keeps it. None for any other focus.
+    fn focus_stays(&mut self, surface: Option<&str>, before: Option<String>) -> Option<String> {
+        let (opened, at) = self
+            .opened_aside
+            .take_if(|(opened, _)| surface == Some(opened.as_str()))?;
+        let fresh = at.elapsed() < std::time::Duration::from_secs(3);
+        let before = before.filter(|b| fresh && *b != opened)?;
+        crate::log::log_info!(
+            "chora-construct: {opened} opened out of sight; {before} keeps the keyboard"
+        );
+        Some(before)
+    }
+
+    /// The events of the core and of the other clients.
+    fn on_event(&mut self, event: Event) -> Result<(), ClientError> {
+        if !chora_kit::runtime::hears_pointer(&event, self.rt.accepts_injected()) {
+            return Ok(());
+        }
+        self.voiced.hear_asking(&event, &mut self.rt.conn);
+        let Some(event) = self.pulled(event)? else {
+            return Ok(());
+        };
+        self.title_hint(&event)?;
+        if let Some(created) = chora_kit::wm::Created::of(&event) {
+            return self.window_created(&created);
+        }
+        if let Some(surface) = self.kit_focus.hear(&event) {
+            let surface = surface.map(String::from);
+            return self.focus_heard(surface.as_deref());
+        }
+        if matches!(
+            event,
+            Event::OutputChanged { .. } | Event::OutputRemoved { .. }
+        ) {
+            self.book.apply(&event);
+        }
+        match event {
+            Event::SurfaceDetached { surface } => self.window_detached(&surface),
+            Event::SurfaceDestroyed { ref surface } => {
+                let surface = surface.clone();
+                self.window_destroyed(&event, &surface)
+            }
+            Event::SurfaceChanged {
+                surface,
+                size: Some([w, h]),
+                ..
+            } => self.resize(&surface, [f64::from(w), f64::from(h)]),
+            Event::OutputChanged { output }
+                if output.is_virtual != Some(true)
+                    && self.output.as_ref().is_none_or(|o| o.name == output.name) =>
+            {
+                let same = self
+                    .output
+                    .as_ref()
+                    .is_some_and(|o| o.size == output.size && o.position == output.position);
+                self.output = Some(output);
+                if same { Ok(()) } else { self.build() }
+            }
+            Event::OutputRemoved { name }
+                if self.output.as_ref().is_some_and(|o| o.name == name) =>
+            {
+                self.output = (self.rt.outputs()?.into_iter())
+                    .find(|o| o.name != name && o.is_virtual != Some(true));
+                if self.output.is_some() {
+                    self.build()?;
+                }
+                Ok(())
+            }
+            event if host_ready(&event) => self.name_theme(),
+            event if chat_closed(&event) => self.keyboard_back(),
+            event => self.other(event),
+        }
+    }
 }

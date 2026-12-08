@@ -11,11 +11,15 @@ use std::{
     time::{Duration, Instant},
 };
 
-fn wait_for(file: &Path, words: &str) -> String {
+/// Reads `file` until it holds all of `words`, or 20 s have passed. The
+/// panic of the test thread starts with the core and can reach the log
+/// before the line of the core that says it runs, so a test that reads
+/// both waits for both.
+fn wait_for(file: &Path, words: &[&str]) -> String {
     let start = Instant::now();
     loop {
         let text = fs::read_to_string(file).unwrap_or_default();
-        if text.contains(words) || start.elapsed() > Duration::from_secs(20) {
+        if words.iter().all(|w| text.contains(w)) || start.elapsed() > Duration::from_secs(20) {
             return text;
         }
         std::thread::sleep(Duration::from_millis(100));
@@ -28,7 +32,7 @@ fn headless(work: &Path, runtime: &str, stderr: &Path) -> Child {
     Command::new(env!("CARGO_BIN_EXE_chora"))
         .args(["--headless", "320x240"])
         .env("XDG_STATE_HOME", work.join("state"))
-        .env("XDG_RUNTIME_DIR", &runtime)
+        .env(chora_scene::paths::RUNTIME_ENV, &runtime)
         .env_remove("WAYLAND_DISPLAY")
         .env_remove("RUST_LOG")
         .stdout(Stdio::null())
@@ -39,15 +43,13 @@ fn headless(work: &Path, runtime: &str, stderr: &Path) -> Child {
 
 #[test]
 fn a_second_chora_leaves_the_log_of_the_first() {
-    let work = std::env::temp_dir().join(format!("chora-log-second-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&work);
-    fs::create_dir_all(&work).unwrap();
+    let work = chora_scene::testing::TempDir::new("chora-log-second");
     let log = work.join("state/chora/logs/chora.log");
     let mut first = headless(&work, "first", &work.join("first.log"));
-    let first_log = wait_for(&log, "chora runs");
+    let first_log = wait_for(&log, &["chora runs"]);
     let second_stderr = work.join("second.log");
     let mut second = headless(&work, "second", &second_stderr);
-    let words = wait_for(&second_stderr, "chora runs");
+    let words = wait_for(&second_stderr, &["chora runs"]);
     let open = fs::read_dir(format!("/proc/{}/fd", first.id()))
         .unwrap()
         .filter_map(|fd| fs::read_link(fd.ok()?.path()).ok())
@@ -69,15 +71,14 @@ fn a_second_chora_leaves_the_log_of_the_first() {
 
 #[test]
 fn the_log_file_has_the_start_and_the_last_words_of_a_panic() {
-    let work = std::env::temp_dir().join(format!("chora-log-file-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&work);
+    let work = chora_scene::testing::TempDir::unmade("chora-log-file");
     let runtime = work.join("runtime");
     fs::create_dir_all(&runtime).unwrap();
     let stderr = work.join("stderr.log");
     let mut chora = Command::new(env!("CARGO_BIN_EXE_chora"))
         .args(["--headless", "320x240"])
         .env("XDG_STATE_HOME", work.join("state"))
-        .env("XDG_RUNTIME_DIR", &runtime)
+        .env(chora_scene::paths::RUNTIME_ENV, &runtime)
         .env("CHORA_TEST_PANIC", "1")
         .env_remove("WAYLAND_DISPLAY")
         .env_remove("RUST_LOG")
@@ -86,7 +87,10 @@ fn the_log_file_has_the_start_and_the_last_words_of_a_panic() {
         .spawn()
         .unwrap();
     let log = work.join("state/chora/logs/chora.log");
-    let text = wait_for(&log, "the core goes on without this thread");
+    let text = wait_for(
+        &log,
+        &["chora runs", "the core goes on without this thread"],
+    );
     let _ = chora.kill();
     let _ = chora.wait();
     assert!(text.contains("INFO chora: chora runs"), "{text}");

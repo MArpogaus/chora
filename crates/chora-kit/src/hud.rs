@@ -146,6 +146,23 @@ pub fn theme_event(client: &str, dark: bool) -> serde_json::Value {
     serde_json::json!({"event": format!("{client}.theme"), "data": {"theme": theme}})
 }
 
+/// The shared event `look.theme {theme: light|dark}` of a look, as
+/// `events.emit` takes it. The core adds the name of the emitter as
+/// `look`, so the HUD host learns a look by its name; a look emits it
+/// beside [`theme_event`] while hosts still read the old name.
+#[must_use]
+pub fn look_theme_event(dark: bool) -> serde_json::Value {
+    let theme = if dark { "dark" } else { "light" };
+    serde_json::json!({"event": "look.theme", "data": {"theme": theme}})
+}
+
+/// The shared event `look.view {pane}` of a look of a space, beside
+/// [`view_event`].
+#[must_use]
+pub fn look_view_event(in_pane: bool) -> serde_json::Value {
+    serde_json::json!({"event": "look.view", "data": {"pane": in_pane}})
+}
+
 /// The event `NAME.view {pane}` of a window manager of a space: whether its
 /// camera is in a pane, where the voice island of the host dims.
 #[must_use]
@@ -225,6 +242,10 @@ pub struct Panel {
     /// [`MIN_CHAT_SIZE`] to [`MAX_CHAT_SIZE`], in the font of the chat; the
     /// small text of the host if left out.
     pub size: Option<u32>,
+    /// The widest line of a `plain` sentence in pixels, from 1 to
+    /// [`MAX_CHAT_WIDTH`]; a sentence with an `anchor` stands there, not
+    /// beside the figure.
+    pub width: Option<u32>,
     /// A template for one row of a list.
     pub rows: Option<String>,
     /// The most rows of a list, from 1 to [`MAX_ROWS`].
@@ -548,23 +569,13 @@ pub const MIN_TEXT_CONTRAST: f64 = 4.5;
 /// check against it; the host uses this for its own colours.
 pub const MIN_KEY_CONTRAST: f64 = 7.0;
 
-fn luminance(colour: [u8; 3]) -> f64 {
-    let [r, g, b] = colour.map(|c| {
-        let c = f64::from(c) / 255.0;
-        if c <= 0.03928 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    });
-    0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-/// The contrast ratio of two colours, from 1 to 21 (WCAG 2).
+/// The contrast ratio of two colours of 8 bits, from 1 to 21 (WCAG 2).
 #[must_use]
 pub fn contrast(a: [u8; 3], b: [u8; 3]) -> f64 {
-    let (a, b) = (luminance(a), luminance(b));
-    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    crate::wcag::contrast(
+        a.map(|c| f64::from(c) / 255.0),
+        b.map(|c| f64::from(c) / 255.0),
+    )
 }
 
 impl Chat {
@@ -961,6 +972,10 @@ impl Panel {
             let message = format!("{size} is not from {MIN_CHAT_SIZE} to {MAX_CHAT_SIZE}");
             fail(errors, at, "size", &message);
         }
+        if let Some(width) = self.width.filter(|w| !(1..=MAX_CHAT_WIDTH).contains(w)) {
+            let message = format!("{width} is not from 1 to {MAX_CHAT_WIDTH}");
+            fail(errors, at, "width", &message);
+        }
     }
 
     fn check_place(&self, at: &str, ids: &BTreeSet<&str>, errors: &mut Vec<String>) {
@@ -1190,7 +1205,6 @@ fn read_checked(path: &Path, checked: &std::fs::Metadata) -> std::io::Result<Vec
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
 
     use super::*;
 
@@ -1198,24 +1212,15 @@ mod tests {
     const FILE_BYTES: usize = 1 << 20;
     const MINIMAL: &str = "hud: 1\n";
 
-    struct Dir(PathBuf);
+    struct Dir(crate::testing::TempDir);
 
     impl Dir {
         fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("chora-hud-{name}-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
-            std::fs::create_dir_all(&dir).unwrap();
-            Self(dir)
+            Self(crate::testing::TempDir::new(&format!("chora-hud-{name}")))
         }
 
         fn put(&self, name: &str, data: &[u8]) {
             std::fs::write(self.0.join(name), data).unwrap();
-        }
-    }
-
-    impl Drop for Dir {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
         }
     }
 
@@ -1480,6 +1485,16 @@ mod tests {
             assert!(errors(parse(&one_panel(bad))).contains("size"), "{bad}");
         }
         for good in ["size: 14", "size: 19", "size: 48"] {
+            assert!(parse(&one_panel(good)).is_ok(), "{good}");
+        }
+    }
+
+    #[test]
+    fn a_panel_names_the_widest_line_of_its_sentence() {
+        for bad in ["width: 0", "width: 1601"] {
+            assert!(errors(parse(&one_panel(bad))).contains("width"), "{bad}");
+        }
+        for good in ["width: 1", "width: 736", "width: 1600"] {
             assert!(parse(&one_panel(good)).is_ok(), "{good}");
         }
     }
@@ -1817,5 +1832,11 @@ mod tests {
             serde_json::json!({"event": "mc.theme", "data": {"theme": "dark"}})
         );
         assert_eq!(theme_event("construct", false)["data"]["theme"], "light");
+        assert_eq!(
+            look_theme_event(true),
+            serde_json::json!({"event": "look.theme", "data": {"theme": "dark"}})
+        );
+        assert_eq!(look_theme_event(false)["data"]["theme"], "light");
+        assert_eq!(look_view_event(true)["data"]["pane"], true);
     }
 }

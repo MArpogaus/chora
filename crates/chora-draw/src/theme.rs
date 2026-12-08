@@ -9,7 +9,7 @@
 
 use std::{
     cell::RefCell,
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     fs,
     hash::{DefaultHasher, Hash, Hasher},
     path::{Path, PathBuf},
@@ -30,7 +30,7 @@ use zune_jpeg::{
 
 use chora_scene::Command;
 
-use crate::text::{Font, Fonts, Text};
+use crate::text::{Font, Fonts, Run, Text};
 
 /// A rectangle: x, y, width and height in logical pixels.
 pub type Rect = [i32; 4];
@@ -286,6 +286,22 @@ pub struct Theme {
     pictures: HashMap<String, Picture>,
     /// The parsed SVG files by path, so that a file parses once.
     trees: RefCell<HashMap<PathBuf, Rc<usvg::Tree>>>,
+    /// The runs of text of the pictures, by path, beside `pictures`.
+    runs: HashMap<String, Vec<Run>>,
+    /// The picture that each image node of the plugin shows, by node, as
+    /// the commands through [`Self::size_images`] set it.
+    shown: BTreeMap<String, String>,
+}
+
+/// A run of text in an image node, for the `texts` of `state.get`.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct NodeRun {
+    /// The image node.
+    pub node: String,
+    /// The run, its rect in the logical pixels of the picture, which are
+    /// the logical pixels of the node at its own size.
+    #[serde(flatten)]
+    pub run: Run,
 }
 
 /// How many rendered files the cache keeps.
@@ -389,6 +405,8 @@ impl Theme {
             scale: 1.0,
             pictures: HashMap::new(),
             trees: RefCell::default(),
+            runs: HashMap::new(),
+            shown: BTreeMap::new(),
         };
         let blank = Pixmap::new(1, 1).ok_or("no pixmap of one pixel")?;
         theme.blank = theme
@@ -489,7 +507,10 @@ impl Theme {
     /// or its `viewBox` say, rounded to pixels.
     pub fn sheet_size(&self, sheet: Sheet) -> Option<[i32; 2]> {
         let size = self.sheets.get(&sheet)?.size();
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a rounded image size in pixels"
+        )]
         let size = [size.width().round() as i32, size.height().round() as i32];
         (size[0] > 0 && size[1] > 0).then_some(size)
     }
@@ -498,7 +519,10 @@ impl Theme {
     pub fn size(&self, sheet: Sheet, id: &str) -> Option<[i32; 2]> {
         let node = self.sheets.get(&sheet)?.node_by_id(id)?;
         let bbox = node.abs_bounding_box();
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a rounded bounding-box size in pixels"
+        )]
         let size = [bbox.width().round() as i32, bbox.height().round() as i32];
         (size[0] > 0 && size[1] > 0).then_some(size)
     }
@@ -535,8 +559,13 @@ impl Theme {
         if path != self.blank && !self.pictures.contains_key(&path) {
             if self.pictures.len() >= PICTURES {
                 self.pictures.clear();
+                self.runs.clear();
             }
             self.pictures.insert(path.clone(), picture.clone());
+            let runs = self.runs_of(picture);
+            if !runs.is_empty() {
+                self.runs.insert(path.clone(), runs);
+            }
         }
         path
     }
@@ -598,13 +627,53 @@ impl Theme {
         Some((self.render(&picture), picture.size.map(f64::from)))
     }
 
+    /// The runs of text that a picture paints, as [`Fonts::run`] gives
+    /// them.
+    fn runs_of(&self, picture: &Picture) -> Vec<Run> {
+        (picture.layers.iter())
+            .filter_map(|layer| match layer {
+                Layer::Text(text) => self.fonts.run(text),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The runs of text in the image nodes that the commands of the
+    /// plugin last set to a rendered picture, by node. A node removed by
+    /// a command of its own id leaves; a node removed with its parent
+    /// stays listed, and a check matches the runs to the nodes that show.
+    #[must_use]
+    pub fn texts(&self) -> Vec<NodeRun> {
+        (self.shown.iter())
+            .flat_map(|(node, path)| {
+                let runs = self.runs.get(path).map_or(&[][..], Vec::as_slice);
+                runs.iter().map(|run| NodeRun {
+                    node: node.clone(),
+                    run: run.clone(),
+                })
+            })
+            .collect()
+    }
+
     /// Gives the image nodes of rendered pictures their logical size,
-    /// unless a command sets a size or a slice itself.
-    pub fn size_images(&self, commands: &mut [Command]) {
+    /// unless a command sets a size or a slice itself, and notes which
+    /// picture each node shows, for [`Self::texts`].
+    pub fn size_images(&mut self, commands: &mut [Command]) {
         for command in commands {
-            let (Command::Create { props, .. } | Command::Update { props, .. }) = command else {
+            if let Command::Remove { id, .. } = command {
+                self.shown.remove(id.as_str());
+            }
+            let (Command::Create { id, props, .. } | Command::Update { id, props }) = command
+            else {
                 continue;
             };
+            if let Some(image) = &props.image {
+                if self.pictures.contains_key(image) {
+                    self.shown.insert(id.clone(), image.clone());
+                } else {
+                    self.shown.remove(id.as_str());
+                }
+            }
             if props.size.is_some() || props.slice.is_some() {
                 continue;
             }
@@ -643,12 +712,19 @@ impl Theme {
     }
 
     fn draw(&self, picture: &Picture, scale: f64) -> Result<Pixmap, String> {
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a scaled picture size, at least 1 pixel"
+        )]
         let [w, h] = picture
             .size
             .map(|n| (f64::from(n) * scale).ceil().max(1.0) as u32);
         let mut pixmap = Pixmap::new(w, h).ok_or("an empty picture")?;
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the render scale, narrowed to f32"
+        )]
         let base = Transform::from_scale(scale as f32, scale as f32);
         for layer in &picture.layers {
             if let Err(err) = self.draw_layer(layer, (base, &mut pixmap.as_mut())) {
@@ -720,7 +796,10 @@ impl Theme {
             return Ok(());
         };
         let [x, y, w, h] = rect.map(f64::from);
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "pixel coordinates and sizes, narrowed to f32"
+        )]
         let transform = base
             .pre_translate(x as f32, y as f32)
             .pre_scale(w as f32 / bbox.width(), h as f32 / bbox.height())
@@ -818,9 +897,8 @@ impl Theme {
                 );
                 return Ok(());
             }
-            let [w, h] = [size.width(), size.height()].map(f32::ceil);
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            let mut tile = Pixmap::new(w as u32, h as u32).ok_or_else(|| error(&"empty"))?;
+            let mut tile =
+                tile_pixmap([size.width(), size.height()]).ok_or_else(|| error(&"empty"))?;
             resvg::render(&tree, Transform::identity(), &mut tile.as_mut());
             tile
         } else {
@@ -831,8 +909,7 @@ impl Theme {
             };
             load_raster(source, path).map_err(|e| error(&e))?
         };
-        #[allow(clippy::cast_precision_loss)]
-        let size = [image.width() as f32, image.height() as f32];
+        let size = pixmap_size(&image);
         let transform = place(rect, size, fit);
         if let Fit::Tile(_) = fit {
             let paint = Paint {
@@ -845,8 +922,7 @@ impl Theme {
                 ),
                 ..Paint::default()
             };
-            #[allow(clippy::cast_precision_loss)]
-            let [x, y, w, h] = rect.map(|n| n as f32);
+            let [x, y, w, h] = rect_f32(rect);
             if let Some(area) = tiny_skia::Rect::from_xywh(x, y, w, h) {
                 pixmap.fill_rect(area, &paint, base, None);
             }
@@ -870,7 +946,10 @@ impl Theme {
     /// The width and height of an SVG, PNG or JPEG file in pixels, from
     /// its header.
     pub fn image_size(&self, path: &Path) -> Option<[i32; 2]> {
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a rounded svg size in pixels"
+        )]
         let size = if is_svg(path) {
             let tree = self.tree(path).ok()?;
             [tree.size().width(), tree.size().height()].map(|n| n.round() as i32)
@@ -899,6 +978,35 @@ fn header_size(path: &Path) -> Option<[i32; 2]> {
     std::io::Read::read_exact(&mut chora_kit::open_file(path).ok()?, &mut head).ok()?;
     let word = |at: usize| u32::from_be_bytes([head[at], head[at + 1], head[at + 2], head[at + 3]]);
     Some([i32::try_from(word(16)).ok()?, i32::try_from(word(20)).ok()?])
+}
+
+/// An empty pixmap for a tile of an SVG size, rounded up to whole pixels.
+fn tile_pixmap(size: [f32; 2]) -> Option<Pixmap> {
+    let [w, h] = size.map(f32::ceil);
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a rounded tile size, non-negative"
+    )]
+    Pixmap::new(w as u32, h as u32)
+}
+
+/// The width and height of a pixmap in pixels.
+fn pixmap_size(image: &Pixmap) -> [f32; 2] {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "an image side in pixels, exact in f32"
+    )]
+    [image.width() as f32, image.height() as f32]
+}
+
+/// A rectangle of pixels as `f32` values.
+fn rect_f32(rect: Rect) -> [f32; 4] {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "pixel rect values, exact in f32"
+    )]
+    rect.map(|n| n as f32)
 }
 
 /// Whether a file is an SVG file, by its extension.
@@ -1013,7 +1121,10 @@ pub enum Fit {
 /// The transform that puts an image of a size into a rectangle; for a
 /// tile, the transform of the first tile.
 fn place(rect: Rect, [width, height]: [f32; 2], fit: Fit) -> Transform {
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "pixel rect values, exact in f32"
+    )]
     let [x, y, room_x, room_y] = rect.map(|n| n as f32);
     let (across, down) = (room_x / width, room_y / height);
     let scale = match fit {
@@ -1021,7 +1132,7 @@ fn place(rect: Rect, [width, height]: [f32; 2], fit: Fit) -> Transform {
         Fit::Cover => across.max(down),
         Fit::Stretch => return Transform::from_translate(x, y).pre_scale(across, down),
         Fit::Tile([w, h]) => {
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(clippy::cast_precision_loss, reason = "pixel sizes, exact in f32")]
             let [w, h] = [w as f32, h as f32];
             return Transform::from_translate(x, y).pre_scale(w / width, h / height);
         }
@@ -1057,21 +1168,36 @@ fn part(prefix: &str, name: &str) -> String {
 }
 
 /// The directory of the rendered files of a block: one per chora
-/// instance, `$XDG_RUNTIME_DIR/NAME/INSTANCE`, which the core can read.
+/// instance, `NAME/INSTANCE` in the runtime directory, which the core can
+/// read.
 ///
 /// # Errors
 ///
-/// `$XDG_RUNTIME_DIR` is not an absolute path.
+/// The runtime directory is not an absolute path or is not safe, or the
+/// directories are not private.
 pub fn cache_dir(name: &str) -> Result<PathBuf, String> {
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .ok_or("no absolute $XDG_RUNTIME_DIR for the cache")?;
-    let instance = std::env::var_os(chora_scene::ipc::SOCKET_ENV)
+    cache_dir_in(
+        chora_scene::paths::runtime_home(),
+        std::env::var_os(chora_scene::ipc::SOCKET_ENV),
+        name,
+    )
+}
+
+fn cache_dir_in(
+    runtime: Option<PathBuf>,
+    socket: Option<std::ffi::OsString>,
+    name: &str,
+) -> Result<PathBuf, String> {
+    let base = chora_scene::paths::runtime_subdir_in(runtime, name)
+        .map_err(|error| format!("the cache of {name}: {error}"))?;
+    let instance = socket
         .map(PathBuf::from)
         .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned()))
         .unwrap_or_else(|| "default".into());
-    Ok(runtime.join(name).join(instance))
+    let dir = base.join(instance);
+    chora_scene::paths::private_dir(&dir)
+        .map_err(|error| format!("the cache of {name}: {error}"))?;
+    Ok(dir)
 }
 
 /// Creates a directory, or removes the PNG files in it.
@@ -1092,16 +1218,45 @@ mod tests {
 
     const SHEET: Sheet = Sheet("sheet.svg");
 
+    fn runtime_with(tag: &str, mode: u32) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = chora_kit::testing::TempDir::new(&format!("chora-draw-rt-{tag}")).keep();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(mode)).unwrap();
+        dir
+    }
+
+    #[test]
+    fn the_cache_is_refused_in_a_runtime_dir_that_others_write() {
+        let runtime = runtime_with("open", 0o777);
+        let error = cache_dir_in(Some(runtime.clone()), None, "chora-x").unwrap_err();
+        assert!(error.contains("0777"), "{error}");
+        assert!(!runtime.join("chora-x").exists(), "no directory is made");
+        fs::remove_dir_all(runtime).unwrap();
+    }
+
+    #[test]
+    fn the_cache_and_its_instance_are_private_dirs() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let runtime = runtime_with("ok", 0o700);
+        let socket = Some("/run/user/1/chora/wayland-3.sock".into());
+        let cache = cache_dir_in(Some(runtime.clone()), socket, "chora-x").unwrap();
+        assert_eq!(cache, runtime.join("chora-x/wayland-3"));
+        for dir in [&cache, cache.parent().unwrap()] {
+            let mode = fs::metadata(dir).unwrap().permissions().mode();
+            assert_eq!(mode & 0o7777, 0o700, "{}", dir.display());
+        }
+        fs::remove_dir_all(runtime).unwrap();
+    }
+
     /// A theme with the sheet of the test data, and a cache of its own.
-    fn theme(test: &str) -> (Theme, PathBuf) {
+    fn theme(test: &str) -> (Theme, chora_kit::testing::TempDir) {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata");
-        let cache = std::env::temp_dir().join(format!("chora-draw-{test}-{}", std::process::id()));
+        let cache = chora_kit::testing::TempDir::unmade(&format!("chora-draw-{test}"));
         let theme = Theme::load(&dir, &cache, &[SHEET], "sans-serif");
         (theme.expect("the theme loads"), cache)
     }
 
     #[test]
-    #[allow(clippy::float_cmp, reason = "insets are whole pixels")]
     fn frames_have_the_sizes_of_their_parts() {
         let (mut theme, cache) = theme("frames");
         let frame = theme.frame(SHEET, "f");
@@ -1143,7 +1298,7 @@ mod tests {
     fn the_head_of_the_paperclip_is_at_the_top_of_its_picture() {
         const CLIP: Sheet = Sheet("paperclip.svg");
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/assets/assistant");
-        let cache = std::env::temp_dir().join(format!("chora-draw-head-{}", std::process::id()));
+        let cache = chora_kit::testing::TempDir::unmade("chora-draw-head");
         let mut theme = Theme::load(&dir, &cache, &[CLIP], "sans-serif").expect("the sheet");
         let [w, h] = theme.sheet_size(CLIP).expect("a size");
         for state in ["idle", "listening", "working", "speaking", "question"] {
@@ -1165,7 +1320,7 @@ mod tests {
     fn the_paperclip_stays_whole_at_both_scales() {
         const CLIP: Sheet = Sheet("paperclip.svg");
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/assets/assistant");
-        let cache = std::env::temp_dir().join(format!("chora-draw-clip-{}", std::process::id()));
+        let cache = chora_kit::testing::TempDir::unmade("chora-draw-clip");
         let mut theme = Theme::load(&dir, &cache, &[CLIP], "sans-serif").expect("the sheet");
         let [w, h] = theme.sheet_size(CLIP).expect("a size");
         for scale in [1.0, 2.0] {
@@ -1232,6 +1387,45 @@ mod tests {
         let _ = fs::remove_dir_all(cache);
     }
 
+    /// The runs of a picture belong to the node that shows it, and leave
+    /// with the node or with another picture.
+    #[test]
+    fn texts_are_the_runs_of_the_pictures_that_nodes_show() {
+        let (mut theme, cache) = theme("texts");
+        let label = crate::text::Text::new("Recycle Bin", Font::Body, [255; 4], [4, 2, 120, 20]);
+        let picture = Picture::new(128, 24).text(label);
+        let path = theme.render(&picture);
+        let plain = theme.render(&Picture::new(10, 10).element(SHEET, "box", [0, 0, 10, 10]));
+        let show = |id: &str, image: &str| Command::Update {
+            id: id.into(),
+            props: chora_scene::PropsUpdate {
+                image: Some(image.into()),
+                ..chora_scene::PropsUpdate::default()
+            },
+        };
+        theme.size_images(&mut [show("icon-label", &path), show("other", &plain)]);
+        let texts = theme.texts();
+        assert_eq!(texts.len(), 1, "{texts:?}");
+        assert_eq!(texts[0].node, "icon-label");
+        assert_eq!(texts[0].run.text, "Recycle Bin");
+        assert_eq!(texts[0].run.px, crate::text::BODY_SIZE);
+        let json = serde_json::to_value(&texts[0]).expect("json");
+        assert_eq!(json["node"], "icon-label");
+        assert!(
+            json["rect"].is_array() && json["text"] == "Recycle Bin",
+            "{json}"
+        );
+        theme.size_images(&mut [show("icon-label", &plain)]);
+        assert!(theme.texts().is_empty(), "another picture has no text");
+        theme.size_images(&mut [show("icon-label", &path)]);
+        theme.size_images(&mut [Command::Remove {
+            id: "icon-label".into(),
+            to: None,
+        }]);
+        assert!(theme.texts().is_empty(), "a removed node has no text");
+        let _ = fs::remove_dir_all(cache);
+    }
+
     #[test]
     fn tiles_keep_their_size_at_a_scale() {
         let (mut theme, cache) = theme("tile");
@@ -1252,16 +1446,14 @@ mod tests {
     }
 
     struct Folder {
-        root: PathBuf,
+        root: chora_kit::testing::TempDir,
         dir: PathBuf,
         outside: PathBuf,
     }
 
     impl Folder {
         fn new(test: &str) -> Self {
-            let root =
-                std::env::temp_dir().join(format!("chora-hud-{test}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&root);
+            let root = chora_kit::testing::TempDir::unmade(&format!("chora-hud-{test}"));
             let dir = root.join("folder");
             let outside = root.join("outside");
             fs::create_dir_all(&dir).expect("a folder");
@@ -1287,12 +1479,6 @@ mod tests {
                     r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="20" height="20"><image width="20" height="20" xlink:href="{href}"/></svg>"#
                 ),
             );
-        }
-    }
-
-    impl Drop for Folder {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.root);
         }
     }
 

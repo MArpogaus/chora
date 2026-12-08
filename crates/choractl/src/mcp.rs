@@ -39,6 +39,7 @@ use tokio::task::{block_in_place, spawn_blocking};
 
 use crate::{
     events::{self, Subscription},
+    look::{self, Scope},
     schema, view,
 };
 
@@ -126,7 +127,7 @@ impl Core {
             }
             self.client = Some(client);
         }
-        Ok(self.client.as_mut().expect("connected above"))
+        self.client.as_mut().ok_or(ClientError::Closed)
     }
 }
 
@@ -408,7 +409,7 @@ fn typed_tool<T: schemars::JsonSchema>(name: &'static str, description: &'static
 }
 
 fn object(schema: &Value) -> JsonObject {
-    schema.as_object().expect("a JSON object").clone()
+    schema.as_object().cloned().unwrap_or_default()
 }
 
 /// One tool per exported plugin method: the name `client.method`, the
@@ -547,6 +548,22 @@ fn session_tools() -> Vec<Tool> {
             }),
             &["argv"],
         ),
+        tool(
+            "switch_look",
+            "Switch the screen to a look, as the keys Super+Alt+1 to 4 do for one window: every window of the other looks goes to the look, through the window.give of its owner, and none is lost. The looks are tiling, xp, mc (mission control, the media center) and construct. Say what the answer says: it names the windows that moved, and that a look does not run. The client name needs the grants methods.call and methods.privileged on every socket.",
+            &json!({
+                "look": {"enum": look::LOOKS, "description": "the look to switch to"},
+            }),
+            &["look"],
+        ),
+        tool(
+            "open_desktop",
+            "Open the desktop of a look with the focused window: that window goes to the look, through the window.give of its owner, and the other windows stay where they are. The looks are tiling, xp, mc (mission control, the media center) and construct. Say what the answer says: it names the window that moved, that a look does not run, or that no window has the focus. The client name needs the grants methods.call and methods.privileged on every socket.",
+            &json!({
+                "look": {"enum": look::LOOKS, "description": "the look whose desktop opens"},
+            }),
+            &["look"],
+        ),
         privileged(tool(
             "configure_output",
             "Set the scale or the transform of an output, as wlr-randr does. The client name needs the grant methods.privileged on every socket. Returns the output.",
@@ -634,7 +651,7 @@ fn tool_error(message: impl Into<String>) -> CallToolResponse {
 }
 
 fn json_text(value: &Value) -> ContentBlock {
-    ContentBlock::text(serde_json::to_string_pretty(value).expect("values always serialize"))
+    ContentBlock::text(format!("{value:#}"))
 }
 
 fn image(picture: &Picture) -> ContentBlock {
@@ -697,12 +714,73 @@ fn run_tool(core: &mut Core, name: &str, args: &Value) -> Result<Vec<ContentBloc
         }
         "save_view" => Ok(vec![json_text(&view::save(&string("name")?, None, true)?)]),
         "unload_view" => Ok(vec![json_text(&view::unload(&string("name")?, true)?)]),
+        "switch_look" => switch_look(core, args, Scope::All),
+        "open_desktop" => switch_look(core, args, Scope::Focused),
         "run_program" => run_program(core, args),
         "put_asset" => put_asset(core, args),
         "reserve_space" => reserve_space(core, args),
         "configure_output" => pass::<OutputConfigure>(core, "output.configure", args),
         other => Err(Failure::UnknownTool(format!("no tool {other:?}"))),
     }
+}
+
+/// The longest wait for the windows of a switch to show in their new look.
+const ARRIVE: Duration = Duration::from_secs(3);
+
+/// `switch_look` and `open_desktop`: the plan of `look::plan` over the
+/// scene, one `window.give` of its owner for each move, then a wait until
+/// every moved window belongs to the look, so that none is lost unseen.
+fn switch_look(core: &mut Core, args: &Value, scope: Scope) -> Result<Vec<ContentBlock>, Failure> {
+    let wanted = args["look"].as_str().unwrap_or_default();
+    let clients: Value = core.call("clients.list", Value::Null)?;
+    let running: Vec<String> = (clients.as_array().into_iter().flatten())
+        .filter_map(|c| c["name"].as_str().map(str::to_owned))
+        .collect();
+    let windows: Vec<Value> = core.call("scene.query", Query::new("kind:surface"))?;
+    let focused: Vec<Value> = core.call(
+        "scene.query",
+        json!({"selector": "kind:surface", "filter": {"focused": true}}),
+    )?;
+    let focused = focused.first().and_then(|n| n["id"].as_str());
+    let plan = look::plan(wanted, scope, &running, &windows, focused).map_err(Failure::Tool)?;
+    let mut failed = Vec::new();
+    for window in &plan.moves {
+        let call = MethodCall {
+            client: window.owner.clone(),
+            method: "window.give".into(),
+            params: json!({"surface": window.surface, "to": plan.look}),
+        };
+        if let Err(e) = core.call::<_, Value>("methods.call", call) {
+            failed.push((window.surface.clone(), e.to_string()));
+        }
+    }
+    let deadline = std::time::Instant::now() + ARRIVE;
+    for window in &plan.moves {
+        if failed.iter().any(|(surface, _)| *surface == window.surface) {
+            continue;
+        }
+        while !owned_by(core, &window.surface, plan.look)? {
+            if std::time::Instant::now() >= deadline {
+                failed.push((window.surface.clone(), "it did not arrive".into()));
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+    let text = look::words(&plan, &failed);
+    if failed.is_empty() {
+        Ok(vec![ContentBlock::text(text)])
+    } else {
+        Err(Failure::Tool(text))
+    }
+}
+
+/// Whether the window `surface` belongs to the look `look` now.
+fn owned_by(core: &mut Core, surface: &str, look: &str) -> Result<bool, Failure> {
+    let nodes: Vec<Value> = core.call("scene.query", Query::new(format!("id:{surface}")))?;
+    Ok(nodes
+        .first()
+        .is_some_and(|n| n["owner"].as_str() == Some(look)))
 }
 
 /// `run_program`. A started program can do all the user can, also grant
@@ -897,12 +975,40 @@ mod tests {
     }
 
     #[test]
+    fn a_schema_that_is_no_object_gives_no_fields_and_no_panic() {
+        assert!(object(&json!(3)).is_empty());
+        assert_eq!(object(&json!({"type": "object"})).len(), 1);
+    }
+
+    #[test]
     fn the_builtins_keep_their_names_and_take_no_grant() {
         let builtins = tools();
         let names = names(&builtins);
-        assert_eq!(names.len(), 16, "{names:?}");
+        assert_eq!(names.len(), 18, "{names:?}");
         assert!(names.contains(&"describe_screen"));
         assert!(names.iter().all(|n| !n.contains("grant")), "{names:?}");
+    }
+
+    /// vl-5: the voice agent learns of the look switch from the tool list.
+    /// The tool takes the look by name; a person who says it asks for it,
+    /// so it carries no privileged flag and the agent asks no question,
+    /// while the core still wants `methods.privileged` for the
+    /// `window.give` that it calls.
+    #[test]
+    fn the_look_tools_name_the_looks_and_ask_no_question() {
+        let builtins = tools();
+        for name in ["switch_look", "open_desktop"] {
+            let tool = builtins
+                .iter()
+                .find(|t| t.name == name)
+                .unwrap_or_else(|| panic!("no tool {name}"));
+            assert!(tool.meta.is_none(), "{name} asks no spoken question");
+            assert_eq!(tool.input_schema["required"], json!(["look"]), "{name}");
+            let looks = tool.input_schema["properties"]["look"]["enum"].clone();
+            assert_eq!(looks, json!(["tiling", "xp", "mc", "construct"]), "{name}");
+            let text = tool.description.as_deref().unwrap_or_default();
+            assert!(text.contains("methods.privileged"), "{name}: {text}");
+        }
     }
 
     #[test]
@@ -995,16 +1101,16 @@ mod tests {
     }
 
     /// A core on a socket that grants every grab but `Super+k`.
-    fn fake_core() -> PathBuf {
-        let path = std::env::temp_dir().join(format!("choractl-test-{}.sock", std::process::id()));
-        let _ = std::fs::remove_file(&path);
+    fn fake_core() -> (chora_scene::testing::TempDir, PathBuf) {
+        let dir = chora_scene::testing::TempDir::new("choractl-test");
+        let path = dir.join("core.sock");
         let listener = std::os::unix::net::UnixListener::bind(&path).expect("bind");
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 std::thread::spawn(move || serve_fake(stream));
             }
         });
-        path
+        (dir, path)
     }
 
     fn serve_fake(stream: std::os::unix::net::UnixStream) {
@@ -1025,9 +1131,10 @@ mod tests {
 
     #[test]
     fn a_failed_subscription_keeps_the_old_one() {
+        let (_dir, socket) = fake_core();
         let mcp = Mcp {
             name: "agent".into(),
-            socket: fake_core(),
+            socket,
             core: Mutex::new(Core {
                 name: "agent".into(),
                 client: None,

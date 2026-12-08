@@ -122,6 +122,17 @@ impl State {
         self.output_management.update(&self.outputs);
     }
 
+    /// Forgets the scene state of an output that went and whose name never
+    /// comes back: a virtual output of the headless backend, whose
+    /// `HEADLESS-n` counts up (rmsr2-2). Its default camera goes, and its
+    /// overlay root once the clients removed their nodes on it
+    /// ([`chora_scene::Scene::forget_output`]). An output whose name can
+    /// return keeps both (D43): a connector that comes back on a replug,
+    /// a `VIRTUAL-n` whose slot is free again.
+    pub(crate) fn forget_output(&mut self, name: &str) {
+        self.scene.forget_output(name);
+    }
+
     /// Takes an output out of the layout and announces it. A client can
     /// turn it on again through output configuration.
     pub(crate) fn leave_layout(&mut self, output: &Output) {
@@ -144,6 +155,7 @@ impl State {
         self.assets.frame_dark.remove(&output.name());
         self.assets.stats.by_output.remove(&output.name());
         self.assets.backdrops.forget(&output.name());
+        self.watchdog.forget(&output.name());
         self.emit(&Event::OutputRemoved {
             name: output.name(),
         });
@@ -675,7 +687,10 @@ pub fn scene_rect(camera: &Transform, local: Rectangle<i32, Logical>) -> Rectang
 }
 
 /// [`scene_rect`], rounded, as x, y, width and height.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a rounded output size in pixels, far below i32::MAX"
+)]
 fn scene_area(camera: &Transform, local: Rectangle<i32, Logical>) -> [i32; 4] {
     let r = scene_rect(camera, local);
     [r.loc.x, r.loc.y, r.size.w, r.size.h].map(|v| v.round() as i32)

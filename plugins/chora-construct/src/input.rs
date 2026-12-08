@@ -2,17 +2,19 @@
 //! keys.
 
 use crate::camera::take_flight;
+use chora_kit::actions::{System, perform::perform};
 use chora_kit::words::{Language, Word, say};
 
 use super::{
-    Action, BTN_LEFT, ClientError, Command, Construct, Content, Drag, Event, FLY_MS, Grab, Instant,
-    KEYS_WALK_AGAIN, LIST, LIST_ROW, LOOK, Moving, NAME, Pane, PressState, VOICE, Voice, WHEEL,
-    cube, give, hud, space, window_flown_into,
+    Action, BTN_LEFT, ClientError, Construct, Content, Drag, Event, FLY_MS, Grab, Instant,
+    KEYS_WALK_AGAIN, LIST, LIST_ROW, LOOK, Moving, NAME, Own, Pane, PressState, VOICE, WHEEL, cube,
+    give, space, window_flown_into,
 };
+use chora_kit::wm::focus;
 
 /// The notice of a window manager that did not take a window, with the
 /// reason from the error.
-fn refusal(language: Language, manager: &str, error: &str) -> String {
+pub(crate) fn refusal(language: Language, manager: &str, error: &str) -> String {
     let reason = crate::names::reason(error, language);
     crate::names::refused(language, manager, &reason)
 }
@@ -99,112 +101,176 @@ impl Construct {
         modifiers: &[String],
         typed: bool,
     ) -> Result<(), ClientError> {
-        match self.settings.value.action(key, modifiers) {
-            Some(Action::Terminal) => self.start_terminal(),
-            Some(action) if Action::SHARED.contains(&action) => return self.shared_key(action),
-            Some(Action::Close) => return self.close_ahead(),
-            Some(Action::Windows) => return self.open_list(),
-            Some(Action::Cube) => return self.cube_key(),
-            Some(action @ (Action::Forward | Action::Back | Action::Left | Action::Right)) => {
-                self.stride_press(key, action);
+        match self.settings.value.action(key, modifiers).cloned() {
+            Some(Action::System(system)) => return perform(self, &system),
+            Some(Action::Look(Own::Windows)) => return self.open_list(),
+            Some(Action::Look(Own::Cube)) => self.cube_key(),
+            Some(Action::Look(Own::Cylinder)) => self.cylinder_key(),
+            Some(Action::Look(own @ (Own::Forward | Own::Back | Own::Left | Own::Right))) => {
+                self.stride_press(key, own);
             }
-            Some(action) => self.act(action),
-            None if typed => return self.keys_walk(),
+            Some(Action::Look(own)) => self.act(own),
+            None if typed => self.keys_walk(),
             None => {}
         }
         Ok(())
     }
 
+    /// The grab of a chord that the core still sent although a regrab let
+    /// it go (the keyboard went back to the walk while the press was on
+    /// its way): in the walk it is the key of the walk, so it acts as the
+    /// grab would have.
+    fn let_go_grab(&self, binding: &str) -> Option<Grab> {
+        if self.in_pane() || self.cube.is_some() {
+            return None;
+        }
+        (self.grab_keys().into_iter())
+            .find(|(key, _)| {
+                key.parse::<chora_scene::Binding>()
+                    .is_ok_and(|b| b.to_string() == binding)
+            })
+            .map(|(_, grab)| grab)
+    }
+
     /// A typed key did nothing: the HUD says that the keys walk and which
     /// key shows them, at most once in [`KEYS_WALK_AGAIN`].
-    fn keys_walk(&mut self) -> Result<(), ClientError> {
+    pub(crate) fn keys_walk(&mut self) {
         let now = Instant::now();
         if !keys_walk_due(self.keys_walked, now) {
-            return Ok(());
+            return;
         }
         self.keys_walked = Some(now);
-        let help = (self.settings.value.keys.iter())
-            .find(|(_, action)| **action == Action::Help)
+        let help = (self.settings.value.common.bindings.iter())
+            .find(|(_, action)| **action == Action::System(System::Keys))
             .map_or("Super+F1", |(key, _)| key.as_str());
         let words = say(Language::of_session(), Word::KeysWalk, &[("key", help)]);
-        self.voice.notice(&words, now);
-        self.draw_hud()
+        self.tell(&words);
+    }
+
+    /// The give key while the list is open: gives the window of the row
+    /// `sel` to `to`; a refusal is a notice, and so is a give to a screen
+    /// of its own.
+    fn give_row(&mut self, sel: usize, to: &str) -> Result<(), ClientError> {
+        let chosen = self.rows()?.into_iter().nth(sel).map(|row| row.target);
+        self.close_list()?;
+        if let Some(surface) = chosen {
+            match self.give(&surface, to) {
+                Ok(_) => self.tell_if_on_another_screen(to),
+                Err(err) => {
+                    crate::log::log_warn!("chora-construct: give to {to}: {err}");
+                    let language = Language::of_session();
+                    let words = refusal(language, to, &err.to_string());
+                    self.tell(&words);
+                }
+            }
+        }
+        Ok(())
     }
 
     /// A give key: gives the focused window, else the window of the pane
-    /// ahead, to the window manager `to`. A refusal is a notice.
-    fn give_key(&mut self, to: &str) -> Result<(), ClientError> {
-        if let Some(sel) = self
-            .list
-            .as_ref()
+    /// ahead, to the window manager `to`. With the window of a pane, stood
+    /// back, in the pane or stepped out of it, the key of the face manager
+    /// puts it into the face at the front (`put_pane`, co-79), and gives
+    /// it to that manager while it runs beside with no cube
+    /// (`pane_to_manager`, r8). A refusal is a notice.
+    pub(crate) fn give_key(&mut self, to: &str) -> Result<(), ClientError> {
+        if let Some(sel) = (self.list.as_ref())
             .filter(|l| l.give.is_none())
             .map(|l| l.sel)
         {
-            let chosen = self.rows()?.into_iter().nth(sel).map(|row| row.target);
-            self.close_list()?;
-            if let Some(surface) = chosen
-                && let Err(err) = self.give(&surface, to)
-            {
-                eprintln!("chora-construct: give to {to}: {err}");
-                let language = Language::of_session();
-                let words = refusal(language, to, &err.to_string());
-                self.voice.notice(&words, Instant::now());
-                return self.draw_hud();
-            }
-            return Ok(());
+            return self.give_row(sel, to);
         }
-        let focused = self.rt.conn.focused_surface().map_err(ClientError::Rpc)?;
+        if let Some(surface) = self.pane_to_face().filter(|_| to == self.face_manager()) {
+            return self.put_pane(&surface);
+        }
+        let beside = self.pane_to_manager().filter(|_| to == self.face_manager());
+        let focused = match &beside {
+            Some(surface) => self.rt.conn.query(&format!("id:{surface}"))?.pop(),
+            None => self.rt.conn.focused_surface().map_err(ClientError::Rpc)?,
+        };
+        let before = (self.cube.as_ref()).and_then(crate::cube::Host::noted_focus);
         let ahead = (self.pane_ahead()).and_then(|i| self.panes[i].window().map(String::from));
+        let ahead = before.or(ahead);
         let node = match (focused, ahead) {
             (Some(node), _) => Some(node),
             (None, Some(surface)) => self.rt.conn.query(&format!("id:{surface}"))?.pop(),
             (None, None) => None,
         };
+        self.mark_the_way_back(node.as_ref(), to);
         let language = Language::of_session();
         let words = match node {
             None => say(language, Word::NoWindowToGive, &[]),
             Some(node) if node.owner.as_deref() == Some(to) => return Ok(()),
             Some(node) => match give::window(self, Some(&node), to) {
-                Ok(_) => return Ok(()),
+                Ok(_) if beside.is_some() && self.has_manager(to) => {
+                    return self.fly_to_manager_pane(to);
+                }
+                Ok(_) => {
+                    if to == crate::NAME {
+                        self.moved_by_hand(&node.id, crate::pull::Back::Put);
+                    } else if to != self.face_manager() || self.face_manager_elsewhere() {
+                        self.tell_if_on_another_screen(to);
+                    } else {
+                        self.placed_back(&node.id, to);
+                    }
+                    return Ok(());
+                }
                 Err(err) => {
-                    eprintln!("chora-construct: give to {to}: {}", err.message);
+                    crate::log::log_warn!("chora-construct: give to {to}: {}", err.message);
                     refusal(language, to, &err.message)
                 }
             },
         };
-        self.voice.notice(&words, Instant::now());
-        self.draw_hud()
+        self.tell(&words);
+        Ok(())
+    }
+
+    /// After a window went to the window manager `to` by a key or a row
+    /// of the list: when the claim of `to` does not overlap the screen of
+    /// the construct, the window is on another screen and the person
+    /// sees the start card or the other windows, so a notice says where
+    /// it went (co-89, the vision: no lost window in a handover).
+    fn tell_if_on_another_screen(&mut self, to: &str) {
+        let own = (self.rt.conn.query(&format!("id:{NAME}")).ok())
+            .and_then(|mut nodes| nodes.pop())
+            .and_then(|node| node.props.claim);
+        let apart = own.and_then(|area| self.rt.conn.claims_over(to, area).ok().map(|over| !over));
+        if apart == Some(true) {
+            let words = crate::names::went_to(Language::of_session(), to);
+            self.tell(&words);
+        }
+    }
+
+    /// After a window went to the window manager `manager` of a pane, the
+    /// camera glides to that pane, as the put steps into the face: the
+    /// given window holds the keyboard, and the person sees where it
+    /// went (rcrr8-2). A manager with no pane of the construct needs no
+    /// glide.
+    fn fly_to_manager_pane(&mut self, manager: &str) -> Result<(), ClientError> {
+        let held = |pane: &crate::Pane| matches!(&pane.content, crate::Content::Manager { manager: m } if m == manager);
+        match self.panes.iter().position(held) {
+            Some(i) => self.fly_in(i),
+            None => Ok(()),
+        }
     }
 
     /// The events of the voice agent and of the watchdog, then the input.
     pub(crate) fn other(&mut self, event: Event) -> Result<(), ClientError> {
+        self.count_client(&event)?;
         match event {
             Event::Emitted {
                 event,
                 client,
                 data,
-            } if client == VOICE => self.follow(&event, data),
-            Event::ClientConnected { name } if name == VOICE => {
-                self.claim.due = true;
-                self.claim_indicator(false);
-                Ok(())
-            }
+            } if client == VOICE => self.follow(&event, &data),
             Event::ClientConnected { ref name } | Event::ClientDisconnected { ref name }
                 if self.manages(name) =>
             {
                 self.manager_client(&event)
             }
-            Event::ClientDisconnected { name } if name == VOICE => {
-                self.claim.due = true;
-                self.voice = Voice::default();
-                self.rt
-                    .conn
-                    .try_apply(vec![hud::fade(hud::HUD, 0.0, hud::FADE_OUT)])?;
-                self.draw_ask()
-            }
             Event::EffectsDropped { client } if client == NAME => {
                 if !self.glass.plain {
-                    eprintln!(
+                    crate::log::log_info!(
                         "chora-construct: the watchdog took the shaders; the panels stay \
                          plain until the settings change"
                     );
@@ -212,29 +278,38 @@ impl Construct {
                 self.glass.plain = true;
                 self.effects.dropped();
                 self.bends_dropped();
-                self.draw_hud()
+                Ok(())
             }
             Event::LayersDropped { nodes, .. } => {
                 if !nodes.is_empty() {
-                    eprintln!("chora-construct: layers stay out: {}", nodes.join(" "));
+                    crate::log::log_info!("chora-construct: layers stay out: {}", nodes.join(" "));
                 }
-                self.float_dropped(&nodes)?;
-                let ours = [
-                    "construct-hud",
-                    "construct-ask",
-                    "construct-list",
-                    "construct-label",
-                ];
-                let hide = nodes.iter().any(|n| ours.iter().any(|o| n.starts_with(o)));
-                if hide != self.glass.hidden {
-                    self.glass.hidden = hide;
-                    self.draw_hud()?;
-                    self.draw_ask()?;
-                }
-                Ok(())
+                self.float_dropped(&nodes)
             }
             event => self.input(event),
         }
+    }
+
+    /// A client connected or went: `clients` follows (co-79 r8). When it
+    /// is the face manager, what the give key does changed, so the hints
+    /// are drawn anew (rcrr8-1).
+    fn count_client(&mut self, event: &Event) -> Result<(), ClientError> {
+        let name = match event {
+            Event::ClientConnected { name } => {
+                self.clients.insert(name.clone());
+                name
+            }
+            Event::ClientDisconnected { name } => {
+                self.clients.remove(name);
+                name
+            }
+            _ => return Ok(()),
+        };
+        if *name != self.face_manager() {
+            return Ok(());
+        }
+        self.hints.stale = true;
+        self.draw_hints()
     }
 
     /// The chat of the HUD host closed and took the keyboard with it: the
@@ -244,9 +319,8 @@ impl Construct {
         if !self.active || self.in_pane() || self.cube.is_some() {
             return Ok(());
         }
-        self.rt.conn.apply(vec![Command::FocusNode {
-            node: Some(LOOK.into()),
-        }])
+        let walk = self.keys_to_the_walk();
+        self.rt.conn.apply(vec![walk])
     }
 
     /// The keys and the pointer of the walk, and the fly-out binding.
@@ -285,10 +359,22 @@ impl Construct {
                 state: PressState::Pressed,
                 .. // injected: the runtime drops an injected binding key unless it accepts them
             } => {
-                return match self.rt.action(&binding) {
-                    Some(&Grab::Give(to)) => self.give_key(to),
-                    Some(&Grab::Key(Action::Terminal)) => self.terminal_beside(),
-                    Some(&Grab::Key(action)) => self.grabbed_key(action),
+                let grab = (self.rt.action(&binding).cloned()).or_else(|| self.let_go_grab(&binding));
+                return match grab {
+                    Some(Grab::Give(to)) => self.give_key(to),
+                    Some(Grab::Swallow) => Ok(()),
+                    Some(Grab::Own(Own::Windows)) => self.open_list(),
+                    Some(Grab::Own(Own::Cylinder)) => {
+                        self.cylinder_key();
+                        Ok(())
+                    }
+                    Some(Grab::Own(_)) => {
+                        self.cube_key();
+                        Ok(())
+                    }
+                    Some(Grab::Key(System::Terminal)) => self.terminal_beside(),
+                    Some(Grab::Key(system)) => self.grabbed_key(&system),
+                    Some(Grab::FlyOut) => self.step_out(),
                     _ => self.fly_out(),
                 };
             }
@@ -307,15 +393,6 @@ impl Construct {
                 };
             }
             Event::InputMoved { position, .. } => return self.moved(self.local(position)), // injected: Construct::event drops an injected pointer event first
-            Event::PointerPressed {
-                node,
-                button,
-                injected,
-                ..
-            } if button == BTN_LEFT && self.voice.answer(&node, injected).is_some() => {
-                self.answer(&node, injected);
-                return Ok(());
-            }
             Event::PointerEntered { node, .. } => { // injected: Construct::event drops an injected pointer event first
                 let hovered = self.own_window(&node).then_some(node);
                 if hovered != self.hovered {
@@ -331,9 +408,11 @@ impl Construct {
                 if injected && !self.rt.accepts_injected() {
                     return Ok(());
                 }
-                return self.rt.conn.apply(vec![Command::Focus {
-                    surface: Some(node),
-                }]);
+                self.walk_keys = false;
+                if let Some(i) = self.pane_to_fly_into(&node) {
+                    return self.fly_in_from_pane(i);
+                }
+                return self.rt.conn.apply(vec![focus::give(node)]);
             }
             Event::PointerPressed {
                 node,
@@ -353,11 +432,6 @@ impl Construct {
                 if look_pointer(&event, accepts) && self.on_look(&node) =>
             {
                 return self.release(position, self.texture_pane(&node));
-            }
-            Event::PointerScroll { node, dy, .. } if node == hud::ASK_GLASS => { // injected: Construct::event drops an injected pointer event first
-                if let Some(command) = self.voice.scroll(dy) {
-                    self.rt.conn.apply(vec![command])?;
-                }
             }
             Event::PointerScroll {
                 node,
@@ -395,10 +469,12 @@ impl Construct {
     /// is fixed, and the cube must not leave it. The walk takes the keyboard.
     pub(crate) fn press(&mut self, at: [f64; 2], held: bool) -> Result<(), ClientError> {
         self.pointer = Some(at);
+        if held && self.hand_press(at) {
+            return Ok(());
+        }
         if self.flown.is_none() {
-            self.rt.conn.apply(vec![Command::FocusNode {
-                node: Some(LOOK.into()),
-            }])?;
+            let walk = self.keys_to_the_walk();
+            self.rt.conn.apply(vec![walk])?;
         }
         if let Some(i) = self.pane_at(at).filter(|_| held) {
             let pane = &self.panes[i];
@@ -421,6 +497,28 @@ impl Construct {
             });
         }
         Ok(())
+    }
+
+    /// The pane whose window `node` a press hit while the camera is in
+    /// another pane: the keyboard goes where the camera is, so the press
+    /// flies into that pane, as a click on a pane does in the other look
+    /// (co-click r1, rco17-1). None when the camera is in no pane, or in
+    /// the pane of `node`.
+    fn pane_to_fly_into(&self, node: &str) -> Option<usize> {
+        let inside = self.inside()?;
+        if inside == node {
+            return None;
+        }
+        (self.panes.iter()).position(|p| p.attached && p.window() == Some(node))
+    }
+
+    /// Flies from the pane that the camera is in into the pane `i`: the
+    /// camera leaves the first pane, which keeps the place to go back to.
+    fn fly_in_from_pane(&mut self, i: usize) -> Result<(), ClientError> {
+        if self.flown.is_some() {
+            self.fly_out()?;
+        }
+        self.fly_in(i)
     }
 
     /// The surface that the camera is in or on its way into.
@@ -456,9 +554,8 @@ impl Construct {
         }
         if let Some(into) = take_flight(&mut self.glide) {
             self.glide_to(into.back, FLY_MS, None);
-            self.rt.conn.apply(vec![Command::FocusNode {
-                node: Some(LOOK.into()),
-            }])?;
+            let walk = self.keys_to_the_walk();
+            self.rt.conn.apply(vec![walk])?;
             return self.regrab();
         }
         Ok(())
@@ -466,6 +563,9 @@ impl Construct {
 
     pub(crate) fn moved(&mut self, at: [f64; 2]) -> Result<(), ClientError> {
         self.pointer = Some(at);
+        if self.hand_moved(at)? {
+            return Ok(());
+        }
         if self.moving.is_some() {
             return self.drag_pane(at);
         }
@@ -473,10 +573,17 @@ impl Construct {
     }
 
     /// The end of a press: a moved pane drops, a click on a pane that
-    /// shows a node texture flies into it. A click on the space moves
-    /// nothing.
+    /// shows a node texture flies into it, and so does a click on a pane
+    /// while the cube stands back, as Tab and Return do. A click on the
+    /// space moves nothing.
     pub(crate) fn release(&mut self, at: [f64; 2], pane: Option<usize>) -> Result<(), ClientError> {
         self.pointer = Some(at);
+        if self.hand_released()? {
+            return Ok(());
+        }
+        if let Some(i) = self.clicked_pane_stood_back(at) {
+            return self.fly_in(i);
+        }
         if self.moving.is_some() && self.cube.is_some() {
             let screen = (self.output.as_ref())
                 .map(|o| o.name.clone())
@@ -495,6 +602,22 @@ impl Construct {
         }
         let commands = self.label_commands();
         self.rt.conn.apply(commands)
+    }
+
+    /// The pane of a press that the cube stood back gave to a pane and
+    /// that ends as a click, within `CLICK` of the press: the press moves
+    /// that pane no more.
+    fn clicked_pane_stood_back(&mut self, at: [f64; 2]) -> Option<usize> {
+        let stood_back = (self.cube.as_ref())
+            .is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Navigate);
+        let moving = self.moving.as_ref().filter(|_| stood_back)?;
+        let far = (at[0] - moving.from[0]).hypot(at[1] - moving.from[1]);
+        if far > crate::cube::CLICK {
+            return None;
+        }
+        let moving = self.moving.take()?;
+        self.effects.release(&moving.name);
+        self.pane_named(&moving.name).ok()
     }
 
     /// The top left corner of the output in the scene.
@@ -545,7 +668,7 @@ impl Construct {
                 self.give(&surface, &to).map(drop)
             };
             if let Err(err) = given {
-                eprintln!("chora-construct: {surface} stays: {err}");
+                crate::log::log_warn!("chora-construct: {surface} stays: {err}");
             }
         }
         self.frame()
@@ -571,7 +694,7 @@ impl Construct {
                 match row_of(node).and_then(act) {
                     Some(Act::Terminal) => self.start_terminal(),
                     Some(Act::Programs) => self.start_launcher(),
-                    Some(Act::Cube) => self.cube_key()?,
+                    Some(Act::Cube) => self.cube_key(),
                     None => {}
                 }
                 Ok(true)
@@ -624,24 +747,72 @@ impl Construct {
         }
     }
 
-    /// The key of the cube opens one while none is open; a refusal is a
-    /// notice.
-    pub(crate) fn cube_key(&mut self) -> Result<(), ClientError> {
-        if self.cube.is_some() {
-            return Ok(());
+    /// The key of the cube opens one while none is open, stood back, so
+    /// that the person sees the cube of desktops and every pane beside it
+    /// (co-52, co-54); a refusal is a notice. The window of a pane that
+    /// had the keyboard (`cube_window`) is noted as at a step back, though
+    /// the cube that covers it took the keyboard, so the give key of the
+    /// face manager puts it into the face and the bar names it (co-79).
+    /// With a cube open the key steps back to its overview, from a pane
+    /// that the camera flew into and from a face alike, so that it never
+    /// does nothing with a full-screen window focused (co-84); stood back
+    /// already, it steps in as `Return` does, so that one key toggles the
+    /// cube (co-84 r2).
+    pub(crate) fn cube_key(&mut self) {
+        if let Some(host) = &self.cube {
+            let stood_back =
+                !self.in_pane() && host.view().mode() == chora_kit::modes::Mode::Navigate;
+            let act = if stood_back {
+                chora_kit::modes::Act::StepIn
+            } else {
+                chora_kit::modes::Act::StepBack
+            };
+            if let Err(err) = self.mode_act(act, crate::modes::By::Person) {
+                self.tell(&err.to_string());
+            }
+            return;
         }
-        if let Err(err) = self.open_cube(cube::FACES) {
-            self.voice.notice(&err.to_string(), Instant::now());
-            return self.draw_hud();
+        let had = self.cube_window();
+        let opened = (self.open_cube(cube::FACES))
+            .and_then(|_| self.mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person));
+        if let Err(err) = opened {
+            self.tell(&err.to_string());
+            return;
         }
-        Ok(())
+        if let (Some(host), Some(window)) = (self.cube.as_mut(), had)
+            && host.noted_focus().is_none()
+        {
+            host.note_focus(Some(window));
+        }
+        if let Err(err) = self.draw_hints() {
+            crate::log::log_warn!("chora-construct: the hints after the cube opened: {err}");
+        }
+    }
+
+    /// The key of the cylinder lays the faces of the cube on a cylinder, and
+    /// the faces of a cylinder back on the cube; with no cube open it opens
+    /// one first, as the key of the cube does. A refusal is a notice.
+    pub(crate) fn cylinder_key(&mut self) {
+        if self.cube.is_none() {
+            self.cube_key();
+        }
+        let Some(host) = &self.cube else {
+            return;
+        };
+        let spawn = if host.is_cube() {
+            cube::Spawn::cylinder()
+        } else {
+            cube::Spawn::cube()
+        };
+        if let Err(err) = self.spawn_geometry(&spawn) {
+            self.tell(&err.to_string());
+        }
     }
 
     /// The keys and the clicks of the open window list; whether it took
     /// the event. Typed letters filter it, Backspace takes one back, Esc
     /// clears the search and then closes it. A press on the space closes
     /// the list and goes on.
-    #[allow(clippy::cognitive_complexity, reason = "one arm per key and event")]
     pub(crate) fn list_input(&mut self, event: &Event) -> Result<bool, ClientError> {
         let Some((sel, searching)) = self.list.as_ref().map(|l| (l.sel, !l.query.is_empty()))
         else {
@@ -653,7 +824,7 @@ impl Construct {
                 else {
                     return Ok(*state == PressState::Pressed);
                 };
-                let toggle = self.settings.value.keys.get(key) == Some(&Action::Windows);
+                let toggle = self.settings.value.common.bindings.get(key) == Some(&Action::Look(Own::Windows));
                 match key {
                     "Escape" if searching => self.search_list(String::clear),
                     "Escape" => self.close_list(),
@@ -709,22 +880,29 @@ impl Construct {
     /// The keys of the open help; whether it took the event. It takes
     /// every key: typed letters search, Backspace takes one back, the
     /// arrows move, Esc clears the search and then closes the help, and
-    /// its own key closes it.
-    #[allow(clippy::cognitive_complexity, reason = "one arm per key")]
+    /// its own key closes it, as a press on its Close or outside it.
     pub(crate) fn help_input(&mut self, event: &Event) -> Result<bool, ClientError> {
         if !self.help {
             return Ok(false);
         }
+        if let Event::PointerPressed {
+            node,
+            button: BTN_LEFT,
+            injected,
+            ..
+        } = event
+            && node.starts_with(crate::hud::HELP)
+            && (node.ends_with("-hit") || node.ends_with("-scrim"))
+            && (!injected || self.rt.accepts_injected())
+        {
+            return self.toggle_help().map(|()| true);
+        }
         let Some((key, modifiers, text)) = walk_key(event, self.rt.accepts_injected()) else {
             return Ok(false);
         };
-        let own = self.settings.value.action(key, modifiers) == Some(Action::Help);
+        let own = self.settings.value.action(key, modifiers) == Some(&Action::System(System::Keys));
         match key {
-            "Escape" if !self.help_query.is_empty() => {
-                self.help_query.clear();
-                self.help_sel = 0;
-            }
-            "Escape" => return self.toggle_help().map(|()| true),
+            "Escape" => return self.close_help_by_escape().map(|()| true),
             _ if own => return self.toggle_help().map(|()| true),
             "Up" => self.help_sel = self.help_sel.saturating_sub(1),
             "Down" => self.help_sel += 1,
@@ -744,9 +922,24 @@ impl Construct {
         Ok(true)
     }
 
+    /// Escape in the open help clears the search, and closes the help when
+    /// there is none.
+    pub(crate) fn close_help_by_escape(&mut self) -> Result<(), ClientError> {
+        if !self.help {
+            return Ok(());
+        }
+        if self.help_query.is_empty() {
+            return self.toggle_help();
+        }
+        self.help_query.clear();
+        self.help_sel = 0;
+        self.draw_help(false)
+    }
+
     /// A drag with the modifier moves a pane: sideways along its face,
     /// and up the screen away from the camera, at the pace of the
-    /// pointer at the pane's depth.
+    /// pointer at the pane's depth, turned to where the camera stays at
+    /// the end of a glide.
     pub(crate) fn drag_pane(&mut self, position: [f64; 2]) -> Result<(), ClientError> {
         let Some(moving) = &self.moving else {
             return Ok(());
@@ -764,7 +957,8 @@ impl Construct {
             at[1] + fz * ahead - fx * right,
         ];
         let (from, yaw) = (moving.at, moving.yaw);
-        self.move_pane(i, to)?;
+        let heads_to = self.target();
+        self.move_pane_facing(i, to, [heads_to.x, heads_to.z])?;
         let pane = &self.panes[i];
         let [dx, dz] = [pane.at[0] - from[0], pane.at[1] - from[1]];
         let (sin, cos) = yaw.sin_cos();

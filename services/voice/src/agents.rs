@@ -28,6 +28,15 @@ use crate::{
     core::Input,
 };
 
+mod permission;
+mod text;
+
+use permission::{
+    Permission, asked, detail, is_physical, outcome, plan_line, question, unshowable,
+};
+use text::{cut, redact};
+pub use text::{summary, title};
+
 /// The tools of the LLM.
 pub const TOOLS: [&str; 5] = [
     "agent_list",
@@ -274,94 +283,6 @@ impl Sub {
     }
 }
 
-/// The text with at most `limit` bytes, cut on a char boundary and
-/// marked with an ellipsis.
-fn cut(text: &str, limit: usize) -> String {
-    if text.len() <= limit {
-        return text.to_owned();
-    }
-    let room = limit - '…'.len_utf8();
-    let end = (text.char_indices().map(|(i, _)| i))
-        .take_while(|&i| i <= room)
-        .last()
-        .unwrap_or(0);
-    format!("{}…", &text[..end])
-}
-
-/// The text without the secrets that `chat::hide` hides: a JSON text
-/// by its keys and each of its texts as below, any other text by the
-/// `key: value` and `key=value` of each line. A JSON text without
-/// secrets stays as it is.
-fn redact(text: &str) -> String {
-    if let Ok(value) = serde_json::from_str::<Value>(text)
-        && (value.is_object() || value.is_array())
-    {
-        let mut hidden = value.clone();
-        crate::chat::hide(&mut hidden);
-        redact_texts(&mut hidden);
-        return if hidden == value {
-            text.to_owned()
-        } else {
-            hidden.to_string()
-        };
-    }
-    (text.lines().map(redact_line))
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-/// Each text of a JSON value through [`redact`].
-fn redact_texts(value: &mut Value) {
-    match value {
-        Value::String(text) => *text = redact(text),
-        Value::Array(items) => items.iter_mut().for_each(redact_texts),
-        Value::Object(map) => map.values_mut().for_each(redact_texts),
-        _ => {}
-    }
-}
-
-fn redact_line(line: &str) -> String {
-    let Some(at) = line.find([':', '=']) else {
-        return line.to_owned();
-    };
-    let key = (line[..at].split_whitespace().last())
-        .unwrap_or_default()
-        .trim_matches(['-', '"', '\'']);
-    let mut probe = json!({ key: "" });
-    crate::chat::hide(&mut probe);
-    if probe[key] == "(hidden)" {
-        format!("{} (hidden)", &line[..=at])
-    } else {
-        line.to_owned()
-    }
-}
-
-/// A name with a capital first letter, as spoken and as mc shows it.
-pub fn title(name: &str) -> String {
-    let mut chars = name.chars();
-    chars.next().map_or_else(String::new, |first| {
-        first.to_uppercase().chain(chars).collect()
-    })
-}
-
-/// The first sentence of a long text and `details`; a short text as it
-/// is.
-pub fn summary(text: &str, limit: usize, details: &str) -> String {
-    let text = text.trim();
-    if text.chars().count() <= limit {
-        return text.to_owned();
-    }
-    let end = text
-        .char_indices()
-        .find(|&(i, c)| {
-            c == '\n' || (".!?".contains(c) && text[i + 1..].starts_with(char::is_whitespace))
-        })
-        .map_or(text.len(), |(i, c)| i + c.len_utf8());
-    let first: String = text[..end].chars().take(limit).collect();
-    let first = first.trim();
-    format!("{first} {details}").trim().to_owned()
-}
-
 impl Agents {
     pub fn new(config: &Config, data: PathBuf, tx: Sender<Input>) -> Self {
         Self {
@@ -377,7 +298,9 @@ impl Agents {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner.lock().expect("no panic with the lock")
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// New settings; running agents go on.
@@ -785,15 +708,6 @@ impl Agents {
     }
 }
 
-/// A question of the agent that waits for the user.
-struct Permission {
-    id: Value,
-    options: Vec<Value>,
-    /// The core drops its sender after `agent_permission_s` from when
-    /// it spoke the question, or when it drops the question.
-    answer: oneshot::Receiver<bool>,
-}
-
 /// The JSON-RPC side of the connection: requests out, and the log.
 struct Rpc {
     stdin: ChildStdin,
@@ -828,139 +742,6 @@ impl Rpc {
         self.send(&json!({"jsonrpc": "2.0", "id": id, "result": result}))
             .await
     }
-}
-
-/// The spoken question of a permission request: `asks`, or "Always
-/// allow?" when the only allowing option is `allow_always`, so that a
-/// yes never allows always unheard.
-fn question(asks: &str, name: &str, what: &str, options: &[Value], german: bool) -> String {
-    let has = |kind: &str| options.iter().any(|o| o["kind"] == kind);
-    if !has("allow_once") && has("allow_always") {
-        // ponytail: English and German, as the verbs of `asked`.
-        return if german {
-            format!("{} möchte {what}. Immer erlauben?", title(name))
-        } else {
-            format!("{} wants to {what}. Always allow?", title(name))
-        };
-    }
-    asks.replace("{name}", &title(name)).replace("{what}", what)
-}
-
-/// The answer to a permission request: the first option of an allowing
-/// kind for yes, of a rejecting kind for no; cancelled without one. Yes
-/// takes `allow_always` only without `allow_once`, after `question`
-/// asked for it.
-fn outcome(options: &[Value], yes: bool) -> Value {
-    let kinds = if yes {
-        ["allow_once", "allow_always"]
-    } else {
-        ["reject_once", "reject_always"]
-    };
-    kinds
-        .iter()
-        .find_map(|k| options.iter().find(|o| o["kind"] == *k))
-        .map_or_else(
-            || json!({"outcome": {"outcome": "cancelled"}}),
-            |o| json!({"outcome": {"outcome": "selected", "optionId": o["optionId"]}}),
-        )
-}
-
-/// Whether a permission request takes a key or a button of the HUD, as
-/// a security question of the reply does: all but a read, a search and
-/// a thought, so a command, a write, a move, a delete, a fetch and a
-/// kind that is unknown; and any request without an `allow_once`
-/// option, which a plain yes would turn into `allow_always`.
-fn is_physical(tool: &Value, options: &[Value]) -> bool {
-    let once = options.iter().any(|o| o["kind"] == "allow_once");
-    !once || !matches!(tool["kind"].as_str(), Some("read" | "search" | "think"))
-}
-
-/// What the user hears when a request is rejected because its detail
-/// does not show whole and as it is: too long, or with characters that
-/// hide or reorder text (sh-26); none when it shows.
-fn unshowable(detail: &str, name: &str, german: bool) -> Option<String> {
-    let who = title(name);
-    let told = if crate::chat::too_long(detail) {
-        if german {
-            format!("{who} wollte etwas tun, das zu lang ist, um es zu zeigen. Abgelehnt.")
-        } else {
-            format!("{who} asked for something too long to show. Rejected.")
-        }
-    } else if chora_kit::chat::hides(detail) {
-        if german {
-            format!(
-                "{who} wollte etwas tun, das Zeichen enthält, die Text verbergen oder umstellen. Abgelehnt."
-            )
-        } else {
-            format!(
-                "{who} asked for something with characters that hide or reorder text. Rejected."
-            )
-        }
-    } else {
-        return None;
-    };
-    Some(told)
-}
-
-/// What a permission request asks, in full, for the screen.
-fn detail(tool: &Value) -> String {
-    let title = tool["title"].as_str().unwrap_or_default().trim();
-    let mut input = tool["rawInput"].clone();
-    crate::chat::hide(&mut input);
-    if input.is_null() {
-        title.to_owned()
-    } else {
-        format!("{title}\n{input}")
-    }
-}
-
-/// What a permission request asks, short enough to speak: the title of
-/// its tool call, a path as its file name for an edit, a read, a delete
-/// and a move, and the kind as a verb.
-fn asked(tool: &Value, german: bool) -> String {
-    let title = tool["title"].as_str().unwrap_or_default().trim();
-    let short = matches!(
-        tool["kind"].as_str(),
-        Some("edit" | "read" | "delete" | "move")
-    );
-    let title = if short && title.starts_with('/') {
-        Path::new(title)
-            .file_name()
-            .map_or(title.into(), |f| f.to_string_lossy())
-    } else {
-        title.into()
-    };
-    let title: String = title.chars().take(80).collect();
-    // ponytail: English and German verbs, as the default phrases; a
-    // phrase per kind in the settings when another language needs it.
-    let (en, de) = match tool["kind"].as_str() {
-        Some("edit") => ("edit", "ändern"),
-        Some("delete") => ("delete", "löschen"),
-        Some("move") => ("move", "verschieben"),
-        Some("execute") => ("run", "ausführen"),
-        Some("fetch") => ("fetch", "abrufen"),
-        Some("read") => ("read", "lesen"),
-        _ => ("", ""),
-    };
-    match (title.is_empty(), en.is_empty(), german) {
-        (true, true, false) => "do something".into(),
-        (true, true, true) => "etwas tun".into(),
-        (true, false, false) => en.into(),
-        (true, false, true) => de.into(),
-        (false, true, _) => title,
-        (false, false, false) => format!("{en} {title}"),
-        (false, false, true) => format!("{title} {de}"),
-    }
-}
-
-/// A plan entry as a line: done, in progress or waiting.
-fn plan_line(entry: &Value) -> String {
-    let sign = match entry["status"].as_str() {
-        Some("completed") => "✓",
-        Some("in_progress") => "●",
-        _ => "○",
-    };
-    format!("{sign} {}", entry["content"].as_str().unwrap_or_default())
 }
 
 /// The task of one agent.
@@ -1026,7 +807,7 @@ impl Actor {
         let _group = Group::new(child.id());
         let pid = child.id();
         self.agents.update(&self.name, self.id, |s| s.pid = pid);
-        let mut lines = read_lines(child.stdout.take().expect("piped"));
+        let mut lines = read_lines(child.stdout.take().ok_or("the agent has no stdout pipe")?);
         let mut session = Session::default();
         let mut sweep = tokio::time::interval(CHAT_SWEEP);
         loop {
@@ -1069,7 +850,10 @@ impl Actor {
         session: &mut Session,
         yes: bool,
     ) -> Result<(), String> {
-        let question = session.question.take().expect("a question");
+        let question = session
+            .question
+            .take()
+            .ok_or("an answer without a question")?;
         rpc.respond(question.id, outcome(&question.options, yes))
             .await?;
         self.agents.update(&self.name, self.id, |s| {
@@ -1371,7 +1155,10 @@ async fn spawn(
     crate::config::without_keys(command.as_std_mut(), keys);
     let mut child = command.spawn().map_err(|e| format!("{program}: {e}"))?;
     let mut rpc = Rpc {
-        stdin: child.stdin.take().expect("piped"),
+        stdin: child
+            .stdin
+            .take()
+            .ok_or_else(|| format!("{program}: no stdin pipe"))?,
         log: tokio::fs::File::from_std(file),
         next: 0,
         pending: HashMap::new(),
@@ -1552,8 +1339,7 @@ mod tests {
     /// is spoken: a late yes still allows.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_question_waits_until_it_is_spoken() {
-        let data = std::env::temp_dir().join(format!("chora-voice-wait-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&data);
+        let data = chora_kit::testing::TempDir::unmade("chora-voice-wait");
         let project = data.join("demo");
         std::fs::create_dir_all(&project).unwrap();
         let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fake-acp.sh");
@@ -1565,7 +1351,7 @@ mod tests {
             ..Config::default()
         };
         let (tx, rx) = mpsc::channel();
-        let agents = Agents::new(&config, data.clone(), tx);
+        let agents = Agents::new(&config, data.to_path_buf(), tx);
         agents.start("demo", None, None);
         let (rx, _) = until(rx, |e| is_state(e, "idle")).await;
         agents.prompt("demo", "Schreib notes.txt");
@@ -1588,8 +1374,7 @@ mod tests {
     /// and the user is told, so that no part of it hides the rest.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_request_too_long_to_show_is_rejected() {
-        let data = std::env::temp_dir().join(format!("chora-voice-long-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&data);
+        let data = chora_kit::testing::TempDir::unmade("chora-voice-long");
         let project = data.join("demo");
         std::fs::create_dir_all(&project).unwrap();
         let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fake-acp.sh");
@@ -1600,7 +1385,7 @@ mod tests {
             ..Config::default()
         };
         let (tx, rx) = mpsc::channel();
-        let agents = Agents::new(&config, data.clone(), tx);
+        let agents = Agents::new(&config, data.to_path_buf(), tx);
         agents.start("demo", None, None);
         let (rx, _) = until(rx, |e| is_state(e, "idle")).await;
         agents.prompt("demo", "LONG");
@@ -1623,8 +1408,7 @@ mod tests {
     /// another command than the one that runs (sh-26).
     #[tokio::test(flavor = "multi_thread")]
     async fn a_detail_with_hidden_characters_is_refused() {
-        let data = std::env::temp_dir().join(format!("chora-voice-hidden-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&data);
+        let data = chora_kit::testing::TempDir::unmade("chora-voice-hidden");
         let project = data.join("demo");
         std::fs::create_dir_all(&project).unwrap();
         let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fake-acp.sh");
@@ -1635,7 +1419,7 @@ mod tests {
             ..Config::default()
         };
         let (tx, rx) = mpsc::channel();
-        let agents = Agents::new(&config, data.clone(), tx);
+        let agents = Agents::new(&config, data.to_path_buf(), tx);
         agents.start("demo", None, None);
         let (rx, _) = until(rx, |e| is_state(e, "idle")).await;
         agents.prompt("demo", "HIDDEN");
@@ -1712,8 +1496,7 @@ mod tests {
     /// a command between two pieces loses none of it.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_line_in_pieces_survives_commands() {
-        let data = std::env::temp_dir().join(format!("chora-voice-split-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&data);
+        let data = chora_kit::testing::TempDir::unmade("chora-voice-split");
         let project = data.join("demo");
         std::fs::create_dir_all(&project).unwrap();
         let script = r#"read -r _ || exit 0
@@ -1728,7 +1511,7 @@ exec cat >/dev/null"#;
             ..Config::default()
         };
         let (tx, rx) = mpsc::channel();
-        let agents = Agents::new(&config, data.clone(), tx);
+        let agents = Agents::new(&config, data.to_path_buf(), tx);
         assert!(agents.start("demo", Some("split"), None).contains("starts"));
         let pokes = agents.clone();
         let poke = tokio::spawn(async move {
@@ -1748,8 +1531,7 @@ exec cat >/dev/null"#;
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn the_agent_gets_no_api_key_variable() {
         assert!(std::env::var_os("HOME").is_some(), "the test needs HOME");
-        let data = std::env::temp_dir().join(format!("chora-voice-keys-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&data);
+        let data = chora_kit::testing::TempDir::unmade("chora-voice-keys");
         let project = data.join("demo");
         std::fs::create_dir_all(&project).unwrap();
         let script = r#"echo "${HOME-unset}" > seen.tmp; mv seen.tmp seen; exec cat >/dev/null"#;
@@ -1761,7 +1543,7 @@ exec cat >/dev/null"#;
             ..Config::default()
         };
         let (tx, _rx) = mpsc::channel();
-        let agents = Agents::new(&config, data.clone(), tx);
+        let agents = Agents::new(&config, data.to_path_buf(), tx);
         assert!(agents.start("demo", Some("keys"), None).contains("starts"));
         let seen = project.join("seen");
         for _ in 0..100 {
@@ -1780,10 +1562,9 @@ exec cat >/dev/null"#;
     /// question with a yes, its answer in short; a stop ends its
     /// process.
     #[tokio::test(flavor = "multi_thread")]
-    #[allow(clippy::too_many_lines)] // one conversation, step by step
+    #[allow(clippy::too_many_lines, reason = "one conversation, step by step")]
     async fn an_agent_works_asks_answers_and_stops() {
-        let data = std::env::temp_dir().join(format!("chora-voice-acp-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&data);
+        let data = chora_kit::testing::TempDir::unmade("chora-voice-acp");
         let project = data.join("demo");
         std::fs::create_dir_all(&project).unwrap();
         let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fake-acp.sh");
@@ -1794,7 +1575,7 @@ exec cat >/dev/null"#;
             ..Config::default()
         };
         let (tx, rx) = mpsc::channel();
-        let agents = Agents::new(&config, data.clone(), tx);
+        let agents = Agents::new(&config, data.to_path_buf(), tx);
         assert_eq!(agents.specs().len(), TOOLS.len());
         assert!(agents.start("nope", None, None).contains("no project"));
         assert!(agents.start("Demo", Some("Coder"), None).contains("starts"));
@@ -1887,9 +1668,8 @@ exec cat >/dev/null"#;
     }
 
     /// A project with the fake agent, started and idle.
-    async fn idle_agent(tag: &str) -> (Agents, mpsc::Receiver<Input>, PathBuf) {
-        let data = std::env::temp_dir().join(format!("chora-voice-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&data);
+    async fn idle_agent(tag: &str) -> (Agents, mpsc::Receiver<Input>, chora_kit::testing::TempDir) {
+        let data = chora_kit::testing::TempDir::unmade(&format!("chora-voice-{tag}"));
         let project = data.join("demo");
         std::fs::create_dir_all(&project).unwrap();
         let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fake-acp.sh");
@@ -1900,7 +1680,7 @@ exec cat >/dev/null"#;
             ..Config::default()
         };
         let (tx, rx) = mpsc::channel();
-        let agents = Agents::new(&config, data.clone(), tx);
+        let agents = Agents::new(&config, data.to_path_buf(), tx);
         agents.start("demo", Some("coder"), None);
         let (rx, _) = until(rx, |e| is_state(e, "idle")).await;
         (agents, rx, data)

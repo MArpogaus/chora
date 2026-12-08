@@ -1,9 +1,11 @@
 //! The context hints of the construct HUD (spec, sections 5 and 6): one
 //! glass capsule at the bottom centre with the hints that apply, at most
-//! five, each the keycaps of its key and a word, apart by thin
+//! five (six stood back with a pane beside the cube, co-64), each the
+//! keycaps of its key and a word, apart by thin
 //! separators. They show only where they apply and fade: walking for 6 s after entering and while
-//! the pointer rests at the bottom, flown into a pane `Alt Esc Step back`
-//! for 3 s, and stood back from the cube while it stands. A hint takes a
+//! the pointer rests at the bottom, flown into a pane or a face of the
+//! cube `Alt Esc Step back` and `All keys` always (after 3 s as the resting
+//! chip, co-76), and stood back from the cube while it stands. A hint takes a
 //! click and does its act (P3); the pointer over it shows the hover fill.
 #![allow(clippy::many_single_char_names, reason = "x, y, w of shapes")]
 
@@ -43,7 +45,11 @@ pub const LIFT: f64 = 24.0;
 pub enum Set {
     Walk,
     Flown,
+    /// The chip that a face or a pane keeps after its hints went: `Step
+    /// back` and `All keys` (co-42, co-61, co-76).
+    Rest,
     Cube,
+    Pull,
 }
 
 /// What the hints show and until when.
@@ -93,15 +99,35 @@ pub enum Walking {
     Walk,
     FlyIn,
     Windows,
+    Cube,
+    IntoFace,
     Terminal,
     Keys,
 }
 
+/// The chord of the hint `All keys` in a face or a cube stood back: a bound
+/// key of the list, a bare one only while `holds` says its grab held, else
+/// one with a modifier.
+pub fn keys_chord(
+    bindings: &std::collections::BTreeMap<String, crate::config::Action>,
+    holds: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    let keys = crate::config::Action::System(chora_kit::actions::System::Keys);
+    (bindings.iter())
+        .filter(|(key, action)| **action == keys && (key.contains('+') || holds(key)))
+        .map(|(key, _)| crate::glass::chord(key))
+        .next()
+        .unwrap_or_default()
+}
+
 /// The hints of the walk that apply: the keys to walk and to start a
 /// terminal always, `Return Fly in` when a pane is ahead, `Tab Windows`
-/// from two windows, and the help; at most five.
+/// from two windows, while the window of a pane has the keyboard and no
+/// cube is open (`cube`: stepped out of a pane, co-79) `Super Alt 2 Into
+/// face`, the one key that puts that window into a face (r7), and before
+/// it `Super C Cube` while there is room, and the help; at most six.
 #[must_use]
-pub fn walking(panes: usize, ahead: bool) -> Vec<Walking> {
+pub fn walking(panes: usize, ahead: bool, cube: bool) -> Vec<Walking> {
     let mut hints = vec![Walking::Walk];
     if ahead {
         hints.push(Walking::FlyIn);
@@ -109,19 +135,27 @@ pub fn walking(panes: usize, ahead: bool) -> Vec<Walking> {
     if panes >= 2 {
         hints.push(Walking::Windows);
     }
+    if cube {
+        if hints.len() < 3 {
+            hints.push(Walking::Cube);
+        }
+        hints.push(Walking::IntoFace);
+    }
     hints.extend([Walking::Terminal, Walking::Keys]);
     hints
 }
 
 /// The set that applies while the hints are not hidden and the cube is
 /// not stood back: in a pane or stepped into a face (`engaged`) the hint
-/// `Step back` for its time or while the pointer rests at the bottom;
-/// walking without a cube the hints of the walk.
+/// `Step back` for its time or while the pointer rests at the bottom, and
+/// after it the resting chip, so that a way out and to the key list always
+/// shows (co-42, co-76); walking without a cube the hints of the walk.
 #[must_use]
 pub fn resting_set(at: Resting) -> Option<Set> {
     let shows = at.timed || at.low;
     match (at.engaged, at.has_cube) {
         (true, _) if shows => Some(Set::Flown),
+        (true, _) => Some(Set::Rest),
         (false, false) if shows => Some(Set::Walk),
         _ => None,
     }
@@ -163,6 +197,71 @@ pub fn over_content<'a>(look: &Look<'a>) -> Look<'a> {
 #[must_use]
 pub fn terminal_word(_language: chora_kit::words::Language) -> &'static str {
     "Terminal"
+}
+
+/// The caps of the hint of a click on a pane beside the cube (co-64).
+#[must_use]
+pub fn click_caps(language: chora_kit::words::Language) -> Vec<String> {
+    let click = match language {
+        chora_kit::words::Language::De => "Klick",
+        chora_kit::words::Language::En => "Click",
+    };
+    vec![click.to_owned()]
+}
+
+/// The key that gives the focused window to the construct, which pulls a
+/// window out of a face into a pane (D55, co-64).
+#[must_use]
+pub fn pull_key() -> &'static str {
+    give_key_of("construct").unwrap_or("")
+}
+
+/// The give key of the window manager `to`, as `Super+Alt+2` of xp.
+#[must_use]
+pub fn give_key_of(to: &str) -> Option<&'static str> {
+    (chora_kit::give::KEYS.iter())
+        .find(|(_, manager)| *manager == to)
+        .map(|(key, _)| *key)
+}
+
+/// The word of the hint of the give key that puts the window of a pane
+/// into the face at the front.
+#[must_use]
+pub const fn put_word(language: chora_kit::words::Language) -> &'static str {
+    match language {
+        chora_kit::words::Language::De => "In die Seite",
+        chora_kit::words::Language::En => "Into face",
+    }
+}
+
+/// The word of the hint of the give key that gives the window of a pane
+/// to the face manager where it runs beside the construct (co-79 r8):
+/// `To XP`.
+#[must_use]
+pub fn give_word(language: chora_kit::words::Language, name: &str) -> String {
+    match language {
+        chora_kit::words::Language::De => format!("Zu {name}"),
+        chora_kit::words::Language::En => format!("To {name}"),
+    }
+}
+
+/// The word of the hint of the key that puts back the window that the
+/// person just moved between a pane and a face (co-80b).
+#[must_use]
+pub const fn back_word(language: chora_kit::words::Language) -> &'static str {
+    match language {
+        chora_kit::words::Language::De => "Zurücklegen",
+        chora_kit::words::Language::En => "Put back",
+    }
+}
+
+/// The word of the hint of the pull key.
+#[must_use]
+pub const fn pull_word(language: chora_kit::words::Language) -> &'static str {
+    match language {
+        chora_kit::words::Language::De => "Herausziehen",
+        chora_kit::words::Language::En => "Pull out",
+    }
 }
 
 /// The word of the middle hint of the cube: `Step in`, or `Try again`
@@ -568,6 +667,22 @@ pub fn places(look: &Look, items: &[Item], out: [f64; 2]) -> Vec<[f64; 2]> {
         .collect()
 }
 
+/// The commands that hide the words of the chips among `items`: the hints
+/// of a cube went while it stands back (the key list covers the screen),
+/// and no mode redraw hides a chip then.
+#[must_use]
+pub fn hide_chip_words(items: &[Item]) -> Vec<Command> {
+    (items.iter().filter(|item| item.chip))
+        .map(|item| Command::Update {
+            id: format!("{}-text", item.hit),
+            props: PropsUpdate {
+                visible: Some(false),
+                ..PropsUpdate::default()
+            },
+        })
+        .collect()
+}
+
 /// The commands that take the hints away; the chips of a cube go back to
 /// hiding with their mode.
 #[must_use]
@@ -586,15 +701,61 @@ mod tests {
     use crate::{config::Config, hud::Metrics};
 
     #[test]
+    fn the_words_of_the_chips_hide_when_the_hints_of_a_cube_go() {
+        let item = |hit: &str, chip| Item {
+            keys: vec!["Return".into()],
+            word: "Step in".into(),
+            keys_last: false,
+            hit: hit.into(),
+            chip,
+        };
+        let items = [
+            item("construct-mode-turn-left", true),
+            item("construct-hint-keys", false),
+        ];
+        let hidden: Vec<_> = hide_chip_words(&items)
+            .into_iter()
+            .filter_map(|c| match c {
+                Command::Update { id, props } if props.visible == Some(false) => Some(id),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(hidden, ["construct-mode-turn-left-text"]);
+    }
+
+    #[test]
     fn the_walk_shows_the_hints_that_apply_and_at_most_five() {
         use Walking::{FlyIn, Keys, Terminal, Walk, Windows};
-        assert_eq!(walking(0, false), [Walk, Terminal, Keys]);
-        assert_eq!(walking(1, true), [Walk, FlyIn, Terminal, Keys]);
-        assert_eq!(walking(1, false), [Walk, Terminal, Keys]);
-        assert_eq!(walking(2, false), [Walk, Windows, Terminal, Keys]);
-        assert_eq!(walking(3, true), [Walk, FlyIn, Windows, Terminal, Keys]);
+        assert_eq!(walking(0, false, false), [Walk, Terminal, Keys]);
+        assert_eq!(walking(1, true, false), [Walk, FlyIn, Terminal, Keys]);
+        assert_eq!(walking(1, false, false), [Walk, Terminal, Keys]);
+        assert_eq!(walking(2, false, false), [Walk, Windows, Terminal, Keys]);
+        assert_eq!(
+            walking(3, true, false),
+            [Walk, FlyIn, Windows, Terminal, Keys]
+        );
         for panes in 0..8 {
-            assert!(walking(panes, true).len() <= 5);
+            assert!(walking(panes, true, false).len() <= 5);
+        }
+    }
+
+    #[test]
+    fn stepped_out_of_a_pane_the_walk_names_the_key_into_a_face_and_stays_at_six() {
+        use Walking::{Cube, FlyIn, IntoFace, Keys, Terminal, Walk, Windows};
+        assert_eq!(
+            walking(1, true, true),
+            [Walk, FlyIn, Cube, IntoFace, Terminal, Keys]
+        );
+        assert_eq!(
+            walking(2, true, true),
+            [Walk, FlyIn, Windows, IntoFace, Terminal, Keys]
+        );
+        assert_eq!(
+            walking(2, false, true),
+            [Walk, Windows, Cube, IntoFace, Terminal, Keys]
+        );
+        for panes in 0..8 {
+            assert!(walking(panes, true, true).len() <= 6);
         }
     }
 
@@ -610,7 +771,8 @@ mod tests {
         };
         assert_eq!(at(true, true, true, false), Some(Set::Flown));
         assert_eq!(at(true, true, false, true), Some(Set::Flown));
-        assert_eq!(at(true, true, false, false), None);
+        assert_eq!(at(true, true, false, false), Some(Set::Rest));
+        assert_eq!(at(true, false, false, false), Some(Set::Rest), "co-76");
         assert_eq!(at(false, false, true, false), Some(Set::Walk));
         assert_eq!(at(false, true, true, false), None);
     }
@@ -832,5 +994,29 @@ mod tests {
             assert!((x - x.round()).abs() < 1e-12, "a whole pixel");
             assert!((y - 308.0).abs() < 1e-12, "8 below the edge");
         }
+    }
+
+    fn bound(config: &str) -> std::collections::BTreeMap<String, crate::config::Action> {
+        let config: crate::config::Config = serde_saphyr::from_str(config).unwrap();
+        config.common.bindings
+    }
+
+    /// rck-1, rck-3: a face names F1 only while its grab held, else the key
+    /// with the modifier; a rebound `keys` binding changes the chord, and a
+    /// dropped one leaves no hint chord.
+    #[test]
+    fn the_hint_of_the_key_list_names_a_key_that_works() {
+        use crate::config::{Action, DEFAULT};
+        use chora_kit::actions::System;
+        let mut bindings = bound(DEFAULT);
+        assert_eq!(keys_chord(&bindings, |k| k == "F1"), ["F1"]);
+        assert_eq!(keys_chord(&bindings, |_| false), ["Super", "F1"]);
+        let keys = Action::System(System::Keys);
+        bindings.remove("F1");
+        bindings.insert("F2".into(), keys);
+        assert_eq!(keys_chord(&bindings, |k| k == "F2"), ["F2"]);
+        assert_eq!(keys_chord(&bindings, |k| k == "F1"), ["Super", "F1"]);
+        bindings.retain(|_, action| *action != Action::System(System::Keys));
+        assert_eq!(keys_chord(&bindings, |_| true), Vec::<String>::new());
     }
 }

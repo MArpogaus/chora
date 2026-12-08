@@ -4,11 +4,12 @@
 
 use std::collections::BTreeMap;
 
-use chora_kit::{volume::Change, words::Language};
+use chora_kit::{actions::System, keysheet, volume::Change, words::Language};
 use chora_scene::{Backdrop, Border, Command, NodeKind, PropsUpdate, Transform};
 
 use crate::{
-    config::{Action, Config},
+    NAME,
+    config::{Action, Config, Own},
     layout::Layout,
     theme::{Colors, channels},
 };
@@ -21,26 +22,26 @@ pub const CHIP: &str = "tiling-chip";
 /// the gap of 12 under it, on both sides, so that it stays clear of it.
 const BAR_CLEARANCE: f64 = 52.0;
 /// The width of the panel of the key list.
-const PANEL_WIDTH: f64 = 880.0;
+const PANEL_WIDTH: f64 = 1000.0;
 /// The height of the header, above the first row.
-const TOP: f64 = 88.0;
+const TOP: f64 = 84.0;
 /// The space below the last row.
 const BOTTOM: f64 = 24.0;
 /// The space left of the first column, and the distance of the columns.
 const LEFT: f64 = 24.0;
-const COLUMN: f64 = 416.0;
+const COLUMN: f64 = 536.0;
 /// The pitches of the rows that the panel tries, in order. The caps are 4
 /// px less high, and never less than [`CAP_MIN`].
 const PITCHES: [f64; 3] = [24.0, 22.0, 20.0];
 /// How close to the room the panel may come before it takes all of it, so
 /// that its top stands on the grid line under the bar.
 const SNAP: f64 = 8.0;
-/// The least height of a keycap: the keys in 13 px with their descenders
+/// The least height of a keycap: the keys in 14 px with their descenders
 /// and 2 px to spare above and below.
 const CAP_MIN: f64 = 18.0;
-/// How far the top of the 13 px keys sits below the top of the 14 px label
+/// How far the top of the 14 px keys sits below the top of the 14 px label
 /// beside them, so that both stand on one baseline.
-const CAP_TEXT_DY: f64 = 1.0;
+const CAP_TEXT_DY: f64 = 0.0;
 /// The air above a group title that follows a group in its column.
 const GROUP_GAP: f64 = 8.0;
 /// The padding of a keycap left and right, and the space to its label.
@@ -48,8 +49,8 @@ const CAP_PAD: f64 = 6.0;
 const CAP_GAP: f64 = 10.0;
 /// The height of a line of 14 px text, which sits in the middle of a pitch.
 const LINE: f64 = 17.0;
-/// The advance of a character of the keycap font at 13 px: 0.6 em.
-const MONO_ADVANCE: f64 = 7.8;
+/// The advance of a character of the keycap font at 14 px: 0.6 em.
+const MONO_ADVANCE: f64 = 8.4;
 /// The faces of the overlays: single family names, as the renderer takes
 /// no list.
 const UI_FONT: &str = "Inter";
@@ -87,89 +88,131 @@ pub fn layout_word(layout: Layout, lang: Language) -> &'static str {
     }
 }
 
-/// The group of the key list that an action belongs to, and its words;
-/// a `{}` stands for the number of a tag.
-fn words(action: &Action, de: bool) -> Option<(usize, String)> {
-    let pick = |en: &str, german: &str| (if de { german } else { en }).to_owned();
-    if let Action::Run(command) = action {
-        return Some((3, command.clone()));
+/// The groups of the key list, in the order they are shown: the give keys,
+/// which no file binds, as the first two lines, then the windows, whose
+/// first row is the focus keys.
+const LOOKS: usize = 0;
+const WINDOWS: usize = 1;
+const LAYOUTS: usize = 2;
+const TAGS: usize = 3;
+const PROGRAMS: usize = 4;
+const SYSTEM: usize = 5;
+
+/// Whether an action is the settings door, which the list shows beside the
+/// key that reads the settings again.
+fn opens_settings(action: &Action) -> bool {
+    matches!(action, Action::System(System::Run(command)) if command.ends_with("--launch settings"))
+}
+
+/// The group of the key list that an action belongs to.
+fn group_of(action: &Action) -> usize {
+    match action {
+        Action::System(System::Run(_)) if opens_settings(action) => SYSTEM,
+        Action::System(
+            System::Run(_)
+            | System::Terminal
+            | System::Launcher
+            | System::Chat
+            | System::Lock
+            | System::Power
+            | System::Screenshot,
+        ) => PROGRAMS,
+        Action::System(System::Close | System::Drag) => WINDOWS,
+        Action::System(_) => SYSTEM,
+        Action::Look(own) => {
+            let own = Action::Look(own.clone());
+            if window_words(&own).is_some() {
+                WINDOWS
+            } else if layout_words(&own).is_some() {
+                LAYOUTS
+            } else if tag_words(&own).is_some() {
+                TAGS
+            } else {
+                SYSTEM
+            }
+        }
     }
-    if let Action::Give(to) = action {
-        return Some((
-            4,
-            format!("{} {to}", pick("Give window to", "Fenster geben an")),
-        ));
+}
+
+/// The words of an action of the look, or the label that the file gives
+/// its binding; a `{}` stands for the number of a tag. None for an action
+/// of the system without a label: kit names it.
+fn named(config: &Config, binding: &str, action: &Action, de: bool) -> Option<String> {
+    if let Some(label) = config
+        .labels
+        .iter()
+        .find(|(bound, _)| bound.replace("MOD", &config.modifier) == binding)
+        .map(|(_, label)| label)
+    {
+        return Some(label.clone());
     }
-    let window = window_words(action).map(|w| (0, w));
-    let layout = layout_words(action).map(|w| (1, w));
-    let tag = tag_words(action).map(|w| (2, w));
-    let system = system_words(action).map(|w| (4, w));
-    let (group, [en, german]) = window.or(layout).or(tag).or(system)?;
-    Some((group, pick(en, german)))
+    let [en, german] = window_words(action)
+        .or_else(|| layout_words(action))
+        .or_else(|| tag_words(action))
+        .or_else(|| own_words(action))?;
+    Some((if de { german } else { en }).to_owned())
 }
 
 type Words = [&'static str; 2];
 
 fn window_words(action: &Action) -> Option<Words> {
     Some(match action {
-        Action::FocusNext => ["Next window", "Nächstes Fenster"],
-        Action::FocusPrevious => ["Previous window", "Voriges Fenster"],
-        Action::FocusBack => ["Window before", "Fenster davor"],
-        Action::FocusUrgent => ["Window that asks", "Fenster, das ruft"],
-        Action::SwapNext => ["Move window down", "Fenster nach hinten"],
-        Action::SwapPrevious => ["Move window up", "Fenster nach vorn"],
-        Action::MoveToMaster => ["Make window main", "Fenster zum Hauptfenster"],
-        Action::Close => ["Close window", "Fenster schließen"],
-        Action::ToggleFloating => ["Float window", "Fenster schweben lassen"],
-        Action::ToggleFullscreen => ["Full screen", "Vollbild"],
-        Action::ToggleMaximized => ["Maximize", "Maximieren"],
-        Action::ToggleMaximizedHorizontal => ["Maximize wide", "Breit maximieren"],
-        Action::ToggleMaximizedVertical => ["Maximize tall", "Hoch maximieren"],
-        Action::ToggleOnTop => ["Keep on top", "Immer oben"],
-        Action::Minimize => ["Hide window", "Fenster verstecken"],
-        Action::RestoreMinimized => ["Bring back window", "Fenster zurückholen"],
-        Action::Drag => ["Drag window", "Fenster ziehen"],
+        Action::Look(Own::FocusNext | Own::FocusPrevious) => ["Move focus", "Fokus bewegen"],
+        Action::Look(Own::FocusBack) => ["Window before", "Fenster davor"],
+        Action::Look(Own::FocusUrgent) => ["Window that asks", "Fenster, das ruft"],
+        Action::Look(Own::SwapNext | Own::SwapPrevious) => ["Swap window", "Fenster tauschen"],
+        Action::Look(Own::MoveToMaster) => ["Make window main", "Fenster zum Hauptfenster"],
+        Action::Look(Own::ToggleFloating) => ["Float window", "Fenster schweben lassen"],
+        Action::Look(Own::ToggleFullscreen) => ["Full screen", "Vollbild"],
+        Action::Look(Own::ToggleMaximized) => ["Maximize", "Maximieren"],
+        Action::Look(Own::ToggleMaximizedHorizontal) => ["Maximize wide", "Breit maximieren"],
+        Action::Look(Own::ToggleMaximizedVertical) => ["Maximize tall", "Hoch maximieren"],
+        Action::Look(Own::ToggleOnTop) => ["Keep on top", "Immer oben"],
+        Action::Look(Own::Minimize) => ["Hide window", "Fenster verstecken"],
+        Action::Look(Own::RestoreMinimized) => ["Bring back window", "Fenster zurückholen"],
         _ => return None,
     })
 }
 
 fn layout_words(action: &Action) -> Option<Words> {
     Some(match action {
-        Action::IncMasterWidth(s) if *s >= 0.0 => ["Wider main area", "Hauptbereich breiter"],
-        Action::IncMasterWidth(_) => ["Narrower main area", "Hauptbereich schmaler"],
-        Action::IncMasters(s) if *s >= 0 => ["More main windows", "Mehr Hauptfenster"],
-        Action::IncMasters(_) => ["Fewer main windows", "Weniger Hauptfenster"],
-        Action::IncColumns(s) if *s >= 0 => ["More columns", "Mehr Spalten"],
-        Action::IncColumns(_) => ["Fewer columns", "Weniger Spalten"],
-        Action::NextLayout => ["Next layout", "Nächste Anordnung"],
-        Action::PreviousLayout => ["Previous layout", "Vorige Anordnung"],
-        Action::FocusNextOutput => ["Next screen", "Nächster Bildschirm"],
-        Action::FocusPreviousOutput => ["Previous screen", "Voriger Bildschirm"],
-        Action::MoveToNextOutput => ["Window to next screen", "Fenster auf nächsten Bildschirm"],
+        Action::Look(Own::IncMasterWidth(s)) if *s >= 0.0 => {
+            ["Wider main area", "Hauptbereich breiter"]
+        }
+        Action::Look(Own::IncMasterWidth(_)) => ["Narrower main area", "Hauptbereich schmaler"],
+        Action::Look(Own::IncMasters(s)) if *s >= 0 => ["More main windows", "Mehr Hauptfenster"],
+        Action::Look(Own::IncMasters(_)) => ["Fewer main windows", "Weniger Hauptfenster"],
+        Action::Look(Own::IncColumns(s)) if *s >= 0 => ["More columns", "Mehr Spalten"],
+        Action::Look(Own::IncColumns(_)) => ["Fewer columns", "Weniger Spalten"],
+        Action::Look(Own::NextLayout) => ["Next layout", "Nächste Anordnung"],
+        Action::Look(Own::PreviousLayout) => ["Previous layout", "Vorige Anordnung"],
+        Action::Look(Own::FocusNextOutput) => ["Next screen", "Nächster Bildschirm"],
+        Action::Look(Own::FocusPreviousOutput) => ["Previous screen", "Voriger Bildschirm"],
+        Action::Look(Own::MoveToNextOutput) => {
+            ["Window to next screen", "Fenster auf nächsten Bildschirm"]
+        }
         _ => return None,
     })
 }
 
 fn tag_words(action: &Action) -> Option<Words> {
     Some(match action {
-        Action::ViewTag(_) => ["Show tag {}", "Tag {} zeigen"],
-        Action::ToggleTagView(_) => ["Add or remove tag {}", "Tag {} dazu oder weg"],
-        Action::MoveToTag(_) => ["Window to tag {}", "Fenster auf Tag {}"],
-        Action::ToggleWindowTag(_) => ["Window also on tag {}", "Fenster auch auf Tag {}"],
-        Action::ViewNext => ["Next tag", "Nächster Tag"],
-        Action::ViewPrevious => ["Previous tag", "Voriger Tag"],
-        Action::ViewBack => ["Tag before", "Tag davor"],
+        Action::Look(Own::ViewTag(_)) => ["Show tag {}", "Tag {} zeigen"],
+        Action::Look(Own::ToggleTagView(_)) => ["Add or remove tag {}", "Tag {} dazu oder weg"],
+        Action::Look(Own::MoveToTag(_)) => ["Window to tag {}", "Fenster auf Tag {}"],
+        Action::Look(Own::ToggleWindowTag(_)) => {
+            ["Window also on tag {}", "Fenster auch auf Tag {}"]
+        }
+        Action::Look(Own::ViewNext) => ["Next tag", "Nächster Tag"],
+        Action::Look(Own::ViewPrevious) => ["Previous tag", "Voriger Tag"],
+        Action::Look(Own::ViewBack) => ["Tag before", "Tag davor"],
         _ => return None,
     })
 }
 
-fn system_words(action: &Action) -> Option<Words> {
+fn own_words(action: &Action) -> Option<Words> {
     Some(match action {
-        Action::Reload => ["Read the settings again", "Einstellungen neu lesen"],
-        Action::Volume(Change::Up) => ["Volume up", "Lauter"],
-        Action::Volume(Change::Down) => ["Volume down", "Leiser"],
-        Action::Volume(Change::Mute) => ["Mute", "Stumm"],
-        Action::ShowKeys => ["Show this list", "Diese Liste zeigen"],
+        Action::Look(Own::Reload) => ["Read the settings again", "Einstellungen neu lesen"],
         _ => return None,
     })
 }
@@ -177,6 +220,10 @@ fn system_words(action: &Action) -> Option<Words> {
 /// The title of a group of the key list.
 fn title(group: usize, de: bool) -> &'static str {
     let names = [
+        [
+            "Other looks: xp, media center, construct",
+            "Andere Looks: xp, Mediencenter, Construct",
+        ],
         ["Windows", "Fenster"],
         ["Layouts", "Anordnung"],
         ["Tags", "Tags"],
@@ -189,12 +236,17 @@ fn title(group: usize, de: bool) -> &'static str {
 /// The number at the end of a key, as `view_tag` binds it.
 fn number(action: &Action) -> Option<usize> {
     match action {
-        Action::ViewTag(n)
-        | Action::ToggleTagView(n)
-        | Action::MoveToTag(n)
-        | Action::ToggleWindowTag(n) => Some(*n),
+        Action::Look(
+            Own::ViewTag(n) | Own::ToggleTagView(n) | Own::MoveToTag(n) | Own::ToggleWindowTag(n),
+        ) => Some(*n),
         _ => None,
     }
+}
+
+/// Whether an action moves the focus to another window: its key shows in
+/// the list without `MOD`, as Alt+Tab does.
+fn moves_focus(action: &Action) -> bool {
+    matches!(action, Action::Look(Own::FocusNext | Own::FocusPrevious))
 }
 
 /// A row before it is sorted: its rank, its keys and its words.
@@ -202,13 +254,11 @@ type Entry = (usize, String, String);
 
 /// The English words of the rows in the order that the key list shows
 /// them, by group; a row that is not here follows the others, by its keys.
-const ORDER: [&str; 45] = [
-    "Next window",
-    "Previous window",
+const ORDER: [&str; 46] = [
+    "Move focus",
     "Window before",
     "Window that asks",
-    "Move window down",
-    "Move window up",
+    "Swap window",
     "Make window main",
     "Close window",
     "Float window",
@@ -238,126 +288,114 @@ const ORDER: [&str; 45] = [
     "Next tag",
     "Previous tag",
     "Tag before",
-    "Terminal",
-    "Run a program or a typed command",
+    "Open a terminal",
+    "Start a program or run a command",
     "Chat with a helper",
     "Lock the screen",
     "Power menu",
-    "Screenshot",
+    "Take a screenshot",
     "Screenshot of an area",
-    "Volume up / Volume down / Mute",
+    "Volume up",
+    "Volume down",
+    "Mute",
+    "Edit settings",
     "Read the settings again",
-    "Show this list",
+    "All keys",
 ];
 
-/// The keys as a person says them: `BTN_LEFT` is a drag, `slash` is `/`,
-/// and a volume key is its cap of `chora_kit::glass`.
-fn spell(keys: &str) -> String {
-    keys.split('+')
-        .map(|key| match key {
-            "BTN_LEFT" => "drag".to_owned(),
-            "slash" => "/".to_owned(),
-            "space" => "Space".to_owned(),
-            "Return" => "Enter".to_owned(),
-            "Escape" => "Esc".to_owned(),
-            other if other.starts_with("XF86Audio") => chora_kit::glass::cap(other),
-            other => other.to_owned(),
-        })
-        .collect::<Vec<_>>()
-        .join("+")
-}
-
-/// The row of the media keys of the volume with its group: the caps
-/// `Vol+ / Vol- / Mute` and their words in that order, in one row as the
-/// tags 1 to 9 take one.
-fn volume_row(config: &Config, de: bool) -> Option<(usize, Entry)> {
-    let mut parts: Vec<(usize, String, String, String)> = (config.bindings.iter())
-        .filter(|(binding, _)| !binding.contains("MOD"))
-        .filter_map(|(binding, action)| {
-            let Action::Volume(change) = action else {
-                return None;
+/// The keys of the rows of the tags: the bindings of one stem with their
+/// digits as a span, `Super+1-9`, one span per stem.
+fn spans(chords: &[String]) -> String {
+    let mut spans: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    for chord in chords {
+        let stem = chord.trim_end_matches(|c: char| c.is_ascii_digit());
+        let Ok(n) = chord[stem.len()..].parse::<usize>() else {
+            continue;
+        };
+        let span = spans.entry(stem.to_owned()).or_insert((n, n));
+        (span.0, span.1) = (span.0.min(n), span.1.max(n));
+    }
+    let named: Vec<String> = (spans.into_iter())
+        .map(|(stem, (low, high))| {
+            let range = if low == high {
+                low.to_string()
+            } else {
+                format!("{low}-{high}")
             };
-            let order = [Change::Up, Change::Down, Change::Mute]
-                .iter()
-                .position(|c| c == change)?;
-            let (_, label) = words(action, de)?;
-            let (_, english) = words(action, false)?;
-            Some((order, spell(binding), label, english))
+            format!("{stem}{range}")
         })
         .collect();
-    parts.sort();
-    let (group, _) = words(&Action::Volume(Change::Up), de)?;
-    let join = |part: fn(&(usize, String, String, String)) -> &str| {
-        parts.iter().map(part).collect::<Vec<_>>().join(" / ")
-    };
-    let english = join(|p| &p.3);
-    let rank = (ORDER.iter().position(|w| *w == english)).unwrap_or(ORDER.len());
-    (!parts.is_empty()).then(|| (group, (rank, join(|p| &p.1), join(|p| &p.2))))
+    named.join(" / ")
 }
 
-/// The row of the give keys with its group: `Super+Alt+1-4`, as the tags
-/// 1 to 9 take one row, and the window managers in the order of the keys.
-fn give_row(de: bool) -> Option<(usize, Entry)> {
-    let (keys, names) = chora_kit::give::keys_row("-");
-    let (last, others) = names.split_last()?;
-    let (group, lead) = words(&Action::Give(others.join(", ")), de)?;
-    let or = if de { "oder" } else { "or" };
-    Some((group, (ORDER.len(), keys, format!("{lead} {or} {last}"))))
+/// A row of kit as a row of the list: its rank by the English words, its
+/// keys and its words, with the tags as a span.
+fn entry(config: &Config, row: &keysheet::Row<Own>) -> Entry {
+    let english =
+        named(config, &row.binding, &row.action, false).unwrap_or_else(|| match &row.action {
+            Action::System(system) => keysheet::words(system, Language::En).unwrap_or_default(),
+            Action::Look(_) => String::new(),
+        });
+    let rank = ORDER
+        .iter()
+        .position(|w| *w == english)
+        .unwrap_or(ORDER.len());
+    if number(&row.action).is_none() {
+        let keys = row.chords.clone();
+        return (rank, keys.join(" / "), row.words.clone());
+    }
+    let keys = spans(&row.chords);
+    let range = keys.rsplit(['+', ' ']).next().unwrap_or_default();
+    let words = row.words.replace("{}", range);
+    (rank, keys, words)
 }
 
-/// The rows of the key list by group: the keys as the file spells them
-/// with `MOD` as the modifier, and the words. A `labels` entry names a
-/// binding; the bindings of the tags 1 to 9 take one row, the media keys
-/// of the volume another, and the give keys, which no file binds, a
-/// third.
+/// The rows of the key list by group: the keys as kit spells them, with the
+/// modifier of the file for `MOD`, and the words. The bindings of the tags
+/// 1 to 9 take one row, a binding with the words of another joins its row,
+/// the media keys of the volume take one, and the give keys, which no
+/// file binds, another.
 #[must_use]
 pub fn rows(config: &Config, lang: Language) -> Vec<(&'static str, Vec<(String, String)>)> {
     let de = lang == Language::De;
-    let mut groups: Vec<Vec<Entry>> = vec![Vec::new(); 5];
-    let mut spans: BTreeMap<(usize, usize, String, String), (usize, usize)> = BTreeMap::new();
-    for (binding, action) in &config.bindings {
-        let Some((group, label)) = words(action, de) else {
-            continue;
-        };
-        if !binding.contains("MOD") {
-            continue;
-        }
-        let english = words(action, false).map_or_else(String::new, |(_, en)| en);
-        let named = config.labels.get(binding);
-        let rank = ORDER
-            .iter()
-            .position(|w| *w == named.unwrap_or(&english))
-            .unwrap_or(ORDER.len());
-        let label = named.cloned().unwrap_or(label);
-        let keys = spell(&binding.replace("MOD", &config.modifier));
-        let Some(n) = number(action) else {
-            match groups[group].iter_mut().find(|(_, _, l)| *l == label) {
-                Some((_, known, _)) if known.split(" / ").any(|k| k == keys) => {}
-                Some((_, known, _)) => *known = format!("{known} / {keys}"),
-                None => groups[group].push((rank, keys, label)),
-            }
-            continue;
-        };
-        let stem = keys
-            .trim_end_matches(|c: char| c.is_ascii_digit())
-            .to_owned();
-        let span = spans.entry((group, rank, stem, label)).or_insert((n, n));
-        (span.0, span.1) = (span.0.min(n), span.1.max(n));
-    }
-    for (group, row) in volume_row(config, de).into_iter().chain(give_row(de)) {
-        groups[group].push(row);
-    }
-    for ((group, rank, stem, label), (low, high)) in spans {
-        let range = if low == high {
-            low.to_string()
+    let media = |action: &Action| {
+        matches!(
+            action,
+            Action::System(System::Volume(Change::Up | Change::Down | Change::Mute))
+        )
+    };
+    let resolved = (config.common.bindings.iter())
+        .filter(|(binding, action)| binding.contains("MOD") || media(action) || moves_focus(action))
+        .map(|(binding, action)| (binding.replace("MOD", &config.modifier), action));
+    let sheet = keysheet::rows(resolved, lang, |binding, action| {
+        named(config, binding, action, de)
+    });
+    let mut groups: Vec<Vec<Entry>> = vec![Vec::new(); SYSTEM + 1];
+    let mut volume_keys: Vec<Entry> = Vec::new();
+    for row in &sheet {
+        let entry = entry(config, row);
+        let volume = matches!(
+            row.action,
+            Action::System(System::Volume(Change::Up | Change::Down | Change::Mute))
+        );
+        if volume {
+            volume_keys.push(entry);
         } else {
-            format!("{low}-{high}")
-        };
-        let keys = format!("{stem}{range}");
-        groups[group].push((rank, keys, label.replace("{}", &range)));
+            groups[group_of(&row.action)].push(entry);
+        }
     }
-    let named = groups.into_iter().enumerate();
-    named
+    if let Some((rank, _, _)) = volume_keys.first() {
+        let rank = *rank;
+        let join =
+            |part: fn(&Entry) -> &str| volume_keys.iter().map(part).collect::<Vec<_>>().join(" / ");
+        let row = (rank, join(|e| &e.1), join(|e| &e.2));
+        groups[SYSTEM].push(row);
+    }
+    let (keys, words) = keysheet::move_row(NAME, lang);
+    groups[LOOKS].push((ORDER.len(), keys, words));
+    groups
+        .into_iter()
+        .enumerate()
         .filter(|(_, rows)| !rows.is_empty())
         .map(|(group, mut rows)| {
             rows.sort();
@@ -671,12 +709,12 @@ pub fn fit_list(output: [f64; 2], height: f64, right: f64) -> Vec<Command> {
 /// The commands of the items of a plan, under the group `body`.
 fn draw(items: &[Item], body: &str, colors: &Colors) -> Vec<Command> {
     let mut commands = Vec::new();
-    let (text_rgb, muted_rgb) = (channels(&colors.text), channels(&colors.muted));
+    let text_rgb = channels(&colors.text);
     for (n, item) in items.iter().enumerate() {
         let id = format!("{body}-{n}");
         match item {
             Item::Title { at, text: words } => {
-                let face = Face::new(*at, 14.0, 600, muted_rgb);
+                let face = Face::new(*at, 14.0, 600, text_rgb);
                 commands.push(text(&id, body, words, &face));
             }
             Item::Cap {
@@ -694,7 +732,7 @@ fn draw(items: &[Item], body: &str, colors: &Colors) -> Vec<Command> {
                 };
                 commands.push(create(&format!("{id}-cap"), NodeKind::Rect, body, keycap));
                 let inset = (size[0] - cap_width(keys)) / 2.0 + CAP_PAD;
-                let mut mono = Face::new([at[0] + inset, *text_y], 13.0, 400, text_rgb);
+                let mut mono = Face::new([at[0] + inset, *text_y], 14.0, 400, text_rgb);
                 mono.mono = true;
                 commands.push(text(&format!("{id}-k"), body, keys, &mono));
             }
@@ -714,19 +752,19 @@ fn header(body: &str, colors: &Colors, lang: Language) -> Vec<Command> {
             "Tasten",
             "Super+F1 zeigt diese Liste wieder. Esc schließt sie.",
             "Maus",
-            "Apps startet Programme · Tag anklicken zeigt ihn · Super+ziehen verschiebt · \
-             Ein/Aus-Symbol: Sitzung, Bildschirmfoto",
+            "Apps startet Programme · Tag anklicken zeigt ihn · × schließt ein Fenster · \
+             Super+ziehen verschiebt · Ein/Aus: Sitzung, Bildschirmfoto",
         )
     } else {
         (
             "Keys",
             "Super+F1 shows this list again. Esc closes it.",
             "Mouse",
-            "Apps starts a program · click a tag to show it · Super+drag moves a window · \
-             power icon: lock, log out, screenshot",
+            "Apps starts a program · click a tag to show it · × closes a window · \
+             Super+drag moves it · power icon: lock, log out, screenshot",
         )
     };
-    let muted = channels(&colors.muted);
+    let muted = channels(&colors.text);
     vec![
         text(
             &format!("{body}-t"),
@@ -858,6 +896,46 @@ mod tests {
     }
 
     #[test]
+    fn a_binding_without_mod_has_no_row_but_the_media_keys_do() {
+        let mut config = parse::<Config>(DEFAULT).unwrap();
+        config
+            .common
+            .bindings
+            .insert("Print".into(), Action::System(System::Screenshot));
+        config.common.bindings.insert(
+            "XF86AudioMute".into(),
+            Action::System(System::Volume(Change::Mute)),
+        );
+        let keys: Vec<String> = rows(&config, Language::En)
+            .into_iter()
+            .flat_map(|(_, rows)| rows.into_iter().map(|(keys, _)| keys))
+            .collect();
+        assert!(
+            !keys
+                .iter()
+                .any(|k| k.split(" / ").any(|key| key == "Print")),
+            "{keys:?}"
+        );
+        assert!(keys.iter().any(|k| k.contains("Mute")), "{keys:?}");
+    }
+
+    #[test]
+    fn an_arrow_keeps_the_thin_space_that_kit_spells_before_it() {
+        let config = parse::<Config>(DEFAULT).unwrap();
+        let keys: Vec<String> = rows(&config, Language::En)
+            .into_iter()
+            .flat_map(|(_, rows)| rows.into_iter().map(|(keys, _)| keys))
+            .filter(|k| k.contains(['←', '→', '↑', '↓']))
+            .collect();
+        assert!(!keys.is_empty(), "no arrow key in the list");
+        for key in keys {
+            for (at, c) in key.char_indices().filter(|(_, c)| "←→↑↓".contains(*c)) {
+                assert!(key[..at].ends_with("+\u{2009}"), "{key:?} at {c}");
+            }
+        }
+    }
+
+    #[test]
     fn no_two_lines_of_a_column_share_a_height() {
         for room in [1000.0, 696.0] {
             let plan = laid_out(room);
@@ -971,7 +1049,7 @@ mod tests {
             })
             .fold(0.0, f64::max);
         assert!((plan.size[1] - low - BOTTOM).abs() < 1e-9, "{plan:?}");
-        assert_eq!(plan.size[0], 880.0);
+        assert_eq!(plan.size[0], PANEL_WIDTH);
         let tight = laid_out(696.0);
         assert!(tight.size[1] <= 696.0, "the panel is {}", tight.size[1]);
     }
@@ -1042,13 +1120,119 @@ mod tests {
     fn the_rows_follow_the_order_of_a_person_not_of_the_keys() {
         let groups = groups();
         let names: Vec<&str> = groups.iter().map(|(n, _)| *n).collect();
-        assert_eq!(names, ["Windows", "Layouts", "Tags", "Programs", "System"]);
+        assert_eq!(
+            names,
+            [
+                "Other looks: xp, media center, construct",
+                "Windows",
+                "Layouts",
+                "Tags",
+                "Programs",
+                "System"
+            ]
+        );
         let first = |g: usize| groups[g].1[0].1.clone();
-        assert_eq!(first(0), "Next window");
-        assert_eq!(first(1), "Next layout");
-        assert_eq!(first(2), "Show tag 1-9");
-        assert_eq!(first(3), "Terminal");
-        assert_eq!(groups[0].1[1].1, "Previous window");
+        assert_eq!(first(0), "Move window to another look");
+        assert_eq!(first(1), "Move focus");
+        assert_eq!(first(2), "Next layout");
+        assert_eq!(first(3), "Show tag 1-9");
+        assert_eq!(first(4), "Open a terminal");
+        assert_eq!(groups[1].1[1].1, "Window before");
+    }
+
+    #[test]
+    fn the_focus_keys_are_the_first_row_in_plain_words() {
+        let groups = groups();
+        let (keys, words) = &groups[1].1[0];
+        assert_eq!(words, "Move focus");
+        for key in ["Super+J", "Super+K", "Alt+Tab"] {
+            assert!(keys.split(" / ").any(|k| k == key), "{key} in {keys}");
+        }
+    }
+
+    #[test]
+    fn edit_settings_stands_beside_the_reload_key() {
+        let groups = groups();
+        let system = &groups[groups.len() - 1].1;
+        let at = system
+            .iter()
+            .position(|(_, words)| words == "Edit settings")
+            .expect("a row Edit settings in the system group");
+        assert_eq!(system[at].0, "Super+S");
+        assert_eq!(
+            system[at + 1],
+            (
+                "Super+Ctrl+R".to_owned(),
+                "Read the settings again".to_owned()
+            )
+        );
+    }
+
+    #[test]
+    fn the_give_keys_have_a_group_of_their_own_above_the_windows() {
+        let groups = groups();
+        assert_eq!(groups[0].0, "Other looks: xp, media center, construct");
+        assert_eq!(
+            groups[0].1,
+            [(
+                "Super+Alt+2-4".to_owned(),
+                "Move window to another look".to_owned()
+            )]
+        );
+        let de = rows(&parse::<Config>(DEFAULT).unwrap(), Language::De);
+        assert_eq!(de[0].0, "Andere Looks: xp, Mediencenter, Construct");
+        assert_eq!(
+            de[0].1[0],
+            (
+                "Super+Alt+2-4".to_owned(),
+                "Fenster zu einem anderen Look".to_owned()
+            )
+        );
+    }
+
+    #[test]
+    fn the_key_list_has_no_desktop_beside_its_tags() {
+        for language in [Language::En, Language::De] {
+            for (title, rows) in rows(&parse::<Config>(DEFAULT).unwrap(), language) {
+                let words: Vec<&str> = rows.iter().map(|(_, w)| w.as_str()).collect();
+                let text = format!("{title} {}", words.join(" ")).to_lowercase();
+                assert!(!text.contains("desktop"), "{text}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_title_of_the_give_keys_names_each_other_look() {
+        for (language, de) in [(Language::En, false), (Language::De, true)] {
+            let title = title(LOOKS, de);
+            for (_, look) in chora_kit::give::KEYS
+                .iter()
+                .filter(|(_, look)| *look != NAME)
+            {
+                let name = chora_kit::give::desktop_name(look, language);
+                assert!(title.contains(&name), "{name} in {title}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_give_keys_and_the_focus_keys_are_both_in_the_top_part() {
+        let plan = laid_out(696.0);
+        let top = |words: &str| {
+            plan.items
+                .iter()
+                .find_map(|i| match i {
+                    Item::Title { at, text } if text == words => Some(at[1]),
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("no heading {words}"))
+        };
+        assert!(
+            top("Other looks: xp, media center, construct") < 100.0,
+            "{}",
+            top("Other looks: xp, media center, construct")
+        );
+        assert!(top("Windows") < 160.0, "{}", top("Windows"));
     }
 
     fn words_of(commands: &[Command]) -> Vec<String> {
@@ -1072,7 +1256,13 @@ mod tests {
         let en = drawn(Language::En);
         assert!(en.contains(&"Mouse".to_owned()), "{en:?}");
         let line = en.iter().find(|w| w.starts_with("Apps")).expect("a line");
-        for part in ["Apps", "click a tag", "Super+drag", "power icon"] {
+        for part in [
+            "Apps",
+            "click a tag",
+            "× closes a window",
+            "Super+drag",
+            "power icon",
+        ] {
             assert!(line.contains(part), "{part} in {line}");
         }
         let de = drawn(Language::De);
@@ -1184,6 +1374,72 @@ mod tests {
                 .expect("a scrim");
             let [r, g, b] = channels(&colors.base);
             assert_eq!(color, [r, g, b, SCRIM], "{scheme:?}");
+        }
+    }
+
+    /// The box of an item, the words as wide as 14 px Inter draws them.
+    fn boxes(plan: &Plan) -> Vec<(String, [f64; 4])> {
+        let words = |at: &[f64; 2], text: &str, em: f64| {
+            [at[0], at[1], px(text.chars().count()) * em, LINE]
+        };
+        plan.items
+            .iter()
+            .map(|item| match item {
+                Item::Title { at, text } => (text.clone(), words(at, text, 7.6)),
+                Item::Cap { at, size, keys, .. } => {
+                    (keys.clone(), [at[0], at[1], size[0], size[1]])
+                }
+                Item::Label { at, text } => (text.clone(), words(at, text, 7.3)),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn no_box_of_the_list_overlaps_another() {
+        for lang in [Language::En, Language::De] {
+            let rows = rows(&parse::<Config>(DEFAULT).unwrap(), lang);
+            let boxes = boxes(&plan(&rows, 1000.0));
+            for (n, (a, x)) in boxes.iter().enumerate() {
+                for (b, y) in &boxes[n + 1..] {
+                    let apart = x[0] + x[2] <= y[0]
+                        || y[0] + y[2] <= x[0]
+                        || x[1] + x[3] <= y[1]
+                        || y[1] + y[3] <= x[1];
+                    assert!(apart, "{lang:?}: {a:?} {x:?} overlaps {b:?} {y:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_titles_and_the_header_read_at_7_to_1_on_the_panel() {
+        for scheme in [Scheme::Ink, Scheme::Paper] {
+            let colors = Colors::of(scheme);
+            let list = key_list(
+                "screen:X",
+                [1280.0, 800.0],
+                &groups(),
+                &colors,
+                Language::En,
+            );
+            for want in [
+                "tiling-keys-body-3",
+                "tiling-keys-body-h",
+                "tiling-keys-body-m",
+            ] {
+                let title = list
+                    .iter()
+                    .find_map(|c| match c {
+                        Command::Create { id, props, .. } if id == want => props.color,
+                        _ => None,
+                    })
+                    .expect("a text");
+                let ratio = chora_kit::wcag::contrast(
+                    [title[0], title[1], title[2]],
+                    channels(&colors.surface),
+                );
+                assert!(ratio >= 7.0, "{scheme:?} {want}: {ratio:.2}");
+            }
         }
     }
 

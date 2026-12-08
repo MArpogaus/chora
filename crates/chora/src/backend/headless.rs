@@ -117,7 +117,10 @@ fn shared_display(device: EGLDevice) -> Result<EGLDisplay, String> {
         return Ok(display.clone());
     }
     // SAFETY: the display stays open for the rest of the process.
-    #[allow(unsafe_code)]
+    #[expect(
+        unsafe_code,
+        reason = "smithay's EGLDisplay::new is unsafe; the display is kept in `shared` for reuse"
+    )]
     let display = unsafe { EGLDisplay::new(device) }.map_err(|e| e.to_string())?;
     Ok(shared.insert(display).clone())
 }
@@ -133,7 +136,10 @@ impl Headless {
         let display = shared_display(device)?;
         // SAFETY: the display and its context live as long as the renderer,
         // and only the thread of the event loop uses them.
-        #[allow(unsafe_code)]
+        #[expect(
+            unsafe_code,
+            reason = "smithay's EGLContext::new and GlesRenderer::new are unsafe; the context is made on the display above"
+        )]
         let renderer = unsafe {
             let context = EGLContext::new(&display).map_err(|e| e.to_string())?;
             GlesRenderer::new(context).map_err(|e| e.to_string())?
@@ -273,6 +279,7 @@ impl State {
         let gone = headless.outputs.remove(index);
         super::tty::retire_global(&self.display_handle, &self.loop_handle, gone.global);
         self.remove_output(gone.texture.output());
+        self.forget_output(&name);
         self.outputs_configured();
         Ok(Value::Null)
     }
@@ -431,6 +438,57 @@ mod tests {
         let (_, error) = wm.fails(&mut core, "output.remove", json!({"output": "HEADLESS-1"}));
         assert!(error.contains("last output"), "{error}");
         render_all(&mut core.state);
+    }
+
+    /// rmsr2-2: a virtual output of the headless backend gets a name that
+    /// never comes back (`HEADLESS-n` counts up). Its removal leaves no
+    /// default camera, and no overlay root once the client removed its
+    /// node there, which stays its own until then: the scene holds what
+    /// it held before, after any number of them.
+    #[test]
+    fn a_removed_output_whose_name_never_returns_leaves_nothing_held() {
+        let mut core = Core::with_renderer();
+        let mut wm = core.named("wm");
+        wm.ok(&mut core, "output.add", json!({"spec": "64x48"}));
+        let start = core.state.scene.held();
+        for _ in 0..5 {
+            let added = wm.ok(&mut core, "output.add", json!({"spec": "32x32+64+0"}));
+            let name = added["name"].as_str().unwrap().to_owned();
+            let badge = json!({"id": format!("badge-{name}"), "kind": "rect",
+                "parent": format!("screen:{name}"), "props": {"size": [8.0, 8.0]}});
+            let commands = json!({"commands": [{"create": badge}]});
+            wm.ok(&mut core, "scene.apply", commands);
+            wm.ok(&mut core, "output.remove", json!({"output": name}));
+            let id = format!("badge-{name}");
+            let moved = json!({"commands": [{"move": {"id": id, "index": 0}}]});
+            wm.ok(&mut core, "scene.apply", moved);
+            let gone = json!({"commands": [{"remove": {"id": id}}]});
+            wm.ok(&mut core, "scene.apply", gone);
+        }
+        assert_eq!(core.state.scene.held(), start);
+    }
+
+    /// D43: an output whose name can come back (a replug of a connector)
+    /// keeps its overlay root, the nodes of the clients on it and its
+    /// default camera when it goes.
+    #[test]
+    fn a_removed_output_whose_name_can_return_keeps_its_overlay() {
+        let mut core = Core::new();
+        core.add_output("test-1", (64, 48));
+        let output = core.add_output("DP-1", (64, 48));
+        let mut wm = core.named("wm");
+        let badge = json!({"id": "badge", "kind": "rect", "parent": "screen:DP-1",
+            "props": {"size": [8.0, 8.0]}});
+        wm.ok(
+            &mut core,
+            "scene.apply",
+            json!({"commands": [{"create": badge}]}),
+        );
+        let start = core.state.scene.held();
+        core.state.remove_output(&output);
+        assert_eq!(core.state.scene.held(), start);
+        let found = wm.ok(&mut core, "scene.query", json!({"selector": "id:badge"}));
+        assert_eq!(found[0]["parent"], "screen:DP-1", "{found}");
     }
 
     /// The display of smithay panics while it holds its global lock, and

@@ -117,7 +117,7 @@ The plugins `chora-tiling`, `chora-xp`, `chora-notify`,
 `chora-voice` read their settings file (D62) as strict YAML too. If the file does not parse or check, for example because an
 update removed a key, the plugin does not stop. It starts with its
 default settings, writes the error to its log and does not change the
-file. `chora-mc` also shows the error as a critical notification.
+file. `chora-mc` also shows the error as a critical notice of `chora-notify`.
 `chora-voice` does not start on a broken file. It writes the error to
 its log. The error names the kind of the wrong value or the line of the
 wrong YAML. It does not quote the value or the line, because a value at
@@ -245,7 +245,7 @@ default map:
 |--------|---------|
 | `modifier` | what `MOD` means in the bindings: Super or Alt |
 | `gap` | the gap of the old look, in logical pixels: the edge gets it, two tiles get twice; it applies where `look` has `null` for a gap, and `set_layout` sets it, which also sets both gaps of `look` to `null` |
-| `look` | the look of the windows, in logical pixels: `gap_outer` (12) between the border of a tile and the edge of the work area, `gap_inner` (10) between the borders of two tiles (both measured from the outer edge of the border, so a window starts `border` further in), `radius` (10) of the corners, `border` (2) the width of the border outside each window, `animations` (true) whether changes move over time, `shadows` (true), `theme` (`system`, `ink` or `paper`: the palette; `system` takes Paper when the system asks for the light colour scheme and Ink when it asks for dark or says nothing) and `palette`, colours that replace those of the theme (`base`, `surface`, `surface_2`, `line`, `text`, `muted`, `accent`, `on_accent`, `accent_2`, `urgent`, each `#rrggbb`); `gap_outer` takes `gap` when `null` and `gap_inner` takes twice `gap`, so the effective gaps are 12 and 10 with the default file and `2 * gap` between tiles when both are `null` (an odd inner gap is exact: the extra pixel goes to one side of each tile); the max and fullscreen layouts, and a maximized window, have no gap, no border and square corners; `settings.set` checks the values |
+| `look` | the look of the windows, in logical pixels: `gap_outer` (12) between the border of a tile and the edge of the work area, `gap_inner` (12) between the borders of two tiles (both measured from the outer edge of the border, so a window starts `border` further in), `radius` (10) of the corners, `border` (2) the width of the border outside each window, `animations` (true) whether changes move over time, `shadows` (true), `theme` (`system`, `ink` or `paper`: the palette; `system` takes Paper when the system asks for the light colour scheme and Ink when it asks for dark or says nothing) and `palette`, colours that replace those of the theme (`base`, `surface`, `surface_2`, `line`, `text`, `muted`, `accent`, `on_accent`, `accent_2`, `urgent`, each `#rrggbb`); `gap_outer` takes `gap` when `null` and `gap_inner` takes twice `gap`, so the effective gaps are 12 and 12 with the default file and `2 * gap` between tiles when both are `null` (an odd inner gap is exact: the extra pixel goes to one side of each tile); the max and fullscreen layouts, and a maximized window, have no gap, no border and square corners; `settings.set` checks the values |
 | `tags` | the number of tags of each output, at most 16 |
 | `layouts` | the layouts in the order of `next_layout`; each tag starts with the first |
 | `master_width`, `masters`, `columns` | the start values of each tag for the tile layouts |
@@ -253,7 +253,7 @@ default map:
 | `focus` | `click` or `follow_mouse` |
 | `style` | how a new window looks: `opacity` from 0 to 1, and `effects`, a list of shaders as in `scene.apply` (#99); `chora-tiling` sets it once, when it takes the window; a look that another client asks for wins (see below) |
 | `effects` | the window effects that tiling drives on its own windows, a list; `wobbly` bends a floating window while a drag moves it and shakes it after the release; only `wobbly` is allowed, because tiling has no task button for `lamp`, and the settings refuse `lamp`; the default is `[wobbly]`; `[]` turns it off |
-| `bindings` | a binding with `MOD`, and its action; the default file uses every action at least once; `run: CMD` starts a shell command with `choractl run`; `volume: up`, `down`, `mute` or `{set: PERCENT}` changes the volume of the default sound output through `wpctl`, on a thread of its own and at most 2 seconds a call, and shows the volume, or why there is none, for 1.5 seconds as a notification that the next press replaces; the media keys `XF86AudioRaiseVolume`, `XF86AudioLowerVolume` and `XF86AudioMute` need no `MOD` |
+| `bindings` | a binding with `MOD`, and its action; the default file uses every action of tiling at least once; the actions that every look has are spelled as in mc: `run: CMD` starts a shell command with `choractl run`, `close`, `give: NAME`, `drag` and `keys` (the key list; `show_keys` of earlier versions still loads for one release) and `screencast` (`MOD+Shift+Print`: stops the screencast while one records, else asks a helper to record, which asks you first; `screencast.start` (privileged), `screencast.stop` and `screencast.state` are exported by tiling, xp, the construct and mc alike); tiling does not act on `terminal`, `launcher`, `chat`, `lock`, `power`, `screenshot`, `desk` or `cube` as a turn: such a binding is dropped with one warning that names its key, and the rest of the file loads, so that a command is a `run`; the same `bindings` and `test_accept_injected_keys` are the settings of every look; `volume: up`, `down`, `mute` or `{set: PERCENT}` changes the volume of the default sound output through `wpctl`, on a thread of its own and at most 2 seconds a call, and shows the volume, or why there is none, for 1.5 seconds as a notification that the next press replaces; the media keys `XF86AudioRaiseVolume`, `XF86AudioLowerVolume` and `XF86AudioMute` need no `MOD` |
 
 The layouts and the default bindings follow the awesome window manager.
 Each output has its own tags, and each tag its own layout and parameters.
@@ -286,19 +286,20 @@ margin is 24 px left of the keycaps and right of the words, and as high as
 its rows and 24 px more, centred on the current output, with the heading "Keys", the line
 "Super+F1 shows this list again. Esc closes it.", a line **Mouse** with the
 basics of the pointer (the Apps button starts a program, a click on a tag shows it,
-`Super+drag` moves a window, the power icon locks or ends the session) and the rows of every
-binding of the file in the groups Windows, Layouts, Tags, Programs and
-System: the keys on a keycap in JetBrains Mono, then the words of the
-action in Inter ("Next window"; `run` shows its command). Each group is
+the cross on the top edge of a window closes it, `Super+drag` moves a window, the power icon locks or ends the session) and the rows of every
+binding of the file in the groups Windows (the first row is Move focus:
+`Super+J`, `Super+K` and `Alt+Tab`), Other looks (titled "Other looks: xp, media center, construct"; the give keys in one row, `Super+Alt+2-4` Move window to another look), Layouts, Tags,
+Programs and System: the keys on a keycap in JetBrains Mono, then the words of the
+action in Inter ("Move focus"; the actions that every look has are named as in the other looks, `run` shows its command unless a label names it). Each group is
 whole in one of two columns, and the columns are as even as they can be.
 The rows of a group go in the order of a person, not of the keys, rows
 are 24 px apart with caps of 20 px, or 22 px with caps of 18 px, or 20 px
 with caps of 18 px when the output is low, so the keys and their
 descenders sit in the cap on the baseline of the words; every keycap has
 6 px of padding on both sides, and the words of a column start at one x. The keys are
-spelled as a person says them: `Super+drag`, `Super+/`, `Super+Enter`.
+spelled as the key list of every look spells them (`chora_kit::keysheet`): `Super+drag`, `Super+/`, `Super+Return`, `Super+Esc`, a letter in capital as in `Super+J`.
 The option `labels` names a binding in its own words, by the binding as the
-file spells it, for example `MOD+Return: Terminal`. The tags 1 to 9 take
+file spells it, for example `MOD+Return: Open a terminal`. The tags 1 to 9 take
 one row, a binding with the words of another joins its row, and the
 media keys of the volume take one row, `Vol+ / Vol- / Mute` with the words
 "Volume up / Volume down / Mute". The list is built each time it opens and again when the
@@ -328,6 +329,25 @@ holds, from the bottom, `ts-ID` and `tf-ID` (the two shadows), `tb-ID`
 (the border in the line colour), `tg-ID` (the gradient) and `tc-ID`. The
 mark cross-fades by the opacity of `tf` and `tg`.
 
+The focused window also wears a close button, so that the mouse reaches
+what `MOD+Shift+c` does (a beginner finds no other way): a round button of
+20 px in the `surface` colour with a `line` hairline and a cross in `muted`,
+on the top edge of the window, 16 px from its right corner, half of it over
+the edge. A click of the left button closes the window; under the pointer
+the cross turns `urgent`. It fades in with the focus, shows on no other
+window. In fullscreen it sits inside the top right corner of the screen, 8 px
+down, since half of it would be off the screen. It is the group `tx-ID` after `tc-ID`, with
+the disc `txd-ID` that takes the click and the two strokes `txa-ID` and
+`txb-ID` of the cross. `tests/gate-tiling-close.sh` and
+`tests/gate-tiling-close-full.sh` check it.
+
+Left of the close button the focused window wears a grip, a pill of 36 by 20
+px in the same colours with two bars in it, so that the mouse moves a tile
+as the keys that swap a window do: press on the grip, move over another
+tile and let go, and the two swap their places. A drag in the window itself
+is the client's (a terminal selects text). The grip is `txg-ID` with the
+bars `txh-ID` and `txi-ID`; `tests/gate-tiling-drag.sh` checks it.
+
 With `look.animations` (on by default) a new window opens in 180 ms from
 94 % and transparent, about its centre; a window that a layout change,
 a swap or a change of the master width moves slides to its tile in 200 ms
@@ -344,7 +364,11 @@ With `modifier: Super`, no `Super` chord that no binding uses reaches a
 program: `chora-tiling` grabs `Super+KEY`, `Super+Shift+KEY` and
 `Super+Ctrl+KEY` for the letters, the digits, the punctuation, `F1` to
 `F12`, the navigation keys and `Print`, and swallows the ones that the
-file does not bind, so `Super+q` types no `q` in a terminal. A key that
+file does not bind, so `Super+q` types no `q` in a terminal. A swallowed
+chord shows the hint "Super+Q does nothing here. Super+F1 shows all
+keys." on the chip for 8 seconds, at most once in 10 seconds and not while
+the key list shows; `Super+q` stays unbound, as in the awesome keymap, and
+closes nothing (`MOD+q: close` in the file binds it). A key that
 the file binds keeps its action. With `modifier: Alt` nothing is
 swallowed: programs keep `Alt+b` of readline and `Alt+Left` of a browser.
 
@@ -361,25 +385,30 @@ later `settings.set` or `settings.reload` leaves it as it is.
 | `set_layout`, `get_layout` | see [API](api.md#plugin-methods) | the layout of the current tag |
 | `next_layout` | none | `next_layout` of the bindings: the next layout of the current tag, and shows the layout chip |
 | `show_keys` | none | `MOD+F1` and `MOD+slash`: shows the key list, or hides it |
+| `show_helper` | none | as `MOD+a` (`run: chora-chat`) does: opens the chat with the helper and gives its field the keyboard; the helper word of the bar calls it, and the click that did so counts as the act of the person |
+| `hide_keys` | none | hides the key list when it shows, else nothing; the Apps list (`chora-tiling --launch fuzzel`) and the power menu call it before they open, so one overlay shows at a time |
 | `get_tags` | none, see [API](api.md#plugin-methods) | the tags of each output, for a panel |
 | `window.give` | `surface`, and `to`: a client name | `MOD+BTN_LEFT` with a drop on another window manager: hands the window to `to` (D55), and answers with its id |
 | `view_tag` | `tag`: a tag number | `MOD+1` to `MOD+9` |
 | `move_to_tag` | `surface`, `tag` | `MOD+Shift+1` to `MOD+Shift+9`, for this window |
 | `focus` | `surface` | a click: focuses and raises the window, and its output; a window that shows nowhere only gets the urgent mark |
-| `focus_next`, `focus_prev` | none | `MOD+j` and `MOD+k` |
+| `focus_next`, `focus_prev` | none | `MOD+j` and `MOD+k`; `focus_next` also `Alt+Tab` |
 | `swap_master` | `surface` | `MOD+Ctrl+Return`, for this window |
 | `settings.get`, `settings.set`, `settings.reload` | see [API](api.md#plugin-methods) | an edit of the file and `MOD+Ctrl+r` |
 
 `chora-tiling` connects with `resume` (see [API](api.md#ipc-methods)). It
 keeps the tags and the layouts of each output, and the tags, the states
-and the stacking of each window, in the `meta` of its nodes. A restart
-within the grace time rebuilds them from there. In a flavor or a view,
+and the stacking of each window, in the `meta` of its nodes, under the
+keys `kept.1.*`. A restart within the grace time rebuilds them from
+there; it also reads the keys of earlier versions (`window`, `current`,
+`tags:<output>`) and then removes them. In a flavor or a view,
 `choractl restart tiling` does that after a rebuild.
 
 Another client changes the opacity, the effects or the meta of a tiling
 window with an `update` of the window (D58). The core asks
 `chora-tiling` with `node.requested`, and `chora-tiling` applies it,
-except the meta key `window`, which holds its own state. A layout or a
+except its own meta keys (`kept.1.*` and those of earlier versions). It
+does so on its root group `tiling` and the group of each window too. A layout or a
 tag never changes the opacity or the effects, so the requested look
 stays across relayouts, layout changes, tag moves and restarts with
 `resume`. The `style` applies only when `chora-tiling` takes a new
@@ -407,6 +436,15 @@ time on the first output, and quiet regions around it show the context:
 the running head and the clock, what the voice agent does, notes and a
 docked terminal. The voice agent and small collector scripts fill the
 scenes through methods; the plugin reads no sources itself.
+
+`chora-mc` draws no notices of its own: `chora-notify` shows them in the
+mc slot (see [chora-notify](#chora-notify)). mc has no flavor target, so
+its start runs both:
+
+```sh
+chora -- sh -c 'chora-notify --assets /usr/share/chora/mc/notify \
+    --config /usr/share/chora/mc/notify/notify.yaml & exec chora-mc'
+```
 
 By default mc claims no windows: it shows its scenes, for example as the
 source of a plugin pane beside chora-construct or chora-tiling. With
@@ -441,7 +479,7 @@ panels:
   style: {base: body, color: accent}   # a style of the settings, changed
 - id: agents
   cell: [1, 0, 1, 2]
-  title: Agents
+  title: Helpers
 ```
 
 Each scene of panels or of an app has a head in the style of the LaTeX
@@ -470,34 +508,22 @@ The methods marked privileged start programs: a caller on a client
 socket needs `methods.privileged` besides `methods.call`.
 
 mc also follows the events of the voice agent (D65); it subscribes to
-`voice.*`. `voice.state` sets the agent `voice` as `agent.set` does, or
-the sub-agent that the `name` of its data names, such as `coder` or an
-ACP agent of the voice agent; `voice.remove {name}` removes such a
-sub-agent.
-`voice.say` shows a sentence as `hud.say` does. `voice.confirm` shows its
-`prompt` and its whole `detail` in mono alone in the drawer until the
-event with `done` and the same `id`. With `buttons`, the words Ja and
-Nein stand flush right on its title line, each with a hairline under
-it; a click calls `voice.confirm.answer {id, yes}`. A question about a
-security key (`physical`) shows its `keys`, such as Alt+Y and Alt+N,
-before them. Only a pointer press on a word answers; no method of mc
-calls `confirm.answer`, but mc cannot tell an injected click
-(`input.inject`) from a real one. At its start and after the agent
-connects, mc calls the method `indicator.claim` of the agent, so that the
-agent hides its own state dot. Data that mc does not
+`voice.*`. `voice.state` with a `name` sets the sub-agent that it names,
+such as `coder` or an ACP agent of the voice agent, as `agent.set` does;
+`voice.remove {name}` removes such a sub-agent. Data that mc does not
 take only goes to its log, since the emitter gets no answer. Other
 clients use `agent.set` and `hud.say`.
 
-With the setting `voice_hud: host`, the default, the HUD host
-`chora-assistant` draws the voice HUD of mc with the folder
-`plugins/chora-mc/hud` ([HUD folders](hud.md)): mc then takes no state
-of the agent itself, no `voice.say` and no `voice.confirm`, and claims no
+The HUD host `chora-assistant` draws the voice HUD of mc with the folder
+`plugins/chora-mc/hud` ([HUD folders](hud.md)): the state, the sentences
+and the questions of the voice agent, and it claims the indicator of the
+agent. mc takes no state of the agent itself but the state of its
+microphone, no `voice.say` and no `voice.confirm`, and claims no
 indicator; it still shows the helpers that `voice.state` names. A click
 on the column of a helper in the scene `agents`, or on its row in a
 region, calls `assistant chat.show {name}`. While the event `assistant.chat` of the client
 `assistant` says that the chat is open on the output of mc, the content
-`chat` of the margin column holds it: the texts with `folds: true`, such
-as the notifications, fold into their head and the count of their lines
+`chat` of the margin column holds it: the texts with `folds: true` fold into their head and the count of their lines
 with `Show` flush right, the key list goes, and mc emits the box under the
 head `Chat` as `mc.chat.slot {output, rect}` (`rect` is
 `[x, y, width, height]` on the output, `null` when the chat closes). The
@@ -508,7 +534,7 @@ with `mc.theme {theme}` at its start, when its settings change and on
 `assistant.ready` of the host, and the host draws the mc folder in that
 theme.
 The host emits `assistant.chat.keyboard {on}` when the field of the chat
-gets or loses the keyboard; a test that sends Esc waits for `on: true`.
+gets or loses the keyboard, each change in its order, also a loss and a return that come between two looks of the host; a test that sends Esc waits for `on: true`.
 
 | Method | Parameters |
 |--------|------------|
@@ -524,15 +550,15 @@ gets or loses the keyboard; a test that sends Esc waits for `on: true`.
 | `region.list` | none; answers the current `scene`, each region with `shown`, `visible` and its `contents`, and each content with its `kind`, `title`, `text` and whether its app runs |
 | `region.toggle` | privileged, because a docked app starts. `region` and an optional `shown`; without it the region flips. Answers `shown` |
 | `region.put` | privileged. `content`, `region` and an optional `slot`: the content goes there over the rules, until the next start. Without `region` the content follows the rules again |
-| `content.set` | `content`, `lines` and an optional `title` of a text content; not of `notify`, `urgent` or `confirm`, which mc writes itself |
-| `content.add` | `content` and `line`: adds a line to a text content, such as a note; the oldest go after 12 lines; not to `notify`, `urgent` or `confirm` |
+| `content.set` | `content`, `lines` and an optional `title` of a text content |
+| `content.add` | `content` and `line`: adds a line to a text content, such as a note; the oldest go after 12 lines |
 | `region.solo` | privileged. `content`, `region` and an optional `shown`: the content shows alone in the region over any scene, such as the test overlay in the drawer; without `shown` it flips. Hidden again, the region shows as before. Answers `shown` |
 | `agent.set` | privileged. `name` and optional `state`, `task`, `said`, `voice`, `plan` (lines), `question` and `log` (the last lines of its transcript): adds an agent or changes it; a missing field stays. The `state` is a name of `states`. The `agents` scene shows the state, the question, the task, the plan and the last words, in as many columns as agents: one agent takes the whole width, two take half each |
 | `agent.focus` | `name`: shows the `agents` scene with this agent alone in `agent-1` and its transcript in the other `agent-N` panels, newest last; an empty name shows all agents again |
 | `agent.remove` | `name` |
 | `agent.list` | none; answers `agents`, each with `name`, `state`, `task`, `said`, `voice`, `plan`, `question`, `log` and `since` (the time of its first report) |
-| `notify.push` | privileged. `title`, an optional `body` and an optional `urgency` (`low`, `normal` or `critical`): the line `HH:MM  title: body` goes on top of the text `notify`, which keeps the last three; a critical one starts with the word `Urgent` and also shows in red as a card on top of the column, in the footer where the column does not show, in the text `urgent`, until the next one or a click on the card, which leaves it in `notify`; the oldest lines of `notify` give way while the column is full |
-| `notify.clear` | privileged; empties `notify` and `urgent` |
+| `notify.push` | privileged. `title`, an optional `body` and an optional `urgency` (`low`, `normal` or `critical`): shows a notice through `chora-notify`, the only notification server beside mc, as `notify.show` does (`critical` stays until a click, the others show for its times; a `critical` title begins with `Urgent:`, once); mc draws no notice, no column of notifications and no urgent line of its own. An error when `chora-notify` does not run |
+| `notify.clear` | privileged; closes the notices that mc showed, the last 32, and that `chora-notify` still holds |
 
 New text writes itself, as Write of manim: a soft front draws the
 outlines line by line, and the fill follows. This happens when a scene
@@ -626,11 +652,30 @@ with `settings.reload`:
   order they appear, such as new scenes and those of `app.open`, so that
   the numbers before them stay. `Super+Right` and `Super+Left` follow the order. A
   scene file may set its own `chapter.number`. On a page, which has no
-  program, Right and Left alone turn the page as well, and Escape goes
+  program, Right and Left alone turn the page as well, Home and
+  XF86HomePage alone go to the first page, and Escape goes
   back one step: it closes the full key list, else it shows the page that
-  showed before.
+  showed before. The page of a window (a program that mc adopted, or the
+  window of an app scene) shows the column beside the window, with its
+  doors and the key list. A window gets every key that it needs in normal
+  typing, so mc takes no plain key from it: after `Super+Right`,
+  `Super+Left` or a start of the program the window has the keyboard, and
+  only the bindings with Super act. A page that you reach with a plain key
+  of a remote (Right, Left, Escape, Home) keeps the keyboard, so Right,
+  Left and Escape still turn it and go back; Return gives the window the
+  keyboard, and a click on the window does too. The key list beside the
+  window names the plain arrows while the page has the keyboard, and the
+  arrows with Super while the window has it. A remote without Super
+  leaves the window by its Back key: `XF86Back` (the binding `back`)
+  takes the keyboard from the window to its page, which then keeps it as
+  after a plain turn, and on a page it goes one step back as Escape;
+  `XF86HomePage` goes to the first page. Both keys are bindings that mc
+  grabs without a modifier like the media keys, as a window manager with a
+  claim (`--manage-windows`); no other plain key is taken from a window. The launcher, `run:
+  fuzzel`, is the list of the installed programs, and text that finds
+  nothing shows the list again under the row `Nothing found for "TEXT"`.
 - `default_scene`, and the `bindings` with the actions `next_scene`,
-  `previous_scene`, `scene: NAME`, `run: COMMAND`, `give: NAME`, `drag`,
+  `previous_scene`, `back`, `scene: NAME`, `run: COMMAND`, `give: NAME`, `drag`,
   `keys`, `chat`, `lock`, `power`, `screenshot`, `volume: up|down|mute`,
   `toggle: REGION` and `solo: {content: NAME, region: REGION}` (as
   `region.solo`; the default `Super+F12` shows the test overlay in the
@@ -645,10 +690,12 @@ with `settings.reload`:
   take the keys of `input.inject` as keys of the user, and the hits and
   the agent columns its pointer presses (see
   [Injected keys](#injected-keys)).
-- `voice_hud`: `host`; `own` draws the voice HUD of mc, `host` leaves it
-  to the HUD host `chora-assistant` with the folder `plugins/chora-mc/hud`.
-  The chat shows in the margin column of mc, in the box that mc announces
-  (see the HUD host above).
+- `voice_hud`: gone; the HUD host `chora-assistant` always draws the
+  voice HUD of mc with the folder `plugins/chora-mc/hud`, and the chat
+  shows in the margin column of mc, in the box that mc announces (see the
+  HUD host above). An old file with `voice_hud: host` or `voice_hud: own`
+  still loads for one release, both as `host`; `own`, the voice HUD that
+  mc drew itself, logs a warning that it is gone.
 - `states`: the states of `agent.set`, each with a `sign`, a `color` of
   the theme and an optional `label` for the agents scene. The default has
   `idle` ○, `listening` ◉, `thinking` ◌, `working` ●, `speaking` ◐,
@@ -721,10 +768,11 @@ The `contents` are named. Their `kind` is one of:
 | `state` | the `state` of `hud.set` and `hud.say`, in the accent color |
 | `hud` | the `text` of `hud.set` and `hud.say` |
 | `agents` | each agent of `agent.set` and each helper that `voice.state` names: in a line the sign and the name in the color of its state, in a side one row each, the sign in the color of its state, the name in `text` and the state and the task in `muted`, at most four, then `+N more`; the host never draws these rows beside the column of mc |
-| `text` | a `title` and `lines` that `content.set` and `content.add` change; with `empty: true` it shows `Nothing new.` (`Nichts Neues.` in a German session) in `muted` under its title while it has no lines, as `notify` does; with `folds: true`, as `notify`, a line that starts with `HH:MM` and two spaces is a note: the time in the style `margin`, its words in the reading face at a hanging indent, one line for each note, and while the chat is open only the head with the count, `NOTIFICATIONS  0` too |
+| `text` | a `title` and `lines` that `content.set` and `content.add` change; with `empty: true` it shows `Nothing new.` (`Nichts Neues.` in a German session) in `muted` under its title while it has no lines,; with `folds: true`, a line that starts with `HH:MM` and two spaces is a note: the time in the style `margin`, its words in the reading face at a hanging indent, one line for each note, and while the chat is open only the head with the count, `NOTIFICATIONS  0` too |
 | `chat` | the chat of the HUD host in a side: a door while it is closed, the head `Chat` with the state word of the first helper (`No helper` without one), `Esc  Close` and the box of the chat while it is open; the header of the host says `No helper is set up.` when there is none. When the host does not answer, a red notice says so. The helpers of voice go when voice ends |
 | `keys` | the key list: six rows of a key and its words, made from the bindings and pinned to the foot of a side under a hairline; the binding `keys` (`Super+F1`) shows all keys and then the six again. The full list goes by task, not by key name: the keys, the page (the two arrow keys are one row), the scenes, programs, the chat, the column, the header and the footer, the rest, the give keys `Super+Alt+1-4` in one row, the lock, the power menu, the screenshot, the volume keys and `Esc`, in the words of the six rows. While it shows, the side that holds the list has only the state line above it; the other sides keep their content. A binding of `keys` after the first has no row. A thin space follows the plus before an arrow |
 | `doors` | the doors of the actions that have a key, in two lines at the foot of a side under the key list: `Programs` (the launcher), `Lock`, `Power` (the power menu), `Screenshot` and the volume (`Volume 40%`, or `Muted` or the words of a failure). A click acts as the key; a click on the volume mutes or unmutes. The volume is read every 5 s and after each change |
+| `screencast` | the task card Record a chora screencast in a side: its title, the state (`Not recording` or `Recording the screen`) and the door `Start` or `Stop`. No rule puts it on the screen; add one such as `{content: screencast, region: right, slot: -3}` or call `region.put`. `Start` asks the first helper to record; the helper asks you first, through the question card of the HUD host, and starts the recording with `screencast.start` of mc (privileged, as every call that records the screen). `Stop`, the key `Super+Shift+Print` and `screencast.stop` (by voice too) end it at once. The shared script `screencast.sh` records the whole output into `Screencasts` in the videos folder with wf-recorder (a package that a look needs for it) and keeps a critical notice "Recording the screen" on the screen, in every look, until the stop; without chora-notify or notify-send, and without wf-recorder, nothing records. The key has no row in the key list, which holds 21 rows at 720 pixels |
 | `app` | a docked `command`; `{NAME}` in it is the color NAME of the theme as RRGGBB |
 
 Each content may set a `style`. The `rules` are a list, and the first
@@ -744,7 +792,16 @@ to open it), `Super+Home` for the agenda, `Super+Return` for the terminal
 scene, `Super+n` for the right side, `Super+Up` and `Super+Down` for the
 header and the footer, and `Super+F1` for all keys, with `Super+slash` as a
 silent alias that has no row of its own. `Super+Space` starts the launcher,
-and its list has the entry Chat with a helper. `Super+Shift+Escape` locks the
+and its list has the entry Chat with a helper. `Super+Right` and `Super+Left`
+turn to the next and the previous page, `Super+o` opens the overview and
+`Super+F12` shows the test sheet in the drawer. On a page, which has no
+program, a plain `Right` and `Left` also turn the page, `Home` and
+`XF86HomePage` go to the first page and `Escape` goes back one step;
+`XF86Back` goes back from a window too. `Super` with the left mouse button
+drags a window (only with `--manage-windows`). Changed since rc 3: `Super+a`
+opens the chat (it went to the agenda), `Super+Return` goes to the terminal
+scene (it toggled the drawer) and `Super+Home` goes to the agenda.
+`Super+Shift+Escape` locks the
 screen, `Super+Shift+e` opens the power menu (Lock, Log out, Restart, Shut
 down) and `Super+Print` takes a screenshot; these three run the scripts that
 every look shares. `XF86AudioRaiseVolume`, `XF86AudioLowerVolume` and
@@ -756,12 +813,11 @@ key list is on `Super+F1`.
 
 The default `desk` setup: the header shows the running head left, and
 the clock right; the footer shows
-the words of the agent left, a critical notification in red in the
-middle and the next entry of the agenda right (the collector fills the
+the words of the agent left and the next entry of the agenda right (the collector fills the
 content `next`; with no entry left it names the next page, `→ 2  The Morning`, and a click on it turns the page; the content `prev` at the left names the previous page, `← 1  Agenda`, and a click on it turns back; a click on the head of a page opens the page list, the overview); the right side shows the notes, which an agent fills
-with `content.add`, and the notifications below them, newest on top, and
+with `content.add`, and
 the key list and the doors at its foot. The state of the voice agent and the helpers
-stand at the top of that column, in the header only over an app. With `voice_hud: host` the first line of the column stays free for the state word of the host, and the helper rows are mc's own. Over an app the header ends where the column begins, also while the column is hidden with `voice_hud: host`, so that no word of the header lies under the column or the state word. The drawer holds nothing in `desk`; the
+stand at the top of that column, in the header only over an app. The first line of the column stays free for the state word of the host, and the helper rows are mc's own. Over an app the header ends where the column begins, also while the column is hidden, so that no word of the header lies under the column or the state word. The drawer holds nothing in `desk`; the
 terminal is the scene `terminal`, `foot` in the colors of the theme, and
 the preset `studio` keeps it in the drawer.
 Over an app, the words of the agent move into the middle of the header.
@@ -844,9 +900,11 @@ choractl call mc region.solo '{"content": "overlay", "region": "drawer"}'
 
 `chora-construct` connects with the client name `construct`. It is a
 flavor: `chora -- chora-construct` starts into it, and the directory
-`flavors/construct/` holds its target and its services: `chora-construct`
-and `chora-assistant`, the voice HUD and the chat in the construct
-folder, in the theme that `construct.theme` names. The first output shows
+`flavors/construct/` holds its target and its services: `chora-construct`,
+`chora-notify`, which shows the notices of the construct (a refusal, a
+dead key, no room) as the neutral card, and `chora-assistant`, the voice
+HUD and the chat in the construct folder, in the theme that
+`construct.theme` names. The first output shows
 a space without a grid and without lines. In the light theme, a pale sky
 lies over a floor of white polished marble with soft grey veins. In the
 dark theme, a black void lies over black polished marble with faint
@@ -897,9 +955,13 @@ like `Super+space`, and `A cube of desktops` opens the cube like
 bar stays away while it shows.
 
 A press on the empty space gives the keyboard back to the walk, so its
-keys need no modifier. A drag there looks around, and the wheel there or
-over a pane that shows the window of another client or a plugin walks;
-over a window of the construct, the wheel scrolls the window.
+keys need no modifier. A drag there looks around. The drag grabs the
+world: the scene follows the hand, so a drag to the right turns the view
+to the left and a drag down tilts it up. A press that lands on the window
+of a pane gives that window the keyboard and starts no look. The wheel
+on the empty space or over a pane that shows the window of another
+client or a plugin walks; over a window of the construct, the wheel
+scrolls the window.
 A walk slows down in the outer quarter of the leash radius and stops at
 it. `Return` flies into the pane nearest the middle of the view, and a
 click on a pane that shows the window of another client or a plugin
@@ -915,10 +977,16 @@ direction. `Super+space` starts the launcher. The launcher itself is no pane:
 a layer-shell launcher such as fuzzel shows over the space, and a
 launcher window that maps with the activation token of its start shows
 in the middle of the output. The first other window after the launcher
-becomes a pane, also beside another flavor. `Super+x` asks the window of the
-pane nearest the middle of the view to close, as a close button does, so
-a program can ask about unsaved work first; the pane goes when the
-window closes. `tests/gate-construct-keys.sh` checks the three keys.
+becomes a pane, also beside another flavor. `Super+x` asks the window
+that the person sees focused to close, as a close button does, so a
+program can ask about unsaved work first: the pane with the focus ring
+(the pane flown into, else the one under the pointer or nearest the
+middle of the view), and in a face of the cube the window of the face
+with the keyboard. A window out of view never closes: in a face a pane
+waiting beside the cube stays, and with no window focused nothing
+closes. The pane goes when the window closes.
+`tests/gate-construct-keys.sh` checks the three keys and
+`tests/gate-construct-close.sh` the close in a face (co-75).
 
 The elements over the space, such as the window list, follow the
 [construct style guide](construct-style.md).
@@ -932,16 +1000,16 @@ The settings file is `~/.config/chora/chora-construct.yaml` (D62);
 | `theme` | `light` | `light` or `dark` |
 | `radius` | `6000` | the leash radius R around the start point, in logical pixels, for a construct without its own |
 | `pane_distance` | `2000` | how far ahead a new pane appears, in logical pixels |
-| `keys` | `w a s d`, arrows, `q e`, `r f`, `h`, `Return`, `Super+t`, `Super+space`, `Super+x`, `Tab`, `Super+F1`, `Super+slash`, `Super+c`, `Super+a`, `Super+Shift+Escape`, `Super+Shift+e`, `Super+Print`, `XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute` | keysym name to `forward`, `back`, `left`, `right`, `turn_left`, `turn_right`, `look_up`, `look_down`, `home`, `fly_in`, `terminal`, `launcher`, `close`, `windows`, `help`, `cube` (opens the cube of `cube_manager`), `chat` (runs `chora-chat`), `lock`, `power` (the power menu), `screenshot`, `volume_up`, `volume_down` or `mute`. `F1` is no binding: it reaches the program of a pane, and shows the keys while a cube stands back. The walk keys `forward`, `back`, `left` and `right` walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in `Super+t`; with Shift, `Super+Shift+e` is tried first and then the key as the keymap shifts it, as in `Super+E`. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning |
+| `bindings` | `w a s d`, arrows, `q e`, `r f`, `h`, `Return`, `Super+t`, `Super+Return`, `Super+space`, `Super+x`, `Tab`, `Super+F1`, `F1`, `Super+slash`, `Super+c`, `Super+y`, `Super+a`, `Super+Shift+Escape`, `Super+Shift+e`, `Super+Print`, `XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute` | keysym name to `forward`, `back`, `left`, `right`, `turn_left`, `turn_right`, `look_up`, `look_down`, `home`, `fly_in`, `windows`, `cube` (opens the cube of `cube_manager`), `cylinder` (lays the cube on a cylinder, and back; opens the cube first when none is open) or one of the actions that every look has: `terminal`, `launcher`, `close`, `keys` (the key list), `chat` (runs `chora-chat`), `lock`, `power` (the power menu), `screenshot`, `volume: up`, `volume: down`, or `volume: mute`, spelled as in mc; the construct does not act on `run`, `give`, `desk`, `cube` as a turn, or `drag`: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names `keys` (of the whole setting), `help`, `volume_up`, `volume_down` and `mute` of earlier versions still load for one release. `F1` is bound to `keys` too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant `input.grab-any`, else F1 reaches the program there, and `Super+F1` or the hint `All keys` (which names the key that works) opens the list by a click. The walk keys `forward`, `back`, `left` and `right` walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in `Super+t`; with Shift, `Super+Shift+e` is tried first and then the key as the keymap shifts it, as in `Super+E`. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning |
 | `terminal` | `foot` | the shell command of the key `terminal`; its window becomes a pane |
 | `launcher` | `fuzzel` | the shell command of the key `launcher`; the first window that it starts becomes a pane |
 | `fly_out` | `Alt+Escape` | the binding that flies out of a pane |
 | `modifier` | `Super` | `Ctrl`, `Alt`, `Shift` or `Super`: with a drag it moves a pane, with the wheel it resizes one |
-| `managers` | `xp: chora-xp`, `tiling: chora-tiling`, `mc: chora-mc --manage-windows` | the window managers of `pane.manager` and of manager panes: the client name of each and its command, which gets `--output NAME`; the manager must connect as the client of its name within 10 s, or its pane and its output go; an empty command is an error, and a manager pane of a construct file whose name is missing here goes with one message |
-| `cube_manager` | `chora-xp` | the command of the window manager of the cube of `cube.open`; it must connect as the client `xp`; an empty command is an error |
+| `managers` | `xp: chora-xp`, `tiling: chora-tiling`, `mc: chora-mc --manage-windows` | the window managers of `pane.manager` and of manager panes: the client name of each and its command, which gets `--output NAME` (`chora-tiling` starts the panel and the wallpaper of its flavor, `waybar.sh` and `wallpaper.sh`, once, unless their pid files name running ones, so a tiling pane is no black screen; `--with-companions` is accepted and does nothing); the manager must connect as the client of its name within 10 s, or its pane and its output go; an empty command is an error, and a manager pane of a construct file whose name is missing here goes with one message |
+| `cube_manager` | `chora-xp` | the command of the window manager of the cube of `cube.open`; it connects as the client of its program without the prefix `chora-`, `xp` for `chora-xp`; it outlives the construct: a construct that dies leaves it flat on the screens with every window, and a construct that starts again opens the cube around it again; an empty command is an error |
 | `effects` | `[]` | `[wobbly]`: a pane of an own window bends in 3D while the modifier drags it, and shakes until it settles, within about a second; the pane bows in depth where it trails the pointer, and its hairline, its glow, its mirror image and its shadow bend and move with it; the pane label hides while a pane moves |
 | `test_accept_injected_keys` | `false` | for tests only: the bindings, the keys of the window list and its pointer presses take the input of `input.inject` as the user's (see [Injected keys](#injected-keys)) |
-| `voice_hud` | `host` | `host`: the HUD host `chora-assistant`, which every flavor starts, draws the voice HUD and the questions with the folder `plugins/chora-construct/hud`, the construct draws only its own notices, and it claims no indicator; `own`: the construct draws them and hides the dot of the voice agent. `true` and `false`, the values of earlier versions, read as `own` and `host` for one release |
+| `voice_hud` | `host` | `host`, the only value: the HUD host `chora-assistant`, which every flavor starts, draws the voice HUD and the questions with the folder `plugins/chora-construct/hud`, and the construct claims no indicator. The own voice HUD of the construct is gone: `own`, `true` and `false`, the values of earlier versions, load as `host` for one release, and `own` and `true` log a warning |
 | `style` | see the file | the elements over the space: `unit`, `radius` and `glow` in logical pixels, the families `font` and `mono`, the `accent`, and per theme the colours `glass`, `edge`, `text`, `muted` and the alpha of the `glow` ([construct style guide](construct-style.md)); a colour below the contrast of rule 5 is an error |
 
 While a cube is open, the construct grabs `Ctrl+Alt+Left` and
@@ -950,7 +1018,7 @@ While a cube is open, the construct grabs `Ctrl+Alt+Left` and
 turn queues one more turn. In navigate mode `Return` steps in again,
 `Escape` closes the cube, and `F1` shows the keys ([cube modes](cube-modes.md)). In use mode the keys of the walk
 do nothing, so that the face stays at 1:1; `terminal`, `launcher`,
-`windows` and `help` still work. A binding that another client holds is
+`windows` and `keys` still work. A binding that another client holds is
 logged, and the chips still work. In navigate mode the edge of the face
 under the pointer is lit, a click on a face steps into it, and a drag on
 a face turns the cube by one face for each third of the width of the
@@ -966,6 +1034,25 @@ While the camera is in a pane, the window has the keyboard, so `fly_out`
 is a grab. A grab needs Ctrl, Alt or Super (D45). `Escape` alone works
 after `choractl grant construct input.grab-any`; then the program in the
 pane never gets `Escape`. `tests/gate-construct-k1.sh` checks the step.
+
+With `modifier: Super`, no `Super` chord that the construct does not bind
+reaches a window while the camera is in a pane, or while a click on a
+pane in the walk gave its window the keyboard, as under `chora-tiling`
+(see its paragraph above): the construct grabs `Super+KEY`,
+`Super+Shift+KEY` and `Super+Ctrl+KEY` for the same keys, the list of
+`chora_kit::swallow`, and swallows the ones that no binding uses, so
+`Super+q` types no `q` in a terminal and `Super+Tab` sends no Tab. The
+bindings with a modifier keep their actions there, `Super+F1` among them,
+which shows the key list also on a face of the cube. Plain keys reach the
+window. On a face of a cube the construct swallows nothing: the window
+manager of the faces owns its windows and the chords for them, as the
+construct does in a pane. A chord that nobody grabs but `Super` pressed and
+let go still opens the Start menu of xp. With `modifier: Alt` nothing is
+swallowed, in a pane as under `chora-tiling`: programs keep `Alt+b` of
+readline and `Alt+Left` of a browser.
+`tests/gate-construct-keys.sh` (pane), `tests/gate-construct-keys-persona.sh`
+(a pane clicked in the walk) and `tests/gate-construct-cube.sh` (face)
+check it.
 
 The key of the setting `modifier` with a drag on a pane moves the pane.
 It moves sideways along its face, and away or nearer as the pointer goes
@@ -1056,11 +1143,15 @@ windows of the other flavor.
 | `pane.manager` | privileged. `manager`, a key of the setting `managers`, and `size`, `[width, height]` in logical pixels, 1024 x 768 by default and at most the view: adds a virtual output of that size, starts the window manager on it as a child with `--output NAME`, and shows the output in a pane ahead. The pane passes the pointer into the output at any place and turn (D69), so the windows of the manager take clicks; the modifier with a drag moves the pane. One pane per manager: refused while a client of that name runs, in a pane, on the cube or by itself. While the construct has the keyboard, a new window under the pane goes to its manager; while a window in a pane has it, to the manager of that window (D55). A manager that ends, or does not connect within 10 s, takes its pane and its output with it; `pane.remove` ends it, and the child gets `SIGTERM` when the construct ends. The windows on the output then go back to the window manager that gave them, else to a screen (D69). Answers the `name` of the pane and its `output`. `tests/gate-construct-wm-pane.sh` checks it |
 | `pane.remove` | `name`; the window of the pane gets a close request, through its owner |
 | `pane.fly` | `name`: flies into the pane |
-| `cube.open` | privileged. `faces`, 1 to 4, 4 by default; no params at all take the defaults: adds that many virtual outputs of the size and scale of the view, starts `cube_manager` on them as a child with `--output NAME` for each, and shows each output on a face of a cube ahead; the camera levels, and the front face shows its output at 1:1 pixels. A face passes the pointer into its output while the cube rests (D69), and hides while it looks away. The cube goes when the window manager ends after it connected. A window manager that exits or does not connect within 10 s leaves the cube open: its faces show a card that says what failed, and a click on the face, `Return` or the hint `Try again` starts it again (see [cube modes](cube-modes.md#starting-and-failed-faces)). Refused while a cube is open or a client `xp` runs. Answers the `outputs` in face order |
-| `cube.turn` | `by`: turns the cube by quarter turns, positive to the right, in `ms` milliseconds, 360 a quarter turn by default, eased out; a half turn always goes the same way; ignored while a turn runs. The cube steps back during a turn, so that its edge stays in view. While the cube turns or stands back, each window on a face floats in front of it on a plane of its own, the higher ones of the stack farther, up to 160 px, as on the desktop cube of xp: the construct asks the window manager with `windows.float` (`chora_kit::float`), which hides the windows in the output for that time, and reads each window as a node texture. Only the faces that show float. At rest in use mode the windows are in the face again, with exact pixels and input. The planes of a face go only after the window manager answered that its windows show again; it has 400 ms for an answer, and the construct asks again every 500 ms. A face whose planes the core refuses or leaves out of a frame lands at once and stays flat until the cube rests. A window manager without `windows.float` keeps its windows flat |
+| `cube.open` | privileged. `faces`, 1 to 4, 4 by default; no params at all take the defaults: adds that many virtual outputs of the size and scale of the view, starts `cube_manager` on them as a child with `--output NAME` for each, and shows each output on a face of a cube ahead; the camera levels, and the front face shows its output at 1:1 pixels. A face passes the pointer into its output while the cube rests (D69), and hides while it looks away. The cube goes when the window manager ends after it connected. A window manager that exits or does not connect within 10 s leaves the cube open: its faces show a card that says what failed, and a click on the face, `Return` or the hint `Try again` starts it again (see [cube modes](cube-modes.md#starting-and-failed-faces)). Refused while a cube is open or the client of `cube_manager` runs. Answers the `outputs` in face order |
+| `cube.turn` | `by`: turns the cube by quarter turns, positive to the right, or `to`: to a face, the short way; in `ms` milliseconds, 360 a quarter turn by default, eased out; a half turn always goes the same way; ignored while a turn runs. The cube steps back during a turn, so that its edge stays in view. While the cube turns or stands back, each window on a face floats in front of it on a plane of its own, the higher ones of the stack farther, up to 160 px: the construct asks the window manager with `windows.float` (`chora_kit::float`), which hides the windows in the output for that time, and reads each window as a node texture. Only the faces that show float. At rest in use mode the windows are in the face again, with exact pixels and input. The planes of a face go only after the window manager answered that its windows show again; it has 400 ms for an answer, and the construct asks again every 500 ms. A face whose planes the core refuses or leaves out of a frame lands at once and stays flat until the cube rests. A window manager without `windows.float` keeps its windows flat. Answers whether the cube took the turn: `false` when the turn is ignored, because one runs or `to` names the front face |
+| `cube.list` | none; answers the faces with their output, manager and health, the front face, whether the cube turns and the mode, as the cube role of the [API](api.md#plugin-methods) says; no faces without a cube |
+| `cube.pull` | `surface`: the window on a face of the cube becomes a pane in the space, where the camera stays; it goes back to the window manager of the faces when the pane or the construct goes. Answers `{pane}`, the name of the new pane, which `pane.remove` takes. Refused for a window that is not on a face, and while no cube is open |
 | `view.step_back` | none; with a cube open, stands back from the front face into navigate mode ([cube modes](cube-modes.md)): the cube shows whole, no face takes the pointer, and the chips `TURN LEFT`, `TURN RIGHT` and `STEP IN` show at the bottom right, above the taskbar of the face. The method leaves the keyboard where it is; the key and the chip of a person move it to the construct. From inside a pane, the camera flies out first. Answers the `mode`, `use` or `navigate`. Refused without a cube |
 | `view.step_in` | none; steps into the front face, into use mode: the camera goes back to where the face shows at 1:1, the face takes the pointer, and the chip `STEP BACK` shows with its key. When the person steps in, by `Return`, a click or a chip, the window that had the keyboard before the person stepped back gets it again, if its face is at the front again; the method moves no keyboard. Answers the `mode`. Refused without a cube |
-| `cube.close` | none; ends the window manager of the cube, and removes its outputs and faces. A construct that starts again removes the virtual outputs that it left |
+| `geometry.spawn` | `shape`: `cylinder` or `cube`; for a cylinder `slots`, 3 to 12 and at least one per face, 8 by default, `blur`, 2 to 128 logical pixels or 0 for none, 24 by default, and `panes`, the path of a YAML file of `title` and `text` entries (up to 64 KiB, as `demo/facts.yaml`). Lays the faces of the open cube on the slots of that geometry (D76): a cylinder is a ring of flat slots a small gap apart, its front slot where the front face was, and the space behind it shows blurred through a backdrop. The faces, their window manager and their windows stay; the turn keys, `cube.turn` and the drag go round the slots, and the slots without a face show the plain fill, or a pane: the first entry of `panes` on the first slot after the faces, as a group `construct-cube-pane-N` with the text nodes `construct-cube-pane-N-title` and `construct-cube-pane-N-text` over the fill `construct-cube-fill-N`, which takes the click: a click on a slot without a face turns the cylinder to it, and the label names the slot by the title of its pane. It rests on the front face, or on slot 0 when that face has no slot; a running turn ends. Refused without an open cube. Answers `shape`, `slots` and `panes`, the number of panes shown |
+| `geometry.despawn` | none; gives the faces back to the cube, as `geometry.spawn` with `shape: cube`: the backdrop and the slots without a face go |
+| `cube.close` | none; ends the window manager of the cube, and removes its outputs and faces. A construct that starts again while the window manager of its cube still runs opens the cube on the outputs that it left, and the windows go back to their faces; else it removes those outputs |
 | `camera.glide` | `x`, `z`, `yaw`, and optionally `pitch` and `ms`: flies the camera to that pose in `ms` milliseconds, slow at its start and at its end; the place stays inside the leash; refused while the camera is in a pane |
 | `help.toggle` | none; shows or hides the help panel, as the key `help` does, and answers `shown` |
 | `clock.step` | `ms`: stops the clock of the glide and the wobble at that time of a recording, and draws one frame; `null` lets it run again; privileged; `choractl record` calls it (see [Recording](api.md#recording)) |
@@ -1123,17 +1214,26 @@ key that is not bound has no row. The row of `Super+F1` stands in Everywhere; `S
 names: the panel is then 560 wide in one column, the found words are
 marked, `Up` and `Down` move the chosen row, and the footer counts the
 keys that match. `Escape` clears the search, then hides the help; its own
-key hides it at once. While it shows, the keys search and do not walk. The
+key hides it at once. Opened while the window of a pane has the keyboard, it lists
+only the keys that work there, the chords with a modifier and the media
+keys, and not the keys of the walk or of the cube, which type into the
+window; closing it gives that window the keyboard back. While it shows,
+the keys search and do not walk. The
 voice agent shows it with the method `help.toggle`.
 
 ### Context hints
 
 At the bottom centre a glass capsule shows the hints that apply, at
-most five, each the keycaps of a key and a word: walking, for 6 seconds
+most six, each the keycaps of a key and a word: walking, for 6 seconds
 after the start and after a fly-out, `W A S D Walk`, `Return Fly in`
-while a pane is ahead, `Tab Windows` from two windows, `Super T
-Terminal` and `Super F1 All keys`; in a
-pane, `Alt Esc Step back` for 3 seconds from the start of the fly-in;
+while a pane is ahead, `Tab Windows` from two windows, `Super C Cube`
+while the window of a pane has the keyboard and no cube is open (the way
+to a face, as after `Alt+Escape` out of a pane; docs/cube-modes.md),
+`Super T Terminal` and `Super F1 All keys`; in a
+pane or a face of the cube, `Alt Esc Step back` and `Super F1 All keys`,
+for 3 seconds from the start of the fly-in, then as the resting chip
+in the lifted glass, so a click always finds the way out and the key
+list (co-42, co-76);
 stood back from a cube, `Ctrl Alt ← Turn left`, `Return Step in` and
 `Turn right Ctrl Alt →`, whose hints are the chips of the cube. The
 keys of the hints are those of the settings. A click on a hint
@@ -1153,10 +1253,12 @@ camera, not far off in the fog.
 
 ### Notices
 
-A notice of the construct, such as a refused give or the hint that the
-keys walk, shows for 4 seconds as one line of text on a glass capsule
-under the island at the top right, 32 from the edge and at most 520
-wide, while the host draws the HUD (`voice_hud: host`). A refused give
+The construct draws no notice of its own. A notice of the construct,
+such as a refused give or the hint that the keys walk, is a call of
+`notify.show` of `chora-notify` for 4 seconds, in the card that
+`chora-notify` draws; a new notice replaces the one that still shows.
+Without `chora-notify`, the person gets none and the construct logs it
+once per notice. A refused give
 names the window manager by its display name (`XP`, `Tiling`, `Media
 center`, `Construct`) and the reason, as in `Tiling did not take the
 window: it is not running.`; the German words are `Tiling hat das
@@ -1254,32 +1356,16 @@ a pane goes in any way.
 
 ### The voice HUD
 
-With `voice_hud: own` (the default is `host`), the construct shows the voice agent
-([voice](voice.md), section 10) at the bottom centre of the output, from its first
-`voice.state` on. A glass panel holds a ring in the accent and the state
-as a label: a thin, dim ring asleep, a full ring listening, a turning arc
-thinking and working, a pulse at a question, and five moving bars while
-a sentence plays. While thinking or working, the task shows under the
-label; a spoken sentence shows in two lines at most, keeps its end, and
-fades out 2 s after its sound. Flown into a pane, the HUD shrinks to the
-ring and the label at the bottom right. `voice.confirm` opens a question
-at the top centre with the prompt and the whole detail; the wheel
-scrolls a long one, and its `done` closes it. The answer is by voice.
-With `buttons`, the question has the glass buttons Ja and Nein at its
-bottom; a click calls `voice.confirm.answer {id, yes}`. A question about
-a security key (`physical`) shows the key caps of its `keys`, such as
-Alt+Y and Alt+N, beside them, after an accent mark, and says that it
-needs a key press or a click. Only a pointer press on a button answers;
-no method of the construct calls `confirm.answer`, but the construct
-cannot tell an injected click (`input.inject`) from a real one.
-The construct claims the indicator of the agent (`indicator.claim`) at
-the start and on each connection of the agent, and hides the HUD while
-the agent is away.
+The HUD host `chora-assistant` is the only presenter of the voice agent
+([voice](voice.md), section 10) in the construct: it draws the voice HUD
+and the questions with the folder `plugins/chora-construct/hud` ([HUD
+folders](hud.md)). The construct draws neither and claims no indicator;
+an open question of the agent (`voice.confirm`) only hides its hints.
+The own voice HUD of earlier versions (`voice_hud: own`) is gone.
 
-The notices of the construct show in the same place with either value
-of `voice_hud`, as one line of text on the glass with no label and no
-ring, for 4 s: a typed key that does nothing, a window with no room in
-view, and a give key that gives nothing ("No window to give.", "xp did
+The notices of the construct go to `chora-notify` for 4 s: a typed key that does nothing, a window with no
+room in view, a key that did not start its program, and a give key that
+gives nothing ("No window to give.", "xp did
 not take the window."). A give key gives the focused window, else the
 window of the pane ahead.
 
@@ -1304,11 +1390,10 @@ press to its release, so the label does not follow a hover. That pane,
 or the pane flown into, is the focused pane: it shows clear, without the
 fog of its distance, with an accent hairline and a soft glow under it.
 
-The ring, the bars and the glow are one shader, `glass.frag`. When the
-watchdog takes the shaders (`effects.dropped`), the panels and their
-labels stay, without the ring, until the settings change.
-`tests/gate-construct-hud.sh` checks the HUD with a fake agent,
-`tests/fake-voice.py`, and captures each state in both themes.
+The glow of the panels is one shader, `glass.frag`. When the watchdog
+takes the shaders (`effects.dropped`), the panels and their labels stay,
+plain, until the settings change. `tests/gate-construct-hud.sh` checks
+the list, the labels, the notices and the help in both themes.
 
 ## chora-notify
 
@@ -1347,9 +1432,25 @@ client between the shortest and the longest time, and never for a time
 of 0, until a click. A click on the close button dismisses the card; a
 click on the card invokes the action `default` of the notification, if
 it has one, and dismisses it too. If another server, such as GNOME
-Shell, owns the name on the bus, `chora-notify` logs the owner and ends
-with status 0, so that its unit does not restart it; it never takes the
-name from its owner.
+Shell or mako, owns the name on the bus, `chora-notify` logs the owner
+and never takes the name from it; it keeps serving `notify.show` and
+`notify.close`, so the notices of the plugins still show as cards, while
+the clients of the bus reach the other server. Without a session bus it
+does the same. A second `chora-notify` in a session where the first owns
+the bus name and the client name `notify` logs the owner and ends with
+status 0, so that its unit does not restart it.
+
+A card never covers the open chat of the HUD host. The host names the
+box of its open chat in the event `assistant.chat {open, name, output,
+rect}` (`rect` is `[x, y, width, height]` on the output, `null` while the
+chat is closed). While that box is on the output of the card and the card
+would cover it, the card moves along the edge of its corner to the side
+of the chat toward the middle of the output, `margin` away from it; when
+the chat closes, the card goes back to its corner. `chora-notify` emits
+`notify.ready` once it listens, and the host then says `assistant.chat`
+of an open chat again, so a server that starts later steps aside too.
+`state.get` of `notify` lists the box of the card on its output as `rect`
+in `shown`, and the box of the chat that it keeps clear as `chat`.
 
 The look of the card comes from the asset folder. A folder replaces the
 neutral one and does not merge with it. A missing or broken file stops the
@@ -1357,12 +1458,18 @@ start with an error that names it. The folder holds:
 
 | File | Content |
 |------|---------|
-| `values.yaml` | `font`, the base font family (`sans-serif` is the family of the system); `margin`, the distance of the card from its corner; `card`, with `fill`, `border` and `text` as red, green and blue, `radius`, and `tail`, `tail_base` and `tail_inset` for a tail below the card, which `tail: 0` leaves out; a key that the file leaves out takes the neutral value |
+| `values.yaml` | `font`, the base font family (`sans-serif` is the family of the system); `margin`, the distance of the card from its corner; `card`, with `fill`, `border` and `text` as red, green and blue, `radius`, `size`, the text size in pixels, 14 to 48 (a value outside is set to the nearest end and logged; left out, the small text of the host), and `tail`, `tail_base` and `tail_inset` for a tail below the card, which `tail: 0` leaves out; a key that the file leaves out takes the neutral value |
 | `close.svg`, `close-hover.svg` | the close button, 14 by 14 pixels, normal and under the pointer |
 | `fonts/` | font files, optional |
 
 `plugins/chora-notify/assets` is the neutral folder, a flat card without a
 tail. `flavors/xp/assets/notify` is the balloon of XP.
+`plugins/chora-mc/notify` is the slot of `chora-mc`, which has no notices of
+its own: assets and `notify.yaml` put the card at the bottom left, 160 pixels
+from the edge and 56 above the bottom, in the margin between the page and its
+footer line, where it covers neither the page nor the margin column with the
+chat. Start it with `chora-notify --assets /usr/share/chora/mc/notify --config
+/usr/share/chora/mc/notify/notify.yaml`.
 
 ## chora-assistant
 
@@ -1393,8 +1500,8 @@ which lists every option. The file and its changes work as for
 |--------|---------|---------|
 | `enabled` | `true` | the figure shows while the voice agent is connected |
 | `position` | `null` | the corner of the first output where the figure shows; `null`: the place of the voice panel of the folder |
-| `hud` | `neutral` | the name of the HUD folder when no rule of `huds` matches: `$XDG_DATA_HOME/chora/huds/NAME`, else `/usr/share/chora/huds/NAME`, else `plugins/chora-assistant/huds/NAME` of the source tree when the binary runs from `target/<profile>/` |
-| `huds` | `[]` | rules `{when: {...}, folder: NAME}`; the first whose `when` matches the context (`wm`, `space`, `app`, `state`, `agents`, `chat`, `output`) names the folder that draws; see `hud.md` |
+| `hud` | `neutral` | the name of the HUD folder when no rule of `huds` matches: `$XDG_DATA_HOME/chora/huds/NAME`, else `/usr/share/chora/huds/NAME`, else `plugins/chora-assistant/huds/NAME`, `plugins/chora-NAME/hud` or `flavors/NAME/assets/assistant` of the source tree when the binary runs from `target/<profile>/` |
+| `huds` | `[]` | rules `{when: {...}, folder: NAME}`; the first whose `when` matches the context (`wm`, `space`, `app`, `state`, `agents`, `chat`, `output`) names the folder that draws; the name `@look` stands for the folder of a look that named itself with `look.theme` and ships one; see `hud.md` |
 
 `chora-assistant` subscribes to `voice.*`. The figure shows a state of the
 agent with the picture that the folder names for it: `asleep`,
@@ -1439,7 +1546,7 @@ without one is an asset folder, which holds:
 
 `plugins/chora-assistant/huds/neutral` is the neutral HUD folder, a dot that
 changes its color with the state, and the row "Chat ..." with a row for each
-helper. `plugins/chora-assistant/huds/tiling` is the folder of the tiling
+helper. `plugins/chora-tiling/hud` is the folder of the tiling
 flavor: the same dot, which opens the chat, and no row, since the helper word
 of the bar is the door.
 
@@ -1527,10 +1634,11 @@ The package installs the tiling flavor (D51):
 
 ```text
 /usr/share/chora/flavors/tiling/
-├── chora-tiling.target               # wants the units below and mako.service
+├── chora-tiling.target               # wants the units below, with the notifications
 ├── chora-tiling.service              # chora-tiling
 ├── chora-tiling-assistant.service    # chora-assistant: the voice HUD and the chat
 ├── chora-tiling-xwayland.service     # xwayland-satellite
+├── chora-tiling-notify.service       # chora-notify: the notifications, in the neutral card
 ├── chora-tiling-waybar.service       # the panel
 ├── chora-tiling-swaybg.service       # the wallpaper
 ├── wallpaper.png                     # Ink with two glows
@@ -1540,7 +1648,9 @@ The package installs the tiling flavor (D51):
 ├── foot.ini                          # the terminal: JetBrains Mono, padding, the palette
 ├── fuzzel.ini                        # the launcher: opaque, the palette
 ├── swaylock.conf                     # the lock screen in the palette
-├── look.sh                           # Light look, Dark look and System look: look.theme at once
+├── look.sh                           # Light theme, Dark theme and System theme: look.theme at once
+├── give.sh                           # Move window to the xp desktop (and mc, construct): choractl give
+├── settings.sh                       # Edit settings: chora-tiling.yaml in $EDITOR (else vi) in foot
 ├── wallpaper.sh                      # swaybg again after a new theme, where no unit runs it
 ├── applications/                     # the entries of the three looks
 └── waybar/
@@ -1554,10 +1664,14 @@ The package installs the tiling flavor (D51):
 ```
 
 Each unit starts only when its program is installed. The packages
-recommend them: uwsm, foot, fuzzel (1.11 or later, for the mouse), waybar, jq, mako, swaybg, swayidle,
+recommend them: uwsm, foot, fuzzel (1.11 or later, for the mouse), waybar, jq, swaybg, swayidle,
 swaylock, kanshi, `xwayland-satellite`, `xdg-desktop-portal-wlr` and
-`xdg-desktop-portal-gtk`. mako starts from the unit of
-its own package and needs no configuration. The helpers of the scripts
+`xdg-desktop-portal-gtk`. `chora-tiling-notify.service` starts
+`chora-notify`, the only notification server of the flavor: it shows the
+notices of the plugins and serves `notify-send` for other programs, in the
+neutral asset folder (`chora-notify.yaml` changes its times and corner).
+While the chat panel is open at the right, a card stands to its left.
+The helpers of the scripts
 are recommended too: grim and slurp (screenshots), wl-clipboard
 (`wl-copy`) and libnotify (`notify-send`). The fonts are Inter (Arch
 `inter-font`, Fedora `rsms-inter-fonts`), JetBrains Mono (`ttf-jetbrains-mono`,
@@ -1588,15 +1702,27 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   door gets a 1 px ring of `accent`. The tooltips that remain, of the clock, the
   network and the volume, have the same edge.
   Separators are 1 x 16 px bars of `line` that leave the edge clear. The
-  layout word is left aligned, 12 px after the separator, in a least width
-  of 80 px, so the left island keeps its width through the layouts.
+  layout word is centred in its chip, which starts 6 px after the separator and
+  keeps a least width of 100 px, so the left island keeps its width through the
+  layouts.
   The icons of **Apps**, **Keys** and the power sign are pictures in `waybar/icons/`, drawn as backgrounds, in the
   colours of the theme; **Apps** and **Keys** are drawn alike, in the colour
-  of the text. The doors (**Apps**, the helper word, **Keys** and the power
+  of the text. The doors (**Apps**, **Looks**, the helper word, **Keys** and the power
   icon) have no tooltip: a click shows what they open, and a tooltip under a
   pointer at rest would stand over a tile when the launcher or a new window
   takes the focus; the key list names their keys. The month of the clock
   marks today in bold and underlined.
+  **Looks**, after **Apps**, names where it leads: the word is `Looks` while no
+  other look runs, `Looks: xp` while xp runs and `Looks: xp, mc` for several
+  (`waybar/looks.sh`, read every 2 seconds, so a look that joins or leaves
+  shows within 2 seconds). It opens a menu with the prompt `Move this window to `
+  and one row for each other look that runs (a client of the core: xp, mc or
+  construct), in the words of the key list: `Move window to the xp desktop`.
+  A row hands the focused window over with `give.sh`, as `Super+Alt+2` to `4`
+  do. While no other look runs the menu has the one row `No other look is
+  running` under the prompt `Looks `, not `Move this window to `, and Enter or
+  Escape closes it. The menu also closes by itself on a click outside it and on
+  a switch to another workspace (`chora-tiling --launch looks`).
   Digits are tabular, so a number sits in the middle of its pill.
   `waybar.sh` copies the style, the colours and the icons into the runtime
   directory, from `chora-tiling/theme/` when `chora-tiling` wrote it; a
@@ -1610,7 +1736,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   tag (`view_tag`), and the layout word, such as "Tile" or "Fair", goes to
   the next layout (`next_layout`); `waybar/layout.sh` turns the layout into
   the word, in German with a German locale. Right island: **Keys**, which
-  shows the key list (`show_keys`), and the power icon, which opens the power
+  shows the key list (the method `show_keys`), and the power icon, which opens the power
   menu. Change the commands in `on-click` of `config.jsonc`.
   The bar follows the tags and the layout at once: after each event
   `chora-tiling` compares the tags and the layout with what it last
@@ -1671,7 +1797,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   session without the variable finds it. The launcher lists the entries of
   `applications/` of the flavor and of the shared folder too: **Chat with a
   helper**, **Screenshot**, **Screenshot of an
-  area**, **Light look**, **Dark look** and **System look** are the way for the mouse. `chora-tiling --launch fuzzel` without arguments gives fuzzel the list itself, as rows of `fuzzel --dmenu`: the installed programs, sorted by name, so Enter alone starts the first program by name and takes no screenshot. An entry whose program is not installed is no row. Text that matches no row finds programs by their keywords, their generic name or their command. Text whose first word is an installed program runs as a command. After any other text the list shows again under the row `Nothing found for "TEXT"`. The looks set `look.theme` to `paper`, `ink` or `system` with `settings.set` and apply it at once; `system`, the default, follows the colour scheme of the system. The terminal is JetBrains Mono at 10.5 pt with 16 px of
+  area**, **Light theme**, **Dark theme**, **System theme** and **Move window to the xp desktop** (also the media center and the construct desktop; `give.sh` hands the focused window over like `Super+Alt+2` to `4`, with a notice when it cannot) are the way for the mouse. `chora-tiling --launch fuzzel` without arguments gives fuzzel the list itself, as rows of `fuzzel --dmenu`: the row **Chat with a helper** first (Enter on the preselected row opens the chat, and Escape closes it), then the installed programs, sorted by name, then the rows of the flavor (the theme rows, **Edit settings** and the rows that move a window), so that the nine rows that fuzzel shows always hold the helper, and no Enter takes a screenshot or changes the theme. An entry whose program is not installed is no row. Text that matches no row finds programs by their keywords, their generic name or their command. Text whose first word is an installed program runs as a command. After any other text the list shows again under the row `Nothing found for "TEXT"`. The theme rows set `look.theme` to `paper`, `ink` or `system` with `settings.set` and apply it at once; `system`, the default, follows the colour scheme of the system. The terminal is JetBrains Mono at 10.5 pt with 16 px of
   padding, so no text touches the rounded corner. `MOD+a` starts `chora-chat`, which opens the chat
   with a helper.
 - **The power menu and screenshots**: `MOD+Shift+e` and the power icon of
@@ -1679,12 +1805,13 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   prompt "Power" and five words: Lock, Log out, Restart, Shut down and Screenshot, the way to a screenshot for a person with a mouse (swaylock in the palette, with a notice when it does not start,
   `loginctl terminate-session "$XDG_SESSION_ID"`, or `loginctl terminate-user "$USER"` when
   that is not set, `systemctl reboot`, `systemctl poweroff`).
-  A session with no session bus gets a bus of its own for 7 s with mako and the notice.
+  A session with no session bus shows no notice: the line goes to stderr.
   `MOD+Print` takes a screenshot of the output and `MOD+Shift+s` of an
   area that slurp lets you select: `screenshot.sh` writes it to
   `Screenshots` in the folder that `xdg-user-dir PICTURES` names (else
   `$XDG_PICTURES_DIR`, else `~/Pictures`), copies it with `wl-copy` when that is there and
-  names the file in a notice (`notify-send`, shown by mako). grim is needed,
+  names the file in a notice (`notify-send`, shown by `chora-notify`; without a session
+  bus, `choractl call notify notify.show`). grim is needed,
   and slurp for an area. `Print` alone needs a grant that the core does not
   give yet, so the keys have `MOD`. Both scripts are found like the config
   files, `chora/tiling/` of the config directory first, then the flavor, and
@@ -1692,8 +1819,9 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   (`/usr/share/chora/flavors/shared`, or `$CHORA_SHARED_DIR`), which every
   look uses: it holds `power.sh`, `screenshot.sh` and `applications/` with
   the entries Chat with a helper, Screenshot and Screenshot of an area.
-  A script that is in none of them is an error on stderr and a notice
-  ("Power menu not installed", "Screenshot not installed"), never a key
+  A script that is in none of them is an error on stderr and a notice of
+  `chora-notify` ("Power menu not installed", "Screenshot not installed";
+  the stderr line alone when `chora-notify` is not running), never a key
   that does nothing.
 - **The lock**: swayidle runs `chora-tiling --launch swaylock -f` after 5 minutes without input,
   before sleep, and on `loginctl lock-session`, which `MOD+Shift+Escape`
@@ -1817,16 +1945,19 @@ a notification server it writes the same words to its log:
   without directory and arguments, for example `thunar` or `libreoffice`.
   Other commands, such as `./app`, `VAR=1 app`, `env VAR=1 app`,
   `cd dir && app`, a quoted program or a shell builtin, run as they are:
-  the shell finds the program, or the limit of 30 seconds speaks.
+  the shell finds the program, or does not.
 - A program that is still starting after 2 seconds shows "Starting NAME".
-  The balloon closes when the window shows. A program that shows no window
-  within 30 seconds gets "Cannot open NAME" with the number of seconds,
-  unless a window of another start opened meanwhile: a launcher such as
-  `xdg-open` or a browser may hand its work to a program that runs
-  already, and exit. A program that opens in less than 2 seconds shows
-  no balloon. A program that ends at once gets no message of its own: it
-  shows "Starting NAME" and then "Cannot open NAME". The wait is checked once a second, so each message can
-  come up to a second late.
+  The balloon stays until the window shows or the program ends; a
+  program that runs without a window is neither served nor failed, and no
+  timer ends the wait for it. A program that opens in less than 2 seconds
+  shows no balloon. A program that ends with an error before its window
+  shows gets "Cannot open NAME" at once, unless a window of another start
+  opened meanwhile: a launcher such as `xdg-open` or a browser may hand
+  its work to a program that runs already, and exit. A program that ends
+  without an error may have done that too, so it has 30 seconds after its
+  end to show a window, or the same balloon says that it ended without
+  one. The end is checked once a second, so a message can come up to a
+  second late.
 - For a file of the desktop, NAME is the name of the file, not `xdg-open`.
 
 The balloon of the start needs `chora-notify`, which the unit
@@ -1847,10 +1978,15 @@ window yet, it leaves the keyboard where it is, with the client that
 shows the outputs. A title bar
 dropped on an output of `chora-xp` that shows no part of the window, as
 on another virtual output, puts the window there, under the pointer. When
-all outputs of `chora-xp` are virtual ones, it has no desktop cube of
-its own: the taskbars show no desktop buttons, the keys and Super with
-the left button turn nothing, and `turn_to` does nothing. A construct
-shows such outputs on a cube of its own. `chora-xp` grabs these bindings
+all outputs of `chora-xp` are virtual ones, it has no desktops of its
+own: the taskbars show no desktop buttons, the keys and Super with the
+left button turn nothing, and `turn_to` does nothing. A construct shows
+such outputs on its cube, the one cube of chora (DB12), and holds the
+turn keys and the Super drag that turn it. On a screen `chora-xp` has four
+desktops and draws no cube: a desktop button, `turn_to`, `Ctrl+Alt+Left`
+and `Ctrl+Alt+Right` show a desktop at once, and a Super drag over a
+quarter of the screen shows the next desktop (to the left) or the one
+before (to the right). `chora-xp` grabs these bindings
 again when a screen joins its outputs, and lets them go when the last
 screen leaves. A drag of the border of the frame
 resizes the window: the 4 pixel border and 6 pixels of the shadow outside
@@ -1872,7 +2008,9 @@ bold with `Alt+F4`, with XP's glyphs. Restore is gray unless the window is
 maximized or minimized, Minimize is gray for a minimized window and
 Maximize for a maximized one. Move and Size are always gray: `chora-xp`
 moves and sizes windows with the mouse, and does not have XP's keyboard
-commands for them. The click on the icon opens the menu below the icon, the others at
+commands for them. Send To, under Maximize, hands the window to another
+look with a click, as `Super+Alt+1-4` does: one row each for Tiling desktop,
+Media center and 3D space, gray while that look is not running. The click on the icon opens the menu below the icon, the others at
 the pointer. A double click on the icon closes the window, as on XP. A maximized window fills the work
 area above the taskbar. When an output changes, for example its mode or
 its scale, its shown windows move back into its work area. A window that
@@ -1901,7 +2039,8 @@ The desktop of the first output shows XP's icons in its grid of 75 by 75
 pixels: My Documents (`XDG_DOCUMENTS_DIR`, else the home directory) and My
 Computer at the top left, then the folders and files of the Desktop folder
 (`XDG_DESKTOP_DIR`, else `~/Desktop`) by name, folders first, in columns
-from the top. The Recycle Bin sits at the bottom right and shows whether
+from the top. The Recycle Bin sits at the bottom right, 8 px above the
+paperclip of the helper, and shows whether
 `$XDG_DATA_HOME/Trash/files` has files. A desktop file shows its name and
 icon. A program, a desktop file or a window without an icon gets XP's
 icon of a program, `application-x-executable` of the icon theme. Each
@@ -1976,8 +2115,8 @@ settings, as `settings.set` does:
   `theme/wallpaper/` and `/usr/share/backgrounds`, without their
   subdirectories and at most 20 of each directory;
 - **Display**: opens Display Properties;
-- **Effects**: wobbly windows, the magic lamp, the desktop cube and XP's
-  sounds, on or off;
+- **Effects**: wobbly windows, the magic lamp and XP's sounds, on or
+  off (`effects.cube` of an older settings file is read and ignored);
 - **Keyboard Shortcuts**: the keys that every window manager shares and
   that `chora-xp` holds: `Super+Alt+1` to `Super+Alt+4`, which give the
   focused window to tiling, xp, mc or construct, and `Super+a`, which
@@ -2078,8 +2217,8 @@ core. Cancel and the close button close it without a change:
 - **Appearance** shows a sample with an inactive window, an active
   window and a message box on the color of the desktop. The style, the
   color scheme and the font size are gray, as is Advanced. Effects opens
-  a small dialog with check boxes for the wobbly windows, the magic lamp,
-  the desktop cube and the sounds, as Control Panel > Effects; OK changes
+  a small dialog with check boxes for the wobbly windows, the magic lamp
+  and the sounds, as Control Panel > Effects; OK changes
   the setting `effects`.
 - **Settings** shows the monitor with the desktop and a taskbar, and the
   name of the output. The slider of Screen resolution chooses the scale
@@ -2148,7 +2287,9 @@ the meshes of its own windows as their owner:
   click on the button pours it out again.
 - **Desktop cube.** Four desktops sit on the faces of a cube. A turn shows
   the cube in perspective, and the windows fly off their faces and land
-  again. The taskbar lists the windows of the current desktop.
+  again. The taskbar lists the windows of the current desktop. On the
+  faces of the cube of the construct, each face is one desktop, and the
+  pager turns that cube.
 
 If frames get too slow because of `chora-xp`, the core drops its effects;
 `chora-xp` then goes without them for 15 seconds. A drop of the effects
@@ -2159,7 +2300,7 @@ of another client changes nothing.
 | Alt+F4 | close the focused window |
 | Ctrl+Escape | open or close the start menu |
 | Alt+Space | open the system menu of the focused window; `chora-xp` takes the key only while one of its windows has the focus |
-| Alt+Tab, Alt+Shift+Tab | open XP's switcher with the windows of the desktop, the most recent first. Tab chooses the next window, Shift+Tab the previous window. The release of Alt activates the chosen window. Minimized windows come last. Escape closes the switcher without a switch. xp emits the event `xp.switcher` with `shown`, `true` or `false`, when the switcher opens and closes; a client that holds `Alt+Escape` gives it up for that time, and xp asks for the binding up to four times, 15 ms apart. |
+| Alt+Tab, Alt+Shift+Tab | open XP's switcher with the windows of the desktop, the most recent first. Tab chooses the next window, Shift+Tab the previous window. The release of Alt activates the chosen window. Minimized windows come last. Escape closes the switcher without a switch. xp emits the event `xp.switcher` with `shown`, `true` or `false`, when the switcher opens and closes; a client that holds `Alt+Escape` gives it up for that time with `input.ungrab`, and xp grabs the binding when it hears the core event `input.ungrabbed` for it (D117), whoever the holder is; xp does not wait or ask again on a timer, and the refusal of its first grab is not logged. |
 | Super, pressed and let go alone | open or close the start menu. A key or a button of the plugin pressed with it, such as Super+d, cancels it; a chord that no client grabs, such as Super+t, is not seen and still opens the menu on its release |
 | Super+d | show the desktop: puts the windows of the desktop away; pressed again, brings the same windows back |
 | Super+Space | open the launcher, the command of `launcher`, which is the Run box of the start menu |
@@ -2219,13 +2360,14 @@ that the file leaves out takes its default:
 | `terminal` | `foot` | the terminal of Terminal at the top of the start menu; `CMD -e` runs the programs with `Terminal=true` |
 | `launcher` | `fuzzel` | Run in the start menu, and All Programs when no desktop file lists a program. With `fuzzel` alone, Run is a box in the look of XP that lists the installed programs, sorted by name; text that matches no row finds programs by their keywords or runs as a command when its program is installed, and after any other text the list shows again under the row `Nothing found for "TEXT"`. Another command runs as it is |
 | `file_manager` | `thunar` | the file manager of the places of the start menu and of the folder icons; `chora-xp` adds the folder to the command |
-| `editor` | none | the shell command of the plain text editor: **Notepad**, the first program below the two pinned rows of the start menu and an entry of All Programs > Accessories. Notepad tries this command, then lowriter, mousepad, gedit, gnome-text-editor, kwrite, kate, xed, pluma, featherpad, leafpad, l3afpad and geany, and skips what is not installed. A terminal editor (nano, vim, `VISUAL`, `EDITOR`) never serves unless you set it here, for example `foot -e nano`; Notepad opens only a window of an editor with a window. When an editor is not installed, or ends with an error before it shows a window, the next one starts, and once its window shows a notice names the editor that serves and why the one before did not. An editor that ends without an error may hand its work to a running instance, so it has 30 seconds to show a window. When none opens, a notice says Notepad cannot open. Without an editor with a window, Notepad stays in the menu and a click says "Cannot open Notepad: no text editor installed (for example mousepad)" and opens no window; the packages recommend mousepad. The left column of the start menu is filled with Notepad and programs that do not run in a terminal and have no raw suffix in parentheses in their title. All Programs lists only desktop files whose program is installed |
+| `editor` | none | the shell command of the plain text editor: **Notepad**, the first program below the two pinned rows of the start menu and an entry of All Programs > Accessories. Notepad tries this command, then lowriter, mousepad, gedit, gnome-text-editor, kwrite, kate, xed, pluma, featherpad, leafpad, l3afpad and geany, and skips what is not installed. A terminal editor (nano, vim, `VISUAL`, `EDITOR`) never serves unless you set it here, for example `foot -e nano`; Notepad opens only a window of an editor with a window. When an editor is not installed, or ends with an error before it shows a window, the next one starts, and once its window shows a notice names the editor that serves and why the one before did not. An editor that ends without an error may hand its work to a running instance, so it has 30 seconds after its end to show a window; an editor that runs without a window is waited for. When none opens, a notice says Notepad cannot open. Without an editor with a window, Notepad stays in the menu and a click says "Cannot open Notepad: no text editor installed (for example mousepad)" and opens no window; the packages recommend mousepad. The left column of the start menu is filled with Notepad and programs that do not run in a terminal and have no raw suffix in parentheses in their title. All Programs lists only desktop files whose program is installed |
 | `programs` | none | the programs at the top left of the start menu below the two pinned rows, each with `title`, `command` and `icon`, the name of an icon of the icon theme |
 | `clock_format` | `%-I:%M %p` | the clock of the taskbar, in the format of strftime, at most 64 characters |
 | `wallpaper` | Bliss if installed, else Bløff | `picture`: `default`, `none` or `{file: PATH}` with an absolute path of a PNG, JPEG or SVG file; `position`: `center`, `tile`, `stretch` or `fill`; `color`: red, green and blue of the desktop |
 | `tasks_per_output` | `false` | each taskbar lists only the windows of its own output; off, every taskbar of a screen lists all windows. The taskbar of a virtual output, such as a face of the cube of the construct, always lists only its own windows |
 | `taskbar` | locked, on top, with the clock | `locked`, `auto_hide`, `on_top` and `clock`, as Taskbar and Start Menu Properties |
 | `effects` | all on | `wobbly`, `lamp`, `cube` and `sounds`, as Control Panel > Effects |
+| `bindings` | the keys of xp, see below | a key and its action, as in the other looks: `terminal` is not one for xp, but `launcher`, `keys`, `chat`, `lock`, `power`, `screenshot`, `close`, `{volume: up\|down\|mute}`, `{volume: {set: N}}` and `{cube: left\|right}` are, and so are the actions of xp itself: `files`, `desktop`, `tap`, `start`, `{switch: next\|previous}`, `{carry: left\|right}` and `cube` (with a pointer button). A binding to `terminal`, `run`, `give`, `drag` or `desk` is dropped with a warning, and so is `cube` on a key that is no pointer button, or a pointer button with another action. `settings.set` merges the map and `null` removes a key; `settings.reload` and `settings.set` grab the new keys at once |
 | `test_accept_injected_keys` | `false` | for tests only: the bindings take the keys of `input.inject` as keys of the user (see [Injected keys](#injected-keys)) |
 | `session` | see above | the commands of `turn_off`, `restart`, `stand_by` and `log_off`; `null` for none |
 
@@ -2243,6 +2385,31 @@ what changes:
 choractl call xp settings.set \
   '{"wallpaper": {"picture": {"file": "/usr/share/backgrounds/a.png"}}}'
 ```
+
+The default `bindings` are the keys of chora-xp as they were before the key
+existed:
+
+| Key | Action |
+|-----|--------|
+| `Super` alone (`Super+Super_L`, `Super+Super_R`), `Ctrl+Escape` | `tap`, `start`: open or close the Start menu |
+| `Super+d` | `desktop`: show the desktop |
+| `Super+space` | `launcher` |
+| `Super+F1`, `Super+slash` | `keys`: Help and Support on the keyboard shortcuts |
+| `Super+Shift+Escape`, `Super+Shift+e`, `Super+Print` | `lock`, `power` (the Turn Off dialog), `screenshot` |
+| `Alt+F4` | `close` |
+| `Alt+Tab`, `Alt+Shift+Tab` | `{switch: next}`, `{switch: previous}` |
+| `Super+e` | `files`: the file manager |
+| `Super+a` | `chat` |
+| `XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute` | `{volume: up}`, `{volume: down}`, `{volume: mute}` |
+| `Ctrl+Alt+Left`, `Ctrl+Alt+Right` | `{cube: left}`, `{cube: right}` |
+| `Ctrl+Alt+Shift+Left`, `Ctrl+Alt+Shift+Right` | `{carry: left}`, `{carry: right}` |
+| `Super+BTN_LEFT` | `cube`: the pointer turns the cube |
+
+When another client holds one of the four arrow keys of the cube, chora-xp binds
+`Super+Ctrl` with the same arrow instead; a key that `bindings` moves has no such
+stand-in. `Super+Alt+1` to `4` give the focused window to another window manager
+and are not in the list. The keys of the desktops are grabbed only while xp has a
+screen; on the faces of the cube of the construct the construct holds them.
 
 To try the flavor from a source tree, start it nested:
 

@@ -15,7 +15,7 @@ use chora_kit::{
     settings::{self, Store},
 };
 use chora_scene::{
-    Event,
+    Binding, BindingError, Event,
     ipc::{ClientError, Emit, ExportMethod, PressState, RpcError},
 };
 use serde::Deserialize;
@@ -98,20 +98,6 @@ impl Claims {
         self.0.retain(|_, c| c != client);
         !self.0.is_empty()
     }
-}
-
-/// The parameters of `confirm`.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "lowercase")]
-enum Answer {
-    Yes,
-    No,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ConfirmParams {
-    answer: Answer,
 }
 
 /// The parameters of `confirm.answer`: the id as `voice.confirm` sends it.
@@ -291,7 +277,7 @@ fn confirm_answer(
     params: Value,
 ) -> Result<Value, RpcError> {
     if !allowed || !claims.holds(conn, caller) {
-        return Err(not_allowed("confirm.answer"));
+        return Err(not_allowed(chora_kit::ask::ANSWER_METHOD));
     }
     let ButtonParams { id, yes } = runtime::params(params)?;
     let id = (id.parse()).map_err(|_| RpcError::new(RpcError::INVALID_PARAMS, "id: a number"))?;
@@ -420,7 +406,7 @@ fn serve(
                 params,
                 confined,
                 connection,
-            }) if method == "confirm.answer" => {
+            }) if method == chora_kit::ask::ANSWER_METHOD => {
                 let allowed = may_answer(&client.settings.value, &caller, confined);
                 let answer = confirm_answer(
                     &client.claims,
@@ -545,7 +531,7 @@ impl Held {
     }
 }
 
-#[allow(clippy::too_many_lines)] // one entry per method
+#[allow(clippy::too_many_lines, reason = "one entry per method")]
 fn exported_methods() -> Vec<ExportMethod> {
     let none = json!({});
     vec![
@@ -590,7 +576,7 @@ fn exported_methods() -> Vec<ExportMethod> {
         // Privileged, and only a claimer of the indicator: a yes runs
         // programs and changes security settings.
         runtime::privileged(runtime::method(
-            "confirm.answer",
+            chora_kit::ask::ANSWER_METHOD,
             "The Yes or No button of a HUD of indicator_clients that claimed the indicator on \
              this connection: answers the question of voice.confirm with this id, also one \
              that waits for a key.",
@@ -660,16 +646,38 @@ fn exported_methods() -> Vec<ExportMethod> {
     ]
 }
 
+/// A key of the settings as a binding. The settings check the keys when they
+/// load, so a bad one is an error answer and no crash.
+fn binding(key: &str) -> Result<Binding, ClientError> {
+    key.parse().map_err(|e: BindingError| {
+        ClientError::Rpc(RpcError {
+            code: RpcError::INVALID_PARAMS,
+            message: e.to_string(),
+            data: None,
+        })
+    })
+}
+
 impl Client {
     /// Grabs the push-to-talk key; a key that another client holds only
     /// logs.
     fn grab(&mut self) -> Result<(), ClientError> {
         let key = &self.settings.value.ptt_key;
-        let binding = key.parse().expect("the settings check the key");
+        let binding = binding(key)?;
         if !self.rt.grab(binding, Key::Ptt)? {
             crate::log::warn(&format!("no push-to-talk key {key}"));
         }
         Ok(())
+    }
+
+    /// Changes the set of grabs to the push-to-talk key alone: the key
+    /// stays with the core between the old set and the new one (GR2), and
+    /// the confirm keys go.
+    fn regrab(&mut self) -> Result<(), ClientError> {
+        self.rt.start_grabs();
+        let grabbed = self.grab();
+        self.rt.end_grabs()?;
+        grabbed
     }
 
     /// Grabs the keys of `confirm_keys` while a question waits for them
@@ -679,19 +687,14 @@ impl Client {
             self.confirming = true;
             let keys = self.settings.value.confirm_keys.clone();
             for (key, yes) in [(&keys.yes, true), (&keys.no, false)] {
-                let binding = key.parse().expect("the settings check the keys");
+                let binding = binding(key)?;
                 if !self.rt.grab(binding, Key::Confirm(yes))? {
                     crate::log::warn(&format!("no confirm key {key}"));
                 }
             }
         } else if data["done"] == true && self.confirming {
             self.confirming = false;
-            #[allow(
-                clippy::disallowed_methods,
-                reason = "GR1 of voice is open: it lets its keys go and grabs them again (backlog GR2)"
-            )]
-            self.rt.ungrab_all()?;
-            self.grab()?;
+            self.regrab()?;
         }
         Ok(())
     }
@@ -707,12 +710,7 @@ impl Client {
     /// Hands the settings to the core and grabs the key again.
     fn apply(&mut self) -> Result<(), RpcError> {
         let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
-        #[allow(
-            clippy::disallowed_methods,
-            reason = "GR1 of voice is open: it lets its keys go and grabs them again (backlog GR2)"
-        )]
-        self.rt.ungrab_all().map_err(rejected)?;
-        self.grab().map_err(rejected)?;
+        self.regrab().map_err(rejected)?;
         let config = Box::new(self.settings.value.clone());
         let hidden = self.claims.keep(&self.settings.value.indicator_clients);
         let gone = |_| RpcError::new(RpcError::REJECTED, "the core does not answer");
@@ -884,8 +882,11 @@ impl Plugin for Client {
             "sleep" => Call::Sleep,
             "wake" => Call::Wake,
             "confirm" => {
-                let ConfirmParams { answer } = runtime::params(params)?;
-                Call::Confirm(matches!(answer, Answer::Yes))
+                let confirm: chora_kit::ask::ConfirmCall = runtime::params(params)?;
+                let yes = confirm
+                    .yes()
+                    .ok_or_else(|| RpcError::new(RpcError::INVALID_PARAMS, "answer: yes or no"))?;
+                Call::Confirm(yes)
             }
             "talk" => {
                 let Talk { down } = runtime::params(params)?;
@@ -919,9 +920,19 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        Claims, Held, RESEND, ask_key, chat_call, claim_indicator, confirm_answer, may_answer,
-        security_patch, without_headers,
+        Claims, Held, RESEND, ask_key, binding, chat_call, claim_indicator, confirm_answer,
+        may_answer, security_patch, without_headers,
     };
+
+    #[test]
+    fn a_bad_key_is_an_error_answer_and_no_panic() {
+        let Err(ClientError::Rpc(e)) = binding("Super+") else {
+            panic!("a key without a name must not parse");
+        };
+        assert_eq!(e.code, RpcError::INVALID_PARAMS);
+        assert!(binding("Super+v").is_ok());
+    }
+
     use crate::config::Config;
     use crate::core::Input;
     use std::sync::mpsc;
@@ -1097,7 +1108,8 @@ mod tests {
     #[test]
     fn a_security_change_by_a_method_asks_for_a_key() {
         let config = Config::default();
-        let file = std::env::temp_dir().join(format!("voice-sec-{}.yaml", std::process::id()));
+        let temp = chora_kit::testing::TempDir::new("voice-sec");
+        let file = temp.join("sec.yaml");
         let evil = json!({"indicator_clients": ["evil"]});
         assert_eq!(
             security_patch(&config, "settings.set", &evil, &file),
@@ -1144,6 +1156,99 @@ mod tests {
             let _answer = ask_key(&tx, &config, &patch);
             assert!(rx.try_recv().is_err(), "a question for {patch}");
         }
+    }
+
+    /// A `settings.set` call as the core delivers it.
+    fn set_call(call: u64, params: Value) -> chora_scene::Event {
+        chora_scene::Event::MethodCalled {
+            call,
+            caller: "hud".into(),
+            method: "settings.set".into(),
+            params,
+            confined: false,
+            connection: 1,
+        }
+    }
+
+    /// A client on a fake core, and what it answered to calls
+    /// (`methods.return`), as JSON.
+    fn held_client(
+        core: &chora_kit::testing::FakeCore,
+    ) -> (
+        super::Client,
+        mpsc::Receiver<Input>,
+        chora_kit::testing::Log,
+        chora_kit::testing::TempDir,
+    ) {
+        let returned =
+            core.record(|method, params| (method == "methods.return").then(|| params.to_string()));
+        let dir = chora_kit::testing::TempDir::new("chora-voice-db7c");
+        let file = dir.path().join("voice.yaml");
+        let settings = chora_kit::settings::File::<Config>::load(file, "{}").unwrap();
+        let (tx, rx) = mpsc::channel();
+        let client = super::Client {
+            rt: core.runtime("voice"),
+            settings,
+            tx,
+            claims: Claims::default(),
+            confirming: false,
+            waiting: None,
+        };
+        (client, rx, returned, dir)
+    }
+
+    /// The answer to the call, as the caller heard it: its code and text.
+    fn heard(returned: &chora_kit::testing::Log, call: u64) -> (i64, String) {
+        let lines = returned.lock().unwrap();
+        let answer = (lines.iter())
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .find(|a| a["call"] == call)
+            .expect("the caller got an answer");
+        let error = &answer["error"];
+        let message = error["message"].as_str().unwrap_or_default();
+        (
+            error["code"].as_i64().unwrap_or_default(),
+            message.to_owned(),
+        )
+    }
+
+    /// Review secfix c r2, DB7 c: through `hold_security`, a security
+    /// change that hides text is REJECTED with the refusal, so that the
+    /// caller hears why, while no question reaches the core and nothing
+    /// waits.
+    #[test]
+    fn hold_security_rejects_a_change_that_hides_text() {
+        let core = chora_kit::testing::FakeCore::start();
+        let (mut client, rx, returned, _dir) = held_client(&core);
+        let hidden = json!({"record_dir": "/tmp/rec\u{1b}]/home/user\u{7}"});
+        assert!(client.hold_security(set_call(7, hidden)).unwrap().is_none());
+        assert!(rx.try_recv().is_err(), "no question for a hidden text");
+        assert!(client.waiting.is_none(), "nothing waits");
+        let (status, message) = heard(&returned, 7);
+        assert_eq!(status, RpcError::REJECTED);
+        assert!(message.contains("settings.set: Refused"), "{message}");
+    }
+
+    /// The same call with a change that shows is rejected too, but it
+    /// asks for a key and waits: the two paths are told apart.
+    #[test]
+    fn hold_security_asks_for_a_change_that_shows() {
+        let core = chora_kit::testing::FakeCore::start();
+        let (mut client, rx, returned, _dir) = held_client(&core);
+        let shown = json!({"allow_programs": ["sh"]});
+        assert!(client.hold_security(set_call(8, shown)).unwrap().is_none());
+        let asked = rx.try_recv();
+        assert!(matches!(
+            asked,
+            Ok(Input::Agent(crate::agents::Event::Ask {
+                physical: true,
+                ..
+            }))
+        ));
+        assert!(client.waiting.is_some(), "a change that shows waits");
+        let (status, message) = heard(&returned, 8);
+        assert_eq!(status, RpcError::REJECTED);
+        assert!(message.contains("waits for the user"), "{message}");
     }
 
     /// A confined connection cannot answer by `confirm`, push to talk or
@@ -1293,7 +1398,7 @@ mod tests {
             [
                 "mute",
                 "confirm",
-                "confirm.answer",
+                chora_kit::ask::ANSWER_METHOD,
                 "talk",
                 "agent",
                 "agent.read",
@@ -1316,5 +1421,44 @@ mod tests {
             })
             .collect();
         assert!(!names.iter().any(|n| n == "restart"), "{names:?}");
+    }
+
+    /// GR2: a change of the settings, and the end of a question, keep the
+    /// push-to-talk key with the core: no `input.ungrab` of a key that the
+    /// plugin grabs again, so that the key is never free in between.
+    #[test]
+    fn a_regrab_leaves_no_moment_without_the_grab() {
+        let core = chora_kit::testing::FakeCore::start();
+        let log = core.record(|method, params| {
+            method.starts_with("input.").then(|| {
+                format!(
+                    "{method} {}",
+                    params["binding"].as_str().unwrap_or_default()
+                )
+            })
+        });
+        let dir = chora_kit::testing::TempDir::new("chora-voice-gr2");
+        let file = dir.path().join("voice.yaml");
+        let settings = chora_kit::settings::File::<Config>::load(file, "{}").unwrap();
+        let (tx, _rx) = mpsc::channel();
+        let rt = chora_kit::runtime::Runtime::with(core.connect("voice"), "voice", Vec::new());
+        let mut client = super::Client {
+            rt,
+            settings,
+            tx,
+            claims: Claims::default(),
+            confirming: false,
+            waiting: None,
+        };
+        let ptt = client.settings.value.ptt_key.clone();
+        client.grab().unwrap();
+        client.apply().unwrap();
+        client.confirming = true;
+        client.confirm_keys(&json!({"done": true})).unwrap();
+        assert_eq!(
+            *log.lock().unwrap(),
+            [format!("input.grab {ptt}")],
+            "the key stays grabbed: no ungrab, no second grab"
+        );
     }
 }

@@ -28,9 +28,9 @@ lists what does not work yet.
 
 | Look | What it is | Start |
 |------|------------|-------|
-| tiling | Tiles windows by tags and layouts, with a bar, a launcher and a key list. The look "Ink and Paper". | `chora -- chora-tiling` |
+| tiling | Tiles windows by tags and layouts, with a bar, a launcher and a key list; it starts its own bar and wallpaper. The look "Ink and Paper". | `chora -- chora-tiling` |
 | xp | A stacking desktop with a taskbar, a start menu, wobbly windows and a cube of four desktops. Experimental. | `chora -- chora-xp` |
-| mc | A voice-first page: one scene at a time and a margin column for the helper, notes and chat. Experimental. | `chora -- chora-mc` |
+| mc | A voice-first page: one scene at a time and a margin column for the helper, notes and chat. Experimental. | `chora -- sh -c 'chora-notify --assets /usr/share/chora/mc/notify --config /usr/share/chora/mc/notify/notify.yaml & exec chora-mc'` |
 | construct | A space with a polished floor. Windows stand in it as panes that you walk to. Experimental. | `chora -- chora-construct` |
 
 All four share the same doors: a launcher, a key list, the voice
@@ -62,12 +62,12 @@ sudo pacman -U ./chora-*.pkg.tar.zst    # Arch Linux
 
 The login screen then shows the session "chora", with the tiling flavor,
 and "chora (uwsm)" when [uwsm](https://github.com/Vladimir-csp/uwsm) is
-installed. The tiling flavor uses waybar, fuzzel, mako, swaybg, swaylock,
+installed. The tiling flavor uses waybar, fuzzel, swaybg, swaylock,
 swayidle and kanshi. The RPM recommends them; on Arch Linux, install them
 with the optional dependencies:
 
 ```bash
-sudo pacman -S --asdeps uwsm foot fuzzel waybar mako swaybg swayidle swaylock kanshi
+sudo pacman -S --asdeps uwsm foot fuzzel waybar swaybg swayidle swaylock kanshi
 ```
 
 [Flavors](https://marpogaus.github.io/chora/configuration/#flavors)
@@ -125,10 +125,11 @@ window manager:
 | Super+space, Super+r | start a launcher (fuzzel) |
 | Super+a | chat with a helper |
 | Super+Shift+c | close the focused window |
-| Super+j, Super+k | focus the next or previous window |
+| Super+j, Super+k, Alt+Tab | move the focus to the next or previous window (Alt+Tab: next) |
 | Super+1 to Super+9 | show a tag |
 | Super+Shift+1 to Super+Shift+9 | move the focused window to a tag |
 | Super+Shift+space | switch to the next layout |
+| Super+s | edit chora-tiling.yaml in $EDITOR (else vi); Super+Ctrl+r reads it again |
 | Super+Shift+Escape | lock the screen |
 | Super+Shift+e | open the power menu |
 
@@ -198,6 +199,7 @@ See [CONTRIBUTING.md](https://github.com/MArpogaus/chora/blob/main/CONTRIBUTING.
 GPL-3.0-or-later. See
 [LICENSE](https://github.com/MArpogaus/chora/blob/main/LICENSE).
 
-## Use of LLM coding tools
+## Use of LLM Coding Tools
 
-This project uses LLM coding tools for design, code and documentation.
+This project was developed with the help of LLM coding assistants. The
+authors reviewed and take responsibility for all content.

@@ -57,7 +57,11 @@ change it there, not here.
 7. **One accent.** The `accent` color is on the scene title and on the
    state of the voice agent only. The
    colors `green`, `amber`, `blue` and `red` show a state, for example of
-   an agent or an error; do not use them for decoration.
+   an agent or an error; do not use them for decoration. A critical
+   notice of mc begins with the word `Urgent`, as in
+   `Urgent: Backup failed`, because the card of the notice server has no
+   colour of its own for it; a title that begins with `Urgent` keeps its
+   own mark, and the critical notice of another app has none.
 
 ## Space
 
@@ -81,13 +85,21 @@ change it there, not here.
 
 12. **Titles never clip.** A panel title has one to three words. A
     longer title wraps and moves the text of its panel down. A panel
-    shows whole lines only; it never cuts through a line.
+    shows whole lines only; it never cuts through a line. A panel whose
+    box holds all its lines shows them all or none: where the page edge
+    leaves it less room it waits, the arrow of the page says that more
+    follows, and it shows once the page scrolls.
 13. **Narrow outputs.** 1280 logical pixels is a main target, not an
     edge case. A page shows only as many columns as fit at `min_panel`;
     the other panels wrap into new rows in reading order. A row is never
     lower than `min_panel`, except a row of only empty panels with their
-    words: it is as high as the words, so that each message shows. When the page is longer than the output, it
-    scrolls with the wheel.
+    words: it is as high as the words, so that each message shows. The
+    page ends over the footer line, and over a card of the notice
+    server only while one shows at the foot: once the card closes the
+    page takes that room back. When the page is longer than its room, it
+    scrolls with the wheel and with Down, Up, Page Down and Page Up, and
+    a small arrow in `muted` beside the foot of the text block says that
+    more follows below; it hides when the page is at its end.
 14. **Columns follow the content.** The agents scene has as many
     columns as agents: one agent takes the whole width, two take half
     each. A new scene with a varying number of items does the same.
@@ -114,27 +126,45 @@ change it there, not here.
     The full list goes by task, in the words of the six rows. It names
     the lock, the power menu, the screenshot and the volume keys too,
     and the give keys in one row, `Super+Alt+1-4`;
-    `Super+slash` is a silent alias of `Super+F1`. While the full list
+    `Super+slash` is a silent alias of `Super+F1`. A key is spelled one
+    way on every page and in the list: a letter in capital, `Super+A`.
+    While the full list
     shows, the column holds only the state line above it, so that the
     list fits a screen of 1024x768. The left side and the drawer keep
     their content.
     Two lines of doors stand under the key list: `Programs`, `Lock`,
     `Power`, `Screenshot` and the volume, each in `text` and clickable.
-    They stay while the chat is open.
-    On a page the row of the page names the plain arrows, `← →`: there
-    Right and Left turn the page without `Super`, and `Esc` goes back one
+    They stay while the chat is open. A wheel over the volume door
+    raises or lowers the level by one step per notch; a touchpad swipe
+    adds up to one step per 40 pixels. A click on the volume door opens
+    a level control over the end of the column, in the same styles: the
+    level in `margin` at the left, the word `Mute` (`Unmute` while muted)
+    at the right, and under them a hairline track in `faint` with a fill
+    in `text` that ends in a bar of 2 by 14 pixels. A click or a drag on
+    the track sets the level in steps of 5 percent, a wheel over the box
+    steps as over the door, and a click on `Mute` mutes and unmutes.
+    A second click on the door, a click elsewhere and `Esc` close it; the
+    volume keys keep working while it shows.
+    The menus that the doors open, the program list and the power menu,
+    wear the colors of the theme: `text` on the box, `faint` behind the
+    selected row and `accent` for what the input matches.
+    On a page the row of the page names the plain arrows, `← →`, and
+    the full list has a row `Home`, the first page: there Right, Left
+    and Home turn the page without `Super`, and `Esc` goes back one
     step: it closes the full list, else it shows the page that showed
-    before. In a scene of a program these keys belong to the program, and
+    before. The line to the previous page, `← 6  Overview`, stands in
+    the footer under the window of a program too, at the left of the
+    window, as on a page: a click on it shows that page and leaves the
+    window running. In a scene of a program these keys belong to the program, and
     the row names `Super` with the arrows. With `--output`, beside
     other window managers, a page takes no keyboard: the node with the
     keyboard would draw their new windows to mc.
 17. **The word Mute.** Once the voice agent told its state, the first
     line of the column holds the word `Mute` in the style `margin`: at
-    the left edge beside the state word of the HUD host, flush right in
-    the line of the state word where mc draws it. A click of the person
-    mutes the microphone. While it is muted the badge of the host turns
-    it on; without the host the word is `Turn microphone on`. When the
-    agent does not switch, or the press was injected, the line says so.
+    the left edge beside the state word of the HUD host, right after a
+    state word of `hud.set`. A click of the person mutes the microphone.
+    While it is muted the badge of the host turns it on. When the agent
+    does not switch, or the press was injected, the line says so.
 18. **One focus mark.** What a click acts on shows a bar of 2 by 20
     pixels in `text`, 12 pixels left of it, while the pointer is over it:
     no underline, no fill and no change of color. A word flush right in a

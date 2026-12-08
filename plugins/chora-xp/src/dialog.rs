@@ -31,7 +31,7 @@ pub const GRAY: [u8; 4] = [161, 161, 146, 255];
 /// The caption of a group box.
 const CAPTION: [u8; 4] = [0, 70, 213, 255];
 /// The size of OK, Cancel and Apply.
-pub const BUTTON: [i32; 2] = [73, 21];
+pub const BUTTON: [i32; 2] = [75, 23];
 /// The height of a tab; the selected one is 2 pixels higher.
 const TAB_HEIGHT: i32 = 18;
 /// The box of a check box or a radio button.
@@ -214,7 +214,7 @@ pub fn tabs(theme: &Theme, [x, y]: [i32; 2], labels: &[&str], selected: usize) -
     let mut left = x + 2;
     let mut out = Vec::new();
     for (i, label) in labels.iter().enumerate() {
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
         let w = theme.text_width(label, Font::Ui).ceil() as i32 + 10;
         let rect = if i == selected {
             [left - 2, y - TAB_HEIGHT - 2, w + 4, TAB_HEIGHT + 3]
@@ -261,9 +261,9 @@ pub fn tab_page([x, y, w, h]: Rect) -> String {
 
 /// A group box: a rounded line around a rectangle with the caption in
 /// blue at its top left, which breaks the line.
-#[allow(clippy::many_single_char_names)] // coordinates
+#[allow(clippy::many_single_char_names, reason = "coordinates")]
 pub fn group_box(theme: &Theme, picture: Picture, [x, y, w, h]: Rect, caption: &str) -> Picture {
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
     let width = theme.text_width(caption, Font::Ui).ceil() as i32;
     // The line runs through the middle of the caption.
     let top = f64::from(y + 6) + 0.5;
@@ -301,6 +301,24 @@ pub fn label(picture: Picture, text: &str, rect: Rect, enabled: bool) -> Picture
     ))
 }
 
+/// The height of a text field of Luna.
+pub const FIELD_HEIGHT: i32 = 21;
+/// The distance from the left edge of a field to its text: the border
+/// of 1 px and a padding of 3 px.
+const FIELD_PAD: i32 = 4;
+
+/// The text of a field in a rectangle, 3 px inside its border, on the
+/// middle of its height, with `right` px kept free at the right edge for a
+/// button.
+pub fn field_text(text: &str, color: [u8; 4], [x, y, w, h]: Rect, right: i32) -> Text {
+    Text::new(
+        text,
+        Font::Ui,
+        color,
+        [x + FIELD_PAD, y, w - FIELD_PAD - right, h],
+    )
+}
+
 /// A field with XP's blue-gray border, white inside.
 pub fn field([x, y, w, h]: Rect) -> String {
     format!(
@@ -314,7 +332,7 @@ pub fn field([x, y, w, h]: Rect) -> String {
 
 /// The blue button of a drop-down list or of a spin box, in a
 /// rectangle: a down arrow, or arrows up and down.
-#[allow(clippy::many_single_char_names)] // coordinates
+#[allow(clippy::many_single_char_names, reason = "coordinates")]
 pub fn arrow_button([x, y, w, h]: Rect, spin: bool) -> String {
     let mut svg = format!(
         r##"<defs><linearGradient id="ab{x}{y}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D8E4FD"/><stop offset="1" stop-color="#B2C8FA"/></linearGradient></defs><rect x="{}" y="{}" width="{}" height="{}" rx="1.5" fill="url(#ab{x}{y})" stroke="#BACCF4"/>"##,
@@ -374,12 +392,102 @@ pub fn combo([w, h]: [i32; 2], text: &str, enabled: bool) -> Picture {
             h - 4
         ));
     }
-    picture.text(Text::new(text, Font::Ui, color, [4, 0, w - 24, h]))
+    picture.text(field_text(text, color, [0, 0, w, h], 20))
+}
+
+/// The width of a scroll bar.
+pub const SCROLL: i32 = 17;
+
+/// The lines that a click scrolls on a scroll bar, at a height `y` from
+/// its top, with a `track` between the two arrows and the `grip` as
+/// (top, size) in the track: one line at an arrow, a `page` in the track
+/// beside the grip, nothing on the grip.
+pub fn bar_click(y: i32, track: i32, (grip, size): (i32, i32), page: i64) -> i64 {
+    let y = y - SCROLL;
+    if y < 0 {
+        -1
+    } else if y >= track {
+        1
+    } else if y < grip {
+        -page
+    } else if y >= grip + size {
+        page
+    } else {
+        0
+    }
+}
+
+/// The farthest the view scrolls: what does not fit.
+fn max_scroll(height: i32, view: i32) -> i32 {
+    (height - view).max(0)
+}
+
+/// The thumb of a scroll bar in a track of a height, for a view of a
+/// height over content of a height, scrolled by an offset: its top in
+/// the track and its height, at least 8 pixels.
+pub fn thumb(track: i32, view: i32, height: i32, offset: i32) -> (i32, i32) {
+    let max = max_scroll(height, view);
+    if max == 0 || track <= 0 {
+        return (0, track.max(0));
+    }
+    let size = (i64::from(track) * i64::from(view) / i64::from(height.max(1))).max(8);
+    let size = i32::try_from(size).unwrap_or(track).min(track);
+    let top = i64::from(track - size) * i64::from(offset.clamp(0, max)) / i64::from(max);
+    (i32::try_from(top).unwrap_or(0), size)
+}
+
+/// The parts of XP's Luna scroll bar in a rectangle: the arrows at the
+/// ends, the pale track and the blue thumb, as pictures with their
+/// rectangles in the bar.
+pub fn scroll_bar([w, h]: [i32; 2], (top, size): (i32, i32)) -> [(Rect, Picture); 4] {
+    let track = Picture::new(w, h - 2 * w).svg(format!(
+        r##"<rect width="{w}" height="{}" fill="#FEFEFB"/><rect width="1" height="{}" fill="#F3F1EC"/>"##,
+        h - 2 * w,
+        h - 2 * w
+    ));
+    let arrow = |down: bool| {
+        let mut svg = arrow_button([0, 0, w, w], false);
+        if !down {
+            svg = format!(
+                r#"<g transform="rotate(180 {c} {c})">{svg}</g>"#,
+                c = f64::from(w) / 2.0
+            );
+        }
+        Picture::new(w, w).svg(svg)
+    };
+    let thumb = Picture::new(w, size).svg(thumb_svg(w, size));
+    [
+        ([0, w, w, h - 2 * w], track),
+        ([0, w + top, w, size], thumb),
+        ([0, 0, w, w], arrow(false)),
+        ([0, h - w, w, w], arrow(true)),
+    ]
+}
+
+/// The blue thumb with its grip of four lines in the middle.
+fn thumb_svg(w: i32, h: i32) -> String {
+    let mut svg = format!(
+        r##"<defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#C9DAFC"/><stop offset="1" stop-color="#B1C8FA"/></linearGradient></defs><rect x="0.5" y="0.5" width="{}" height="{}" rx="2" fill="url(#t)" stroke="#9CB6F2"/>"##,
+        w - 1,
+        h - 1
+    );
+    if h > 14 {
+        let mid = h / 2 - 4;
+        for i in 0..4 {
+            let _ = write!(
+                svg,
+                r##"<rect x="5" y="{}" width="7" height="1" fill="#EEF4FE"/><rect x="6" y="{}" width="7" height="1" fill="#8CB0F8"/>"##,
+                mid + 2 * i,
+                mid + 2 * i + 1
+            );
+        }
+    }
+    svg
 }
 
 /// A sunken frame around a rectangle, as around a sample picture: dark
 /// lines at the top and the left, light ones at the bottom and the right.
-#[allow(clippy::many_single_char_names)] // coordinates
+#[allow(clippy::many_single_char_names, reason = "coordinates")]
 pub fn sunken([x, y, w, h]: Rect) -> String {
     let [l, t] = [f64::from(x) + 0.5, f64::from(y) + 0.5];
     let [r, b] = [f64::from(x + w) - 0.5, f64::from(y + h) - 0.5];
@@ -510,7 +618,7 @@ fn box_face(y: i32, look: Look, round: bool) -> String {
 /// A tab: rounded at the top, white growing gray to the bottom; the
 /// selected one is white with XP's orange line on top, as is a tab under
 /// the pointer.
-#[allow(clippy::many_single_char_names)] // coordinates
+#[allow(clippy::many_single_char_names, reason = "coordinates")]
 fn tab_svg(w: i32, h: i32, selected: bool, hot: bool) -> String {
     let stops = if selected {
         "#FCFCFE:0,#FCFCFE:1"
@@ -955,21 +1063,29 @@ impl Dialog {
         self.content.press(theme, node).unwrap_or_default()
     }
 
+    /// The frame of the dialog in the scene.
+    pub fn frame(&self) -> Rect {
+        let [w, h] = outer(self.size);
+        [self.origin[0], self.origin[1], w, h]
+    }
+
     /// Whether the title bar is down.
     pub fn dragging(&self) -> bool {
         matches!(self.down, Some(Down::Title(..)))
     }
 
-    /// The pointer moved while the title bar is down: the dialog follows.
-    pub fn drag(&mut self, [px, py]: [f64; 2], top: i32) -> Vec<Command> {
+    /// The pointer moved while the title bar is down: the dialog follows,
+    /// held in reach inside the work area `area` like a window (xp-50).
+    pub fn drag(&mut self, [px, py]: [f64; 2], area: Rect) -> Vec<Command> {
         let Some(Down::Title([sx, sy], [ox, oy])) = self.down else {
             return Vec::new();
         };
-        #[allow(clippy::cast_possible_truncation)]
-        let origin = [
-            ox + (px - sx).round() as i32,
-            (oy + (py - sy).round() as i32).max(top),
-        ];
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a rounded pointer delta in pixels"
+        )]
+        let moved = [ox + (px - sx).round() as i32, oy + (py - sy).round() as i32];
+        let origin = crate::wm::reachable(moved, outer(self.size)[0], area);
         if origin == self.origin {
             return Vec::new();
         }
@@ -987,7 +1103,10 @@ impl Dialog {
         theme: &mut Theme,
         [px, py]: [f64; 2],
     ) -> (Vec<Command>, Option<Hit>) {
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a pointer position in pixels"
+        )]
         let [x, y] = [
             px.floor() as i32 - self.origin[0],
             py.floor() as i32 - self.origin[1],
@@ -1062,6 +1181,16 @@ pub mod tests {
     use std::path::{Path, PathBuf};
 
     use super::*;
+
+    #[test]
+    fn a_click_on_a_scroll_bar_is_a_line_at_an_arrow_and_a_page_in_the_track() {
+        let click = |y| bar_click(y, 100, (20, 30), 5);
+        assert_eq!(click(5), -1, "the up arrow");
+        assert_eq!(click(17 + 100 + 3), 1, "the down arrow");
+        assert_eq!(click(17 + 10), -5, "the track above the grip");
+        assert_eq!(click(17 + 80), 5, "the track below the grip");
+        assert_eq!(click(17 + 30), 0, "the grip");
+    }
 
     /// The theme of the source tree, with a cache of its own for a test.
     pub fn theme(test: &str) -> (Theme, PathBuf) {
@@ -1174,7 +1303,7 @@ pub mod tests {
         let origin = dialog.origin;
         dialog.press(&mut theme, "xp-dlg-t-title", [300.0, 260.0]);
         assert!(dialog.dragging());
-        dialog.drag([350.0, 100.0], 0);
+        dialog.drag([350.0, 100.0], [0, 0, 800, 570]);
         assert_eq!(dialog.origin, [origin[0] + 50, origin[1] - 160]);
         // The group sits at the corner of the shadow, for the layer of
         // the wobble.
@@ -1187,9 +1316,10 @@ pub mod tests {
             ]
         );
         assert_eq!(lw, f64::from(outer([200, 100])[0] + 2 * SHADOW));
-        // Not above the top of the work area.
-        dialog.drag([350.0, -900.0], 0);
+        dialog.drag([350.0, -900.0], [0, 0, 800, 570]);
         assert_eq!(dialog.origin[1], 0);
+        dialog.drag([350.0, 5000.0], [0, 0, 800, 570]);
+        assert_eq!(dialog.origin[1], 570 - decoration::TITLE);
         let _ = std::fs::remove_dir_all(cache);
     }
 
@@ -1218,9 +1348,9 @@ pub mod tests {
             Control::check("c", "Disabled", [24, 100, 160, 17], true).enabled(false),
             Control::radio("d", "Start menu", [24, 120, 160, 17], true),
             Control::radio("e", "Classic Start menu", [24, 140, 160, 17], false),
-            Control::push("ok", "OK", [156, 287]).default(),
-            Control::push("cancel", "Cancel", [237, 287]),
-            Control::push("apply", "Apply", [318, 287]).enabled(false),
+            Control::push("ok", "OK", [156, 285]).default(),
+            Control::push("cancel", "Cancel", [237, 285]),
+            Control::push("apply", "Apply", [318, 285]).enabled(false),
             Control::push("hot", "Hover", [237, 200]),
         ]);
         dialog.create(

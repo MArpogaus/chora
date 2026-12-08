@@ -21,7 +21,9 @@ use crate::{
     context::{Act, Entry},
     control::{self, SCALES, Toggles},
     decoration::{self, BORDER, TITLE},
-    dialog::{self, BLACK, Control, Dialog, Hit, Page},
+    dialog::{
+        self, BLACK, BUTTON, Control, Dialog, Hit, Page, SCROLL, bar_click, scroll_bar, thumb,
+    },
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
     wallpaper::{self, Position},
@@ -43,8 +45,6 @@ const SCREEN: Rect = [122, 62, 152, 112];
 /// The list of the backgrounds and the height of its rows.
 const LIST: Rect = [21, 235, 272, 114];
 const ROW: i32 = 17;
-/// The width of a scroll bar.
-const SCROLL: i32 = 17;
 const POSITION: Rect = [303, 286, 75, 21];
 const COLOR: Rect = [303, 333, 74, 21];
 /// The slider of the screen resolution.
@@ -116,6 +116,9 @@ pub struct Art {
     pub walls: Vec<PathBuf>,
 }
 
+/// The title of the dialog, which its task button shows.
+pub const WINDOW_TITLE: &str = "Display Properties";
+
 /// The open dialog.
 pub struct DisplayDialog {
     /// The window.
@@ -151,7 +154,7 @@ impl DisplayDialog {
             walls.push(file.clone());
         }
         let mut panel = Self {
-            dialog: Dialog::new("display", "Display Properties", SIZE, area),
+            dialog: Dialog::new("display", WINDOW_TITLE, SIZE, area),
             tab: tab.min(TABS.len() - 1),
             walls,
             applied: style.clone(),
@@ -225,9 +228,9 @@ impl DisplayDialog {
         let [_, h] = SIZE;
         let changed = self.shown != self.applied || self.scale != self.screen.scale;
         controls.extend([
-            Control::push("ok", "OK", [156, h - 29]).default(),
-            Control::push("cancel", "Cancel", [237, h - 29]),
-            Control::push("apply", "Apply", [318, h - 29]).enabled(changed),
+            Control::push("ok", "OK", [156, h - 31]).default(),
+            Control::push("cancel", "Cancel", [237, h - 31]),
+            Control::push("apply", "Apply", [318, h - 31]).enabled(changed),
         ]);
         Page {
             body: Some(body),
@@ -342,7 +345,7 @@ impl DisplayDialog {
             } else if let Some(icon) = &self.art.picture {
                 picture = picture.file(icon, [5, y, 16, 16]);
             }
-            #[allow(clippy::cast_possible_truncation)]
+            #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
             let tw = theme.text_width(name, Font::Ui).ceil() as i32;
             let color = if i == chosen {
                 picture = picture.svg(format!(
@@ -375,7 +378,7 @@ impl DisplayDialog {
         ))
     }
 
-    #[allow(clippy::many_single_char_names)] // coordinates and colors
+    #[allow(clippy::many_single_char_names, reason = "coordinates and colors")]
     fn appearance_tab(
         &self,
         theme: &mut Theme,
@@ -564,20 +567,16 @@ impl DisplayDialog {
         if x >= w - 1 - SCROLL {
             let rows = i32::try_from(self.walls.len() + 1).unwrap_or(0);
             let top = i32::try_from(self.top).unwrap_or(0);
-            let (thumb, size) = thumb(h - 2 - 2 * SCROLL, h - 2, rows * ROW, top * ROW);
-            let y = y - 1 - SCROLL;
-            self.top = if y < 0 {
-                self.top.saturating_sub(1)
-            } else if y >= h - 2 - 2 * SCROLL {
-                self.top + 1
-            } else if y < thumb {
-                self.top.saturating_sub(page)
-            } else if y >= thumb + size {
-                self.top + page
-            } else {
-                self.top
-            }
-            .min(self.max_top());
+            let grip = thumb(h - 2 - 2 * SCROLL, h - 2, rows * ROW, top * ROW);
+            let lines = bar_click(
+                y - 1,
+                h - 2 - 2 * SCROLL,
+                grip,
+                i64::try_from(page).unwrap_or(1),
+            );
+            self.top = usize::try_from(i64::try_from(self.top).unwrap_or(0) + lines)
+                .unwrap_or(0)
+                .min(self.max_top());
             return;
         }
         let row = self.top + usize::try_from((y - 1).max(0) / ROW).unwrap_or(0);
@@ -670,7 +669,7 @@ fn spectrum([x, y, w, h]: Rect) -> String {
     ];
     let mut svg = r#"<defs><linearGradient id="spec" x1="0" y1="0" x2="1" y2="0">"#.to_string();
     for (i, s) in stops.iter().enumerate() {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(clippy::cast_precision_loss, reason = "a stop index, exact in f64")]
         let offset = i as f64 / (stops.len() - 1) as f64;
         let _ = write!(svg, r#"<stop offset="{offset:.3}" stop-color="{s}"/>"#);
     }
@@ -694,7 +693,7 @@ fn spectrum([x, y, w, h]: Rect) -> String {
 
 /// The color button: the push button with the color in a black frame, a
 /// line and the arrow of its palette.
-#[allow(clippy::many_single_char_names)] // sizes and colors
+#[allow(clippy::many_single_char_names, reason = "sizes and colors")]
 fn color_button([w, h]: [i32; 2], [r, g, b]: [u8; 3]) -> Picture {
     Picture::new(w, h).svg(dialog::push_face(w, h, true) + &format!(
         r##"<rect x="6.5" y="5.5" width="52" height="{}" fill="rgb({r},{g},{b})" stroke="#000"/><rect x="62" y="4" width="1" height="{}" fill="#ACA899"/><rect x="63" y="4" width="1" height="{}" fill="#fff"/><path d="M65 9h5l-2.5 3z" fill="#000"/>"##,
@@ -781,7 +780,7 @@ fn screen_saver_tab(theme: &mut Theme, body: Picture, controls: &mut Vec<Control
         .svg(dialog::field([0, 0, 50, 21]))
         .svg(dialog::arrow_button([33, 1, 16, 19], true))
         .svg(r##"<rect x="33" y="1" width="16" height="19" fill="#fff" fill-opacity="0.55"/>"##)
-        .text(Text::new("10", Font::Ui, dialog::GRAY, [4, 0, 26, 21]));
+        .text(dialog::field_text("10", dialog::GRAY, [0, 0, 50, 21], 18));
     controls.extend([
         Control::area(
             "saver",
@@ -816,7 +815,7 @@ pub enum Effects {
 }
 
 /// XP's Effects of Appearance, with the effects of chora-xp: wobbly
-/// windows, the magic lamp, the desktop cube and the sounds.
+/// windows, the magic lamp and the sounds.
 pub struct EffectsDialog {
     /// The window.
     pub dialog: Dialog,
@@ -854,10 +853,9 @@ impl EffectsDialog {
                     row(1),
                     t.lamp,
                 ),
-                Control::check("cube", "Turn between desktops on a cube", row(2), t.cube),
-                Control::check("sounds", "Play Windows XP's sounds", row(3), t.sounds),
-                Control::push("ok", "OK", [w - 2 * 73 - 6 - 11, h - 32]).default(),
-                Control::push("cancel", "Cancel", [w - 73 - 11, h - 32]),
+                Control::check("sounds", "Play Windows XP's sounds", row(2), t.sounds),
+                Control::push("ok", "OK", [w - 2 * BUTTON[0] - 6 - 11, h - 34]).default(),
+                Control::push("cancel", "Cancel", [w - BUTTON[0] - 11, h - 34]),
             ],
         }
     }
@@ -872,7 +870,6 @@ impl EffectsDialog {
         match name.as_str() {
             "wobbly" => t.wobbly = !t.wobbly,
             "lamp" => t.lamp = !t.lamp,
-            "cube" => t.cube = !t.cube,
             "sounds" => t.sounds = !t.sounds,
             "ok" => return Effects::Take(self.toggles),
             "cancel" => return Effects::Close,
@@ -880,74 +877,6 @@ impl EffectsDialog {
         }
         Effects::Redraw
     }
-}
-
-/// The farthest the view scrolls: what does not fit.
-fn max_scroll(height: i32, view: i32) -> i32 {
-    (height - view).max(0)
-}
-
-/// The thumb of a scroll bar in a track of a height, for a view of a
-/// height over content of a height, scrolled by an offset: its top in
-/// the track and its height, at least 8 pixels.
-fn thumb(track: i32, view: i32, height: i32, offset: i32) -> (i32, i32) {
-    let max = max_scroll(height, view);
-    if max == 0 || track <= 0 {
-        return (0, track.max(0));
-    }
-    let size = (i64::from(track) * i64::from(view) / i64::from(height.max(1))).max(8);
-    let size = i32::try_from(size).unwrap_or(track).min(track);
-    let top = i64::from(track - size) * i64::from(offset.clamp(0, max)) / i64::from(max);
-    (i32::try_from(top).unwrap_or(0), size)
-}
-
-/// The parts of XP's Luna scroll bar in a rectangle: the arrows at the
-/// ends, the pale track and the blue thumb, as pictures with their
-/// rectangles in the bar.
-fn scroll_bar([w, h]: [i32; 2], (top, size): (i32, i32)) -> [(Rect, Picture); 4] {
-    let track = Picture::new(w, h - 2 * w).svg(format!(
-        r##"<rect width="{w}" height="{}" fill="#FEFEFB"/><rect width="1" height="{}" fill="#F3F1EC"/>"##,
-        h - 2 * w,
-        h - 2 * w
-    ));
-    let arrow = |down: bool| {
-        let mut svg = dialog::arrow_button([0, 0, w, w], false);
-        if !down {
-            svg = format!(
-                r#"<g transform="rotate(180 {c} {c})">{svg}</g>"#,
-                c = f64::from(w) / 2.0
-            );
-        }
-        Picture::new(w, w).svg(svg)
-    };
-    let thumb = Picture::new(w, size).svg(thumb_svg(w, size));
-    [
-        ([0, w, w, h - 2 * w], track),
-        ([0, w + top, w, size], thumb),
-        ([0, 0, w, w], arrow(false)),
-        ([0, h - w, w, w], arrow(true)),
-    ]
-}
-
-/// The blue thumb with its grip of four lines in the middle.
-fn thumb_svg(w: i32, h: i32) -> String {
-    let mut svg = format!(
-        r##"<defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#C9DAFC"/><stop offset="1" stop-color="#B1C8FA"/></linearGradient></defs><rect x="0.5" y="0.5" width="{}" height="{}" rx="2" fill="url(#t)" stroke="#9CB6F2"/>"##,
-        w - 1,
-        h - 1
-    );
-    if h > 14 {
-        let mid = h / 2 - 4;
-        for i in 0..4 {
-            let _ = write!(
-                svg,
-                r##"<rect x="5" y="{}" width="7" height="1" fill="#EEF4FE"/><rect x="6" y="{}" width="7" height="1" fill="#8CB0F8"/>"##,
-                mid + 2 * i,
-                mid + 2 * i + 1
-            );
-        }
-    }
-    svg
 }
 
 #[cfg(test)]
@@ -1047,11 +976,11 @@ mod tests {
     fn the_effects_change_on_ok() {
         let mut e = EffectsDialog::new(crate::config::defaults().effects, [0, 0, 800, 600]);
         let hit = |n: &str| Hit::Control(n.into(), [1, 1]);
-        assert_eq!(e.click(&hit("cube")), Effects::Redraw);
+        assert_eq!(e.click(&hit("lamp")), Effects::Redraw);
         let Effects::Take(t) = e.click(&hit("ok")) else {
             panic!("ok");
         };
-        assert!(!t.cube && t.wobbly);
+        assert!(!t.lamp && t.wobbly);
         assert_eq!(e.click(&Hit::Close), Effects::Close);
     }
 

@@ -26,7 +26,8 @@ use smithay::{
             shell::server::xdg_toplevel,
         },
         wayland_server::{
-            Display, DisplayHandle, backend::ClientData, protocol::wl_surface::WlSurface,
+            BindError, Display, DisplayHandle, ListeningSocket, backend::ClientData,
+            protocol::wl_surface::WlSurface,
         },
     },
     utils::{Clock, Logical, Monotonic, Point, SERIAL_COUNTER, Serial},
@@ -52,7 +53,6 @@ use smithay::{
             },
         },
         shm::ShmState,
-        socket::ListeningSocketSource,
         text_input::{TextInputManagerState, TextInputSeat},
         viewporter::ViewporterState,
         xdg_activation::XdgActivationState,
@@ -180,7 +180,8 @@ struct Waiting {
 }
 
 /// The last press that a person made as a command: a grabbed key or
-/// button, a key to a node, or a press on a node that is no window; never
+/// button, a key to a node, a press on a node that is no window, or a
+/// real press on a layer surface; never
 /// an injected press, a press in a locked session or a key typed into a
 /// window. `conns` are the connections that received it: the one of the
 /// grab, or those of the owner of the node at the press. Only a token of
@@ -196,7 +197,10 @@ pub struct Act {
 }
 
 /// The state of the compositor, passed to every callback of the event loop.
-#[allow(clippy::struct_field_names)] // the names of Smithay's handler traits
+#[allow(
+    clippy::struct_field_names,
+    reason = "the names of Smithay's handler traits"
+)]
 pub struct State {
     pub start_time: Instant,
     /// The time to which the animations of the scene advanced.
@@ -244,6 +248,8 @@ pub struct State {
     pub lock: Option<Lock>,
     /// The surface node that plugins focused.
     focus_wanted: Option<String>,
+    /// The node with the keyboard that `focus.node` told last.
+    told_node: Option<String>,
     /// The watchdog of the render times.
     pub watchdog: Watchdog,
     /// The rect or image node of a press and its button, until the button
@@ -284,8 +290,9 @@ pub struct State {
     /// The window manager that the user chose for the next new windows
     /// with a click on its empty claim, and the keyboard focus, of a
     /// surface and of a node, at that click: the choice holds while the
-    /// focus stays (D55).
-    chosen_manager: Option<(String, [Option<String>; 2])>,
+    /// focus stays (D55), and whether a key of its manager made the
+    /// choice, not a click.
+    chosen_manager: Option<(String, [Option<String>; 2], bool)>,
     /// The core runs the events of an `input.inject` request: the moves
     /// and the releases of a node drag carry `injected`.
     pub injecting: bool,
@@ -382,7 +389,11 @@ fn new_assets(loop_handle: &LoopHandle<'static, State>) -> Assets {
 fn new_seat(dh: &DisplayHandle) -> (SeatState<State>, Seat<State>) {
     let mut seat_state = SeatState::new();
     let mut seat = seat_state.new_wl_seat(dh, "seat0");
-    #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)] // small
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
+        reason = "small"
+    )]
     let (delay, rate) = (REPEAT_DELAY as i32, REPEAT_RATE as i32);
     seat.add_keyboard(smithay::input::keyboard::XkbConfig::default(), delay, rate)
         .expect("the default keymap compiles");
@@ -394,7 +405,18 @@ fn new_seat(dh: &DisplayHandle) -> (SeatState<State>, Seat<State>) {
 }
 
 impl State {
-    #[allow(clippy::too_many_lines)] // one field after the other
+    /// The counts of the windows with a configure that the core keeps and
+    /// of those that wait for a window manager, for [`Self::held`].
+    pub fn configured_len(&self) -> [(&'static str, usize); 2] {
+        [
+            ("configured", self.configured.len()),
+            ("waiting", self.waiting.len()),
+        ]
+    }
+}
+
+impl State {
+    #[allow(clippy::too_many_lines, reason = "one field after the other")]
     pub fn new(
         display: Display<State>,
         loop_handle: LoopHandle<'static, State>,
@@ -439,6 +461,7 @@ impl State {
             inject_mark: None,
             cursor_status: CursorImageStatus::default_named(),
             focus_wanted: None,
+            told_node: None,
             node_grab: None,
             press_via: None,
             client_drag: false,
@@ -508,6 +531,7 @@ impl State {
         // The focus follows the protocols, for example after a popup grab
         // ended.
         self.update_focus();
+        self.tell_key_node();
         self.ipc_flush();
         if let Err(err) = self.display_handle.flush_clients() {
             tracing::warn!(?err, "flushing the wayland clients failed");
@@ -568,18 +592,37 @@ impl State {
         }
     }
 
-    /// Opens the Wayland socket with a free name.
-    pub fn listen(&mut self) -> std::io::Result<()> {
-        let socket = ListeningSocketSource::new_auto().map_err(std::io::Error::other)?;
-        self.socket_name = socket.socket_name().to_os_string();
+    /// Opens the Wayland socket with a free name below `dir`, an already
+    /// resolved and checked directory: the path does not go through the
+    /// environment again, so a link swapped after the check gets no socket.
+    ///
+    /// # Errors
+    ///
+    /// No socket can be bound.
+    pub fn listen_in(&mut self, dir: &std::path::Path) -> std::io::Result<()> {
+        let (name, socket) = (1..33)
+            .map(|n| format!("wayland-{n}"))
+            .find_map(
+                |name| match ListeningSocket::bind_absolute(dir.join(&name)) {
+                    Err(BindError::AlreadyInUse) => None,
+                    other => Some(other.map(|socket| (name, socket))),
+                },
+            )
+            .unwrap_or(Err(BindError::AlreadyInUse))
+            .map_err(std::io::Error::other)?;
+        self.socket_name = OsString::from(name);
+        let source = Generic::new(socket, Interest::READ, Mode::Level);
         self.loop_handle
-            .insert_source(socket, |stream, (), state| {
-                if let Err(err) = state
-                    .display_handle
-                    .insert_client(stream, Arc::new(ClientState::default()))
-                {
-                    tracing::warn!(?err, "a wayland client failed to connect");
+            .insert_source(source, |_, socket, state| {
+                while let Ok(Some(stream)) = socket.accept() {
+                    if let Err(err) = state
+                        .display_handle
+                        .insert_client(stream, Arc::new(ClientState::default()))
+                    {
+                        tracing::warn!(?err, "a wayland client failed to connect");
+                    }
                 }
+                Ok(PostAction::Continue)
             })
             .map_err(|err| std::io::Error::other(err.to_string()))?;
         Ok(())
@@ -701,12 +744,14 @@ impl State {
             .spot(self.pointer_layout)
             .map_or([f64::NAN; 2], |s| [s.scene.x, s.scene.y]);
         let focused = self.focused_surface().map(String::from);
+        let first = self.first_manager();
         let (ipc, scene) = (&self.ipc, &self.scene);
         let new = chora_scene::NewToplevel {
             parent: None,
             focused: focused.as_deref(),
             chosen: self.chosen_manager(),
             point: pointer,
+            first: first.as_deref(),
         };
         // A client socket manages only the windows of its own name.
         let manager = |n: &str| {
@@ -899,19 +944,44 @@ impl State {
         [self.focused_surface().map(String::from), node]
     }
 
+    /// The connected window manager with a claim whose connection is the
+    /// oldest (D55): with the pointer in no claim and no focus, a new
+    /// window goes there, so that the look that joined last does not get
+    /// it by coming (ti-38).
+    pub fn first_manager(&self) -> Option<String> {
+        (self.scene.nodes())
+            .filter(|n| n.props.claim.is_some())
+            .filter_map(|n| n.owner.as_deref())
+            .filter_map(|owner| Some((self.ipc.conns_of(owner).into_iter().min()?, owner)))
+            .min()
+            .map(|(_, owner)| owner.to_owned())
+    }
+
     /// The window manager that a click of the user chose for a new
     /// window, while the keyboard focus is the one at that click.
     pub fn chosen_manager(&self) -> Option<&str> {
-        let (manager, focus) = self.chosen_manager.as_ref()?;
+        let (manager, focus, _) = self.chosen_manager.as_ref()?;
         (*focus == self.focus_now()).then_some(manager.as_str())
     }
 
     /// A button press of the user chooses the window manager of the next
     /// new windows (D55): on a point of a claim with no window under it,
     /// the owner of the smallest such claim, unless it has the keyboard
-    /// focus anyway. Any other press of the user ends the choice.
+    /// focus anyway. The press takes the keyboard from the window or node
+    /// that had it, so that no key typed next strays into another look
+    /// (sh-23), unless it lands on an input node, which takes the press
+    /// for itself; the keys go to the manager chosen. Any other press of
+    /// the user ends the choice, and so does every press while the session
+    /// is locked: no claim is shown then.
     pub fn choose_manager(&mut self) {
+        if self.lock.is_some() {
+            self.chosen_manager = None;
+            return;
+        }
         let spot = self.spot(self.pointer_layout);
+        let on_input = spot
+            .as_ref()
+            .is_some_and(|spot| crate::render::node_under(self, spot).is_some());
         let empty = spot
             .as_ref()
             .is_some_and(|spot| crate::render::surface_under(self, spot).is_none());
@@ -924,7 +994,15 @@ impl State {
         let claimant = chora_scene::claimant_at(scene.nodes(), point, |n| self.ipc.live(n))
             .filter(|manager| empty && Some(*manager) != focused)
             .map(String::from);
-        self.chosen_manager = claimant.map(|manager| (manager, self.focus_now()));
+        if claimant.is_some() && !on_input {
+            self.scene.unfocus_node();
+            if self.focused_surface().is_some() {
+                self.focus(None);
+            } else {
+                self.update_focus();
+            }
+        }
+        self.chosen_manager = claimant.map(|manager| (manager, self.focus_now(), false));
     }
 
     /// A key of the user that the window manager of `conn` grabbed
@@ -932,7 +1010,11 @@ impl State {
     /// does (D55), when its claim holds the pointer or the keyboard focus:
     /// the window that the key starts opens where the person is. A
     /// manager that has the keyboard focus anyway is chosen by the focus,
-    /// so the key changes nothing then, nor anywhere else.
+    /// so the key changes nothing then, nor anywhere else, except that it
+    /// ends a choice that a key made: a chord of the manager that has the
+    /// keyboard takes the place back, as Super+e of the Start menu of a
+    /// face does after a chord of the screen's manager. The grabs of the
+    /// manager that has the keyboard are never held back for that choice.
     pub fn choose_manager_of(&mut self, conn: u64) {
         let Some(name) = self.ipc.name(conn).map(String::from) else {
             return;
@@ -943,6 +1025,13 @@ impl State {
             .focused_node_owner()
             .or_else(|| scene.node(focused?)?.owner.as_deref());
         if focus_owner == Some(name.as_str()) {
+            if self
+                .chosen_manager
+                .as_ref()
+                .is_some_and(|(.., by_key)| *by_key)
+            {
+                self.chosen_manager = None;
+            }
             return;
         }
         let pointer = self
@@ -963,7 +1052,7 @@ impl State {
             })
         };
         if pointer.into_iter().chain(focus).any(claims) {
-            self.chosen_manager = Some((name, self.focus_now()));
+            self.chosen_manager = Some((name, self.focus_now(), true));
         }
     }
 
@@ -991,7 +1080,8 @@ impl State {
     /// Takes the newest real press as the act that activation tokens of
     /// the connections `conns` may carry, unless the session is locked.
     /// Called only for a press that a client took as a command: a key or
-    /// button it grabbed, a key to its node, or a press on its node.
+    /// button it grabbed, a key to its node, a press on its node, or a real
+    /// press on a layer surface at its claim.
     pub fn note_act(&mut self, conns: Vec<u64>) {
         let Some(serial) = self.last_real_press.filter(|_| self.lock.is_none()) else {
             return;
@@ -1025,6 +1115,10 @@ impl State {
     }
 
     /// Moves the focus that a transaction set; the scene knows it already.
+    /// A node that took the keyboard in the same transaction (the step back
+    /// of the construct: no surface, then its own node) is told first, so
+    /// that a window manager that hears the surface go does not give its
+    /// icons the keys that a node of another client has.
     fn focus_of_scene(&mut self, surface: Option<&str>) {
         let previous = std::mem::replace(&mut self.focus_wanted, surface.map(Into::into));
         if surface.is_some() {
@@ -1032,6 +1126,7 @@ impl State {
         }
         self.update_focus();
         if previous.as_deref() != surface {
+            self.tell_key_node();
             self.emit(&Event::FocusChanged {
                 surface: surface.map(Into::into),
             });
@@ -1054,6 +1149,23 @@ impl State {
             self.layer_focus = layer;
             self.update_focus();
         }
+    }
+
+    /// Whether a layer surface that a click focused has the keyboard.
+    pub(crate) fn layer_has_keyboard(&self) -> bool {
+        self.layer_focus.is_some()
+    }
+
+    /// Tells the clients with `focus.node` when the node that has the
+    /// keyboard changed, by `focus_node`, a click, a lock or a client that
+    /// went: the focused surface stays, so no `focus.changed` says it.
+    fn tell_key_node(&mut self) {
+        let (node, owner) = self.key_node().unzip();
+        if node == self.told_node {
+            return;
+        }
+        self.told_node.clone_from(&node);
+        self.emit(&Event::FocusNode { node, owner });
     }
 
     /// The node of `focus_node` that gets the keys, and its owner: not while
@@ -1173,7 +1285,7 @@ fn add_display(display: Display<State>, loop_handle: &LoopHandle<'static, State>
             |_, display, state| {
                 // SAFETY: the display stays in this source and is never dropped
                 // while the event loop runs.
-                #[allow(unsafe_code)]
+                #[expect(unsafe_code, reason = "wayland-server marks dispatch_clients unsafe; it runs only from this event loop")]
                 unsafe {
                     display.get_mut().dispatch_clients(state)?;
                 }
@@ -1373,6 +1485,43 @@ mod tests {
         let panel = click_layer(&mut core, &mut wayland, &output);
         assert_eq!(keyboard(&core), Some(panel.surface.id().protocol_id()));
         assert_eq!(core.state.key_node(), None);
+    }
+
+    /// `focus.node` tells the node that has the keys (`key_node`): an
+    /// exclusive layer surface takes them from the node of a client, so the
+    /// clients hear that no node has them, and hear the node again when the
+    /// layer surface goes (rw-4).
+    #[test]
+    fn an_exclusive_layer_surface_is_told_as_the_end_of_the_node_focus() {
+        let (mut core, mut wayland, mut wm, _first, _second) = two_windows();
+        core.add_output("HDMI-1", (800, 600));
+        wayland.roundtrip(&mut core);
+        wm.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["focus.node"]}),
+        );
+        let desk = apply(&json!([
+            {"create": {"id": "desk", "kind": "rect", "parent": "root", "props": {"size": [1, 1]}}},
+            {"focus_node": {"node": "desk"}},
+        ]));
+        wm.ok(&mut core, "scene.apply", desk);
+        let told = |wm: &mut Client, core: &mut Core| -> Vec<Value> {
+            (wm.events_now(core).into_iter())
+                .map(|e| e["params"].clone())
+                .filter(|e| e["event"] == "focus.node")
+                .map(|e| e["node"].clone())
+                .collect()
+        };
+        assert_eq!(told(&mut wm, &mut core), [json!("desk")]);
+        let launcher = wayland.layer(&mut core, Layer::Overlay, KeyboardInteractivity::Exclusive);
+        assert_eq!(
+            told(&mut wm, &mut core),
+            [Value::Null],
+            "the launcher has the keys, no node"
+        );
+        wayland.destroy_layer(&mut core, &launcher);
+        assert_eq!(told(&mut wm, &mut core), [json!("desk")]);
     }
 
     #[test]
@@ -1912,6 +2061,37 @@ mod tests {
         assert!(!wayland.popup_done(&menu), "the release opens the grab");
         let stale = wayland.popup(&mut core, &first, press.wrapping_sub(1));
         assert!(wayland.popup_done(&stale), "only an event of the client");
+    }
+
+    #[test]
+    fn escape_closes_the_tooltip_of_a_bar_and_reaches_no_window_ti_76() {
+        let (mut core, mut wayland, mut wm, _first, _second) = two_windows();
+        core.add_output("HDMI-1", (800, 600));
+        wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+        let bar = wayland.layer(&mut core, Layer::Top, KeyboardInteractivity::None);
+        let tooltip = wayland.layer_popup(&mut core, &bar);
+        let press = |core: &mut Core, evdev: u32| {
+            for key_state in [KeyState::Pressed, KeyState::Released] {
+                let key = smithay::input::keyboard::Keycode::new(evdev);
+                crate::input::key(&mut core.state, key, key_state, InputTime::now(), false);
+            }
+        };
+        press(&mut core, 38);
+        wayland.roundtrip(&mut core);
+        assert!(!wayland.popup_done(&tooltip), "a letter leaves the tooltip");
+        assert_eq!(
+            wayland.key_serials().len(),
+            2,
+            "the letter reaches the window"
+        );
+        press(&mut core, 9);
+        wayland.roundtrip(&mut core);
+        assert!(wayland.popup_done(&tooltip), "Escape closes the tooltip");
+        assert_eq!(
+            wayland.key_serials().len(),
+            2,
+            "no Escape reaches the window"
+        );
     }
 
     #[test]

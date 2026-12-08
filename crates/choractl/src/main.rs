@@ -1,7 +1,5 @@
 //! Command line client for the chora IPC socket.
 
-// Some modules still unwrap; they are cleaned in the follow-up package.
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 #![allow(
     clippy::print_stdout,
     clippy::print_stderr,
@@ -11,9 +9,12 @@
 #[cfg(test)]
 mod docs;
 mod events;
+mod look;
 mod mcp;
 mod record;
 mod schema;
+#[cfg(test)]
+mod testing;
 mod view;
 
 use std::{
@@ -66,6 +67,9 @@ enum Cmd {
         /// Wait until nothing matches the selector.
         #[arg(long)]
         gone: bool,
+        /// Count only the nodes that show on some output.
+        #[arg(long)]
+        visible: bool,
     },
     /// Apply a transaction: a JSON list of commands from a file or stdin.
     Apply {
@@ -99,6 +103,12 @@ enum Cmd {
         /// The parameters as JSON; `null` if missing.
         params: Option<String>,
     },
+    /// Print what a plugin shows and holds (`state.get`): windows, focus,
+    /// what is open and what still moves, for example `choractl state mc`.
+    State {
+        /// The client name of the plugin.
+        plugin: String,
+    },
     /// Hand a window to another window manager (D55): calls `window.give`
     /// of the window manager that owns it, for example `choractl give xp`.
     Give {
@@ -107,6 +117,10 @@ enum Cmd {
         /// The surface id; the focused window without it.
         #[arg(long)]
         surface: Option<String>,
+        /// The keyboard stays with the giver when the receiver is on
+        /// another output (D119), as for a move from a menu of the giver.
+        #[arg(long)]
+        stay: bool,
     },
     /// Grant a client name capabilities until the session ends or a
     /// revoke. Goes through the admin socket.
@@ -397,7 +411,12 @@ fn run(args: Args) -> Result<(), String> {
             method,
             params,
         } => return call(&mut client, callee, method, params.as_deref()),
-        Cmd::Give { to, surface } => return give(&mut client, &to, surface.as_deref()),
+        Cmd::State { plugin } => {
+            return call(&mut client, plugin, "state.get".to_owned(), None);
+        }
+        Cmd::Give { to, surface, stay } => {
+            return give(&mut client, &to, surface.as_deref(), stay);
+        }
         Cmd::Asset { action } => return asset(&mut client, action),
         Cmd::View { .. } | Cmd::Mcp | Cmd::Restart { .. } => {
             unreachable!("handled before the connection")
@@ -810,9 +829,14 @@ fn unit_env() -> Vec<String> {
         "--setenv=XDG_ACTIVATION_TOKEN".to_owned(),
         "--setenv=DESKTOP_STARTUP_ID".to_owned(),
     ];
-    for key in ["PATH", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "CHORA_SOCKET"]
-        .into_iter()
-        .chain(chora_scene::ipc::HOST_VARIABLES)
+    for key in [
+        "PATH",
+        chora_scene::paths::RUNTIME_ENV,
+        "WAYLAND_DISPLAY",
+        "CHORA_SOCKET",
+    ]
+    .into_iter()
+    .chain(chora_scene::ipc::HOST_VARIABLES)
     {
         options.push(if std::env::var_os(key).is_some() {
             format!("--setenv={key}")
@@ -831,6 +855,7 @@ fn wait(client: &mut Client, command: &Cmd) -> Result<(), String> {
         selector,
         timeout,
         gone,
+        visible,
     } = &command
     else {
         unreachable!("wait runs for the wait command only")
@@ -838,7 +863,16 @@ fn wait(client: &mut Client, command: &Cmd) -> Result<(), String> {
     let nodes = wait_loop(
         || {
             client
-                .call::<_, Vec<Value>>("scene.query", Query::new(selector.clone()))
+                .call::<_, Vec<Value>>(
+                    "scene.query",
+                    Query {
+                        selector: selector.clone(),
+                        filter: visible.then(|| chora_scene::ipc::Filter {
+                            visible: true,
+                            ..Default::default()
+                        }),
+                    },
+                )
                 .map_err(|e| e.to_string())
         },
         selector,
@@ -1002,13 +1036,10 @@ fn clients_up(client: &mut Client, file: Option<&str>) -> Result<(), ClientError
         }
         Some(f) => std::fs::read_to_string(f)?,
         None => {
-            let path = clients_files(
-                std::env::var_os("XDG_CONFIG_HOME"),
-                std::env::var_os("HOME"),
-            )
-            .into_iter()
-            .find(|p| p.exists())
-            .ok_or_else(|| bad("no clients.yaml; give the file as argument".into()))?;
+            let path = chora_scene::paths::config_home()
+                .map(|dir| dir.join("chora/clients.yaml"))
+                .filter(|p| p.exists())
+                .ok_or_else(|| bad("no clients.yaml; give the file as argument".into()))?;
             std::fs::read_to_string(&path).map_err(|e| bad(format!("{}: {e}", path.display())))?
         }
     };
@@ -1044,21 +1075,6 @@ fn clients_up(client: &mut Client, file: Option<&str>) -> Result<(), ClientError
         }
     }
     Ok(())
-}
-
-/// The files that `clients up` reads without an argument: the first
-/// that exists counts. Only an absolute `$XDG_CONFIG_HOME` or `$HOME`
-/// gives one.
-fn clients_files(
-    xdg: Option<std::ffi::OsString>,
-    home: Option<std::ffi::OsString>,
-) -> Vec<std::path::PathBuf> {
-    let xdg = view::absolute(xdg);
-    let home = view::absolute(home).map(|h| h.join(".config"));
-    xdg.into_iter()
-        .chain(home)
-        .map(|d| d.join("chora/clients.yaml"))
-        .collect()
 }
 
 /// Makes the grants of a not yet opened name equal to the listed ones,
@@ -1110,6 +1126,9 @@ fn grant_delta(
     )
 }
 
+/// How long `choractl call` waits: the core waits ten seconds for a peer.
+const CALL_DEADLINE: std::time::Duration = std::time::Duration::from_secs(12);
+
 /// Calls a method of a plugin and prints the result.
 fn call(
     client: &mut Client,
@@ -1123,15 +1142,16 @@ fn call(
         params: parse_params(params)?,
     };
     let result: Value = client
-        .call("methods.call", call)
+        .call_within("methods.call", call, CALL_DEADLINE)
         .map_err(|e| e.to_string())?;
     print(&result);
     Ok(())
 }
 
 /// `give`: calls `window.give` of the owner of the window, the focused
-/// one by default.
-fn give(client: &mut Client, to: &str, surface: Option<&str>) -> Result<(), String> {
+/// one by default; with `stay` the keyboard stays with the owner when
+/// `to` is on another output (D119).
+fn give(client: &mut Client, to: &str, surface: Option<&str>, stay: bool) -> Result<(), String> {
     let query = match surface {
         Some(id) => serde_json::json!({"selector": format!("id:{id}")}),
         None => serde_json::json!({"selector": "kind:surface", "filter": {"focused": true}}),
@@ -1146,7 +1166,11 @@ fn give(client: &mut Client, to: &str, surface: Option<&str>) -> Result<(), Stri
     let owner = node["owner"]
         .as_str()
         .ok_or_else(|| format!("{} has no window manager", node["id"]))?;
-    let params = serde_json::json!({"surface": node["id"], "to": to}).to_string();
+    let mut params = serde_json::json!({"surface": node["id"], "to": to});
+    if stay {
+        params["stay"] = Value::Bool(true);
+    }
+    let params = params.to_string();
     call(client, owner.into(), "window.give".into(), Some(&params))
 }
 
@@ -1200,7 +1224,7 @@ fn read_json<T: serde::de::DeserializeOwned>(file: Option<&str>) -> Result<T, St
 }
 
 fn print(value: &Value) {
-    let text = serde_json::to_string_pretty(value).expect("values always serialize");
+    let text = format!("{value:#}");
     // A closed stdout, for example after `| head`, is no error.
     let _ = writeln!(std::io::stdout(), "{text}");
 }
@@ -1208,7 +1232,7 @@ fn print(value: &Value) {
 /// Prints a value as one JSON line, for the answers scripts read. Takes the
 /// writer so that a test can read the line.
 fn print_line<W: Write>(mut out: W, value: &Value) {
-    let line = serde_json::to_string(value).expect("values always serialize");
+    let line = value.to_string();
     // A closed stdout, for example after `| head`, is no error.
     let _ = writeln!(out, "{line}");
 }
@@ -1225,24 +1249,6 @@ mod tests {
         Args, AssetCmd, Capability, ClientSpec, Cmd, grant_delta, print_line, taken_socket,
         wait_loop,
     };
-
-    /// An empty or relative `$XDG_CONFIG_HOME` or `$HOME` would read the
-    /// capabilities from the current directory.
-    #[test]
-    fn clients_up_reads_no_file_of_the_current_directory() {
-        let some = |s: &str| Some(std::ffi::OsString::from(s));
-        let files = |xdg, home| super::clients_files(xdg, home);
-        let home = std::path::Path::new("/h/.config/chora/clients.yaml");
-        assert_eq!(
-            files(some("/c"), some("/h")),
-            [std::path::Path::new("/c/chora/clients.yaml"), home]
-        );
-        assert_eq!(files(some(""), some("/h")), [home]);
-        assert_eq!(files(some("c"), some("/h")), [home]);
-        let none: [&std::path::Path; 0] = [];
-        assert_eq!(files(some(""), some("")), none);
-        assert_eq!(files(None, some("h")), none);
-    }
 
     /// A line of `run` is compact JSON, so that a script reads it at once.
     #[test]
@@ -1302,7 +1308,7 @@ mod tests {
         let args = Args::try_parse_from("choractl wait kind:surface --timeout 3 --gone".split(' '))
             .unwrap();
         assert!(
-            matches!(args.command, Cmd::Wait { ref selector, timeout, gone } if selector == "kind:surface" && timeout == 3 && gone)
+            matches!(args.command, Cmd::Wait { ref selector, timeout, gone, .. } if selector == "kind:surface" && timeout == 3 && gone)
         );
     }
 
@@ -1381,8 +1387,8 @@ mod tests {
     #[test]
     fn the_fallback_starts_the_program_with_the_token() {
         let token = format!("tok-{}", std::process::id());
-        let out = std::env::temp_dir().join(format!("chora-run-{}.txt", std::process::id()));
-        let _ = std::fs::remove_file(&out);
+        let dir = chora_scene::testing::TempDir::new("chora-run");
+        let out = dir.join("out.txt");
         let script = format!("printf %s \"$XDG_ACTIVATION_TOKEN\" > {}", out.display());
         let program = ["sh".into(), "-c".into(), script];
         let pid = super::start_child(&program, &token).expect("the program starts");
@@ -1434,7 +1440,7 @@ mod tests {
     /// the socket itself name the same unit.
     #[test]
     fn a_symlink_to_the_socket_names_the_same_unit() {
-        let dir = std::env::temp_dir().join(format!("choractl-unit-{}", std::process::id()));
+        let dir = chora_scene::testing::TempDir::unmade("choractl-unit");
         std::fs::create_dir_all(&dir).unwrap();
         let socket = dir.join("ipc.sock");
         std::fs::write(&socket, "").unwrap();

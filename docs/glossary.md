@@ -22,9 +22,11 @@ terms and no synonyms.
 | **Claim** | A scene area of one window manager (D55). |
 | **Virtual output** | An output that a client adds and that no screen shows. Its frames go into a texture that a shader node of its owner reads; a window manager runs on it as on a screen. |
 | **Work area** | The part of the scene that an output shows, without the zones that panels and IPC clients reserve. Plugins place windows in it. |
-| **Log file** | The file `$XDG_STATE_HOME/chora/logs/NAME.log` of the core (`chora`) or the voice agent (`voice`), next to stderr. It moves to `NAME.log.1` at 4 MiB and at each start; three old files stay (see [Logs](logs.md)). |
+| **Log file** | The file `$XDG_STATE_HOME/chora/logs/NAME.log` of the core (`chora`) or the voice agent (`voice`), next to stderr. It moves to `NAME.log.1` at 4 MiB and at the start of the process that holds the lock; three old files stay (see [Logs](logs.md)). |
 | **chora-report** | The script that bundles the versions, log files, journal and settings into an anonymised `.tar.gz` that the person reads and sends by hand. It uploads nothing. |
 | **Client** | A process on the IPC socket: a plugin, `choractl` or a service. A client names itself when it connects. |
+| **Order** | The band a group under `root` draws in: `background`, `normal`, `held`, `overlay` or `lock`, bottom first (D89). The core keeps the roots sorted by it; inside one order the plugins order with `move`. `lock` belongs to the core. Not a layer: a layer is a node that draws through a texture of its own. |
+| **Held window** | The window a person holds in a drag. `kit::wm::stack` puts it on top of the order of its look; across looks a group in the `held` order draws above every window. |
 | **Owner** | The client name that created or attached a node. Only the owner changes the node. |
 | **Toplevel** | A surface with the role of an application window (`xdg_toplevel`). Other roles are layer surfaces and popups. |
 | **Damage-less attach** | A commit that attaches an shm buffer of the same size and format as the buffer before, with no damage inside the buffer. The core keeps the texture of the surface as it is, a leniency that foot relies on. |
@@ -34,8 +36,10 @@ terms and no synonyms.
 | **Service** | A process in a container, outside the core. Examples are speech recognition, a local LLM and a development environment. |
 | **Recording** | Frames of a headless session with a stepped scene clock: each frame shows the scene exactly one frame time later, whatever the speed of the renderer. `choractl record` makes one through the admin socket. |
 | **Construct** | A YAML file of `chora-construct` with the start pose of the camera, the leash radius and the panes of one space (D66). |
+| **Cube role** | The methods `cube.list`, `cube.turn` and `cube.pull` and the event `<client>.cube` of the client that hosts a cube of faces (D71); a look reaches the cube through `chora_kit::cube` and never names the plugin. See `api.md`. |
 | **Pane** | A flat area that stands in the space of `chora-construct` with a fixed turn, set to face the camera where it is placed or moved. It holds a program, a plugin, a nested desktop session or a prompt. "Pane" is not "view": a view is a declarative arrangement of the configuration (D66). |
 | **Focus border** | The 2 px border that `chora-tiling` draws outside each window: a gradient from the accent to the second accent on the focused window, the line colour on the others, the urgent colour on a window that asks for attention. |
+| **Key place** | Where the person is when a key goes down: the window manager that a click on its empty claim chose, else the owner of the keyboard focus, else the owner of the claim under the pointer. A key grab of a window manager on virtual outputs (in a pane, on a face) goes to it only at its place; elsewhere the key goes to nobody. |
 | **Key list** | The glass panel that `chora-tiling` shows on `MOD+F1` and on the Keys button of the panel: every binding with its words, built from the file. |
 | **Layout chip** | The small glass chip that `chora-tiling` shows for 700 ms and that names the new layout. |
 | **Start card** | The glass card that `chora-construct` shows in the middle of the output while the space holds no pane: rows to start a terminal, the launcher or a cube, each with its key. It fades out when the first pane appears. |
@@ -55,7 +59,7 @@ terms and no synonyms.
 | **Helper row** | A row that `chora-assistant` draws for a helper of the voice agent: its name, its state word and its task, as `Atlas · working · Write file (2/2)`. A click opens the chat with the helper. See `hud.md`. |
 | **Chat slot** | The box of a window manager that holds the chat view: a HUD folder names the client with `chat.slot`, and the client announces the box with its event `chat.slot`. mc uses the chat section of its margin column. See `hud.md`. |
 | **Help and Support** | The window of chora-xp that F1 (with the grant `input.grab-any`) and Super+F1 open: a blue task pane of topics at the left, the page at the right, and on the page Keyboard shortcuts, a table made from the live bindings. See `xp-style.md`. |
-| **Margin column** | The right side of mc, 26 per cent of the output wide in whole lines of the grid, with a hairline on its left: the state, the helpers, the notifications, the chat and the key list stand in it, so that nothing takes a share of the page. See `mc-style.md`. |
+| **Margin column** | The right side of mc, 26 per cent of the output wide in whole lines of the grid, with a hairline on its left: the state, the helpers, the chat and the key list stand in it, so that nothing takes a share of the page. See `mc-style.md`. |
 | **Chat field** | The text field of the chat: `chora-chat --input NAME`, a layer surface that the host starts. Enter sends, Esc closes it and keeps the draft. It answers no question. See `voice.md`. |
 | **Coordinator** | The party that installs and connects plugins, services and flavors. First the user, later an agent with special permissions. |
 | **Inventory** | A local, git-versioned store of reusable elements (views, plugins, widgets). It belongs to the opinionated layer above chora, not to the core. |

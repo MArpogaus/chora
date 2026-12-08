@@ -16,9 +16,9 @@ use std::collections::BTreeMap;
 use chora_draw::bubble::Style;
 use chora_kit::{
     ask::{Keys, Question, show_key},
-    chat::{Chat as Transcript, Line, Measure, Role, sanitize, wrap},
+    chat::{Chat as Transcript, Role, sanitize, wrap},
     hud::{Anchor, Chat as Look, ChatStyle},
-    words::{self, Language, Word, say},
+    words::{Language, Word, say},
 };
 use serde_json::{Value, json};
 
@@ -29,14 +29,15 @@ use crate::{
     field::{FieldEvent, say_params},
 };
 
+mod dialogue;
 mod face;
 mod glass;
 mod host;
 mod view;
 
 pub use face::Face;
-pub use host::{Announced, ShowParams, exported, token_of};
-pub use view::{GAP, card_origin, card_width, frame, keep_mark, mark_id, marked, show_mark};
+pub use host::{Announced, NOTIFY_READY, ShowParams, exported, token_of};
+pub use view::{CHAT, GAP, card_origin, card_width, frame, keep_mark, mark_id, marked, show_mark};
 
 const PULLS: usize = 8;
 const MAX_STATES: usize = 64;
@@ -81,6 +82,14 @@ pub struct Frame {
     pub lift: i32,
 }
 
+/// A work area less `margin` pixels at its left and right edges, at least
+/// one pixel wide.
+#[must_use]
+pub fn narrowed([x, y, w, h]: [i32; 4], margin: u32) -> [i32; 4] {
+    let margin = i32::try_from(margin).unwrap_or(0);
+    [x + margin, y, (w - 2 * margin).max(1), h]
+}
+
 impl Frame {
     /// The rectangle of the view: the box of the slot inside the work
     /// area exactly as announced, else the place of the `chat:` values,
@@ -123,9 +132,11 @@ impl Frame {
 
     /// The balloon of the figure: above its head, as wide as the chat, at
     /// most 60 % of the work area high, its tail ending at the head, inside
-    /// the work area.
+    /// the work area less the `margin` of the chat at its left and right edges: a folder that keeps a
+    /// column at the edge free (the Recycle Bin of xp above the paperclip)
+    /// sets it, and the tail then ends left of the head.
     fn balloon(&self, [tip_x, tip_y]: [i32; 2]) -> [i32; 4] {
-        let [ax, ay, aw, ah] = self.area;
+        let [ax, ay, aw, ah] = narrowed(self.area, self.look.margin);
         let (_, width) = self.look.place();
         let w = i32::try_from(width).unwrap_or(i32::MAX).min(aw);
         let inset = Style::default().tail_inset;
@@ -167,10 +178,10 @@ impl Frame {
     #[must_use]
     pub fn tail(&self) -> Option<i32> {
         let [tip_x, _] = self.balloon_tip()?;
-        let [x, _, w, _] = self.rect();
+        let x = self.rect()[0];
         let style = Style::default();
         let lowest = BALLOON_RADIUS + style.tail_base;
-        Some((tip_x - x).clamp(lowest, (w - BALLOON_RADIUS).max(lowest)))
+        Some((tip_x - x).max(lowest))
     }
 
     /// The part of a slot box inside the work area, no wider than a chat
@@ -389,6 +400,8 @@ pub struct Session {
     transcript: Transcript,
     link: Option<Box<dyn Link>>,
     keyboard: bool,
+    /// The changes of `keyboard` that the host has not told yet.
+    edges: Vec<bool>,
     keys: Keys,
     card: Option<Where>,
     status: Status,
@@ -699,6 +712,21 @@ impl Session {
         self.keyboard
     }
 
+    /// The changes of the keyboard of the field since the last call, in
+    /// their order: the host tells each one with `assistant.chat.keyboard`.
+    pub fn take_keyboard_edges(&mut self) -> Vec<bool> {
+        std::mem::take(&mut self.edges)
+    }
+
+    /// The field has the keyboard or not; a change is noted for the host,
+    /// also when the next change follows before the host looks.
+    fn set_keyboard(&mut self, on: bool) {
+        if self.keyboard != on {
+            self.keyboard = on;
+            self.edges.push(on);
+        }
+    }
+
     /// Shows the chat with `name`, or the list without one. `token` is the
     /// activation token of the act, if the caller has one. A voice that
     /// does not answer shows the view with the line that says so. A show
@@ -893,13 +921,18 @@ impl Session {
 
     /// Closes the view and the field. The field hears it also when it
     /// took its surface away itself, on Esc: a place that the host wrote
-    /// before it read that shows the field again, with no view.
+    /// before it read that shows the field again, with no view. The text
+    /// that a list gave back goes from the field: no helper gets it.
     pub fn hide(&mut self, out: &mut dyn Outside) {
         self.close_chat(out);
+        let held = matches!(self.mode, Mode::List(_, Some(_)));
         self.mode = Mode::Closed;
-        self.keyboard = false;
+        self.set_keyboard(false);
         self.spoken = None;
         if let Some(link) = self.link.as_mut() {
+            if held {
+                link.clear();
+            }
             link.hide();
         }
     }
@@ -920,7 +953,7 @@ impl Session {
     pub fn field_events(&mut self, out: &mut dyn Outside, frame: &Frame) -> bool {
         if self.link.as_mut().is_some_and(|link| !link.alive()) {
             self.link = None;
-            self.keyboard = false;
+            self.set_keyboard(false);
             if self.is_open() {
                 let _ = self.place_field(out, frame, None);
             }
@@ -936,7 +969,7 @@ impl Session {
                     changed |= self.field_height != Some(height);
                     self.field_height = Some(height);
                 }
-                FieldEvent::Keyboard(on) => self.keyboard = on,
+                FieldEvent::Keyboard(on) => self.set_keyboard(on),
                 FieldEvent::Closed => {
                     self.hide(out);
                     changed = true;
@@ -978,6 +1011,24 @@ impl Session {
         true
     }
 
+    /// A taken send is a running prompt from now on: the header says
+    /// Working and Stop is on until the first state of the helper, which
+    /// replaces this one.
+    fn busy_until_the_helper_says(&mut self) {
+        if self.running() {
+            return;
+        }
+        "working".clone_into(&mut self.status.state);
+        self.status.task.clear();
+        self.status.steps = None;
+    }
+
+    /// A line the field sent. In a chat it goes to the helper. In the
+    /// list a number or a name picks, and a line that picks nobody is
+    /// held and given back to the field. A number after the held line
+    /// picks and sends it; so does a number alone, which the field sent
+    /// before it read the line given back (F28): the pick, as a click,
+    /// sends the held text to the helper.
     fn said(&mut self, out: &mut dyn Outside, text: &str, frame: &Frame) -> bool {
         match &mut self.mode {
             Mode::Chat(name) => {
@@ -990,6 +1041,7 @@ impl Session {
                 }
                 if !refused {
                     self.sent.push((sanitize(text), self.transcript.after()));
+                    self.busy_until_the_helper_says();
                 }
                 self.pull(out);
                 true
@@ -1009,390 +1061,23 @@ impl Session {
                     .and_then(|held| text.strip_prefix(held))
                     .and_then(|rest| number(rest.trim()));
                 let alone = number(text).or_else(|| before.is_none().then(|| name(text))?);
-                let (index, kept) = match (alone, after) {
-                    (Some(index), _) => (Some(index), None),
-                    (None, Some(index)) => (Some(index), before),
-                    (None, None) => (None, Some(text.to_owned())),
+                let (index, kept, late) = match (alone, after) {
+                    (Some(index), _) => (Some(index), None, before),
+                    (None, Some(index)) => (Some(index), before, None),
+                    (None, None) => (None, Some(text.to_owned()), None),
                 };
                 if let (Some(kept), Some(link)) = (&kept, self.link.as_mut()) {
                     link.pick_first(kept);
                 }
                 *held = kept;
-                index.is_some_and(|index| self.pick(out, index, None, frame).is_ok())
+                let picked = index.is_some_and(|index| self.pick(out, index, None, frame).is_ok());
+                if let (true, Some(late)) = (picked && self.helper().is_some(), late) {
+                    self.said(out, &late, frame);
+                }
+                picked
             }
             Mode::Closed => false,
         }
-    }
-
-    /// A voice event; the view is marked for drawing if it changed.
-    pub fn voice_event(&mut self, out: &mut dyn Outside, event: &str, data: &Value) {
-        if event == "voice.remove"
-            && let Some(name) = data["name"].as_str()
-        {
-            self.states.remove(&name.to_lowercase());
-            if self
-                .helper()
-                .is_some_and(|open| open.eq_ignore_ascii_case(name))
-            {
-                self.status.state = "done".into();
-                self.status.task.clear();
-                self.status.steps = None;
-                self.dirty = true;
-            }
-            return;
-        }
-        if event == "voice.state"
-            && let Some(name) = data["name"].as_str()
-            && (self.states.len() < MAX_STATES || self.states.contains_key(&name.to_lowercase()))
-        {
-            self.states.insert(name.to_lowercase(), data.clone());
-        }
-        let Some(helper) = self.helper().map(str::to_owned) else {
-            return;
-        };
-        if let Some(link) = self.link.as_mut() {
-            link.voice_event(event, data, &helper);
-        }
-        let changed = match event {
-            "voice.state" if names(data, &helper) => self.helper_state(out, data),
-            "voice.confirm" => {
-                if let Some(question) = Question::from_event(data, None) {
-                    self.keys = question.keys;
-                }
-                self.card.is_some()
-            }
-            _ => false,
-        };
-        self.dirty |= changed;
-    }
-
-    fn helper_state(&mut self, out: &mut dyn Outside, data: &Value) -> bool {
-        let text = |key: &str| data[key].as_str().unwrap_or_default();
-        let steps = data["step"].as_u64().zip(data["steps"].as_u64());
-        let status = Status {
-            name: sanitize(text("name")),
-            state: text("state").to_owned(),
-            task: sanitize(text("task")),
-            steps,
-        };
-        let mut changed = status.state != self.status.state
-            || status.task != self.status.task
-            || status.steps != self.status.steps;
-        self.status = status;
-        let epoch = data["epoch"].as_u64();
-        if epoch.is_some() && self.epoch.is_some() && epoch != self.epoch {
-            self.transcript = Transcript::default();
-            changed = true;
-        }
-        self.epoch = epoch.or(self.epoch);
-        self.head = data["seq"].as_u64().unwrap_or(self.head);
-        if self.head > self.transcript.after() {
-            changed |= self.pull(out);
-        }
-        changed
-    }
-
-    /// A question of `agent` is about to show, before its card is placed:
-    /// when it is the open helper's, or names none, the state is question
-    /// at once, so the card and the hint show in the same frame.
-    pub fn question_of(&mut self, agent: Option<&str>) {
-        let ours = match (&self.mode, agent) {
-            (Mode::Chat(open), Some(agent)) => open.eq_ignore_ascii_case(agent),
-            (Mode::Chat(_), None) => true,
-            _ => false,
-        };
-        if ours {
-            "question".clone_into(&mut self.status.state);
-        }
-    }
-
-    /// A question appeared: where its card goes, fixed until it ends.
-    /// The field of a chat holds Enter while it waits. The field of the
-    /// list does not, as in a list that opens after the question: the
-    /// list has no helper whose question it could be, and its Enter picks.
-    pub fn question_asked(&mut self) -> Where {
-        self.answered = Answered::No;
-        if self.helper().is_some()
-            && let Some(link) = self.link.as_mut()
-        {
-            link.question(true);
-        }
-        let place = if self.is_open() {
-            Where::Chat
-        } else {
-            Where::Figure
-        };
-        *self.card.insert(place)
-    }
-
-    /// The question ended.
-    pub fn question_ended(&mut self) {
-        self.answered = Answered::Yes;
-        if let Some(link) = self.link.as_mut() {
-            link.question(false);
-        }
-        self.card = None;
-        self.card_height = None;
-        self.card_top = None;
-        self.dirty = true;
-    }
-
-    /// Where the card of the question that waits stays.
-    #[cfg(test)]
-    #[must_use]
-    pub fn card_place(&self) -> Option<Where> {
-        self.card
-    }
-
-    fn label(&self) -> String {
-        match &self.mode {
-            Mode::Chat(name) if self.status.name.is_empty() => name.clone(),
-            _ => self.status.name.clone(),
-        }
-    }
-
-    /// The header line of the view.
-    #[must_use]
-    pub fn header(&self, language: Language) -> String {
-        match &self.mode {
-            Mode::Closed => String::new(),
-            _ if self.card == Some(Where::Figure) => say(language, Word::Waiting, &[]),
-            _ if self.offline => say(language, Word::Offline, &[]),
-            Mode::List(picks, _) if picks.is_empty() => say(language, Word::NoHelper, &[]),
-            Mode::List(..) => say(language, Word::ChatLauncher, &[]),
-            Mode::Chat(_) => {
-                let row = words::row(
-                    language,
-                    &self.label(),
-                    &self.status.state,
-                    &self.status.task,
-                );
-                match self.status.steps {
-                    Some((step, steps)) => format!("{row} ({step}/{steps})"),
-                    None => row,
-                }
-            }
-        }
-    }
-
-    /// The header of the XP form in two lines: the name and the state
-    /// word, then the task and the step. Outside of a chat the words of
-    /// [`Self::header`] take the lines: their first sentence, then the
-    /// rest.
-    #[must_use]
-    pub fn header_xp(&self, language: Language) -> (String, String) {
-        let (Mode::Chat(_), false) = (&self.mode, self.card == Some(Where::Figure) || self.offline)
-        else {
-            let words = self.header(language);
-            return match words.split_once(". ") {
-                Some((first, rest)) => (format!("{first}."), rest.to_owned()),
-                None => (words, String::new()),
-            };
-        };
-        let state = words::state(&self.status.state).map_or_else(
-            || self.status.state.clone(),
-            |word| word.text(language).to_owned(),
-        );
-        let head = if state.is_empty() {
-            self.label()
-        } else {
-            format!("{} \u{2014} {state}", self.label())
-        };
-        let step = self.status.steps.map(|(step, steps)| {
-            say(
-                language,
-                Word::StepOf,
-                &[("step", &step.to_string()), ("steps", &steps.to_string())],
-            )
-        });
-        let sub = match (self.status.task.is_empty(), step) {
-            (true, step) => step.unwrap_or_default(),
-            (false, Some(step)) => format!("{}, {step}", self.status.task),
-            (false, None) => self.status.task.clone(),
-        };
-        (head, sub)
-    }
-
-    /// The numbered entries of the list, empty outside of it.
-    #[must_use]
-    pub fn entries(&self, language: Language) -> Vec<String> {
-        match &self.mode {
-            Mode::List(picks, _) => (1..)
-                .zip(picks)
-                .map(|(n, pick)| format!("{n}  {}", self.entry(pick, language)))
-                .collect(),
-            _ => Vec::new(),
-        }
-    }
-
-    /// The words of an entry of the list: a helper by its name as voice
-    /// writes it, with its state word when voice named one.
-    fn entry(&self, pick: &Pick, language: Language) -> String {
-        let Pick::Agent(name) = pick else {
-            return pick.label(language);
-        };
-        let Some(data) = self.states.get(&name.to_lowercase()) else {
-            return name.clone();
-        };
-        let written = data["name"].as_str().map_or_else(|| name.clone(), sanitize);
-        match data["state"].as_str().filter(|state| !state.is_empty()) {
-            Some(state) => words::row(language, &written, state, ""),
-            None => written,
-        }
-    }
-
-    /// The hint above the field: while a question waits, that typing does
-    /// not answer, with its keys unless the card in the view names them.
-    #[must_use]
-    pub fn hint(&self, language: Language) -> Option<String> {
-        let waits = match self.mode {
-            Mode::Chat(_) => self.waiting(),
-            Mode::List(..) => self.card.is_some(),
-            Mode::Closed => false,
-        };
-        waits.then(|| {
-            if self.card == Some(Where::Chat) {
-                return say(language, Word::TypingNoAnswer, &[]);
-            }
-            let (yes, no) = (show_key(&self.keys.yes), show_key(&self.keys.no));
-            say(language, Word::TypedYes, &[("yes", &yes), ("no", &no)])
-        })
-    }
-
-    /// The transcript as lines, none outside of a chat with a helper, and
-    /// then what the agent said into the open balloon.
-    pub fn lines(&mut self, language: Language, measure: &Measure) -> Vec<Line> {
-        let mut lines = if matches!(self.mode, Mode::Chat(_)) {
-            let label = self.label();
-            self.transcript.lines(language, &label, measure)
-        } else {
-            Vec::new()
-        };
-        if matches!(self.mode, Mode::Chat(_)) {
-            lines.extend(self.echoes(language, measure));
-        }
-        let spoken = self
-            .spoken
-            .as_deref()
-            .map(|text| wrap(text, measure.max, measure.width));
-        lines.extend(spoken.into_iter().flatten().map(|text| Line {
-            role: Role::Notice,
-            label: None,
-            text,
-        }));
-        lines
-    }
-
-    /// The lines of what the person sent that the transcript does not hold
-    /// yet: as the transcript will show it, the label over the first line.
-    fn echoes(&self, language: Language, measure: &Measure) -> Vec<Line> {
-        let label = say(language, Word::You, &[]);
-        let mut lines = Vec::new();
-        for (text, _) in &self.sent {
-            for (n, part) in wrap(text, measure.max, measure.width)
-                .into_iter()
-                .enumerate()
-            {
-                lines.push(Line {
-                    role: Role::User,
-                    label: (n == 0).then(|| label.clone()),
-                    text: part,
-                });
-            }
-        }
-        lines
-    }
-
-    /// Drops what the person sent once the transcript holds it.
-    fn settle_sent(&mut self) {
-        let entries = self.transcript.entries();
-        self.sent.retain(|(text, after)| {
-            !entries.iter().any(|entry| {
-                entry.role == Role::User
-                    && entry.seq.is_some_and(|seq| seq > *after)
-                    && entry.text == *text
-            })
-        });
-    }
-
-    /// The height of the field: as it told it, else one line.
-    #[must_use]
-    pub fn field_height(&self) -> i32 {
-        self.field_height.unwrap_or(ONE_LINE_FIELD)
-    }
-
-    /// The card of the question stands in the view, this high, its top at
-    /// `top` on the output.
-    pub fn card_shown(&mut self, top: i32, height: i32) {
-        self.card_height = Some(height);
-        self.card_top = Some(top);
-        self.dirty = true;
-    }
-
-    /// The top of the card in the view, on the output.
-    #[must_use]
-    pub fn card_top(&self) -> Option<i32> {
-        self.card_top.filter(|_| self.card == Some(Where::Chat))
-    }
-
-    /// The room that the card takes in the view, with its gap.
-    #[must_use]
-    pub fn card_room(&self) -> i32 {
-        self.card_height
-            .filter(|_| self.card == Some(Where::Chat))
-            .map_or(0, |height| height + view::GAP)
-    }
-
-    /// A sentence of the agent, which shows in the view while it is the
-    /// open balloon of the figure, until the view closes.
-    pub fn agent_said(&mut self, text: &str) {
-        self.spoken = Some(sanitize(text));
-        self.dirty = true;
-    }
-
-    /// Asks voice again after it did not answer: the chat opens again and
-    /// the transcript is pulled. True when the view changed.
-    pub fn retry(&mut self, out: &mut dyn Outside) -> bool {
-        if !self.offline {
-            return false;
-        }
-        match &self.mode {
-            Mode::Chat(name) => {
-                let name = name.clone();
-                self.announce_open(out, &name);
-            }
-            Mode::List(..) => self.open_list(out),
-            Mode::Closed => return false,
-        }
-        !self.offline
-    }
-
-    /// Pulls the transcript from voice, until it is up to date. True when
-    /// it grew or when voice stopped answering.
-    pub fn pull(&mut self, out: &mut dyn Outside) -> bool {
-        let Some(name) = self.helper().map(str::to_owned) else {
-            return false;
-        };
-        let before = (self.transcript.after(), self.offline);
-        for _ in 0..PULLS {
-            let after = self.transcript.after();
-            let params = json!({"name": name, "after": after});
-            let answer = match out.voice("agent.read", params) {
-                Ok(answer) => answer,
-                Err(error) => {
-                    self.refused_or_offline(&error);
-                    break;
-                }
-            };
-            self.offline = false;
-            self.epoch = answer["epoch"].as_u64().or(self.epoch);
-            self.transcript.apply(&answer);
-            self.settle_sent();
-            if self.transcript.after() == after || self.transcript.after() >= self.head {
-                break;
-            }
-        }
-        before != (self.transcript.after(), self.offline)
     }
 }
 
@@ -1406,7 +1091,7 @@ fn names(data: &Value, helper: &str) -> bool {
 mod tests {
     use std::{cell::RefCell, rc::Rc, time::Instant};
 
-    use chora_kit::chat::Role;
+    use chora_kit::chat::{Line, Measure, Role};
     use serde_json::json;
 
     use super::*;
@@ -1585,6 +1270,52 @@ mod tests {
             "a figure high up still fits"
         );
         assert_eq!(frame(Look::default()).tail(), None, "a panel has no tail");
+    }
+
+    #[test]
+    fn the_margin_keeps_a_balloon_off_the_edge_column() {
+        let look = Look {
+            style: chora_kit::hud::ChatStyle::Bubble,
+            anchor: Some(Anchor::BottomRight),
+            width: Some(340),
+            margin: 96,
+            ..Look::default()
+        };
+        let mut balloon = frame(look);
+        balloon.area = [0, 0, 1280, 770];
+        balloon.tip = Some([1244, 658]);
+        let [x, _, w, h] = balloon.rect();
+        assert_eq!(x + w, 1280 - 96, "the right edge leaves the column free");
+        assert_eq!(
+            balloon.rect()[1] + h + TAIL,
+            658,
+            "the tail ends at the head"
+        );
+    }
+
+    /// rv9kb-2: with the edge column kept free, the tail of the chat
+    /// balloon still ends over the head of the paperclip (x 1213..1256),
+    /// not at the corner of the balloon.
+    #[test]
+    fn the_tail_of_the_chat_balloon_ends_over_the_paperclip_head() {
+        for height in [770, 690] {
+            let look = Look {
+                style: chora_kit::hud::ChatStyle::Bubble,
+                anchor: Some(Anchor::BottomRight),
+                width: Some(340),
+                margin: 96,
+                ..Look::default()
+            };
+            let mut balloon = frame(look);
+            balloon.area = [0, 0, 1280, height];
+            balloon.tip = Some([1234, height - 112]);
+            let x = balloon.rect()[0];
+            let tip = x + balloon.tail().expect("a tail");
+            assert!(
+                (1213..=1256).contains(&tip),
+                "{height}: the tail tip {tip} is not over the paperclip head"
+            );
+        }
     }
 
     #[test]
@@ -1864,6 +1595,29 @@ mod tests {
         assert_eq!(calls(&log, "chat.close"), [json!({"name": "atlas"})]);
     }
 
+    /// A click on a node of the host takes the keyboard from the field and
+    /// the refocus gives it back, so the field says `on: false` and `on:
+    /// true` between two looks of the host. Both are told, in their order:
+    /// a test that waits for the `on: true` after the click sees it (mc-58).
+    #[test]
+    fn a_loss_and_a_return_of_the_keyboard_between_two_looks_are_both_told() {
+        let (mut session, mut out, log) = setup();
+        let frame = frame(Look::default());
+        session
+            .show(&mut out, Some("atlas"), None, &frame)
+            .expect("open");
+        log.borrow_mut().events.push(FieldEvent::Keyboard(true));
+        session.field_events(&mut out, &frame);
+        assert_eq!(session.take_keyboard_edges(), [true]);
+        assert!(session.take_keyboard_edges().is_empty(), "told once");
+        log.borrow_mut()
+            .events
+            .extend([FieldEvent::Keyboard(false), FieldEvent::Keyboard(true)]);
+        session.field_events(&mut out, &frame);
+        assert!(session.keyboard());
+        assert_eq!(session.take_keyboard_edges(), [false, true]);
+    }
+
     /// The field takes its surface away on Esc and says so. A place that
     /// the host wrote before it read that, as the one that follows the
     /// box of a slot, shows the field again: over the doors of the column
@@ -1952,7 +1706,10 @@ mod tests {
             "only the entry of role question is a question"
         );
         assert_eq!(session.card_place(), None, "text of an agent asks no card");
-        assert_eq!(calls(&log, "confirm.answer"), Vec::<Value>::new());
+        assert_eq!(
+            calls(&log, chora_kit::ask::ANSWER_METHOD),
+            Vec::<Value>::new()
+        );
     }
 
     #[test]
@@ -2136,6 +1893,36 @@ mod tests {
         assert_eq!(log.borrow().sends, 0, "a chat.show call picks nobody");
     }
 
+    /// Review ux r2 (UX-D1): the text that a list gave back does not stay
+    /// in the field after a hide or Escape, where the next helper would
+    /// show it as its draft and a question balloon would add to it.
+    #[test]
+    fn a_text_of_a_list_leaves_the_field_with_a_hide() {
+        let (mut session, mut out, log, _frame) = list_with_a_text_given_back("moin");
+        let before = log.borrow().clears;
+        session.hide(&mut out);
+        assert_eq!(log.borrow().clears, before + 1, "the field is cleared");
+    }
+
+    #[test]
+    fn a_text_of_a_list_leaves_the_field_with_escape() {
+        let (mut session, mut out, log, frame) = list_with_a_text_given_back("moin");
+        let before = log.borrow().clears;
+        log.borrow_mut().events.push(FieldEvent::Closed);
+        session.field_events(&mut out, &frame);
+        assert_eq!(log.borrow().clears, before + 1, "the field is cleared");
+    }
+
+    #[test]
+    fn a_list_without_a_text_leaves_the_field_alone_with_a_hide() {
+        let (mut session, mut out, log) = setup();
+        let frame = frame(Look::default());
+        session.clicked_row(&mut out, &frame).unwrap();
+        let before = log.borrow().clears;
+        session.hide(&mut out);
+        assert_eq!(log.borrow().clears, before);
+    }
+
     #[test]
     fn a_text_of_a_list_goes_to_no_helper_that_a_show_names() {
         let (mut session, mut out, log, frame) = list_with_a_text_given_back("moin");
@@ -2200,6 +1987,30 @@ mod tests {
             "the field gets the text without the number back"
         );
         assert_eq!(log.borrow().sends, 1);
+    }
+
+    /// F28: under load the field reads the keys of the number and its
+    /// Enter before the line of the host that gives the text back, so the
+    /// number comes alone and the field never held the text. The number
+    /// is a pick, as a click is, and the helper still gets the text.
+    #[test]
+    fn a_number_that_comes_before_the_text_is_given_back_sends_the_text() {
+        let (mut session, mut out, log) = setup();
+        let frame = frame(Look::default());
+        session.clicked_row(&mut out, &frame).unwrap();
+        log.borrow_mut()
+            .events
+            .extend([FieldEvent::Say("moin".into()), FieldEvent::Say("1".into())]);
+        session.field_events(&mut out, &frame);
+        assert_eq!(session.mode(), &Mode::Chat("atlas".into()));
+        let said = calls(&log, "agent");
+        let moin = said.iter().filter(|p| **p == say_params("atlas", "moin"));
+        assert_eq!(
+            moin.count(),
+            1,
+            "the text typed before the pick did not reach the picked helper once: {said:?}"
+        );
+        assert_eq!(log.borrow().sends, 0, "no draft goes with it: {said:?}");
     }
 
     #[test]
@@ -2504,6 +2315,116 @@ mod tests {
         session.question_ended();
         session.send_draft();
         assert_eq!(log.borrow().sends, 2);
+    }
+
+    #[test]
+    fn the_header_is_idle_and_stop_off_when_the_turn_ends_after_a_question() {
+        let (mut session, mut out, _log) = setup();
+        let frame = frame(Look::default());
+        session.show(&mut out, Some("atlas"), None, &frame).unwrap();
+        let working = json!({"name": "Atlas", "state": "working", "task": "Write file",
+            "step": 1, "steps": 1, "seq": 1, "epoch": 1});
+        session.voice_event(&mut out, "voice.state", &working);
+        session.question_of(Some("atlas"));
+        session.question_asked();
+        session.question_ended();
+        let idle = json!({"name": "Atlas", "state": "idle", "task": "", "seq": 2, "epoch": 1});
+        session.voice_event(&mut out, "voice.state", &idle);
+        assert_eq!(
+            session.header_xp(Language::En),
+            ("Atlas \u{2014} Idle".into(), String::new())
+        );
+        assert!(!session.running(), "Stop is off after the turn");
+    }
+
+    #[test]
+    fn a_finished_answer_leaves_working_and_its_step_and_stop_goes_off_xp_28() {
+        let (mut session, mut out, _log) = setup();
+        let frame = frame(Look::default());
+        session.show(&mut out, Some("atlas"), None, &frame).unwrap();
+        let working = json!({"name": "Atlas", "state": "working", "task": "Write file",
+            "step": 1, "steps": 1, "seq": 1, "epoch": 1});
+        session.voice_event(&mut out, "voice.state", &working);
+        assert!(session.running());
+        let done = json!({"name": "Atlas", "state": "done", "task": "Write file",
+            "step": 1, "steps": 1, "seq": 2, "epoch": 1});
+        session.voice_event(&mut out, "voice.state", &done);
+        assert_eq!(
+            session.header_xp(Language::En),
+            ("Atlas \u{2014} Idle".into(), String::new())
+        );
+        assert!(!session.running(), "Stop is off after the answer");
+        let idle_with_steps = json!({"name": "Atlas", "state": "idle", "task": "Write file",
+            "step": 1, "steps": 1, "seq": 3, "epoch": 1});
+        session.voice_event(&mut out, "voice.state", &idle_with_steps);
+        assert_eq!(
+            session.header_xp(Language::En),
+            ("Atlas \u{2014} Idle".into(), String::new())
+        );
+    }
+
+    fn say(session: &mut Session, out: &mut Fake, log: &Rc<RefCell<Log>>, frame: &Frame) {
+        log.borrow_mut()
+            .events
+            .push(FieldEvent::Say("Hello".into()));
+        session.field_events(out, frame);
+    }
+
+    #[test]
+    fn a_send_shows_working_and_stop_at_once_until_the_helper_answers_xp_busy() {
+        let (mut session, mut out, log) = setup();
+        let frame = frame(Look::default());
+        session.show(&mut out, Some("atlas"), None, &frame).unwrap();
+        let idle = json!({"name": "Atlas", "state": "idle", "task": "", "seq": 0, "epoch": 1});
+        session.voice_event(&mut out, "voice.state", &idle);
+        assert!(!session.running(), "Stop is grey before the send");
+        say(&mut session, &mut out, &log, &frame);
+        assert_eq!(
+            session.header_xp(Language::En),
+            ("Atlas \u{2014} Working".into(), String::new()),
+            "the send itself is the busy state, before any state of the helper"
+        );
+        assert!(session.running(), "Stop is on one frame after the send");
+        session.voice_event(&mut out, "voice.state", &idle);
+        assert_eq!(
+            session.header_xp(Language::En),
+            ("Atlas \u{2014} Idle".into(), String::new())
+        );
+        assert!(!session.running(), "Stop is grey after the answer");
+    }
+
+    #[test]
+    fn a_refused_send_shows_the_failure_and_not_working_xp_busy() {
+        let (mut session, mut out, log) = setup();
+        let frame = frame(Look::default());
+        session.show(&mut out, Some("atlas"), None, &frame).unwrap();
+        log.borrow_mut().down = true;
+        say(&mut session, &mut out, &log, &frame);
+        assert_eq!(log.borrow().failed, ["Hello"]);
+        assert!(!session.running(), "no Stop for a send that failed");
+        assert!(
+            !session.header_xp(Language::En).0.contains("Working"),
+            "{:?}",
+            session.header_xp(Language::En)
+        );
+    }
+
+    #[test]
+    fn a_send_without_a_helper_keeps_no_helper_and_is_not_busy_xp_busy() {
+        let (mut session, mut out, log) = setup();
+        let frame = frame(Look::default());
+        log.borrow_mut().list = Some("projects: none; agents: none".into());
+        session.clicked_row(&mut out, &frame).unwrap();
+        say(&mut session, &mut out, &log, &frame);
+        assert!(!session.running());
+        assert!(
+            session
+                .header_xp(Language::En)
+                .0
+                .starts_with("No helper is set up"),
+            "{:?}",
+            session.header_xp(Language::En)
+        );
     }
 
     #[test]

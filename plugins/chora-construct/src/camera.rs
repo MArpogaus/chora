@@ -3,9 +3,10 @@
 
 use super::{
     Action, ClientError, Command, Construct, Content, FLY_MS, FRONT, Flown, Glide, Grab, LOOK,
-    LOOK_RATE, Pane, Pose, PropsUpdate, RpcError, STEP, STEP_MS, TURN, Transform, Value, json,
-    space, stride, update,
+    LOOK_RATE, Own, Pane, Pose, PropsUpdate, RpcError, STEP, STEP_MS, System, TURN, Transform,
+    Value, json, space, stride, update,
 };
+use chora_kit::wm::focus;
 
 /// The surface that the camera is in or on its way into.
 pub(crate) fn window_flown_into<'a>(
@@ -24,11 +25,12 @@ pub(crate) fn takes_the_camera(inside: Option<&str>) -> bool {
 
 /// Turns the pose by a drag of `dx`, `dy`, and a running glide with it,
 /// so that a walk during the drag goes on. Only the yaw and the pitch
-/// change.
+/// change. The drag grabs the world: the scene follows the hand, as the
+/// cube does.
 pub(crate) fn turn(pose: &mut Pose, glide: Option<&mut Glide>, dx: f64, dy: f64) {
     let by = |p: &mut Pose| {
-        p.yaw += dx * LOOK_RATE;
-        p.pitch = (p.pitch - dy * LOOK_RATE).clamp(-1.2, 1.2);
+        p.yaw -= dx * LOOK_RATE;
+        p.pitch = (p.pitch + dy * LOOK_RATE).clamp(-1.2, 1.2);
     };
     by(pose);
     if let Some(glide) = glide {
@@ -55,6 +57,17 @@ pub(crate) fn ease(k: f64) -> f64 {
 /// both ends.
 pub(crate) fn ease_in_out(k: f64) -> f64 {
     k * k * k * (k * (k * 6.0 - 15.0) + 10.0)
+}
+
+/// The taps of the modifier `Super` alone, which a window in a pane does
+/// not get either: without them the press of Super reaches the window
+/// before each swallowed chord. Another modifier swallows nothing, as in
+/// `chora_kit::swallow`.
+pub(crate) fn lone_taps(modifier: &str) -> Vec<String> {
+    if modifier != "Super" {
+        return Vec::new();
+    }
+    vec!["Super+Super_L".into(), "Super+Super_R".into()]
 }
 
 /// The pane nearest the middle of the view, in front of the camera and
@@ -88,6 +101,33 @@ impl Construct {
     /// Whether the camera is in a pane or on its way into one.
     pub(crate) fn in_pane(&self) -> bool {
         self.flown.is_some() || self.flying_into()
+    }
+
+    /// Where the person stands: the pose to go back to while the camera
+    /// is in a pane or on its way into one, else the pose. A new pane is
+    /// placed from there, so that it stands beside the others and not
+    /// out in the space from the pose inside a pane (co-86).
+    pub(crate) fn stand(&self) -> Pose {
+        let gliding_in = self.glide.as_ref().and_then(|g| g.into.as_ref());
+        (self.flown.as_ref().or(gliding_in)).map_or(self.pose, |f| f.back)
+    }
+
+    /// Whether the keyboard is with the window of a pane: the camera is
+    /// in the pane or on its way into one, or a press on the pane in the
+    /// walk gave its window the keyboard where the pane stands. Either way
+    /// the construct holds its chords for that window (`regrab`).
+    pub(crate) fn keys_with_pane(&self) -> bool {
+        let pressed = (self.core_focus.as_deref()).is_some_and(|f| self.own_window(f));
+        self.in_pane() || (pressed && !self.walk_keys)
+    }
+
+    /// The command that gives the keyboard to the look node of the walk,
+    /// which notes that no window of a pane has it any more.
+    pub(crate) fn keys_to_the_walk(&mut self) -> Command {
+        self.walk_keys = true;
+        Command::FocusNode {
+            node: Some(LOOK.into()),
+        }
     }
 
     /// Whether the camera glides into a pane.
@@ -151,18 +191,18 @@ impl Construct {
         Ok(())
     }
 
-    pub(crate) fn act(&mut self, action: Action) {
+    pub(crate) fn act(&mut self, action: Own) {
         let mut t = self.target();
         match action {
-            Action::Forward => return self.walk(STEP, 0.0),
-            Action::Back => return self.walk(-STEP, 0.0),
-            Action::Left => return self.walk(0.0, -STEP),
-            Action::Right => return self.walk(0.0, STEP),
-            Action::TurnLeft => t.yaw -= TURN,
-            Action::TurnRight => t.yaw += TURN,
-            Action::LookUp => t.pitch = (t.pitch + TURN).min(1.2),
-            Action::LookDown => t.pitch = (t.pitch - TURN).max(-1.2),
-            Action::Home => {
+            Own::Forward => return self.walk(STEP, 0.0),
+            Own::Back => return self.walk(-STEP, 0.0),
+            Own::Left => return self.walk(0.0, -STEP),
+            Own::Right => return self.walk(0.0, STEP),
+            Own::TurnLeft => t.yaw -= TURN,
+            Own::TurnRight => t.yaw += TURN,
+            Own::LookUp => t.pitch = (t.pitch + TURN).min(1.2),
+            Own::LookDown => t.pitch = (t.pitch - TURN).max(-1.2),
+            Own::Home => {
                 let yaw = self.panes.first().map_or(0.0, |p| p.at[0].atan2(p.at[1]));
                 let home = Pose {
                     x: 0.0,
@@ -173,24 +213,12 @@ impl Construct {
                 self.stride = None;
                 return self.glide_to(home, FLY_MS, None);
             }
-            Action::Terminal
-            | Action::Launcher
-            | Action::Close
-            | Action::Windows
-            | Action::Help
-            | Action::Cube
-            | Action::Chat
-            | Action::Lock
-            | Action::Power
-            | Action::Screenshot
-            | Action::VolumeUp
-            | Action::VolumeDown
-            | Action::Mute => return,
-            Action::FlyIn => {
+            Own::Windows | Own::Cube | Own::Cylinder => return,
+            Own::FlyIn => {
                 if let Some(i) = self.pane_ahead()
                     && let Err(err) = self.fly_in(i)
                 {
-                    eprintln!("chora-construct: the fly-in: {err}");
+                    crate::log::log_warn!("chora-construct: the fly-in: {err}");
                 }
                 return;
             }
@@ -200,12 +228,12 @@ impl Construct {
 
     /// A walk key went down: one pane step in a tap, more while it is
     /// held. A repeat of the key that is down changes nothing.
-    pub(crate) fn stride_press(&mut self, key: &str, action: Action) {
+    pub(crate) fn stride_press(&mut self, key: &str, action: Own) {
         let (ahead, aside) = match action {
-            Action::Forward => (1.0, 0.0),
-            Action::Back => (-1.0, 0.0),
-            Action::Left => (0.0, -1.0),
-            Action::Right => (0.0, 1.0),
+            Own::Forward => (1.0, 0.0),
+            Own::Back => (-1.0, 0.0),
+            Own::Left => (0.0, -1.0),
+            Own::Right => (0.0, 1.0),
             _ => return,
         };
         if self.in_pane() {
@@ -300,7 +328,57 @@ impl Construct {
         drag.last = p;
         self.glide.take_if(|g| g.into.is_some());
         turn(&mut self.pose, self.glide.as_mut(), dx, dy);
+        self.unseen_focus_to_walk()?;
         self.frame()
+    }
+
+    /// The keyboard goes back to the walk when a look or a step has taken
+    /// the pane of the focused window out of sight: the focus is a window
+    /// that shows, never one that no one sees, and a key then stays out of
+    /// it. A press on the pane gives it the keyboard again. The chords held
+    /// for that window go with it (`regrab`), also at the end of a glide.
+    pub(crate) fn unseen_focus_to_walk(&mut self) -> Result<(), ClientError> {
+        if self.in_pane() || self.cube.is_some() || !self.active || self.overlay {
+            return Ok(());
+        }
+        let Some(focus) = (self.core_focus.clone()).filter(|f| self.own_window(f)) else {
+            return Ok(());
+        };
+        let seen = (self.panes.iter()).any(|p| p.window() == Some(&focus) && self.in_sight(p));
+        if seen {
+            return Ok(());
+        }
+        self.core_focus = None;
+        let walk = self.keys_to_the_walk();
+        self.rt.conn.apply(vec![walk])?;
+        self.regrab()
+    }
+
+    /// A cube that opens takes the keyboard from the window of a pane that
+    /// it covers: the focus is a window that shows, never one that no one
+    /// sees, so a key stays out of it until a face takes the keyboard
+    /// (co-46). The keyboard goes to nobody, as the cube stays a place for
+    /// the windows of its faces.
+    pub(crate) fn covered_focus_to_nobody(&mut self) -> Result<(), ClientError> {
+        let Some(focus) = (self.core_focus.clone()).filter(|f| self.own_window(f)) else {
+            return Ok(());
+        };
+        let seen = (self.panes.iter()).any(|p| p.window() == Some(&focus) && self.in_sight(p));
+        if seen {
+            return Ok(());
+        }
+        self.core_focus = None;
+        self.walk_keys = true;
+        self.rt.conn.apply(vec![chora_kit::wm::focus::release()])
+    }
+
+    /// Whether the pane is on the output for the camera now: in front of
+    /// the eye, inside the depth of the view and not behind a cube.
+    pub(crate) fn in_sight(&self, p: &Pane) -> bool {
+        let covered = (self.cube.as_ref()).is_some_and(|c| c.covers(&self.pose, p.at));
+        !covered
+            && !self.backs.contains(&p.name)
+            && space::sight(&self.lens, &self.pose, p.spot(), self.radius()) == "shown"
     }
 
     /// The pane under a point of the output, the nearest one, for the
@@ -323,20 +401,39 @@ impl Construct {
 
     /// The pane nearest the middle of the view that shows.
     pub(crate) fn pane_ahead(&self) -> Option<usize> {
-        ahead(&self.panes, &self.lens, &self.pose, self.radius())
+        self.pane_left()
+            .or_else(|| ahead(&self.panes, &self.lens, &self.pose, self.radius()))
+    }
+
+    /// The pane that the person stepped out of, while they stand where
+    /// the step out brought them and it shows (co-85).
+    fn pane_left(&self) -> Option<usize> {
+        let (surface, at) = self.stepped_out.as_ref()?;
+        if *at != self.target() || self.in_pane() {
+            return None;
+        }
+        let i = (self.panes.iter()).position(|p| &p.source == surface)?;
+        (space::sight(&self.lens, at, self.panes[i].spot(), self.radius()) == "shown").then_some(i)
     }
 
     /// Flies in front of the face of a pane, which keeps its yaw. The
     /// window of a window pane then takes over; a plugin pane stays a
     /// pane, at 1:1. A fly-in from inside a pane, or during a fly-in,
-    /// keeps the pose of the first to go back to. The window of a window
-    /// pane takes the keyboard at the start, so that no key typed during
-    /// the flight is lost.
+    /// keeps the pose of the first to go back to, and the window of the
+    /// pane left goes back into its pane first, so that no window stays
+    /// flat in front of the space (co-86). The window of a window pane
+    /// takes the keyboard at the start, so that no key typed during the
+    /// flight is lost, after the chords of the construct are held, so that
+    /// none reaches it (co-83).
     pub(crate) fn fly_in(&mut self, i: usize) -> Result<(), ClientError> {
+        self.seen_aside(&self.panes[i].source.clone());
+        let left = self.flown.take().or_else(|| take_flight(&mut self.glide));
+        if let Some(left) = &left {
+            self.unsnap(left.attached.then_some(&left.surface), false)?;
+        }
         let pane = &self.panes[i];
         let to = space::fly_in(&self.lens, pane.at, pane.yaw);
-        let gliding_in = self.glide.as_ref().and_then(|g| g.into.as_ref());
-        let back = (self.flown.as_ref().or(gliding_in)).map_or_else(|| self.target(), |f| f.back);
+        let back = left.map_or_else(|| self.target(), |f| f.back);
         let into = match &pane.content {
             Content::Window { .. } => Some(Flown {
                 surface: pane.source.clone(),
@@ -354,12 +451,11 @@ impl Construct {
         };
         let window = matches!(pane.content, Content::Window { .. }).then(|| pane.source.clone());
         self.glide_to(to, FLY_MS, into);
-        if let Some(surface) = window {
-            self.rt.conn.apply(vec![Command::Focus {
-                surface: Some(surface),
-            }])?;
+        self.regrab()?;
+        match window {
+            Some(surface) => self.rt.conn.apply(vec![focus::give(surface)]),
+            None => Ok(()),
         }
-        self.regrab()
     }
 
     pub(crate) fn step_glide(&mut self) -> Result<(), ClientError> {
@@ -378,6 +474,9 @@ impl Construct {
         }
         self.pose = glide.to;
         let into = self.glide.take().and_then(|g| g.into);
+        if into.is_none() {
+            self.unseen_focus_to_walk()?;
+        }
         self.frame()?;
         if let Some(flown) = into {
             self.snap(flown)?;
@@ -401,26 +500,28 @@ impl Construct {
 
     /// The end of a fly-in: the window leaves its pane and shows over the
     /// space at whole pixels, takes the pointer and the keyboard, and the
-    /// fly-out key is grabbed.
+    /// fly-out key is grabbed. While the key sheet shows, opened during
+    /// the flight, the sheet keeps the keyboard and its close gives it to
+    /// the window (co-80c r10).
     /// A window of another owner stays where its owner has it: the pane
     /// shows it at 1:1, and the owner gets the request for the keyboard
     /// (D31).
     pub(crate) fn snap(&mut self, flown: Flown) -> Result<(), ClientError> {
         if let Some((plugin, scene)) = &flown.plugin {
-            let call = json!({"client": plugin, "method": "pane.focus", "params": {"name": scene}});
-            if let Err(err) = self.rt.conn.call::<_, Value>("methods.call", call) {
-                eprintln!("chora-construct: {plugin} pane.focus: {err}");
+            let params = json!({"name": scene});
+            if let Err(err) = (self.rt.conn).call_method::<Value>(plugin, "pane.focus", params) {
+                crate::log::log_warn!("chora-construct: {plugin} pane.focus: {err}");
             }
             self.flown = Some(flown);
-            self.draw_hud()?;
             self.frame()?;
             return self.regrab();
         }
         let surface = flown.surface.clone();
+        self.seen_aside(&surface);
         let Some(pane) = self.panes.iter().find(|p| p.window() == Some(&surface)) else {
             return Ok(());
         };
-        let commands = if pane.attached {
+        let mut commands = if pane.attached {
             vec![
                 self.snap_place(pane.size, &surface),
                 Command::Move {
@@ -435,20 +536,26 @@ impl Construct {
                         ..PropsUpdate::default()
                     },
                 ),
-                Command::Focus {
-                    surface: Some(surface.clone()),
-                },
             ]
         } else {
-            vec![Command::Focus {
-                surface: Some(surface),
-            }]
+            Vec::new()
         };
+        if self.help {
+            self.help_back = Some(surface);
+        } else {
+            commands.push(focus::give(surface));
+        }
         self.rt.conn.apply(commands)?;
         self.flown = Some(flown);
-        self.draw_hud()?;
         self.frame()?;
         self.regrab()
+    }
+
+    /// A window that the camera flies into is in sight: it is no window
+    /// opened out of sight any more (`opened_aside`, rcrr10-3), so the
+    /// core's focus of it stays.
+    fn seen_aside(&mut self, surface: &str) {
+        self.opened_aside.take_if(|(opened, _)| opened == surface);
     }
 
     /// Grabs the drag with the modifier as the flavor, and the fly-out
@@ -456,9 +563,23 @@ impl Construct {
     /// drag, which another client may hold or the core refuses for Shift
     /// (D45), a press with the modifier on the empty space or on a pane
     /// that shows a node texture still moves a pane, and one on a window
-    /// of the construct reaches the window. A binding that stays is not
-    /// let go in between, so its key never reaches a window.
+    /// of the construct reaches the window. While the window of a pane
+    /// has the keyboard (`keys_with_pane`), the bindings with a modifier
+    /// are grabbed and, without a cube, the chords that no binding uses
+    /// are swallowed. A cube in use mode leaves the tap of the modifier to
+    /// the program of the face: the core ends that tap without its release
+    /// when a chord of the construct comes between. A binding that stays
+    /// is not let go in between, so its key never reaches a window.
     pub(crate) fn regrab(&mut self) -> Result<(), ClientError> {
+        self.regrab_with(true)
+    }
+
+    /// As [`Self::regrab`]. Without the `claimed` space, the bindings that
+    /// need a claim wait (`chora_kit::runtime::needs_claim`): the core
+    /// refuses the drag to a client without a claim while another window
+    /// manager holds it (D55). The keys that need none are held before the
+    /// first node exists (sh-44).
+    pub(crate) fn regrab_with(&mut self, claimed: bool) -> Result<(), ClientError> {
         let parse = |b: String| {
             b.parse().map_err(|e| {
                 ClientError::Rpc(RpcError::new(RpcError::INVALID_PARAMS, format!("{b}: {e}")))
@@ -466,31 +587,82 @@ impl Construct {
         };
         let serves = self.active && !self.overlay;
         self.rt
-            .accept_injected(self.settings.value.test_accept_injected_keys);
+            .accept_injected(self.settings.value.common.test_accept_injected_keys);
         self.rt.give_keys(serves.then_some(Grab::Give));
         self.rt.start_grabs();
-        if self.active && !self.overlay {
+        let mut drag_errors = Vec::new();
+        if claimed && self.active && !self.overlay {
             let drag = parse(format!("{}+BTN_LEFT", self.settings.value.modifier))?;
             if let Err(err) = self.rt.grab(drag, Grab::Drag) {
-                eprintln!("chora-construct: the drag: {err}");
+                drag_errors.push(format!("the drag: {err}"));
             }
         }
         if self.active && !self.overlay && self.flown.is_none() {
             let moves = parse(chora_kit::give::MOVE.into())?;
             if let Err(err) = self.rt.grab(moves, Grab::Drag) {
-                eprintln!("chora-construct: the drag of a given window: {err}");
+                drag_errors.push(format!("the drag of a given window: {err}"));
             }
+        }
+        if !drag_errors.is_empty() {
+            crate::log::log_warn!("chora-construct: {}", drag_errors.join("; "));
         }
         self.rt.grab_give_keys()?;
         if self.in_pane() {
             let fly_out = parse(self.settings.value.fly_out.clone())?;
             self.rt.grab(fly_out, Grab::FlyOut)?;
-            for (key, action) in self.grab_keys() {
-                self.rt.grab(parse(key)?, Grab::Key(action))?;
-            }
+        }
+        if self.keys_with_pane() || self.cube.is_some() {
+            self.grab_pane_keys(claimed)?;
         }
         self.grab_cube_keys();
+        if self.keys_with_pane() && self.cube.is_none() {
+            self.swallow_for_window()?;
+        }
+        self.hints.stale = true;
         self.rt.end_grabs()
+    }
+
+    /// Grabs the chords of [`Self::grab_keys`]; without the `claimed` space,
+    /// those that need a claim wait.
+    fn grab_pane_keys(&mut self, claimed: bool) -> Result<(), ClientError> {
+        for (key, grab) in self.grab_keys() {
+            if !claimed && chora_kit::runtime::needs_claim(&key) {
+                continue;
+            }
+            let binding = key.parse().map_err(|e| {
+                ClientError::Rpc(RpcError::new(
+                    RpcError::INVALID_PARAMS,
+                    format!("{key}: {e}"),
+                ))
+            })?;
+            self.rt.grab(binding, grab)?;
+        }
+        Ok(())
+    }
+
+    /// Swallows the chords of the modifier that no binding uses, and the
+    /// tap of the modifier alone, for the window of a pane that has the
+    /// keyboard; a tap that another client holds stays with it.
+    fn swallow_for_window(&mut self) -> Result<(), ClientError> {
+        let modifier = self.settings.value.modifier.clone();
+        self.rt.grab_swallowed(&modifier, &Grab::Swallow)?;
+        self.swallow_taps()
+    }
+
+    /// Swallows the tap of the modifier alone.
+    fn swallow_taps(&mut self) -> Result<(), ClientError> {
+        for tap in lone_taps(&self.settings.value.modifier) {
+            let binding = tap.parse().map_err(|e| {
+                ClientError::Rpc(RpcError::new(
+                    RpcError::INVALID_PARAMS,
+                    format!("{tap}: {e}"),
+                ))
+            })?;
+            if let Err(err) = self.rt.grab(binding, Grab::Swallow) {
+                crate::log::log_warn!("chora-construct: the tap of the modifier: {err}");
+            }
+        }
+        Ok(())
     }
 
     /// Puts the window back into its pane and gives the keys back to the
@@ -504,9 +676,7 @@ impl Construct {
             },
         )];
         if walk {
-            commands.push(Command::FocusNode {
-                node: Some(LOOK.into()),
-            });
+            commands.push(self.keys_to_the_walk());
         }
         let pane = surface.and_then(|s| self.panes.iter().find(|p| p.window() == Some(s)));
         if let (Some(surface), Some(pane)) = (surface, pane) {
@@ -534,28 +704,39 @@ impl Construct {
 
     /// Steps back out of the pane that the camera is in, or on its way
     /// into: the window goes back into its pane and the camera glides to
-    /// where the fly-in began.
+    /// where the fly-in began. That pane stays the pane ahead while the
+    /// person stands there (`stepped_out`), so that `Fly in` goes back
+    /// into the window used before the step out (co-85).
     pub(crate) fn fly_out(&mut self) -> Result<(), ClientError> {
         let flown = self.flown.take().or_else(|| take_flight(&mut self.glide));
         let Some(flown) = flown else {
             return Ok(());
         };
         self.unsnap(flown.attached.then_some(&flown.surface), true)?;
-        self.draw_hud()?;
+        self.stepped_out = Some((flown.surface.clone(), flown.back));
         self.glide_to(flown.back, FLY_MS, None);
         self.frame()
     }
 
-    /// The keys that start a terminal or are keys of every look and carry
-    /// a modifier, or are media keys: the keys that a program in the pane
-    /// never gets, so that they work from use mode.
-    fn grab_keys(&self) -> Vec<(String, Action)> {
-        (self.settings.value.keys.iter())
-            .filter(|(key, action)| {
-                (**action == Action::Terminal || Action::SHARED.contains(action))
-                    && (key.contains('+') || key.starts_with("XF86"))
+    /// The chords that the construct binds with a modifier, the media
+    /// keys and F1: the keys that a window never gets while the keyboard may
+    /// be with it, so that they work from use mode. F1 has no modifier, so
+    /// the core grabs it only with the grant `input.grab-any`.
+    pub(crate) fn grab_keys(&self) -> Vec<(String, Grab)> {
+        (self.settings.value.common.bindings.iter())
+            .filter(|(key, _)| crate::config::works_in_window(key))
+            .filter_map(|(key, action)| match action {
+                Action::System(system)
+                    if matches!(system, System::Terminal | System::Close | System::Run(_))
+                        || system.in_every_look() =>
+                {
+                    Some((key.clone(), Grab::Key(system.clone())))
+                }
+                Action::Look(own @ (Own::Cube | Own::Cylinder | Own::Windows)) => {
+                    Some((key.clone(), Grab::Own(*own)))
+                }
+                Action::System(_) | Action::Look(_) => None,
             })
-            .map(|(key, action)| (key.clone(), *action))
             .collect()
     }
 
@@ -574,13 +755,23 @@ impl Construct {
         (at, space::facing([from.x, from.z], at))
     }
 
-    /// A terminal from use mode: steps back, then starts the terminal
+    /// Whether the camera is in a face of the cube, not in a pane: the
+    /// windows there are the window manager's of the faces.
+    pub(crate) fn in_a_face(&self) -> bool {
+        !self.in_pane()
+            && (self.cube.as_ref()).is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Use)
+    }
+
+    /// A terminal from use mode: in a face, the terminal starts for the
+    /// face (rcr1-1); else steps back, then starts the terminal
     /// to open right of the pane that the camera stood in, at the same
     /// distance from where the fly-in began, and fly into it.
     pub(crate) fn terminal_beside(&mut self) -> Result<(), ClientError> {
-        let back = (self.flown.as_ref())
-            .or_else(|| self.glide.as_ref().and_then(|g| g.into.as_ref()))
-            .map(|f| f.back);
+        if self.in_a_face() {
+            self.start_terminal_in_face();
+            return Ok(());
+        }
+        let back = self.in_pane().then(|| self.stand());
         self.fly_out()?;
         let spot = back.map(|back| self.beside_spot(back));
         self.start_terminal_at(spot);

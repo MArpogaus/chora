@@ -1,12 +1,17 @@
 #!/bin/bash
 # The spacing of the tiling bar: in the
-# left island the layout word starts 12 px after the separator, left
-# aligned; "Keys" is drawn like "Apps" (the colour of the text, the same
+# left island the layout chip starts 6 px after the separator and its word
+# in the middle of the chip, which sets the gaps on both sides alike; "Keys" is drawn like "Apps" (the colour of the text, the same
 # weight); and every gap between two items of the islands, from the edge
 # of an island to the first item, from item to separator, from separator
 # to item, is the same 12 px, within 2 px for the side bearing of a glyph.
-# The tooltips of Apps and Keys stay inside the islands, and the
+# Apps and Keys have no tooltip (c1adc900: a tooltip under a pointer at rest
+# stood over a tile), and the
 # month of the clock marks today.
+#
+# The layout word is a chip (surface-2, margin 4 0, padding 0 10): the chip
+# edge sits 6 px from the separator like every item of the island (the guide
+# design/looks/tiling-v2.md names no number, so the gate follows the code).
 #
 # Usage: tests/gate-tiling-spacing.sh   BIN: directory with the binaries
 set -u
@@ -17,7 +22,7 @@ need_bins chora choractl chora-tiling
 flavor=$repo/flavors/tiling
 export PATH=$bin:$PATH
 temp_config
-session_start 1280x800 -- "$bin/chora-tiling"
+session_start 1280x800 -- "$bin/chora-tiling" --no-companions
 CHORA_FLAVOR_DIR=$flavor setsid dbus-run-session -- sh "$flavor/waybar/waybar.sh" "$flavor/waybar" >/dev/null 2>&1 &
 run_pid $!
 grant screen.capture
@@ -87,8 +92,22 @@ gaps = {
     "Apps to the separator": sep1 - apps[-1][1] - 1,
     "separator to tag 1": accent - sep1 - 1,
     "tag 9 to the separator": sep2 - (centre9 + 12) - 1,
-    "separator to the layout word": words[0][0] - sep2 - 1,
 }
+chip = words[0][0]
+chip_fill = px(chip + 3, 24)
+chip_start = min(x for x in range(chip, left[1]) if px(x, 16) == chip_fill and px(x, 32) == chip_fill)
+chip_end = max(x for x in range(chip, left[1]) if px(x, 16) == chip_fill and px(x, 32) == chip_fill)
+chip_words = groups(ink(chip + 3, chip_end - 3, chip_fill, range(20, 28)), 10)
+gaps_chip = {
+    "separator to the layout chip": chip - sep2 - 1,
+    "the layout chip to its word": chip_words[0][0] - chip_start,
+    "its word to the end of the layout chip": chip_end - chip_words[-1][1] + 1,
+}
+if abs(gaps_chip["separator to the layout chip"] - 6) > 2:
+    problems.append(f"separator to the layout chip: {gaps_chip['separator to the layout chip']} px, not 6")
+if abs(gaps_chip["the layout chip to its word"] - gaps_chip["its word to the end of the layout chip"]) > 2:
+    problems.append(f"the word sits off centre in the layout chip: {gaps_chip}")
+print("chip:", gaps_chip)
 fill_r = px(right[0] + 30, 10)
 seps_r = separators(*right)
 if len(seps_r) != 1:
@@ -108,8 +127,6 @@ for name, value in gaps.items():
     if abs(value - 12) > 2:
         problems.append(f"{name}: {value} px, not 12")
 print("gaps:", gaps)
-if gaps["separator to the layout word"] < 10:
-    problems.append("the layout word is not 12 px from the separator")
 if len(words) != 1:
     problems.append("the layout word is not one run: " + str(words))
 
@@ -128,7 +145,7 @@ if any(abs(p - q) > 12 for p, q in zip(apps_word, keys_word)):
 if problems:
     sys.exit("; ".join(problems))
 PY
-ok "12 px between the items of the islands, the layout word left aligned, Keys like Apps"
+ok "12 px between the items of the islands, the layout word centred, Keys like Apps"
 
 grant input.inject
 for target in 50 1230; do
@@ -137,7 +154,7 @@ for target in 50 1230; do
     echo "[{\"pointer_move\": {\"position\": [$((target + 2)), 25]}}]" | ctl inject - >/dev/null || fail "the pointer move"
     sleep 2.5
     ctl capture --output HEADLESS-1 "$shot" >/dev/null || fail "the capture"
-    python3 -I - "$repo/tests/png-pixel.py" "$shot" "$target" <<'PY' || fail "the tooltip at $target does not sit inside its island"
+    python3 -I - "$repo/tests/png-pixel.py" "$shot" "$target" <<'PY' || fail "a tooltip under the pointer at rest at $target"
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1])
 mod = importlib.util.module_from_spec(spec)
@@ -147,15 +164,10 @@ px = lambda x, y: tuple(rows[y][x * 4:x * 4 + 3])
 bg = px(640, 300)
 far = lambda a, b: sum(abs(p - q) for p, q in zip(a, b)) > 20
 cols = [x for x in range(0, 1280) if any(far(px(x, y), bg) for y in range(48, 100))]
-assert cols, "no tooltip under the bar"
-left, right = min(cols), max(cols)
-if int(sys.argv[3]) < 640:
-    assert left >= 12, f"the tooltip starts at x {left}, left of the island at 12"
-else:
-    assert right <= 1267, f"the tooltip ends at x {right}, right of the island at 1267"
+assert not cols, f"a tooltip stands under the bar from x {min(cols)} to {max(cols)}"
 PY
 done
-ok "the tooltips of Apps and Keys stay inside the islands"
+ok "Apps and Keys show no tooltip under a pointer at rest"
 
 grep -q '"today"' "$flavor/waybar/config.jsonc" || fail "the month of the clock does not mark today"
 ok "the month of the clock marks today"

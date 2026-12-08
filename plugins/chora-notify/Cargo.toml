@@ -6,7 +6,12 @@ clap = { workspace = true, features = ["env"] }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tracing.workspace = true
 zbus.workspace = true
+
+[dev-dependencies]
+chora-kit = { workspace = true, features = ["testing"] }
+tracing-subscriber.workspace = true
 
 [lints]
 workspace = true

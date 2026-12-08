@@ -83,6 +83,35 @@ impl Construct {
     /// Flies to the pane of a window, or takes the window of another
     /// client as a pane at its own size first (F30). Answers the pane.
     pub(crate) fn show(&mut self, entry: &Entry) -> Result<String, ClientError> {
+        let i = self.pane_of(entry)?;
+        if self.flown.is_some() {
+            self.fly_out()?;
+        }
+        self.fly_in(i)?;
+        Ok(self.panes[i].name.clone())
+    }
+
+    /// `cube.pull`: the window `surface` of the window manager of the cube
+    /// leaves its face and becomes a pane in the space, where the camera
+    /// stays; it goes back to the manager when the pane or the construct
+    /// goes.
+    pub(crate) fn pull(&mut self, surface: &str) -> Result<String, ClientError> {
+        let refuse = |m: String| ClientError::Rpc(RpcError::new(RpcError::REJECTED, m));
+        let manager = (self.cube.as_ref())
+            .map(|host| host.client().to_owned())
+            .ok_or_else(crate::modes::no_cube)?;
+        let windows = self.windows()?;
+        let entry = (windows.iter())
+            .find(|e| e.surface == surface && e.pane == "none")
+            .filter(|e| e.owner.as_deref() == Some(manager.as_str()))
+            .ok_or_else(|| refuse(format!("no window {surface:?} on a face of the cube")))?;
+        let i = self.pane_of(entry)?;
+        Ok(self.panes[i].name.clone())
+    }
+
+    /// The pane of the window of `entry`; a window without one becomes a
+    /// pane first.
+    fn pane_of(&mut self, entry: &Entry) -> Result<usize, ClientError> {
         if entry.pane == "none" {
             let file = PaneFile {
                 kind: Kind::Program,
@@ -100,19 +129,20 @@ impl Construct {
                 Some(NAME) => Hold::Own,
                 _ => Hold::Taken,
             };
-            self.adopt(&entry.surface, &entry.name, Some(&file), hold, true)?;
+            let claim = (hold == Hold::Own && entry.owner.is_none())
+                .then(|| self.book.claim(&entry.surface, None, None));
+            let done = self.adopt(&entry.surface, &entry.name, Some(&file), hold, true);
+            self.settle_plain(claim.unwrap_or_default())?;
+            done?;
         }
-        let Some(i) = (self.panes.iter()).position(|p| p.window() == Some(&entry.surface)) else {
-            return Err(ClientError::Rpc(RpcError::new(
-                RpcError::REJECTED,
-                format!("the window {} did not become a pane", entry.name),
-            )));
-        };
-        if self.flown.is_some() {
-            self.fly_out()?;
-        }
-        self.fly_in(i)?;
-        Ok(self.panes[i].name.clone())
+        (self.panes.iter())
+            .position(|p| p.window() == Some(&entry.surface))
+            .ok_or_else(|| {
+                ClientError::Rpc(RpcError::new(
+                    RpcError::REJECTED,
+                    format!("the window {} did not become a pane", entry.name),
+                ))
+            })
     }
 
     pub(crate) fn open_list(&mut self) -> Result<(), ClientError> {
@@ -124,6 +154,7 @@ impl Construct {
             give: None,
             query: String::new(),
             hovered: None,
+            opened: std::time::Instant::now(),
         });
         self.draw_list(true)
     }
@@ -198,7 +229,7 @@ impl Construct {
             },
         };
         if let Err(err) = done {
-            eprintln!("chora-construct: window list: {err}");
+            crate::log::log_warn!("chora-construct: window list: {err}");
         }
         Ok(())
     }
@@ -220,7 +251,8 @@ impl Construct {
     /// with its props back to the defaults, and the pane goes. The core
     /// refuses a `to` without a connection, and the pane and the camera
     /// stay. After a give the keyboard is left to `to`, also when the
-    /// camera was in the window.
+    /// camera was in the window, unless the cube stands back: see
+    /// `given_from_a_pane`.
     pub(crate) fn give(&mut self, surface: &str, to: &str) -> Result<Value, ClientError> {
         self.give_dragged(surface, to, None)
     }
@@ -243,9 +275,17 @@ impl Construct {
                 pane.name
             ));
         }
-        let answer = (self.rt.conn)
-            .give_dragged(surface, to, grab)
-            .map_err(ClientError::Rpc)?;
+        if !self.propose_give(surface, to) {
+            return refuse(format!("{surface} is no window of the construct"));
+        }
+        let answer = match (self.rt.conn).give_dragged(surface, to, grab) {
+            Ok(answer) => answer,
+            Err(err) => {
+                self.give_refused(surface);
+                return Err(ClientError::Rpc(err));
+            }
+        };
+        self.gave(surface)?;
         self.forget_with(surface, false)?;
         Ok(answer)
     }
@@ -259,20 +299,17 @@ impl Construct {
     /// to the construct (D55). The flavor takes both; an overlay only a
     /// window given to it, so that it never takes a window on its own
     /// (F30). A window given always gets its pane, and the camera flies
-    /// to it, so that it has the keyboard, unless the user is in a
-    /// window already. It owns such a window, and its leave frees it again.
-    pub(crate) fn detached(&mut self, surface: &str) -> Result<(), ClientError> {
-        self.take_detached(surface, true)
-    }
-
-    /// As [`Self::detached`]; without `fly` the camera stays, for a
-    /// window that comes with a drag.
+    /// to it, so that it has the keyboard, unless the user is in a window
+    /// already (`fly`; off, the camera stays, for a window that comes with
+    /// a drag). It owns such a window, and its leave frees it again.
     pub(crate) fn take_detached(&mut self, surface: &str, fly: bool) -> Result<(), ClientError> {
         let node = self.rt.conn.query(&format!("id:{surface}"))?.pop();
         let Some(node) = node else {
             return Ok(());
         };
-        if (self.panes.iter()).any(|p| p.window() == Some(surface) && p.attached) {
+        let attached = node.parent.is_some()
+            && (self.panes.iter()).any(|p| p.window() == Some(surface) && p.attached);
+        if attached {
             return Ok(());
         }
         if self.overlay && node.to.as_deref() != Some(NAME) {

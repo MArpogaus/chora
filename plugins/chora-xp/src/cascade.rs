@@ -87,7 +87,10 @@ impl Cascade {
         let columns = (count + max_rows - 1) / max_rows;
         let rows = count.min(max_rows);
         let widest = widths.iter().copied().fold(0.0, f64::max);
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a text width in pixels, clamped to the menu range"
+        )]
         let column_width = (widest.ceil() as i32 + 2 * TEXT_X).clamp(130, 380);
         let size = [
             columns * column_width + left + right,
@@ -328,7 +331,7 @@ mod tests {
     #[test]
     fn the_margins_come_from_the_theme() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/theme");
-        let cache = std::env::temp_dir().join(format!("chora-xp-margins-{}", std::process::id()));
+        let cache = chora_kit::testing::TempDir::unmade("chora-xp-margins");
         let theme =
             Theme::load(&dir, &cache, &sheets::ALL, sheets::FAMILY).expect("the theme loads");
         assert_eq!(Margins::of(&theme), MARGINS);

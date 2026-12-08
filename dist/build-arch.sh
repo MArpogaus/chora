@@ -25,11 +25,14 @@ for path in usr/bin/chora usr/libexec/chora/chora-xwayland \
     usr/bin/chora-construct usr/share/chora/flavors/construct/chora-construct.target \
     usr/bin/chora-notify usr/bin/chora-assistant \
     usr/share/chora/notify/assets/values.yaml usr/share/chora/huds/neutral/hud.yaml \
+    usr/share/chora/mc/notify/values.yaml usr/share/chora/mc/notify/notify.yaml \
     usr/share/chora/huds/tiling/hud.yaml \
     usr/share/chora/flavors/xp/chora-xp-notify.service \
     usr/share/chora/flavors/xp/chora-xp-assistant.service \
     usr/share/chora/flavors/tiling/chora-tiling-assistant.service \
+    usr/share/chora/flavors/tiling/chora-tiling-notify.service \
     usr/share/chora/flavors/construct/chora-construct-assistant.service \
+    usr/share/chora/flavors/construct/chora-construct-notify.service \
     usr/share/chora/flavors/xp/assets/notify/values.yaml \
     usr/share/chora/flavors/xp/assets/notify/fonts \
     usr/share/chora/huds/xp/hud.yaml usr/share/chora/huds/xp/paperclip.svg \
@@ -39,7 +42,7 @@ for path in usr/bin/chora usr/libexec/chora/chora-xwayland \
     usr/share/wayland-sessions/chora.desktop usr/share/wayland-sessions/chora-uwsm.desktop \
     usr/share/wayland-sessions/chora-construct.desktop \
     etc/xdg/uwsm/env-chora usr/share/chora/flavors/tiling/waybar/config.jsonc \
-    usr/share/chora/flavors/shared/power.sh usr/share/chora/flavors/shared/screenshot.sh \
+    usr/share/chora/flavors/shared/power.sh usr/share/chora/flavors/shared/screenshot.sh usr/share/chora/flavors/shared/runtime.sh \
     usr/share/chora/flavors/shared/applications/chora-chat.desktop \
     usr/share/xdg-desktop-portal/chora-portals.conf etc/xdg/xdg-desktop-portal-wlr/chora \
     usr/share/chora/flavors/xp/theme/winxp \

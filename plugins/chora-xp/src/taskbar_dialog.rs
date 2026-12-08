@@ -67,9 +67,9 @@ impl TaskbarDialog {
         }
         let [_, h] = SIZE;
         controls.extend([
-            Control::push("ok", "OK", [156, h - 29]).default(),
-            Control::push("cancel", "Cancel", [237, h - 29]),
-            Control::push("apply", "Apply", [318, h - 29]).enabled(self.shown != self.applied),
+            Control::push("ok", "OK", [156, h - 31]).default(),
+            Control::push("cancel", "Cancel", [237, h - 31]),
+            Control::push("apply", "Apply", [318, h - 31]).enabled(self.shown != self.applied),
         ]);
         Page {
             body: Some(body),
@@ -189,7 +189,7 @@ fn start_menu_tab(theme: &mut Theme, body: &mut Picture, controls: &mut Vec<Cont
         "Select this option to use the menu style from",
         300,
     );
-    picture = gray(picture, "earlier versions of Windows.", 313);
+    picture = gray(picture, "earlier versions.", 313);
     controls.extend([
         Control::radio("xp", "Start menu", [25, 226, 200, CHECK], true),
         Control::push("customize", "Customize...", [292, 226]).enabled(false),

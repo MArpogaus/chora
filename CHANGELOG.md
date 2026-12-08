@@ -1,3 +1,75 @@
+## Unreleased
+
+### Feat
+
+- **mc**: default keys changed: Super+a opens the chat (was the agenda), Super+Return goes to the terminal scene (was the drawer), Super+Home goes to the agenda (R4, 89807480)
+- **tiling**: the bar has a 1 px hairline and radius 10, like the rest of the look (ti-21, bbb105ba)
+- **tiling**: notices go through chora-notify, not mako (f4e03e75)
+- **construct**: notices go through chora-notify (0a615ccc)
+- **core**: the root groups draw by their order (D89, 72920499)
+
+### Fix
+
+- **security**: refuse an XDG_RUNTIME_DIR that another user owns or that
+group or other can write: chora opens no socket and no plugin writes
+shaders, icon copies or caches there; chora prints the reason and the
+remedy (chmod 0700 PATH, or set XDG_RUNTIME_DIR to a dir of yours) and
+the log names the path and the mode
+- **security**: make the shader, icon-copy and block cache directories
+private (mode 0700, checked) like the socket directory
+- **security**: without a runtime directory, the icon copies go in a
+temp folder with a random name that is removed with the icons
+- **paths**: accept a private directory with setgid (02700); refuse any
+group or other bit, and one that its owner cannot write to (0500), at the
+check with its path and mode, not at the next write
+- **paths**: make a directory of the user that the last release made 0755
+(below the runtime directory, for shaders, theme files and caches) 0700
+at the next start; one that group or other can write stays refused
+- **voice**: refuse to start without XDG_DATA_HOME or an absolute HOME,
+not a relative `~/.local/share` below the current directory
+- **tiling**: chora-tiling starts its bar and wallpaper by default, also in two panes (ccf7ebab, 91e6a114)
+- **tiling**: a failed screenshot notice names the reason (ti-22, c9ed1cfd)
+- **tiling**: the clock island keeps its width (ti-21, 3a9a426f)
+- **mc**: Home alone goes to the first page, XF86Back and XF86HomePage reach mc from a window (mc-38, mc-46, fa7faabd, 28a22452)
+- **mc**: the page of a window keeps the column and the keys; the key list follows who holds the keyboard (mc-42, mc-46, b9198b8e, 45fcc3f1)
+- **mc**: the launcher says "Nothing found" for an unknown name (mc-44, 12f97cd3)
+- **mc**: mc no longer stays busy after a panel is removed, and says busy while a cross-fade runs (mc-48, mc-49, bb3de644, 55f75baa)
+- **kit**: the launcher gives a notice when it cannot start, and the notice times out like the others (xp-36, f19beb56, 3290f1d4)
+- **xp**: icons take the keys when the focus leaves a window (rw-2, 7ab31a10)
+- **construct**: F1 and the hint Keys open the key list; the hint names a key that works (co-40, co-41, f5bdc61f, f70d564f)
+- **construct**: Escape and Close close the key sheet first; the sheet gives keys back to the front face (b62c2a83, ea501689)
+- **construct**: a placed pane steps aside for the cube (co-21, db4d703b)
+- **construct**: panes swallow unbound Super chords only when no cube is open (co-25, 851e8960)
+- **core**: focus.node is told before focus.changed (co-38, e6365f50); an injected key follows the keyboard place (sh-24, cc940fec)
+- **core**: a click into the claim of another look takes the keyboard (363276e8)
+- **core**: the watchdog forgets an output that went away (9a9351ef)
+- **tiling**: the scripts make their runtime directories mode 0700 and use mktemp for fallbacks (6fa066c6, 29b5611b)
+- **xp**: new windows start right of the desktop icons, on their own output (xp-28, 09ff8ff9, bd5af4b3)
+- **xp**: the paperclip greets once at the first start (xp-30, 4fec75c3)
+- **xp**: the greeting names no X and uses the Sie forms; the state directory is private (4c20c21d)
+- **xp**: a joining xp leaves a click on another claim and the keyboard to its holder (ti-38, 4441f1d4, ac366c40); Arrival settles when the other look leaves (ti-43, ti-44, 7e49b273)
+- **tiling**: a reload leaves no window half transparent (ti-39, 4e46028b)
+- **tiling**: the claim holds the bar of the output and not a panel below it (22b82d63, ccce3e6f)
+- **tiling**: the inner gap is 12, the layout chip keeps its width (573496e5, 136bbd82)
+- **mc**: the doors stay beside the open chat and hide under a cover (97efc46a, 8ba700f5, a3037cb2, mc-56, 42585079)
+- **mc**: the page of the helpers says Helpers, not agent (mc-55, c5acd4d0, 31f53dc9)
+- **mc**: the clock gives way to the running head (043af297, 9ed1fbc8)
+- **mc**: one holder keeps the keys when focus.node arrives (rd-5, e22f824d)
+- **construct**: a cube frees the keys of a window it covers (co-46, 83033ed6); the keys stay on the front face of a hosted cube and none go to a hidden face or a shut menu (866382dd, 8a599917, 3a625261)
+- **kit**: no 30 s timer for a program that runs without a window (629faf7b)
+- **core**: the core ends when the script of its watcher is killed (8cdbb31a); a thread new in the second read adds no wait to a frame (WD3, 92245e0e); a hang at start is gone (022fa50c)
+
+### Perf
+
+- **construct**: cube.open adds its outputs in one round trip (f075a20d)
+- **core**: a view that resizes drops the old size of a layer texture (0d9e7de8, 4fedd240)
+- **chora-mc**: a write setting that changes no look builds nothing (75623a87)
+- **core**: mesh sizes of a resized layer leave after their time (dc6a266d; the review finding on two views of one scale stays open)
+
+### Refactor
+
+- **core**: chora-mc, chora-tiling and chora-xp main.rs are split into modules (mv2-mc, mv2-tiling, mv2-xp, F4)
+
 ## v0.9.0-rc.4 (2026-11-17)
 
 ### BREAKING CHANGE

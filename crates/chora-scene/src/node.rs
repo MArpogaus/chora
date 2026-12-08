@@ -30,6 +30,42 @@ pub enum NodeKind {
     Text,
 }
 
+/// The order of a group under the root (D89): the core draws the root
+/// groups of one order above every group of a lower order, whatever their
+/// place among the children of the root; inside one order the clients
+/// order with `move`. The order of a deeper group has no effect.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Order {
+    /// Below every other root, for example a full-screen page under the
+    /// windows of other window managers.
+    Background,
+    /// The roots of the window managers and their windows.
+    #[default]
+    Normal,
+    /// The window that a person holds in a drag, above every window.
+    Held,
+    /// Bars, menus and notices above the windows.
+    Overlay,
+    /// The lock screen and the safety layer of the core. No client takes
+    /// it, so no plugin draws above the lock.
+    Lock,
+}
+
+impl Order {
+    /// Every order, bottom first.
+    pub const ALL: [Self; 5] = [
+        Self::Background,
+        Self::Normal,
+        Self::Held,
+        Self::Overlay,
+        Self::Lock,
+    ];
+}
+
 /// How a node takes part in pointer input.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -399,6 +435,9 @@ pub struct Props {
     /// OpenType features of a text node by tag, for example `smcp: 1`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub features: BTreeMap<String, u32>,
+    /// The order of a group under the root (D89).
+    #[serde(default, skip_serializing_if = "is_normal")]
+    pub order: Order,
 }
 
 /// The style of a font.
@@ -412,14 +451,25 @@ pub enum FontStyle {
     Italic,
 }
 
-#[allow(clippy::trivially_copy_pass_by_ref)] // serde passes a reference
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_normal(order: &Order) -> bool {
+    *order == Order::Normal
+}
+
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
 fn is_zero(v: &f64) -> bool {
     *v == 0.0
 }
 
 /// Reads a property that `null` removes: a missing field is `None`, `null`
 /// is `Some(None)`.
-#[allow(clippy::option_option)] // three states: keep, remove, set
+#[allow(clippy::option_option, reason = "three states: keep, remove, set")]
 fn nullable<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -460,6 +510,7 @@ impl Default for Props {
             style: None,
             letter_spacing: None,
             features: BTreeMap::new(),
+            order: Order::Normal,
         }
     }
 }
@@ -513,7 +564,6 @@ pub struct PropsUpdate {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub radius: Option<f64>,
     /// A line along the inner edge of a rect. `null` removes the border.
-    #[allow(clippy::option_option)] // three states: keep, remove, set
     #[serde(
         default,
         deserialize_with = "nullable",
@@ -522,7 +572,6 @@ pub struct PropsUpdate {
     pub border: Option<Option<Border>>,
     /// Shows the node and its descendants only inside its size. `null`
     /// removes the clip.
-    #[allow(clippy::option_option)] // three states: keep, remove, set
     #[serde(
         default,
         deserialize_with = "nullable",
@@ -531,7 +580,6 @@ pub struct PropsUpdate {
     pub clip: Option<Option<Clip>>,
     /// The blurred frame behind a rect, under its fill. `null` removes
     /// it, so the field has three states: keep, remove and set.
-    #[allow(clippy::option_option)]
     #[serde(
         default,
         deserialize_with = "nullable",
@@ -544,7 +592,6 @@ pub struct PropsUpdate {
     /// The distance of the eye in front of the centre of a group with a
     /// size, from 1 to 10^6 logical pixels: the group becomes a 3D context.
     /// A missing field keeps it, `null` removes it.
-    #[allow(clippy::option_option)]
     #[serde(
         default,
         deserialize_with = "nullable",
@@ -562,7 +609,6 @@ pub struct PropsUpdate {
     /// The scene area of the owner as a window manager: x, y, width and
     /// height in scene coordinates. A new toplevel can go to the owner
     /// (D55). `null` removes the claim.
-    #[allow(clippy::option_option)] // three states: keep, remove, set
     #[serde(
         default,
         deserialize_with = "nullable",
@@ -596,6 +642,10 @@ pub struct PropsUpdate {
     /// OpenType features of a text node by tag; replaces all features.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub features: Option<BTreeMap<String, u32>>,
+    /// The order of a group under the root (D89); `lock` belongs to the
+    /// core.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order: Option<Order>,
 }
 
 /// Sets the keys of an update of `meta`; an empty value removes its key.
@@ -629,6 +679,9 @@ impl Props {
         }
         if let Some(claim) = update.claim {
             self.claim = claim;
+        }
+        if let Some(order) = update.order {
+            self.order = order;
         }
         self.apply_drawing(update);
         self.apply_text(update);

@@ -6,7 +6,7 @@
 # mesh, the minimize button sends the window through the magic lamp and
 # the task button brings it back, the start menu opens and starts a
 # terminal, the buttons of the title bar maximize and close a window, and
-# the desktop buttons turn the cube to another desktop and back, My
+# the desktop buttons show another desktop and back, flat (DB12), My
 # Documents of the start menu starts the file manager, and the exported
 # methods do what the clicks do. A notification of a private session bus
 # shows as the balloon of XP and a click closes it, and the paperclip shows
@@ -17,7 +17,7 @@
 # coordinates are those of the 1280x800 output, which shows the scene
 # from its origin. The effects run five times slower, so that screenshots
 # catch them half way; they go to OUT_DIR as wobbly.png, lamp.png,
-# restore.png, cube.png and cube-back.png. The software renderer of the
+# restore.png and desktop2.png. The software renderer of the
 # host is slow, so a frame budget keeps the watchdog of the core calm.
 #
 # The layout audit of tests/hud-audit.py runs on the nodes of xp, the
@@ -31,6 +31,10 @@
 #   BIN_DIR  holds chora, choractl, chora-xp, chora-notify, chora-assistant
 #            and chora-probe
 #   OUT_DIR  receives the logs and screenshots (default: a temp dir)
+# A wait for a state (wait_for) gives up after 10 s on an idle host and after
+# up to 60 s on a loaded one: the 1-minute load per CPU scales it, 1 to 6 (sh-65:
+# at a load of 21 on 4 CPUs six of ten runs ran out of their 10 s on states that
+# came, the windows, the menu). A hang still ends the run.
 # Needs: sway, foot, grim, jq, pgrep, dbus-daemon, busctl, python3 and a
 # Mesa driver. The file manager
 # is thunar when it is installed, else foot in the folder.
@@ -77,9 +81,10 @@ fail() {
 }
 step() { echo "== $*"; }
 
-# Waits up to 10 s for a command to succeed.
 wait_for() {
-    for _ in $(seq 50); do
+    local rounds
+    rounds=$(awk -v n="$(nproc)" '{ r = $1 / n; r = r < 1 ? 1 : (r > 6 ? 6 : r); printf "%d", 50 * r }' /proc/loadavg)
+    for _ in $(seq "$rounds"); do
         if "$@" >/dev/null 2>&1; then return 0; fi
         sleep 0.2
     done
@@ -327,16 +332,8 @@ step "10. the close button closes the window"
 title_button 0 0 0 1280
 wait_for count_is 2
 
-step "11. the desktop buttons turn the cube to the second desktop and back"
+step "11. the desktop buttons show the second desktop and back, flat, with no cube of xp"
 desk_visible() { test "$(query "id:xp-desk-$1" | jq '.[0].visible')" = "$2"; }
-# Succeeds while two faces show and one of them turned far enough that
-# its matrix divides by the depth along x: about 30 degrees.
-turning() {
-    query "id:xp-face-$1" | jq -e '.[0] | .visible and
-        (.transform.matrix | (.[3] / .[15]) | fabs > 2.5e-4)' >/dev/null &&
-        query "id:xp-face-$2" | jq -e '.[0].visible' >/dev/null
-}
-background='r > 45 && r < 70 && g > 98 && g < 122 && b > 152 && b < 178'
 pager_at() {
     query kind:image | jq -r --arg id "xp-pager-$(($1 - 1))-" '.[] | select(.id | startswith($id))
         | .rects | to_entries[0].value | "\((.[0] + .[2] / 2) | floor) \((.[1] + .[3] / 2) | floor)"' | head -n 1
@@ -348,28 +345,13 @@ pager() {
 
     click "$x" "$y" || fail "the click failed"
 }
-pager 2 &
-job=$!
-wait_for turning 0 1
-# Half way the cube moved back: the corner shows the background, no
-# wallpaper.
-wait_for pixel_is 5 5 "$background"
-grim "$out/cube.png"
-query "id:xp-face-0" >"$out/cube.json"
-wait "$job" || fail "the click failed"
+pager 2
 wait_for desk_visible 1 true
-wait_for has_node_count 0 id:xp-face-0
 desk_visible 0 false || fail "the first desktop still shows"
+has_node_count 0 id:xp-face-1 || fail "xp drew a cube of its own"
 grim "$out/desktop2.png"
-# The second desktop has no windows; the wallpaper shows at the corner.
-pixel_is 5 5 "$background" && fail "the cube stayed: $(pixel 5 5)"
-pager 1 &
-job=$!
-wait_for turning 1 0
-grim "$out/cube-back.png"
-wait "$job" || fail "the click failed"
+pager 1
 wait_for desk_visible 0 true
-wait_for has_node_count 0 id:xp-face-1
 
 step "11b. a tooltip names the desktop button that the pointer rests on, and goes with it"
 read -r px py <<<"$(pager_at 3)"
@@ -386,19 +368,17 @@ wait "$job" || fail "the pointer failed: $out/probe.log"
 timeout 20 "$bin/chora-probe" point 640 300 600 >>"$out/probe.log" 2>&1 || fail "the pointer failed"
 wait_for has_node_count 0 id:xp-tooltip
 
-step "12. Ctrl+Alt+Right turns the cube, and Ctrl+Alt+Left turns it back"
+step "12. Ctrl+Alt+Right shows the next desktop, and Ctrl+Alt+Left the one before"
 # A virtual keyboard of the host with its keymap: left Ctrl 29, left Alt
 # 56, Right 106, Left 105.
 keys() { timeout 20 "$bin/chora-probe" keys "$1" >>"$out/probe.log" 2>&1; }
 keys 29+56+106 || fail "the keys failed: $out/probe.log"
 wait_for desk_visible 1 true
-wait_for has_node_count 0 id:xp-face-0
 desk_visible 0 false || fail "the first desktop still shows"
 keys 29+56+105 || fail "the keys failed: $out/probe.log"
 wait_for desk_visible 0 true
-wait_for has_node_count 0 id:xp-face-1
 
-step "12b. Super+F1 opens Help and Support with a task button, and Escape closes both"
+step "12b. Super+F1 opens Help with a task button, Escape closes both, Display Properties has one too"
 keys 125+59 || fail "the keys failed: $out/probe.log"
 wait_for has_node id:xp-dlg-help
 wait_for has_node id:xp-task-helppanel-winit
@@ -406,6 +386,23 @@ grim "$out/help.png"
 keys 1 || fail "the keys failed: $out/probe.log"
 wait_for has_node_count 0 id:xp-dlg-help
 wait_for has_node_count 0 id:xp-task-helppanel-winit
+node_centre() { query "id:$1" | jq -r '.[0].rects | to_entries[0].value | "\((.[0] + .[2] / 2) | floor) \((.[1] + .[3] / 2) | floor)"'; }
+click 50 785 || fail "the click failed"
+wait_for menu_visible true
+read -r cx cy cw ch < <(query kind:image | jq -r '[.[] | select(.meta.text == "Control Panel" and (.id | startswith("xp-item-")))] | .[0].rects | to_entries[0].value | map(floor) | join(" ")')
+timeout 20 "$bin/chora-probe" point $((cx + 60)) $((cy + ch / 2)) 2500 >>"$out/probe.log" 2>&1 &
+job=$!
+wait_for has_node id:xp-menu-row-0-2
+wait "$job" || fail "the pointer failed: $out/probe.log"
+read -r rx ry <<<"$(node_centre xp-menu-row-0-2)"
+click "$rx" "$ry" || fail "the click on Display failed"
+wait_for has_node id:xp-dlg-display
+wait_for has_node id:xp-task-displaypanel-winit
+grim "$out/display-task.png"
+read -r rx ry <<<"$(node_centre xp-dlg-display-content-c-cancel)"
+click "$rx" "$ry" || fail "the click on Cancel failed"
+wait_for has_node_count 0 id:xp-dlg-display
+wait_for has_node_count 0 id:xp-task-displaypanel-winit
 
 step "12c. Super alone opens and closes the start menu; Super+d shows the desktop and brings it back"
 keys 125 || fail "the keys failed: $out/probe.log"
@@ -461,7 +458,6 @@ xp minimize "{\"surface\": \"$win\"}" >/dev/null
 wait_for poured false
 xp activate "{\"surface\": \"$win\"}" >/dev/null
 wait_for poured true
-# The cube turns to a desktop and back.
 xp turn_to '{"desktop": 1}' >/dev/null
 wait_for desk_visible 1 true
 xp turn_to '{"desktop": 0}' >/dev/null
@@ -531,8 +527,12 @@ bin_rect() {
     query kind:image | jq -c '[.[] | select(.id | startswith("xp-icon-"))]
         | sort_by(.id[8:] | tonumber) | last | .rects | to_entries[0].value | map(floor)'
 }
-read -r fx fy fw fh < <(figure_rect | jq -r 'join(" ")')
 near() { test $(($1 - $2)) -le 3 && test $(($2 - $1)) -le 3; }
+figure_placed() {
+    read -r fx fy fw fh < <(figure_rect | jq -r 'join(" ")')
+    near $((fx + fw)) 1272 && test $((fy + fh)) = 762
+}
+wait_for figure_placed
 near $((fx + fw)) 1272 || fail "the paperclip is not 8 pixels from the right edge: $fx $fw"
 test $((fy + fh)) = 762 || fail "the paperclip is not 8 pixels above the taskbar: $fy $fh"
 read -r bx _ bw _ < <(bin_rect | jq -r 'join(" ")')
@@ -587,18 +587,21 @@ echo 'voice.confirm {"id": "51", "done": true}' >&5
 "$bin/choractl" call assistant chat.hide '{}' >/dev/null || fail "chat.hide failed"
 wait_for has_node_count 0 id:hud-chat
 
-step "17. a second chora-notify leaves the bus name to the first and ends cleanly"
+step "17. a second chora-notify says another chora-notify serves the session and ends cleanly"
 DBUS_SESSION_BUS_ADDRESS=$bus timeout 20 "$bin/chora-notify" --assets "$assets/notify" \
-    >"$out/notify2.log" 2>&1 || fail "the second chora-notify failed: $out/notify2.log"
-grep -q "another owner" "$out/notify2.log" || fail "no word of the owner: $out/notify2.log"
+    >"$out/notify2.log" 2>&1 || fail "the second chora-notify did not exit 0 within 20 s: $out/notify2.log"
+grep -q "another chora-notify serves the session" "$out/notify2.log" ||
+    fail "no word of the first chora-notify: $out/notify2.log"
 
 step "17b. a program that cannot start or is slow gets a message that names it"
 said() {
-    jq -e --arg m "$1" --arg s "$2" \
-        'select(.member == $m and (.payload.data[3] // "" | startswith($s)))' \
-        "$out/bus.jsonl" >/dev/null
+    "$bin/choractl" call notify state.get 2>/dev/null |
+        jq -e --arg s "$2" '.shown[]? | select(.summary | startswith($s))' >/dev/null
 }
-closed() { jq -e 'select(.member == "CloseNotification")' "$out/bus.jsonl" >/dev/null; }
+closed() {
+    ! "$bin/choractl" call notify state.get 2>/dev/null |
+        jq -e '.shown[]? | select(.summary | startswith("Starting"))' >/dev/null
+}
 open_my_documents_with() {
     xp settings.set "{\"file_manager\": \"$1\"}" >/dev/null
     click 50 785 || fail "the click failed"
@@ -607,7 +610,7 @@ open_my_documents_with() {
     wait_for menu_visible false
 }
 open_my_documents_with chora-no-such-manager
-wait_for said Notify "Cannot open chora-no-such-manager"
+wait_for said Notify "No file manager"
 grim "$out/cannot-open.png"
 item_text() { query kind:image | jq -r --arg t "$1" '[.[] | select(.meta.text == $t)] | .[0].rects | to_entries[0].value | map(floor) | join(" ")'; }
 click_text() {
@@ -627,13 +630,35 @@ wait_for menu_visible true
 click_text "Run..."
 sleep 1
 grim "$out/run.png"
-printf '#!/bin/sh\nsleep 3\nexec foot\n' >"$out/slow-manager"
+release="$out/slow-manager.go"
+rm -f "$release"
+printf '#!/bin/sh\nuntil [ -e "%s" ]; do sleep 0.1; done\nexec foot\n' "$release" >"$out/slow-manager"
 chmod +x "$out/slow-manager"
 open_my_documents_with "$out/slow-manager"
 wait_for said Notify "Starting slow-manager"
 grim "$out/starting.png"
+touch "$release"
 wait_for closed
 "$bin/choractl" call xp settings.set "{\"file_manager\": \"$file_manager\"}" >/dev/null
+
+step "17c. a Start menu name that the row cuts shows in full in a tooltip"
+long_name="ImageMagick (color depth=q16) and other settings of the display"
+"$bin/choractl" call xp settings.set "{\"programs\": [{\"title\": \"$long_name\", \"command\": \"true\", \"icon\": \"\"}]}" >/dev/null
+click 50 785 || fail "the click failed"
+wait_for menu_visible true
+item_is() { query kind:image | jq -e --arg t "$1" '[.[] | select(.meta.text == $t)] | length > 0' >/dev/null; }
+wait_for item_is "$long_name"
+read -r ix iy iw ih <<<"$(item_text "$long_name")"
+timeout 20 "$bin/chora-probe" point $((ix + iw / 2)) $((iy + ih / 2)) 1500 >>"$out/probe.log" 2>&1 &
+job=$!
+wait_for has_node id:xp-tooltip
+tip_says() { test "$(query id:xp-tooltip | jq -r '.[0].meta.text')" = "$1"; }
+tip_says "$long_name" || fail "the tooltip does not say the full name: $(query id:xp-tooltip | jq -r '.[0].meta.text')"
+grim "$out/menu-row-tip.png"
+wait "$job" || fail "the pointer failed: $out/probe.log"
+click 50 785 || fail "the click failed"
+wait_for menu_visible false
+wait_for has_node_count 0 id:xp-tooltip
 
 # A token given before or with the first commit reaches plugins
 # through surface.created.

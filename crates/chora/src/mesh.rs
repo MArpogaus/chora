@@ -17,19 +17,18 @@
 //! and the built-in shape of a clip. The raw GL calls are in [`crate::gl`].
 
 use std::{
-    collections::{BTreeMap, HashMap, hash_map::Entry},
+    collections::{HashMap, hash_map::Entry},
     time::{Duration, Instant},
 };
 
 use crate::{gl, render::RenderStats};
 
-use chora_scene::{Mesh, Node, NodeKind, Scene, Transform, Uniform};
+use chora_scene::{Mesh, Node, Scene, Transform};
 use smithay::{
     backend::{
         allocator::Fourcc,
         renderer::{
-            Bind, Color32F, Frame, ImportAll, ImportMem, Offscreen, Renderer, RendererSuper,
-            Texture,
+            Bind, Frame, ImportAll, ImportMem, Offscreen, Renderer, RendererSuper, Texture,
             damage::OutputDamageTracker,
             element::{Element, Id, Kind, RenderElement},
             gles::{GlesError, GlesFrame, GlesRenderer, GlesTexture},
@@ -38,6 +37,11 @@ use smithay::{
     },
     utils::{Buffer as BufferCoords, Physical, Point, Rectangle, Scale, Size},
 };
+
+mod passes;
+
+pub(crate) use passes::run_pass;
+pub use passes::{Source, apply_passes, passes};
 
 /// The largest side of a layer texture, in pixels, when the GL takes it:
 /// two textures of a larger side would pass the budget of a frame.
@@ -97,6 +101,20 @@ struct Slot {
     tracker: Option<(u64, OutputDamageTracker)>,
     /// How many renders drew into the texture.
     version: u64,
+    /// The views that use the texture, each with the frame of its last
+    /// use, so that a view that moves to another size drops the old one.
+    users: Vec<(String, u64)>,
+}
+
+impl Slot {
+    /// Notes a use of the texture by a view in a frame.
+    fn use_in(&mut self, view: &str, frame: u64) {
+        self.used = Instant::now();
+        match self.users.iter_mut().find(|(name, _)| name == view) {
+            Some(user) => user.1 = frame,
+            None => self.users.push((view.to_owned(), frame)),
+        }
+    }
 }
 
 /// How a mesh element looked in the last frame, so that its commit counts
@@ -180,16 +198,44 @@ pub struct Layers {
     /// slots, so that a texture that the cap evicted and made again never
     /// repeats the version of the texture before it.
     versions: u64,
+    /// The frame of the view that renders now: one more for each view
+    /// that begins.
+    frame: u64,
+    /// Textures were dropped since the last [`Self::retain`].
+    dropped: bool,
 }
 
 impl Layers {
+    /// The counts of what the layers hold, for `render.stats` "held".
+    pub fn held(&self) -> Vec<(&'static str, usize)> {
+        let bytes: i64 = self
+            .textures
+            .keys()
+            .map(|k| i64::from(k.2) * i64::from(k.3) * 4)
+            .sum();
+        vec![
+            ("layers.textures", self.textures.len()),
+            (
+                "layers.texture_kb",
+                usize::try_from(bytes / 1024).unwrap_or(0),
+            ),
+            ("layers.ids", self.ids.len()),
+            ("layers.passed", self.passed.len()),
+            ("layers.steps", self.steps.len()),
+        ]
+    }
+
     /// Drops the layers of nodes that are gone, and textures that no frame
     /// used for a while; starts the budget of a new frame.
     pub fn retain(&mut self, mut keep: impl FnMut(&str) -> bool) {
         let now = Instant::now();
+        let before = self.textures.len();
         self.textures
             .retain(|(id, ..), slot| keep(id) && now - slot.used < UNUSED_FOR);
         self.evict_over_cap();
+        if std::mem::take(&mut self.dropped) || self.textures.len() < before {
+            crate::heap::trim();
+        }
         self.ids.retain(|(_, id, _), _| keep(id));
         self.passed.retain(|(_, id), _| keep(id));
         self.steps.retain(|(_, id), _| keep(id));
@@ -262,6 +308,7 @@ impl Layers {
     /// Names the view that renders next: an output, or the capture of one.
     pub fn set_view(&mut self, view: String) {
         self.view = view;
+        self.frame += 1;
     }
 
     /// Starts the budget of a new frame or capture.
@@ -326,7 +373,10 @@ impl Layers {
             self.steps.remove(&(self.view.clone(), node.to_owned()));
             return 1.0;
         };
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a log2 step count, clamped to a small range"
+        )]
         let wanted = (ratio.log2().ceil() as i32).clamp(-MAX_STEPS, 0);
         let key = (self.view.clone(), node.to_owned());
         let kept = self.steps.get(&key).copied();
@@ -349,6 +399,13 @@ impl Layers {
     ) -> Result<&mut Slot, GlesError> {
         let (node, slot, size) = key;
         let key = (node.to_string(), slot, size.w, size.h);
+        let joins = self
+            .textures
+            .get(&key)
+            .is_none_or(|slot| !slot.users.iter().any(|(name, _)| *name == self.view));
+        if joins {
+            self.drop_left(&key);
+        }
         let slot = match self.textures.entry(key) {
             Entry::Occupied(entry) => entry.into_mut(),
             Entry::Vacant(entry) => {
@@ -359,11 +416,30 @@ impl Layers {
                     used: Instant::now(),
                     tracker: None,
                     version: 0,
+                    users: Vec::new(),
                 })
             }
         };
-        slot.used = Instant::now();
+        slot.use_in(&self.view, self.frame);
         Ok(slot)
+    }
+
+    /// When a view first joins the users of a size of a slot of a node (a new
+    /// size, or one that another view of the same scale made): the current
+    /// view leaves the textures of other sizes of that slot that it used
+    /// in an earlier frame, and those that no other view uses go now, not
+    /// after `UNUSED_FOR`. A view of another scale keeps its own size.
+    fn drop_left(&mut self, key: &(String, usize, i32, i32)) {
+        let (view, frame) = (&self.view, self.frame);
+        let before = self.textures.len();
+        self.textures.retain(|other, slot| {
+            if other.0 != key.0 || other.1 != key.1 {
+                return true;
+            }
+            (slot.users).retain(|(name, at)| name != view || *at == frame);
+            !slot.users.is_empty()
+        });
+        self.dropped |= self.textures.len() < before;
     }
 
     /// A texture of a slot of a layer of a size, the one of an earlier
@@ -389,7 +465,7 @@ impl Layers {
         let slot = self
             .textures
             .get_mut(&(node.to_string(), slot, size.w, size.h))?;
-        slot.used = Instant::now();
+        slot.use_in(&self.view, self.frame);
         Some(slot.texture.clone())
     }
 
@@ -516,7 +592,7 @@ pub fn fit_scale([w, h]: [f64; 2], scale: f64, max: f64) -> f64 {
 
 /// The pixel size of a texture of a logical size, at most `max` a side.
 pub fn pixel_size([w, h]: [f64; 2], scale: f64, max: f64) -> Option<Size<i32, BufferCoords>> {
-    #[allow(clippy::cast_possible_truncation)] // clamped
+    #[allow(clippy::cast_possible_truncation, reason = "clamped")]
     let side = |v: f64| (v * scale).round().clamp(1.0, max) as i32;
     (w > 0.0 && h > 0.0).then(|| Size::from((side(w), side(h))))
 }
@@ -697,7 +773,7 @@ fn cut_at(polygon: &[Corner], near: f64) -> Vec<Corner> {
 /// depth, and the clip position keeps the w of each point, so the texture
 /// maps perspective-correct. `None` when no triangle shows, or when the
 /// mesh has more points than 16-bit indices reach.
-#[allow(clippy::cast_possible_truncation)] // GL takes 32-bit floats
+#[allow(clippy::cast_possible_truncation, reason = "GL takes 32-bit floats")]
 fn project(mesh: &Mesh, at: &Placing<'_>) -> Option<Shape> {
     let (m, scale) = (at.transform.matrix(), at.scale);
     let (cols, rows) = (f64::from(mesh.cols), f64::from(mesh.rows));
@@ -709,7 +785,7 @@ fn project(mesh: &Mesh, at: &Placing<'_>) -> Option<Shape> {
         let hx = m[0] * px + m[4] * py + m[8] * pz + m[12];
         let hy = m[1] * px + m[5] * py + m[9] * pz + m[13];
         let hw = m[3] * px + m[7] * py + m[11] * pz + m[15];
-        #[allow(clippy::cast_precision_loss)] // at most 65 points per side
+        #[allow(clippy::cast_precision_loss, reason = "at most 65 points per side")]
         let uv = [
             ((index % stride) as f64 / cols) as f32,
             ((index / stride) as f64 / rows) as f32,
@@ -756,7 +832,10 @@ fn project(mesh: &Mesh, at: &Placing<'_>) -> Option<Shape> {
 
 /// Adds the vertices of a convex polygon and the triangles of its fan.
 /// `None` when the vertices outgrow 16-bit indices.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the u16::try_from checks above bound every index"
+)]
 fn fan(polygon: &[Corner], vertices: &mut Vec<Vertex>, indices: &mut Vec<u16>) -> Option<()> {
     let first = u16::try_from(vertices.len()).ok()?;
     u16::try_from(vertices.len() + polygon.len()).ok()?;
@@ -797,7 +876,10 @@ impl Shape {
 /// a repeated corner, of points of the plane, which the texture of the
 /// plane covers from `(0, 0)` to the size. `None` when no part of it lies
 /// in front of the eye. The vertices are 32-bit floats, as GL takes them.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "corner points are narrowed to f32 for the shape"
+)]
 pub fn piece_shape(
     corners: &[[f64; 2]; 4],
     [w, h]: [f64; 2],
@@ -863,7 +945,10 @@ impl Bounds {
     /// The box in whole pixels, at least one pixel a side. A point close to
     /// the eye lands far away; the box stays in i32, so the casts are
     /// clamped.
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "clamped to +-FAR before the cast, so i32 cannot overflow"
+    )]
     fn pixels(&self) -> Rectangle<i32, Physical> {
         let clamp = |v: f64| v.clamp(-FAR, FAR) as i32;
         let loc = Point::from((clamp(self.min[0].floor()), clamp(self.min[1].floor())));
@@ -1044,336 +1129,10 @@ pub(crate) fn clip_space(vertices: &[Vertex], p: &[f32; 9]) -> (Vec<f32>, Vec<f3
 }
 
 /// The size of a texture as 32-bit floats.
-#[allow(clippy::cast_precision_loss)] // at most 8192
+#[allow(clippy::cast_precision_loss, reason = "at most 8192")]
 fn float_size(texture: &GlesTexture) -> [f32; 2] {
     let size = Texture::size(texture);
     [size.w as f32, size.h as f32]
-}
-
-/// One pass of a layer texture through a shader.
-#[derive(Debug)]
-pub enum Pass<'a> {
-    /// The built-in shape: rounded corners and a border, in pixels of the
-    /// texture, the border color premultiplied.
-    Shape {
-        radius: f64,
-        border: Option<(f64, [f64; 4])>,
-    },
-    /// A shader file with its uniforms; `textures` tells whether the pass
-    /// reads the node textures, as the shader of a shader node does.
-    File {
-        shader: &'a str,
-        uniforms: &'a BTreeMap<String, Uniform>,
-        textures: bool,
-    },
-}
-
-/// The passes of a layer, in order: the shape of a rounded rect, the
-/// shader of a shader node, the effects, and the clip, so that nothing
-/// shows outside the clip. `scale` is the number of texture pixels per
-/// logical pixel.
-pub fn passes(node: &Node, scale: f64) -> Vec<Pass<'_>> {
-    let props = &node.props;
-    let mut out = Vec::new();
-    if node.kind == NodeKind::Rect && (props.radius > 0.0 || props.border.is_some()) {
-        let border = props
-            .border
-            .map(|b| (b.width * scale, crate::render::premultiplied(b.color)));
-        out.push(Pass::Shape {
-            radius: props.radius * scale,
-            border,
-        });
-    }
-    if node.kind == NodeKind::Shader
-        && let Some(shader) = &props.shader
-    {
-        out.push(Pass::File {
-            shader,
-            uniforms: &props.uniforms,
-            textures: true,
-        });
-    }
-    out.extend(props.effects.iter().map(|e| Pass::File {
-        shader: &e.shader,
-        uniforms: &e.uniforms,
-        textures: false,
-    }));
-    if let Some(clip) = props.clip {
-        out.push(Pass::Shape {
-            radius: clip.radius * scale,
-            border: None,
-        });
-    }
-    out
-}
-
-/// A node texture that a shader reads: the name of its sampler, the
-/// texture and its version.
-pub type Source = (String, GlesTexture, u64);
-
-/// Runs the passes of a layer node over its texture and returns the
-/// texture of the last pass with its version. `version` is that of the
-/// texture; passes that read no clock and see the same texture, the same
-/// node textures and the same uniforms as before keep their last result
-/// and its version. A pass whose shader fails is left out; its error goes
-/// to `errors`.
-pub fn apply_passes(
-    gles: &mut GlesRenderer,
-    (layers, errors, stats): (&mut Layers, &mut Vec<String>, &mut RenderStats),
-    node: &Node,
-    (texture, version): (GlesTexture, u64),
-    (scale, sources): (f64, &[Source]),
-) -> (GlesTexture, u64) {
-    let wanted = passes(node, scale);
-    if wanted.is_empty() {
-        return (texture, version);
-    }
-    let all = wanted.len();
-    let compiled: Vec<(Pass<'_>, Compiled)> = wanted
-        .into_iter()
-        .filter_map(|pass| {
-            let compiled = program_of(gles, &pass, (scale, sources), errors)?;
-            Some((pass, compiled))
-        })
-        .collect();
-    let size = Texture::size(&texture);
-    let size_key = (size.w, size.h);
-    let timed = compiled
-        .iter()
-        .any(|(_, (program, ..))| program.reads_time());
-    let signature = signature((scale, version, sources), &compiled);
-    let key = (layers.view.clone(), node.id.clone());
-    let last = layers.passed.get(&key).map(|last| {
-        (
-            last.reusable && last.signature == signature && last.size == size_key,
-            last.slot,
-            last.version,
-            last.runs,
-        )
-    });
-    if let Some((true, slot, version, _)) = last
-        && !timed
-        && let Some(result) = layers.existing(&node.id, slot, size)
-    {
-        return (result, version);
-    }
-    let runs = last.map_or(0, |(.., runs)| runs) + 1;
-    let errors_before = errors.len();
-    let (texture, slot, completed) =
-        run_passes((gles, layers, errors, stats), &node.id, texture, &compiled);
-    let result = hash_of(&(signature, runs));
-    let reusable = !timed && errors.len() == errors_before && completed == all;
-    let passed = Passed {
-        size: size_key,
-        signature,
-        slot,
-        version: result,
-        runs,
-        reusable,
-    };
-    layers.passed.insert(key, passed);
-    (texture, result)
-}
-
-/// Draws each pass over the result of the one before; returns the last
-/// texture, its slot and the number of passes that ran.
-fn run_passes(
-    (gles, layers, errors, stats): (
-        &mut GlesRenderer,
-        &mut Layers,
-        &mut Vec<String>,
-        &mut RenderStats,
-    ),
-    node: &str,
-    mut texture: GlesTexture,
-    compiled: &[(Pass<'_>, Compiled)],
-) -> (GlesTexture, usize, usize) {
-    let mut slot = 0;
-    let mut completed = 0;
-    for (_, (program, uniforms, extra)) in compiled {
-        let size = Texture::size(&texture);
-        let next = if slot == 1 { 2 } else { 1 };
-        let Ok(mut target) = layers.texture((gles, stats), node, next, size) else {
-            continue;
-        };
-        let seconds = layers.clock;
-        match draw_pass(
-            gles,
-            program,
-            &texture,
-            &mut target,
-            &PassInputs {
-                uniforms,
-                textures: extra,
-                seconds,
-            },
-        ) {
-            Ok(()) => {
-                stats.passes += 1;
-                texture = target;
-                slot = next;
-                completed += 1;
-            }
-            Err(err) => errors.push(err),
-        }
-    }
-    (texture, slot, completed)
-}
-
-fn hash_of(value: &impl std::hash::Hash) -> u64 {
-    use std::hash::Hasher;
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    value.hash(&mut hasher);
-    hasher.finish()
-}
-
-/// A hash of what the passes draw: the passes with their uniforms and
-/// programs, the version of the texture and those of the node textures.
-fn signature(
-    (scale, version, sources): (f64, u64, &[Source]),
-    compiled: &[(Pass<'_>, Compiled)],
-) -> u64 {
-    use std::{
-        fmt::Write,
-        hash::{Hash, Hasher},
-    };
-
-    struct Feed(std::collections::hash_map::DefaultHasher);
-    impl Write for Feed {
-        fn write_str(&mut self, text: &str) -> std::fmt::Result {
-            self.0.write(text.as_bytes());
-            Ok(())
-        }
-    }
-    let mut feed = Feed(std::collections::hash_map::DefaultHasher::new());
-    (scale.to_bits(), version).hash(&mut feed.0);
-    for (_, texture, version) in sources {
-        (texture.tex_id(), version).hash(&mut feed.0);
-    }
-    for (pass, (program, uniforms, extra)) in compiled {
-        let _ = write!(feed, "{pass:?}{uniforms:?}");
-        program.id().hash(&mut feed.0);
-        extra.hash(&mut feed.0);
-    }
-    feed.0.finish()
-}
-
-/// A program with its uniforms and its node textures.
-type Compiled = (gl::Program, BTreeMap<String, Uniform>, Vec<(String, u32)>);
-
-/// The program of a pass, its uniforms and its node textures.
-fn program_of(
-    gles: &mut GlesRenderer,
-    pass: &Pass<'_>,
-    (scale, sources): (f64, &[Source]),
-    errors: &mut Vec<String>,
-) -> Option<Compiled> {
-    match pass {
-        Pass::Shape { radius, border } => {
-            let program = gl::shape_program(gles).map_err(|e| errors.push(e)).ok()?;
-            let (width, color) = border.unwrap_or((0.0, [0.0; 4]));
-            let uniforms = BTreeMap::from([
-                ("radius".to_string(), Uniform::Float(*radius)),
-                ("border_width".to_string(), Uniform::Float(width)),
-                ("border_color".to_string(), Uniform::Vector(color.to_vec())),
-            ]);
-            Some((program, uniforms, Vec::new()))
-        }
-        Pass::File {
-            shader,
-            uniforms,
-            textures: reads,
-        } => {
-            let (program, error) = gl::effect_program(gles, shader);
-            errors.extend(error);
-            let extra = if *reads {
-                sources
-                    .iter()
-                    .map(|(n, t, _)| (n.clone(), t.tex_id()))
-                    .collect()
-            } else {
-                Vec::new()
-            };
-            let mut uniforms = (*uniforms).clone();
-            uniforms.insert("scale".into(), Uniform::Float(scale));
-            Some((program?, uniforms, extra))
-        }
-    }
-}
-
-/// What a pass draws with besides its source: the uniforms and the node
-/// textures of its effect, and the `time` of a recording.
-#[derive(Clone, Copy)]
-struct PassInputs<'a> {
-    uniforms: &'a BTreeMap<String, Uniform>,
-    textures: &'a [(String, u32)],
-    seconds: Option<f32>,
-}
-
-/// Draws a texture through a built-in program with its uniforms into
-/// another one.
-pub(crate) fn run_pass(
-    gles: &mut GlesRenderer,
-    program: &gl::Program,
-    source: &GlesTexture,
-    target: &mut GlesTexture,
-    uniforms: &BTreeMap<String, Uniform>,
-) -> Result<(), String> {
-    let with = PassInputs {
-        uniforms,
-        textures: &[],
-        seconds: None,
-    };
-    draw_pass(gles, program, source, target, &with)
-}
-
-/// Draws a texture through the shader of a pass into another one.
-fn draw_pass(
-    gles: &mut GlesRenderer,
-    program: &gl::Program,
-    source: &GlesTexture,
-    target: &mut GlesTexture,
-    with: &PassInputs<'_>,
-) -> Result<(), String> {
-    let PassInputs {
-        uniforms,
-        textures,
-        seconds,
-    } = *with;
-    let size = Texture::size(target);
-    let mut framebuffer = gles.bind(target).map_err(|e| e.to_string())?;
-    let mut frame = gles
-        .render(
-            &mut framebuffer,
-            (size.w, size.h).into(),
-            smithay::utils::Transform::Normal,
-        )
-        .map_err(|e| e.to_string())?;
-    let all = Rectangle::from_size((size.w, size.h).into());
-    frame
-        .clear(Color32F::TRANSPARENT, &[all])
-        .map_err(|e| e.to_string())?;
-    let quad = Mesh::flat(1, 1, [f64::from(size.w), f64::from(size.h)]);
-    let at = Placing {
-        transform: &Transform::IDENTITY,
-        scale: 1.0,
-        near: NEAR,
-    };
-    let vertices = project(&quad, &at).ok_or("an empty pass")?.vertices;
-    let (clip, uv) = clip_space(&vertices, frame.projection());
-    let call = gl::Draw {
-        clip: &clip,
-        uv: &uv,
-        indices: &triangles(1, 1),
-        texture: source.tex_id(),
-        alpha: 1.0,
-        size: float_size(source),
-        uniforms: Some(uniforms),
-        textures,
-        seconds,
-    };
-    gl::draw(&mut frame, program, &call).map_err(|e| e.to_string())?;
-    frame.finish().map(drop).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

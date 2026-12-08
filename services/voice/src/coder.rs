@@ -68,12 +68,20 @@ struct Job {
     stop: Option<oneshot::Sender<()>>,
 }
 
-/// `$XDG_DATA_HOME/chora`, else `~/.local/share/chora`.
-pub fn data_dir() -> PathBuf {
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .filter(|d| !d.is_empty())
-        .map_or_else(|| crate::expand("~/.local/share"), PathBuf::from);
-    base.join("chora")
+/// `$XDG_DATA_HOME/chora`, else `$HOME/.local/share/chora`.
+///
+/// # Errors
+///
+/// Neither variable is an absolute path: no relative path takes its place.
+pub fn data_dir() -> Result<PathBuf, String> {
+    data_dir_in(chora_scene::paths::data_home())
+}
+
+/// [`data_dir`] for a given data home.
+fn data_dir_in(data_home: Option<PathBuf>) -> Result<PathBuf, String> {
+    data_home.map(|base| base.join("chora")).ok_or_else(|| {
+        "no data directory: neither XDG_DATA_HOME nor HOME is an absolute path".into()
+    })
 }
 
 impl Coder {
@@ -91,7 +99,9 @@ impl Coder {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner.lock().expect("no panic with the lock")
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// A new harness; an empty one turns the tools off. A running task
@@ -221,9 +231,10 @@ impl Coder {
         }
         let stem = project.map(|p| format!("{p}-")).unwrap_or_default();
         let worktrees = self.data.join("worktrees");
-        let number = (1..=u32::MAX)
-            .find(|n| !worktrees.join(format!("{stem}{n}")).exists())
-            .expect("a free number");
+        let Some(number) = (1..=u32::MAX).find(|n| !worktrees.join(format!("{stem}{n}")).exists())
+        else {
+            return "no free worktree number".into();
+        };
         let dir = worktrees.join(format!("{stem}{number}"));
         let (stop, stopped) = oneshot::channel();
         inner.job = Some(Job {
@@ -314,7 +325,12 @@ impl Coder {
         crate::config::without_keys(command.as_std_mut(), keys);
         let mut child = command.spawn().map_err(|e| format!("{program}: {e}"))?;
         let group = Group::new(child.id());
-        let out = BufReader::new(child.stdout.take().expect("piped"));
+        let out = BufReader::new(
+            child
+                .stdout
+                .take()
+                .ok_or_else(|| format!("{program}: no stdout pipe"))?,
+        );
         let result = self.read(out, tokio::fs::File::from_std(log)).await?;
         let status = child.wait().await.map_err(|e| e.to_string())?;
         drop(group);
@@ -530,6 +546,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn no_data_home_is_no_relative_path() {
+        let error = data_dir_in(None).expect_err("refused");
+        assert!(error.contains("HOME"), "{error}");
+        assert_eq!(
+            data_dir_in(Some("/home/a/.local/share".into())),
+            Ok("/home/a/.local/share/chora".into())
+        );
+    }
+
+    #[test]
     fn steps_come_from_stream_json_and_plain_lines() {
         let tool = r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"a.rs"}}]}}"#;
         assert_eq!(step(tool, "r".into()), ("Edit a.rs".into(), "r".into()));
@@ -546,9 +572,8 @@ mod tests {
         assert_eq!(step("[1, 2]", String::new()).0, "[1, 2]");
     }
 
-    fn temp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("chora-voice-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+    fn temp(name: &str) -> chora_kit::testing::TempDir {
+        let dir = chora_kit::testing::TempDir::new(&format!("chora-voice-{name}"));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -577,7 +602,7 @@ mod tests {
         let data = temp("coder-check");
         std::fs::create_dir_all(data.join("inventory/demo")).unwrap();
         let (tx, _rx) = mpsc::channel();
-        let coder = Coder::new(sh("true"), data.clone(), tx);
+        let coder = Coder::new(sh("true"), data.to_path_buf(), tx);
         assert_eq!(coder.call("list_projects", &json!({})), "demo");
         let answer = |args| coder.call("code_task", &args).as_str().unwrap().to_owned();
         assert!(answer(json!({"task": " -rf"})).contains("must not"));
@@ -594,7 +619,7 @@ mod tests {
         let data = temp("coder-keys");
         let (tx, rx) = mpsc::channel();
         let script = r#"echo "${HOME-unset}" > home.txt"#;
-        let coder = Coder::new(sh(script), data.clone(), tx);
+        let coder = Coder::new(sh(script), data.to_path_buf(), tx);
         coder.set_keys(vec!["HOME".into()]);
         coder.call("code_task", &json!({"task": "warte"}));
         tokio::task::spawn_blocking(move || events(&rx))
@@ -619,7 +644,7 @@ mod tests {
             sh(
                 r#"echo "$1" > task.txt; git remote; echo working; echo '{"type":"result","result":"Alles gut."}'"#,
             ),
-            data.clone(),
+            data.to_path_buf(),
             tx,
         );
         let started = coder.call(
@@ -672,7 +697,7 @@ mod tests {
     async fn a_cancel_stops_the_task_and_its_children() {
         let data = temp("coder-cancel");
         let (tx, rx) = mpsc::channel();
-        let coder = Coder::new(sh("sleep 30 & echo $! > pid; wait"), data.clone(), tx);
+        let coder = Coder::new(sh("sleep 30 & echo $! > pid; wait"), data.to_path_buf(), tx);
         coder.call("code_task", &json!({"task": "warte"}));
         let dir = data.join("worktrees/1");
         let start = Instant::now();

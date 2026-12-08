@@ -8,92 +8,41 @@
     clippy::print_stderr,
     reason = "a plugin logs to stderr, which the session keeps"
 )]
+pub mod actions;
 pub mod ask;
 pub mod chat;
 pub mod clock;
 pub mod conn;
+pub mod cube;
 pub mod desktop_entry;
 pub mod effects;
 pub mod float;
 pub mod geometry;
 pub mod give;
 pub mod glass;
+pub mod helper;
 pub mod hud;
 pub mod icons;
+pub mod keysheet;
 pub mod lamp;
+pub mod launch;
 pub mod launcher;
+pub mod log;
 pub mod modes;
-pub mod notify;
+pub mod notice;
 pub mod runtime;
+pub mod screencast;
 pub mod settings;
 pub mod shared;
+pub mod swallow;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 pub mod volume;
+pub mod wcag;
+pub mod wm;
 pub mod wobbly;
 pub mod words;
 pub mod xdg;
-
-/// A command that runs `choractl run` for a shell command through
-/// `program`, with the activation token of the plugin, when it has one,
-/// in `CHORA_RUN_TOKEN` and not in the arguments, which every user can
-/// read.
-fn run_command(program: &[&str], command: &str, token: Option<&str>) -> std::process::Command {
-    let mut run = std::process::Command::new(program[0]);
-    run.args(&program[1..])
-        .args(["run", "--", "sh", "-c", command]);
-    if let Some(token) = token {
-        run.env("CHORA_RUN_TOKEN", token);
-    }
-    run
-}
-
-/// Starts a shell command as an app with `choractl run` (D42). The app
-/// gets the activation token `token`, which the plugin minted on its own
-/// connection with [`conn::Conn::activation_token`] so that it carries
-/// the act that the plugin received, or else a token of `choractl`; and
-/// a unit of its own when a user manager runs. `&` lets the shell exit at
-/// once, so no zombie stays.
-pub fn run(command: &str, token: Option<&str>) {
-    let program = ["sh", "-c", r#"choractl "$@" >/dev/null &"#, "choractl"];
-    let started = run_command(&program, command, token).status();
-    if let Err(err) = started {
-        eprintln!("cannot run {command:?}: {err}");
-    }
-}
-
-/// Starts a shell command as an app with `choractl run` (D42), with the
-/// activation token as [`run`] takes it, and answers the activation token
-/// that finds its window and the pid of the app, if `choractl` knows it.
-#[must_use]
-pub fn launch(command: &str, token: Option<&str>) -> Option<(String, Option<u32>)> {
-    let run = run_command(&["choractl"], command, token)
-        .stdin(std::process::Stdio::null())
-        .output();
-    let line = match run {
-        Ok(out) if out.status.success() => out.stdout,
-        Ok(out) => {
-            let err = String::from_utf8_lossy(&out.stderr);
-            eprintln!("cannot run {command:?}: {}", err.trim());
-            return None;
-        }
-        Err(err) => {
-            eprintln!("cannot run {command:?}: choractl run: {err}");
-            return None;
-        }
-    };
-    let answer: serde_json::Value = serde_json::from_slice(&line).unwrap_or_default();
-    let pid = answer["pid"].as_u64().and_then(|p| u32::try_from(p).ok());
-    Some((answer["token"].as_str()?.into(), pid))
-}
-
-/// Whether a process runs: it has a `/proc` entry and is no zombie. A
-/// pid can be reused, so the answer is a hint.
-#[must_use]
-pub fn alive(pid: u32) -> bool {
-    let stat = read_text(std::path::Path::new(&format!("/proc/{pid}/stat")), 4096);
-    stat.ok()
-        .and_then(|s| Some(s[s.rfind(')')? + 1..].trim_start().starts_with('Z')))
-        .is_some_and(|zombie| !zombie)
-}
 
 /// Writes a file through a new temporary file of mode 0600 next to it,
 /// then renames it, so that a crash leaves the old file or the new one,
@@ -121,6 +70,33 @@ pub fn write_file(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
         let _ = std::fs::remove_file(&tmp);
     }
     done
+}
+
+/// Writes `text` to `DIR/NAME` in the runtime directory of the user when
+/// the file differs, and returns its path. The shared temporary
+/// directory never takes it: another local user could plant the file
+/// first. The directory `DIR` is private, as is the runtime directory
+/// above it.
+///
+/// # Errors
+///
+/// The runtime directory is not an absolute path or is not safe, the
+/// directory below it is not private, or the file cannot be written.
+pub fn runtime_file(dir: &str, name: &str, text: &str) -> std::io::Result<std::path::PathBuf> {
+    runtime_file_in(chora_scene::paths::runtime_home(), dir, name, text)
+}
+
+fn runtime_file_in(
+    runtime: Option<std::path::PathBuf>,
+    dir: &str,
+    name: &str,
+    text: &str,
+) -> std::io::Result<std::path::PathBuf> {
+    let path = chora_scene::paths::runtime_subdir_in(runtime, dir)?.join(name);
+    if read_text(&path, MAX_TEXT).ok().as_deref() != Some(text) {
+        write_file(&path, text.as_bytes())?;
+    }
+    Ok(path)
 }
 
 /// Creates a temporary file of mode 0600 with a new name next to `path`;
@@ -232,21 +208,57 @@ mod tests {
     use std::path::Path;
 
     #[test]
-    fn the_token_of_a_run_goes_in_the_environment_not_the_arguments() {
-        let run = super::run_command(&["choractl"], "foot", Some("secret"));
-        assert!(run.get_args().all(|arg| arg != "secret"));
-        let env: Vec<_> = run.get_envs().collect();
-        let token = std::ffi::OsStr::new("secret");
-        assert_eq!(
-            env,
-            [(std::ffi::OsStr::new("CHORA_RUN_TOKEN"), Some(token))]
-        );
+    fn a_runtime_file_needs_the_runtime_dir() {
+        let text = "void main() {}";
+        assert!(super::runtime_file_in(None, "d", "x.frag", text).is_err());
+        assert!(super::runtime_file_in(Some("rel".into()), "d", "x.frag", text).is_err());
+        let dir = scratch("runtime", 0o700);
+        let path = super::runtime_file_in(Some(dir.clone()), "d", "x.frag", text).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A directory with a mode, in a scratch folder of its own.
+    fn scratch(tag: &str, mode: u32) -> std::path::PathBuf {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = crate::testing::TempDir::new(&format!("chora-kit-{tag}")).keep();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(mode)).unwrap();
+        dir
+    }
+
+    fn mode(path: &Path) -> u32 {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::metadata(path).unwrap().permissions().mode() & 0o7777
     }
 
     #[test]
-    fn a_running_process_is_alive_and_a_missing_one_not() {
-        assert!(super::alive(std::process::id()));
-        assert!(!super::alive(u32::MAX));
+    fn a_runtime_file_is_refused_in_a_runtime_dir_that_others_write() {
+        let runtime = scratch("rt-open", 0o777);
+        let err = super::runtime_file_in(Some(runtime.clone()), "d", "x.frag", "x").unwrap_err();
+        assert!(err.to_string().contains("0777"), "{err}");
+        assert!(!runtime.join("d").exists(), "no directory is made");
+        std::fs::remove_dir_all(runtime).unwrap();
+    }
+
+    #[test]
+    fn the_directory_of_a_runtime_file_is_private() {
+        let runtime = scratch("rt-private", 0o700);
+        let path = super::runtime_file_in(Some(runtime.clone()), "d", "x.frag", "x").unwrap();
+        assert_eq!(mode(path.parent().unwrap()), 0o700);
+        std::fs::remove_dir_all(runtime).unwrap();
+    }
+
+    #[test]
+    fn an_old_directory_of_others_is_refused_for_a_runtime_file() {
+        let runtime = scratch("rt-old", 0o700);
+        let old = runtime.join("d");
+        std::fs::create_dir(&old).unwrap();
+        std::fs::set_permissions(&old, std::os::unix::fs::PermissionsExt::from_mode(0o770))
+            .unwrap();
+        let err = super::runtime_file_in(Some(runtime.clone()), "d", "x.frag", "x").unwrap_err();
+        assert!(err.to_string().contains("mode"), "{err}");
+        assert!(!old.join("x.frag").exists());
+        std::fs::remove_dir_all(runtime).unwrap();
     }
 
     #[test]
@@ -261,7 +273,7 @@ mod tests {
 
     #[test]
     fn fifos_are_refused_and_files_are_capped() {
-        let dir = std::env::temp_dir().join(format!("chora-kit-read-{}", std::process::id()));
+        let dir = crate::testing::TempDir::new("chora-kit-read");
         std::fs::create_dir_all(&dir).unwrap();
         let fifo = dir.join("fifo");
         let made = std::process::Command::new("mkfifo").arg(&fifo).status();

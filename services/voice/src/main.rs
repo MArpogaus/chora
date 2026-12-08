@@ -2,9 +2,6 @@
 //! through a speech gate with Silero VAD; the agent is a chora client
 //! with methods, settings and a push-to-talk key.
 
-// Some modules still unwrap; they are cleaned in the follow-up package.
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 mod agents;
 mod asr;
 mod audio;
@@ -213,10 +210,11 @@ fn run(name: String, settings: settings::File<Config>) -> Result<(), String> {
     let mut tools = Tools::chora(&config, &mcp);
     tools.own.clone_from(&name);
     let harness = config.spawn(&config.coder_cmd);
-    let coder = coder::Coder::new(harness, coder::data_dir(), tx.clone());
+    let data = coder::data_dir()?;
+    let coder = coder::Coder::new(harness, data.clone(), tx.clone());
     coder.set_keys(config.key_envs());
     tools.coder = Some(coder.clone());
-    let agents = agents::Agents::new(&config, coder::data_dir(), tx.clone());
+    let agents = agents::Agents::new(&config, data, tx.clone());
     tools.agents = Some(agents.clone());
     let physical = tools.physical.clone();
     let mut chat = net.block_on(Chat::start(
@@ -680,8 +678,8 @@ fn start_recording(dir: &str) -> Option<Recorder> {
 /// The projects of the agents for the prompt of the ASR: those of
 /// `agent_projects` and of the inventory.
 fn projects(config: &Config) -> Vec<String> {
-    let inventory = std::fs::read_dir(coder::data_dir().join("inventory"));
-    let inventory = (inventory.into_iter().flatten().flatten())
+    let inventory = coder::data_dir().map(|dir| std::fs::read_dir(dir.join("inventory")));
+    let inventory = (inventory.into_iter().flatten().flatten().flatten())
         .map(|e| e.file_name().to_string_lossy().into_owned());
     config
         .agent_projects
@@ -693,8 +691,8 @@ fn projects(config: &Config) -> Vec<String> {
 
 /// A leading `~/` is the home directory.
 fn expand(path: &str) -> PathBuf {
-    match (path.strip_prefix("~/"), std::env::var_os("HOME")) {
-        (Some(rest), Some(home)) => Path::new(&home).join(rest),
+    match (path.strip_prefix("~/"), chora_scene::paths::home()) {
+        (Some(rest), Some(home)) => home.join(rest),
         _ => PathBuf::from(path),
     }
 }
@@ -757,13 +755,13 @@ mod tests {
     /// its name, instead of the defaults.
     #[test]
     fn a_broken_settings_file_fails_closed() {
-        let path = std::env::temp_dir().join(format!("chora-voice-broken-{}", std::process::id()));
+        let path = chora_kit::testing::TempDir::unmade("chora-voice-broken");
         std::fs::write(&path, "confirm: [").unwrap();
-        let settings = settings::File::<Config>::load(path.clone(), "{}").unwrap();
+        let settings = settings::File::<Config>::load(path.to_path_buf(), "{}").unwrap();
         let err = unbroken(settings).err().unwrap();
         assert!(err.contains(&path.display().to_string()), "{err}");
         std::fs::write(&path, "earcons: false").unwrap();
-        let settings = settings::File::<Config>::load(path.clone(), "{}").unwrap();
+        let settings = settings::File::<Config>::load(path.to_path_buf(), "{}").unwrap();
         assert!(!unbroken(settings).unwrap().value.earcons);
         std::fs::remove_file(&path).unwrap();
     }
@@ -777,7 +775,11 @@ mod tests {
             .join("mic.wav");
         let (_, samples) = pcm::read_wav(&file).unwrap();
         let mut analyzer = Analyzer::new(Vad::new().unwrap());
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a start time in seconds, turned into a sample offset"
+        )]
         let skip = (from * f64::from(pcm::RATE)) as usize / FRAME;
         samples.as_chunks::<FRAME>().0[skip..]
             .iter()

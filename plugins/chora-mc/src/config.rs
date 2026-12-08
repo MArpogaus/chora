@@ -3,7 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use chora_kit::settings::Settings;
+use chora_kit::actions::System;
+use chora_kit::settings::{Common, Settings};
 use chora_scene::{Binding, FontStyle, PropsUpdate};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -27,22 +28,17 @@ const NEEDED: [&str; 8] = [
 /// The most styles that one style can build on, in a row.
 const MAX_DEPTH: usize = 8;
 
-/// What a binding does.
+/// What a binding of mc does besides the actions of every look.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
-pub enum Action {
+pub enum Look {
     NextScene,
     PreviousScene,
+    /// One step back as Escape on a page; a window that holds the keyboard
+    /// leaves it to its page first.
+    Back,
     /// Shows a scene by its name.
     Scene(String),
-    /// Runs a shell command as an app; its window gets a scene of its own.
-    Run(String),
-    /// Gives the focused window to the window manager of this name (D55),
-    /// whoever owns it.
-    Give(String),
-    /// On a pointer button: a window of mc that is pressed and let go on
-    /// the claim of another window manager goes to that one (D55).
-    Drag,
     /// Shows or hides a region; a docked app takes the focus first.
     Toggle(Region),
     /// Shows a content alone in a region over any scene, or hides it.
@@ -50,18 +46,28 @@ pub enum Action {
         content: String,
         region: Region,
     },
-    /// Shows all keys in the key list, or only the six that show first.
-    Keys,
-    /// Asks the HUD host to open the chat with a helper.
-    Chat,
-    /// Locks the screen.
-    Lock,
-    /// Opens the power menu: Lock, Log out, Restart, Shut down.
-    Power,
-    /// Takes a screenshot of the output.
-    Screenshot,
-    /// Changes the volume of the default sound output.
-    Volume(chora_kit::volume::Change),
+    /// Does nothing and keeps the key from the window: the action of
+    /// every Super chord that no binding uses. It is not a setting.
+    #[serde(skip)]
+    Swallow,
+}
+
+/// What a binding does: an action of every look, or one of mc.
+pub type Action = chora_kit::actions::Action<Look>;
+
+impl From<Look> for Action {
+    fn from(look: Look) -> Self {
+        Self::Look(look)
+    }
+}
+
+/// Whether mc does something for a system action: the others have no
+/// meaning in a look of pages, and a binding to one is refused.
+fn acts_in_mc(system: &System) -> bool {
+    !matches!(
+        system,
+        System::Terminal | System::Launcher | System::Close | System::Desk(_) | System::Cube(_)
+    )
 }
 
 /// How an agent of `agent.set` shows in a state.
@@ -138,7 +144,7 @@ pub enum Color {
 /// that it sets; a scene can name a style and change single fields.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
-#[allow(clippy::struct_field_names)] // `style` is the name of the file
+#[allow(clippy::struct_field_names, reason = "`style` is the name of the file")]
 pub struct Style {
     /// The style that this one changes.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -217,6 +223,21 @@ impl Type {
 
     pub fn weight(&self) -> Option<u16> {
         self.style.weight
+    }
+
+    /// How many lines a text of this type takes at `width` pixels; a line
+    /// for each line of the text when the machine lacks the face.
+    pub fn lines_at(&self, text: &str, width: f64) -> usize {
+        let style = &self.style;
+        let text = if style.uppercase == Some(true) {
+            text.to_uppercase()
+        } else {
+            text.into()
+        };
+        let at = [self.size, style.letter_spacing.unwrap_or(0.0)];
+        (style.family.as_deref())
+            .and_then(|family| crate::fonts::lines_at(family, style.weight, at, &text, width))
+            .unwrap_or_else(|| text.split('\n').count())
     }
 
     /// The capitals of this type, from the top of its text box.
@@ -320,17 +341,33 @@ pub struct Write {
     pub duration_ms: f64,
 }
 
-/// Who draws the voice HUD in mc: mc itself, or the HUD host
-/// `chora-assistant` with the folder of mc.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+/// Who draws the voice HUD in mc: the HUD host with the
+/// folder of mc, which draws the state, the sentence and the question of
+/// the voice agent; mc shows only the helpers and claims nothing. The
+/// setting chose before; `own`, the HUD of mc itself, is gone (KIT7) and
+/// reads as `host`, with a warning, for one release.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum VoiceHud {
-    /// mc shows the state, the sentence and the question of the voice
-    /// agent and claims its indicator.
     #[default]
-    Own,
-    /// The host draws them; mc shows only the helpers and claims nothing.
     Host,
+}
+
+impl<'de> Deserialize<'de> for VoiceHud {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let name = String::deserialize(deserializer)?;
+        match name.as_str() {
+            "host" => Ok(Self::Host),
+            "own" => {
+                tracing::warn!(
+                    "voice_hud: own is gone; the HUD host draws the voice \
+                     HUD of mc (read as host)"
+                );
+                Ok(Self::Host)
+            }
+            _ => Err(serde::de::Error::unknown_variant(&name, &["host", "own"])),
+        }
+    }
 }
 
 /// The settings of the plugin.
@@ -338,14 +375,16 @@ pub enum VoiceHud {
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub theme: Theme,
-    /// Who draws the voice HUD: `own` or `host`.
-    #[serde(default)]
+    /// Who draws the voice HUD: only `host`; read for one release, never
+    /// written.
+    #[serde(default, skip_serializing)]
+    #[allow(dead_code, reason = "an old file loads with it; nothing chooses by it")]
     pub voice_hud: VoiceHud,
-    /// For tests only: take the keys and the pointer presses of
-    /// `input.inject` as the user's. Off, the bindings ignore injected
-    /// keys, and the hits and the agent columns injected presses.
-    #[serde(default)]
-    pub test_accept_injected_keys: bool,
+    /// The bindings and the switch of the tests, as in every look. With
+    /// `test_accept_injected_keys` the hits and the agent columns take
+    /// injected presses too.
+    #[serde(flatten)]
+    pub common: Common<Look>,
     pub themes: Themes,
     pub scale: Scale,
     /// The named styles of text.
@@ -363,8 +402,6 @@ pub struct Config {
     pub order: Vec<String>,
     /// The states of the agents of `agent.set`, by name.
     pub states: BTreeMap<String, State>,
-    /// A binding and its action.
-    pub bindings: BTreeMap<String, Action>,
     /// The regions around the page.
     pub regions: Regions,
     /// What the regions can show, by name.
@@ -521,13 +558,18 @@ impl Settings for Config {
         let presets = (self.preset.as_str(), &self.presets);
         region::check(&self.regions, &self.contents, &self.rules, presets)?;
         let mut keys = BTreeMap::new();
-        for binding in self.bindings.keys() {
+        for binding in self.common.bindings.keys() {
             let parsed: Binding = binding.parse().map_err(|e| format!("{binding}: {e}"))?;
             // Two spellings of one key would lose one grab at runtime.
             if let Some(other) = keys.insert(parsed.to_string(), binding) {
                 return Err(format!("{binding}: the same key as {other}"));
             }
-            if let Action::Solo { content, region } = &self.bindings[binding] {
+            if let Action::System(unfit) = &self.common.bindings[binding]
+                && !acts_in_mc(unfit)
+            {
+                return Err(format!("{binding}: mc has no action for {unfit:?}"));
+            }
+            if let Action::Look(Look::Solo { content, region }) = &self.common.bindings[binding] {
                 let found = (self.contents.get(content))
                     .ok_or_else(|| format!("{binding}: no content {content}"))?;
                 region::put_check(found, *region).map_err(|e| format!("{binding}: {e}"))?;
@@ -543,21 +585,9 @@ mod tests {
 
     use super::*;
 
-    /// The relative luminance of a color, as WCAG 2 has it.
-    fn luminance([r, g, b, _]: [f64; 4]) -> f64 {
-        let lin = |c: f64| {
-            if c <= 0.039_28 {
-                c / 12.92
-            } else {
-                ((c + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-    }
-
-    fn contrast(a: [f64; 4], b: [f64; 4]) -> f64 {
-        let (x, y) = (luminance(a), luminance(b));
-        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    /// The contrast of two colors, as WCAG 2 has it; the alpha does not count.
+    fn contrast([r, g, b, _]: [f64; 4], [r2, g2, b2, _]: [f64; 4]) -> f64 {
+        chora_kit::wcag::contrast([r, g, b], [r2, g2, b2])
     }
 
     /// The colors that carry text read on the paper at 7:1 in both themes.
@@ -604,24 +634,91 @@ mod tests {
     #[test]
     fn the_default_binds_the_drag_to_a_pointer_button() {
         let config = parse::<Config>(DEFAULT).unwrap();
-        assert_eq!(config.bindings["Super+BTN_LEFT"], Action::Drag);
+        assert_eq!(
+            config.common.bindings["Super+BTN_LEFT"],
+            Action::System(System::Drag)
+        );
     }
 
-    /// The host draws the voice HUD by default: one voice indicator.
+    /// The host draws the voice HUD: one voice indicator. The old values
+    /// `host` and `own` still load, as `host`, for one release; any other
+    /// value fails, and a save writes no `voice_hud`.
     #[test]
-    fn the_default_leaves_the_voice_hud_to_the_host() {
+    fn the_voice_hud_is_the_host_and_old_values_load() {
         let config = parse::<Config>(DEFAULT).unwrap();
         assert_eq!(config.voice_hud, VoiceHud::Host);
+        let with = |value: &str| {
+            parse::<Config>(&format!("{DEFAULT}voice_hud: {value}\n")).map(|c| c.voice_hud)
+        };
+        assert_eq!(with("host"), Ok(VoiceHud::Host));
+        assert_eq!(with("own"), Ok(VoiceHud::Host));
+        for wrong in ["maybe", "true", "false"] {
+            assert!(with(wrong).is_err(), "{wrong}");
+        }
+        let written = serde_json::to_value(&config).unwrap();
+        assert!(written.get("voice_hud").is_none());
+    }
+
+    /// lc-2: a warn of mc reaches stderr through the kit subscriber with
+    /// its level and its target (the crate of mc). The test starts itself
+    /// as the child, which starts the kit log and loads `voice_hud: own`.
+    #[test]
+    fn a_warn_of_mc_reaches_stderr_with_level_and_target() {
+        if std::env::var_os("CHORA_MC_LOG_CHILD").is_some() {
+            chora_kit::log::init();
+            let _ = parse::<Config>(&format!("{DEFAULT}voice_hud: own\n"));
+            return;
+        }
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "--nocapture",
+                "config::tests::a_warn_of_mc_reaches_stderr_with_level_and_target",
+            ])
+            .env("CHORA_MC_LOG_CHILD", "1")
+            .env("RUST_LOG", "info")
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&out.stderr);
+        let line = err
+            .lines()
+            .find(|l| l.contains("voice_hud: own is gone"))
+            .unwrap_or_else(|| panic!("no mc line on stderr: {err}"));
+        assert!(line.contains("WARN"), "{line}");
+        assert!(line.contains("chora_mc::config"), "{line}");
+    }
+
+    /// A settings file of mc with `voice_hud: own` loads, and a save
+    /// drops the setting.
+    #[test]
+    fn a_file_with_voice_hud_own_loads_and_a_save_drops_it() {
+        use chora_kit::settings::{File, Store};
+        let dir = chora_kit::testing::TempDir::new("chora-mc-own");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("mc.yaml");
+        std::fs::write(&path, "theme: light\nvoice_hud: own\n").unwrap();
+        let mut file = File::<Config>::load(path.clone(), DEFAULT).unwrap();
+        assert!(file.broken().is_none());
+        assert_eq!(file.value.voice_hud, VoiceHud::Host);
+        assert_eq!(file.value.theme, Theme::Light);
+        file.set(serde_json::json!({"theme": "dark"})).unwrap();
+        file.save().unwrap();
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(!saved.contains("voice_hud"), "{saved}");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// Super+a is the chat as in every look; the terminal has its own key.
     #[test]
     fn the_default_keys_of_the_chat_and_the_terminal() {
         let config = parse::<Config>(DEFAULT).unwrap();
-        assert_eq!(config.bindings["Super+a"], Action::Chat);
         assert_eq!(
-            config.bindings["Super+Return"],
-            Action::Scene("terminal".into())
+            config.common.bindings["Super+a"],
+            Action::System(System::Chat)
+        );
+        assert_eq!(
+            config.common.bindings["Super+Return"],
+            Action::Look(Look::Scene("terminal".into()))
         );
     }
 
@@ -631,15 +728,97 @@ mod tests {
     fn the_default_has_the_shared_keys_of_every_look() {
         use chora_kit::volume::Change;
         let config = parse::<Config>(DEFAULT).unwrap();
-        let keys = &config.bindings;
-        assert_eq!(keys["Super+slash"], Action::Keys);
-        assert_eq!(keys["Super+Shift+Escape"], Action::Lock);
-        assert_eq!(keys["Super+Shift+e"], Action::Power);
-        assert_eq!(keys["Super+Print"], Action::Screenshot);
-        assert_eq!(keys["XF86AudioRaiseVolume"], Action::Volume(Change::Up));
-        assert_eq!(keys["XF86AudioLowerVolume"], Action::Volume(Change::Down));
-        assert_eq!(keys["XF86AudioMute"], Action::Volume(Change::Mute));
+        let keys = &config.common.bindings;
+        assert_eq!(keys["Super+slash"], Action::System(System::Keys));
+        assert_eq!(keys["Super+Shift+Escape"], Action::System(System::Lock));
+        assert_eq!(keys["Super+Shift+e"], Action::System(System::Power));
+        assert_eq!(keys["Super+Print"], Action::System(System::Screenshot));
+        assert_eq!(
+            keys["XF86AudioRaiseVolume"],
+            Action::System(System::Volume(Change::Up))
+        );
+        assert_eq!(
+            keys["XF86AudioLowerVolume"],
+            Action::System(System::Volume(Change::Down))
+        );
+        assert_eq!(
+            keys["XF86AudioMute"],
+            Action::System(System::Volume(Change::Mute))
+        );
         assert!(!keys.contains_key("F1"));
+    }
+
+    /// The configs of head 29e2cd77 (the shipped default and the bindings
+    /// that the docs list) load to the same table of bindings as before
+    /// kit took the shared actions (KIT2): `tests/configs/29e2cd77`.
+    #[test]
+    fn the_configs_of_29e2cd77_load_to_the_same_table() {
+        use std::fmt::Write;
+        let dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/configs/29e2cd77");
+        for name in ["mc", "mc-docs-bindings"] {
+            let text = std::fs::read_to_string(dir.join(format!("{name}.yaml"))).unwrap();
+            let config = parse::<Config>(&text).unwrap();
+            let mut table = String::new();
+            for (key, action) in &config.common.bindings {
+                writeln!(table, "{key}\t{}", serde_json::to_string(action).unwrap()).unwrap();
+            }
+            let golden = dir.join(format!("{name}.table"));
+            if std::env::var_os("CHORA_BLESS").is_some() {
+                std::fs::write(&golden, &table).unwrap();
+            }
+            assert_eq!(table, std::fs::read_to_string(&golden).unwrap(), "{name}");
+        }
+    }
+
+    /// One YAML binding gives one `System` action in every look: the file
+    /// `tests/configs/system-bindings.yaml` loads to its `.table` here and
+    /// in construct .
+    #[test]
+    fn one_binding_gives_the_same_system_action_in_every_look() {
+        use std::fmt::Write;
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/configs");
+        let text = std::fs::read_to_string(dir.join("system-bindings.yaml")).unwrap();
+        let common: Common<Look> = serde_saphyr::from_str(&text).unwrap();
+        let mut table = String::new();
+        for (key, action) in &common.bindings {
+            writeln!(table, "{key}\t{}", serde_json::to_string(action).unwrap()).unwrap();
+        }
+        let golden = std::fs::read_to_string(dir.join("system-bindings.table")).unwrap();
+        assert_eq!(table, golden);
+    }
+
+    /// A `settings.set` of a binding merges into the common settings that
+    /// kit holds, is written as a map of the file, and reads back as the
+    /// same action.
+    #[test]
+    fn a_binding_set_through_the_settings_is_saved_and_read_back() {
+        use chora_kit::settings::{File, Store};
+        let dir = chora_kit::testing::TempDir::new("chora-mc-common");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("mc.yaml");
+        let mut file = File::<Config>::load(path.clone(), DEFAULT).unwrap();
+        let change =
+            serde_json::json!({"bindings": {"Super+x": {"run": "foot"}, "Super+Up": null}});
+        file.set(change).unwrap();
+        file.save().unwrap();
+        let again = File::<Config>::load(path, DEFAULT).unwrap();
+        let bindings = &again.value.common.bindings;
+        assert_eq!(
+            bindings["Super+x"],
+            Action::System(System::Run("foot".into()))
+        );
+        assert!(!bindings.contains_key("Super+Up"));
+        assert_eq!(bindings["Super+a"], Action::System(System::Chat));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A key that mc has no action for is refused with the binding named.
+    #[test]
+    fn a_system_action_without_meaning_in_mc_is_refused() {
+        let text = DEFAULT.replace("Super+a: chat", "Super+a: terminal");
+        let err = parse::<Config>(&text).unwrap_err();
+        assert!(err.contains("Super+a") && err.contains("Terminal"), "{err}");
     }
 
     #[test]
@@ -647,12 +826,15 @@ mod tests {
         let config = parse::<Config>(DEFAULT).unwrap();
         assert_eq!(config.theme, Theme::Dark);
         assert_eq!(
-            config.bindings["Super+Home"],
-            Action::Scene("agenda".into())
+            config.common.bindings["Super+Home"],
+            Action::Look(Look::Scene("agenda".into()))
         );
         let give = DEFAULT.replace("Super+n:", "Super+g: {give: xp}\n  Super+n:");
         let given = parse::<Config>(&give).unwrap();
-        assert_eq!(given.bindings["Super+g"], Action::Give("xp".into()));
+        assert_eq!(
+            given.common.bindings["Super+g"],
+            Action::System(System::Give("xp".into()))
+        );
         assert_eq!(config.chapter.layout, Layout::Number);
         assert!(config.write.enabled);
         let slow = DEFAULT.replace("duration_ms: 900", "duration_ms: 99999");

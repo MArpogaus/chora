@@ -10,9 +10,9 @@
 #    button from tiling to the xp output: xp owns it;
 # 5. a give to a client that does not exist is refused, and the window
 #    stays with xp;
-# 6. Super and the left button on the xp output turn the cube of xp: both
-#    window managers grab the binding, and the claim under the pointer
-#    picks one;
+# 6. Super and the left button on the xp output drag to the next desktop
+#    of xp and back, flat, with no cube of xp (DB12): both window managers
+#    grab the binding, and the claim under the pointer picks one;
 # 7. a Super drag moves a floating window of tiling, and a drop on the xp
 #    output gives it to xp;
 # 8. a foot with client-side decorations drags its title bar
@@ -150,27 +150,25 @@ super_drag() {
       {\"key\": {\"key\": \"Super_L\", \"state\": \"released\"}}]"
 }
 
-# 6. The cube of xp: its faces show while Super and the button are down.
 faces() { ctl query owner:xp | jq '[.[] | select(.id | startswith("xp-face"))] | length'; }
-inject "[{\"pointer_move\": {\"position\": [1000, 150], \"output\": \"$xp_out\"}},
-  {\"key\": {\"key\": \"Super_L\", \"state\": \"pressed\"}},
-  {\"button\": {\"state\": \"pressed\", \"hold\": true}},
-  {\"pointer_move\": {\"position\": [700, 150], \"output\": \"$xp_out\"}}]"
-for _ in $(seq 50); do
-    [ "$(faces)" -gt 0 ] && break
-    sleep 0.2
-done
-[ "$(faces)" -gt 0 ] || fail "Super and the button on the xp output turn no cube"
-shot 6-cube
-inject "[{\"button\": {\"state\": \"released\"}},
-  {\"key\": {\"key\": \"Super_L\", \"state\": \"released\"}}]"
-for _ in $(seq 100); do
-    [ "$(faces)" = 0 ] && break
-    sleep 0.2
-done
-[ "$(faces)" = 0 ] || fail "the cube does not end"
+desk() { ctl call xp state.get | jq -c --arg o "$xp_out" '[.desks[] | select(.output == $o) | .shown[]]'; }
+xp_drag() {
+    inject "[{\"pointer_move\": {\"position\": [$1, 150], \"output\": \"$xp_out\"}},
+      {\"key\": {\"key\": \"Super_L\", \"state\": \"pressed\"}},
+      {\"button\": {\"state\": \"pressed\", \"hold\": true}},
+      {\"pointer_move\": {\"position\": [$2, 150], \"output\": \"$xp_out\"}},
+      {\"button\": {\"state\": \"released\"}},
+      {\"key\": {\"key\": \"Super_L\", \"state\": \"released\"}}]"
+}
+first=$(desk)
+xp_drag 1100 200
+until_ok "test \"\$(desk)\" != '$first'" 20 || fail "a Super drag on the xp output shows no other desktop: $(desk)"
+[ "$(faces)" = 0 ] || fail "xp drew a cube of its own"
+shot 6-desktop
+xp_drag 200 1100
+until_ok "test \"\$(desk)\" = '$first'" 20 || fail "a Super drag back does not show the first desktop: $(desk)"
 settled xp
-ok "6. Super and the left button on the xp output turn the cube of xp"
+ok "6. a Super drag on the xp output shows the next desktop of xp and back, with no cube of xp"
 
 # 7. tiling floats its windows; a Super drag moves $w on the tiling
 # output, a second one to the xp output gives it to xp.
@@ -219,6 +217,33 @@ inject "[{\"pointer_move\": {\"position\": [640, 400], \"output\": \"$xp_out\"}}
 settled xp "$c"
 shot 8-csd-xp
 ok "8. the title bar of a csd foot moves $c in tiling ($before to $after) and gives it to xp"
+
+send_to_look() {
+    inject "[{\"pointer_move\": {\"node\": \"xp-ctx-0-$1\", \"point\": [20, 8]}}]"
+    ctl wait "id:xp-ctx-1-$2" --timeout 10 >/dev/null || fail "no Send To submenu"
+    shot "8b-send-to-$2"
+    inject "[{\"pointer_move\": {\"node\": \"xp-ctx-1-$2\", \"point\": [20, 8]}},
+      {\"button\": {\"state\": \"pressed\"}}, {\"button\": {\"state\": \"released\"}}]"
+}
+inject "[{\"pointer_move\": {\"node\": \"xp-title-$w\", \"point\": [60, 10]}},
+  {\"button\": {\"button\": 273, \"state\": \"pressed\"}}, {\"button\": {\"button\": 273, \"state\": \"released\"}}]"
+ctl wait "id:xp-ctx-0-6" --timeout 10 >/dev/null || fail "no window menu on the title bar"
+shot 8b-menu
+send_to_look 6 1
+settled mc
+[ -z "$(ctl query "id:xp-task-$w-*" | jq -r '.[]?.id')" ] || fail "xp keeps a task button for $w"
+ctl query "id:$w" | jq -e '.[0].rects | length > 0' >/dev/null || fail "$w shows in no output"
+ok "8b. title bar menu, Send To > Media center: mc owns $w, xp has no task button"
+ctl call mc window.give "{\"surface\": \"$w\", \"to\": \"xp\"}" >/dev/null || fail "mc window.give to xp"
+settled xp
+inject '[{"key": {"key": "Alt_L", "state": "pressed"}}, {"key": {"key": "space", "state": "pressed"}},
+  {"key": {"key": "space", "state": "released"}}, {"key": {"key": "Alt_L", "state": "released"}}]'
+ctl wait "id:xp-ctx-0-6" --timeout 10 >/dev/null || fail "Alt+Space opens no window menu"
+send_to_look 6 0
+settled tiling
+ok "8b. Alt+Space, Send To > Tiling desktop: tiling owns $w"
+ctl call tiling window.give "{\"surface\": \"$w\", \"to\": \"xp\"}" >/dev/null || fail "tiling window.give to xp"
+settled xp
 
 # 9. The target ends right after the give. With resume its grace time of
 # 10 s keeps the window, then another window manager takes it.

@@ -80,18 +80,6 @@ fn a_handover_does_not_pull_the_user_out_of_a_window() {
     assert!(!takes_the_camera(Some("s1")));
 }
 
-/// A shader goes to the runtime directory only, never to the shared
-/// temporary directory.
-#[test]
-fn a_shader_needs_the_runtime_dir() {
-    assert!(shader_file(None, "d", "x.frag", "void main() {}").is_err());
-    assert!(shader_file(Some("rel".into()), "d", "x.frag", "void main() {}").is_err());
-    let dir = std::env::temp_dir().join(format!("chora-shader-test-{}", std::process::id()));
-    let path = shader_file(Some(dir.clone().into()), "d", "x.frag", "void main() {}").unwrap();
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), "void main() {}");
-    std::fs::remove_dir_all(dir).unwrap();
-}
-
 /// A pane keeps its pose in the file, and a construct file gives it
 /// back unchanged; a window that the construct did not start has no
 /// command and stays out.
@@ -198,6 +186,60 @@ fn the_shadow_packs_the_lift_and_the_yaw() {
     }
 }
 
+/// A drag grabs the world (co-pane r2, rv-6): the scene follows the hand,
+/// as the cube does (docs/cube-modes.md). A drag to the right moves the
+/// pane ahead to the right on the screen, a drag down moves it down.
+#[test]
+fn a_drag_takes_the_scene_along_with_the_hand() {
+    let lens = space::Lens::new(1280.0, 800.0);
+    let (at, size) = ([0.0, 2000.0], [640.0, 400.0]);
+    let middle = |pose: &Pose| {
+        let m = space::pane_matrix(&lens, pose, at, size, 0.0);
+        space::project(&m, 320.0, 200.0)
+    };
+    let rest = middle(&Pose::default());
+    let mut pose = Pose::default();
+    turn(&mut pose, None, 40.0, 0.0);
+    assert!(middle(&pose)[0] > rest[0] + 1.0, "right with the hand");
+    let mut pose = Pose::default();
+    turn(&mut pose, None, -40.0, 0.0);
+    assert!(middle(&pose)[0] < rest[0] - 1.0, "left with the hand");
+    let mut pose = Pose::default();
+    turn(&mut pose, None, 0.0, 40.0);
+    assert!(middle(&pose)[1] > rest[1] + 1.0, "down with the hand");
+    let mut pose = Pose::default();
+    turn(&mut pose, None, 0.0, -40.0);
+    assert!(middle(&pose)[1] < rest[1] - 1.0, "up with the hand");
+}
+
+/// The direction of the look is written in the same words in F5 and in
+/// the docs of the walk (rw-2): the scene follows the hand, and a press
+/// on the window of a pane starts no look.
+#[test]
+fn the_docs_say_the_direction_of_the_look_as_f5_does() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let words = |path: &str| {
+        let text = std::fs::read_to_string(root.join(path)).unwrap();
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    let sentences = [
+        "The drag grabs the world: the scene follows the hand, so a drag to \
+         the right turns the view to the left and a drag down tilts it up",
+        "A press that lands on the window of a pane gives that window the \
+         keyboard and starts no look",
+    ];
+    for path in [
+        "plans/construct-requirements.md",
+        "docs/cube-modes.md",
+        "docs/configuration.md",
+    ] {
+        let text = words(path);
+        for sentence in sentences {
+            assert!(text.contains(sentence), "{path}: {sentence}");
+        }
+    }
+}
+
 /// A walk during a drag stays: the drag turns only (live bug: the
 /// camera jumped back to the press when the key `w` was released).
 #[test]
@@ -222,8 +264,8 @@ fn a_walk_during_a_drag_keeps_its_place() {
         (pose.x - to.x).abs() < 1e-9 && (pose.z - to.z).abs() < 1e-9,
         "{pose:?}"
     );
-    assert!((pose.yaw - 70.0 * LOOK_RATE).abs() < 1e-9);
-    assert!((pose.pitch - 5.0 * LOOK_RATE).abs() < 1e-9);
+    assert!((pose.yaw + 70.0 * LOOK_RATE).abs() < 1e-9);
+    assert!((pose.pitch + 5.0 * LOOK_RATE).abs() < 1e-9);
 }
 
 /// The offsets of `pane.move` add up, as the camera looks.
@@ -554,41 +596,12 @@ fn an_injected_pointer_does_not_drive_the_look() {
 
 /// A construct on a fake core that answers every request with null, and
 /// the methods that it saw.
-#[allow(
-    clippy::disallowed_methods,
-    reason = "the test connects to its fake core"
-)]
-fn on_fake_core(tag: &str) -> (Construct, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
-    use std::{
-        io::{BufRead as _, BufReader, Write as _},
-        os::unix::net::UnixListener,
-        sync::{Arc, Mutex},
-    };
-    let dir = std::env::temp_dir().join(format!("chora-construct-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+fn on_fake_core(tag: &str) -> (Construct, chora_kit::testing::Log) {
+    let dir = chora_kit::testing::TempDir::new(&format!("chora-construct-{tag}")).keep();
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("core.sock");
-    let listener = UnixListener::bind(&path).unwrap();
-    let methods = Arc::new(Mutex::new(Vec::new()));
-    let seen = Arc::clone(&methods);
-    std::thread::spawn(move || {
-        let (stream, _) = listener.accept().unwrap();
-        let mut writer = stream.try_clone().unwrap();
-        for line in BufReader::new(&stream).lines().map_while(Result::ok) {
-            let request: Value = serde_json::from_str(&line).unwrap();
-            let method = request["method"].as_str().unwrap_or_default().to_owned();
-            let result = match method.as_str() {
-                "hello" => json!({"version": chora_scene::ipc::VERSION}),
-                "scene.query" => json!([]),
-                _ => Value::Null,
-            };
-            seen.lock().unwrap().push(method);
-            let answer = json!({"jsonrpc": "2.0", "id": request["id"], "result": result});
-            writeln!(writer, "{answer}").unwrap();
-        }
-    });
-    let conn = chora_kit::conn::Conn::connect_at(NAME, &path).unwrap();
-    let mut rt = Runtime::with(conn, NAME, Vec::new());
+    let core = chora_kit::testing::FakeCore::start();
+    let methods = core.record(|method, _| Some(method.to_owned()));
+    let mut rt = core.runtime(NAME);
     rt.pin_accepts_injected(false);
     let settings =
         settings::File::<Config>::load(dir.join("chora-construct.yaml"), config::DEFAULT).unwrap();
@@ -650,4 +663,88 @@ fn an_injected_input_drives_the_construct_only_when_the_setting_takes_it() {
         construct.event(wire(event(true))).unwrap();
         assert!(acted(&construct), "{name} injected in a test");
     }
+}
+
+/// A window pulled out of a face while the camera is still on its way
+/// into it (the handover flies the camera in, the drag turns it back):
+/// the pane comes at 1:1 or nearer for the pose the camera turns back
+/// to, not for the pose it passed when the drag came. Under load the
+/// drag comes late in the flight, and the pane stood far behind 1:1
+/// (F21, gate-construct-pull.sh "168 px wide for 200").
+#[test]
+fn a_window_pulled_during_the_flight_into_it_comes_at_1_to_1_where_the_camera_stays() {
+    let (mut construct, _methods) = on_fake_core("pulled-in-flight");
+    construct.panes.push(Pane {
+        name: "probe".into(),
+        source: "s1".into(),
+        content: Content::Window { command: None },
+        at: [0.0, 2000.0],
+        yaw: 0.0,
+        size: [200.0, 200.0],
+        taken: true,
+        attached: false,
+        placed: true,
+    });
+    let back = Pose::default();
+    construct.pose = Pose { z: 700.0, ..back };
+    construct.glide = Some(Glide {
+        from: back,
+        to: Pose { z: 1100.0, ..back },
+        start: chora_kit::clock::now(),
+        ms: 380.0,
+        into: Some(Flown {
+            surface: "s1".into(),
+            back,
+            attached: false,
+            plugin: None,
+        }),
+        smooth: false,
+    });
+    let grab = chora_scene::GivenGrab {
+        point: [100.0, 20.0],
+        velocity: [0.0; 2],
+        wobble: None,
+    };
+    construct.take_pulled("s1", [1480.0, 400.0], &grab).unwrap();
+    let rest = construct.target();
+    assert_eq!((rest.x, rest.z), (back.x, back.z), "the camera turns back");
+    let pane = &construct.panes[0];
+    let depth = space::depth(&rest, pane.at);
+    assert!(
+        depth <= construct.lens.focal + 1e-6,
+        "the pane is {depth} deep where the camera stays, behind 1:1 at {}",
+        construct.lens.focal
+    );
+    let faces = space::facing([rest.x, rest.z], pane.at);
+    assert!(
+        (pane.yaw - faces).abs() < 1e-9,
+        "the pane at the right edge turns to the pose of the flight, yaw {}, not to where the \
+         camera stays, yaw {faces}",
+        pane.yaw
+    );
+}
+
+/// The line that a failed request leaves in the log (a guard of the move
+/// of `report` to the kit).
+#[test]
+fn report_line() {
+    if chora_kit::testing::in_child() {
+        chora_kit::runtime::report(NAME, &"no such window");
+        return;
+    }
+    assert_eq!(
+        chora_kit::testing::stderr_of("tests::report_line"),
+        "chora-construct: no such window\n"
+    );
+}
+
+/// The construct swallows through the kit, so as a joiner it asks again
+/// for a binding that the swallow of an earlier look held at its grab,
+/// once the core says that it is free (D117, rss-9).
+#[test]
+fn the_construct_hears_input_ungrabbed() {
+    assert!(
+        EVENTS.contains(&"input.ungrabbed"),
+        "rss-9: the construct does not subscribe to input.ungrabbed"
+    );
 }

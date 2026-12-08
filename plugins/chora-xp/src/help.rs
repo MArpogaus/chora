@@ -11,13 +11,20 @@
 
 use std::fmt::Write as _;
 
-use chora_kit::{give, volume};
+use std::collections::BTreeMap;
+
+use chora_kit::{
+    actions::{Step, System, Turn},
+    give, keysheet, volume,
+    words::Language,
+};
 
 use crate::{
-    dialog::{Control, Dialog, Hit, Page},
+    config::{KeyAction, Look},
+    dialog::{Control, Dialog, Hit, Page, SCROLL, bar_click, scroll_bar, thumb},
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
-    wm::{KEYS, Key},
+    wm::fallback,
 };
 
 /// The client area: the pane and the page.
@@ -66,105 +73,118 @@ pub struct Row {
     /// The chords, in the words of the help.
     pub keys: Vec<String>,
     /// What they do.
-    pub text: &'static str,
+    pub text: String,
 }
 
-fn name(binding: &str) -> String {
+/// A binding as the table names it: the two Super keys alone are one
+/// `Super`.
+fn plain(binding: &str) -> &str {
     if binding.ends_with("+Super_L") || binding.ends_with("+Super_R") {
-        return "Super".into();
+        "Super"
+    } else {
+        binding
     }
-    binding
-        .split('+')
-        .map(|part| {
-            let mut chars = part.chars();
-            match chars.next() {
-                _ if part == "BTN_LEFT" => "drag".to_string(),
-                _ if part.starts_with("XF86Audio") => chora_kit::glass::cap(part),
-                Some(c) if part.len() == 1 => c.to_ascii_uppercase().to_string(),
-                Some(c) if part.chars().all(|c| c.is_ascii_lowercase() || c == '_') => {
-                    format!("{}{}", c.to_ascii_uppercase(), chars.as_str())
-                }
-                _ => part.to_string(),
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("+")
 }
 
-fn about(key: Key) -> Option<(&'static str, &'static str)> {
-    Some(match key {
-        Key::Start | Key::Tap => (GROUPS[0], "Open or close the Start menu"),
-        Key::Switch(1) => (GROUPS[0], "Switch between windows"),
-        Key::Help => (GROUPS[0], "Open this help"),
-        Key::Desktop => (GROUPS[0], "Show the desktop; press again for the windows"),
-        Key::Launcher => (
-            GROUPS[0],
-            "Run a program or a typed command: open the launcher",
-        ),
-        Key::Files => (GROUPS[0], "Open the file manager"),
-        Key::Chat => (GROUPS[1], "Chat with a helper"),
-        Key::Close => (GROUPS[2], "Close the window"),
-        Key::Turn(-1) => (GROUPS[2], "Turn the desktop cube to the left"),
-        Key::Turn(_) => (GROUPS[2], "Turn the desktop cube to the right"),
-        Key::Carry(-1) => (GROUPS[2], "Carry the window to the left"),
-        Key::Carry(_) => (GROUPS[2], "Carry the window to the right"),
-        Key::Cube => (GROUPS[2], "Turn the desktop cube with the pointer"),
-        Key::Lock => (GROUPS[3], "Lock the screen"),
-        Key::Power => (
-            GROUPS[3],
-            "Open the Turn Off dialog: lock, log off, restart",
-        ),
-        Key::Screenshot => (GROUPS[3], "Take a screenshot"),
-        Key::Volume(volume::Change::Up) => (GROUPS[3], "Volume up"),
-        Key::Volume(volume::Change::Down) => (GROUPS[3], "Volume down"),
-        Key::Volume(volume::Change::Mute) => (GROUPS[3], "Mute"),
-        Key::Volume(volume::Change::Set(_)) | Key::Switch(_) | Key::HelpAlias | Key::Give(_) => {
-            return None;
+/// The words of an action of xp; none for the action that has no row of
+/// its own (the Alt+Shift+Tab that goes back shares the key of the row
+/// that goes forward).
+fn own_words(look: Look) -> Option<String> {
+    Some(
+        match look {
+            Look::Start | Look::Tap => "Open or close the Start menu",
+            Look::Desktop => "Show the desktop; press again for the windows",
+            Look::Cube => "Drag to the next desktop with the pointer",
+            Look::Switch(Step::Next) => "Switch between windows",
+            Look::Switch(Step::Previous) | Look::Swallow => return None,
+            Look::Files => "Open the file manager",
+            Look::Carry(Turn::Left) => "Carry the window to the left",
+            Look::Carry(Turn::Right) => "Carry the window to the right",
         }
-    })
+        .to_owned(),
+    )
 }
 
-/// The rows of the table, made from the bindings that the plugin
-/// holds: `held` tells whether a binding is held, and `cube` whether the
-/// cube is on.
-pub fn rows(held: impl Fn(&str) -> bool) -> Vec<Row> {
-    let mut rows: Vec<Row> = Vec::new();
-    for (binding, fallback, key) in KEYS {
-        let Some((group, text)) = about(key) else {
-            continue;
-        };
-        let shown = [binding, fallback]
+/// The costume of a row: its group and its place in the group.
+const fn place(action: &KeyAction) -> (&'static str, u8) {
+    match action {
+        KeyAction::Look(Look::Start | Look::Tap) => (GROUPS[0], 0),
+        KeyAction::Look(Look::Desktop) => (GROUPS[0], 1),
+        KeyAction::System(System::Launcher) => (GROUPS[0], 2),
+        KeyAction::System(System::Keys) => (GROUPS[0], 3),
+        KeyAction::Look(Look::Switch(_)) => (GROUPS[0], 9),
+        KeyAction::Look(Look::Files) => (GROUPS[0], 10),
+        KeyAction::System(System::Run(_) | System::Terminal) => (GROUPS[0], 20),
+        KeyAction::System(System::Chat) => (GROUPS[1], 11),
+        KeyAction::Look(Look::Cube) => (GROUPS[2], 7),
+        KeyAction::System(System::Close) => (GROUPS[2], 8),
+        KeyAction::System(System::Cube(Turn::Left)) => (GROUPS[2], 15),
+        KeyAction::System(System::Cube(Turn::Right)) => (GROUPS[2], 16),
+        KeyAction::Look(Look::Carry(Turn::Left)) => (GROUPS[2], 17),
+        KeyAction::Look(Look::Carry(Turn::Right)) => (GROUPS[2], 18),
+        KeyAction::Look(Look::Swallow)
+        | KeyAction::System(System::Give(_) | System::Drag | System::Desk(_)) => (GROUPS[2], 20),
+        KeyAction::System(System::Lock) => (GROUPS[3], 4),
+        KeyAction::System(System::Power) => (GROUPS[3], 5),
+        KeyAction::System(System::Screenshot) => (GROUPS[3], 6),
+        KeyAction::System(System::Volume(volume::Change::Up)) => (GROUPS[3], 12),
+        KeyAction::System(System::Volume(volume::Change::Down)) => (GROUPS[3], 13),
+        KeyAction::System(System::Volume(volume::Change::Mute)) => (GROUPS[3], 14),
+        KeyAction::System(System::Screencast | System::Volume(volume::Change::Set(_))) => {
+            (GROUPS[3], 20)
+        }
+    }
+}
+
+/// The rows of the table in their order: the rows of `kit::keysheet` for
+/// the bindings of the settings that the plugin holds, in the groups of
+/// xp. `held` tells whether a binding is held; a binding of the cube that
+/// another client holds shows its stand-in.
+pub fn rows(bindings: &BTreeMap<String, KeyAction>, held: impl Fn(&str) -> bool) -> Vec<Row> {
+    let shown = bindings.iter().filter_map(|(binding, action)| {
+        let shown = [Some(binding.as_str()), fallback(binding, action)]
             .into_iter()
-            .find(|b| !b.is_empty() && held(b));
-        let Some(shown) = shown else {
-            continue;
-        };
-        let chord = name(shown);
-        match rows.iter_mut().find(|r| r.text == text) {
-            Some(row) if row.keys.contains(&chord) => {}
-            Some(row) => row.keys.push(chord),
-            None => rows.push(Row {
-                group,
-                keys: vec![chord],
+            .flatten()
+            .find(|b| held(b))?;
+        Some((plain(shown).to_owned(), action))
+    });
+    let sheet = keysheet::rows(shown, Language::En, |_, action| match action {
+        KeyAction::Look(look) => own_words(*look),
+        KeyAction::System(_) => None,
+    });
+    let mut rows: Vec<(u8, Row)> = sheet
+        .into_iter()
+        .map(|row| {
+            let (group, at) = place(&row.action);
+            let mut keys: Vec<String> = Vec::new();
+            for chord in row.chords {
+                if !keys.contains(&chord) {
+                    keys.push(chord);
+                }
+            }
+            (
+                at,
+                Row {
+                    group,
+                    keys,
+                    text: row.words,
+                },
+            )
+        })
+        .collect();
+    if give::KEYS.iter().any(|(binding, _)| held(binding)) {
+        let (keys, text) = keysheet::give_row(Language::En);
+        rows.push((
+            30,
+            Row {
+                group: GROUPS[2],
+                keys: vec![keys],
                 text,
-            }),
-        }
+            },
+        ));
     }
-    let keys = give::KEYS
-        .iter()
-        .filter(|(binding, _)| held(binding))
-        .map(|(binding, _)| name(binding))
-        .collect::<Vec<_>>();
-    if let (Some(first), Some(last)) = (keys.first(), keys.last()) {
-        let digits = last.rsplit('+').next().unwrap_or_default();
-        rows.push(Row {
-            group: GROUPS[2],
-            keys: vec![format!("{first} ... {digits}")],
-            text: "Give the window to tiling, xp, mc or construct",
-        });
-    }
-    rows.sort_by_key(|r| GROUPS.iter().position(|g| *g == r.group));
-    rows
+    rows.sort_by_key(|(at, row)| (GROUPS.iter().position(|g| *g == row.group), *at));
+    rows.into_iter().map(|(_, row)| row).collect()
 }
 
 /// What a page of the help shows besides the keys.
@@ -179,6 +199,7 @@ fn lines(topic: usize) -> &'static [&'static str] {
             "Every open window has a button on the taskbar. Click it to bring the window",
             "forward, or click it again to put the window away.",
             "Alt+Tab shows all windows and takes you to the one you pick.",
+            "With the mouse, click the button of the window on the taskbar.",
         ],
         2 => &[
             "The paperclip in the bottom right corner is your helper. Click it to open the",
@@ -224,6 +245,27 @@ fn fit(rows: &[Row], area: Rect) -> ([i32; 2], i32) {
     ([SIZE[0], height], row)
 }
 
+/// A line of the table of keys: the heading of a group or a row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Item {
+    Group(&'static str),
+    Row(usize),
+}
+
+/// The lines of the table of `rows`: each group opens with its heading.
+fn items(rows: &[Row]) -> Vec<Item> {
+    let mut items = Vec::new();
+    let mut group_now = "";
+    for (i, row) in rows.iter().enumerate() {
+        if row.group != group_now {
+            group_now = row.group;
+            items.push(Item::Group(row.group));
+        }
+        items.push(Item::Row(i));
+    }
+    items
+}
+
 /// The open help.
 pub struct HelpDialog {
     /// The window.
@@ -232,6 +274,9 @@ pub struct HelpDialog {
     rows: Vec<Row>,
     size: [i32; 2],
     row: i32,
+    /// The first line of the table that shows, when the table is higher
+    /// than the window.
+    top: usize,
 }
 
 impl HelpDialog {
@@ -245,7 +290,97 @@ impl HelpDialog {
             rows,
             size,
             row,
+            top: 0,
         }
+    }
+
+    fn height_of(&self, item: Item) -> i32 {
+        match item {
+            Item::Group(_) => GROUP_GAP + GROUP_ROW,
+            Item::Row(_) => self.row,
+        }
+    }
+
+    /// The height of the window for the table.
+    const fn room(&self) -> i32 {
+        self.size[1] - BOTTOM - TABLE_TOP
+    }
+
+    /// How many lines of the table from `top` fit in the window.
+    fn shown(&self, top: usize) -> usize {
+        let mut y = 0;
+        items(&self.rows)
+            .into_iter()
+            .skip(top)
+            .take_while(|item| {
+                y += self.height_of(*item);
+                y <= self.room()
+            })
+            .count()
+    }
+
+    /// The first line that shows when the table is at its end.
+    fn max_top(&self) -> usize {
+        let all = items(&self.rows).len();
+        (0..all)
+            .find(|top| self.shown(*top) == all - top)
+            .unwrap_or(0)
+    }
+
+    /// Scrolls the table by lines, within its ends; whether it moved.
+    pub fn scroll(&mut self, lines: i64) -> bool {
+        let top = i64::try_from(self.top).unwrap_or(0).saturating_add(lines);
+        let top = usize::try_from(top.max(0)).unwrap_or(0).min(self.max_top());
+        std::mem::replace(&mut self.top, top) != top
+    }
+
+    /// The wheel: a line for every row of height that it scrolled.
+    pub fn wheel(&mut self, dy: f64) -> bool {
+        if self.topic != KEYBOARD || dy == 0.0 {
+            return false;
+        }
+        let lines = (dy / f64::from(self.row)).round().clamp(-1000.0, 1000.0) as i64;
+        self.scroll(if lines == 0 {
+            dy.signum() as i64
+        } else {
+            lines
+        })
+    }
+
+    /// A click on the scroll bar: a line at an arrow, a page in the track.
+    fn click_bar(&mut self, y: i32) {
+        let track = self.room() - 2 * SCROLL;
+        let all = items(&self.rows).len();
+        let page = i64::try_from(self.shown(self.top)).unwrap_or(1).max(1);
+        let grip = thumb(
+            track,
+            i32::try_from(self.shown(self.top)).unwrap_or(0),
+            i32::try_from(all).unwrap_or(0),
+            i32::try_from(self.top).unwrap_or(0),
+        );
+        let lines = bar_click(y, track, grip, page);
+        self.scroll(lines);
+    }
+
+    /// The scroll bar of the table, when the table does not fit.
+    fn bar(&self) -> Option<Control> {
+        if self.topic != KEYBOARD || self.max_top() == 0 {
+            return None;
+        }
+        let all = i32::try_from(items(&self.rows).len()).unwrap_or(0);
+        let view = i32::try_from(self.shown(self.top)).unwrap_or(0);
+        let top = i32::try_from(self.top).unwrap_or(0);
+        let height = self.room();
+        let grip = thumb(height - 2 * SCROLL, view, all, top);
+        let mut picture = Picture::new(SCROLL, height);
+        for (rect, part) in scroll_bar([SCROLL, height], grip) {
+            picture = picture.layers_of(part, [rect[0], rect[1]]);
+        }
+        Some(Control::area(
+            "scroll",
+            [self.size[0] - SCROLL - 4, TABLE_TOP, SCROLL, height],
+            picture,
+        ))
     }
 
     /// Shows a topic.
@@ -255,9 +390,13 @@ impl HelpDialog {
 
     /// A click: a topic of the pane opens, the close button closes.
     pub fn click(&mut self, hit: &Hit) -> Click {
-        let Hit::Control(name, _) = hit else {
+        let Hit::Control(name, at) = hit else {
             return Click::Close;
         };
+        if name == "scroll" {
+            self.click_bar(at[1]);
+            return Click::Redraw;
+        }
         if let Some(i) = name
             .strip_prefix("topic-")
             .and_then(|i| i.parse::<usize>().ok())
@@ -280,7 +419,8 @@ impl HelpDialog {
             ),
             texts: Vec::new(),
         };
-        let controls = self.pane(&mut canvas);
+        let mut controls = self.pane(&mut canvas);
+        controls.extend(self.bar());
         self.heading(&mut canvas);
         if self.topic == KEYBOARD {
             self.table(theme, &mut canvas);
@@ -341,39 +481,48 @@ impl HelpDialog {
     }
 
     fn table(&self, theme: &Theme, canvas: &mut Canvas) {
-        let mut y = 100;
-        let mut group_now = "";
-        for row in &self.rows {
-            if row.group != group_now {
-                group_now = row.group;
-                y += 8;
-                canvas.text(
-                    group_now,
-                    Font::BodyBold,
-                    NAVY,
-                    [PAGE_LEFT, y, PAGE_WIDTH, GROUP_ROW],
-                );
-                y += GROUP_ROW;
-                canvas.rule(y, "#7F9DB9");
+        let mut y = TABLE_TOP;
+        for item in items(&self.rows).into_iter().skip(self.top) {
+            if y + self.height_of(item) > TABLE_TOP + self.room() {
+                break;
             }
-            let mut x = PAGE_LEFT;
-            for chord in &row.keys {
-                let width = theme.text_width(chord, Font::Body).ceil() as i32 + 16;
-                canvas.cap(
-                    chord,
-                    [x, y + (self.row - CAP_HEIGHT) / 2 + 1, width, CAP_HEIGHT],
-                );
-                x += width + 8;
-                if chord != row.keys.last().unwrap_or(chord) {
-                    canvas.text("or", Font::Body, GREY, [x, y, OR_WIDTH, self.row]);
-                    x += OR_WIDTH + 8;
+            match item {
+                Item::Group(group) => {
+                    y += GROUP_GAP;
+                    canvas.text(
+                        group,
+                        Font::BodyBold,
+                        NAVY,
+                        [PAGE_LEFT, y, PAGE_WIDTH, GROUP_ROW],
+                    );
+                    y += GROUP_ROW;
+                    canvas.rule(y, "#7F9DB9");
+                }
+                Item::Row(i) => {
+                    self.line(theme, canvas, &self.rows[i], y);
+                    y += self.row;
+                    canvas.rule(y - 1, "#E6E4DB");
                 }
             }
-            let rect = [PAGE_LEFT + 214, y, PAGE_WIDTH - 214, self.row];
-            canvas.text(row.text, Font::Body, INK, rect);
-            y += self.row;
-            canvas.rule(y - 1, "#E6E4DB");
         }
+    }
+
+    fn line(&self, theme: &Theme, canvas: &mut Canvas, row: &Row, y: i32) {
+        let mut x = PAGE_LEFT;
+        for chord in &row.keys {
+            let width = theme.text_width(chord, Font::Body).ceil() as i32 + 16;
+            canvas.cap(
+                chord,
+                [x, y + (self.row - CAP_HEIGHT) / 2 + 1, width, CAP_HEIGHT],
+            );
+            x += width + 8;
+            if chord != row.keys.last().unwrap_or(chord) {
+                canvas.text("or", Font::Body, GREY, [x, y, OR_WIDTH, self.row]);
+                x += OR_WIDTH + 8;
+            }
+        }
+        let rect = [PAGE_LEFT + 214, y, PAGE_WIDTH - 214, self.row];
+        canvas.text(&row.text, Font::Body, INK, rect);
     }
 }
 
@@ -438,14 +587,37 @@ pub enum Click {
 mod tests {
     use super::*;
 
+    fn name(binding: &str) -> String {
+        keysheet::chord(plain(binding))
+    }
+
     fn all(_: &str) -> bool {
         true
+    }
+
+    fn defaults() -> BTreeMap<String, KeyAction> {
+        crate::config::defaults().common.bindings
+    }
+
+    /// xp-53: the page that promises the mouse for everything names the
+    /// taskbar button, the mouse way, with the line that gives Alt+Tab.
+    #[test]
+    fn a_line_with_alt_tab_names_the_mouse_way() {
+        for topic in 0..TOPICS.len() {
+            let page = lines(topic).join(" ");
+            if page.contains("Alt+Tab") {
+                assert!(
+                    page.contains("With the mouse") && page.contains("taskbar"),
+                    "topic {topic} gives Alt+Tab with no mouse way: {page}"
+                );
+            }
+        }
     }
 
     #[test]
     fn two_chords_of_one_binding_stand_apart_by_the_word_or() {
         let (theme, cache) = crate::sheets::tests::theme("help-or");
-        let all_rows = rows(all);
+        let all_rows = rows(&defaults(), all);
         let pairs = all_rows.iter().filter(|r| r.keys.len() > 1).count();
         let dialog = HelpDialog::new(KEYBOARD, all_rows, [0, 0, 1280, 800]);
         let page = dialog.page(&theme).body.expect("a page");
@@ -460,36 +632,80 @@ mod tests {
     }
 
     #[test]
+    fn a_table_that_fits_has_no_scroll_bar() {
+        let tall = HelpDialog::new(KEYBOARD, rows(&defaults(), all), [0, 0, 1280, 800]);
+        assert_eq!(tall.max_top(), 0, "the table fits at 800");
+        let wide = HelpDialog::new(KEYBOARD, rows(&defaults(), all), [0, 0, 1280, 1024]);
+        assert_eq!(wide.max_top(), 0, "the table fits at 1024");
+        assert!(wide.bar().is_none());
+        assert!(tall.bar().is_none());
+    }
+
+    #[test]
+    fn a_table_higher_than_a_short_output_scrolls_to_its_last_row() {
+        let rows = rows(&defaults(), all);
+        let lines = items(&rows).len();
+        let mut short = HelpDialog::new(KEYBOARD, rows, [0, 0, 1280, 690]);
+        assert!(short.max_top() > 0, "the table overflows at 690");
+        assert!(short.bar().is_some());
+        assert!(short.scroll(1000));
+        assert_eq!(short.shown(short.top), lines - short.top);
+        assert!(!short.scroll(1), "no line below the last");
+        assert!(short.scroll(-1000) && short.top == 0);
+        assert!(short.wheel(100.0) && short.top > 0, "the wheel scrolls");
+    }
+
+    #[test]
+    fn a_sideways_wheel_does_not_scroll_the_table() {
+        let rows = rows(&defaults(), all);
+        let mut short = HelpDialog::new(KEYBOARD, rows, [0, 0, 1280, 690]);
+        assert!(short.max_top() > 0);
+        assert!(!short.wheel(0.0) && short.top == 0, "dy 0 stays put");
+    }
+
+    #[test]
     fn every_bound_key_is_in_the_table() {
-        let rows = rows(all);
+        let rows = rows(&defaults(), all);
         let shown: Vec<String> = rows.iter().flat_map(|r| r.keys.clone()).collect();
-        for (binding, _, key) in KEYS {
-            if about(key).is_some() {
+        for (binding, action) in defaults() {
+            let has_row = match &action {
+                KeyAction::Look(look) => own_words(*look).is_some(),
+                KeyAction::System(_) => true,
+            };
+            if has_row {
                 assert!(
-                    shown.contains(&name(binding)),
+                    shown.contains(&name(&binding)),
                     "{binding} is bound but not in the table: {shown:?}"
                 );
             }
         }
         assert!(!shown.iter().any(|k| k == "F1"), "{shown:?}");
-        assert!(
-            shown.iter().any(|k| k.starts_with("Super+Alt+1 ... 4")),
-            "{shown:?}"
-        );
+        assert!(shown.iter().any(|k| k == "Super+Alt+1-4"), "{shown:?}");
     }
 
     #[test]
     fn a_key_that_is_not_held_is_not_listed() {
-        let rows = rows(|b| b != "Super+a");
+        let rows = rows(&defaults(), |b| b != "Super+a");
         assert!(
             rows.iter()
                 .all(|r| !r.keys.contains(&"Super+A".to_string()))
         );
     }
 
+    /// The stand-in of a cube key shows only while the key keeps its
+    /// default action (rw-2): `Ctrl+Alt+Left: close` shows no stand-in.
+    #[test]
+    fn a_moved_cube_key_shows_no_stand_in() {
+        let mut bindings = defaults();
+        bindings.insert("Ctrl+Alt+Left".into(), KeyAction::System(System::Close));
+        let rows = rows(&bindings, |b| b == "Super+Ctrl+Left");
+        let shown: Vec<String> = rows.iter().flat_map(|r| r.keys.clone()).collect();
+        assert!(!shown.iter().any(|k| k.contains("Left")), "{shown:?}");
+    }
+
     #[test]
     fn the_rows_follow_the_groups() {
-        let rows = rows(all);
+        let rows = rows(&defaults(), all);
         let order: Vec<usize> = rows
             .iter()
             .map(|r| GROUPS.iter().position(|g| *g == r.group).unwrap())
@@ -499,7 +715,7 @@ mod tests {
 
     #[test]
     fn the_last_row_of_the_table_is_inside_the_window() {
-        let rows = rows(all);
+        let rows = rows(&defaults(), all);
         for area in [[0, 0, 1280, 764], [0, 0, 1024, 728]] {
             let (size, row) = fit(&rows, area);
             let end = table_end(&rows, row);
@@ -513,12 +729,112 @@ mod tests {
         }
     }
 
+    /// KIT3: the table is the rows of `kit::keysheet` for the bindings,
+    /// not a table of its own: a binding of any action of the system that
+    /// xp acts on has a row with the words of kit, one the shipped file
+    /// does not bind too.
+    #[test]
+    fn every_action_of_the_system_has_a_row_with_the_words_of_the_keysheet() {
+        let mut bindings = defaults();
+        bindings.insert(
+            "Super+v".into(),
+            KeyAction::System(System::Volume(volume::Change::Set(30))),
+        );
+        let rows = rows(&bindings, all);
+        for (binding, action) in &bindings {
+            let KeyAction::System(system) = action else {
+                continue;
+            };
+            let words = keysheet::words(system, Language::En).expect("words");
+            assert!(
+                rows.iter()
+                    .any(|r| r.text == words && r.keys.contains(&name(binding))),
+                "{binding}: no row says {words:?} for it in {rows:?}"
+            );
+        }
+    }
+
+    /// One give key held by another client still leaves the row of the
+    /// others (rk-2).
+    #[test]
+    fn the_give_row_shows_while_any_give_key_is_held() {
+        let first = give::KEYS[0].0;
+        let rows = rows(&defaults(), |b| b == first);
+        assert!(
+            rows.iter()
+                .any(|r| r.keys == [keysheet::give_row(Language::En).0]),
+            "{rows:?}"
+        );
+    }
+
     #[test]
     fn chords_read_as_key_caps() {
         assert_eq!(name("Super+e"), "Super+E");
-        assert_eq!(name("Ctrl+Escape"), "Ctrl+Escape");
+        assert_eq!(name("Ctrl+Escape"), "Ctrl+Esc");
         assert_eq!(name("Alt+F4"), "Alt+F4");
         assert_eq!(name("Super+F1"), "Super+F1");
         assert_eq!(name("Super+Shift+e"), "Super+Shift+E");
+    }
+
+    /// The words and the spelling of `kit::keysheet`, as every look draws
+    /// them (tests/keysheet/words.table, which the acts of the other three
+    /// looks read too): xp draws its page as pixels, so the lines of the
+    /// page stand for the drawn rows here.
+    #[test]
+    fn the_key_list_speaks_the_keysheet() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/keysheet/words.table");
+        let table = std::fs::read_to_string(path).expect("the table of the keysheet");
+        let fields: Vec<Vec<&str>> = (table.lines())
+            .filter(|l| !l.starts_with('#'))
+            .map(|l| l.split('\t').collect())
+            .collect();
+        let (theme, cache) = crate::sheets::tests::theme("help-keysheet");
+        let dialog = HelpDialog::new(KEYBOARD, rows(&defaults(), all), [0, 0, 1280, 800]);
+        let page = dialog.page(&theme).body.expect("a page");
+        let _ = std::fs::remove_dir_all(cache);
+        let lines: Vec<String> = page
+            .layers
+            .iter()
+            .filter_map(|layer| match layer {
+                chora_draw::theme::Layer::Text(t) => Some(t.line.clone()),
+                _ => None,
+            })
+            .collect();
+        let every_look = [
+            "keys",
+            "chat",
+            "lock",
+            "power",
+            "screenshot",
+            "volume:up",
+            "volume:down",
+            "volume:mute",
+            "launcher",
+        ];
+        let mut breaches = Vec::new();
+        for want in every_look {
+            let line = fields
+                .iter()
+                .find(|f| f[0] == "words" && f[1] == want)
+                .unwrap();
+            if !lines.iter().any(|l| l == line[2]) {
+                breaches.push(format!("no line says {:?} for {want}", line[2]));
+            }
+        }
+        let raw: Vec<&str> = (fields.iter())
+            .filter(|f| f[0] == "cap" && f[1].len() > 1 && f[1] != f[2])
+            .map(|f| f[1])
+            .chain(["Enter"])
+            .collect();
+        for line in &lines {
+            let parts: Vec<&str> = line.split('+').collect();
+            for part in parts.iter().filter(|p| raw.contains(p)) {
+                if parts.len() > 1 || raw.contains(&line.as_str()) {
+                    breaches.push(format!("{part:?} is not spelled as its cap in {line:?}"));
+                }
+            }
+        }
+        assert!(breaches.is_empty(), "{breaches:#?}");
     }
 }

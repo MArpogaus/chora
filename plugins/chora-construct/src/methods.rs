@@ -41,15 +41,6 @@ fn four() -> usize {
     4
 }
 
-/// Parameters of `cube.turn`.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct TurnCube {
-    pub(crate) by: i32,
-    #[serde(default)]
-    pub(crate) ms: Option<u64>,
-}
-
 /// Parameters of `camera.glide`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -76,7 +67,7 @@ pub(crate) struct ResizePane {
 #[allow(clippy::too_many_lines, reason = "one entry per method")]
 pub(crate) fn exported_methods() -> Vec<ExportMethod> {
     let name = || json!({"name": {"type": "string"}});
-    vec![
+    let mut methods = vec![
         runtime::privileged(runtime::method(
             "construct.load",
             "Loads the construct NAME from ~/.config/chora/constructs/NAME.yaml and starts \
@@ -99,11 +90,28 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             &[],
         )),
         runtime::method(
-            "cube.turn",
-            "Turns the cube BY quarter turns, positive to the right, in MS milliseconds, \
-             500 a quarter by default; ignored while a turn runs.",
-            json!({"by": {"type": "integer"}, "ms": {"type": "integer", "minimum": 0}}),
-            &["by"],
+            "geometry.spawn",
+            "Lays the faces of the open cube on another geometry (D76): SHAPE cylinder, \
+             a ring of SLOTS flat slots, 8 by default and at least one per face, with the \
+             space behind it blurred by BLUR logical pixels, 24 by default, 0 for none; or \
+             cube. PANES names a YAML file of titles and texts for the slots without a face, \
+             one pane for each. The faces keep their windows; the turn keys and cube.turn go \
+             round the slots, and a click on a pane turns to it. Answers the shape, its slots \
+             and the panes.",
+            json!({
+                "shape": {"type": "string", "enum": ["cube", "cylinder"]},
+                "slots": {"type": "integer", "minimum": 3, "maximum": 12},
+                "blur": {"type": "number", "minimum": 0, "maximum": 128},
+                "panes": {"type": "string"},
+            }),
+            &["shape"],
+        ),
+        runtime::method(
+            "geometry.despawn",
+            "Gives the faces of a spawned geometry back to the cube, without its blur; \
+             answers the shape and its slots.",
+            json!({}),
+            &[],
         ),
         runtime::method(
             "cube.close",
@@ -192,6 +200,7 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             &["name"],
         ),
         give::method(),
+        runtime::state_method(),
         chora_kit::clock::method(),
         runtime::method(
             "camera.glide",
@@ -220,5 +229,8 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             name(),
             &["name"],
         ),
-    ]
+    ];
+    methods.extend(chora_kit::cube::methods());
+    methods.extend(chora_kit::screencast::methods());
+    methods
 }

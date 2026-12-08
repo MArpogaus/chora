@@ -60,7 +60,10 @@ impl Count {
 /// The tree is larger or costlier; the message says how.
 pub fn check_tree(tree: &usvg::Tree) -> Result<(), String> {
     let size = tree.size();
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a constant side limit, exact in f32"
+    )]
     let limit = MAX_SIDE as f32;
     if size.width() > limit || size.height() > limit {
         return Err(format!(
@@ -207,8 +210,7 @@ mod tests {
 
     #[test]
     fn resolution_order() {
-        let root = std::env::temp_dir().join(format!("chora-draw-assets-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
+        let root = chora_kit::testing::TempDir::unmade("chora-draw-assets");
         let installed = root.join("usr/notify/assets");
         let exe = root.join("tree/target/release/chora-notify");
         let source = root.join("tree/plugins/chora-notify/assets");
@@ -246,7 +248,7 @@ mod tests {
                 }
             }
         }
-        let dir = std::env::temp_dir().join(format!("chora-draw-values-{}", std::process::id()));
+        let dir = chora_kit::testing::TempDir::new("chora-draw-values");
         std::fs::create_dir_all(&dir).unwrap();
         let err = values::<Values>(&dir).err().unwrap();
         assert!(err.contains("values.yaml"), "{err}");

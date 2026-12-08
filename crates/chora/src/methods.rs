@@ -43,6 +43,16 @@ pub struct Methods {
     next: u64,
 }
 
+impl Methods {
+    /// The counts of what it holds, for `render.stats` "held".
+    pub fn held(&self) -> Vec<(&'static str, usize)> {
+        vec![
+            ("methods.exports", self.exports.len()),
+            ("methods.pending", self.pending.len()),
+        ]
+    }
+}
+
 struct Pending {
     caller: u64,
     /// The id of the `methods.call` request.

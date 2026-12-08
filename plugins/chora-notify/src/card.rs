@@ -22,8 +22,43 @@ use crate::{
     config::Config,
 };
 
-/// The widest line of the text.
+/// The widest line of the text of the small text of the host.
 const MAX_TEXT: f64 = 300.0;
+/// The size in pixels of the small text of the host, which `MAX_TEXT` and
+/// `LINE` belong to.
+const SMALL: u32 = 11;
+/// The distance of two lines of a sized text, in hundredths of its size.
+const LEADING: u32 = 147;
+/// The smallest and the largest text size of a card in pixels, the range
+/// of the text of the HUD.
+pub const SIZES: std::ops::RangeInclusive<u32> = 14..=48;
+
+/// The text size of a card: `size` itself in `SIZES`, else the nearest
+/// end of the range, with a message that names the value and the range.
+pub fn bounded(size: Option<u32>) -> (Option<u32>, Option<String>) {
+    let Some(size) = size else {
+        return (None, None);
+    };
+    let kept = size.clamp(*SIZES.start(), *SIZES.end());
+    let message = (kept != size).then(|| {
+        format!(
+            "card.size {size} is outside {} to {}: using {kept}",
+            SIZES.start(),
+            SIZES.end()
+        )
+    });
+    (Some(kept), message)
+}
+
+/// [`bounded`], and a warning when the size of the settings is outside.
+fn kept_size(size: Option<u32>) -> Option<u32> {
+    let (size, message) = bounded(size);
+    if let Some(message) = message {
+        crate::log::log_warn!("{message}");
+    }
+    size
+}
+
 /// The most lines of the body that a card shows.
 const MAX_LINES: usize = 8;
 /// The most bytes of the body that are laid out.
@@ -38,7 +73,8 @@ const LINE: i32 = 13;
 const CLOSE: i32 = 14;
 const MIN_WIDTH: i32 = 120;
 pub const GROUP: &str = "notify-card";
-const BODY: &str = "notify-card-body";
+/// The picture of the card: the node whose box is the card on screen.
+pub const BODY: &str = "notify-card-body";
 const CLOSE_ID: &str = "notify-card-close";
 
 /// The pictures that the card reads from the asset folder.
@@ -61,9 +97,72 @@ impl Default for Values {
         Self {
             font: chora_draw::text::SANS_SERIF.into(),
             margin: [16, 16],
-            card: Style::default(),
+            card: Style {
+                size: Some(14),
+                ..Style::default()
+            },
         }
     }
+}
+
+/// The heights and the widest line of a card for a text size: the small
+/// text of the host if the values name none, else a line of 147 hundredths
+/// of the size, and the width of a line in step with the size.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Metrics {
+    /// The height of a line of the text, and of the title.
+    line: i32,
+    /// The widest line of the text.
+    most: f64,
+}
+
+impl Metrics {
+    /// The metrics of a text size, `None` for the small text of the host.
+    pub fn of(size: Option<u32>) -> Self {
+        size.map_or(
+            Self {
+                line: LINE,
+                most: MAX_TEXT,
+            },
+            |size| Self {
+                line: i32::try_from(size.saturating_mul(LEADING).div_ceil(100)).unwrap_or(LINE),
+                most: MAX_TEXT * f64::from(size) / f64::from(SMALL),
+            },
+        )
+    }
+
+    fn title(self, sized: bool) -> i32 {
+        if sized { self.line } else { TITLE_HEIGHT }
+    }
+}
+
+/// The family of a sized text: the font of the values, or the sans of the
+/// host for a name with a character that a family does not have.
+fn family_of(font: &str) -> &str {
+    let plain = |c: char| c.is_alphanumeric() || " _-".contains(c);
+    let font = font.trim();
+    if !font.is_empty() && font.chars().all(plain) {
+        font
+    } else {
+        chora_draw::text::SANS_SERIF
+    }
+}
+
+/// The SVG element of a line of a sized text in a row of `line` pixels
+/// that starts at `y`, `x` from the left.
+fn element(
+    (family, size, line): (&str, u32, i32),
+    text: &str,
+    [x, y]: [i32; 2],
+    [red, green, blue]: [u8; 3],
+    bold: bool,
+) -> String {
+    let baseline = f64::from(y) + f64::from(line) / 2.0 + f64::from(size) * 0.34;
+    let weight = if bold { r#" font-weight="bold""# } else { "" };
+    format!(
+        r#"<text x="{x}" y="{baseline:.2}" font-family="{family}, sans-serif"{weight} font-size="{size}" fill="rgb({red},{green},{blue})" xml:space="preserve">{}</text>"#,
+        chora_draw::text::escape(text)
+    )
 }
 
 /// The notification that shows and the ones that wait.
@@ -71,6 +170,20 @@ pub struct Queue {
     times: Config,
     shown: Option<(Note, Option<Instant>)>,
     waiting: VecDeque<Note>,
+    accepted: VecDeque<u32>,
+    closed: VecDeque<u32>,
+}
+
+/// How many ids of accepted and closed notifications the queue keeps for
+/// `state.get`.
+const HISTORY: usize = 64;
+
+fn remember(list: &mut VecDeque<u32>, id: u32) {
+    list.retain(|i| *i != id);
+    list.push_back(id);
+    if list.len() > HISTORY {
+        list.pop_front();
+    }
 }
 
 impl Queue {
@@ -80,7 +193,24 @@ impl Queue {
             times,
             shown: None,
             waiting: VecDeque::new(),
+            accepted: VecDeque::new(),
+            closed: VecDeque::new(),
         }
+    }
+
+    /// The ids of the notifications that waited their turn, oldest first.
+    pub fn waiting_ids(&self) -> Vec<u32> {
+        self.waiting.iter().map(|n| n.id).collect()
+    }
+
+    /// The ids of the last notifications that the server accepted.
+    pub fn accepted_ids(&self) -> Vec<u32> {
+        self.accepted.iter().copied().collect()
+    }
+
+    /// The ids of the last notifications that closed.
+    pub fn closed_ids(&self) -> Vec<u32> {
+        self.closed.iter().copied().collect()
     }
 
     /// Takes the times of changed settings for the notifications that show
@@ -102,6 +232,8 @@ impl Queue {
     /// A new notification shows at once or waits. One with the id of a
     /// known one takes its place, and its time starts again.
     pub fn push(&mut self, note: Note, now: Instant) {
+        remember(&mut self.accepted, note.id);
+        self.closed.retain(|i| *i != note.id);
         if self.current().is_some_and(|n| n.id == note.id) || self.shown.is_none() {
             self.show(note, now);
         } else if let Some(old) = self.waiting.iter_mut().find(|n| n.id == note.id) {
@@ -128,6 +260,7 @@ impl Queue {
         } else {
             return Vec::new();
         }
+        remember(&mut self.closed, id);
         vec![Signal::Closed(id, reason)]
     }
 
@@ -170,10 +303,13 @@ pub struct Layout {
 }
 
 /// The layout for a title and lines of text of some widths.
-pub fn layout(icon: bool, title: f64, lines: &[f64]) -> Layout {
+pub fn layout(icon: bool, title: f64, lines: &[f64], (metrics, sized): (Metrics, bool)) -> Layout {
     let ceil = |w: f64| {
-        #[allow(clippy::cast_possible_truncation)]
-        let w = w.min(MAX_TEXT).ceil() as i32;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a text width in pixels, capped at the widest line"
+        )]
+        let w = w.min(metrics.most).ceil() as i32;
         w
     };
     let title_x = if icon { PAD + ICON + 6 } else { PAD };
@@ -182,28 +318,29 @@ pub fn layout(icon: bool, title: f64, lines: &[f64]) -> Layout {
         .max(PAD + ceil(text) + PAD)
         .max(MIN_WIDTH);
     let lines = i32::try_from(lines.len()).unwrap_or(0);
-    let text_top = TOP + TITLE_HEIGHT + GAP;
+    let title_height = metrics.title(sized);
+    let text_top = TOP + title_height + GAP;
     let height = if lines == 0 {
-        TOP + TITLE_HEIGHT + TOP
+        TOP + title_height + TOP
     } else {
-        text_top + lines * LINE + PAD
+        text_top + lines * metrics.line + PAD
     };
     Layout {
         size: [width, height],
         icon: icon.then_some([PAD, TOP, ICON, ICON]),
-        title: [title_x, TOP, width - title_x - CLOSE - 12, TITLE_HEIGHT],
+        title: [title_x, TOP, width - title_x - CLOSE - 12, title_height],
         close: [width - CLOSE - 6, 6, CLOSE, CLOSE],
         text_top,
     }
 }
 
 /// The wrapped lines of a body that fit the card.
-fn body_lines(body: &str, width: impl Fn(&str) -> f64) -> Vec<String> {
+fn body_lines(body: &str, most: f64, width: impl Fn(&str) -> f64) -> Vec<String> {
     let mut end = body.len().min(MAX_BYTES);
     while !body.is_char_boundary(end) {
         end -= 1;
     }
-    let mut lines = wrap(&body[..end], MAX_TEXT, width);
+    let mut lines = wrap(&body[..end], most, width);
     if end < body.len() || lines.len() > MAX_LINES {
         lines.truncate(MAX_LINES);
         if let Some(last) = lines.last_mut() {
@@ -213,58 +350,156 @@ fn body_lines(body: &str, width: impl Fn(&str) -> f64) -> Vec<String> {
     lines
 }
 
+/// The origin of a card of `size` at `origin` beside `chat`, a box on
+/// its output that it must not cover: the panel of the chat of the HUD
+/// host. A card that would cover the box moves along the edge of its
+/// corner to the side of the box toward the middle of the output, `margin`
+/// away from it, and stays on the output. Where the box is wider than the
+/// room beside it, the card steps above or below it instead.
+pub fn aside(
+    origin: [i32; 2],
+    size: [i32; 2],
+    chat: Option<[i32; 4]>,
+    (margin, right): (i32, bool),
+    out: [i32; 2],
+) -> [i32; 2] {
+    let Some([cx, cy, cw, ch]) = chat else {
+        return origin;
+    };
+    let ([x, y], [w, h]) = (origin, size);
+    if !(x < cx + cw && cx < x + w && y < cy + ch && cy < y + h) {
+        return origin;
+    }
+    let x = if right {
+        cx - margin - w
+    } else {
+        cx + cw + margin
+    };
+    if x >= 0 && x + w <= out[0] {
+        return [x, y];
+    }
+    let above = cy - margin - h;
+    let below = cy + ch + margin;
+    let steps = if y * 2 > out[1] - h {
+        [above, below]
+    } else {
+        [below, above]
+    };
+    match steps.into_iter().find(|&v| v >= 0 && v + h <= out[1]) {
+        Some(y) => [origin[0], y],
+        None => [x.max(0), origin[1]],
+    }
+}
+
 /// A card on the overlay root of an output.
 pub struct Card {
     output: String,
     layout: Layout,
     origin: [i32; 2],
+    /// Its size with the tail.
+    size: [i32; 2],
     picture: Picture,
     hovered: bool,
 }
 
+/// The title and the lines of the text of a card on its picture: the small
+/// text of the host, or SVG text of a face when the values name a size.
+fn write(
+    mut picture: Picture,
+    (summary, lines): (&str, &[String]),
+    layout: &Layout,
+    (style, metrics, sized): (&Style, Metrics, Option<(&str, u32, i32)>),
+) -> Picture {
+    let [title_x, title_y, ..] = layout.title;
+    picture = match sized {
+        Some(face) => picture.svg(element(face, summary, [title_x, title_y], style.text, true)),
+        None => picture.text(Text::new(
+            summary,
+            Font::UiBold,
+            style.text_rgba(),
+            layout.title,
+        )),
+    };
+    let rows = usize::try_from(metrics.line).unwrap_or(1).max(1);
+    let width = layout.size[0] - 2 * PAD;
+    for (line, y) in lines.iter().zip((layout.text_top..).step_by(rows)) {
+        picture = match sized {
+            Some(face) => picture.svg(element(face, line, [PAD, y], style.text, false)),
+            None => picture.text(Text::new(
+                line,
+                Font::Ui,
+                style.text_rgba(),
+                [PAD, y, width, metrics.line],
+            )),
+        };
+    }
+    picture
+}
+
 impl Card {
-    /// Lays out a notification in a corner of an output.
+    /// Lays out a notification in a corner of an output, beside the box
+    /// of the chat on it, if any.
     pub fn new(
         theme: &mut Theme,
         note: &Note,
         icon: Option<&Path>,
         values: &Values,
-        (output, corner): (&OutputInfo, Corner),
+        (output, corner, chat): (&OutputInfo, Corner, Option<[i32; 4]>),
     ) -> Self {
         let style = &values.card;
-        let color = style.text_rgba();
-        let width = |s: &str| theme.text_width(s, Font::Ui);
-        let lines = body_lines(&note.body, width);
+        let size = kept_size(style.size);
+        let metrics = Metrics::of(size);
+        let sized = size.map(|size| (family_of(&values.font), size, metrics.line));
+        let width = |s: &str| match sized {
+            Some(face) => theme.svg_width(&element(face, s, [0, 0], style.text, false)),
+            None => theme.text_width(s, Font::Ui),
+        };
+        let title_width = match sized {
+            Some(face) => theme.svg_width(&element(face, &note.summary, [0, 0], style.text, true)),
+            None => theme.text_width(&note.summary, Font::UiBold),
+        };
+        let lines = body_lines(&note.body, metrics.most, width);
         let widths: Vec<f64> = lines.iter().map(|l| width(l)).collect();
         let layout = layout(
             icon.is_some(),
-            theme.text_width(&note.summary, Font::UiBold),
+            title_width,
             &widths,
+            (metrics, sized.is_some()),
         );
         let [w, h] = layout.size;
         let height = h + style.tail;
-        let origin = corner.origin(output.size, [w, height], values.margin);
+        let origin = aside(
+            corner.origin(output.size, [w, height], values.margin),
+            [w, height],
+            chat,
+            (values.margin[0], corner.right()),
+            output.size,
+        );
         let mut picture =
             Picture::new(w, height).svg(style.shape(layout.size, style.tail_x(w, corner)));
         if let (Some(path), Some(rect)) = (icon, layout.icon) {
             picture = picture.foreign(path, rect);
         }
-        picture = picture.text(Text::new(&note.summary, Font::UiBold, color, layout.title));
-        for (line, y) in lines.iter().zip((layout.text_top..).step_by(LINE as usize)) {
-            picture = picture.text(Text::new(
-                line,
-                Font::Ui,
-                color,
-                [PAD, y, w - 2 * PAD, LINE],
-            ));
-        }
+        picture = write(
+            picture,
+            (&note.summary, &lines),
+            &layout,
+            (style, metrics, sized),
+        );
         Self {
             output: output.name.clone(),
             layout,
             origin,
+            size: [w, height],
             picture,
             hovered: false,
         }
+    }
+
+    /// The box of the card on its output: x, y, width and height.
+    pub fn rect(&self) -> [i32; 4] {
+        let ([x, y], [w, h]) = (self.origin, self.size);
+        [x, y, w, h]
     }
 
     /// Whether a node belongs to a card.
@@ -373,16 +608,148 @@ mod tests {
         Queue::new(chora_kit::settings::parse(crate::config::DEFAULT).unwrap())
     }
 
+    /// The chat panel of tiling stands at the right edge, 400 pixels
+    /// wide: a card in a right corner steps to its left, one that does
+    /// not touch it stays, and one in a left corner beside a panel at the
+    /// left steps to its right. A chat wider than the room beside it: the
+    /// card steps above it from a bottom corner, below it from a top
+    /// corner, never over it.
+    #[test]
+    fn the_card_steps_aside_of_the_chat_panel() {
+        let size = [300, 80];
+        let out = [1280, 800];
+        let corner = |right| (16, right);
+        let panel = Some([856, 24, 400, 752]);
+        assert_eq!(
+            aside([964, 704], size, panel, corner(true), out),
+            [540, 704]
+        );
+        assert_eq!(aside([964, 704], size, None, corner(true), out), [964, 704]);
+        let high = Some([856, 24, 400, 300]);
+        assert_eq!(aside([964, 704], size, high, corner(true), out), [964, 704]);
+        let left = Some([24, 24, 400, 752]);
+        assert_eq!(aside([16, 704], size, left, corner(false), out), [440, 704]);
+        let wide = Some([100, 0, 1180, 800]);
+        assert_eq!(aside([964, 704], size, wide, corner(true), out), [0, 704]);
+        let broad = Some([100, 300, 1180, 450]);
+        assert_eq!(
+            aside([964, 704], size, broad, corner(true), out),
+            [964, 204]
+        );
+        let low = Some([100, 60, 1180, 450]);
+        assert_eq!(aside([964, 16], size, low, corner(true), out), [964, 526]);
+    }
+
+    /// The log of a test: what a subscriber writes, kept in memory.
+    #[derive(Clone, Default)]
+    struct Log(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Log {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().expect("the log").extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// sr-9: a size outside the bounds is a warning of the log of the
+    /// plugin, which `RUST_LOG` filters, not a line on stderr.
+    #[test]
+    fn a_size_outside_the_bounds_is_a_warning_of_the_log() {
+        let log = Log::default();
+        let writer = log.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(move || writer.clone())
+            .with_ansi(false)
+            .finish();
+        let kept = tracing::subscriber::with_default(subscriber, || kept_size(Some(1000)));
+        assert_eq!(kept, Some(*SIZES.end()));
+        let text = String::from_utf8(log.0.lock().expect("the log").clone()).expect("text");
+        assert!(text.contains("WARN"), "{text}");
+        assert!(text.contains("card.size 1000"), "{text}");
+    }
+
     #[test]
     fn the_card_fits_its_text() {
-        let short = layout(true, 40.0, &[]);
+        let short = layout(true, 40.0, &[], (Metrics::of(None), false));
         assert_eq!(short.size, [MIN_WIDTH, 32]);
         assert_eq!(short.icon, Some([10, 8, 16, 16]));
         assert_eq!(short.title[0], 32);
-        let long = layout(false, 40.0, &[300.0, 120.0]);
+        let long = layout(false, 40.0, &[300.0, 120.0], (Metrics::of(None), false));
         assert_eq!(long.size, [320, 29 + 26 + 10]);
         assert_eq!(long.close, [320 - 20, 6, 14, 14]);
         assert!(long.icon.is_none());
+    }
+
+    #[test]
+    fn a_sized_text_has_a_line_of_147_hundredths_and_a_wider_card() {
+        let small = Metrics::of(None);
+        assert_eq!((small.line, small.most), (LINE, MAX_TEXT));
+        let sized = Metrics::of(Some(19));
+        assert_eq!(sized.line, 28);
+        assert!(sized.most > 500.0 && sized.most < 530.0, "{}", sized.most);
+        let card = layout(false, 40.0, &[400.0], (sized, true));
+        assert_eq!(card.size, [420, 8 + 28 + 5 + 28 + 10]);
+        assert_eq!(card.title[3], 28);
+        assert_eq!(Metrics::of(Some(11)).line, 17);
+    }
+
+    /// The default card, with the assets of the plugin or without any,
+    /// draws the title and the body at 14 pixels or more (guide I6), and
+    /// its height follows the line of that size.
+    #[test]
+    fn the_default_card_draws_its_text_at_14_pixels_or_more() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+        let from_assets: Values = chora_draw::assets::values(&dir).unwrap();
+        for values in [from_assets, Values::default()] {
+            let size = bounded(values.card.size).0;
+            assert!(
+                size.is_some_and(|s| s >= 14),
+                "the default card text is {size:?}, guide wants 14 px"
+            );
+            let metrics = Metrics::of(size);
+            let card = layout(false, 40.0, &[100.0], (metrics, true));
+            assert_eq!(card.size[1], TOP + metrics.line + GAP + metrics.line + 10);
+        }
+    }
+
+    #[test]
+    fn a_text_size_outside_the_range_is_clamped_with_a_message() {
+        for (bad, kept) in [(0, 14), (13, 14), (49, 48), (100_000, 48), (u32::MAX, 48)] {
+            let (size, message) = bounded(Some(bad));
+            assert_eq!(size, Some(kept), "size {bad}");
+            let message = message.unwrap_or_default();
+            assert!(message.contains(&bad.to_string()), "{message}");
+            assert!(
+                message.contains("14") && message.contains("48"),
+                "{message}"
+            );
+            let metrics = Metrics::of(size);
+            assert!(metrics.line > 0 && metrics.line < 100, "{}", metrics.line);
+        }
+        for good in [14, 19, 48] {
+            assert_eq!(bounded(Some(good)), (Some(good), None));
+        }
+        assert_eq!(bounded(None), (None, None));
+    }
+
+    #[test]
+    fn the_metrics_of_any_size_do_not_overflow() {
+        for size in [0, 1, 100_000, u32::MAX] {
+            let metrics = Metrics::of(bounded(Some(size)).0);
+            assert!(metrics.line > 0 && metrics.line < 100, "size {size}");
+        }
+    }
+
+    #[test]
+    fn a_font_with_a_character_that_a_family_lacks_is_the_sans_of_the_host() {
+        assert_eq!(family_of(" Inter "), "Inter");
+        assert_eq!(family_of("TeX Gyre Pagella"), "TeX Gyre Pagella");
+        assert_eq!(family_of("a\"b"), chora_draw::text::SANS_SERIF);
+        assert_eq!(family_of(""), chora_draw::text::SANS_SERIF);
     }
 
     fn chars_wide(s: &str) -> f64 {
@@ -392,11 +759,11 @@ mod tests {
     #[test]
     fn an_unbounded_body_is_cut_to_a_few_lines_with_an_ellipsis() {
         let body = "word ".repeat(200_000);
-        let lines = body_lines(&body, chars_wide);
+        let lines = body_lines(&body, MAX_TEXT, chars_wide);
         assert!(lines.len() <= MAX_LINES, "{} lines", lines.len());
         assert!(lines.last().is_some_and(|l| l.ends_with('…')));
         let one_line = "x".repeat(1_000_000);
-        let lines = body_lines(&one_line, chars_wide);
+        let lines = body_lines(&one_line, MAX_TEXT, chars_wide);
         assert!(lines.iter().map(String::len).sum::<usize>() <= MAX_BYTES + MAX_LINES * 4);
     }
 

@@ -10,30 +10,47 @@
 # output, with a line on stderr. jq is needed.
 # The pids of this script and of waybar are written to panel.pid and
 # waybar.pid in chora-tiling of the runtime directory, so that chora-tiling
-# can push a change (SIGRTMIN+1) and a new theme (SIGUSR2) without a unit.
+# can push a change (SIGRTMIN+1), a new word of the helper door (SIGRTMIN+2)
+# and a new theme (SIGUSR2) without a unit.
 # The style is copied into the runtime directory with the colours and the
 # icons of the theme that chora-tiling wrote there, or else of the flavor;
 # the colors.css of the folder chora/tiling of the config directory wins
 # when it is newer than the one that chora-tiling wrote. A SIGUSR2 copies
 # them again, so a new theme shows after the reload of the unit.
-# Waybar starts with SIGUSR1, SIGUSR2 and SIGRTMIN+1 ignored: a push from
+# Waybar starts with SIGUSR1, SIGUSR2, SIGRTMIN+1 and SIGRTMIN+2 ignored: a push from
 # chora-tiling that arrives before waybar has its handlers is lost, where
 # the default action would end waybar without a word. Waybar sets its own
 # handlers later.
+# One panel per session: the script holds the lock panel.lock in that folder
+# for as long as it and its waybar run, and a second start (the panel unit
+# beside the panel that chora-tiling started, or the other way round) says so
+# on stderr and ends with 0, so that a session never draws two bars.
 # Usage: sh waybar.sh DIR   DIR: the waybar folder of the flavor
 command -v jq >/dev/null 2>&1 || {
     echo "waybar.sh: jq is not installed; the panel of the tiling flavor needs it" >&2
     exit 1
 }
 dir=$1
-config=${XDG_RUNTIME_DIR:-/tmp}/chora-tiling-waybar.json
-style=${XDG_RUNTIME_DIR:-/tmp}/chora-tiling-waybar
+. "$(dirname "$0")/../../shared/runtime.sh"
+config=$runtime/chora-tiling-waybar.json
+style=$runtime/chora-tiling-waybar
 
-pids=${XDG_RUNTIME_DIR:-/tmp}/chora-tiling
-mkdir -p "$pids"
+pids=$runtime/chora-tiling
+# shellcheck disable=SC2174
+mkdir -p -m 700 "$pids"
+if command -v flock >/dev/null 2>&1; then
+    exec 9>"$pids/panel.lock"
+    flock -n 9 || {
+        echo "waybar.sh: the panel of this session already runs; this start ends" >&2
+        exit 0
+    }
+else
+    echo "waybar.sh: flock (util-linux) is not installed; this start cannot tell whether the panel already runs" >&2
+fi
 
 prepare() {
-    mkdir -p "$style/icons"
+    # shellcheck disable=SC2174
+    mkdir -p -m 700 "$style" "$style/icons"
     cp "$dir/style.css" "$style/style.css"
     from=$dir
     own=${XDG_CONFIG_HOME:-$HOME/.config}/chora/tiling
@@ -78,10 +95,10 @@ while :; do
     jq -n --arg include "$dir/config.jsonc" --argjson outputs "${outputs:-[\"*\"]}" \
         '{include: [$include], output: $outputs}' >"$config"
     prepare
-    trap '' USR1 USR2 RTMIN+1
-    waybar --config "$config" --style "$style/style.css" &
+    trap '' USR1 USR2 RTMIN+1 RTMIN+2
+    waybar --config "$config" --style "$style/style.css" 9>&- &
     pid=$!
-    trap - USR1 USR2 RTMIN+1
+    trap - USR1 USR2 RTMIN+1 RTMIN+2
     echo "$pid" >"$pids/waybar.pid"
     while kill -0 "$pid" 2>/dev/null; do
         sleep 2

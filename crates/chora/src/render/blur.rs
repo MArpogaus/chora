@@ -66,7 +66,6 @@ fn screen(core: &mut Core) -> Vec<u8> {
 fn captured(core: &mut Core, wm: &mut Client) -> Vec<u8> {
     let picture = wm.ok(core, "screen.capture", json!({"output": OUTPUT}));
     let (width, rgba) = decode(&picture);
-    #[allow(clippy::cast_sign_loss)]
     let row = ROW as usize * width;
     (220..420).map(|x| rgba[(row + x) * 4]).collect()
 }
@@ -77,7 +76,10 @@ fn ramp(row: &[u8]) -> usize {
     first(230) - first(26)
 }
 
-#[allow(clippy::print_stdout)]
+#[expect(
+    clippy::print_stdout,
+    reason = "a test prints its measurement report for the reader"
+)]
 fn report(line: &str) {
     println!("{line}");
 }

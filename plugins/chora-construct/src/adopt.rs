@@ -5,6 +5,7 @@ use super::{
     ClientError, Command, Construct, Content, Hold, Instant, Kind, LAUNCHED, NAME, NO_ROOM, Pane,
     PaneFile, PropsUpdate, Transform, WINDOWS, Waiting, configure, update,
 };
+use chora_kit::wm::focus;
 
 /// Whether a window with the token of the launcher is the launcher's own:
 /// a launcher without a window, such as fuzzel, may pass its token on to
@@ -40,6 +41,9 @@ pub(crate) fn follows_buffer(pane: [f64; 2], buffer: [f64; 2]) -> Option<[f64; 2
     (has_buffer && !same).then_some(buffer)
 }
 
+/// How many terminals that a face started wait for their window.
+const FACE_TOKENS: usize = 8;
+
 /// The names of the shells that wrap a launcher.
 pub(crate) const SHELLS: [&str; 3] = ["sh", "dash", "bash"];
 
@@ -67,7 +71,7 @@ impl Construct {
             .conn
             .try_apply(vec![attach, update(surface, hidden)])?
         {
-            eprintln!("chora-construct: {surface}: {err}");
+            crate::log::log_warn!("chora-construct: {surface}: {err}");
         } else {
             self.hidden.push(surface.into());
         }
@@ -92,11 +96,11 @@ impl Construct {
         }
         let size = (file.and_then(|f| f.size)).unwrap_or([self.lens.w, self.lens.h]);
         let Some(at) = self.place(file.and_then(|f| f.at), size, force) else {
-            self.voice.notice(NO_ROOM, Instant::now());
+            self.tell(NO_ROOM);
             if hold == Hold::Own {
                 self.attach_hidden(surface)?;
             }
-            return self.draw_hud();
+            return Ok(());
         };
         let pane = Pane {
             name: self.label(label),
@@ -141,11 +145,11 @@ impl Construct {
             ]);
         }
         if let Some(err) = self.rt.conn.try_apply(commands)? {
-            eprintln!("chora-construct: {surface}: {err}");
+            crate::log::log_warn!("chora-construct: {surface}: {err}");
             return Ok(());
         }
         self.panes.push(pane);
-        self.frame()
+        self.show_new_pane()
     }
 
     /// Whether the window has no buffer yet: the core knows no size of it.
@@ -187,29 +191,48 @@ impl Construct {
 
     /// A new window: the launcher's own window, a pane of the construct,
     /// the program of the launcher, or, for the flavor, a free window.
-    #[allow(clippy::too_many_arguments, reason = "the fields of surface.created")]
+    /// `free` is the claim of the book: no other window manager has the
+    /// surface reserved and the construct has not claimed it yet; the
+    /// construct adopts no window without it, so that every pane is a
+    /// window of the book; the one exception is the window of an own
+    /// program of an overlay (a token waited for), which the overlay only
+    /// shows, so that the reservation of the manager below keeps no pane
+    /// from it (D66).
     pub(crate) fn created(
         &mut self,
-        surface: &str,
-        label: &str,
-        to: Option<&str>,
-        pid: Option<u32>,
-        token: Option<&str>,
+        window: &chora_kit::wm::Created,
+        free: bool,
     ) -> Result<(), ClientError> {
-        let free = to.is_none_or(|t| t == NAME);
+        let (surface, label) = (window.surface.as_str(), window.label());
+        let label = label.as_str();
+        let (pid, token) = (window.pid, window.token.as_deref());
         self.waiting.retain(|w| !w.stale());
         let started = (self.launcher.as_ref()).filter(|(t, _)| token == Some(t.as_str()));
         if let Some(&(_, launcher_pid)) = started {
             self.launcher = None;
             if !launchers_own(pid, launcher_pid) {
                 self.launched = None;
+                if !free {
+                    return Ok(());
+                }
                 self.adopt(surface, label, None, self.started(), true)?;
+                if self.stood_back_at_a_cube() {
+                    return self.launch_onto_the_face(surface);
+                }
                 return self.fly_into_window(surface);
             }
             if free && !self.overlay {
                 return self.show_launcher(surface);
             }
             return Ok(());
+        }
+        if let Some(at) = (self.face_tokens.iter()).position(|t| Some(t.as_str()) == token) {
+            self.face_tokens.remove(at);
+            return if free {
+                self.hand_to_the_faces(surface)
+            } else {
+                Ok(())
+            };
         }
         let i = (self.waiting.iter()).position(|w| token.is_some() && w.token.as_deref() == token);
         let waited = i.map(|i| self.waiting.remove(i));
@@ -218,11 +241,44 @@ impl Construct {
         let launched =
             pane.is_none() && (self.launched.take()).is_some_and(|t| t.elapsed() < LAUNCHED);
         let force = pane.is_some() || launched;
-        if pane.is_some() || launched || (free && !self.overlay) {
+        let shown_not_owned = self.overlay && pane.is_some();
+        if shown_not_owned || free && (pane.is_some() || launched || !self.overlay) {
             self.adopt(surface, label, pane.as_ref(), self.started(), force)?;
+            if launched && self.stood_back_at_a_cube() {
+                return self.launch_onto_the_face(surface);
+            }
             if by_key || launched {
                 return self.fly_into_window(surface);
             }
+            if self.flown.is_some() || self.in_a_face() {
+                self.opened_aside = Some((surface.to_owned(), Instant::now()));
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether a cube stands back with its face manager up: a program
+    /// started there goes onto the desktop ahead (co-80c).
+    fn stood_back_at_a_cube(&self) -> bool {
+        (self.cube.as_ref()).is_some_and(|host| {
+            host.view().mode() == chora_kit::modes::Mode::Navigate && host.works()
+        })
+    }
+
+    /// A program that the person started from `Programs` or the launcher
+    /// while the cube stands back (co-80c): its window goes onto the
+    /// desktop of the face ahead, the person steps into that face, and
+    /// the window has the keyboard there, as the give key puts the
+    /// window of a pane in (`put_pane`); the bar then tells
+    /// `Super Alt 4 Pull out` at once. It is no move of the person, so no
+    /// `Put back` is told.
+    fn launch_onto_the_face(&mut self, surface: &str) -> Result<(), ClientError> {
+        self.put_pane(surface)?;
+        if let Some(put) = (self.cube.as_mut()).and_then(|host| host.put_later.as_mut()) {
+            put.launched = true;
+        }
+        if self.put_waiting().is_none() {
+            self.put_back = None;
         }
         Ok(())
     }
@@ -246,12 +302,10 @@ impl Construct {
                 surface: surface.into(),
                 parent: NAME.into(),
             },
-            Command::Focus {
-                surface: Some(surface.into()),
-            },
+            focus::give(surface),
         ];
         if let Some(err) = self.rt.conn.try_apply(commands)? {
-            eprintln!("chora-construct: launcher {surface}: {err}");
+            crate::log::log_warn!("chora-construct: launcher {surface}: {err}");
         }
         Ok(())
     }
@@ -269,7 +323,7 @@ impl Construct {
         self.waiting.retain(|w| !w.stale());
         let command = self.settings.value.terminal.clone();
         let mint = self.rt.conn.activation_token();
-        let token = chora_kit::launch(&command, mint.as_deref()).map(|(t, _)| t);
+        let token = chora_kit::launch::start(&command, mint.as_deref()).map(|(t, _)| t);
         let pane = PaneFile {
             kind: Kind::Program,
             command: Some(command),
@@ -287,19 +341,70 @@ impl Construct {
         });
     }
 
+    /// Starts the terminal for the face in front. The core gives a new
+    /// window to the holder of the keyboard, which is the construct while
+    /// the key sheet is open, so the window goes on to the manager of the
+    /// faces when it comes (`hand_to_the_faces`) and no pane is made
+    /// (rcr1-1).
+    pub(crate) fn start_terminal_in_face(&mut self) {
+        let command = self.settings.value.terminal.clone();
+        let mint = self.rt.conn.activation_token();
+        if let Some((token, _)) = chora_kit::launch::start(&command, mint.as_deref()) {
+            self.face_tokens.push(token);
+            let kept = self.face_tokens.len().saturating_sub(FACE_TOKENS);
+            self.face_tokens.drain(..kept);
+        }
+    }
+
+    /// The window of a terminal that a face started goes to the manager
+    /// of the faces: the construct takes the window the core gave it
+    /// and lets it go to that manager at once.
+    fn hand_to_the_faces(&mut self, surface: &str) -> Result<(), ClientError> {
+        let commands = vec![
+            Command::Attach {
+                surface: surface.into(),
+                parent: WINDOWS.into(),
+            },
+            Command::Remove {
+                id: surface.into(),
+                to: Some(self.face_manager()),
+            },
+        ];
+        if let Some(err) = self.rt.conn.try_apply(commands)? {
+            crate::log::log_warn!("chora-construct: {surface} to the faces: {err}");
+        }
+        Ok(())
+    }
+
     /// Starts the launcher. Its own window, if it has one and the
     /// token, is no pane; the next window after it is.
     pub(crate) fn start_launcher(&mut self) {
         let mint = self.rt.conn.activation_token();
         let command = chora_kit::shared::launcher(&self.settings.value.launcher);
-        self.launcher = chora_kit::launch(&command, mint.as_deref());
+        self.launcher = chora_kit::launch::start(&command, mint.as_deref());
         self.launched = Some(Instant::now());
     }
 
-    /// Asks the window of the pane ahead to close; its pane goes when
-    /// it does. A plugin pane goes at once.
-    pub(crate) fn close_ahead(&mut self) -> Result<(), ClientError> {
-        match self.pane_ahead() {
+    /// Asks the window that the person sees focused to close, as a close
+    /// button does (co-75): in a face of the cube the window of the face
+    /// with the keyboard, else the pane with the focus ring (`focus`); a
+    /// pane flown into always closes. A window out of view never closes,
+    /// so in a face no pane does, and with no window focused nothing does. A pane goes when its window
+    /// does; a plugin pane goes at once.
+    pub(crate) fn close_focused(&mut self) -> Result<(), ClientError> {
+        if self.in_a_face() {
+            let Some(surface) = (self.core_focus.clone())
+                .filter(|s| !(self.panes.iter()).any(|p| p.window() == Some(s)))
+            else {
+                return Ok(());
+            };
+            if let Some(err) = self.rt.conn.try_apply(vec![Command::Close { surface }])? {
+                crate::log::log_warn!("chora-construct: close: {err}");
+            }
+            return Ok(());
+        }
+        let ringed = |i: &usize| self.flown.is_some() || !self.covers_cube(&self.panes[*i]);
+        match self.focus().filter(ringed) {
             Some(i) => self.remove_pane(i),
             None => Ok(()),
         }

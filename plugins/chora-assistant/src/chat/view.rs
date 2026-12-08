@@ -31,6 +31,8 @@ pub const VIEW: &str = "hud-chat-view";
 pub const CHAT: &str = "hud-chat";
 /// The hint line above the field.
 pub const HINT: &str = "hud-chat-hint";
+/// The tail of the balloon where it leans out of the box to the figure.
+pub const TAIL_NODE: &str = "hud-chat-tail";
 /// The row that opens the chat.
 pub const ROW: &str = "hud-row-chat";
 /// The button that stops the running prompt.
@@ -607,7 +609,7 @@ impl Session {
     ) -> Vec<String> {
         let empty = matches!(&self.mode, Mode::List(picks, _) if picks.is_empty());
         (self.hint(language))
-            .filter(|_| !(margin && self.card == Some(crate::chat::Where::Chat)))
+            .filter(|_| self.card != Some(crate::chat::Where::Chat))
             .or_else(|| (margin && empty).then(|| self.header(language)))
             .map(|hint| hint_lines(theme, &hint, width))
             .unwrap_or_default()
@@ -629,12 +631,14 @@ impl Session {
     #[must_use]
     pub fn hint_room(&self, theme: &Theme, frame: &Frame, language: Language) -> i32 {
         let width = frame.rect()[2] - 2 * PAD;
-        self.hint(language).map_or(0, |hint| {
-            hint_room(
-                &hint_lines(theme, &hint, width),
-                hint_lines_of(in_margin(frame)),
-            )
-        })
+        let hint = self.hint(language);
+        hint.filter(|_| self.card != Some(crate::chat::Where::Chat))
+            .map_or(0, |hint| {
+                hint_room(
+                    &hint_lines(theme, &hint, width),
+                    hint_lines_of(in_margin(frame)),
+                )
+            })
     }
 
     fn parts(&mut self, theme: &Theme, frame: &Frame, language: Language) -> Parts {
@@ -822,6 +826,27 @@ fn shape_of(frame: &Frame, size: [i32; 2], colours: Colours) -> String {
         ..style_of(&frame.look, colours)
     };
     style.shape(size, tail.unwrap_or(0))
+}
+
+/// The tail of the balloon that leans out of its box to the head of the
+/// figure, as a node of its own that takes no press.
+fn lean_node(
+    theme: &mut Theme,
+    frame: &Frame,
+    size: [i32; 2],
+    colours: Colours,
+) -> Option<Command> {
+    let tail = frame
+        .tail()
+        .filter(|_| frame.look.style != ChatStyle::Glass)?;
+    let style = Style {
+        tail: crate::config::TAIL,
+        ..style_of(&frame.look, colours)
+    };
+    let lean = style.lean(size, tail)?;
+    let picture = Picture::new(lean.size[0], lean.size[1]).svg(lean.svg);
+    let props = image(theme.render(&picture), lean.at, "", InputMode::Pass);
+    Some(create(TAIL_NODE, VIEW, props))
 }
 
 /// The rows of the transcript on the picture of the view: the messages in
@@ -1067,7 +1092,14 @@ fn panel(theme: &mut Theme, frame: &Frame, parts: &Parts, colours: Colours) -> V
         VIEW,
         image(rendered, [0, 0], &shown.join("\n"), InputMode::Accept),
     );
-    std::iter::once(view).chain(halo).chain([chat]).collect()
+    let lean = (!parts.margin)
+        .then(|| lean_node(theme, frame, [w, h], colours))
+        .flatten();
+    std::iter::once(view)
+        .chain(halo)
+        .chain([chat])
+        .chain(lean)
+        .collect()
 }
 
 /// The hint line above the field.
@@ -1305,6 +1337,35 @@ mod tests {
         assert!(session.hint(Language::En).is_some(), "the model has it");
         let hint = session.parts(&theme, &frame, Language::En).hint;
         assert!(hint.is_empty(), "outside the card: {hint:?}");
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// xp-14: the capture of the question in xp showed "Typing does not
+    /// answer." below the card and above the field. The test above reads the
+    /// margin; this one reads what the balloon of xp draws: no hint of those
+    /// words stands outside the card (the card holds them, see card.rs).
+    #[test]
+    fn no_hint_of_the_typing_line_stands_under_the_card_of_the_xp_balloon() {
+        let (theme, _, cache) = crate::tests::loaded("xp-typing");
+        let frame = xp_frame(36);
+        let mut session = Session::new();
+        session.mode = Mode::Chat("atlas".into());
+        session.status.state = "question".into();
+        session.question_asked();
+        let size = [336, 170];
+        let origin = card_origin(
+            &frame,
+            size,
+            session.hint_room(&theme, &frame, Language::En),
+        );
+        session.card_shown(origin[1], size[1]);
+        assert_eq!(session.card, Some(crate::chat::Where::Chat));
+        let parts = session.parts(&theme, &frame, Language::En);
+        let drawn = parts.hint.join(" ");
+        assert!(
+            !drawn.contains("Typing does not answer"),
+            "the line stands below the card: {drawn:?}"
+        );
         let _ = std::fs::remove_dir_all(cache);
     }
 

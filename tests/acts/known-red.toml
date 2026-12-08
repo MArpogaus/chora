@@ -1,0 +1,71 @@
+# The invariants and acts that fail on today's code (design 3.2 of the
+# arch plan). A listed failure does not block the gate step `acts`; a
+# listed pass blocks it, so the row goes in the merge that turns it
+# green. Each row names the look, the id (an invariant such as `I1` or an
+# act `act:NAME`), its finding id and the slice that turns it green. The
+# optional `act` (the act that first shows the breach), `capture` (the
+# label of the node) and `match` (a text of the breach) name one fault:
+# a breach that no row names blocks, and a row that no breach meets is
+# stale and blocks too, unless it says `flaky = true` with an `act` and an
+# `evidence` (two runs of that act, one with the fault and one without). A
+# `capture` ending in `*` names every node label with that prefix, in every act.
+# An `[[exempt]]` row (`look`, `node`, `reason`) passes the contrast breach of
+# the nodes whose label starts with `node`, in every act, down to its `floor`.
+
+[[exempt]]
+floor = 3.0
+look = "xp"
+node = "xp-tray-"
+reason = "authentic Luna tray, vision card"
+
+[[exempt]]
+floor = 3.0
+look = "xp"
+node = "xp-task-"
+reason = "authentic Luna task button: white on #3980F4, the winxp/tasks.svg normal-center fill measured on XP, ours (56, 126, 242) within 2 per channel (3.60 to 3.86:1)"
+
+[[exempt]]
+floor = 3.0
+look = "xp"
+node = "xp-menu-frame"
+reason = "authentic Luna Start menu header: white on #2779DD, a fill of startmenu-header in winxp/winxp.svg, exact (4.32:1)"
+
+[[exempt]]
+floor = 2.0
+look = "xp"
+node = "xp-session-button-2"
+reason = "authentic Luna caption Stand By of Turn off computer: white as in XP on the panel fill of winxp/dialog.svg, measured (148, 179, 244) between its stops #92B1F3 and #95B4F5, within 2 per channel (2.1:1 white; tests/gate-xp-readable.sh keeps the fill)"
+
+[[exempt]]
+floor = 2.0
+look = "xp"
+node = "xp-session-button-3"
+reason = "authentic Luna caption Turn Off of Turn off computer: white as in XP on the panel fill of winxp/dialog.svg, measured (148, 179, 244) between its stops #92B1F3 and #95B4F5, within 2 per channel (2.1:1 white; tests/gate-xp-readable.sh keeps the fill)"
+
+[[red]]
+act = "a drag with the modifier on the front face turns the cube"
+capture = "construct-mode-step-in"
+finding = "guide-checks r2: construct-mode-step-in: no whole number of 8"
+id = "I2"
+look = "construct"
+match = "no whole number of 8"
+slice = "none yet: the look is not fixed in this lane"
+
+[[red]]
+act = "the cube is held halfway through a turn"
+finding = "guide-checks r2: a held screen-fixed node: screen-fixed"
+id = "I2"
+look = "construct"
+match = "screen-fixed"
+slice = "none yet: the look is not fixed in this lane"
+
+[[red]]
+act = "the cube is held halfway through a turn"
+capture = "construct-hints-construct-mode-step-in-keys-0-text"
+evidence = "met in 4 of 5 runs of the construct acts at 05c1fc25 (loop 2 did not meet it): the dim of the keys is read mid-fade"
+finding = "guide-checks r2: construct-hints-construct-mode-step-in-keys-0-text: the contrast"
+flaky = true
+id = "I6"
+look = "construct"
+match = "the contrast"
+slice = "none yet: the look is not fixed in this lane"

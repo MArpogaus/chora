@@ -11,15 +11,17 @@ of state, and the door of the chat is its line `Chat with a helper ...`:
 the host draws no row and no pill there. A click on the mark mutes the mic,
 and so does a click on the word `Mute`, which mc draws at the left of that
 line; the badge of the host turns the mic on again.
-The chat is a plain page in the colours of mc, set in TeX Gyre Pagella 18
+The chat is a plain page in the colours of mc, set in TeX Gyre Pagella 19
 (a serif of the system where the host does not have it), the speakers in
 `muted` on lines of their own; the question card takes its fill and its
 rule, its title and key line in Inter 500, its prompt in the serif of the
 chat and its path in a mono face.
 
-mc uses this folder with `voice_hud: host` in `chora-mc.yaml`: mc then
-draws no voice state, sentence or question of its own and claims no
-indicator; it keeps the first line of its column free for the state word.
+The host always draws the voice HUD of mc with this folder (the setting
+`voice_hud: own`, the HUD of mc itself, is gone and loads as `host` for
+one release): mc draws no voice state, sentence or question of its own
+and claims no indicator; it keeps the first line of its column free for
+the state word.
 mc also gives the host its theme, so that the chat and the card are dark
 in the dark theme even where no window manager claims the screen. While the host shows the chat on the output of mc, mc folds its
 notifications, hides its key list and emits the box of its margin column

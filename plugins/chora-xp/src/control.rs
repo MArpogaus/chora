@@ -52,14 +52,12 @@ pub enum Effect {
     Wobbly,
     /// The magic lamp.
     Lamp,
-    /// The desktop cube.
-    Cube,
     /// XP's sounds.
     Sounds,
 }
 
 /// Which effects are on.
-#[allow(clippy::struct_excessive_bools)] // independent switches
+#[allow(clippy::struct_excessive_bools, reason = "independent switches")]
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize, schemars::JsonSchema,
 )]
@@ -69,7 +67,10 @@ pub struct Toggles {
     pub wobbly: bool,
     /// The magic lamp.
     pub lamp: bool,
-    /// The desktop cube.
+    /// Read and kept for settings files of before DB12: xp draws no cube
+    /// of its own, the one cube is the construct's.
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
     pub cube: bool,
     /// XP's sounds.
     pub sounds: bool,
@@ -80,7 +81,6 @@ impl Toggles {
         match effect {
             Effect::Wobbly => self.wobbly,
             Effect::Lamp => self.lamp,
-            Effect::Cube => self.cube,
             Effect::Sounds => self.sounds,
         }
     }
@@ -99,7 +99,6 @@ impl Toggles {
         let on = match effect {
             Effect::Wobbly => &mut self.wobbly,
             Effect::Lamp => &mut self.lamp,
-            Effect::Cube => &mut self.cube,
             Effect::Sounds => &mut self.sounds,
         };
         *on = !*on;
@@ -159,7 +158,6 @@ pub fn menu(
     let effects = [
         ("Wobbly Windows", Effect::Wobbly),
         ("Magic Lamp", Effect::Lamp),
-        ("Desktop Cube", Effect::Cube),
         ("Sounds", Effect::Sounds),
     ]
     .into_iter()
@@ -339,7 +337,6 @@ mod tests {
             [
                 ("Wobbly Windows", true),
                 ("Magic Lamp", false),
-                ("Desktop Cube", true),
                 ("Sounds", true)
             ]
         );
@@ -441,7 +438,7 @@ mod tests {
 
     #[test]
     fn wallpapers_are_the_pictures_of_the_first_level() {
-        let dir = std::env::temp_dir().join(format!("chora-xp-walls-{}", std::process::id()));
+        let dir = chora_kit::testing::TempDir::unmade("chora-xp-walls");
         std::fs::create_dir_all(dir.join("sub")).expect("a directory");
         for name in ["b.PNG", "a.svg", "c.jpg", "d.txt", "sub/e.png"] {
             std::fs::write(dir.join(name), "").expect("a file");
@@ -449,7 +446,7 @@ mod tests {
         for i in 0..25 {
             std::fs::write(dir.join(format!("z{i:02}.png")), "").expect("a file");
         }
-        let found = wallpapers(&[dir.clone(), dir.join("missing")]);
+        let found = wallpapers(&[dir.to_path_buf(), dir.join("missing")]);
         assert_eq!(found.len(), MAX_WALLPAPERS);
         assert_eq!(
             found[..3],

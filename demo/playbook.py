@@ -1,0 +1,454 @@
+#!/usr/bin/env python3
+"""Runs demo/playbook.yaml, "A morning with chora" of design/demo-playbook.md, as an end-to-end test.
+
+    playbook.py [--check] [--beats 3,5] [--file demo/playbook.yaml]
+
+One headless session (the cube scene of demo/scene-cube.sh), one take: the beats run in order and the session is
+never restarted. A stage of a beat is one act of the tour harness (demo/tour): the steps run with the pace of the
+tour, then the invariants I1 to I14 of tests/acts and the `assert` list of the stage are judged. A beat with
+`pending: <backlog id>` has no stages and is reported PENDING: neither PASS nor FAIL. Exit 1 when a stage is red or
+the take breaks; PENDING beats are listed and do not fail it.
+
+`--check` runs the take without video and without pace work (the gate step `playbook`). Without it the take is
+recorded as one MP4 in PLAYBOOK_OUT (default /tmp/claude-0/playbook); the recording is only made from a green run.
+The captions come from the file: `captions.json` in the output folder lists them per beat with the frames.
+"""
+
+import json
+import os
+import sys
+import tempfile
+import traceback
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "tour"))
+
+import yaml  # noqa: E402
+
+DEFAULT_FILE = os.path.join(HERE, "playbook.yaml")
+REPO = os.environ.get("TOUR_REPO") or os.path.dirname(HERE)
+BEATS = 9
+PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
+BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
+STEPS = {"key", "call", "click", "hover", "menu", "pull", "drag_pull_back", "type", "wait", "voice"}
+ASSERTS = {"cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus"}
+FILES = {"letter": "/home/user/notes/letter.txt"}
+EDGE = "640x720+1280+0"
+FACE_OUTPUT = "VIRTUAL-{}"
+
+
+def load(path=DEFAULT_FILE):
+    """The playbook as a dict (a file that is no mapping with `beats` is an error)."""
+    with open(path, encoding="utf-8") as f:
+        doc = yaml.safe_load(f)
+    if not isinstance(doc, dict) or not isinstance(doc.get("beats"), list):
+        raise ValueError(f"{path}: no `beats` list")
+    return doc
+
+
+def validate(doc):
+    """The errors of a playbook as sentences (none: it is well formed). Nine beats, numbered 1 to 9 in order; each with
+    a caption (a title of two or three words, one line), a look and either `pending: <backlog id>` (and no stages) or
+    stages that have steps and asserts of the vocabulary of this file."""
+    errors = []
+    beats = doc.get("beats") or []
+    if [b.get("id") for b in beats] != list(range(1, BEATS + 1)):
+        errors.append(f"the beats are {[b.get('id') for b in beats]}, expected 1 to {BEATS} in order")
+    for beat in beats:
+        at = f"beat {beat.get('id')}"
+        caption = beat.get("caption") or {}
+        words = str(caption.get("title") or "").split()
+        if not 2 <= len(words) <= 3:
+            errors.append(f"{at}: the caption title is {len(words)} words, expected two or three")
+        if not str(caption.get("line") or "").strip():
+            errors.append(f"{at}: no caption line")
+        if not beat.get("look"):
+            errors.append(f"{at}: no look")
+        pending, stages = beat.get("pending"), beat.get("stages")
+        if pending and stages:
+            errors.append(f"{at}: pending {pending} and has stages: delete one of them")
+        if pending and pending not in BACKLOG:
+            errors.append(f"{at}: pending {pending!r} is no backlog id of {sorted(BACKLOG)}")
+        if pending and not beat.get("needs"):
+            errors.append(f"{at}: pending {pending} says nothing under `needs`")
+        if not pending and not stages:
+            errors.append(f"{at}: no stages and not pending")
+        for n, stage in enumerate(stages or [], 1):
+            where = f"{at} stage {n}"
+            if stage.get("known") is not None:
+                try:
+                    from tour import known_keys
+
+                    known_keys(stage["known"])
+                except ValueError as err:
+                    errors.append(f"{where}: {err}")
+            if not stage.get("assert"):
+                errors.append(f"{where}: no assert (a stage that claims nothing is no test)")
+            for step in stage.get("steps") or []:
+                if step.get("do") not in STEPS:
+                    errors.append(f"{where}: step {step.get('do')!r} is not one of {sorted(STEPS)}")
+            for check in stage.get("assert") or []:
+                if len(check) != 1 or next(iter(check)) not in ASSERTS:
+                    errors.append(f"{where}: assert {check!r} is not one of {sorted(ASSERTS)}")
+    return errors
+
+
+def in_repo(value):
+    """A param of a call step with `{repo}` (the tree of the take) in its strings: the facts file of the panes."""
+    if isinstance(value, str):
+        return value.replace("{repo}", REPO)
+    if isinstance(value, dict):
+        return {k: in_repo(v) for k, v in value.items()}
+    return value
+
+
+def verdict(row):
+    """PASS, KNOWN or FAIL of one act row of the tour harness: `green` and `inv` held; `known` is a red that the stage names
+    in its `known:` line (an invariant that is red in the look today, with its reason): reported, not failed."""
+    return {"green": PASS, "inv": PASS, "known": KNOWN}.get(row.get("status"), FAIL)
+
+
+def summary(results):
+    """The lines of the report: one per beat (PASS, FAIL or PENDING with its backlog id), the pending list, the counts.
+    `results` is a list of dicts `{beat, name, status, pending, red, stages}`."""
+    lines = []
+    for r in results:
+        tail = f" ({r['pending']}: {r['needs']})" if r["status"] == PENDING else ""
+        lines.append(f"beat {r['beat']} {r['name']}: {r['status']}{tail}")
+        for stage in r.get("stages") or []:
+            lines.append(f"  stage {stage['stage']} {stage['name']}: {stage['status']}" + (f" ({stage['known']})" if stage.get("known") else ""))
+            lines += [f"    RED {line}" for line in stage.get("red") or []]
+    count = {s: sum(1 for r in results if r["status"] == s) for s in (PASS, FAIL, PENDING)}
+    known = sum(1 for r in results for stage in r.get("stages") or [] if stage["status"] == KNOWN)
+    pending = [f"{r['beat']}:{r['pending']}" for r in results if r["status"] == PENDING]
+    lines.append(f"playbook: {count[PASS]} PASS, {count[FAIL]} FAIL, {count[PENDING]} PENDING" + (f" ({' '.join(pending)})" if pending else "") + (f", {known} stage known" if known else ""))
+    return lines
+
+
+def expect_of(asserts, take):
+    """The `Expect` of the act harness for the asserts of a stage: `cube`, `open`, `new_window` and `focus` are its own
+    fields, everything else is one `verify` over the snapshot."""
+    from harness import Expect
+
+    fields, checks = {}, []
+    for check in asserts:
+        (name, arg), = check.items()
+        if name in ("cube", "open", "new_window"):
+            fields[name] = arg
+        elif name == "focus":
+            fields["focus"] = arg
+        else:
+            checks.append(ASSERT_FUNCS[name](take, arg))
+    return Expect(**fields, verify=lambda after: [m for c in checks for m in c(after)])
+
+
+def a_windows(take, arg):
+    """`windows`: `remember: NAME` keeps the toplevels now, `same_as: NAME` wants them again (none lost, none new), `count: N`."""
+
+    def check(after):
+        if "remember" in arg:
+            take.remembered[arg["remember"]] = set(after.toplevels)
+            return []
+        if "same_as" in arg:
+            want = take.remembered.get(arg["same_as"])
+            if want is None:
+                return [f"no windows remembered as {arg['same_as']}"]
+            return [] if after.toplevels == want else [f"the windows are {sorted(after.toplevels)}, expected {sorted(want)}"]
+        return [] if len(after.toplevels) == arg["count"] else [f"{len(after.toplevels)} windows, expected {arg['count']}"]
+
+    return check
+
+
+def a_owner(take, arg):
+    """`owner: {window: APP_ID, look: LOOK}`: the node of the window says that the look owns it."""
+
+    def check(after):
+        sid = take.surface(arg["window"], after)
+        node = after.by_id().get(sid) if sid else None
+        if node is None:
+            return [f"no window {arg['window']} in the scene"]
+        return [] if node.get("owner") == arg["look"] else [f"{arg['window']} is owned by {node.get('owner')}, expected {arg['look']}"]
+
+    return check
+
+
+def a_node(take, arg):
+    """`node: {present: [IDS], absent: [IDS]}`; `{face}` in an id is the output of the front face."""
+
+    def check(after):
+        have = {n.get("id") for n in after.nodes if n.get("visible", True)}
+        out = [f"no node {i}" for i in map(take.fill, arg.get("present") or []) if i not in have]
+        return out + [f"node {i} is still there" for i in map(take.fill, arg.get("absent") or []) if i in have]
+
+    return check
+
+
+def a_menu(take, arg):
+    """`menu: {has: [TEXTS]}`: the rows of the menu that is open say every text."""
+
+    def check(after):
+        rows = take.menu_rows(after)
+        return [f"the menu has no row {w!r}: {sorted(rows)}" for w in arg.get("has") or [] if w not in rows]
+
+    return check
+
+
+def a_tooltip(take, arg):
+    """`tooltip: TEXT`: the tooltip on screen says the text (the speaker of the tray: the level of the mixer)."""
+
+    def check(after):
+        text = ((after.by_id().get("xp-tooltip") or {}).get("meta") or {}).get("text")
+        return [] if text == arg else [f"the tooltip says {text!r}, expected {arg!r}"]
+
+    return check
+
+
+def a_capture(take, arg):
+    """`capture: {name, colours: N, differs_from: NAME}`: a PNG of the screen is taken and kept as NAME; it has at least N
+    colours (not a flat screen) and differs from the capture NAME in at least 1 percent of its pixels."""
+
+    def check(after):
+        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"))
+
+    return check
+
+
+def a_file(take, arg):
+    """`file: {path, text}`: the file that a stand-in app writes (`letter`) ends with the text."""
+
+    def check(after):
+        with open(FILES.get(arg["path"], arg["path"])) as f:
+            got = f.read().rstrip("\n")
+        return [] if got.endswith(arg["text"]) else [f"{arg['path']} holds {got!r}, expected it to end with {arg['text']!r}"]
+
+    return check
+
+
+ASSERT_FUNCS = {"windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file}
+
+
+class Take:
+    """The live part: the one session, the tour harness on it, and what the steps and asserts need to look at."""
+
+    def __init__(self, out):
+        from launch import BIN, SceneScript
+        from human import Quick
+        from tour import Session, checker_for
+
+        self.out = out
+        self.remembered = {}
+        self.pngs = {}
+        self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False)
+        self.S = Session(self.L.env, [self.L.proc.pid], BIN)
+        os.makedirs(os.path.dirname(FILES["letter"]), exist_ok=True)
+        open(FILES["letter"], "w").close()
+        self.edge = json.loads(self.S.ctl("add-output", EDGE))["name"]
+        self.screen = "HEADLESS-1"
+        self.t = Quick(self.S, out, f"{self.L.dir}/work", checker=checker_for(self.S, ["construct", "xp"], self.L.dir, wallpaper={self.screen}))
+        self.t.begin("playbook: a morning with chora", "playbook")
+        self.t.jump(900, 330)
+
+    def stop(self):
+        self.L.stop()
+
+    def front(self):
+        return (self.S.call("construct", "cube.list") or {}).get("front", 0)
+
+    def face_output(self):
+        return FACE_OUTPUT.format(self.front() + 1)
+
+    def fill(self, text):
+        return text.replace("{face}", self.face_output())
+
+    def surface(self, app_id, snap=None):
+        nodes = snap.nodes if snap is not None else self.S.query("kind:surface")
+        return next((n["id"] for n in nodes if (n.get("surface") or {}).get("app_id") == app_id), None)
+
+    def menu_rows(self, snap):
+        return {str((n.get("meta") or {}).get("text")) for n in snap.nodes if str(n.get("id")).startswith("xp-item-")}
+
+    def capture(self, name, colours, differs_from):
+        from PIL import Image, ImageChops
+
+        path = os.path.join(self.out, f"playbook-{name}.png")
+        self.S.capture(path, self.screen)
+        image = Image.open(path).convert("RGB")
+        self.pngs[name] = image
+        red = []
+        small = image.resize((320, 180))
+        bins = len({(r >> 3, g >> 3, b >> 3) for _, (r, g, b) in small.getcolors(maxcolors=320 * 180)})
+        if bins < colours:
+            red.append(f"capture {name} has {bins} colours, expected at least {colours}: a flat screen")
+        if differs_from:
+            other = self.pngs.get(differs_from)
+            if other is None:
+                red.append(f"no capture {differs_from} to compare {name} with")
+            else:
+                diff = ImageChops.difference(image, other.resize(image.size)).convert("L").point(lambda v: 255 if v > 24 else 0)
+                share = 1 - diff.histogram()[0] / (image.size[0] * image.size[1])
+                if share < 0.01:
+                    red.append(f"capture {name} differs from {differs_from} in {share:.4f} of its pixels, expected 1 percent")
+        return red
+
+    def centre(self, selector, output=None):
+        self.t.flush("aim")
+        selector = self.fill(selector)
+        c = self.S.centre(selector if ":" in selector else f"id:{selector}", output)
+        if c is None:
+            raise RuntimeError(f"no node {selector} on {output}")
+        return c
+
+    def item(self, text):
+        """The centre of the menu row with the text, on the output of the front face."""
+        self.t.flush("item")
+        out = self.face_output()
+        for n in range(0, 60):
+            q = self.S.query(f"id:xp-item-{n}")
+            if q and (q[0].get("meta") or {}).get("text") == text:
+                r = (q[0].get("rects") or {}).get(out)
+                if r:
+                    return r[0] + r[2] / 2, r[1] + r[3] / 2
+        raise RuntimeError(f"no menu item {text}")
+
+    def press(self):
+        self.t.inject([{"button": {"button": 272, "state": "pressed", "hold": True}}])
+        self.t.wait(0.3)
+
+    def release(self):
+        self.t.inject([{"button": {"button": 272, "state": "released"}}])
+        self.t.cut(0.5)
+        self.t.wait(1.0)
+
+    def step(self, s):
+        """One step of a stage, as cues of the tour."""
+        t, do = self.t, s["do"]
+        if do == "key":
+            t.key(s["keys"])
+            t.cut(0.5)
+        elif do == "call":
+            t.call(s["client"], s["method"], in_repo(s.get("params") or {}))
+        elif do == "click":
+            t.reach(*self.centre(s["node"], self.screen if s.get("on") == "screen" else self.face_output()))
+            t.click()
+        elif do == "hover":
+            t.reach(*self.centre(s["node"], self.face_output()))
+            t.wait(float(s.get("seconds", 1.4)))
+        elif do == "menu":
+            t.reach(*self.item(s["item"]))
+            t.click()
+        elif do == "pull":
+            sid = self.surface(s["window"])
+            x, y = self.centre(f"id:xp-title-{sid}", self.face_output())
+            t.reach(x, y, hesitate=False)
+            self.press()
+            t.move(700, 300, 0.7)
+            t.inject([{"pointer_move": {"position": [200, 300], "output": self.edge}}])
+            t.wait(0.5)
+            t.inject([{"pointer_move": {"position": [260, 340], "output": self.edge}}])
+            t.wait(0.4)
+            self.release()
+        elif do == "drag_pull_back":
+            sid = self.surface(s["window"])
+            pane = self.S.rect(f"id:construct-pane-{sid}", self.screen)
+            t.flush("back-prep")
+            face = self.S.rect("id:construct-cube-face-0", self.screen)
+            if not pane or not face:
+                raise RuntimeError(f"no pane of {s['window']} ({pane}) or no face ({face}) to drag it back to")
+            t.reach(pane[0] + pane[2] / 2, pane[1] + pane[3] / 2, hesitate=False)
+            self.press()
+            t.move(face[0] + face[2] * 0.4, face[1] + face[3] * 0.5, 0.8)
+            t.wait(0.3)
+            self.release()
+        elif do == "type":
+            t.type_quick(s["text"])
+        elif do == "wait":
+            t.wait(float(s["seconds"]))
+        elif do == "voice":
+            self.L.emit(s["event"], s.get("data") or {})
+        else:
+            raise ValueError(f"no step {do}")
+
+    def beat(self, beat, results):
+        """Runs the stages of one beat, one act each; the result of the beat is the worst of them."""
+        from tour import Tour  # noqa: F401
+
+        t = self.t
+        stages = []
+        for n, stage in enumerate(beat["stages"], 1):
+            steps = stage.get("steps") or []
+            kind = {"key": "key", "click": "pointer", "hover": "pointer", "menu": "pointer", "pull": "pointer", "drag_pull_back": "pointer", "type": "keys"}.get(steps[0]["do"] if steps else "", "look")
+            row = t.act(kind, stage["name"], beat["caption"]["line"], scene=f"b{beat['id']}s{n}", settle=0.8, lead=0.2, expect=expect_of(stage["assert"], self), known=stage.get("known"), opens=stage.get("opens") or (), closes=stage.get("closes") or ())
+            for s in steps:
+                self.step(s)
+            t.done()
+            t.flush("stage")
+            stages.append((n, stage["name"], row))
+        return stages
+
+
+def run_beats(doc, take, only):
+    results = []
+    for beat in doc["beats"]:
+        base = {"beat": beat["id"], "name": beat["name"], "pending": beat.get("pending"), "needs": beat.get("needs"), "caption": beat["caption"], "stages": []}
+        if only and beat["id"] not in only:
+            continue
+        if beat.get("pending"):
+            results.append({**base, "status": PENDING, "red": []})
+            continue
+        try:
+            stages = take.beat(beat, results)
+        except Exception as err:  # noqa: BLE001
+            print(f"beat {beat['id']}: BROKE\n{traceback.format_exc()}", flush=True)
+            results.append({**base, "status": FAIL, "red": [f"broke: {type(err).__name__}: {err}"]})
+            break
+        done = [{"stage": n, "name": name, "status": verdict(row), "red": row.get("red") or [], "known": row.get("known")} for n, name, row in stages]
+        results.append({**base, "status": FAIL if any(s["status"] == FAIL for s in done) else PASS, "red": [], "stages": done})
+    return results
+
+
+def main(argv):
+    check = "--check" in argv
+    only, path = set(), DEFAULT_FILE
+    args = [a for a in argv if a != "--check"]
+    while args:
+        a = args.pop(0)
+        if a == "--beats":
+            only = {int(x) for x in args.pop(0).split(",")}
+        elif a == "--file":
+            path = args.pop(0)
+        else:
+            print(f"playbook.py: unknown argument {a}")
+            return 2
+    doc = load(path)
+    errors = validate(doc)
+    if errors:
+        print("\n".join(f"playbook: {e}" for e in errors))
+        return 2
+    if check:
+        os.environ["TOUR_CHECK"] = "1"
+        out = tempfile.mkdtemp(prefix="playbook-check-")
+    else:
+        out = os.environ.get("PLAYBOOK_OUT", "/tmp/claude-0/playbook")
+        os.makedirs(out, exist_ok=True)
+    take = None
+    results = []
+    try:
+        wants_session = any(not b.get("pending") and (not only or b["id"] in only) for b in doc["beats"])
+        if wants_session:
+            take = Take(out)
+        results = run_beats(doc, take, only)
+        if take and not check:
+            take.t.finish("playbook.mp4")
+    finally:
+        if take:
+            take.stop()
+    with open(os.path.join(out, "captions.json"), "w", encoding="utf-8") as f:
+        json.dump([{"beat": r["beat"], "status": r["status"], **r["caption"]} for r in results], f, indent=1)
+    with open(os.path.join(out, "playbook-report.json"), "w", encoding="utf-8") as f:
+        json.dump(results, f, indent=1)
+    print("\n".join(summary(results)))
+    return 1 if any(r["status"] == FAIL for r in results) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

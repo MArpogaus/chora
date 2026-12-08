@@ -25,12 +25,19 @@ impl Language {
     }
 
     /// The language of the session, from `LC_ALL`, `LC_MESSAGES` and
-    /// `LANG`, the first one set.
+    /// `LANG`, the first one set. An empty value is unset.
     #[must_use]
     pub fn of_session() -> Self {
+        Self::of_env(|name| std::env::var(name).ok())
+    }
+
+    /// The language of the variables that `get` reads: `LC_ALL`, then
+    /// `LC_MESSAGES`, then `LANG`; an empty value is unset.
+    #[must_use]
+    pub fn of_env(get: impl Fn(&str) -> Option<String>) -> Self {
         let tag = ["LC_ALL", "LC_MESSAGES", "LANG"]
             .into_iter()
-            .find_map(|name| std::env::var(name).ok().filter(|v| !v.is_empty()));
+            .find_map(|name| get(name).filter(|value| !value.is_empty()));
         tag.map_or(Self::En, |tag| Self::from_tag(&tag))
     }
 }
@@ -113,6 +120,10 @@ pub enum Word {
     Offline,
     /// Closing the chat does not stop a helper.
     CloseNote,
+    /// The greeting of the paperclip at the first start.
+    Greeting,
+    /// The greeting of the paperclip when no helper is set up.
+    GreetingNoHelper,
     /// No helper exists.
     NoHelper,
     /// The state word of a helper door while no helper runs.
@@ -131,6 +142,9 @@ pub enum Word {
     HudNotice,
     /// The control that steps back from a face of a cube.
     StepBack,
+    /// The hint over a title drag that cannot leave its face on one
+    /// screen: the helper pulls the window out.
+    PullHint,
     /// The control that steps into a face of a cube.
     StepIn,
     /// The control that turns a cube to the left.
@@ -139,10 +153,26 @@ pub enum Word {
     TurnRight,
     /// The control that opens a cube.
     OpenCube,
+    /// The title of the task card of the screencast.
+    ScreencastTitle,
+    /// The card of the screencast while nothing records.
+    ScreencastIdle,
+    /// The card of the screencast while the screen is recorded.
+    ScreencastOn,
+    /// The door that starts the screencast.
+    ScreencastStart,
+    /// The title of a notice about the screencast.
+    ScreencastNotice,
+    /// The helper does not answer the request to record.
+    ScreencastNoAnswer,
     /// The title of the volume indicator.
     Volume,
     /// The sound output is muted.
     SoundMuted,
+    /// The control that mutes the sound output.
+    Mute,
+    /// The control that unmutes the sound output.
+    Unmute,
     /// There is no sound: the words of a person, whatever the reason.
     SoundUnavailable,
     /// The volume program `wpctl` is not installed.
@@ -154,6 +184,19 @@ pub enum Word {
     /// A typed key that does nothing in the construct; `{key}` shows the
     /// keys.
     KeysWalk,
+    /// A chord that tiling swallows because nothing is bound to it: `{chord}`
+    /// does nothing, `{key}` shows the keys.
+    KeyUnbound,
+    /// The same as [`Self::KeyUnbound`] while no key is bound to the key
+    /// list.
+    KeyUnboundBare,
+    /// The prompt of the Looks menu of the tiling bar; the rows follow.
+    MoveThisWindowTo,
+    /// The one row of the Looks menu while no other look runs.
+    NoOtherLook,
+    /// The one row of the Looks menu while no window has the focus: there
+    /// is nothing to move.
+    NoWindowToMove,
     /// A line typed before a helper was picked from the list.
     PickFirst,
     /// The entry of the list that starts a helper for a project.
@@ -205,7 +248,7 @@ pub enum Word {
 }
 
 /// Every word, for the checks of the tests.
-pub const ALL: [Word; 81] = [
+pub const ALL: [Word; 97] = [
     Word::Asleep,
     Word::Listening,
     Word::Thinking,
@@ -243,6 +286,8 @@ pub const ALL: [Word; 81] = [
     Word::WriteTo,
     Word::Offline,
     Word::CloseNote,
+    Word::Greeting,
+    Word::GreetingNoHelper,
     Word::NoHelper,
     Word::NoHelperDoor,
     Word::Dropped,
@@ -252,17 +297,31 @@ pub const ALL: [Word; 81] = [
     Word::HudNoticeOne,
     Word::HudNotice,
     Word::StepBack,
+    Word::PullHint,
     Word::StepIn,
     Word::TurnLeft,
     Word::TurnRight,
     Word::OpenCube,
+    Word::ScreencastTitle,
+    Word::ScreencastIdle,
+    Word::ScreencastOn,
+    Word::ScreencastStart,
+    Word::ScreencastNotice,
+    Word::ScreencastNoAnswer,
     Word::Volume,
     Word::SoundMuted,
+    Word::Mute,
+    Word::Unmute,
     Word::SoundUnavailable,
     Word::NoWpctl,
     Word::NoOutputDevice,
     Word::ChangeFailed,
     Word::KeysWalk,
+    Word::KeyUnbound,
+    Word::KeyUnboundBare,
+    Word::MoveThisWindowTo,
+    Word::NoOtherLook,
+    Word::NoWindowToMove,
     Word::PickFirst,
     Word::NewHelper,
     Word::NoWindowToGive,
@@ -334,6 +393,12 @@ impl Word {
             Self::TooLong => "Too long to show. Refused.",
             Self::TypedYes => "Typing does not answer. Press {yes} or {no}, or click Yes or No.",
             Self::TypingNoAnswer => "Typing does not answer.",
+            Self::Greeting => {
+                "Hi, I am your helper. Click me to ask for something. Click anywhere else to close this balloon."
+            }
+            Self::GreetingNoHelper => {
+                "Hi, I am your helper, but no helper is set up yet, so you cannot ask anything. Click me to see what to do. Click anywhere else to close this balloon."
+            }
             Self::Waiting => "A question is waiting.",
             Self::FieldHint => "Type a message, then Enter.",
             Self::WriteTo => "Write to {to}",
@@ -352,17 +417,31 @@ impl Word {
                 "The look “{name}” has {n} problems, so the old look stays. Choose another look in the settings, or ask who made it."
             }
             Self::StepBack => "Step back",
+            Self::PullHint => "Ask the helper to pull this window out",
             Self::StepIn => "Step in",
             Self::TurnLeft => "Turn left",
             Self::TurnRight => "Turn right",
             Self::OpenCube => "Open cube",
+            Self::ScreencastTitle => "Record a chora screencast",
+            Self::ScreencastIdle => "Not recording",
+            Self::ScreencastOn => "Recording the screen",
+            Self::ScreencastStart => "Start",
+            Self::ScreencastNotice => "Screencast",
+            Self::ScreencastNoAnswer => "The helper does not answer.",
             Self::Volume => "Volume",
             Self::SoundMuted => "Muted",
+            Self::Mute => "Mute",
+            Self::Unmute => "Unmute",
             Self::SoundUnavailable => "Sound unavailable",
             Self::NoWpctl => "wpctl not found",
             Self::NoOutputDevice => "No output device",
             Self::ChangeFailed => "Change failed",
             Self::KeysWalk => "The keys walk here. {key} shows them all.",
+            Self::KeyUnbound => "{chord} does nothing here. {key} shows all keys.",
+            Self::KeyUnboundBare => "{chord} does nothing here.",
+            Self::MoveThisWindowTo => "Move this window to ",
+            Self::NoOtherLook => "No other look is running",
+            Self::NoWindowToMove => "No window to move",
             Self::PickFirst => "Pick a helper first: type its number and press Enter, or click it.",
             Self::NewHelper => "New helper for {project}",
             Self::NoWindowToGive => "No window to give.",
@@ -427,6 +506,12 @@ impl Word {
                 "Tippen beantwortet die Frage nicht. {yes} oder {no} drücken oder Ja oder Nein klicken."
             }
             Self::TypingNoAnswer => "Tippen beantwortet die Frage nicht.",
+            Self::Greeting => {
+                "Hallo, ich bin Ihr Helfer. Klicken Sie mich an, um etwas zu fragen. Mit einem Klick irgendwo sonst schließt sich dieser Ballon."
+            }
+            Self::GreetingNoHelper => {
+                "Hallo, ich bin Ihr Helfer, aber es ist noch keiner eingerichtet, Sie können nichts fragen. Klicken Sie mich an, um zu sehen, was zu tun ist. Mit einem Klick irgendwo sonst schließt sich dieser Ballon."
+            }
             Self::Waiting => "Eine Frage wartet.",
             Self::FieldHint => "Nachricht eingeben, dann Enter.",
             Self::WriteTo => "An {to} schreiben",
@@ -445,17 +530,31 @@ impl Word {
                 "Das Aussehen „{name}“ hat {n} Fehler, das alte bleibt. Wählen Sie in den Einstellungen ein anderes oder fragen Sie, wer es gemacht hat."
             }
             Self::StepBack => "Zurücktreten",
+            Self::PullHint => "Bitten Sie den Helfer, dieses Fenster herauszuziehen",
             Self::StepIn => "Hineingehen",
             Self::TurnLeft => "Nach links drehen",
             Self::TurnRight => "Nach rechts drehen",
             Self::OpenCube => "Würfel öffnen",
+            Self::ScreencastTitle => "Chora-Bildschirmaufnahme erstellen",
+            Self::ScreencastIdle => "Keine Aufnahme",
+            Self::ScreencastOn => "Der Bildschirm wird aufgenommen",
+            Self::ScreencastStart => "Starten",
+            Self::ScreencastNotice => "Bildschirmaufnahme",
+            Self::ScreencastNoAnswer => "Der Helfer antwortet nicht.",
             Self::Volume => "Lautstärke",
             Self::SoundMuted => "Stumm",
+            Self::Mute => "Ton aus",
+            Self::Unmute => "Ton an",
             Self::SoundUnavailable => "Ton nicht verfügbar",
             Self::NoWpctl => "wpctl nicht gefunden",
             Self::NoOutputDevice => "Kein Ausgabegerät",
             Self::ChangeFailed => "Änderung fehlgeschlagen",
             Self::KeysWalk => "Hier bewegen die Tasten die Ansicht. {key} zeigt alle.",
+            Self::KeyUnbound => "{chord} ist hier nicht belegt. {key} zeigt alle Tasten.",
+            Self::KeyUnboundBare => "{chord} ist hier nicht belegt.",
+            Self::MoveThisWindowTo => "Dieses Fenster verschieben nach ",
+            Self::NoOtherLook => "Kein anderer Look läuft",
+            Self::NoWindowToMove => "Kein Fenster zum Verschieben",
             Self::PickFirst => {
                 "Wählen Sie zuerst einen Helfer: Nummer eingeben und Enter drücken, oder anklicken."
             }
@@ -543,10 +642,14 @@ mod tests {
             .collect()
     }
 
-    fn avoids_jargon(text: &str) -> bool {
-        ["chora-", "Look", "HUD", "ACP"]
+    /// The word Look is the name of a desktop where the Looks door of the
+    /// tiling bar says so; no other word of the screen has it.
+    fn avoids_jargon(word: Word, text: &str) -> bool {
+        let says_look = matches!(word, Word::NoOtherLook);
+        ["chora-", "HUD", "ACP"]
             .iter()
-            .all(|word| !text.contains(word))
+            .all(|jargon| !text.contains(jargon))
+            && (says_look || !text.contains("Look"))
             && !text.to_lowercase().contains("agent")
     }
 
@@ -577,7 +680,10 @@ mod tests {
             let (en, de) = (word.text(Language::En), word.text(Language::De));
             assert!(!en.is_empty() && !de.is_empty(), "{word:?}");
             assert_eq!(fields(en), fields(de), "{word:?}: fields differ");
-            assert!(avoids_jargon(en) && avoids_jargon(de), "{word:?}");
+            assert!(
+                avoids_jargon(word, en) && avoids_jargon(word, de),
+                "{word:?}"
+            );
             assert!(!has_command(en) && !has_command(de), "{word:?}: a command");
         }
     }
@@ -633,6 +739,36 @@ mod tests {
         assert_eq!(Language::from_tag("en_US.UTF-8"), Language::En);
         assert_eq!(Language::from_tag("fr"), Language::En);
         assert_eq!(Language::from_tag(""), Language::En);
+    }
+
+    fn env<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
+        move |name| {
+            pairs
+                .iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| (*value).to_owned())
+        }
+    }
+
+    #[test]
+    fn an_empty_lc_all_does_not_mask_lang() {
+        let pairs = [("LC_ALL", ""), ("LANG", "de_DE.UTF-8")];
+        assert_eq!(Language::of_env(env(&pairs)), Language::De);
+    }
+
+    #[test]
+    fn an_empty_lc_messages_does_not_mask_lang() {
+        let pairs = [("LC_MESSAGES", ""), ("LANG", "de")];
+        assert_eq!(Language::of_env(env(&pairs)), Language::De);
+    }
+
+    #[test]
+    fn lc_all_wins_over_lc_messages_over_lang() {
+        let all = [("LC_ALL", "en_US"), ("LC_MESSAGES", "de"), ("LANG", "de")];
+        assert_eq!(Language::of_env(env(&all)), Language::En);
+        let messages = [("LC_MESSAGES", "de"), ("LANG", "en")];
+        assert_eq!(Language::of_env(env(&messages)), Language::De);
+        assert_eq!(Language::of_env(env(&[])), Language::En);
     }
 
     #[test]

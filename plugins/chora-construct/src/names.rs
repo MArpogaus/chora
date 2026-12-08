@@ -87,6 +87,13 @@ pub fn face_title(manager: &str, face: usize, faces: usize) -> String {
     }
 }
 
+/// The client name of the window manager of a program: the program
+/// without the prefix `chora-`, as `chora-foo` connects as `foo`.
+#[must_use]
+pub fn client_of(program: &str) -> &str {
+    program.strip_prefix("chora-").unwrap_or(program)
+}
+
 /// The display name of the window manager that a command line starts:
 /// its program without the path and without the prefix `chora-`.
 #[must_use]
@@ -139,11 +146,115 @@ pub fn refused(language: Language, manager: &str, reason: &str) -> String {
     }
 }
 
+/// The notice that a window the person gave went to a window manager
+/// whose screen is not the one of the construct: it is there, not in
+/// front of the person (co-89).
+#[must_use]
+pub fn went_to(language: Language, manager: &str) -> String {
+    let name = manager_name(manager);
+    match language {
+        Language::En => format!("The window went to {name}, on the other screen."),
+        Language::De => format!("Das Fenster ging zu {name}, auf den anderen Bildschirm."),
+    }
+}
+
+/// The notice that a window manager took a window but could not put it
+/// on the face it was meant for, with the reason: it is where that
+/// manager put it.
+#[must_use]
+pub fn not_placed(language: Language, manager: &str, reason: &str) -> String {
+    let name = manager_name(manager);
+    let reason = reason.trim_end_matches('.');
+    match language {
+        Language::En => format!("{name} took the window but not onto that face: {reason}."),
+        Language::De => {
+            format!("{name} hat das Fenster genommen, aber nicht auf diese Seite: {reason}.")
+        }
+    }
+}
+
+/// Why a put of the give key that waits ended without the put, besides
+/// the time and a failed face (co-79 r8).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unput {
+    /// The person stepped into a face.
+    SteppedIn,
+    /// The person flew into a pane.
+    InPane,
+    /// Another window is noted at the cube, chosen there.
+    OtherWindow,
+    /// The window of the pane closed.
+    Gone,
+    /// The cube closed.
+    Closed,
+}
+
+impl Unput {
+    /// The reason in the words of the session.
+    #[must_use]
+    pub const fn words(self, language: Language) -> &'static str {
+        match (self, language) {
+            (Self::SteppedIn, Language::En) => "you stepped into a face",
+            (Self::SteppedIn, Language::De) => "du bist in eine Seite gegangen",
+            (Self::InPane, Language::En) => "you flew into a pane",
+            (Self::InPane, Language::De) => "du bist in ein Fenster geflogen",
+            (Self::OtherWindow, Language::En) => "another window has the keyboard",
+            (Self::OtherWindow, Language::De) => "ein anderes Fenster hat die Tastatur",
+            (Self::Gone, Language::En) => "the window closed",
+            (Self::Gone, Language::De) => "das Fenster wurde geschlossen",
+            (Self::Closed, Language::En) => "the cube closed",
+            (Self::Closed, Language::De) => "der Würfel wurde geschlossen",
+        }
+    }
+}
+
+/// The notice that the window manager of the faces did not place the
+/// window of a pane that the give key put into a face (co-79 r8): in
+/// time, or for the reason.
+#[must_use]
+pub fn not_put(language: Language, manager: &str, reason: Option<&str>) -> String {
+    let name = manager_name(manager);
+    let reason = reason.map(|r| r.trim_end_matches('.'));
+    match (language, reason) {
+        (Language::En, None) => format!("{name} did not place the window in time."),
+        (Language::En, Some(reason)) => format!("{name} did not place the window: {reason}."),
+        (Language::De, None) => format!("{name} hat das Fenster nicht rechtzeitig platziert."),
+        (Language::De, Some(reason)) => {
+            format!("{name} hat das Fenster nicht platziert: {reason}.")
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const EN: Language = Language::En;
+
+    /// co-89: the notice of a give to another screen names the manager and
+    /// the screen, in both languages, and reads as no refusal.
+    #[test]
+    fn a_give_to_another_screen_says_where_the_window_went() {
+        assert_eq!(
+            went_to(EN, "xp"),
+            "The window went to XP, on the other screen."
+        );
+        assert_eq!(
+            went_to(Language::De, "xp"),
+            "Das Fenster ging zu XP, auf den anderen Bildschirm."
+        );
+        assert!(!went_to(EN, "mc").contains("not"));
+    }
+
+    #[test]
+    fn the_client_of_a_manager_is_its_program_without_chora() {
+        assert_eq!(
+            client_of(program_of("/usr/bin/chora-bar --manage-windows")),
+            "bar"
+        );
+        assert_eq!(client_of(program_of("chora-foo")), "foo");
+        assert_eq!(client_of("my-wm"), "my-wm");
+    }
 
     #[test]
     fn a_pane_is_labelled_with_its_title() {

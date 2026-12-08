@@ -1,11 +1,19 @@
 [dependencies]
 chora-scene.workspace = true
 libc = "0.2"
+rustix = { version = "1", features = ["event", "process"] }
 schemars.workspace = true
 serde.workspace = true
 serde-saphyr.workspace = true
 serde_json.workspace = true
-zbus.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+chora-scene = { workspace = true, features = ["testing"] }
+
+[features]
+testing = ["chora-scene/testing"]
 
 [lints]
 workspace = true
@@ -19,3 +27,43 @@ publish.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
+
+[[test]]
+name = "fake_core"
+required-features = ["testing"]
+
+[[test]]
+name = "launch"
+required-features = ["testing"]
+
+[[test]]
+name = "notice"
+required-features = ["testing"]
+
+[[test]]
+name = "perform"
+required-features = ["testing"]
+
+[[test]]
+name = "conn"
+required-features = ["testing"]
+
+[[test]]
+name = "call_deadline"
+required-features = ["testing"]
+
+[[test]]
+name = "wm_give"
+required-features = ["testing"]
+
+[[test]]
+name = "wm_kept"
+required-features = ["testing"]
+
+[[test]]
+name = "wm_book"
+required-features = ["testing"]
+
+[[test]]
+name = "cube"
+required-features = ["testing"]

@@ -33,6 +33,21 @@ use serde_json::{Map, Value, json};
 
 use crate::runtime;
 
+/// The settings that every look has (C10): the bindings, in the spelling
+/// of [`crate::actions`], and the switch of the tests. A look puts it in
+/// its own settings with `#[serde(flatten)]` and keeps its other keys.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields, bound(deserialize = "L: DeserializeOwned"))]
+pub struct Common<L> {
+    /// For tests only: take the keys and the pointer presses of
+    /// `input.inject` as the user's. Off, the bindings ignore injected
+    /// keys.
+    #[serde(default)]
+    pub test_accept_injected_keys: bool,
+    /// A binding and its action.
+    pub bindings: std::collections::BTreeMap<String, crate::actions::Action<L>>,
+}
+
 /// The settings type of a plugin.
 pub trait Settings: Serialize + DeserializeOwned + schemars::JsonSchema {
     /// Checks what serde cannot, for example a range.
@@ -41,6 +56,20 @@ pub trait Settings: Serialize + DeserializeOwned + schemars::JsonSchema {
     ///
     /// A value is wrong; the message names it.
     fn check(&self) -> Result<(), String>;
+
+    /// The old names of keys of the top level, as `(old, new)`: a file or
+    /// a change that has the old name and not the new one is read as if it
+    /// had the new one, for one release.
+    #[must_use]
+    fn renamed() -> &'static [(&'static str, &'static str)] {
+        &[]
+    }
+
+    /// Drops what the plugin cannot act on, before [`Settings::check`];
+    /// answers one warning for each thing dropped, which the load logs.
+    fn refuse(&mut self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 /// The settings of a plugin and their file.
@@ -148,8 +177,10 @@ impl<S: Settings> File<S> {
     ///
     /// Neither `$XDG_CONFIG_HOME` nor `$HOME` is an absolute path.
     pub fn path(arg: Option<PathBuf>, name: &str) -> Result<PathBuf, String> {
-        arg.or_else(|| crate::xdg::config_home().map(|d| d.join(format!("chora/{name}.yaml"))))
-            .ok_or_else(|| "no $XDG_CONFIG_HOME or $HOME".into())
+        arg.map_or_else(
+            || chora_scene::paths::config_dir(&format!("chora/{name}.yaml")),
+            Ok,
+        )
     }
 
     /// The file of the settings.
@@ -215,10 +246,15 @@ impl<S: Settings> Store for File<S> {
 
     fn set(&mut self, changes: Value) -> Result<Value, RpcError> {
         let invalid = |e: String| RpcError::new(RpcError::INVALID_PARAMS, e);
-        let Value::Object(changes) = changes else {
+        let Value::Object(mut changes) = changes else {
             return Err(invalid("settings.set takes an object".into()));
         };
         self.unbroken()?;
+        for (old, new) in S::renamed() {
+            if let Some(kept) = changes.remove(*old) {
+                changes.entry((*new).to_owned()).or_insert(kept);
+            }
+        }
         let mut merged = self.get();
         let schema = schema::<S>();
         merge(&mut merged, Value::Object(changes), &schema, &schema);
@@ -318,8 +354,24 @@ fn schema<S: Settings>() -> Value {
 fn complete<S: Settings>(mut value: Value, default: &str) -> Result<S, String> {
     let default = serde_json::to_value(parse::<S>(default)?).map_err(|e| e.to_string())?;
     let schema = schema::<S>();
+    if let Value::Object(map) = &mut value {
+        for (old, new) in S::renamed() {
+            if let Some(kept) = map.remove(*old) {
+                if map.contains_key(*new) {
+                    eprintln!(
+                        "`{old}` is the old name of `{new}`: `{new}` wins, `{old}` is dropped"
+                    );
+                } else {
+                    map.insert((*new).to_owned(), kept);
+                }
+            }
+        }
+    }
     fill(&mut value, &default, &schema, &schema);
-    let value: S = serde_json::from_value(value).map_err(|e| e.to_string())?;
+    let mut value: S = serde_json::from_value(value).map_err(|e| e.to_string())?;
+    for warning in value.refuse() {
+        eprintln!("{warning}");
+    }
     value.check()?;
     Ok(value)
 }
@@ -462,6 +514,10 @@ pub(crate) mod tests {
     }
 
     impl Settings for Demo {
+        fn renamed() -> &'static [(&'static str, &'static str)] {
+            &[("spacing", "gap")]
+        }
+
         fn check(&self) -> Result<(), String> {
             if (0.0..=1.0).contains(&self.opacity) {
                 return Ok(());
@@ -473,10 +529,25 @@ pub(crate) mod tests {
     pub(crate) const DEFAULT: &str = "gap: 4\nopacity: 1.0\nbindings:\n  MOD+q: close\n  MOD+r: {run: foot}\n\
                            frame: {width: 1, title: demo}\n";
 
-    pub(crate) fn dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("chora-kit-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        dir
+    pub(crate) fn dir(name: &str) -> crate::testing::TempDir {
+        crate::testing::TempDir::unmade(&format!("chora-kit-{name}"))
+    }
+
+    /// With the old and the new name in a file the new one wins and the
+    /// old one is dropped, so the file loads (rk-2); a change with the old
+    /// name is read as the new one (rk-3).
+    #[test]
+    fn the_new_name_wins_over_the_old_one_and_a_change_may_use_the_old() {
+        let dir = dir("renamed");
+        let path = dir.join("demo.yaml");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&path, "gap: 7\nspacing: 9\n").unwrap();
+        let mut file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
+        assert!(file.broken().is_none(), "{:?}", file.broken());
+        assert_eq!(file.value.gap, 7, "the new name wins");
+        file.set(json!({"spacing": 3})).unwrap();
+        assert_eq!(file.value.gap, 3, "the old name in a change is the new");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -504,7 +575,8 @@ pub(crate) mod tests {
     /// that the user cleared; the file round-trips.
     #[test]
     fn a_save_writes_the_changes_only() {
-        let path = dir("diff").join("demo.yaml");
+        let dir = dir("diff");
+        let path = dir.join("demo.yaml");
         let mut file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
         file.set(json!({"frame": {"width": 3}, "bindings": {"MOD+x": "close"}}))
             .unwrap();
@@ -530,7 +602,8 @@ pub(crate) mod tests {
     /// the defaults.
     #[test]
     fn unchanged_settings_save_an_empty_mapping() {
-        let path = dir("empty").join("demo.yaml");
+        let dir = dir("empty");
+        let path = dir.join("demo.yaml");
         let file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
         file.save().unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
@@ -569,7 +642,8 @@ pub(crate) mod tests {
 
     #[test]
     fn a_wrong_change_fails_and_changes_nothing() {
-        let path = dir("wrong").join("demo.yaml");
+        let dir = dir("wrong");
+        let path = dir.join("demo.yaml");
         let mut file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
         for wrong in [
             json!({"opacity": 2.0}),
@@ -603,7 +677,8 @@ pub(crate) mod tests {
     /// `null` removes a map entry and resets a field to its default.
     #[test]
     fn set_merges_a_patch() {
-        let path = dir("merge").join("demo.yaml");
+        let dir = dir("merge");
+        let path = dir.join("demo.yaml");
         let mut file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
         file.set(json!({"frame": {"width": 3}, "gap": 8})).unwrap();
         assert_eq!(file.value.frame.width, 3);
@@ -679,18 +754,18 @@ pub(crate) mod tests {
     /// chora-mc: the plugin starts with the defaults, the file stays.
     const STALE: &str = "gap: 9\ngrid: 3\n";
 
-    fn stale(name: &str) -> (PathBuf, File<Demo>) {
+    fn stale(name: &str) -> (crate::testing::TempDir, PathBuf, File<Demo>) {
         let dir = dir(name);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("demo.yaml");
         std::fs::write(&path, STALE).unwrap();
         let file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
-        (path, file)
+        (dir, path, file)
     }
 
     #[test]
     fn a_wrong_file_loads_the_defaults_and_stays() {
-        let (path, file) = stale("stale-load");
+        let (_dir, path, file) = stale("stale-load");
         assert_eq!(file.value, parse::<Demo>(DEFAULT).unwrap());
         let err = file.broken().unwrap();
         assert!(err.contains("demo.yaml") && err.contains("grid"), "{err}");
@@ -702,7 +777,7 @@ pub(crate) mod tests {
 
     #[test]
     fn set_refuses_while_the_file_is_wrong() {
-        let (path, mut file) = stale("stale-set");
+        let (_dir, path, mut file) = stale("stale-set");
         let err = file.set(json!({"opacity": 0.5})).unwrap_err();
         assert_eq!(err.code, RpcError::REJECTED);
         assert!(err.message.contains("demo.yaml"), "{}", err.message);
@@ -714,7 +789,7 @@ pub(crate) mod tests {
     /// reload after the fix takes the file and allows `set` again.
     #[test]
     fn a_reload_after_the_fix_ends_the_refusal() {
-        let (path, mut file) = stale("stale-reload");
+        let (_dir, path, mut file) = stale("stale-reload");
         let err = file.reload().unwrap_err();
         assert_eq!(err.code, RpcError::INVALID_PARAMS);
         assert_eq!(file.value.gap, 4);

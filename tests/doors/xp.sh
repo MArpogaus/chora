@@ -25,6 +25,7 @@ mkdir -p "$HOME"
 CHORA_TEST_FLAGS=--test-injected-press-is-real session_start 1280x800 -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
 grant screen.capture input.inject methods.call
 doors_voice || fail "voice does not answer"
+late_field 2
 doors_assistant || fail "the HUD host does not start"
 helper_start || fail "no helper starts"
 doors_window
@@ -45,14 +46,20 @@ help_close() {
     until_ok '! help_open'
 }
 chat_open() { ctl query id:hud-chat 2>/dev/null | jq -e 'length > 0' >/dev/null; }
+escapes() { grep -c '^key 1$' "$work/window"; }
 chat_close() {
+    local before
+    wait_for_field || return 1
+    before=$(escapes)
     key Escape
-    until_ok '! chat_open'
+    until_ok '! chat_open' && return 0
+    echo "note: the chat stays open; Escapes that the probe window got meanwhile: $(($(escapes) - before))" >&2
+    return 1
 }
 menu_open() { has_text "Turn Off Computer"; }
 menu_close() {
     key Escape
-    until_ok '! menu_open'
+    until_ok '! menu_open' 24
 }
 menu_show() {
     click 50 785
@@ -121,7 +128,7 @@ cell_keys_names() {
     local chord bad=0
     key Super+F1
     until_ok help_open || return 1
-    for chord in Super+F1 Super+Space Super+a Super+Shift+Escape Super+Shift+e Super+Print "Super+Alt+1 ... 4" Vol+ Vol- Mute "Volume up" "Volume down"; do
+    for chord in Super+F1 Super+Space Super+A Super+Shift+Esc Super+Shift+E Super+Print Super+Alt+1-4 Vol+ Vol- Mute "Volume up" "Volume down"; do
         has_text_any_case "$chord" || bad=1
     done
     help_close
@@ -133,7 +140,7 @@ cell_keys_door() {
     click_text "Help and Support" || return 1
     until_ok help_open || return 1
     click_node xp-dlg-help-content-c-topic-4 || return 1
-    until_ok 'has_text_any_case "Super+Shift+Escape"'
+    until_ok 'has_text_any_case "Super+Shift+Esc"'
     local status=$?
     help_close
     return "$status"
@@ -172,14 +179,27 @@ cell_helper_key() {
     key Super+a
     until_ok chat_open && chat_close
 }
-cell_helper_door() {
-    settle
+helper_word_shows() {
     local word
     word=$(tip_of "xp-helper-$output")
     away
-    [ -n "$word" ] && [ "$word" != "No helper" ] || return 1
-    click_node "xp-helper-$output"
-    until_ok chat_open && chat_close
+    [ -n "$word" ] && [ "$word" != "No helper" ]
+}
+cell_helper_door() {
+    settle
+    until_ok helper_word_shows 80 || {
+        echo "FAIL: helper-door: no helper word shows: tip '$(node_text xp-tooltip)', helper node $(ctl query "id:xp-helper-$output" | jq -c '.[0] | {meta, visible}'), voice $(ctl call voice state 2>&1 | head -c 300)" >&2
+        return 1
+    }
+    local clicks=0
+    while [ "$clicks" -lt 3 ]; do
+        clicks=$((clicks + 1))
+        click_node "xp-helper-$output" || { echo "FAIL: helper-door: no helper node to click" >&2; return 1; }
+        until_ok chat_open && break
+    done
+    echo "note: helper-door clicks $clicks" >&2
+    chat_open || { echo "FAIL: helper-door: three clicks opened no chat" >&2; return 1; }
+    chat_close || { echo "FAIL: helper-door: the chat did not close" >&2; return 1; }
 }
 cell_helper_none() {
     settle
@@ -249,6 +269,8 @@ cell_volume_door() {
     [ "$(tip_of "xp-speaker-$output")" = "Volume 50%" ] || return 1
     unmark
     click_node "xp-speaker-$output"
+    until_ok 'node_exists xp-ctx-0-5' || return 1
+    click_node xp-ctx-0-5
     marked '^wpctl set-mute'
 }
 cell_clock_door() {

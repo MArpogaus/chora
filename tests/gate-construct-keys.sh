@@ -1,7 +1,8 @@
 #!/bin/bash
 # Gate of the keys that create and close panes in chora-construct:
-# text typed into the space starts and closes nothing, and the HUD says
-# that the keys walk in one line, also under the default voice_hud: host;
+# text typed into the space starts and closes nothing, and a notice of
+# chora-notify says that the keys walk, also under the default
+# voice_hud: host;
 # a give key without a window says so; Super+t starts the terminal, and
 # the camera flies into its new pane, which has the keyboard; after
 # Alt+Escape, Super+F1 shows the help, Escape hides it and d walks, and none
@@ -15,7 +16,10 @@
 # pane.remove asks as well, and a window that refuses stays a pane; a
 # radius of settings.set leashes the panes at once; a Super press during
 # the flight into a pane ends it and leaves Alt+Escape and Super+t free
-# in walk mode; a window audit checks that no window is lost.
+# in walk mode; a window audit checks that no window is lost; in a pane
+# that the camera flew into, no Super chord that the construct does not
+# bind (d, q, Tab, 1) reaches the window, a plain key does, and Super+F1
+# and Super+t keep their actions (co-25, co-26), and in walk mode the same chords reach no window.
 # The launcher here is a foot window that starts a second foot; where
 # fuzzel is installed, the programs that it starts become panes too.
 #
@@ -55,6 +59,7 @@ printf '[main]\nfont=%s\n' "$font" >"$work/fuzzel/fuzzel.ini"
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 session_start 1280x800 -- "$bin/chora-construct"
 grant input.inject
+notify_start
 key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject || fail "inject $1"; }
 panes() {
     ctl call construct construct.list |
@@ -67,7 +72,7 @@ import json, sys
 print(any(n.get("focused") and (n.get("surface") or {}).get("app_id") == sys.argv[1] for n in json.load(sys.stdin)))' "$1"
 }
 flown_in() { ctl query id:construct-look | python3 -I -c 'import json, sys; print(json.load(sys.stdin)[0]["visible"])' | grep -qx False; }
-say() { ctl query id:construct-notice-text | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(n[0].get("text", "") if n else "")'; }
+say() { notices; }
 # until_ok CODE: waits up to 10 s for the shell code to succeed.
 until_ok() {
     for _ in $(seq 40); do
@@ -84,7 +89,7 @@ until_ok 'say | grep -q "keys walk"' ||
 sleep 1
 [ -z "$(panes)" ] || fail "typed text made panes: $(panes)"
 ctl query kind:surface | grep -q '"term"' && fail "typed text started the terminal"
-ok "typed text starts nothing, and the HUD says that the keys walk"
+ok "typed text starts nothing, and a notice says that the keys walk"
 
 key Super+Alt+2
 until_ok 'say | grep -q "No window to give"' || fail "a give key without a window said nothing: $(say)"
@@ -99,9 +104,9 @@ typed() { od -An -c "$work/typed" 2>/dev/null | tr -d ' \n'; }
 until_ok 'echo "[{\"text\": {\"text\": \"k\"}}]" | ctl inject && test "$(typed)" != ""' ||
     fail "the terminal of the pane term takes no typed text"
 
-key Super+Alt+2
-until_ok 'say | grep -q "XP did not take the window: it is not running."' ||
-    fail "a give of the focused window to xp, which does not run, said nothing: $(say)"
+key Super+Alt+1
+until_ok 'say | grep -q "Tiling did not take the window: it is not running."' ||
+    fail "a give of the focused window to tiling, which does not run, said nothing: $(say)"
 until_ok flown_in || fail "the camera is in no pane"
 key Alt+Escape
 until_ok 'test "$(focused id:construct-look)" = True' || fail "Alt+Escape gave the walk no keyboard"
@@ -186,6 +191,52 @@ until_ok '! panes | grep -qw chora-probe' || fail "the pane of chora-probe stays
 until_ok 'test "$(ctl query kind:surface | jq length)" = "$(panes | wc -w)"' ||
     fail "a window is lost or left: $(ctl query kind:surface | jq length) windows for the panes '$(panes)'"
 ok "window audit: every window is a pane, and no pane has lost its window"
+
+"$bin/chora-probe" window 200 40 40 --report >"$work/probe.log" 2>&1 &
+probe=$!
+pids+=("$probe")
+until_ok 'panes | grep -qw chora-probe' || fail "chora-probe (report) became no pane: $(panes)"
+ctl call construct pane.fly '{"name": "chora-probe"}' >/dev/null || fail "pane.fly chora-probe"
+until_ok 'test "$(app_focused chora-probe)" = True' || fail "the probe pane has no keyboard"
+until_ok flown_in || fail "the camera is not in the probe pane"
+sleep 1
+down_up() { printf '{"key": {"key": "%s", "state": "pressed"}}, {"key": {"key": "%s", "state": "released"}}' "$1" "$1"; }
+chord() { echo "[{\"key\": {\"key\": \"Super_L\", \"state\": \"pressed\"}}, $(down_up "$1"), {\"key\": {\"key\": \"Super_L\", \"state\": \"released\"}}]" | ctl inject || fail "inject Super+$1"; }
+got() { grep -c "^key $1\$" "$work/probe.log"; }
+chord d
+chord q
+chord Tab
+chord 1
+echo "[$(down_up a)]" | ctl inject || fail "inject a"
+until_ok 'test "$(got 30)" -ge 1' || fail "a plain a did not reach the probe in its pane: $(grep ^key "$work/probe.log" | tr '\n' ' ')"
+sleep 1
+for code in 32 16 15 2; do
+    [ "$(got "$code")" = 0 ] || fail "a Super chord that the construct does not bind reached the window in its pane (key $code): $(grep ^key "$work/probe.log" | tr '\n' ' ')"
+done
+ok "co-25: Super+d, q, Tab and 1 reach no window in a pane, a plain a does"
+key Super+F1
+until_ok help_shown || fail "Super+F1 in a pane shows no key list (co-26)"
+key Escape
+until_ok '! help_shown' || fail "Escape after Super+F1 in a pane keeps the key list"
+ok "co-26: Super+F1 in a pane shows the key list"
+until_ok 'test "$(focused id:construct-look)" = True' || fail "walk mode: the walk has no keyboard after the key list"
+chord d
+chord q
+chord Tab
+chord 1
+sleep 1
+for code in 32 16 15 2; do
+    [ "$(got "$code")" = 0 ] || fail "walk mode: a Super chord that the construct does not bind reached the window of a pane (key $code): $(grep ^key "$work/probe.log" | tr '\n' ' ')"
+done
+ok "co-25: in walk mode Super+d, q, Tab and 1 reach no window of a pane"
+ctl call construct pane.fly '{"name": "chora-probe"}' >/dev/null || fail "pane.fly chora-probe again"
+until_ok 'test "$(app_focused chora-probe)" = True' || fail "the probe pane has no keyboard again"
+before=$(panes)
+key Super+t
+until_ok 'test "$(panes)" != "$before"' || fail "Super+t in a pane started no terminal: $(panes)"
+ok "Super+t keeps its action in a pane"
+kill "$probe"
+until_ok '! panes | grep -qw chora-probe' || fail "the pane of chora-probe stays: $(panes)"
 
 # fuzzel, a layer-shell launcher, may pass its own token on to the
 # program that it starts; that program's window is a pane all the same.

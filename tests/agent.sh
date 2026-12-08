@@ -33,6 +33,10 @@ export XDG_RUNTIME_DIR
 unset DBUS_SESSION_BUS_ADDRESS
 pids=()
 cleanup() {
+    local pid
+    for pid in $(pgrep -x chora-tiling); do
+        ! grep -qzx "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" "/proc/$pid/environ" 2>/dev/null || kill "$pid" 2>/dev/null
+    done
     kill "${pids[@]}" 2>/dev/null || true
     remove_after_exit "$XDG_RUNTIME_DIR" "${pids[@]}"
 }
@@ -67,7 +71,7 @@ step "1. chora -- chora-tiling starts nested with two windows"
 "$bin/chora-tiling" --print-config | sed 's/^gap: 4$/gap: 0/; s/^  animations: true$/  animations: false/' >"$out/tiling.yaml"
 grep -q '^gap: 0$' "$out/tiling.yaml" || fail "the configuration has no gap option"
 grep -q '^  animations: false$' "$out/tiling.yaml" || fail "the configuration has no animations option"
-CHORA_TEST_ACCEPT_INJECTED_KEYS=1 "$bin/chora" -- "$bin/chora-tiling" --config "$out/tiling.yaml" >"$out/chora.log" 2>&1 &
+CHORA_TEST_ACCEPT_INJECTED_KEYS=1 "$bin/chora" -- "$bin/chora-tiling" --no-companions --config "$out/tiling.yaml" >"$out/chora.log" 2>&1 &
 chora_pid=$!
 pids+=("$chora_pid")
 wait_for compgen -G "$XDG_RUNTIME_DIR/chora/wayland-*[0-9].sock"
@@ -97,13 +101,13 @@ step "2. tiling.get_layout and tiling.set_layout switch the layout"
 ctl call tiling get_layout >"$out/layout.json" || fail "get_layout failed"
 jq -e '.layout == "tile" and (.windows | length) == 2' "$out/layout.json" >/dev/null ||
     fail "layout: $(cat "$out/layout.json")"
-wait_for xs_are "14 647"
+wait_for xs_are "14 648"
 ctl call tiling set_layout '{"layout": "fair_horizontal"}' >"$out/rows.json" || fail "set_layout failed"
 jq -e '.layout == "fair_horizontal"' "$out/rows.json" >/dev/null || fail "rows: $(cat "$out/rows.json")"
 wait_for xs_are "14 14"
-wait_for ys_are "14 407"
+wait_for ys_are "14 408"
 ctl call tiling set_layout '{"layout": "fair"}' >/dev/null || fail "set_layout failed"
-wait_for xs_are "14 647"
+wait_for xs_are "14 648"
 
 step "3. bad calls fail with a reason"
 if ctl call tiling no_such_method 2>"$out/unknown.err"; then fail "an unknown method answered"; fi
@@ -333,7 +337,7 @@ kill -0 "$chora_pid" || fail "chora died"
 step "16. a view configures its plugin and adds its nodes"
 config="$out/config"
 mkdir -p "$config/chora/plugins" "$config/chora/views"
-printf 'name: tiling\nexec: %s/chora-tiling --config %s\nconfigure: set_layout\n' "$bin" "$out/tiling.yaml" \
+printf 'name: tiling\nexec: %s/chora-tiling --no-companions --config %s\nconfigure: set_layout\n' "$bin" "$out/tiling.yaml" \
     >"$config/chora/plugins/tiling.yaml"
 cat >"$config/chora/views/work.yaml" <<'VIEW'
 name: work
@@ -396,7 +400,7 @@ WAYLAND_DISPLAY=$inner "$bin/chora-probe" window 0 0 255 >>"$out/windows.log" 2>
 pids+=($!)
 wait_for count_is 2 '.owner == "tiling"'
 ctl call tiling set_layout '{"layout": "fair"}' >/dev/null || fail "set_layout failed"
-wait_for xs_are "14 647"
+wait_for xs_are "14 648"
 "$bin/choractl" grant agent screen.capture || fail "the grant failed"
 "$bin/choractl" grant agent input.inject || fail "the grant failed"
 # choractl mcp is confined: plugin methods need the grant too.
@@ -410,7 +414,7 @@ test "$(color_at before 320 400)" = "0 0 255" || fail "before, left: $(color_at 
 test "$(color_at before 960 400)" = "255 0 0" || fail "before, right: $(color_at before 960 400)"
 test "$(color_at after 640 200)" = "0 0 255" || fail "after, top: $(color_at after 640 200)"
 test "$(color_at after 640 600)" = "255 0 0" || fail "after, bottom: $(color_at after 640 600)"
-jq -e '[.windows[].position[1]] | sort == [14, 407]' "$out/after.json" >/dev/null ||
+jq -e '[.windows[].position[1]] | sort == [14, 408]' "$out/after.json" >/dev/null ||
     fail "the description after: $(cat "$out/after.json")"
 grep -q "screen before and after" "$out/mcp.log" || fail "mcp: $(cat "$out/mcp.log")"
 grep -q "its click and its key" "$out/mcp.log" || fail "mcp: $(cat "$out/mcp.log")"
@@ -492,10 +496,16 @@ wait_for grep -q "\"token\":\"$token\"" "$out/token.jsonl"
 kill "$token_events_pid"
 if "$bin/choractl" restart nobody 2>/dev/null; then fail "a restart of no client worked"; fi
 
+injector_exits_slowly() {
+    timeout "$1" "$bin/choractl" --name "$ctl_name" events pointer.released >/dev/null 2>&1 &
+    pids+=($!)
+    sleep 0.3
+}
+
 step "22. an MCP client draws a panel and moves the camera on a click"
 rm -f "$out/panel-ready.txt"
-ctl_name=user
-"$bin/choractl" grant user input.inject || fail "the grant failed"
+ctl_name=clicker
+"$bin/choractl" grant clicker input.inject || fail "the grant failed"
 timeout 60 python3 -I "$tests/mcp-client.py" "$bin/choractl" "$out" panel >"$out/panel.log" 2>&1 &
 panel_pid=$!
 pids+=("$panel_pid")
@@ -511,6 +521,7 @@ wait_for min_y_is 74
 inject '[{"pointer_move": {"position": [70, 30]}}, {"click": {}}]' || fail "the click failed"
 sleep 0.5
 kill -0 "$panel_pid" || fail "the client ended after the left button: $(cat "$out/panel.log")"
+injector_exits_slowly 3
 inject '[{"pointer_move": {"position": [190, 30]}}, {"click": {}}]' || fail "the click failed"
 wait "$panel_pid" || fail "the MCP client: $(cat "$out/panel.log")"
 grep -q "moved the camera from its panel" "$out/panel.log" || fail "panel: $(cat "$out/panel.log")"

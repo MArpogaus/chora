@@ -76,7 +76,7 @@ honest state words.
 9. **Caption buttons are 21 by 21 with 2 px between**, 4 px from the right
    edge of the frame and 2 px below its top, so that a finger or a pointer
    hits them (principle P7). The title is Trebuchet Bold 13 px in white with a
-   1 px shadow `#0A1E50` one pixel to the bottom right; an inactive window
+   1 px shadow `#041038` one pixel to the bottom right; an inactive window
    has the title `#D8E4F8`.
 
 ## Taskbar and tray
@@ -94,10 +94,13 @@ honest state words.
 ## Desktop and helper
 
 11. **A grid of 80 by 88 pixel cells from 8, 8.** The Recycle Bin stands
-    at the right edge, 8 px from it. The paperclip stands 8 px from the right
-    edge and 8 px above the taskbar, the bin 8 px above the paperclip on
-    the same centre line. The tail of the balloon ends on the head of the
-    paperclip, and the border of every balloon is black.
+    at the right edge, 8 px from it. The paperclip stands 8 px from the
+    right edge and 8 px above the taskbar, the bin 8 px above the
+    paperclip on the same centre line. The balloon of the paperclip (the
+    greeting and the chat) and the notices stand left of that column, 96 px
+    from the right edge, so none covers the bin; the tail of a balloon
+    ends on the paperclip's head, leaning out of the balloon to reach it.
+    The border of every balloon is black.
 
 ## The helper's balloon
 

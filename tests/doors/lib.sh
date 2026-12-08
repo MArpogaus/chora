@@ -16,6 +16,8 @@
 #                   and Mute
 #   keys-door       a visible door opens the key list by a click
 #   f1-free         F1 is no binding of the look: it reaches the client
+#                   (construct: F1 opens the key list in the walk, and
+#                   reaches the client in a pane without input.grab-any)
 #   launcher-key    Super+Space opens the launcher
 #   launcher-door   a visible door opens the launcher by a click
 #   launcher-chat   the launcher has the row Chat with a helper: a look
@@ -58,10 +60,20 @@
 #                   services/voice/tests/fake-acp.sh and the project demo;
 #                   with `none` it has no project, so no helper can exist.
 #                   voice_stop ends it
+#   late_field S    before doors_assistant: the host runs from a tree of its
+#                   own (links to the folders of the repository, a hard
+#                   link of the host) where its chora-chat starts S s
+#                   after the host asks for it, as a field does on a
+#                   loaded machine
 #   doors_assistant starts the HUD host chora-assistant
 #   helper_start    starts the helper `coder` for the project demo
 #   doors_window    shows a window that writes `key CODE` for each key it
-#                   gets to $work/window; got_key CODE reads it
+#                   gets to $work/window; got_key CODE reads it;
+#                   wait_for_field waits until the chat is open and the
+#                   keyboard is neither in the window nor on a node of the
+#                   scene (a surface keeps its mark under the field), so
+#                   the chat field holds it,
+#                   which an Escape needs
 #   fuzzel_stand_in a fuzzel in $fakes that writes `fuzzel ARGS`, a line
 #                   `data XDG_DATA_DIRS` and its rows as `row TEXT` to
 #                   $marks, and answers the content of $fakes/choice
@@ -94,14 +106,6 @@ marked() {
     until_ok "grep -Eq -- \"$1\" \"$marks\"" 20
 }
 unmark() { : >"$marks"; }
-until_ok() {
-    local _
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject - >/dev/null; }
 click() {
     echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {\"button\": 272}}]" | ctl inject - >/dev/null
@@ -150,8 +154,20 @@ voice_stop() {
     wait "$voice_pid" 2>/dev/null
     until_ok '! ctl call voice state >/dev/null 2>&1' 40
 }
+late_field() {
+    local tree=$fakes/late name
+    mkdir -p "$tree/target/debug"
+    for name in "$repo"/*; do
+        [ "${name##*/}" = target ] || ln -s "$name" "$tree/"
+    done
+    ln "$bin/chora-assistant" "$tree/target/debug/" 2>/dev/null ||
+        cp "$bin/chora-assistant" "$tree/target/debug/"
+    printf '#!/bin/sh\nsleep %s\nexec "%s" "$@"\n' "$1" "$bin/chora-chat" >"$tree/target/debug/chora-chat"
+    chmod +x "$tree/target/debug/chora-chat"
+    assistant_exe=$tree/target/debug/chora-assistant
+}
 doors_assistant() {
-    "$bin/chora-assistant" >"$work/assistant.log" 2>&1 &
+    "${assistant_exe:-$bin/chora-assistant}" >"$work/assistant.log" 2>&1 &
     pids+=($!)
     until_ok "ctl query owner:assistant | jq -e 'length > 0' >/dev/null" 80
 }
@@ -161,9 +177,16 @@ helper_start() {
 doors_window() {
     "$bin/chora-probe" window 40 120 200 --report >"$work/window" 2>&1 &
     pids+=($!)
-    sleep 2
+    until_ok "grep -qx enter \"$work/window\"" 20 || echo "the probe window has no keyboard yet" >&2
 }
 got_key() { until_ok "grep -qx 'key $1' \"$work/window\"" 12; }
+window_has_keyboard() { [ "$(grep -E '^(enter|leave)$' "$work/window" | tail -n 1)" = enter ]; }
+focus_held() { ctl query '*' 2>/dev/null | jq -e 'any(.[]; .focused == true and .kind != "surface")' >/dev/null; }
+field_has_keyboard() { chat_open && ! window_has_keyboard && ! focus_held; }
+field_state() {
+    echo "chat open $(chat_open && echo yes || echo no), window $(grep -E '^(enter|leave)$' "$work/window" | tail -n 1), focused $(ctl query '*' 2>/dev/null | jq -c '[.[] | select(.focused == true) | .id]')"
+}
+wait_for_field() { until_ok field_has_keyboard || { echo "note: the chat field never held the keyboard: $(field_state)" >&2; return 1; }; }
 fuzzel_stand_in() {
     cat >"$fakes/fuzzel" <<SH
 #!/bin/sh
@@ -171,7 +194,9 @@ echo fuzzel "\$@" >>"$marks"
 echo "data \$XDG_DATA_DIRS" >>"$marks"
 case " \$* " in
 *" --dmenu "*)
-    sed 's/^/row /' >>"$marks"
+    # the last row has no newline: end it, or a line of another stand-in
+    # (waybar polls wpctl) joins it and the row does not match
+    sed 's/\\x00icon\\x1f.*\$//; s/^/row /; \$a\\' >>"$marks"
     cat "$fakes/choice" 2>/dev/null
     ;;
 esac

@@ -1,9 +1,10 @@
 #!/bin/bash
 # Three honest states of the tiling flavor (ti-22, ti-23, ti-24), in Ink
-# and Paper, on a session bus where no notification daemon was started:
+# and Paper, on a session bus where no notification server was started:
 #   notice   Super+Print says "Screenshot saved" with the path, or
-#            "Screenshot failed" when grim fails: the notice is in the
-#            notification daemon, and it stands at the bottom right
+#            "Screenshot failed" when grim fails: chora-notify, started in
+#            the cell as its unit starts it, lists the notice (`state.get`
+#            of notify), and it stands at the bottom right
 #   tooltip  the tooltip of Apps leaves with the pointer, after a click
 #            on Apps and Escape, and never stays over a client
 #   door     the bar has the power icon and the lock key of the key list;
@@ -21,8 +22,6 @@ need_bins chora choractl chora-tiling chora-assistant chora-chat
 need foot
 need fuzzel
 need waybar
-need mako
-need makoctl
 need grim
 need gdbus
 need jq
@@ -31,9 +30,9 @@ temp_config
 work=$XDG_CONFIG_HOME
 shots=${SHOTS:-$work/shots}
 mkdir -p "$work/chora" "$work/data/chora/huds" "$shots" "$work/stub" "$work/home"
-for hud in "$repo"/plugins/chora-assistant/huds/*/; do
-    cp -rL "${hud%/}" "$work/data/chora/huds/$(basename "$hud")"
-done
+while read -r name dir; do
+    cp -rL "$dir" "$work/data/chora/huds/$name"
+done < <("$repo/tests/hud-folders.sh")
 export PATH=$work/stub:$bin:$PATH
 export CHORA_BIN=$bin
 export HOME=$work/home
@@ -44,7 +43,7 @@ bus=$(dbus-daemon --session --print-address --fork 2>/dev/null | head -n 1 | cut
 [ -n "$bus" ] || fail "no session bus"
 export DBUS_SESSION_BUS_ADDRESS=$bus
 export CHORA_TEST_KEEP_BUS=1
-printf '#!/bin/sh\n[ -e "%s/stub/grim-fails" ] && exit 1\nexec %s "$@"\n' "$work" "$(command -v grim)" >"$work/stub/grim"
+printf '#!/bin/sh\n[ -e "%s/stub/grim-fails" ] && { echo "compositor refused the capture" >&2; exit 1; }\nexec %s "$@"\n' "$work" "$(command -v grim)" >"$work/stub/grim"
 chmod +x "$work/stub/grim"
 
 cell_runs() { [[ $1 =~ ^(${CELLS:-.*})$ ]]; }
@@ -77,7 +76,7 @@ start_round() {
     "$bin/chora-tiling" --print-config >"$work/chora/chora-tiling.yaml"
     sed -i "s/^  theme: system/  theme: $theme/" "$work/chora/chora-tiling.yaml"
     printf 'enabled: true\nposition: null\nhud: neutral\nhuds:\n- {when: {space: tiling}, folder: tiling}\n' >"$work/chora/chora-assistant.yaml"
-    session_start 1280x800 -- "$bin/chora-tiling"
+    session_start 1280x800 -- "$bin/chora-tiling" --no-companions
     grant screen.capture input.inject methods.call
     CHORA_FLAVOR_DIR=$flavor setsid sh "$flavor/waybar/waybar.sh" "$flavor/waybar" >"$shots/waybar-$theme.log" 2>&1 &
     run_pid $!
@@ -92,7 +91,7 @@ start_round() {
     pids+=($!)
     for i in 1 2; do ctl run "$bin/chora-tiling" --launch foot -T "w$i" sh -c 'echo hello; sleep 600' >/dev/null || fail "$theme: foot"; done
     bar_shows || fail "$theme: no bar after 15 s: $(tail -n 3 "$shots/waybar-$theme.log")"
-    sleep 4
+    pace 4
 }
 
 end_round() {
@@ -107,7 +106,7 @@ end_round() {
 cell_tooltip() {
     local theme=$1 base=$work/tip-base.png shot=$work/tip.png door name x y x0 x1 shown
     move 300 500
-    sleep 1
+    settle
     shoot "$base" || fail "$theme tooltip: the capture"
     for door in "Apps 42 25 14 400" "Helper 955 24 700 1262" "Keys 1190 24 700 1262" "Power 1247 24 700 1262"; do
         read -r name x y x0 x1 <<<"$door"
@@ -116,7 +115,7 @@ cell_tooltip() {
         move "$x" "$y"
         sleep 0.3
         move $((x + 1)) $((y + 1))
-        sleep 3
+        pace 3
         shoot "$shot" || fail "$theme tooltip: the capture"
         shown=$(differing "$base" "$shot" "$x0" 56 "$x1" 110)
         [ -z "${SHOTS:-}" ] || cp "$shot" "$SHOTS/tiling-tooltip-$name-$theme.png"
@@ -125,11 +124,11 @@ cell_tooltip() {
     move 42 25
     sleep 0.3
     move 43 26
-    sleep 1
+    settle
     keys Super+space
     sleep 1.5
     keys Escape
-    sleep 3
+    pace 3
     shoot "$shot" || fail "$theme tooltip: the capture"
     shown=$(differing "$base" "$shot" 14 56 400 110)
     [ "$shown" = 0 ] || fail "$theme tooltip: something of the bar stands over the tile after the launcher closed ($shown pixels differ)"
@@ -139,9 +138,9 @@ cell_tooltip() {
 cell_door() {
     local theme=$1 shot=$work/door.png rows word
     ctl run "$bin/chora-tiling" --launch foot -T w3 sh -c 'echo hello; sleep 600' >/dev/null || fail "$theme door: foot"
-    sleep 2
+    settle
     echo 'voice.state {"state": "listening", "task": "", "said": ""}' >&3
-    sleep 3
+    pace 3
     word=$(sh "$flavor/waybar/helper.sh" | jq -r .text)
     [ "$word" = "No helper" ] || fail "$theme door: the bar word is \"$word\" without a helper"
     shoot "$shot" || fail "$theme door: the capture"
@@ -149,7 +148,7 @@ cell_door() {
     rows=$(ctl query '*' | jq -r '[.[] | select(.id | startswith("hud-row-")) | .id] | join(" ")')
     [ -z "$rows" ] || fail "$theme door: a \"Chat ...\" row floats over the tiles beside the bar word \"$word\": $rows"
     echo 'voice.state {"name": "Atlas", "state": "working", "task": "Tidy notes", "step": 1, "steps": 2, "seq": 4}' >&3
-    sleep 3
+    pace 3
     shoot "$shot" || fail "$theme door: the capture"
     [ -z "${SHOTS:-}" ] || cp "$shot" "$SHOTS/tiling-door-working-$theme.png"
     rows=$(ctl query '*' | jq -r '[.[] | select(.id | startswith("hud-row-")) | .id] | join(" ")')
@@ -178,17 +177,18 @@ PY
 listed_after() {
     local out
     for _ in $(seq 20); do
-        out=$(makoctl list 2>&1)
+        out=$(shown_notices)
         grep -q "$1" <<<"$out" && break
         sleep 0.5
     done
-    sleep 1
+    pace 1
     echo "$out"
 }
 
 cell_notice() {
     local theme=$1 shot=$work/notice.png base=$work/notice-base.png listed changed file
-    ! makoctl list >/dev/null 2>&1 || fail "$theme notice: a notification daemon runs before the cell"
+    ! ctl call notify state.get >/dev/null 2>&1 || fail "$theme notice: a notification server runs before the cell"
+    start_notify "$shots/notify-$theme.log"
     rm -f "$work/stub/grim-fails"
     shoot "$base" || fail "$theme notice: the capture"
     keys Super+Print
@@ -206,20 +206,21 @@ cell_notice() {
     [ -z "${SHOTS:-}" ] || cp "$shot" "$SHOTS/tiling-screenshot-saved-$theme.png"
     [ "$changed" -gt 500 ] || fail "$theme notice: nothing stands at the bottom right ($changed pixels differ)"
     ok "$theme notice: Super+Print saves $(basename "$file") and the notice names it"
-    makoctl dismiss --all >/dev/null 2>&1
-    sleep 1
+    dismiss_notices
+    settle
     : >"$work/stub/grim-fails"
     shoot "$base" || fail "$theme notice: the capture"
     keys Super+Print
     listed=$(listed_after "Screenshot failed")
     grep -q "Screenshot failed" <<<"$listed" || fail "$theme notice: no notice \"Screenshot failed\" when grim fails: $listed"
+    grep -q "compositor refused the capture" <<<"$listed" || fail "$theme notice: the failure names no reason: $listed"
     shoot "$shot" || fail "$theme notice: the capture"
     changed=$(differing "$base" "$shot" 900 650 1250 735)
     [ -z "${SHOTS:-}" ] || cp "$shot" "$SHOTS/tiling-screenshot-failed-$theme.png"
     [ "$changed" -gt 500 ] || fail "$theme notice: no failure stands at the bottom right ($changed pixels differ)"
     rm -f "$work/stub/grim-fails"
     ok "$theme notice: a failed screenshot says so"
-    makoctl dismiss --all >/dev/null 2>&1
+    dismiss_notices
 }
 
 for theme in ${THEMES:-ink paper}; do

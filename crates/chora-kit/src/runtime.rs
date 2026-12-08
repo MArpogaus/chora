@@ -19,6 +19,49 @@ use serde_json::{Value, json};
 
 use crate::{conn::Conn, settings::Store};
 
+/// The pointer buttons of a binding, as the core names them.
+const BUTTONS: [&str; 7] = [
+    "BTN_LEFT",
+    "BTN_RIGHT",
+    "BTN_MIDDLE",
+    "BTN_SIDE",
+    "BTN_EXTRA",
+    "BTN_FORWARD",
+    "BTN_BACK",
+];
+
+/// The media keys that the core grants a window manager without a modifier
+/// (`MEDIA_KEYS` of the core).
+const MEDIA_KEYS: [&str; 11] = [
+    "XF86AudioRaiseVolume",
+    "XF86AudioLowerVolume",
+    "XF86AudioMute",
+    "XF86AudioMicMute",
+    "XF86AudioPlay",
+    "XF86AudioNext",
+    "XF86AudioPrev",
+    "XF86MonBrightnessUp",
+    "XF86MonBrightnessDown",
+    "XF86Back",
+    "XF86HomePage",
+];
+
+/// Whether the core grabs a binding only for a client that holds a claim
+/// (`ipc_grab`, crates/chora/src/ipc/grabs.rs): a pointer button, which
+/// window managers share by their claims (D55), and a media key without a
+/// modifier. Before the claim of its scene, a window manager grabs the
+/// other bindings and leaves these, which another window manager may hold.
+/// A text that is no binding needs none.
+#[must_use]
+pub fn needs_claim(binding: &str) -> bool {
+    let Ok(binding) = binding.parse::<Binding>() else {
+        return false;
+    };
+    let is = |names: &[&str]| names.iter().any(|n| n.eq_ignore_ascii_case(&binding.key));
+    let plain = binding.mods == chora_scene::Modifiers::default();
+    is(&BUTTONS) || (plain && is(&MEDIA_KEYS))
+}
+
 /// Whether an event counts as the person's: it did not come from
 /// `input.inject`, or the plugin takes injected input as the person's
 /// (the setting `test_accept_injected_keys`). A window manager lets the
@@ -68,7 +111,7 @@ fn test_session() -> bool {
 /// exported methods.
 pub trait Plugin {
     /// What a grabbed binding does.
-    type Action;
+    type Action: Clone;
 
     /// The runtime of the plugin.
     fn runtime(&mut self) -> &mut Runtime<Self::Action>;
@@ -103,6 +146,19 @@ pub trait Plugin {
         Ok(())
     }
 
+    /// Called before `state.get` answers, so that a plugin brings up to
+    /// date what only the core knows, such as which node has the keyboard
+    /// (the core tells a look that listens to `focus.node` which node of
+    /// another client takes it, and no other look);
+    /// nothing by default.
+    fn refresh(&mut self) {}
+
+    /// The state behind `state.get`: what the plugin shows and holds, as
+    /// the shape of `choractl state`; none by default.
+    fn state(&self) -> Option<Value> {
+        None
+    }
+
     /// The settings as a caller of `settings.get`, `settings.set` and
     /// `settings.reload` sees them; all of them by default. A plugin
     /// hides its secrets here.
@@ -115,19 +171,41 @@ pub trait Plugin {
 pub struct Runtime<A> {
     /// The connection to the core.
     pub conn: Conn,
-    name: String,
+    pub(crate) name: String,
     /// The outputs that `--output` leaves to the plugin; all when empty.
     outputs: Vec<String>,
     /// The grabbed bindings, as the core names them.
-    grabs: Vec<(String, A)>,
+    pub(crate) grabs: Vec<(String, A)>,
     /// The bindings of the set before [`Self::start_grabs`] that the
     /// core still holds for the plugin.
-    old_grabs: Vec<String>,
+    pub(crate) old_grabs: Vec<String>,
     /// The bindings whose refusal was logged, so that each logs once.
     refused: std::collections::HashSet<String>,
+    /// The bindings of the open set of grabs, from [`Self::start_grabs`]
+    /// to [`Self::end_grabs`], whose first refusal is not logged yet:
+    /// `end_grabs` logs one line for all of them (rss-13). None when no
+    /// set is open.
+    refusals: Option<Vec<String>>,
+    /// The bindings of the set that the core refused, with their action
+    /// and whether they swallow: asked again when the core tells that
+    /// another client let one go (`input.ungrabbed`, D117).
+    pub(crate) waiting: Vec<(String, A, bool)>,
+    /// The modifier and the action of the swallow of the set, see
+    /// [`Self::grab_swallowed`].
+    pub(crate) swallow: Option<(String, A)>,
+    /// The grabbed bindings that swallow, as the core names them.
+    pub(crate) swallowed: std::collections::HashSet<String>,
+    /// The window managers that connected after the plugin.
+    pub(crate) after: std::collections::BTreeSet<String>,
+    /// The window managers of [`Self::after`] that said that they swallow
+    /// (`NAME.swallow`): while there is one, the plugin swallows nothing
+    /// (D118).
+    pub(crate) joined: std::collections::BTreeSet<String>,
+    /// Whether the plugin said that it swallows.
+    pub(crate) said: bool,
     /// Makes the action of a give key; none when the plugin has no give
     /// keys.
-    give_keys: Option<fn(&'static str) -> A>,
+    pub(crate) give_keys: Option<fn(&'static str) -> A>,
     /// The last try to grab give keys that another client held.
     give_tried: Option<Instant>,
     /// Whether a key of `input.inject` runs a binding (test sessions).
@@ -178,6 +256,13 @@ impl<A> Runtime<A> {
             grabs: Vec::new(),
             old_grabs: Vec::new(),
             refused: std::collections::HashSet::new(),
+            refusals: None,
+            waiting: Vec::new(),
+            swallow: None,
+            swallowed: std::collections::HashSet::new(),
+            after: std::collections::BTreeSet::new(),
+            joined: std::collections::BTreeSet::new(),
+            said: false,
             give_keys: None,
             give_tried: None,
             inject_ok: test_session(),
@@ -224,7 +309,9 @@ impl<A> Runtime<A> {
     }
 
     /// Grabs the give keys that the plugin does not hold; a key that
-    /// another client holds stays free for the next try.
+    /// another client holds stays free for the next try. A give key that
+    /// the plugin holds as a swallow, because it came before the give
+    /// keys were set, becomes a give key.
     ///
     /// # Errors
     ///
@@ -238,6 +325,10 @@ impl<A> Runtime<A> {
                 continue;
             };
             let text = binding.to_string();
+            if self.swallowed.contains(&text) {
+                self.grab(binding, make(to))?;
+                continue;
+            }
             if self.grabs.iter().any(|(b, _)| *b == text) {
                 continue;
             }
@@ -280,18 +371,22 @@ impl<A> Runtime<A> {
     }
 
     /// Subscribes to `events`; the subscription replaces the earlier one.
+    /// A window manager of [`crate::give::KEYS`] also hears whether the
+    /// others swallow (`NAME.swallow`, see [`Self::swallow_event`]).
     ///
     /// # Errors
     ///
     /// The socket fails.
     pub fn subscribe<E: AsRef<str>>(&mut self, events: &[E]) -> Result<(), ClientError> {
+        let mut events: Vec<String> = events.iter().map(|e| e.as_ref().into()).collect();
+        if !events.is_empty() && crate::swallow::manager(&self.name) {
+            let others = (crate::give::KEYS.iter())
+                .filter(|(_, to)| *to != self.name)
+                .map(|(_, to)| crate::swallow::said_event(to));
+            events.extend(others);
+        }
         self.conn
-            .call::<_, Value>(
-                "events.subscribe",
-                Subscribe {
-                    events: events.iter().map(|e| e.as_ref().into()).collect(),
-                },
-            )
+            .call::<_, Value>("events.subscribe", Subscribe { events })
             .map(drop)
     }
 
@@ -299,6 +394,13 @@ impl<A> Runtime<A> {
     #[must_use]
     pub fn manages(&self, output: &str) -> bool {
         self.outputs.is_empty() || self.outputs.iter().any(|o| o == output)
+    }
+
+    /// Leaves the plugin these outputs from now on, as `--output` does;
+    /// all when empty. A window manager of the faces of a cube takes the
+    /// screens when the cube goes, and the faces again when it comes back.
+    pub fn set_outputs(&mut self, outputs: Vec<String>) {
+        self.outputs = outputs;
     }
 
     /// Whether `--output` names outputs.
@@ -329,38 +431,58 @@ impl<A> Runtime<A> {
 
     /// Grabs a binding for an action. False when the core refuses it, for
     /// example while another client holds it; the first refusal of a
-    /// binding logs a line.
+    /// binding logs a line, and the runtime asks again when the core
+    /// tells that the binding is free (`input.ungrabbed`, D117).
     ///
     /// # Errors
     ///
     /// The socket fails, or the core knows no such key, so that a
     /// `settings.set` with it fails.
     pub fn grab(&mut self, binding: Binding, action: A) -> Result<bool, ClientError> {
+        self.grab_as(binding, action, false)
+    }
+
+    /// As [`Self::grab`]; a binding that `swallows` logs no refusal.
+    pub(crate) fn grab_as(
+        &mut self,
+        binding: Binding,
+        action: A,
+        swallows: bool,
+    ) -> Result<bool, ClientError> {
         let text = binding.to_string();
-        if let Some(held) = self.grabs.iter_mut().find(|(b, _)| *b == text) {
+        self.waiting.retain(|(waits, ..)| *waits != text);
+        let normal = if let Some(held) = self.grabs.iter_mut().find(|(b, _)| *b == text) {
             held.1 = action;
-            return Ok(true);
-        }
-        if let Some(i) = self.old_grabs.iter().position(|b| *b == text) {
-            self.grabs.push((self.old_grabs.swap_remove(i), action));
-            return Ok(true);
-        }
-        match self.conn.call::<_, String>("input.grab", Grab { binding }) {
-            Ok(normal) => {
-                self.grabs.push((normal, action));
-                Ok(true)
-            }
-            Err(ClientError::Rpc(err)) if err.code == RpcError::INVALID_PARAMS => {
-                Err(RpcError::new(err.code, format!("{text}: {}", err.message)).into())
-            }
-            Err(ClientError::Rpc(err)) => {
-                if self.refused.insert(text.clone()) {
-                    eprintln!("chora-{}: {text}: {err}", self.name);
+            text
+        } else if let Some(i) = self.old_grabs.iter().position(|b| *b == text) {
+            let normal = self.old_grabs.swap_remove(i);
+            self.grabs.push((normal.clone(), action));
+            normal
+        } else {
+            match self.conn.call::<_, String>("input.grab", Grab { binding }) {
+                Ok(normal) => {
+                    self.grabs.push((normal.clone(), action));
+                    normal
                 }
-                Ok(false)
+                Err(ClientError::Rpc(err)) if err.code == RpcError::INVALID_PARAMS => {
+                    return Err(RpcError::new(err.code, format!("{text}: {}", err.message)).into());
+                }
+                Err(ClientError::Rpc(err)) => {
+                    if !swallows && self.refused.insert(text.clone()) {
+                        self.log_refusal(&text, &err);
+                    }
+                    self.waiting.push((text, action, swallows));
+                    return Ok(false);
+                }
+                Err(err) => return Err(err),
             }
-            Err(err) => Err(err),
+        };
+        if swallows {
+            self.swallowed.insert(normal);
+        } else {
+            self.swallowed.remove(&normal);
         }
+        Ok(true)
     }
 
     /// Lets all grabbed bindings go, except the give keys while the
@@ -390,6 +512,9 @@ impl<A> Runtime<A> {
                     .any(|b| b.to_string() == normal)
         };
         let serves = self.give_keys.is_some();
+        self.refusals = Some(Vec::new());
+        self.waiting.clear();
+        self.swallow = None;
         let (kept, old): (Vec<_>, Vec<_>) = std::mem::take(&mut self.grabs)
             .into_iter()
             .partition(|(normal, _)| keep(normal, serves));
@@ -405,7 +530,12 @@ impl<A> Runtime<A> {
     ///
     /// As [`Self::ungrab_all`].
     pub fn end_grabs(&mut self) -> Result<(), ClientError> {
+        self.log_refusals();
+        if self.swallow.is_none() {
+            self.say_swallow(false)?;
+        }
         for normal in std::mem::take(&mut self.old_grabs) {
+            self.swallowed.remove(&normal);
             let binding = normal.parse().map_err(|err| {
                 RpcError::new(RpcError::INVALID_PARAMS, format!("{normal}: {err}"))
             })?;
@@ -413,6 +543,36 @@ impl<A> Runtime<A> {
                 .call::<_, Value>("input.ungrab", Grab { binding })?;
         }
         Ok(())
+    }
+
+    /// Logs the first refusal of a binding: at once outside a set of
+    /// grabs, else at [`Self::end_grabs`] with the others of the set.
+    fn log_refusal(&mut self, text: &str, err: &RpcError) {
+        match &mut self.refusals {
+            Some(set) => set.push(text.to_owned()),
+            None => eprintln!("chora-{}: {text}: {err}", self.name),
+        }
+    }
+
+    /// Logs one line for the bindings that the core refused in the set of
+    /// grabs, which another client holds: a joiner meets about 75 of them
+    /// from the look that came before, and the runtime takes each one when
+    /// the core says that it is free (D117, rss-13).
+    fn log_refusals(&mut self) {
+        let refusals = self.refusals.take().unwrap_or_default();
+        match refusals.as_slice() {
+            [] => {}
+            [one] => eprintln!(
+                "chora-{}: {one} is grabbed already, asked again when it is free",
+                self.name
+            ),
+            [first, .., last] => eprintln!(
+                "chora-{}: {} bindings are grabbed already ({first} to {last}), \
+                 asked again when they are free",
+                self.name,
+                refusals.len()
+            ),
+        }
     }
 
     /// The action of a grabbed binding, as the core names it.
@@ -459,14 +619,7 @@ pub fn dispatch<P: Plugin>(plugin: &mut P, event: Event) -> Result<(), ClientErr
             rt.confined_call = confined;
             rt.caller = caller;
             rt.conn.serving_confined = confined;
-            let result = match method.as_str() {
-                "settings.get" => (plugin.settings().map(|s| s.get()))
-                    .ok_or_else(|| no_settings("settings.get"))
-                    .map(|s| plugin.shown_settings(s)),
-                "settings.set" => set_settings(plugin, params),
-                "settings.reload" => reload_settings(plugin),
-                _ => plugin.method(&method, params),
-            };
+            let result = answer_call(plugin, &method, params);
             let rt = plugin.runtime();
             rt.conn.serving_confined = false;
             match rt.conn.answer(call, result.map_err(capped)) {
@@ -482,9 +635,41 @@ pub fn dispatch<P: Plugin>(plugin: &mut P, event: Event) -> Result<(), ClientErr
         Event::InputKey { injected: true, .. } if !rt.inject_ok => Ok(()),
         event => {
             rt.regrab_give_keys()?;
+            rt.swallow_event(&event)?;
+            if crate::swallow::is_said(&event) {
+                return Ok(());
+            }
             plugin.event(event)
         }
     }
+}
+
+/// The answer to a method call: the methods of the runtime, then those of
+/// the plugin.
+fn answer_call<P: Plugin>(plugin: &mut P, method: &str, params: Value) -> Result<Value, RpcError> {
+    match method {
+        "settings.get" => (plugin.settings().map(|s| s.get()))
+            .ok_or_else(|| no_settings("settings.get"))
+            .map(|s| plugin.shown_settings(s)),
+        "settings.set" => set_settings(plugin, params),
+        "settings.reload" => reload_settings(plugin),
+        "state.get" => {
+            plugin.refresh();
+            (plugin.state()).ok_or_else(|| RpcError::new(RpcError::METHOD_NOT_FOUND, "state.get"))
+        }
+        _ => plugin.method(method, params),
+    }
+}
+
+/// The export of `state.get`, for a plugin that answers [`Plugin::state`].
+#[must_use]
+pub fn state_method() -> ExportMethod {
+    method(
+        "state.get",
+        "Answers what the plugin shows and holds: windows, focus and what is open.",
+        json!({}),
+        &[],
+    )
 }
 
 /// `settings.set`: checks the change, has the plugin apply it, then saves
@@ -613,6 +798,13 @@ pub fn params<T: DeserializeOwned>(params: Value) -> Result<T, RpcError> {
     read(if params.is_null() { json!({}) } else { params })
 }
 
+/// One line on stderr, `chora-NAME: ERR`, for a request that failed and
+/// changes nothing else: the plugin `name` keeps running, the log says
+/// what went wrong.
+pub fn report(name: &str, err: &dyn std::fmt::Display) {
+    eprintln!("chora-{name}: {err}");
+}
+
 /// Runs sessions of the plugin `name` until one ends without an error.
 /// The core may close the connection and stay: the emergency reset
 /// revokes grants and disconnects, and the scene survives it. Come back
@@ -621,6 +813,7 @@ pub fn run(
     name: &str,
     mut session: impl FnMut() -> Result<(), Box<dyn std::error::Error>>,
 ) -> ExitCode {
+    crate::log::init();
     let mut failing = Duration::ZERO;
     loop {
         let start = Instant::now();
@@ -657,6 +850,46 @@ fn next_failing(served: Duration, failing: Duration) -> Duration {
 
 #[cfg(test)]
 mod tests {
+    /// rfxr1-2: a media key without a modifier needs the claim.
+    #[test]
+    fn a_plain_media_key_needs_the_claim() {
+        for key in ["XF86AudioMute", "xf86audioplay", "XF86Back", "XF86HomePage"] {
+            assert!(super::needs_claim(key), "{key}");
+        }
+    }
+
+    /// rfxr1-2: a media key with a modifier is a chord like any other.
+    #[test]
+    fn a_media_key_with_a_modifier_needs_no_claim() {
+        assert!(!super::needs_claim("Super+XF86AudioMute"));
+        assert!(!super::needs_claim("Ctrl+XF86AudioRaiseVolume"));
+    }
+
+    /// rfxr1-2: a pointer button is shared by claims, with any modifier.
+    #[test]
+    fn a_shared_button_needs_the_claim() {
+        for key in ["Super+BTN_LEFT", "Alt+btn_right", "Ctrl+Super+BTN_MIDDLE"] {
+            assert!(super::needs_claim(key), "{key}");
+        }
+    }
+
+    /// rfxr1-2: a plain key, a key with a modifier, the own move and a text
+    /// that is no binding need no claim.
+    #[test]
+    fn a_plain_key_needs_no_claim() {
+        for key in [
+            "Super+Return",
+            "Alt+Super+4",
+            "F1",
+            "XF86Foo",
+            "move",
+            "+",
+            "",
+        ] {
+            assert!(!super::needs_claim(key), "{key}");
+        }
+    }
+
     use super::*;
     use crate::settings::{
         File,
@@ -668,6 +901,54 @@ mod tests {
     struct Faces {
         #[serde(default)]
         faces: usize,
+    }
+
+    #[test]
+    fn the_outputs_of_a_plugin_change_with_set_outputs() {
+        use crate::conn::fake_core::{self, Answer};
+        let (path, _core) = fake_core::serve(|_, _| Answer::Result(Value::Null));
+        let conn = Conn::connect_at("set-outputs", &path).unwrap();
+        let mut rt: Runtime<()> = Runtime::with(conn, "set-outputs", vec!["VIRTUAL-1".into()]);
+        assert!(rt.manages("VIRTUAL-1") && !rt.manages("HEADLESS-1"));
+        rt.set_outputs(vec!["HEADLESS-1".into()]);
+        assert!(!rt.manages("VIRTUAL-1") && rt.manages("HEADLESS-1"));
+        rt.set_outputs(Vec::new());
+        assert!(rt.manages("VIRTUAL-1") && !rt.filters());
+    }
+
+    /// A plugin that answers `state.get`, and one that does not.
+    struct Stated(Option<Value>);
+
+    impl Plugin for Stated {
+        type Action = ();
+
+        fn runtime(&mut self) -> &mut Runtime<()> {
+            unreachable!("answer_call needs no connection")
+        }
+
+        fn event(&mut self, _: Event) -> Result<(), ClientError> {
+            Ok(())
+        }
+
+        fn method(&mut self, method: &str, _: Value) -> Result<Value, RpcError> {
+            Err(RpcError::new(RpcError::METHOD_NOT_FOUND, method))
+        }
+
+        fn state(&self) -> Option<Value> {
+            self.0.clone()
+        }
+    }
+
+    /// `state.get` answers the state of the plugin; a plugin without one
+    /// answers no such method.
+    #[test]
+    fn state_get_answers_the_state_of_the_plugin() {
+        let shape = json!({"windows": [], "open": []});
+        let mut with = Stated(Some(shape.clone()));
+        assert_eq!(answer_call(&mut with, "state.get", Value::Null), Ok(shape));
+        let mut without = Stated(None);
+        let err = answer_call(&mut without, "state.get", Value::Null).unwrap_err();
+        assert_eq!(err.code, RpcError::METHOD_NOT_FOUND);
     }
 
     #[test]
@@ -772,6 +1053,10 @@ mod tests {
         let err = reload_settings(&mut plugin).unwrap_err();
         assert_eq!(err.code, RpcError::INVALID_PARAMS);
         assert_eq!(plugin.settings.value.gap, 6);
+        assert_eq!(
+            plugin.applied, 6,
+            "a file that fails to parse applies nothing"
+        );
         std::fs::write(&path, "gap: 7\n").unwrap();
         plugin.fail = Some(7);
         assert!(reload_settings(&mut plugin).is_err());
@@ -1036,5 +1321,294 @@ mod tests {
         let person: Event =
             serde_json::from_value(json!({"event": "pointer.entered", "node": "a"})).unwrap();
         assert!(hears_pointer(&person, false));
+    }
+
+    #[test]
+    fn from_person_takes_the_persons_events_and_the_injected_ones_only_when_accepted() {
+        let injected = key(true);
+        assert!(!from_person(&injected, false));
+        assert!(from_person(&injected, true));
+        assert!(from_person(&key(false), false));
+        let other = Event::ClientConnected {
+            name: "panel".into(),
+        };
+        assert!(from_person(&other, false), "an event without the flag");
+    }
+
+    #[test]
+    fn hears_pointer_takes_a_key_as_judged_by_the_plugin() {
+        assert!(hears_pointer(&key(true), false));
+    }
+
+    /// A plugin with settings that hides nothing and applies nothing new:
+    /// the defaults of [`Plugin`] for the settings methods.
+    struct Bare {
+        settings: File<Demo>,
+    }
+
+    impl Plugin for Bare {
+        type Action = ();
+
+        fn runtime(&mut self) -> &mut Runtime<()> {
+            unreachable!("answer_call needs no connection")
+        }
+
+        fn event(&mut self, _: Event) -> Result<(), ClientError> {
+            Ok(())
+        }
+
+        fn method(&mut self, method: &str, _: Value) -> Result<Value, RpcError> {
+            Err(RpcError::new(RpcError::METHOD_NOT_FOUND, method))
+        }
+
+        fn settings(&mut self) -> Option<&mut dyn Store> {
+            Some(&mut self.settings)
+        }
+    }
+
+    #[test]
+    fn a_plugin_without_settings_or_state_answers_no_such_method() {
+        let mut plugin = recorder();
+        for method in ["settings.get", "state.get"] {
+            let err = answer_call(&mut plugin, method, Value::Null).unwrap_err();
+            assert_eq!(err.code, RpcError::METHOD_NOT_FOUND, "{method}");
+        }
+        let err = set_settings(&mut plugin, json!({})).unwrap_err();
+        assert_eq!(err.code, RpcError::METHOD_NOT_FOUND);
+        let err = reload_settings(&mut plugin).unwrap_err();
+        assert_eq!(err.code, RpcError::METHOD_NOT_FOUND);
+    }
+
+    #[test]
+    fn a_plugin_with_settings_shows_them_all_and_applies_them_by_default() {
+        let dir = dir("runtime-bare");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("demo.yaml");
+        let settings = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
+        let mut plugin = Bare { settings };
+        let shown = answer_call(&mut plugin, "settings.get", Value::Null).unwrap();
+        assert_eq!(shown, plugin.settings.get(), "nothing is hidden");
+        let set = set_settings(&mut plugin, json!({"gap": 7})).unwrap();
+        assert_eq!(set["gap"], 7);
+        assert!(std::fs::read_to_string(&path).unwrap().contains("gap: 7"));
+        std::fs::write(&path, "gap: 3\n").unwrap();
+        let reloaded = answer_call(&mut plugin, "settings.reload", Value::Null).unwrap();
+        assert_eq!(reloaded["gap"], 3);
+        assert_eq!(plugin.settings.value.gap, 3);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn accept_injected_sets_the_setting_unless_it_is_a_test_session() {
+        let mut plugin = recorder();
+        plugin.rt.accept_injected(true);
+        assert!(plugin.rt.accepts_injected());
+        plugin.rt.accept_injected(false);
+        assert_eq!(plugin.rt.accepts_injected(), test_session());
+    }
+
+    #[test]
+    fn holds_names_the_bindings_that_the_plugin_grabbed() {
+        use crate::conn::fake_core::{self, Answer};
+
+        let (path, _core) = fake_core::serve(|_, params| Answer::Result(params["binding"].clone()));
+        let conn = Conn::connect_at("tiling", &path).unwrap();
+        let mut rt: Runtime<u8> = Runtime::with(conn, "tiling", Vec::new());
+        rt.grab("Alt+Super+1".parse::<Binding>().unwrap(), 1)
+            .unwrap();
+        assert!(rt.holds("Alt+Super+1"));
+        assert!(!rt.holds("Alt+Super+9"), "a binding not grabbed");
+        assert!(
+            !rt.holds("no key of this name"),
+            "a text that is no binding"
+        );
+    }
+
+    #[test]
+    fn announce_subscribes_to_the_events_and_exports_the_methods() {
+        use std::sync::{Arc, Mutex};
+
+        use crate::conn::fake_core::{self, Answer};
+
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&sent);
+        let (path, _core) = fake_core::serve(move |method, params| {
+            seen.lock()
+                .unwrap()
+                .push((method.to_owned(), params.clone()));
+            Answer::Result(Value::Null)
+        });
+        let conn = Conn::connect_at("panel", &path).unwrap();
+        let mut rt: Runtime<()> = Runtime::with(conn, "panel", Vec::new());
+        rt.announce(&["output.removed"], vec![state_method()])
+            .unwrap();
+        let sent = sent.lock().unwrap();
+        let subscribe = sent.iter().find(|(m, _)| m == "events.subscribe").unwrap();
+        assert_eq!(subscribe.1["events"], json!(["output.removed"]));
+        let export = sent.iter().find(|(m, _)| m == "methods.export").unwrap();
+        assert_eq!(export.1["names"][0]["name"], "state.get");
+    }
+
+    #[test]
+    fn regrab_tries_the_missing_give_keys_once_per_interval() {
+        use std::sync::{Arc, Mutex};
+
+        use crate::conn::fake_core::{self, Answer};
+
+        let grabbed: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&grabbed);
+        let (path, _core) = fake_core::serve(move |method, params| {
+            if method != "input.grab" {
+                return Answer::Result(Value::Null);
+            }
+            let binding = params["binding"].as_str().unwrap_or_default().to_owned();
+            seen.lock().unwrap().push(binding.clone());
+            if binding == "Alt+Super+2" {
+                Answer::Error("held by another client")
+            } else {
+                Answer::Result(params["binding"].clone())
+            }
+        });
+        let conn = Conn::connect_at("mc", &path).unwrap();
+        let mut rt: Runtime<&'static str> = Runtime::with(conn, "mc", Vec::new());
+        let asked = || grabbed.lock().unwrap().len();
+        let held_by_other = || {
+            grabbed
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|b| b.as_str() == "Alt+Super+2")
+                .count()
+        };
+        rt.grab_give_keys().unwrap();
+        assert_eq!(asked(), 0, "no give keys, nothing asked");
+        rt.regrab_give_keys().unwrap();
+        assert_eq!(asked(), 0, "no give keys, nothing asked");
+
+        rt.give_keys(Some(|to| to));
+        rt.regrab_give_keys().unwrap();
+        let first = asked();
+        assert!(first > 1, "every give key is asked: {first}");
+        assert_eq!(held_by_other(), 1);
+        rt.regrab_give_keys().unwrap();
+        assert_eq!(asked(), first, "a second try within the interval waits");
+
+        rt.give_tried = Some(Instant::now().checked_sub(REGRAB * 2).unwrap());
+        rt.regrab_give_keys().unwrap();
+        assert_eq!(asked(), first + 1, "only the key that is still missing");
+        assert_eq!(held_by_other(), 2);
+    }
+
+    /// A joiner is refused the keys that the earlier look swallows and
+    /// gets them a moment later: the journal holds one line per set of
+    /// grabs, not one per key (rss-13).
+    #[test]
+    fn the_refusals_of_a_set_of_grabs_log_one_line() {
+        use crate::testing::{FakeCore, in_child, stderr_of};
+
+        if in_child() {
+            let core = FakeCore::start();
+            let keys: Vec<String> = (1..=9).map(|n| format!("Super+{n}")).collect();
+            for key in &keys {
+                core.hold(key);
+            }
+            let mut rt = core.runtime::<&str>("tiling");
+            rt.start_grabs();
+            for key in &keys {
+                assert!(!rt.grab(key.parse::<Binding>().unwrap(), "tag").unwrap());
+            }
+            rt.end_grabs().unwrap();
+            return;
+        }
+        let log = stderr_of("runtime::tests::the_refusals_of_a_set_of_grabs_log_one_line");
+        let lines: Vec<_> = log.lines().filter(|l| l.contains("Super+")).collect();
+        assert_eq!(lines.len(), 1, "rss-13: {log}");
+        assert!(lines[0].contains('9'), "the line counts the keys: {log}");
+        assert!(
+            lines[0].contains("again"),
+            "the line says that it asks again: {log}"
+        );
+    }
+
+    #[test]
+    fn a_new_set_of_grabs_lets_go_the_others_but_keeps_the_give_keys() {
+        use crate::conn::fake_core::{self, Answer};
+
+        let (path, _core) = fake_core::serve(|_, params| Answer::Result(params["binding"].clone()));
+        let conn = Conn::connect_at("mc", &path).unwrap();
+        let mut rt: Runtime<&'static str> = Runtime::with(conn, "mc", Vec::new());
+        rt.give_keys(Some(|to| to));
+        rt.grab("Alt+Super+2".parse::<Binding>().unwrap(), "xp")
+            .unwrap();
+        rt.grab("Super+t".parse::<Binding>().unwrap(), "tiling")
+            .unwrap();
+        rt.start_grabs();
+        rt.grab("Alt+Super+2".parse::<Binding>().unwrap(), "xp")
+            .unwrap();
+        rt.end_grabs().unwrap();
+        assert!(rt.holds("Alt+Super+2"), "a give key stays with the plugin");
+        assert!(!rt.holds("Super+t"), "another binding goes");
+    }
+
+    #[test]
+    fn dispatch_answers_a_call_and_hands_on_only_the_events_of_managed_outputs() {
+        let mut plugin = recorder();
+        plugin.rt.set_outputs(vec!["DP-1".into()]);
+        let gone: Event =
+            serde_json::from_value(json!({"event": "output.removed", "name": "HDMI-1"})).unwrap();
+        dispatch(&mut plugin, gone).unwrap();
+        assert!(
+            plugin.seen.is_empty(),
+            "an output of another is left to others"
+        );
+        let kept: Event =
+            serde_json::from_value(json!({"event": "output.removed", "name": "DP-1"})).unwrap();
+        dispatch(&mut plugin, kept).unwrap();
+        assert_eq!(plugin.seen.len(), 1);
+        let call: Event = serde_json::from_value(json!({
+            "event": "method.called", "call": 7, "caller": "panel", "method": "ping",
+            "params": {}, "confined": true
+        }))
+        .unwrap();
+        dispatch(&mut plugin, call).unwrap();
+        assert_eq!(
+            (plugin.rt.caller.as_str(), plugin.rt.confined_call),
+            ("panel", true)
+        );
+        assert_eq!(plugin.seen.len(), 1, "a call is answered, not handed on");
+    }
+
+    #[test]
+    fn a_method_names_its_schema_and_privileged_marks_it() {
+        let described = method(
+            "run.it",
+            "Runs it.",
+            json!({"n": {"type": "integer"}}),
+            &["n"],
+        );
+        let ExportMethod::Described(d) = described.clone() else {
+            panic!("a described method");
+        };
+        assert_eq!(d.input_schema.as_ref().unwrap()["required"], json!(["n"]));
+        assert!(!d.privileged);
+        let ExportMethod::Described(p) = privileged(described) else {
+            panic!("a described method");
+        };
+        assert!(p.privileged && p.description.is_some());
+        let ExportMethod::Described(q) = privileged(ExportMethod::Plain("run.it".into())) else {
+            panic!("a described method");
+        };
+        assert!(q.privileged && q.name == "run.it" && q.description.is_none());
+    }
+
+    #[test]
+    fn run_ends_at_once_when_a_session_ends_without_an_error() {
+        let mut sessions = 0;
+        let code = run("panel", || {
+            sessions += 1;
+            Ok(())
+        });
+        assert_eq!(code, ExitCode::SUCCESS);
+        assert_eq!(sessions, 1);
     }
 }

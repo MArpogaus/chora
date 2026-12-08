@@ -29,6 +29,7 @@ mod field;
 mod folders;
 mod glass;
 mod island;
+mod log;
 mod rows;
 mod voice;
 
@@ -45,6 +46,7 @@ use chora_draw::{
     theme::{self, Sheet, Theme},
 };
 use chora_kit::{
+    clock,
     hud::{self, Context},
     runtime::{self, Plugin, Runtime},
     settings::{self, Store},
@@ -52,7 +54,7 @@ use chora_kit::{
 };
 use chora_scene::{
     Command, Event, OutputInfo,
-    ipc::{ClientError, RpcError},
+    ipc::{ClientError, ExportMethod, RpcError},
 };
 use clap::Parser;
 use serde_json::Value;
@@ -75,6 +77,10 @@ const HOST_FAMILY: &str = chora_kit::glass::SANS;
 /// How long the loop waits for an event while nothing moves.
 const IDLE: Duration = Duration::from_secs(60);
 
+/// How long the loop waits while a recording holds the clock: the clock runs
+/// again when no step comes, and the loop must see it.
+const HELD_RECHECK: Duration = Duration::from_millis(500);
+
 /// The events that the plugin handles.
 const EVENTS: &[&str] = &[
     "voice.*",
@@ -87,11 +93,14 @@ const EVENTS: &[&str] = &[
     "pointer.left",
     "output.changed",
     "output.removed",
+    "look.theme",
+    "look.view",
     "construct.theme",
     "construct.view",
     "mc.theme",
     "tiling.theme",
     "xp.theme",
+    chat::NOTIFY_READY,
 ];
 
 /// The assistant of the voice agent.
@@ -175,6 +184,9 @@ struct Agent {
     stale: Vec<PathBuf>,
     /// What the agent last said of each helper that it named.
     helpers: BTreeMap<String, rows::Helper>,
+    /// The helper state machine of the kit: the one state of the helper,
+    /// which `state.get` reports and the figure word reads.
+    machine: chora_kit::helper::Helper,
     /// The box of the slot of the chat: the client that announced it, the
     /// output and the box.
     slot: Option<chat::Held>,
@@ -188,6 +200,14 @@ struct Agent {
     card_family: String,
     language: Language,
     assistant: Option<Assistant>,
+    /// When the paperclip greets, at the first start of a session state.
+    greet: Option<Instant>,
+    /// Until when the greeting shows in the balloon; a press or a window
+    /// under the balloon takes it away before.
+    greeting: Option<Instant>,
+    /// The state home that the greeting is remembered in; tests set a
+    /// temporary one.
+    state_home: Option<PathBuf>,
     /// The camera of the construct is in a pane: the island dims.
     in_pane: bool,
     /// The client name of the voice agent and its state, while it is
@@ -211,7 +231,7 @@ struct Agent {
     chat: Session,
     /// When the chat last pulled from voice.
     chat_pulled: Instant,
-    /// What `assistant.chat` last said: open, and with whom.
+    /// What `assistant.chat` last said: open, with whom, where, and its box.
     announced: Option<chat::Announced>,
     /// The frame that the chat was last drawn in.
     chat_seen: Option<chat::Frame>,
@@ -229,6 +249,8 @@ struct Agent {
     /// Whether `assistant.chat.keyboard` last said that the field has the
     /// keyboard.
     keyboard_told: bool,
+    /// The door word that `assistant.door` last told.
+    door_told: Option<String>,
     /// The button of the card that shows its pressed state, and when it
     /// goes back.
     flash: Option<(String, Instant)>,
@@ -245,12 +267,17 @@ impl Plugin for Agent {
         if !chora_kit::runtime::hears_pointer(&event, self.rt.accepts_injected()) {
             return Ok(());
         }
+        self.machine.hear(&event);
+        if let Some(surface) = chora_kit::wm::focus::changed(&event) {
+            self.switcher.focus_changed(surface, clock::now());
+            return self.apply(Vec::new());
+        }
         let commands = match event {
             Event::PointerPressed { node, injected, .. } => self.pressed(&node, injected)?,
             Event::PointerEntered { node, .. } => self.hover(&node, true), // injected: Plugin::event drops an injected pointer event first
             Event::PointerLeft { node } => self.hover(&node, false),
             Event::OutputChanged { .. } | Event::OutputRemoved { .. } => {
-                self.switcher.touch(Instant::now());
+                self.switcher.touch(clock::now());
                 if self.card.is_some() {
                     self.deferred.push("outputs");
                     Vec::new()
@@ -258,17 +285,14 @@ impl Plugin for Agent {
                     self.replace_assistant()?
                 }
             }
-            Event::FocusChanged { surface } => {
-                self.switcher
-                    .focus_changed(surface.as_deref(), Instant::now());
-                Vec::new()
-            }
             Event::SurfaceChanged {
                 surface, app_id, ..
             } => {
-                let now = Instant::now();
+                let now = clock::now();
                 self.switcher
                     .surface_changed(&surface, app_id.as_deref(), now);
+                let gone = self.greeting_under_a_window(now);
+                self.apply(gone)?;
                 Vec::new()
             }
             Event::Emitted {
@@ -276,19 +300,9 @@ impl Plugin for Agent {
                 client,
                 data,
             } => {
-                if event == format!("{client}.theme") {
-                    let theme = data["theme"].as_str().unwrap_or_default();
-                    self.switcher.set_theme(&client, theme, Instant::now());
-                }
-                if client == "construct" && event == "construct.view" {
-                    self.in_pane = data["pane"] == true;
-                    let dim = self
-                        .assistant
-                        .as_ref()
-                        .and_then(|a| a.island_dimmed(self.in_pane));
-                    self.apply(dim.into_iter().collect())?;
-                }
+                self.look_event(&event, &client, &data)?;
                 self.slot_event(&event, &client, &data)?;
+                self.chat_again(&event, &client)?;
                 self.voice_event(&event, &client, &data)?
             }
             Event::ClientConnected { name } => {
@@ -301,7 +315,9 @@ impl Plugin for Agent {
             }
             _ => Vec::new(),
         };
-        self.apply(commands)
+        let applied = self.apply(commands);
+        self.announce_door()?;
+        applied
     }
 
     fn method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
@@ -320,6 +336,7 @@ impl Plugin for Agent {
                 self.chat_hide().map_err(|e| rejected(e.to_string()))?;
                 Ok(Value::Object(serde_json::Map::new()))
             }
+            clock::METHOD => self.clock_step(params),
             _ => Err(RpcError::new(
                 RpcError::METHOD_NOT_FOUND,
                 format!("{NAME} has no method {method}"),
@@ -329,6 +346,10 @@ impl Plugin for Agent {
 
     fn settings(&mut self) -> Option<&mut dyn Store> {
         Some(&mut self.settings)
+    }
+
+    fn state(&self) -> Option<Value> {
+        Some(self.presented())
     }
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
@@ -359,6 +380,32 @@ impl Plugin for Agent {
 }
 
 impl Agent {
+    /// A look names its theme or its view, with the shared events `look.*`
+    /// (the core names the emitter in `look`) or with its old names.
+    fn look_event(&mut self, event: &str, client: &str, data: &Value) -> Result<(), ClientError> {
+        let shared = event.starts_with("look.");
+        let look = data["look"].as_str().filter(|_| shared).unwrap_or(client);
+        if event == "look.theme" || event == format!("{client}.theme") {
+            let theme = data["theme"].as_str().unwrap_or_default();
+            self.switcher.set_theme(look, theme, clock::now());
+        }
+        let view = event == "look.view" || event == "construct.view";
+        if look == "construct" && view {
+            self.in_pane = data["pane"] == true;
+            let dim = (self.assistant.as_ref()).and_then(|a| a.island_dimmed(self.in_pane));
+            self.apply(dim.into_iter().collect())?;
+        }
+        Ok(())
+    }
+
+    /// The clock of a recording: stops it and draws one frame of the figure.
+    fn clock_step(&mut self, params: Value) -> Result<Value, RpcError> {
+        clock::step(params)?;
+        self.assistant_step(clock::now())
+            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+        Ok(Value::Null)
+    }
+
     /// Connects, subscribes to the events of the voice agent and exports
     /// the methods of the settings, and shows the figure if the agent is
     /// awake.
@@ -368,8 +415,8 @@ impl Agent {
     ) -> Result<Self, String> {
         let card_theme = card::theme(&source.cache, HOST_FAMILY)?;
         source.loads = source.loads.max(1);
-        let mut methods = chat::exported();
-        methods.extend(settings::File::<Config>::methods());
+        let own = [chat::exported(), settings::File::<Config>::methods()];
+        let methods = [own.concat(), runtime_methods()].concat();
         let rt = Runtime::start(NAME, Vec::new(), EVENTS, methods).map_err(|e| e.to_string())?;
         let mut agent = Self {
             rt,
@@ -384,13 +431,17 @@ impl Agent {
             deferred: Vec::new(),
             stale: Vec::new(),
             helpers: BTreeMap::new(),
+            machine: chora_kit::helper::Helper::default(),
             slot: None,
             slot_client: None,
             look_cache,
             card_theme,
             card_family: HOST_FAMILY.to_owned(),
-            language: language(),
+            language: Language::of_session(),
             assistant: None,
+            greet: voice::greeting_pending().then(|| clock::now() + voice::GREET_AFTER),
+            greeting: None,
+            state_home: chora_scene::paths::state_home(),
             in_pane: false,
             voice: None,
             muted: false,
@@ -410,18 +461,46 @@ impl Agent {
             hovered: None,
             flash: None,
             keyboard_told: false,
+            door_told: None,
         };
-        let ready = serde_json::json!({"event": "assistant.ready", "data": {}});
-        (agent.rt.conn)
-            .call::<_, Value>("events.emit", ready)
-            .map_err(|e| e.to_string())?;
+        agent.ready().map_err(|e| e.to_string())?;
         agent.look_context = agent.switcher.applied().clone();
-        agent.evaluate(Instant::now()).map_err(|e| e.to_string())?;
+        agent.evaluate(clock::now()).map_err(|e| e.to_string())?;
         agent.watch_slot().map_err(|e| e.to_string())?;
-        let row = agent.sync_row().map_err(|e| e.to_string())?;
-        agent.apply(row).map_err(|e| e.to_string())?;
+        let row = agent.sync_row().and_then(|row| agent.apply(row));
+        row.map_err(|e| e.to_string())?;
         agent.ask_voice().map_err(|e| e.to_string())?;
         Ok(agent)
+    }
+
+    /// Drops the nodes of the last run and tells that the host is up.
+    fn ready(&mut self) -> Result<(), ClientError> {
+        self.drop_kept_nodes()?;
+        let ready = serde_json::json!({"event": "assistant.ready", "data": {}});
+        self.rt.conn.call::<_, Value>("events.emit", ready)?;
+        Ok(())
+    }
+
+    /// Removes the nodes that the core gave back with the `resume` of the
+    /// `hello` (a restart within its grace time): the host builds its
+    /// figure, card and chat again from the config it has now, and a kept
+    /// node of the old config would make that create fail.
+    fn drop_kept_nodes(&mut self) -> Result<(), ClientError> {
+        let kept = self.rt.conn.query(&format!("owner:{NAME}"))?;
+        let ids: Vec<&str> = kept.iter().map(|node| node.id.as_str()).collect();
+        let roots = kept
+            .iter()
+            .filter(|node| {
+                node.parent
+                    .as_deref()
+                    .is_none_or(|parent| !ids.contains(&parent))
+            })
+            .map(|node| Command::Remove {
+                id: node.id.clone(),
+                to: None,
+            })
+            .collect();
+        self.rt.conn.apply(roots)
     }
 
     /// Applies a transaction, with the logical sizes of the pictures of
@@ -469,6 +548,8 @@ impl Agent {
     /// folder says, one on the badge turns it on, and one on a button of
     /// the question answers it.
     fn pressed(&mut self, node: &str, injected: bool) -> Result<Vec<Command>, ClientError> {
+        let gone = self.greeting_gone(clock::now());
+        self.apply(gone)?;
         let (handled, commands) = self.press_card(node, injected)?;
         if handled {
             self.chat_refocus();
@@ -511,15 +592,6 @@ fn forget_hover(hovered: &mut Option<String>, commands: &[Command]) {
     if removed {
         *hovered = None;
     }
-}
-
-/// The language of the words on the screen, from the locale variables.
-fn language() -> Language {
-    let tag = ["LC_ALL", "LC_MESSAGES", "LANG"]
-        .into_iter()
-        .filter_map(|name| std::env::var(name).ok())
-        .find(|value| !value.is_empty());
-    tag.map_or(Language::En, |tag| Language::from_tag(&tag))
 }
 
 fn main() -> ExitCode {
@@ -579,7 +651,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let (theme, values, cache) = match source.load(&name, &context) {
         Ok(look) => look,
         Err(err) if source.assets.is_none() && name != NEUTRAL => {
-            eprintln!("chora-assistant: hud {name}: {err}; the neutral folder shows");
+            crate::log::log_warn!("chora-assistant: hud {name}: {err}; the neutral folder shows");
             NEUTRAL.clone_into(&mut name);
             source.load(NEUTRAL, &context)?
         }
@@ -587,31 +659,50 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     };
     let mut agent = Agent::start((source, theme, values, cache), (settings, name))?;
     loop {
-        let now = Instant::now();
-        let wait = [
-            agent.assistant_due(),
-            agent.switch_due(now),
-            agent.chat_due(now),
-            agent.ask_due(),
-            agent.flash_due(),
-        ]
-        .into_iter()
-        .flatten()
-        .min()
-        .map_or(IDLE, |due| due.saturating_duration_since(now));
-        if let Some(event) = agent
-            .rt
-            .conn
-            .next_event_timeout(wait.max(Duration::from_millis(1)))?
-        {
+        let wait = serve_wait(&mut agent).max(Duration::from_millis(1));
+        if let Some(event) = agent.rt.conn.next_event_timeout(wait)? {
             runtime::dispatch(&mut agent, event)?;
         }
         agent.ask_step(Instant::now())?;
-        agent.flash_step(Instant::now())?;
+        agent.greet_step(clock::now())?;
+        agent.flash_step(clock::now())?;
         agent.chat_step(Instant::now())?;
-        agent.assistant_step(Instant::now())?;
-        agent.switch_step(Instant::now())?;
+        agent.assistant_step(clock::now())?;
+        agent.switch_step(clock::now())?;
     }
+}
+
+/// How long the serve loop waits for an event before its timers are due.
+/// The animations stand still while a recording holds the clock, so only
+/// the timers of the real clock count then.
+fn serve_wait(agent: &mut Agent) -> Duration {
+    let now = clock::now();
+    let real = Instant::now();
+    let held = clock::held();
+    let animations = if held {
+        Vec::new()
+    } else {
+        vec![
+            agent.assistant_due(),
+            agent.switch_due(now),
+            agent.greet_due(),
+            agent.flash_due(),
+        ]
+    };
+    let timers = [agent.chat_due(real), agent.ask_due()];
+    let wait = [animations, timers.to_vec()]
+        .concat()
+        .into_iter()
+        .flatten()
+        .min()
+        .map_or(IDLE, |due| due.saturating_duration_since(real));
+    if held { wait.min(HELD_RECHECK) } else { wait }
+}
+
+/// The methods of the core every plugin exports: its state and the clock of
+/// a recording.
+fn runtime_methods() -> Vec<ExportMethod> {
+    vec![chora_kit::runtime::state_method(), clock::method()]
 }
 
 /// The values and the pictures of an asset folder of a flavor, which the
@@ -674,6 +765,13 @@ mod tests {
     use crate::config::Figure;
 
     #[test]
+    fn the_assistant_listens_for_the_shared_events_of_the_looks() {
+        for event in ["look.theme", "look.view", "construct.theme", "mc.theme"] {
+            assert!(EVENTS.contains(&event), "{event}");
+        }
+    }
+
+    #[test]
     fn a_press_of_a_program_on_the_figure_neither_opens_nor_hides_the_chat() {
         for node in ["hud-figure", "hud-line"] {
             assert!(toggles_chat(node, true, false), "{node} of the person");
@@ -696,8 +794,8 @@ mod tests {
         assert_eq!(hovered, None);
     }
 
-    fn cache(test: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("chora-assistant-{test}-{}", std::process::id()))
+    pub fn cache(test: &str) -> chora_kit::testing::TempDir {
+        chora_kit::testing::TempDir::new(&format!("chora-assistant-{test}"))
     }
 
     fn huds() -> PathBuf {
@@ -705,7 +803,7 @@ mod tests {
     }
 
     /// The theme and the values of the neutral folder, and the cache.
-    pub fn loaded(test: &str) -> (Theme, Values, PathBuf) {
+    pub fn loaded(test: &str) -> (Theme, Values, chora_kit::testing::TempDir) {
         let cache = cache(test);
         let (theme, values) = load_hud(&[huds()], NEUTRAL, &Context::default(), &cache)
             .expect("the neutral folder loads");
@@ -738,10 +836,11 @@ mod tests {
 
     #[test]
     fn a_hud_folder_is_never_loaded_as_a_trusted_asset_folder() {
+        let cache = cache("source");
         let mut source = Source {
             assets: None,
             roots: vec![huds()],
-            cache: cache("source"),
+            cache: cache.to_path_buf(),
             loads: 0,
         };
         let (theme, ..) = source
@@ -778,10 +877,11 @@ mod tests {
     #[test]
     fn the_xp_folder_shows_the_paperclip_of_its_hud_yaml() {
         let xp = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/assets/assistant");
+        let cache = cache("xp");
         let mut source = Source {
             assets: Some(xp),
             roots: Vec::new(),
-            cache: cache("xp"),
+            cache: cache.to_path_buf(),
             loads: 0,
         };
         let (_, values, _) = source
@@ -797,8 +897,7 @@ mod tests {
 
     #[test]
     fn a_missing_picture_names_its_file() {
-        let dir =
-            std::env::temp_dir().join(format!("chora-assistant-empty-{}", std::process::id()));
+        let dir = chora_kit::testing::TempDir::new("chora-assistant-empty");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("values.yaml"), "{}\n").unwrap();
         let err = load_assets(&dir, &cache("empty")).err().expect("an error");
@@ -929,55 +1028,41 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
+    fn on_fake_core(tag: &str, chats: bool) -> (Agent, [chora_kit::testing::TempDir; 2]) {
+        let (agent, dirs, _core) = on_core(tag, chats);
+        (agent, dirs)
+    }
+
     #[allow(clippy::too_many_lines, reason = "a fake core and a whole plugin")]
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "the test connects to its fake core"
-    )]
-    fn on_fake_core(tag: &str, chats: bool) -> Agent {
-        use std::io::BufRead as _;
-        let dir =
-            std::env::temp_dir().join(format!("chora-assistant-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+    fn on_core(
+        tag: &str,
+        chats: bool,
+    ) -> (
+        Agent,
+        [chora_kit::testing::TempDir; 2],
+        chora_kit::testing::FakeCore,
+    ) {
+        let dir = chora_kit::testing::TempDir::new(&format!("chora-assistant-{tag}"));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("core.sock");
-        let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
-        std::thread::spawn(move || {
-            let (stream, _) = listener.accept().unwrap();
-            let mut writer = stream.try_clone().unwrap();
-            for line in std::io::BufReader::new(&stream)
-                .lines()
-                .map_while(Result::ok)
-            {
-                let request: Value = serde_json::from_str(&line).unwrap();
-                let result = match request["method"].as_str().unwrap_or_default() {
-                    "hello" => serde_json::json!({"version": chora_scene::ipc::VERSION}),
-                    "output.list" => serde_json::json!([{
-                        "name": "DP-1", "position": [0, 0], "size": [1920, 1080],
-                        "scale": 1.0, "camera": chora_scene::Transform::default(),
-                        "work_area": [0, 0, 1920, 1080]
-                    }]),
-                    _ => Value::Null,
-                };
-                let answer =
-                    serde_json::json!({"jsonrpc": "2.0", "id": request["id"], "result": result});
-                writeln!(writer, "{answer}").unwrap();
-            }
-        });
-        let conn = chora_kit::conn::Conn::connect_at(NAME, &path).unwrap();
+        let core = chora_kit::testing::FakeCore::start();
+        core.outputs(serde_json::json!([{
+            "name": "DP-1", "position": [0, 0], "size": [1920, 1080],
+            "scale": 1.0, "camera": chora_scene::Transform::default(),
+            "work_area": [0, 0, 1920, 1080]
+        }]));
         let (theme, mut values, cache) = loaded(tag);
         values.chats = chats;
         let settings =
             settings::File::<Config>::load(dir.join("chora-assistant.yaml"), config::DEFAULT)
                 .unwrap();
         let card_theme = card::theme(&cache, HOST_FAMILY).unwrap();
-        Agent {
-            rt: Runtime::with(conn, NAME, Vec::new()),
+        let agent = Agent {
+            rt: core.runtime(NAME),
             settings,
             source: Source {
                 assets: None,
                 roots: vec![huds()],
-                cache: cache.clone(),
+                cache: cache.to_path_buf(),
                 loads: 1,
             },
             theme,
@@ -989,13 +1074,17 @@ mod tests {
             deferred: Vec::new(),
             stale: Vec::new(),
             helpers: BTreeMap::new(),
+            machine: chora_kit::helper::Helper::default(),
             slot: None,
             slot_client: None,
-            look_cache: cache,
+            look_cache: cache.to_path_buf(),
             card_theme,
             card_family: HOST_FAMILY.to_owned(),
             language: Language::En,
             assistant: None,
+            greet: None,
+            greeting: None,
+            state_home: Some(dir.join("state")),
             in_pane: false,
             voice: None,
             muted: false,
@@ -1015,7 +1104,9 @@ mod tests {
             hovered: None,
             flash: None,
             keyboard_told: false,
-        }
+            door_told: None,
+        };
+        (agent, [dir, cache], core)
     }
 
     fn pressed(node: &str, injected: bool) -> Event {
@@ -1039,7 +1130,7 @@ mod tests {
 
     #[test]
     fn a_press_of_a_person_on_the_chat_row_opens_the_chat_and_one_of_a_program_does_not() {
-        let mut agent = on_fake_core("row-press", false);
+        let (mut agent, _dirs) = on_fake_core("row-press", false);
         agent.event(pressed("hud-row-chat", true)).unwrap();
         assert!(!agent.chat.is_open(), "a program pressed the row");
         agent.event(pressed("hud-row-chat", false)).unwrap();
@@ -1048,7 +1139,7 @@ mod tests {
 
     #[test]
     fn a_press_of_a_person_on_the_figure_opens_the_chat_and_one_of_a_program_does_not() {
-        let mut agent = on_fake_core("figure-press", true);
+        let (mut agent, _dirs) = on_fake_core("figure-press", true);
         agent.event(pressed("hud-figure", true)).unwrap();
         assert!(!agent.chat.is_open(), "a program pressed the figure");
         agent.event(pressed("hud-figure", false)).unwrap();
@@ -1056,11 +1147,383 @@ mod tests {
     }
 
     #[test]
+    fn a_new_look_keeps_the_files_of_the_figure_on_the_screen_until_it_is_replaced() {
+        let (mut agent, _dirs) = on_fake_core("reload", false);
+        agent.folder = "before".into();
+        let old = agent.look_cache.clone();
+        let ring = agent
+            .theme
+            .cache_file("ring.frag", "void main() {}")
+            .unwrap();
+        let commands = agent.restyle(&Context::default()).unwrap();
+        assert_ne!(agent.look_cache, old, "the neutral folder loaded again");
+        assert!(
+            ring.exists(),
+            "the figure on the screen still draws with the shader of the old look"
+        );
+        assert!(
+            agent.stale.contains(&old),
+            "it goes once the new figure shows"
+        );
+        agent.apply(commands).unwrap();
+        let _ = std::fs::remove_dir_all(old);
+        let _ = std::fs::remove_dir_all(&agent.look_cache);
+    }
+
+    #[test]
     fn a_hover_of_a_program_leaves_no_mark_and_one_of_a_person_does() {
-        let mut agent = on_fake_core("hover", false);
+        let (mut agent, _dirs) = on_fake_core("hover", false);
         agent.event(entered("hud-chat-close", true)).unwrap();
         assert_eq!(agent.hovered, None, "a program moved the pointer");
         agent.event(entered("hud-chat-close", false)).unwrap();
         assert_eq!(agent.hovered.as_deref(), Some("hud-chat-close"));
+    }
+
+    /// An agent whose look is the XP folder: the paperclip, with its balloon
+    /// chat, as the greeting needs it.
+    fn xp_agent(tag: &str) -> (Agent, [chora_kit::testing::TempDir; 2]) {
+        let (mut agent, dirs) = on_fake_core(tag, true);
+        let xp = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/assets/assistant");
+        agent.source.assets = Some(xp);
+        let (theme, values, _) = agent
+            .source
+            .load(NEUTRAL, &Context::default())
+            .expect("the XP folder loads");
+        agent.theme = theme;
+        agent.values = values;
+        agent.sync_assistant(Instant::now()).unwrap();
+        assert!(agent.assistant.is_some(), "the paperclip shows");
+        assert!(agent.balloon_chat(), "the chat of xp is the balloon");
+        (agent, dirs)
+    }
+
+    /// xp-blink: the blink runs on the clock the tour steps, so a held
+    /// clock holds the eyes open in every still.
+    #[test]
+    fn the_blink_follows_the_stepped_clock_xp_blink() {
+        let (mut agent, _dirs) = xp_agent("blink-clock");
+        clock::step(serde_json::json!({"ms": 0.0})).unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        agent.replace_assistant().unwrap();
+        let due = agent.assistant_due().expect("the paperclip shows");
+        let held = clock::now();
+        assert_eq!(due, held, "the figure keeps the time of the held clock");
+        clock::set(None);
+    }
+
+    /// xp-blink r2: the timers that are not animations run on the real
+    /// clock, so a held tour clock does not freeze them.
+    #[test]
+    fn a_held_clock_leaves_the_card_guard_xp_blink_r2() {
+        let (mut agent, _dirs) = xp_agent("guard-real");
+        clock::step(serde_json::json!({"ms": 0.0})).unwrap();
+        let data = serde_json::json!({"id": "1", "prompt": "Write notes.txt?", "buttons": true});
+        agent.confirm(&data).unwrap();
+        assert!(agent.card.is_some(), "the card shows");
+        std::thread::sleep(Duration::from_millis(500));
+        agent.press_card(card::YES, false).unwrap();
+        clock::set(None);
+        assert!(agent.flash.is_none(), "the guard of the card ran out");
+    }
+
+    /// sh-55 (flake-hunt r1): a question that waits on the figure when the
+    /// voice agent goes can no longer be answered, so it ends with the
+    /// agent. It stood on, and a chat that opened after it said "A question
+    /// is waiting." where it had to say that no helper is set up.
+    #[test]
+    fn the_question_of_a_voice_that_left_ends_with_it_sh_55() {
+        let (mut agent, _dirs) = on_fake_core("sh55-gone", true);
+        agent.voice_connected("voice");
+        agent
+            .voice_event(
+                "voice.state",
+                "voice",
+                &serde_json::json!({"state": "idle"}),
+            )
+            .unwrap();
+        let data = serde_json::json!({"id": "1", "prompt": "Write notes.txt?", "buttons": true});
+        agent.confirm(&data).unwrap();
+        assert!(agent.card.is_some(), "the card shows");
+        assert_eq!(agent.chat.card_place(), Some(chat::Where::Figure));
+        agent.voice_gone("voice").unwrap();
+        assert!(agent.card.is_none(), "the card went with the agent");
+        assert_eq!(
+            agent.chat.card_place(),
+            None,
+            "the chat still counts the question as waiting"
+        );
+    }
+
+    #[test]
+    fn a_held_clock_leaves_the_ask_retries_xp_blink_r2() {
+        let (mut agent, _dirs) = xp_agent("ask-real");
+        clock::step(serde_json::json!({"ms": 0.0})).unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        let before = Instant::now();
+        agent.voice_connected("voice");
+        let due = agent.ask_due().expect("the ask is due");
+        clock::set(None);
+        assert!(due >= before, "the retry is due on the real clock");
+    }
+
+    #[test]
+    fn a_held_clock_does_not_spin_the_serve_loop_xp_blink_r2() {
+        let (mut agent, _dirs) = xp_agent("wait-held");
+        clock::step(serde_json::json!({"ms": 0.0})).unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        agent.replace_assistant().unwrap();
+        let wait = serve_wait(&mut agent);
+        clock::set(None);
+        assert!(
+            wait >= Duration::from_millis(100),
+            "a held clock does not spin: {wait:?}"
+        );
+        assert!(wait <= HELD_RECHECK, "but it looks again: {wait:?}");
+    }
+
+    #[test]
+    fn a_held_clock_does_not_spin_the_serve_loop_with_the_chat_open_xp_blink_r3() {
+        let (mut agent, _dirs) = xp_agent("wait-chat");
+        agent.event(pressed("hud-figure", false)).unwrap();
+        assert!(agent.chat.is_open(), "the chat is open");
+        clock::step(serde_json::json!({"ms": 0.0})).unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        let wait = serve_wait(&mut agent);
+        clock::set(None);
+        assert!(
+            wait >= Duration::from_millis(100),
+            "a held clock does not spin with the chat open: {wait:?}"
+        );
+        assert!(wait <= HELD_RECHECK, "but it looks again: {wait:?}");
+    }
+
+    /// What greets at `GREET_AFTER` of a start without a voice agent: what
+    /// `greet_step` keeps in `said`, without its file of the session.
+    fn greeted_without_helper(agent: &mut Agent, now: Instant) {
+        let text = chora_kit::words::Word::GreetingNoHelper
+            .text(agent.language)
+            .to_owned();
+        agent.said = Some((text, now + Duration::from_secs(12)));
+    }
+
+    fn transcript_text(agent: &mut Agent) -> String {
+        let measure = chora_kit::chat::Measure {
+            max: 1.0e9,
+            font: 0,
+            width: &|_| 0.0,
+        };
+        let lines = agent.chat.lines(agent.language, &measure);
+        lines
+            .into_iter()
+            .map(|l| l.text)
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// xp-30: the greeting goes with any press of the person, on a window or
+    /// on the desktop, and does not come back with a helper.
+    #[test]
+    fn a_press_anywhere_closes_the_greeting_xp_30() {
+        let (mut agent, _dirs) = xp_agent("greet-press");
+        let now = Instant::now();
+        agent.greet_with(now, false).unwrap();
+        assert!(agent.said.is_some(), "the paperclip greets");
+        agent.event(pressed("s1", false)).unwrap();
+        assert!(
+            agent.said.is_none(),
+            "the press leaves the greeting in the balloon"
+        );
+        assert!(agent.greeting.is_none(), "the greeting is over");
+    }
+
+    /// rxm2-2: a press hushes the greeting only, not a later sentence of the
+    /// voice or of a state.
+    #[test]
+    fn a_press_leaves_a_later_sentence_in_the_balloon_rxm2_2() {
+        let (mut agent, _dirs) = xp_agent("greet-later");
+        let now = Instant::now();
+        agent.greet_with(now, false).unwrap();
+        let later = ("A later sentence.".to_owned(), now + Duration::from_secs(8));
+        agent.said = Some(later.clone());
+        agent.event(pressed("s1", false)).unwrap();
+        assert_eq!(agent.said, Some(later), "the press hushed a later sentence");
+    }
+
+    /// rxm2-1: a greeting of a test never writes the file of the real
+    /// state home of the person who runs the tests.
+    #[test]
+    fn a_greeting_in_a_test_leaves_the_real_state_home_alone_rxm2_1() {
+        let real = chora_scene::paths::state_home().map(|h| h.join("chora/assistant-greeted"));
+        let before = real.as_ref().is_some_and(|f| f.exists());
+        let (mut agent, _dirs) = xp_agent("greet-state-home");
+        let temp = agent
+            .state_home
+            .as_ref()
+            .map(|h| h.join("chora/assistant-greeted"));
+        agent.greet_with(Instant::now(), false).unwrap();
+        assert!(
+            temp.as_ref().is_some_and(|f| f.exists()),
+            "the greeting is not remembered in {temp:?}"
+        );
+        let after = real.as_ref().is_some_and(|f| f.exists());
+        assert_eq!(before, after, "the test wrote {real:?}");
+    }
+
+    /// xp-30: the paperclip does not greet over a window: it waits, and
+    /// the greeting is not spent.
+    #[test]
+    fn the_greeting_waits_while_a_window_lies_under_the_balloon_xp_30() {
+        let (mut agent, _dirs) = xp_agent("greet-window");
+        let now = Instant::now();
+        agent.greet_with(now, true).unwrap();
+        assert!(agent.said.is_none(), "the paperclip greeted over a window");
+        assert!(agent.greet.is_some(), "the greeting is still due");
+    }
+
+    /// A window meets the area when one of its rectangles overlaps it.
+    #[test]
+    fn a_window_meets_the_area_of_the_balloon_only_when_it_overlaps_it() {
+        let window = |rect: [i32; 4], visible: bool| serde_json::json!({"visible": visible, "rects": {"DP-1": rect}});
+        let area = [800, 300, 400, 400];
+        assert!(voice::window_meets(&[window([0, 0, 900, 400], true)], area));
+        assert!(!voice::window_meets(
+            &[window([0, 0, 700, 400], true)],
+            area
+        ));
+        assert!(!voice::window_meets(
+            &[window([0, 0, 900, 400], false)],
+            area
+        ));
+        assert!(!voice::window_meets(
+            &[window([900, 400, 0, 0], true)],
+            area
+        ));
+    }
+
+    /// xp-47: the agent tells its first state after the greeting.
+    #[test]
+    fn the_greeting_without_a_helper_is_gone_when_the_voice_agent_connects() {
+        let (mut agent, _dirs) = xp_agent("greet-connects");
+        let now = Instant::now();
+        greeted_without_helper(&mut agent, now);
+        let no_helper = chora_kit::words::Word::GreetingNoHelper.text(agent.language);
+        agent
+            .voice_event(
+                "voice.state",
+                "voice",
+                &serde_json::json!({"state": "idle"}),
+            )
+            .unwrap();
+        let said = agent.said.as_ref().map(|(text, _)| text.as_str());
+        assert_ne!(said, Some(no_helper), "still says that no helper is set up");
+        agent
+            .voice_event(
+                "voice.state",
+                "voice",
+                &serde_json::json!({"name": "Atlas", "state": "working", "task": "notes"}),
+            )
+            .unwrap();
+        let said = agent.said.as_ref().map(|(text, _)| text.as_str());
+        assert_ne!(said, Some(no_helper), "still says it with a helper working");
+    }
+
+    #[test]
+    fn an_open_chat_after_a_helper_connected_does_not_get_the_no_helper_sentence() {
+        let (mut agent, _dirs) = xp_agent("greet-chat");
+        let now = Instant::now();
+        greeted_without_helper(&mut agent, now);
+        agent
+            .voice_event(
+                "voice.state",
+                "voice",
+                &serde_json::json!({"name": "Atlas", "state": "idle"}),
+            )
+            .unwrap();
+        agent.chat_toggled(true, now);
+        let text = transcript_text(&mut agent);
+        assert!(!text.contains("no helper"), "the chat holds: {text}");
+    }
+
+    #[test]
+    fn a_balloon_sentence_older_than_its_close_time_never_enters_the_chat() {
+        let (mut agent, _dirs) = xp_agent("greet-old");
+        let now = Instant::now();
+        let closed = now.checked_sub(Duration::from_secs(5)).unwrap();
+        agent.said = Some(("An old sentence.".to_owned(), closed));
+        agent.chat_toggled(true, now);
+        let text = transcript_text(&mut agent);
+        assert!(!text.contains("old sentence"), "the chat holds: {text}");
+    }
+
+    #[test]
+    fn a_start_removes_the_nodes_the_core_kept_for_the_old_config() {
+        let (mut agent, _dirs, core) = on_core("kept-nodes", false);
+        core.model().lock().unwrap().selects = true;
+        let mut old = core.connect(NAME);
+        let create = |id: &str, parent: &str| chora_scene::Command::Create {
+            id: id.into(),
+            kind: chora_scene::NodeKind::Group,
+            parent: parent.into(),
+            props: chora_scene::PropsUpdate::default(),
+        };
+        old.apply(vec![create("hud", "root"), create("hud-body", "hud")])
+            .unwrap();
+        assert!(chora_kit::testing::has(&core.model(), "hud-body"));
+        agent.drop_kept_nodes().unwrap();
+        let model = core.model();
+        assert!(!chora_kit::testing::has(&model, "hud"), "the root goes");
+        assert!(
+            !chora_kit::testing::has(&model, "hud-body"),
+            "its child too"
+        );
+    }
+    /// rpt3-2: the word of the helper door that a panel reads and the
+    /// header of the open chat are one state, at every moment: the chat
+    /// that heard "working" is working for the door too, and idle again
+    /// when the helper is. No field program runs in a test, so the call
+    /// that opens the chat fails after the chat is open in its mode.
+    #[test]
+    fn the_door_says_the_state_that_the_chat_header_says_rpt3_2() {
+        let (mut agent, _dirs) = xp_agent("door-one-state");
+        let _ = agent.chat_show(Some("atlas"), None);
+        assert_eq!(agent.chat.helper(), Some("atlas"));
+        for (state, word) in [("working", "working"), ("idle", "idle")] {
+            let data = serde_json::json!({"name": "atlas", "state": state, "seq": 0});
+            agent.chat_voice("voice.state", &data);
+            let header = agent.chat.header(Language::En);
+            let presented = agent.presented();
+            let door = presented["door"].as_str().unwrap_or_default();
+            assert!(header.contains(word), "header: {header}");
+            assert_eq!(door, "atlas \u{b7} ".to_owned() + word, "door of {state}");
+            assert_eq!(
+                presented["helper"],
+                agent.machine.word(),
+                "the word of state.get is the one of the machine, as the acts read it"
+            );
+        }
+    }
+
+    /// rpt3-2: the panel is told at once, with `assistant.door {door}`,
+    /// when the door word changes, once for each change and not for a
+    /// change of anything else, so that it needs no poll that lags.
+    #[test]
+    fn the_door_word_is_told_once_for_each_change_rpt3_2() {
+        let (mut agent, _dirs, core) = on_core("door-told", true);
+        let _ = agent.chat_show(Some("atlas"), None);
+        let told = |core: &chora_kit::testing::FakeCore| -> Vec<String> {
+            (core.model().lock().unwrap().emits.iter())
+                .filter(|e| e["event"] == "assistant.door")
+                .filter_map(|e| e["data"]["door"].as_str().map(str::to_owned))
+                .collect()
+        };
+        let working = serde_json::json!({"name": "atlas", "state": "working", "seq": 0});
+        agent.chat_voice("voice.state", &working);
+        agent.chat_step(Instant::now()).unwrap();
+        agent.chat_step(Instant::now()).unwrap();
+        assert_eq!(told(&core), ["atlas \u{b7} working"]);
+        let idle = serde_json::json!({"name": "atlas", "state": "idle", "seq": 0});
+        agent.chat_voice("voice.state", &idle);
+        agent.chat_step(Instant::now()).unwrap();
+        assert_eq!(told(&core), ["atlas \u{b7} working", "atlas \u{b7} idle"]);
     }
 }

@@ -4,7 +4,7 @@
 
 use std::process::Command;
 
-use crate::session::on_path;
+use chora_kit::desktop_entry::on_path;
 
 /// The players to try, with their arguments before the file.
 const PLAYERS: [&str; 3] = ["pw-play", "paplay", "canberra-gtk-play -f"];
@@ -47,7 +47,7 @@ pub fn play(sound: Sound) {
         .arg(&file)
         .status();
     if let Err(err) = spawned {
-        eprintln!("chora-xp: cannot play {}: {err}", file.display());
+        tracing::warn!("cannot play {}: {err}", file.display());
     }
 }
 

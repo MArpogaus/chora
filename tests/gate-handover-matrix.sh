@@ -8,6 +8,17 @@
 #   pass  the window is owned by the second window manager, every surface
 #         is attached, visible and of nonzero size, and the window has the
 #         keyboard focus
+#   kept  as pass, but the keyboard stays with the first window manager
+#         (a window or a node of it has the focus, not the window): a give
+#         key is a give of the person, who looks at the first output, so
+#         the giver keeps the keyboard there (D119, tiling-focus r2 and
+#         r3); tiling, xp and mc keep it, and as receivers they leave it
+#         with the giver; the construct does neither yet (CO-DROP); as a
+#         window given without the keyboard stays without it while another
+#         look holds it, the next cell places the window through the holder,
+#         which takes it with the keyboard, and on from there;
+#         kept_by measures it: a window or a node of the first has the
+#         focus, the window has not, and so it is a second later
 #   gap   anything else; the window must still have an owner and no
 #         surface may be lost
 #
@@ -19,23 +30,44 @@
 # construct Tab, g and Return of the window list on a window behind the
 # camera, after Alt+Escape gave the walk the keyboard while the construct
 # stood still for 1 s), voice (the real chora-voice with the fakes of
-# tests/battle/w16.sh, a tool call `call_method` of the fake LLM). A voice
-# turn takes about 7 s; all 12 pairs run, and the whole matrix takes about
-# 150 s of the 240 s that it may take. The table can mark a cell `skip`,
-# which runs nothing; no cell is one now.
+# tests/battle/w16.sh, a tool call `call_method` of the fake LLM). The path
+# vlook runs only with ONLY naming it (tests/gate-voice-look.sh does): the
+# same voice, and the spoken look switch of the playbook, beat 4: "open a
+# tiling desktop" (the tool open_desktop), "switch to xp", "back to
+# construct" and "go to mission control" (switch_look); the window must
+# arrive in the look and none may be lost. tlook is the same by text, the
+# typed question `chora-voice ask`. A voice turn takes about 7 s; all 12 pairs run, and the whole matrix takes about
+# 215 to 230 s on a quiet box, and up to 250 s beside two other gates (about
+# 80 s of it the 12 voice turns, which run in real time). The table can mark
+# a cell `skip`, which runs nothing; no cell is one now.
 #
 # Two cells look at the panes of the construct after a drag from mc onto
 # its output: `leak` asks that the dragged window has its pane, and
 # `panes` gives the construct three more windows with panes, drags the
 # window from mc three times and asks each time that all four windows
-# are there and that none of the construct is without a pane. Its
+# are there and that none of the construct is without a pane. The window
+# goes to mc before the fillers: once they and the walk of the construct
+# hold the keyboard, a window given to mc comes without it (D119). Its
 # capture is $SHOTS/matrix-panes.png.
 #
 # The gate fails on every cell that differs from the table EXPECTED, in
 # both directions, so a fix must flip its line. It fails too when a window
 # is lost or the whole run, startup and last cell included, takes more
-# than 4 minutes. It prints the matrix and
-# one line per cell in $SHOTS/matrix.log.
+# than the cap. The cap is a guard against a hang, not a speed test: 387 s
+# is the slowest of five runs in real trains of `tests/merge-gate.sh --jobs 2`
+# on the PM host, 86 logs (283, 290, 300, 301 and 309 s) plus 25 %,
+# rounded up (tests/matrix-cap-selftest.sh holds the three places that name
+# the cap to that rule: move all of them when a new measurement moves it).
+# The run time is the script's own: from the moment it holds the
+# gate lock (gate_elapsed of tests/gate-lib.sh) to its end, so a wait in
+# the queue of the gate or for a lock is not in it, and the PASS line prints
+# that time and the cap. A breach prints the five slowest cells with their
+# times. It prints the matrix and
+# one line per cell in $SHOTS/matrix.log, and a line `phase NAME Ns` for the
+# startup, the start of the voice and the panes cell, so that the run time
+# can be told by part. The start of the voice waits for the eof of the
+# playback log (the greeting played out), a filler waits for its pane to be
+# shown; neither waits a fixed time.
 #
 # Usage: tests/gate-handover-matrix.sh   BIN: directory with the binaries
 #   SHOTS: directory for the log (default: a temp dir)
@@ -45,21 +77,21 @@
 #   CHORA_TEST_ACCEPT_INJECTED_KEYS: 1 (default) lets the window managers
 #   take the keys of `input.inject`; 0 is production: the key cells of
 #   tiling, xp and mc expect gap, and no manager may serve a key
-#   CAP: the most seconds of the run (default 240)
+#   CAP: the most seconds of the run (default 387)
 #   ONLY: a regular expression that must match all of "SRC DST PATH"; only
 #   those cells run, the table is not fully checked, and the gate says so
 # shellcheck disable=SC2016
 set -uo pipefail
 
 EXPECTED='
-tiling xp key pass
+tiling xp key kept
 tiling xp drag pass
 tiling xp give pass
 tiling xp cgive pass
 tiling xp cgive-s pass
 tiling xp mcp pass
 tiling xp voice pass
-tiling mc key pass
+tiling mc key kept
 tiling mc drag pass
 tiling mc give pass
 tiling mc cgive pass
@@ -73,14 +105,14 @@ tiling construct cgive pass
 tiling construct cgive-s pass
 tiling construct mcp pass
 tiling construct voice pass
-xp tiling key pass
+xp tiling key kept
 xp tiling drag pass
 xp tiling give pass
 xp tiling cgive pass
 xp tiling cgive-s pass
 xp tiling mcp pass
 xp tiling voice pass
-xp mc key pass
+xp mc key kept
 xp mc drag pass
 xp mc give pass
 xp mc cgive pass
@@ -94,14 +126,14 @@ xp construct cgive pass
 xp construct cgive-s pass
 xp construct mcp pass
 xp construct voice pass
-mc tiling key pass
+mc tiling key kept
 mc tiling drag pass
 mc tiling give pass
 mc tiling cgive pass
 mc tiling cgive-s pass
 mc tiling mcp pass
 mc tiling voice pass
-mc xp key pass
+mc xp key kept
 mc xp drag pass
 mc xp give pass
 mc xp cgive pass
@@ -138,6 +170,14 @@ construct mc cgive pass
 construct mc cgive-s pass
 construct mc mcp pass
 construct mc voice pass
+mc tiling vlook pass
+tiling xp vlook pass
+xp construct vlook pass
+construct mc vlook pass
+construct tiling tlook pass
+tiling xp tlook pass
+xp mc tlook pass
+mc construct tlook pass
 '
 
 . "$(dirname "$0")/gate-lib.sh"
@@ -152,7 +192,7 @@ mkdir -p "$shots" "$work/chora"
 export PATH=$bin:$PATH
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 theme=$repo/flavors/xp/theme
-time_cap=${CAP:-240}
+time_cap=${CAP:-387}
 log=$shots/matrix.log
 : >"$log"
 
@@ -222,6 +262,20 @@ owner_of() { ctl query "id:$w" | jq -r '.[0].owner // "none"'; }
 surfaces_clean='all(.[] | select(.id == $w); .owner != null and .parent != null and ((.rects // {}) | length) > 0
     and ([.rects[] | select(.[2] > 0 and .[3] > 0)] | length) > 0)'
 
+on_top() {
+    local groups root
+    case "$2" in xp | tiling) ;; *) return 0 ;; esac
+    groups=$(ctl query kind:group) || return 1
+    root=$(ctl query id:root) || return 1
+    jq -n -e --arg w "$w" --argjson groups "$groups" --argjson surfaces "$1" --argjson root "$root" '
+        ($groups + $surfaces) as $nodes
+        | def top($id): ($nodes[] | select(.id == $id)) as $n
+            | if ($n.parent // "root") == "root" then $n.id else top($n.parent) end;
+        def normal($id): ([$nodes[] | select(.id == $id)][0].order // "normal") == "normal";
+        top($w) as $held
+        | [$root[0].children[] | select(normal(.))] | last == $held' >/dev/null
+}
+
 arrived() {
     local all owned=0
     for _ in $(seq "$(awk -v s="$2" 'BEGIN {print s * 5}')"); do
@@ -237,10 +291,26 @@ arrived() {
         last_all=$all
         echo "$all" | jq -e --arg w "$w" --arg o "$1" "
             $surfaces_clean and any(.[]; .id == \$w and .owner == \$o and .focused == true)" >/dev/null &&
-            return 0
+            on_top "$all" "$1" && return 0
         sleep 0.2
     done
     return 1
+}
+
+kept_now() {
+    local all nodes
+    all=$(ctl query kind:surface 2>/dev/null) || all='[]'
+    last_all=$all
+    nodes=$(ctl query '*' 2>/dev/null) || nodes='[]'
+    echo "$all" | jq -e --arg w "$w" --arg o "$1" "
+        $surfaces_clean and any(.[]; .id == \$w and .owner == \$o and .focused != true)" >/dev/null &&
+        echo "$nodes" | jq -e --arg g "$2" 'any(.[]; .focused == true and .owner == $g)' >/dev/null &&
+        on_top "$all" "$1"
+}
+
+kept_by() {
+    until_ok "kept_now $1 $2" "$(awk -v a="$3" -v b="$4" 'BEGIN {print int((a + b) * 2)}')" &&
+        holds "kept_now $1 $2" 1
 }
 
 construct_pane() {
@@ -258,6 +328,13 @@ rects_stable() {
     done
 }
 
+phase() { echo "phase $1 $((SECONDS - $2))s" >>"$log"; }
+slowest_fail() {
+    local cells
+    cells=$(awk '$1 != "phase" && $NF ~ /^[0-9]+s$/ {t = $NF; sub(/s$/, "", t); print t, $1, $2, $3}' "$log" |
+        sort -rn | head -n 5 | awk '{printf "%s %s %s %ss; ", $2, $3, $4, $1}')
+    fail "$1; the five slowest cells: ${cells:-none}"
+}
 repairs=0
 repair() {
     repairs=$((repairs + 1))
@@ -273,10 +350,21 @@ has_focus() {
 }
 
 place() {
-    local o
+    local o h
     o=$(owner_of)
     [ "$o" != "$1" ] || return 0
     case $o in none | null | "") fail "the window is lost before a cell: owner ${o:-nobody}" ;; esac
+    h=$(ctl query '*' | jq -r 'first(.[] | select(.focused == true) | .owner) // "none"')
+    if ! ctl query "id:$w" | jq -e '.[0].focused == true' >/dev/null && [ "$h" != "$o" ] && [ "$h" != "$1" ]; then
+        case $h in tiling | xp | mc)
+            repair "give $o to $h, which holds the keyboard (D119)"
+            ctl call "$o" window.give "{\"surface\": \"$w\", \"to\": \"$h\"}" >/dev/null 2>&1
+            until_ok '[ "$(owner_of)" = "$h" ]' 20
+            has_focus || fail "the window has no focus with the holder $h: $(ctl query "id:$w" | jq -c '.[0] | {owner, focused}')"
+            o=$h
+            ;;
+        esac
+    fi
     if ! ctl call "$o" window.give "{\"surface\": \"$w\", \"to\": \"$1\"}" >/dev/null 2>&1; then
         repair "give $o to $1 through tiling"
         ctl call "$o" window.give "{\"surface\": \"$w\", \"to\": \"tiling\"}" >/dev/null 2>&1
@@ -292,9 +380,15 @@ place() {
     rects_stable
 }
 
+card_gone() { ctl query id:construct-start | jq -e 'all(.[]; .visible != true)' >/dev/null; }
+
 super_drag() {
     local point='[100,60]'
     if [ "$2" = construct ]; then
+        for _ in $(seq 50); do
+            card_gone && break
+            sleep 0.2
+        done
         point=$(ctl query "id:$w" | jq -c '.[0].rects | to_entries[0].value | [.[2] / 2, .[3] / 2]')
     fi
     inject "[{\"pointer_move\": {\"node\": \"$w\", \"point\": $point}},
@@ -347,6 +441,7 @@ construct_key() {
 vlog=$shots/voice.log
 voice_ready=0
 voice_start() {
+    local t0=$SECONDS
     python3 -I - "$repo/services/voice/tests/data/corpus/hallo-chora/mic.wav" "$work/speech.pcm" <<'EOF'
 import sys, wave
 with wave.open(sys.argv[1]) as w, open(sys.argv[2], "wb") as out:
@@ -388,8 +483,12 @@ EOF
         grep -q Ready "$work/tts.log" 2>/dev/null && break
         sleep 0.2
     done
-    sleep 2
+    for _ in $(seq 50); do
+        grep -q '"ev": "eof"' "$work/play.log" 2>/dev/null && break
+        sleep 0.2
+    done
     voice_ready=1
+    phase voice-start "$t0"
 }
 push() { curl -s -X POST --data-binary "$2" "http://127.0.0.1:$llm_port/$1" >/dev/null; }
 
@@ -414,6 +513,40 @@ voice_give() {
     echo speech >>"$work/mic.cmd"
 }
 
+look_words() {
+    look_tool=switch_look
+    case $1 in
+    tiling) look_tool=open_desktop look_say="open a tiling desktop" ;;
+    xp) look_say="switch to xp" ;;
+    construct) look_say="back to construct" ;;
+    mc) look_say="go to mission control" ;;
+    esac
+}
+
+voice_look() {
+    local look_tool look_say
+    look_words "$1"
+    [ "$voice_ready" = 1 ] || voice_start
+    voice_idle
+    voice_l0=$(wc -l <"$vlog")
+    voice_turn=1
+    push _llm "{\"tool\": \"$look_tool\", \"args\": {\"look\": \"$1\"}}"
+    push _llm '{"text": "Done."}'
+    push _asr "{\"text\": \"$look_say\"}"
+    echo speech >>"$work/mic.cmd"
+}
+
+text_look() {
+    local look_tool look_say
+    look_words "$1"
+    [ "$voice_ready" = 1 ] || voice_start
+    voice_idle
+    push _llm "{\"tool\": \"$look_tool\", \"args\": {\"look\": \"$1\"}}"
+    push _llm '{"text": "Done."}'
+    "$bin/choractl" grant vtext-mcp methods.call methods.privileged >/dev/null || fail "grant vtext-mcp"
+    timeout 60 "$bin/chora-voice" --name vtext ask "$look_say" >"$work/ask.out" 2>&1
+}
+
 give_key() {
     case $1 in tiling) echo 1 ;; xp) echo 2 ;; mc) echo 3 ;; construct) echo 4 ;; esac
 }
@@ -431,6 +564,8 @@ path_run() {
         if [ "$2" = construct ]; then construct_key "$3"; else key "Super+Alt+$(give_key "$3")"; fi
         ;;
     voice) voice_give "$2" "$3" ;;
+    vlook) voice_look "$3" ;;
+    tlook) text_look "$3" ;;
     esac
     return 0
 }
@@ -442,16 +577,17 @@ expected_of() { echo "$EXPECTED" | awk -v k="$1 $2 $3" '$1" "$2" "$3 == k {print
 
 cell() {
     local src=$1 dst=$2 path=$3 want result owner_s settle_s=1 t0=$SECONDS o
-    [ "$SECONDS" -le "$time_cap" ] || fail "the run takes more than $time_cap s at $src $dst $path"
+    [ "$(gate_elapsed)" -le "$time_cap" ] || slowest_fail "the run takes more than $time_cap s at $src $dst $path"
     want=$(expected_of "$src" "$dst" "$path")
     [ -n "$want" ] || fail "no EXPECTED line for $src $dst $path"
     if [ "$injected_keys" = 0 ] && [ "$path" = key ] && [ "$src" != construct ]; then
         want=gap
     fi
-    case $path in drag | key) owner_s=1.5 ;; voice) owner_s=12 ;; *) owner_s=0.8 ;; esac
-    if [ "$want" = pass ]; then
+    case $path in drag | key) owner_s=1.5 ;; voice | vlook) owner_s=12 ;;
+    tlook) owner_s=6 ;; *) owner_s=0.8 ;; esac
+    if [ "$want" = pass ] || [ "$want" = kept ]; then
         settle_s=10
-        [ "$path" = voice ] || owner_s=5
+        [ "$path" = voice ] || [ "$path" = vlook ] || [ "$path" = tlook ] || owner_s=5
     fi
     if [ "$want" = skip ]; then
         got["$src $dst $path"]=skip
@@ -460,7 +596,9 @@ cell() {
     fi
     place "$src"
     path_run "$path" "$src" "$dst"
-    if arrived "$dst" "$owner_s" "$settle_s"; then result=pass; else result=gap; fi
+    if [ "$want" = kept ] && kept_by "$dst" "$src" "$owner_s" "$settle_s"; then
+        result=kept
+    elif arrived "$dst" "$owner_s" "$settle_s"; then result=pass; else result=gap; fi
     for _ in $(seq 25); do
         echo "$last_all" | jq -e --arg w "$w" "$surfaces_clean" >/dev/null && break
         sleep 0.2
@@ -492,9 +630,10 @@ leak_cell() {
 construct_windows() { ctl call construct window.list 2>/dev/null | jq -c '[.windows[] | {name, owner, pane}]'; }
 
 panes_cell() {
-    local want result=pass i first names lost
+    local want result=pass i first names lost t0=$SECONDS
     want=$(expected_of mc construct panes)
     [ -n "$want" ] || fail "no EXPECTED line for mc construct panes"
+    place mc
     for i in 1 2 3; do
         foot -f "DejaVu Sans Mono:size=10" -a "filler$i" sh -c 'sleep 900' >>"$shots/foot.log" 2>&1 &
         run_pid $!
@@ -510,7 +649,10 @@ panes_cell() {
         fi
         ctl wait "app_id:filler$i kind:surface owner:construct" --timeout 20 >/dev/null || fail "filler$i does not show in the construct"
         ctl call construct window.show "{\"name\": \"filler$i\"}" >/dev/null 2>&1 || fail "filler$i gets no pane"
-        sleep 1
+        for _ in $(seq 25); do
+            [ "$(construct_windows | jq -r --arg n "filler$i" '.[] | select(.name == $n) | .pane')" = shown ] && break
+            sleep 0.2
+        done
     done
     key Alt+Escape
     for i in 1 2 3; do
@@ -526,9 +668,11 @@ panes_cell() {
     ctl capture --output "${out_of[construct]}" "$shots/matrix-panes.png" >/dev/null 2>&1
     got["mc construct panes"]=$result
     echo "mc construct panes $result" >>"$log"
+    phase panes "$t0"
     [ "$result" = "$want" ] || mismatches+=("mc construct panes: measured $result, expected $want: $names")
 }
 
+phase startup "$gate_t0"
 pairs=()
 for s in tiling xp construct mc; do
     for d in tiling xp mc construct; do
@@ -536,6 +680,7 @@ for s in tiling xp construct mc; do
     done
 done
 paths=(give cgive cgive-s mcp voice drag key)
+[[ ${ONLY:-} != *vlook* ]] || paths+=(vlook tlook)
 for path in "${paths[@]}"; do
     for pair in "${pairs[@]}"; do
         # shellcheck disable=SC2086
@@ -577,10 +722,11 @@ if [ "$keys_ran" = 1 ] && [ "$injected_keys" != 0 ] && [ "$(served_by | tr '\n' 
 fi
 [ -z "${ONLY:-}" ] || echo "ONLY is set: the table is not fully checked"
 echo "repairs of the setup: $repairs (see $log)"
-echo "run time: ${SECONDS}s"
+run_s=$(gate_elapsed)
+echo "run time: ${run_s}s"
 if [ "${#mismatches[@]}" != 0 ]; then
     printf 'MISMATCH %s\n' "${mismatches[@]}" >&2
     fail "${#mismatches[@]} cells differ from EXPECTED; see $log"
 fi
-[ "$SECONDS" -le "$time_cap" ] || fail "the run took ${SECONDS}s, more than $time_cap s"
-ok "gate-handover-matrix: every cell as in EXPECTED${ONLY:+ that ran} in ${SECONDS}s"
+[ "$run_s" -le "$time_cap" ] || slowest_fail "the run took ${run_s}s, more than $time_cap s"
+ok "gate-handover-matrix: every cell as in EXPECTED${ONLY:+ that ran} in ${run_s}s of at most ${time_cap}s"

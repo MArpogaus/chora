@@ -33,6 +33,10 @@ pub enum Event {
         /// The activation token that mapped the surface, when one did.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         token: Option<String>,
+        /// The surface of the xdg parent, for a dialog or a window that
+        /// the app of another window opened as its child.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent: Option<String>,
     },
     /// The title, the application id, the size or the decoration of a
     /// surface changed.
@@ -70,6 +74,16 @@ pub enum Event {
         /// The focused surface node; `None` without a focus.
         surface: Option<String>,
     },
+    /// A node took the keyboard with `focus_node`, or no node has it any
+    /// more: the focused surface stays, so that a window manager learns
+    /// here that another client holds the keyboard meanwhile (I3).
+    #[serde(rename = "focus.node")]
+    FocusNode {
+        /// The node with the keyboard; `None` when no node has it.
+        node: Option<String>,
+        /// The client that owns the node.
+        owner: Option<String>,
+    },
     /// A client, or a taskbar for it, asks for a change that a plugin
     /// decides, for example fullscreen.
     #[serde(rename = "surface.requested")]
@@ -105,6 +119,15 @@ pub enum Event {
         /// client that takes a key for the user must ignore it.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         injected: bool,
+    },
+    /// A grab ended: by `input.ungrab`, with its connection or with the
+    /// revoke of `input.grab-any`. A client that the
+    /// core refused the binding can ask for it again; the core does not
+    /// know who waits, so every subscriber hears it (D117).
+    #[serde(rename = "input.ungrabbed")]
+    InputUngrabbed {
+        /// The binding as the client grabbed it.
+        binding: String,
     },
     /// The button of a grabbed binding, such as `Super+BTN_LEFT`, went
     /// down or up. Only the connection of the grab gets it, subscribed or
@@ -507,9 +530,11 @@ pub const NAMES: &[&str] = &[
     "surface.destroyed",
     "surface.detached",
     "focus.changed",
+    "focus.node",
     "surface.requested",
     "node.requested",
     "input.key",
+    "input.ungrabbed",
     "input.button",
     "input.moved",
     "node.key",

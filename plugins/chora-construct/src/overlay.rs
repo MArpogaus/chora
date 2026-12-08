@@ -3,7 +3,7 @@
 
 use super::{
     BTreeMap, ClientError, Command, Construct, Duration, Instant, LIST, LIST_ROWS, Look, NAME,
-    NodeKind, PropsUpdate, Query, VOICE, Value, create, hud, json,
+    NodeKind, PropsUpdate, Query, Value, create, hud,
 };
 
 impl Construct {
@@ -11,19 +11,27 @@ impl Construct {
     /// the search line with the count, a row per window that its search
     /// leaves, with its thumbnail, its name and where it is, and the keys
     /// at the bottom. `open` fades it in; any change makes the body anew.
+    /// A redraw after the fade time sets the opacity to 1 itself: under
+    /// load the animation of the scene lags, and the update of the redraw
+    /// stops it short of 1.
     #[allow(
         clippy::too_many_lines,
         reason = "the parts of the list, one after the other"
     )]
     pub(crate) fn draw_list(&mut self, open: bool) -> Result<(), ClientError> {
         use chora_kit::words::{Language, Word};
-        let Some((sel, query, hovered, giving)) = self
-            .list
-            .as_ref()
-            .map(|l| (l.sel, l.query.clone(), l.hovered, l.give.is_some()))
-        else {
+        let Some((sel, query, hovered, giving, opened)) = self.list.as_ref().map(|l| {
+            (
+                l.sel,
+                l.query.clone(),
+                l.hovered,
+                l.give.is_some(),
+                l.opened,
+            )
+        }) else {
             return Ok(());
         };
+        let left = hud::FADE_IN - opened.elapsed().as_secs_f64() * 1000.0;
         let rows = self.window_rows()?;
         let sel = sel.min(rows.len().saturating_sub(1));
         if let Some(list) = self.list.as_mut() {
@@ -88,6 +96,16 @@ impl Construct {
         })?);
         if open {
             commands.push(hud::fade(LIST, 1.0, hud::FADE_IN));
+        } else if left > 0.0 {
+            commands.push(hud::fade(LIST, 1.0, left));
+        } else {
+            commands.push(crate::panes::update(
+                LIST,
+                PropsUpdate {
+                    opacity: Some(1.0),
+                    ..PropsUpdate::default()
+                },
+            ));
         }
         commands.extend(self.label_commands());
         self.rt.conn.apply(commands)?;
@@ -254,7 +272,7 @@ impl Construct {
         if !self.active || self.output.is_none() {
             return Ok(());
         }
-        let mut commands: Vec<Command> = [hud::LABEL, hud::HUD, LIST]
+        let mut commands: Vec<Command> = [hud::LABEL, LIST]
             .map(|id| Command::Remove {
                 id: id.into(),
                 to: None,
@@ -273,8 +291,6 @@ impl Construct {
         self.face_card = None;
         self.face_place = None;
         self.doors.stale = true;
-        self.draw_hud()?;
-        self.draw_ask()?;
         if self.list.is_some() {
             self.draw_list(true)?;
         }
@@ -283,19 +299,98 @@ impl Construct {
 
     /// Shows or hides the help; a new help starts without a search.
     pub(crate) fn toggle_help(&mut self) -> Result<(), ClientError> {
+        let window = self.pane_window_has_keys();
+        self.toggle_help_with(window)
+    }
+
+    /// Shows or hides the help, `window` saying whether the window of a
+    /// pane has the keyboard as it opens: the key of the list flies out of
+    /// the pane first, and the window had the keyboard before that.
+    pub(crate) fn toggle_help_with(&mut self, window: bool) -> Result<(), ClientError> {
         self.help = !self.help;
         self.help_query.clear();
         self.help_sel = 0;
         if self.help {
+            self.help_window = window;
+            self.help_takes_keyboard()?;
             self.draw_help(true)?;
         } else {
+            self.help_gives_keyboard()?;
             self.rt
                 .conn
                 .try_apply(vec![hud::fade(hud::HELP, 0.0, hud::FADE_OUT)])?;
         }
+        self.regrab()?;
         let label = self.label_commands();
         self.rt.conn.apply(label)?;
         self.draw_modes()
+    }
+
+    /// Whether the window of a pane has the keyboard: the camera is in the
+    /// pane (the key list flies out of it first, and the window gets the
+    /// keyboard back when the list closes) or the core focuses it. The key
+    /// list then names the keys that work there.
+    pub(crate) fn pane_window_has_keys(&self) -> bool {
+        self.keys_with_pane()
+            || (self.core_focus.as_deref()).is_some_and(|window| self.own_window(window))
+    }
+
+    /// The help takes the keyboard from a window that has it in a face of
+    /// the cube, in a pane (flown into, or pressed in the walk, also with
+    /// the cube stood back) or while the cube stands back, where a window
+    /// that came back to its face may hold it, so that Escape and the typed
+    /// search reach the help and not the program (an XP Start menu took
+    /// Escape); the window is noted for the close, which gives a window of
+    /// a pane the keyboard back, so that the bar names the way into a face
+    /// for it as before the help (rpc2-2).
+    fn help_takes_keyboard(&mut self) -> Result<(), ClientError> {
+        if self.cube.is_none() && !self.keys_with_pane() {
+            return Ok(());
+        }
+        let window = self.focused_surface()?;
+        match window.as_deref() {
+            Some(surface) if !self.own_window(surface) => {
+                if let Some(host) = &mut self.cube {
+                    host.note_focus(window);
+                }
+            }
+            _ => self.help_back = window,
+        }
+        self.walk_keys = true;
+        self.rt.conn.apply(crate::modes::the_keyboard_to_the_look())
+    }
+
+    /// A window of a face took the keyboard from the open help (one that
+    /// the face manager opened, or the Super+t of the help started): the
+    /// help takes it back, so that Escape reaches it, and notes the window
+    /// for the close, which gives it the keyboard again (co-78).
+    pub(crate) fn help_retakes_keyboard(&mut self, window: &str) -> Result<(), ClientError> {
+        if let Some(host) = &mut self.cube {
+            host.note_focus(Some(window.into()));
+        }
+        self.walk_keys = true;
+        self.rt.conn.apply(crate::modes::the_keyboard_to_the_look())
+    }
+
+    /// The help closed: the window that had the keyboard gets it back.
+    fn help_gives_keyboard(&mut self) -> Result<(), ClientError> {
+        let Some(surface) = self.help_back.take() else {
+            let in_face = (self.cube.as_ref())
+                .is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Use);
+            if in_face {
+                self.give_the_keyboard_back();
+            }
+            return Ok(());
+        };
+        let flown = self.flown.as_ref().is_some_and(|f| f.surface == surface);
+        let shown = (self.panes.iter()).any(|p| p.window() == Some(&surface) && self.in_sight(p));
+        if !(flown || shown) {
+            return Ok(());
+        }
+        self.walk_keys = false;
+        self.rt
+            .conn
+            .apply(vec![chora_kit::wm::focus::give(surface)])
     }
 
     /// The help anew, with the keys that work now, while it shows.
@@ -309,7 +404,10 @@ impl Construct {
             return Ok(());
         }
         let language = Language::of_session();
-        let groups = self.settings.value.help_groups(self.cube.is_some());
+        let groups = self
+            .settings
+            .value
+            .help_groups(self.cube.is_some(), self.help_window);
         let query = self.help_query.clone();
         let found: usize = crate::command::found(&groups, &query)
             .iter()
@@ -379,26 +477,7 @@ impl Construct {
         }
         self.rt.conn.apply(commands)
     }
-
-    /// Asks the voice agent to hide its dot while the HUD shows its
-    /// state, once per connection of the agent (docs/voice.md, 10).
-    pub(crate) fn claim_indicator(&mut self, last: bool) {
-        if !self.settings.value.draws_voice() || !self.active {
-            return;
-        }
-        let conn = &mut self.rt.conn;
-        self.claim.claim(last, || {
-            let call = json!({"client": VOICE, "method": "indicator.claim", "params": {}});
-            conn.call::<_, Value>("methods.call", call).is_ok()
-        });
-    }
 }
-
-/// The notice of the construct under the island of the host.
-const NOTICE: &str = "construct-notice";
-/// The widest notice, and its top: under the island, 8 below it.
-const NOTICE_WIDTH: f64 = 520.0;
-const NOTICE_TOP: f64 = 80.0;
 
 /// Where a point `delta` from the camera is for the person who looks along
 /// `forward` on the ground: ahead, left, right or behind.
@@ -440,54 +519,6 @@ fn close_word(query: &str, language: chora_kit::words::Language) -> String {
 }
 
 impl Construct {
-    /// The notice of the construct, with the HUD of the host: one line of
-    /// `text` on a glass capsule under the island at the top right, at
-    /// most 520 wide, for its 4 seconds (construct HUD spec, section 5).
-    pub(crate) fn draw_notice(&mut self) -> Result<(), ClientError> {
-        use chora_kit::glass::{CAPSULE, Type, margin};
-        let mut commands = Vec::new();
-        if std::mem::take(&mut self.notice_drawn) {
-            commands.push(Command::Remove {
-                id: NOTICE.into(),
-                to: None,
-            });
-        }
-        if let Some(said) = self.voice.say.clone() {
-            let out = [self.lens.w, self.lens.h];
-            commands.extend(self.fitted(|s| {
-                let look = s.styled();
-                let role = crate::glass::face(Type::Text, 400);
-                let line = look.one_line(role, &said, NOTICE_WIDTH - 32.0);
-                let w = (look.size(role, &line, None)[0] + 32.0).ceil();
-                let x = out[0] - margin(out[0]) - w;
-                let mut commands = crate::glass::surface(
-                    &look,
-                    &look.glass,
-                    &crate::glass::Surface {
-                        id: NOTICE,
-                        parent: NAME,
-                        rect: [x, NOTICE_TOP, w, CAPSULE],
-                        radius: CAPSULE / 2.0,
-                        strong: false,
-                        name: "notice",
-                        input: chora_scene::InputMode::Pass,
-                    },
-                );
-                commands.push(crate::glass::text(
-                    &look,
-                    &format!("{NOTICE}-text"),
-                    NOTICE,
-                    (role, &line),
-                    [16.0, 8.0],
-                    look.glass.text,
-                ));
-                commands
-            })?);
-            self.notice_drawn = true;
-        }
-        self.rt.conn.apply(commands)
-    }
-
     /// The set of hints that applies now, and the hint of the pointer,
     /// none while a command surface, a question or a moving pane hides
     /// them. A change of the camera into or out of a pane starts the time
@@ -526,8 +557,11 @@ impl Construct {
         if busy || !self.active {
             return None;
         }
-        if stood_back {
+        if stood_back && !flown {
             return Some(Set::Cube);
+        }
+        if self.pull_hint && in_face {
+            return Some(Set::Pull);
         }
         crate::hints::resting_set(crate::hints::Resting {
             engaged,
@@ -537,24 +571,33 @@ impl Construct {
         })
     }
 
-    /// The caps of the key of an action: a one-letter key if it has one.
-    pub(crate) fn keys_of(&self, action: crate::config::Action) -> Vec<String> {
-        let bound = || (self.settings.value.keys.iter()).filter(|(_, a)| **a == action);
+    /// The caps of the key of an action: a one-letter key if it has one,
+    /// else the shortest chord, so that `Super T` names the terminal and
+    /// not `Super Return` (co-88).
+    pub(crate) fn keys_of(&self, action: impl Into<crate::config::Action>) -> Vec<String> {
+        let action = action.into();
+        let bound = || (self.settings.value.common.bindings.iter()).filter(|(_, a)| **a == action);
         (bound().find(|(k, _)| k.chars().count() == 1))
-            .or_else(|| bound().next())
+            .or_else(|| bound().min_by_key(|(k, _)| k.chars().count()))
             .map_or_else(Vec::new, |(k, _)| crate::glass::chord(k))
+    }
+
+    /// The chord of the hint `All keys` in a face or a cube stood back: the
+    /// bound key of the list that works there (`hints::keys_chord`).
+    fn hint_keys_chord(&self) -> Vec<String> {
+        crate::hints::keys_chord(&self.settings.value.common.bindings, |key| {
+            self.rt.holds(key)
+        })
     }
 
     /// The hints of a set, with the keys of the settings.
     fn hint_items(&self, set: crate::hints::Set) -> Vec<crate::hints::Item> {
         use crate::{
-            config::Action,
             glass::chord,
-            hints::{HINT, Item, Set, Walking},
+            hints::{HINT, Item, Set},
         };
         use chora_kit::words::{Language, Word};
         let language = Language::of_session();
-        let key = |action: Action| self.keys_of(action);
         let item = |keys: Vec<String>, word: Word, hit: &str| Item {
             keys,
             word: word.text(language).to_owned(),
@@ -563,36 +606,259 @@ impl Construct {
             chip: false,
         };
         match set {
-            Set::Walk => {
-                let walk: Vec<String> =
-                    [Action::Forward, Action::Left, Action::Back, Action::Right]
-                        .into_iter()
-                        .flat_map(key)
-                        .collect();
-                let ahead = self.pane_ahead().is_some();
-                crate::hints::walking(self.panes.len(), ahead)
-                    .into_iter()
-                    .map(|hint| match hint {
-                        Walking::Walk => item(walk.clone(), Word::Walk, "walk"),
-                        Walking::FlyIn => item(key(Action::FlyIn), Word::FlyIn, "fly-in"),
-                        Walking::Windows => {
-                            item(key(Action::Windows), Word::WindowsHint, "windows")
-                        }
-                        Walking::Terminal => Item {
-                            word: crate::hints::terminal_word(language).to_owned(),
-                            ..item(key(Action::Terminal), Word::Walk, "terminal")
-                        },
-                        Walking::Keys => item(key(Action::Help), Word::AllKeys, "keys"),
-                    })
-                    .collect()
+            Set::Walk => self.walk_items(language),
+            Set::Flown | Set::Rest => {
+                let mut hints = vec![item(
+                    chord(&self.settings.value.fly_out),
+                    Word::StepBack,
+                    "step-back",
+                )];
+                hints.extend(
+                    self.put_in_hint(language)
+                        .or_else(|| self.give_hint(language)),
+                );
+                hints.extend(self.pull_out_hint(language));
+                hints.push(item(self.hint_keys_chord(), Word::AllKeys, "keys"));
+                hints
             }
-            Set::Flown => vec![item(
-                chord(&self.settings.value.fly_out),
-                Word::StepBack,
-                "step-back",
-            )],
-            Set::Cube => self.cube_hints(language),
+            Set::Cube => {
+                let mut hints = self.cube_hints(language);
+                hints.extend(self.pane_hints(language));
+                hints.push(item(self.hint_keys_chord(), Word::AllKeys, "keys"));
+                hints
+            }
+            Set::Pull => vec![item(Vec::new(), Word::PullHint, "pull")],
         }
+    }
+
+    /// The hints of the walk (`hints::walking`), with the keys of the
+    /// settings.
+    fn walk_items(&self, language: chora_kit::words::Language) -> Vec<crate::hints::Item> {
+        use crate::{
+            config::Own,
+            hints::{HINT, Item, Walking},
+        };
+        use chora_kit::{actions::System, words::Word};
+        let key = |action: Own| self.keys_of(action);
+        let item = |keys: Vec<String>, word: Word, hit: &str| Item {
+            keys,
+            word: word.text(language).to_owned(),
+            keys_last: false,
+            hit: format!("{HINT}{hit}"),
+            chip: false,
+        };
+        let walk: Vec<String> = [Own::Forward, Own::Left, Own::Back, Own::Right]
+            .into_iter()
+            .flat_map(key)
+            .collect();
+        let ahead = self.pane_ahead().is_some();
+        let cube = self.cube_window().is_some();
+        let beside = self.face_manager_elsewhere();
+        crate::hints::walking(self.panes.len(), ahead, cube)
+            .into_iter()
+            .filter_map(|hint| {
+                Some(match hint {
+                    Walking::IntoFace if beside => return self.give_hint(language),
+                    Walking::IntoFace => return self.put_in_hint(language),
+                    Walking::Cube if beside => return None,
+                    Walking::Walk => item(walk.clone(), Word::Walk, "walk"),
+                    Walking::FlyIn => item(key(Own::FlyIn), Word::FlyIn, "fly-in"),
+                    Walking::Windows => item(key(Own::Windows), Word::WindowsHint, "windows"),
+                    Walking::Cube => item(key(Own::Cube), Word::Cube, "cube"),
+                    Walking::Terminal => Item {
+                        word: crate::hints::terminal_word(language).to_owned(),
+                        ..item(self.keys_of(System::Terminal), Word::Walk, "terminal")
+                    },
+                    Walking::Keys => item(self.keys_of(System::Keys), Word::AllKeys, "keys"),
+                })
+            })
+            .collect()
+    }
+
+    /// The hints of the cube stood back besides its own: the click that
+    /// flies into a pane beside the cube (co-64), and the pull key, named
+    /// wherever it acts, with or without a pane beside (co-70).
+    fn pane_hints(&self, language: chora_kit::words::Language) -> Vec<crate::hints::Item> {
+        use crate::hints::{HINT, Item, click_caps};
+        let mut hints = Vec::new();
+        if self.pane_beside() {
+            hints.push(Item {
+                keys: click_caps(language),
+                word: chora_kit::words::Word::FlyIn.text(language).to_owned(),
+                keys_last: false,
+                hit: format!("{HINT}click-pane"),
+                chip: false,
+            });
+        }
+        hints.extend(self.put_in_hint(language));
+        hints.extend(self.pull_out_hint(language));
+        hints
+    }
+
+    /// The hint `Super Alt 2 Into face`, wherever the give key of the face
+    /// manager puts the window of a pane into the face at the front
+    /// (`pane_to_face`, co-79): the one key into a face out of a pane.
+    fn put_in_hint(&self, language: chora_kit::words::Language) -> Option<crate::hints::Item> {
+        use crate::hints::{HINT, Item, back_word, give_key_of, put_word};
+        let window = self.pane_to_face()?;
+        let key = give_key_of(&self.face_manager())?;
+        let back = self.put_back_of(crate::pull::Back::Put) == Some(window.as_str());
+        Some(Item {
+            keys: crate::glass::chord(key),
+            word: if back {
+                back_word(language)
+            } else {
+                put_word(language)
+            }
+            .into(),
+            keys_last: false,
+            hit: format!("{HINT}put-in"),
+            chip: false,
+        })
+    }
+
+    /// The hint `Super Alt 2 To XP` while the face manager runs beside
+    /// the construct with no cube (`pane_to_manager`, co-79 r8): the give
+    /// key gives the window of the pane to it, where it runs.
+    fn give_hint(&self, language: chora_kit::words::Language) -> Option<crate::hints::Item> {
+        use crate::hints::{HINT, Item, give_key_of, give_word};
+        self.pane_to_manager()?;
+        let to = self.face_manager();
+        let key = give_key_of(&to)?;
+        Some(Item {
+            keys: crate::glass::chord(key),
+            word: give_word(language, &crate::names::manager_name(&to)),
+            keys_last: false,
+            hit: format!("{HINT}give-to"),
+            chip: false,
+        })
+    }
+
+    /// The window that the give key of the face manager puts into the
+    /// face at the front: stood back, with every face up, the window with
+    /// the keyboard, else the one noted at the step back, when it is the
+    /// window of a pane, which the pull key cannot give (co-68). A pane is
+    /// on no face, so its window stays noted after a turn (co-80c r10).
+    /// The hint and the key ask the same (co-79).
+    pub(crate) fn put_window(&self) -> Option<String> {
+        let host = self.cube.as_ref()?;
+        let stood_back = host.view().mode() == chora_kit::modes::Mode::Navigate;
+        if !stood_back || !host.works() {
+            return None;
+        }
+        let noted = host.noted_window().map(String::from);
+        (self.core_focus.clone().or(noted)).filter(|window| self.own_window(window))
+    }
+
+    /// The window of a pane that the give key of the face manager puts
+    /// into the face at the front (co-79 r7): stood back the one of
+    /// `put_window`; in a pane its window; stepped out of a pane with no
+    /// cube open the one of `cube_window`, for which the key opens the
+    /// cube first. While a put waits, its window, so that the key keeps
+    /// it (r8). None while the face manager runs beside the construct
+    /// with no cube, as no cube can start then (`pane_to_manager`, r8).
+    /// The hint and the key ask the same.
+    pub(crate) fn pane_to_face(&self) -> Option<String> {
+        if self.face_manager_elsewhere() {
+            return None;
+        }
+        let waiting = || self.put_waiting();
+        (waiting())
+            .or_else(|| self.put_window())
+            .or_else(|| self.pane_window())
+    }
+
+    /// The window of the put that waits (`put_pane`), out of the panes.
+    pub(crate) fn put_waiting(&self) -> Option<String> {
+        let put = self.cube.as_ref()?.put_later.as_ref()?;
+        (!self.in_pane()).then(|| put.surface.clone())
+    }
+
+    /// The window of a pane that the give key of the face manager gives
+    /// to it while it runs beside the construct with no cube, as a client
+    /// of its own or in a manager pane (co-79 r8): the window of the pane
+    /// the camera is in, or the one with the keyboard after a step out.
+    /// The hint and the key ask the same.
+    pub(crate) fn pane_to_manager(&self) -> Option<String> {
+        self.face_manager_elsewhere().then(|| self.pane_window())?
+    }
+
+    /// The window of the pane the camera is in, else, with no cube open,
+    /// the one of `cube_window`.
+    fn pane_window(&self) -> Option<String> {
+        let flown = (self.flown.as_ref()).map(|f| f.surface.clone());
+        let flown = flown.filter(|window| self.own_window(window));
+        flown.or_else(|| self.cube_window())
+    }
+
+    /// Whether the face manager runs with no cube open: in a manager pane
+    /// or as a client that the construct did not start (`clients`). A cube
+    /// cannot start beside it (`open_cube`), so the give key gives to it.
+    pub(crate) fn face_manager_elsewhere(&self) -> bool {
+        let manager = self.face_manager();
+        self.cube.is_none() && (self.has_manager(&manager) || self.clients.contains(&manager))
+    }
+
+    /// The window that the key of the cube, `Super C Cube` in the walk,
+    /// leads into a face: with no cube open and the camera out of the
+    /// panes, the window of a pane that has the keyboard, as after
+    /// `Alt+Escape` out of it. The cube that the key opens stands back with
+    /// that window noted, so `put_window` names it there (co-79).
+    pub(crate) fn cube_window(&self) -> Option<String> {
+        if self.cube.is_some() || self.in_pane() {
+            return None;
+        }
+        (self.core_focus.clone()).filter(|window| self.own_window(window))
+    }
+
+    /// The hint `Super Alt 4 Pull out`, in every set where the key acts
+    /// (`pull_acts`): stood back (co-70) and stepped into a face with the
+    /// keyboard in its window (co-79); never in a pane (co-68).
+    fn pull_out_hint(&self, language: chora_kit::words::Language) -> Option<crate::hints::Item> {
+        use crate::hints::{HINT, Item, back_word, pull_key, pull_word};
+        let back = self.pull_back();
+        self.pull_acts().then(|| Item {
+            keys: crate::glass::chord(pull_key()),
+            word: if back {
+                back_word(language)
+            } else {
+                pull_word(language)
+            }
+            .into(),
+            keys_last: false,
+            hit: format!("{HINT}pull-out"),
+            chip: false,
+        })
+    }
+
+    /// Whether the pull key acts now: it gives the window with the
+    /// keyboard, else the one noted at the step back, to the construct,
+    /// and a pane window is the construct's already, so the key does
+    /// nothing there; the hint is told only where it acts (co-68).
+    pub(crate) fn pull_acts(&self) -> bool {
+        self.pull_window().is_some()
+    }
+
+    /// The window that the pull key gives to the construct: the one with
+    /// the keyboard, else the one noted at the step back, when it is no
+    /// pane's (`pull_acts`).
+    fn pull_window(&self) -> Option<String> {
+        let noted = (self.cube.as_ref()).and_then(crate::cube::Host::noted_focus);
+        (self.core_focus.clone().or(noted)).filter(|window| !self.own_window(window))
+    }
+
+    /// Whether the pull key puts back the window that the person just
+    /// moved from a pane into a face (co-80b): its hint reads `Put back`.
+    pub(crate) fn pull_back(&self) -> bool {
+        let window = self.pull_window();
+        window.is_some() && self.put_back_of(crate::pull::Back::Pull) == window.as_deref()
+    }
+
+    /// Whether the give key of the face manager puts back the window that
+    /// the person just pulled out of a face (co-80b).
+    fn put_back_told(&self) -> bool {
+        let window = self.pane_to_face();
+        window.is_some() && self.put_back_of(crate::pull::Back::Put) == window.as_deref()
     }
 
     /// The hints of the cube stood back: the turn keys, and Return, which
@@ -622,6 +888,30 @@ impl Construct {
         ]
     }
 
+    /// What the hints of a set depend on besides the set: they are drawn
+    /// anew when it changes.
+    fn hint_stamp(&self, set: Option<crate::hints::Set>) -> usize {
+        match set {
+            Some(crate::hints::Set::Walk) => {
+                ((self.panes.len().min(2) * 2 + usize::from(self.pane_ahead().is_some())) * 2
+                    + usize::from(self.cube_window().is_some()))
+                    * 2
+                    + usize::from(self.face_manager_elsewhere())
+            }
+            _ => {
+                ((((self.cube_stamp() * 2 + usize::from(self.pane_beside())) * 2
+                    + usize::from(self.pull_acts()))
+                    * 2
+                    + usize::from(self.pane_to_face().is_some()))
+                    * 2
+                    + usize::from(self.pane_to_manager().is_some()))
+                    * 4
+                    + usize::from(self.pull_back()) * 2
+                    + usize::from(self.put_back_told())
+            }
+        }
+    }
+
     /// The hints anew when their set or the hint of the pointer changed.
     pub(crate) fn draw_hints(&mut self) -> Result<(), ClientError> {
         if self.output.is_none() {
@@ -635,15 +925,10 @@ impl Construct {
         if std::mem::take(&mut self.hints.announce) {
             let view = chora_kit::hud::view_event(NAME, self.hints.flown);
             if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", view) {
-                eprintln!("chora-construct: emit the view: {err}");
+                crate::log::log_warn!("chora-construct: emit the view: {err}");
             }
         }
-        let stamp = match set {
-            Some(crate::hints::Set::Walk) => {
-                self.panes.len().min(2) * 2 + usize::from(self.pane_ahead().is_some())
-            }
-            _ => self.cube_stamp(),
-        };
+        let stamp = self.hint_stamp(set);
         let wanted = set.map(|s| (s, self.hovered_hint(), stamp));
         if wanted == self.hints.shown && !std::mem::take(&mut self.hints.stale) {
             self.follow_label()?;
@@ -655,6 +940,12 @@ impl Construct {
         } else {
             Vec::new()
         };
+        if matches!(had, Some((crate::hints::Set::Cube, ..)))
+            && set != Some(crate::hints::Set::Cube)
+        {
+            let language = chora_kit::words::Language::of_session();
+            commands.extend(crate::hints::hide_chip_words(&self.cube_hints(language)));
+        }
         if let Some(set) = set {
             let items = self.hint_items(set);
             let out = [self.lens.w, self.lens.h];
@@ -680,25 +971,33 @@ impl Construct {
     }
 
     /// The capsule of the hints of `set`: the glass, the hits and the
-    /// words of the chips; over a program or a face the dark glass.
+    /// words of the chips; over a program or a face the dark glass. The
+    /// chip that rests over any face has the lifted tint, so its keycaps
+    /// keep the contrast over a light face.
     fn hint_capsule(
         &mut self,
         set: crate::hints::Set,
         items: &[crate::hints::Item],
         hover: Option<&str>,
     ) -> Result<Vec<Command>, ClientError> {
-        let over = set == crate::hints::Set::Flown;
+        let over = matches!(
+            set,
+            crate::hints::Set::Flown | crate::hints::Set::Rest | crate::hints::Set::Pull
+        );
         let out = [
             self.lens.w,
             self.lens.h - if over { crate::hints::LIFT } else { 0.0 },
         ];
         self.fitted(|s| {
             let base = s.styled();
-            let look = if over {
+            let mut look = if over {
                 crate::hints::over_content(&base)
             } else {
                 base
             };
+            if set == crate::hints::Set::Rest {
+                look.glass.strong = look.glass.plain(true);
+            }
             let mut commands = crate::hints::draw(&look, items, out, hover, over);
             let places = crate::hints::places(&look, items, out);
             for (item, at) in items.iter().zip(places).filter(|(i, _)| i.chip) {
@@ -766,7 +1065,8 @@ impl Construct {
     /// The start card made anew when it appears or its output changes,
     /// faded out when it stops showing.
     pub(crate) fn draw_start(&mut self) -> Result<(), ClientError> {
-        use crate::{config::Action, start};
+        use crate::{config::Own, start};
+        use chora_kit::actions::System;
         use chora_kit::words::Language;
         let wanted = self.shows_start();
         let out = [self.lens.w, self.lens.h];
@@ -782,8 +1082,12 @@ impl Construct {
             return Ok(());
         }
         let words = start::words(Language::of_session());
-        let keys = [Action::Terminal, Action::Launcher, Action::Cube].map(|a| self.keys_of(a));
-        let help = self.keys_of(Action::Help);
+        let keys = [
+            self.keys_of(System::Terminal),
+            self.keys_of(System::Launcher),
+            self.keys_of(Own::Cube),
+        ];
+        let help = self.keys_of(System::Keys);
         let hovered = self.start_card.hover;
         let mut commands = Vec::new();
         if !self
@@ -848,6 +1152,7 @@ impl Construct {
         let faces = host.front_face().1;
         let (named, language) = (host.label_face(), Language::of_session());
         let manager = host.manager_name().to_owned();
+        let pane = host.slot_title(named).map(str::to_owned);
         let failed = |i: usize| matches!(host.health_of(i), crate::faces::Health::Failed(_));
         let hollow: Vec<bool> = (0..faces).map(failed).collect();
         let (face, count) = ((named + 1).to_string(), faces.to_string());
@@ -859,7 +1164,9 @@ impl Construct {
         let at = [anchor[0] - hx, anchor[1] - hy];
         let (commands, width) = self.fitted(|s| {
             let look = s.styled();
-            let title = crate::names::face_title(&manager, named, faces);
+            let title = pane
+                .clone()
+                .unwrap_or_else(|| crate::names::face_title(&manager, named, faces));
             let said = (title.as_str(), format!("\u{b7} {words}"));
             let width = crate::hints::face_label_width(&look, (said.0, &said.1), faces);
             let drawn =
@@ -989,15 +1296,18 @@ impl Construct {
             return Ok(false);
         };
         match name {
-            "fly-in" => self.act(crate::config::Action::FlyIn),
+            "fly-in" => self.act(crate::config::Own::FlyIn),
             "terminal" => self.start_terminal(),
             "windows" => self.open_list()?,
             "keys" => self.toggle_help()?,
             "step-back" if self.flown.is_none() && self.cube.is_some() => {
                 self.mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)?;
             }
-            "step-back" => self.fly_out()?,
-            "cube" => self.cube_key()?,
+            "step-back" => self.step_out()?,
+            "cube" => self.cube_key(),
+            "click-pane" => self.fly_in_beside()?,
+            "pull-out" => self.give_key("construct")?,
+            "put-in" => self.give_key(&self.face_manager())?,
             _ => {}
         }
         Ok(true)

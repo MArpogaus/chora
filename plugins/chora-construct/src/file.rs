@@ -72,9 +72,7 @@ pub struct File {
 
 /// The directory of the construct files.
 pub fn dir() -> Result<PathBuf, String> {
-    chora_kit::xdg::config_home()
-        .map(|d| d.join("chora/constructs"))
-        .ok_or_else(|| "no $XDG_CONFIG_HOME or $HOME".into())
+    chora_scene::paths::config_dir("chora/constructs")
 }
 
 /// A name of a construct, a plugin or a scene: 1 to 64 letters, digits,
@@ -216,14 +214,8 @@ pub fn list(dir: &Path) -> Vec<String> {
 mod tests {
     use super::*;
 
-    fn temp_dir() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "chora-construct-test-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
-        drop(std::fs::remove_dir_all(&dir));
-        dir
+    fn temp_dir() -> chora_kit::testing::TempDir {
+        chora_kit::testing::TempDir::unmade("chora-construct-test")
     }
 
     /// Save and load give the same construct back, to the last bit of

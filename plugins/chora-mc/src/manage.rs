@@ -112,7 +112,7 @@ impl Mc {
         if let Some(panel) = self.overview_panel()
             && let Err(err) = self.replace_panel(OVERVIEW, &panel, false)
         {
-            eprintln!("chora-mc: {OVERVIEW}: {}", err.message);
+            chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", OVERVIEW, err.message));
         }
         let ty = self.ty("chapter_number", None);
         let heads: Vec<String> = (self.scenes.iter())
@@ -138,36 +138,119 @@ impl Mc {
         if self.current.as_deref() != Some(name) {
             return;
         }
-        let back = (self.previous.clone())
-            .filter(|p| p != name && self.scenes.contains_key(p))
-            .unwrap_or_else(|| self.settings.value.default_scene.clone());
+        let back = self.after(name);
         if let Err(err) = self.show(&back, keyboard) {
-            eprintln!("chora-mc: {back}: {}", err.message);
+            chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", back, err.message));
         }
+    }
+
+    /// The scene that shows once `name` leaves ([`Self::leave`]): the
+    /// scene before it, else the default scene; the scene that shows when
+    /// it is another one.
+    fn after(&self, name: &str) -> String {
+        if let Some(current) = self.current.as_deref().filter(|c| *c != name) {
+            return current.to_owned();
+        }
+        (self.previous.clone())
+            .filter(|p| p != name && self.scenes.contains_key(p))
+            .unwrap_or_else(|| self.settings.value.default_scene.clone())
     }
 
     /// `window.give`: hands the window of a scene to another window
     /// manager (D55). The scene of an app goes with it; another scene
-    /// stays without its window.
+    /// stays without its window. With `stay` and without a drag, a give
+    /// of the person ([`Self::hand_kept`]).
     pub fn give(&mut self, give: Give) -> Result<Value, RpcError> {
-        let Give { surface, to, grab } = give;
+        let Give {
+            surface,
+            to,
+            grab,
+            stay,
+        } = give;
+        if stay && grab.is_none() {
+            return self.hand_kept(&surface, &to);
+        }
+        self.hand_dragged(&surface, &to, grab)
+    }
+
+    /// A give of the person (a give key, D119): as [`Self::give`], and
+    /// the keyboard stays with mc when `to` is on another output
+    /// ([`Self::keep_keys`]); when the give fails, the window takes the
+    /// keyboard back.
+    pub(crate) fn hand_kept(&mut self, surface: &str, to: &str) -> Result<Value, RpcError> {
+        let kept = self.keep_keys(surface, to).map_err(rejected)?;
+        let given = self.hand_dragged(surface, to, None);
+        if given.is_err() && kept {
+            let back = self.focus.to(Some(surface.into()));
+            self.apply(vec![back]).map_err(rejected)?;
+        }
+        given
+    }
+
+    /// Before the focused window (the one that the core focuses, also when
+    /// mc sent the keyboard to its page, mc-65) goes to a look whose claim
+    /// lies on no part of the output of mc, the window of the scene that shows next
+    /// takes the keyboard, or without one the root node of mc, in a
+    /// transaction of its own, so that the receiver hears of the holder
+    /// before the window comes (D119, [`chora_kit::wm::focus::Focus::keep`]).
+    /// A query that fails keeps nothing. True when mc kept it.
+    fn keep_keys(&mut self, surface: &str, to: &str) -> Result<bool, ClientError> {
+        let focused = self.focus.core() == Some(surface);
+        let held = focused || (!self.focus.lost && self.focus.surface.as_deref() == Some(surface));
+        let (Some(output), true) = (&self.output, held) else {
+            return Ok(false);
+        };
+        let ([x, y], [w, h]) = (output.position, output.size);
+        let area = [x, y, w, h].map(f64::from);
+        if self.rt.conn.claims_over(to, area).unwrap_or(true) {
+            return Ok(false);
+        }
+        let name = (self.windows.iter()).find_map(|(n, s)| (s == surface).then(|| n.clone()));
+        let next = name.and_then(|name| self.windows.get(&self.after(&name)).cloned());
+        let keep = self.focus.keep(next.filter(|s| s != surface), crate::NAME);
+        self.apply(vec![keep]).map(|()| true)
+    }
+
+    /// Hands the window of a scene to `to`, with the drag `grab`; the
+    /// answer of `window.give`.
+    fn hand_dragged(
+        &mut self,
+        surface: &str,
+        to: &str,
+        grab: Option<chora_scene::GivenGrab>,
+    ) -> Result<Value, RpcError> {
         let name = (self.windows.iter())
             .find(|(_, s)| **s == surface)
             .map(|(n, _)| n.clone())
             .ok_or_else(|| {
                 RpcError::new(RpcError::REJECTED, format!("mc has no window {surface}"))
             })?;
-        let answer = self.rt.conn.give_dragged(&surface, &to, grab)?;
-        self.windows.remove(&name);
-        if self.focused.as_deref() == Some(surface.as_str()) {
-            self.focused = None;
-        }
-        // The receiver focuses the window; mc takes no keyboard.
-        self.leave(&name, false);
-        if self.transient.contains(&name) {
-            self.remove_scene(&name).map_err(rejected)?;
-        }
+        self.book.give(surface, to);
+        let answer = match self.rt.conn.give_dragged(surface, to, grab) {
+            Ok(answer) => answer,
+            Err(err) => {
+                self.book.refused(surface);
+                return Err(err);
+            }
+        };
+        let given = self.book.confirm(surface);
+        self.settle(given, &crate::windows::Named::Ask)
+            .map_err(rejected)?;
+        self.gave(&name, surface).map_err(rejected)?;
         Ok(answer)
+    }
+
+    /// A window of a scene went to another window manager: the receiver
+    /// focuses it, so mc takes no keyboard; the scene of an app goes with
+    /// it.
+    fn gave(&mut self, name: &str, surface: &str) -> Result<(), ClientError> {
+        self.windows.remove(name);
+        self.focus.gave(surface);
+        self.leave(name, false);
+        if self.transient.contains(name) {
+            self.remove_scene(name)?;
+        }
+        Ok(())
     }
 
     /// Removes a scene whose app ended, with its nodes; the scenes after
@@ -195,15 +278,15 @@ impl Mc {
     /// `input.inject` does neither, unless the plugin accepts injected
     /// input.
     pub fn click(&mut self, node: &str, at: [f64; 2], injected: bool) -> Result<(), ClientError> {
-        if self.press_answer(node, injected) {
-            return Ok(());
-        }
         if injected && !self.rt.accepts_injected() {
             return Ok(());
         }
         let mut ours = self.windows.values().chain(self.docks.values());
         if ours.any(|s| s == node) {
-            if self.focused.as_deref() != Some(node) {
+            if self.focus.lost_to_other(crate::NAME) {
+                self.focus.reclaim();
+            }
+            if self.focus.sends(Some(node)) {
                 self.focus(Some(node.into()))?;
             }
             return Ok(());
@@ -236,7 +319,7 @@ impl Mc {
         if let Some(name) = name
             && let Err(err) = self.show(&name, true)
         {
-            eprintln!("chora-mc: {name}: {}", err.message);
+            chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", name, err.message));
         }
     }
 
@@ -457,7 +540,7 @@ mod tests {
         };
         let first = lines().unwrap();
         assert!(
-            first.starts_with("1 | Agenda\n2 | The Morning\n3 | Agents"),
+            first.starts_with("1 | Agenda\n2 | The Morning\n3 | Helpers"),
             "{first}"
         );
         mc.show(super::OVERVIEW, true).unwrap();
@@ -466,7 +549,7 @@ mod tests {
             to: 1,
         })
         .unwrap();
-        assert!(lines().unwrap().starts_with("1 | Agents\n2 | Agenda"));
+        assert!(lines().unwrap().starts_with("1 | Helpers\n2 | Agenda"));
         let panel = mc.overview_panel().unwrap();
         let [_, top, _, _] = mc.place(super::OVERVIEW, &panel).unwrap();
         let line = mc.ty("body", None).line;
@@ -498,11 +581,35 @@ mod tests {
         let before = focuses();
         mc.click("s1", on_line, true).unwrap();
         assert_eq!(focuses(), before, "a window took the keyboard");
-        assert_eq!(mc.focused, None);
+        assert_eq!(mc.focus.surface, None);
         mc.click("s1", on_line, false).unwrap();
-        assert_eq!(mc.focused.as_deref(), Some("s1"), "the press of the person");
+        assert_eq!(
+            mc.focus.surface.as_deref(),
+            Some("s1"),
+            "the press of the person"
+        );
         mc.click(&wheel, on_line, false).unwrap();
         assert_eq!(mc.current.as_deref(), Some("morning"), "the person");
+    }
+
+    /// A click on a window of mc that another client took the keyboard
+    /// from gives it back, even when mc sent that window before (sh-42,
+    /// rsf1-3).
+    #[test]
+    fn a_click_reclaims_the_keyboard_from_a_foreign_node() {
+        let (mut mc, model) = testing::mc("reclaim", [1920, 1080]);
+        mc.windows.insert("terminal".into(), "s1".into());
+        mc.click("s1", [0.0, 0.0], false).unwrap();
+        let focuses = || model.lock().unwrap().focuses.len();
+        let sent = focuses();
+        mc.click("s1", [0.0, 0.0], false).unwrap();
+        assert_eq!(focuses(), sent, "it holds the keys: nothing to send");
+        mc.focus.moved(Some("foreign"));
+        assert!(mc.focus.lost_to_other(crate::NAME));
+        mc.click("s1", [0.0, 0.0], false).unwrap();
+        assert_eq!(focuses(), sent + 1, "the click sends the focus again");
+        let last = model.lock().unwrap().focuses.last().cloned().flatten();
+        assert_eq!(last.as_deref(), Some("s1"));
     }
 
     /// Live: a key that switched to the terminal, an app of the launcher
@@ -522,11 +629,10 @@ mod tests {
         surface("s1");
         mc.starting
             .insert("t1".into(), crate::Target::Scene("terminal".into()));
-        mc.adopt("s1", Some("foot"), Some("t1")).unwrap();
+        mc.adopt("s1", Some("foot"), Some("t1"), true).unwrap();
         assert_eq!(last().as_deref(), Some("s1"));
-        // The launcher, without a token.
         surface("s2");
-        mc.adopt("s2", Some("firefox"), None).unwrap();
+        mc.adopt("s2", Some("firefox"), None, true).unwrap();
         assert_eq!(last().as_deref(), Some("s2"));
         // app.open of voice or an agent.
         let count = model.lock().unwrap().focuses.len();
@@ -535,7 +641,7 @@ mod tests {
             .insert("t3".into(), crate::Target::Scene(open.clone()));
         mc.quiet.insert("t3".into());
         surface("s3");
-        mc.adopt("s3", Some("foot"), Some("t3")).unwrap();
+        mc.adopt("s3", Some("foot"), Some("t3"), true).unwrap();
         assert_eq!(mc.current.as_deref(), Some(open.as_str()));
         assert_eq!(model.lock().unwrap().focuses.len(), count);
         // Its window closes: the scene before it takes the keyboard.

@@ -5,11 +5,10 @@
 //! last run to `NAME.log.1`, so a crash stays next to the new run. Only
 //! the process that holds the lock `NAME.lock` writes and moves the
 //! files; a second process gets no file. The folder has mode 0700 and
-//! the files 0600, also when they were there; a file that is a symlink
-//! is not opened.
+//! the files 0600, also when they were there; a file or a folder that
+//! is a symlink is not opened, and the process goes on without a file.
 
 use std::{
-    ffi::OsString,
     fs,
     io::{self, Write},
     os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt},
@@ -26,14 +25,7 @@ pub const KEEP: usize = 3;
 /// `$XDG_STATE_HOME` or `$HOME`.
 #[must_use]
 pub fn dir() -> Option<PathBuf> {
-    dir_of(std::env::var_os("XDG_STATE_HOME"), std::env::var_os("HOME"))
-}
-
-fn dir_of(state: Option<OsString>, home: Option<OsString>) -> Option<PathBuf> {
-    let absolute = |v: Option<OsString>| v.map(PathBuf::from).filter(|p| p.is_absolute());
-    absolute(state)
-        .or_else(|| absolute(home).map(|h| h.join(".local/state")))
-        .map(|state| state.join("chora/logs"))
+    super::paths::state_home().map(|state| state.join("chora/logs"))
 }
 
 /// A log file that moves to its old files at [`MAX_BYTES`].
@@ -62,7 +54,7 @@ impl File {
             .recursive(true)
             .mode(0o700)
             .create(dir)?;
-        fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
+        private_folder(dir)?;
         let lock = create(&dir.join(format!("{name}.lock")))?;
         match lock.try_lock() {
             Ok(()) => {}
@@ -127,6 +119,27 @@ fn shift(path: &Path) -> io::Result<()> {
     fs::rename(path, numbered(path, 1))
 }
 
+/// Gives the folder mode 0700 through a handle that is not a symlink: a
+/// symlinked folder is refused, because a chmod on its path would change
+/// the folder it points to. Linux says `ENOTDIR`, not `ELOOP`, for a
+/// symlink under `O_DIRECTORY | O_NOFOLLOW`.
+fn private_folder(dir: &Path) -> io::Result<()> {
+    let folder = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+        .open(dir)
+        .map_err(|err| {
+            let refused = matches!(err.raw_os_error(), Some(libc::ELOOP | libc::ENOTDIR));
+            let symlink = fs::symlink_metadata(dir).is_ok_and(|m| m.file_type().is_symlink());
+            if refused && symlink {
+                io::Error::other(format!("the log folder {} is a symlink", dir.display()))
+            } else {
+                err
+            }
+        })?;
+    folder.set_permissions(fs::Permissions::from_mode(0o700))
+}
+
 /// Opens `path` for appending, never through a symlink, with mode 0600
 /// also when the file was there.
 fn create(path: &Path) -> io::Result<fs::File> {
@@ -146,29 +159,12 @@ mod tests {
 
     use super::*;
 
-    fn temp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("chora-logs-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        dir
+    fn temp(name: &str) -> crate::testing::TempDir {
+        crate::testing::TempDir::unmade(&format!("chora-logs-{name}"))
     }
 
     fn read(path: PathBuf) -> String {
         fs::read_to_string(path).unwrap_or_default()
-    }
-
-    #[test]
-    fn the_folder_is_under_the_state_home() {
-        let state = |v: &str| Some(OsString::from(v));
-        assert_eq!(
-            dir_of(state("/s"), state("/h")),
-            Some(PathBuf::from("/s/chora/logs"))
-        );
-        assert_eq!(
-            dir_of(state("rel"), state("/h")),
-            Some(PathBuf::from("/h/.local/state/chora/logs")),
-            "a relative state home does not count"
-        );
-        assert_eq!(dir_of(None, state("")), None);
     }
 
     #[test]
@@ -246,6 +242,22 @@ mod tests {
         File::open_in(&dir, "voice", MAX_BYTES).unwrap();
         assert_eq!(mode(&dir), 0o700);
         assert_eq!(mode(&dir.join("voice.log")), 0o600);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_symlinked_folder_gets_no_file_and_no_chmod() {
+        let dir = temp("symlinked-dir");
+        let target = dir.join("target");
+        fs::create_dir_all(&target).unwrap();
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o755)).unwrap();
+        let logs = dir.join("logs");
+        std::os::unix::fs::symlink(&target, &logs).unwrap();
+        let err = File::open_in(&logs, "chora", MAX_BYTES).err().unwrap();
+        assert!(err.to_string().contains("is a symlink"), "{err}");
+        let mode = fs::metadata(&target).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o755, "the target of the symlink keeps its mode");
+        assert_eq!(fs::read_dir(&target).unwrap().count(), 0, "nothing in it");
         let _ = fs::remove_dir_all(&dir);
     }
 

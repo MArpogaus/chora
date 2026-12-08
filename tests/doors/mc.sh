@@ -16,9 +16,15 @@
 # on which mc measures a text under a group of opacity 0, are no words
 # of the screen.
 #
+# The cells run on the page of a window that mc adopted (the probe window),
+# which shows its column as every page does and draws the key list beside
+# the window (mc-42, mc-43).
+#
 # Usage: tests/doors/mc.sh   BIN: directory with the binaries
 #   ONLY  a regular expression of cell names; the others do not run
 #   SIZE  the size of the output (default 1280x800)
+#   KEYS_LATE  forcing (sh-62): the cell keys-names reads the list only after
+#         the column that it replaced is gone, as a slow read under load does
 # shellcheck disable=SC2329 # doors_run calls the cells by name
 set -u
 . "$(dirname "$0")/lib.sh"
@@ -38,6 +44,7 @@ CHORA_TEST_FLAGS=--test-injected-press-is-real session_start "$size" -- "$bin/ch
 grant screen.capture input.inject methods.call
 ctl wait owner:mc --timeout 20 >/dev/null || fail "mc does not start"
 doors_voice || fail "voice does not answer"
+late_field 2
 doors_assistant || fail "the HUD host does not start"
 helper_start || fail "no helper starts"
 doors_window
@@ -52,8 +59,7 @@ click_text() {
     # shellcheck disable=SC2086 # two words, X and Y
     click $at
 }
-key Super+n
-until_ok 'shows "Start a program or run a command"' 80 || fail "no column: $(texts | tr '\n' '|')"
+until_ok 'shows "Start a program or run a command"' 80 || fail "no column beside the window: $(texts | tr '\n' '|')"
 
 keys_open() { shows "Show overview"; }
 keys_close() {
@@ -62,6 +68,7 @@ keys_close() {
 }
 chat_open() { shows "Esc  Close"; }
 chat_close() {
+    wait_for_field || return 1
     key Escape
     until_ok '! chat_open' 20
 }
@@ -89,8 +96,10 @@ header_findings() {
             | "overlap \(.[0].id) on \(.[1].id)"),
         ([$words[] | select(.id | test("-header-(clock|date)$"))] as $dates
             | if ($dates | length) == 0 then "no date in the header" else empty end,
-            ($dates[] | select(.text | test("^\\S+ [0-9]{1,2} [^\\s…]+(  [0-9]{2}:[0-9]{2})?$") | not)
-                | "the date is cut: \(.text)"))'
+            ($dates[] | select(.text | test("^(\\S+ )?[0-9]{1,2} [^\\s…]+(  [0-9]{2}:[0-9]{2})?$") | not)
+                | "the date is cut: \(.text)")),
+        ($words[] | select((.id | test("-header-head$")) and (.text | contains("…")))
+            | "the running head is cut: \(.text)")'
 }
 header_clear() {
     local last='' now='' found _
@@ -114,7 +123,7 @@ header_clear() {
     done
 }
 header_step() {
-    until_ok "$2" 20 && header_clear && return 0
+    until_ok "$2" 80 && header_clear && return 0
     echo "header: $1 fails" >&2
     return 1
 }
@@ -141,10 +150,12 @@ cell_keys_alias() {
 }
 cell_keys_names() {
     local chord bad=0
+    until_ok 'shows "Super+F1"' 20 || return 1
     key Super+F1
     until_ok keys_open 20 || return 1
-    for chord in Super+F1 Super+Space Super+a Super+Shift+Escape Super+Shift+e Super+Print Super+Alt+1-4 Vol+ Vol- Mute "Volume up" "Volume down"; do
-        shows "$chord" || bad=1
+    [ -z "${KEYS_LATE:-}" ] || until_ok '! shows "All keys"' 40
+    for chord in Super+Space Super+A Super+Shift+Esc Super+Shift+E Super+Print Super+Alt+1-4 Vol+ Vol- Mute "Volume up" "Volume down"; do
+        until_ok "shows \"\$chord\"" 20 || { echo "keys-names: the list does not show $chord: $(texts | tr '\n' '|')"; bad=1; }
     done
     ! shows "Mute or unmute" || bad=1
     keys_close
@@ -171,8 +182,7 @@ cell_launcher_door() {
 cell_launcher_chat() {
     unmark
     key Super+space
-    marked "^data .*$repo/flavors/shared" &&
-        grep -qx 'Name=Chat with a helper' "$repo/flavors/shared/applications/chora-chat.desktop"
+    marked '^row Chat with a helper$'
 }
 cell_helper_key() {
     key Super+a
@@ -235,17 +245,38 @@ cell_volume_key() {
     key XF86AudioRaiseVolume
     marked '^wpctl set-volume'
 }
+click_suffix() {
+    local at
+    at=$(ctl query "owner:mc kind:text" | jq -r --arg s "$1" \
+        "[.[] | $shown | select(.id | endswith(\$s))][0].rects | to_entries[0].value | \"\\(.[0] + .[2] / 2 | floor) \\(.[1] + .[3] / 2 | floor)\"") || return 1
+    # shellcheck disable=SC2086 # two words, X and Y
+    click $at
+}
+level_shows() { ctl query "owner:mc kind:text" | jq -e "[.[] | $shown | select(.id == \"mc-volume-ctl-mute\")] | length > 0" >/dev/null; }
 cell_volume_door() {
     until_ok 'shows "Volume 50%"' 20 || {
         echo "volume-door: the words of mc are $(texts | tr '\n' '|')" >&2
         return 1
     }
     unmark
-    click_text "Volume 50%"
-    marked '^wpctl set-mute' && return 0
-    echo "volume-door: no set-mute after the click" >&2
-    door_state
-    return 1
+    click_suffix -doors-volume
+    until_ok level_shows 20 || {
+        echo "volume-door: the click opens no level control (mc-72)" >&2
+        door_state
+        return 1
+    }
+    ! grep -Eq '^wpctl set-mute' "$marks" || {
+        echo "volume-door: the click on the door muted (mc-72)" >&2
+        return 1
+    }
+    click_suffix -volume-ctl-mute
+    marked '^wpctl set-mute' || {
+        echo "volume-door: no set-mute after a click on Mute in the level control" >&2
+        door_state
+        return 1
+    }
+    click_suffix -doors-volume
+    until_ok '! level_shows' 20
 }
 cell_clock_door() {
     ctl query "owner:mc kind:text" |

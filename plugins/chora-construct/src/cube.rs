@@ -7,27 +7,36 @@
 //! the window manager ends, or does not connect in time, the outputs and
 //! the cube go.
 
+mod aside;
+mod construct;
+mod hand;
+mod role;
+mod shape;
+mod slots;
+mod start;
+
 use std::{
     collections::BTreeSet,
-    f64::consts::{FRAC_PI_2, SQRT_2},
-    io::{BufRead, BufReader},
-    process::{Child, Stdio},
-    sync::{Arc, LazyLock, Mutex},
+    f64::consts::{FRAC_PI_2, PI},
+    process::Child,
+    sync::LazyLock,
     time::{Duration, Instant},
 };
 
 use chora_kit::{
     float::{self, Floating},
-    geometry::{Cube, Matrix, Turn},
+    geometry::{Geometry, Matrix, Turn},
     modes::{Act, View},
     words::Language,
 };
-use chora_scene::{Border, Event, InputMode, NodeKind, OutputInfo, OutputTexture};
-use serde_json::{Value, json};
+use chora_scene::NodeKind;
 
+pub(crate) use self::aside::Aside;
+pub(crate) use self::shape::Spawn;
+use self::start::{Tail, launch};
 use super::{
-    BTreeMap, ClientError, Command, Construct, FLY_MS, PANES, Pose, PropsUpdate, RpcError,
-    Transform, Uniform, create, faces::Health, update,
+    ClientError, Command, Construct, FLY_MS, PANES, Pose, PropsUpdate, RpcError, Transform, create,
+    faces::Health, update,
 };
 
 /// The group of the cube in the camera group, and the prefix of a face.
@@ -47,10 +56,8 @@ const EDGE_GLOW: &str = "construct-cube-edge-glow";
 pub(crate) const LIT_GLOW: f64 = 0.35;
 pub(crate) const EDGE_OUT: f64 = 120.0;
 /// How far the pointer moves at most between the press and the release
-/// of a click on a face.
-const CLICK: f64 = 8.0;
-/// The client name of the window manager of the cube.
-pub(crate) const MANAGER: &str = "xp";
+/// of a click on a face or on a pane beside the cube.
+pub(crate) const CLICK: f64 = 8.0;
 /// How long a quarter turn takes, by default.
 pub(crate) const TURN: Duration = Duration::from_millis(360);
 /// How long the cube takes to settle on a face after a drag.
@@ -90,14 +97,23 @@ pub(crate) struct Host {
     outputs: Vec<String>,
     /// The window manager, how it was started, when, the last line it
     /// wrote to its error output, and the health of each face.
-    child: Child,
+    child: Option<Child>,
     command: String,
     program: String,
     name: String,
     since: Instant,
     tail: Tail,
     health: Vec<Health>,
-    cube: Cube,
+    /// The geometry of the faces (D76): the cube, or another shape of
+    /// `geometry.spawn`; and the number of places a turn goes round, one
+    /// per face of the cube, one per slot of another shape.
+    shape: Box<dyn Geometry>,
+    slots: usize,
+    /// The blur of the space behind the geometry, in logical pixels: the
+    /// backdrop of a cylinder.
+    blur: Option<f64>,
+    /// The panes on the slots after the faces, from `geometry.spawn`.
+    panes: Vec<slots::SlotPane>,
     /// The centre on the ground, (x, z), and the yaw of the cube: face 0
     /// looks back along it.
     at: [f64; 2],
@@ -149,37 +165,22 @@ pub(crate) struct Host {
     owing: BTreeSet<usize>,
     again: Option<Instant>,
     denied: BTreeSet<usize>,
+    /// The front face and the turning that the event of the cube role
+    /// told last.
+    told: Option<chora_kit::cube::Turned>,
+    /// The window of a pane that the give key of the face manager puts
+    /// into the face at the front once that manager can place it (co-79
+    /// r7, `put`).
+    pub(crate) put_later: Option<crate::put::Put>,
+    /// The drops onto a face whose manager cannot place the window yet
+    /// (rcrr11-1).
+    pub(crate) drops_later: Vec<crate::stand::LateDrop>,
 }
 
-/// The face of the geometry of the kit that shows face `i`: the four sides
-/// run the other way round.
-fn mirrored(i: usize) -> usize {
-    if i < 4 { (4 - i) % 4 } else { i }
-}
-
-/// The last line that a window manager wrote to its error output.
-type Tail = Arc<Mutex<String>>;
-
-/// Starts `command` with its error output piped: each line goes on to
-/// the log of the construct, and the last one is the reason if the
-/// manager fails.
-fn launch(command: &str) -> std::io::Result<(Child, Tail)> {
-    let mut child = super::wm::child_command(command)
-        .stderr(Stdio::piped())
-        .spawn()?;
-    let tail = Tail::default();
-    if let Some(pipe) = child.stderr.take() {
-        let last = Arc::clone(&tail);
-        std::thread::spawn(move || {
-            for line in BufReader::new(pipe).lines().map_while(Result::ok) {
-                eprintln!("chora-construct: cube manager: {line}");
-                if let (false, Ok(mut kept)) = (line.trim().is_empty(), last.lock()) {
-                    *kept = line;
-                }
-            }
-        });
-    }
-    Ok((child, tail))
+/// The slot of the geometry of the kit that shows face `i`: the slots of
+/// its ring of `ring` run the other way round.
+fn mirrored(i: usize, ring: usize) -> usize {
+    if i < ring { (ring - i) % ring } else { i }
 }
 
 /// The id of the plain fill of face `i`.
@@ -255,24 +256,29 @@ impl Live {
 /// the handling, on the clock of the construct.
 pub(crate) fn input_time(ms: u64) -> Duration {
     static START: LazyLock<Instant> = LazyLock::new(Instant::now);
+    time_of(ms, START.elapsed())
+}
+
+/// `input_time` for a clock that stands at `elapsed`.
+fn time_of(ms: u64, elapsed: Duration) -> Duration {
     match ms {
-        0 => START.elapsed() + Duration::from_millis(1),
+        0 => elapsed + Duration::from_millis(1),
         ms => Duration::from_millis(ms),
     }
 }
 
 /// The yaw of the cube for a drag of `dx` over a view `width` wide: the
-/// whole width is a quarter turn.
-pub(crate) fn yaw_of(dx: f64, width: f64) -> f64 {
-    dx / width * FRAC_PI_2
+/// whole width is one `step`, a quarter turn of the cube.
+pub(crate) fn yaw_of(dx: f64, width: f64, step: f64) -> f64 {
+    dx / width * step
 }
 
 /// By how many faces the cube turns when the hand lets go with the cube
 /// at `yaw` off its face, moving at `velocity` widths per second (to the
-/// right is positive): to the nearest face, and on to the next one when
-/// the hand flicks.
-pub(crate) fn settle_by(yaw: f64, velocity: f64) -> i32 {
-    let nearest = (-yaw / FRAC_PI_2).round();
+/// right is positive): to the nearest face, `step` apart, and on to the
+/// next one when the hand flicks.
+pub(crate) fn settle_by(yaw: f64, velocity: f64, step: f64) -> i32 {
+    let nearest = (-yaw / step).round();
     let towards = if velocity < 0.0 { 1.0 } else { -1.0 };
     let by = if velocity.abs() >= FLICK && nearest * towards < 1.0 {
         towards
@@ -285,17 +291,17 @@ pub(crate) fn settle_by(yaw: f64, velocity: f64) -> i32 {
 }
 
 /// The face that the label names for the cube at `angle`: the nearest
-/// one.
-pub(crate) fn nearest_face(angle: f64, faces: usize) -> usize {
+/// one, of `faces` that stand `step` apart.
+pub(crate) fn nearest_face(angle: f64, faces: usize, step: f64) -> usize {
     #[allow(clippy::cast_possible_truncation, reason = "a few faces")]
-    let nearest = (-angle / FRAC_PI_2).round() as i32;
+    let nearest = (-angle / step).round() as i32;
     next_front(0, nearest, faces)
 }
 
 /// How much of the front dot each of `faces` dots has at `angle`: the
 /// face before the angle has the rest of what the next one has not yet.
-pub(crate) fn dot_weights(angle: f64, faces: usize) -> Vec<f64> {
-    let place = -angle / FRAC_PI_2;
+pub(crate) fn dot_weights(angle: f64, faces: usize, step: f64) -> Vec<f64> {
+    let place = -angle / step;
     let before = place.floor();
     #[allow(clippy::cast_possible_truncation, reason = "a few faces")]
     let before_face = next_front(0, before as i32, faces);
@@ -322,7 +328,9 @@ pub(crate) fn face_index(node: &str) -> Option<usize> {
 
 /// The face of a node id of a face or of a floating plane on it.
 pub(crate) fn face_of(node: &str) -> Option<usize> {
-    face_index(node).or_else(|| super::float::plane_face(node))
+    face_index(node)
+        .or_else(|| super::float::plane_face(node))
+        .or_else(|| node.strip_prefix(FILL)?.parse().ok())
 }
 
 /// The transform of the cube group in the camera group: the space of the
@@ -344,18 +352,20 @@ pub(crate) fn next_front(front: usize, by: i32, n: usize) -> usize {
     next
 }
 
-/// How far the cube is in a turn at `angle`: 0 at rest on a face, 1 at
-/// 45 degrees past it.
-fn turned(angle: f64) -> f64 {
-    let off = (angle / FRAC_PI_2 - (angle / FRAC_PI_2).round()).abs() * FRAC_PI_2;
-    (2.0 * off).sin()
+/// How far the cube is in a turn at `angle` between faces `step` apart:
+/// 0 at rest on a face, 1 half way to the next, 45 degrees on a cube.
+fn turned(angle: f64, step: f64) -> f64 {
+    let off = (angle / step - (angle / step).round()).abs();
+    (PI * off).sin()
 }
 
-/// How far the cube steps back at `angle`: nothing at rest, and at 45
-/// degrees past a face enough that the edge, sqrt(2) times as near as a
-/// face, stays as far as a face at rest, with a margin.
-fn step_back(angle: f64, depth: f64) -> f64 {
-    (depth / 2.0 * (SQRT_2 - 1.0) * 1.1) * turned(angle)
+/// How far a ring of faces `step` apart, `reach` from its centre, steps
+/// back at `angle`: nothing at rest, and half way to the next face enough
+/// that the edge, 1 / cos(step / 2) times as far from the centre as a
+/// face (sqrt(2) on a cube), stays as far as a face at rest, with a
+/// margin.
+fn step_back(angle: f64, step: f64, reach: f64) -> f64 {
+    (reach * (1.0 / (step / 2.0).cos() - 1.0) * 1.1) * turned(angle, step)
 }
 
 const IDENTITY: Matrix = [
@@ -414,6 +424,11 @@ fn cleared(window: &Floating, base: f64, width: f64, (left, right): (&[Lifted], 
 }
 
 impl Host {
+    /// The client name of the window manager of the faces.
+    pub(crate) fn client(&self) -> &str {
+        super::names::client_of(&self.program)
+    }
+
     /// Where the eye at `eye` on the ground is in the space of the cube.
     fn eye(&self, eye: [f64; 2]) -> [f64; 3] {
         let at = self.centre();
@@ -424,7 +439,22 @@ impl Host {
 
     /// How far the front face is from the eye of `pose`, along the view.
     pub(crate) fn front_depth(&self, pose: &Pose) -> f64 {
-        super::space::depth(pose, self.centre()) - self.cube.size[0] / 2.0
+        super::space::depth(pose, self.centre()) - self.shape.reach()
+    }
+
+    /// The width of a face.
+    pub(crate) fn width(&self) -> f64 {
+        self.shape.size_of(0)[0]
+    }
+
+    /// The size of the node of face `i`.
+    pub(crate) fn size_of(&self, i: usize) -> [f64; 2] {
+        self.shape.size_of(i)
+    }
+
+    /// The angle between two neighbour faces.
+    pub(crate) fn step(&self) -> f64 {
+        self.shape.step()
     }
 
     /// Whether the front face covers a pane at `at` for the eye of
@@ -440,17 +470,19 @@ impl Host {
     /// right when a drag to the left turns the cube: the geometry of the
     /// kit puts them at the left, so the sides and the turn are mirrored.
     pub(crate) fn face_at(&self, i: usize, angle: f64) -> Matrix {
-        self.cube.face(mirrored(i), -angle)
+        self.shape.slot(mirrored(i, self.shape.ring()), -angle)
     }
 
-    /// A plane lifted over face `i` at `angle`, as `Cube::lifted`.
+    /// A plane lifted over face `i` at `angle`, as `Geometry::lifted`.
     pub(crate) fn lifted_at(&self, i: usize, angle: f64, at: [f64; 2], lift: f64) -> Matrix {
-        self.cube.lifted(mirrored(i), -angle, at, lift)
+        self.shape
+            .lifted(mirrored(i, self.shape.ring()), -angle, at, lift)
     }
 
     /// How squarely face `i` at `angle` looks at the eye.
     pub(crate) fn facing_at(&self, i: usize, angle: f64, eye: [f64; 3]) -> f64 {
-        self.cube.facing(mirrored(i), -angle, eye)
+        self.shape
+            .facing(mirrored(i, self.shape.ring()), -angle, eye)
     }
 
     /// Whether face `i` at `angle` shows its front to the eye.
@@ -461,18 +493,18 @@ impl Host {
     /// The angle at which the faces show: the angle of the turn, and the
     /// rest pose of a cube that stands back.
     pub(crate) fn drawn_angle(&self) -> f64 {
-        self.angle - REST * self.stand + self.lean
+        self.angle - REST * self.step() / FRAC_PI_2 * self.stand + self.lean
     }
 
     /// The shadows of the cube on the floor, in the form of the shadows of
     /// panes: centre x and z, half width, and the lift with the yaw.
     pub(crate) fn shadows(&self, ground: f64) -> Vec<[f64; 4]> {
         let [x, z] = self.centre();
-        let lift = (ground - self.cube.size[1] / 2.0).max(0.0);
+        let lift = (ground - self.size_of(0)[1] / 2.0).max(0.0);
         let face = self.world(0);
         let yaw = face[8].atan2(face[10]);
         [yaw, yaw + FRAC_PI_2]
-            .map(|yaw| [x, z, self.cube.size[0] / 2.0, super::shadow_w(lift, yaw)])
+            .map(|yaw| [x, z, self.shape.reach(), super::shadow_w(lift, yaw)])
             .to_vec()
     }
 
@@ -498,7 +530,7 @@ impl Host {
         let mut flip = IDENTITY;
         flip[5] = -1.0;
         flip[13] = -2.0 * ground;
-        let size = self.cube.size_of(i);
+        let size = self.size_of(i);
         let k = size[0] / super::panes::mirror_size(size)[0];
         let mut scale = IDENTITY;
         scale[0] = k;
@@ -508,7 +540,7 @@ impl Host {
 
     /// The centre now: the place, stepped back along the view of the open.
     fn centre(&self) -> [f64; 2] {
-        let back = step_back(self.angle, self.cube.size[0]) + self.stand * self.far;
+        let back = step_back(self.angle, self.step(), self.shape.reach()) + self.stand * self.far;
         let (s, c) = self.yaw.sin_cos();
         [
             self.at[0] + s * back + c * self.shift,
@@ -520,9 +552,9 @@ impl Host {
     /// while a corner is behind the eye.
     fn corners(&self, lens: &super::space::Lens, pose: &Pose) -> Option<Vec<[f64; 2]>> {
         let mut corners = Vec::new();
-        for i in 0..self.outputs.len() {
+        for i in 0..self.slots {
             let m = super::space::screen_matrix(lens, pose, &self.world(i));
-            let [w, h] = self.cube.size_of(i);
+            let [w, h] = self.size_of(i);
             for (u, v) in [(0.0, 0.0), (w, 0.0), (0.0, h), (w, h)] {
                 if m[3] * u + m[7] * v + m[15] <= 1e-6 {
                     return None;
@@ -590,7 +622,7 @@ impl Host {
             host.outline(lens, pose)
                 .map(|([lo, hi], _)| lo.midpoint(hi) - lens.w / 2.0)
         };
-        let limit = self.cube.size[0];
+        let limit = self.width();
         let mut shift = self.shift;
         for _ in 0..5 {
             let (Some(here), Some(next)) = (off(self, shift), off(self, shift + 1.0)) else {
@@ -650,6 +682,7 @@ impl Host {
             commands.push(self.mirror(i, shows && self.stand > 0.0, ground));
             commands.extend(self.planes(i, shows));
         }
+        commands.extend(self.slot_updates(eye));
         commands
     }
 
@@ -700,13 +733,14 @@ impl Host {
     /// middle: the distance of the eye over the focal length.
     fn edge_scale(&self, face: usize) -> f64 {
         let m = self.face_at(face, self.drawn_angle());
-        let [w, h] = self.cube.size_of(face);
+        let [w, h] = self.size_of(face);
         let centre = [0, 1, 2].map(|r| m[r] * w / 2.0 + m[4 + r] * h / 2.0 + m[12 + r]);
         let reach = (0..3)
             .map(|k| (centre[k] - self.seen_from[k]).powi(2))
             .sum::<f64>()
             .sqrt();
-        reach / super::space::Lens::new(self.cube.size[0], self.cube.size[1]).focal
+        let [w, h] = self.size_of(0);
+        reach / super::space::Lens::new(w, h).focal
     }
 
     /// The health of face `i`.
@@ -727,6 +761,13 @@ impl Host {
     /// The display name of the window manager of the faces.
     pub(crate) fn manager_name(&self) -> &str {
         &self.name
+    }
+
+    /// Ends the window manager when the construct started it.
+    fn end_manager(&mut self) {
+        if let Some(child) = &mut self.child {
+            end(child);
+        }
     }
 
     /// The window manager connected: every face works.
@@ -752,14 +793,14 @@ impl Host {
         if !self.health.contains(&Health::Starting) {
             return None;
         }
-        let exited = matches!(self.child.try_wait(), Ok(Some(_)));
+        let exited = (self.child.as_mut()).is_some_and(|c| matches!(c.try_wait(), Ok(Some(_))));
         if exited {
-            std::thread::sleep(Duration::from_millis(50));
+            self.tail.settle();
         }
-        let last = self.tail.lock().map(|t| t.clone()).unwrap_or_default();
+        let last = self.tail.last();
         let waited = now.saturating_duration_since(self.since);
         let reason = crate::faces::failure(language, &self.program, waited, exited, &last)?;
-        end(&mut self.child);
+        self.end_manager();
         self.fail(&reason);
         Some(reason)
     }
@@ -767,10 +808,10 @@ impl Host {
     /// Starts the window manager again after it failed. Answers why it
     /// could not start.
     fn restart(&mut self, now: Instant) -> Result<(), String> {
-        end(&mut self.child);
+        self.end_manager();
         let (child, tail) =
             launch(&self.command).map_err(|e| format!("cannot start {:?}: {e}", self.command))?;
-        self.child = child;
+        self.child = Some(child);
         self.tail = tail;
         self.since = now;
         self.health.fill(Health::Starting);
@@ -822,7 +863,7 @@ impl Host {
                 .retain(|(t, _)| time.saturating_sub(*t) <= SAMPLED);
             live.samples.push((time, at[0]));
             let reach = 2.0 * width;
-            self.angle = live.base + yaw_of(dx.clamp(-reach, reach), width);
+            self.angle = live.base + yaw_of(dx.clamp(-reach, reach), width, self.shape.step());
             self.view.act(Act::Turn(1));
         }
         dragged
@@ -836,9 +877,9 @@ impl Host {
             return;
         };
         let velocity = released.map_or(0.0, |time| live.velocity(time));
-        let by = settle_by(self.angle - live.base, velocity);
-        self.front = next_front(self.front, by, self.outputs.len());
-        let to = Cube::turn_of(self.front);
+        let by = settle_by(self.angle - live.base, velocity, self.step());
+        self.front = next_front(self.front, by, self.slots);
+        let to = self.shape.turn_of(self.front);
         self.turn = Some(Turn::new(self.angle, to, now, SETTLE));
     }
 
@@ -877,7 +918,7 @@ impl Host {
     /// plane shows as a sliver beside the cube.
     fn float_share(&self, i: usize, eye: [f64; 3]) -> f64 {
         let facing = self.facing_at(i, self.drawn_angle(), eye).clamp(0.0, 1.0);
-        self.stand.max(turned(self.angle)) * facing
+        self.stand.max(turned(self.angle, self.step())) * facing
     }
 
     /// The lifts at full float of the windows of face `i`: each starts at
@@ -891,9 +932,10 @@ impl Host {
             windows.iter().enumerate().map(lifted).collect()
         };
         let own = based(i);
-        let sides = (i < FACES).then(|| (based((i + 1) % FACES), based((i + FACES - 1) % FACES)));
+        let ring = self.shape.ring();
+        let sides = (i < ring).then(|| (based((i + 1) % ring), based((i + ring - 1) % ring)));
         let (left, right) = sides.unwrap_or_default();
-        let width = self.cube.size_of(i)[0];
+        let width = self.size_of(i)[0];
         (own.iter())
             .map(|(w, base)| cleared(w, *base, width, (&left, &right)))
             .collect()
@@ -1066,6 +1108,19 @@ impl Host {
         self.focus = window.map(|window| (window, self.front));
     }
 
+    /// Forgets `window` as the noted one, on whatever face it was noted:
+    /// a window given away to a face that is not at the front has no keys
+    /// at the step in, also after a turn back (rcdr1-1).
+    pub(crate) fn forget_focus(&mut self, window: &str) {
+        if self
+            .focus
+            .as_ref()
+            .is_some_and(|(noted, _)| noted == window)
+        {
+            self.focus = None;
+        }
+    }
+
     /// The window that gets the keyboard again at the step in: the noted
     /// one, when its face is at the front again.
     pub(crate) fn take_focus(&mut self) -> Option<String> {
@@ -1073,15 +1128,28 @@ impl Host {
         (front == self.front).then_some(window)
     }
 
+    /// The noted window, on whatever face it was noted: the put that
+    /// waits ends when another one is noted (co-79 r8).
+    pub(crate) fn noted_window(&self) -> Option<&str> {
+        self.focus.as_ref().map(|(window, _)| window.as_str())
+    }
+
+    /// The window of the face at the front that had the keyboard before
+    /// the step back, while it stands back: the pull key gives it (co-64).
+    pub(crate) fn noted_focus(&self) -> Option<String> {
+        let (window, front) = self.focus.as_ref()?;
+        (*front == self.front && !self.view.forwards()).then(|| window.clone())
+    }
+
     /// The face at the front and the number of faces.
     pub(crate) fn front_face(&self) -> (usize, usize) {
-        (self.front, self.outputs.len())
+        (self.front, self.slots)
     }
 
     /// The face that the label names: the nearest one while the cube
     /// turns, else the one at the front.
     pub(crate) fn label_face(&self) -> usize {
-        nearest_face(self.angle, self.outputs.len())
+        nearest_face(self.angle, self.slots, self.step())
     }
 
     /// Whether the cube turns, by a key or by the hand.
@@ -1091,7 +1159,7 @@ impl Host {
 
     /// How much of the accent each dot of the label has now.
     pub(crate) fn dot_weights(&self) -> Vec<f64> {
-        dot_weights(self.angle, self.outputs.len())
+        dot_weights(self.angle, self.slots, self.step())
     }
 
     /// Whether the hints stay hidden: while the cube steps, while a
@@ -1117,531 +1185,32 @@ impl Host {
             return false;
         }
         self.queued = !fresh;
-        self.front = next_front(self.front, by, self.outputs.len());
-        let to = Cube::turn_of(self.front);
+        self.front = next_front(self.front, by, self.slots);
+        let to = self.shape.turn_of(self.front);
         self.turn = Some(Turn::new(self.angle, to, now, duration));
         true
     }
 
     /// The quarter turns from the front face to `face`, the short way.
     pub(crate) fn turns_to(&self, face: usize) -> i32 {
-        let n = i32::try_from(self.outputs.len()).unwrap_or(1).max(1);
-        let face = i32::try_from(face).unwrap_or(0);
-        let by = (face - i32::try_from(self.front).unwrap_or(0)).rem_euclid(n);
-        if by * 2 > n { by - n } else { by }
-    }
-}
-
-impl Construct {
-    /// Opens the cube: `faces` virtual outputs of the size of the view at
-    /// its scale, one window manager on all of them, and a face for each,
-    /// ahead of the camera, which levels, so that the front face shows its
-    /// output at 1:1. From inside a pane, or on the way into one, the
-    /// camera first leaves it, to where it stood before; a running glide
-    /// ends at its goal. Refused while another client `xp` runs.
-    pub(crate) fn open_cube(&mut self, faces: usize) -> Result<Value, ClientError> {
-        let refuse = |m: String| Err(ClientError::Rpc(RpcError::new(RpcError::REJECTED, m)));
-        if self.cube.is_some() {
-            return refuse("a cube is open; cube.close first".into());
-        }
-        if !(1..=FACES).contains(&faces) {
-            return refuse(format!("faces: {faces} is not 1 to {FACES}"));
-        }
-        if self.has_manager(MANAGER) || self.manager_runs()? {
-            return refuse(format!("a client {MANAGER} runs already"));
-        }
-        if self.inside().is_some() {
-            self.leave_window()?;
-        }
-        if let Some(glide) = self.glide.take() {
-            self.pose = glide.to;
-        }
-        let size = [self.lens.w, self.lens.h];
-        let outputs = self.add_outputs(faces, size)?;
-        let flags: Vec<String> = outputs.iter().map(|o| format!("--output {o}")).collect();
-        let manager = self.settings.value.cube_manager.clone();
-        let command = format!("exec {manager} {}", flags.join(" "));
-        let spawned = launch(&command);
-        let (child, tail) = match spawned {
-            Ok(started) => started,
-            Err(err) => {
-                self.remove_outputs(&outputs);
-                return refuse(format!("cannot start {command:?}: {err}"));
-            }
-        };
-        self.glide = None;
-        self.pose.pitch = 0.0;
-        let cube = Cube { size, caps: false };
-        let mut host = self.host(outputs.clone(), (child, tail), (&manager, &command), cube);
-        let mut commands = vec![create(CUBE, NodeKind::Group, PANES, PropsUpdate::default())];
-        commands.extend(self.face_nodes(&outputs, &cube));
-        commands.extend(self.edge_nodes());
-        commands.extend(host.faces([self.pose.x, self.pose.z], self.lens.ground));
-        if let Some(err) = self.rt.conn.try_apply(commands)? {
-            end(&mut host.child);
-            self.remove_outputs(&outputs);
-            return Err(ClientError::Rpc(err));
-        }
-        self.cube = Some(host);
-        self.open_modes()?;
-        self.frame()?;
-        Ok(json!({"outputs": outputs}))
-    }
-
-    /// The host of a new cube ahead of the camera, in use mode.
-    fn host(
-        &self,
-        outputs: Vec<String>,
-        (child, tail): (Child, Tail),
-        (manager, command): (&str, &str),
-        cube: Cube,
-    ) -> Host {
-        let [fx, fz] = self.pose.forward();
-        let reach = self.lens.focal + cube.size[0] / 2.0;
-        let faces = outputs.len();
-        let mut host = Host {
-            shown: vec![false; faces],
-            seen_from: [0.0; 3],
-            floats: vec![None; faces],
-            outputs,
-            child,
-            command: command.to_owned(),
-            program: super::names::program_of(manager).to_owned(),
-            name: super::names::cube_manager_name(manager),
-            since: Instant::now(),
-            tail,
-            health: vec![Health::Starting; faces],
-            cube,
-            at: [self.pose.x + fx * reach, self.pose.z + fz * reach],
-            yaw: self.pose.yaw,
-            front: 0,
-            angle: 0.0,
-            turn: None,
-            view: View::default(),
-            far: STAND * self.lens.focal,
-            stand: 0.0,
-            shift: 0.0,
-            lean: 0.0,
-            step: None,
-            home: self.pose,
-            focus: None,
-            queued: false,
-            switching: false,
-            landing: None,
-            hover: None,
-            lit: None,
-            press: None,
-            live: None,
-            step_back_key: None,
-            owing: BTreeSet::new(),
-            again: None,
-            denied: BTreeSet::new(),
-        };
-        host.seen_from = host.eye([self.pose.x, self.pose.z]);
-        host
-    }
-
-    /// Whether a client of the name of the window manager is connected.
-    fn manager_runs(&mut self) -> Result<bool, ClientError> {
-        let clients: Value = self.rt.conn.call("clients.list", Value::Null)?;
-        let list = clients.as_array().cloned().unwrap_or_default();
-        Ok(list.iter().any(|c| c["name"].as_str() == Some(MANAGER)))
-    }
-
-    /// The window manager of the cube connected, and no longer has to;
-    /// or it went, and the cube goes with it.
-    pub(crate) fn cube_client(&mut self, event: &Event) -> Result<(), ClientError> {
-        if matches!(event, Event::ClientDisconnected { .. }) {
-            return self.close_cube();
-        }
-        if let Some(host) = &mut self.cube {
-            host.connected();
-        }
-        self.frame()
-    }
-
-    /// The time by which the construct looks again at a window manager.
-    pub(crate) fn cube_deadline(&self) -> Option<Instant> {
-        let cube = self
-            .cube
-            .as_ref()
-            .and_then(|c| c.start_deadline(Instant::now()));
-        let panes = self.manager_deadline();
-        cube.into_iter().chain(panes).min()
-    }
-
-    /// The faces fail when their window manager exited or did not connect
-    /// in time; the cube stays, and the card says why.
-    pub(crate) fn check_cube(&mut self) -> Result<(), ClientError> {
-        self.check_managers()?;
-        let language = Language::of_session();
-        let failed = (self.cube.as_mut()).and_then(|c| c.check_start(language, Instant::now()));
-        if let Some(reason) = failed {
-            eprintln!("chora-construct: the window manager of the cube failed: {reason}");
-            self.frame()?;
-        }
-        Ok(())
-    }
-
-    /// Tries again: the window manager of the faces that failed starts
-    /// anew.
-    pub(crate) fn retry_cube(&mut self) -> Result<(), ClientError> {
-        let Some(host) = &mut self.cube else {
-            return Ok(());
-        };
-        if let Err(reason) = host.restart(Instant::now()) {
-            eprintln!("chora-construct: the window manager of the cube: {reason}");
-            host.fail(&reason);
-        }
-        self.frame()
-    }
-
-    /// Turns the cube by `by` quarter turns in `ms`, a quarter turn in
-    /// 360 ms by default. A turn while one runs is ignored; with `queue`,
-    /// for the keys, the chips and the drag of a person, one such turn
-    /// goes on from the running one. Answers whether the cube took the
-    /// turn.
-    pub(crate) fn turn_cube(
-        &mut self,
-        by: i32,
-        ms: Option<u64>,
-        queue: bool,
-    ) -> Result<bool, ClientError> {
-        let Some(host) = &mut self.cube else {
-            return Err(ClientError::Rpc(RpcError::new(
-                RpcError::REJECTED,
-                "no cube is open; cube.open first",
-            )));
-        };
-        let duration = ms.map_or(TURN, Duration::from_millis);
-        let taken = host.start_turn(by, duration, queue, chora_kit::clock::now());
-        if taken {
-            self.draw_modes()?;
-        }
-        Ok(taken)
-    }
-
-    /// One step of the turn of the cube, then the frame.
-    pub(crate) fn step_cube(&mut self) -> Result<(), ClientError> {
-        let Some(host) = &mut self.cube else {
-            return Ok(());
-        };
-        let now = chora_kit::clock::now();
-        if let Some(turn) = host.turn {
-            host.angle = turn.at(now);
-            if turn.done(now) {
-                host.turn = None;
-                host.queued = false;
-                host.view.turn_ended();
-            }
-        }
-        if let Some(step) = host.step {
-            host.stand = step.at(now);
-            if step.done(now) {
-                host.stand = host.stand.round();
-                host.step = None;
-            }
-        }
-        self.frame()?;
-        self.sync_float()
-    }
-
-    /// The updates of the faces of the cube for the pose now, and of the
-    /// lit edge.
-    pub(crate) fn cube_faces(&mut self) -> Vec<Command> {
-        let eye = [self.pose.x, self.pose.z];
-        let ground = self.lens.ground;
-        let (lens, pose) = (self.lens, self.pose);
-        let Some(host) = self.cube.as_mut() else {
-            return Vec::new();
-        };
-        host.aim(&lens, &pose);
-        let mut commands = host.faces(eye, ground);
-        let plan = host.edge_plan();
-        commands.extend(self.edge_commands(plan));
-        commands
-    }
-
-    /// The effects of the mirror images of the faces for `look`.
-    pub(crate) fn cube_mirror_looks(&self, look: &super::panes::PaneLook) -> Vec<Command> {
-        let Some(host) = &self.cube else {
-            return Vec::new();
-        };
-        (host.outputs.iter().enumerate())
-            .map(|(i, output)| {
-                let win = Uniform::Output(OutputTexture {
-                    output: output.clone(),
-                });
-                update(
-                    &mirror_id(i),
-                    PropsUpdate {
-                        uniforms: Some(super::panes::mirror_uniforms(
-                            win,
-                            look,
-                            (super::panes::CUBE_FEATHER, super::panes::CUBE_FALL),
-                        )),
-                        ..PropsUpdate::default()
-                    },
-                )
-            })
-            .collect()
-    }
-
-    /// Whether the cube turns or steps and needs frames.
-    pub(crate) fn cube_turns(&self) -> bool {
-        (self.cube.as_ref()).is_some_and(|c| c.turn.is_some() || c.step.is_some() || c.waits())
-    }
-
-    /// Closes the cube: its window manager ends, and its outputs and the
-    /// cube go.
-    pub(crate) fn close_cube(&mut self) -> Result<(), ClientError> {
-        let Some(mut host) = self.cube.take() else {
-            return Ok(());
-        };
-        end(&mut host.child);
-        self.remove_outputs(&host.outputs);
-        let removed = (0..host.outputs.len())
-            .map(mirror_id)
-            .chain([CUBE.to_owned()])
-            .map(|id| Command::Remove { id, to: None })
-            .collect();
-        self.rt.conn.try_apply(removed)?;
-        self.close_modes()
-    }
-
-    /// The shader nodes of the faces, hidden until the first frame: each
-    /// reads its output.
-    fn face_nodes(&self, outputs: &[String], cube: &Cube) -> Vec<Command> {
-        let [r, g, b, _] = self.styled().glass.strong;
-        let look = self.current_look();
-        (outputs.iter().enumerate())
-            .flat_map(|(i, output)| {
-                let win = Uniform::Output(OutputTexture {
-                    output: output.clone(),
-                });
-                [
-                    create(
-                        &mirror_id(i),
-                        NodeKind::Shader,
-                        super::MIRRORS,
-                        PropsUpdate {
-                            size: Some(super::panes::mirror_size(cube.size_of(i))),
-                            shader: Some(self.mirror_shader.clone()),
-                            uniforms: Some(super::panes::mirror_uniforms(
-                                win.clone(),
-                                &look,
-                                (super::panes::CUBE_FEATHER, super::panes::CUBE_FALL),
-                            )),
-                            visible: Some(false),
-                            ..PropsUpdate::default()
-                        },
-                    ),
-                    create(
-                        &face_id(i),
-                        NodeKind::Shader,
-                        CUBE,
-                        PropsUpdate {
-                            size: Some(cube.size_of(i)),
-                            shader: Some(self.source_shader.clone()),
-                            uniforms: Some(BTreeMap::from([("win".into(), win)])),
-                            visible: Some(false),
-                            ..PropsUpdate::default()
-                        },
-                    ),
-                    create(
-                        &fill_id(i),
-                        NodeKind::Rect,
-                        CUBE,
-                        PropsUpdate {
-                            size: Some(cube.size_of(i)),
-                            color: Some([r, g, b, 1.0]),
-                            visible: Some(false),
-                            input: Some(InputMode::Pass),
-                            ..PropsUpdate::default()
-                        },
-                    ),
-                ]
-            })
-            .collect()
-    }
-
-    /// The glow and the lit edge of a face, hidden: the glow in the accent
-    /// colour, and a border in it; both pass the pointer to the face
-    /// behind them.
-    fn edge_nodes(&self) -> [Command; 2] {
-        let [r, g, b] = self.settings.value.style.accent;
-        let hidden = PropsUpdate {
-            visible: Some(false),
-            input: Some(InputMode::Pass),
-            ..PropsUpdate::default()
-        };
-        [
-            create(
-                EDGE_GLOW,
-                NodeKind::Shader,
-                CUBE,
-                PropsUpdate {
-                    size: Some([1.0, 1.0]),
-                    shader: Some(self.glow_shader.clone()),
-                    ..hidden.clone()
-                },
-            ),
-            create(
-                EDGE,
-                NodeKind::Rect,
-                CUBE,
-                PropsUpdate {
-                    size: Some([1.0, 1.0]),
-                    color: Some([0.0; 4]),
-                    border: Some(Some(Border {
-                        width: EDGE_WIDTH,
-                        color: [r, g, b, 1.0],
-                    })),
-                    ..hidden
-                },
-            ),
-        ]
-    }
-
-    /// The edge and the glow lit around face `face`, `scale` units of it
-    /// to a pixel of the screen.
-    fn lit_edge(&self, host: &Host, face: usize, scale: f64) -> Vec<Command> {
-        let style = &self.settings.value.style;
-        let [r, g, b] = style.accent;
-        let size = host.cube.size_of(face);
-        let angle = host.drawn_angle();
-        let lit = PropsUpdate {
-            visible: Some(true),
-            opacity: Some(1.0),
-            ..PropsUpdate::default()
-        };
-        let edge = PropsUpdate {
-            transform: Some(Transform::from_matrix(host.lifted_at(
-                face,
-                angle,
-                [0.0, 0.0],
-                EDGE_LIFT,
-            ))),
-            size: Some(size),
-            border: Some(Some(Border {
-                width: EDGE_WIDTH * scale,
-                color: [r, g, b, 1.0],
-            })),
-            ..lit.clone()
-        };
-        let reach = style.glow * scale;
-        let k = super::FOCUS_SCALE;
-        let inner = [size[0] / k, size[1] / k];
-        let mut uniforms = self
-            .styled()
-            .glow_uniforms(inner, 0.0, reach / k, [0.0; 4], 0.0);
-        uniforms.insert("accent".into(), Uniform::Vector(vec![r, g, b, LIT_GLOW]));
-        let mut grown = IDENTITY;
-        (grown[0], grown[5], grown[12], grown[13]) = (k, k, -reach, -reach);
-        let place = mul4(
-            &host.lifted_at(face, angle, [0.0, 0.0], EDGE_LIFT / 2.0),
-            &grown,
-        );
-        let glow = PropsUpdate {
-            transform: Some(Transform::from_matrix(place)),
-            size: Some([inner[0] + 2.0 * reach / k, inner[1] + 2.0 * reach / k]),
-            uniforms: Some(uniforms),
-            ..lit
-        };
-        vec![update(EDGE_GLOW, glow), update(EDGE, edge)]
-    }
-
-    /// What the lit edge and its glow do in this frame (`Host::edge_plan`).
-    /// Lit, the edge is 2 px wide on the screen and the glow reaches 16 px
-    /// out at 0.35, however far the cube stands.
-    fn edge_commands(&self, plan: Edge) -> Vec<Command> {
-        let Some(host) = &self.cube else {
-            return Vec::new();
-        };
-        let shown = |id: &str, visible: bool| {
-            update(
-                id,
-                PropsUpdate {
-                    visible: Some(visible),
-                    ..PropsUpdate::default()
-                },
-            )
-        };
-        match plan {
-            Edge::Off => Vec::new(),
-            Edge::Hide => vec![shown(EDGE_GLOW, false), shown(EDGE, false)],
-            Edge::Fade => vec![
-                crate::hud::fade(EDGE_GLOW, 0.0, EDGE_OUT),
-                crate::hud::fade(EDGE, 0.0, EDGE_OUT),
-            ],
-            Edge::Lit { face, scale } => self.lit_edge(host, face, scale),
-        }
-    }
-
-    /// Removes the virtual outputs that the construct added before it
-    /// started again.
-    pub(crate) fn remove_left_outputs(&mut self) -> Result<(), ClientError> {
-        let outputs = self.rt.all_outputs()?;
-        let left: Vec<String> = (outputs.into_iter())
-            .filter(|o| o.is_virtual == Some(true) && o.owner.as_deref() == Some(super::NAME))
-            .map(|o| o.name)
-            .collect();
-        self.remove_outputs(&left);
-        Ok(())
-    }
-
-    /// Adds `faces` virtual outputs of `size` at the scale of the view;
-    /// none when one fails.
-    pub(crate) fn add_outputs(
-        &mut self,
-        faces: usize,
-        size: [f64; 2],
-    ) -> Result<Vec<String>, ClientError> {
-        let scale = self.output.as_ref().map_or(1.0, |o| o.scale);
-        let spec = format!(
-            "{}x{}@{scale}",
-            (size[0] * scale).round(),
-            (size[1] * scale).round()
-        );
-        let mut outputs = Vec::new();
-        for _ in 0..faces {
-            let added: Result<OutputInfo, _> =
-                (self.rt.conn).call("output.add", json!({"spec": spec, "virtual": true}));
-            match added {
-                Ok(output) => outputs.push(output.name),
-                Err(err) => {
-                    self.remove_outputs(&outputs);
-                    return Err(err);
-                }
-            }
-        }
-        Ok(outputs)
-    }
-
-    pub(crate) fn remove_outputs(&mut self, outputs: &[String]) {
-        for output in outputs {
-            let removed: Result<Value, _> =
-                (self.rt.conn).call("output.remove", json!({"output": output}));
-            if let Err(err) = removed {
-                eprintln!("chora-construct: output.remove {output}: {err}");
-            }
-        }
+        chora_kit::cube::quarters_to(self.front, face, self.slots)
     }
 }
 
 /// Ends a window manager of the cube and reaps it.
 pub(crate) fn end(child: &mut Child) {
     if let Err(err) = child.kill() {
-        eprintln!("chora-construct: end the window manager of the cube: {err}");
+        crate::log::log_warn!("chora-construct: end the window manager of the cube: {err}");
     }
     if let Err(err) = child.wait() {
-        eprintln!("chora-construct: wait for the window manager of the cube: {err}");
+        crate::log::log_warn!("chora-construct: wait for the window manager of the cube: {err}");
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chora_kit::geometry::Cube;
 
     const PRESS: Press = Press {
         face: 0,
@@ -1712,7 +1281,7 @@ mod tests {
         host.stand = 1.0;
         let front = host.float_share(0, host.eye([0.0, 0.0]));
         assert!(front > 0.85, "the front face stood back: {front}");
-        let _ = host.child.wait();
+        let _ = host.child.as_mut().map(Child::wait);
     }
 
     #[test]
@@ -1732,7 +1301,7 @@ mod tests {
         host_of(1)
     }
 
-    fn host_of(faces: usize) -> Host {
+    pub(super) fn host_of(faces: usize) -> Host {
         let child = std::process::Command::new("true").spawn().expect("true");
         let cube = Cube {
             size: [1280.0, 800.0],
@@ -1740,14 +1309,17 @@ mod tests {
         };
         Host {
             outputs: (1..=faces).map(|i| format!("VIRTUAL-{i}")).collect(),
-            child,
+            child: Some(child),
             command: String::new(),
             program: String::new(),
             name: String::new(),
             since: Instant::now(),
             tail: Tail::default(),
             health: vec![Health::Up; faces],
-            cube,
+            shape: Box::new(cube),
+            slots: faces,
+            blur: None,
+            panes: Vec::new(),
             at: [0.0, 832.0 + 640.0],
             yaw: 0.0,
             front: 0,
@@ -1775,6 +1347,9 @@ mod tests {
             owing: BTreeSet::new(),
             again: None,
             denied: BTreeSet::new(),
+            told: None,
+            put_later: None,
+            drops_later: Vec::new(),
         }
     }
 
@@ -1787,7 +1362,7 @@ mod tests {
         assert!(!host.covers(&pose, [0.0, 700.0]), "in front of the face");
         host.stand = 1.0;
         assert!(!host.covers(&pose, [0.0, 2000.0]), "stood back");
-        let _ = host.child.wait();
+        let _ = host.child.as_mut().map(Child::wait);
     }
 
     const QUARTER: f64 = FRAC_PI_2;
@@ -1799,32 +1374,52 @@ mod tests {
     #[test]
     fn the_cube_follows_the_hand_by_the_width_of_the_view() {
         assert!(
-            (yaw_of(1280.0, 1280.0) - QUARTER).abs() < 1e-9,
+            (yaw_of(1280.0, 1280.0, FRAC_PI_2) - QUARTER).abs() < 1e-9,
             "a width is 90 degrees"
         );
-        assert!((yaw_of(-640.0, 1280.0) + QUARTER / 2.0).abs() < 1e-9);
+        assert!((yaw_of(-640.0, 1280.0, FRAC_PI_2) + QUARTER / 2.0).abs() < 1e-9);
         assert!(
-            yaw_of(1.0, 1280.0) > 0.0,
+            yaw_of(1.0, 1280.0, FRAC_PI_2) > 0.0,
             "no threshold: one pixel turns it"
         );
-        assert!(yaw_of(-1.0, 1280.0) < 0.0);
+        assert!(yaw_of(-1.0, 1280.0, FRAC_PI_2) < 0.0);
     }
 
     #[test]
     fn a_release_settles_on_the_nearest_face_and_a_flick_goes_on() {
-        assert_eq!(settle_by(degrees(-30.0), 0.0), 0, "30 degrees returns");
-        assert_eq!(settle_by(degrees(-44.0), 0.0), 0);
-        assert_eq!(settle_by(degrees(-50.0), 0.0), 1, "50 degrees goes on");
         assert_eq!(
-            settle_by(degrees(50.0), 0.0),
+            settle_by(degrees(-30.0), 0.0, FRAC_PI_2),
+            0,
+            "30 degrees returns"
+        );
+        assert_eq!(settle_by(degrees(-44.0), 0.0, FRAC_PI_2), 0);
+        assert_eq!(
+            settle_by(degrees(-50.0), 0.0, FRAC_PI_2),
+            1,
+            "50 degrees goes on"
+        );
+        assert_eq!(
+            settle_by(degrees(50.0), 0.0, FRAC_PI_2),
             -1,
             "to the right, the face before"
         );
-        assert_eq!(settle_by(degrees(-10.0), -1.6), 1, "a flick to the left");
-        assert_eq!(settle_by(degrees(-10.0), -1.4), 0, "too slow for a flick");
-        assert_eq!(settle_by(degrees(10.0), 1.6), -1, "a flick to the right");
         assert_eq!(
-            settle_by(degrees(-50.0), -2.0),
+            settle_by(degrees(-10.0), -1.6, FRAC_PI_2),
+            1,
+            "a flick to the left"
+        );
+        assert_eq!(
+            settle_by(degrees(-10.0), -1.4, FRAC_PI_2),
+            0,
+            "too slow for a flick"
+        );
+        assert_eq!(
+            settle_by(degrees(10.0), 1.6, FRAC_PI_2),
+            -1,
+            "a flick to the right"
+        );
+        assert_eq!(
+            settle_by(degrees(-50.0), -2.0, FRAC_PI_2),
             1,
             "a flick past 45 degrees goes one face"
         );
@@ -1832,19 +1427,28 @@ mod tests {
 
     #[test]
     fn the_label_names_the_nearest_face_and_the_next_dot_fills_with_the_turn() {
-        assert_eq!(nearest_face(degrees(-44.0), 4), 0);
-        assert_eq!(nearest_face(degrees(-46.0), 4), 1);
-        assert_eq!(nearest_face(degrees(30.0), 4), 0);
+        assert_eq!(nearest_face(degrees(-44.0), 4, FRAC_PI_2), 0);
+        assert_eq!(nearest_face(degrees(-46.0), 4, FRAC_PI_2), 1);
+        assert_eq!(nearest_face(degrees(30.0), 4, FRAC_PI_2), 0);
         assert_eq!(
-            nearest_face(degrees(50.0), 4),
+            nearest_face(degrees(50.0), 4, FRAC_PI_2),
             3,
             "to the right of face 0 is face 3"
         );
         let close = |a: Vec<f64>, b: [f64; 4]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-9);
-        assert!(close(dot_weights(0.0, 4), [1.0, 0.0, 0.0, 0.0]));
-        assert!(close(dot_weights(-QUARTER, 4), [0.0, 1.0, 0.0, 0.0]));
-        assert!(close(dot_weights(-QUARTER / 2.0, 4), [0.5, 0.5, 0.0, 0.0]));
-        assert!(close(dot_weights(QUARTER / 2.0, 4), [0.5, 0.0, 0.0, 0.5]));
+        assert!(close(dot_weights(0.0, 4, FRAC_PI_2), [1.0, 0.0, 0.0, 0.0]));
+        assert!(close(
+            dot_weights(-QUARTER, 4, FRAC_PI_2),
+            [0.0, 1.0, 0.0, 0.0]
+        ));
+        assert!(close(
+            dot_weights(-QUARTER / 2.0, 4, FRAC_PI_2),
+            [0.5, 0.5, 0.0, 0.0]
+        ));
+        assert!(close(
+            dot_weights(QUARTER / 2.0, 4, FRAC_PI_2),
+            [0.5, 0.0, 0.0, 0.5]
+        ));
     }
 
     #[test]
@@ -1862,13 +1466,13 @@ mod tests {
         host.press(0, [600.0, 300.0]);
         host.drag([560.0, 300.0], 1280.0, ms(0));
         assert!(
-            (host.angle - yaw_of(-40.0, 1280.0)).abs() < 1e-9,
+            (host.angle - yaw_of(-40.0, 1280.0, FRAC_PI_2)).abs() < 1e-9,
             "the cube follows at once: {}",
             host.angle
         );
         host.drag([100.0, 300.0], 1280.0, ms(400));
         assert!(
-            (host.angle - yaw_of(-500.0, 1280.0)).abs() < 1e-9,
+            (host.angle - yaw_of(-500.0, 1280.0, FRAC_PI_2)).abs() < 1e-9,
             "from the press, no lag"
         );
         let released = at + ms(900);
@@ -1892,7 +1496,7 @@ mod tests {
         assert_eq!(host.front, 1, "50 degrees goes on to the next face");
         let turn = host.turn.expect("the cube settles");
         assert!(turn.done(released + ms(320)));
-        assert!((turn.at(released + ms(320)) - Cube::turn_of(1)).abs() < 1e-9);
+        assert!((turn.at(released + ms(320)) - -FRAC_PI_2).abs() < 1e-9);
     }
 
     #[test]
@@ -1943,17 +1547,18 @@ mod tests {
     fn an_event_without_a_time_takes_the_time_of_the_clock() {
         let ms = Duration::from_millis;
         assert_eq!(input_time(81_234), ms(81_234));
+        assert_eq!(time_of(81_234, ms(5)), ms(81_234));
         let first = input_time(0);
-        std::thread::sleep(ms(20));
-        let later = input_time(0);
-        assert!(later >= first + ms(20), "{first:?} then {later:?}");
+        assert!(input_time(0) >= first, "the clock of the construct runs on");
+        assert_eq!(time_of(0, ms(20)), ms(21), "the time of the handling");
         let mut host = host_of(4);
         host.press(0, [740.0, 400.0]);
+        let mut now = ms(0);
         for x in [700.0, 680.0, 660.0] {
-            host.drag([x, 400.0], 1280.0, input_time(0));
-            std::thread::sleep(ms(40));
+            host.drag([x, 400.0], 1280.0, time_of(0, now));
+            now += ms(40);
         }
-        host.release(Instant::now(), input_time(0));
+        host.release(Instant::now(), time_of(0, now));
         assert_eq!(host.front, 0, "a slow drag without times is no flick");
     }
 
@@ -1969,7 +1574,7 @@ mod tests {
             Some(0),
             "a click during the step back is lost"
         );
-        host.turn = Some(Turn::new(0.0, Cube::turn_of(1), at, TURN));
+        host.turn = Some(Turn::new(0.0, -FRAC_PI_2, at, TURN));
         host.press(0, [600.0, 300.0]);
         assert_eq!(
             host.release(at + ms(60), ms(60)),
@@ -1978,8 +1583,8 @@ mod tests {
         );
     }
 
-    fn lens_of(host: &Host) -> super::super::space::Lens {
-        super::super::space::Lens::new(host.cube.size[0], host.cube.size[1])
+    pub(super) fn lens_of(host: &Host) -> super::super::space::Lens {
+        super::super::space::Lens::new(host.width(), host.size_of(0)[1])
     }
 
     fn visibility(commands: &[Command], id: &str) -> Option<bool> {
@@ -2033,14 +1638,14 @@ mod tests {
         host.drag([560.0, 300.0], 1280.0, Duration::ZERO);
         assert!((host.drawn_angle() - host.angle - rest).abs() < 1e-9);
         assert!(host.angle < 0.0, "the hand still turns the cube");
-        host.angle = Cube::turn_of(1);
+        host.angle = -FRAC_PI_2;
         assert!((host.drawn_angle() - host.angle - rest).abs() < 1e-9);
         let eye = host.eye([0.0, 0.0]);
         assert!(
             host.faces_eye_at(2, host.drawn_angle(), eye),
             "the next face of face 1 shows"
         );
-        let _ = host.child.wait();
+        let _ = host.child.as_mut().map(Child::wait);
     }
 
     #[test]
@@ -2189,7 +1794,7 @@ mod tests {
     fn bottom_of(host: &Host, face: usize) -> [f64; 2] {
         let lens = lens_of(host);
         let m = super::super::space::screen_matrix(&lens, &Pose::default(), &host.world(face));
-        super::super::space::bottom_middle(&m, host.cube.size_of(face))
+        super::super::space::bottom_middle(&m, host.size_of(face))
     }
 
     #[test]
@@ -2205,12 +1810,12 @@ mod tests {
             bottom_of(&host, 3)[0] < front,
             "the face before is at the left"
         );
-        host.angle = yaw_of(-100.0, 1280.0);
+        host.angle = yaw_of(-100.0, 1280.0, FRAC_PI_2);
         assert!(
             bottom_of(&host, 0)[0] < front,
             "a drag to the left moves the front face to the left"
         );
-        host.angle = yaw_of(100.0, 1280.0);
+        host.angle = yaw_of(100.0, 1280.0, FRAC_PI_2);
         assert!(bottom_of(&host, 0)[0] > front, "a drag to the right, right");
     }
 
@@ -2257,7 +1862,7 @@ mod tests {
     fn side_width(host: &Host, lens: &super::super::space::Lens) -> f64 {
         let ([_, hi], _) = host.outline(lens, &Pose::default()).expect("outline");
         let m = super::super::space::screen_matrix(lens, &Pose::default(), &host.world(0));
-        let [right, _] = super::super::space::project(&m, host.cube.size_of(0)[0], 0.0);
+        let [right, _] = super::super::space::project(&m, host.size_of(0)[0], 0.0);
         hi - right
     }
 
@@ -2308,3 +1913,9 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod tests_moved;
+
+#[cfg(test)]
+mod tests_construct;

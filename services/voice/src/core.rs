@@ -29,6 +29,9 @@ use crate::{
     words::{self, Word},
 };
 
+mod confirm;
+mod frames;
+
 /// The states of docs/voice.md section 3.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -274,7 +277,10 @@ const ECHO_MEMORY: Duration = Duration::from_secs(3);
 const NOTES: usize = 8;
 
 // ponytail: the flags of the state machine; one state enum if they grow.
-#[allow(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the core keeps several independent flags"
+)]
 pub struct Core {
     config: Config,
     gate: Gate,
@@ -350,6 +356,9 @@ pub struct Core {
     tts_failed: Option<u64>,
     /// The ACP agents by name: the parameters of `mc agent.set`.
     subs: BTreeMap<String, Value>,
+    /// The names of `subs` in the order of their latest reports, the
+    /// latest last.
+    reported: Vec<String>,
     /// The question of a sub-agent that waits for yes or no, and until
     /// when: `agent_permission_s` from when it is spoken.
     sub_confirm: Option<(String, oneshot::Sender<bool>)>,
@@ -357,6 +366,9 @@ pub struct Core {
     /// Only a key answers the question of the sub-agent. A question of
     /// the reply does not change it.
     sub_physical: bool,
+    /// The id of the card of the sub-agent question that waits, which a
+    /// newer card may have replaced on the screen.
+    sub_shown: Option<u64>,
     /// The questions so far, the one on the screen, and since when it
     /// shows.
     confirms: u64,
@@ -433,9 +445,11 @@ impl Core {
             notes: VecDeque::new(),
             tts_failed: None,
             subs: BTreeMap::new(),
+            reported: Vec::new(),
             sub_confirm: None,
             sub_until: now,
             sub_physical: false,
+            sub_shown: None,
             confirms: 0,
             shown: None,
             shown_at: now,
@@ -482,7 +496,7 @@ impl Core {
             "last_reply": self.last_reply,
             "queued": self.queue.len(),
             "coder": self.coder(),
-            "agents": self.subs.values().collect::<Vec<_>>(),
+            "agents": self.reported.iter().filter_map(|name| self.subs.get(name)).collect::<Vec<_>>(),
             "health": crate::health::record(),
         })
     }
@@ -646,6 +660,7 @@ impl Core {
                 self.confirm_from = Some(Instant::now());
                 let name = note.ask.as_ref().map(|(name, _)| agents::title(name));
                 effects.extend(self.show((note.text, note.detail), note.physical, name));
+                self.sub_shown = self.shown;
             }
             self.sub_physical = note.physical;
             self.sub_confirm = note.ask;
@@ -725,10 +740,13 @@ impl Core {
         match event {
             agents::Event::State(record) => {
                 let name = record["name"].as_str().unwrap_or_default().to_owned();
+                self.reported.retain(|kept| *kept != name);
+                self.reported.push(name.clone());
                 self.subs.insert(name, record);
             }
             agents::Event::Gone(name) => {
                 self.subs.remove(&name);
+                self.reported.retain(|kept| *kept != name);
                 if self.sub_confirm.as_ref().is_some_and(|(n, _)| *n == name) {
                     self.sub_confirm = None;
                 }
@@ -814,74 +832,6 @@ impl Core {
         std::iter::once(Effect::Stop(std::mem::take(&mut self.played)))
             .chain(earcon.and_then(|e| self.earcon(e)))
             .collect()
-    }
-
-    /// Starts a reply to the queued texts and `text`; with `say`, a
-    /// reply that says `text`.
-    fn ask(&mut self, text: String, say: bool) -> Vec<Effect> {
-        let text = if say {
-            text
-        } else {
-            if !text.is_empty() {
-                self.queue.push(text);
-            }
-            std::mem::take(&mut self.queue).join(" ")
-        };
-        self.replies += 1;
-        self.asking = Some(self.replies);
-        if !say {
-            self.request.clone_from(&text);
-        }
-        self.doing = State::Thinking;
-        self.unclear = 0;
-        self.played.clear();
-        self.sound_end = None;
-        vec![Effect::Ask {
-            reply: self.replies,
-            text,
-            speak: !self.muted.speaker,
-            ended: self.ended,
-            say,
-            voice: None,
-        }]
-    }
-
-    /// Whether a confirmation waits: of the reply or of a sub-agent.
-    fn confirming(&self) -> bool {
-        self.confirm.is_some() || self.sub_confirm.is_some()
-    }
-
-    /// Whether the confirmation that an answer goes to, that of the
-    /// reply first, takes only a key.
-    fn needs_key(&self) -> bool {
-        if self.confirm.is_some() {
-            self.physical
-        } else {
-            self.sub_confirm.is_some() && self.sub_physical
-        }
-    }
-
-    /// Answers the confirmation that waits, that of the reply first: yes,
-    /// no, or unclear (`None`, a no to a sub-agent).
-    fn answer(&mut self, yes: Option<bool>) {
-        let said = match yes {
-            Some(true) => "yes",
-            Some(false) => "no",
-            None => "unclear",
-        };
-        if let Some(answer) = self.confirm.take() {
-            crate::log::info(&format!("confirm: {said}"));
-            let _ = answer.send(yes);
-            self.cancel_prompt = Some(self.confirm_prompt.clone());
-            self.doing = if yes == Some(true) {
-                State::Tool
-            } else {
-                State::Thinking
-            };
-        } else if let Some((name, answer)) = self.sub_confirm.take() {
-            crate::log::info(&format!("confirm {name}: {said}"));
-            let _ = answer.send(yes == Some(true));
-        }
     }
 
     fn sleep(&mut self) -> Vec<Effect> {
@@ -1105,96 +1055,6 @@ impl Core {
         }
     }
 
-    /// A yes with an always word. A question of a sub-agent takes none:
-    /// it has no action to remember, so the answer is a plain yes or
-    /// the key.
-    fn always(&mut self) -> Vec<Effect> {
-        if self.confirm.is_none() {
-            crate::log::info("confirm: an always word answers no question of a sub-agent");
-            return Vec::new();
-        }
-        self.confirm_always.store(true, Ordering::Relaxed);
-        self.yes_no(true)
-    }
-
-    /// A spoken yes or no, or one of `voice.confirm`: the cut prompt
-    /// does not play again. A yes does not answer a question that waits
-    /// for a key; for a question of a helper it hears `phrases.need_key`.
-    fn yes_no(&mut self, yes: bool) -> Vec<Effect> {
-        if yes && self.needs_key() {
-            crate::log::info("confirm: a yes without the key counts as nothing");
-            let mut effects: Vec<Effect> = self.earcon(Earcon::Error).into_iter().collect();
-            if self.confirm.is_none() {
-                effects.extend(self.ask(self.config.phrases.need_key.clone(), true));
-            }
-            return effects;
-        }
-        self.answered(yes)
-    }
-
-    /// A key of `confirm_keys` answers the question that waits for it,
-    /// once the question showed for `KEY_DELAY`; an earlier press counts
-    /// as nothing.
-    fn confirm_key(&mut self, yes: bool) -> Vec<Effect> {
-        if !self.needs_key() {
-            return Vec::new();
-        }
-        if self.too_soon(KEY_DELAY, "a key") {
-            return Vec::new();
-        }
-        crate::log::info("confirm: by the key");
-        self.answered(yes)
-    }
-
-    /// A button answers the question on the screen, also one that waits
-    /// for a key: a click is a physical act as a key press is. Another
-    /// id, such as that of a question that ended, answers nothing; nor
-    /// does a click within `BUTTON_DELAY` of the question, also of one
-    /// that replaced another.
-    fn confirm_button(&mut self, id: u64, yes: bool, open: &Sender<bool>) -> Vec<Effect> {
-        let taken =
-            self.confirming() && self.shown == Some(id) && !self.too_soon(BUTTON_DELAY, "a button");
-        let _ = open.send(taken);
-        if !taken {
-            return Vec::new();
-        }
-        crate::log::info("confirm: by a button");
-        self.answered(yes)
-    }
-
-    /// The question `id` cannot show whole: a no, with the error earcon;
-    /// another id, such as that of a question that ended, is nothing.
-    fn unshowable(&mut self, id: u64) -> Vec<Effect> {
-        if !self.confirming() || self.shown != Some(id) {
-            return Vec::new();
-        }
-        crate::log::info("confirm: the question is too long for the own HUD, a no");
-        let mut effects: Vec<Effect> = self.earcon(Earcon::Error).into_iter().collect();
-        effects.extend(self.answered(false));
-        effects
-    }
-
-    /// Whether the question on the screen showed for less than `delay`:
-    /// a press `by` a key or a button then counts as nothing.
-    fn too_soon(&self, delay: Duration, by: &str) -> bool {
-        let soon = self.shown_at.elapsed() < delay;
-        if soon {
-            crate::log::info(&format!(
-                "confirm: {by} too soon after the question counts as nothing"
-            ));
-        }
-        soon
-    }
-
-    fn answered(&mut self, yes: bool) -> Vec<Effect> {
-        self.answer(Some(yes));
-        if !self.paused {
-            return Vec::new();
-        }
-        self.paused = false;
-        vec![Effect::Speech(Control::Resume { skip: true })]
-    }
-
     /// A text without a command word.
     fn text(&mut self, text: String, answers: bool) -> Vec<Effect> {
         if text.is_empty() || self.echo(&text) {
@@ -1271,121 +1131,6 @@ impl Core {
                 Vec::new()
             }
         }
-    }
-
-    /// The loudest played frame near `now`: the echo reaches the mic a
-    /// little later.
-    fn played_level(&mut self, now: Instant) -> f64 {
-        let window = Duration::from_millis(u64::from(FRAME_MS) * ECHO_WINDOW as u64);
-        while self
-            .levels
-            .front()
-            .is_some_and(|(at, _)| *at + window < now)
-        {
-            self.levels.pop_front();
-        }
-        self.levels
-            .iter()
-            .take_while(|(at, _)| *at <= now)
-            .fold(0.0, |max, (_, level)| f64::max(max, *level))
-    }
-
-    /// Whether the reply speaks: its sound plays, or ran dry between
-    /// two sentences a moment ago. A question that waits for its answer
-    /// is the last sentence: only its echo tail counts.
-    fn sounding(&self, now: Instant) -> bool {
-        // ponytail: a fixed gap; the speech could report its queue.
-        let gap = if self.confirm.is_some() {
-            ECHO_TAIL
-        } else {
-            SOUND_GAP
-        };
-        self.sound_end.is_some_and(|end| now < end + gap)
-    }
-
-    /// Speech over the agent's sound pauses it and starts an utterance.
-    fn barge_in(&mut self, now: Instant, level: f64) -> Vec<Effect> {
-        crate::log::info(&format!(
-            "barge-in played={level:.0} coupling={:.3}",
-            self.barge.coupling()
-        ));
-        self.paused = true;
-        self.sound_end = Some(now);
-        let barge = Duration::from_millis(self.config.barge_in_ms.into());
-        self.onset = now.checked_sub(barge).unwrap_or(now);
-        // The speech that made the barge-in, and the pre-roll before it.
-        self.gate
-            .open(self.config.barge_in_ms + self.config.preroll_ms);
-        self.recorded = 0;
-        vec![Effect::Speech(Control::Pause), Effect::Mark("barge")]
-    }
-
-    fn frame(&mut self, frame: &Frame) -> Vec<Effect> {
-        let now = Instant::now();
-        let playing = self.asking.is_some() && !self.paused && self.sounding(now);
-        // Push to talk: no speech opens the gate, only the key does.
-        let vad = !self.muted.mic && self.config.listen == Listen::Always;
-        if playing && self.gate.pcm().is_none() && !self.key.down {
-            // Only the barge-in gate listens over the agent's sound.
-            let level = self.played_level(now);
-            if vad && self.barge.push(frame, level) {
-                return self.barge_in(now, level);
-            }
-            // The gate keeps its pre-roll.
-            self.gate.push(frame, false, false);
-            return Vec::new();
-        }
-        self.barge.reset();
-        self.key.used |= self.key.down;
-        match self.gate.push(frame, vad, self.key.down) {
-            None => self.interim().into_iter().collect(),
-            Some(gate::Event::Onset) => {
-                self.onset = now;
-                self.recorded = 0;
-                vec![Effect::Mark("onset")]
-            }
-            Some(gate::Event::Noise { speech_ms }) => {
-                self.key.used = false;
-                crate::log::debug(&format!("noise speech={speech_ms}ms"));
-                vec![Effect::Mark("noise")]
-            }
-            Some(gate::Event::End {
-                pcm,
-                speech_ms,
-                end_wait_ms,
-            }) => {
-                self.turn += 1;
-                self.ended = now;
-                self.barge.heard(&pcm);
-                self.pending.push(Pending {
-                    turn: self.turn,
-                    speech_ms,
-                    heard: self.awake || std::mem::take(&mut self.key.used),
-                    onset: self.onset,
-                });
-                vec![
-                    Effect::Mark("end"),
-                    Effect::Utterance {
-                        turn: self.turn,
-                        pcm,
-                        speech_ms,
-                        end_wait_ms,
-                        awake: self.awake,
-                    },
-                ]
-            }
-        }
-    }
-
-    /// The interim effect, every `asr_interim_ms` of an utterance.
-    fn interim(&mut self) -> Option<Effect> {
-        let every = self.config.asr_interim_ms.div_ceil(FRAME_MS);
-        let pcm = self.gate.pcm()?;
-        self.recorded += 1;
-        (every > 0 && self.recorded.is_multiple_of(every)).then(|| Effect::Interim {
-            turn: self.turn + 1,
-            pcm: pcm.to_vec(),
-        })
     }
 }
 
@@ -1540,6 +1285,32 @@ mod tests {
         core
     }
 
+    /// The `agents` of the state come in the order of their reports, the
+    /// latest last, not by name, so that a reader that starts late (the
+    /// helper machine of the kit seeds from it) picks the latest helper.
+    #[test]
+    fn the_agents_of_the_record_keep_the_order_of_their_reports() {
+        let mut core = Core::new(Config::default());
+        for (name, state) in [("coder", "idle"), ("atlas", "idle"), ("coder", "done")] {
+            let record = json!({"name": name, "state": state});
+            core.handle(Input::Agent(agents::Event::State(record)));
+        }
+        let names = |core: &Core| -> Vec<String> {
+            let agents = core.record()["agents"].clone();
+            let names = agents.as_array().unwrap().iter();
+            names
+                .map(|a| a["name"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        assert_eq!(names(&core), ["atlas", "coder"], "coder reported last");
+        core.handle(Input::Agent(agents::Event::State(
+            json!({"name": "atlas", "state": "working"}),
+        )));
+        assert_eq!(names(&core), ["coder", "atlas"], "atlas reported last");
+        core.handle(Input::Agent(agents::Event::Gone("coder".into())));
+        assert_eq!(names(&core), ["atlas"]);
+    }
+
     /// An ACP agent: its state shows, its question is spoken in its voice
     /// when the user is done and waits for yes or no.
     #[test]
@@ -1673,6 +1444,41 @@ mod tests {
         say(&mut core, "Ja.");
         assert!(sub.try_recv().is_err(), "no answer without the key");
         assert!(core.sub_confirm.is_some());
+    }
+
+    /// A sub-agent question whose screen a newer question replaced is
+    /// still a no when its card cannot be shown: it is never left to be
+    /// answered without a screen (review secfix c r2, DB7 a).
+    #[test]
+    fn an_unshowable_question_replaced_on_screen_is_still_refused() {
+        let mut core = with_coder();
+        let mut sub = sub_question(&mut core, true);
+        let old = core.shown.expect("the sub-agent question is on the screen");
+        let effects = core.handle(text(9, false, Ok("Mach das Fenster zu.")));
+        let [(id, _)] = asks(&effects)[..] else {
+            panic!("{effects:?}");
+        };
+        let (answer, mut chat_rx) = oneshot::channel();
+        let event = chat::Event::Confirm {
+            prompt: "Wirklich?".into(),
+            detail: String::new(),
+            always: std::sync::Arc::default(),
+            physical: true,
+            answer,
+        };
+        core.handle(reply(id, event));
+        let new = core.shown.expect("the chat question replaced it");
+        assert_ne!(old, new);
+        assert!(sub.try_recv().is_err(), "the sub question still waits");
+        core.handle(Input::Unshowable(old));
+        assert_eq!(sub.try_recv(), Ok(false), "refused, not left pending");
+        assert!(core.sub_confirm.is_none());
+        assert!(chat_rx.try_recv().is_err());
+        wait_for_key(&mut core);
+        core.handle(Input::ConfirmKey(true));
+        assert_eq!(chat_rx.try_recv(), Ok(Some(true)));
+        core.handle(Input::ConfirmKey(true));
+        assert_eq!(sub.try_recv(), Err(oneshot::error::TryRecvError::Closed));
     }
 
     /// A question that takes a key names its keys as the card does.

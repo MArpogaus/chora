@@ -3,8 +3,10 @@
 
 use super::{
     ClientError, Command, Config, Construct, Content, Duration, EVENTS, FRAME, Hold, Instant, Kind,
-    NAME, Pane, PaneFile, RETRY, Value, Waiting, exported_methods, file, json, runtime, settings,
+    NAME, Node, Pane, PaneFile, RETRY, Value, Waiting, exported_methods, file, json, runtime,
+    settings,
 };
+use chora_kit::wm::focus;
 
 impl Construct {
     /// Names the theme of the space to the HUD host, which colours its
@@ -17,6 +19,7 @@ impl Construct {
 
     /// Builds the space, then takes the events and the free windows.
     pub(crate) fn start(&mut self) -> Result<(), ClientError> {
+        self.voiced.ask(&mut self.rt.conn);
         if !self.rt.conn.query(&format!("id:{NAME}"))?.is_empty() {
             self.rt.conn.apply(vec![Command::Remove {
                 id: NAME.into(),
@@ -24,32 +27,45 @@ impl Construct {
             }])?;
         }
         self.output = (self.rt.outputs()?.into_iter()).find(|o| o.is_virtual != Some(true));
-        self.remove_left_outputs()?;
         let mut methods = exported_methods();
         methods.extend(settings::File::<Config>::methods());
         self.rt.announce(&EVENTS, methods)?;
+        self.clients = self.connected_clients()?;
         if self.overlay {
-            return Ok(());
+            return self.reopen_left_cube();
         }
         self.name_theme()?;
         self.active = true;
+        self.regrab_with(false)?;
         self.build()?;
         self.regrab()?;
-        self.claim_indicator(false);
-        for node in self.rt.conn.query("kind:surface")? {
-            let ours = node.to.as_deref().is_none_or(|t| t == NAME);
-            if node.owner.is_none() && ours {
-                let info = node.surface.unwrap_or_default();
-                let label = info.app_id.or(info.title).unwrap_or_default();
-                self.adopt(&node.id, &label, None, Hold::Own, false)?;
-            }
-        }
+        self.reopen_left_cube()?;
+        let free = self.rt.conn.query("kind:surface")?;
+        self.adopt_free(free)?;
         let start = self.settings.value.start.clone();
         if !start.is_empty() {
             match file::dir().and_then(|d| file::load(&d, &start)) {
                 Ok(file) => self.load(&start, file)?,
-                Err(err) => eprintln!("chora-construct: start: {err}"),
+                Err(err) => crate::log::log_warn!("chora-construct: start: {err}"),
             }
+        }
+        Ok(())
+    }
+
+    /// Takes the free surfaces of the core, and those reserved for the
+    /// construct, as panes of the flavor.
+    pub(crate) fn adopt_free(&mut self, nodes: Vec<Node>) -> Result<(), ClientError> {
+        for node in nodes {
+            if node.owner.is_some() {
+                continue;
+            }
+            let changes = self.book.claim(&node.id, node.to.as_deref(), None);
+            let info = node.surface.unwrap_or_default();
+            let label = info.app_id.or(info.title).unwrap_or_default();
+            let adopt = &mut |construct: &mut Self, id: &str| {
+                construct.adopt(id, &label, None, Hold::Own, false)
+            };
+            self.settle(changes, adopt)?;
         }
         Ok(())
     }
@@ -69,8 +85,7 @@ impl Construct {
             } else {
                 Duration::from_secs(3600)
             };
-            let wait = (self.voice.deadline().into_iter())
-                .chain(self.cube_deadline())
+            let wait = (self.cube_deadline().into_iter())
                 .chain(self.hints.until)
                 .chain(self.doors.deadline())
                 .fold(wait, |wait, t| {
@@ -139,7 +154,7 @@ impl Construct {
                 Kind::Program => {
                     let mint = self.rt.conn.activation_token();
                     let command = pane.command.as_deref().unwrap_or_default();
-                    let token = chora_kit::launch(command, mint.as_deref()).map(|(t, _)| t);
+                    let token = chora_kit::launch::start(command, mint.as_deref()).map(|(t, _)| t);
                     self.waiting.push(Waiting::new(token, pane));
                 }
                 Kind::Plugin => {
@@ -174,9 +189,7 @@ impl Construct {
             },
         ])?;
         if let Some(surface) = self.focus_before.take() {
-            self.rt.conn.try_apply(vec![Command::Focus {
-                surface: Some(surface),
-            }])?;
+            self.rt.conn.try_apply(vec![focus::give(surface)])?;
         }
         self.list = None;
         self.labelled = None;
@@ -240,13 +253,13 @@ impl Construct {
     pub(crate) fn show_manager(&mut self, file: PaneFile) -> Result<Option<PaneFile>, ClientError> {
         let manager = file.manager.clone().unwrap_or_default();
         if let Some(reason) = super::wm::unknown_manager(&self.settings.value.managers, &manager) {
-            eprintln!("chora-construct: the pane of {manager} goes: {reason}");
+            crate::log::log_warn!("chora-construct: the pane of {manager} goes: {reason}");
             return Ok(None);
         }
         match self.open_manager(&manager, None, Some(&file)) {
             Ok(_) => Ok(None),
             Err(ClientError::Rpc(err)) if err.code == super::RpcError::REJECTED => {
-                eprintln!(
+                crate::log::log_warn!(
                     "chora-construct: the pane of {manager} waits: {}",
                     err.message
                 );

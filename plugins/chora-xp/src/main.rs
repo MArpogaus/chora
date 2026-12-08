@@ -2,7 +2,8 @@
 //! showroom flavor of chora. Window frames, the taskbar and the start menu
 //! are image nodes that the plugin rasterizes from the SVG files of the
 //! Exposé theme and of the Windows XP pack. Windows wobble, minimize
-//! through a magic lamp, and live on the four faces of a desktop cube.
+//! through a magic lamp, and live on four desktops; the one cube is the
+//! construct's (DB12).
 
 #![allow(
     clippy::print_stderr,
@@ -14,7 +15,6 @@ mod cascade;
 mod config;
 mod context;
 mod control;
-mod cube;
 mod datetime;
 mod decoration;
 mod desktop_icons;
@@ -81,6 +81,7 @@ struct Args {
 }
 
 fn main() -> ExitCode {
+    chora_kit::log::init();
     let words: Vec<String> = std::env::args().skip(1).collect();
     if words.first().is_some_and(|a| a == launch::RUN_BOX) {
         launch::run_box(&words[1..]);
@@ -88,8 +89,8 @@ fn main() -> ExitCode {
     }
     let args = Args::try_parse().unwrap_or_else(|err| {
         if err.kind() == clap::error::ErrorKind::UnknownArgument {
-            eprintln!(
-                "chora-xp: --wallpaper, --clock, --terminal, --launcher, --program, \
+            tracing::warn!(
+                "--wallpaper, --clock, --terminal, --launcher, --program, \
                  --no-sounds and --file-manager moved into chora-xp.yaml (D62)"
             );
         }
@@ -103,7 +104,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings::File::<Config>::path(args.config.clone(), "chora-xp")?;
     let settings = settings::File::<Config>::load(path, config::DEFAULT)?;
     if let Some(hint) = settings.broken().and_then(config::migration_hint) {
-        eprintln!("chora-xp: {hint}");
+        tracing::warn!("{hint}");
     }
     let exe = std::env::current_exe().and_then(std::fs::canonicalize).ok();
     let dir = assets::resolve(
@@ -183,4 +184,21 @@ fn last_move(wm: &mut Wm, mut event: Event) -> Result<(Event, Option<Event>), Cl
         }
     }
     Ok((event, None))
+}
+
+#[cfg(test)]
+mod tests {
+    /// The line that a failed request leaves in the log (a guard of the
+    /// move of `report` to the kit).
+    #[test]
+    fn report_line() {
+        if chora_kit::testing::in_child() {
+            chora_kit::runtime::report(crate::wm::NAME, &"no such window");
+            return;
+        }
+        assert_eq!(
+            chora_kit::testing::stderr_of("tests::report_line"),
+            "chora-xp: no such window\n"
+        );
+    }
 }

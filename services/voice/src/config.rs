@@ -900,7 +900,7 @@ fn backend(
 }
 
 impl Default for Config {
-    #[allow(clippy::too_many_lines)] // one line per key
+    #[allow(clippy::too_many_lines, reason = "one line per key")]
     fn default() -> Self {
         Self {
             asr_url: "ws://127.0.0.1:8881/v1/realtime?intent=transcription".into(),
@@ -1284,7 +1284,7 @@ mod tests {
         assert_eq!(sandbox_reaches(&no_sandbox, &probe.0), "reached");
         let default = Config::default();
         let sandbox = &default.sandbox_cmd[0];
-        if !on_path(sandbox) {
+        if !chora_kit::desktop_entry::on_path(sandbox) {
             eprintln!("skip: {sandbox} not on PATH");
             assert!(
                 std::env::var_os("CI").is_none(),
@@ -1297,14 +1297,13 @@ mod tests {
         }
     }
 
-    /// A socket for the probe in `XDG_RUNTIME_DIR`, where the main socket
+    /// A socket for the probe in the runtime directory, where the main socket
     /// of chora lives; it goes also when the test panics.
     struct Probe(std::path::PathBuf);
 
     impl Probe {
         fn bind() -> Self {
-            let dir =
-                std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, Into::into);
+            let dir = chora_scene::paths::runtime_home().unwrap_or_else(std::env::temp_dir);
             let path = dir.join(format!("chora-sandbox-probe-{}.sock", std::process::id()));
             let _ = std::fs::remove_file(&path);
             std::os::unix::net::UnixListener::bind(&path).unwrap();
@@ -1324,7 +1323,7 @@ mod tests {
         let probe = "if test -e \"$1\"; then echo reached; else echo hidden; fi";
         let socket = socket.to_string_lossy().into_owned();
         let argv = config.spawn(&words(&["sh", "-c", probe, "sh", &socket]));
-        let empty = std::env::temp_dir().join(format!("chora-sandbox-cwd-{}", std::process::id()));
+        let empty = chora_kit::testing::TempDir::new("chora-sandbox-cwd");
         std::fs::create_dir_all(&empty).unwrap();
         let out = std::process::Command::new(&argv[0])
             .args(&argv[1..])
@@ -1334,11 +1333,6 @@ mod tests {
             .unwrap();
         std::fs::remove_dir(&empty).unwrap();
         String::from_utf8_lossy(&out.stdout).trim().to_owned()
-    }
-
-    fn on_path(program: &str) -> bool {
-        std::env::var_os("PATH")
-            .is_some_and(|paths| std::env::split_paths(&paths).any(|d| d.join(program).is_file()))
     }
 
     #[test]
@@ -1442,7 +1436,7 @@ mod tests {
     fn a_key_goes_into_the_bearer_header() {
         let mut config = Config::default();
         assert_eq!(config.llm().unwrap().headers, []);
-        let file = std::env::temp_dir().join(format!("chora-voice-key-{}", std::process::id()));
+        let file = chora_kit::testing::TempDir::unmade("chora-voice-key");
         std::fs::write(&file, "sk-1\n").unwrap();
         config.llm_api_key_file = file.to_string_lossy().into();
         config.llm_headers.insert("X-Title".into(), "chora".into());

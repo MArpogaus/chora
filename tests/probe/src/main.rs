@@ -45,7 +45,8 @@
 //!   With `--report`, it activates with `XDG_ACTIVATION_TOKEN` when the
 //!   environment has it, and prints a line `press X Y` for each button
 //!   press, at the point of the surface, and `key CODE` for each key
-//!   press that it gets.
+//!   press that it gets. With `--title TEXT`, the toplevel has that title;
+//!   with `--server-deco`, it asks the compositor for a frame.
 
 #![allow(
     clippy::print_stdout,
@@ -58,7 +59,7 @@ mod sandbox;
 
 use std::{
     fs::File,
-    io::Write,
+    io::{ErrorKind, Write},
     os::fd::AsFd,
     process::ExitCode,
     time::{Duration, Instant},
@@ -70,7 +71,9 @@ use rustix::{
     time::{ClockId, clock_gettime},
 };
 use wayland_client::{
-    Connection, Dispatch, EventQueue, QueueHandle, WEnum, delegate_noop, event_created_child,
+    Connection, Dispatch, EventQueue, QueueHandle, WEnum,
+    backend::WaylandError,
+    delegate_noop, event_created_child,
     protocol::{
         wl_buffer::{self, WlBuffer},
         wl_callback::{self, WlCallback},
@@ -178,10 +181,13 @@ struct Probe {
     decoration_manager: Option<ZxdgDecorationManagerV1>,
     /// Kept alive so that the compositor keeps drawing the frame.
     decorations: Vec<ZxdgToplevelDecorationV1>,
-    /// Mode `window --report`: print the presses of buttons and keys.
+    /// Mode `window --report`: print the presses of buttons and keys, and
+    /// `enter` and `leave` when the keyboard comes and goes.
     report: bool,
     /// The last point of the pointer on the surface.
     pointer_at: (f64, f64),
+    /// Why the connection to the compositor failed or hung up.
+    lost: Option<String>,
 }
 
 /// The answer to a request for presentation feedback.
@@ -609,6 +615,9 @@ fn toplevel(queue: &mut Queue, probe: &mut Probe) -> Result<(WlSurface, XdgSurfa
     let xdg_surface = wm_base.get_xdg_surface(&surface, &qh, 1);
     let toplevel = xdg_surface.get_toplevel(&qh, ());
     toplevel.set_app_id("chora-probe".into());
+    if let Some(title) = std::env::args().skip_while(|a| a != "--title").nth(1) {
+        toplevel.set_title(title);
+    }
     if std::env::args().any(|a| a == "--server-deco")
         && let Some(manager) = &probe.decoration_manager
     {
@@ -673,6 +682,9 @@ fn window(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
         dispatch_until(queue, probe, wait, |p| {
             p.sizes.len() > configures || (exit_on_close && p.closed)
         });
+        if let Some(why) = &probe.lost {
+            return Err(format!("the compositor is gone: {why}"));
+        }
     }
 }
 
@@ -751,6 +763,9 @@ fn clip(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
     loop {
         let enters = probe.enters;
         if !dispatch_until(queue, probe, TIMEOUT, |p| p.enters != enters) {
+            if let Some(why) = &probe.lost {
+                return Err(format!("the compositor is gone: {why}"));
+            }
             continue;
         }
         if !offered {
@@ -796,7 +811,8 @@ fn paint(
 }
 
 /// Dispatches events until a condition holds or the time is up. Returns
-/// whether the condition holds.
+/// whether the condition holds. A failed or hung up connection sets
+/// `probe.lost`, so that a loop that waits for ever can end.
 fn dispatch_until(
     queue: &mut Queue,
     probe: &mut Probe,
@@ -805,14 +821,19 @@ fn dispatch_until(
 ) -> bool {
     let deadline = Instant::now() + timeout;
     loop {
-        if queue.dispatch_pending(probe).is_err() {
+        if let Err(e) = queue.dispatch_pending(probe) {
+            probe.lost = Some(e.to_string());
             return false;
         }
         if done(probe) {
             return true;
         }
         let left = deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() || queue.flush().is_err() {
+        if left.is_zero() {
+            return false;
+        }
+        if let Err(e) = queue.flush() {
+            probe.lost = Some(e.to_string());
             return false;
         }
         if let Some(guard) = queue.prepare_read() {
@@ -822,8 +843,15 @@ fn dispatch_until(
                 tv_sec: 1,
                 tv_nsec: 0,
             });
-            if poll(&mut fds, Some(&timeout)).unwrap_or(0) > 0 && guard.read().is_err() {
-                return false;
+            if poll(&mut fds, Some(&timeout)).unwrap_or(0) > 0 {
+                match guard.read() {
+                    Ok(_) => {}
+                    Err(WaylandError::Io(e)) if e.kind() == ErrorKind::WouldBlock => {}
+                    Err(e) => {
+                        probe.lost = Some(e.to_string());
+                        return false;
+                    }
+                }
             }
         }
     }
@@ -1000,12 +1028,14 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for Probe {
             wl_keyboard::Event::Enter { serial, .. } => {
                 probe.keyboard = true;
                 probe.enter_serial = serial;
-                if probe.clip.is_some() {
+                if probe.clip.is_some() || probe.report {
                     probe.enters += 1;
                     println!("enter");
                 }
             }
-            wl_keyboard::Event::Leave { .. } if probe.clip.is_some() => println!("leave"),
+            wl_keyboard::Event::Leave { .. } if probe.clip.is_some() || probe.report => {
+                println!("leave");
+            }
             wl_keyboard::Event::RepeatInfo { rate, delay } => probe.repeat = Some((rate, delay)),
             wl_keyboard::Event::Key {
                 key,

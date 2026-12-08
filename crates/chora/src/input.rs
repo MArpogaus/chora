@@ -9,8 +9,7 @@
 use std::{sync::atomic::Ordering, time::Duration};
 
 use chora_scene::{
-    Binding, Command, Event as SceneEvent, GivenGrab, MOVE, NodeKind, ScrollSource,
-    ipc::{PressState, RpcError},
+    Binding, Event as SceneEvent, GivenGrab, MOVE, NodeKind, ScrollSource, ipc::PressState,
 };
 use smithay::{
     backend::input::{
@@ -32,15 +31,26 @@ use smithay::{
     },
     output::Output,
     reexports::wayland_server::{Resource, protocol::wl_surface::WlSurface},
-    utils::{Logical, Point, SERIAL_COUNTER, Serial},
+    utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Serial},
     wayland::pointer_constraints::{PointerConstraint, with_pointer_constraint},
 };
 
 use crate::{
-    output::{Spot, output_area},
+    output::{Spot, output_area, scene_rect},
     render,
     state::{ButtonGrab, ClientState, HeldGrab, NodeGrab, Repeat, State, Suppressed},
 };
+
+mod grabs;
+mod place;
+mod plane;
+
+use place::grab_action;
+#[cfg(test)]
+pub(crate) use place::holds_other_claim;
+pub use plane::PlaneGrab;
+pub(crate) use plane::anchor;
+use plane::{local_for, position_for, start_plane_grab};
 
 /// What a key press does besides reaching a client.
 enum KeyAction {
@@ -160,11 +170,7 @@ pub fn key(state: &mut State, code: Keycode, key_state: KeyState, time: InputTim
             }
         }
         Some(KeyAction::Grab(conn, binding, injected)) => {
-            state.note_act(vec![conn]);
-            if !injected && key_state == KeyState::Pressed {
-                state.choose_manager_of(conn);
-            }
-            hold_grab(state, conn, binding, code, injected);
+            take_grab(state, (conn, binding, injected), code, key_state);
         }
         Some(KeyAction::Node(owner, event)) => {
             if key_state == KeyState::Pressed {
@@ -183,6 +189,23 @@ pub fn key(state: &mut State, code: Keycode, key_state: KeyState, time: InputTim
     if key_state == KeyState::Released {
         release_grabs(state, &keyboard.modifier_state());
     }
+}
+
+/// A key that a client grabbed: a press of the user, in the test mode an
+/// injected one too, also chooses the manager of the client (D55).
+fn take_grab(
+    state: &mut State,
+    (conn, binding, injected): (u64, Binding, bool),
+    code: Keycode,
+    key_state: KeyState,
+) {
+    state.note_act(vec![conn]);
+    let real = !injected || state.injected_press_is_real;
+    if real && key_state == KeyState::Pressed {
+        state.choose_manager_of(conn);
+    }
+    end_lone_taps_of_others(state, conn);
+    hold_grab(state, conn, binding, code, injected);
 }
 
 /// Tells the client of a key grab about the press and keeps the grab until
@@ -273,6 +296,8 @@ fn pressed_key(
             KeyAction::Node(owner.clone(), Box::new(event)),
             Suppressed::Node(owner, node),
         )
+    } else if closes_layer_popup(state, mods, &syms.0) {
+        (KeyAction::Swallow, Suppressed::Swallow)
     } else {
         return FilterResult::Forward;
     };
@@ -280,6 +305,20 @@ fn pressed_key(
     state.held.keys.retain(|(k, _)| *k != code);
     state.held.keys.push((code, suppressed));
     FilterResult::Intercept(action)
+}
+
+/// Whether an Escape closed a popup of a layer surface and so goes to no
+/// client: the tooltip of a bar, which owns no keyboard (ti-76). Not while
+/// the session locks, a layer surface holds the keyboard or a popup grab
+/// does: they take the key themselves.
+fn closes_layer_popup(state: &mut State, mods: &ModifiersState, syms: &[Keysym]) -> bool {
+    let plain = !(mods.ctrl || mods.alt || mods.logo || mods.shift);
+    plain
+        && syms.contains(&Keysym::Escape)
+        && state.lock.is_none()
+        && state.exclusive_layer().is_none()
+        && !crate::state::popup_grabbed(&state.keyboard())
+        && state.dismiss_layer_popups()
 }
 
 /// Tells the client of a grab that its key went down or up.
@@ -290,6 +329,22 @@ fn grabbed(state: &mut State, conn: u64, binding: &Binding, press: PressState, i
         injected,
     };
     state.ipc.send_to(conn, &event);
+}
+
+/// Ends the held taps of a lone modifier of the clients other than `conn`
+/// without their release, at a press that a grab of `conn` takes: Super
+/// with a chord or a drag of another client is no tap of Super, so a
+/// Start menu of the program of a face does not open unasked (rw-1).
+fn end_lone_taps_of_others(state: &mut State, conn: u64) {
+    (state.held.grabs).retain(|h| h.conn == conn || !lone_modifier(&h.binding));
+}
+
+/// True for a binding whose key is a modifier itself, as `Super+Super_L`:
+/// a tap of the modifier.
+fn lone_modifier(binding: &Binding) -> bool {
+    ["Super_", "Alt_", "Control_", "Shift_", "Meta_"]
+        .iter()
+        .any(|m| binding.key.starts_with(m))
 }
 
 /// True for a binding without Ctrl, Alt or Super. It needs the capability
@@ -327,9 +382,9 @@ impl State {
     /// the capability `input.grab-any` that allowed them.
     pub fn revoke_free_grabs(&mut self, name: &str) {
         let conns = self.ipc.conns_of(name);
-        for conn in &conns {
-            self.ipc.drop_free_grabs(*conn);
-        }
+        let dropped = (conns.iter())
+            .flat_map(|conn| self.ipc.drop_free_grabs(*conn))
+            .collect::<Vec<_>>();
         let (ends, keep) = std::mem::take(&mut self.held.grabs)
             .into_iter()
             .partition(|h| conns.contains(&h.conn) && free_binding(&h.binding));
@@ -343,6 +398,7 @@ impl State {
                 grab.injected,
             );
         }
+        self.tell_ungrabbed(dropped);
     }
 
     /// Sends the held key of a node again when its time came, as a client
@@ -451,70 +507,6 @@ fn press_action(
         }
     }
     grab_action(state, mods, syms, false)
-}
-
-/// The grab of a binding, unless the session is locked. A grab that waits
-/// for the manager under the pointer swallows the key: it must not reach
-/// the focused client as a raw key. An injected key has no pointer, and
-/// goes to the grab, except in the test mode of `injected_press_is_real`,
-/// where it counts as a key of the person.
-fn grab_action(
-    state: &State,
-    mods: &ModifiersState,
-    syms: &[Keysym],
-    injected: bool,
-) -> Option<KeyAction> {
-    if state.lock.is_some() {
-        return None;
-    }
-    let (conn, binding) = state.ipc.grab_for_where(mods, syms, |_| true)?;
-    if injected && !state.injected_press_is_real {
-        return Some(KeyAction::Grab(conn, binding, true));
-    }
-    let place = key_place(state);
-    let held_back = |conn| {
-        place
-            .as_deref()
-            .is_some_and(|place| holds_other_claim(state, conn, place))
-    };
-    Some(
-        match state.ipc.grab_for_where(mods, syms, |c| !held_back(c)) {
-            Some((conn, binding)) => KeyAction::Grab(conn, binding, injected),
-            None => KeyAction::Swallow,
-        },
-    )
-}
-
-/// The window manager whose claim holds the pointer: where the person
-/// is when a key goes down.
-fn key_place(state: &State) -> Option<String> {
-    let spot = state.spot(state.pointer_layout)?;
-    let point = [spot.scene.x, spot.scene.y];
-    chora_scene::claimant_at(state.scene.nodes(), point, |n| state.ipc.live(n)).map(String::from)
-}
-
-/// Whether the client of `conn` is a window manager of virtual outputs,
-/// other than `place`, the one under the pointer: its claims all lie on
-/// virtual outputs, as those of a manager in a pane or on a face of a
-/// cube do. A space that shows them on a screen is no such manager, and
-/// keeps its keys.
-pub(crate) fn holds_other_claim(state: &State, conn: u64, place: &str) -> bool {
-    let Some(name) = state.ipc.name(conn).filter(|name| *name != place) else {
-        return false;
-    };
-    let virtuals: Vec<_> = (state.assets.virtuals.iter())
-        .map(|v| crate::output::output_area(v.output()).to_f64())
-        .collect();
-    let mut claims = (state.scene.nodes())
-        .filter(|n| n.owner.as_deref() == Some(name))
-        .filter_map(|n| n.props.claim)
-        .peekable();
-    claims.peek().is_some()
-        && claims.all(|[x, y, _, _]| {
-            virtuals
-                .iter()
-                .any(|area| area.contains(Point::<f64, Logical>::from((x, y))))
-        })
 }
 
 /// Relative motion, as from a mouse on real hardware. The pointer stays on
@@ -633,7 +625,6 @@ fn drag_node(state: &mut State, spot: &Spot, time: InputTime) {
     };
     let position = position_for(&state.scene, &outputs, &grab.node, spot);
     let local = local_for(&state.scene, &outputs, &grab.node, spot).unwrap_or(grab.local);
-    #[allow(clippy::float_cmp, reason = "the same input gives the same numbers")]
     if (grab.position, grab.local) != (position, local) {
         grab.position = position;
         grab.local = local;
@@ -765,6 +756,7 @@ pub fn press_button(
         click_focus(state);
         note_input(state, pointer.current_focus(), serial, true);
         press_node(state, code, injected);
+        press_layer(state);
         start_plane_grab(state, &pointer, code, serial);
     } else {
         note_input(state, pointer.current_focus(), serial, false);
@@ -792,18 +784,21 @@ type Grabbed = (u64, String, PressState, bool, bool);
 
 /// The grab that a press of a button with modifiers starts, if a client
 /// grabbed the binding. As for a new toplevel: without an output, the
-/// pointer is in no claim.
+/// pointer is in no claim and over no node.
 fn open_button_grab(state: &mut State, code: u32) -> Option<Grabbed> {
     if state.button_grab.is_some() || state.lock.is_some() {
         return None;
     }
     let keyboard = state.keyboard();
     let mods = keyboard.modifier_state();
-    let pointer =
-        (state.spot(state.pointer_layout)).map_or([f64::NAN; 2], |s| [s.scene.x, s.scene.y]);
-    let (conn, binding) = state
-        .ipc
-        .button_grab_for(&mods, code, &state.scene, pointer)?;
+    let spot = state.spot(state.pointer_layout);
+    let pointer = (spot.as_ref()).map_or([f64::NAN; 2], |s| [s.scene.x, s.scene.y]);
+    let under = (spot.as_ref()).and_then(|s| render::node_under(state, s));
+    let at = crate::ipc::Pointer {
+        point: pointer,
+        node: under.as_deref(),
+    };
+    let (conn, binding) = (state.ipc).button_grab_for(&mods, code, &state.scene, &at)?;
     let binding = binding.to_string();
     let to_pointer = binding == MOVE;
     let window = window_under_pointer(state);
@@ -942,7 +937,9 @@ pub fn start_move(state: &mut State, toplevel: &WlSurface, surface: &str, serial
 /// window of a move and the state of a drag that came with it. Without
 /// an output under the pointer the event has the pointer in the layout
 /// and no output name, so that a release always arrives. `injected` is
-/// set when the press of the grab did not come from the person.
+/// set when the press of the grab did not come from the person. A press
+/// ends the held taps of a lone modifier of other clients
+/// ([`end_lone_taps_of_others`]).
 fn send_button(
     state: &mut State,
     (conn, binding): (u64, String),
@@ -950,6 +947,9 @@ fn send_button(
     window: Option<(&str, Option<GivenGrab>)>,
     injected: bool,
 ) {
+    if press == PressState::Pressed {
+        end_lone_taps_of_others(state, conn);
+    }
     let (surface, grab) = window.unzip();
     let layout = [state.pointer_layout.x, state.pointer_layout.y];
     let (position, output, local) =
@@ -979,238 +979,7 @@ fn real_press_of(state: &State, button: u32) -> Option<Serial> {
     (pressed == button).then_some(serial)
 }
 
-impl State {
-    /// The press of the pointer grab that a client name holds: the grab
-    /// of a button binding or of `move`, or the press on one of its own
-    /// nodes.
-    fn held_press(&self, name: &str) -> Option<HeldPress> {
-        let of_button = (self.button_grab.as_ref())
-            .filter(|g| self.ipc.name(g.conn) == Some(name))
-            .map(|g| HeldPress {
-                button: g.button,
-                real: g.real,
-                window: g.window.clone(),
-                node: None,
-            });
-        let owns = |node: &str| {
-            let owner = self.scene.node(node).and_then(|n| n.owner.as_deref());
-            owner == Some(name)
-        };
-        let of_node = (self.node_grab.as_ref())
-            .filter(|g| owns(&g.node))
-            .map(|g| HeldPress {
-                button: g.button,
-                real: g.real,
-                window: None,
-                node: Some(g.node.clone()),
-            });
-        of_button.or(of_node)
-    }
-
-    /// Whether a press drags a window: the window asked for the move or
-    /// was under the pointer at the press of a binding, or the press hit
-    /// a node of the group that holds the window, as a title bar.
-    fn drags(&self, held: &HeldPress, surface: &str) -> bool {
-        if held.window.as_deref() == Some(surface) {
-            return true;
-        }
-        let Some(group) = (held.node.as_deref())
-            .and_then(|node| self.scene.node(node))
-            .and_then(|node| node.parent.as_deref())
-        else {
-            return false;
-        };
-        let mut parent = self.scene.node(surface).and_then(|n| n.parent.as_deref());
-        while let Some(id) = parent {
-            if id == group {
-                return true;
-            }
-            parent = self.scene.node(id).and_then(|n| n.parent.as_deref());
-        }
-        false
-    }
-
-    /// Why the window manager `name` with the connections `conns` must
-    /// not give its drag of `surface` to the window manager `to`
-    /// (`give_grab`), if so; else the connection of `to` that gets it and
-    /// the press. The grab moves only between window managers: both hold
-    /// a claim, neither is confined, and the giver answers no method call
-    /// of a confined caller. No other client holds a button. The giver
-    /// holds the press of a button that the user made and still holds,
-    /// with no injected input since, and that press drags `surface`. The
-    /// receiver grabbed `move`, which carries the rest of the drag.
-    fn grab_give_refusal(
-        &self,
-        conns: &[u64],
-        name: &str,
-        (surface, to): (&str, &str),
-    ) -> Result<(u64, Press), String> {
-        let confined = |c: &u64| self.ipc.confined(*c) || self.methods.serves_confined(*c);
-        if conns.is_empty() || conns.iter().any(confined) {
-            return Err("a confined client, or a call of one, gives no drag".into());
-        }
-        if !self.scene.holds_claim(name) || !self.scene.holds_claim(to) {
-            return Err("a drag goes only between window managers with a claim".into());
-        }
-        let foreign = |g: &ButtonGrab| self.ipc.name(g.conn) != Some(name);
-        if self.button_grab.as_ref().is_some_and(foreign) {
-            return Err("another client holds a button of the pointer".into());
-        }
-        let Some(held) = self.held_press(name) else {
-            return Err(format!("{name} holds no pointer grab"));
-        };
-        let press = (held.real).filter(|s| self.last_real_button == Some((*s, held.button)));
-        let Some(press) = press.filter(|_| self.lock.is_none()) else {
-            return Err("only the drag of a real press that the user still holds goes".into());
-        };
-        if !self.drags(&held, surface) {
-            return Err(format!("the press is no drag of {surface}"));
-        }
-        if self.spot(self.pointer_layout).is_none() {
-            return Err("the pointer is on no output".into());
-        }
-        let receiver = (self.ipc.move_grab_of(to)).filter(|c| !self.ipc.confined(*c));
-        let receiver = receiver.ok_or_else(|| format!("{to} grabbed no `move`, or is confined"))?;
-        Ok((receiver, (press, held.button)))
-    }
-
-    /// Refuses a transaction with a `give_grab` that must not move the
-    /// pointer grab, before any command of it runs: by the rules of the
-    /// grab, and a state of the drag that is not finite or larger than
-    /// [`MAX_WOBBLE`]. Answers the press of the drag, which the
-    /// transaction keeps until it applies.
-    pub fn check_grab_gives(
-        &self,
-        conn: u64,
-        commands: &[Command],
-    ) -> Result<Option<Press>, RpcError> {
-        let refuse = |why: String| RpcError::new(RpcError::REJECTED, why);
-        let name = self.ipc.name(conn).unwrap_or_default();
-        let mut press = None;
-        for command in commands {
-            let Command::GiveGrab {
-                surface,
-                to,
-                point,
-                velocity,
-                wobble,
-            } = command
-            else {
-                continue;
-            };
-            if !point.iter().chain(velocity).all(|v| v.is_finite()) {
-                return Err(refuse(
-                    "the point and the velocity of a drag are finite".into(),
-                ));
-            }
-            let size = wobble.as_ref().map_or(0, |w| w.to_string().len());
-            if size > MAX_WOBBLE {
-                return Err(refuse(format!(
-                    "the wobble of a drag has at most {MAX_WOBBLE} bytes"
-                )));
-            }
-            let (_, seen) = self
-                .grab_give_refusal(&[conn], name, (surface, to))
-                .map_err(refuse)?;
-            press = Some(seen);
-        }
-        Ok(press)
-    }
-
-    /// Refuses a transaction with a `give_grab` when it applies: the
-    /// rules hold again, and the press is the one of the check, so a
-    /// release and a new press while the transaction waited give nothing.
-    /// The whole transaction fails and the window stays.
-    pub fn check_grab_still_gives(
-        &self,
-        owner: &str,
-        commands: &[Command],
-        checked: Option<Press>,
-    ) -> Result<(), RpcError> {
-        let refuse = |why: String| RpcError::new(RpcError::REJECTED, why);
-        let conns = self.ipc.conns_of(owner);
-        for command in commands {
-            if let Command::GiveGrab { surface, to, .. } = command {
-                let (_, press) = self
-                    .grab_give_refusal(&conns, owner, (surface, to))
-                    .map_err(refuse)?;
-                if checked != Some(press) {
-                    return Err(refuse(
-                        "the press of the drag ended while the transaction waited".into(),
-                    ));
-                }
-            }
-        }
-        Ok(())
-    }
-
-    /// Moves the pointer grab of the window manager `from` to `to` with
-    /// the window that `from` gave it in this transaction: `to` gets the
-    /// press of `move` with the window and the state of the drag, and
-    /// `from` hears no more of the button. The transaction passed
-    /// [`Self::check_grab_still_gives`] just before it applied.
-    pub fn move_grab(&mut self, surface: &str, to: &str, from: &str, grab: GivenGrab) {
-        let receiver = (self.ipc.move_grab_of(to)).filter(|c| !self.ipc.confined(*c));
-        let held = self.held_press(from);
-        let press = held.and_then(|h| Some((h.real?, h.button)));
-        let (Some(receiver), Some((real, button))) = (receiver, press) else {
-            tracing::warn!(%surface, %from, %to, "the drag stays: its press or its receiver went");
-            return;
-        };
-        let own = |g: &mut ButtonGrab| self.ipc.name(g.conn) == Some(from);
-        let of_button = self.button_grab.take_if(own);
-        let to_pointer = of_button.as_ref().is_none_or(|g| g.to_pointer);
-        if of_button.is_none() {
-            self.node_grab = None;
-        }
-        self.button_grab = Some(ButtonGrab {
-            conn: receiver,
-            binding: MOVE.into(),
-            button,
-            real: Some(real),
-            to_pointer,
-            given: Some(surface.into()),
-            window: Some(surface.into()),
-        });
-        self.unpin_press(to);
-        let window = Some((surface, Some(grab)));
-        send_button(
-            self,
-            (receiver, MOVE.into()),
-            PressState::Pressed,
-            window,
-            false,
-        );
-    }
-
-    /// Ends a pointer grab that came with a window when its holder does
-    /// not have the window, and no reservation keeps it for the holder:
-    /// the grab never stays with a client that did not get the window.
-    /// The holder gets the release of `move`, so that its drag ends too.
-    /// Returns whether a grab ended.
-    pub fn drop_stray_grab(&mut self) -> bool {
-        let Some(grab) = &self.button_grab else {
-            return false;
-        };
-        let Some(window) = &grab.given else {
-            return false;
-        };
-        let holder = self.ipc.name(grab.conn);
-        let kept = self.scene.node(window).is_some_and(|node| {
-            let holds = |name: &Option<String>| name.as_deref() == holder;
-            holder.is_some() && (holds(&node.owner) || node.owner.is_none() && holds(&node.to))
-        });
-        if kept {
-            return false;
-        }
-        if let Some(stray) = self.button_grab.take() {
-            let injected = stray.real.is_none();
-            let to = (stray.conn, stray.binding);
-            send_button(self, to, PressState::Released, None, injected);
-        }
-        true
-    }
-}
+impl State {}
 
 /// The press of a drag: its serial and its button.
 pub type Press = (Serial, u32);
@@ -1263,6 +1032,66 @@ fn hover(state: &mut State, spot: &Spot, moved: bool) {
     }
 }
 
+/// A press on a layer surface that is a bar or a panel of a flavor is a
+/// command to the window manager whose claim holds the point. Where the
+/// bar lies outside every claim, the managers whose claim lies on the
+/// output of the bar get the act, else every live manager: the keyboard
+/// goes to the panel which the click opens, as it does for a key that the
+/// manager grabbed (ti-52). Only a real press counts (see
+/// [`State::note_act`]).
+fn press_layer(state: &mut State) {
+    let Some(spot) = state.spot(state.pointer_layout) else {
+        return;
+    };
+    let Some(under) = render::surface_under(state, &spot) else {
+        return;
+    };
+    if !state.is_layer_surface(&under.surface) {
+        return;
+    }
+    let point = [spot.scene.x, spot.scene.y];
+    let claimant = chora_scene::claimant_at(state.scene.nodes(), point, |n| state.ipc.live(n));
+    let managers = claimant.map_or_else(
+        || {
+            let output = state.output_of_layer(&under.surface).unwrap_or(spot.output);
+            managers_on(state, &output)
+        },
+        |owner| vec![owner.to_owned()],
+    );
+    let conns = (managers.iter())
+        .flat_map(|owner| state.owner_conns(Some(owner)))
+        .collect();
+    state.note_act(conns);
+}
+
+/// The live window managers with a claim on an output; where none has,
+/// all of them.
+fn managers_on(state: &State, output: &Output) -> Vec<String> {
+    let screen = Rectangle::from_size(output_area(output).size);
+    let shown = scene_rect(&state.camera(output), screen);
+    let claims = || {
+        (state.scene.nodes())
+            .filter(|n| n.owner.as_deref().is_some_and(|o| state.ipc.live(o)))
+            .filter_map(|n| Some((n.owner.as_deref()?, n.props.claim?)))
+    };
+    let on_output = |[x, y, w, h]: &[f64; 4]| {
+        shown.overlaps(Rectangle::<f64, Logical>::new(
+            (*x, *y).into(),
+            (*w, *h).into(),
+        ))
+    };
+    let mut owners: Vec<String> = claims()
+        .filter(|(_, claim)| on_output(claim))
+        .map(|(owner, _)| owner.to_owned())
+        .collect();
+    if owners.is_empty() {
+        owners = claims().map(|(owner, _)| owner.to_owned()).collect();
+    }
+    owners.sort_unstable();
+    owners.dedup();
+    owners
+}
+
 /// Tells plugins about a press over a node. Over a rect or an image, the
 /// moves and the release of the button follow.
 fn press_node(state: &mut State, button: u32, injected: bool) {
@@ -1309,288 +1138,6 @@ fn press_node(state: &mut State, button: u32, injected: bool) {
             local,
             real,
         });
-    }
-}
-
-/// Where a node is reached from: the list of the root or of the overlay
-/// of an output, and the pointer in its coordinates. Under the overlay of
-/// an output the coordinates are those of that output, also while a drag
-/// crosses to another one; elsewhere they are scene coordinates.
-pub(crate) fn anchor(
-    scene: &chora_scene::Scene,
-    outputs: &[Output],
-    node: &str,
-    spot: &Spot,
-) -> (String, Point<f64, Logical>) {
-    let overlay = outputs
-        .iter()
-        .find(|o| scene.is_within(node, &chora_scene::overlay_id(&o.name())));
-    match overlay {
-        Some(o) => (
-            chora_scene::overlay_id(&o.name()),
-            spot.local + (output_area(&spot.output).loc - output_area(o).loc).to_f64(),
-        ),
-        None => (chora_scene::ROOT.into(), spot.scene),
-    }
-}
-
-/// The position of the pointer for a node, as `anchor` tells it.
-fn position_for(
-    scene: &chora_scene::Scene,
-    outputs: &[Output],
-    node: &str,
-    spot: &Spot,
-) -> [f64; 2] {
-    let (_, at) = anchor(scene, outputs, node, spot);
-    [at.x, at.y]
-}
-
-/// The pointer in the coordinates of a node, mapped through its planes
-/// without a test of the inside. `None` when a plane shows the pointer
-/// behind the eye.
-fn local_for(
-    scene: &chora_scene::Scene,
-    outputs: &[Output],
-    node: &str,
-    spot: &Spot,
-) -> Option<[f64; 2]> {
-    let (start, at) = anchor(scene, outputs, node, spot);
-    let local = render::local_in(scene, &start, at, node)?;
-    Some([local.x, local.y])
-}
-
-/// Starts the press of a surface under a plane at the first button, in
-/// place of the click grab that Smithay would start on that surface.
-fn start_plane_grab(
-    state: &mut State,
-    pointer: &PointerHandle<State>,
-    button: u32,
-    serial: Serial,
-) {
-    if pointer.is_grabbed() {
-        return;
-    }
-    let focus = pointer.current_focus();
-    let Some(pin) = Pin::under(state, focus.as_ref()) else {
-        return;
-    };
-    let grab = PlaneGrab {
-        start: GrabStartData {
-            focus: Some((pin.surface.clone(), pointer.current_location() - pin.last)),
-            button,
-            location: pointer.current_location(),
-        },
-        popup: None,
-        pin: Some(pin),
-    };
-    pointer.set_grab(state, grab, serial, Focus::Keep);
-}
-
-/// The press on a surface under a plane: its node, the surface, the
-/// origin of the surface in the coordinates of the node, and the last
-/// point on the surface that the client got.
-struct Pin {
-    node: String,
-    /// The pane that forwarded the press.
-    via: Option<String>,
-    surface: WlSurface,
-    origin: Point<f64, Logical>,
-    last: Point<f64, Logical>,
-}
-
-impl Pin {
-    /// The press on the surface under the pointer, if the pointer has
-    /// that surface as its focus and it is under a plane.
-    fn under(state: &State, focus: Option<&WlSurface>) -> Option<Self> {
-        let spot = state.spot(state.pointer_layout)?;
-        let under = render::surface_under(state, &spot)?;
-        let (Some(origin), Some(node)) = (under.plane, under.node) else {
-            return None;
-        };
-        (focus == Some(&under.surface)).then(|| Self {
-            node,
-            via: spot.via,
-            last: spot.scene - under.location,
-            surface: under.surface,
-            origin,
-        })
-    }
-
-    /// The surface with the location that gives its client the point that
-    /// the plane maps to the pointer at `location`. The node is reached
-    /// from the root or the overlay of an output, as `anchor` tells. When
-    /// the plane shows the pointer behind the eye, the client keeps its
-    /// last point. `None` when the node left the scene, the last frame
-    /// left its plane out, or the pointer left the pane of the press, as
-    /// an injected drag does.
-    fn mapped(
-        &mut self,
-        state: &State,
-        location: Point<f64, Logical>,
-    ) -> Option<(WlSurface, Point<f64, Logical>)> {
-        let spot = state.spot(state.pointer_layout)?;
-        let (start, at) = anchor(&state.scene, &state.all_outputs(), &self.node, &spot);
-        if spot.via != self.via
-            || !state.scene.is_within(&self.node, &start)
-            || render::left_out(state, &spot.output, &self.node)
-        {
-            return None;
-        }
-        if let Some(local) = render::local_in(&state.scene, &start, at, &self.node) {
-            self.last = local - self.origin;
-        }
-        Some((self.surface.clone(), location - self.last))
-    }
-}
-
-/// The grab of a press on a surface under a plane, alone or around the
-/// grab of a popup. Each motion of the press maps through the plane, also
-/// outside the node, and goes to the surface of the press. Alone, the
-/// grab ends when the last button goes up; around a popup, the press
-/// ends and the popup keeps the pointer. Any other grab ends it, and with
-/// it the press.
-pub struct PlaneGrab {
-    start: GrabStartData<State>,
-    popup: Option<PopupPointerGrab<State>>,
-    pin: Option<Pin>,
-}
-
-impl PlaneGrab {
-    /// The grab of a popup, in which a press under a plane maps through
-    /// the plane.
-    pub fn popup(popup: PopupPointerGrab<State>) -> Self {
-        Self {
-            start: popup.start_data().clone(),
-            popup: Some(popup),
-            pin: None,
-        }
-    }
-}
-
-/// Passes an event of a gesture to the popup, or else to the focus.
-macro_rules! gestures {
-    ($($name:ident: $event:ty),* $(,)?) => {$(
-        fn $name(
-            &mut self,
-            data: &mut State,
-            handle: &mut PointerInnerHandle<'_, State>,
-            event: &$event,
-        ) {
-            match &mut self.popup {
-                Some(popup) => popup.$name(data, handle, event),
-                None => handle.$name(data, event),
-            }
-        }
-    )*};
-}
-
-impl PointerGrab<State> for PlaneGrab {
-    fn motion(
-        &mut self,
-        data: &mut State,
-        handle: &mut PointerInnerHandle<'_, State>,
-        focus: Option<(WlSurface, Point<f64, Logical>)>,
-        event: &MotionEvent,
-    ) {
-        let mapped = self
-            .pin
-            .as_mut()
-            .map(|pin| pin.mapped(data, event.location));
-        if mapped.as_ref().is_some_and(Option::is_none) {
-            self.pin = None;
-            if self.popup.is_none() {
-                handle.unset_grab(self, data, event.serial, event.time, true);
-                return;
-            }
-        }
-        let focus = mapped.flatten().or(focus);
-        match &mut self.popup {
-            Some(popup) => popup.motion(data, handle, focus, event),
-            None => handle.motion(data, focus, event),
-        }
-    }
-
-    fn relative_motion(
-        &mut self,
-        data: &mut State,
-        handle: &mut PointerInnerHandle<'_, State>,
-        focus: Option<(WlSurface, Point<f64, Logical>)>,
-        event: &RelativeMotionEvent,
-    ) {
-        let location = handle.current_location();
-        let focus = match &self.pin {
-            Some(pin) => Some((pin.surface.clone(), location - pin.last)),
-            None => focus,
-        };
-        match &mut self.popup {
-            Some(popup) => popup.relative_motion(data, handle, focus, event),
-            None => handle.relative_motion(data, focus, event),
-        }
-    }
-
-    fn button(
-        &mut self,
-        data: &mut State,
-        handle: &mut PointerInnerHandle<'_, State>,
-        event: &ButtonEvent,
-    ) {
-        let first = handle.current_pressed().len() == 1;
-        if event.state == ButtonState::Pressed && first && self.pin.is_none() {
-            let focus = handle.current_focus().map(|(surface, _)| surface);
-            self.pin = Pin::under(data, focus.as_ref());
-        }
-        let released = handle.current_pressed().is_empty();
-        if let Some(popup) = &mut self.popup {
-            popup.button(data, handle, event);
-            if released {
-                self.pin = None;
-            }
-        } else {
-            handle.button(data, event);
-            if released {
-                handle.unset_grab(self, data, event.serial, event.time, true);
-            }
-        }
-    }
-
-    fn axis(
-        &mut self,
-        data: &mut State,
-        handle: &mut PointerInnerHandle<'_, State>,
-        details: AxisFrame,
-    ) {
-        match &mut self.popup {
-            Some(popup) => popup.axis(data, handle, details),
-            None => handle.axis(data, details),
-        }
-    }
-
-    fn frame(&mut self, data: &mut State, handle: &mut PointerInnerHandle<'_, State>) {
-        match &mut self.popup {
-            Some(popup) => popup.frame(data, handle),
-            None => handle.frame(data),
-        }
-    }
-
-    gestures! {
-        gesture_swipe_begin: GestureSwipeBeginEvent,
-        gesture_swipe_update: GestureSwipeUpdateEvent,
-        gesture_swipe_end: GestureSwipeEndEvent,
-        gesture_pinch_begin: GesturePinchBeginEvent,
-        gesture_pinch_update: GesturePinchUpdateEvent,
-        gesture_pinch_end: GesturePinchEndEvent,
-        gesture_hold_begin: GestureHoldBeginEvent,
-        gesture_hold_end: GestureHoldEndEvent,
-    }
-
-    fn start_data(&self) -> &GrabStartData<State> {
-        &self.start
-    }
-
-    fn unset(&mut self, data: &mut State) {
-        if let Some(popup) = &mut self.popup {
-            popup.unset(data);
-        }
     }
 }
 
@@ -1659,7 +1206,10 @@ fn click_focus(state: &mut State) {
 /// Tells the owner of the node under the pointer about scrolling, unless
 /// the node is a surface, whose client gets it through Wayland.
 fn scroll_node(state: &mut State, delta: [f64; 2], discrete: [f64; 2], source: AxisSource) {
-    #[allow(clippy::float_cmp)] // the end of a scroll on a touchpad is exactly 0
+    #[allow(
+        clippy::float_cmp,
+        reason = "the end of a scroll on a touchpad is exactly 0"
+    )]
     if delta == [0.0; 2] && discrete == [0.0; 2] {
         return;
     }
@@ -1711,7 +1261,10 @@ fn axis<I: InputBackend>(state: &mut State, event: &I::PointerAxisEvent) {
         if amount != 0.0 {
             frame = frame.value(axis, amount);
             if let Some(d) = discrete {
-                #[allow(clippy::cast_possible_truncation)]
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "a scroll distance in wheel steps, far below i32::MAX"
+                )]
                 let d = d as i32;
                 frame = frame.v120(axis, d);
             }
@@ -1727,7 +1280,7 @@ fn axis<I: InputBackend>(state: &mut State, event: &I::PointerAxisEvent) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use serde_json::{Value, json};
     use smithay::{
         backend::input::{ButtonState, InputTime, KeyState},
@@ -2138,11 +1691,114 @@ mod tests {
         );
     }
 
-    const SUPER: u32 = 125;
+    pub(crate) const SUPER: u32 = 125;
 
     fn pointer_focused(core: &Core) -> bool {
         let pointer = core.state.seat.get_pointer().expect("a pointer");
         pointer.current_focus().is_some()
+    }
+
+    /// A button grab of one client during the tap of a lone modifier
+    /// that another client holds, such as Super of a start menu, ends the
+    /// tap without its release: the drag with Super is no tap of Super.
+    #[test]
+    fn a_grabbed_button_ends_the_tap_of_a_lone_modifier_of_another_client() {
+        let (mut core, _wayland, _window, mut wm, mut xp) = window_and_menu();
+        let drag = json!({"binding": "Super+BTN_LEFT"});
+        assert_eq!(wm.ok(&mut core, "input.grab", drag), "Super+BTN_LEFT");
+        let tap = json!({"binding": "Super+Super_L"});
+        assert_eq!(xp.ok(&mut core, "input.grab", tap), "Super+Super_L");
+        move_to(&mut core, 50.0, 50.0);
+        press(&mut core, SUPER, true);
+        click(&mut core, true);
+        click(&mut core, false);
+        press(&mut core, SUPER, false);
+        assert_eq!(key_states(&mut xp, &mut core, "Super+Super_L"), ["pressed"]);
+        press(&mut core, SUPER, true);
+        press(&mut core, SUPER, false);
+        assert_eq!(
+            key_states(&mut xp, &mut core, "Super+Super_L"),
+            ["pressed", "released"],
+            "a tap without a button ends with its release"
+        );
+    }
+
+    pub(crate) const E: u32 = 18;
+    pub(crate) const F1: u32 = 59;
+
+    /// The `input.key` events of a client, as `BINDING STATE`.
+    fn key_stream(client: &mut Client, core: &mut Core) -> Vec<String> {
+        events(client, core)
+            .into_iter()
+            .filter(|e| e["event"] == "input.key")
+            .map(|e| {
+                format!(
+                    "{} {}",
+                    e["binding"].as_str().unwrap_or_default(),
+                    e["state"].as_str().unwrap_or_default()
+                )
+            })
+            .collect()
+    }
+
+    /// The program of a face, xp, holds the tap of Super and its own
+    /// Super chords; the construct holds its own chords. Super, `e` and
+    /// the release reach xp as its tap and its `Super+e` (rw-1): the
+    /// Super press goes to the program, and no other client takes it.
+    #[test]
+    fn a_super_chord_of_the_program_reaches_it_while_another_client_holds_chords() {
+        let (mut core, _wayland, _window, mut construct, mut xp) = window_and_menu();
+        construct.ok(&mut core, "events.subscribe", json!({"events": []}));
+        construct.ok(&mut core, "input.grab", json!({"binding": "Super+F1"}));
+        for binding in ["Super+Super_L", "Super+e"] {
+            xp.ok(&mut core, "input.grab", json!({"binding": binding}));
+        }
+        press(&mut core, SUPER, true);
+        tap(&mut core, E);
+        press(&mut core, SUPER, false);
+        assert_eq!(
+            key_stream(&mut xp, &mut core),
+            [
+                "Super+Super_L pressed",
+                "Super+e pressed",
+                "Super+Super_L released",
+                "Super+e released"
+            ],
+            "xp gets Super down and its chord"
+        );
+        assert_eq!(key_stream(&mut construct, &mut core), Vec::<String>::new());
+    }
+
+    /// A key grab of one client during the tap of a lone modifier that
+    /// another client holds ends the tap without its release, as a
+    /// grabbed button does: Super with a chord of the construct is no tap
+    /// of Super for the program of a face, which would open its Start
+    /// menu unasked (rw-1). A tap alone still ends with its release.
+    #[test]
+    fn a_grabbed_key_ends_the_tap_of_a_lone_modifier_of_another_client() {
+        let (mut core, _wayland, _window, mut construct, mut xp) = window_and_menu();
+        construct.ok(&mut core, "events.subscribe", json!({"events": []}));
+        construct.ok(&mut core, "input.grab", json!({"binding": "Super+F1"}));
+        xp.ok(&mut core, "input.grab", json!({"binding": "Super+Super_L"}));
+        press(&mut core, SUPER, true);
+        tap(&mut core, F1);
+        press(&mut core, SUPER, false);
+        assert_eq!(
+            key_stream(&mut xp, &mut core),
+            ["Super+Super_L pressed"],
+            "no lone tap after the chord of the construct"
+        );
+        assert_eq!(
+            key_stream(&mut construct, &mut core),
+            ["Super+F1 pressed", "Super+F1 released"]
+        );
+        press(&mut core, SUPER, true);
+        press(&mut core, SUPER, false);
+        assert_eq!(
+            key_stream(&mut xp, &mut core),
+            ["Super+Super_L pressed", "Super+Super_L released"],
+            "a tap alone ends with its release"
+        );
     }
 
     #[test]
@@ -2356,6 +2012,55 @@ mod tests {
         drag(&mut core, (700.0, 500.0), (710.0, 510.0));
         assert_eq!(buttons(&mut left, &mut core), all);
         assert_eq!(buttons(&mut right, &mut core), Vec::<String>::new());
+    }
+
+    /// mc and the construct on one output (co-30, D55): the construct
+    /// claims the output, mc its work area, and a pane of the construct
+    /// stands over the work area. A press over the pane goes to the
+    /// construct, over a node of mc to mc; over no node of either, the
+    /// smallest claim breaks the tie, and outside the claim of mc the
+    /// construct gets it.
+    #[test]
+    fn a_shared_button_grab_goes_to_the_owner_of_the_node_under_the_pointer() {
+        let mut core = Core::new();
+        core.add_output("HDMI-1", (800, 600));
+        let grab = json!({"binding": "Super+BTN_LEFT"});
+        let mut construct = claimer(&mut core, "construct", [0.0, 0.0, 800.0, 600.0]);
+        let mut mc = claimer(&mut core, "mc", [0.0, 56.0, 800.0, 488.0]);
+        let node = |id: &str, parent: &str, at: [f64; 2]| {
+            json!([{"create": {"id": id, "kind": "rect", "parent": parent,
+                "props": {"size": [100, 100], "color": [1, 1, 1, 1],
+                    "transform": {"translate": at}}}}])
+        };
+        apply(
+            &mut construct,
+            &mut core,
+            &node("pane", "construct", [100.0, 100.0]),
+        );
+        apply(&mut mc, &mut core, &node("page", "mc", [500.0, 300.0]));
+        construct.ok(&mut core, "input.grab", grab.clone());
+        mc.ok(&mut core, "input.grab", grab);
+        let drag = |core: &mut Core, from: (f64, f64)| {
+            move_to(core, from.0, from.1);
+            press(core, SUPER, true);
+            click(core, true);
+            move_to(core, from.0 + 10.0, from.1 + 10.0);
+            click(core, false);
+            press(core, SUPER, false);
+        };
+        let all = ["pressed", "moved", "released"];
+        drag(&mut core, (150.0, 150.0));
+        assert_eq!(buttons(&mut construct, &mut core), all);
+        assert_eq!(buttons(&mut mc, &mut core), Vec::<String>::new());
+        drag(&mut core, (550.0, 350.0));
+        assert_eq!(buttons(&mut mc, &mut core), all);
+        assert_eq!(buttons(&mut construct, &mut core), Vec::<String>::new());
+        drag(&mut core, (700.0, 100.0));
+        assert_eq!(buttons(&mut mc, &mut core), all);
+        assert_eq!(buttons(&mut construct, &mut core), Vec::<String>::new());
+        drag(&mut core, (700.0, 20.0));
+        assert_eq!(buttons(&mut construct, &mut core), all);
+        assert_eq!(buttons(&mut mc, &mut core), Vec::<String>::new());
     }
 
     #[test]
@@ -2580,6 +2285,33 @@ mod tests {
             key_states(&mut agent, &mut core, "Tab"),
             Vec::<String>::new()
         );
+    }
+
+    /// A revoke of `input.grab-any` ends its grabs as `input.ungrab` does:
+    /// the subscribers of `input.ungrabbed` are told (rd-7).
+    #[test]
+    fn a_revoke_of_grab_any_tells_the_ungrab() {
+        let mut core = Core::new();
+        let grant = json!({"client": "agent", "capabilities": ["input.grab-any"]});
+        core.admin().ok(&mut core, "grants.set", grant);
+        let mut agent = core.named("agent");
+        let mut waiting = core.named("waiting");
+        waiting.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["input.ungrabbed"]}),
+        );
+        agent.ok(&mut core, "input.grab", json!({"binding": "Tab"}));
+        agent.ok(&mut core, "input.grab", json!({"binding": "Alt+Escape"}));
+        waiting.events_now(&mut core);
+        core.admin()
+            .ok(&mut core, "grants.revoke", json!({"client": "agent"}));
+        let told = (waiting.events_now(&mut core).into_iter())
+            .map(|e| e["params"].clone())
+            .filter(|e| e["event"] == "input.ungrabbed")
+            .map(|e| e["binding"].clone())
+            .collect::<Vec<_>>();
+        assert_eq!(told, [json!("Tab")], "only the grab that ended is told");
     }
 
     /// tiling on the left half and xp on the right half, each with a
@@ -3011,5 +2743,516 @@ mod tests {
             matches!(alt_y(&core, true), Some(super::KeyAction::Swallow)),
             "in the test mode an injected key is a key of the person"
         );
+    }
+
+    fn super_key(
+        core: &Core,
+        mods_alt: bool,
+        sym: smithay::input::keyboard::Keysym,
+    ) -> Option<super::KeyAction> {
+        let mods = smithay::input::keyboard::ModifiersState {
+            logo: true,
+            alt: mods_alt,
+            ..Default::default()
+        };
+        super::grab_action(&core.state, &mods, &[sym], false)
+    }
+
+    /// The walk of one look on the first screen, with the keyboard on a
+    /// node of it, and xp on the second screen holding Super+t and the
+    /// give key Super+Alt+2 for its own screen (co-93).
+    fn walk_beside_xp() -> (Core, Client, Client) {
+        let mut core = Core::new();
+        core.add_output("screen", (64, 48));
+        core.add_output("other", (64, 48));
+        let mut walk = claimer(&mut core, "walk", [0.0, 0.0, 64.0, 48.0]);
+        let mut xp = claimer(&mut core, "xp", [64.0, 0.0, 64.0, 48.0]);
+        xp.ok(&mut core, "input.grab", json!({"binding": "Super+t"}));
+        xp.ok(&mut core, "input.grab", json!({"binding": "Super+Alt+2"}));
+        apply(&mut walk, &mut core, &focus_node(Some("walk")));
+        (core, walk, xp)
+    }
+
+    #[test]
+    fn a_key_of_another_screen_goes_to_the_walk_with_the_keyboard() {
+        let (core, _walk, _xp) = walk_beside_xp();
+        assert!(
+            super_key(&core, false, smithay::input::keyboard::Keysym::t).is_none(),
+            "Super+t at the walk is a key of the walk, not the grab of xp"
+        );
+    }
+
+    #[test]
+    fn a_give_key_goes_to_its_grab_wherever_the_keyboard_is() {
+        let (core, _walk, _xp) = walk_beside_xp();
+        assert!(matches!(
+            super_key(&core, true, smithay::input::keyboard::Keysym::_2),
+            Some(super::KeyAction::Grab(..))
+        ));
+    }
+
+    #[test]
+    fn a_key_of_a_look_on_the_same_screen_stays_with_its_grab() {
+        let mut core = Core::new();
+        core.add_output("screen", (64, 48));
+        let mut walk = claimer(&mut core, "walk", [0.0, 0.0, 64.0, 48.0]);
+        let mut xp = claimer(&mut core, "xp", [0.0, 0.0, 64.0, 48.0]);
+        xp.ok(&mut core, "input.grab", json!({"binding": "Super+t"}));
+        apply(&mut walk, &mut core, &focus_node(Some("walk")));
+        assert!(matches!(
+            super_key(&core, false, smithay::input::keyboard::Keysym::t),
+            Some(super::KeyAction::Grab(..))
+        ));
+    }
+
+    #[test]
+    fn a_key_goes_to_xp_while_the_keyboard_is_with_xp() {
+        let (mut core, _walk, mut xp) = walk_beside_xp();
+        apply(&mut xp, &mut core, &focus_node(Some("xp")));
+        assert!(matches!(
+            super_key(&core, false, smithay::input::keyboard::Keysym::t),
+            Some(super::KeyAction::Grab(..))
+        ));
+    }
+
+    const Y: u32 = 21;
+
+    /// The `input.key` presses that a client got.
+    pub(crate) fn key_presses(client: &mut Client, core: &mut Core) -> Vec<Value> {
+        events(client, core)
+            .into_iter()
+            .filter(|e| e["event"] == "input.key" && e["state"] == "pressed")
+            .collect()
+    }
+
+    /// I11 (sh-24): the manager of a face bound Alt+y, and its window, a
+    /// probe client, has the keyboard; the pointer rests on the claim of
+    /// another manager. The key goes to the manager of the face, and the
+    /// probe gets Alt, no raw y.
+    #[test]
+    fn a_key_that_a_look_binds_skips_its_focused_probe_and_reaches_the_look() {
+        let (mut core, mut face, mut space) = manager_of_a_face_and_one_under_the_pointer();
+        let mut wayland = Wayland::connect(&mut core);
+        let window = wayland.toplevel(&mut core, "probe");
+        wayland.attach(&mut core, &window, (20, 20));
+        let give = json!([{"attach": {"surface": "s1", "parent": "space"}},
+            {"remove": {"id": "s1", "to": "face"}}]);
+        apply(&mut space, &mut core, &give);
+        let take = json!([{"attach": {"surface": "s1", "parent": "face"}},
+            {"focus": {"surface": "s1"}}]);
+        apply(&mut face, &mut core, &take);
+        key_presses(&mut face, &mut core);
+        press(&mut core, ALT, true);
+        tap(&mut core, Y);
+        press(&mut core, ALT, false);
+        wayland.roundtrip(&mut core);
+        assert_eq!(wayland.key_serials().len(), 2, "the probe gets Alt only");
+        let got = key_presses(&mut face, &mut core);
+        assert_eq!(got.len(), 1, "the look gets Alt+y: {got:?}");
+    }
+
+    /// Keyboard after a stale pointer (sh-24): the manager of a face took
+    /// the keyboard for its node while the pointer rests on the claim of
+    /// another manager. Its key goes to it; the pointer is stale.
+    #[test]
+    fn the_keys_follow_the_keyboard_not_a_stale_pointer() {
+        let (mut core, mut face, _space) = manager_of_a_face_and_one_under_the_pointer();
+        let menu = json!([{"create": {"id": "menu", "kind": "rect", "parent": "face",
+            "props": {"size": [10, 10], "color": [1, 1, 1, 1]}}}]);
+        apply(&mut face, &mut core, &menu);
+        apply(&mut face, &mut core, &focus_node(Some("menu")));
+        assert!(
+            matches!(
+                alt_y(&core, false),
+                Some(super::KeyAction::Grab(_, _, false))
+            ),
+            "the manager with the keyboard gets its key"
+        );
+    }
+
+    /// rw-3: a clicked layer surface (the search field of a panel) has the
+    /// keyboard while the window of a manager of a face still is the
+    /// focus the core wants. The place is not that manager: the keys go
+    /// where the pointer is.
+    #[test]
+    fn the_key_place_is_not_the_window_owner_while_a_layer_has_the_keyboard() {
+        let (mut core, mut face, mut space) = manager_of_a_face_and_one_under_the_pointer();
+        let mut wayland = Wayland::connect(&mut core);
+        let window = wayland.toplevel(&mut core, "probe");
+        wayland.attach(&mut core, &window, (20, 20));
+        let give = json!([{"attach": {"surface": "s1", "parent": "space"}},
+            {"remove": {"id": "s1", "to": "face"}}]);
+        apply(&mut space, &mut core, &give);
+        let take = json!([{"attach": {"surface": "s1", "parent": "face"}},
+            {"focus": {"surface": "s1"}}]);
+        apply(&mut face, &mut core, &take);
+        assert!(
+            matches!(
+                alt_y(&core, false),
+                Some(super::KeyAction::Grab(_, _, false))
+            ),
+            "the manager of the window that has the keyboard gets its key"
+        );
+        wayland.layer(
+            &mut core,
+            smithay::reexports::wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_shell_v1::Layer::Top,
+            smithay::reexports::wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::KeyboardInteractivity::OnDemand,
+        );
+        let field = core.state.all_outputs().iter().find_map(|output| {
+            let map = smithay::desktop::layer_map_for_output(output);
+            map.layers().next().map(|l| l.wl_surface().clone())
+        });
+        assert!(field.is_some(), "the layer is mapped");
+        core.state.set_layer_focus(field);
+        assert!(
+            matches!(alt_y(&core, false), Some(super::KeyAction::Swallow)),
+            "the layer has the keyboard: the key place is where the pointer is"
+        );
+    }
+
+    /// sh-24: the keyboard is on a node of the manager on the screen, and
+    /// the manager of a face bound Alt+y. An injected Alt+y follows the
+    /// rule of a real one: the person is not on the face, so the key
+    /// reaches no client, neither the face nor the focused node.
+    #[test]
+    fn an_injected_key_follows_the_keyboard_place_as_a_real_one() {
+        let (mut core, _face, mut space) = manager_of_a_face_and_one_under_the_pointer();
+        let field = json!([{"create": {"id": "field", "kind": "rect", "parent": "space",
+            "props": {"size": [10, 10], "color": [1, 1, 1, 1]}}}]);
+        apply(&mut space, &mut core, &field);
+        apply(&mut space, &mut core, &focus_node(Some("field")));
+        assert!(
+            matches!(alt_y(&core, false), Some(super::KeyAction::Swallow)),
+            "a real key of the face waits for the face"
+        );
+        assert!(
+            matches!(alt_y(&core, true), Some(super::KeyAction::Swallow)),
+            "an injected key waits for the face too"
+        );
+    }
+
+    /// The window of the manager of a face has the keyboard, the pointer
+    /// rests on the claim of a manager on the screen, and that manager
+    /// grabbed Super+F1 while the face grabbed Super+e. A chord of the
+    /// screen's manager does not make it the place of the next keys: the
+    /// window of the face still has the keyboard, so Super+e still goes
+    /// to the face (construct rx-1).
+    pub(crate) fn face_window_with_a_chord_on_the_screen() -> (Core, Client, Client, Wayland) {
+        let (mut core, mut face, mut space) = manager_of_a_face_and_one_under_the_pointer();
+        let mut wayland = Wayland::connect(&mut core);
+        let window = wayland.toplevel(&mut core, "probe");
+        wayland.attach(&mut core, &window, (20, 20));
+        let give = json!([{"attach": {"surface": "s1", "parent": "space"}},
+            {"remove": {"id": "s1", "to": "face"}}]);
+        apply(&mut space, &mut core, &give);
+        let take = json!([{"attach": {"surface": "s1", "parent": "face"}},
+            {"focus": {"surface": "s1"}}]);
+        apply(&mut face, &mut core, &take);
+        face.ok(&mut core, "input.grab", json!({"binding": "Super+e"}));
+        space.ok(&mut core, "input.grab", json!({"binding": "Super+F1"}));
+        key_presses(&mut face, &mut core);
+        key_presses(&mut space, &mut core);
+        (core, face, space, wayland)
+    }
+
+    fn super_e_after_the_screens_chord(injected: bool) {
+        let (mut core, mut face, mut space, _wayland) = face_window_with_a_chord_on_the_screen();
+        core.state.injected_press_is_real = injected;
+        let key = |core: &mut Core, linux: u32, down: bool| {
+            let state = if down {
+                KeyState::Pressed
+            } else {
+                KeyState::Released
+            };
+            let keycode = Keycode::new(linux + 8);
+            super::key(&mut core.state, keycode, state, InputTime::now(), injected);
+        };
+        key(&mut core, SUPER, true);
+        key(&mut core, F1, true);
+        key(&mut core, F1, false);
+        let got = key_presses(&mut space, &mut core);
+        assert_eq!(got.len(), 1, "the screen gets its chord: {got:?}");
+        key(&mut core, E, true);
+        key(&mut core, E, false);
+        key(&mut core, SUPER, false);
+        let got = key_presses(&mut face, &mut core);
+        assert!(
+            got.iter().any(|e| e["binding"] == "Super+e"),
+            "the face still gets Super+e after the chord of the screen: {got:?}"
+        );
+    }
+
+    #[test]
+    fn a_chord_of_the_screens_manager_does_not_take_the_keys_from_a_face_window() {
+        super_e_after_the_screens_chord(false);
+    }
+
+    /// In the test mode an injected chord of a manager chooses it for the
+    /// next windows, as the key of a person does, so that a gate reaches
+    /// the choice (construct rx-1).
+    #[test]
+    fn the_test_mode_lets_an_injected_chord_choose_its_manager() {
+        let (mut core, _face, mut space) = manager_of_a_face_and_one_under_the_pointer();
+        space.ok(&mut core, "input.grab", json!({"binding": "Super+F1"}));
+        let chord = |core: &mut Core, injected: bool| {
+            for (code, state) in [
+                (SUPER, KeyState::Pressed),
+                (F1, KeyState::Pressed),
+                (F1, KeyState::Released),
+                (SUPER, KeyState::Released),
+            ] {
+                let keycode = Keycode::new(code + 8);
+                super::key(&mut core.state, keycode, state, InputTime::now(), injected);
+            }
+        };
+        chord(&mut core, true);
+        assert_eq!(
+            core.state.chosen_manager(),
+            None,
+            "an injected key is no key of a person"
+        );
+        core.state.injected_press_is_real = true;
+        chord(&mut core, true);
+        assert_eq!(core.state.chosen_manager(), Some("space"));
+    }
+
+    /// The same in the test mode, where an injected key counts as a key
+    /// of the person, so that a gate can reach the path.
+    #[test]
+    fn the_test_mode_keeps_the_keys_of_a_face_window_after_a_chord_of_the_screen() {
+        super_e_after_the_screens_chord(true);
+    }
+
+    /// sh-23: the window of the manager of a face has the keyboard, and
+    /// the person clicks the empty claim of the manager on the screen.
+    /// The click takes the keyboard from the window of the face: a typed
+    /// key reaches it no more, and a binding of the face waits for it.
+    #[test]
+    fn a_click_into_the_empty_claim_of_another_look_takes_the_keyboard() {
+        let (mut core, mut face, mut space) = manager_of_a_face_and_one_under_the_pointer();
+        let mut wayland = Wayland::connect(&mut core);
+        let window = wayland.toplevel(&mut core, "probe");
+        wayland.attach(&mut core, &window, (20, 20));
+        let give = json!([{"attach": {"surface": "s1", "parent": "space"}},
+            {"remove": {"id": "s1", "to": "face"}}]);
+        apply(&mut space, &mut core, &give);
+        let take = json!([{"attach": {"surface": "s1", "parent": "face"}},
+            {"focus": {"surface": "s1"}}]);
+        apply(&mut face, &mut core, &take);
+        wayland.roundtrip(&mut core);
+        assert!(surface_has_keyboard(&core), "the window of the face types");
+        let before = wayland.key_serials().len();
+        move_to(&mut core, 50.0, 40.0);
+        click(&mut core, true);
+        click(&mut core, false);
+        tap(&mut core, Y);
+        wayland.roundtrip(&mut core);
+        assert!(
+            !surface_has_keyboard(&core),
+            "the click took the keyboard from the window of the face"
+        );
+        assert_eq!(
+            wayland.key_serials().len(),
+            before,
+            "a key typed after the click does not stray into the face"
+        );
+        assert!(
+            matches!(alt_y(&core, false), Some(super::KeyAction::Swallow)),
+            "the keys of the face wait for the face"
+        );
+    }
+
+    /// rv-1: the same fixture, but an input node of the manager on the
+    /// screen (a chip, a door, a hint) lies under the click. The press is
+    /// for that node: the window of the face keeps the keyboard.
+    #[test]
+    fn a_click_on_an_input_node_over_another_claim_keeps_the_keyboard() {
+        let (mut core, mut face, mut space) = manager_of_a_face_and_one_under_the_pointer();
+        let mut wayland = Wayland::connect(&mut core);
+        let window = wayland.toplevel(&mut core, "probe");
+        wayland.attach(&mut core, &window, (20, 20));
+        let give = json!([{"attach": {"surface": "s1", "parent": "space"}},
+            {"remove": {"id": "s1", "to": "face"}}]);
+        apply(&mut space, &mut core, &give);
+        let take = json!([{"attach": {"surface": "s1", "parent": "face"}},
+            {"focus": {"surface": "s1"}}]);
+        apply(&mut face, &mut core, &take);
+        let chip = json!([{"create": {"id": "chip", "kind": "rect", "parent": "root",
+            "props": {"size": [20, 20], "color": [1, 1, 1, 1], "input": "accept",
+                "transform": {"translate": [40, 30]}}}}]);
+        apply(&mut space, &mut core, &chip);
+        wayland.roundtrip(&mut core);
+        assert!(surface_has_keyboard(&core), "the window of the face types");
+        move_to(&mut core, 50.0, 40.0);
+        click(&mut core, true);
+        click(&mut core, false);
+        wayland.roundtrip(&mut core);
+        assert!(
+            surface_has_keyboard(&core),
+            "a press on an input node takes no keyboard from the window"
+        );
+    }
+
+    /// rv-2: while the session is locked, an output without a lock surface
+    /// shows nothing and its press is no click into a claim. The focus
+    /// that the person had comes back with the unlock. The lock client
+    /// cannot unlock before the confirmation, so the test calls the unlock
+    /// of the handler.
+    #[test]
+    fn a_press_while_locked_does_not_end_the_focus_after_the_unlock() {
+        let (mut core, mut face, mut space) = manager_of_a_face_and_one_under_the_pointer();
+        let mut wayland = Wayland::connect(&mut core);
+        let window = wayland.toplevel(&mut core, "probe");
+        wayland.attach(&mut core, &window, (20, 20));
+        let give = json!([{"attach": {"surface": "s1", "parent": "space"}},
+            {"remove": {"id": "s1", "to": "face"}}]);
+        apply(&mut space, &mut core, &give);
+        let take = json!([{"attach": {"surface": "s1", "parent": "face"}},
+            {"focus": {"surface": "s1"}}]);
+        apply(&mut face, &mut core, &take);
+        wayland.roundtrip(&mut core);
+        assert!(surface_has_keyboard(&core), "the window of the face types");
+        let _lock = wayland.lock(&mut core);
+        assert!(core.state.lock.is_some());
+        move_to(&mut core, 50.0, 40.0);
+        click(&mut core, true);
+        click(&mut core, false);
+        smithay::wayland::session_lock::SessionLockHandler::unlock(&mut core.state);
+        assert!(core.state.lock.is_none(), "unlocked");
+        assert!(
+            surface_has_keyboard(&core),
+            "the window has the keyboard again after the unlock"
+        );
+    }
+
+    /// rv-4: a click on the empty claim of the look that has the keyboard
+    /// changes nothing: its window keeps the keyboard.
+    #[test]
+    fn a_click_into_the_empty_claim_of_the_focused_look_keeps_the_keyboard() {
+        let (mut core, _face, mut space) = manager_of_a_face_and_one_under_the_pointer();
+        let mut wayland = Wayland::connect(&mut core);
+        let window = wayland.toplevel(&mut core, "probe");
+        wayland.attach(&mut core, &window, (20, 20));
+        let take = json!([{"attach": {"surface": "s1", "parent": "space"}},
+            {"focus": {"surface": "s1"}}]);
+        apply(&mut space, &mut core, &take);
+        wayland.roundtrip(&mut core);
+        assert!(
+            surface_has_keyboard(&core),
+            "the window of the screen types"
+        );
+        move_to(&mut core, 50.0, 40.0);
+        click(&mut core, true);
+        click(&mut core, false);
+        wayland.roundtrip(&mut core);
+        assert!(
+            surface_has_keyboard(&core),
+            "the click on its own empty claim keeps the keyboard"
+        );
+    }
+
+    /// A core with one output, a bar (a layer surface at the middle of the
+    /// output, around 400, 300), and a plugin `look` claiming the whole
+    /// output.
+    fn bar_core() -> (Core, Wayland, Client) {
+        use wayland_protocols_wlr::layer_shell::v1::client::{
+            zwlr_layer_shell_v1::Layer, zwlr_layer_surface_v1::KeyboardInteractivity,
+        };
+        let mut core = Core::new();
+        core.add_output("HDMI-1", (800, 600));
+        let mut wayland = Wayland::connect(&mut core);
+        wayland.roundtrip(&mut core);
+        let bar = wayland.layer(&mut core, Layer::Top, KeyboardInteractivity::None);
+        wayland.attach_layer(&mut core, &bar, (100, 30));
+        let look = claimer(&mut core, "look", [0.0, 0.0, 800.0, 600.0]);
+        (core, wayland, look)
+    }
+
+    /// The connections that hold the act, if any.
+    fn act_conns(core: &Core) -> Option<Vec<u64>> {
+        core.state.last_act.as_ref().map(|a| a.conns.clone())
+    }
+
+    /// rth-3: a real press on a layer surface in the claim of a look is an
+    /// act of that look.
+    #[test]
+    fn a_real_press_on_a_bar_is_an_act_of_the_look_of_the_claim() {
+        let (mut core, _wayland, _look) = bar_core();
+        move_to(&mut core, 400.0, 300.0);
+        click(&mut core, true);
+        assert_eq!(act_conns(&core), Some(core.state.ipc.conns_of("look")));
+    }
+
+    /// rth-3: an injected press is no act.
+    #[test]
+    fn an_injected_press_on_a_bar_is_no_act() {
+        let (mut core, _wayland, _look) = bar_core();
+        move_to(&mut core, 400.0, 300.0);
+        super::press_button(
+            &mut core.state,
+            272,
+            ButtonState::Pressed,
+            InputTime::now(),
+            true,
+        );
+        assert_eq!(act_conns(&core), None);
+    }
+
+    /// rth-3: a press in a locked session is no act. This pins the hit test
+    /// only (the lock hides the bar from `surface_under`); the guard of
+    /// `State::note_act` is pinned by `state::tests::a_press_while_locked_is_no_act`.
+    #[test]
+    fn a_press_on_a_bar_while_locked_is_no_act() {
+        let (mut core, mut wayland, _look) = bar_core();
+        let _lock = wayland.lock(&mut core);
+        move_to(&mut core, 400.0, 300.0);
+        click(&mut core, true);
+        assert_eq!(act_conns(&core), None);
+    }
+
+    /// rth-1: a press on a bar outside every claim is an act of the look
+    /// whose claim lies on the output of the bar, not of the look that
+    /// connected first.
+    #[test]
+    fn a_press_on_a_bar_outside_the_claims_goes_to_the_look_of_its_output() {
+        use wayland_protocols_wlr::layer_shell::v1::client::{
+            zwlr_layer_shell_v1::Layer, zwlr_layer_surface_v1::KeyboardInteractivity,
+        };
+        let mut core = Core::new();
+        core.add_output("HDMI-1", (800, 600));
+        let mut wayland = Wayland::connect(&mut core);
+        wayland.roundtrip(&mut core);
+        let bar = wayland.layer(&mut core, Layer::Top, KeyboardInteractivity::None);
+        wayland.attach_layer(&mut core, &bar, (100, 30));
+        let _far = claimer(&mut core, "far", [2000.0, 0.0, 800.0, 600.0]);
+        let _near = claimer(&mut core, "near", [0.0, 0.0, 100.0, 100.0]);
+        move_to(&mut core, 400.0, 300.0);
+        click(&mut core, true);
+        assert_eq!(act_conns(&core), Some(core.state.ipc.conns_of("near")));
+    }
+
+    /// rth-1: where no claim lies on the output of the bar, every look
+    /// gets the act.
+    #[test]
+    fn a_press_on_a_bar_where_no_claim_lies_goes_to_every_look() {
+        use wayland_protocols_wlr::layer_shell::v1::client::{
+            zwlr_layer_shell_v1::Layer, zwlr_layer_surface_v1::KeyboardInteractivity,
+        };
+        let mut core = Core::new();
+        core.add_output("HDMI-1", (800, 600));
+        let mut wayland = Wayland::connect(&mut core);
+        wayland.roundtrip(&mut core);
+        let bar = wayland.layer(&mut core, Layer::Top, KeyboardInteractivity::None);
+        wayland.attach_layer(&mut core, &bar, (100, 30));
+        let _a = claimer(&mut core, "a", [2000.0, 0.0, 100.0, 100.0]);
+        let _b = claimer(&mut core, "b", [3000.0, 0.0, 100.0, 100.0]);
+        move_to(&mut core, 400.0, 300.0);
+        click(&mut core, true);
+        let mut want = core.state.ipc.conns_of("a");
+        want.extend(core.state.ipc.conns_of("b"));
+        let mut got = act_conns(&core).expect("an act");
+        got.sort_unstable();
+        want.sort_unstable();
+        assert_eq!(got, want);
     }
 }

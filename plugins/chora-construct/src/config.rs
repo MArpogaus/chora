@@ -1,9 +1,10 @@
 //! The settings of the plugin (D62). The file `construct.yaml` next to
 //! the crate is the default and the reference.
 
-use std::collections::BTreeMap;
-
-use chora_kit::settings::Settings;
+use chora_kit::actions::System;
+use chora_kit::settings::{Common, Settings};
+use chora_kit::volume::Change;
+use chora_kit::wcag::contrast;
 use chora_scene::Binding;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -11,10 +12,12 @@ use serde::{Deserialize, Serialize};
 /// The default settings.
 pub const DEFAULT: &str = include_str!("../construct.yaml");
 
-/// What a key in the space does.
+/// What a key in the space does and no other look has: walking, looking
+/// and the windows list. The rest, the actions that every look has, is
+/// [`System`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum Action {
+pub enum Own {
     Forward,
     Back,
     Left,
@@ -25,48 +28,54 @@ pub enum Action {
     LookDown,
     Home,
     FlyIn,
-    /// Starts the setting `terminal`.
-    Terminal,
-    /// Starts the setting `launcher`.
-    Launcher,
-    /// Asks the window of the pane in the middle of the view to close.
-    Close,
     /// Opens or closes the window list (F29).
     Windows,
-    /// Shows or hides the help panel with the bindings.
-    Help,
     /// Opens the cube of the setting `cube_manager`.
     Cube,
-    /// Opens the chat with a helper: runs `chora-chat`.
-    Chat,
-    /// Locks the screen, as the shared `power.sh lock`.
-    Lock,
-    /// Opens the power menu of the shared `power.sh`.
-    Power,
-    /// Takes a screenshot with the shared `screenshot.sh`.
-    Screenshot,
-    /// One step louder.
-    VolumeUp,
-    /// One step quieter.
-    VolumeDown,
-    /// Mutes or unmutes the sound.
-    Mute,
+    /// Lays the faces of the cube on a cylinder, and back on the cube.
+    Cylinder,
 }
 
-impl Action {
-    /// The actions of the keys that every look has. A key of them works
-    /// in the walk and, as a grab, while the camera is in a pane.
-    pub const SHARED: [Self; 9] = [
-        Self::Launcher,
-        Self::Help,
-        Self::Chat,
-        Self::Lock,
-        Self::Power,
-        Self::Screenshot,
-        Self::VolumeUp,
-        Self::VolumeDown,
-        Self::Mute,
-    ];
+impl Own {
+    /// What the action does, in words.
+    #[must_use]
+    pub const fn words(self) -> &'static str {
+        match self {
+            Self::Forward => "Walk forward",
+            Self::Back => "Walk back",
+            Self::Left => "Step left",
+            Self::Right => "Step right",
+            Self::TurnLeft => "Turn left",
+            Self::TurnRight => "Turn right",
+            Self::LookUp => "Look up",
+            Self::LookDown => "Look down",
+            Self::Home => "Back to the start",
+            Self::FlyIn => "Fly into the pane ahead",
+            Self::Windows => "Show the windows",
+            Self::Cube => "Open the cube",
+            Self::Cylinder => "Show the cylinder",
+        }
+    }
+}
+
+/// The action of a key: one of every look, or one of the construct.
+pub type Action = chora_kit::actions::Action<Own>;
+
+impl From<Own> for Action {
+    fn from(own: Own) -> Self {
+        Self::Look(own)
+    }
+}
+
+/// Whether the construct does the system action. A turn of the cube and a
+/// step through the desks have no meaning here, a drag is a binding of the
+/// flavor, and a run or a give is no feature of the construct (yet).
+#[must_use]
+pub const fn acts_in_construct(system: &System) -> bool {
+    !matches!(
+        system,
+        System::Desk(_) | System::Cube(_) | System::Drag | System::Run(_) | System::Give(_)
+    )
 }
 
 /// Light or dark.
@@ -147,8 +156,8 @@ pub struct Themes {
     pub dark: Colors,
 }
 
-/// The elements over the space: the voice HUD, the window list, the pane
-/// labels and the questions (docs/construct-style.md).
+/// The elements over the space: the notices, the window list, the pane
+/// labels and the help (docs/construct-style.md).
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Style {
@@ -208,42 +217,21 @@ impl Style {
     }
 }
 
-/// The relative luminance of an sRGB colour (WCAG 2).
-fn luminance(c: [f64; 3]) -> f64 {
-    let lin = |v: f64| {
-        if v <= 0.040_45 {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    0.0722f64.mul_add(lin(c[2]), 0.2126f64.mul_add(lin(c[0]), 0.7152 * lin(c[1])))
-}
-
-/// The contrast ratio of two colours, from 1 to 21.
-#[must_use]
-pub fn contrast(a: [f64; 3], b: [f64; 3]) -> f64 {
-    let (a, b) = (luminance(a), luminance(b));
-    (a.max(b) + 0.05) / (a.min(b) + 0.05)
-}
-
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     /// The construct of the flavor's start; empty for an empty space.
     pub start: String,
-    /// For tests only: take the keys of `input.inject` as keys of the
-    /// user. Off, the bindings ignore injected keys.
-    #[serde(default)]
-    pub test_accept_injected_keys: bool,
     pub theme: Theme,
     /// The leash radius R in logical pixels.
     pub radius: f64,
     /// The distance of a new pane in logical pixels.
     pub pane_distance: f64,
-    /// Keysym name to action; a key that starts or closes something
-    /// names its modifier, as in `Super+t`.
-    pub keys: BTreeMap<String, Action>,
+    /// Keysym name to action in `bindings` (the old name `keys` is read
+    /// for one release); a key that starts or closes something names its
+    /// modifier, as in `Super+t`. The test key too.
+    #[serde(flatten)]
+    pub common: Common<Own>,
     /// The shell command of the action `terminal`.
     pub terminal: String,
     /// The shell command of the action `launcher`.
@@ -253,15 +241,16 @@ pub struct Config {
     /// The modifier of a drag that moves a pane and of the wheel that
     /// resizes it.
     pub modifier: String,
-    /// Who draws the voice HUD (F28) and the questions: the construct,
-    /// or the HUD host with the folder `hud`.
+    /// Who draws the voice HUD (F28) and the questions: only the HUD
+    /// host, with the folder `hud`. Kept to read old files.
     pub voice_hud: VoiceHud,
     /// The effects of the panes of own windows: `wobbly` bends a pane in
     /// 3D while the modifier drags it.
     #[serde(default)]
     pub effects: Vec<chora_kit::effects::Kind>,
     /// The command of the window manager of the cube; `cube.open` adds
-    /// `--output NAME` for each face. It runs as the client `xp`.
+    /// `--output NAME` for each face. It runs as the client of its
+    /// program without the prefix `chora-`, such as `xp`.
     #[serde(default = "cube_manager")]
     pub cube_manager: String,
     /// The window managers of `pane.manager`: the client name of each,
@@ -271,16 +260,16 @@ pub struct Config {
     pub style: Style,
 }
 
-/// Who draws the voice HUD and the questions of the voice agent. The
-/// values `true` and `false` of earlier versions read as `own` and
-/// `host` for one release.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+/// Who draws the voice HUD and the questions of the voice agent: the HUD
+/// host, the only presenter. The values `own`, `true`
+/// and `false` of earlier versions read as `host` for one release (D93);
+/// `own` and `true` warn that the own HUD is gone.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum VoiceHud {
-    /// The construct draws them and claims the indicator of the agent.
-    Own,
-    /// The HUD host `chora-assistant` draws them; the construct claims
+    /// The HUD host draws them; the construct claims
     /// nothing.
+    #[default]
     Host,
 }
 
@@ -292,24 +281,23 @@ impl<'de> Deserialize<'de> for VoiceHud {
             Before(bool),
             Name(String),
         }
-        match Written::deserialize(deserializer)? {
-            Written::Before(true) => Ok(Self::Own),
-            Written::Before(false) => Ok(Self::Host),
-            Written::Name(name) if name == "own" => Ok(Self::Own),
-            Written::Name(name) if name == "host" => Ok(Self::Host),
-            Written::Name(name) => Err(serde::de::Error::custom(format!(
-                "voice_hud: {name:?} is not own or host"
-            ))),
+        let own = match Written::deserialize(deserializer)? {
+            Written::Before(own) => own,
+            Written::Name(name) if name == "own" => true,
+            Written::Name(name) if name == "host" => false,
+            Written::Name(name) => {
+                return Err(serde::de::Error::custom(format!(
+                    "voice_hud: {name:?} is not host"
+                )));
+            }
+        };
+        if own {
+            crate::log::log_warn!(
+                "chora-construct: voice_hud: the own voice HUD is gone; \
+                 the HUD host draws it (read as host)"
+            );
         }
-    }
-}
-
-impl Config {
-    /// Whether the construct draws the voice HUD and the questions and
-    /// claims the indicator of the voice agent.
-    #[must_use]
-    pub fn draws_voice(&self) -> bool {
-        self.voice_hud == VoiceHud::Own
+        Ok(Self::Host)
     }
 }
 
@@ -328,6 +316,24 @@ fn managers() -> std::collections::BTreeMap<String, String> {
 }
 
 impl Settings for Config {
+    fn renamed() -> &'static [(&'static str, &'static str)] {
+        &[("keys", "bindings")]
+    }
+
+    fn refuse(&mut self) -> Vec<String> {
+        let mut warnings = Vec::new();
+        self.common.bindings.retain(|key, action| {
+            let unfit = matches!(action, Action::System(s) if !acts_in_construct(s));
+            if unfit {
+                warnings.push(format!(
+                    "chora-construct: the binding {key} is dropped: the construct has no action for {action:?}"
+                ));
+            }
+            !unfit
+        });
+        warnings
+    }
+
     fn check(&self) -> Result<(), String> {
         if !(self.radius.is_finite() && self.radius >= 100.0) {
             return Err(format!("radius: {} is below 100", self.radius));
@@ -365,7 +371,7 @@ impl Config {
     /// name `Super+Shift+e` is tried first, then the key as the keymap
     /// shifts it, as in `Super+E`.
     #[must_use]
-    pub fn action(&self, key: &str, modifiers: &[String]) -> Option<Action> {
+    pub fn action(&self, key: &str, modifiers: &[String]) -> Option<&Action> {
         let held = |name: &str| modifiers.iter().any(|m| m == name);
         let mut name: Vec<&str> = ["Ctrl", "Alt", "Super"]
             .into_iter()
@@ -380,11 +386,11 @@ impl Config {
                 key.to_owned()
             };
             let with_shift = [name.as_slice(), &[shifted.as_str()]].concat().join("+");
-            if let Some(action) = self.keys.get(&with_shift) {
-                return Some(*action);
+            if let Some(action) = self.common.bindings.get(&with_shift) {
+                return Some(action);
             }
         }
-        self.keys.get(&plain).copied()
+        self.common.bindings.get(&plain)
     }
 
     /// The warnings of a configuration that works but surprises: a key
@@ -392,9 +398,11 @@ impl Config {
     /// text presses.
     #[must_use]
     pub fn warnings(&self) -> Vec<String> {
-        let opens = [Action::Terminal, Action::Launcher, Action::Close];
-        (self.keys.iter())
-            .filter(|(key, action)| opens.contains(action) && !key.contains('+'))
+        let opens = [System::Terminal, System::Launcher, System::Close];
+        (self.common.bindings.iter())
+            .filter(|(key, action)| {
+                matches!(action, Action::System(s) if opens.contains(s)) && !key.contains('+')
+            })
             .map(|(key, _)| {
                 format!(
                     "the key {key} starts or closes something without a modifier: \
@@ -405,19 +413,45 @@ impl Config {
     }
 
     /// The groups of keys of the help: the keys of the construct that work
-    /// now from its settings, then the keys that every look shares.
+    /// now from its settings, then the keys that every look shares. The
+    /// rows are those of `kit::keysheet` for the bindings; the construct
+    /// names its own actions, groups them and adds the keys that no
+    /// binding holds. With `window`, a window of a pane has the keyboard,
+    /// and only the keys that work there are listed (`works_in_window`).
     #[must_use]
     #[allow(clippy::too_many_lines, reason = "one row per key")]
-    pub fn help_groups(&self, cube: bool) -> Vec<crate::command::KeyGroup> {
+    pub fn help_groups(&self, cube: bool, window: bool) -> Vec<crate::command::KeyGroup> {
         use crate::command::{KeyGroup, KeyRow, chord};
+        use chora_kit::keysheet;
         let settings = self;
+        let mut held: Vec<(String, &Action)> = (settings.common.bindings.iter())
+            .filter(|(key, _)| !window || works_in_window(key))
+            .map(|(key, action)| (key.clone(), action))
+            .collect();
+        held.sort_by_key(|(key, _)| (key.chars().count() != 1, key.clone()));
+        let gives = ["tiling", "xp", "mc", "construct"]
+            .map(|to| System::Give(crate::names::manager_name(to).clone()));
+        let give_actions = gives.clone().map(Action::System);
+        let give_keys: Vec<(String, &Action)> = (give_actions.iter().enumerate())
+            .map(|(i, action)| (format!("Super+Alt+{}", i + 1), action))
+            .collect();
+        let all: Vec<(String, &Action)> = held.iter().cloned().chain(give_keys).collect();
+        let sheet = keysheet::rows(
+            all.iter().cloned(),
+            chora_kit::words::Language::En,
+            |_, action| match action {
+                Action::Look(own) => Some(own.words().to_owned()),
+                Action::System(_) => None,
+            },
+        );
         let bound = |action: Action| -> Vec<Vec<String>> {
-            let mut keys: Vec<&String> = (settings.keys.iter())
-                .filter(|(_, a)| **a == action)
-                .map(|(k, _)| k)
-                .collect();
-            keys.sort_by_key(|k| (k.chars().count() != 1, (*k).clone()));
-            keys.into_iter().map(|k| chord(k)).collect()
+            let Some(row) = sheet.iter().find(|r| r.action == action) else {
+                return Vec::new();
+            };
+            (row.chords.iter())
+                .filter_map(|c| all.iter().find(|(b, _)| keysheet::chord(b) == *c))
+                .map(|(b, _)| chord(b))
+                .collect()
         };
         let row = |what: &str, keys: Vec<String>, alt: Vec<String>| KeyRow {
             what: what.into(),
@@ -425,15 +459,19 @@ impl Config {
             alt,
             gesture: None,
         };
+        let say = |system: &System| {
+            keysheet::words(system, chora_kit::words::Language::En).unwrap_or_default()
+        };
         let one = |action: Action| bound(action).into_iter().next().unwrap_or_default();
-        let letters =
-            |actions: &[Action]| -> Vec<String> { actions.iter().flat_map(|a| one(*a)).collect() };
+        let letters = |actions: &[Action]| -> Vec<String> {
+            actions.iter().flat_map(|a| one(a.clone())).collect()
+        };
         let second = |action: Action| bound(action).into_iter().nth(1).unwrap_or_default();
-        let help = bound(Action::Help);
-        let shared_help = (help
+        let keys_of_help = bound(Action::System(System::Keys));
+        let shared_help = (keys_of_help
             .iter()
             .find(|k| k.first().is_some_and(|m| m == "Super")))
-        .or_else(|| help.first())
+        .or_else(|| keys_of_help.first())
         .cloned()
         .unwrap_or_default();
         let walk = KeyGroup {
@@ -442,35 +480,62 @@ impl Config {
             rows: vec![
                 row(
                     "Walk forward, back, sideways",
-                    letters(&[Action::Forward, Action::Left, Action::Back, Action::Right]),
+                    letters(&[
+                        Action::Look(Own::Forward),
+                        Action::Look(Own::Left),
+                        Action::Look(Own::Back),
+                        Action::Look(Own::Right),
+                    ]),
                     Vec::new(),
                 ),
                 row(
                     "Turn left or right",
-                    letters(&[Action::TurnLeft, Action::TurnRight]),
-                    [second(Action::TurnLeft), second(Action::TurnRight)].concat(),
+                    letters(&[Action::Look(Own::TurnLeft), Action::Look(Own::TurnRight)]),
+                    [
+                        second(Action::Look(Own::TurnLeft)),
+                        second(Action::Look(Own::TurnRight)),
+                    ]
+                    .concat(),
                 ),
                 row(
                     "Look up or down",
-                    letters(&[Action::LookUp, Action::LookDown]),
+                    letters(&[Action::Look(Own::LookUp), Action::Look(Own::LookDown)]),
                     Vec::new(),
                 ),
-                row("Back to the start", one(Action::Home), Vec::new()),
-                row("Fly into the pane ahead", one(Action::FlyIn), Vec::new()),
-                row("Show the windows", one(Action::Windows), Vec::new()),
+                row(Own::Home.words(), one(Action::Look(Own::Home)), Vec::new()),
                 row(
-                    "Open the cube",
-                    if cube { Vec::new() } else { one(Action::Cube) },
+                    Own::FlyIn.words(),
+                    one(Action::Look(Own::FlyIn)),
+                    Vec::new(),
+                ),
+                row(
+                    Own::Windows.words(),
+                    one(Action::Look(Own::Windows)),
+                    Vec::new(),
+                ),
+                row(
+                    Own::Cube.words(),
+                    if cube {
+                        Vec::new()
+                    } else {
+                        one(Action::Look(Own::Cube))
+                    },
+                    Vec::new(),
+                ),
+                row(
+                    Own::Cylinder.words(),
+                    one(Action::Look(Own::Cylinder)),
                     Vec::new(),
                 ),
             ],
         };
+        let system = |action: System| row(&say(&action), one(Action::System(action)), Vec::new());
         let panes = KeyGroup {
             head: "Panes".into(),
             shared: false,
             rows: vec![
-                row("Open a terminal", one(Action::Terminal), Vec::new()),
-                row("Close the pane ahead", one(Action::Close), Vec::new()),
+                system(System::Terminal),
+                system(System::Close),
                 KeyRow {
                     what: "Move or resize a pane".into(),
                     keys: chord(&settings.modifier),
@@ -485,7 +550,7 @@ impl Config {
             ],
         };
         let mut groups = vec![walk, panes];
-        if cube {
+        if cube && !window {
             groups.push(KeyGroup {
                 head: "Cube".into(),
                 shared: false,
@@ -506,7 +571,7 @@ impl Config {
                 head: "Helper and chat".into(),
                 shared: true,
                 rows: vec![
-                    row("Chat with a helper", one(Action::Chat), Vec::new()),
+                    system(System::Chat),
                     row("Answer a question", chord("Alt+y"), chord("Alt+n")),
                     row("Stop the helper", chord("Ctrl+period"), Vec::new()),
                 ],
@@ -514,45 +579,41 @@ impl Config {
             KeyGroup {
                 head: "Give a window".into(),
                 shared: true,
-                rows: [
-                    ("tiling", "1"),
-                    ("xp", "2"),
-                    ("mc", "3"),
-                    ("construct", "4"),
-                ]
-                .into_iter()
-                .map(|(to, n)| {
-                    row(
-                        &format!("Give it to {}", crate::names::manager_name(to)),
-                        chord(&format!("Super+Alt+{n}")),
-                        Vec::new(),
-                    )
-                })
-                .collect(),
+                rows: gives.into_iter().map(system).collect(),
             },
             KeyGroup {
                 head: "Everywhere".into(),
                 shared: true,
                 rows: vec![
-                    row("Back out one step", chord("Escape"), Vec::new()),
                     row(
-                        "Start a program or run a command",
-                        one(Action::Launcher),
+                        "Back out one step",
+                        if window { Vec::new() } else { chord("Escape") },
                         Vec::new(),
                     ),
-                    row("Show these keys", shared_help, Vec::new()),
-                    row("Lock the screen", one(Action::Lock), Vec::new()),
-                    row("Open the power menu", one(Action::Power), Vec::new()),
-                    row("Take a screenshot", one(Action::Screenshot), Vec::new()),
-                    row("Volume up", one(Action::VolumeUp), Vec::new()),
-                    row("Volume down", one(Action::VolumeDown), Vec::new()),
-                    row("Mute", one(Action::Mute), Vec::new()),
-                ],
+                    system(System::Launcher),
+                    row(&say(&System::Keys), shared_help, Vec::new()),
+                    system(System::Lock),
+                    system(System::Power),
+                    system(System::Screenshot),
+                    system(System::Screencast),
+                    system(System::Volume(Change::Up)),
+                    system(System::Volume(Change::Down)),
+                    system(System::Volume(Change::Mute)),
+                ]
+                .into_iter()
+                .chain(sheet.iter().filter_map(|r| match r.action {
+                    Action::System(System::Volume(Change::Set(_))) => {
+                        Some(row(&r.words, chord(&r.binding), Vec::new()))
+                    }
+                    _ => None,
+                }))
+                .collect(),
             },
         ]);
         for group in &mut groups {
             group.rows.retain(|r| !r.keys.is_empty());
         }
+        groups.retain(|group| !group.rows.is_empty());
         groups
     }
 
@@ -590,10 +651,19 @@ impl Config {
     }
 }
 
+/// Whether a key works while a window has the keyboard, which is the one
+/// rule of the key sheet and of the grabs: a chord with a modifier, a
+/// media key and `F1`, which the construct grabs for the window; a bare key
+/// types into it.
+#[must_use]
+pub fn works_in_window(key: &str) -> bool {
+    key.contains('+') || key.starts_with("XF86") || key == "F1"
+}
+
 /// Logs the [`Config::warnings`] of a configuration, one line each.
 pub fn log_warnings(config: &Config) {
     for warning in config.warnings() {
-        eprintln!("chora-construct: {warning}");
+        crate::log::log_warn!("chora-construct: {warning}");
     }
 }
 
@@ -601,13 +671,131 @@ pub fn log_warnings(config: &Config) {
 mod tests {
     use super::*;
 
+    /// An action as the head 29e2cd77 spelled it.
+    fn old_spelling(action: &Action) -> String {
+        match action {
+            Action::System(System::Keys) => "help".to_owned(),
+            Action::System(System::Volume(Change::Up)) => "volume_up".to_owned(),
+            Action::System(System::Volume(Change::Down)) => "volume_down".to_owned(),
+            Action::System(System::Volume(Change::Mute)) => "mute".to_owned(),
+            other => serde_json::to_string(other)
+                .unwrap()
+                .trim_matches('"')
+                .to_owned(),
+        }
+    }
+
+    /// The shipped config of head 29e2cd77 loads to the same table of keys
+    /// as before kit took the shared actions: the table
+    /// `tests/configs/29e2cd77/construct.table` was recorded on that
+    /// head, one key and its action as it spelled it then.
+    #[test]
+    fn the_config_of_29e2cd77_loads_to_the_same_table() {
+        use std::fmt::Write;
+        let dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/configs/29e2cd77");
+        let file =
+            chora_kit::settings::File::<Config>::load(dir.join("construct.yaml"), DEFAULT).unwrap();
+        assert_eq!(file.broken(), None, "the old file loads");
+        let config = file.value;
+        let mut table = String::new();
+        for (key, action) in &config.common.bindings {
+            writeln!(table, "{key}\t\"{}\"", old_spelling(action)).unwrap();
+        }
+        let golden = dir.join("construct.table");
+        if std::env::var_os("CHORA_BLESS").is_some() {
+            std::fs::write(&golden, &table).unwrap();
+        }
+        assert_eq!(table, std::fs::read_to_string(&golden).unwrap());
+    }
+
+    /// One YAML binding gives one `System` action in every look: the file
+    /// `tests/configs/system-bindings.yaml` loads to its `.table` here and
+    /// in mc.
+    #[test]
+    fn one_binding_gives_the_same_system_action_in_every_look() {
+        use std::fmt::Write;
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/configs");
+        let text = std::fs::read_to_string(dir.join("system-bindings.yaml")).unwrap();
+        let common: Common<Own> = serde_saphyr::from_str(&text).unwrap();
+        let mut table = String::new();
+        for (key, action) in &common.bindings {
+            writeln!(table, "{key}\t{}", serde_json::to_string(action).unwrap()).unwrap();
+        }
+        let golden = std::fs::read_to_string(dir.join("system-bindings.table")).unwrap();
+        assert_eq!(table, golden);
+    }
+
+    /// A binding that the construct has no action for is dropped with one
+    /// warning that names the key, and the rest of the file loads: a step
+    /// through the desks, a turn of the cube, a drag, a run and a give.
+    #[test]
+    fn a_system_action_without_meaning_in_the_construct_is_dropped_with_a_warning() {
+        for unfit in [
+            "{desk: next}",
+            "{cube: left}",
+            "drag",
+            "{run: foot}",
+            "{give: xp}",
+        ] {
+            let text = DEFAULT.replace("  Super+c: cube\n", &format!("  Super+c: {unfit}\n"));
+            let mut config: Config = serde_saphyr::from_str(&text).unwrap();
+            let warnings = config.refuse();
+            assert_eq!(warnings.len(), 1, "{unfit}: {warnings:?}");
+            assert!(warnings[0].contains("Super+c"), "{unfit}: {warnings:?}");
+            assert_eq!(config.common.bindings.get("Super+c"), None, "{unfit}");
+            assert!(
+                config.common.bindings.contains_key("Super+x"),
+                "the rest stays"
+            );
+            config.check().unwrap();
+        }
+    }
+
+    /// The old name `keys` and the old spellings load, and a save writes
+    /// the new ones.
+    #[test]
+    fn a_config_with_the_old_names_loads_and_saves_the_new_ones() {
+        use chora_kit::settings::{File, Store};
+        let dir = chora_kit::testing::TempDir::new("chora-construct-common");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("construct.yaml");
+        let old = DEFAULT
+            .replace("\nbindings:\n", "\nkeys:\n")
+            .replace("Super+F1: keys", "Super+F1: help")
+            .replace("XF86AudioMute: {volume: mute}", "XF86AudioMute: mute");
+        std::fs::write(&path, old).unwrap();
+        let mut file = File::<Config>::load(path.clone(), DEFAULT).unwrap();
+        assert_eq!(
+            file.value.common.bindings["XF86AudioMute"],
+            Action::System(System::Volume(Change::Mute))
+        );
+        file.set(serde_json::json!({"bindings": {"Super+r": "lock"}}))
+            .unwrap();
+        file.save().unwrap();
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            saved.contains("bindings:") && !saved.contains("help"),
+            "{saved}"
+        );
+        let again = File::<Config>::load(path, DEFAULT).unwrap();
+        assert_eq!(
+            again.value.common.bindings["Super+r"],
+            Action::System(System::Lock)
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn the_default_file_is_valid() {
         let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
         config.check().unwrap();
-        assert_eq!(config.keys["Return"], Action::FlyIn);
-        assert_eq!(config.keys["Super+space"], Action::Launcher);
-        assert_eq!(config.keys["Tab"], Action::Windows);
+        assert_eq!(config.common.bindings["Return"], Action::Look(Own::FlyIn));
+        assert_eq!(
+            config.common.bindings["Super+space"],
+            Action::System(System::Launcher)
+        );
+        assert_eq!(config.common.bindings["Tab"], Action::Look(Own::Windows));
         assert_eq!(config.voice_hud, VoiceHud::Host, "one voice indicator");
         assert_eq!(config.style.font, "Inter");
     }
@@ -630,13 +818,25 @@ mod tests {
         for key in ["t", "space", "x"] {
             assert_eq!(config.action(key, &[]), None, "{key} alone");
         }
-        assert_eq!(config.action("t", &super_), Some(Action::Terminal));
-        assert_eq!(config.action("space", &super_), Some(Action::Launcher));
-        assert_eq!(config.action("x", &super_), Some(Action::Close));
-        assert_eq!(config.action("w", &[]), Some(Action::Forward));
+        assert_eq!(
+            config.action("t", &super_),
+            Some(&Action::System(System::Terminal))
+        );
+        assert_eq!(
+            config.action("space", &super_),
+            Some(&Action::System(System::Launcher))
+        );
+        assert_eq!(
+            config.action("x", &super_),
+            Some(&Action::System(System::Close))
+        );
+        assert_eq!(config.action("w", &[]), Some(&Action::Look(Own::Forward)));
         assert_eq!(config.action("w", &super_), None);
         let shift = ["Shift".to_owned()];
-        assert_eq!(config.action("Return", &shift), Some(Action::FlyIn));
+        assert_eq!(
+            config.action("Return", &shift),
+            Some(&Action::Look(Own::FlyIn))
+        );
     }
 
     /// A start or close key without a modifier still works, but the load
@@ -681,47 +881,22 @@ mod tests {
         assert!(out.check().is_err());
     }
 
-    /// With `voice_hud: host` the host draws the voice HUD and the
-    /// question: the construct draws neither.
+    /// `own`, `true` and `false`, the values of earlier versions, load
+    /// as `host` for one release (D93); another value fails.
     #[test]
-    fn voice_hud_host_draws_no_voice_status() {
-        let mut config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
-        assert_eq!(config.voice_hud, VoiceHud::Host);
-        assert!(!config.draws_voice());
-        config.voice_hud = VoiceHud::Own;
-        assert!(config.draws_voice());
-        let text = DEFAULT.replace("voice_hud: host", "voice_hud: own");
-        let own: Config = serde_saphyr::from_str(&text).unwrap();
-        assert_eq!(own.voice_hud, VoiceHud::Own);
-    }
-
-    /// `true` and `false`, the values of the setting before `own` and
-    /// `host`, stay aliases for one release.
-    #[test]
-    fn true_and_false_are_aliases_of_own_and_host() {
+    fn old_values_of_voice_hud_load_as_host() {
         let with = |value: &str| {
             let text = DEFAULT.replace("voice_hud: host", &format!("voice_hud: {value}"));
             serde_saphyr::from_str::<Config>(&text)
                 .ok()
                 .map(|config| config.voice_hud)
         };
-        assert_eq!(with("true"), Some(VoiceHud::Own));
-        assert_eq!(with("false"), Some(VoiceHud::Host));
-        assert_eq!(with("own"), Some(VoiceHud::Own));
+        for value in ["host", "own", "true", "false"] {
+            assert_eq!(with(value), Some(VoiceHud::Host), "{value}");
+        }
         assert_eq!(with("maybe"), None);
-        let written = serde_json::to_value(VoiceHud::Own).unwrap();
-        assert_eq!(written, serde_json::json!("own"));
-    }
-
-    /// With `voice_hud: host` the construct never claims the indicator of
-    /// voice, also not when the claim is due.
-    #[test]
-    fn voice_hud_host_claims_no_indicator() {
-        let mut config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
-        config.voice_hud = VoiceHud::Host;
-        assert!(!config.draws_voice());
-        config.voice_hud = VoiceHud::Own;
-        assert!(config.draws_voice());
+        let written = serde_json::to_value(VoiceHud::Host).unwrap();
+        assert_eq!(written, serde_json::json!("host"));
     }
 
     /// Rule 5 holds for the block `chat:` of the folder `hud`: `text` 7:1
@@ -775,12 +950,30 @@ mod tests {
         assert!(cube.check().unwrap_err().contains("cube_manager"));
     }
 
+    /// Super+Y lays the cube on a cylinder: a key of the list.
+    #[test]
+    fn super_y_shows_the_cylinder() {
+        let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
+        assert_eq!(
+            config.common.bindings.get("Super+y"),
+            Some(&Action::Look(Own::Cylinder))
+        );
+        let shows = (config.help_groups(false, false).into_iter())
+            .flat_map(|g| g.rows)
+            .find(|r| r.what == "Show the cylinder")
+            .map(|r| r.keys);
+        assert_eq!(shows.unwrap(), ["Super", "Y"]);
+    }
+
     /// Super+C opens the cube: a key, not a button.
     #[test]
     fn super_c_opens_the_cube() {
         let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
-        assert_eq!(config.keys.get("Super+c"), Some(&Action::Cube));
-        let opens = (config.help_groups(false).into_iter())
+        assert_eq!(
+            config.common.bindings.get("Super+c"),
+            Some(&Action::Look(Own::Cube))
+        );
+        let opens = (config.help_groups(false, false).into_iter())
             .flat_map(|g| g.rows)
             .find(|r| r.what == "Open the cube")
             .map(|r| r.keys);
@@ -794,7 +987,7 @@ mod tests {
         let mut config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
         let heads = |cube| -> Vec<String> {
             config
-                .help_groups(cube)
+                .help_groups(cube, false)
                 .into_iter()
                 .map(|g| g.head)
                 .collect()
@@ -802,7 +995,7 @@ mod tests {
         assert!(!heads(false).contains(&"Cube".to_owned()));
         assert!(heads(true).contains(&"Cube".to_owned()));
         let keys = |config: &Config, what: &str| {
-            (config.help_groups(false).into_iter())
+            (config.help_groups(false, false).into_iter())
                 .flat_map(|g| g.rows)
                 .find(|r| r.what == what)
                 .map(|r| r.keys)
@@ -811,24 +1004,33 @@ mod tests {
             keys(&config, "Walk forward, back, sideways").unwrap(),
             ["W", "A", "S", "D"]
         );
-        assert_eq!(keys(&config, "Show these keys").unwrap(), ["Super", "F1"]);
+        assert_eq!(keys(&config, "All keys").unwrap(), ["Super", "F1"]);
         assert_eq!(keys(&config, "Move or resize a pane").unwrap(), ["Super"]);
         config.modifier = "Alt".into();
-        config.keys.remove("h");
+        config.common.bindings.remove("h");
         assert_eq!(keys(&config, "Move or resize a pane").unwrap(), ["Alt"]);
         assert_eq!(keys(&config, "Back to the start"), None);
     }
 
-    /// F1 is no binding. `Super+F1` shows the help in the group
-    /// Everywhere, `Super+/` is the silent alias, and no row stands twice.
+    /// `F1` and `Super+F1` show the help, the row stands in the group
+    /// Everywhere under `Super+F1`, `Super+/` is the silent alias, and no
+    /// row stands twice.
     #[test]
-    fn super_f1_shows_the_help_and_f1_is_free() {
+    fn f1_and_super_f1_show_the_help() {
         let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
-        assert_eq!(config.keys.get("Super+F1"), Some(&Action::Help));
-        assert_eq!(config.keys.get("Super+slash"), Some(&Action::Help));
-        assert_eq!(config.keys.get("F1"), None);
-        assert_eq!(config.action("F1", &[]), None);
-        let groups = config.help_groups(false);
+        assert_eq!(
+            config.common.bindings.get("Super+F1"),
+            Some(&Action::System(System::Keys))
+        );
+        assert_eq!(
+            config.common.bindings.get("Super+slash"),
+            Some(&Action::System(System::Keys))
+        );
+        assert_eq!(
+            config.common.bindings.get("F1"),
+            Some(&Action::System(System::Keys))
+        );
+        let groups = config.help_groups(false, false);
         let keys_of = |head: &str| -> Vec<Vec<String>> {
             (groups.iter().filter(|g| g.head == head))
                 .flat_map(|g| g.rows.iter().map(|r| r.keys.clone()))
@@ -853,17 +1055,29 @@ mod tests {
         let held =
             |names: &[&str]| -> Vec<String> { names.iter().map(|n| (*n).to_owned()).collect() };
         let super_shift = held(&["Shift", "Super"]);
-        assert_eq!(config.action("Escape", &super_shift), Some(Action::Lock));
-        assert_eq!(config.action("E", &super_shift), Some(Action::Power));
+        assert_eq!(
+            config.action("Escape", &super_shift),
+            Some(&Action::System(System::Lock))
+        );
+        assert_eq!(
+            config.action("E", &super_shift),
+            Some(&Action::System(System::Power))
+        );
         assert_eq!(config.action("Escape", &held(&["Super"])), None);
-        assert_eq!(config.action("a", &held(&["Super"])), Some(Action::Chat));
-        assert_eq!(config.action("a", &[]), Some(Action::Left));
+        assert_eq!(
+            config.action("a", &held(&["Super"])),
+            Some(&Action::System(System::Chat))
+        );
+        assert_eq!(config.action("a", &[]), Some(&Action::Look(Own::Left)));
         assert_eq!(
             config.action("Print", &held(&["Super"])),
-            Some(Action::Screenshot)
+            Some(&Action::System(System::Screenshot))
         );
-        assert_eq!(config.action("XF86AudioMute", &[]), Some(Action::Mute));
-        let groups = config.help_groups(false);
+        assert_eq!(
+            config.action("XF86AudioMute", &[]),
+            Some(&Action::System(System::Volume(Change::Mute)))
+        );
+        let groups = config.help_groups(false, false);
         let shared: Vec<String> = (groups.iter().filter(|g| g.shared))
             .flat_map(|g| g.rows.iter().map(|r| r.keys.join("+")))
             .collect();
@@ -882,21 +1096,53 @@ mod tests {
         }
     }
 
+    /// KIT3: the rows of the help are the rows of `kit::keysheet` for the
+    /// bindings: any action of the system that the construct acts on has
+    /// a row with the words of kit, also one the shipped file does not
+    /// bind.
+    #[test]
+    fn every_action_of_the_system_has_a_row_with_the_words_of_the_keysheet() {
+        let mut config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
+        config.common.bindings.insert(
+            "Super+v".into(),
+            Action::System(System::Volume(Change::Set(30))),
+        );
+        let rows: Vec<_> = (config.help_groups(false, false).into_iter())
+            .flat_map(|g| g.rows)
+            .collect();
+        for (binding, action) in &config.common.bindings {
+            let Action::System(system) = action else {
+                continue;
+            };
+            let words =
+                chora_kit::keysheet::words(system, chora_kit::words::Language::En).expect("words");
+            let keys: Vec<Vec<String>> = (config.common.bindings.iter())
+                .filter(|(_, a)| *a == action)
+                .map(|(b, _)| chora_kit::keysheet::caps(b))
+                .collect();
+            assert!(
+                rows.iter()
+                    .any(|r| r.what == words && keys.contains(&r.keys)),
+                "{binding}: no row says {words:?} with one of its keys"
+            );
+        }
+    }
+
     /// Polish 14: the help names the window managers as people read them.
     #[test]
     fn the_help_gives_a_window_to_managers_by_their_display_names() {
         let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
-        let gives: Vec<String> = (config.help_groups(false).into_iter())
+        let gives: Vec<String> = (config.help_groups(false, false).into_iter())
             .filter(|g| g.head == "Give a window")
             .flat_map(|g| g.rows.into_iter().map(|r| r.what))
             .collect();
         assert_eq!(
             gives,
             [
-                "Give it to Tiling",
-                "Give it to XP",
-                "Give it to Media center",
-                "Give it to Construct"
+                "Give window to Tiling",
+                "Give window to XP",
+                "Give window to Media center",
+                "Give window to Construct"
             ]
         );
     }
