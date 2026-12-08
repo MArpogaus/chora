@@ -424,7 +424,6 @@ impl Agent {
     /// Connects, subscribes to the events of the voice agent and exports
     /// the methods of the settings, and shows the figure if the agent is
     /// awake.
-    #[allow(clippy::too_many_lines, reason = "the fields of the agent, one by one")]
     fn start(
         (mut source, theme, values, look_cache): (Source, Theme, Values, PathBuf),
         (settings, folder): (settings::File<Config>, String),
@@ -481,15 +480,21 @@ impl Agent {
             keyboard_told: false,
             door_told: None,
         };
-        agent.follow_system();
-        agent.ready().map_err(|e| e.to_string())?;
-        agent.look_context = agent.switcher.applied().clone();
-        agent.evaluate(clock::now()).map_err(|e| e.to_string())?;
-        agent.watch_slot().map_err(|e| e.to_string())?;
-        let row = agent.sync_row().and_then(|row| agent.apply(row));
-        row.map_err(|e| e.to_string())?;
-        agent.ask_voice().map_err(|e| e.to_string())?;
+        agent.begin()?;
         Ok(agent)
+    }
+
+    /// The first round of a started agent: the system settings, the
+    /// context, the slot of the chat, the row and the voice.
+    fn begin(&mut self) -> Result<(), String> {
+        self.follow_system();
+        self.ready().map_err(|e| e.to_string())?;
+        self.look_context = self.switcher.applied().clone();
+        self.evaluate(clock::now()).map_err(|e| e.to_string())?;
+        self.watch_slot().map_err(|e| e.to_string())?;
+        let row = self.sync_row().and_then(|row| self.apply(row));
+        row.map_err(|e| e.to_string())?;
+        self.ask_voice().map_err(|e| e.to_string())
     }
 
     /// Drops the nodes of the last run and tells that the host is up.

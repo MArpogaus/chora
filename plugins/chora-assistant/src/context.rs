@@ -201,10 +201,6 @@ pub fn change(
 
 /// The context of the host, and the time of its next re-evaluation.
 #[derive(Debug)]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "four independent holds of one record"
-)]
 pub struct Switcher {
     applied: Context,
     wanted: Context,
