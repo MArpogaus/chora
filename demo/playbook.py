@@ -282,7 +282,7 @@ def hud_rule(take):
 
 
 def a_windows(take, arg):
-    """`windows`: `remember: NAME` keeps the toplevels now, `same_as: NAME` wants them again (none lost, none new), `count: N`."""
+    """`windows`: `remember: NAME` keeps the toplevels now, `same_as: NAME` wants them again (none lost, none new), `closed: NAME` wants none of them left, `count: N`."""
 
     def check(after):
         if "remember" in arg:
@@ -293,6 +293,9 @@ def a_windows(take, arg):
             if want is None:
                 return [f"no windows remembered as {arg['same_as']}"]
             return [] if after.toplevels == want else [f"the windows are {sorted(after.toplevels)}, expected {sorted(want)}"]
+        if "closed" in arg:
+            left = sorted(after.toplevels & take.remembered.get(arg["closed"], set()))
+            return [f"the windows {left} still stand, the burn closes them"] if left else []
         return [] if len(after.toplevels) == arg["count"] else [f"{len(after.toplevels)} windows, expected {arg['count']}"]
 
     return check
