@@ -204,6 +204,9 @@ struct Agent {
     /// The greeting is for the entry into xp: it does not wait for a corner without a window, because the
     /// person stepped in on purpose and windows fill the face.
     greet_over: bool,
+    /// The first round of the agent is done: a look that comes up now is a
+    /// step in, not the start.
+    begun: bool,
     /// Until when the greeting shows in the balloon; a press or a window
     /// under the balloon takes it away before.
     greeting: Option<Instant>,
@@ -458,6 +461,7 @@ impl Agent {
             greet: voice::greeting_pending().then(|| clock::now() + voice::GREET_AFTER),
             greeting: None,
             greet_over: false,
+            begun: false,
             state_home: chora_scene::paths::state_home(),
             in_pane: false,
             voice: None,
@@ -494,7 +498,9 @@ impl Agent {
         self.watch_slot().map_err(|e| e.to_string())?;
         let row = self.sync_row().and_then(|row| self.apply(row));
         row.map_err(|e| e.to_string())?;
-        self.ask_voice().map_err(|e| e.to_string())
+        self.ask_voice().map_err(|e| e.to_string())?;
+        self.begun = true;
+        Ok(())
     }
 
     /// Drops the nodes of the last run and tells that the host is up.
@@ -1125,6 +1131,7 @@ mod tests {
             greet: None,
             greeting: None,
             greet_over: false,
+            begun: false,
             state_home: Some(dir.join("state")),
             in_pane: false,
             voice: None,

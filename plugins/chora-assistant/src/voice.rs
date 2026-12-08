@@ -127,14 +127,16 @@ impl Agent {
     }
 
     /// The look of xp draws now: when the paperclip has not greeted yet, because the session began in
-    /// another look, it greets soon, as at the first start.
+    /// another look, it greets soon, as at the first start. A step in of a
+    /// running agent greets over a window (the take of the demo); the
+    /// start of the agent in xp does not (xp-30).
     pub fn greet_on_entry(&mut self, now: Instant) {
         if self.greeting.is_none()
             && self.values.chat().form == ChatForm::Xp
             && greeting_pending_in(self.state_home.clone())
         {
             self.greet = Some(now + GREET_ON_ENTRY);
-            self.greet_over = true;
+            self.greet_over = self.begun;
         }
     }
 
