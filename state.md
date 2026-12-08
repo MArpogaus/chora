@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-08 15:26 UTC)
+## Now (2026-12-08 15:44 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-08: 38.9 %, then +5 %/day (owner 14:13); tokens.py 15:22 week: 35.8 % (ledger)
 session branch: dc6834319 (t182 green 21:19: co-89, co-93, ti-72..76); 121 greens
@@ -25,9 +25,8 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 |---|---|---|
 | demo-pull-a.md: plain pull stood back, lift follows (beat3-cause lane A; B after) | sonnet high, session_016iS3kLUMWJpAaXgsARN8ze | running |
 | demo-fix4-shell.md: done at 230 k, head 35e44def9 (items 1-4 green; gate partial); lands via land.sh | sonnet high | archived |
-| t184 train-runner-r3.md: 528542c82 ff on dc6834319 | sonnet medium, session_016iS3kQ8xZfBfaRQ3CbaACi | running |
+| t184: RED at f2a23c130 dm-23 (tiling-windows) -> stack-triage; trains retired | sonnet medium | done |
 | land-r2.md: land-r1 head 14b6219a9 + workflow-r3 points 1-11 (one --no-ff merge, cells-for.sh, known-red per check), then first landing | sonnet high, session_016iS3kQLpSTQSez4rbfJpkz | running |
-| workflow-judge.md: DONE design/workflow-r3.md: adopt r2 with fixes; land-r2 (21 points); land the demo stack first | Fable high | archived |
 | stack-triage.md: 8 base reds of the stack: box, flake, stale, regression | sonnet medium, session_016iS3kLAh889WY5s21MNyh8 | running |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
