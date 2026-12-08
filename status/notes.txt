@@ -208,3 +208,4 @@ flake-load-r1.md | started 19:16, sh-57..61 under load
 2026-12-07T22:32Z cyl-turn r4 handback 1ff1f5fe4: red at pixels (sh-82, stale dm-1); r5 waits on cap; lane kept idle
 2026-12-08T07:10Z owner question: where are we; answered
 2026-12-08T07:22Z owner +10 % for the day; r5 sent; briefs demo-int, demo-fix4-construct; reader agent (opus) on open questions
+2026-12-08T07:23Z open-questions.md (opus reader); findings/demo.md conflict markers resolved
