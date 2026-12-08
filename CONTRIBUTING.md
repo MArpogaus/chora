@@ -356,15 +356,33 @@ gate runs share its lock.
 tests/merge-gate.sh --push claude/session
 ```
 
-A lane lands itself with `tools/land.sh` (design/merge-strategy.md): it
-merges trunk into the lane with the owner identity, runs
-`tests/merge-gate.sh --tier fast --areas origin/TRUNK` (the fast tier,
-about 20 minutes, plus the cells that `tests/cells-for.sh` picks for the
-paths the lane changed, the one map of area cells: a core path picks every
-cell) and pushes `HEAD` to trunk fast-forward, never
-forced. When trunk moved meanwhile it merges again and reruns the fast
-tier only, at most three retries. `--dry-run` pushes nothing; `--push-only`
-merges and pushes the branch without a gate (the session log).
+A lane lands itself with `tools/land.sh` (design/merge-strategy.md), the
+one way to push a lane, trunk or the session log. A landing is one merge
+commit: in a detached work tree at `origin/<trunk>` (the branch in
+`tests/trunk`) it runs `git merge --no-ff` of the lane head with the owner
+identity, gates that commit and pushes `HEAD` to trunk, never forced. The
+gate is `tests/merge-gate.sh --tier fast --areas <trunk head>`: the fast
+tier, about 20 minutes, plus the cells that `tests/cells-for.sh` picks for
+the lane, the one map of area cells (a core path picks every cell). When
+trunk moved meanwhile the merge is made again on the new head and the gate
+runs the fast tier plus the cells that the lane diff and the trunk delta
+both pick, at most three tries. A cell that ends in SKIP, a raised number
+in `tools/*-ratchet.list`, fewer `fail "` lines in `tests/gate-*.sh` without
+a findings id in a commit message, and a `tests/known-red.txt` over three
+entries or with one older than 48 hours are refused. Each run is one line in
+`reports/gate-runs.tsv` of the session log. The output is one line per
+step, on red the last 30 lines of the first red log; `tools/land.sh --status`
+is one line on the run that goes. `--dry-run` pushes nothing;
+`--push-only` merges and pushes the branch without a gate (the session
+log); `--revert MERGE_SHA` reverts one landing (`git revert -m 1`, the fast
+tier plus the cells of the reverted diff) and prints the steps to land the
+lane again.
+
+A cell lists a known red in `tests/known-red.txt` (`step|FAIL text|finding
+id|date`): `fail` prints `KNOWN-RED: text` and returns, and the gate fails
+the step when a listed text did not fire. `--keep-going` runs every selected
+step and lists every red at the end.
+
 The full
 gate then runs once per trunk head: `tools/trunk-watch.sh` starts
 `tests/merge-gate.sh --keep-going` on the newest head that has not run

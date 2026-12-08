@@ -660,6 +660,11 @@ runs=${MERGE_GATE_RUNS:-/tmp}
 mkdir -p "$runs" || die "no run directory"
 run_dir=$(mktemp -d "$runs/merge-gate.XXXXXX") || die "no run directory"
 echo "run directory: $run_dir"
+plan=""
+for name in "${step_names[@]}"; do
+    ! selected "$name" || plan+="${plan:+,}$name"
+done
+echo "plan: $plan"
 
 declare -A running=()
 declare -A started=()

@@ -88,7 +88,7 @@ fresh() {
         echo base >file
         mkdir tests tools
         echo "$trunk" >tests/trunk
-        printf 'a\nb\n' >tests/known-red.txt
+        printf '# step|FAIL text|finding id|date\n' >tests/known-red.txt
         printf '# c\nallow 5\n' >tools/lint-ratchet.list
         printf 'fail "one"\nfail "two"\n' >tests/gate-a.sh
         git_as add -A
@@ -155,7 +155,7 @@ check "the gate runs the fast tier and the cells of the lane" "$(head -n 1 "$wor
 check "the gate runs on the merge commit" "$(cut -d' ' -f1 "$work/log")" "$remote_trunk"
 check "the gate runs in a work tree of its own" "$([ "$(sed -n 's/^[0-9a-f]* \([^ ]*\) .*/\1/p' "$work/log")" != "$work/lane" ] && echo yes)" yes
 check "the lane work tree is clean afterwards" "$(git -C "$work/lane" status --porcelain)" ""
-check "no work tree is left behind" "$(git -C "$work/lane" worktree list | wc -l)" 1
+check "one work tree is kept, detached" "$(git -C "$work/lane" worktree list | wc -l)$(git -C "$work/lane/.git/land/wt" symbolic-ref -q HEAD)" 2
 check "the gate gets no --allow-skip" "$(grep -c -- '--allow-skip' "$work/log")" 0
 check "a green landing prints a few lines" "$([ "$(wc -l <"$work/out")" -le 8 ] && echo yes)" yes
 line=$(runs_line)
@@ -205,7 +205,7 @@ check "a red gate: exit 1" "$rc" 1
 check "a red gate: nothing is pushed" "$(remote ls-tree "$trunk" | grep -c lane.txt)" 0
 check "a red gate: the last 30 lines of the red log" "$(grep -c '^log line' "$work/out")" 30
 check "a red gate: not the 10th line" "$(grep -c '^log line 10$' "$work/out")" 0
-check "a red gate: no work tree is left behind" "$(git -C "$work/lane" worktree list | wc -l)" 1
+check "a red gate: one work tree is kept" "$(git -C "$work/lane" worktree list | wc -l)" 2
 check "a red gate: the run is on the log branch as red" "$(runs_line | cut -f7)" red:build
 
 fresh
@@ -229,7 +229,7 @@ run_land
 check "a merge conflict: exit 1" "$rc" 1
 check "a merge conflict: no gate runs" "$gates" 0
 check "a merge conflict: the lane tree is clean" "$(git -C "$work/lane" status --porcelain)" ""
-check "a merge conflict: no work tree is left behind" "$(git -C "$work/lane" worktree list | wc -l)" 1
+check "a merge conflict: one work tree is kept, clean" "$(git -C "$work/lane" worktree list | wc -l)$(git -C "$work/lane/.git/land/wt" status --porcelain)" 2
 check "a merge conflict: trunk keeps the other work" "$(remote show "$trunk:lane.txt")" clash
 
 fresh
