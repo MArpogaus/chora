@@ -171,7 +171,8 @@ pub enum Change {
     /// The values are picked again from the folder, and the figure is built
     /// again if they differ.
     Pick,
-    /// The figure is built again on another output.
+    /// The figure is built again on another output, with the values that
+    /// the context picks (the theme may change with the output).
     Move,
     /// Another folder loads.
     Reload,
@@ -200,6 +201,10 @@ pub fn change(
 
 /// The context of the host, and the time of its next re-evaluation.
 #[derive(Debug)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "four independent holds of one record"
+)]
 pub struct Switcher {
     applied: Context,
     wanted: Context,
@@ -213,9 +218,17 @@ pub struct Switcher {
     field: bool,
     /// The theme that each window manager named, by client.
     themes: BTreeMap<String, String>,
+    /// Dark mode of the settings of the system (`appearance.dark`): when
+    /// set, the theme of every look, whatever it named.
+    system_dark: Option<bool>,
     /// The client that holds the slot of the chat of the folder: its theme
     /// is the look's where no window manager claims the screen.
     look: Option<String>,
+    /// The camera stands in a face of the cube: the look of the focused
+    /// window is the look on the screen, whatever space holds the cube.
+    face: String,
+    /// The folder and the theme that `assistant.look` last told.
+    told: Option<(String, bool)>,
 }
 
 impl Default for Switcher {
@@ -248,8 +261,28 @@ impl Switcher {
             question: false,
             field: false,
             themes: BTreeMap::new(),
+            system_dark: None,
             look: None,
+            face: String::new(),
+            told: None,
         }
+    }
+
+    /// Whether the folder and the theme differ from the last that were
+    /// told; they are the last told from now on.
+    pub fn look_told(&mut self, folder: &str, dark: bool) -> bool {
+        let now = (folder.to_owned(), dark);
+        self.told.replace(now.clone()).as_ref() != Some(&now)
+    }
+
+    /// The camera of the construct stands in the face of a manager, named
+    /// by `construct.view {face}`, or leaves it (an empty name).
+    pub fn set_face(&mut self, face: &str, now: Instant) {
+        if self.face == face {
+            return;
+        }
+        face.clone_into(&mut self.face);
+        self.touch(now);
     }
 
     /// The context that the HUD shows.
@@ -318,6 +351,14 @@ impl Switcher {
         self.set(|context| &mut context.theme, &theme, now);
     }
 
+    /// The settings of the system changed: dark mode of every look, or
+    /// unset, the theme that each look named.
+    pub fn set_system_dark(&mut self, dark: Option<bool>, now: Instant) {
+        self.system_dark = dark;
+        let theme = self.theme_of(&self.wanted);
+        self.set(|context| &mut context.theme, &theme, now);
+    }
+
     /// The folder of a look that named itself with `look.theme`: the one
     /// of the space of the context, else of its window manager, when
     /// `exists` finds it. A look ships its folder in its own directory,
@@ -343,6 +384,9 @@ impl Switcher {
     /// The theme of the space, else of the window manager, else of the
     /// client of the slot, else light.
     fn theme_of(&self, context: &Context) -> String {
+        if let Some(dark) = self.system_dark {
+            return (if dark { "dark" } else { "light" }).to_owned();
+        }
         let look = self
             .look
             .as_ref()
@@ -413,8 +457,18 @@ impl Switcher {
             self.app.clone_from(&place.app);
             let kept = place.screens.contains(&self.wanted.output);
             if place.focused || !kept || place.output == self.wanted.output {
-                self.wanted.wm = place.wm;
-                self.wanted.space = place.space;
+                let stepped = !self.face.is_empty();
+                let held = place.focused && !place.wm.is_empty();
+                self.wanted.space = if stepped {
+                    self.face.clone()
+                } else {
+                    place.space
+                };
+                self.wanted.wm = if stepped && !held {
+                    self.face.clone()
+                } else {
+                    place.wm
+                };
             }
             if !kept {
                 self.wanted.output = place.output;
@@ -509,6 +563,23 @@ impl Agent {
         })
     }
 
+    /// The values that the folder picks in a context.
+    fn repicked(&self, context: &Context) -> Option<crate::config::Values> {
+        let theme = &self.theme;
+        self.values.repick(context, |sheet| theme.sheet_size(sheet))
+    }
+
+    /// The island that a new look drew crossfades from the theme of the look
+    /// before, so that the pill does not snap with the space (dj1-11).
+    fn fade_island(&mut self, was_dark: Option<bool>) -> Vec<Command> {
+        let (Some(dark), Some(a)) = (was_dark, self.assistant.as_mut()) else {
+            return Vec::new();
+        };
+        let now = chora_kit::clock::now();
+        a.fade_from(dark, now);
+        a.fade_frame(&mut self.theme, now)
+    }
+
     /// The commands that show the context: the look of the folder of the
     /// rules when the folder changed, the values picked again when a field
     /// that a panel reads changed, the figure on the output of the focus. A
@@ -529,19 +600,21 @@ impl Agent {
         );
         let how = change(shown, &self.values.watches, (&self.look_context, context));
         self.look_context = context.clone();
+        let mut was_dark = None;
         match how {
             Change::Keep => return Ok(Vec::new()),
-            Change::Move => {}
-            Change::Pick => {
-                let theme = &self.theme;
-                let picked = self.values.repick(context, |sheet| theme.sheet_size(sheet));
-                match picked.filter(|picked| *picked != self.values) {
-                    Some(picked) => self.values = picked,
-                    None => return Ok(Vec::new()),
+            Change::Move => {
+                if let Some(picked) = self.repicked(context) {
+                    self.values = picked;
                 }
             }
+            Change::Pick => match self.repicked(context).filter(|p| *p != self.values) {
+                Some(picked) => self.values = picked,
+                None => return Ok(Vec::new()),
+            },
             Change::Reload => match self.source.load(&wanted, context) {
                 Ok((theme, values, cache)) => {
+                    was_dark = Some(self.values.dark);
                     self.theme = theme;
                     self.values = values;
                     self.folder = wanted;
@@ -557,6 +630,13 @@ impl Agent {
                 }
             },
         }
+        self.redraw(was_dark)
+    }
+
+    /// The commands that draw the look again after it changed: the old
+    /// island and badge go, the new ones follow, the chat and the other
+    /// clients are told.
+    fn redraw(&mut self, was_dark: Option<bool>) -> Result<Vec<Command>, ClientError> {
         let mut commands = Vec::new();
         if self.assistant.take().is_some() {
             commands.push(Assistant::remove());
@@ -568,10 +648,13 @@ impl Agent {
             });
         }
         commands.extend(self.sync_assistant(chora_kit::clock::now())?);
+        self.greet_on_entry(chora_kit::clock::now());
+        commands.extend(self.fade_island(was_dark));
         commands.extend(self.say_again(chora_kit::clock::now()));
         commands.extend(self.sync_badge()?);
         commands.extend(self.sync_row()?);
         self.chat_restyle()?;
+        self.tell_look()?;
         Ok(commands)
     }
 }
@@ -707,6 +790,22 @@ mod tests {
     }
 
     #[test]
+    fn dark_mode_of_the_system_gives_the_theme_of_every_look() {
+        let now = Instant::now();
+        let mut switcher = Switcher::new();
+        switcher.set_theme("mc", "dark", now);
+        switcher.set_look_client(Some("mc".into()), now);
+        switcher.resolve(None, now);
+        assert_eq!(switcher.applied().theme, "dark", "what mc named");
+        switcher.set_system_dark(Some(false), now);
+        switcher.resolve(None, now);
+        assert_eq!(switcher.applied().theme, "light", "the system names it");
+        switcher.set_system_dark(None, now);
+        switcher.resolve(None, now);
+        assert_eq!(switcher.applied().theme, "dark", "unset: what mc named");
+    }
+
+    #[test]
     fn a_screen_that_no_window_manager_claims_yet_is_read_again() {
         let start = Instant::now();
         let mut switcher = Switcher::new();
@@ -749,6 +848,69 @@ mod tests {
             ..place
         };
         assert_eq!(config.folder(&context(&tiling)), "tiling");
+    }
+
+    #[test]
+    fn the_look_is_told_when_its_folder_or_theme_changes() {
+        let mut switcher = Switcher::new();
+        assert!(switcher.look_told("mc", false), "the first look");
+        assert!(!switcher.look_told("mc", false), "the same again");
+        assert!(switcher.look_told("mc", true), "the dark theme");
+        assert!(switcher.look_told("xp", true), "another folder");
+    }
+
+    #[test]
+    fn a_face_stepped_into_wears_its_own_look() {
+        let claims = claims_of(&[group("construct", [0.0, 0.0, 1280.0, 800.0])]);
+        let place = place_of(
+            Some(&window("xp", "notepad", "HEADLESS-1")),
+            &claims,
+            &[output("HEADLESS-1", [0, 0])],
+        );
+        let (shipped, now) = (rules(SHIPPED), Instant::now());
+        let mut switcher = Switcher::new();
+        switcher.resolve(Some(place.clone()), now);
+        assert_eq!(
+            shipped.folder(switcher.applied()),
+            "construct",
+            "standing back"
+        );
+        switcher.set_face("xp", now);
+        switcher.resolve(Some(place.clone()), now);
+        assert_eq!(
+            shipped.folder(switcher.applied()),
+            "xp",
+            "stepped into the xp face"
+        );
+        switcher.set_face("", now);
+        switcher.resolve(Some(place), now);
+        assert_eq!(
+            shipped.folder(switcher.applied()),
+            "construct",
+            "stepped out again"
+        );
+    }
+
+    #[test]
+    fn a_face_without_a_focus_still_wears_its_look() {
+        let claims = claims_of(&[group("construct", [0.0, 0.0, 1280.0, 800.0])]);
+        let place = place_of(None, &claims, &[output("HEADLESS-1", [0, 0])]);
+        let (shipped, now) = (rules(SHIPPED), Instant::now());
+        let mut switcher = Switcher::new();
+        switcher.set_face("xp", now);
+        switcher.resolve(Some(place.clone()), now);
+        assert_eq!(
+            shipped.folder(switcher.applied()),
+            "xp",
+            "nothing has the focus"
+        );
+        switcher.set_face("tiling", now);
+        switcher.resolve(Some(place), now);
+        assert_eq!(
+            shipped.folder(switcher.applied()),
+            "tiling",
+            "the next face"
+        );
     }
 
     #[test]

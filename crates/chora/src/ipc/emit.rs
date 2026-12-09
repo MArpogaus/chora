@@ -14,10 +14,16 @@ use super::{State, rejected};
 const MAX_EMIT: usize = 64 << 10;
 /// The most events that one client name emits per `EMIT_WINDOW` (D65).
 const MAX_EMITS: u32 = 32;
-/// The events that every client may emit, whatever its name: the looks
-/// name their theme and their view to whoever draws for them. The core
-/// puts the emitter in `data.look`.
-const LOOK_EVENTS: &[&str] = &["look.theme", "look.view"];
+/// The events that every client may emit, whatever its name, with the
+/// field of their data where the core puts the emitter: the looks name
+/// their theme and their view to whoever draws for them (`look`), and
+/// the door of the settings of the system tells the looks that the file
+/// changed (`by`, backlog N2).
+const SHARED_EVENTS: &[(&str, &str)] = &[
+    ("look.theme", "look"),
+    ("look.view", "look"),
+    ("setting.changed", "by"),
+];
 const EMIT_WINDOW: Duration = Duration::from_secs(1);
 
 /// Whether the first part of a name is that of core events, such as
@@ -43,16 +49,16 @@ fn subscribable(name: &str) -> bool {
         && (name.split_once('.')).is_some_and(|(head, rest)| valid_name(head) && valid_name(rest))
 }
 
-/// The data of a shared event of the looks with the field `look` set to
-/// the emitter; the data is an object or null.
-fn stamped_look(mut data: Value, event: &str, client: &str) -> Result<Value, RpcError> {
+/// The data of a shared event with its `field` set to the emitter; the
+/// data is an object or null.
+fn stamped(mut data: Value, event: &str, field: &str, client: &str) -> Result<Value, RpcError> {
     if data.is_null() {
         data = Value::Object(serde_json::Map::new());
     }
     let Some(fields) = data.as_object_mut() else {
         return Err(rejected(format!("the data of {event} is an object")));
     };
-    fields.insert("look".into(), Value::from(client));
+    fields.insert(field.into(), Value::from(client));
     Ok(data)
 }
 
@@ -78,8 +84,8 @@ impl State {
     /// Sends an event of the client to the connections that subscribed to
     /// its name or a pattern of it (D65). The name starts with the client
     /// name and a dot, so no client sends a core event or one of another
-    /// name; the exception is `LOOK_EVENTS`, whose data gets the field `look`
-    /// with the client name. The data has at most `MAX_EMIT` bytes, and a name emits at most
+    /// name; the exception is `SHARED_EVENTS`, whose data gets the field of
+    /// the list with the client name. The data has at most `MAX_EMIT` bytes, and a name emits at most
     /// `MAX_EMITS` events per second; the core refuses the rest with code 6.
     pub(super) fn ipc_emit(&mut self, conn: u64, emit: Emit) -> Result<Value, RpcError> {
         let client = self
@@ -93,8 +99,8 @@ impl State {
                  emit as a client whose name starts otherwise"
             )));
         }
-        let shared = LOOK_EVENTS.contains(&emit.event.as_str());
-        let own = shared
+        let shared = (SHARED_EVENTS.iter()).find(|(name, _)| *name == emit.event);
+        let own = shared.is_some()
             || (emit.event.strip_prefix(client.as_str()))
                 .and_then(|rest| rest.strip_prefix('.'))
                 .is_some_and(chora_scene::ipc::valid_name);
@@ -105,8 +111,8 @@ impl State {
                 emit.event
             )));
         }
-        let data = if shared {
-            stamped_look(emit.data, &emit.event, &client)?
+        let data = if let Some((_, field)) = shared {
+            stamped(emit.data, &emit.event, field, &client)?
         } else {
             emit.data
         };
@@ -260,6 +266,35 @@ mod tests {
         assert_eq!(got[1]["params"]["data"]["look"], "fifth");
         assert_eq!(got[1]["params"]["data"]["pane"], true);
         let (error_code, _) = fifth.fails(&mut core, "events.emit", json!({"event": "look.other"}));
+        assert_eq!(error_code, RpcError::REJECTED);
+    }
+
+    /// Any client tells the looks that the settings of the system changed
+    /// (backlog N2), and the core names it in `data.by`, whatever it sent.
+    #[test]
+    fn any_client_tells_that_a_setting_changed_and_is_named() {
+        let mut core = Core::new();
+        let mut look = core.named("tiling");
+        look.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["setting.changed"]}),
+        );
+        let mut door = core.named("choractl");
+        let change = json!({"event": "setting.changed",
+                            "data": {"key": "appearance.dark", "value": true, "by": "xp"}});
+        door.ok(&mut core, "events.emit", change);
+        let got = look.events_now(&mut core);
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(got[0]["params"]["client"], "choractl");
+        assert_eq!(
+            got[0]["params"]["data"]["by"], "choractl",
+            "no spoofed emitter"
+        );
+        assert_eq!(got[0]["params"]["data"]["key"], "appearance.dark");
+        assert_eq!(got[0]["params"]["data"]["value"], true);
+        let (error_code, _) =
+            door.fails(&mut core, "events.emit", json!({"event": "setting.other"}));
         assert_eq!(error_code, RpcError::REJECTED);
     }
 

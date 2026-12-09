@@ -2,9 +2,9 @@
 //! window, fly out, and the pane under a point.
 
 use super::{
-    Action, ClientError, Command, Construct, Content, FLY_MS, FRONT, Flown, Glide, Grab, LOOK,
-    LOOK_RATE, Own, Pane, Pose, PropsUpdate, RpcError, STEP, STEP_MS, System, TURN, Transform,
-    Value, json, space, stride, update,
+    Action, ClientError, Command, Construct, Content, FLY_MS, FLY_OUT_MS, FRONT, Flown, Glide,
+    Grab, LOOK, LOOK_RATE, Own, Pane, Pose, PropsUpdate, RpcError, STEP, STEP_MS, System, TURN,
+    Transform, Value, json, space, stride, update,
 };
 use chora_kit::wm::focus;
 
@@ -714,7 +714,10 @@ impl Construct {
         };
         self.unsnap(flown.attached.then_some(&flown.surface), true)?;
         self.stepped_out = Some((flown.surface.clone(), flown.back));
-        self.glide_to(flown.back, FLY_MS, None);
+        self.glide_to(flown.back, FLY_OUT_MS, None);
+        if let Some(glide) = self.glide.as_mut() {
+            glide.smooth = true;
+        }
         self.frame()
     }
 

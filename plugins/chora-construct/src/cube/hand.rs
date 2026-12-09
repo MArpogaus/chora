@@ -18,7 +18,7 @@ impl Construct {
         if !outside || !host.rests() {
             return false;
         }
-        host.press(host.front, at);
+        host.press(host.front, None, at);
         host.press.is_some()
     }
 
@@ -28,9 +28,16 @@ impl Construct {
         let Some(host) = self.cube.as_mut().filter(|c| c.press.is_some()) else {
             return Ok(false);
         };
-        if let super::Dragged::Yaw(_) = host.drag(at, width, super::input_time(0)) {
-            self.frame()?;
-            self.sync_float()?;
+        match host.drag(at, width, super::input_time(0)) {
+            super::Dragged::Yaw(_) => {
+                self.frame()?;
+                self.sync_float()?;
+            }
+            super::Dragged::Pull(window) => {
+                host.forget_press(chora_kit::clock::now());
+                self.pull_plane(&window, at)?;
+            }
+            super::Dragged::Nothing => {}
         }
         Ok(true)
     }

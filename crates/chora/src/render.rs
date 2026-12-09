@@ -810,6 +810,18 @@ pub fn shown_elements<R: MeshRenderer>(
     // A capture of a node has a pixel budget of its own, not the rest of
     // the last frame.
     parts.assets.layers.new_budget();
+    root_elements(parts, renderer, id, view)
+}
+
+/// The render elements of a node with its descendants as
+/// [`shown_elements`] draws them, within the budget of the frame: a node
+/// texture of a shader node shows its shader (dm-3, a face of the cube).
+pub fn root_elements<R: MeshRenderer>(
+    parts: &mut Parts<'_>,
+    renderer: &mut R,
+    id: &str,
+    view: &View,
+) -> Option<Vec<SceneElement<R>>> {
     let scene = parts.scene;
     let list = scene.layer_list(id);
     let first = list.first()?;

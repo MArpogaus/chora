@@ -21,7 +21,9 @@ mod log;
 mod looks;
 mod methods;
 mod overlay;
+mod picker;
 mod reload;
+mod snapshots;
 mod state;
 mod theme;
 mod windows;
@@ -164,6 +166,9 @@ struct Tiling {
     /// What the last transaction set, so that the next one sends changes
     /// only.
     sent: HashMap<String, Placement>,
+    /// The windows that were asked for a new size and have not committed
+    /// it, with the time at which they are let go.
+    held: HashMap<String, std::time::Instant>,
     order: Vec<String>,
     focus: Focus,
     /// The meta that the core has, by node: what a restart rebuilds from.
@@ -192,6 +197,10 @@ struct Tiling {
     groups: HashSet<String>,
     /// The windows that left and whose groups the next transaction removes.
     stale: Vec<String>,
+    /// The groups of windows that left and fade out, until when.
+    leaving: HashMap<String, std::time::Instant>,
+    /// The snapshots of the old pictures of the tiles that are resized (dj2-4).
+    snapshots: snapshots::Snapshots,
     /// The path of the shader of the borders; none without a runtime
     /// directory, and the windows then have no border.
     border: Option<String>,
@@ -223,6 +232,9 @@ struct Tiling {
     reload_notice: Option<u32>,
     /// The colours of the look, and the scheme they come from.
     colors: theme::Colors,
+    /// The colours the borders show while the next placement gives them
+    /// new ones: they fade over `dress::RECOLOR`, not at once.
+    recolor_from: Option<theme::Colors>,
     scheme: theme::Scheme,
     /// When the system is asked for its colour scheme again.
     theme_check: Option<std::time::Instant>,
@@ -344,7 +356,7 @@ fn launch(argv: &[String]) -> ExitCode {
         let flavor = dirs.iter().find(|d| d.join("applications").is_dir());
         let helper = chora_kit::launcher::helper_name();
         let window = window_has_focus(&mut launch_conn());
-        ask_while_watched(|| {
+        picker::ask_while_watched(|| {
             chora_kit::launcher::run_ordered(
                 &line,
                 "chora-tiling --launch foot",
@@ -435,73 +447,6 @@ fn looks_seen(language: chora_kit::words::Language) -> Result<(Vec<&'static str>
     Ok((looks::running(&clients), window))
 }
 
-/// Ends the fuzzel that this process started.
-fn close_fuzzel() {
-    let me = std::process::id().to_string();
-    let _ = std::process::Command::new("pkill")
-        .args(["-P", &me, "fuzzel"])
-        .status();
-}
-
-/// Waits while `running` and closes the fuzzel when the picker (the Looks menu,
-/// the Apps launcher) is left: a press
-/// anywhere on the screen outside it (a clear rect over each output, below
-/// the layers, takes the press as the scrim of the key list does) or a
-/// switch to another workspace. Escape and a row end it as before. The
-/// rects go with the connection. Without a connection it only waits
-/// (ti-63, ti-65).
-fn close_when_left(mut running: impl FnMut() -> bool) {
-    let Ok(mut conn) = launch_conn() else {
-        return;
-    };
-    if conn.listen(&["pointer.pressed"]).is_err() {
-        return;
-    }
-    let outputs = conn.outputs().unwrap_or_default();
-    let scrims = outputs.iter().map(|output| Command::Create {
-        id: format!("picker-scrim-{}", output.name),
-        kind: NodeKind::Rect,
-        parent: format!("screen:{}", output.name),
-        props: PropsUpdate {
-            size: Some(output.size.map(f64::from)),
-            color: Some([0.0, 0.0, 0.0, 0.0]),
-            ..PropsUpdate::default()
-        },
-    });
-    let _ = conn.apply(scrims.collect());
-    let view = |conn: &mut Conn| {
-        let params = json!({"client": NAME, "method": "get_tags", "params": {}});
-        conn.call_within::<_, Value>("methods.call", params, std::time::Duration::from_secs(1))
-            .map(|tags| looks::view(&tags))
-            .unwrap_or_default()
-    };
-    let shown = view(&mut conn);
-    while running() {
-        let pressed = matches!(
-            conn.next_event_timeout(std::time::Duration::from_millis(150)),
-            Ok(Some(Event::PointerPressed { .. })) // injected: any press leaves the picker, a test's too
-        );
-        if pressed || view(&mut conn) != shown {
-            close_fuzzel();
-        }
-    }
-}
-
-/// Runs `ask` (it shows a picker of fuzzel) and closes the fuzzel of this
-/// process when the picker is left, as [`close_when_left`] says (ti-65).
-fn ask_while_watched<T: Send>(ask: impl FnOnce() -> T + Send) -> T {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    let asked = AtomicBool::new(false);
-    std::thread::scope(|scope| {
-        scope.spawn(|| {
-            close_when_left(|| !asked.load(Ordering::Relaxed));
-        });
-        let answer = ask();
-        asked.store(true, Ordering::Relaxed);
-        answer
-    })
-}
-
 /// `--launch looks`: the menu of the Looks word of the bar. It lists the
 /// other looks that run (the clients of the core) as the rows that move the
 /// focused window there, under the prompt "Move this window to ", or says
@@ -541,7 +486,7 @@ fn launch_looks(dirs: &[std::path::PathBuf]) -> ExitCode {
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(rows.join("\n").as_bytes());
     }
-    close_when_left(|| child.try_wait().is_ok_and(|ended| ended.is_none()));
+    picker::close_when_left(|| child.try_wait().is_ok_and(|ended| ended.is_none()));
     let Ok(out) = child.wait_with_output() else {
         return ExitCode::FAILURE;
     };
@@ -566,9 +511,11 @@ fn apply_theme(args: &Args) -> ExitCode {
     let result = settings::File::<Config>::path(args.config.clone(), "chora-tiling")
         .and_then(|path| settings::File::<Config>::load(path, config::DEFAULT))
         .map_err(|e| e.clone())
-        .and_then(|settings| {
+        .and_then(|mut settings| {
+            settings.follow_system();
             let look = &settings.value.look;
-            let scheme = look.theme.scheme(system_for(look.theme));
+            let dark = settings.value.common.dark;
+            let scheme = theme::scheme(dark, dark.is_none().then(theme::desktop_scheme).flatten());
             let dir = args.theme_dir.clone().or_else(theme::default_dir);
             let dir = dir.ok_or("no directory: give --theme-dir")?;
             theme::apply(&dir, &look.palette.over(scheme), scheme).map_err(|e| e.to_string())
@@ -580,13 +527,6 @@ fn apply_theme(args: &Args) -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-/// What the system asks for, when the theme follows it.
-fn system_for(theme: theme::Theme) -> Option<theme::Scheme> {
-    (theme == theme::Theme::System)
-        .then(theme::system_scheme)
-        .flatten()
 }
 
 /// One connection to the core: window management until it goes away.
@@ -605,6 +545,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         settings,
         ignore: args.ignore.clone(),
         sent: HashMap::new(),
+        held: HashMap::new(),
         order: Vec::new(),
         focus: Focus::default(),
         saved: HashMap::new(),
@@ -618,6 +559,8 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         volume: chora_kit::volume::Mixer::new(NAME),
         groups: HashSet::new(),
         stale: Vec::new(),
+        leaving: HashMap::new(),
+        snapshots: snapshots::Snapshots::new(runtime_shader("snapshot.frag", snapshots::SHADER)),
         border: runtime_shader("border.frag", include_str!("../border.frag")),
         shadow: runtime_shader("shadow.frag", dress::SHADOW_SHADER),
         last_tag: 0,
@@ -631,13 +574,14 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         hinted: None,
         reload_notice: None,
         colors: theme::Colors::of(theme::Scheme::Ink),
+        recolor_from: None,
         scheme: theme::Scheme::Ink,
         theme_check: None,
         system: None,
         theme_query: None,
-        ask_system: theme::system_scheme,
+        ask_system: theme::desktop_scheme,
     };
-    tiling.system = system_for(tiling.settings.value.look.theme);
+    tiling.adopt_system();
     tiling.apply_theme(false);
     tiling.start()?;
     if !args.no_companions {
@@ -645,6 +589,22 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     }
     tiling.still = false;
     Ok(serve(&mut tiling)?)
+}
+
+impl Tiling {
+    /// Follow the system when the settings leave dark mode unset, and ask it
+    /// for its colour scheme once.
+    fn adopt_system(&mut self) {
+        self.settings.follow_system();
+        self.system = self
+            .settings
+            .value
+            .common
+            .dark
+            .is_none()
+            .then(theme::desktop_scheme)
+            .flatten();
+    }
 }
 
 /// How often the system is asked for its colour scheme.
@@ -698,6 +658,7 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
             tiling.frame(now)?;
             next = now + FRAME;
         }
+        tiling.release(chora_kit::clock::now())?;
         tiling.end_chip(now)?;
         tiling.follow_system(now)?;
         tiling.check_bar(now);
@@ -705,7 +666,8 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
 }
 
 /// The events that tiling handles.
-const EVENTS: [&str; 24] = [
+const EVENTS: [&str; 25] = [
+    chora_kit::system::EVENT,
     "voice.state",
     "voice.say",
     "voice.remove",
@@ -752,6 +714,10 @@ impl Plugin for Tiling {
         }
         if matches!(&event, Event::EffectsDropped { client } if client == NAME) {
             return self.effects_dropped();
+        }
+        if chora_kit::system::changed(&event) {
+            self.system_changed(std::time::Instant::now());
+            return Ok(());
         }
         self.handle(event)
     }
@@ -967,24 +933,25 @@ impl Tiling {
 
     /// Applies the settings and grabs their bindings.
     fn reconfigure(&mut self) -> Result<(), ClientError> {
+        self.settings.follow_system();
         self.check_shaders()?;
         self.rt.start_grabs();
+        let before = self.colors.clone();
         self.apply_theme(true);
+        self.recolor_from = (before != self.colors).then_some(before);
         if self.theme_check.is_some() {
             self.theme_check = Some(std::time::Instant::now());
         }
         self.wm.reconfigure(self.settings.value.clone());
         self.effects.set(&self.settings.value.effects);
-        self.sent.clear();
         self.grab_all()?;
         self.rt.end_grabs()?;
         if self.keys_open() {
             self.hide_keys()?;
             self.toggle_keys()?;
         }
-        self.still = true;
         let done = self.relayout();
-        self.still = false;
+        self.recolor_from = None;
         done
     }
 
@@ -1058,7 +1025,8 @@ impl Tiling {
                 size: Some(size),
                 ..
             } => {
-                if !self.wm.set_size(&surface, size) {
+                let moves = self.wm.set_size(&surface, size);
+                if !moves && !self.held.contains_key(&surface) {
                     return Ok(());
                 }
             }
@@ -1163,6 +1131,12 @@ impl Tiling {
         }
         if method.starts_with("screencast.") {
             return chora_kit::screencast::answer(method);
+        }
+        if method == chora_kit::clock::METHOD {
+            chora_kit::clock::step(params)?;
+            self.release(chora_kit::clock::now())
+                .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+            return Ok(Value::Null);
         }
         if method == "get_tags" {
             return Ok(json!({"outputs": self.wm.tags(), "keys": self.keys_open()}));
@@ -1542,6 +1516,7 @@ mod tests {
             settings,
             ignore: Vec::new(),
             sent: HashMap::new(),
+            held: HashMap::new(),
             order: Vec::new(),
             focus: Focus::default(),
             saved: HashMap::new(),
@@ -1555,6 +1530,8 @@ mod tests {
             volume: chora_kit::volume::Mixer::new(NAME),
             groups: HashSet::new(),
             stale: Vec::new(),
+            leaving: HashMap::new(),
+            snapshots: snapshots::Snapshots::default(),
             border: None,
             shadow: None,
             last_tag: 0,
@@ -1568,6 +1545,7 @@ mod tests {
             hinted: None,
             reload_notice: None,
             colors: theme::Colors::of(theme::Scheme::Ink),
+            recolor_from: None,
             scheme: theme::Scheme::Ink,
             theme_check: None,
             system: None,
@@ -3079,6 +3057,7 @@ mod tests {
         let colors = [[0.5; 3]; 4];
         let dress = Dress {
             colors: Some(&colors),
+            fade_from: None,
             button: None,
             shadows: true,
             animate: true,
@@ -3125,6 +3104,428 @@ mod tests {
                 "{node}: {commands:?}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod snapshots_tests;
+
+#[cfg(test)]
+mod hold {
+    use super::tests::on_fake_core;
+    use chora_scene::{Command, Transform};
+    use serde_json::Value;
+
+    fn since(methods: &chora_kit::testing::Log, from: usize) -> Vec<Command> {
+        let calls = methods.lock().unwrap().clone();
+        calls
+            .iter()
+            .filter_map(|m| m.strip_prefix("scene.apply "))
+            .flat_map(|params| {
+                let params: Value = serde_json::from_str(params).unwrap();
+                params["commands"].as_array().cloned().unwrap_or_default()
+            })
+            .skip(from)
+            .map(|c| serde_json::from_value(c).unwrap())
+            .collect()
+    }
+
+    fn touches(commands: &[Command], node: &str) -> bool {
+        commands.iter().any(|c| {
+            matches!(c, Command::Update { id, props } | Command::Animate { id, props, .. }
+                if id == node && (props.size.is_some() || props.transform.is_some()))
+        })
+    }
+
+    /// dm-23: the clients redraw in real time and the scene does not wait
+    /// for them. A tile that gets a new size is configured, and its box,
+    /// its place and its borders stay where they are until the client has
+    /// committed the new size: it then reflows with the new buffer in it.
+    /// A window that tiles in is shown the same way.
+    #[test]
+    fn a_window_that_resizes_keeps_its_box_until_it_commits_the_new_size() {
+        let (mut tiling, methods) = on_fake_core("hold");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        tiling.wm.add_window("s1");
+        tiling.wm.set_size("s1", [400, 300]);
+        tiling.relayout().unwrap();
+        let first = since(&methods, 0)
+            .into_iter()
+            .find_map(|c| match c {
+                Command::Configure { size, .. } => size,
+                _ => None,
+            })
+            .unwrap();
+        tiling.wm.set_size("s1", first);
+        tiling.relayout().unwrap();
+        tiling.wm.add_window("s2");
+        tiling.wm.set_size("s2", [200, 200]);
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let asked = since(&methods, before);
+        let configured = |node: &str| {
+            asked.iter().find_map(|c| match c {
+                Command::Configure { surface, size, .. } if surface == node => *size,
+                _ => None,
+            })
+        };
+        let (one, two) = (configured("s1").unwrap(), configured("s2").unwrap());
+        assert!(one[0] < 400, "s1 is asked to a smaller size: {asked:?}");
+        for node in ["tc-s1", "tw-s1", "tc-s2", "tw-s2", "s1", "tz-s1"] {
+            assert!(
+                !touches(&asked, node),
+                "{node} waits for its commit: {asked:?}"
+            );
+        }
+        assert!(
+            !asked.iter().any(|c| matches!(c, Command::Update { id, props } if id == "tw-s2" && props.visible == Some(true))),
+            "the new window stays hidden until it commits: {asked:?}"
+        );
+        tiling.wm.set_size("s1", one);
+        tiling.wm.set_size("s2", two);
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let shown = since(&methods, before);
+        for node in ["tc-s1", "tw-s2"] {
+            assert!(
+                touches(&shown, node),
+                "{node} moves after the commit: {shown:?}"
+            );
+        }
+        assert!(
+            shown.iter().any(|c| matches!(c, Command::Update { id, props }
+                if id == "tz-s1" && props.transform.as_ref().is_some_and(|t| *t != Transform::IDENTITY))),
+            "the new buffer is scaled into the old box: {shown:?}"
+        );
+    }
+
+    /// dj1-4, dj1-7: the scale that fits a new buffer to the box animates a node of its own: an update of the surface (its meta,
+    /// its style) ends an animation of it where it stands, and the tile stayed squeezed to the old height with a bare lower half.
+    #[test]
+    fn the_fit_of_a_window_that_grows_runs_on_a_node_no_update_cuts() {
+        let (mut tiling, methods) = on_fake_core("fit-leave");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        let commit = |tiling: &mut super::Tiling, from: usize| {
+            for c in since(&methods, from) {
+                if let Command::Configure {
+                    surface,
+                    size: Some(size),
+                    ..
+                } = c
+                {
+                    tiling.wm.set_size(&surface, size);
+                }
+            }
+        };
+        for id in ["s1", "s2", "s3"] {
+            tiling.wm.add_window(id);
+            tiling.wm.set_size(id, [400, 300]);
+            for _ in 0..3 {
+                let before = since(&methods, 0).len();
+                tiling.relayout().unwrap();
+                commit(&mut tiling, before);
+            }
+        }
+        let before = since(&methods, 0).len();
+        tiling.forget_window("s3", &chora_kit::wm::Why::Detached);
+        tiling.relayout().unwrap();
+        commit(&mut tiling, before);
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let asked = since(&methods, before);
+        let fits: Vec<usize> = asked
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| {
+                matches!(c, Command::Animate { id, props, .. }
+                if id.starts_with("tz-") && props.transform.is_some())
+            })
+            .map(|(i, _)| i)
+            .collect();
+        assert!(!fits.is_empty(), "the fit animates a node tz-: {asked:?}");
+        for at in fits {
+            let Command::Animate { id, .. } = &asked[at] else {
+                continue;
+            };
+            assert!(
+                !asked[at + 1..]
+                    .iter()
+                    .any(|c| matches!(c, Command::Update { id: other, .. } if other == id)),
+                "{id} is updated after its fit starts: {asked:?}"
+            );
+        }
+    }
+
+    /// dj1-5: a window that tiles in waits for the tiles that are asked to make room, as long as they are held: it did cover the
+    /// lower half of its neighbour in the frame it committed, and the neighbour came out from behind it 7 frames later.
+    #[test]
+    fn a_new_window_waits_for_the_tiles_that_make_room() {
+        let (mut tiling, methods) = on_fake_core("new-waits");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        tiling.wm.add_window("s1");
+        tiling.wm.set_size("s1", [400, 300]);
+        for _ in 0..2 {
+            let before = since(&methods, 0).len();
+            tiling.relayout().unwrap();
+            for c in since(&methods, before) {
+                if let Command::Configure {
+                    surface,
+                    size: Some(size),
+                    ..
+                } = c
+                {
+                    tiling.wm.set_size(&surface, size);
+                }
+            }
+        }
+        tiling.wm.add_window("s2");
+        tiling.wm.set_size("s2", [200, 200]);
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let asked = since(&methods, before);
+        let size_of = |node: &str| {
+            asked.iter().find_map(|c| match c {
+                Command::Configure { surface, size, .. } if surface == node => *size,
+                _ => None,
+            })
+        };
+        tiling.wm.set_size("s2", size_of("s2").unwrap());
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let shown = since(&methods, before);
+        assert!(
+            !shown.iter().any(|c| matches!(c, Command::Update { id, props } if id == "tw-s2" && props.visible == Some(true))),
+            "s2 committed, s1 has not: s2 stays hidden: {shown:?}"
+        );
+        tiling.wm.set_size("s1", size_of("s1").unwrap());
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        let shown = since(&methods, before);
+        assert!(
+            shown.iter().any(|c| matches!(c, Command::Update { id, props } if id == "tw-s2" && props.visible == Some(true))),
+            "both committed: s2 shows with s1 moving: {shown:?}"
+        );
+    }
+
+    /// dj1-4: the tile of a window that goes (to construct, or closed) does not vanish in one frame: its frame fades out while the
+    /// others make room, and it goes when the fade is over.
+    #[test]
+    fn the_frame_of_a_window_that_goes_fades_before_it_is_removed() {
+        let (mut tiling, methods) = on_fake_core("leave-fade");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        for id in ["s1", "s2"] {
+            tiling.wm.add_window(id);
+            tiling.wm.set_size(id, [200, 200]);
+            tiling.groups.insert(id.into());
+            tiling.relayout().unwrap();
+        }
+        let before = since(&methods, 0).len();
+        tiling.forget_window("s2", &chora_kit::wm::Why::Detached);
+        tiling.relayout().unwrap();
+        let asked = since(&methods, before);
+        assert!(
+            asked
+                .iter()
+                .any(|c| matches!(c, Command::Animate { id, props, .. }
+                if id == "tw-s2" && props.opacity == Some(0.0))),
+            "the group of s2 fades out: {asked:?}"
+        );
+        assert!(
+            !asked
+                .iter()
+                .any(|c| matches!(c, Command::Remove { id, .. } if id == "tw-s2")),
+            "and stays until the fade is over: {asked:?}"
+        );
+        let before = since(&methods, 0).len();
+        tiling
+            .release(chora_kit::clock::now() + std::time::Duration::from_secs(1))
+            .unwrap();
+        assert!(
+            since(&methods, before)
+                .iter()
+                .any(|c| matches!(c, Command::Remove { id, .. } if id == "tw-s2")),
+            "removed after the fade"
+        );
+    }
+
+    /// A reload that changes the gaps shows the new frames in a fade (dm-24),
+    /// not in the frame of the reload.
+    #[test]
+    fn a_reload_that_changes_the_gaps_fades_the_clips_to_the_new_size() {
+        let (mut tiling, methods) = on_fake_core("reload-fade");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        tiling.wm.add_window("s1");
+        tiling.wm.set_size("s1", [400, 300]);
+        tiling.relayout().unwrap();
+        let first = since(&methods, 0)
+            .into_iter()
+            .find_map(|c| match c {
+                Command::Configure { size, .. } => size,
+                _ => None,
+            })
+            .unwrap();
+        tiling.wm.set_size("s1", first);
+        tiling.relayout().unwrap();
+        tiling.settings.value.look.gap_outer = Some(40);
+        let before = since(&methods, 0).len();
+        tiling.reconfigure().unwrap();
+        let new = since(&methods, before)
+            .into_iter()
+            .find_map(|c| match c {
+                Command::Configure { size, .. } => size,
+                _ => None,
+            })
+            .unwrap();
+        tiling.wm.set_size("s1", new);
+        tiling.relayout().unwrap();
+        let asked = since(&methods, before);
+        assert!(
+            asked
+                .iter()
+                .any(|c| matches!(c, Command::Animate { id, props, .. }
+                if id == "tc-s1" && props.size.is_some())),
+            "the clip of s1 changes its size in a fade: {asked:?}"
+        );
+        assert!(
+            !asked
+                .iter()
+                .any(|c| matches!(c, Command::Update { id, props }
+                if id == "tc-s1" && props.size.is_some())),
+            "the clip of s1 does not jump to the new size: {asked:?}"
+        );
+    }
+
+    /// A reload with new colours and the same gaps fades the borders to
+    /// them (dm-24).
+    #[test]
+    fn a_reload_that_changes_only_the_colours_fades_the_borders() {
+        let (mut tiling, methods) = on_fake_core("reload-colours");
+        tiling.border = Some("border.frag".into());
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        tiling.wm.add_window("s1");
+        tiling.wm.set_size("s1", [400, 300]);
+        tiling.relayout().unwrap();
+        let first = since(&methods, 0)
+            .into_iter()
+            .find_map(|c| match c {
+                Command::Configure { size, .. } => size,
+                _ => None,
+            })
+            .unwrap();
+        tiling.wm.set_size("s1", first);
+        tiling.relayout().unwrap();
+        tiling.settings.value.look.palette.line = Some("#ff0000".into());
+        let before = since(&methods, 0).len();
+        tiling.reconfigure().unwrap();
+        let asked = since(&methods, before);
+        assert!(
+            asked
+                .iter()
+                .any(|c| matches!(c, Command::Animate { id, .. } if id.starts_with("tb-s1"))),
+            "the ring of s1 fades to the new line colour: {asked:?}"
+        );
+        let last = asked.iter().rposition(|c| match c {
+            Command::Animate { id, .. } | Command::Update { id, .. } => id == "tg-s1",
+            _ => false,
+        });
+        assert!(
+            matches!(last.map(|i| &asked[i]), Some(Command::Animate { .. })),
+            "no update ends the fade of the focus ring of s1: {asked:?}"
+        );
+    }
+
+    /// A client that never commits (it ignores the size, or is gone) does
+    /// not hold the reflow for ever.
+    #[test]
+    fn a_window_that_never_commits_is_let_go_after_a_moment() {
+        let (mut tiling, methods) = on_fake_core("hold-late");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        tiling.wm.add_window("s1");
+        tiling.wm.set_size("s1", [400, 300]);
+        tiling.relayout().unwrap();
+        let first = since(&methods, 0)
+            .into_iter()
+            .find_map(|c| match c {
+                Command::Configure { size, .. } => size,
+                _ => None,
+            })
+            .unwrap();
+        tiling.wm.set_size("s1", first);
+        tiling.relayout().unwrap();
+        tiling.wm.add_window("s2");
+        tiling.wm.set_size("s2", [200, 200]);
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        assert!(!touches(&since(&methods, before), "tc-s1"));
+        let late = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        tiling.release(late).unwrap();
+        assert!(touches(&since(&methods, before), "tc-s1"), "let go");
+    }
+
+    /// dm-27: a recording shows a frame each 150 ms or more of the wall
+    /// clock while a client commits in real time, so the wait of 300 ms is
+    /// on the clock of the recording: the wall clock lets go of a window
+    /// that has not committed after two frames and the frame shows a bare
+    /// tile.
+    #[test]
+    fn a_held_window_waits_on_the_clock_of_a_recording() {
+        let (mut tiling, methods) = on_fake_core("hold-clock");
+        tiling.still = false;
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        tiling.wm.add_window("s1");
+        tiling.wm.set_size("s1", [400, 300]);
+        tiling.relayout().unwrap();
+        let first = since(&methods, 0)
+            .into_iter()
+            .find_map(|c| match c {
+                Command::Configure { size, .. } => size,
+                _ => None,
+            })
+            .unwrap();
+        tiling.wm.set_size("s1", first);
+        tiling.relayout().unwrap();
+        tiling.wm.add_window("s2");
+        tiling.wm.set_size("s2", [200, 200]);
+        tiling
+            .run("clock.step", serde_json::json!({"ms": 0.0}))
+            .unwrap();
+        let before = since(&methods, 0).len();
+        tiling.relayout().unwrap();
+        assert!(!touches(&since(&methods, before), "tc-s1"));
+        std::thread::sleep(std::time::Duration::from_millis(450));
+        tiling.release(chora_kit::clock::now()).unwrap();
+        assert!(
+            !touches(&since(&methods, before), "tc-s1"),
+            "the clock of the recording stands, so the window is held"
+        );
+        tiling
+            .run("clock.step", serde_json::json!({"ms": 400.0}))
+            .unwrap();
+        assert!(touches(&since(&methods, before), "tc-s1"), "let go");
+        chora_kit::clock::set(None);
     }
 }
 
@@ -3390,6 +3791,24 @@ exec sleep 30"#;
         let _ = script.wait();
         assert!(followed, "{}", seen(&bin));
         assert_eq!(seen(&bin).matches("\"!B\"").count(), 2, "{}", seen(&bin));
+    }
+
+    /// dm-23: the panel launch ignores the pushes for waybar, then gives the
+    /// script its own back: a bare `trap - ... USR2` there is the default
+    /// action, so that the first theme change ended the script and its panel.
+    #[test]
+    fn a_theme_change_does_not_end_the_panel_script() {
+        let script = std::fs::read_to_string(waybar_dir().join("waybar.sh")).expect("waybar.sh");
+        let bare: Vec<&str> = script
+            .lines()
+            .filter(|l| l.trim_start().starts_with("trap - ") && l.contains("USR2"))
+            .collect();
+        assert!(bare.is_empty(), "USR2 is the default again: {bare:?}");
+        let launch = script.rsplit_once("waybar --config").expect("the launch").1;
+        assert!(
+            launch.contains("kill -USR2 \"$pid\"") && launch.contains("' USR2"),
+            "the script has no USR2 trap after the launch: {launch}"
+        );
     }
 
     #[test]

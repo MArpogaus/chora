@@ -119,8 +119,7 @@ health "scene.save abuse"
 # 6. settings while the write animation runs
 for i in $(seq 6); do
   mc scene.show "{\"name\": \"$([ $((i % 2)) = 0 ] && echo day || echo many)\"}"
-  t=$([ $((i % 2)) = 0 ] && echo dark || echo light)
-  mc settings.set "{\"theme\": \"$t\", \"write\": {\"duration_ms\": $((i * 300))}}" || finding "W11: settings.set theme $t refused" wrong "settings.set theme"
+  mc settings.set "{\"write\": {\"duration_ms\": $((i * 300))}}" || finding "W11: settings.set write time refused" wrong "settings.set write"
 done
 for b in '{"theme": "neon"}' '{"scale": {"base": 0}}' '{"scale": {"base": -3}}' '{"scale": {"ratio": 1e308}}' \
   '{"styles": {"body": {"family": "Nope Sans", "size": 1e9}}}' '{"styles": {"body": {"base": "body"}}}' \

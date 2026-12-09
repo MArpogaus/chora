@@ -16,6 +16,12 @@ use serde_json::{Map, Value, json};
 use super::{NAME, Wm};
 
 impl Wm {
+    /// A window shows: on this desktop, not minimized, not hidden by a
+    /// client that asked for an opacity of 0.
+    fn shows(&self, w: &super::Window) -> bool {
+        w.shown && !w.minimized && w.desktop == self.desktop && !self.floats.vanished(&w.surface)
+    }
+
     /// The client windows bottom first, the desktops, the focus, the open
     /// menus and dialogs, and the effects that still run.
     pub(super) fn state_value(&self) -> Value {
@@ -28,7 +34,7 @@ impl Wm {
                 output: self.output_of(&w.surface).unwrap_or_default(),
                 desks: vec![w.desktop + 1],
                 rect: Some(w.rect().map(f64::from)),
-                shown: w.shown && !w.minimized && w.desktop == self.desktop,
+                shown: self.shows(w),
                 minimized: w.minimized,
                 maximized: w.maximized(),
                 fullscreen: false,
@@ -412,6 +418,49 @@ mod tests {
         wm.give_dragged("s1", "tiling", Some(grab))
             .expect("the give");
         assert_eq!(open_ids(&wm), Vec::<String>::new(), "open after the drag");
+    }
+
+    /// dm-21: the frame of a window that a drag carries out of its face fades for a moment and
+    /// goes after it; it is not removed in the frame of the handover, when the pane of the
+    /// other client appears.
+    #[test]
+    fn the_frame_of_a_window_pulled_out_fades_before_it_goes() {
+        let (mut wm, _methods) = wm_on_fake_core("state-pull-fade");
+        add(&mut wm, "s1", 0);
+        let grab = chora_scene::GivenGrab {
+            point: [10.0, 10.0],
+            velocity: [0.0; 2],
+            wobble: None,
+        };
+        let (_, commands) = wm
+            .give_dragged("s1", "construct", Some(grab))
+            .expect("the give");
+        let group = crate::decoration::group_id("s1");
+        assert!(
+            !commands
+                .iter()
+                .any(|c| matches!(c, chora_scene::Command::Remove { id, .. } if *id == group)),
+            "the frame goes in the frame of the handover: {commands:?}"
+        );
+        let fade = commands.iter().find_map(|c| match c {
+            chora_scene::Command::Animate {
+                id,
+                props,
+                duration,
+                ..
+            } if *id == group => Some((props.opacity, *duration)),
+            _ => None,
+        });
+        let (to, ms) = fade.expect("the frame fades");
+        assert_eq!(to, Some(0.0), "it fades out");
+        assert!(
+            ms >= 450.0,
+            "it fades in {ms} ms, the reading of a take sees 300"
+        );
+        assert!(wm.animating(), "the fade needs frames");
+        wm.frame(std::time::Instant::now() + std::time::Duration::from_secs(60))
+            .expect("the last frame removes the frame");
+        assert!(!wm.animating(), "the frame is gone after the fade");
     }
 
     /// A press on a title bar, which starts a drag, shuts the menu too.

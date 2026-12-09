@@ -244,6 +244,10 @@ impl Construct {
         let shown_not_owned = self.overlay && pane.is_some();
         if shown_not_owned || free && (pane.is_some() || launched || !self.overlay) {
             self.adopt(surface, label, pane.as_ref(), self.started(), force)?;
+            if pane.is_none() && !launched && self.panes.iter().any(|p| p.window() == Some(surface))
+            {
+                self.spawned.push(surface.to_owned());
+            }
             if launched && self.stood_back_at_a_cube() {
                 return self.launch_onto_the_face(surface);
             }
@@ -403,8 +407,7 @@ impl Construct {
             }
             return Ok(());
         }
-        let ringed = |i: &usize| self.flown.is_some() || !self.covers_cube(&self.panes[*i]);
-        match self.focus().filter(ringed) {
+        match self.focus() {
             Some(i) => self.remove_pane(i),
             None => Ok(()),
         }
@@ -454,6 +457,7 @@ impl Construct {
         };
         let pane = self.panes.remove(i);
         self.unfilled.retain(|s| s != surface);
+        self.spawned.retain(|s| s != surface);
         self.rt.conn.apply(pane.remove().into())?;
         if let Some(flown) = self.flown.take_if(|f| f.surface == surface) {
             self.unsnap(None, walk)?;

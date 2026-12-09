@@ -75,8 +75,16 @@ fn greeted_file(home: Option<std::path::PathBuf>) -> Option<std::path::PathBuf> 
 
 /// Whether the paperclip has not greeted yet in this state of the session.
 pub fn greeting_pending() -> bool {
-    greeted_file(chora_scene::paths::state_home()).is_some_and(|file| !file.exists())
+    greeting_pending_in(chora_scene::paths::state_home())
 }
+
+/// The same for a state home that the caller names.
+fn greeting_pending_in(home: Option<std::path::PathBuf>) -> bool {
+    greeted_file(home).is_some_and(|file| !file.exists())
+}
+
+/// How long after the figure of xp shows the first time the paperclip greets.
+pub const GREET_ON_ENTRY: Duration = Duration::from_millis(600);
 
 /// Remembers the greeting; when that fails the paperclip greets again at
 /// the next start.
@@ -114,8 +122,23 @@ impl Agent {
         {
             return Ok(());
         }
-        let covered = self.window_under_the_balloon();
+        let covered = !self.greet_over && self.window_under_the_balloon();
         self.greet_with(now, covered)
+    }
+
+    /// The look of xp draws now: when the paperclip has not greeted yet, because the session began in
+    /// another look and the time of its first start passed there, it greets soon, over a window, as the
+    /// person stepped in on purpose (do-5). A start in xp has its time still: the look of xp that draws at the
+    /// start is no entry, the greeting waits for a corner without a window (xp-30).
+    pub fn greet_on_entry(&mut self, now: Instant) {
+        if self.greet.is_none()
+            && self.greeting.is_none()
+            && self.values.chat().form == ChatForm::Xp
+            && greeting_pending_in(self.state_home.clone())
+        {
+            self.greet = Some(now + GREET_ON_ENTRY);
+            self.greet_over = true;
+        }
     }
 
     /// The greeting itself, or a new try when a window lies under its
@@ -523,16 +546,17 @@ impl Agent {
             self.chat_draw()?;
         }
         let language = self.language;
-        if let Some(old) = self.card.take() {
-            commands.extend(card::hide(&old));
+        commands.extend(self.flush_leaving());
+        let replaced = self.card.take();
+        if let Some(old) = &replaced {
+            commands.extend(card::hide(old));
         }
-        commands.extend(card::show(
-            &mut self.card_theme,
-            &shown,
-            language,
-            output.size,
-            true,
-        ));
+        let drawn = card::show(&mut self.card_theme, &shown, language, output.size, true);
+        commands.extend(if replaced.is_none() {
+            card::fade_in(drawn)
+        } else {
+            drawn
+        });
         if self.badge {
             let rect = card::rect(&self.card_theme, &shown, language, output.size);
             commands.push(card::badge_move(
@@ -579,7 +603,12 @@ impl Agent {
     fn card_ink(&self) -> (card::Ink, Option<chat::Face>) {
         let look = self.values.chat();
         if look.form == ChatForm::Xp {
-            return (card::Ink::XP, chat::Face::of(&look));
+            let ink = if self.values.dark {
+                card::Ink::XP_DARK
+            } else {
+                card::Ink::XP
+            };
+            return (ink, chat::Face::of(&look));
         }
         if !self.values.slot {
             if look.card == chora_kit::hud::CardLook::Chat {
@@ -614,7 +643,37 @@ impl Agent {
     fn close_card(&mut self) -> Vec<Command> {
         let old = self.card.take();
         self.chat.question_ended();
-        old.as_ref().map(card::hide).unwrap_or_default()
+        let Some(old) = old else {
+            return Vec::new();
+        };
+        let mut commands = self.flush_leaving();
+        let (fade, away) = card::leave(&old);
+        let wait = Duration::from_secs_f64(card::FADE_MS / 1000.0);
+        self.leaving = Some((chora_kit::clock::now() + wait, away));
+        commands.extend(fade);
+        commands
+    }
+
+    /// The commands that take away a card that finished fading out.
+    fn flush_leaving(&mut self) -> Vec<Command> {
+        self.leaving
+            .take()
+            .map(|(_, away)| away)
+            .unwrap_or_default()
+    }
+
+    /// When the card that leaves is gone.
+    pub fn leaving_due(&self) -> Option<Instant> {
+        self.leaving.as_ref().map(|(at, _)| *at)
+    }
+
+    /// Takes the card away once its fade is over.
+    pub fn leaving_step(&mut self, now: Instant) -> Result<(), ClientError> {
+        if self.leaving.as_ref().is_some_and(|(at, _)| *at <= now) {
+            let commands = self.flush_leaving();
+            self.apply(commands)?;
+        }
+        Ok(())
     }
 
     /// The width, the size and the corner of a new card; a card that

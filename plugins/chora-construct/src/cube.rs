@@ -35,12 +35,16 @@ pub(crate) use self::aside::Aside;
 pub(crate) use self::shape::Spawn;
 use self::start::{Tail, launch};
 use super::{
-    ClientError, Command, Construct, FLY_MS, PANES, Pose, PropsUpdate, RpcError, Transform, create,
-    faces::Health, update,
+    ClientError, Command, Construct, FLY_MS, FLY_OUT_MS, PANES, Pose, PropsUpdate, RpcError,
+    Transform, create, faces::Health, update,
 };
 
 /// The group of the cube in the camera group, and the prefix of a face.
 pub(crate) const CUBE: &str = "construct-cube";
+/// A turn of this length or longer is a slide: it starts at rest too.
+const SLIDE: Duration = Duration::from_secs(1);
+/// The height of the face label.
+const LABEL_HIGH: f64 = 32.0;
 /// The prefix of every node of the cube: its faces and the planes of
 /// its floating windows.
 pub(crate) const CUBE_PREFIX: &str = "construct-cube-";
@@ -53,6 +57,9 @@ const EDGE_LIFT: f64 = 1.0;
 /// The glow around the lit edge: its node, its strength, and how long the
 /// edge and the glow take to go out.
 const EDGE_GLOW: &str = "construct-cube-edge-glow";
+/// The edges of the cube and their glow, which a burn hides with the
+/// first face (dm-3).
+pub(crate) const EDGES: [&str; 2] = [EDGE, EDGE_GLOW];
 pub(crate) const LIT_GLOW: f64 = 0.35;
 pub(crate) const EDGE_OUT: f64 = 120.0;
 /// How far the pointer moves at most between the press and the release
@@ -114,6 +121,18 @@ pub(crate) struct Host {
     blur: Option<f64>,
     /// The panes on the slots after the faces, from `geometry.spawn`.
     panes: Vec<slots::SlotPane>,
+    /// How far the faces bend from the cube toward a cylinder (dm-13),
+    /// 0 to 1, the running morph, whether the nodes of the slots have a
+    /// mesh now, and the fade of the panes as they come.
+    bend: f64,
+    morph: Option<shape::Morph>,
+    curved: bool,
+    fade: Option<shape::Morph>,
+    /// The fade-in of the backdrop and the wallpaper of a cylinder, made
+    /// anew with each spawn (dj1-16).
+    backdrop: Option<shape::Morph>,
+    /// How long the last turn by a key or a method took (`cube.list`).
+    turn_ms: Option<u64>,
     /// The centre on the ground, (x, z), and the yaw of the cube: face 0
     /// looks back along it.
     at: [f64; 2],
@@ -145,6 +164,9 @@ pub(crate) struct Host {
     /// A turn that a person asked for during a turn took the place of
     /// the end of the running one; one such turn at most.
     queued: bool,
+    /// A turn that a person asked for while a morph runs waits for its
+    /// end (sh-78); one such turn at most.
+    after_morph: Option<i32>,
     /// The window switcher of the faces shows, and has the binding of
     /// the step back.
     pub(crate) switching: bool,
@@ -193,6 +215,8 @@ fn fill_id(i: usize) -> String {
 #[derive(Clone)]
 struct Press {
     face: usize,
+    /// The window whose floating plane took a press: the drag pulls it out.
+    window: Option<String>,
     start: [f64; 2],
     dragged: bool,
 }
@@ -203,11 +227,14 @@ pub(crate) enum Dragged {
     Nothing,
     /// The cube follows the hand: the drag so far in x.
     Yaw(f64),
+    /// The drag of a plain press on the floating plane of a window pulls the window out.
+    Pull(String),
 }
 
 /// A move of the pointer to `at` during a press: once it went farther
 /// than a click, the cube follows the hand from the press, whatever is
-/// under the pointer.
+/// under the pointer; a plain press on the floating plane of a
+/// window pulls the window out instead (do-2, owner call 12-08).
 fn drag_of(press: &mut Option<Press>, at: [f64; 2]) -> Dragged {
     let Some(press) = press else {
         return Dragged::Nothing;
@@ -217,7 +244,10 @@ fn drag_of(press: &mut Option<Press>, at: [f64; 2]) -> Dragged {
     if !press.dragged {
         return Dragged::Nothing;
     }
-    Dragged::Yaw(at[0] - press.start[0])
+    match press.window.clone() {
+        Some(window) => Dragged::Pull(window),
+        None => Dragged::Yaw(at[0] - press.start[0]),
+    }
 }
 
 /// The cube while the hand holds it: the angle at the press, the width
@@ -326,11 +356,18 @@ pub(crate) fn face_index(node: &str) -> Option<usize> {
     node.strip_prefix(FACE)?.parse().ok()
 }
 
+/// The window a press on `node` carries out of the cube: the window of a floating plane while the
+/// cube rests stood back; a face or its fill turns the cube.
+pub(crate) fn press_window(node: &str, rests: bool) -> Option<String> {
+    super::float::plane_surface(node).filter(|_| rests)
+}
+
 /// The face of a node id of a face or of a floating plane on it.
 pub(crate) fn face_of(node: &str) -> Option<usize> {
     face_index(node)
         .or_else(|| super::float::plane_face(node))
         .or_else(|| node.strip_prefix(FILL)?.parse().ok())
+        .or_else(|| slots::slot_of_pane(node))
 }
 
 /// The transform of the cube group in the camera group: the space of the
@@ -487,7 +524,13 @@ impl Host {
 
     /// Whether face `i` at `angle` shows its front to the eye.
     pub(crate) fn faces_eye_at(&self, i: usize, angle: f64, eye: [f64; 3]) -> bool {
-        self.facing_at(i, angle, eye) > 0.0
+        self.shape
+            .faces_eye(mirrored(i, self.shape.ring()), -angle, eye)
+    }
+
+    /// The angle at which face or slot `i` rests at the front.
+    pub(crate) fn rest_angle(&self, i: usize) -> f64 {
+        -self.shape.turn_of(mirrored(i, self.shape.ring()))
     }
 
     /// The angle at which the faces show: the angle of the turn, and the
@@ -508,11 +551,14 @@ impl Host {
             .to_vec()
     }
 
-    /// Where the face label hangs: on the view axis, at the lowest
-    /// corner of the cube on the screen; the label stands 8 below it.
+    /// Where the face label hangs: on the view axis at the bottom edge
+    /// of the screen, 8 over the capsule of the hints (the label stands 8
+    /// below the anchor and is 32 high), never in the middle of the
+    /// screen (dm-1). `None` while the cube shows nowhere.
     pub(crate) fn label_anchor(&self, lens: &super::space::Lens, pose: &Pose) -> Option<[f64; 2]> {
-        let (_, low) = self.outline(lens, pose)?;
-        Some([lens.w / 2.0, low])
+        self.outline(lens, pose)?;
+        let capsule = lens.h - chora_kit::glass::margin(lens.w) - chora_kit::glass::CAPSULE;
+        Some([lens.w / 2.0, capsule - 8.0 - LABEL_HIGH - 8.0])
     }
 
     /// The place of face `i` in the camera group: the cube group over the
@@ -591,11 +637,6 @@ impl Host {
         ])
     }
 
-    /// How far the middle of the cube is from `pose`, along the view.
-    pub(crate) fn depth_of(&self, pose: &Pose) -> f64 {
-        super::space::depth(pose, self.centre())
-    }
-
     /// Aims the cube that stands back: it moves sideways, across the
     /// view, until the corners that it covers on the screen are centred
     /// on the view axis, at the rest pose and in every turn. In use mode
@@ -657,12 +698,14 @@ impl Host {
                 *slot = shows;
             }
             let up = self.health.get(i) == Some(&Health::Up);
+            let mesh = self.mesh_of(i, eye, 1.0);
             commands.push(update(
                 &face_id(i),
                 PropsUpdate {
                     transform: Some(Transform::from_matrix(self.face_at(i, self.drawn_angle()))),
                     visible: changed.then_some(shows),
                     forward: Some(up && self.view.forwards() && self.stand <= 0.0),
+                    mesh: mesh.clone(),
                     ..PropsUpdate::default()
                 },
             ));
@@ -676,6 +719,7 @@ impl Host {
                         FILL_LIFT,
                     ))),
                     visible: Some(shows && !up),
+                    mesh,
                     ..PropsUpdate::default()
                 },
             ));
@@ -683,6 +727,7 @@ impl Host {
             commands.extend(self.planes(i, shows));
         }
         commands.extend(self.slot_updates(eye));
+        self.curved = self.bend > 0.0;
         commands
     }
 
@@ -690,11 +735,14 @@ impl Host {
     /// shows, which it does for a face that shows while the cube stands
     /// back.
     fn mirror(&self, i: usize, shows: bool, ground: f64) -> Command {
+        let size = self.size_of(i);
+        let k = size[0] / super::panes::mirror_size(size)[0];
         update(
             &mirror_id(i),
             PropsUpdate {
                 transform: shows.then(|| Transform::from_matrix(self.mirror_world(i, ground))),
                 visible: Some(shows),
+                mesh: self.mesh_of(i, self.seen_from, k),
                 ..PropsUpdate::default()
             },
         )
@@ -720,7 +768,7 @@ impl Host {
     /// The face whose edge the pointer lights: the face under it while
     /// the cube rests in navigate mode.
     fn lights(&self) -> Option<usize> {
-        let rests = self.rests() && !self.view.forwards();
+        let rests = self.rests() && !self.view.forwards() && self.bend <= 0.0;
         (self.hover).filter(|i| rests && self.shown.get(*i) == Some(&true))
     }
 
@@ -820,7 +868,7 @@ impl Host {
 
     /// Whether the cube rests: no turn and no step runs.
     pub(crate) fn rests(&self) -> bool {
-        self.turn.is_none() && self.step.is_none() && self.live.is_none()
+        self.turn.is_none() && self.step.is_none() && self.live.is_none() && self.morph.is_none()
     }
 
     /// The pointer is over a face, or over none.
@@ -838,10 +886,11 @@ impl Host {
     /// A press on a face, or on the floating plane of a window on it, in
     /// navigate mode at a point of the screen. A press while the cube
     /// turns does nothing; a press during a step counts.
-    pub(crate) fn press(&mut self, face: usize, at: [f64; 2]) {
+    pub(crate) fn press(&mut self, face: usize, window: Option<String>, at: [f64; 2]) {
         let turns = self.turn.is_some() || self.live.is_some();
         self.press = (!turns).then_some(Press {
             face,
+            window,
             start: at,
             dragged: false,
         });
@@ -879,7 +928,7 @@ impl Host {
         let velocity = released.map_or(0.0, |time| live.velocity(time));
         let by = settle_by(self.angle - live.base, velocity, self.step());
         self.front = next_front(self.front, by, self.slots);
-        let to = self.shape.turn_of(self.front);
+        let to = self.rest_angle(self.front);
         self.turn = Some(Turn::new(self.angle, to, now, SETTLE));
     }
 
@@ -1091,13 +1140,17 @@ impl Host {
             self.press = None;
             self.settle(now, None);
             let to = if act == Act::StepBack { 1.0 } else { 0.0 };
-            #[allow(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "380 ms"
-            )]
-            let time = Duration::from_millis(FLY_MS as u64);
-            self.step = Some(Turn::new(self.stand, to, now, time));
+            let ms = if act == Act::StepBack {
+                FLY_OUT_MS
+            } else {
+                FLY_MS
+            };
+            let time = Duration::from_secs_f64(ms / 1000.0);
+            self.step = Some(if act == Act::StepBack {
+                Turn::slide(self.stand, to, now, time)
+            } else {
+                Turn::new(self.stand, to, now, time)
+            });
         }
         changed
     }
@@ -1176,9 +1229,18 @@ impl Host {
 
     /// Starts a turn by `by` faces. During a turn, a turn that a person
     /// asked for takes the place of the end of the running one, once
-    /// (`queue`); any other is ignored. Answers whether the cube turns
-    /// to a new face.
+    /// (`queue`); any other is ignored. During a morph, a turn that a
+    /// person asked for waits for its end, once (sh-78): a key is never
+    /// lost. Answers whether the cube turns to a new face, or will when
+    /// the morph ends.
     fn start_turn(&mut self, by: i32, duration: Duration, queue: bool, now: Instant) -> bool {
+        if self.morph.is_some() {
+            let waits = queue && by != 0 && self.after_morph.is_none();
+            if waits {
+                self.after_morph = Some(by);
+            }
+            return waits;
+        }
         let fresh = self.view.act(Act::Turn(by));
         let queues = queue && by != 0 && self.turn.is_some() && !self.queued;
         if !fresh && !queues {
@@ -1186,8 +1248,13 @@ impl Host {
         }
         self.queued = !fresh;
         self.front = next_front(self.front, by, self.slots);
-        let to = self.shape.turn_of(self.front);
-        self.turn = Some(Turn::new(self.angle, to, now, duration));
+        let to = self.rest_angle(self.front);
+        self.turn_ms = u64::try_from(duration.as_millis()).ok();
+        self.turn = Some(if duration >= SLIDE {
+            Turn::slide(self.angle, to, now, duration)
+        } else {
+            Turn::new(self.angle, to, now, duration)
+        });
         true
     }
 
@@ -1214,6 +1281,7 @@ mod tests {
 
     const PRESS: Press = Press {
         face: 0,
+        window: None,
         start: [600.0, 300.0],
         dragged: false,
     };
@@ -1230,6 +1298,42 @@ mod tests {
         );
         let mut none = None;
         assert_eq!(drag_of(&mut none, [0.0, 0.0]), Dragged::Nothing);
+    }
+
+    /// Owner call 12-08 (stood back): a plain drag on the floating plane of a window pulls the
+    /// window; a drag elsewhere on the cube, on a face or its fill, turns it. No modifier.
+    #[test]
+    fn a_plain_drag_on_a_floating_plane_pulls_its_window() {
+        let plane = "construct-cube-float-3-s1";
+        let window = press_window(plane, true);
+        assert_eq!(window.as_deref(), Some("s1"), "a plain press on a plane");
+        let mut held = Some(Press {
+            window,
+            ..PRESS.clone()
+        });
+        assert_eq!(
+            drag_of(&mut held, [605.0, 300.0]),
+            Dragged::Nothing,
+            "a click"
+        );
+        assert_eq!(
+            drag_of(&mut held, [100.0, 300.0]),
+            Dragged::Pull("s1".into())
+        );
+    }
+
+    #[test]
+    fn a_press_on_a_face_or_its_fill_turns_the_cube() {
+        for node in ["construct-cube-face-3", "construct-cube-fill-3"] {
+            assert_eq!(press_window(node, true), None, "{node}");
+        }
+        assert_eq!(
+            press_window("construct-cube-float-3-s1", false),
+            None,
+            "a plane while the cube turns is no pull"
+        );
+        let mut held = Some(PRESS.clone());
+        assert_eq!(drag_of(&mut held, [560.0, 300.0]), Dragged::Yaw(-40.0));
     }
 
     fn floating(rect: [f64; 4]) -> Floating {
@@ -1320,6 +1424,12 @@ mod tests {
             slots: faces,
             blur: None,
             panes: Vec::new(),
+            bend: 0.0,
+            morph: None,
+            curved: false,
+            fade: None,
+            backdrop: None,
+            turn_ms: None,
             at: [0.0, 832.0 + 640.0],
             yaw: 0.0,
             front: 0,
@@ -1336,6 +1446,7 @@ mod tests {
             home: Pose::default(),
             focus: None,
             queued: false,
+            after_morph: None,
             switching: false,
             floats: vec![None; faces],
             landing: None,
@@ -1463,7 +1574,7 @@ mod tests {
         let at = Instant::now();
         let ms = Duration::from_millis;
         let mut host = host_of(4);
-        host.press(0, [600.0, 300.0]);
+        host.press(0, None, [600.0, 300.0]);
         host.drag([560.0, 300.0], 1280.0, ms(0));
         assert!(
             (host.angle - yaw_of(-40.0, 1280.0, FRAC_PI_2)).abs() < 1e-9,
@@ -1489,7 +1600,7 @@ mod tests {
         let at = Instant::now();
         let ms = Duration::from_millis;
         let mut host = host_of(4);
-        host.press(0, [600.0, 300.0]);
+        host.press(0, None, [600.0, 300.0]);
         host.drag([-111.0, 300.0], 1280.0, ms(0));
         let released = at + ms(900);
         host.release(released, ms(900));
@@ -1504,7 +1615,7 @@ mod tests {
         let at = Instant::now();
         let ms = Duration::from_millis;
         let mut host = host_of(4);
-        host.press(0, [600.0, 300.0]);
+        host.press(0, None, [600.0, 300.0]);
         host.drag([540.0, 300.0], 1280.0, ms(10));
         host.drag([440.0, 300.0], 1280.0, ms(60));
         host.release(at + ms(70), ms(70));
@@ -1513,7 +1624,7 @@ mod tests {
             "160 px in 50 ms is faster than 1.5 widths a second"
         );
         let mut host = host_of(4);
-        host.press(0, [600.0, 300.0]);
+        host.press(0, None, [600.0, 300.0]);
         host.drag([604.0, 300.0], 1280.0, ms(0));
         assert_eq!(
             host.release(at + ms(50), ms(50)),
@@ -1528,14 +1639,14 @@ mod tests {
         let at = Instant::now();
         let ms = Duration::from_millis;
         let mut host = host_of(4);
-        host.press(0, [740.0, 400.0]);
+        host.press(0, None, [740.0, 400.0]);
         for (x, time) in [(680.0, 5000), (560.0, 5001), (440.0, 5002)] {
             host.drag([x, 400.0], 1280.0, ms(time));
         }
         host.release(at + ms(900), ms(5003));
         assert_eq!(host.front, 1, "a flick that the construct handled late");
         let mut host = host_of(4);
-        host.press(0, [740.0, 400.0]);
+        host.press(0, None, [740.0, 400.0]);
         for (x, time) in [(680.0, 5000), (560.0, 5001), (440.0, 5002)] {
             host.drag([x, 400.0], 1280.0, ms(time));
         }
@@ -1552,7 +1663,7 @@ mod tests {
         assert!(input_time(0) >= first, "the clock of the construct runs on");
         assert_eq!(time_of(0, ms(20)), ms(21), "the time of the handling");
         let mut host = host_of(4);
-        host.press(0, [740.0, 400.0]);
+        host.press(0, None, [740.0, 400.0]);
         let mut now = ms(0);
         for x in [700.0, 680.0, 660.0] {
             host.drag([x, 400.0], 1280.0, time_of(0, now));
@@ -1568,19 +1679,59 @@ mod tests {
         let ms = Duration::from_millis;
         let mut host = host_of(4);
         assert!(host.act(Act::StepBack, at));
-        host.press(0, [600.0, 300.0]);
+        host.press(0, None, [600.0, 300.0]);
         assert_eq!(
             host.release(at + ms(50), ms(50)),
             Some(0),
             "a click during the step back is lost"
         );
         host.turn = Some(Turn::new(0.0, -FRAC_PI_2, at, TURN));
-        host.press(0, [600.0, 300.0]);
+        host.press(0, None, [600.0, 300.0]);
         assert_eq!(
             host.release(at + ms(60), ms(60)),
             None,
             "a press during a turn"
         );
+    }
+
+    /// dj1-3 (take, beats 3, 5, 6): a step back starts from the full screen and eases: the front
+    /// face is 100 % of the screen before it and, at 30 fps, at least 97 % of it one frame later and
+    /// at most 12 % smaller than the frame before in every frame of the step (the take's first
+    /// frame went to 75 % in one frame, an ease-out that starts at its fastest).
+    #[test]
+    fn a_step_back_starts_from_the_full_screen_and_eases() {
+        let at = Instant::now();
+        let mut host = host_of(4);
+        assert!(host.act(Act::StepBack, at));
+        let lens = lens_of(&host);
+        let home = host.home();
+        let step = host.step.expect("the step back runs");
+        let share = |host: &mut Host, ms: u64| {
+            host.stand = step.at(at + Duration::from_millis(ms));
+            lens.focal / host.front_depth(&home)
+        };
+        let mut last = share(&mut host, 0);
+        assert!(
+            (last - 1.0).abs() < 1e-9,
+            "the face is 1:1 before the step: {last}"
+        );
+        for ms in (33..=900).step_by(33) {
+            let now = share(&mut host, ms);
+            assert!(
+                now >= last * 0.88,
+                "{ms} ms: the front face is {:.0} % of the screen, {:.0} % the frame before",
+                now * 100.0,
+                last * 100.0
+            );
+            if ms == 33 {
+                assert!(
+                    now >= 0.97,
+                    "the first frame is {:.0} % of the screen",
+                    now * 100.0
+                );
+            }
+            last = now;
+        }
     }
 
     pub(super) fn lens_of(host: &Host) -> super::super::space::Lens {
@@ -1634,7 +1785,7 @@ mod tests {
         let mut host = host_of(4);
         host.stand = 1.0;
         let rest = host.drawn_angle() - host.angle;
-        host.press(0, [600.0, 300.0]);
+        host.press(0, None, [600.0, 300.0]);
         host.drag([560.0, 300.0], 1280.0, Duration::ZERO);
         assert!((host.drawn_angle() - host.angle - rest).abs() < 1e-9);
         assert!(host.angle < 0.0, "the hand still turns the cube");
@@ -1893,7 +2044,7 @@ mod tests {
     }
 
     #[test]
-    fn the_face_label_hangs_8_under_the_lowest_corner_on_the_view_axis() {
+    fn the_face_label_stands_on_the_bottom_edge_over_the_hints_not_under_the_cube() {
         let mut host = host_of(4);
         host.stand = 1.0;
         for front in 0..4_u8 {
@@ -1902,14 +2053,14 @@ mod tests {
             let at = host
                 .label_anchor(&lens, &Pose::default())
                 .expect("an anchor");
-            let (_, low) = host.outline(&lens, &Pose::default()).expect("outline");
             assert!((at[0] - lens.w / 2.0).abs() < 1e-9, "on the view axis");
-            assert!((at[1] - low).abs() < 1e-9, "at the lowest corner");
             let place = crate::hints::face_label_place(200.0, at);
+            let capsule = lens.h - chora_kit::glass::margin(lens.w) - chora_kit::glass::CAPSULE;
             assert!(
-                (place[1] - low.round() - 8.0).abs() < 1e-9,
-                "8 px below: {place:?} {low}"
+                (place[1] + LABEL_HIGH + 8.0 - capsule.round()).abs() <= 1.0,
+                "8 px over the hints: {place:?} {capsule}"
             );
+            assert!(place[1] > lens.h - 120.0, "at the bottom edge: {place:?}");
         }
     }
 }

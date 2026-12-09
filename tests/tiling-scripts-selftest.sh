@@ -51,6 +51,16 @@ fresh_runtime run-waybar
 got=$(mode_of "$work/run-waybar/chora-tiling")
 [ "$got" = 700 ] || fail "waybar.sh made chora-tiling with mode $got, not 700"
 
+fresh_runtime run-own
+mkdir -p "$work/own/chora/tiling"
+echo '{"modules-center": ["custom/clock"], "custom/clock": {"exec": "date"}, "output": ["X"]}' >"$work/own/chora/tiling/waybar.json"
+(
+    PATH=$work/bin:$PATH XDG_RUNTIME_DIR=$work/run-own HOME=$work/home XDG_CONFIG_HOME=$work/own \
+        timeout 20 sh "$flavor/waybar/waybar.sh" "$flavor/waybar" >"$work/own.out" 2>&1
+)
+own=$(jq -c '[.["modules-center"], .["custom/clock"].exec, .output]' "$work/run-own/chora-tiling-waybar.json" 2>&1)
+[ "$own" = '[["custom/clock"],"date",["*"]]' ] || fail "waybar.json of the config folder is not merged over the flavor, nor does it keep include and output: $own"
+
 fresh_runtime run-wallpaper
 (
     umask 022

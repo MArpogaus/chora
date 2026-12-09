@@ -85,6 +85,8 @@ taskbar:
   locked: true
   auto_hide: false
   on_top: true
+  # The buttons of the desktops next to the tray; XP has none.
+  pager: true
   clock: true
 # The effects and sounds of Control Panel > Effects.
 effects:

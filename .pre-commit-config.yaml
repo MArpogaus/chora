@@ -75,6 +75,20 @@ repos:
     language: script
     files: ^((flavors|plugins)/|tests/(?!guards\.sh))[^ ]*\.sh$
     stages: [pre-commit]
+  - id: style-ratchet
+    name: style ratchet (test modules, duplicate windows, missing docs; docs/style-rust.md)
+    entry: tools/style-ratchet
+    language: script
+    files: ^((crates|plugins|services)/.*\.rs|tools/(style-ratchet(\.list)?|rust_source\.py))$
+    pass_filenames: false
+    stages: [pre-commit]
+  - id: size-ratchet
+    name: size ratchet (production lines of a file; docs/style-rust.md)
+    entry: tools/size-ratchet
+    language: script
+    files: ^((crates|plugins|services)/.*\.rs|tools/(size-ratchet(\.list)?|rust_source\.py))$
+    pass_filenames: false
+    stages: [pre-commit]
   - id: guards
     name: guard test (tests/guards.sh proves the commit guards red and green)
     entry: bash tests/guards-hook.sh

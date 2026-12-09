@@ -8,10 +8,11 @@ Usage: tools/size-ratchet [--root DIR] [--base REF] [--update]
                REF fails (default: none, the base checks are skipped)
   --update     rewrite tools/size-ratchet.list from the tree
 
-Production lines of a Rust file under crates/, plugins/ or services/ are the
-lines before its first `#[cfg(test)]` line that is followed by a `mod`. Files under a tests/ directory
-and files named tests.rs, testing.rs, test_*.rs or *_tests.rs are tests and
-count 0. A file over 1,500 production lines must be in the list with its
+Production lines of a Rust file under crates/, plugins/ or services/ are its
+lines outside the items under a `#[cfg(test)]` attribute (tools/rust_source.py);
+the files of a `#[cfg(test)] mod name;` count 0 too.
+Files under a tests/ directory and files named tests.rs, testing.rs, test_*.rs,
+tests_*.rs or *_tests.rs are tests and count 0. A file over 1,500 production lines must be in the list with its
 count (`COUNT PATH` per line, `#` starts a comment). Fails when
   - a file over the limit is not listed (a new file over the limit),
   - a listed file has more lines than listed or than at the base (with
@@ -20,27 +21,19 @@ count (`COUNT PATH` per line, `#` starts a comment). Fails when
 A listed count above the real count, or a listed file at or under the limit,
 only prints "lower the list": run --update. Exit status 0 ok, 1 breach, 2 usage.
 """
-import re
 import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rust_source import production, rust_files, test_files  # noqa: E402
+
 LIMIT = 1500
 LIST = "tools/size-ratchet.list"
-TEST_NAME = re.compile(r"(?:tests|testing|test_.*|.*_tests)\.rs\Z")
-CFG_TEST = re.compile(r"#\[cfg\(test\)\]")
-TEST_MOD = re.compile(r"(?:pub(?:\([a-z]+\))? )?mod \w+ \{")
 
 
-def production_lines(path, text):
-    parts = path.split("/")
-    if "tests" in parts[:-1] or TEST_NAME.match(parts[-1]):
-        return 0
-    lines = text.splitlines()
-    for i, line in enumerate(lines):
-        if CFG_TEST.match(line) and TEST_MOD.match(lines[i + 1] if i + 1 < len(lines) else ""):
-            return i
-    return len(lines)
+def production_lines(path, text, tests=frozenset()):
+    return len(production(path, text, tests))
 
 
 def git(root, *args):
@@ -48,14 +41,9 @@ def git(root, *args):
 
 
 def tree_counts(root):
-    out = {}
-    for top in ("crates", "plugins", "services"):
-        for f in sorted((root / top).rglob("*.rs")) if (root / top).is_dir() else []:
-            rel = f.relative_to(root).as_posix()
-            if "/target/" in rel:
-                continue
-            out[rel] = production_lines(rel, f.read_text(errors="replace"))
-    return out
+    files = dict(rust_files(root))
+    tests = test_files(files)
+    return {rel: production_lines(rel, text, tests) for rel, text in files.items()}
 
 
 def read_list(text):

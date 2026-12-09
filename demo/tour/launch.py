@@ -99,8 +99,8 @@ exec /usr/bin/foot --app-id=$k --title=$k $colors -o 'font=DejaVu Sans Mono:size
 """
 
 
-CLOCK_EPOCH = 1795459860
-"""2026-11-23 18:51 UTC: the one time of day of every take."""
+CLOCK_EPOCH = 1796542920
+"""2026-12-06 07:42 UTC, a Sunday morning: the one time of day of every take (dm-19, dm-20)."""
 
 
 def date_stub(directory):
@@ -109,6 +109,16 @@ def date_stub(directory):
     path = os.path.join(directory, "date")
     with open(path, "w") as f:
         f.write(f"#!/bin/sh\nexec env TZ=UTC /bin/date -d @{CLOCK_EPOCH} \"$@\"\n")
+    os.chmod(path, 0o755)
+
+
+def recorder_stub(directory):
+    """A wf-recorder on PATH: the stand-in of tests/gate-screencast.sh that records the real screen (HEADLESS-1: the cube has virtual
+    outputs that grim cannot copy) with grim and ffmpeg
+    (the playbook beat 2 runs the shipped door, `screencast.sh`, which looks for `wf-recorder`)."""
+    path = os.path.join(directory, "wf-recorder")
+    with open(path, "w") as f:
+        f.write(f'#!/bin/sh\nFAKE_WF_OUTPUT=HEADLESS-1 exec python3 -I "{REPO}/tests/fake-wf-recorder.py" "$@"\n')
     os.chmod(path, 0o755)
 
 
@@ -198,6 +208,20 @@ def notepad_stub(stub, letter="/home/user/notes/letter.txt"):
     return path
 
 
+def notepad_app(stub, letter="/home/user/notes/letter.txt"):
+    """The Notepad of the demo (a `mousepad` on PATH): demo/notepad.py in a white foot window titled "Untitled - Notepad", a menu
+    bar on its first row and a beam as caret; it writes the whole text to `letter` after each key. Returns the path."""
+    path = f"{stub}/mousepad"
+    app = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "notepad.py")
+    with open(path, "w") as f:
+        f.write(
+            f"#!/bin/sh\nexec foot --app-id=Notepad --title='Untitled - Notepad' -o pad=0x0 -o colors.background=ffffff -o colors.foreground=000000"
+            f" -o 'font=DejaVu Sans Mono:size=11' -o cursor.style=beam -o cursor.blink=no -e python3 -I {os.path.realpath(app)} {letter}\n"
+        )
+    os.chmod(path, 0o755)
+    return path
+
+
 FRIDAY = "# Friday\n\n- Release notes for 0.9 (Anna, by noon)\n- Review the cube merge request\n- Design review at 15:30\n"
 
 
@@ -229,6 +253,7 @@ class Launcher:
         env["XDG_CONFIG_DIRS"] = LAUNCHER_CONFIG_DIRS
         env["CHORA_TEST_ACCEPT_INJECTED_KEYS"] = "1"
         env["CHORA_FRAME_BUDGET_US"] = "500000"
+        env["CHORA_NOW"] = str(CLOCK_EPOCH)
         env.pop("DBUS_SESSION_BUS_ADDRESS", None)
         env["XDG_CONFIG_HOME"] = f"{self.dir}/config"
         env["XDG_DATA_HOME"] = f"{self.dir}/data"
@@ -355,7 +380,7 @@ class Launcher:
 class SceneScript:
     """Runs one of demo/scene-*.sh and takes its session as the one of the tour."""
 
-    def __init__(self, name, script, theme="light", writers=True):
+    def __init__(self, name, script, theme="light", writers=True, home=False, notepad=notepad_stub):
         """`writers=False`: the PATH of the scene has no LibreOffice and no mousepad (`without_writers`), and the stand-in
         editor of `notepad_stub` is first on it before the scene starts (xp looks for its editor once, at its start)."""
         os.makedirs(SCRATCH, exist_ok=True)
@@ -363,10 +388,17 @@ class SceneScript:
         os.makedirs(f"{self.dir}/stub", exist_ok=True)
         wpctl_stub(f"{self.dir}/stub")
         date_stub(f"{self.dir}/stub")
+        recorder_stub(f"{self.dir}/stub")
+        self.videos = f"{self.dir}/videos"
+        if home:
+            self.videos = f"{self.dir}/home/Videos"
+            os.makedirs(self.videos, exist_ok=True)
         path = os.environ["PATH"] if writers else without_writers(self.dir, os.environ["PATH"])
         if not writers:
-            notepad_stub(f"{self.dir}/stub")
-        env = dict(os.environ, CHORA_BIN=BIN, PATH=f"{self.dir}/stub:{path}")
+            notepad(f"{self.dir}/stub")
+        env = dict(os.environ, CHORA_BIN=BIN, PATH=f"{self.dir}/stub:{path}", XDG_VIDEOS_DIR=self.videos, CHORA_NOW=str(CLOCK_EPOCH))
+        if home:
+            env["HOME"] = f"{self.dir}/home"
         self.log = f"{self.dir}/scene.out"
         out = open(self.log, "w")
         self.proc = subprocess.Popen([f"{REPO}/demo/{script}", theme], env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
@@ -379,6 +411,8 @@ class SceneScript:
             raise RuntimeError("scene did not stand: " + open(self.log).read()[-600:])
         kv = dict(line.split("=", 1) for line in open(self.log).read().splitlines() if "=" in line)
         self.env = dict(os.environ, PATH=f"{BIN}:{os.environ['PATH']}", CHORA_SOCKET=kv["CHORA_SOCKET"], XDG_RUNTIME_DIR=kv["XDG_RUNTIME_DIR"], WAYLAND_DISPLAY=kv["WAYLAND_DISPLAY"])
+        if kv.get("XDG_CONFIG_HOME"):
+            self.env["XDG_CONFIG_HOME"] = kv["XDG_CONFIG_HOME"]
 
     def stop(self):
         try:

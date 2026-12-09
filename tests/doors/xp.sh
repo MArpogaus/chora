@@ -223,6 +223,8 @@ cell_lock_door() {
     settle
     unmark
     menu_show || return 1
+    click_text "Turn Off Computer" || return 1
+    until_ok dialog_open || return 1
     click_text "Lock" || return 1
     marked '^swaylock'
 }
@@ -253,10 +255,9 @@ cell_screenshot_key() {
 }
 cell_screenshot_door() {
     settle
-    rm -rf "$XDG_PICTURES_DIR/Screenshots"
     menu_show || return 1
-    click_text "Screenshot" || return 1
-    until_ok shots
+    has_text "Screenshot" && return 1
+    return "$doors_none"
 }
 cell_volume_key() {
     settle

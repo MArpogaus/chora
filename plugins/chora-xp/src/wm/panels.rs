@@ -86,14 +86,6 @@ impl Wm {
             Action::TurnOff => self.open_dialog(Mode::TurnOff, output),
             Action::Set(setting) => self.set(setting, output),
             Action::Help => self.open_help(0),
-            Action::Lock => {
-                self.run_shared("power", &["lock"]);
-                Vec::new()
-            }
-            Action::Screenshot => {
-                self.run_shared("screenshot", &[]);
-                Vec::new()
-            }
         }
     }
 
@@ -162,7 +154,7 @@ impl Wm {
     pub(super) fn open_date_dialog(&mut self, area: Rect) -> Vec<Command> {
         let mut commands = self.raise_panel(|p| matches!(p, Panel::Clock(_)));
         if commands.is_none() {
-            let now = chrono::Local::now().naive_local();
+            let now = crate::datetime::now().naive_local();
             let mut panel = DateDialog::new(now, area);
             let page = panel.page(&self.theme, now);
             commands = Some(panel.dialog.create(&mut self.theme, DIALOGS, page));
@@ -257,9 +249,10 @@ impl Wm {
                         let page = panel.page();
                         return panel.dialog.show(&mut self.theme, page);
                     }
-                    display::Effects::Take(toggles) => {
+                    display::Effects::Take(toggles, dark) => {
                         let mut commands = self.close_panel(i);
                         commands.extend(self.change(json!({ "effects": toggles })));
+                        self.take_dark(dark);
                         return commands;
                     }
                     display::Effects::Close => {}
@@ -331,12 +324,36 @@ impl Wm {
             return commands;
         }
         let area = self.bars.first().map_or([0, 0, 1280, 770], Bar::usable);
-        let panel = EffectsDialog::new(self.effects.toggles, area);
+        let dark = chora_kit::system::load().appearance.dark.unwrap_or(false);
+        let panel = EffectsDialog::new(self.effects.toggles, dark, area);
         let page = panel.page();
         let mut panel = Panel::Effects(panel);
         let commands = panel.window().create(&mut self.theme, DIALOGS, page);
         self.push_panel(panel);
         commands
+    }
+
+    /// Takes dark mode from Effects: the one setting of the system that
+    /// every look follows (the helper, the notices and the apps; Luna
+    /// stays). Nothing happens when it is the value already.
+    fn take_dark(&mut self, dark: bool) {
+        if chora_kit::system::load().appearance.dark == Some(dark) {
+            return;
+        }
+        match chora_kit::system::set("appearance.dark", json!(dark)) {
+            Ok(value) => self.tell_setting(&value),
+            Err(err) => {
+                self.notice(None, "Effects", &err, -1);
+            }
+        }
+    }
+
+    /// Tells the looks that dark mode changed.
+    fn tell_setting(&mut self, value: &Value) {
+        let emit = chora_kit::system::changed_event("appearance.dark", value);
+        if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", emit) {
+            tracing::warn!("xp.dark: {err}");
+        }
     }
 
     /// Closes a dialog. Display Properties keeps its tab for the next
@@ -512,7 +529,7 @@ impl Wm {
                 panel.dialog.show(&mut self.theme, page)
             }
             Panel::Clock(panel) => {
-                let page = panel.page(&self.theme, chrono::Local::now().naive_local());
+                let page = panel.page(&self.theme, crate::datetime::now().naive_local());
                 panel.dialog.show(&mut self.theme, page)
             }
             Panel::Display(panel) => {

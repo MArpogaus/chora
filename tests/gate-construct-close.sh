@@ -2,9 +2,8 @@
 # Gate of the way out of a pane (co-76, rpc1-2 of rc1-pass r1) and of
 # Super+x in a face of the cube (co-75, rpc1-1): the close acts only on the
 # window that the person sees focused.
-# 0. Flown into a pane in the walk, after its 3 s of hints, the hint
-#    `Step back` stays on the screen, and a click on it steps out (no key
-#    known, no pointer rest at the bottom).
+# 0. Flown into a pane in the walk, no hint bar shows over it (dm-1), the
+#    key list names the way out, and Alt+Escape steps out (co-76).
 # 1. That window is a pane in the walk, moved far to the right so that the
 #    front face would not cover it (a pane that it covers goes to the faces
 #    at the step in, co-83); the cube opens (Super+c, it stands back) and
@@ -34,6 +33,9 @@ pane_sources() { ctl query kind:surface | python3 -I -c 'import json, sys; print
 panes_n() { ctl call construct construct.list | python3 -I -c 'import json, sys; print(len(json.load(sys.stdin)["panes"]))'; }
 rect_of() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | @tsv' 2>/dev/null; }
 handled() { ctl query '*' >/dev/null && ctl call construct state.get '{}' >/dev/null && until_ok quiet 40 && ctl call construct state.get '{}' >/dev/null; }
+no_hint_bar() { ctl query '*' | python3 -I -c 'import json, sys; sys.exit(1 if any(n["id"].startswith("construct-hint") and n.get("rects") for n in json.load(sys.stdin)) else 0)'; }
+help_words() { ctl query '*' | jq -r '[.[] | select((.id | startswith("construct-help")) and (.text != null)) | .text] | join("|")'; }
+help_shown() { ctl query id:construct-help | python3 -I -c 'import json, sys; n = json.load(sys.stdin); sys.exit(0 if n and n[0].get("opacity") == 1.0 else 1)'; }
 alive() { kill -0 "$1" 2>/dev/null; }
 dump() { echo "core: $(core_focus | tr '\n' ' ') xp: $(xp_focus) panes: $(panes_n) cube: $(ctl call construct cube.list | tr -d ' \n' | cut -c1-200)"; }
 
@@ -50,14 +52,18 @@ until_ok quiet 80 || fail "the construct is still busy after the pane"
 read -r pane < <(pane_sources)
 until_ok 'core_focus | grep -qx "$pane"' 8 || key Return
 until_ok 'core_focus | grep -qx "$pane"' 40 || fail "the camera is in no pane: $(dump)"
-until_ok 'ctl query id:construct-hints-glass | jq -e ".[0].color[3] > 0.9" >/dev/null' 40 || fail "co-76: the hints did not come to rest after their 3 s: $(dump)"
-read -r x y w h < <(rect_of construct-hint-step-back)
-[ -n "${h:-}" ] || fail "co-76: after the 3 s of the hints nothing in the pane leads out: no hint Step back ($(dump))"
-read -r _ _ _ kh < <(rect_of construct-hint-keys)
-[ -n "${kh:-}" ] || fail "co-76: after the 3 s of the hints nothing in the pane leads to the key list ($(dump))"
-echo "[{\"pointer_move\": {\"position\": [$((${x%.*} + ${w%.*} / 2)), $((${y%.*} + ${h%.*} / 2))]}}, {\"click\": {}}]" | ctl inject >/dev/null
-until_ok 'ctl query id:construct-look | jq -e ".[0].focused == true" >/dev/null' 40 || fail "co-76: a click on the hint Step back did not step out of the pane: $(dump)"
-ok "flown into a pane, after the 3 s of its hints, Step back and All keys stay, and a click on Step back steps out"
+# shellcheck disable=SC2034 # until_ok reads it
+held=$SECONDS
+until_ok '[ $((SECONDS - held)) -ge 4 ]' 80 || true
+no_hint_bar || fail "dm-1: after the 3 s of the hints a hint bar shows over the pane: $(dump)"
+key Super+F1
+until_ok help_shown 40 || fail "co-76: Super+F1 in the pane shows no key list: $(dump)"
+until_ok 'help_words | grep -q "Step back out of a pane"' 40 || fail "co-76: the key list in the pane does not name the way out: $(help_words)"
+key Super+F1
+until_ok '! help_shown' 40 || fail "co-76: Super+F1 does not close the key list in the pane: $(dump)"
+key Alt+Escape
+until_ok 'ctl query id:construct-look | jq -e ".[0].focused == true" >/dev/null' 40 || fail "co-76: Alt+Escape did not step out of the pane: $(dump)"
+ok "flown into a pane, no hint bar shows (dm-1), the key list names the way out, and Alt+Escape steps out (co-76)"
 until_ok quiet 40 || true
 pane_name=$(ctl call construct construct.list | jq -r '.panes[0].name')
 ctl call construct pane.move "{\"name\": \"$pane_name\", \"right\": 3000}" >/dev/null || fail "pane.move $pane_name"

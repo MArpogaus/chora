@@ -35,6 +35,23 @@ def slide_size():
     return os.environ.get("TOUR_SLIDE_SIZE", "")
 
 
+DISSOLVE_FRAMES = 12
+
+
+def dissolve(frames_dir, count, tail, frames=DISSOLVE_FRAMES):
+    """A hard cut between two screens of the take becomes a short dissolve (dm-6): the first `frames` pictures of a chunk are
+    blended from the picture `tail`, the last one of the chunk before, to what the chunk shows then."""
+    from PIL import Image
+
+    before = Image.open(tail).convert("RGB")
+    for k in range(1, min(frames, count) + 1):
+        path = os.path.join(frames_dir, f"frame-{k:05d}.png")
+        shown = Image.open(path).convert("RGB")
+        if before.size != shown.size:
+            before = before.resize(shown.size)
+        Image.blend(before, shown, k / (frames + 1)).save(path)
+
+
 def checking():
     """`run.py --check`: the rows run and are judged, nothing is encoded."""
     return bool(os.environ.get("TOUR_CHECK"))
@@ -278,7 +295,16 @@ class Checker:
         baseline = bool(os.environ.get("TOUR_BASELINE"))
         if baseline:
             h.core = OldCore(h.core)
-        return cls(h.snapshot, baseline)
+        checker = cls(h.snapshot, baseline)
+        checker.session = h
+        return checker
+
+    def close(self):
+        """Ends the two connections of the checker (the session and its looks stay), so that a checker that knows a look
+        which started later can attach under the same names."""
+        h = getattr(self, "session", None)
+        if h is not None:
+            h.__exit__(None, None, None)
 
     def snapshot(self):
         return self.source()
@@ -334,9 +360,12 @@ class Tour:
         self.frame = 0
         self.stills_wanted = []
         self.chapter_frames = 0
+        self.tail_of = None
+        self.dissolve_frames = None
         self.chunk_no = 0
         self.pair = None
         self.pointer_output = None
+        self.scale = None
         self.cuts = []
         self.checker = checker
         self.before = None
@@ -348,6 +377,8 @@ class Tour:
         self._act_segment = 0
         self.frames_wanted = []
         self.held = {}
+        self.on_frames = None
+        self.hold_clock = False
 
     def begin(self, chapter, slug):
         self.chapter = chapter
@@ -660,7 +691,8 @@ class Tour:
         self.frames_wanted = []
 
     def run_segment(self, label=""):
-        """Record the pending cues as one chunk, keep the stills."""
+        """Record the pending cues as one chunk, keep the stills. `on_frames(frames_dir, count)` sees the frames of the chunk first,
+        before they are cut, encoded or (a `--check`) deleted."""
         if self.frame <= 0:
             return
         self.segments += 1
@@ -716,8 +748,12 @@ class Tour:
         args = ["record", "--fps", str(FPS), "--frames", str(count), "--out", frames_dir, "--script", cue_file, "--pointer", "arrow"]
         if self.output:
             args += ["--output", self.output]
+        if self.hold_clock:
+            args.append("--hold")
         self.s.ctl(*args, timeout=3600)
         took = time.time() - started
+        if self.on_frames:
+            self.on_frames(frames_dir, count)
         if checking():
             shutil.rmtree(frames_dir, ignore_errors=True)
             self.stills_wanted, self.cues, self.frame, self.cuts = [], [], 0, []
@@ -729,12 +765,17 @@ class Tour:
         self.stills_wanted = []
         self.copy_held(frames_dir, count)
         count = self.apply_cuts(frames_dir, count)
+        tail = os.path.join(self.work, "tail.png")
+        if self.tail_of is not None and (self.tail_of != (self.output or "") or self.dissolve_frames):
+            dissolve(frames_dir, count, tail, self.dissolve_frames or DISSOLVE_FRAMES)
+        shutil.copy(os.path.join(frames_dir, f"frame-{count:05d}.png"), tail)
+        self.tail_of = self.output or ""
         self.chunk_no += 1
         chunk = os.path.join(self.work, f"{self.slug}-{self.chunk_no:03d}.mkv")
         subprocess.run(
             ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-framerate", str(FPS), "-i",
-             os.path.join(frames_dir, "frame-%05d.png"), "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
-             "-pix_fmt", "yuv420p", chunk],
+             os.path.join(frames_dir, "frame-%05d.png"), *(["-vf", f"scale={self.scale}:flags=lanczos"] if self.scale else []),
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", chunk],
             check=True,
         )
         shutil.rmtree(frames_dir, ignore_errors=True)

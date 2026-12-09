@@ -375,10 +375,16 @@ impl Construct {
     }
 
     /// The construct takes the keyboard for the keys of navigate mode,
-    /// because the person stepped back, and notes the window that had it.
+    /// because the person stepped back, and notes the window that had it;
+    /// with none having it, the window of a pane that is noted stays.
     pub(crate) fn take_the_keyboard(&mut self) -> Result<(), ClientError> {
         let window = self.focused_surface()?;
-        if let Some(host) = &mut self.cube {
+        let kept = (self.cube.as_ref())
+            .and_then(cube::Host::noted_window)
+            .is_some_and(|noted| self.own_window(noted));
+        if let Some(host) = &mut self.cube
+            && !(window.is_none() && kept)
+        {
             host.note_focus(window);
         }
         self.walk_keys = true;
@@ -462,7 +468,8 @@ impl Construct {
         let face = cube::face_of(node).filter(|_| view.mode() == Mode::Navigate);
         let pressed = press_of(chip, face, injected && !self.rt.accepts_injected())?;
         if let (Pressed::Face(face), Some(host)) = (&pressed, &mut self.cube) {
-            host.press(*face, at);
+            let window = cube::press_window(node, host.rests());
+            host.press(*face, window, at);
             return Some(Pressed::Nothing);
         }
         Some(pressed)
@@ -494,6 +501,10 @@ impl Construct {
             cube::Dragged::Yaw(_) => {
                 self.frame()?;
                 self.sync_float()?;
+            }
+            cube::Dragged::Pull(window) => {
+                host.forget_press(now);
+                self.pull_plane(&window, at)?;
             }
             cube::Dragged::Nothing => {}
         }

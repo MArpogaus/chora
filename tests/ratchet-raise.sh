@@ -1,11 +1,14 @@
 #!/bin/bash
 # commit-msg hook: a staged change that raises a count in
-# tools/lint-ratchet.list, tools/size-ratchet.list or
-# tools/sleep-ratchet.list needs a
+# tools/lint-ratchet.list, tools/size-ratchet.list, tools/sleep-ratchet.list,
+# tools/style-ratchet.list or tools/clippy-ratchet.list needs a
 # `ratchet-raise: <reason>` line in the message. $1 is the message file.
-# Falling counts and new lines with a lower value need nothing.
+# Falling counts and new lines with a lower value need nothing, nor does a
+# merge commit: the commits that it brings passed this hook, and tools/land.sh
+# looks for the line in their messages.
 set -u
-lists="tools/lint-ratchet.list tools/size-ratchet.list tools/sleep-ratchet.list"
+git rev-parse -q --verify MERGE_HEAD >/dev/null && exit 0
+lists="tools/lint-ratchet.list tools/size-ratchet.list tools/sleep-ratchet.list tools/style-ratchet.list tools/clippy-ratchet.list"
 counts() { sed 's/#.*//' | awk 'NF >= 2 { print $1, $2 }'; }
 raised=""
 for list in $lists; do

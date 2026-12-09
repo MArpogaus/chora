@@ -1,8 +1,10 @@
 //! The files that every look shares, in the folder `shared` beside the
 //! flavors: `power.sh` (the power menu, lock, log out, restart and shut
 //! down), `screenshot.sh`, `screencast.sh` (the recorder of the screencast door, see
-//! [`crate::screencast`]), and `applications/` with the launcher entries
-//! Chat with a helper, Screenshot and Screenshot of an area. A look runs
+//! [`crate::screencast`]), `look.sh` (light, dark or system: the setting
+//! `appearance.dark`), and `applications/` with the launcher entries Chat
+//! with a helper, Screenshot, Screenshot of an area and Light, Dark and
+//! System theme. A look runs
 //! the scripts from here and keeps no copy.
 
 use std::path::{Path, PathBuf};

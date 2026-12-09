@@ -20,6 +20,10 @@ impl Plugin for Construct {
     /// pane has the keyboard (`keys_with_pane`): a press on a pane in the
     /// walk, a `focus.changed`, or the walk that takes the keyboard back.
     fn event(&mut self, event: Event) -> Result<(), ClientError> {
+        if chora_kit::system::changed(&event) {
+            self.system_changed();
+            return Ok(());
+        }
         let held = self.keys_with_pane();
         self.on_event(event)?;
         if held != self.keys_with_pane() {
@@ -102,7 +106,15 @@ impl Plugin for Construct {
                 let MovePane { name, right, ahead } = runtime::params(params)?;
                 let i = self.pane_named(&name)?;
                 let to = moved(self.panes[i].at, self.pose.forward(), right, ahead);
-                self.move_pane(i, to).map_err(rejected)?;
+                let from = self.placed_with(&self.panes[i], false);
+                let b = self.screen_box_of(&self.panes[i]);
+                self.leash_pane(i, to, [self.pose.x, self.pose.z]);
+                let glide = Some((from, f64::midpoint(b[0], b[2])));
+                if !self.make_room(i, glide).map_err(rejected)? {
+                    let placed = self.placed(&self.panes[i]);
+                    self.rt.conn.apply(placed).map_err(rejected)?;
+                }
+                self.frame().map_err(rejected)?;
                 Ok(json!({"at": self.panes[i].at}))
             }
             "pane.resize" => {
@@ -191,13 +203,29 @@ impl Plugin for Construct {
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
         let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
+        self.settings.follow_system();
         self.glass.plain = false;
         crate::config::log_warnings(&self.settings.value);
         self.effects.set(&self.settings.value.effects);
         self.regrab().map_err(rejected)?;
+        self.start_theme_fade();
         self.restyle().map_err(rejected)?;
         self.name_theme().map_err(rejected)?;
         self.frame().map_err(rejected)
+    }
+}
+
+impl Construct {
+    /// Applies a change of the settings of the system (backlog N2) at
+    /// once, by the path of a change of the own settings: the sky, the
+    /// glass and the theme that the HUD host hears.
+    fn system_changed(&mut self) {
+        if !self.settings.follow_system() {
+            return;
+        }
+        if let Err(err) = self.settings_changed() {
+            tracing::warn!("dark mode of the system: {}", err.message);
+        }
     }
 }
 
@@ -275,6 +303,9 @@ impl Construct {
             self.book.apply(&event);
         }
         match event {
+            Event::NodeRequested {
+                node, action, args, ..
+            } => self.node_request(&node, &action, &args),
             Event::SurfaceDetached { surface } => self.window_detached(&surface),
             Event::SurfaceDestroyed { ref surface } => {
                 let surface = surface.clone();
@@ -306,7 +337,7 @@ impl Construct {
                 }
                 Ok(())
             }
-            event if host_ready(&event) => self.name_theme(),
+            event if host_ready(&event) => self.name_theme().and_then(|()| self.tell_view()),
             event if chat_closed(&event) => self.keyboard_back(),
             event => self.other(event),
         }

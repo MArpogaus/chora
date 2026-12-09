@@ -554,6 +554,22 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    /// dj2-11: the buttons of the desktops are a setting of the taskbar, on by default; with it off,
+    /// the taskbar of XP has none, as XP has none.
+    #[test]
+    fn the_pager_of_the_taskbar_is_a_setting_that_can_be_off() {
+        let config: Config = parse(DEFAULT).unwrap();
+        assert_eq!(json!(config.taskbar)["pager"], json!(true), "on by default");
+        let dir = chora_kit::testing::TempDir::unmade("chora-xp-pager");
+        let path = dir.join("chora-xp.yaml");
+        let mut file = File::<Config>::load(path.clone(), DEFAULT).unwrap();
+        file.set(json!({"taskbar": {"pager": false}})).unwrap();
+        file.save().unwrap();
+        let again = File::<Config>::load(path, DEFAULT).unwrap();
+        assert_eq!(json!(again.value.taskbar)["pager"], json!(false));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     /// A binding that is no key, or two spellings of one key, fail the
     /// settings instead of the grab.
     #[test]

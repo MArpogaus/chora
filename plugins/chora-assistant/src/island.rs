@@ -51,12 +51,11 @@ fn sentence_lines(theme: &Theme, text: &str, m: &Material) -> Vec<String> {
 /// The picture of the island, without the ring, which the caller lays
 /// on it at [`ring_rect`], and its size.
 #[must_use]
-pub fn picture(theme: &Theme, content: &Content, dark: bool) -> Picture {
-    let m = Material::of(dark);
+pub fn picture(theme: &Theme, content: &Content, m: &Material) -> Picture {
     let mut body = String::new();
     let start = RING_INSET + f64::from(RING) + UNIT;
     let (w, h) = if let Some(sentence) = &content.sentence {
-        let lines = sentence_lines(theme, sentence, &m);
+        let lines = sentence_lines(theme, sentence, m);
         let line_h = Type::Text.face().line;
         #[allow(clippy::cast_precision_loss, reason = "two lines")]
         let rows = lines.len().max(1) as f64;
@@ -86,7 +85,7 @@ pub fn picture(theme: &Theme, content: &Content, dark: bool) -> Picture {
         }
         ((end + END).ceil(), CAPSULE)
     };
-    let glass = surface([w, h], h.min(CAPSULE) / 2.0, &m, false);
+    let glass = surface([w, h], h.min(CAPSULE) / 2.0, m, false);
     #[allow(clippy::cast_possible_truncation, reason = "a capsule fits a screen")]
     Picture::new(w as i32, h as i32).svg(glass + &body)
 }
@@ -134,8 +133,8 @@ mod tests {
             task: "Tidy notes · 1 of 2".into(),
             sentence: None,
         };
-        let [w, h] = picture(&theme, &idle, false).size;
-        let [wide, high] = picture(&theme, &busy, false).size;
+        let [w, h] = picture(&theme, &idle, &Material::of(false)).size;
+        let [wide, high] = picture(&theme, &busy, &Material::of(false)).size;
         assert_eq!((h, high), (40, 40));
         assert!((100..160).contains(&w), "LISTENING is about 120 wide: {w}");
         assert!(wide > w + 100, "the task widens the island: {wide}");
@@ -162,7 +161,7 @@ mod tests {
             task: String::new(),
             sentence: Some(long),
         };
-        let [w, h] = picture(&theme, &spoken, true).size;
+        let [w, h] = picture(&theme, &spoken, &Material::of(true)).size;
         assert_eq!(h, 64, "two lines of 24 and a unit above and below");
         assert!(w <= 8 + 24 + 8 + 480 + 16, "{w}");
         let lines = sentence_lines(&theme, &"word ".repeat(80), &Material::of(false));

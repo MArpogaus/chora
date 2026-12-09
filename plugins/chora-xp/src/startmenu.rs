@@ -59,10 +59,6 @@ pub enum Action {
     Set(Setting),
     /// Opens Help and Support on its first topic.
     Help,
-    /// Locks the screen.
-    Lock,
-    /// Takes a screenshot.
-    Screenshot,
 }
 
 /// The column or the footer of an entry.
@@ -151,7 +147,7 @@ impl Menu {
     /// Lays out the menu.
     pub fn new(config: &Config, apps: Vec<Node>, theme: &Theme, icons: &mut Icons) -> Self {
         let places = places(config, icons);
-        let pool = fill_pool(config, &apps);
+        let pool = fill_pool(config, &apps, &apps::terminal_emulators());
         let right = right_height(&places);
         let mut extra = 0;
         let mut entries = programs(config, icons, &pool[..extra]);
@@ -977,7 +973,7 @@ fn programs(config: &Config, icons: &mut Icons, extra: &[&Node]) -> Vec<Entry> {
 /// settings list too few for it to reach the height of the right one:
 /// Notepad, the plain text editor, then the first programs of All
 /// Programs, none that the settings list.
-fn fill_pool<'a>(config: &Config, apps: &'a [Node]) -> Vec<&'a Node> {
+fn fill_pool<'a>(config: &Config, apps: &'a [Node], emulators: &[String]) -> Vec<&'a Node> {
     fn flatten<'a>(nodes: &'a [Node], out: &mut Vec<&'a Node>) {
         for node in nodes {
             match &node.kind {
@@ -991,6 +987,7 @@ fn fill_pool<'a>(config: &Config, apps: &'a [Node]) -> Vec<&'a Node> {
     flatten(apps, &mut pool);
     pool.retain(|n| {
         !config.programs.iter().any(|p| p.title == n.title)
+            && !emulators.contains(&n.title)
             && (n.title == apps::NOTEPAD || pinnable(n, &config.terminal))
     });
     pool.sort_by_key(|n| n.title != apps::NOTEPAD);
@@ -1037,8 +1034,8 @@ fn places(config: &Config, icons: &mut Icons) -> Vec<Entry> {
     // The user directories, else the folders of XP's names in the home
     // directory.
     let open = |dir: &Path| Action::Run(desktop_icons::open_with(&config.file_manager, dir));
+    let home = chora_scene::paths::home().unwrap_or_else(|| "/".into());
     let folder = |var: &str, name: &str| {
-        let home = chora_scene::paths::home().unwrap_or_else(|| "/".into());
         open(&desktop_icons::user_dir(var).unwrap_or_else(|| home.join(name)))
     };
     let run = |command: &str| Action::Run(command.into());
@@ -1062,8 +1059,8 @@ fn places(config: &Config, icons: &mut Icons) -> Vec<Entry> {
         (CONTROL_PANEL, run(""), "preferences-system", false),
         ("", run(""), "", false),
         ("Help and Support", Action::Help, "help-browser", false),
+        ("Search", open(&home), "system-search", false),
         ("Run...", run(&config.launcher), "system-run", false),
-        ("Screenshot", Action::Screenshot, "camera-photo", false),
     ];
     let mut y = HEADER + 1 + 5;
     let mut entries = Vec::new();
@@ -1135,7 +1132,7 @@ fn right_height(places: &[Entry]) -> i32 {
     bottom(places) + 6
 }
 
-/// Lock, Log Off and Turn Off Computer at the right of the footer.
+/// Log Off and Turn Off Computer at the right of the footer, as XP SP2 has them.
 fn footer(theme: &Theme, height: i32) -> Vec<Entry> {
     let y = height - FOOTER + 7;
     let button = |title: &str, icon: &str, action, x, w| Entry {
@@ -1149,13 +1146,6 @@ fn footer(theme: &Theme, height: i32) -> Vec<Entry> {
         rect: [x, y, w, 30],
     };
     vec![
-        button(
-            "Lock",
-            "winxp/lock.svg",
-            Action::Lock,
-            WIDTH - 5 - 176 - 8 - 96 - 8 - 72,
-            72,
-        ),
         button(
             "Log Off",
             "winxp/log-off.svg",
@@ -1498,7 +1488,7 @@ mod tests {
             run("Vim", "kitty -e vim"),
             run("ImageMagick (color depth=q16)", "display-im6.q16"),
         ];
-        let titles: Vec<&str> = fill_pool(&config(), &apps)
+        let titles: Vec<&str> = fill_pool(&config(), &apps, &[])
             .iter()
             .map(|n| n.title.as_str())
             .collect();
@@ -1517,11 +1507,24 @@ mod tests {
             },
             app("ImageMagick (color depth=q16)"),
         ];
-        let titles: Vec<&str> = fill_pool(&config(), &apps)
+        let titles: Vec<&str> = fill_pool(&config(), &apps, &[])
             .iter()
             .map(|n| n.title.as_str())
             .collect();
         assert_eq!(titles, ["Notepad", "Calc"]);
+    }
+
+    /// dj1-17: the left column has the pinned Terminal; the other terminal emulators of the desktop files ("Foot", "Foot Client")
+    /// are not pinned under it as raw program names.
+    #[test]
+    fn the_fill_does_not_pin_another_terminal_emulator_under_the_terminal() {
+        let apps: Vec<Node> = vec![app("Foot"), app("Foot Client"), app("Calc")];
+        let emulators = vec!["Foot".to_owned(), "Foot Client".to_owned()];
+        let titles: Vec<&str> = fill_pool(&config(), &apps, &emulators)
+            .iter()
+            .map(|n| n.title.as_str())
+            .collect();
+        assert_eq!(titles, ["Calc"]);
     }
 
     #[test]
@@ -1661,6 +1664,39 @@ mod tests {
         let _ = std::fs::remove_dir_all(cache);
     }
 
+    /// dj2-10, do-6: the footer of XP SP2 has Log Off and Turn Off Computer, nothing else.
+    #[test]
+    fn the_footer_has_log_off_and_turn_off_computer_only() {
+        let (theme, cache) = crate::dialog::tests::theme("startfooter-xp");
+        let titles: Vec<String> = footer(&theme, 400).into_iter().map(|e| e.title).collect();
+        assert_eq!(titles, ["Log Off", "Turn Off Computer"]);
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// dj2-10: the right column of XP SP2 as far as the plugin has the function: the places, Control
+    /// Panel, Help and Support, Search, Run. No Screenshot (Print Screen is a key), no invented entry.
+    #[test]
+    fn the_right_column_lists_the_entries_of_xp_in_its_order() {
+        let mut icons = Icons::new(crate::icons::THEMES);
+        let titles: Vec<String> = places(&config(), &mut icons)
+            .into_iter()
+            .map(|e| e.title)
+            .collect();
+        assert_eq!(
+            titles,
+            [
+                "My Documents",
+                "My Pictures",
+                "My Music",
+                "My Computer",
+                "Control Panel",
+                "Help and Support",
+                "Search",
+                "Run...",
+            ]
+        );
+    }
+
     #[test]
     fn the_right_column_has_help_and_support_above_run() {
         let mut icons = Icons::new(crate::icons::THEMES);
@@ -1670,7 +1706,7 @@ mod tests {
             .iter()
             .position(|t| *t == "Help and Support")
             .unwrap();
-        assert_eq!(titles[help + 1], "Run...");
+        assert_eq!(titles[help + 2], "Run...");
         assert_eq!(places[help].action, Action::Help);
     }
 

@@ -7,21 +7,24 @@
 //! which puts it there. So a
 //! move from face to face stays inside that manager for the user.
 
-use std::time::Duration;
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
 use chora_kit::effects::Target;
 use chora_scene::{
-    GivenGrab, OutputInfo,
+    Command, GivenGrab, OutputInfo, PropsUpdate, Uniform,
     ipc::{MethodCall, Query},
 };
 use serde_json::{Value, json};
 
 use super::{
-    BTN_LEFT, ClientError, Construct, Event, FLY_MS, Moving, NAME, PressState, cube, give, space,
-    space::Pose,
+    BTN_LEFT, ClientError, Construct, Event, FLY_MS, LIFT_MS, Moving, NAME, PressState, cube,
+    float, give, space, space::Pose,
 };
 
 /// How long the window manager of a face may take to place a window.
+/// How long the plane of a pulled window stays and fades.
+const HOLD: Duration = Duration::from_millis(600);
 const PLACE_WAIT: Duration = Duration::from_secs(2);
 
 /// How often a put that waits looks whether the face manager of a cube
@@ -33,6 +36,13 @@ const PUT_LIMIT: Duration = Duration::from_secs(20);
 /// The room above a window dropped onto a face for the title bar that
 /// its face manager draws, in pixels of the face (co-80a).
 pub(crate) const TITLE_ROOM: f64 = 32.0;
+
+/// The room left of a window of xp in the frame that xp draws around it: the shadow and the
+/// border, in pixels of the face (the decoration of the face manager: shadow 10 + border 4).
+const FRAME_LEFT: f64 = 14.0;
+
+/// The room above a window of xp in that frame: the shadow and the title bar (SHADOW 10 + TITLE 25).
+const FRAME_TOP: f64 = 35.0;
 
 /// The room at the bottom of a face for the taskbar of its face manager,
 /// which a window dropped there never goes under (co-80a).
@@ -165,6 +175,23 @@ fn pull_depth(face: Option<f64>, focal: f64) -> f64 {
 
 /// The ids of the title bars of the windows of xp start with this.
 const TITLE: &str = "xp-title-";
+
+/// The props between `from` at 0 and `to` at 1: the transform and the size.
+fn blend(from: &PropsUpdate, to: &PropsUpdate, e: f64) -> PropsUpdate {
+    let transform = match (&from.transform, &to.transform) {
+        (Some(a), Some(b)) => Some(a.lerp(b, e)),
+        (_, b) => *b,
+    };
+    let size = match (from.size, to.size) {
+        (Some(a), Some(b)) => Some([a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]),
+        (_, b) => b,
+    };
+    PropsUpdate {
+        transform,
+        size,
+        ..PropsUpdate::default()
+    }
+}
 
 impl Construct {
     /// The hint of a title drag that cannot leave its face: in use mode
@@ -701,6 +728,120 @@ impl Construct {
         })
     }
 
+    /// Pulls the window of a floating plane out of the stood-back cube (do-2, owner call 12-08: fly
+    /// out to the cube, then drag the window from its face to the construct). The press is on the plane, so the window manager of the face is asked to give the window, and
+    /// the construct goes on with the drag of the person, held at the point of the window under the
+    /// pointer. A refused give leaves the window on its face.
+    pub(crate) fn pull_plane(&mut self, surface: &str, at: [f64; 2]) -> Result<(), ClientError> {
+        let Some(screen) = self.output.as_ref().map(|o| o.name.clone()) else {
+            return Ok(());
+        };
+        let found = (self.cube.as_ref()).and_then(|host| {
+            (0..host.outputs().len()).find_map(|i| {
+                let window = host.floats_of(i)?.iter().find(|w| w.surface == surface)?;
+                Some((i, window.rect))
+            })
+        });
+        let Some((face, rect)) = found else {
+            return Ok(());
+        };
+        let plane: Vec<Value> = (self.rt.conn).call(
+            "scene.query",
+            Query::new(format!("id:{}", float::plane_id(face, surface))),
+        )?;
+        let shown = plane.first().and_then(|node| {
+            let r = node["rects"].get(&screen)?;
+            Some([0, 1, 2, 3].map(|i| r.get(i).and_then(Value::as_f64).unwrap_or(0.0)))
+        });
+        let point = shown.filter(|r| r[2] > 0.0 && r[3] > 0.0).map_or(
+            [rect[2] / 2.0, rect[3] / 2.0],
+            |r| {
+                [
+                    (at[0] - r[0]) / r[2] * rect[2],
+                    (at[1] - r[1]) / r[3] * rect[3],
+                ]
+            },
+        );
+        let call = MethodCall {
+            client: self.face_manager(),
+            method: give::METHOD.into(),
+            params: json!({"surface": surface, "to": NAME}),
+        };
+        self.hold_plane(face, surface, rect);
+        let given: Result<Value, _> = (self.rt.conn).call_within("methods.call", call, PLACE_WAIT);
+        if let Err(err) = given {
+            self.held_plane = None;
+            crate::log::log_warn!("chora-construct: {surface} stays on its face: {err}");
+            return Ok(());
+        }
+        let grab = GivenGrab {
+            point,
+            velocity: [0.0; 2],
+            wobble: None,
+        };
+        self.take_pulled(surface, at, &grab)?;
+        self.held_plane_shows(face, surface)?;
+        self.rt.conn.apply(crate::modes::the_keyboard_to_the_look())
+    }
+
+    /// The plane of a window that was pulled out stays and fades for `HOLD`, showing the window
+    /// itself, as the window manager no longer draws its frame: the cube never lacks the window
+    /// while its pane comes in (P3).
+    fn hold_plane(&mut self, face: usize, surface: &str, rect: [f64; 4]) {
+        let held = chora_kit::float::Floating {
+            node: surface.to_owned(),
+            surface: surface.to_owned(),
+            rect,
+        };
+        self.held_plane = Some((face, held, chora_kit::clock::now() + HOLD));
+    }
+
+    /// The plane of the pulled window shows the window itself and fades.
+    fn held_plane_shows(&mut self, face: usize, surface: &str) -> Result<(), ClientError> {
+        let plane = float::plane_id(face, surface);
+        let shows = Uniform::Texture(chora_scene::NodeTexture {
+            node: surface.to_owned(),
+        });
+        let commands = vec![
+            Command::Update {
+                id: plane.clone(),
+                props: PropsUpdate {
+                    uniforms: Some(BTreeMap::from([("win".into(), shows)])),
+                    ..PropsUpdate::default()
+                },
+            },
+            crate::hud::fade(&plane, 0.0, HOLD.as_secs_f64() * 1000.0),
+        ];
+        self.rt.conn.try_apply(commands).map(drop)
+    }
+
+    /// The end of the hold of a plane: the plane goes.
+    pub(crate) fn plane_held(&mut self) -> Result<(), ClientError> {
+        let over = self
+            .held_plane
+            .as_ref()
+            .is_some_and(|(_, _, until)| *until <= chora_kit::clock::now());
+        if !over {
+            return Ok(());
+        }
+        let Some((face, held, _)) = self.held_plane.take() else {
+            return Ok(());
+        };
+        if let Some(host) = self.cube.as_mut()
+            && let Some(rest) = host.floats_of(face).map(<[_]>::to_vec)
+        {
+            let rest = rest
+                .into_iter()
+                .filter(|w| w.surface != held.surface)
+                .collect();
+            host.set_floats(face, Some(rest));
+        }
+        self.rt.conn.apply(vec![Command::Remove {
+            id: float::plane_id(face, &held.surface),
+            to: None,
+        }])
+    }
+
     /// The moves and the release of the drag of a window pulled from a
     /// floating plane: the press stays on the plane, so they name it, or
     /// a face. The release drops the pane over a face, which gives the
@@ -730,9 +871,170 @@ impl Construct {
     /// The depth of a pulled pane for the eye at `pose`: a little in front
     /// of the front face of the cube, so that the face never covers it,
     /// else at 1:1 ([`pull_depth`]).
-    fn pull_depth(&self, pose: &Pose) -> f64 {
+    pub(crate) fn pull_depth(&self, pose: &Pose) -> f64 {
         let face = self.cube.as_ref().map(|c| c.front_depth(pose));
         pull_depth(face, self.lens.focal)
+    }
+
+    /// A window that came out of a face lifts into its pane (dm-2): the
+    /// pane starts in the plane of the front face, where the window was,
+    /// and moves to its place in front of the face in `LIFT_MS`, so that
+    /// the pull is one motion and no pop. The drag goes on meanwhile and
+    /// its placements wait for the end of the lift.
+    fn lift_out(
+        &mut self,
+        i: usize,
+        stays: &Pose,
+        (at, point): ([f64; 2], [f64; 2]),
+    ) -> Result<(), ClientError> {
+        let Some(face) = self.cube.as_ref().map(|c| c.front_depth(stays)) else {
+            return Ok(());
+        };
+        let eye = [stays.x, stays.z];
+        let (place, size) = (self.panes[i].at, self.panes[i].size);
+        let window = self.window_in_face(i);
+        let (start, yaw, height) =
+            space::lift_start((&self.lens, stays), size, face, (at, point), window);
+        self.panes[i].put(start, eye);
+        self.panes[i].yaw = yaw;
+        let mut from = self.placed(&self.panes[i]);
+        self.raise(&mut from, i, height);
+        self.panes[i].put(place, eye);
+        let to = self.placed(&self.panes[i]);
+        let path = lift_steps(&from, &to);
+        self.rt.conn.apply(from)?;
+        self.lift_path = Some((chora_kit::clock::now(), path));
+        let until = chora_kit::clock::now() + Duration::from_secs_f64(LIFT_MS / 1000.0);
+        self.lift = Some((self.panes[i].name.clone(), until));
+        Ok(())
+    }
+
+    /// The pane `i` glides to `to` over `LIFT_MS`, its face to the eye,
+    /// with a place in every frame (P3): from the place of the commands
+    /// `from`, or where a lift of it has it on the way.
+    pub(crate) fn glide_pane(
+        &mut self,
+        i: usize,
+        to: [f64; 2],
+        from: Vec<Command>,
+    ) -> Result<(), ClientError> {
+        let now = chora_kit::clock::now();
+        let lifting = (self.lift.as_ref()).is_some_and(|(name, _)| *name == self.panes[i].name);
+        let from = match lifting.then(|| self.lift_frame(now)) {
+            Some(frame) if !frame.is_empty() => frame,
+            _ => from,
+        };
+        self.panes[i].put(to, [self.pose.x, self.pose.z]);
+        self.asides.remove(&self.panes[i].name);
+        let path = lift_steps(&from, &self.placed_with(&self.panes[i], false));
+        self.rt.conn.apply(from)?;
+        self.lift_path = Some((now, path));
+        let until = now + Duration::from_secs_f64(LIFT_MS / 1000.0);
+        self.lift = Some((self.panes[i].name.clone(), until));
+        Ok(())
+    }
+
+    /// The top left of the window of pane `i` where its face showed it just now, in the use
+    /// mode, where the face at the front fills the screen: the frame that xp draws around the
+    /// window (`xp-win-`), less its shadow and borders (`FRAME_LEFT`, `FRAME_TOP`). None for a
+    /// face manager with no such frame, and while the cube stands back.
+    fn window_in_face(&mut self, i: usize) -> Option<[f64; 2]> {
+        let host = self.cube.as_ref()?;
+        if host.view().mode() != chora_kit::modes::Mode::Use {
+            return None;
+        }
+        let output = host.front_output();
+        let surface = self.panes[i].window()?.to_owned();
+        let [x, y, ..] = self.shown_on(&format!("xp-win-{surface}"), &output)?;
+        Some([x + FRAME_LEFT, y + FRAME_TOP])
+    }
+
+    /// Lifts the pane `i` and its mirror image in the `commands` of its place by `height`
+    /// (a pane stands at the height of the eye; a window that was lower or higher in its
+    /// face starts there), the mirror image going the other way.
+    fn raise(&self, commands: &mut [Command], i: usize, height: f64) {
+        let pane = &self.panes[i];
+        for command in commands {
+            let Command::Update { id, props } = command else {
+                continue;
+            };
+            let sign = if *id == pane.node() {
+                1.0
+            } else if *id == pane.mirror() {
+                -1.0
+            } else {
+                continue;
+            };
+            if let Some(transform) = props.transform.as_mut() {
+                let mut matrix = *transform.matrix();
+                matrix[13] += sign * height;
+                *transform = chora_scene::Transform::from_matrix(matrix);
+            }
+        }
+    }
+
+    /// The end of a lift: the pane is placed where the drag has it.
+    pub(crate) fn lifted(&mut self) -> Result<(), ClientError> {
+        let now = chora_kit::clock::now();
+        let mut commands = self.lift_frame(now);
+        commands.extend(self.lift_end(now));
+        if commands.is_empty() {
+            return Ok(());
+        }
+        self.rt.conn.apply(commands)
+    }
+
+    /// One frame of the lift at `now`: the pane, its mirror image and
+    /// what else lifts are on their way from the face to their place,
+    /// slowing down (`EaseOut`), to where the drag has the pane at `now`,
+    /// so that the pane follows the pointer and no jump is left for the
+    /// end of the lift (P3). Updates of the nodes that the drag
+    /// sends do not end it (dm-21).
+    pub(crate) fn lift_frame(&mut self, now: Instant) -> Vec<Command> {
+        let Some((start, path)) = &self.lift_path else {
+            return Vec::new();
+        };
+        let k = (now.saturating_duration_since(*start).as_secs_f64() * 1000.0 / LIFT_MS).min(1.0);
+        let e = 1.0 - (1.0 - k) * (1.0 - k);
+        let here = (self.lift.as_ref())
+            .and_then(|(name, _)| self.panes.iter().find(|p| p.name == *name))
+            .map(|pane| self.placed_with(pane, false))
+            .unwrap_or_default();
+        let at = |id: &str| {
+            here.iter().find_map(|command| match command {
+                Command::Update { id: of, props } if of == id => Some(props),
+                _ => None,
+            })
+        };
+        let commands = (path.iter())
+            .map(|(id, from, to)| Command::Update {
+                id: id.clone(),
+                props: blend(from, at(id).unwrap_or(to), e),
+            })
+            .collect();
+        if k >= 1.0 {
+            self.lift_path = None;
+        }
+        commands
+    }
+
+    /// The commands for the end of a lift at `now`, none while it runs.
+    /// A drag that goes on keeps its pane where the frames of the lift
+    /// left it, which is where the drag has it ([`Self::lift_frame`]
+    /// blends to that place), so that no jump is left for the end.
+    pub(crate) fn lift_end(&mut self, now: Instant) -> Vec<Command> {
+        let Some((name, until)) = self.lift.clone() else {
+            return Vec::new();
+        };
+        if now < until {
+            return Vec::new();
+        }
+        self.lift = None;
+        let dragged = self.moving.as_ref().is_some_and(|m| m.name == name);
+        match self.pane_named(&name) {
+            Ok(i) if !dragged => self.placed(&self.panes[i]),
+            _ => Vec::new(),
+        }
     }
 
     /// The press of `move` that comes with a window and its drag, at a
@@ -782,16 +1084,12 @@ impl Construct {
         let d = self.pull_depth(&stays);
         let to = space::under_pointer(&self.lens, &stays, (at, grab.point), self.panes[i].size, d);
         self.move_pane_facing(i, to, [stays.x, stays.z])?;
+        self.lift_out(i, &stays, (at, grab.point))?;
         if boxed(self).is_none() {
             return Ok(());
         }
         let pane = &self.panes[i];
-        self.moving = Some(Moving {
-            name: pane.name.clone(),
-            from: at,
-            at: pane.at,
-            yaw: pane.yaw,
-        });
+        self.moving = Some(Moving::starting(&pane.name, at, pane.at, pane.yaw));
         if pane.attached {
             let target = Target {
                 node: pane.node(),
@@ -808,6 +1106,23 @@ impl Construct {
         }
         self.moved(at)
     }
+}
+
+/// The steps of a lift from the commands `from` to the commands `to`, for
+/// each node that both place.
+fn lift_steps(from: &[Command], to: &[Command]) -> Vec<crate::LiftStep> {
+    let at_start = |id: &str| {
+        from.iter().find_map(|command| match command {
+            Command::Update { id: of, props } if of == id => Some(props.clone()),
+            _ => None,
+        })
+    };
+    (to.iter())
+        .filter_map(|command| match command {
+            Command::Update { id, props } => Some((id.clone(), at_start(id)?, props.clone())),
+            _ => None,
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -879,6 +1194,13 @@ mod tests {
             injected,
             time: 0,
         }
+    }
+
+    #[test]
+    fn a_pull_out_lifts_and_a_fly_out_flies_for_long_enough_to_follow() {
+        let [lift, fly] = [crate::LIFT_MS, crate::FLY_OUT_MS];
+        assert!(lift >= 500.0, "the lift out of a face (dm-2): {lift} ms");
+        assert!(fly >= 800.0, "the flight out of a pane (dm-9): {fly} ms");
     }
 
     /// Only the hand of the person goes on with a pull and drops it: an

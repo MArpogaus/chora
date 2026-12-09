@@ -1,0 +1,10 @@
+# The settings of chora-effects. It lists every option. Copy it to
+# ~/.config/chora/chora-effects.yaml and change it there, or change it with
+# the method settings.set, which rewrites the file. Edits by hand apply on
+# the method settings.reload or restart.
+
+# Whether the effects run. They are off by default: `burn` refuses until
+# this is true.
+enabled: false
+# How long a burn lasts when its call names no time, in milliseconds.
+duration_ms: 1800

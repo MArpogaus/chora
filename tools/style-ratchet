@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Style ratchet (docs/style-rust.md): three counts of style debt may only fall.
+
+Usage: tools/style-ratchet [--root DIR] [--update] [--show NAME]
+  --root DIR   the repository to check (default: the one holding this tool)
+  --update     rewrite tools/style-ratchet.list with the counts of the tree
+  --show NAME  print each finding of one count, one per line
+
+The counts, over the Rust files of crates/, plugins/ and services/ (production
+and test lines by tools/rust_source.py):
+  test-mods     inline `#[cfg(test)] mod name { }` blocks with a body over
+                150 lines (the body belongs in a sibling tests.rs)
+  dup-windows   windows of 8 normalized production lines whose text is in 2 or
+                more files; normalized: stripped, blank and `//` lines dropped;
+                a window counts when 5 of its lines are over 12 characters
+  missing-docs  `pub` items (fn, struct, enum, trait, type, const, static, mod,
+                union, field) without a `///` doc in the production lines of
+                crates/chora-scene, crates/chora-kit and crates/chora; a
+                `pub mod name;` is documented by `//!` at the top of its file
+tools/style-ratchet.list holds `NAME COUNT` per line, `#` starts a comment.
+Fails (status 1) when a count is above the list, naming the files that add
+the most; a count below only prints "lower the list": run --update.
+Status 0 ok, 1 breach, 2 usage.
+"""
+
+import hashlib
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rust_source import inline_test_mods, module_files, production, rust_files, test_files  # noqa: E402
+
+LIST = "tools/style-ratchet.list"
+NAMES = ("test-mods", "dup-windows", "missing-docs")
+TEST_MOD_LIMIT = 150
+WINDOW = 8
+WINDOW_LONG = 5
+LONG = 12
+DOC_CRATES = ("crates/chora-scene/", "crates/chora-kit/", "crates/chora/")
+PUB_ITEM = re.compile(
+    r"\s*pub (?:(?:const |async |unsafe |extern \"C\" )*fn |struct |enum |trait |type |const |static |union |mod (\w+)|[a-z_][a-z0-9_]*\s*:)"
+)
+
+
+def test_mod_findings(files, tests):
+    out = []
+    for path, text in files.items():
+        for line, body in inline_test_mods(path, text, tests):
+            if body > TEST_MOD_LIMIT:
+                out.append((path, f"{path}:{line}: inline test module of {body} lines"))
+    return out
+
+
+def normalized(path, text, tests):
+    rows = []
+    for i, line in production(path, text, tests):
+        s = line.strip()
+        if s and not s.startswith("//"):
+            rows.append((i + 1, s))
+    return rows
+
+
+def dup_findings(files, tests):
+    places = defaultdict(list)
+    for path, text in files.items():
+        rows = normalized(path, text, tests)
+        for k in range(len(rows) - WINDOW + 1):
+            win = [s for _, s in rows[k : k + WINDOW]]
+            if sum(len(s) > LONG for s in win) < WINDOW_LONG:
+                continue
+            key = hashlib.sha1("\n".join(win).encode()).hexdigest()
+            places[key].append((path, rows[k][0]))
+    out = []
+    for key, where in places.items():
+        if len({p for p, _ in where}) < 2:
+            continue
+        twins = ", ".join(f"{p}:{n}" for p, n in where)
+        for path, line in where:
+            out.append((path, f"{path}:{line}: window {key[:8]} at {twins}"))
+    return sorted(out)
+
+
+def has_module_doc(files, path, name):
+    for cand in module_files(path, name):
+        text = files.get(cand)
+        if text is not None:
+            first = next((s for s in (x.strip() for x in text.splitlines()) if s), "")
+            return first.startswith("//!") or first.startswith("#![doc")
+    return False
+
+
+def doc_findings(files, tests):
+    out = []
+    for path, text in files.items():
+        if not path.startswith(DOC_CRATES):
+            continue
+        documented = False
+        attr = 0
+        for i, line in production(path, text, tests):
+            s = line.strip()
+            if attr > 0:
+                attr += s.count("[") - s.count("]")
+                continue
+            if s.startswith("///") or s.startswith("#[doc"):
+                documented = True
+                attr = s.count("[") - s.count("]") if s.startswith("#[") else 0
+                continue
+            if s.startswith("#["):
+                attr = s.count("[") - s.count("]")
+                continue
+            if not s or s.startswith("//"):
+                continue
+            m = PUB_ITEM.match(line)
+            if m and not documented:
+                name = m.group(1)
+                if not (name and s.endswith(";") and has_module_doc(files, path, name)):
+                    out.append((path, f"{path}:{i + 1}: {s[:60]}"))
+            documented = False
+    return sorted(out)
+
+
+def findings(root):
+    files = dict(rust_files(root))
+    tests = test_files(files)
+    return {
+        "test-mods": test_mod_findings(files, tests),
+        "dup-windows": dup_findings(files, tests),
+        "missing-docs": doc_findings(files, tests),
+    }
+
+
+def read_list(path):
+    out = {}
+    if path.exists():
+        for raw in path.read_text().splitlines():
+            parts = raw.split("#", 1)[0].split()
+            if len(parts) >= 2:
+                out[parts[0]] = int(parts[1])
+    return out
+
+
+def top_files(found):
+    n = Counter(p for p, _ in found)
+    return ", ".join(f"{p} ({c})" for p, c in sorted(n.items(), key=lambda x: (-x[1], x[0]))[:5])
+
+
+def main(argv):
+    root = Path(__file__).resolve().parent.parent
+    update = False
+    show = None
+    args = iter(argv)
+    for a in args:
+        if a == "--root":
+            root = Path(next(args, "")).resolve()
+        elif a == "--update":
+            update = True
+        elif a == "--show":
+            show = next(args, "")
+            if show not in NAMES:
+                print(f"usage: --show one of {', '.join(NAMES)}")
+                return 2
+        else:
+            print(__doc__)
+            return 0 if a in ("-h", "--help") else 2
+    found = findings(root)
+    if show:
+        for _, text in found[show]:
+            print(text)
+        return 0
+    counts = {k: len(v) for k, v in found.items()}
+    if update:
+        body = "".join(f"{k} {counts[k]}\n" for k in NAMES)
+        (root / LIST).write_text("# Style debt counts (tools/style-ratchet). A count only falls.\n" + body)
+        return 0
+    listed = read_list(root / LIST)
+    fail = False
+    for k in NAMES:
+        if k not in listed:
+            print(f"FAIL: style-ratchet: {k} is not in {LIST}")
+            fail = True
+        elif counts[k] > listed[k]:
+            print(f"FAIL: style-ratchet: {k} is {counts[k]}, the list holds {listed[k]}")
+            print(f"  {k}: most in: {top_files(found[k])}; see tools/style-ratchet --show {k}")
+            fail = True
+        elif counts[k] < listed[k]:
+            print(f"lower the list: {k} is {counts[k]}, listed {listed[k]}; run tools/style-ratchet --update")
+    if fail:
+        return 1
+    print("ok: style-ratchet (" + ", ".join(f"{k} {counts[k]}" for k in NAMES) + ")")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

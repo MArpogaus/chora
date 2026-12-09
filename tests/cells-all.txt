@@ -5,7 +5,7 @@ acts mc
 acts tiling
 acts unit
 acts xp
-bad=0; for r in sleep-ratchet "size-ratchet --base <merge-base>" lint-ratchet; do n=${r%% *}; tools/$r >"${TMPDIR:-/tmp}/ratchets.$$" 2>&1 || { bad=1; echo "FAIL: $n: $(tail -1 "${TMPDIR:-/tmp}/ratchets.$$")"; }; cat "${TMPDIR:-/tmp}/ratchets.$$"; rm -f "${TMPDIR:-/tmp}/ratchets.$$"; done; exit $bad
+bad=0; for r in sleep-ratchet "size-ratchet --base <merge-base>" lint-ratchet style-ratchet; do n=${r%% *}; tools/$r >"${TMPDIR:-/tmp}/ratchets.$$" 2>&1 || { bad=1; echo "FAIL: $n: $(tail -1 "${TMPDIR:-/tmp}/ratchets.$$")"; }; cat "${TMPDIR:-/tmp}/ratchets.$$"; rm -f "${TMPDIR:-/tmp}/ratchets.$$"; done; exit $bad
 cargo build --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
@@ -57,6 +57,7 @@ tests/2d-guard.sh 8742dee
 tests/agent-sandbox.sh
 tests/agent.sh "./target/debug" "$out"
 tests/cells-for-selftest.sh
+tests/clippy-ratchet-selftest.sh
 tests/cut-check-selftest.sh
 tests/flavor-notify.py
 tests/gate-0.7-9.sh
@@ -88,6 +89,10 @@ tests/gate-construct-windows.sh
 tests/gate-construct-wm-pane.sh
 tests/gate-cylinder.sh
 tests/gate-demo.sh
+tests/gate-effects-looks.sh construct
+tests/gate-effects-looks.sh mc
+tests/gate-effects-looks.sh xp
+tests/gate-effects.sh
 tests/gate-give-holders.sh
 tests/gate-handover-matrix.sh
 tests/gate-handover-shared.sh
@@ -105,6 +110,7 @@ tests/gate-looks-move.sh
 tests/gate-mc-column.sh
 tests/gate-mc-handover.sh
 tests/gate-mc-host.sh
+tests/gate-mc-morning.sh
 tests/gate-mc-paths.sh
 tests/gate-mc-remote.sh
 tests/gate-mc-scale.sh
@@ -120,6 +126,9 @@ tests/gate-screencast.sh
 tests/gate-screencast.sh construct
 tests/gate-screencast.sh tiling
 tests/gate-screencast.sh xp
+tests/gate-settings-dark-paths-selftest.sh
+tests/gate-settings-dark-paths.sh
+tests/gate-settings-dark.sh
 tests/gate-start-tap.sh
 tests/gate-swallow-chords.sh
 tests/gate-tiling-audit.sh
@@ -200,6 +209,7 @@ tests/screenshot-notice.sh
 tests/shard-selftest.sh
 tests/size-ratchet-selftest.sh
 tests/sleep-ratchet-selftest.sh
+tests/style-ratchet-selftest.sh
 tests/tiling-scripts-selftest.sh
 tests/trunk-selftest.sh
 tests/trunk-watch-selftest.sh; } & a=$!; [ x${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=$?; wait $a
@@ -207,8 +217,10 @@ tests/under-load-selftest.sh
 tests/voice-acp.sh
 tests/voice-events.sh
 tests/xp.sh "./target/debug"
+tools/clippy-ratchet
 tools/cut-check --base "<merge-base>"
 tools/lint-ratchet
 tools/size-ratchet --base "<merge-base>"
 tools/sleep-ratchet
+tools/style-ratchet
 { tests/gate-lib-selftest.sh

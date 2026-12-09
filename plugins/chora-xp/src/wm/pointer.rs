@@ -1,10 +1,12 @@
 //! Pointer work: pressing on parts, dragging, releasing, handing windows over and launching.
 
+use chora_scene::{Easing, PropsUpdate};
+
 use super::{
     Bar, Button, Command, DATETIME_TASK, DISPLAY_TASK, DOUBLE_CLICK, DesktopIcons, Drag, HELP_TASK,
-    Instant, LEFT_BUTTON, Menu, NAME, Panel, Part, RIGHT_BUTTON, Rect, RpcError, Value, Wm, apps,
-    close, context, control, decoration, dialog, dropped_on, launch, pulled_out, shared, speed,
-    startmenu, taskbar, wallpaper,
+    Instant, LEAVE_MS, LEAVE_SAFETY, LEFT_BUTTON, Menu, NAME, Panel, Part, RIGHT_BUTTON, Rect,
+    RpcError, Value, Wm, apps, close, context, control, decoration, dialog, dropped_on, launch,
+    shared, speed, startmenu, taskbar, wallpaper,
 };
 
 impl Wm {
@@ -124,7 +126,6 @@ impl Wm {
                 start: position,
                 origin: self.windows[i].pos,
                 last: position,
-                kept: false,
                 speed: [0.0; 2],
                 moved_at: Instant::now(),
             });
@@ -218,9 +219,6 @@ impl Wm {
         drag.moved_at = now;
         drag.last = [px, py];
         let (surface, start, origin) = (drag.surface.clone(), drag.start, drag.origin);
-        if let Some(commands) = self.pull_out(&surface, start, origin, [px, py]) {
-            return commands;
-        }
         let Some(i) = self.index(&surface) else {
             return Vec::new();
         };
@@ -384,46 +382,6 @@ impl Wm {
             .release(&mut self.theme, &mut self.icons, position)
     }
 
-    /// A drag of a title bar that leaves the face where it started gives
-    /// the window with the drag to the client that shows the face, so
-    /// that the window follows the pointer out of the cube (E3). The
-    /// commands after the give; `None` on a screen, inside the face, and
-    /// after the core refused, as it does for an injected drag: then the
-    /// window stays with chora-xp.
-    #[allow(clippy::cast_possible_truncation, reason = "scene coordinates")]
-    pub(super) fn pull_out(
-        &mut self,
-        surface: &str,
-        start: [f64; 2],
-        origin: [i32; 2],
-        pointer: [f64; 2],
-    ) -> Option<Vec<Command>> {
-        if self.drag.as_ref().is_none_or(|d| d.kept) {
-            return None;
-        }
-        let pixel = |p: [f64; 2]| p.map(|v| v.floor() as i32);
-        let face = self.bars.iter().find(|b| b.contains(pixel(start)))?;
-        let to = pulled_out(face.area(), face.owner(), pixel(pointer))?.to_owned();
-        let grab = chora_scene::GivenGrab {
-            point: [
-                start[0] - f64::from(origin[0]),
-                start[1] - f64::from(origin[1]),
-            ],
-            velocity: self.drag.as_ref().map_or([0.0; 2], |d| d.speed),
-            wobble: None,
-        };
-        match self.give_dragged(surface, &to, Some(grab)) {
-            Ok((_, commands)) => Some(commands),
-            Err(err) => {
-                debug_stays_on_face(surface, &err.message);
-                if let Some(drag) = &mut self.drag {
-                    drag.kept = true;
-                }
-                None
-            }
-        }
-    }
-
     /// A window dragged out of the work areas of `chora-xp` goes to the
     /// window manager whose claim holds the drop point, which places it by
     /// its own rules (D55). Without one there, or when the core refuses,
@@ -502,8 +460,62 @@ impl Wm {
             self.grab_system_key(false);
         }
         let mut commands = self.shut_surfaces();
-        commands.extend(self.forget(surface));
+        let forgotten = self.forget(surface);
+        commands.extend(if dragged {
+            self.fading_out(surface, forgotten)
+        } else {
+            forgotten
+        });
         Ok((answer, commands))
+    }
+
+    /// The frame of a window that a drag carries out goes in a fade, not
+    /// in the frame of the handover, when the pane of the other client
+    /// appears (dm-21): the removal of its group becomes an animation to
+    /// no opacity, and `animation.done` removes it.
+    fn fading_out(&mut self, surface: &str, commands: Vec<Command>) -> Vec<Command> {
+        let group = crate::decoration::group_id(surface);
+        let at = Instant::now() + LEAVE_SAFETY;
+        commands
+            .into_iter()
+            .map(|command| match command {
+                Command::Remove { id, .. } if id == group => {
+                    self.leaving.push((id.clone(), at));
+                    Command::Animate {
+                        id,
+                        props: PropsUpdate {
+                            opacity: Some(0.0),
+                            ..PropsUpdate::default()
+                        },
+                        duration: LEAVE_MS,
+                        easing: Easing::EaseOut,
+                    }
+                }
+                other => other,
+            })
+            .collect()
+    }
+
+    /// The end of the fade of a frame: the group goes.
+    pub(super) fn frame_left(&mut self, node: &str) -> Vec<Command> {
+        let Some(i) = self.leaving.iter().position(|(id, _)| id == node) else {
+            return Vec::new();
+        };
+        self.leaving.remove(i);
+        vec![Command::Remove {
+            id: node.to_owned(),
+            to: None,
+        }]
+    }
+
+    /// The frames whose fade has not ended `LEAVE_SAFETY` after it began
+    /// (a lost `animation.done`) go now.
+    pub(super) fn leaving_frame(&mut self, now: Instant) -> Vec<Command> {
+        let late: Vec<String> = (self.leaving.iter())
+            .filter(|(_, at)| *at <= now)
+            .map(|(id, _)| id.clone())
+            .collect();
+        late.iter().flat_map(|id| self.frame_left(id)).collect()
     }
 
     /// A button acts when the pointer goes up on it.
@@ -580,10 +592,6 @@ impl Wm {
             self.tell(change);
         }
     }
-}
-
-fn debug_stays_on_face(surface: &str, why: &str) {
-    tracing::debug!("{surface} stays on its face: {why}");
 }
 
 fn info_stays(surface: &str, why: &str) {

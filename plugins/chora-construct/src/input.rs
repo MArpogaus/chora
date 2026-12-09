@@ -478,12 +478,7 @@ impl Construct {
         }
         if let Some(i) = self.pane_at(at).filter(|_| held) {
             let pane = &self.panes[i];
-            self.moving = Some(Moving {
-                name: pane.name.clone(),
-                from: at,
-                at: pane.at,
-                yaw: pane.yaw,
-            });
+            self.moving = Some(Moving::starting(&pane.name, at, pane.at, pane.yaw));
             let grab = space::hit(&self.lens, &self.pose, at, pane.at, pane.size, pane.yaw);
             if let Some((_, [u, v])) = grab.filter(|_| pane.attached) {
                 let target = crate::wobble::wobble_target(pane);
@@ -537,12 +532,7 @@ impl Construct {
         let Some(pane) = self.panes.iter().find(|p| p.source == surface) else {
             return Ok(());
         };
-        self.moving = Some(Moving {
-            name: pane.name.clone(),
-            from: at,
-            at: pane.at,
-            yaw: pane.yaw,
-        });
+        self.moving = Some(Moving::starting(&pane.name, at, pane.at, pane.yaw));
         self.leave_window()
     }
 
@@ -670,6 +660,10 @@ impl Construct {
             if let Err(err) = given {
                 crate::log::log_warn!("chora-construct: {surface} stays: {err}");
             }
+        } else if inside {
+            let from = self.placed_with(&self.panes[i], false);
+            let b = self.screen_box_of(&self.panes[i]);
+            self.make_room(i, Some((from, f64::midpoint(b[0], b[2]))))?;
         }
         self.frame()
     }
@@ -940,6 +934,69 @@ impl Construct {
     /// and up the screen away from the camera, at the pace of the
     /// pointer at the pane's depth, turned to where the camera stays at
     /// the end of a glide.
+    /// `to` for a pane of `size` in the hand, brought in front of the
+    /// front face of the cube (do-3) while it is held over the box of the
+    /// cube that stands back, `cube`, or over the face that fills the view
+    /// (`None`): a pane that stands farther than a little before the face
+    /// comes nearer along its line of sight, with the ease of a lift from
+    /// the start of the drag, so that it never slides behind the cube and
+    /// never changes its size in one frame. A pane held beside the cube
+    /// keeps its depth and its size.
+    fn before_the_face(
+        &self,
+        (to, size): ([f64; 2], [f64; 2]),
+        cube: Option<[f64; 4]>,
+        since: Instant,
+    ) -> [f64; 2] {
+        let pose = self.pose;
+        let (limit, depth) = (self.pull_depth(&pose), space::depth(&pose, to));
+        let mine = space::screen_box(
+            &self.lens,
+            &pose,
+            to,
+            size,
+            space::facing([pose.x, pose.z], to),
+        );
+        let over = match cube {
+            Some(cube) => mine.is_some_and(|mine| crate::frame::overlaps(cube, mine)),
+            None => self.cube.is_some(),
+        };
+        if !over || depth <= limit {
+            return to;
+        }
+        let e = 1.0 - (1.0 - Self::rise(since)).powi(2);
+        let scale = (depth + (limit - depth) * e) / depth;
+        [
+            pose.x + (to[0] - pose.x) * scale,
+            pose.z + (to[1] - pose.z) * scale,
+        ]
+    }
+
+    /// How far the ease of the held pane has come, 0 to 1.
+    fn rise(since: Instant) -> f64 {
+        let ms = chora_kit::clock::now()
+            .saturating_duration_since(since)
+            .as_secs_f64()
+            * 1000.0;
+        (ms / crate::LIFT_MS).min(1.0)
+    }
+
+    /// Whether the ease of a held pane is still on, so that each frame
+    /// places the pane again.
+    pub(crate) fn rising(&self) -> bool {
+        let held = self.moving.as_ref().map(|moving| moving.since);
+        self.cube.is_some() && held.is_some_and(|since| Self::rise(since) < 1.0)
+    }
+
+    /// One frame of the ease of the held pane: it goes on under the
+    /// pointer that stands still.
+    pub(crate) fn hold_pane(&mut self) -> Result<(), ClientError> {
+        match self.pointer {
+            Some(at) if self.rising() => self.drag_pane(at),
+            _ => Ok(()),
+        }
+    }
+
     pub(crate) fn drag_pane(&mut self, position: [f64; 2]) -> Result<(), ClientError> {
         let Some(moving) = &self.moving else {
             return Ok(());
@@ -956,7 +1013,10 @@ impl Construct {
             at[0] + fx * ahead + fz * right,
             at[1] + fz * ahead - fx * right,
         ];
-        let (from, yaw) = (moving.at, moving.yaw);
+        let (from, yaw, since) = (moving.at, moving.yaw, moving.since);
+        let size = self.panes[i].size;
+        let cube = self.standing_cube().map(|(_, b)| b);
+        let to = self.before_the_face((to, size), cube, since);
         let heads_to = self.target();
         self.move_pane_facing(i, to, [heads_to.x, heads_to.z])?;
         let pane = &self.panes[i];

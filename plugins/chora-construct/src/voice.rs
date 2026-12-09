@@ -61,7 +61,11 @@ impl Construct {
         let cube = self.cube.is_some();
         let stood_back = (self.cube.as_ref()).is_some_and(|c| c.view().mode() == Mode::Navigate);
         let hidden = label_hidden(&[away.iter().any(|a| *a), cube]);
-        let pick = if hidden { None } else { self.focus() };
+        let pick = if hidden {
+            None
+        } else {
+            self.focus().filter(|k| !self.vanished_pane(*k))
+        };
         let mut commands = self.focus_label(pick);
         let beside_hidden = away.iter().any(|a| *a) || (cube && !stood_back);
         commands.extend(self.neighbour_labels(pick, beside_hidden, stood_back));
@@ -81,7 +85,11 @@ impl Construct {
             Vec::new()
         } else {
             (0..self.panes.len())
-                .filter(|k| Some(*k) != focus && !self.backs.contains(&self.panes[*k].name))
+                .filter(|k| {
+                    Some(*k) != focus
+                        && !self.backs.contains(&self.panes[*k].name)
+                        && !self.vanished_pane(*k)
+                })
                 .filter_map(|k| {
                     let p = &self.panes[k];
                     let b = space::screen_box(&self.lens, &self.pose, p.at, p.size, p.yaw)?;
@@ -191,7 +199,7 @@ impl Construct {
     /// The label text of a pane: the title of its window, or what
     /// `names::pane_label` makes of a window without one; the name of a
     /// pane without a window.
-    fn pane_title(&mut self, k: usize) -> String {
+    pub(crate) fn pane_title(&mut self, k: usize) -> String {
         let pane = &self.panes[k];
         let fallback = pane.name.clone();
         let Some(surface) = pane.window().map(str::to_owned) else {

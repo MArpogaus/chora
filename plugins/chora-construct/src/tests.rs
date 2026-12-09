@@ -724,6 +724,161 @@ fn a_window_pulled_during_the_flight_into_it_comes_at_1_to_1_where_the_camera_st
     );
 }
 
+/// dm-21: a drag that goes on at the end of the lift of its pane keeps the pane where the
+/// animation of the lift ends and shows the moves of the hand as the bend of the mesh; placing
+/// the pane at the pointer as well counts the moves twice, and the pane jumps by them in the
+/// frame the lift ends (the size jumps up and down in the take). Without a drag the end of the
+/// lift places the pane.
+#[test]
+fn the_end_of_a_lift_does_not_place_a_dragged_pane_again() {
+    let (mut construct, _methods) = on_fake_core("lift-end-drag");
+    construct.panes.push(Pane {
+        name: "probe".into(),
+        source: "s1".into(),
+        content: Content::Window { command: None },
+        at: [0.0, 2000.0],
+        yaw: 0.0,
+        size: [200.0, 200.0],
+        taken: true,
+        attached: false,
+        placed: true,
+    });
+    let node = construct.panes[0].node();
+    let moves_it = |commands: &[Command]| {
+        commands.iter().any(|c| {
+            matches!(c, Command::Update { id, props } if *id == node && props.transform.is_some())
+        })
+    };
+    let over = chora_kit::clock::now() + std::time::Duration::from_secs(1);
+    construct.lift = Some(("probe".into(), chora_kit::clock::now()));
+    let rest = construct.lift_end(over);
+    assert!(moves_it(&rest), "a lift without a drag ends in its place");
+    construct.lift = Some(("probe".into(), chora_kit::clock::now()));
+    construct.moving = Some(Moving {
+        name: "probe".into(),
+        from: [10.0, 10.0],
+        at: [0.0, 2000.0],
+        yaw: 0.0,
+        since: chora_kit::clock::now(),
+    });
+    construct.panes[0].at = [120.0, 2000.0];
+    let dragged = construct.lift_end(over);
+    assert!(
+        !moves_it(&dragged),
+        "the end of the lift places the dragged pane at the pointer again: {dragged:?}"
+    );
+    assert!(construct.lift.is_none(), "the lift is over");
+}
+
+/// dm-21: the lift is made of frames of the plugin, not of an animation of the core: the first
+/// update of the node that the drag sends ends an animation where it is, so the pane stood at
+/// the start of the lift and jumped to its place at the end. The pane is between the start and
+/// its place half-way, moves on in every frame and is in its place after `LIFT_MS`.
+#[test]
+fn the_lift_moves_the_pane_frame_by_frame_to_its_place() {
+    let (mut construct, _methods) = on_fake_core("lift-frames");
+    let at = |x: f64| PropsUpdate {
+        transform: Some(chora_scene::Transform::translate(x, 0.0, 0.0)),
+        size: Some([100.0 + x, 100.0]),
+        ..PropsUpdate::default()
+    };
+    let start = chora_kit::clock::now();
+    construct.lift_path = Some((start, vec![("n".into(), at(0.0), at(100.0))]));
+    let ms = |t: f64| start + std::time::Duration::from_secs_f64(t / 1000.0);
+    let x = |commands: Vec<Command>| match commands.as_slice() {
+        [Command::Update { props, .. }] => (
+            props.transform.as_ref().unwrap().translation_2d().0,
+            props.size.unwrap()[0],
+        ),
+        other => panic!("one update expected: {other:?}"),
+    };
+    let mut last = -1.0;
+    for t in [50.0, 150.0, 300.0, 450.0, 600.0] {
+        let (moved, wide) = x(construct.lift_frame(ms(t)));
+        assert!(
+            moved > last && moved < 100.0,
+            "{t} ms: {moved} after {last}"
+        );
+        assert!((wide - 100.0 - moved).abs() < 1e-9, "the size goes with it");
+        last = moved;
+    }
+    let (end, _) = x(construct.lift_frame(ms(LIFT_MS + 16.0)));
+    assert!((end - 100.0).abs() < 1e-9, "in its place: {end}");
+    assert!(construct.lift_frame(ms(2000.0)).is_empty(), "then no more");
+}
+
+/// The steps of a lift from the commands `from` to the commands `to`, for each node in both.
+fn lift_steps(from: &[Command], to: &[Command]) -> Vec<LiftStep> {
+    let props_of = |commands: &[Command], id: &str| {
+        commands.iter().find_map(|command| match command {
+            Command::Update { id: of, props } if of == id => Some(props.clone()),
+            _ => None,
+        })
+    };
+    (to.iter())
+        .filter_map(|command| match command {
+            Command::Update { id, props } => Some((id.clone(), props_of(from, id)?, props.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// P3 (probe 3 of the pull stood back): the pane follows the pointer during the lift, so that
+/// its left edge moves by at most 150 px in 0.1 s all the way, and where the lift ends it is
+/// where the drag has it: no jump of 126 px, and a rect in every reading.
+#[test]
+fn the_pane_follows_the_pointer_during_the_lift() {
+    let (mut construct, _methods) = on_fake_core("lift-follows");
+    construct.panes.push(Pane {
+        name: "p".into(),
+        source: "s1".into(),
+        content: Content::Window { command: None },
+        at: [0.0, 1200.0],
+        yaw: 0.0,
+        size: [300.0, 200.0],
+        taken: false,
+        attached: true,
+        placed: true,
+    });
+    let node = construct.panes[0].node();
+    let left = |commands: &[Command]| {
+        commands.iter().find_map(|command| match command {
+            Command::Update { id, props } if *id == node => {
+                Some(props.transform.as_ref()?.translation_2d().0)
+            }
+            _ => None,
+        })
+    };
+    let from = construct.placed_with(&construct.panes[0], false);
+    construct.panes[0].at = [-150.0, 1200.0];
+    let to = construct.placed_with(&construct.panes[0], false);
+    let start = chora_kit::clock::now();
+    construct.lift_path = Some((start, lift_steps(&from, &to)));
+    let until = start + std::time::Duration::from_secs_f64(LIFT_MS / 1000.0);
+    construct.lift = Some(("p".into(), until));
+    let mut last = left(&from).expect("the start");
+    let mut at = last;
+    for k in 1..=8_u32 {
+        construct.panes[0].put([-150.0 - 40.0 * f64::from(k), 1200.0], [0.0, 0.0]);
+        let now = start + std::time::Duration::from_millis(100 * u64::from(k));
+        let commands = match construct.lift_frame(now) {
+            lifting if !lifting.is_empty() => lifting,
+            _ => construct.placed_with(&construct.panes[0], false),
+        };
+        at = left(&commands).unwrap_or_else(|| panic!("no rect for the pane at {k}00 ms"));
+        assert!(
+            (at - last).abs() <= 150.0,
+            "the left edge jumps from {last} to {at} at {k}00 ms"
+        );
+        last = at;
+    }
+    let placed = left(&construct.placed_with(&construct.panes[0], false)).expect("the place");
+    assert!(
+        (at - placed).abs() < 1.0,
+        "the lift ends at {at}, the drag has the pane at {placed}"
+    );
+}
+
 /// The line that a failed request leaves in the log (a guard of the move
 /// of `report` to the kit).
 #[test]
@@ -746,5 +901,160 @@ fn the_construct_hears_input_ungrabbed() {
     assert!(
         EVENTS.contains(&"input.ungrabbed"),
         "rss-9: the construct does not subscribe to input.ungrabbed"
+    );
+}
+
+/// dm-12 (take, beat 6): a recording that starts after the setting changed (its process starts
+/// some 0.5 s later) shows the whole fade from its first frame: the sky is still light there, not
+/// half-way to dark because the fade began on the clock that ran before the recording.
+#[test]
+fn a_fade_that_a_recording_finds_running_starts_with_its_first_frame() {
+    let fade = crate::ThemeFade::new(crate::config::Theme::Light);
+    let before = chora_kit::clock::now();
+    assert!(fade.share(before) < 0.01, "the fade starts at once");
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    chora_kit::clock::set(Some(0.0));
+    let first = fade.share(chora_kit::clock::now());
+    chora_kit::clock::set(Some(33.0));
+    let second = fade.share(chora_kit::clock::now());
+    chora_kit::clock::set(Some(500.0));
+    let half = fade.share(chora_kit::clock::now());
+    chora_kit::clock::set(None);
+    assert!(
+        first < 0.01,
+        "the first frame of the recording is light: {first}"
+    );
+    assert!(second < 0.02, "the second frame is nearly light: {second}");
+    assert!(
+        (0.4..0.6).contains(&half),
+        "half a second on, half-way: {half}"
+    );
+}
+
+/// dm-27 (take, beat 6): the change of the theme takes a while in a full take (the HUD host answers late) and no
+/// step comes for two seconds: the clock of the recording ends and the clock of the plugin runs again, far ahead of
+/// the time of the recording. The fade does not count that gap as its own time.
+#[test]
+fn a_fade_does_not_end_when_the_clock_of_a_recording_goes_away() {
+    let fade = crate::ThemeFade::new(crate::config::Theme::Light);
+    chora_kit::clock::set(Some(0.0));
+    assert!(
+        fade.share(chora_kit::clock::now()) < 0.01,
+        "the fade starts"
+    );
+    chora_kit::clock::set(None);
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let after = fade.share(chora_kit::clock::now());
+    assert!(
+        after < 0.01,
+        "the fade took the gap of the clocks for its time: {after}"
+    );
+}
+
+/// dm-12: dark mode is a cross-fade of the space of at least half a second, not a jump of the sky
+/// to black in one frame: right after the setting changes the sky is still light, half-way
+/// it is between the two, after the fade it is dark.
+#[test]
+fn dark_mode_cross_fades_the_sky_over_half_a_second() {
+    use chora_kit::{runtime::Plugin as _, settings, testing::FakeCore};
+    let core = FakeCore::start();
+    let rt = core.runtime(NAME);
+    let dir = chora_kit::testing::TempDir::unmade("chora-construct-theme-fade").keep();
+    std::fs::create_dir_all(&dir).unwrap();
+    let system = |dark: bool| {
+        std::fs::write(
+            dir.join("settings.yaml"),
+            format!("appearance:\n  dark: {dark}\n"),
+        )
+        .unwrap();
+    };
+    system(false);
+    let file = dir.join("chora-construct.yaml");
+    let loaded = settings::File::load(file, config::DEFAULT).unwrap();
+    let shaders = |name: &str, _: &str| Ok(name.to_owned());
+    let mut c = Construct::new(rt, loaded, false, &shaders).unwrap();
+    c.settings.follow_system();
+    let sky = |c: &Construct| {
+        c.space_frame(&[])
+            .into_iter()
+            .find_map(|command| match command {
+                Command::Update { id, props } if id == SKY => props.color.map(|c| c[0]),
+                _ => None,
+            })
+            .expect("the frame has the sky")
+    };
+    let light = sky(&c);
+    assert!(light > 0.9, "the light sky is {light}");
+    system(true);
+    c.settings_changed().unwrap();
+    let at_once = sky(&c);
+    assert!(
+        at_once > 0.8 * light,
+        "dm-12: the sky is {at_once} in the first frame of dark mode, a jump from {light}"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let half = sky(&c);
+    assert!(
+        half > 0.05 && half < 0.85 * light,
+        "half-way the sky is {half}, between dark and {light}"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(600));
+    c.animation_frame().unwrap();
+    assert!(sky(&c) < 0.01, "after the fade the sky is dark");
+}
+
+/// dj1-11 (take, beat 6): the pills of the HUD, the capsule of the doors and the hints, cross-fade
+/// with the space: the glass they draw with is the light one at once, between the two half-way and the
+/// dark one after the fade, and every frame of the fade draws them again.
+#[test]
+fn dark_mode_cross_fades_the_glass_of_the_hud_with_the_space() {
+    use chora_kit::{glass::Material, runtime::Plugin as _, settings, testing::FakeCore};
+    let core = FakeCore::start();
+    let rt = core.runtime(NAME);
+    let dir = chora_kit::testing::TempDir::unmade("chora-construct-glass-fade").keep();
+    std::fs::create_dir_all(&dir).unwrap();
+    let system = |dark: bool| {
+        std::fs::write(
+            dir.join("settings.yaml"),
+            format!("appearance:\n  dark: {dark}\n"),
+        )
+        .unwrap();
+    };
+    system(false);
+    let file = dir.join("chora-construct.yaml");
+    let loaded = settings::File::load(file, config::DEFAULT).unwrap();
+    let shaders = |name: &str, _: &str| Ok(name.to_owned());
+    let mut c = Construct::new(rt, loaded, false, &shaders).unwrap();
+    c.settings.follow_system();
+    let (light, dark) = (Material::of(false).tint[0], Material::of(true).tint[0]);
+    assert!(
+        (c.styled().glass.tint[0] - light).abs() < 1e-9,
+        "light glass"
+    );
+    system(true);
+    c.settings_changed().unwrap();
+    let at_once = c.styled().glass.tint[0];
+    assert!(
+        (at_once - light).abs() < 0.1 * (light - dark),
+        "dj1-11: the glass is {at_once} in the first frame of dark mode, a jump from {light}"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let half = c.styled().glass.tint[0];
+    assert!(
+        half < light - 0.2 * (light - dark) && half > dark + 0.2 * (light - dark),
+        "dj1-11: half-way the glass is {half}, between dark {dark} and light {light}"
+    );
+    c.doors.stale = false;
+    c.hints.stale = false;
+    c.fade_frame().unwrap();
+    assert!(
+        c.doors.stale && c.hints.stale,
+        "dj1-11: a frame of the fade leaves the doors and the hints as they were drawn"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(600));
+    c.animation_frame().unwrap();
+    assert!(
+        (c.styled().glass.tint[0] - dark).abs() < 1e-9,
+        "after the fade the glass is dark"
     );
 }

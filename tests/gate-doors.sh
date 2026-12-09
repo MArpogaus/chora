@@ -40,7 +40,7 @@ for id in $doors_cells; do
     printf '%-16s' "$id"
     for look in $looks; do
         got=$(sed -n "s/^cell $look $id //p" "$out/$look.log" | tail -n 1)
-        [ "${got:-missing}" = pass ] || bad=$((bad + 1))
+        [ "${got:-missing}" = pass ] || [ "$got" = none ] || bad=$((bad + 1))
         printf ' %-9s' "${got:-missing}"
     done
     printf '\n'

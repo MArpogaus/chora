@@ -32,6 +32,8 @@
 #                then copies again; the stop of a slow one loses nothing),
 #                breaches.jsonl, evidence/ and the stand-in calls.log
 #                when the session ends (default: nothing is kept)
+#   PERSONA_EXTRA_ROWS  N: the stand-in of fuzzel puts N rows (Extra row 1 to N) before the
+#                rows that it gets, as a product that adds a program to a launcher
 #   PERSONA_CHECK  1: act.py runs tests/persona/check.py after each action
 #                (written to the env file, so the driver need not export it)
 #   CHORA_BIN    the directory with the binaries (default: target/debug); a
@@ -50,7 +52,9 @@
 # XDG_DATA_DIRS, whatever the caller gave the core: a cell that points it to
 # an empty folder, so that the launcher lists its own programs only, would
 # leave the portal that waybar starts without GSettings schemas, and the
-# portal dies (signal 5) with the bar.
+# portal dies (signal 5) with the bar. PERSONA_COMPANION_DATA_DIRS names them for a
+# cell that wants that folder, with the schemas in it (the apps of the bar's door
+# list the programs of the folder).
 #
 # The companions that the units of the flavor start (flavors/FLAVOR/) start
 # too, with choractl run, when their programs exist on the machine; the
@@ -201,7 +205,15 @@ here=\$(dirname "\$0")
 echo fuzzel "\$@" >>"\$here/calls.log"
 case " \$* " in
 *" --dmenu "*)
-    cat >"\$here/rows.\$\$"
+    extra=\${PERSONA_EXTRA_ROWS:-0}
+    {
+        i=0
+        while [ "\$i" -lt "\$extra" ]; do
+            i=\$((i + 1))
+            printf 'Extra row %s\\n' "\$i"
+        done
+        cat
+    } >"\$here/rows.\$\$"
     first=\$(head -n 1 "\$here/rows.\$\$" | tr '\\0' '\\n' | head -n 1)
     printf 'fuzzel-first-row %s\\n' "\$first" >>"\$here/calls.log"
     "$real_fuzzel" "\$@" <"\$here/rows.\$\$"
@@ -398,7 +410,7 @@ if ((${#flavors[@]} == 2)); then
     startup_of "${flavors[1]}"
     companions=("${flavors[1]} ${startup[*]}" "${companions[@]}")
 fi
-companion_data_dirs=/usr/local/share:/usr/share
+companion_data_dirs=${PERSONA_COMPANION_DATA_DIRS:-/usr/local/share:/usr/share}
 started_once=" "
 for line in "${companions[@]}"; do
     read -ra argv <<<"$line"

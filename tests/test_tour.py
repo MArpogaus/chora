@@ -1182,16 +1182,21 @@ class FixedClock(unittest.TestCase):
 
     def test_the_stub_date_gives_one_time_to_every_call(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(self.run_date(tmp, "+%H:%M"), "18:51")
-            self.assertEqual(self.run_date(tmp, "+%H:%M"), "18:51")
+            self.assertEqual(self.run_date(tmp, "+%H:%M"), "07:42")
+            self.assertEqual(self.run_date(tmp, "+%H:%M"), "07:42")
 
     def test_the_stub_date_takes_the_formats_of_the_clocks(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(self.run_date(tmp, "+%a %d %b %H:%M"), "Mon 23 Nov 18:51")
+            self.assertEqual(self.run_date(tmp, "+%a %d %b %H:%M"), "Sun 06 Dec 07:42")
 
     def test_every_session_gets_the_stub(self):
         text = (ROOT / "demo" / "tour" / "launch.py").read_text()
         self.assertEqual(text.count("date_stub(f"), 2)
+
+    def test_every_session_pins_the_time_of_programs_that_do_not_run_date(self):
+        """dj1-8: the cube scene of the playbook (chora-xp: the tray) has its own environment, not that of `base_env`."""
+        text = (ROOT / "demo" / "tour" / "launch.py").read_text()
+        self.assertEqual(text.count("CHORA_NOW"), 2)
 
 
 class LauncherEnv(unittest.TestCase):
@@ -1210,6 +1215,10 @@ class LauncherEnv(unittest.TestCase):
         finally:
             launch.os.environ.clear()
             launch.os.environ.update(old)
+
+    def test_every_program_of_a_take_reads_the_one_time_of_day(self):
+        """dj1-8: the programs that read the time in their own process (the tray of chora-xp) read CHORA_NOW, as `date` reads the stand-in."""
+        self.assertEqual(self.env_of("/usr/bin", "/opt/a/share")["CHORA_NOW"], str(launch.CLOCK_EPOCH))
 
     def test_the_launcher_environment_does_not_follow_the_shell(self):
         a = self.env_of("/usr/bin:/opt/a/bin", "/opt/a/share")

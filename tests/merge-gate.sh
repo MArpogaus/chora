@@ -28,10 +28,10 @@
 # beside a cube and the 2x step-in from captures. `mc-paths` runs the cells of the main paths of chora-mc. `mc-sofa` runs the cells of the sofa and kitchen scenarios of chora-mc. `mc-column` runs the margin column of chora-mc at 1280x720 and 1920x1080. `mc-handover` runs the cells of a window that goes to mc. `launcher-click` clicks a row of the Apps launcher of tiling and of the Programs launcher of the construct with the hands of a persona (act.py) and asks for the program of that row. `launcher-mc` opens the launcher of mc by a click on Programs and by Super+Space, light and dark, with the fuzzel of the machine and with one that is 1.9.2 to the config of mc (rtr1-3). `mc-remote` runs the remote and mouse path of chora-mc with the hands of a persona (tests/gate-mc-remote.sh: a click on Programs at two scales, the keys of a remote on the page of a program, the chat and the doors of the column). `construct-extra` runs the construct gates K1 (a pane at 1:1), mcpane, nested, k2a, windows, 3d (K5, direct input on the 3D base), i3 (one focus holder after a click in the xp face of the cube), focus and close (co-75, co-76: Super+x in a face closes only the focused face window; a pane keeps its way out) and drop (co-drop r1: a window dropped onto a face lands at the drop point, also while xp starts, and a put back returns it there, at scale 1 and 2) and handover (co-majors r1: panes behind the front face go to the faces at a step in, none lost; Super+C steps back with a pane or a face focused). `e2e` runs the scripts of the e2e job of
 # .github/workflows/ci.yaml in its order (tests/e2e-sequence.sh); a skip fails the step unless tests/e2e-skips.txt lists it.
 # The long steps are cut into shards that run side by side: `acts-tiling` (with the selftests), `acts-xp`, `acts-construct`, `acts-mc`; `layout-THEME-s` and `-l` (1280x720, 2560x1440@2); `tiling-look-1` to `-3`; `construct-hud-light` and `-dark`; `doors-a` and `doors-b`; `e2e-1` and `e2e-2` (tests/e2e-sequence.sh --shard K/N). `--only acts` (the old name) runs all the shards of acts, and so for each alias: line below the steps; tests/shard-selftest.sh holds that the cells of all steps stay the list of tests/cells-all.txt. `acts-construct`, `pull` and `leak` (one script each, 8 to 17 minutes) start first, so that they do not end the run.
-# `tiling-bar`, `tiling-keys-more`, `tiling-windows` and `tiling-system` run the tiling gates that the other tiling steps do not (bar look, spacing, screenshot and launch notices; key list, keycaps, bar Keys, chip, programs; focus, follow, doors, swallow, the swallowed chords of Super with every modifier, gaps, motion; reload, system), `tiling-theme` the theme gate (Ink, Paper, accent of the focus border); `handover` the handover between window managers (D55) and the keyboard after "Move window to the xp desktop" in tiling+xp (D119), `mc-scale` the 300-panel scene of mc, `watchdog-starved` the frame watchdog on a starved host, `leak` one core through rounds of look switches and window churn, with the RSS slope, fds, windows and clients per round (sh-33), `xp-run` the Run box of xp, `xp-drop` a window dropped on the taskbar of xp keeps its title bar above it (xp-50), `demo` the demo scenes, `playbook` the nine beats of design/demo-playbook.md in one session (demo/playbook.yaml: every beat that is not pending is green, the pending ones are listed). A step `known-red-NAME` is a gate script whose red is filed in findings/: --list shows it, a full run leaves it out, `--only known-red-NAME` runs it.
+# `tiling-bar`, `tiling-keys-more`, `tiling-windows` and `tiling-system` run the tiling gates that the other tiling steps do not (bar look, spacing, screenshot and launch notices; key list, keycaps, bar Keys, chip, programs; focus, follow, doors, swallow, the swallowed chords of Super with every modifier, gaps, motion; reload, system), `tiling-theme` the theme gate (Ink, Paper, accent of the focus border); `handover` the handover between window managers (D55) and the keyboard after "Move window to the xp desktop" in tiling+xp (D119), `mc-scale` the 300-panel scene of mc, `mc-morning` the morning page of mc from plain files (beat 1 of the playbook), `watchdog-starved` the frame watchdog on a starved host, `leak` one core through rounds of look switches and window churn, with the RSS slope, fds, windows and clients per round (sh-33), `xp-run` the Run box of xp, `xp-drop` a window dropped on the taskbar of xp keeps its title bar above it (xp-50), `demo` the demo scenes, `effects` the burn effect (off by default, dry run, hide, close, captures, frame budget; hide, restore and close in tiling, xp, mc and construct leave no frame of the look), `settings-dark-paths` the paths to dark mode (voice with the fakes, a mouse path per look: the launcher rows of construct, mc and tiling, the Effects check box of xp), `playbook` the nine beats of design/demo-playbook.md in one session (demo/playbook.yaml: every beat that is not pending is green, the pending ones are listed). A step `known-red-NAME` is a gate script whose red is filed in findings/: --list shows it, a full run leaves it out, `--only known-red-NAME` runs it.
 # `voice-acp` runs the ACP sub-agent smoke test (a question that edits a file is answered by a HUD button, not by a spoken yes), `voice-events` the voice.state events, `voice-look` the four spoken and typed utterances that switch the look (tests/gate-voice-look.sh), and `agent` the agent interface in a headless sway (tests/agent.sh).
 # `selftests` runs gate-ratchets-selftest and gate-leak-selftest, `persona-selftest` the persona session selftest.
-# `ratchets` runs tools/sleep-ratchet, tools/size-ratchet and tools/lint-ratchet in turn, each output in the log, and
+# `ratchets` runs tools/sleep-ratchet, tools/size-ratchet, tools/lint-ratchet and tools/style-ratchet in turn, each output in the log, and
 # fails with one line `FAIL: <ratchet>: <its count line>` for each that is red; it also runs in --worker mode, so a lane gate refuses a breach.
 # `identity` fails when any commit of BASE..HEAD, merges included, has an author or
 # a committer other than the identity in `expected_identity` below (a lane hook has
@@ -65,7 +65,10 @@
 # pre-commit is not installed.
 # `ci-check` also runs tools/lint-ratchet (the allow, no-reason and eprintln counts may not grow),
 # tools/sleep-ratchet (the count of waits in tests/*.sh may not grow),
-# tools/size-ratchet (a file over 1,500 production lines may not grow) and
+# tools/size-ratchet (a file over 1,500 production lines may not grow),
+# tools/style-ratchet (inline test modules over 150 lines, duplicate production windows and
+# undocumented pub items may not grow), tools/clippy-ratchet (every member inherits the workspace
+# lints; a lint with debt may not gain a site; docs/style-rust.md) and
 # tools/cut-check (blocking: a plugin depending on a plugin or an extra workspace crate, an asset or
 # link that leaves its crate, a name of another plugin beyond tools/cut-known.toml; it reports the
 # new match arms on a kit enum since the merge base), each with its self-test.
@@ -118,6 +121,8 @@
 #                    it prints the steps that would run (tools/land.sh runs both)
 #   --cells STEP,... run these steps too (with --tier or --areas, or alone); tools/land.sh uses it
 #                    for the cells that the lane diff and the trunk delta both pick
+#                    A known-red-* step runs only when --cells names it (or with --only): a tier or
+#                    areas plan drops it, as the full gate does (sh-89)
 #   --keep-going     a red step does not stop the gate: the steps after it run, the run ends
 #                    with `red steps: A B` and exit 1 (a red build still stops it: no binary,
 #                    no cell can run). The run of tools/trunk-watch.sh on a trunk head; never
@@ -325,10 +330,10 @@ default_steps() {
     cat <<STEPS
 red-first|tests/merge-gate.sh --red-first-check --red-first-run --base "$base"
 identity|tests/merge-gate.sh --identity-check --base "$base"
-ratchets|bad=0; for r in sleep-ratchet "size-ratchet --base $(git merge-base "$base" HEAD)" lint-ratchet; do n=\${r%% *}; tools/\$r >"\${TMPDIR:-/tmp}/ratchets.\$\$" 2>&1 || { bad=1; echo "FAIL: \$n: \$(tail -1 "\${TMPDIR:-/tmp}/ratchets.\$\$")"; }; cat "\${TMPDIR:-/tmp}/ratchets.\$\$"; rm -f "\${TMPDIR:-/tmp}/ratchets.\$\$"; done; exit \$bad
+ratchets|bad=0; for r in sleep-ratchet "size-ratchet --base $(git merge-base "$base" HEAD)" lint-ratchet style-ratchet; do n=\${r%% *}; tools/\$r >"\${TMPDIR:-/tmp}/ratchets.\$\$" 2>&1 || { bad=1; echo "FAIL: \$n: \$(tail -1 "\${TMPDIR:-/tmp}/ratchets.\$\$")"; }; cat "\${TMPDIR:-/tmp}/ratchets.\$\$"; rm -f "\${TMPDIR:-/tmp}/ratchets.\$\$"; done; exit \$bad
 gate-lib|{ tests/gate-lib-selftest.sh && tests/under-load-selftest.sh && tests/cells-for-selftest.sh && tests/trunk-selftest.sh && tests/known-red-selftest.sh && tests/nested-diag-selftest.sh && tests/matrix-cap-selftest.sh && tests/red-first-selftest.sh && tests/shard-selftest.sh && tests/merge-gate-tier-selftest.sh && tests/land-selftest.sh && tests/trunk-watch-selftest.sh; } & a=\$!; [ x\${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=\$?; wait \$a && [ \$b = 0 ]
 selftests|tests/gate-ratchets-selftest.sh && tests/gate-leak-selftest.sh
-ci-check|tools/cut-check --base "$(git merge-base "$base" HEAD)" && tests/cut-check-selftest.sh && tests/grab-gap-check.py && tests/grab-gap-check-selftest.sh && tests/agent-sandbox.sh && tests/gate-0.7-9.sh && tests/gate-0.8-5.sh && tests/gate-0.8-8.sh && tests/gate-0.8-plugin-runtime.sh && tests/packaging-files.py && tests/flavor-notify.py && tests/screenshot-notice.sh && tests/tiling-scripts-selftest.sh && tests/runtime-dir-selftest.sh && tests/packaging-files-selftest.sh && tools/size-ratchet --base "$(git merge-base "$base" HEAD)" && tests/size-ratchet-selftest.sh && tools/lint-ratchet && tests/lint-ratchet-selftest.sh && tools/sleep-ratchet && tests/sleep-ratchet-selftest.sh && tests/ratchet-raise-selftest.sh
+ci-check|tools/cut-check --base "$(git merge-base "$base" HEAD)" && tests/cut-check-selftest.sh && tests/grab-gap-check.py && tests/grab-gap-check-selftest.sh && tests/agent-sandbox.sh && tests/gate-0.7-9.sh && tests/gate-0.8-5.sh && tests/gate-0.8-8.sh && tests/gate-0.8-plugin-runtime.sh && tests/packaging-files.py && tests/flavor-notify.py && tests/screenshot-notice.sh && tests/tiling-scripts-selftest.sh && tests/runtime-dir-selftest.sh && tests/packaging-files-selftest.sh && tools/size-ratchet --base "$(git merge-base "$base" HEAD)" && tests/size-ratchet-selftest.sh && tools/lint-ratchet && tests/lint-ratchet-selftest.sh && tools/sleep-ratchet && tests/sleep-ratchet-selftest.sh && tools/style-ratchet && tests/style-ratchet-selftest.sh && tools/clippy-ratchet && tests/clippy-ratchet-selftest.sh && tests/ratchet-raise-selftest.sh
 build|cargo build --workspace --locked
 test|cargo test --workspace --locked
 clippy|cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -399,13 +404,17 @@ tiling-windows|BIN=$repo/target/debug tests/gate-tiling-focus.sh && BIN=$repo/ta
 tiling-system|BIN=$repo/target/debug tests/gate-tiling-reload.sh && BIN=$repo/target/debug tests/gate-tiling-reload-notice.sh && BIN=$repo/target/debug tests/gate-tiling-system.sh
 handover|BIN=$repo/target/debug tests/gate-handover.sh && BIN=$repo/target/debug tests/gate-looks-move.sh
 mc-scale|BIN=$repo/target/debug tests/gate-mc-scale.sh
+mc-morning|BIN=$repo/target/debug tests/gate-mc-morning.sh
 watchdog-starved|BIN=$repo/target/debug tests/gate-watchdog-starved.sh
 xp-run|BIN=$repo/target/debug tests/gate-xp-run.sh
 xp-drop|BIN=$repo/target/debug tests/gate-xp-drop.sh
 demo|BIN=$repo/target/debug tests/gate-demo.sh
-playbook|BIN=$repo/target/debug tests/gate-playbook.sh
+effects|BIN=$repo/target/debug tests/gate-effects.sh && BIN=$repo/target/debug tests/gate-effects-looks.sh xp && BIN=$repo/target/debug tests/gate-effects-looks.sh mc && BIN=$repo/target/debug tests/gate-effects-looks.sh construct
+known-red-playbook|BIN=$repo/target/debug tests/gate-playbook.sh
 tiling-bar|BIN=$repo/target/debug tests/gate-tiling-bar.sh && BIN=$repo/target/debug tests/gate-tiling-spacing.sh && BIN=$repo/target/debug tests/gate-tiling-notice.sh && BIN=$repo/target/debug tests/gate-tiling-one-bar.sh
 tiling-theme|BIN=$repo/target/debug tests/gate-tiling-theme.sh
+settings-dark|BIN=$repo/target/debug tests/gate-settings-dark.sh
+settings-dark-paths|BIN=$repo/target/debug tests/gate-settings-dark-paths.sh && BIN=$repo/target/debug tests/gate-settings-dark-paths-selftest.sh
 tiling-disc|BIN=$repo/target/debug tests/gate-tiling-focus-key.sh && BIN=$repo/target/debug tests/gate-tiling-settings.sh && BIN=$repo/target/debug tests/gate-persona-keep.sh
 mc-host|BIN=$repo/target/debug tests/gate-mc-host.sh
 persona-selftest|BIN=$repo/target/debug tests/persona-selftest.sh
@@ -472,7 +481,9 @@ if [ -n "$tier$areas_ref$cells_list" ]; then
     done
     picked_steps=()
     for name in "${step_names[@]}"; do
-        case ",$want," in *",$name,"*) picked_steps+=("$name") ;; esac
+        case ",$want," in *",$name,"*) ;; *) continue ;; esac
+        case $name in known-red-*) case ",$cells_list," in *",$name,"*) ;; *) continue ;; esac ;; esac
+        picked_steps+=("$name")
     done
     only=$(IFS=,; echo "${picked_steps[*]-}")
 fi

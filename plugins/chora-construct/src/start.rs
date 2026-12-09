@@ -86,6 +86,9 @@ pub struct State {
     pub out: [f64; 2],
     /// The row under the pointer.
     pub hover: Option<usize>,
+    /// The glass of the frame changed (the theme fades): draw it again
+    /// where it stands, without a fade in.
+    pub stale: bool,
 }
 
 /// The act of a row.

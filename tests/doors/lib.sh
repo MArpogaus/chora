@@ -34,6 +34,10 @@
 #   power-door      a visible door opens the power menu by a click
 #   screenshot-key  Super+Print takes a screenshot (the stand-in grim)
 #   screenshot-door a visible door takes a screenshot by a click
+#                   (a look that has no such door by the owner's call
+#                   answers `return "$doors_none"` after it checked that the
+#                   door is not there: the table shows `none`, no red; xp,
+#                   do-6: Print Screen is a key)
 #   volume-key      XF86AudioRaiseVolume changes the volume (the stand-in
 #                   wpctl)
 #   volume-door     a visible door shows or changes the volume
@@ -204,16 +208,21 @@ SH
     chmod +x "$fakes/fuzzel"
 }
 
+doors_none=3
+
 doors_run() {
-    local look=$1 id fn result bad=0
+    local look=$1 id fn result bad=0 status
     for id in $doors_cells; do
         [ -z "${ONLY:-}" ] || [[ $id =~ ^(${ONLY})$ ]] || continue
         fn=cell_${id//-/_}
         result=missing
-        if declare -F "$fn" >/dev/null && "$fn"; then
-            result=pass
+        if declare -F "$fn" >/dev/null; then
+            "$fn"
+            status=$?
+            [ "$status" != 0 ] || result=pass
+            [ "$status" != "$doors_none" ] || result=none
         fi
-        [ "$result" = pass ] || bad=1
+        [ "$result" = pass ] || [ "$result" = none ] || bad=1
         echo "cell $look $id $result"
     done
     return "$bad"

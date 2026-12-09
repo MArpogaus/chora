@@ -37,11 +37,11 @@ grep -q "background=ffffffff" "$theme/fuzzel.ini" || fail "fuzzel.ini is not Pap
 grep -q 'stroke="#1b1e27"' "$theme/icons/keys.svg" || fail "the icons are not Paper"
 ok "the system asks for light: Paper, in the panel, launcher and icons"
 
-sed -i 's/^  theme: system/  theme: ink/' "$XDG_CONFIG_HOME/chora/chora-tiling.yaml"
+write_dark "$XDG_CONFIG_HOME/chora" ink
 ctl call tiling settings.reload >/dev/null || fail "settings.reload"
 sleep 1
-[ "$(cat "$theme/scheme")" = ink ] || fail "theme: ink does not beat the system"
-ok "a fixed theme beats the system"
+[ "$(cat "$theme/scheme")" = ink ] || fail "dark mode of chora does not beat the desktop"
+ok "dark mode of chora beats the desktop"
 
 sed -i "s/^  shadows: true/  shadows: false/;s/^  palette: {}/  palette:\n    accent: '#f59e0b'\n    accent_2: '#f59e0b'/" "$XDG_CONFIG_HOME/chora/chora-tiling.yaml"
 started=$(ctl run "$bin/chora-probe" window 0 0 0) || fail "the run of a window"
@@ -57,7 +57,7 @@ grep -q "key-hl-color=f59e0b" "$theme/swaylock.conf" || fail "swaylock.conf kept
 grep -q "regular5=f59e0b" "$theme/foot.ini" || fail "foot.ini kept the old accent"
 ok "one change of accent recolours border, panel, launcher, lock and terminal"
 
-sed -i 's/^  theme: ink/  theme: system/' "$XDG_CONFIG_HOME/chora/chora-tiling.yaml"
+write_dark "$XDG_CONFIG_HOME/chora" system
 echo "v u 1" >"$fake/scheme"
 ctl call tiling settings.reload >/dev/null || fail "settings.reload"
 sleep 1
@@ -74,7 +74,7 @@ export CHORA_FLAVOR_DIR=$repo/flavors/tiling
 "$bin/chora-tiling" --launch look dark || fail "launch look dark"
 sleep 1
 [ "$(cat "$theme/scheme")" = ink ] || fail "Dark theme does not give Ink while the system says light: $(cat "$theme/scheme")"
-grep -q '^  theme: ink' "$XDG_CONFIG_HOME/chora/chora-tiling.yaml" || fail "Dark theme is not in the file"
+grep -qx '  dark: true' "$XDG_CONFIG_HOME/chora/settings.yaml" || fail "Dark theme is not in the settings of the system"
 "$bin/chora-tiling" --launch look light || fail "launch look light"
 sleep 1
 [ "$(cat "$theme/scheme")" = paper ] || fail "Light theme does not give Paper"
@@ -82,7 +82,7 @@ echo "v u 1" >"$fake/scheme"
 "$bin/chora-tiling" --launch look system || fail "launch look system"
 sleep 1
 [ "$(cat "$theme/scheme")" = ink ] || fail "System theme does not follow the system again"
-! grep -qE '^  theme: (ink|paper)' "$XDG_CONFIG_HOME/chora/chora-tiling.yaml" || fail "System theme leaves a fixed theme in the file"
+! grep -qE 'dark: (true|false)' "$XDG_CONFIG_HOME/chora/settings.yaml" || fail "System theme leaves dark mode in the settings"
 ok "Light theme, Dark theme and System theme set the theme at once and go back to the default"
 echo "v u 2" >"$fake/scheme"
 

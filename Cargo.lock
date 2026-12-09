@@ -597,6 +597,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "chora-effects"
+version = "0.9.0-rc.4"
+dependencies = [
+ "chora-kit",
+ "chora-scene",
+ "clap",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "chora-kit"
 version = "0.9.0-rc.4"
 dependencies = [
@@ -726,6 +738,7 @@ name = "choractl"
 version = "0.9.0-rc.4"
 dependencies = [
  "base64",
+ "chora-kit",
  "chora-scene",
  "clap",
  "rmcp",

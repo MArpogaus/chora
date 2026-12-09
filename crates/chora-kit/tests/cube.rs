@@ -70,6 +70,7 @@ fn a_listing_is_the_faces_in_turn_order_with_the_front_and_the_mode() {
             front: 1,
             turning: true,
             mode: "navigate".into(),
+            turn_ms: None,
         }
     );
     let sent = sent.lock().unwrap();

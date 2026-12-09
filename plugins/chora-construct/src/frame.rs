@@ -9,7 +9,6 @@ use super::{
     SHADOWS, SKY, Transform, Uniform, shadow_w, space, update, vec3,
 };
 use crate::panes::PaneLook;
-use chora_kit::modes::Mode;
 
 /// Whether two boxes `[left, top, right, bottom]` overlap.
 pub(crate) fn overlaps(a: [f64; 4], b: [f64; 4]) -> bool {
@@ -17,10 +16,78 @@ pub(crate) fn overlaps(a: [f64; 4], b: [f64; 4]) -> bool {
 }
 
 impl Construct {
+    /// The shadows of the cube: none once a burn hid every face (dm-3).
+    fn cube_shadows(&self) -> Vec<[f64; 4]> {
+        let burnt = (0..4).all(|i| self.burnt.contains(&crate::cube::face_id(i)));
+        (self.cube.as_ref())
+            .filter(|_| !burnt)
+            .map_or(Vec::new(), |c| c.shadows(self.lens.ground))
+    }
+
+    /// The palette that shows now: the theme of the settings, or the mix of it with the theme
+    /// before while the space cross-fades to dark or light.
+    pub(crate) fn palette_now(&self) -> crate::config::Palette {
+        let theme = self.settings.value.theme();
+        match &self.theme_fade {
+            Some(fade) => fade
+                .from
+                .palette()
+                .mix(&theme.palette(), fade.share(chora_kit::clock::now())),
+            None => theme.palette(),
+        }
+    }
+
+    /// The strength of the mirror images now, as the palette: a mix while the space fades.
+    pub(crate) fn gloss_now(&self) -> f64 {
+        let theme = self.settings.value.theme();
+        match &self.theme_fade {
+            Some(fade) => {
+                let k = fade.share(chora_kit::clock::now());
+                fade.from.gloss() + (theme.gloss() - fade.from.gloss()) * k
+            }
+            None => theme.gloss(),
+        }
+    }
+
+    /// Starts the cross-fade when the theme of the settings is not the one that shows.
+    pub(crate) fn start_theme_fade(&mut self) {
+        let theme = self.settings.value.theme();
+        if theme == self.lit_theme {
+            return;
+        }
+        self.theme_fade = Some(crate::ThemeFade::new(self.lit_theme));
+        self.lit_theme = theme;
+    }
+
+    /// The capsules of the doors and the hints once more, in the glass of
+    /// the frame (dj1-11).
+    fn redraw_pills(&mut self) -> Result<(), ClientError> {
+        self.doors.stale = true;
+        self.hints.stale = true;
+        self.start_card.stale = true;
+        self.draw_hints()
+    }
+
+    /// One frame of the cross-fade; the fade ends after its time.
+    pub(crate) fn fade_frame(&mut self) -> Result<(), ClientError> {
+        let Some(fade) = &self.theme_fade else {
+            return Ok(());
+        };
+        let done = fade.done(chora_kit::clock::now());
+        self.frame()?;
+        self.redraw_pills()?;
+        if done {
+            self.theme_fade = None;
+            self.frame()?;
+            self.redraw_pills()?;
+        }
+        Ok(())
+    }
+
     /// The sky, the ground and the fog for the pose, with the shadows of
     /// the nearest panes, `near` first.
     pub(crate) fn space_frame(&self, near: &[&Pane]) -> Vec<Command> {
-        let palette = self.settings.value.theme.palette();
+        let palette = self.palette_now();
         let edge = (self.pose.x.hypot(self.pose.z) / self.radius()).min(1.0);
         let mut uniforms = BTreeMap::from([
             (
@@ -51,7 +118,7 @@ impl Construct {
             ("sheen".into(), vec3(palette.sheen)),
             ("marble".into(), Uniform::Vector(palette.marble.to_vec())),
         ]);
-        let of_cube = (self.cube.as_ref()).map_or(Vec::new(), |c| c.shadows(self.lens.ground));
+        let of_cube = self.cube_shadows();
         let of_panes = near.iter().map(|p| {
             let lift = (self.lens.ground - p.size[1] / 2.0).max(0.0);
             let at = self.shadow_at(p);
@@ -90,7 +157,7 @@ impl Construct {
             return Ok(());
         }
         let mut near: Vec<(&Pane, f64)> = (self.panes.iter())
-            .filter(|p| !self.covers_cube(p))
+            .filter(|p| !self.vanished_at(p))
             .map(|p| (p, space::depth(&self.pose, p.at)))
             .filter(|(_, depth)| *depth > 0.0)
             .collect();
@@ -112,7 +179,7 @@ impl Construct {
         ));
         commands.extend(self.back_faces());
         commands.extend(self.cube_faces());
-        let focus = self.focus();
+        let focus = self.focus().filter(|k| !self.vanished_pane(*k));
         let look = self.pane_look(focus.map(|k| self.panes[k].name.clone()));
         if self.glow_bend.focus(look.focus.as_deref()) {
             commands.push(crate::wobble::flat_glow());
@@ -123,9 +190,7 @@ impl Construct {
         }
         self.sent = Some(look);
         if !self.glass.plain {
-            let glow = (focus
-                .filter(|&k| self.flown.is_none() && !self.covers_cube(&self.panes[k])))
-            .map_or(
+            let glow = (focus.filter(|_| self.flown.is_none())).map_or(
                 PropsUpdate {
                     visible: Some(false),
                     ..PropsUpdate::default()
@@ -165,23 +230,6 @@ impl Construct {
             .collect()
     }
 
-    /// Whether a cube stands back, and the pane is in front of it on the
-    /// screen: the pane gives way to the cube. A pane that the person
-    /// placed, as one pulled out of a face, stays.
-    pub(crate) fn covers_cube(&self, pane: &Pane) -> bool {
-        if pane.placed {
-            return false;
-        }
-        let Some(host) = (self.cube.as_ref()).filter(|c| c.view().mode() == Mode::Navigate) else {
-            return false;
-        };
-        let Some(cube) = host.screen_box(&self.lens, &self.pose) else {
-            return false;
-        };
-        let in_front = space::depth(&self.pose, pane.at) < host.depth_of(&self.pose);
-        in_front && overlaps(cube, self.screen_box_of(pane))
-    }
-
     /// The box `[left, top, right, bottom]` that a pane covers on the
     /// screen.
     pub(crate) fn screen_box_of(&self, pane: &Pane) -> [f64; 4] {
@@ -196,13 +244,13 @@ impl Construct {
     }
 
     /// Hides a pane and its mirror image while the camera stands behind
-    /// its face or a cube stands back, and shows them again; only on a
-    /// change.
+    /// its face, and shows them again; only on a change. A pane never
+    /// hides to make way for the cube: it gets a free slot beside it.
     fn back_faces(&mut self) -> Vec<Command> {
         let eye = [self.pose.x, self.pose.z];
         let mut commands = Vec::new();
         for pane in &self.panes {
-            let back = self.covers_cube(pane) || space::shows_back(eye, pane.at, pane.yaw);
+            let back = space::shows_back(eye, pane.at, pane.yaw);
             if back == self.backs.contains(&pane.name) {
                 continue;
             }
@@ -226,12 +274,11 @@ impl Construct {
     /// The look of the panes now: the focused pane, the fog, the accent,
     /// the gloss and the distances of the haze.
     pub(crate) fn pane_look(&self, focus: Option<String>) -> PaneLook {
-        let theme = self.settings.value.theme;
         PaneLook {
             focus,
-            fog: theme.palette().horizon,
+            fog: self.palette_now().horizon,
             accent: self.settings.value.style.accent,
-            gloss: theme.gloss(),
+            gloss: self.gloss_now(),
             reach: self.lens.focal / self.radius(),
             ground: self.lens.ground / self.lens.focal,
         }

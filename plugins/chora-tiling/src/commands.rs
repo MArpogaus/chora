@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use chora_scene::{
-    Clip, Command, InputMode, NodeKind, PropsUpdate, ToplevelState, Transform, Uniform,
+    Clip, Command, Easing, InputMode, NodeKind, PropsUpdate, ToplevelState, Transform, Uniform,
 };
 use serde_json::Value;
 
@@ -35,13 +35,18 @@ pub(super) fn clip_of(surface: &str) -> String {
     format!("tc-{surface}")
 }
 
+/// The id of the node that scales the surface of a window to its box: no update of the surface itself ends the animation of the scale.
+pub(super) fn fit_of(surface: &str) -> String {
+    format!("tz-{surface}")
+}
+
 /// The id of the node that draws the border of a window.
 pub(super) fn border_of(surface: &str) -> String {
     format!("tb-{surface}")
 }
 
-/// The nodes of a new window: the group that carries it, the border and
-/// the clip that holds the surface.
+/// The nodes of a new window: the group that carries it, the border, the
+/// clip and the node that fits the surface to it.
 pub(super) fn frame_nodes(
     surface: &str,
     border: Option<&str>,
@@ -90,15 +95,16 @@ pub(super) fn frame_nodes(
             focus,
         ));
     }
-    nodes.push(create(
-        clip_of(surface),
-        NodeKind::Group,
-        group_of(surface),
-        PropsUpdate {
-            size: Some([1.0, 1.0]),
-            ..PropsUpdate::default()
-        },
-    ));
+    let sized = PropsUpdate {
+        size: Some([1.0, 1.0]),
+        ..PropsUpdate::default()
+    };
+    for (id, parent) in [
+        (clip_of(surface), group_of(surface)),
+        (fit_of(surface), clip_of(surface)),
+    ] {
+        nodes.push(create(id, NodeKind::Group, parent, sized.clone()));
+    }
     nodes.extend(closer::nodes(surface, &group_of(surface)));
     nodes
 }
@@ -189,37 +195,145 @@ pub(super) fn changes(
     if sent.is_none_or(|s| s.at != placement.at) {
         commands.extend(dress::place(sent, placement, at, dress));
     }
-    let reshaped = sent.is_none_or(|s| s.frame != placement.frame);
-    let rounded = sent.is_none_or(|s| s.radius != placement.radius);
-    if reshaped || rounded {
-        let mut props = PropsUpdate::default();
-        if reshaped {
-            props.size = Some(placement.frame.map(f64::from));
-        }
-        if rounded {
-            props.clip = Some((placement.radius > 0).then(|| Clip {
-                radius: f64::from(placement.radius),
-            }));
-        }
-        commands.push(update(clip_of(id), props));
-    }
+    let reshaping = reshaping(sent, placement, dress);
+    commands.extend(clip_updates(sent, placement, reshaping));
+    commands.extend(surface_fit(sent, placement, reshaping));
     if let Some(look) = dress.button {
         commands.extend(closer::updates(sent, placement, look, dress.animate));
     }
     if let Some(colors) = dress.colors {
-        let restyled = sent.is_none_or(|s| {
+        commands.extend(border_commands(sent, placement, dress, colors, reshaping));
+    }
+    commands
+}
+
+/// Whether a window that shows already gets new gaps, a new border width or new corners, which its frame, borders and
+/// shadows fade to.
+fn reshaping(sent: Option<&Placement>, placement: &Placement, dress: &Dress) -> bool {
+    dress.animate
+        && sent.is_some_and(|s| {
+            s.at.is_some()
+                && (s.frame != placement.frame
+                    || s.border != placement.border
+                    || s.radius != placement.radius)
+        })
+}
+
+/// The updates of the clip of a window: its size (over `dress::RESHAPE` when `reshaping`) and its corners.
+fn clip_updates(sent: Option<&Placement>, placement: &Placement, reshaping: bool) -> Vec<Command> {
+    let id = &placement.id;
+    let reshaped = sent.is_none_or(|s| s.frame != placement.frame);
+    let rounded = sent.is_none_or(|s| s.radius != placement.radius);
+    let size = PropsUpdate {
+        size: Some(placement.frame.map(f64::from)),
+        ..PropsUpdate::default()
+    };
+    let mut props = PropsUpdate::default();
+    if reshaped && !reshaping {
+        props.size = size.size;
+    }
+    if rounded {
+        props.clip = Some((placement.radius > 0).then(|| Clip {
+            radius: f64::from(placement.radius),
+        }));
+    }
+    let mut commands = Vec::new();
+    if props.size.is_some() || rounded {
+        commands.push(update(clip_of(id), props));
+    }
+    if reshaped && reshaping {
+        commands.push(dress::change(clip_of(id), size, Some(dress::RESHAPE)));
+    }
+    commands
+}
+
+/// A window that gets a new frame shows its surface, which the client has
+/// redrawn at the new size, fitted to the box that animates: along an axis
+/// that shrinks it starts at the old frame over the new and comes to 1 with
+/// the box, so that the box never holds a bare strip (dm-23); along an axis
+/// that grows the buffer is resized, not scaled, and the box reveals it
+/// (dj2-15).
+fn surface_fit(sent: Option<&Placement>, placement: &Placement, reshaping: bool) -> Vec<Command> {
+    let Some(old) = sent.filter(|s| reshaping && s.frame != placement.frame) else {
+        return Vec::new();
+    };
+    let [sx, sy] = [0, 1].map(|axis| {
+        (f64::from(old.frame[axis]) / f64::from(placement.frame[axis].max(1))).max(1.0)
+    });
+    let to = |transform| PropsUpdate {
+        transform: Some(transform),
+        ..PropsUpdate::default()
+    };
+    vec![
+        update(fit_of(&placement.id), to(Transform::scale(sx, sy, 1.0))),
+        dress::change(
+            fit_of(&placement.id),
+            to(Transform::IDENTITY),
+            Some(dress::RESHAPE),
+        ),
+    ]
+}
+
+/// The commands of the borders, the shadows and the mark of a window: set at once, or the old colours on the old frame and
+/// then an animation of every node to the new ones.
+fn border_commands(
+    sent: Option<&Placement>,
+    placement: &Placement,
+    dress: &Dress,
+    colors: &[[f64; 3]; 4],
+    reshaping: bool,
+) -> Vec<Command> {
+    let first = dress
+        .fade_from
+        .filter(|old| *old != colors)
+        .unwrap_or(colors);
+    let restyled = first != colors
+        || sent.is_none_or(|s| {
             s.frame != placement.frame
                 || s.radius != placement.radius
                 || s.border != placement.border
                 || s.mark != placement.mark
         });
-        if restyled {
-            commands.extend(border_updates(placement, colors));
-            commands.extend(dress::shadow_updates(placement, dress.shadows, colors[0]));
-        }
-        commands.extend(dress::fade(sent, placement, dress.animate, restyled));
+    let fading = restyled && (first != colors || reshaping);
+    let from = sent.filter(|_| reshaping).unwrap_or(placement);
+    let mut commands = Vec::new();
+    if restyled && (!fading || first != colors) {
+        commands.extend(border_updates(from, first));
+        commands.extend(dress::shadow_updates(from, dress.shadows, first[0]));
+    }
+    commands.extend(dress::fade(sent, placement, dress.animate, restyled));
+    if fading {
+        commands.extend(recolor(placement, colors, dress.shadows));
     }
     commands
+}
+
+/// The animations that take the borders of a window, which show the old
+/// colours, to `colors` in `dress::RECOLOR` ms: the updates of the ring,
+/// the gradient of the focus and the glow, each as an animation (an
+/// animation ends with the whole set of its uniforms).
+fn recolor(placement: &Placement, colors: &[[f64; 3]; 4], shadows: bool) -> Vec<Command> {
+    let mut updates = border_updates(placement, colors);
+    updates.extend(dress::shadow_updates(placement, shadows, colors[0]));
+    updates
+        .into_iter()
+        .filter_map(|command| match command {
+            Command::Update { id, mut props } => {
+                if id == dress::focus_of(&placement.id) || id == dress::glow_of(&placement.id) {
+                    props.opacity = Some(f64::from(
+                        placement.mark == Mark::Focus && placement.border > 0,
+                    ));
+                }
+                Some(Command::Animate {
+                    id,
+                    props,
+                    duration: dress::RECOLOR,
+                    easing: Easing::EaseInOut,
+                })
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 pub(super) fn update(id: String, props: PropsUpdate) -> Command {

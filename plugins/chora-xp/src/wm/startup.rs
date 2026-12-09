@@ -84,6 +84,7 @@ impl Wm {
             floats: float::Floats::default(),
             dialog: None,
             open: chora_kit::wm::open::Open::default(),
+            leaving: Vec::new(),
             fade: None,
             fade_shader: None,
             context: None,

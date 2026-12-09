@@ -808,6 +808,57 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// A shader node with `snapshot` keeps the node texture that it first
+    /// drew: the source turns blue, and the snapshot stays red, where a
+    /// shader node without the flag follows it.
+    #[test]
+    fn a_snapshot_keeps_the_node_texture_while_the_source_changes() {
+        let dir = crate::testing::scratch_dir("chora-snapshot");
+        let shader = dir.join("pass.frag");
+        std::fs::write(
+            &shader,
+            "precision mediump float;\nuniform sampler2D win;\nvarying vec2 v_uv;\n\
+             void main() { gl_FragColor = texture2D(win, v_uv); }\n",
+        )
+        .unwrap();
+        let mut core = Core::with_renderer();
+        core.add_output("test-1", (64, 48));
+        let mut wm = core.named("wm");
+        let grant = json!({"client": "wm", "capabilities": ["screen.capture"]});
+        core.admin().ok(&mut core, "grants.set", grant);
+        let source = json!({"size": [24, 24], "color": [1, 0, 0, 1]});
+        let pane = |at: [u32; 2], snapshot: bool| {
+            json!({"size": [24, 20], "shader": shader, "snapshot": snapshot,
+                "uniforms": {"win": {"node": "src"}}, "transform": {"translate": at}})
+        };
+        let commands = json!({"commands": [
+            {"create": {"id": "src", "kind": "rect", "parent": "root", "props": source}},
+            {"create": {"id": "kept", "kind": "shader", "parent": "root", "props": pane([32, 0], true)}},
+            {"create": {"id": "live", "kind": "shader", "parent": "root", "props": pane([32, 24], false)}},
+        ]});
+        wm.ok(&mut core, "scene.apply", commands);
+        let shown = |core: &mut Core, wm: &mut crate::testing::Client| {
+            let picture = wm.ok(core, "screen.capture", json!({"output": "test-1"}));
+            let (width, rgba) = decode(&picture);
+            let at = |x: usize, y: usize| rgba[(y * width + x) * 4..][..3].to_vec();
+            (at(40, 8), at(40, 32))
+        };
+        let (kept, live) = shown(&mut core, &mut wm);
+        assert_eq!((kept, live), (vec![255, 0, 0], vec![255, 0, 0]), "at first");
+        let blue = json!({"commands": [
+            {"update": {"id": "src", "props": {"color": [0, 0, 1, 1]}}},
+        ]});
+        wm.ok(&mut core, "scene.apply", blue);
+        let (kept, live) = shown(&mut core, &mut wm);
+        assert_eq!(kept, vec![255, 0, 0], "the snapshot keeps the first frame");
+        assert_eq!(live, vec![0, 0, 255], "a shader node without it follows");
+        let gone = json!({"commands": [{"remove": {"id": "src"}}]});
+        wm.ok(&mut core, "scene.apply", gone);
+        let (kept, _) = shown(&mut core, &mut wm);
+        assert_eq!(kept, vec![255, 0, 0], "the snapshot outlives its source");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn a_text_node_without_color_draws_white() {
         if !crate::text::fonts_present() {

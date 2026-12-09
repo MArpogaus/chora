@@ -7,11 +7,30 @@ use chora_scene::{Command, Event, NodeKind, PropsUpdate, ipc::ClientError};
 
 use crate::{
     NAME, Tiling, closer,
-    commands::{changes, clip_of, frame_nodes, group_of, meta_change, styled},
+    commands::{changes, clip_of, configure, fit_of, frame_nodes, group_of, meta_change, styled},
     dress::Dress,
     theme,
     wm::{Placement, WINDOW_KEY},
 };
+
+/// How long a window may take to commit the size it was asked for before
+/// the layout moves on without it.
+const HOLD: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// How long the group of a window that left stays to fade out: as long as the tiles take to grow into its place, `dress::RESHAPE` (dj1-4).
+const LEAVE: std::time::Duration = std::time::Duration::from_millis(600);
+
+/// A window that waits for its commit: where it was, with the size and the
+/// states it was asked for, and the mark it has now, so that the accent
+/// follows the focus at once while the box waits (dm-23).
+fn held_view(sent: Placement, placement: &Placement) -> Placement {
+    Placement {
+        size: placement.size,
+        states: placement.states,
+        mark: placement.mark,
+        ..sent
+    }
+}
 
 impl Tiling {
     /// Takes a surface without an owner. A surface that another client took
@@ -41,6 +60,12 @@ impl Tiling {
             return self.pass_on_reserved(surface).map(|()| false);
         }
         let mut commands = Vec::new();
+        if self.leaving.remove(surface).is_some() {
+            commands.push(Command::Remove {
+                id: group_of(surface),
+                to: None,
+            });
+        }
         if !self.groups.contains(surface) {
             commands.extend(frame_nodes(
                 surface,
@@ -50,7 +75,7 @@ impl Tiling {
         }
         commands.push(Command::Attach {
             surface: surface.into(),
-            parent: clip_of(surface),
+            parent: fit_of(surface),
         });
         match self.call_apply(commands) {
             Ok(()) => {
@@ -94,9 +119,16 @@ impl Tiling {
     /// succeeds only with a claim, for example with `--output` for an
     /// output that came later (D55).
     pub(super) fn relayout(&mut self) -> Result<(), ClientError> {
+        self.relayout_at(chora_kit::clock::now())
+    }
+
+    pub(super) fn relayout_at(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
         let placements = self.wm.arrange();
-        let mut commands = Vec::new();
-        commands.extend(self.window_changes(&placements));
+        let mut commands = self.cover(&placements, now);
+        let settling = self.snapshots.settling(now);
+        let held = self.holding(&placements, now, &settling);
+        commands.extend(self.uncover(&placements, &held, &settling, now));
+        commands.extend(self.window_changes(&placements, &held, &settling));
         let order = self.stacked(&placements);
         if order != self.order {
             commands.extend(order.iter().enumerate().map(|(index, id)| Command::Move {
@@ -124,17 +156,15 @@ impl Tiling {
             });
         }
         commands.append(&mut self.meshes);
-        commands.extend(self.stale.drain(..).map(|id| Command::Remove {
-            id: group_of(&id),
-            to: None,
-        }));
+        commands.extend(self.leave(now));
+        commands.extend(self.snapshots.gone(now));
         if commands.is_empty() {
             return Ok(());
         }
         let gained = self.claimed.is_none() && claim.is_some();
         self.saved = saved;
         self.claimed = claim;
-        self.sent = placements.into_iter().map(|p| (p.id.clone(), p)).collect();
+        self.sent = self.sent_after(placements, &held, &settling);
         self.last_tag = self.wm.current_tag_index();
         self.order = order;
         self.apply(commands)?;
@@ -146,17 +176,216 @@ impl Tiling {
         Ok(())
     }
 
+    /// The snapshots of the tiles that are about to be asked for a new size: a tile that shows, has not committed what it is asked
+    /// for and is not held already (dj2-4). The old picture covers the surface before the client is asked.
+    fn cover(&mut self, placements: &[Placement], now: std::time::Instant) -> Vec<Command> {
+        if !self.wm.config.look.animations || self.still {
+            return Vec::new();
+        }
+        let mut commands = Vec::new();
+        for p in placements {
+            let Some(sent) = self.sent.get(&p.id).filter(|s| s.at.is_some()) else {
+                continue;
+            };
+            let resized = p.at.is_some()
+                && p.size.is_some()
+                && sent.size != p.size
+                && self.wm.committed(&p.id).is_some_and(|c| Some(c) != p.size);
+            if resized && !self.snapshots.has(&p.id) && !self.held.contains_key(&p.id) {
+                commands.extend(self.snapshots.take(&p.id, sent.frame, now));
+            }
+        }
+        commands
+    }
+
+    /// Notes the windows whose client is asked now, and fades the snapshot of a tile that is released out over its new picture.
+    fn uncover(
+        &mut self,
+        placements: &[Placement],
+        held: &[String],
+        settling: &[String],
+        now: std::time::Instant,
+    ) -> Vec<Command> {
+        let mut commands = Vec::new();
+        for p in placements {
+            if !self.snapshots.has(&p.id) || settling.contains(&p.id) {
+                continue;
+            }
+            if held.contains(&p.id) {
+                self.snapshots.asked(&p.id);
+            } else {
+                commands.extend(self.snapshots.release(p, now));
+            }
+        }
+        commands
+    }
+
+    /// The commands for the groups of windows that left: with animations a group fades out over `LEAVE` and goes after
+    /// it (dj1-4), else it goes at once. The surface is gone and the glow and the shadow would fill the frame with grey, so they go
+    /// at once with the clip, and the ring of the border fades.
+    fn leave(&mut self, now: std::time::Instant) -> Vec<Command> {
+        let look = &self.wm.config.look;
+        let fade = look.animations && !self.still;
+        let mut commands = Vec::new();
+        for id in self.stale.drain(..) {
+            if fade {
+                commands.extend(
+                    [
+                        crate::dress::shadow_of(&id),
+                        crate::dress::glow_of(&id),
+                        clip_of(&id),
+                    ]
+                    .map(|node| Command::Update {
+                        id: node,
+                        props: PropsUpdate {
+                            visible: Some(false),
+                            ..PropsUpdate::default()
+                        },
+                    }),
+                );
+                commands.push(Command::Animate {
+                    id: group_of(&id),
+                    props: PropsUpdate {
+                        opacity: Some(0.0),
+                        ..PropsUpdate::default()
+                    },
+                    duration: LEAVE.as_secs_f64() * 1000.0,
+                    easing: chora_scene::Easing::EaseIn,
+                });
+                self.leaving.insert(id, now + LEAVE);
+            } else {
+                commands.push(Command::Remove {
+                    id: group_of(&id),
+                    to: None,
+                });
+            }
+        }
+        let gone: Vec<String> = self
+            .leaving
+            .iter()
+            .filter(|(_, until)| **until <= now)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in gone {
+            self.leaving.remove(&id);
+            commands.push(Command::Remove {
+                id: group_of(&id),
+                to: None,
+            });
+        }
+        commands
+    }
+
+    /// Lets go of the windows that waited for a commit past their time, and of the groups that faded out.
+    pub(super) fn release(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
+        if self
+            .held
+            .values()
+            .chain(self.leaving.values())
+            .any(|until| *until <= now)
+            || self.snapshots.due(now)
+        {
+            self.relayout_at(now)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// What the transaction set: the placements, but a window in `held` is
+    /// where it was, with the size and the states it was asked for; a
+    /// window that is new and held is not set yet.
+    fn sent_after(
+        &mut self,
+        placements: Vec<Placement>,
+        held: &[String],
+        settling: &[String],
+    ) -> HashMap<String, Placement> {
+        let mut before = std::mem::take(&mut self.sent);
+        let mut sent = HashMap::new();
+        for p in placements {
+            if settling.contains(&p.id) {
+                if let Some(s) = before.remove(&p.id) {
+                    sent.insert(p.id.clone(), s);
+                }
+            } else if !held.contains(&p.id) {
+                sent.insert(p.id.clone(), p);
+            } else if let Some(s) = before.remove(&p.id) {
+                sent.insert(p.id.clone(), held_view(s, &p));
+            }
+        }
+        sent
+    }
+
+    /// The windows that are asked for a new size and show it only when they
+    /// have committed it (dm-23): the clients redraw in real time, the scene
+    /// does not wait for them, so a box that moved to the new size would show
+    /// the old buffer in it, or none. A window that does not commit within
+    /// `HOLD` is let go. A window that tiles in, and has committed, waits as
+    /// long as another one is held, so that it does not cover a tile that
+    /// still makes room for it (dj1-5).
+    fn holding(
+        &mut self,
+        placements: &[Placement],
+        now: std::time::Instant,
+        settling: &[String],
+    ) -> Vec<String> {
+        let waiting: Vec<&Placement> = placements
+            .iter()
+            .filter(|p| {
+                let sent = self.sent.get(&p.id);
+                if settling.contains(&p.id) {
+                    return false;
+                }
+                let committed = self.wm.committed(&p.id);
+                p.at.is_some()
+                    && p.size.is_some()
+                    && committed.is_some_and(|c| Some(c) != p.size)
+                    && sent.is_none_or(|s| s.size != p.size || self.held.contains_key(&p.id))
+            })
+            .collect();
+        let until = now + HOLD;
+        let mut held = HashMap::new();
+        for p in waiting {
+            let at = *self.held.get(&p.id).unwrap_or(&until);
+            if at > now {
+                held.insert(p.id.clone(), at);
+            }
+        }
+        let settled = (!settling.is_empty()).then(|| now + HOLD);
+        if let Some(latest) = held.values().copied().chain(settled).max() {
+            let ready = placements
+                .iter()
+                .filter(|p| p.at.is_some() && !self.sent.contains_key(&p.id));
+            for p in ready {
+                held.entry(p.id.clone()).or_insert(latest);
+            }
+        }
+        let ids = held.keys().cloned().collect();
+        self.held = held;
+        ids
+    }
+
     /// The commands that bring the windows from what was sent to their
-    /// placements.
-    pub(super) fn window_changes(&self, placements: &[Placement]) -> Vec<Command> {
+    /// placements; a window in `held` is only asked for its size.
+    pub(super) fn window_changes(
+        &self,
+        placements: &[Placement],
+        held: &[String],
+        settling: &[String],
+    ) -> Vec<Command> {
         let c = &self.colors;
         let colors = [&c.accent, &c.accent_2, &c.line, &c.urgent].map(|h| theme::channels(h));
+        let before = self
+            .recolor_from
+            .as_ref()
+            .map(|c| [&c.accent, &c.accent_2, &c.line, &c.urgent].map(|h| theme::channels(h)));
         let look = &self.wm.config.look;
         let button = self.close_look();
         let width = self.wm.current_output().map_or(0.0, |(_, size)| size[0]);
         let tag = self.wm.current_tag_index();
         let dress = Dress {
             colors: self.border.is_some().then_some(&colors),
+            fade_from: before.as_ref().filter(|_| look.animations),
             button: Some(&button),
             shadows: look.shadows,
             animate: look.animations && !self.still,
@@ -168,7 +397,18 @@ impl Tiling {
         };
         placements
             .iter()
-            .flat_map(|p| changes(self.sent.get(&p.id), p, &dress))
+            .flat_map(|p| {
+                if settling.contains(&p.id) {
+                    Vec::new()
+                } else if held.contains(&p.id) {
+                    match self.sent.get(&p.id) {
+                        Some(s) => changes(Some(s), &held_view(s.clone(), p), &dress),
+                        None => vec![configure(&p.id, p.size, p.states)],
+                    }
+                } else {
+                    changes(self.sent.get(&p.id), p, &dress)
+                }
+            })
             .collect()
     }
 
@@ -270,6 +510,7 @@ impl Tiling {
             self.focus.sent = false;
         }
         self.sent.remove(id);
+        self.snapshots.forget(id);
         self.saved.remove(id);
         if self.groups.remove(id) {
             self.stale.push(id.into());

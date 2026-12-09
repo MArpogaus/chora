@@ -5,7 +5,9 @@
 //! `clock.step`, and saves the picture of the output (`record.frame`).
 //! The frames then show the same motion on a fast and on a slow
 //! renderer. The methods of the core work only on the admin socket and
-//! only on the headless backend.
+//! only on the headless backend. With `--hold`, the scene clock stands
+//! still after the recording too, so that the next recording goes on
+//! where this one stopped.
 
 use std::path::{Path, PathBuf};
 
@@ -42,6 +44,11 @@ pub struct Recording {
     /// mark of injected input), arrow (a plain arrow, no mark) or none.
     #[arg(long, default_value = "mark", value_parser = ["mark", "arrow", "none"])]
     pointer: String,
+    /// Keep the scene clock of the core still after the recording, until
+    /// `record.hold` says otherwise: the stretches of one take then follow
+    /// each other, with no scene time in between (`record.hold`).
+    #[arg(long)]
+    hold: bool,
 }
 
 /// A request of a script, sent before the step of its frame.
@@ -151,14 +158,29 @@ fn frames(client: &mut Client, recording: &Recording, clocks: &[String]) -> Resu
     Ok(())
 }
 
+/// Whether the clocks of the plugins run again at the end of a recording: not with `--hold`,
+/// which keeps them where they stand for the next stretch of the take.
+fn lets_clocks_run(recording: &Recording) -> bool {
+    !recording.hold
+}
+
 /// Records the frames, then lets the clocks of the core and of the
 /// plugins run again, also after a failure.
 pub fn record(client: &mut Client, recording: &Recording) -> Result<(), String> {
     std::fs::create_dir_all(&recording.out)
         .map_err(|e| format!("{}: {e}", recording.out.display()))?;
+    if recording.hold {
+        client
+            .call::<_, Value>("record.hold", json!({"on": true}))
+            .map_err(|e| e.to_string())?;
+    }
     let clocks = clocks(client)?;
     let recorded = frames(client, recording, &clocks);
-    let released = step_clocks(client, &clocks, None);
+    let released = if lets_clocks_run(recording) {
+        step_clocks(client, &clocks, None)
+    } else {
+        Ok(())
+    };
     let stopped = client
         .call::<_, Value>("record.stop", Value::Null)
         .map_err(|e| e.to_string());
@@ -177,6 +199,39 @@ pub fn record(client: &mut Client, recording: &Recording) -> Result<(), String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[derive(clap::Parser)]
+    struct Wrapper {
+        #[command(flatten)]
+        recording: Recording,
+    }
+
+    #[test]
+    fn a_recording_holds_the_clock_only_when_asked() {
+        use clap::Parser;
+
+        let held = Wrapper::try_parse_from(["r", "--frames", "3", "--out", "d", "--hold"]).unwrap();
+        assert!(held.recording.hold);
+        let free = Wrapper::try_parse_from(["r", "--frames", "3", "--out", "d"]).unwrap();
+        assert!(!free.recording.hold);
+    }
+
+    /// dj1-2 (take): with `--hold` the stretches of one take follow each other with no time in
+    /// between, so the clocks of the plugins stand as well: an animation that a stretch left
+    /// half way (a lift of 700 ms after four frames) goes on with the next stretch instead of
+    /// running out on the wall clock in the second between them.
+    #[test]
+    fn a_held_recording_leaves_the_clocks_of_the_plugins_stopped() {
+        use clap::Parser;
+
+        let held = Wrapper::try_parse_from(["r", "--frames", "3", "--out", "d", "--hold"]).unwrap();
+        assert!(!lets_clocks_run(&held.recording), "held: the clocks stand");
+        let free = Wrapper::try_parse_from(["r", "--frames", "3", "--out", "d"]).unwrap();
+        assert!(
+            lets_clocks_run(&free.recording),
+            "not held: the clocks run again"
+        );
+    }
 
     #[test]
     fn a_script_gives_its_cues_sorted_by_frame() {

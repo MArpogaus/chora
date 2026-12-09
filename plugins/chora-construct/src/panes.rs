@@ -120,6 +120,20 @@ pub(crate) fn pane_effect(shader: &str, look: &PaneLook, focused: bool) -> Shade
 pub(crate) const HAZE: [f64; 3] = [0.5, 3.0, 0.9];
 
 /// How much of the fog covers a pane at `far` of the leash radius.
+/// Whether a node is a pane of the scene whose opacity another client may
+/// ask for (D58, dm-3): a face of the cube, a window that floats on a
+/// face, a pane on a slot of a geometry, or the pane of a window.
+pub(crate) fn burnable(node: &str) -> bool {
+    [
+        "construct-cube-face-",
+        "construct-cube-float-",
+        "construct-cube-pane-",
+        "construct-pane-",
+    ]
+    .iter()
+    .any(|prefix| node.starts_with(prefix))
+}
+
 #[cfg(test)]
 pub(crate) fn haze_at(far: f64) -> f64 {
     (1.0 - (-(far - HAZE[0]).max(0.0) * HAZE[1]).exp()) * HAZE[2]
@@ -205,13 +219,8 @@ impl Construct {
         })
     }
 
-    /// Moves a pane to `to`, inside the leash (C4).
-    pub(crate) fn move_pane(&mut self, i: usize, to: [f64; 2]) -> Result<(), ClientError> {
-        self.move_pane_facing(i, to, [self.pose.x, self.pose.z])
-    }
-
-    /// As [`Self::move_pane`], with the pane turned to an eye at `eye`
-    /// on the ground: the place where the camera stays at the end of a
+    /// Moves a pane to `to`, inside the leash (C4), turned to an eye at
+    /// `eye` on the ground: the place where the camera stays at the end of a
     /// glide.
     pub(crate) fn move_pane_facing(
         &mut self,
@@ -219,6 +228,14 @@ impl Construct {
         to: [f64; 2],
         eye: [f64; 2],
     ) -> Result<(), ClientError> {
+        self.leash_pane(i, to, eye);
+        self.rt.conn.apply(self.placed(&self.panes[i]))?;
+        self.frame()
+    }
+
+    /// Puts the pane `i` at `to` inside the leash (C4), turned to an eye
+    /// at `eye`, and sends nothing yet.
+    pub(crate) fn leash_pane(&mut self, i: usize, to: [f64; 2], eye: [f64; 2]) {
         let len = to[0].hypot(to[1]);
         let r = self.radius();
         let to = if len > r {
@@ -228,8 +245,6 @@ impl Construct {
         };
         self.panes[i].put(to, eye);
         self.asides.remove(&self.panes[i].name);
-        self.rt.conn.apply(self.placed(&self.panes[i]))?;
-        self.frame()
     }
 
     /// Scales a pane. A window of the flavor gets the new size, so that
@@ -383,14 +398,21 @@ impl Construct {
         unique(base, |n| self.panes.iter().any(|p| p.name == n))
     }
 
-    /// The place of its file, or of a new pane of `size` in the view
-    /// (C7); with `force`, ahead also when the view is full.
+    /// The place of its file, or of a new pane of `size`: while a cube
+    /// stands back, the nearest free slot beside it (`free_slot`); else in
+    /// the view (C7), with `force` ahead also when the view is full.
     pub(crate) fn place(
-        &self,
+        &mut self,
         at: Option<[f64; 2]>,
         size: [f64; 2],
         force: bool,
     ) -> Option<[f64; 2]> {
+        if let Some(at) = at {
+            return Some(at);
+        }
+        if let Some(slot) = self.new_slot(size) {
+            return Some(slot);
+        }
         let distance = self.settings.value.pane_distance;
         let others: Vec<_> = self.panes.iter().map(|p| (p.at, p.size, p.yaw)).collect();
         let stand = self.stand();
@@ -442,9 +464,17 @@ impl Construct {
     /// The size and the transform of a pane, of its mirror image and of
     /// the shader node of its source, after a move or a resize.
     pub(crate) fn placed(&self, pane: &Pane) -> Vec<Command> {
+        let lifting = (self.lift.as_ref())
+            .is_some_and(|(name, until)| *name == pane.name && chora_kit::clock::now() < *until);
+        self.placed_with(pane, lifting)
+    }
+
+    /// As [`Self::placed`], with no transform of the pane and its mirror image while `lifting`: the
+    /// lift places them itself.
+    pub(crate) fn placed_with(&self, pane: &Pane, lifting: bool) -> Vec<Command> {
         let mirror = mirror_size(pane.size);
         let k = pane.size[0] / mirror[0];
-        let at = |model| Some(Transform::from_matrix(model));
+        let at = |model| (!lifting).then(|| Transform::from_matrix(model));
         let mut commands = vec![
             update(
                 &pane.node(),
@@ -475,6 +505,125 @@ impl Construct {
             ));
         }
         commands
+    }
+
+    /// Answers a request of another client for the window of a pane
+    /// (D58): `close` closes the window; `update` with an opacity of 0
+    /// hides the pane with its mirror image and label, any other opacity
+    /// shows them again.
+    pub(crate) fn requested(
+        &mut self,
+        surface: &str,
+        action: &str,
+        args: &serde_json::Value,
+    ) -> Result<(), ClientError> {
+        if action == "close" {
+            return self.rt.conn.apply(vec![Command::Close {
+                surface: surface.into(),
+            }]);
+        }
+        let Some(opacity) = args.get("opacity").and_then(serde_json::Value::as_f64) else {
+            return Ok(());
+        };
+        let Some(pane) = self.panes.iter().find(|p| p.window() == Some(surface)) else {
+            return Ok(());
+        };
+        let hidden = opacity <= 0.0;
+        let nodes = [pane.node(), pane.mirror()];
+        if hidden {
+            self.vanished.insert(surface.into());
+        } else {
+            self.vanished.remove(surface);
+        }
+        let commands: Vec<Command> = nodes
+            .iter()
+            .map(|id| {
+                update(
+                    id,
+                    PropsUpdate {
+                        opacity: Some(opacity),
+                        ..PropsUpdate::default()
+                    },
+                )
+            })
+            .collect();
+        self.rt.conn.apply(commands)?;
+        self.frame()
+    }
+
+    /// Answers a request of another client for a node of the construct:
+    /// for the window of a pane (`requested`), or for the opacity of a
+    /// pane of the scene (`pane_requested`).
+    pub(crate) fn node_request(
+        &mut self,
+        node: &str,
+        action: &str,
+        args: &serde_json::Value,
+    ) -> Result<(), ClientError> {
+        if self.own_window(node) {
+            return self.requested(node, action, args);
+        }
+        if action == "update" && burnable(node) {
+            return self.pane_requested(node, args);
+        }
+        Ok(())
+    }
+
+    /// Answers a request of another client for the opacity of a pane of
+    /// the scene (D58, dm-3: a burn of an effects plugin): a face of the
+    /// cube with its mirror image and, for the first face, the edges; a
+    /// window that floats on a face; a pane on a slot; a pane of a window
+    /// in the space as its window would. 0 hides, any other value shows.
+    pub(crate) fn pane_requested(
+        &mut self,
+        node: &str,
+        args: &serde_json::Value,
+    ) -> Result<(), ClientError> {
+        let Some(opacity) = args.get("opacity").and_then(serde_json::Value::as_f64) else {
+            return Ok(());
+        };
+        if let Some(window) = (self.panes.iter())
+            .find(|p| p.node() == node)
+            .and_then(|p| p.window().map(str::to_owned))
+        {
+            return self.requested(&window, "update", args);
+        }
+        if opacity <= 0.0 {
+            self.burnt.insert(node.to_owned());
+        } else {
+            self.burnt.remove(node);
+        }
+        let mut ids = vec![node.to_owned()];
+        if let Some(face) = crate::cube::face_index(node) {
+            ids.push(crate::cube::mirror_id(face));
+            if face == 0 {
+                ids.extend(crate::cube::EDGES.map(str::to_owned));
+            }
+        }
+        let commands: Vec<Command> = ids
+            .iter()
+            .map(|id| {
+                update(
+                    id,
+                    PropsUpdate {
+                        opacity: Some(opacity),
+                        ..PropsUpdate::default()
+                    },
+                )
+            })
+            .collect();
+        self.rt.conn.apply(commands)?;
+        self.frame()
+    }
+
+    /// Whether another client hid the window of pane `k` (D58).
+    pub(crate) fn vanished_pane(&self, k: usize) -> bool {
+        self.panes.get(k).is_some_and(|p| self.vanished_at(p))
+    }
+
+    /// Whether another client hid the window of a pane (D58).
+    pub(crate) fn vanished_at(&self, pane: &Pane) -> bool {
+        pane.window().is_some_and(|w| self.vanished.contains(w))
     }
 
     /// The nodes of a new pane: its mirror image, a shader node that reads

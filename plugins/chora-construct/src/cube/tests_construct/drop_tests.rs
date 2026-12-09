@@ -78,12 +78,7 @@ fn dragging_stood_back_on(tag: &str, faces: usize) -> (Construct, FakeCore, Log)
         .collect();
     xp.apply(desks).unwrap();
     drop(xp);
-    construct.moving = Some(Moving {
-        name: "foot".into(),
-        from: [0.0; 2],
-        at: [-200.0, 700.0],
-        yaw: 0.0,
-    });
+    construct.moving = Some(Moving::starting("foot", [0.0; 2], [-200.0, 700.0], 0.0));
     lines.lock().unwrap().clear();
     (construct, core, lines)
 }
@@ -354,8 +349,8 @@ fn a_drop_near_an_edge_lands_whole_on_the_face() {
 }
 
 /// co-80b (rc 2, Max C2): right after a pane went into the face at the
-/// front by a drop, the bar tells the one key that puts it back, by the
-/// word `Put back`, on the pull key, which gives it back to a pane.
+/// front by a drop, the hint of the pull key is the word `Put back`; it
+/// shows on the cube stood back only (dm-1), not over the face.
 #[test]
 fn after_a_drop_into_the_front_face_the_bar_tells_put_back() {
     let (mut construct, core, _lines) = dragging_stood_back("drop-back");
@@ -371,7 +366,14 @@ fn after_a_drop_into_the_front_face_the_bar_tells_put_back() {
     construct.hints.until = Some(std::time::Instant::now() + crate::hints::FLOWN);
     construct.draw_hints().unwrap();
     let words = word_of(&core, "construct-hints-pull-out-word");
-    assert_eq!(words.as_deref(), Some("Put back"), "the bar after the drop");
+    let stood_back = !construct.cube.as_ref().unwrap().view().forwards();
+    if stood_back {
+        assert_eq!(words.as_deref(), Some("Put back"), "the bar after the drop");
+    } else {
+        assert_eq!(words, None, "no hint bar over the face");
+    }
+    let language = chora_kit::words::Language::of_session();
+    assert_eq!(crate::hints::back_word(language), "Put back");
 }
 
 /// The text of the node `id` or of its first child with a text.

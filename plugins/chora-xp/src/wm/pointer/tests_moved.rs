@@ -200,7 +200,7 @@ mod parts {
         );
     }
 
-    /// A drag that the core kept moves the window with xp; one that does not
+    /// A drag moves the window with xp; one that does not
     /// move changes nothing, and a window that is gone is not moved.
     #[test]
     fn a_drag_moves_the_window_only_when_it_moves() {
@@ -209,13 +209,44 @@ mod parts {
         wm.press_node("xp-title-s1", LEFT_BUTTON, [150.0, 110.0]);
         assert!(wm.drag.is_some(), "the drag began");
         assert!(wm.dragged([150.0, 110.0]).is_empty(), "no move, no command");
-        wm.drag.as_mut().unwrap().kept = true;
         wm.dragged([200.0, 160.0]);
         assert_eq!(wm.windows[0].pos, [150, 150], "a kept drag moves in xp");
         wm.windows.clear();
         assert!(
             wm.dragged([250.0, 200.0]).is_empty(),
             "a window that is gone is not moved"
+        );
+    }
+
+    /// Owner call 12-08: no drag-out of xp in use. A title drag that goes past the edge of its face
+    /// stays in xp: the window follows the pointer, is never given to the construct, and the drag
+    /// goes on. The person flies out and pulls the window from the face of the cube instead.
+    #[test]
+    fn a_title_drag_past_the_edge_of_its_face_keeps_the_window_in_xp() {
+        let (mut wm, methods) = wm_on_fake_core("pointer-drag-face");
+        placed(&mut wm, "s1", [100, 100], [300, 200]);
+        let mut face = crate::wm::tests_moved::fake_output();
+        face.is_virtual = Some(true);
+        face.owner = Some("construct".into());
+        wm.bars = vec![crate::taskbar::Bar::new(&face)];
+        wm.press_node("xp-title-s1", LEFT_BUTTON, [150.0, 110.0]);
+        assert!(wm.drag.is_some(), "the drag began");
+        let before = methods.lock().unwrap().len();
+        wm.dragged([1500.0, 110.0]);
+        assert!(wm.index("s1").is_some(), "s1 is still a window of xp");
+        assert!(
+            wm.drag.as_ref().is_some_and(|d| d.surface == "s1"),
+            "the drag goes on in xp"
+        );
+        assert_eq!(
+            wm.windows[0].pos,
+            [1450, 100],
+            "the window follows the pointer past the edge"
+        );
+        let calls = methods.lock().unwrap()[before..].to_vec();
+        assert!(
+            calls.is_empty(),
+            "xp asked the core for nothing, it gave nothing: {calls:?}"
         );
     }
 

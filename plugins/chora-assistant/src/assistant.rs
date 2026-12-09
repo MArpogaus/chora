@@ -68,6 +68,12 @@ const ISLAND_LINGER: Duration = Duration::from_secs(2);
 /// after it went finds it gone, never half transparent.
 const FADE: f64 = 160.0;
 
+/// How long the island takes to cross-fade to the other theme, in milliseconds: as long as the space.
+const THEME_FADE_MS: f64 = 1000.0;
+
+/// The time between two frames of that fade.
+const FADE_FRAME: Duration = Duration::from_millis(33);
+
 /// The widest line of a sentence without a box.
 const MAX_PLAIN: f64 = 420.0;
 /// The widest line of a sentence that names a size.
@@ -324,6 +330,9 @@ pub struct Assistant {
     /// The file of `ring.frag`, none where it cannot be written: the ring
     /// then stays a still picture.
     ring_shader: Option<String>,
+    /// The theme the island came from and when it began to cross-fade to the
+    /// one of the look (dj1-11).
+    fade: Option<(bool, Instant)>,
 }
 
 /// The leaning tail of a balloon and its top-left corner, if it has one.
@@ -408,7 +417,7 @@ impl Assistant {
             ..Content::default()
         });
         let island_size = island.as_ref().map_or([0, 0], |content| {
-            island::picture(theme, content, values.dark).size
+            island::picture(theme, content, &chora_kit::glass::Material::of(values.dark)).size
         });
         let size = if values.island {
             island_size
@@ -442,6 +451,7 @@ impl Assistant {
             word: [0, 0],
             island_size,
             ring_shader,
+            fade: None,
             moves_at: None,
             blinks_at: now + Duration::from_secs(86_400),
             island,
@@ -523,7 +533,7 @@ impl Assistant {
     fn island_backdrop(&self, fresh: bool) -> Option<Command> {
         self.island.as_ref()?;
         let [w, h] = self.island_size.map(f64::from);
-        let m = chora_kit::glass::Material::of(self.values.dark);
+        let m = self.glass();
         let radius = h.min(chora_kit::glass::CAPSULE) / 2.0;
         crate::glass::backdrop(
             (ISLAND_GLASS, GROUP),
@@ -539,7 +549,7 @@ impl Assistant {
         let Some(content) = self.shown_island() else {
             return draw(theme, figure, self.state, self.shut);
         };
-        let picture = island::picture(theme, &content, self.values.dark);
+        let picture = island::picture(theme, &content, &self.glass());
         if self.ring_moves() {
             return picture;
         }
@@ -574,7 +584,7 @@ impl Assistant {
         self.island.as_ref()?;
         let shader = self.ring_shader.clone()?;
         let [x, y, w, h] = island::ring_rect(self.island_size[1]).map(f64::from);
-        let accent = chora_kit::glass::Material::of(self.values.dark).accent;
+        let accent = self.glass().accent;
         let mode = island::ring_mode(self.state);
         let uniforms = [
             ("accent".to_owned(), Uniform::Vector(accent[..3].to_vec())),
@@ -640,7 +650,7 @@ impl Assistant {
     fn shadow(&self, theme: &mut Theme, fresh: bool) -> Option<Command> {
         self.island.as_ref()?;
         let [w, h] = self.island_size.map(f64::from);
-        let m = chora_kit::glass::Material::of(self.values.dark);
+        let m = self.glass();
         let path = crate::glass::shadow(
             theme,
             [w, h],
@@ -676,7 +686,7 @@ impl Assistant {
         let Some(content) = self.shown_island() else {
             return Vec::new();
         };
-        let size = island::picture(theme, &content, self.values.dark).size;
+        let size = island::picture(theme, &content, &self.glass()).size;
         self.island_size = size;
         self.home = origin(self.values.anchor, self.area, size, self.values.margin);
         self.origin = self.home;
@@ -941,6 +951,46 @@ impl Assistant {
         .collect()
     }
 
+    /// The island cross-fades from the theme `dark` to the one of the look,
+    /// from `now` on (dj1-11).
+    pub fn fade_from(&mut self, dark: bool, now: Instant) {
+        self.fade = (dark != self.values.dark).then_some((dark, now));
+    }
+
+    /// The glass of the island at `now`: the mix of both themes while it
+    /// cross-fades.
+    fn material(&self, now: Instant) -> chora_kit::glass::Material {
+        use chora_kit::glass::Material;
+        let now_glass = Material::of(self.values.dark);
+        let Some((from, start)) = self.fade else {
+            return now_glass;
+        };
+        let k = (now.saturating_duration_since(start).as_secs_f64() * 1000.0 / THEME_FADE_MS)
+            .clamp(0.0, 1.0);
+        Material::of(from).mix(&now_glass, k * k * (3.0 - 2.0 * k))
+    }
+
+    /// The glass of the island now.
+    fn glass(&self) -> chora_kit::glass::Material {
+        self.material(chora_kit::clock::now())
+    }
+
+    /// The frames of the cross-fade: the island drawn again in the glass of
+    /// the time, and once more when the fade is over.
+    pub fn fade_frame(&mut self, theme: &mut Theme, now: Instant) -> Vec<Command> {
+        let Some((_, start)) = self.fade else {
+            return Vec::new();
+        };
+        if now.saturating_duration_since(start).as_secs_f64() * 1000.0 >= THEME_FADE_MS {
+            self.fade = None;
+        }
+        let mut commands = vec![self.face(theme)];
+        commands.extend(self.shadow(theme, false));
+        commands.extend(self.island_backdrop(false));
+        commands.extend(self.ring(false));
+        commands
+    }
+
     fn face(&self, theme: &mut Theme) -> Command {
         let picture = self.picture(theme, &self.values.figure);
         Command::Update {
@@ -1181,7 +1231,8 @@ impl Assistant {
 
     /// When the next move, blink or fade is due.
     pub fn due(&self) -> Instant {
-        [self.moves_at, self.fades_at]
+        let frame = self.fade.map(|_| chora_kit::clock::now() + FADE_FRAME);
+        [self.moves_at, self.fades_at, frame]
             .into_iter()
             .flatten()
             .fold(self.blinks_at, Instant::min)
@@ -1213,6 +1264,9 @@ impl Assistant {
                 now + blink_gap(self.blinks)
             };
             commands.push(self.face(theme));
+        }
+        if self.island.is_some() {
+            commands.extend(self.fade_frame(theme, now));
         }
         if self.fades_at.is_some_and(|at| at <= now) && self.island.is_some() {
             self.fades_at = None;
@@ -1352,6 +1406,7 @@ mod tests {
             island: None,
             island_size: [0, 0],
             ring_shader: None,
+            fade: None,
         }
     }
 
@@ -1412,6 +1467,37 @@ mod tests {
             assert!(figure.clear_of(Some(panel), &[]).is_some());
             assert_eq!(figure.origin[1], figure.home[1], "no text, no drop");
         }
+    }
+
+    /// dj1-11: the pill of the island takes the new theme over the time of the cross-fade of the
+    /// space, not in one frame: the glass is the old one at first, a mix half-way, the new one after.
+    #[test]
+    fn the_island_cross_fades_to_the_theme_of_the_look() {
+        let mut values = Values::neutral("sans-serif");
+        values.dark = true;
+        let now = Instant::now();
+        let mut island = assistant(&values, "listening", now);
+        island.island = Some(Content::default());
+        island.fade_from(false, now);
+        let (light, dark) = (
+            chora_kit::glass::Material::of(false).tint[0],
+            chora_kit::glass::Material::of(true).tint[0],
+        );
+        let tint = |at: Instant| island.material(at).tint[0];
+        assert!(
+            (tint(now) - light).abs() < 0.05 * (light - dark),
+            "at once {}",
+            tint(now)
+        );
+        let half = tint(now + Duration::from_millis(500));
+        assert!(
+            half < light - 0.2 * (light - dark) && half > dark + 0.2 * (light - dark),
+            "half {half}"
+        );
+        assert!(
+            (tint(now + Duration::from_millis(1100)) - dark).abs() < 1e-9,
+            "after"
+        );
     }
 
     /// Inside a pane of the construct the island dims to 0.6 (HUD spec,

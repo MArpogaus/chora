@@ -85,6 +85,7 @@ impl Construct {
         event: &Event,
         surface: &str,
     ) -> Result<(), ClientError> {
+        self.vanished.remove(surface);
         let owned = self.book.has(surface);
         let changes = self.book.apply(event);
         self.settle_plain(changes)?;

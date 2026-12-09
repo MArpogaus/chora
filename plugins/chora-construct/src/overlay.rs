@@ -182,18 +182,31 @@ impl Construct {
         .into()
     }
 
+    /// The glass of the elements over the space: the one of the theme of the
+    /// settings, or the mix of it with the glass before while the space
+    /// cross-fades, so that the pills fade with it (dj1-11).
+    fn glass_now(&self) -> chora_kit::glass::Material {
+        use chora_kit::glass::Material;
+        let dark = |theme| theme == crate::config::Theme::Dark;
+        let now = Material::of(dark(self.settings.value.theme()));
+        match &self.theme_fade {
+            Some(fade) => {
+                Material::of(dark(fade.from)).mix(&now, fade.share(chora_kit::clock::now()))
+            }
+            None => now,
+        }
+    }
+
     /// What the elements over the space draw with.
     pub(crate) fn styled(&self) -> Look<'_> {
         let style = &self.settings.value.style;
         Look {
             style,
-            colors: style.colors(self.settings.value.theme),
+            colors: style.colors(self.settings.value.theme()),
             plain: self.glass.plain,
             shader: &self.glass_shader,
             shadow: &self.shadow_shader,
-            glass: chora_kit::glass::Material::of(
-                self.settings.value.theme == crate::config::Theme::Dark,
-            ),
+            glass: self.glass_now(),
             metrics: &self.metrics,
         }
     }
@@ -372,9 +385,17 @@ impl Construct {
         self.rt.conn.apply(crate::modes::the_keyboard_to_the_look())
     }
 
-    /// The help closed: the window that had the keyboard gets it back.
+    /// The help closed: the window that had the keyboard gets it back. The
+    /// window of a pane that the key list stepped out of is only noted,
+    /// for the step back to name the way into a face for it (sh-77b,
+    /// rpc2-2); the keyboard stays with the walk.
     fn help_gives_keyboard(&mut self) -> Result<(), ClientError> {
+        let left = self.help_left.take();
         let Some(surface) = self.help_back.take() else {
+            if let (Some(host), Some(window)) = (&mut self.cube, left) {
+                host.note_focus(Some(window));
+                return Ok(());
+            }
             let in_face = (self.cube.as_ref())
                 .is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Use);
             if in_face {
@@ -385,6 +406,9 @@ impl Construct {
         let flown = self.flown.as_ref().is_some_and(|f| f.surface == surface);
         let shown = (self.panes.iter()).any(|p| p.window() == Some(&surface) && self.in_sight(p));
         if !(flown || shown) {
+            if let Some(host) = &mut self.cube {
+                host.note_focus(Some(surface));
+            }
             return Ok(());
         }
         self.walk_keys = false;
@@ -530,9 +554,11 @@ impl Construct {
         let flown = self.in_pane();
         let in_face = (self.cube.as_ref()).is_some_and(|c| c.view().mode() == Mode::Use);
         let engaged = flown || in_face;
-        if !self.hints.started || flown != self.hints.flown {
+        let face = (self.cube.as_ref().filter(|_| in_face && !flown)).map_or("", |c| c.client());
+        if !self.hints.started || flown != self.hints.flown || face != self.hints.face {
             self.hints.announce = true;
         }
+        face.clone_into(&mut self.hints.face);
         if !self.hints.started || engaged != self.hints.engaged {
             self.hints.started = true;
             self.hints.until = Some(now + if engaged { FLOWN } else { WALK });
@@ -560,8 +586,8 @@ impl Construct {
         if stood_back && !flown {
             return Some(Set::Cube);
         }
-        if self.pull_hint && in_face {
-            return Some(Set::Pull);
+        if engaged {
+            return None;
         }
         crate::hints::resting_set(crate::hints::Resting {
             engaged,
@@ -627,7 +653,6 @@ impl Construct {
                 hints.push(item(self.hint_keys_chord(), Word::AllKeys, "keys"));
                 hints
             }
-            Set::Pull => vec![item(Vec::new(), Word::PullHint, "pull")],
         }
     }
 
@@ -912,6 +937,23 @@ impl Construct {
         }
     }
 
+    /// Tells `construct.view` with where the camera stands: in a pane, or
+    /// in a face of the cube.
+    fn emit_view(&mut self) {
+        let view = chora_kit::hud::view_event(NAME, self.hints.flown, &self.hints.face);
+        if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", view) {
+            crate::log::log_warn!("chora-construct: emit the view: {err}");
+        }
+    }
+
+    /// Tells the view again to a HUD host that came up after the last
+    /// change, from the hints of the last look at the camera.
+    pub(crate) fn tell_view(&mut self) -> Result<(), ClientError> {
+        self.draw_hints()?;
+        self.emit_view();
+        Ok(())
+    }
+
     /// The hints anew when their set or the hint of the pointer changed.
     pub(crate) fn draw_hints(&mut self) -> Result<(), ClientError> {
         if self.output.is_none() {
@@ -923,10 +965,7 @@ impl Construct {
         let set = self.hint_set();
         self.hint_hover = self.hint_hover.take().filter(|_| set.is_some());
         if std::mem::take(&mut self.hints.announce) {
-            let view = chora_kit::hud::view_event(NAME, self.hints.flown);
-            if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", view) {
-                crate::log::log_warn!("chora-construct: emit the view: {err}");
-            }
+            self.emit_view();
         }
         let stamp = self.hint_stamp(set);
         let wanted = set.map(|s| (s, self.hovered_hint(), stamp));
@@ -942,6 +981,7 @@ impl Construct {
         };
         if matches!(had, Some((crate::hints::Set::Cube, ..)))
             && set != Some(crate::hints::Set::Cube)
+            && self.cube.is_some()
         {
             let language = chora_kit::words::Language::of_session();
             commands.extend(crate::hints::hide_chip_words(&self.cube_hints(language)));
@@ -980,10 +1020,7 @@ impl Construct {
         items: &[crate::hints::Item],
         hover: Option<&str>,
     ) -> Result<Vec<Command>, ClientError> {
-        let over = matches!(
-            set,
-            crate::hints::Set::Flown | crate::hints::Set::Rest | crate::hints::Set::Pull
-        );
+        let over = matches!(set, crate::hints::Set::Flown | crate::hints::Set::Rest);
         let out = [
             self.lens.w,
             self.lens.h - if over { crate::hints::LIFT } else { 0.0 },
@@ -1078,7 +1115,8 @@ impl Construct {
             return Ok(());
         }
         let same = (self.start_card.out.iter().zip(out)).all(|(a, b)| (a - b).abs() < 0.5);
-        if self.start_card.up && same {
+        let again = std::mem::take(&mut self.start_card.stale) && self.start_card.up;
+        if self.start_card.up && same && !again {
             return Ok(());
         }
         let words = start::words(Language::of_session());
@@ -1110,14 +1148,16 @@ impl Construct {
             };
             start::draw(&s.styled(), &model, out)
         })?);
-        commands.push(crate::panes::update(
-            start::START,
-            PropsUpdate {
-                opacity: Some(0.0),
-                ..PropsUpdate::default()
-            },
-        ));
-        commands.push(hud::fade(start::START, 1.0, hud::FADE_IN));
+        if !again {
+            commands.push(crate::panes::update(
+                start::START,
+                PropsUpdate {
+                    opacity: Some(0.0),
+                    ..PropsUpdate::default()
+                },
+            ));
+            commands.push(hud::fade(start::START, 1.0, hud::FADE_IN));
+        }
         self.rt.conn.apply(commands)?;
         self.start_card.up = true;
         self.start_card.out = out;

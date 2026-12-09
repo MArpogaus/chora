@@ -95,11 +95,8 @@ const EVENTS: &[&str] = &[
     "output.removed",
     "look.theme",
     "look.view",
-    "construct.theme",
     "construct.view",
-    "mc.theme",
-    "tiling.theme",
-    "xp.theme",
+    chora_kit::system::EVENT,
     chat::NOTIFY_READY,
 ];
 
@@ -182,6 +179,8 @@ struct Agent {
     deferred: Vec<&'static str>,
     /// Cache directories of looks that a figure on the screen still uses.
     stale: Vec<PathBuf>,
+    /// The nodes of a card that fades out, and when they go.
+    leaving: Option<(Instant, Vec<chora_scene::Command>)>,
     /// What the agent last said of each helper that it named.
     helpers: BTreeMap<String, rows::Helper>,
     /// The helper state machine of the kit: the one state of the helper,
@@ -202,6 +201,9 @@ struct Agent {
     assistant: Option<Assistant>,
     /// When the paperclip greets, at the first start of a session state.
     greet: Option<Instant>,
+    /// The greeting is for the entry into xp: it does not wait for a corner without a window, because the
+    /// person stepped in on purpose and windows fill the face.
+    greet_over: bool,
     /// Until when the greeting shows in the balloon; a press or a window
     /// under the balloon takes it away before.
     greeting: Option<Instant>,
@@ -375,17 +377,28 @@ impl Plugin for Agent {
             .and_then(|commands| self.apply(commands))
             .map_err(|e| rejected(e.to_string()));
         let _ = std::fs::remove_dir_all(old);
-        result
+        result.inspect(|&()| self.greet_on_entry(clock::now()))
     }
 }
 
 impl Agent {
+    /// Takes dark mode of the settings of the system as the theme of
+    /// every look.
+    fn follow_system(&mut self) {
+        let dark = chora_kit::system::load().appearance.dark;
+        self.switcher.set_system_dark(dark, clock::now());
+    }
+
     /// A look names its theme or its view, with the shared events `look.*`
-    /// (the core names the emitter in `look`) or with its old names.
+    /// (the core names the emitter in `look`); a change of the settings of
+    /// the system names dark mode for every look at once.
     fn look_event(&mut self, event: &str, client: &str, data: &Value) -> Result<(), ClientError> {
         let shared = event.starts_with("look.");
         let look = data["look"].as_str().filter(|_| shared).unwrap_or(client);
-        if event == "look.theme" || event == format!("{client}.theme") {
+        if event == chora_kit::system::EVENT {
+            self.follow_system();
+        }
+        if event == "look.theme" {
             let theme = data["theme"].as_str().unwrap_or_default();
             self.switcher.set_theme(look, theme, clock::now());
         }
@@ -394,6 +407,8 @@ impl Agent {
             self.in_pane = data["pane"] == true;
             let dim = (self.assistant.as_ref()).and_then(|a| a.island_dimmed(self.in_pane));
             self.apply(dim.into_iter().collect())?;
+            self.switcher
+                .set_face(data["face"].as_str().unwrap_or_default(), clock::now());
         }
         Ok(())
     }
@@ -409,6 +424,7 @@ impl Agent {
     /// Connects, subscribes to the events of the voice agent and exports
     /// the methods of the settings, and shows the figure if the agent is
     /// awake.
+    #[allow(clippy::too_many_lines, reason = "the fields of the agent, one by one")]
     fn start(
         (mut source, theme, values, look_cache): (Source, Theme, Values, PathBuf),
         (settings, folder): (settings::File<Config>, String),
@@ -430,6 +446,7 @@ impl Agent {
             failed: None,
             deferred: Vec::new(),
             stale: Vec::new(),
+            leaving: None,
             helpers: BTreeMap::new(),
             machine: chora_kit::helper::Helper::default(),
             slot: None,
@@ -441,6 +458,7 @@ impl Agent {
             assistant: None,
             greet: voice::greeting_pending().then(|| clock::now() + voice::GREET_AFTER),
             greeting: None,
+            greet_over: false,
             state_home: chora_scene::paths::state_home(),
             in_pane: false,
             voice: None,
@@ -463,6 +481,7 @@ impl Agent {
             keyboard_told: false,
             door_told: None,
         };
+        agent.follow_system();
         agent.ready().map_err(|e| e.to_string())?;
         agent.look_context = agent.switcher.applied().clone();
         agent.evaluate(clock::now()).map_err(|e| e.to_string())?;
@@ -478,6 +497,19 @@ impl Agent {
         self.drop_kept_nodes()?;
         let ready = serde_json::json!({"event": "assistant.ready", "data": {}});
         self.rt.conn.call::<_, Value>("events.emit", ready)?;
+        self.tell_look()
+    }
+
+    /// Tells `assistant.look {folder, dark}` when the folder or the theme
+    /// of the look on the screen changed, so that the notices wear it.
+    pub(crate) fn tell_look(&mut self) -> Result<(), ClientError> {
+        let (folder, dark) = (self.folder.clone(), self.values.dark);
+        if !self.switcher.look_told(&folder, dark) {
+            return Ok(());
+        }
+        let data = serde_json::json!({"folder": folder, "dark": dark});
+        let look = serde_json::json!({"event": "assistant.look", "data": data});
+        self.rt.conn.call::<_, Value>("events.emit", look)?;
         Ok(())
     }
 
@@ -668,6 +700,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         agent.flash_step(clock::now())?;
         agent.chat_step(Instant::now())?;
         agent.assistant_step(clock::now())?;
+        agent.leaving_step(clock::now())?;
         agent.switch_step(clock::now())?;
     }
 }
@@ -687,6 +720,7 @@ fn serve_wait(agent: &mut Agent) -> Duration {
             agent.switch_due(now),
             agent.greet_due(),
             agent.flash_due(),
+            agent.leaving_due(),
         ]
     };
     let timers = [agent.chat_due(real), agent.ask_due()];
@@ -766,7 +800,7 @@ mod tests {
 
     #[test]
     fn the_assistant_listens_for_the_shared_events_of_the_looks() {
-        for event in ["look.theme", "look.view", "construct.theme", "mc.theme"] {
+        for event in ["look.theme", "look.view", chora_kit::system::EVENT] {
             assert!(EVENTS.contains(&event), "{event}");
         }
     }
@@ -1073,6 +1107,7 @@ mod tests {
             failed: None,
             deferred: Vec::new(),
             stale: Vec::new(),
+            leaving: None,
             helpers: BTreeMap::new(),
             machine: chora_kit::helper::Helper::default(),
             slot: None,
@@ -1084,6 +1119,7 @@ mod tests {
             assistant: None,
             greet: None,
             greeting: None,
+            greet_over: false,
             state_home: Some(dir.join("state")),
             in_pane: false,
             voice: None,
@@ -1369,6 +1405,37 @@ mod tests {
         assert_eq!(before, after, "the test wrote {real:?}");
     }
 
+    /// do-5: a session that began in another look has not greeted: the paperclip greets when the figure of
+    /// xp shows the first time, the greeting is not spent while another look draws.
+    #[test]
+    fn the_greeting_waits_for_the_look_of_xp_do_5() {
+        let (mut agent, _dirs) = on_fake_core("greet-late", true);
+        assert_ne!(
+            agent.values.chat().form,
+            chora_kit::hud::ChatForm::Xp,
+            "another look draws"
+        );
+        let now = Instant::now();
+        agent.greet = Some(now);
+        agent.greet_step(now).unwrap();
+        assert!(agent.said.is_none(), "no balloon in another look");
+        agent.greet_on_entry(now);
+        assert!(agent.greet.is_none(), "another look arms nothing");
+        let xp = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/assets/assistant");
+        agent.source.assets = Some(xp);
+        let (theme, values, _) = agent
+            .source
+            .load(NEUTRAL, &Context::default())
+            .expect("the XP folder loads");
+        agent.theme = theme;
+        agent.values = values;
+        agent.sync_assistant(now).unwrap();
+        agent.greet_on_entry(now);
+        assert!(agent.greet.is_some(), "xp arms the greeting");
+        agent.greet_step(now + Duration::from_secs(2)).unwrap();
+        assert!(agent.said.is_some(), "the paperclip greets in xp");
+    }
+
     /// xp-30: the paperclip does not greet over a window: it waits, and
     /// the greeting is not spent.
     #[test]
@@ -1378,6 +1445,36 @@ mod tests {
         agent.greet_with(now, true).unwrap();
         assert!(agent.said.is_none(), "the paperclip greeted over a window");
         assert!(agent.greet.is_some(), "the greeting is still due");
+    }
+
+    /// do-5 / xp-30: the first start in xp keeps xp-30: the greeting waits while a window lies under the
+    /// balloon; a look change into xp does not arm the greeting over windows.
+    #[test]
+    fn the_first_start_in_xp_keeps_the_greeting_for_a_free_corner_xp_30() {
+        let (mut agent, _dirs) = xp_agent("greet-first");
+        let now = Instant::now();
+        let due = now + voice::GREET_AFTER;
+        agent.greet = Some(due);
+        agent.greet_on_entry(now);
+        assert!(!agent.greet_over, "the first start greets over a window");
+        assert_eq!(agent.greet, Some(due), "the first start keeps its time");
+    }
+
+    /// do-5 (demo beat 5): a look change into xp greets soon, over a window.
+    #[test]
+    fn a_look_change_into_xp_greets_over_a_window_do_5() {
+        let (mut agent, _dirs) = on_fake_core("greet-change", true);
+        let now = Instant::now();
+        agent.greet_on_entry(now);
+        assert!(!agent.greet_over, "another look arms nothing");
+        let xp = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/assets/assistant");
+        agent.source.assets = Some(xp);
+        let (theme, values, _) = agent.source.load(NEUTRAL, &Context::default()).unwrap();
+        agent.theme = theme;
+        agent.values = values;
+        agent.greet_on_entry(now);
+        assert!(agent.greet_over, "the change into xp greets over a window");
+        assert_eq!(agent.greet, Some(now + voice::GREET_ON_ENTRY));
     }
 
     /// A window meets the area when one of its rectangles overlaps it.

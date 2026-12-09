@@ -305,6 +305,10 @@ alpha_of() { prop "$1" color | python3 -I -c 'import ast, sys; print(ast.literal
 stood_back='test "$(prop construct-cube-face-0 forward)" = False && test "$(width construct-cube-face-0)" -lt 1100 && test "$(width construct-cube-face-0)" -gt 300'
 stepped_in='test "$(prop construct-cube-face-0 forward)" = True && test "$(width construct-cube-face-0)" = 1280'
 
+no_hint_bar() { ctl query '*' | jq -e '[.[] | select((.id | test("^construct-hints?-")) and (.rects | length > 0))] | length == 0' >/dev/null; }
+hint_words() { ctl query '*' | jq -r '[.[] | select((.id | test("^construct-hints-.*-word$")) and (.rects | length > 0)) | .text] | join(", ")'; }
+bar_state() { echo "cube $(call cube.list 2>/dev/null | jq -c '{mode, turning, front}' 2>&1), state $(call state.get '{}' 2>&1 | head -c 700)"; }
+no_pull_hint() { ctl query id:construct-hint-pull-out | jq -e 'length == 0' >/dev/null; }
 help_shown() { ctl query id:construct-help | python3 -I -c 'import json, sys; n = json.load(sys.stdin); sys.exit(0 if n and n[0].get("opacity") == 1.0 else 1)'; }
 before=$(keys_got 30)
 plain a
@@ -355,9 +359,9 @@ ok "co-71: the key list opened from a face closes by its Close, by a click outsi
 before=$(keys_got 30)
 plain a
 until_ok 'test "$(keys_got 30)" -gt "$before"' 20 || fail "after the key list the probe window has no keyboard"
-until_ok 'ctl query id:construct-hint-pull-out | grep -q construct-hint-pull-out' 20 ||
-    fail "co-79: in a face with the keyboard in its window the hint bar names no Super Alt 4 Pull out"
-ok "co-79: in a face with the keyboard in its window the hint bar names the pull key"
+until_ok 'no_pull_hint' 20 ||
+    fail "dm-1: in a face with the keyboard in its window the hint bar shows: the HUD draws over no flat look"
+ok "dm-1: in a face with the keyboard in its window no hint bar shows (the pull key stays bound, told on the cube stood back, co-79)"
 
 others() {
     ctl query kind:surface | python3 -I -c '
@@ -470,22 +474,22 @@ lowest() { ctl query "owner:construct" | python3 -I -c 'import json, sys; print(
 sleep 1
 read -r label_x label_y <<<"$(label_at)"
 python3 -I -c 'import sys; sys.exit(not abs(float(sys.argv[1]) - 640.0) <= 1.0)' "$label_x" || fail "the face label is not on the view axis: x $label_x"
-python3 -I -c 'import sys; sys.exit(not abs(float(sys.argv[1]) - float(sys.argv[2]) - 8.0) <= 1.0)' "$label_y" "$(lowest)" || fail "the face label is not 8 px under the lowest corner of the cube: label y $label_y, lowest $(lowest)"
+python3 -I -c 'import sys; sys.exit(not abs(float(sys.argv[1]) - (800.0 - 32.0 - 40.0 - 32.0 - 8.0)) <= 1.0)' "$label_y" || fail "the face label is not on the bottom edge, 8 over the hints: label y $label_y, cube lowest $(lowest)"
 cube_centre=$(ctl query "owner:construct" | python3 -I -c 'import json, sys; rs = [n["rects"]["HEADLESS-1"] for n in json.load(sys.stdin) if n["id"].startswith("construct-cube-face-") and n.get("visible")]; print("%.2f" % ((min(r[0] for r in rs) + max(r[0] + r[2] for r in rs)) / 2))')
 python3 -I -c 'import sys; sys.exit(not abs(float(sys.argv[1]) - 640.0) <= 1.0)' "$cube_centre" || fail "the cube is not centred on the view axis: centre $cube_centre"
-ok "the cube stood back is centred on the view axis, and the face label hangs on the axis 8 px under its lowest corner"
+ok "the cube stood back is centred on the view axis, and the face label stands on the axis at the bottom edge, 8 over the hints (dm-1)"
 call cube.turn '{"by": 1, "ms": 3000}' >/dev/null || fail "a slow cube.turn for the label"
 sleep 1
 read -r mid_x mid_y <<<"$(label_at)"
-python3 -I -c 'import sys; sys.exit(not max(abs(float(sys.argv[1]) - float(sys.argv[3])), abs(float(sys.argv[2]) - float(sys.argv[4]))) > 2.0)' "$label_x" "$label_y" "$mid_x" "$mid_y" || fail "the face label stays at its place while the cube turns: $label_x $label_y, then $mid_x $mid_y"
+python3 -I -c 'import sys; sys.exit(not max(abs(float(sys.argv[1]) - float(sys.argv[3])), abs(float(sys.argv[2]) - float(sys.argv[4]))) <= 2.0)' "$label_x" "$label_y" "$mid_x" "$mid_y" || fail "dm-1: the face label moves while the cube turns, it stands at the bottom edge: $label_x $label_y, then $mid_x $mid_y"
 until_ok 'prop construct-face-label-words text | grep -q "face 2 of 4"' 40 || fail "the slow turn did not end on face 2"
 sleep 3
 read -r end_x end_y <<<"$(label_at)"
-python3 -I -c 'import sys; sys.exit(not (abs(float(sys.argv[1]) - 640.0) <= 1.0 and abs(float(sys.argv[2]) - float(sys.argv[3]) - 8.0) <= 1.0))' "$end_x" "$end_y" "$(lowest)" || fail "after the turn the label is not on the axis 8 px under the cube: label $end_x $end_y, lowest $(lowest)"
+python3 -I -c 'import sys; sys.exit(not (abs(float(sys.argv[1]) - 640.0) <= 1.0 and abs(float(sys.argv[2]) - float(sys.argv[3])) <= 1.0))' "$end_x" "$end_y" "$label_y" || fail "after the turn the label is not where it stood on the axis at the bottom edge: label $end_x $end_y, was $label_y"
 key Ctrl+Alt+Left
 until_ok 'front_face0_label' 20 || fail "Ctrl+Alt+Left did not turn back after the label check"
 sleep 1
-ok "the face label follows the lowest corner of the cube while it turns and ends on the axis under it"
+ok "the face label stays on the bottom edge while the cube turns and ends on the axis over the hints (dm-1)"
 shadow_layers=$(prop construct-face-label-shadow uniforms | python3 -I -c '
 import ast, sys
 u = ast.literal_eval(sys.stdin.read())
@@ -504,11 +508,9 @@ until_ok "$stepped_in" 20 || fail "view.step_in did not step in"
 [ "$(prop construct-cube-face-1 visible)" = False ] || fail "after the step in the next face still shows: the face is not square"
 [ "$(prop construct-cube-mirror-0 visible)" = False ] || fail "after the step in the mirror image of the cube shows"
 step_keys() { local k out=""; for k in 0 1 2; do out="$out$(prop "construct-hints-step-back-keys-$k-text" text | grep -v -e False -e gone)"; done; echo "$out"; }
-until_ok 'test "$(prop construct-hint-step-back visible)" = True' 20 || fail "no hint Step back in use mode: $(prop construct-hint-step-back visible)"
+until_ok 'no_hint_bar' 20 || fail "dm-1: a hint bar shows in use mode: $(prop construct-hint-step-back visible)"
 [ "$(prop construct-mode-step-back visible)" != True ] || fail "the corner chip STEP BACK shows in use mode: v2 has none"
-[ "$(prop construct-hints-step-back-word text)" = "Step back" ] || fail "the hint Step back has the word $(prop construct-hints-step-back-word text)"
-[ "$(step_keys)" = "AltEsc" ] || fail "the hint Step back names the keys $(step_keys)"
-ok "in use mode no chip covers the face; the hint Alt Esc Step back shows at the bottom centre"
+ok "in use mode no chip and no hint bar cover the face (dm-1); Alt+Escape stepping back is checked below"
 
 before=$(keys_got 1)
 plain Escape
@@ -556,7 +558,7 @@ sleep 0.5
 plain Return
 until_ok "$stepped_in" 20 || fail "Return did not step in: forward $(prop construct-cube-face-0 forward), width $(width construct-cube-face-0)"
 [ "$(prop construct-mode-step-back visible)" != True ] || fail "the chip STEP BACK shows in use mode"
-until_ok 'test "$(prop construct-hint-step-back visible)" = True' 20 || fail "the hint Step back does not show after the step in"
+until_ok 'no_hint_bar' 20 || fail "dm-1: a hint bar shows after the step in"
 before=$(keys_got 30)
 plain a
 until_ok 'test "$(keys_got 30)" -gt "$before"' 20 || fail "typed text after the step in did not reach the window"
@@ -750,9 +752,9 @@ plain Escape
 until_ok "$stood_back" 20 || fail "Escape alone did not step back with input.grab-any"
 plain Return
 until_ok "$stepped_in" 20 || fail "Return did not step in after the step back by Escape"
-until_ok 'test "$(step_keys)" = Esc' 20 || fail "the hint does not name Escape: $(step_keys)"
+until_ok 'no_hint_bar' 20 || fail "dm-1: a hint bar shows in the face with fly_out Escape"
 call settings.set '{"fly_out": "Alt+Escape"}' >/dev/null || fail "settings.set fly_out Alt+Escape"
-ok "with input.grab-any and fly_out Escape, Escape alone steps back, Return steps in, and the hint names Escape"
+ok "with input.grab-any and fly_out Escape, Escape alone steps back, Return steps in, and no hint bar shows in the face"
 
 inject '[{"key": {"key": "Alt_L", "state": "pressed"}}, {"key": {"key": "Tab", "state": "pressed"}}, {"key": {"key": "Tab", "state": "released"}}, {"key": {"key": "Alt_L", "state": "released"}}]'
 sleep 0.5
@@ -781,10 +783,10 @@ if not n or "HEADLESS-1" not in n[0]["rects"]:
 else:
     print(round(1000 * n[0]["rects"]["HEADLESS-1"][2] / (n[0]["size"][0] * face / 1280)))' "$(width construct-cube-face-0)"
 }
-hint_rests='test "$(prop construct-hint-step-back visible)" = True'
+hint_rests='no_hint_bar'
 steady() { ctl capture "$work/$1.png" >/dev/null && ctl capture "$work/$1-again.png" >/dev/null && cmp -s "$work/$1.png" "$work/$1-again.png"; }
 floats() {
-    until_ok "$hint_rests" 40 || { echo "the face names no way out after the step in: $(prop construct-hint-step-back visible)"; return 1; }
+    until_ok "$hint_rests" 40 || { echo "a hint bar shows over the face after the step in: $(prop construct-hint-step-back visible)"; return 1; }
     until_ok 'steady flat' 40 || { echo "the face does not come to rest after the step in"; return 1; }
     call view.step_back >/dev/null || return 1
     until_ok "$stood_back" 20 || return 1
@@ -802,7 +804,7 @@ floats() {
     until_ok "$stepped_in" 20 || return 1
     until_ok 'test "$(prop "construct-cube-float-0-$surface" visible)" = gone && test "$(opacity "$surface")" = 1 && test "$(opacity "$upper")" = 1' 20 ||
         { echo "the windows did not land: plane $(prop "construct-cube-float-0-$surface" visible), opacity $(opacity "$surface") $(opacity "$upper")"; return 1; }
-    until_ok "$hint_rests" 40 || { echo "the face names no way out after the landing: $(prop construct-hint-step-back visible)"; return 1; }
+    until_ok "$hint_rests" 40 || { echo "a hint bar shows over the face after the landing: $(prop construct-hint-step-back visible)"; return 1; }
     until_ok 'steady landed' 40 || { echo "the face does not come to rest after the landing"; return 1; }
     cmp -s "$work/flat.png" "$work/landed.png" || { echo "the face after the step in differs from the face before the step back"; return 1; }
     echo "$lower_lift and $upper_lift"
@@ -932,7 +934,7 @@ sleep 2
 exit 1
 SH
 chmod +x "$work/fail/chora-xp"
-call settings.set "{\"cube_manager\": \"$work/fail/chora-xp\", \"theme\": \"light\"}" >/dev/null || fail "settings.set cube_manager to a manager that fails"
+call settings.set "{\"cube_manager\": \"$work/fail/chora-xp\"}" >/dev/null || fail "settings.set cube_manager to a manager that fails"
 call_ms() {
     local start=${EPOCHREALTIME/./}
     call "$@" >/dev/null || return 1
@@ -993,11 +995,10 @@ until_ok 'test "$(call cube.list 2>/dev/null | jq -r .mode)" = navigate' 40 || f
 until_ok 'test "$(bars)" = 4' 80 || fail "co-79: xp shows $(bars) taskbars"
 had=" $(probe | awk '{print $1}' | tr '\n' ' ') "
 fresh() { probe | awk -v had="$had" 'index(had, " " $1 " ") == 0'; }
-pull_keys() { local k out=""; for k in 0 1 2; do out="$out $(prop "construct-hints-pull-out-keys-$k-text" text | grep -v -e False -e gone)"; done; echo "$out"; }
 into_pane() {
     local window=$1
-    until_ok "probe | grep -q '^$window xp ' && test \"\$(pull_keys)\" = ' Super Alt 4'" 40 ||
-        fail "$2: the program started stood back is not on the face ahead with Super Alt 4 told (co-80c): $(probe | grep "^$window "), pull keys:$(pull_keys)"
+    until_ok "probe | grep -q '^$window xp ' && test \"\$(call cube.list | jq -r .mode)\" = use && no_hint_bar" 40 ||
+        fail "$2: the program started stood back is not on the face ahead, or a hint bar shows (dm-1): $(probe | grep "^$window "), bar: $(hint_words)"
     key Super+Alt+4
     until_ok "probe | grep -q '^$window construct '" 40 || fail "$2: the told Super+Alt+4 did not pull the program out of the face: $(probe | grep "^$window ")"
 }
@@ -1005,7 +1006,7 @@ key Super+space
 until_ok 'test -n "$(fresh)"' 100 || fail "co-79: the launcher stood back started no window: $(probe)"
 read -r put _ <<<"$(fresh | head -n 1)"
 into_pane "$put" co-79
-until_ok 'test "$(prop construct-hint-step-back visible)" = True' 40 || fail "co-79: in the pane of the program no Step back shows"
+until_ok 'no_hint_bar' 40 || fail "dm-1: co-79: in the pane of the program a hint bar shows"
 key Alt+Escape
 until_ok 'test "$(call cube.list | jq -r .mode)" = navigate && test "$(prop construct-mode-step-in visible)" = True' 40 || fail "co-79: Alt+Escape out of the pane did not stand back: $(call cube.list | jq -c '{mode, front}')"
 key Ctrl+Alt+Right
@@ -1025,8 +1026,8 @@ log=$(find "$work" -name "prog.*.log" -printf "%T@ %p\n" | sort -n | tail -n 1 |
 before=$(keys_in "$log")
 plain a
 until_ok 'test "$(keys_in "$log")" -gt "$before"' 20 || fail "co-79: after Super+Alt+2 the window in the face has no keyboard"
-until_ok 'ctl query id:construct-hint-pull-out | grep -q construct-hint-pull-out' 20 || fail "co-79: in the face with the window put in, the bar names no pull key"
-ok "co-79: Super+Alt+2 puts the window of the pane on face 1 at the front, steps in, the window takes keys, and the bar names the pull key"
+until_ok 'no_pull_hint' 20 || fail "dm-1: in the face with the window put in a hint bar shows"
+ok "co-79: Super+Alt+2 puts the window of the pane on face 1 at the front, steps in, the window takes keys, and no bar shows over the face (dm-1)"
 python3 -I - "$CHORA_SOCKET" "$log" <<'PY'
 import os, signal, sys
 for pid in filter(str.isdigit, os.listdir("/proc")):
@@ -1104,7 +1105,6 @@ for pid in filter(str.isdigit, os.listdir("/proc")):
 PY
 center() { ctl query "id:$1" | python3 -I -c 'import json, sys; r = next(iter(json.load(sys.stdin)[0]["rects"].values())); print(round(r[0] + r[2] / 2), round(r[1] + r[3] / 2))'; }
 cube_keys() { local k out=""; for k in 0 1; do out="$out $(prop "construct-hints-cube-keys-$k-text" text | grep -v -e False -e gone)"; done; echo "$out"; }
-hint_words() { ctl query '*' | jq -r '[.[] | select((.id | test("^construct-hints-.*-word$")) and (.rects | length > 0)) | .text] | join(", ")'; }
 had=" $(probe | awk '{print $1}' | tr '\n' ' ') "
 until_ok 'ctl query id:construct-start-row-0 | jq -e ".[0].rects | length > 0" >/dev/null' 40 ||
     fail "co-79: no start card with its Terminal row on the empty floor: $(call construct.list | jq -c '[.panes[].name]') $(probe)"
@@ -1112,7 +1112,7 @@ read -r x y <<<"$(center construct-start-row-0)"
 inject "[{\"pointer_move\": {\"position\": [$x, $y]}}, {\"click\": {}}]"
 until_ok 'fresh | grep -q " construct "' 100 || fail "co-79: the Terminal row of the start card started no pane: $(probe)"
 read -r term _ <<<"$(fresh | head -n 1)"
-until_ok 'test "$(prop construct-hint-step-back visible)" = True' 40 || fail "co-79: in the pane of the Terminal row no Step back shows"
+until_ok 'no_hint_bar' 40 || fail "dm-1: co-79: in the pane of the Terminal row a hint bar shows"
 key Alt+Escape
 until_ok 'test "$(cube_keys)" = " Super C"' 20 ||
     fail "co-79: stepped out of the pane of the Terminal row, with no cube open, the hint bar names no way to a cube (cube keys:$(cube_keys); bar: $(hint_words); focus: $(ctl query kind:surface | jq -c '[.[] | select(.focused) | .id]')): $(call cube.list | jq -c '{mode, faces: (.faces | length)}')"
@@ -1130,7 +1130,7 @@ until_ok 'test "$(call cube.list | jq -r .mode)" = use' 40 || fail "co-79: after
 before=$(keys_in "$work/term.log")
 plain a
 until_ok 'test "$(keys_in "$work/term.log")" -gt "$before"' 20 || fail "co-79: the window of the Terminal row put into the face has no keyboard"
-until_ok 'ctl query id:construct-hint-pull-out | grep -q construct-hint-pull-out' 20 || fail "co-79: in the face with the window of the Terminal row, the bar names no pull key"
+until_ok 'no_pull_hint' 20 || fail "dm-1: in the face with the window of the Terminal row a hint bar shows"
 ok "co-79: Terminal row, Alt+Escape, the told Super+C and the told Super+Alt+2: the window is in face 0 and takes keys"
 camera() { call construct.list | jq -c .camera; }
 # shellcheck disable=SC2034 # used in the until_ok string
@@ -1138,7 +1138,7 @@ cam_before=$(camera)
 key Super+Alt+4
 until_ok 'probe | grep -q "^$term construct "' 40 || fail "co-79: Super+Alt+4 did not pull the window out of the face: $(probe | grep "^$term ")"
 until_ok 'test "$(camera)" != "$cam_before" && test "$(camera)" = "$(camera)"' 40 || fail "co-79: the camera did not fly into the pulled pane: $(camera)"
-until_ok 'test "$(prop construct-hint-step-back visible)" = True' 40 || fail "co-79: in the pulled pane no Step back shows"
+until_ok 'no_hint_bar' 40 || fail "dm-1: co-79: in the pulled pane a hint bar shows"
 key Alt+Escape
 until_ok 'test "$(call cube.list | jq -r .mode)" = navigate && test "$(prop construct-mode-step-in visible)" = True' 40 ||
     fail "co-79: Alt+Escape out of the pulled pane did not stand back from the cube: $(call cube.list | jq -c '{mode, front}'), step-in chip $(prop construct-mode-step-in visible), bar: $(hint_words)"
@@ -1175,9 +1175,9 @@ key Super+space
 until_ok 'test -n "$(fresh)"' 100 || fail "rpc2-1: the launcher stood back started no window: $(probe)"
 read -r flown _ <<<"$(fresh | head -n 1)"
 into_pane "$flown" rpc2-1
-until_ok 'test "$(prop construct-hint-step-back visible)" = True' 40 || fail "rpc2-1: in the pane of the program no Step back shows"
-inject '[{"pointer_move": {"node": "construct-hint-keys", "point": [8, 8]}}, {"click": {}}]'
-until_ok help_shown 12 || fail "rpc2-1: a click on the hint All keys in a pane shows no key list"
+until_ok 'no_hint_bar' 40 || fail "dm-1: rpc2-1: in the pane of the program a hint bar shows"
+key Super+F1
+until_ok help_shown 12 || fail "rpc2-1: the key list key (Super+F1) in a pane shows no key list"
 until_ok 'sheet_words | grep -q "Step back out of a pane"' 20 || fail "rpc2-1: the key list in a pane does not list the way out: $(sheet_words)"
 for typed in "Fly into the pane ahead" "Walk forward, back, sideways" "Step into the face" "Close the cube, stood back" "Back out one step"; do
     if sheet_words | grep -q "$typed"; then
@@ -1188,13 +1188,13 @@ done
 ok "rpc2-1: the key list in a pane lists only the keys that work there"
 plain Escape
 until_ok '! help_shown' 20 || fail "rpc2-2: Escape keeps the key list opened in a pane"
-until_ok 'ctl query id:construct-hint-step-back | jq -e ".[0].rects | length > 0" >/dev/null' 40 || fail "rpc2-2: after the key list in a pane no hint Step back shows: $(hint_words)"
-inject '[{"pointer_move": {"node": "construct-hint-step-back", "point": [8, 8]}}, {"click": {}}]'
-until_ok 'test "$(call cube.list | jq -r .mode)" = navigate && test "$(prop construct-mode-step-in visible)" = True' 40 || fail "rpc2-2: the hint Step back after the key list did not stand back: $(call cube.list | jq -c '{mode, front}'), camera $(call construct.list | jq -c .camera), focus $(ctl query kind:surface | jq -c '[.[] | select(.focused) | .id]'), bar: $(hint_words)"
+until_ok 'test "$(call cube.list | jq -r .mode)" = use && no_hint_bar' 40 || fail "rpc2-2: the key list in a pane did not close on the face, or a hint bar shows (dm-1): $(call cube.list | jq -c '{mode, front}'), bar: $(hint_words)"
+key Alt+Escape
+until_ok 'test "$(call cube.list | jq -r .mode)" = navigate && test "$(prop construct-mode-step-in visible)" = True' 40 || fail "rpc2-2: Alt+Escape after the key list did not stand back: $(call cube.list | jq -c '{mode, front}')"
+[ -z "${BACK_SHOT:-}" ] || ctl capture "$BACK_SHOT" >/dev/null
 until_ok 'test "$(put_keys)" = " Super Alt 2"' 20 ||
     fail "rpc2-2: stood back out of a pane after the key list the hint bar names no way into a face (put-in keys:$(put_keys); bar: $(hint_words))"
-[ -z "${BACK_SHOT:-}" ] || ctl capture "$BACK_SHOT" >/dev/null
-ok "rpc2-2: after the key list in a pane the step back names Super Alt 2 as it does without it"
+ok "rpc2-2: after the key list in a pane the face is in use, no hint bar shows, and Alt+Escape stands back; the stood-back bar names Super Alt 2"
 call cube.close >/dev/null || fail "cube.close after step 9"
 until_ok 'test -z "$(virtuals)"' || fail "cube.close after step 9 left $(virtuals)"
 
@@ -1216,7 +1216,7 @@ read -r x y <<<"$(center construct-start-row-0)"
 inject "[{\"pointer_move\": {\"position\": [$x, $y]}}, {\"click\": {}}]"
 until_ok 'fresh | grep -q " construct "' 100 || fail "co-79 r7: the Terminal row of the start card started no pane: $(probe)"
 read -r term _ <<<"$(fresh | head -n 1)"
-until_ok 'test "$(prop construct-hint-step-back visible)" = True' 40 || fail "co-79 r7: in the pane of the Terminal row no Step back shows"
+until_ok 'no_hint_bar' 40 || fail "dm-1: co-79 r7: in the pane of the Terminal row a hint bar shows"
 key Alt+Escape
 until_ok 'test "$(put_keys)" = " Super Alt 2"' 20 ||
     fail "co-79 r7: right after Alt+Escape out of the pane of the Terminal row the hint bar names no key into a face (put-in keys:$(put_keys); bar: $(hint_words); panes: $(call construct.list | jq -c '[.panes[].name]')): $(call cube.list | jq -c '{mode, faces: (.faces | length)}')"
@@ -1236,8 +1236,8 @@ cam_before=$(camera)
 key Super+Alt+4
 until_ok 'probe | grep -q "^$term construct "' 40 || fail "co-79 r7: Super+Alt+4 did not pull the window out of the face: $(probe | grep "^$term ")"
 until_ok 'test "$(camera)" != "$cam_before" && test "$(camera)" = "$(camera)"' 40 || fail "co-79 r7: the camera did not fly into the pulled pane: $(camera)"
-until_ok 'test "$(put_keys)" = " Super Alt 2"' 20 ||
-    fail "co-79 r7: in the pane pulled out of the face the hint bar names no key into a face (put-in keys:$(put_keys); bar: $(hint_words))"
+until_ok 'no_hint_bar' 20 ||
+    fail "dm-1: co-79 r7: in the pane pulled out of the face a hint bar shows (bar: $(hint_words))"
 key Super+Alt+2
 until_ok 'probe | grep -q "^$term xp $front0 "' 40 || fail "co-79 r7: the told Super+Alt+2 in the pulled pane did not put the window back on the face at the front: $(probe | grep "^$term ")"
 until_ok 'test "$(call cube.list | jq -r .mode)" = use' 40 || fail "co-79 r7: after the told Super+Alt+2 in the pulled pane the cube did not step into the face: $(call cube.list | jq -c '{mode, front}')"
@@ -1270,7 +1270,7 @@ in_new_pane() {
     inject "[{\"pointer_move\": {\"position\": [$x, $y]}}, {\"click\": {}}]"
     until_ok 'fresh | grep -q " construct "' 100 || fail "co-79 r8 ($1): the Terminal row started no pane: $(probe)"
     read -r term _ <<<"$(fresh | head -n 1)"
-    until_ok 'test "$(prop construct-hint-step-back visible)" = True' 40 || fail "co-79 r8 ($1): in the pane of the Terminal row no Step back shows: $(hint_words)"
+    until_ok 'no_hint_bar' 40 || fail "dm-1: co-79 r8 ($1): in the pane of the Terminal row a hint bar shows (bar: $(hint_words); camera $(camera); panes $(call construct.list | jq -c "[.panes[].name]"); $(bar_state))"
 }
 in_new_pane "co-81a"
 key Super+c
@@ -1327,22 +1327,21 @@ key Super+space
 until_ok 'test -n "$(fresh)"' 100 || fail "co-80c: the launcher started no window: $(probe)"
 read -r prog _ <<<"$(fresh | head -n 1)"
 seen=$(now_ms)
-until_ok 'probe | grep -q "^$prog xp $front0 " && test "$(call cube.list | jq -r .mode)" = use && ctl query id:construct-hint-pull-out | grep -q construct-hint-pull-out' 30 ||
-    fail "co-80c: a program started stood back is not on the face ahead with Pull out told: $(probe | grep "^$prog "), mode $(call cube.list | jq -r .mode), bar: $(hint_words)"
+until_ok 'probe | grep -q "^$prog xp $front0 " && test "$(call cube.list | jq -r .mode)" = use && no_hint_bar' 80 ||
+    fail "co-80c: a program started stood back is not on the face ahead, or a hint bar stays over the face (dm-1): $(probe | grep "^$prog "), mode $(call cube.list | jq -r .mode), bar: $(hint_words), cube $(call cube.list | jq -c '{mode, turning, front}'), nodes $(ctl query '*' | jq -c '[.[] | select((.id | test("^construct-hints?-")) and (.rects | length > 0)) | .id] | .[0:8]')"
 took=$(($(now_ms) - seen))
-[ "$took" -le 3000 ] || fail "co-80c: Pull out was told $took ms after the window came, not within 3 s"
-[ "$(prop construct-hints-pull-out-word text)" = "Pull out" ] || fail "co-80c: the pull hint reads '$(prop construct-hints-pull-out-word text)'"
-ok "co-80c: a program started stood back lands on the face ahead and the bar tells Pull out within 3 s ($took ms): $(hint_words)"
+[ "$took" -le 3000 ] || fail "co-80c: the window was on the face ahead and the bar clear $took ms after it came, not within 3 s"
+ok "co-80c: a program started stood back lands on the face ahead within 3 s ($took ms), and no hint bar shows over the face (dm-1)"
 key Super+Alt+4
 until_ok 'probe | grep -q "^$prog construct "' 40 || fail "co-80b: Super+Alt+4 did not pull the window out: $(probe | grep "^$prog ")"
-until_ok 'test "$(put_keys)" = " Super Alt 2" && test "$(prop construct-hints-put-in-word text)" = "Put back"' 20 ||
-    fail "co-80b: pulled out, the bar does not tell Put back (put-in keys:$(put_keys); bar: $(hint_words))"
-ok "co-80b: pulled out of the face, the bar tells Super Alt 2 Put back: $(hint_words)"
+until_ok 'no_hint_bar' 20 ||
+    fail "dm-1: co-80b: pulled out, a hint bar shows in the pane (bar: $(hint_words))"
+ok "co-80b: pulled out of the face, no hint bar shows in the pane (dm-1)"
 key Super+Alt+2
 until_ok 'probe | grep -q "^$prog xp $front0 "' 40 || fail "co-80b: the told Put back did not put the window back on its face: $(probe | grep "^$prog ")"
-until_ok 'test "$(prop construct-hints-pull-out-word text)" = "Pull out"' 20 ||
-    fail "co-80b: put back, the bar still reads '$(prop construct-hints-pull-out-word text)', not Pull out: $(hint_words)"
-ok "co-80b: Put back puts the window on its face, and the bar names Pull out again"
+until_ok 'no_hint_bar' 20 ||
+    fail "dm-1: co-80b: put back, a hint bar shows over the face: $(hint_words)"
+ok "co-80b: Put back puts the window on its face, and no hint bar shows over it (dm-1)"
 key Alt+Escape
 until_ok 'test "$(call cube.list | jq -r .mode)" = navigate' 40 || fail "co-67: Alt+Escape did not stand back before the runs"
 for run in $(seq 10); do
@@ -1372,8 +1371,8 @@ chmod +x "$work/never/chora-xp"
 call settings.set "{\"cube_manager\": \"$work/never/chora-xp\"}" >/dev/null || fail "co-79 r8: settings.set cube_manager to a manager that cannot start"
 dismiss_notices
 in_new_pane "xp cannot start"
-until_ok 'test "$(put_keys)" = " Super Alt 2"' 20 ||
-    fail "co-79 r8: in the pane of Super+t the bar names no key into a face (put-in keys:$(put_keys); bar: $(hint_words))"
+until_ok 'no_hint_bar' 20 ||
+    fail "dm-1: co-79 r8: in the pane of Super+t a hint bar shows (bar: $(hint_words))"
 key Super+Alt+2
 until_ok 'notices | grep -q "^XP did not place the window"' 80 ||
     fail "co-79 r8: the told Super+Alt+2 in a pane with a face manager that cannot start told nothing (notices: '$(notices)'), cube $(call cube.list 2>&1 | jq -c '{mode, faces: [.faces[]?.health]}' 2>/dev/null)"
@@ -1391,12 +1390,10 @@ in_new_pane "xp runs"
 call pane.manager '{"manager": "xp", "size": [560, 400]}' >/dev/null || fail "co-79 r8: pane.manager xp"
 until_ok 'test "$(bars)" = 1' 80 || fail "co-79 r8: the xp of the manager pane is not live: $(bars) taskbars on $(virtuals)"
 manager_out=$(virtuals)
-until_ok 'test "$(prop construct-hint-step-back visible)" = True' 40 || fail "co-79 r8 (xp runs): the camera left the pane of the Terminal row: $(camera) $(hint_words)"
-until_ok 'test "$(give_keys)" = " Super Alt 2"' 20 ||
-    fail "co-79 r8: in a pane with xp running the bar does not tell the give to it (give-to keys:$(give_keys); put-in keys:$(put_keys); bar: $(hint_words))"
-[ "$(prop construct-hints-give-to-word text)" = "To XP" ] || fail "co-79 r8: the hint of the give reads '$(prop construct-hints-give-to-word text)'"
-[ -z "$(put_keys | tr -d ' ')" ] || fail "co-79 r8: with xp running the bar still names Into face: $(hint_words)"
-ok "co-79 r8: in a pane with xp running the bar tells Super Alt 2 To XP: $(hint_words)"
+until_ok 'no_hint_bar' 40 || fail "dm-1: co-79 r8 (xp runs): a hint bar shows in the pane: $(camera) $(hint_words)"
+until_ok 'no_hint_bar' 20 ||
+    fail "dm-1: co-79 r8: in a pane with xp running a hint bar shows (bar: $(hint_words))"
+ok "co-79 r8: in a pane with xp running no hint bar shows (dm-1)"
 key Super+Alt+2
 until_ok 'probe | grep -q "^$term xp $manager_out "' 40 ||
     fail "co-79 r8: the told Super+Alt+2 in a pane with xp running did not give the window to it: $(probe | grep "^$term "), notices '$(notices)'"

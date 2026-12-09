@@ -215,6 +215,7 @@ impl Wm {
                 w.surface != surface
                     && w.shown
                     && !w.minimized
+                    && !self.floats.vanished(&w.surface)
                     && w.desktop == self.desktop
                     && self.on_front(&w.surface)
             })
@@ -382,6 +383,10 @@ impl Wm {
                     ..PropsUpdate::default()
                 },
             });
+        }
+        if self.floats.vanished(surface) && self.is_active(surface) {
+            let next = self.topmost_except(surface);
+            commands.extend(self.focus(next.as_deref()));
         }
         let meta = asked.meta.map(|mut meta| {
             meta.remove(restart::KEY);
@@ -662,7 +667,7 @@ impl Wm {
         let mut commands = Vec::new();
         let mut changed = false;
         for (bar, desk) in self.bars.iter_mut().zip(desks) {
-            changed |= bar.show_pager(hosted);
+            changed |= bar.show_pager(hosted, self.taskbar.pager);
             commands.extend(bar.pager(&mut self.theme, desk, hovered));
         }
         if changed {
@@ -737,7 +742,7 @@ impl Wm {
         };
         if node.starts_with("xp-tray-") {
             if let Some(clock) = bar.clock_rect() {
-                let date = chrono::Local::now().format("%A, %B %-d, %Y").to_string();
+                let date = crate::datetime::now().format("%A, %B %-d, %Y").to_string();
                 self.tip.rest(node, date, clock, Instant::now());
             }
             return Vec::new();

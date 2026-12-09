@@ -27,8 +27,11 @@ const MAX_MS: f64 = 86_400_000.0;
 
 /// How long a stepped clock stands without a step. After that the
 /// recording counts as gone, for example a `choractl record` that was
-/// killed, and the clock runs again.
-const STALE: Duration = Duration::from_secs(2);
+/// killed, and the clock runs again. A frame of a full take can take
+/// seconds: the HUD host answered its step 3 s late after a switch to
+/// dark mode, and the fade of the space then ran out on the wall clock
+/// (dm-27).
+const STALE: Duration = Duration::from_secs(10);
 
 /// A stopped clock: its time, when it was stopped on the monotonic
 /// clock, and where the recording started, as the time of the plugin
@@ -83,15 +86,17 @@ pub fn since(earlier: Instant) -> Duration {
 /// Stops the clock at `ms` of a recording, or lets it run again with
 /// `None`. The first step of a recording stops the clock where it is, and
 /// the later steps move it on from there, so the time never goes back. A
-/// `ms` below the one before starts a new recording.
+/// `ms` below the one before starts a new recording, which goes on from the
+/// time where the stopped clock stands.
 pub fn set(ms: Option<f64>) {
     let Some(ms) = ms else {
         STEPPED.set(None);
         return;
     };
     let (ms, real) = (ms.clamp(0.0, MAX_MS), Instant::now());
-    let running = STEPPED.get().filter(|s| at(real) == s.time && ms >= s.last);
-    let (start, first) = running.map_or((real, ms), |s| (s.start, s.first));
+    let held = at(real);
+    let running = STEPPED.get().filter(|s| held == s.time && ms >= s.last);
+    let (start, first) = running.map_or((held, ms), |s| (s.start, s.first));
     STEPPED.set(Some(Stepped {
         time: start + Duration::from_secs_f64((ms - first) / 1000.0),
         since: real,
@@ -168,13 +173,46 @@ mod tests {
         let stopped = now();
         let soon = Instant::now() + Duration::from_millis(500);
         assert_eq!(at(soon), stopped, "between the steps of a slow frame");
-        let late = Instant::now() + Duration::from_secs(3);
+        let late = Instant::now() + Duration::from_secs(11);
         assert_eq!(at(late), late, "the recording died: the clock runs");
         assert_eq!(
             at(late + Duration::from_secs(1)),
             late + Duration::from_secs(1)
         );
         set(None);
+    }
+
+    #[test]
+    fn a_stepped_clock_stands_through_a_frame_that_takes_seconds() {
+        step(json!({"ms": 0.0})).unwrap();
+        let stopped = now();
+        let slow = Instant::now() + Duration::from_secs(4);
+        assert_eq!(
+            at(slow),
+            stopped,
+            "a slow plugin answers its step after 3 s"
+        );
+        set(None);
+    }
+
+    /// dj1-2 (take): the clock stands between two recordings, so that an animation of 700 ms
+    /// that a segment of the take left after four frames goes on with the next segment: a new
+    /// recording starts from the time where the stopped clock stands, not from the wall clock
+    /// of the second or so that the next segment takes to start (the lift of a pane then ended
+    /// in its first segment and the pane jumped to its place).
+    #[test]
+    fn a_new_recording_goes_on_where_the_stopped_clock_stands() {
+        step(json!({"ms": 0.0})).unwrap();
+        step(json!({"ms": 1000.0 / 30.0})).unwrap();
+        let stopped = now();
+        std::thread::sleep(Duration::from_millis(300));
+        step(json!({"ms": 0.0})).unwrap();
+        let gap = now().saturating_duration_since(stopped);
+        set(None);
+        assert!(
+            gap < Duration::from_millis(5),
+            "the next segment starts {gap:?} after where the clock stopped"
+        );
     }
 
     #[test]

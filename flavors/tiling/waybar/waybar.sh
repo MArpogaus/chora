@@ -25,6 +25,9 @@
 # for as long as it and its waybar run, and a second start (the panel unit
 # beside the panel that chora-tiling started, or the other way round) says so
 # on stderr and ends with 0, so that a session never draws two bars.
+# The file waybar.json in chora/tiling of the config directory, when it holds a
+# JSON object, is merged over the config of the flavor, `include` and `output`
+# excepted.
 # Usage: sh waybar.sh DIR   DIR: the waybar folder of the flavor
 command -v jq >/dev/null 2>&1 || {
     echo "waybar.sh: jq is not installed; the panel of the tiling flavor needs it" >&2
@@ -77,6 +80,11 @@ panel_outputs() {
         '[.[].name | select(. as $n | $tiling | index($n) | not) | "!" + .] + ["*"]'
 }
 
+own_config() {
+    file=${XDG_CONFIG_HOME:-$HOME/.config}/chora/tiling/waybar.json
+    [ -f "$file" ] && jq -c 'if type == "object" then del(.include, .output) else {} end' "$file" 2>/dev/null || echo '{}'
+}
+
 tiling=""
 for _ in 1 2 3 4 5 6 7 8 9 10; do
     tiling=$(tiling_outputs) && [ -n "$tiling" ] && break
@@ -92,13 +100,14 @@ while :; do
     else
         outputs='["*"]'
     fi
-    jq -n --arg include "$dir/config.jsonc" --argjson outputs "${outputs:-[\"*\"]}" \
-        '{include: [$include], output: $outputs}' >"$config"
+    jq -n --arg include "$dir/config.jsonc" --argjson outputs "${outputs:-[\"*\"]}" --argjson own "$(own_config)" \
+        '$own + {include: [$include], output: $outputs}' >"$config"
     prepare
     trap '' USR1 USR2 RTMIN+1 RTMIN+2
     waybar --config "$config" --style "$style/style.css" 9>&- &
     pid=$!
-    trap - USR1 USR2 RTMIN+1 RTMIN+2
+    trap - USR1 RTMIN+1 RTMIN+2
+    trap 'prepare; [ -z "$pid" ] || kill -USR2 "$pid" 2>/dev/null' USR2
     echo "$pid" >"$pids/waybar.pid"
     while kill -0 "$pid" 2>/dev/null; do
         sleep 2

@@ -12,8 +12,8 @@ impl Construct {
     /// Names the theme of the space to the HUD host, which colours its
     /// look by it.
     pub(crate) fn name_theme(&mut self) -> Result<(), ClientError> {
-        let dark = self.settings.value.theme == crate::config::Theme::Dark;
-        let emit = chora_kit::hud::theme_event(NAME, dark);
+        let dark = self.settings.value.theme() == crate::config::Theme::Dark;
+        let emit = chora_kit::hud::look_theme_event(dark);
         self.rt.conn.call::<_, Value>("events.emit", emit).map(drop)
     }
 
@@ -77,7 +77,9 @@ impl Construct {
             let wait = if self.glide.is_some()
                 || self.stride.is_some()
                 || self.effects.animating()
+                || self.lift.is_some()
                 || self.cube_turns()
+                || self.theme_fade.is_some()
             {
                 FRAME
             } else if plugins {
@@ -86,7 +88,14 @@ impl Construct {
                 Duration::from_secs(3600)
             };
             let wait = (self.cube_deadline().into_iter())
+                .chain(self.lift.as_ref().map(|(_, until)| {
+                    Instant::now() + until.saturating_duration_since(chora_kit::clock::now())
+                }))
                 .chain(self.hints.until)
+                .chain(self.held_plane.as_ref().map(|(_, _, until)| {
+                    Instant::now() + until.saturating_duration_since(chora_kit::clock::now())
+                }))
+                .chain(self.rising().then(|| Instant::now() + FRAME))
                 .chain(self.doors.deadline())
                 .fold(wait, |wait, t| {
                     wait.min(t.saturating_duration_since(Instant::now()))
@@ -97,6 +106,9 @@ impl Construct {
                 None => {}
             }
             self.tick()?;
+            self.lifted()?;
+            self.plane_held()?;
+            self.hold_pane()?;
             self.check_cube()?;
             self.animation_frame()?;
             self.draw_hints()?;
@@ -117,6 +129,9 @@ impl Construct {
         }
         if self.cube_turns() {
             self.step_cube()?;
+        }
+        if self.theme_fade.is_some() {
+            self.fade_frame()?;
         }
         Ok(())
     }
@@ -243,6 +258,7 @@ impl Construct {
         };
         self.rt.conn.apply(self.pane_nodes(&pane))?;
         self.panes.push(pane);
+        self.make_room(self.panes.len() - 1, None)?;
         Ok(None)
     }
 

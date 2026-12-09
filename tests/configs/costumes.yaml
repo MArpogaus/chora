@@ -1,0 +1,93 @@
+# The costumes of the shell overlays (do-4, spec P4): in the xp face of the take the question card and the toast wear Luna,
+# not the glass of construct. A playbook of its own (demo/playbook.py --file): beat 5 only, the other beats are pending.
+# Run by tests/gate-playbook.sh after the nine beats.
+
+take:
+  look: construct
+  output: 1280x720
+  theme: light
+  seconds: [1, 240]
+
+beats:
+- id: 1
+  name: Not here
+  caption: {title: Not here, line: pending in this file}
+  look: construct
+  pending: C0
+  needs: the nine beats of demo/playbook.yaml
+- id: 2
+  name: Not here
+  caption: {title: Not here, line: pending in this file}
+  look: construct
+  pending: C0
+  needs: the nine beats of demo/playbook.yaml
+- id: 3
+  name: Not here
+  caption: {title: Not here, line: pending in this file}
+  look: construct
+  pending: C0
+  needs: the nine beats of demo/playbook.yaml
+- id: 4
+  name: Not here
+  caption: {title: Not here, line: pending in this file}
+  look: construct
+  pending: C0
+  needs: the nine beats of demo/playbook.yaml
+- id: 5
+  name: Costumes in xp
+  caption: {title: Luna costume, line: the question and the toast wear xp}
+  look: xp
+  uses: [screencast]
+  stages:
+  - name: The question card in the xp face wears Luna
+    disconnects: [voice-mcp]
+    steps:
+    - {do: pause, seconds: 2.0}
+    - {do: voice, event: voice.state, data: {name: Coder, state: question, task: Record the screen, seq: 1}}
+    - {do: voice, event: voice.confirm, data: {id: '71', prompt: Coder wants to record the screen., buttons: true}}
+    - {do: wait, seconds: 2.5}
+    assert:
+    - {cube: {mode: use}}
+    - {node: {present: [hud-card, hud-card-yes, hud-card-no]}}
+    - {capture: {name: question, colours: 30, ink: {node: hud-card, at: [0.03, 0.5], rgb: [255, 255, 255], tol: 4}}}
+  - name: The person says no, the card closes
+    steps:
+    - {do: answer, button: no}
+    - {do: wait, seconds: 0.8}
+    assert:
+    - {node: {absent: [hud-card]}}
+  - name: The toast in the xp face is the balloon of the tray
+    known: 'I6: the balloon of xp is Tahoma 11 px as in Windows XP (spec P5), the guide wants 14 px (findings/demo.md, do-4)'
+    steps:
+    - {do: call, client: notify, method: settings.set, params: {shortest: 60, longest: 60}}
+    - {do: call, client: construct, method: screencast.start}
+    - {do: wait, seconds: 1.0}
+    - {do: call, client: construct, method: screencast.stop}
+    - {do: wait, seconds: 0.6}
+    assert:
+    - {notice: {summary: Screencast saved}}
+    - {capture: {name: toast, colours: 30, ink: {node: notify-card-body, at: [0.03, 0.5], rgb: [255, 255, 225], tol: 4}}}
+- id: 6
+  name: Not here
+  caption: {title: Not here, line: pending in this file}
+  look: construct
+  pending: C0
+  needs: the nine beats of demo/playbook.yaml
+- id: 7
+  name: Not here
+  caption: {title: Not here, line: pending in this file}
+  look: construct
+  pending: C0
+  needs: the nine beats of demo/playbook.yaml
+- id: 8
+  name: Not here
+  caption: {title: Not here, line: pending in this file}
+  look: construct
+  pending: C0
+  needs: the nine beats of demo/playbook.yaml
+- id: 9
+  name: Not here
+  caption: {title: Not here, line: pending in this file}
+  look: construct
+  pending: C0
+  needs: the nine beats of demo/playbook.yaml

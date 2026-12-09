@@ -5,8 +5,9 @@
 # list of nine rows that fuzzel shows has Zebra second whatever the flavor
 # adds; the pointer moves to the Zebra row, whose y is
 # computed from the rows that the launcher gives a stand-in (the helper row
-# stands first, so Zebra is third) and from its index in that list (the middle of the first row and the
-# row pitch of 37 px that fuzzel.ini gives are constants), and clicks, and the window of zebra must appear while the
+# stands first, so Zebra is third) and from its index in that list (the first
+# row is the selected band of the capture, which gives its place and its
+# height: no row is a fixed y), and clicks, and the window of zebra must appear while the
 # window of alpha, the first row, must not. fuzzel 1.11.1 takes the first
 # motion of the pointer as its start (wayland.c wl_pointer_motion) and
 # selects the row under the pointer from the second motion on, and a
@@ -55,8 +56,6 @@ session_start 1280x800 -- "$bin/chora-tiling"
 grant screen.capture input.inject
 
 row_x=600
-first_row_y=294
-row_h=37
 mkdir -p "$work/fake"
 cat >"$work/fake/fuzzel" <<FAKE
 #!/bin/sh
@@ -68,14 +67,19 @@ zebra_row=$(grep -nxF "Ab Zebra" "$work/fake/rows" | head -n 1 | cut -d: -f1)
 [ -n "$zebra_row" ] || fail "no Zebra row in the list: $(tr '\n' '|' <"$work/fake/rows")"
 zebra_index=$((zebra_row - 1))
 [ "$zebra_index" -lt 9 ] || fail "the Zebra row is not among the nine that fuzzel shows: $zebra_index"
-zebra_row_y=$((first_row_y + zebra_index * row_h))
 ctl capture "$work/empty.png" >/dev/null || fail "capture of the empty desktop"
 bar_changes() { ctl call tiling view_tag '{"tag": 2}' >/dev/null || fail "view_tag 2"; }
 bar_changes
 started=$(ctl run "$bin/chora-tiling" --launch fuzzel) || fail "the run of the launcher"
 run_pid "$(sed -n 's/.*"pid":[[:space:]]*\([0-9]*\).*/\1/p' <<<"$started")"
-row_pixel() { pixel "$1" "$row_x" "$zebra_row_y"; }
-until_ok 'ctl capture "$work/launcher.png" >/dev/null && [ "$(row_pixel "$work/launcher.png")" != "$(row_pixel "$work/empty.png")" ]' 80 || fail "the launcher did not show"
+shown() {
+    ctl capture "$work/launcher.png" >/dev/null || return 1
+    read -r top height < <(pixel --band "$work/launcher.png" "$row_x") || return 1
+    mid=$((top + height / 2))
+    [ "$(pixel "$work/launcher.png" "$row_x" "$mid")" != "$(pixel "$work/empty.png" "$row_x" "$mid")" ]
+}
+until_ok shown 80 || fail "the launcher did not show"
+zebra_row_y=$((top + height * (2 * zebra_index + 1) / 2))
 enter_y=$((zebra_row_y - 13))
 approach_y=$((zebra_row_y - 3))
 echo "[{\"pointer_move\": {\"position\": [$row_x, $enter_y]}}, {\"pointer_move\": {\"position\": [$row_x, $approach_y]}}, {\"pointer_move\": {\"position\": [$row_x, $zebra_row_y]}}, {\"click\": {\"button\": 272}}]" |

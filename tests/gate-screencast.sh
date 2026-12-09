@@ -149,6 +149,18 @@ click_text "Start" || fail "ask: no click on Start"
 until_ok 'node_exists hud-card' 80 || fail "ask: no question card after Start: $(tail -n 5 "$work/voice.log")"
 holds idle 1 || fail "ask: it records before the answer: recorder $(recorders && echo runs), files $(videos), sign $(sign && echo yes)"
 ok "ask: the question stands on the screen and nothing records"
+card_text() { ctl query "id:hud-card" | jq -r '.[0].meta.text // ""'; }
+words=$(card_text)
+case $words in
+*wants\ to*) ;;
+*) fail "words: the card has no sentence of the helper: $words" ;;
+esac
+[ "$(grep -o 'screencast\.start' <<<"$words" | wc -l)" -le 1 ] ||
+    fail "words: the card names the method more than once: $words"
+case $words in
+*"("*".start of "*) fail "words: the card says the method of the client in brackets: $words" ;;
+esac
+ok "words: the question is a sentence and names no method twice"
 
 click_node hud-card-no || fail "no: no click on No"
 until_ok '! node_exists hud-card' 40 || fail "no: the card stays after No"

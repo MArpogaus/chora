@@ -92,6 +92,7 @@ fn the_exported_methods_are_named_once_each() {
             "screencast.start",
             "screencast.stop",
             "screencast.state",
+            "clock.step",
         ]
     );
     let mut unique = names.clone();

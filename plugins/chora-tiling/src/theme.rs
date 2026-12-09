@@ -4,22 +4,6 @@
 
 use std::{fmt::Write as _, path::Path};
 
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-
-/// Which palette the look takes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Theme {
-    /// Paper when the system asks for the light colour scheme, else Ink.
-    #[default]
-    System,
-    /// Dark.
-    Ink,
-    /// Light.
-    Paper,
-}
-
 /// A colour scheme: the two palettes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scheme {
@@ -34,19 +18,6 @@ impl Scheme {
         match self {
             Scheme::Ink => "ink",
             Scheme::Paper => "paper",
-        }
-    }
-}
-
-impl Theme {
-    /// The scheme that the setting gives; `system` is what the system
-    /// says, or Ink when it says nothing.
-    #[must_use]
-    pub fn scheme(self, system: Option<Scheme>) -> Scheme {
-        match self {
-            Theme::Ink => Scheme::Ink,
-            Theme::Paper => Scheme::Paper,
-            Theme::System => system.unwrap_or(Scheme::Ink),
         }
     }
 }
@@ -252,12 +223,24 @@ pub fn run_within(program: &str, args: &[&str], limit: std::time::Duration) -> O
     status.success().then_some(text)
 }
 
-/// What the system asks for: the settings portal, else gsettings, each
-/// within two seconds; `None` when neither answers or the person has no
+/// The scheme of the look: dark mode of the settings of chora
+/// (`appearance.dark`, [`chora_kit::settings::Common::dark`]) when it is
+/// set, else what the desktop asks for, else Ink.
+#[must_use]
+pub fn scheme(dark: Option<bool>, desktop: Option<Scheme>) -> Scheme {
+    match dark {
+        Some(true) => Scheme::Ink,
+        Some(false) => Scheme::Paper,
+        None => desktop.unwrap_or(Scheme::Ink),
+    }
+}
+
+/// What the desktop asks for: the settings portal, else gsettings, each
+/// within two seconds; `None` when none answers or the person has no
 /// preference. It blocks, so the loop of the window manager runs it in a
 /// thread of its own.
 #[must_use]
-pub fn system_scheme() -> Option<Scheme> {
+pub fn desktop_scheme() -> Option<Scheme> {
     let portal = run_within(
         "busctl",
         &[
@@ -903,11 +886,11 @@ mod tests {
     }
 
     #[test]
-    fn the_system_decides_only_when_the_theme_says_so() {
-        assert_eq!(Theme::System.scheme(None), Scheme::Ink);
-        assert_eq!(Theme::System.scheme(Some(Scheme::Paper)), Scheme::Paper);
-        assert_eq!(Theme::Ink.scheme(Some(Scheme::Paper)), Scheme::Ink);
-        assert_eq!(Theme::Paper.scheme(None), Scheme::Paper);
+    fn the_desktop_decides_only_while_dark_mode_is_unset() {
+        assert_eq!(scheme(None, None), Scheme::Ink);
+        assert_eq!(scheme(None, Some(Scheme::Paper)), Scheme::Paper);
+        assert_eq!(scheme(Some(true), Some(Scheme::Paper)), Scheme::Ink);
+        assert_eq!(scheme(Some(false), None), Scheme::Paper);
     }
 
     #[test]
@@ -1078,7 +1061,7 @@ mod tests {
             ("chora-look-dark.desktop", "Dark theme", "dark"),
             ("chora-look-system.desktop", "System theme", "system"),
         ] {
-            let apps = flavors.join("tiling/applications");
+            let apps = flavors.join("shared/applications");
             let entry = std::fs::read_to_string(apps.join(file)).unwrap();
             assert!(entry.contains(&format!("\nName={name}\n")), "{file}");
             assert!(
@@ -1167,7 +1150,7 @@ mod tests {
 
     #[test]
     fn the_checkout_of_the_binary_is_a_flavor_directory() {
-        let dirs = flavor_dirs();
+        let dirs = config_dirs();
         assert!(dirs.iter().any(|d| d.join("look.sh").is_file()), "{dirs:?}");
     }
 

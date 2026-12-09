@@ -137,19 +137,10 @@ pub struct DarkPanel {
     pub colours: Colours,
 }
 
-/// The event of a window manager that names its theme, `CLIENT.theme
-/// {theme: light|dark}`, as `events.emit` takes it. A window manager emits
-/// it at its start, on a change and on `assistant.ready` of the HUD host.
-#[must_use]
-pub fn theme_event(client: &str, dark: bool) -> serde_json::Value {
-    let theme = if dark { "dark" } else { "light" };
-    serde_json::json!({"event": format!("{client}.theme"), "data": {"theme": theme}})
-}
-
 /// The shared event `look.theme {theme: light|dark}` of a look, as
 /// `events.emit` takes it. The core adds the name of the emitter as
-/// `look`, so the HUD host learns a look by its name; a look emits it
-/// beside [`theme_event`] while hosts still read the old name.
+/// `look`, so the HUD host learns a look by its name. A look emits it at
+/// its start, on a change and on `assistant.ready` of the HUD host.
 #[must_use]
 pub fn look_theme_event(dark: bool) -> serde_json::Value {
     let theme = if dark { "dark" } else { "light" };
@@ -163,11 +154,16 @@ pub fn look_view_event(in_pane: bool) -> serde_json::Value {
     serde_json::json!({"event": "look.view", "data": {"pane": in_pane}})
 }
 
-/// The event `NAME.view {pane}` of a window manager of a space: whether its
-/// camera is in a pane, where the voice island of the host dims.
+/// The event `NAME.view {pane, face}` of a window manager of a space:
+/// whether its camera is in a pane, where the voice island of the host
+/// dims, and the manager of the face of the cube that it stands in, where
+/// the HUD wears the look of the face; empty outside a face.
 #[must_use]
-pub fn view_event(client: &str, in_pane: bool) -> serde_json::Value {
-    serde_json::json!({"event": format!("{client}.view"), "data": {"pane": in_pane}})
+pub fn view_event(client: &str, in_pane: bool, face: &str) -> serde_json::Value {
+    serde_json::json!({
+        "event": format!("{client}.view"),
+        "data": {"pane": in_pane, "face": face},
+    })
 }
 
 impl Hud {
@@ -1826,17 +1822,21 @@ mod tests {
     }
 
     #[test]
-    fn a_window_manager_names_its_theme_in_one_event() {
-        assert_eq!(
-            theme_event("mc", true),
-            serde_json::json!({"event": "mc.theme", "data": {"theme": "dark"}})
-        );
-        assert_eq!(theme_event("construct", false)["data"]["theme"], "light");
+    fn a_look_names_its_theme_in_one_event() {
         assert_eq!(
             look_theme_event(true),
             serde_json::json!({"event": "look.theme", "data": {"theme": "dark"}})
         );
         assert_eq!(look_theme_event(false)["data"]["theme"], "light");
         assert_eq!(look_view_event(true)["data"]["pane"], true);
+    }
+
+    #[test]
+    fn the_view_of_a_window_manager_names_the_pane_and_the_face() {
+        let view = view_event("construct", false, "");
+        assert_eq!(view["event"], "construct.view");
+        assert_eq!(view["data"]["pane"], false);
+        assert_eq!(view["data"]["face"], "", "stood back: no face");
+        assert_eq!(view_event("construct", false, "xp")["data"]["face"], "xp");
     }
 }

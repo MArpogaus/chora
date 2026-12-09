@@ -63,8 +63,11 @@ fn rgb3(c: [f64; 4]) -> [f64; 3] {
     [c[0], c[1], c[2]]
 }
 
-/// The opacity of the label of a pane that is not in focus.
-pub const NEIGHBOUR_OPACITY: f64 = 0.6;
+/// The opacity of the glass of the label of a pane that is not in focus.
+/// The glass is dimmed, not the words: the words keep the full colour of
+/// the theme, and this is high enough that they keep 4.5 to 1 over a
+/// black ground too, where the glass is least under them (the guide).
+pub const NEIGHBOUR_OPACITY: f64 = 0.85;
 
 /// The id of the label of pane `k` that is not in focus.
 #[must_use]
@@ -508,7 +511,7 @@ impl Look<'_> {
         let role = Role::Face(Type::Small, 500);
         let pad = 2.0 * self.style.unit;
         let text = self.one_line(role, name, LABEL_MAX - pad * 2.0);
-        let w = (self.size(role, &text, None)[0] + pad * 2.0).ceil();
+        let w = self.label_width(name);
         let mut commands = Vec::new();
         if drawn {
             commands.push(Command::Remove {
@@ -549,16 +552,25 @@ impl Look<'_> {
     }
 
     /// The label of a pane that is not the focus (the brief: every pane
-    /// has a label): the capsule of [`Self::label`] at 60 % in a group of
+    /// has a label): the capsule of [`Self::label`] with a dimmer glass in a group of
     /// its own, `construct-label-n-{k}`, which the walk moves with each
-    /// frame. Answers the commands and the width.
+    /// frame. Without shaders the surface has no shadow node to dim. Answers
+    /// the commands and the width.
     #[must_use]
+    /// The width of the pill of the label `name` of a pane, the focused one or another.
+    pub fn label_width(&self, name: &str) -> f64 {
+        let role = Role::Face(chora_kit::glass::Type::Small, 500);
+        let pad = 2.0 * self.style.unit;
+        let text = self.one_line(role, name, LABEL_MAX - pad * 2.0);
+        (self.size(role, &text, None)[0] + pad * 2.0).ceil()
+    }
+
     pub fn neighbour_label(&self, k: usize, name: &str) -> (Vec<Command>, f64) {
         use chora_kit::glass::{LABEL_CAPSULE, Type};
         let role = Role::Face(Type::Small, 500);
         let pad = 2.0 * self.style.unit;
         let text = self.one_line(role, name, LABEL_MAX - pad * 2.0);
-        let w = (self.size(role, &text, None)[0] + pad * 2.0).ceil();
+        let w = self.label_width(name);
         let id = neighbour_id(k);
         let mut commands = crate::glass::surface(
             self,
@@ -581,13 +593,18 @@ impl Look<'_> {
             [pad, (LABEL_CAPSULE - 20.0) / 2.0],
             self.glass.text,
         ));
-        commands.push(update(
-            &id,
-            PropsUpdate {
-                opacity: Some(NEIGHBOUR_OPACITY),
-                ..PropsUpdate::default()
-            },
-        ));
+        for part in ["shadow", "edge", "glass", "hi"] {
+            if self.plain && part == "shadow" {
+                continue;
+            }
+            commands.push(update(
+                &format!("{id}-{part}"),
+                PropsUpdate {
+                    opacity: Some(NEIGHBOUR_OPACITY),
+                    ..PropsUpdate::default()
+                },
+            ));
+        }
         (commands, w)
     }
 
@@ -787,6 +804,74 @@ mod tests {
                 .unwrap()
                 .ends_with(ELLIPSIS)
         );
+    }
+
+    /// The effective opacity and colour of a node of `commands`: its own
+    /// opacity times that of the nodes above it up to the group `root`.
+    fn shown(commands: &[Command], node: &str, root: &str) -> ([f64; 4], f64) {
+        let last = |id: &str, pick: &dyn Fn(&PropsUpdate) -> Option<f64>| {
+            commands
+                .iter()
+                .filter_map(|c| match c {
+                    Command::Create { id: i, props, .. } | Command::Update { id: i, props }
+                        if i == id =>
+                    {
+                        pick(props)
+                    }
+                    _ => None,
+                })
+                .next_back()
+                .unwrap_or(1.0)
+        };
+        let color = commands
+            .iter()
+            .filter_map(|c| match c {
+                Command::Create { id, props, .. } | Command::Update { id, props } if id == node => {
+                    props.color
+                }
+                _ => None,
+            })
+            .next_back()
+            .unwrap();
+        let own = last(node, &|p| p.opacity);
+        let group = last(root, &|p| p.opacity);
+        (color, own * group)
+    }
+
+    /// A pane label of a pane that is not the focus reads at the contrast
+    /// of the guide, 4.5 to 1, over any wallpaper (RC 11, F7): the text
+    /// over its glass over a white, a bright green and a black ground.
+    /// The dim of the label belongs to the glass, not to the words.
+    #[test]
+    fn a_neighbour_label_reads_over_any_ground() {
+        use chora_kit::wcag::contrast;
+        let config = config();
+        let metrics = Metrics::default();
+        let look = look(&config, &metrics);
+        let (label, _) = measured(&metrics, || look.neighbour_label(0, "Chora probe"));
+        let id = neighbour_id(0);
+        let (glass, glass_opacity) = shown(&label, &format!("{id}-glass"), &id);
+        let (text, text_opacity) = shown(&label, &format!("{id}-text"), &id);
+        let over = |top: [f64; 4], opacity: f64, ground: [f64; 3]| -> [f64; 3] {
+            let a = top[3] * opacity;
+            std::array::from_fn(|i| top[i] * a + ground[i] * (1.0 - a))
+        };
+        for (name, ground) in [
+            ("white", [1.0; 3]),
+            (
+                "bright green",
+                [179.0 / 255.0, 222.0 / 255.0, 134.0 / 255.0],
+            ),
+            ("black", [0.0; 3]),
+        ] {
+            let under = over(glass, glass_opacity, ground);
+            let words = over(text, text_opacity, under);
+            let ratio = contrast(words, under);
+            assert!(
+                ratio >= 4.5,
+                "the label of a neighbour over {name} has the contrast {ratio:.2}:1, the guide wants 4.5:1"
+            );
+        }
     }
 
     /// At most 16 own uniforms per shader (scene.rs).

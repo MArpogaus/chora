@@ -122,7 +122,7 @@ round() {
     mkdir -p "$work/chora"
     printf 'enabled: true\nposition: null\nhud: tiling\nhuds: []\n' >"$work/chora/chora-assistant.yaml"
     "$bin/chora-tiling" --print-config >"$work/chora/chora-tiling.yaml"
-    sed -i "s/^  theme: system/  theme: $theme/" "$work/chora/chora-tiling.yaml"
+    write_dark "$work/chora" "$theme"
     core_log=$shots/chora-$tag.log
     CHORA_LOG=$core_log CHORA_TEST_KEEP_BUS=1 session_start "$size" -- "$bin/chora-tiling" --no-companions
     grant screen.capture input.inject methods.call
