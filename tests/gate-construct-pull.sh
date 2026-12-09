@@ -30,7 +30,7 @@
 #    face, at the drop point: a move from face to face stays in xp.
 #    Its task button is on the taskbar of that face only.
 # 2a. After the pull the step back (Alt+Escape) keeps the pane in view,
-#    drawn, with no window lost, and a Super drag of the pane over a face
+#    drawn, with no window lost, and a drag of the pane over a face
 #    gives the window back to xp. A pane moved in front of the face, as
 #    large as the face, does not cover the cube that stands back (co-21):
 #    the faces that show meet at a shared edge within 1 px, the edge is as
@@ -45,8 +45,9 @@
 #    goes into the window on a face the person does not see. The same
 #    with a turn (co-drop r2, rcdr1-1): from face 1 a drop onto face 2,
 #    a turn back to face 0 and Return type into no window.
-# 2b. Stood back (K12): a drag on the floating plane of a window turns
-#    the cube and pulls nothing out; an injected drag on a plane pulls nothing where the construct takes
+# 2b. Stood back (owner call 12-08): a plain drag on the floating plane
+#    of a window pulls it out, with no Super; a drag on the face
+#    background turns the cube and pulls nothing out; an injected drag on a plane pulls nothing where the construct takes
 #    no injected input (CHORA_TEST_ACCEPT_INJECTED_KEYS=0). A
 #    window half over the right edge of the face shows in full on its
 #    plane, past the edge.
@@ -62,7 +63,7 @@
 #    mode the press on a title bar shows the hint that names the path that
 #    works, the helper (`cube.pull`), and it moves no window across; the
 #    hint is gone with the release. Stood back, a plain drag on a plane
-#    turns the cube with no hint (K12), and with a second output the
+#    pulls it with no hint (owner call 12-08), and with a second output the
 #    designed pull works with no hint. In use mode the program of the
 #    face keeps Super (rw-1): Super pressed and let go alone opens the
 #    Start menu of xp, and Super with F1 of the construct between opens
@@ -280,13 +281,11 @@ pull_from_plane() {
     read -r px py <<<"$(plane_middle)"
     plane_w=$(plane_width)
     inject "[{\"pointer_move\": {\"position\": [$px, $py]}},
-        {\"key\": {\"key\": \"Super_L\", \"state\": \"pressed\"}},
         {\"button\": {\"state\": \"pressed\", \"hold\": true}},
         {\"pointer_move\": {\"position\": [$((px + 30)), $py]}},
         {\"pointer_move\": {\"position\": [$((px + 60)), $py]}},
         {\"pointer_move\": {\"position\": [900, 300]}}]"
-    until_ok 'test "$(owner)" = construct' 40 || fail "do-2: a drag with Super on the plane of the window stood back did not pull it out: $(probe)"
-    inject '[{"key": {"key": "Super_L", "state": "released"}}]'
+    until_ok 'test "$(owner)" = construct' 40 || fail "do-2: a plain drag on the plane of the window stood back did not pull it out: $(probe)"
     inject "[{\"pointer_move\": {\"position\": [200, 300], \"output\": \"$edge\"}}]"
 }
 end_session() {
@@ -436,19 +435,11 @@ ok "a key typed during the fly-in reaches the window"
 end_session
 
 keys_in() { grep -c "^key $2\$" "$1"; }
-for how in super plain side turned; do
+for how in plain side turned; do
     drop_face=0
     [ "$how" != side ] || drop_face=1
     [ "$how" != turned ] || drop_face=2
     to=VIRTUAL-$((drop_face + 1))
-    if [ "$how" = super ]; then
-        mod_down='{"key": {"key": "Super_L", "state": "pressed"}},'
-        mod_up=',
-    {"key": {"key": "Super_L", "state": "released"}}'
-    else
-        mod_down=''
-        mod_up=''
-    fi
     CHORA_TEST_FLAGS=--test-injected-press-is-real pull behind
     until_ok 'test "$(owner)" = construct' 40 || fail "the window did not go to the construct past the edge: $(probe)"
     inject "[{\"pointer_move\": {\"position\": [260, 340], \"output\": \"$edge\"}},
@@ -492,7 +483,7 @@ print(bool(nodes and nodes[0].get("visible") and nodes[0]["rects"].get("HEADLESS
         {\"button\": {\"state\": \"released\"}}]"
     settle
     [ "$(pane_of "$surface")" != none ] || fail "the pane went with the second pull: $(pane_of "$surface")"
-    ok "stepped in the pane that the face covers goes into the face (co-83), and stood back it comes out again by a drag with Super on its plane"
+    ok "stepped in the pane that the face covers goes into the face (co-83), and stood back it comes out again by a plain drag on its plane"
     if [ "$how" = turned ]; then
         call cube.turn '{"by": 1}' >/dev/null || fail "cube.turn to face 1"
         settle
@@ -503,11 +494,10 @@ import json, sys
 r = json.load(sys.stdin)[0]["rects"]["HEADLESS-1"]
 print("%d %d" % (r[0] + r[2] * (0.4 if sys.argv[1] == "0" else 0.5), r[1] + r[3] * 0.5))' "$drop_face")
     inject "[{\"pointer_move\": {\"position\": [$px, $py]}},
-        $mod_down
         {\"button\": {\"state\": \"pressed\", \"hold\": true}},
         {\"pointer_move\": {\"position\": [$((px + 20)), $py]}},
         {\"pointer_move\": {\"position\": [${face% *}, ${face#* }]}},
-        {\"button\": {\"state\": \"released\"}}$mod_up]"
+        {\"button\": {\"state\": \"released\"}}]"
     until_ok 'probe | grep -q " xp $to "' 40 ||
         fail "the pane dragged back ($how) over face $drop_face stood back did not go to xp on $to: $(probe), pane $(pane_of "$surface")"
     [ "$(pane_of "$surface")" = none ] || fail "the pane stays after the drag back over the face: $(pane_of "$surface")"
@@ -589,7 +579,14 @@ stood() {
     until_ok "$stood_back" 40 || fail "view.step_back did not stand back: forward $(prop construct-cube-face-0 forward), width $(width construct-cube-face-0)"
     until_ok 'test -n "$(plane_middle)"' 40 || fail "no floating plane of the window"
     settle
-    read -r px py <<<"$(plane_middle)"
+    if [ "${2:-plane}" = bg ]; then
+        read -r px py <<<"$(ctl query id:construct-cube-face-0 | python3 -I -c '
+import json, sys
+r = json.load(sys.stdin)[0]["rects"]["HEADLESS-1"]
+print("%d %d" % (r[0] + r[2] * 0.85, r[1] + r[3] * 0.85))')"
+    else
+        read -r px py <<<"$(plane_middle)"
+    fi
     inject "[{\"pointer_move\": {\"position\": [$px, $py]}},
         {\"button\": {\"state\": \"pressed\", \"hold\": true}},
         {\"pointer_move\": {\"position\": [$((px + 30)), $py]}},
@@ -597,12 +594,23 @@ stood() {
 }
 
 CHORA_TEST_FLAGS=--test-injected-press-is-real stood plane_beside
-[ -z "$(hint_text)" ] || fail "stood back, a plain drag on a plane shows the pull hint: $(hint_text)"
-inject '[{"pointer_move": {"position": [1200, 100]}}, {"button": {"state": "released"}}]'
+inject '[{"pointer_move": {"position": [900, 300]}}]'
+until_ok 'test "$(owner)" = construct' 40 || fail "owner call 12-08: stood back, a plain drag on a floating plane did not pull the window out: $(probe)"
+[ "$(pane_of "$surface")" != lost ] || fail "stood back, the plain pull lost the window: $(probe)"
+inject '[{"button": {"state": "released"}}]'
 settle
-[ "$(owner)" = xp ] || fail "a drag on a floating plane pulled the window out: $(probe)"
-[ "$(pane_of "$surface")" = none ] || fail "a drag on a floating plane made a pane: $(pane_of "$surface")"
-ok "stood back, a drag on a floating plane pulls nothing out; the cube turns instead: $(probe)"
+[ "$(pane_of "$surface")" != none ] || fail "the window pulled by a plain drag on its plane has no pane: $(probe)"
+ok "owner call 12-08: stood back, a plain drag on a floating plane pulls its window out, no window lost: $(probe)"
+end_session
+
+CHORA_TEST_FLAGS=--test-injected-press-is-real stood face_bg bg
+front=$(call cube.list | jq -r .front)
+inject '[{"pointer_move": {"position": [100, 300]}}]'
+inject '[{"pointer_move": {"position": [-500, 300]}}, {"button": {"state": "released"}}]'
+until_ok 'test "$(call cube.list | jq -r .front)" != "$front"' 40 || fail "stood back, a drag on the face background did not turn the cube: front $front, $(call cube.list | jq -c '{mode, turning, front}')"
+[ "$(owner)" = xp ] || fail "a drag on the face background pulled the window out: $(probe)"
+[ "$(pane_of "$surface")" = none ] || fail "a drag on the face background made a pane: $(pane_of "$surface")"
+ok "stood back, a drag on the face background turns the cube and pulls nothing out: front $front -> $(call cube.list | jq -r .front)"
 end_session
 
 CHORA_TEST_ACCEPT_INJECTED_KEYS=0 stood plane_injected

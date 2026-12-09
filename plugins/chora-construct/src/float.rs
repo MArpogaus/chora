@@ -45,6 +45,16 @@ pub(crate) fn plane_face(node: &str) -> Option<usize> {
     rest.split('-').next()?.parse().ok()
 }
 
+/// The surface of the window of a plane: the counterpart of `plane_face`.
+pub(crate) fn plane_surface(node: &str) -> Option<String> {
+    let rest = node
+        .strip_prefix(cube::CUBE_PREFIX)?
+        .strip_prefix("float-")?;
+    let (face, surface) = rest.split_once('-')?;
+    face.parse::<usize>().ok()?;
+    (!surface.is_empty()).then(|| surface.to_string())
+}
+
 /// The windows of an answer or an event that the construct shows: each
 /// names the group of its surface, as the window manager makes it, and
 /// lies with a size on or near its face of `size`; the top `MAX`. The
@@ -220,7 +230,14 @@ impl Construct {
             return Ok(());
         };
         let client = self.face_manager();
-        if let Some(err) = self.set_planes(face, valid(floated.windows, size, &client))? {
+        let mut windows = valid(floated.windows, size, &client);
+        if let Some((held, window, _)) = &self.held_plane
+            && *held == face
+            && !windows.iter().any(|w| w.surface == window.surface)
+        {
+            windows.push(window.clone());
+        }
+        if let Some(err) = self.set_planes(face, windows)? {
             crate::log::log_warn!("chora-construct: the planes of face {face}: {err}");
             self.flatten(face)?;
         }

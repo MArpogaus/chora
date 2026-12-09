@@ -219,13 +219,8 @@ impl Construct {
         })
     }
 
-    /// Moves a pane to `to`, inside the leash (C4).
-    pub(crate) fn move_pane(&mut self, i: usize, to: [f64; 2]) -> Result<(), ClientError> {
-        self.move_pane_facing(i, to, [self.pose.x, self.pose.z])
-    }
-
-    /// As [`Self::move_pane`], with the pane turned to an eye at `eye`
-    /// on the ground: the place where the camera stays at the end of a
+    /// Moves a pane to `to`, inside the leash (C4), turned to an eye at
+    /// `eye` on the ground: the place where the camera stays at the end of a
     /// glide.
     pub(crate) fn move_pane_facing(
         &mut self,
@@ -233,6 +228,14 @@ impl Construct {
         to: [f64; 2],
         eye: [f64; 2],
     ) -> Result<(), ClientError> {
+        self.leash_pane(i, to, eye);
+        self.rt.conn.apply(self.placed(&self.panes[i]))?;
+        self.frame()
+    }
+
+    /// Puts the pane `i` at `to` inside the leash (C4), turned to an eye
+    /// at `eye`, and sends nothing yet.
+    pub(crate) fn leash_pane(&mut self, i: usize, to: [f64; 2], eye: [f64; 2]) {
         let len = to[0].hypot(to[1]);
         let r = self.radius();
         let to = if len > r {
@@ -242,8 +245,6 @@ impl Construct {
         };
         self.panes[i].put(to, eye);
         self.asides.remove(&self.panes[i].name);
-        self.rt.conn.apply(self.placed(&self.panes[i]))?;
-        self.frame()
     }
 
     /// Scales a pane. A window of the flavor gets the new size, so that
@@ -397,14 +398,21 @@ impl Construct {
         unique(base, |n| self.panes.iter().any(|p| p.name == n))
     }
 
-    /// The place of its file, or of a new pane of `size` in the view
-    /// (C7); with `force`, ahead also when the view is full.
+    /// The place of its file, or of a new pane of `size`: while a cube
+    /// stands back, the nearest free slot beside it (`free_slot`); else in
+    /// the view (C7), with `force` ahead also when the view is full.
     pub(crate) fn place(
-        &self,
+        &mut self,
         at: Option<[f64; 2]>,
         size: [f64; 2],
         force: bool,
     ) -> Option<[f64; 2]> {
+        if let Some(at) = at {
+            return Some(at);
+        }
+        if let Some(slot) = self.new_slot(size) {
+            return Some(slot);
+        }
         let distance = self.settings.value.pane_distance;
         let others: Vec<_> = self.panes.iter().map(|p| (p.at, p.size, p.yaw)).collect();
         let stand = self.stand();
@@ -456,10 +464,16 @@ impl Construct {
     /// The size and the transform of a pane, of its mirror image and of
     /// the shader node of its source, after a move or a resize.
     pub(crate) fn placed(&self, pane: &Pane) -> Vec<Command> {
-        let mirror = mirror_size(pane.size);
-        let k = pane.size[0] / mirror[0];
         let lifting = (self.lift.as_ref())
             .is_some_and(|(name, until)| *name == pane.name && chora_kit::clock::now() < *until);
+        self.placed_with(pane, lifting)
+    }
+
+    /// As [`Self::placed`], with no transform of the pane and its mirror image while `lifting`: the
+    /// lift places them itself.
+    pub(crate) fn placed_with(&self, pane: &Pane, lifting: bool) -> Vec<Command> {
+        let mirror = mirror_size(pane.size);
+        let k = pane.size[0] / mirror[0];
         let at = |model| (!lifting).then(|| Transform::from_matrix(model));
         let mut commands = vec![
             update(

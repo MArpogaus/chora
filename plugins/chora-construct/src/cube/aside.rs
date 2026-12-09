@@ -1,23 +1,33 @@
-//! Panes that give way to a cube that steps back (co-21, co-54). The cube
-//! steps back away from the eye, and a pane in front of the face, as one
-//! pulled out of it or a terminal that stood where the cube opened, stays
-//! near the eye: it would cover the cube and read as a face that juts out. Such a pane moves beside
-//! the cube, at its depth, while the cube stands back, and goes home when
-//! the cube steps in or closes. A pane that the person moves meanwhile
-//! stays where they put it.
+//! Panes beside a cube that stands back (co-21, co-54, design/beat3-cause.md
+//! causes 2 and 3): one rule places them. A pane that the construct shows
+//! while the cube stands back gets the nearest free slot, a box that holds
+//! the pane and its label, clear of the cube and of every other pane with
+//! its label, in the row beside the cube (`space::slot_beside`). It holds
+//! for a new window, a manager pane, a pane of a construct file, a drop or
+//! a `pane.move` that would cover the cube or another pane, and every pane
+//! at the step back. A pane that has to move glides there over `LIFT_MS`;
+//! no pane is ever hidden to make room. A pane that gave way at the step
+//! back goes home when the cube steps in or closes; one that the person
+//! moves meanwhile stays where they put it.
 
 use super::Host;
 use crate::{ClientError, Command, Construct, Pose, space};
 
-/// The gap between the cube and a pane beside it, in widths of a face.
-const GAP: f64 = 0.15;
-
-/// The gap between the panes in a row beside the cube, in pixels.
+/// The gap between two boxes in the row beside the cube, and between a
+/// box and the edge of the screen, in pixels.
 const ROW_GAP: f64 = 8.0;
 
-/// How many steps a pane that is too wide for the room shrinks its offset
-/// in, from the full offset to none.
-const SHRINKS: u32 = 20;
+/// The room kept clear on each side of the cube, in widths of its box on
+/// the screen: the cube shifts a little as it settles where it stands.
+const CLEAR: f64 = 0.1;
+
+/// The narrowest a pane in a slot shows, in pixels: a side with less room
+/// has no slot.
+const NARROWEST: f64 = 64.0;
+
+/// The width of the label of a pane whose title is not known yet, in
+/// pixels: the pane settles again once it shows (`make_room`).
+const LABEL_GUESS: f64 = 160.0;
 
 /// A pane that gave way: its centre and yaw at home and beside the cube.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -54,25 +64,14 @@ impl Host {
         stood
     }
 
-    /// How far the inner edge of the first pane beside the cube lies from
-    /// its centre, across the view: clear of the cube in every turn.
-    fn clearance(&self) -> f64 {
-        self.shape.reach() / (self.step() / 2.0).cos() + GAP * self.width()
-    }
-
-    /// How far the centre of a pane `width` wide lies from the centre of
-    /// the cube, across the view, with `taken` of the room beside the
-    /// cube used by the panes there already.
-    fn offset(&self, taken: f64, width: f64) -> f64 {
-        self.clearance() + taken + width / 2.0
-    }
-
-    /// The point `off` to the right of `centre`, to the left for a
-    /// negative `side`, across the view of the cube.
-    fn beside(&self, centre: [f64; 2], side: f64, off: f64) -> [f64; 2] {
-        let (s, c) = self.yaw.sin_cos();
-        let off = side.signum() * off;
-        [centre[0] + c * off, centre[1] - s * off]
+    /// The box that the cube covers on the screen of `lens` and `pose`
+    /// once it stands back, at rest, with a margin of `CLEAR` of its width
+    /// on each side; and its centre then.
+    fn stood_clear(&mut self, lens: &space::Lens, pose: &Pose) -> Option<([f64; 2], [f64; 4])> {
+        let (centre, b) = self.stood(lens, pose);
+        let b = b?;
+        let margin = CLEAR * (b[2] - b[0]);
+        Some((centre, [b[0] - margin, b[1], b[2] + margin, b[3]]))
     }
 
     /// How far `at` lies to the right of `centre`, across the view of the
@@ -83,75 +82,240 @@ impl Host {
     }
 }
 
+/// Whether the boxes `a` and `b` come nearer than `ROW_GAP`.
+fn crowds(a: [f64; 4], b: [f64; 4]) -> bool {
+    crate::frame::overlaps(
+        a,
+        [
+            b[0] - ROW_GAP,
+            b[1] - ROW_GAP,
+            b[2] + ROW_GAP,
+            b[3] + ROW_GAP,
+        ],
+    )
+}
+
+/// The free slot of a pane: its place, and its box with its label.
+type Slot = ([f64; 2], [f64; 4]);
+
 impl Construct {
-    /// `to` inside the leash.
-    fn leashed(&self, to: [f64; 2]) -> [f64; 2] {
-        let (len, r) = (to[0].hypot(to[1]), self.radius());
-        if len > r {
-            [to[0] * r / len, to[1] * r / len]
-        } else {
-            to
-        }
-    }
-
-    /// Whether a pane of `extent` at `to`, its face to the eye, shows
-    /// between the left and the right edge of the screen.
-    fn on_screen(&self, to: [f64; 2], extent: [f64; 2]) -> bool {
+    /// The cube while it stands back or steps back: its centre once it
+    /// stands back, and the box that it covers on the screen then.
+    pub(crate) fn standing_cube(&mut self) -> Option<([f64; 2], [f64; 4])> {
         let (lens, pose) = (self.lens, self.pose);
-        let yaw = space::facing([pose.x, pose.z], to);
-        space::screen_box(&lens, &pose, to, extent, yaw)
-            .is_some_and(|b| b[0] >= 0.0 && b[2] <= lens.w)
+        let host = (self.cube.as_mut()).filter(|h| !h.view().forwards())?;
+        host.stood_clear(&lens, &pose)
     }
 
-    /// The place of a pane of `extent` beside the cube at `centre`, on
-    /// the side `sides[0]` (0 left, 1 right) or else on `sides[1]`, when
-    /// the pane shows in full there: out from the cube past the room
-    /// that `taken` holds on each side, and inside the leash. A pane that
-    /// shows in full on neither side shrinks its offset on the first
-    /// until it does. Answers the side and the place.
-    fn place_beside(
+    /// The box of a pane whose box on the screen is `b` together with its
+    /// label `label` wide: the pill hangs a unit below the middle of its
+    /// bottom edge, inside the output (`place_neighbour`).
+    pub(crate) fn with_label(&self, b: [f64; 4], label: f64) -> [f64; 4] {
+        let unit = self.settings.value.style.unit;
+        let x = (f64::midpoint(b[0], b[2]) - label / 2.0)
+            .clamp(ROW_GAP, (self.lens.w - label - ROW_GAP).max(ROW_GAP));
+        [
+            b[0].min(x),
+            b[1],
+            b[2].max(x + label),
+            b[3] + unit + chora_kit::glass::LABEL_CAPSULE,
+        ]
+    }
+
+    /// The width of the label of the pane `i`.
+    fn label_of(&mut self, i: usize) -> f64 {
+        let title = self.pane_title(i);
+        self.styled().label_width(&title)
+    }
+
+    /// The boxes with their labels of the panes in front of the eye other
+    /// than `skip`.
+    fn labelled_boxes(&mut self, skip: Option<usize>) -> Vec<[f64; 4]> {
+        let pose = self.pose;
+        let shown: Vec<usize> = (0..self.panes.len())
+            .filter(|&k| Some(k) != skip && space::depth(&pose, self.panes[k].at) > 0.0)
+            .collect();
+        let mut boxes = Vec::new();
+        for k in shown {
+            let (b, label) = (self.screen_box_of(&self.panes[k]), self.label_of(k));
+            boxes.push(self.with_label(b, label));
+        }
+        boxes
+    }
+
+    /// The slots on one side of the `cube` box, on the left for `left`,
+    /// for a pane of `size` with a label `label` wide: its box with its
+    /// label ends `ROW_GAP` short of `limit`, toward the cube, in the row
+    /// of `space::slot_beside`. The pane shows at the depth of the cube,
+    /// at most half as wide as the room on its side, so that two panes
+    /// share a side; outside the leash (C4), where the fog hides it, the
+    /// slot also comes nearer, as far as the room lets it, and shows
+    /// larger. None when the box does not fit between `limit` and the edge
+    /// of the screen.
+    fn slots_at(
         &self,
-        host: &Host,
-        centre: [f64; 2],
-        (sides, taken): ([usize; 2], [f64; 2]),
-        extent: [f64; 2],
-    ) -> (usize, [f64; 2]) {
-        let place = |k: usize, shrink: f64| {
-            let off = host.offset(taken[k], extent[0]) * shrink;
-            self.leashed(host.beside(centre, [-1.0, 1.0][k], off))
+        (size, label): ([f64; 2], f64),
+        (cube, depth): ([f64; 4], f64),
+        limit: f64,
+        left: bool,
+    ) -> Vec<Slot> {
+        let (lens, pose) = (self.lens, self.pose);
+        let beside = if left { cube[0] } else { lens.w - cube[2] };
+        let room = if left { limit } else { lens.w - limit } - 2.0 * ROW_GAP;
+        let natural = size[0] * lens.focal / depth.max(lens.focal * 0.1);
+        let cap = (beside / 2.0 - ROW_GAP).min(room);
+        let mut wide = natural.min(cap);
+        let mut slots = Vec::new();
+        if label > room {
+            return slots;
+        }
+        let on_screen = |mine: [f64; 4]| mine[0] >= 0.0 && mine[2] <= lens.w;
+        for _ in 0..4 {
+            if wide < NARROWEST {
+                break;
+            }
+            let over = (label.max(wide) - wide) / 2.0;
+            let edge = if left {
+                limit - ROW_GAP - over
+            } else {
+                limit + ROW_GAP + over
+            };
+            let Some((at, b)) = space::slot_beside(&lens, &pose, size, (edge, 0.0, wide), left)
+            else {
+                break;
+            };
+            let mine = self.with_label(b, label);
+            if on_screen(mine) {
+                slots.push((at, mine));
+            }
+            let far = at[0].hypot(at[1]) / self.radius();
+            if far <= 1.0 || wide * far * 1.01 > room {
+                break;
+            }
+            wide *= far * 1.01;
+        }
+        slots
+    }
+
+    /// The nearest slot to the screen point `near_x` for a `pane` (its
+    /// size and the width of its label) beside the `cube` box of a cube at
+    /// `depth` that crowds none of the boxes `others`, nor the cube: next
+    /// to the cube, or past one of the others, on either side, inside the
+    /// leash where one is free. With no free slot, the one that overlaps
+    /// the cube and the others least: no pane is lost.
+    fn free_slot_among(
+        &self,
+        pane: ([f64; 2], f64),
+        (cube, depth): ([f64; 4], f64),
+        others: &[[f64; 4]],
+        near_x: f64,
+    ) -> Option<Slot> {
+        let limits = (others.iter())
+            .flat_map(|o| [(o[0], true), (o[2], false)])
+            .filter(|&(x, left)| if left { x <= cube[0] } else { x >= cube[2] })
+            .chain([(cube[0], true), (cube[2], false)]);
+        let area = |b: [f64; 4]| {
+            (others.iter().chain([&cube]))
+                .map(|o| {
+                    let w = (b[2].min(o[2]) - b[0].max(o[0]) + ROW_GAP).max(0.0);
+                    let h = (b[3].min(o[3]) - b[1].max(o[1]) + ROW_GAP).max(0.0);
+                    w * h
+                })
+                .sum::<f64>()
         };
-        let whole = sides.into_iter().find_map(|k| {
-            let to = place(k, 1.0);
-            self.on_screen(to, extent).then_some((k, to))
-        });
-        whole.unwrap_or_else(|| {
-            let k = sides[0];
-            let shrunk = (0..=SHRINKS).map(|n| place(k, 1.0 - f64::from(n) / f64::from(SHRINKS)));
-            (
-                k,
-                shrunk
-                    .into_iter()
-                    .find(|to| self.on_screen(*to, extent))
-                    .unwrap_or_else(|| place(k, 1.0)),
-            )
-        })
+        let radius = self.radius();
+        let score = |(at, b): &Slot| {
+            let past = (at[0].hypot(at[1]) - radius).max(0.0);
+            (area(*b), past, (f64::midpoint(b[0], b[2]) - near_x).abs())
+        };
+        limits
+            .flat_map(|(limit, left)| self.slots_at(pane, (cube, depth), limit, left))
+            .min_by(|a, b| {
+                let (a, b) = (score(a), score(b));
+                (a.0.total_cmp(&b.0))
+                    .then(a.1.total_cmp(&b.1))
+                    .then(a.2.total_cmp(&b.2))
+            })
+    }
+
+    /// The nearest free slot to the screen point `near_x` for a pane of
+    /// `size` with a label `label` wide, clear of the panes other than
+    /// `skip`, while a cube stands back.
+    pub(crate) fn free_slot(
+        &mut self,
+        skip: Option<usize>,
+        pane: ([f64; 2], f64),
+        near_x: f64,
+    ) -> Option<[f64; 2]> {
+        let (centre, cube) = self.standing_cube()?;
+        let depth = space::depth(&self.pose, centre);
+        let others = self.labelled_boxes(skip);
+        self.free_slot_among(pane, (cube, depth), &others, near_x)
+            .map(|(at, _)| at)
+    }
+
+    /// The place of a new pane of `size` while a cube stands back: the
+    /// nearest free slot to the middle of the screen.
+    pub(crate) fn new_slot(&mut self, size: [f64; 2]) -> Option<[f64; 2]> {
+        let middle = self.lens.w / 2.0;
+        self.free_slot(None, (size, LABEL_GUESS), middle)
+    }
+
+    /// While a cube stands back: the pane `i`, with its label, that covers
+    /// the cube or another pane with its label goes to the nearest free
+    /// slot, between where it is and the screen point `glide.1` where it
+    /// showed before, gliding there over `LIFT_MS` from the place that the
+    /// commands `glide.0` put it; else at once (a pane that just opened).
+    /// Whether it moved.
+    pub(crate) fn make_room(
+        &mut self,
+        i: usize,
+        glide: Option<(Vec<Command>, f64)>,
+    ) -> Result<bool, ClientError> {
+        let Some((_, cube)) = self.standing_cube() else {
+            return Ok(false);
+        };
+        let label = self.label_of(i);
+        let mine = self.with_label(self.screen_box_of(&self.panes[i]), label);
+        let others = self.labelled_boxes(Some(i));
+        let shown = space::depth(&self.pose, self.panes[i].at) > 0.0;
+        if shown && !crowds(mine, cube) && !others.iter().any(|o| crowds(mine, *o)) {
+            return Ok(false);
+        }
+        let size = self.panes[i].size;
+        let here = f64::midpoint(mine[0], mine[2]);
+        let near_x = glide
+            .as_ref()
+            .map_or(here, |(_, was)| f64::midpoint(here, *was));
+        let Some(to) = self.free_slot(Some(i), (size, label), near_x) else {
+            return Ok(false);
+        };
+        if let Some((from, _)) = glide {
+            self.glide_pane(i, to, from)?;
+        } else {
+            let eye = [self.pose.x, self.pose.z];
+            self.panes[i].at = to;
+            self.panes[i].yaw = space::facing(eye, to);
+            self.rt.conn.apply(self.placed(&self.panes[i]))?;
+        }
+        Ok(true)
     }
 
     /// As the cube starts to step back: each pane in front of it, placed
     /// by the person or not, that would cover it once it stands back, gets
-    /// a place beside it, so that no window is lost behind the cube
-    /// (co-54). The panes nearest the cube take the places nearest it,
-    /// and no place overlaps another.
+    /// the nearest free slot beside it, so that no window is lost behind
+    /// the cube (co-54). The panes nearest the cube take the slots
+    /// nearest it, and no slot crowds another pane or its label.
     pub(crate) fn make_way(&mut self) {
-        let (lens, pose) = (self.lens, self.pose);
-        let Some((centre, Some(cube))) = (self.cube.as_mut()).map(|h| h.stood(&lens, &pose)) else {
+        let Some((centre, cube)) = self.standing_cube() else {
             return;
         };
+        let pose = self.pose;
+        let depth = space::depth(&pose, centre);
+        let eye = [pose.x, pose.z];
         let Some(host) = self.cube.as_ref() else {
             return;
         };
-        let depth = space::depth(&pose, centre);
-        let eye = [pose.x, pose.z];
         let mut covering: Vec<(usize, f64)> = (self.panes.iter().enumerate())
             .filter(|(_, p)| !self.asides.contains_key(&p.name))
             .filter(|(_, p)| space::depth(&pose, p.at) < depth)
@@ -159,13 +323,25 @@ impl Construct {
             .map(|(i, p)| (i, host.across(centre, p.at)))
             .collect();
         covering.sort_by(|a, b| a.1.abs().total_cmp(&b.1.abs()));
-        let mut taken = [0.0; 2];
+        let moving: Vec<usize> = covering.iter().map(|(i, _)| *i).collect();
+        let mut others: Vec<[f64; 4]> = Vec::new();
+        for k in (0..self.panes.len()).filter(|k| !moving.contains(k)) {
+            if space::depth(&pose, self.panes[k].at) > 0.0 {
+                let (b, label) = (self.screen_box_of(&self.panes[k]), self.label_of(k));
+                others.push(self.with_label(b, label));
+            }
+        }
         let mut asides = Vec::new();
         for (i, across) in covering {
+            let label = self.label_of(i);
+            let b = self.screen_box_of(&self.panes[i]);
+            let near_x = f64::midpoint(b[0], b[2]) + across.signum();
+            let pane = (self.panes[i].size, label);
+            let Some((to, b)) = self.free_slot_among(pane, (cube, depth), &others, near_x) else {
+                continue;
+            };
+            others.push(b);
             let pane = &self.panes[i];
-            let sides = if across < 0.0 { [0, 1] } else { [1, 0] };
-            let (k, to) = self.place_beside(host, centre, (sides, taken), pane.size);
-            taken[k] += pane.size[0] + GAP * host.width();
             let aside = Aside {
                 home: (pane.at, pane.yaw),
                 beside: (to, space::facing(eye, to)),
@@ -213,115 +389,16 @@ impl Construct {
     }
 
     /// Shows the pane that just opened, the last one. While the cube
-    /// stands back, a pane that lands where the cube covers it, or
-    /// inside it, goes beside the cube first, as `make_way` places a pane
-    /// that was there at the step back, so that it shows where the person
-    /// sees it. It has no home to go back to: it stays there after a step
-    /// in, and the way to it stays open (co-67).
+    /// stands back, a pane that lands where the cube covers it, or where
+    /// it covers another pane, goes to the nearest free slot first
+    /// (`make_room`), so that it shows where the person sees it. It has no
+    /// home to go back to: it stays there after a step in, and the way to
+    /// it stays open (co-67).
     pub(crate) fn show_new_pane(&mut self) -> Result<(), ClientError> {
-        let (lens, pose) = (self.lens, self.pose);
-        let Some(i) = self.panes.len().checked_sub(1) else {
-            return Ok(());
-        };
-        let name = self.panes[i].name.clone();
-        let stood = (self.cube.as_mut())
-            .filter(|h| !h.view().forwards())
-            .map(|h| h.stood(&lens, &pose));
-        if let Some((centre, Some(cube))) = stood {
-            self.open_beside_cube(i, &name, centre, cube)?;
+        if let Some(i) = self.panes.len().checked_sub(1) {
+            self.make_room(i, None)?;
         }
         self.frame()
-    }
-
-    /// Places the pane `i`, `name`, beside the cube at `centre` that
-    /// covers `cube` on the screen, when it covers or hides the pane.
-    fn open_beside_cube(
-        &mut self,
-        i: usize,
-        name: &str,
-        centre: [f64; 2],
-        cube: [f64; 4],
-    ) -> Result<(), ClientError> {
-        let pose = self.pose;
-        let Some(host) = self.cube.as_ref() else {
-            return Ok(());
-        };
-        let pane = &self.panes[i];
-        if !crate::frame::overlaps(cube, self.screen_box_of(pane)) {
-            return Ok(());
-        }
-        let mut taken = [0.0; 2];
-        for other in self.panes.iter().filter(|p| p.name != name) {
-            let across = host.across(centre, other.at);
-            if across.abs() >= host.clearance() {
-                taken[usize::from(across > 0.0)] += other.size[0] + GAP * host.width();
-            }
-        }
-        let across = host.across(centre, pane.at);
-        let sides = if across < 0.0 { [0, 1] } else { [1, 0] };
-        let (_, to) = self.place_beside(host, centre, (sides, taken), pane.size);
-        let yaw = space::facing([pose.x, pose.z], to);
-        self.panes[i].at = to;
-        self.panes[i].yaw = yaw;
-        if self.covers_a_pane(i) {
-            self.row_beside_cube(cube);
-        }
-        self.rt
-            .conn
-            .apply(self.panes.iter().flat_map(|p| self.placed(p)).collect())
-    }
-
-    /// Whether the pane `i` covers another pane on the screen.
-    fn covers_a_pane(&self, i: usize) -> bool {
-        let mine = self.screen_box_of(&self.panes[i]);
-        (self.panes.iter().enumerate())
-            .any(|(k, p)| k != i && crate::frame::overlaps(mine, self.screen_box_of(p)))
-    }
-
-    /// The room beside the cube holds more panes than fit at their depths
-    /// (dj2-21): the panes there stand in a row on each side of the cube,
-    /// the nearest next to it, each as far from the eye as its width on
-    /// the screen needs to share the room with the others, so that none
-    /// covers another and none covers the cube. A pane keeps its side.
-    fn row_beside_cube(&mut self, cube: [f64; 4]) {
-        let (lens, pose) = (self.lens, self.pose);
-        let mut sides: [Vec<(usize, f64)>; 2] = [Vec::new(), Vec::new()];
-        for (i, pane) in self.panes.iter().enumerate() {
-            let b = self.screen_box_of(pane);
-            let centre = f64::midpoint(b[0], b[2]);
-            if space::depth(&pose, pane.at) > 0.0 && !crate::frame::overlaps(cube, b) {
-                sides[usize::from(centre > lens.w / 2.0)].push((i, (centre - lens.w / 2.0).abs()));
-            }
-        }
-        for (k, row) in sides.iter_mut().enumerate() {
-            row.sort_by(|a, b| a.1.total_cmp(&b.1));
-            let room = if k == 0 { cube[0] } else { lens.w - cube[2] };
-            let n = f64::from(u32::try_from(row.len()).unwrap_or(1)).max(1.0);
-            let each = (room - ROW_GAP * (n + 1.0)) / n;
-            let mut edge = cube[k * 2];
-            for (i, _) in row.iter() {
-                let slot = self.slot_in_row(*i, (edge, each), k == 0);
-                if let Some((at, b)) = slot {
-                    self.panes[*i].at = at;
-                    self.panes[*i].yaw = space::facing([pose.x, pose.z], at);
-                    edge = b[k * 2];
-                }
-            }
-        }
-    }
-
-    /// The slot of the pane `i` next to `edge` that is `each` wide at most.
-    fn slot_in_row(
-        &self,
-        i: usize,
-        (edge, each): (f64, f64),
-        left: bool,
-    ) -> Option<([f64; 2], [f64; 4])> {
-        let (lens, pose) = (self.lens, self.pose);
-        let pane = &self.panes[i];
-        let natural = pane.size[0] * lens.focal / space::depth(&pose, pane.at);
-        let wide = each.min(natural).max(1.0);
-        space::slot_beside(&lens, &pose, pane.size, (edge, ROW_GAP, wide), left)
     }
 
     /// The pane that shows beside the cube that stands back: in front of

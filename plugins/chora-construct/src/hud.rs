@@ -508,7 +508,7 @@ impl Look<'_> {
         let role = Role::Face(Type::Small, 500);
         let pad = 2.0 * self.style.unit;
         let text = self.one_line(role, name, LABEL_MAX - pad * 2.0);
-        let w = (self.size(role, &text, None)[0] + pad * 2.0).ceil();
+        let w = self.label_width(name);
         let mut commands = Vec::new();
         if drawn {
             commands.push(Command::Remove {
@@ -553,12 +553,20 @@ impl Look<'_> {
     /// its own, `construct-label-n-{k}`, which the walk moves with each
     /// frame. Answers the commands and the width.
     #[must_use]
+    /// The width of the pill of the label `name` of a pane, the focused one or another.
+    pub fn label_width(&self, name: &str) -> f64 {
+        let role = Role::Face(chora_kit::glass::Type::Small, 500);
+        let pad = 2.0 * self.style.unit;
+        let text = self.one_line(role, name, LABEL_MAX - pad * 2.0);
+        (self.size(role, &text, None)[0] + pad * 2.0).ceil()
+    }
+
     pub fn neighbour_label(&self, k: usize, name: &str) -> (Vec<Command>, f64) {
         use chora_kit::glass::{LABEL_CAPSULE, Type};
         let role = Role::Face(Type::Small, 500);
         let pad = 2.0 * self.style.unit;
         let text = self.one_line(role, name, LABEL_MAX - pad * 2.0);
-        let w = (self.size(role, &text, None)[0] + pad * 2.0).ceil();
+        let w = self.label_width(name);
         let id = neighbour_id(k);
         let mut commands = crate::glass::surface(
             self,

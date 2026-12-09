@@ -9,7 +9,6 @@ use super::{
     SHADOWS, SKY, Transform, Uniform, shadow_w, space, update, vec3,
 };
 use crate::panes::PaneLook;
-use chora_kit::modes::Mode;
 
 /// Whether two boxes `[left, top, right, bottom]` overlap.
 pub(crate) fn overlaps(a: [f64; 4], b: [f64; 4]) -> bool {
@@ -158,7 +157,7 @@ impl Construct {
             return Ok(());
         }
         let mut near: Vec<(&Pane, f64)> = (self.panes.iter())
-            .filter(|p| !self.covers_cube(p) && !self.vanished_at(p))
+            .filter(|p| !self.vanished_at(p))
             .map(|p| (p, space::depth(&self.pose, p.at)))
             .filter(|(_, depth)| *depth > 0.0)
             .collect();
@@ -191,9 +190,7 @@ impl Construct {
         }
         self.sent = Some(look);
         if !self.glass.plain {
-            let glow = (focus
-                .filter(|&k| self.flown.is_none() && !self.covers_cube(&self.panes[k])))
-            .map_or(
+            let glow = (focus.filter(|_| self.flown.is_none())).map_or(
                 PropsUpdate {
                     visible: Some(false),
                     ..PropsUpdate::default()
@@ -233,23 +230,6 @@ impl Construct {
             .collect()
     }
 
-    /// Whether a cube stands back, and the pane is in front of it on the
-    /// screen: the pane gives way to the cube. A pane that the person
-    /// placed, as one pulled out of a face, stays.
-    pub(crate) fn covers_cube(&self, pane: &Pane) -> bool {
-        if pane.placed {
-            return false;
-        }
-        let Some(host) = (self.cube.as_ref()).filter(|c| c.view().mode() == Mode::Navigate) else {
-            return false;
-        };
-        let Some(cube) = host.screen_box(&self.lens, &self.pose) else {
-            return false;
-        };
-        let in_front = space::depth(&self.pose, pane.at) < host.depth_of(&self.pose);
-        in_front && overlaps(cube, self.screen_box_of(pane))
-    }
-
     /// The box `[left, top, right, bottom]` that a pane covers on the
     /// screen.
     pub(crate) fn screen_box_of(&self, pane: &Pane) -> [f64; 4] {
@@ -264,13 +244,13 @@ impl Construct {
     }
 
     /// Hides a pane and its mirror image while the camera stands behind
-    /// its face or a cube stands back, and shows them again; only on a
-    /// change.
+    /// its face, and shows them again; only on a change. A pane never
+    /// hides to make way for the cube: it gets a free slot beside it.
     fn back_faces(&mut self) -> Vec<Command> {
         let eye = [self.pose.x, self.pose.z];
         let mut commands = Vec::new();
         for pane in &self.panes {
-            let back = self.covers_cube(pane) || space::shows_back(eye, pane.at, pane.yaw);
+            let back = space::shows_back(eye, pane.at, pane.yaw);
             if back == self.backs.contains(&pane.name) {
                 continue;
             }

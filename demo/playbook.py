@@ -301,7 +301,8 @@ def a_windows(take, arg):
 def a_space(take, arg):
     """`space: {panes: [NAMES], cube: true}`: spec r2 beat 3 (dj2-2): each view stands in the space side by side, shown on
     the screen with no overlap: a window manager pane by its client name (mc, tiling), a window pane by its app id, and the
-    front face of the cube."""
+    front face of the cube. No pane label (the pill under a pane, focused or not) lies over a view or another label
+    (design/beat3-cause.md cause 2)."""
     def check(after):
         boxes = {}
         for name in arg.get("panes") or []:
@@ -317,6 +318,26 @@ def a_space(take, arg):
                 h = min(b[1] + b[3], c[1] + c[3]) - max(b[1], c[1])
                 if w > 0.1 * min(b[2], c[2]) and h > 0.1 * min(b[3], c[3]):
                     red.append(f"{n} and {m} overlap on the screen ({w:.0f} x {h:.0f} px)")
+        labels = []
+        for node in after.nodes:
+            nid = str(node.get("id") or "")
+            if node.get("visible", True) and (nid == "construct-label" or nid.startswith("construct-label-n-")) and nid.count("-") <= 3:
+                box = take.S.rect(f"id:{nid}", take.screen)
+                if box and box[2] > 0 and box[3] > 0:
+                    labels.append((nid, box))
+        def over(b, c):
+            w = min(b[0] + b[2], c[0] + c[2]) - max(b[0], c[0])
+            h = min(b[1] + b[3], c[1] + c[3]) - max(b[1], c[1])
+            return (w, h) if w > 2 and h > 2 else None
+        for i, (n, b) in enumerate(labels):
+            for m, c in [*shown, *labels[i + 1:]]:
+                hit = over(b, c)
+                if hit:
+                    red.append(f"the label {n} and {m} overlap on the screen ({hit[0]:.0f} x {hit[1]:.0f} px)")
+        if os.environ.get("PULL_DEBUG"):
+            print("labels", [(n.get("id"), n.get("visible"), n.get("opacity"), (n.get("text") or (n.get("meta") or {}).get("text")), [round(v) for v in ((n.get("rects") or {}).get(take.screen) or [])]) for n in after.nodes if str(n.get("id") or "").startswith("construct-label")], file=sys.stderr)
+            print("panes", [(n.get("id"), n.get("visible"), [round(v) for v in ((n.get("rects") or {}).get(take.screen) or [])]) for n in after.nodes if str(n.get("id") or "").startswith(("construct-pane-", "construct-manager-"))], file=sys.stderr)
+            print("space", [(n, [round(v) for v in b]) for n, b in shown], [(n, [round(v) for v in b]) for n, b in labels], file=sys.stderr)
         return red
 
     return check
@@ -1078,9 +1099,11 @@ class Take:
                 return n
             return None
 
-        pane, frame = one(f"id:construct-pane-{sid}"), one(f"id:xp-win-{sid}")
+        pane, frame = one(f"id:construct-pane-{sid}"), one(f"id:{getattr(self, 'frame_node', None) or f'xp-win-{sid}'}")
         rect = ((pane or {}).get("rects") or {}).get(self.screen)
         row = round(self.scene_t, 3), rect, None if frame is None else frame.get("opacity", 1.0), None if pane is None else pane.get("opacity", 1.0)
+        if os.environ.get("PULL_DEBUG"):
+            print("visible", None if pane is None else pane.get("visible"), file=sys.stderr)
         if os.environ.get("PULL_DEBUG"):
             print("pull", row, file=sys.stderr)
         return row
@@ -1115,25 +1138,6 @@ class Take:
             self.trace.append(self.sample(sid, size))
         t.px, t.py = float(x), float(y)
 
-    def free_spot(self, pane, rect, candidates):
-        """The first of the `candidates` (centres) where the pane of the size of `rect` overlaps no other pane and no face of the
-        cube on the screen; the first one when none is free."""
-        others = []
-        for node in self.S.query("kind:surface"):
-            box = (node.get("rects") or {}).get(self.screen)
-            if box and str(node["id"]) != self.surface(pane):
-                others.append(box)
-        for node in self.S.query("id:construct-cube-face-0") + self.S.query("id:construct-manager-mc"):
-            box = (node.get("rects") or {}).get(self.screen)
-            if box:
-                others.append(box)
-        for x, y in candidates:
-            mine = [x - rect[2] / 2, y - rect[3] * 0.4, rect[2], rect[3]]
-            clear = all(min(mine[0] + mine[2], b[0] + b[2]) - max(mine[0], b[0]) <= 0 or min(mine[1] + mine[3], b[1] + b[3]) - max(mine[1], b[1]) <= 0 for b in others)
-            if clear and 0 <= mine[0] and mine[0] + mine[2] <= 1280 and 0 <= mine[1] and mine[1] + mine[3] <= 720:
-                return x, y
-        return candidates[0]
-
     def drag_edge(self, window):
         """xp in use (do-2, owner call 12-08): the title bar dragged out over the edge of the face stays in xp, and goes back to
         where it was; nothing leaves xp in use."""
@@ -1167,22 +1171,48 @@ class Take:
                     return x, y
         return mine[0] + mine[2] / 2, mine[1] + mine[3] / 2
 
+    def bare_point(self, near):
+        """The point of the screen nearest `near` that no pane, manager pane or face of the cube covers (the drop of a pull
+        lands in the space, not on the pane of mc that stands there: a window dropped on a manager pane joins it)."""
+        self.t.flush("aim")
+        boxes = []
+        for n in self.S.query("*"):
+            nid = str(n.get("id") or "")
+            if nid.startswith(("construct-pane-", "construct-manager-", "construct-cube-face-")) and n.get("visible", True):
+                box = (n.get("rects") or {}).get(self.screen)
+                if box:
+                    boxes.append(box)
+        pad = 40
+        best = None
+        for gy in range(120, 640, 20):
+            for gx in range(60, 1220, 20):
+                if any(b[0] - pad <= gx <= b[0] + b[2] + pad and b[1] - pad <= gy <= b[1] + b[3] + pad for b in boxes):
+                    continue
+                d = (gx - near[0]) ** 2 + (gy - near[1]) ** 2
+                if best is None or d < best[0]:
+                    best = (d, gx, gy)
+        if os.environ.get("PULL_DEBUG"):
+            print("bare", best, boxes, file=sys.stderr)
+        return (best[1], best[2]) if best else near
+
     def pull_standing_back(self, window):
         """Stood back from the cube (do-2, owner call 12-08): the person flew out to the cube, then drags the window from its
         face to the construct; the plane of the window takes the drag with the modifier held, a plain drag turns the cube."""
         t = self.t
         sid = self.surface(window)
-        x, y = self.uncovered(f"construct-cube-float-{self.front()}-{sid}")
+        plane = f"construct-cube-float-{self.front()}-{sid}"
+        x, y = self.uncovered(plane)
+        drop = self.bare_point((260, 340))
         t.reach(x, y, hesitate=False)
-        t.inject([{"key": {"key": "Super_L", "state": "pressed"}}])
+        self.frame_node = plane
         self.press()
         self.trace = []
         self.scene_t = 0.0
         self.sampled_move(sid, 640, 420, 0.8)
         self.sampled_wait(sid, 0.3)
-        self.sampled_move(sid, 260, 340, 1.2)
+        self.sampled_move(sid, drop[0], drop[1], 1.2)
         self.release()
-        t.inject([{"key": {"key": "Super_L", "state": "released"}}])
+        self.frame_node = None
 
     def press(self):
         self.t.inject([{"button": {"button": 272, "state": "pressed", "hold": True}}])
@@ -1282,7 +1312,7 @@ class Take:
         elif do == "drag":
             t.flush("drag")
             rect = self.pane_rect(s["pane"])
-            x, y = self.free_spot(s["pane"], rect, [(float(s["x"]), float(s["y"])), *map(tuple, s.get("else") or [])]) if s.get("free") else (float(s["x"]), float(s["y"]))
+            x, y = float(s["x"]), float(s["y"])
             t.drag(rect[0] + rect[2] / 2, rect[1] + rect[3] * 0.4, x, y, seconds=float(s.get("seconds", 1.0)), mods=("Super_L",), hold=0.2)
         elif do == "click" and s.get("window"):
             sid = self.surface(s["window"])
