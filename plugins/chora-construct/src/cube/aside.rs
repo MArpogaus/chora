@@ -303,12 +303,17 @@ impl Construct {
     }
 
     /// While a cube stands back and the pose has changed (a glide of the
-    /// camera ended, as at the fly-out): each pane that now lies over the
-    /// cube, over another pane with its label, or past the edge of the
-    /// screen goes to its free slot by `make_room`, the one rule, at once;
-    /// a pane placed again leaves its aside, so it does not snap back.
-    pub(crate) fn make_rooms(&mut self) -> Result<(), ClientError> {
+    /// camera ended, as at the fly-out) or as it steps back: each pane
+    /// that now lies over the cube, over another pane with its label, or
+    /// past the edge of the screen goes to its free slot by `make_room`,
+    /// the one rule, at once. A pane placed again leaves its aside, so it
+    /// does not snap back; with `all` false the panes that gave way at
+    /// this step back keep their asides.
+    pub(crate) fn make_rooms(&mut self, all: bool) -> Result<(), ClientError> {
         for i in 0..self.panes.len() {
+            if !all && self.asides.contains_key(&self.panes[i].name) {
+                continue;
+            }
             if self.make_room(i, None)? {
                 self.asides.remove(&self.panes[i].name);
             }

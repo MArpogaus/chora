@@ -346,6 +346,7 @@ impl Construct {
         }
         if act == Act::StepBack {
             self.make_way();
+            self.make_rooms(false)?;
         }
         if act == Act::StepIn {
             self.give_covered_asides();

@@ -476,7 +476,7 @@ impl Construct {
         let into = self.glide.take().and_then(|g| g.into);
         if into.is_none() {
             self.unseen_focus_to_walk()?;
-            self.make_rooms()?;
+            self.make_rooms(true)?;
         }
         self.frame()?;
         if let Some(flown) = into {
