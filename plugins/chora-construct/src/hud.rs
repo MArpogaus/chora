@@ -63,8 +63,11 @@ fn rgb3(c: [f64; 4]) -> [f64; 3] {
     [c[0], c[1], c[2]]
 }
 
-/// The opacity of the label of a pane that is not in focus.
-pub const NEIGHBOUR_OPACITY: f64 = 0.6;
+/// The opacity of the glass of the label of a pane that is not in focus.
+/// The glass is dimmed, not the words: the words keep the full colour of
+/// the theme, and this is high enough that they keep 4.5 to 1 over a
+/// black ground too, where the glass is least under them (the guide).
+pub const NEIGHBOUR_OPACITY: f64 = 0.85;
 
 /// The id of the label of pane `k` that is not in focus.
 #[must_use]
@@ -549,9 +552,10 @@ impl Look<'_> {
     }
 
     /// The label of a pane that is not the focus (the brief: every pane
-    /// has a label): the capsule of [`Self::label`] at 60 % in a group of
+    /// has a label): the capsule of [`Self::label`] with a dimmer glass in a group of
     /// its own, `construct-label-n-{k}`, which the walk moves with each
-    /// frame. Answers the commands and the width.
+    /// frame. Without shaders the surface has no shadow node to dim. Answers
+    /// the commands and the width.
     #[must_use]
     /// The width of the pill of the label `name` of a pane, the focused one or another.
     pub fn label_width(&self, name: &str) -> f64 {
@@ -589,13 +593,18 @@ impl Look<'_> {
             [pad, (LABEL_CAPSULE - 20.0) / 2.0],
             self.glass.text,
         ));
-        commands.push(update(
-            &id,
-            PropsUpdate {
-                opacity: Some(NEIGHBOUR_OPACITY),
-                ..PropsUpdate::default()
-            },
-        ));
+        for part in ["shadow", "edge", "glass", "hi"] {
+            if self.plain && part == "shadow" {
+                continue;
+            }
+            commands.push(update(
+                &format!("{id}-{part}"),
+                PropsUpdate {
+                    opacity: Some(NEIGHBOUR_OPACITY),
+                    ..PropsUpdate::default()
+                },
+            ));
+        }
         (commands, w)
     }
 
