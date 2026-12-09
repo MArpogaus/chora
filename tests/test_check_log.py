@@ -49,6 +49,10 @@ class CheckLog(unittest.TestCase):
         files = {"state.md": GOOD_STATE, "decisions-now.md": GOOD_DECISIONS, "rules.md": GOOD_RULES, "answers.md": "x 09:00 UTC\n"}
         self.assertEqual(run(files, True), (0, "\n"))
 
+    def test_ledger_line_not_json(self):
+        bad = '{"name": "a", "hours": {}}\npython3: can\'t open file tokens.py\n'
+        self.red({"usage/ledger.jsonl": bad}, "usage/ledger.jsonl:2: not JSON")
+
     def test_state_section(self):
         self.red({"state.md": GOOD_STATE + "\n## Done\n"}, "section not allowed")
 

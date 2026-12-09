@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-09 05:59 UTC)
+## Now (2026-12-09 06:24 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-09: 43.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 05:25 week: 40.8 %
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-09: 43.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 06:24 week: 41.3 %
 trunk: dev cec0ff3d (12-08 23:45; old session branch frozen there); last full-green: none (e2e-2 tiling-apps-click red on trunk, sh-87)
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = demo (05:24) open
@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 |---|---|---|
 | land-r2.md: LANDED e6cbd2a87; dev = cec0ff3d (full gate: gate-lib fixed, 3 flakes, sh-87 base red) | sonnet high | archived; landed |
 | stack-fix-r2.md: stopped 05:41 at 256 k, head e1c34964f: xp-helper, pull (gate), doors-a fixed; e2e-1 flake sh-88; playbook needs the proof | sonnet high | archived |
-| stack-land.md: stack + proof; playbook whole step known-red sh-89 (beats 3-4 red on the merge), land.sh | sonnet medium, session_016iS3kLJ2u8NsM1J6iDbjoH | landing 06:02 |
+| stack-land.md: stack + proof; playbook whole step known-red sh-89 (beats 3-4 red on the merge), land.sh | sonnet medium, session_016iS3kLJ2u8NsM1J6iDbjoH | landing 06:02 (95 k) |
 | demo-place-b-proof.md: head 7e557ce81 lands inside stack-land (PM 05:50) | sonnet medium | archived |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).

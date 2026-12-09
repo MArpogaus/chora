@@ -12,6 +12,7 @@ Commit-msg stage (rule 2): `check_log.py --commit-msg MSGFILE` fails when the st
 vision-card.md or design/rc.md and the message lacks an `owner-ok:` line or a `cost:` line.
 """
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -210,6 +211,20 @@ def check_commit_msg(root, message):
             yield f"commit message: {' and '.join(touched)} changed but no '{key}' line (rule 2)"
 
 
+def check_ledger(path):
+    """Each line of usage/ledger.jsonl is one JSON record (a lane once appended an error text)."""
+    if not path.exists():
+        return []
+    problems = []
+    for i, line in enumerate(path.read_text().splitlines(), 1):
+        if line.strip():
+            try:
+                json.loads(line)
+            except ValueError:
+                problems.append(f"usage/ledger.jsonl:{i}: not JSON: {line[:60]}")
+    return problems
+
+
 def run(root, now):
     root = Path(root)
     problems = []
@@ -225,6 +240,7 @@ def run(root, now):
         problems += check_rules(rules.read_text())
         problems += check_rules_growth(root, rules.read_text())
     problems += check_merge_has_status(root)
+    problems += check_ledger(root / "usage" / "ledger.jsonl")
     if (root / "todo.md").exists():
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import todo

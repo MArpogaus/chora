@@ -9,4 +9,4 @@
 7. Read only the files and line ranges the brief names, plus what the red output points to.
 8. Context: at 150 k land or hand back what is green; stop at 230 k (push, report, message the PM).
 9. No system packages; never a bare git stash; before ending `pgrep -fa 'chora --headless'` is empty.
-10. Handback: reports/<lane>.md on claude/session-log (the command, red and green output lines, landing sha, open points); findings and flake rows yourself; `python3 tokens.py dump --name <lane> >> usage/ledger.jsonl`; send_message the PM, at most 6 lines.
+10. Handback: reports/<lane>.md on claude/session-log (the command, red and green output lines, landing sha, open points); findings and flake rows yourself; `python3 tokens.py dump --name <lane> >> usage/ledger.jsonl` run in the claude/session-log checkout (stdout only); send_message the PM, at most 6 lines.
