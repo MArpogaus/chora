@@ -319,3 +319,49 @@ fn the_step_back_places_panes_that_stand_cut_or_over_each_other_again() {
         "foot {foot:?} and term {term:?} lie over each other"
     );
 }
+
+/// Beat 4 stage 1 (sh-89): five panes stand around the cube, three of them where only 372 px lie left of
+/// the cube: a pane shows narrower when the full width has no free slot, so that none lies over another or
+/// over the cube, and none is cut by the screen.
+#[test]
+fn panes_show_narrower_when_the_full_width_has_no_free_slot() {
+    let long = "Index of /home/user/chora/docs/ - Google Chrome";
+    let names = ["mc", "foot", "sunset", long, "tiling"];
+    let mut construct = with_panes(
+        "place-crowded",
+        &[
+            ("mc", [-300.0, 1100.0], [1280.0, 720.0]),
+            ("foot", [-500.0, 1100.0], [1280.0, 720.0]),
+            ("sunset", [-700.0, 1100.0], [1280.0, 720.0]),
+            (long, [500.0, 1100.0], [1280.0, 720.0]),
+            ("tiling", [700.0, 1100.0], [1280.0, 720.0]),
+        ],
+    );
+    for pane in &mut construct.panes {
+        pane.content = Content::Plugin {
+            plugin: "p".into(),
+            scene: pane.name.clone(),
+        };
+    }
+    stepped_back(&mut construct);
+    construct.make_rooms(true).unwrap();
+    let cube = cube_box(&mut construct);
+    let width = construct.lens.w;
+    let boxes: Vec<_> = names
+        .iter()
+        .map(|name| (*name, labelled(&mut construct, name)))
+        .collect();
+    for (k, (a, ba)) in boxes.iter().enumerate() {
+        assert!(
+            ba[0] >= 0.0 && ba[2] <= width,
+            "{a} {ba:?} stands on the screen"
+        );
+        assert!(clear(cube, *ba), "{a} {ba:?} is clear of the cube {cube:?}");
+        for (b, bb) in &boxes[k + 1..] {
+            assert!(
+                clear(*ba, *bb),
+                "{a} {ba:?} and {b} {bb:?} lie over each other"
+            );
+        }
+    }
+}
