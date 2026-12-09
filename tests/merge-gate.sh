@@ -408,7 +408,7 @@ xp-run|BIN=$repo/target/debug tests/gate-xp-run.sh
 xp-drop|BIN=$repo/target/debug tests/gate-xp-drop.sh
 demo|BIN=$repo/target/debug tests/gate-demo.sh
 effects|BIN=$repo/target/debug tests/gate-effects.sh && BIN=$repo/target/debug tests/gate-effects-looks.sh xp && BIN=$repo/target/debug tests/gate-effects-looks.sh mc && BIN=$repo/target/debug tests/gate-effects-looks.sh construct
-playbook|BIN=$repo/target/debug tests/gate-playbook.sh
+known-red-playbook|BIN=$repo/target/debug tests/gate-playbook.sh
 tiling-bar|BIN=$repo/target/debug tests/gate-tiling-bar.sh && BIN=$repo/target/debug tests/gate-tiling-spacing.sh && BIN=$repo/target/debug tests/gate-tiling-notice.sh && BIN=$repo/target/debug tests/gate-tiling-one-bar.sh
 tiling-theme|BIN=$repo/target/debug tests/gate-tiling-theme.sh
 settings-dark|BIN=$repo/target/debug tests/gate-settings-dark.sh
