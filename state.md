@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-09 08:57 UTC)
+## Now (2026-12-09 09:04 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-09: 43.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 07:45 week: 41.5 %
 trunk: dev cec0ff3d (12-08 23:45; old session branch frozen there); last full-green: none (e2e-2 tiling-apps-click red on trunk, sh-87)
