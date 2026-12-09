@@ -568,3 +568,7 @@ Reading: order. PM: delete the two superseded chora artifacts (old status 11-19,
 ## 2026-12-09 14:45 UTC
 "maybe split the stack now, don't wait for the label fix? whats the blcoking issue?"
 Reading: question, idea. PM: the blocker is one check, acts-construct I6: the name label of a pane that is not in focus reads 4.08:1 over the bright xp hill wallpaper (the bar is 4.5:1). It comes from the placement proof (cadc85c7, the only hud.rs change; not in the stack e1c34964f). The fix is written; the first check runs used a stale binary, so the lane rebuilt at 14:29 and reruns it twice (result ~15:00). Splitting now gains nothing: the stack alone also needs a full land.sh run (~2-3 h) and has never had one. Decision: label fix green by 15:15 UTC -> land.sh lands all; red -> split at once (stack alone from e1c34964f + the pull cell fix; the proof as a dev lane). cost: none now; a split ~0.3 %.
+
+## 2026-12-09 15:33 UTC
+"why dos landing take so long?"
+Reading: question. PM: the stack touches core and harness paths, so land.sh runs every cell: 92 steps, most of them headless compositor scenes rendered in software, on a 4-core cloud box at 3 jobs (more jobs gave load flakes on 12-08). Measured walls (gate-runs.tsv): 4402, 3933, 5416, 4829, 6148, 6269 s; the stack runs ~1 h 45 min. Each red cost a full rerun (07:42 pull, 11:50 I6). A one-look lane runs the fast tier plus its own cells only. Levers: small lanes (after this landing), LAND_JOBS=4 trial, --keep-going so one run names every red. cost: none.

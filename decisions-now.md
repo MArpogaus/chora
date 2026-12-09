@@ -1,13 +1,14 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-09T14:45:00Z
+screened-through: 2026-12-09T15:33:00Z
+- 12-09 15:33Z "why dos landing take so long?" -> question
 - 12-09 14:45Z "maybe split the stack now, don't wait for the label fix? whats the blcoking issue?" -> idea: split if fix red
 - 12-09 11:42Z "cleanup artefacts and update status page#" -> order
 - 12-09 09:18Z "any idea how to resolove the blocking?"
-- 12-09 09:04Z "did the new startegy pay off?" -> question
-- 12-08 14:36Z "Yes, land on dev. Have fable Jude you new worklflow. It shall read frictions etc and improve it" -> trunk = dev (cec0ff3d), main at release only (14:33); Fable judge
+- 12-09 09:04Z "did the new startegy pay off?"
+- 12-08 14:36Z "Yes, land on dev. Have fable Jude you new worklflow. It shall read frictions etc and improve it" -> trunk = dev, main at release; Fable judge
 - 12-08 14:17Z "This whole mere train thing keeps firing back at us stopping real progress. Rerthink the merge strategy" -> lanes land themselves; full gate after landing
 - 12-08 14:13Z "5% per day is fine."
-- 12-08 08:13Z "...recheck our renderer decitions..." -> opus judge on renderer, stable foundation
+- 12-08 08:13Z "...recheck our renderer decitions..." -> opus renderer judge
 - 12-08 08:10Z scope interview: daily driver = v0.9.0, "All four looks", 10 days on the ZBook, 1.0 30 days; monitors = cameras on one scene (D69); perf, voice, plugins, renderer: answers.md
 - 12-08 07:48Z interview (answers.md): voice calls tools; risky = click Yes; no drag-out of xp in use ("We fly out to qibe, then drag the window from it to construct"); crossing window live; budget end: cut sub-steps; xp strict, cube keys + pager (setting); captions; burn "Closes the apps"; dev 720p, final 1080p; mc hide in beat 1; rc = "Usable poc. Daili driver comes next", only when every path meets the demo bar; demo to 12-12 in day caps
 - 12-08 07:20Z "Ok, you have 10℅ for the day..." -> cap 12-08; opus reader

@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-09 15:16 UTC)
+## Now (2026-12-09 15:34 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-09: 43.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 14:25 week: 42.2 %
 trunk: dev cec0ff3d (12-08 23:45; old session branch frozen there); last full-green: none (e2e-2 tiling-apps-click red on trunk, sh-87)
@@ -25,7 +25,7 @@ burn-down: none verified on dev (no full-green); F1-4, F5, F6, F8 green on lane 
 |---|---|---|
 | stack-land.md: land.sh 07:43 red: pull (do-2 drop 867,413 not 700,400; red alone, real); nothing on dev | sonnet medium | archived |
 | stack-pull-fix.md: pull green 2/2 (3ca1164e0); land.sh 11:50 red: acts-construct I6 4.08:1, red alone | sonnet high | archived |
-| stack-label-fix.md: neighbour label contrast, unit first, then land.sh | sonnet high, session_016iS3kPSFLwJPUFv1FY4DoD | I6 green 2/2 (daa577b1, pushed); land.sh running since 15:00 (ETA ~17:30); no split (owner 14:45) |
+| stack-label-fix.md: neighbour label contrast, unit first, then land.sh | sonnet high, session_016iS3kPSFLwJPUFv1FY4DoD | I6 green 2/2 (daa577b1, pushed); land.sh running since 15:00 (ETA ~16:45); no split (owner 14:45) |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) stack-label-fix (12:25): acts-construct I6 red on the stack; then land.sh lands stack + proof + pull fix + label fix as one landing, playbook known-red sh-89. Exception to rules 5/6 (06:02); not landed by 12-11 06:00: split. Trunk = dev cec0ff3d; workflow-r3 applied 12-09 00:40.
