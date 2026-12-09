@@ -77,6 +77,9 @@ struct Burn {
 struct Playing {
     nodes: Vec<String>,
     windows: Vec<Window>,
+    /// The surfaces that close when the burn ends with `close`, when
+    /// they are not the windows of the burn (the panes of a look in 3D).
+    surfaces: Vec<String>,
     after: After,
 }
 
@@ -238,6 +241,7 @@ impl Effects {
         self.playing.push(Playing {
             nodes,
             windows,
+            surfaces: Vec::new(),
             after: call.after,
         });
         Ok(json!({"burned": ids, "after": call.after, "duration_ms": duration_ms}))
@@ -251,6 +255,9 @@ impl Effects {
             .call("scene.query", json!({"selector": "*"}))
             .map_err(|e| rejected(&e))?;
         let panes = burn::panes(&nodes);
+        let mut surfaces: Vec<String> = panes.iter().flat_map(|p| p.surfaces(&nodes)).collect();
+        surfaces.sort();
+        surfaces.dedup();
         if !panes.iter().any(|p| p.seen) {
             return Ok(None);
         }
@@ -271,6 +278,7 @@ impl Effects {
         self.playing.push(Playing {
             nodes,
             windows,
+            surfaces,
             after: call.after,
         });
         Ok(Some(
@@ -381,7 +389,11 @@ impl Effects {
                 }
                 After::Keep => self.rt.conn.apply(burn::opacity(&burn.windows, false))?,
                 After::Close => {
-                    self.rt.conn.apply(burn::close(&burn.windows))?;
+                    let closing =
+                        (!burn.surfaces.is_empty()).then(|| burn::surfaces(&burn.surfaces));
+                    self.rt
+                        .conn
+                        .apply(burn::close(closing.as_deref().unwrap_or(&burn.windows)))?;
                     self.rt.conn.apply(burn::opacity(&burn.windows, false))?;
                 }
             }

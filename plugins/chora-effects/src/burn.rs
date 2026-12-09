@@ -220,6 +220,19 @@ pub fn end(nodes: &[String]) -> Vec<Command> {
         .collect()
 }
 
+/// The windows of the surfaces `ids`, to close.
+#[must_use]
+pub fn surfaces(ids: &[String]) -> Vec<Window> {
+    (ids.iter())
+        .map(|id| Window {
+            id: id.clone(),
+            output: String::new(),
+            rect: [0.0; 4],
+            opacity: 1.0,
+        })
+        .collect()
+}
+
 /// The requests that close windows.
 #[must_use]
 pub fn close(windows: &[Window]) -> Vec<Command> {
@@ -260,7 +273,7 @@ pub struct Pane {
     pub opacity: f64,
 }
 
-/// The panes among the nodes of a `scene.query`: the nodes of `PANES`
+/// The panes among the nodes of a `scene.query`: the nodes of `PANES`, not their mirror images,
 /// with a size, a transform and a parent. A pane that shows on no screen
 /// (a face turned away) burns no fire, but it hides with the others.
 #[must_use]
@@ -269,7 +282,7 @@ pub fn panes(nodes: &[Value]) -> Vec<Pane> {
         .iter()
         .filter_map(|node| {
             let id = node["id"].as_str()?;
-            if !PANES.iter().any(|p| id.starts_with(p)) {
+            if !PANES.iter().any(|p| id.starts_with(p)) || id.ends_with("-mirror") {
                 return None;
             }
             let opacity = node["opacity"].as_f64().unwrap_or(1.0);
@@ -316,6 +329,30 @@ impl Pane {
     #[must_use]
     pub fn margin(&self) -> f64 {
         (0.3 * self.size[0].min(self.size[1])).round()
+    }
+
+    /// The windows behind the pane, among the nodes of a `scene.query`:
+    /// what closes when the burn closes (the pane is a node of its
+    /// owner, and only a surface closes): the surface of a pane of the
+    /// walk, which the pane is named after, the surface that a node of a
+    /// face or a float holds.
+    #[must_use]
+    pub fn surfaces(&self, nodes: &[Value]) -> Vec<String> {
+        let of = |n: &&Value| n["kind"] == "surface";
+        let surfaces: Vec<&Value> = nodes.iter().filter(of).collect();
+        let named = |id: &str| surfaces.iter().any(|n| n["id"] == id);
+        let tail = self.id.strip_prefix("construct-pane-");
+        if let Some(own) = [Some(self.source.as_str()), tail]
+            .into_iter()
+            .flatten()
+            .find(|id| named(id))
+        {
+            return vec![own.to_owned()];
+        }
+        (surfaces.iter())
+            .filter(|n| n["parent"] == self.source.as_str())
+            .filter_map(|n| n["id"].as_str().map(str::to_owned))
+            .collect()
     }
 
     /// The pane as a window of the burn: its id and opacity, which hide
@@ -457,6 +494,33 @@ mod tests {
                    "rects": {"HEADLESS-1": [0, 0, 10, 10]}}),
             json!({"id": "s2", "parent": "xp-win-s2", "rects": {"VIRTUAL-1": [0, 0, 520, 400]}}),
         ]
+    }
+
+    #[test]
+    fn a_burn_that_closes_closes_the_surfaces_behind_the_panes() {
+        let mut nodes = construct();
+        nodes.extend([
+            json!({"id": "construct-pane-s3", "parent": "construct-panes", "size": [640, 400],
+                   "rects": {"HEADLESS-1": [100, 100, 640, 400]}}),
+            json!({"id": "s3", "kind": "surface", "parent": "construct-pane-s3"}),
+            json!({"id": "s2", "kind": "surface", "parent": "xp-win-s2"}),
+        ]);
+        let found = panes(&nodes);
+        let closing: Vec<Vec<String>> = found.iter().map(|p| p.surfaces(&nodes)).collect();
+        let want: [&[&str]; 4] = [&[], &[], &["s2"], &["s3"]];
+        assert_eq!(closing, want);
+    }
+
+    #[test]
+    fn a_pane_of_the_walk_burns_and_its_mirror_image_does_not() {
+        let nodes = [
+            json!({"id": "construct-pane-s3", "parent": "construct-panes", "size": [640, 400],
+                   "rects": {"HEADLESS-1": [100, 100, 640, 400]}}),
+            json!({"id": "construct-pane-s3-mirror", "parent": "construct-mirrors", "size": [640, 400],
+                   "rects": {"HEADLESS-1": [100, 500, 640, 400]}}),
+        ];
+        let ids: Vec<_> = panes(&nodes).into_iter().map(|p| p.id).collect();
+        assert_eq!(ids, ["construct-pane-s3"], "the mirror is no window");
     }
 
     #[test]
