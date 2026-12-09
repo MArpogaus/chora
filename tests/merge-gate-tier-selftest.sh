@@ -62,6 +62,13 @@ check "areas and tier: the union keeps gate order" "${p%%,*}" red-first
 p=$(plan --tier fast --cells xp,mc-paths)
 check "--cells adds the named steps to the tier" "$(has "$p" xp)$(has "$p" mc-paths)$(has "$p" build)" yesyesyes
 check "--cells alone runs only those steps" "$(plan --cells xp,hud)" "xp,hud"
+echo "xp,known-red-playbook" >"$CELLS_OUT"
+p=$(plan --areas origin/x)
+check "areas: a known-red step that cells-for.sh names does not run" "$(has "$p" xp)$(has "$p" known-red-playbook)" yesno
+p=$(plan --areas origin/x --tier fast)
+check "areas and tier: a known-red step stays out too" "$(has "$p" known-red-playbook)" no
+check "--cells names a known-red step: it runs" "$(has "$(plan --cells xp,known-red-playbook)" known-red-playbook)" yes
+echo "pre-commit,ci-check,build,test,clippy,xp,acts-xp" >"$CELLS_OUT"
 check "--cells with --only is a usage error" "$("$gate" --cells xp --only build >/dev/null 2>&1; echo $?)" 2
 
 printf '%s\n' "$all" | tr ',' '\n' | paste -sd, - >"$CELLS_OUT"
