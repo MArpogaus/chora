@@ -78,6 +78,23 @@ fn with_one_window(tag: &str) -> (crate::Tiling, chora_kit::testing::Log) {
     (tiling, methods)
 }
 
+/// A snapshot that the core has to draw before its client is asked is a wake-up of the loop: without it the reflow waits for the next
+/// event, seconds late, with the tiles where they were.
+#[test]
+fn the_loop_wakes_for_the_snapshot_that_waits_to_be_drawn() {
+    let (mut tiling, _methods) = with_one_window("snapshot-wake");
+    let start = Instant::now();
+    tiling.relayout_at(start).unwrap();
+    let wake = tiling
+        .wake(Instant::now() + Duration::from_secs(60))
+        .expect("the loop has a time to wake");
+    assert!(
+        wake <= Instant::now() + Duration::from_millis(200),
+        "the loop wakes within the settle time of the snapshot, not in {:?}",
+        wake.saturating_duration_since(Instant::now())
+    );
+}
+
 /// dj2-4: the client commits the new size before the core has drawn it over the old box, and the box then showed the new buffer in
 /// the old frame: a bare lower half (the glow and the shadow of the old frame) for one frame. A tile that is resized is covered by a
 /// snapshot of its old picture first (a node over its surface, which the core draws once), then the client is asked, and the

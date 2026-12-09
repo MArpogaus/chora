@@ -81,6 +81,16 @@ impl Snapshots {
             || self.fading.values().any(|until| *until <= now)
     }
 
+    /// When the next snapshot is due, drawn by the core or faded out: the time that the loop wakes for.
+    #[must_use]
+    pub fn next(&self) -> Option<Instant> {
+        (self.windows.values())
+            .filter(|snap| !snap.asked)
+            .map(|snap| snap.ready)
+            .chain(self.fading.values().copied())
+            .min()
+    }
+
     /// Notes that the client of `window` has been asked for its new size.
     pub fn asked(&mut self, window: &str) {
         if let Some(snap) = self.windows.get_mut(window) {
