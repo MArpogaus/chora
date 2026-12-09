@@ -19,7 +19,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 12-10 04:05Z trunk-watch runner on dev (procedures 4); flake lane sh-88 + sh-90; a lane for beats 5-9 if beat4-replace leaves them red | PM
+- 12-10 04:05Z land-baseline harness lane (owner idea: block only new reds); trunk-watch runner on dev (procedures 4); flake lane sh-88 + sh-90; a lane for beats 5-9 if beat4-replace leaves them red | PM
 - 12-10 05:00Z qc lane r8 (opus high, fresh) after the demo train on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
