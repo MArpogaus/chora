@@ -296,11 +296,12 @@ fn border_commands(
         });
     let fading = restyled && (first != colors || reshaping);
     let from = sent.filter(|_| reshaping).unwrap_or(placement);
-    let mut commands = dress::fade(sent, placement, dress.animate, restyled);
+    let mut commands = Vec::new();
     if restyled && (!fading || first != colors) {
         commands.extend(border_updates(from, first));
         commands.extend(dress::shadow_updates(from, dress.shadows, first[0]));
     }
+    commands.extend(dress::fade(sent, placement, dress.animate, restyled));
     if fading {
         commands.extend(recolor(placement, colors, dress.shadows));
     }

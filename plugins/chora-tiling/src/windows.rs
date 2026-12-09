@@ -20,6 +20,18 @@ const HOLD: std::time::Duration = std::time::Duration::from_millis(300);
 /// How long the group of a window that left stays to fade out: as long as the tiles take to grow into its place, `dress::RESHAPE` (dj1-4).
 const LEAVE: std::time::Duration = std::time::Duration::from_millis(600);
 
+/// A window that waits for its commit: where it was, with the size and the
+/// states it was asked for, and the mark it has now, so that the accent
+/// follows the focus at once while the box waits (dm-23).
+fn held_view(sent: Placement, placement: &Placement) -> Placement {
+    Placement {
+        size: placement.size,
+        states: placement.states,
+        mark: placement.mark,
+        ..sent
+    }
+}
+
 impl Tiling {
     /// Takes a surface without an owner. A surface that another client took
     /// first, or whose app id `--ignore` names, stays out of the layout.
@@ -298,14 +310,7 @@ impl Tiling {
             } else if !held.contains(&p.id) {
                 sent.insert(p.id.clone(), p);
             } else if let Some(s) = before.remove(&p.id) {
-                sent.insert(
-                    p.id.clone(),
-                    Placement {
-                        size: p.size,
-                        states: p.states,
-                        ..s
-                    },
-                );
+                sent.insert(p.id.clone(), held_view(s, &p));
             }
         }
         sent
@@ -396,7 +401,10 @@ impl Tiling {
                 if settling.contains(&p.id) {
                     Vec::new()
                 } else if held.contains(&p.id) {
-                    vec![configure(&p.id, p.size, p.states)]
+                    match self.sent.get(&p.id) {
+                        Some(s) => changes(Some(s), &held_view(s.clone(), p), &dress),
+                        None => vec![configure(&p.id, p.size, p.states)],
+                    }
                 } else {
                     changes(self.sent.get(&p.id), p, &dress)
                 }

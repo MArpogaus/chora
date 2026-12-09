@@ -296,6 +296,35 @@ mod tests {
             .collect()
     }
 
+    /// An update of a node ends an animation of it that runs, so the focus
+    /// mark that fades must come after the update of the ring.
+    #[test]
+    fn the_focus_fade_comes_after_the_ring_update_of_its_node() {
+        let colors = [
+            [0.5, 0.5, 0.9],
+            [0.4, 0.4, 0.8],
+            [0.2, 0.2, 0.4],
+            [0.9, 0.2, 0.2],
+        ];
+        let dress = Dress {
+            colors: Some(&colors),
+            ..ON
+        };
+        let before = placed(Some([20, 20]), Mark::Focus);
+        let after = placed(Some([20, 20]), Mark::Line);
+        let commands = crate::commands::changes(Some(&before), &after, &dress);
+        let node = focus_of("s1");
+        let fade = commands
+            .iter()
+            .position(|c| matches!(c, Command::Animate { id, .. } if *id == node))
+            .expect("the focus mark fades");
+        let update = commands
+            .iter()
+            .rposition(|c| matches!(c, Command::Update { id, .. } if *id == node))
+            .expect("the ring is updated");
+        assert!(update < fade, "{commands:?}");
+    }
+
     #[test]
     fn a_new_window_opens_over_the_open_time_from_its_open_scale() {
         let new = placed(Some([20, 20]), Mark::Focus);
