@@ -19,7 +19,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 12-09 14:30Z stack-label-fix landed? then trunk-watch runner session (procedures 4), beat3-bisect + beat4-replace lanes (DEVSHA = the landing) | PM
+- 12-09 16:00Z stack-label-fix landed? then trunk-watch runner session (procedures 4), beat3-bisect + beat4-replace lanes (DEVSHA = the landing) | PM
 - 12-10 05:00Z qc lane r8 (opus high, fresh) after the demo train on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
@@ -28,4 +28,4 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 
 ## Self-optimize
 - 12-10 05:00Z hourly lane pulse (+ context_usage of each lane: over 220 k -> stop message) (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
-- 12-09 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM
+- 12-10 12:50Z daily selfcheck: longest wait, friction, one workflow change | PM
