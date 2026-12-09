@@ -1447,6 +1447,36 @@ mod tests {
         assert!(agent.greet.is_some(), "the greeting is still due");
     }
 
+    /// do-5 / xp-30: the first start in xp keeps xp-30: the greeting waits while a window lies under the
+    /// balloon; a look change into xp does not arm the greeting over windows.
+    #[test]
+    fn the_first_start_in_xp_keeps_the_greeting_for_a_free_corner_xp_30() {
+        let (mut agent, _dirs) = xp_agent("greet-first");
+        let now = Instant::now();
+        let due = now + voice::GREET_AFTER;
+        agent.greet = Some(due);
+        agent.greet_on_entry(now);
+        assert!(!agent.greet_over, "the first start greets over a window");
+        assert_eq!(agent.greet, Some(due), "the first start keeps its time");
+    }
+
+    /// do-5 (demo beat 5): a look change into xp greets soon, over a window.
+    #[test]
+    fn a_look_change_into_xp_greets_over_a_window_do_5() {
+        let (mut agent, _dirs) = on_fake_core("greet-change", true);
+        let now = Instant::now();
+        agent.greet_on_entry(now);
+        assert!(!agent.greet_over, "another look arms nothing");
+        let xp = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/assets/assistant");
+        agent.source.assets = Some(xp);
+        let (theme, values, _) = agent.source.load(NEUTRAL, &Context::default()).unwrap();
+        agent.theme = theme;
+        agent.values = values;
+        agent.greet_on_entry(now);
+        assert!(agent.greet_over, "the change into xp greets over a window");
+        assert_eq!(agent.greet, Some(now + voice::GREET_ON_ENTRY));
+    }
+
     /// A window meets the area when one of its rectangles overlaps it.
     #[test]
     fn a_window_meets_the_area_of_the_balloon_only_when_it_overlaps_it() {
