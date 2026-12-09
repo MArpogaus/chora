@@ -1012,6 +1012,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../style-rust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rust style guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../voice/" class="md-nav__link">
         
   
@@ -1632,7 +1660,7 @@ fails below a threshold.</p>
 <h2 id="blurred-glass-the-hud-rework">Blurred glass (the HUD rework)<a class="headerlink" href="#blurred-glass-the-hud-rework" title="Permanent link">&para;</a></h2>
 <p>This section replaces rules 2, 3, 6, 7, 12 and 13 where they differ.
 The own voice HUD of <code>voice_hud: own</code> is gone: the HUD host draws the
-voice HUD, and <code>own</code> loads as <code>host</code> for one release. The tokens are
+voice HUD, and <code>own</code> is refused. The tokens are
 <code>chora_kit::glass</code>, which the construct and the host share. A surface
 is a rect with the <code>backdrop</code> of the core, a blur of 40 and the
 saturation of its theme, whose colour is the tint; the host lays its

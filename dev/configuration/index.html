@@ -724,6 +724,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#system-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        System settings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#views" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -955,6 +966,17 @@
     <span class="md-ellipsis">
       
         chora-notify
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#chora-effects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        chora-effects
       
     </span>
   </a>
@@ -1267,6 +1289,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../style-rust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rust style guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../voice/" class="md-nav__link">
         
   
@@ -1497,6 +1547,17 @@
     <span class="md-ellipsis">
       
         Locations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#system-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        System settings
       
     </span>
   </a>
@@ -1742,6 +1803,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#chora-effects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        chora-effects
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#chora-assistant" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1870,6 +1942,7 @@ example <code>chora-flavor</code>, which starts the systemd target of a flavor:<
 ├── plugins/            # plugin manifests
 ├── shaders/            # GLSL ES shaders
 ├── clients.yaml        # the names and capabilities of `clients up`
+├── settings.yaml       # the settings of the system, for every look
 ├── chora-tiling.yaml   # the options and bindings of chora-tiling
 ├── chora-notify.yaml   # the options of chora-notify
 └── chora-assistant.yaml # the options of chora-assistant
@@ -1879,6 +1952,83 @@ installs the reference flavors to <code>/usr/share/chora/</code>.</p>
 <p>Fonts are not there: the core draws text with the system fonts and with
 every directory listed in <code>CHORA_FONT_DIRS</code>, separated by <code>:</code>. A user
 font in <code>~/.local/share/fonts</code> needs no setting at all.</p>
+<h2 id="system-settings">System settings<a class="headerlink" href="#system-settings" title="Permanent link">&para;</a></h2>
+<p><code>chora/settings.yaml</code> holds what is the same in every look (backlog N2).
+Today it has one setting:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Values</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>appearance.dark</code></td>
+<td><code>true</code>, <code>false</code>, <code>null</code> (default)</td>
+<td>dark mode: <code>true</code> shows the dark variant of every look and <code>false</code> the light one, at once; <code>null</code> leaves each look to its default: construct light, mc dark, tiling the colour scheme of the desktop, else Ink</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><span class="c1"># ~/.config/chora/settings.yaml</span>
+<span class="nt">appearance</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">dark</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</code></pre></div>
+<p><code>choractl set appearance.dark true</code> is the one door of a change: it
+checks the value by the schema, saves the file and emits
+<code>setting.changed</code> (<a href="../api/#events">API</a>). Each look then reads the file
+again and switches, and it reads the file at its start, so the value
+survives a restart. The value is the field <code>dark</code> of the settings that
+every look has (<code>Common</code> of the kit, spelled the same in each look), which
+a look fills from the <code>settings.yaml</code> in the folder of its own file; no
+look has a <code>theme</code> key of its own, and the file of a look that names
+<code>theme</code> is refused. The voice agent
+changes it with the MCP tool <code>set_setting</code> after the person confirmed
+it (<a href="../voice/">Voice</a>). <code>choractl get [KEY]</code> prints the settings. A
+value that is no JSON is a string, and <code>null</code> unsets a setting. An edit
+by hand applies at the next start of a look or the next change. A file
+that does not parse takes the defaults and <code>choractl set</code> refuses until
+it is fixed, as for the settings of a plugin.</p>
+<p>How each look shows dark mode:</p>
+<table>
+<thead>
+<tr>
+<th>Look</th>
+<th><code>true</code></th>
+<th><code>false</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>construct</td>
+<td>the dark sky, floor and glass</td>
+<td>the light ones</td>
+</tr>
+<tr>
+<td>tiling</td>
+<td>the palette Ink</td>
+<td>Paper</td>
+</tr>
+<tr>
+<td>mc</td>
+<td>the dark colors</td>
+<td>the light colors</td>
+</tr>
+<tr>
+<td>xp</td>
+<td>Luna, unchanged; the helper balloon is dark</td>
+<td>Luna</td>
+</tr>
+</tbody>
+</table>
+<p>Unset, construct is light and mc dark; tiling asks the desktop (the
+settings portal, else <code>gsettings</code>) and takes Ink when it says nothing.
+XP had no dark theme, so the xp look keeps Luna: the taskbar, Start menu
+and windows do not change. Only the shared helper (the balloon of the
+assistant and its question card) takes a flat dark palette. In xp the
+setting is the check box "Use dark mode for the helper and the apps" under
+Start, Control Panel, Display, Appearance, Effects.</p>
 <h2 id="views">Views<a class="headerlink" href="#views" title="Permanent link">&para;</a></h2>
 <p>A view is a part of the scene and the plugins that drive it (D35):</p>
 <!-- parses: view -->
@@ -2241,13 +2391,16 @@ as the keys that swap a window do: press on the grip, move over another
 tile and let go, and the two swap their places. A drag in the window itself
 is the client's (a terminal selects text). The grip is <code>txg-ID</code> with the
 bars <code>txh-ID</code> and <code>txi-ID</code>; <code>tests/gate-tiling-drag.sh</code> checks it.</p>
-<p>With <code>look.animations</code> (on by default) a new window opens in 180 ms from
-94 % and transparent, about its centre; a window that a layout change,
-a swap or a change of the master width moves slides to its tile in 200 ms
-while its size snaps when the client commits; the windows that a tag
-switch brings in slide in from the side, by one output width, in the
-direction of the tag, in 200 ms; the focus mark cross-fades in 120 ms; the
-key list and the layout chip fade in in 140 ms. All ease out, nothing
+<p>With <code>look.animations</code> (on by default) a new window opens in 300 ms from
+60 %, opaque so that it is never see-through over a neighbour, about its
+centre; a window that a layout change, a swap or a change of the master
+width moves slides to its tile in 300 ms while its size snaps when the
+client commits; a change of the gaps, of the border width or of the corners
+moves and sizes the frame, the borders and the shadows over 600 ms; the
+windows that a tag switch brings in slide in from the side, by one output
+width, in the direction of the tag, in 300 ms; the focus mark cross-fades in
+120 ms; the key list and the layout chip fade in in 140 ms. All ease in
+and out, nothing
 bounces and nothing moves while the scene is still, so an idle scene draws
 no frame. <code>animations: false</code> makes every change at once; <code>shadows: false</code>
 hides the shadows. A reload or a change of the theme rebuilds the windows
@@ -2465,7 +2618,7 @@ head <code>Chat</code> as <code>mc.chat.slot {output, rect}</code> (<code>rect</
 page keeps its place. While the chat is closed the content <code>chat</code> is the
 door <code>Chat with a helper ...</code> with the key of the chat flush right; a
 click on it asks the host to open the chat. mc names its theme to the host
-with <code>mc.theme {theme}</code> at its start, when its settings change and on
+with <code>look.theme {theme}</code> at its start, when its settings change and on
 <code>assistant.ready</code> of the host, and the host draws the mc folder in that
 theme.
 The host emits <code>assistant.chat.keyboard {on}</code> when the field of the chat
@@ -2605,7 +2758,8 @@ or <code>agent.set</code>.</p>
 <p>The settings of D62 are in <code>chora/chora-mc.yaml</code>. Edits by hand apply
 with <code>settings.reload</code>:</p>
 <ul>
-<li><code>theme</code> (<code>light</code> or <code>dark</code>) and <code>themes</code>, the colors of each theme by name, at
+<li><code>themes</code>, the colors of each theme by name (the theme is the setting
+  <code>appearance.dark</code> of <a href="#system-settings">System settings</a>), at
   least a <code>background</code>. A color that a theme lacks comes from the
   default theme of the same name in <code>mc.yaml</code>.</li>
 <li><code>scale</code>: the font sizes as steps of a modular scale (<code>base</code>, <code>ratio</code>),
@@ -2693,9 +2847,8 @@ with <code>settings.reload</code>:</p>
 <li><code>voice_hud</code>: gone; the HUD host <code>chora-assistant</code> always draws the
   voice HUD of mc with the folder <code>plugins/chora-mc/hud</code>, and the chat
   shows in the margin column of mc, in the box that mc announces (see the
-  HUD host above). An old file with <code>voice_hud: host</code> or <code>voice_hud: own</code>
-  still loads for one release, both as <code>host</code>; <code>own</code>, the voice HUD that
-  mc drew itself, logs a warning that it is gone.</li>
+  HUD host above). The only value is <code>host</code>; <code>own</code>, the voice HUD that
+  mc drew itself, is refused.</li>
 <li><code>states</code>: the states of <code>agent.set</code>, each with a <code>sign</code>, a <code>color</code> of
   the theme and an optional <code>label</code> for the agents scene. The default has
   <code>idle</code> ○, <code>listening</code> ◉, <code>thinking</code> ◌, <code>working</code> ●, <code>speaking</code> ◐,
@@ -2924,7 +3077,7 @@ show the JSON without chora:</p>
 <tr>
 <td><code>morning.py [ORG_FILE...]</code></td>
 <td>the scene <code>morning</code>: the lead (the first task due today, else the next entry), the weather, the day, the mail, overnight and the reading list</td>
-<td><code>agenda.sh</code>; <a href="https://wttr.in">wttr.in</a> for the place <code>MC_WEATHER</code> (by IP without it), cached for an hour in <code>$XDG_CACHE_HOME/chora-mc</code>, nothing when offline; <code>notmuch</code> (unread mail in the inbox), a hint without it; the agents of <code>agent.list</code> that are <code>done</code>, nothing without them; the reading list <code>MC_READING</code> (default <code>~/Notes/reading.md</code>): items of markdown or org, the done ones left out</td>
+<td><code>agenda.sh</code>, and without emacs a plain reader of the org files (see below); <a href="https://wttr.in">wttr.in</a> for the place <code>MC_WEATHER</code> (by IP without it; <code>off</code> asks nobody), cached for an hour in <code>$XDG_CACHE_HOME/chora-mc</code>, nothing when offline; <code>notmuch</code> (unread mail in the inbox), or the Maildir or mbox file of <code>MC_MAIL</code> instead of it (without notmuch <code>~/Maildir</code>), a hint without any of them; the agents of <code>agent.list</code> that are <code>done</code>, nothing without them; the reading list <code>MC_READING</code> (default <code>~/Notes/reading.md</code>): items of markdown or org, the done ones left out</td>
 </tr>
 <tr>
 <td><code>system.py [--every S] [--once]</code></td>
@@ -2938,6 +3091,17 @@ show the JSON without chora:</p>
 </tr>
 </tbody>
 </table>
+<p>A machine without emacs or notmuch still gets a morning page from
+plain files. Without emacs, <code>morning.py</code> reads the org files itself
+(the files on its command line, else <code>~/Notes/agenda/gtd.org</code>): the plain
+timestamps and the <code>SCHEDULED</code> and <code>DEADLINE</code> dates of today, as
+<code>agenda.sh</code> gives them, with the keywords of <code>#+TODO</code> or <code>ORG_TODO</code>. A
+repeating entry shows on its own date only, and a range of dates is not
+expanded; that needs Emacs. <code>MC_MAIL</code> names a Maildir (a directory) or an
+mbox file: the panel shows the mails that are not read, the newest first,
+by the flags of the mailbox (<code>S</code> in a Maildir, <code>R</code> in an mbox file). The
+folder <code>demo/morning</code> holds such files for a demo, and <code>demo/morning/seed.sh DIR</code>
+copies them with the date of today.</p>
 <p>Run <code>morning.py</code> from a timer in the morning, and <code>system.py</code> while the
 session runs, for example as a user unit. The agents scene needs no
 collector: <code>agent.set</code> and the event <code>voice.state</code> fill the panel
@@ -2962,7 +3126,7 @@ flavor: <code>chora -- chora-construct</code> starts into it, and the directory
 <code>chora-notify</code>, which shows the notices of the construct (a refusal, a
 dead key, no room) as the neutral card, and <code>chora-assistant</code>, the voice
 HUD and the chat in the construct folder, in the theme that
-<code>construct.theme</code> names. The first output shows
+<code>look.theme</code> names. The first output shows
 a space without a grid and without lines. In the light theme, a pale sky
 lies over a floor of white polished marble with soft grey veins. In the
 dark theme, a black void lies over black polished marble with faint
@@ -3058,11 +3222,6 @@ closes. The pane goes when the window closes.
 <td><code>start</code></td>
 <td>empty</td>
 <td>the construct that the flavor starts into; empty for an empty space</td>
-</tr>
-<tr>
-<td><code>theme</code></td>
-<td><code>light</code></td>
-<td><code>light</code> or <code>dark</code></td>
 </tr>
 <tr>
 <td><code>radius</code></td>
@@ -3522,7 +3681,7 @@ a pane goes in any way.</p>
 and the questions with the folder <code>plugins/chora-construct/hud</code> (<a href="../hud/">HUD
 folders</a>). The construct draws neither and claims no indicator;
 an open question of the agent (<code>voice.confirm</code>) only hides its hints.
-The own voice HUD of earlier versions (<code>voice_hud: own</code>) is gone.</p>
+The own voice HUD of earlier versions is gone, and with it <code>voice_hud: own</code>.</p>
 <p>The notices of the construct go to <code>chora-notify</code> for 4 s: a typed key that does nothing, a window with no
 room in view, a key that did not start its program, and a give key that
 gives nothing ("No window to give.", "xp did
@@ -3672,6 +3831,97 @@ from the edge and 56 above the bottom, in the margin between the page and its
 footer line, where it covers neither the page nor the margin column with the
 chat. Start it with <code>chora-notify --assets /usr/share/chora/mc/notify --config
 /usr/share/chora/mc/notify/notify.yaml</code>.</p>
+<h2 id="chora-effects">chora-effects<a class="headerlink" href="#chora-effects" title="Permanent link">&para;</a></h2>
+<p><code>chora-effects</code> runs effects on the windows of the scene. It connects with
+the client name <code>effects</code> and is off by default: no flavor starts it, and
+<code>burn</code> refuses until the setting <code>enabled</code> is <code>true</code>. The first effect is
+the burn: every window burns to ashes over its place, on a snapshot of it.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config FILE</code></td>
+<td><code>chora/chora-effects.yaml</code> in <code>$XDG_CONFIG_HOME</code></td>
+<td>the settings file</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enabled</code></td>
+<td><code>false</code></td>
+<td>whether the effects run</td>
+</tr>
+<tr>
+<td><code>duration_ms</code></td>
+<td><code>1800</code></td>
+<td>how long a burn lasts when the call names no time, from 100 to 60000</td>
+</tr>
+</tbody>
+</table>
+<p><code>plugins/chora-effects/effects.yaml</code> lists every setting. <code>settings.set</code>
+changes them at once, for example
+<code>choractl call effects settings.set '{"enabled": true}'</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Parameters</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>burn</code></td>
+<td><code>all</code>: burn every visible window; <code>windows</code>: node ids to burn; <code>after</code>: <code>hide</code> (default), <code>close</code> or <code>keep</code>; <code>duration_ms</code></td>
+<td>the <code>burned</code> window ids, <code>after</code> and <code>duration_ms</code>; an error while the effects are off</td>
+</tr>
+<tr>
+<td><code>restore</code></td>
+<td>none</td>
+<td>the <code>restored</code> window ids: the windows that a burn hid show again</td>
+</tr>
+</tbody>
+</table>
+<p><code>choractl effect burn --all</code> calls <code>burn</code>; <code>--window ID</code> names a window,
+<code>--close</code> is <code>after: close</code>, <code>--dry-run</code> is <code>after: keep</code> and
+<code>--duration MS</code> the time. <code>choractl effect restore</code> calls <code>restore</code>.</p>
+<p>A burn takes a snapshot of each window with a shader node that has
+<code>snapshot</code> (see the node properties in the <a href="../api/">API</a>), asks the owner
+of the window to hide it (D58), lets the burn shader play on the snapshot
+with an animated <code>progress</code>, and at the end removes the snapshot. Then:</p>
+<ul>
+<li><code>hide</code>: the windows stay in the scene with opacity 0. <code>choractl state
+  effects</code> lists them under <code>hidden</code>, and <code>restore</code> shows them again. A
+  look drops what it draws for a hidden window: tiling its tile and focus
+  fill, the construct its pane, mirror image, shadow and label, mc the
+  window on its page, xp the frame of the group. <code>chora-mc</code> and
+  <code>chora-construct</code> also close a window that <code>close</code> asks for.</li>
+<li><code>close</code>: the windows are asked to close, as by their close button.</li>
+<li><code>keep</code>, the dry run: the windows show again with the opacity they had.</li>
+</ul>
+<p>A burn closes or deletes no window unless <code>close</code> says so. The plugin
+keeps the list of hidden windows in
+<code>$XDG_STATE_HOME/chora/effects-hidden.json</code> (by default under
+<code>~/.local/state</code>), with the socket of the core, so a restart of
+<code>chora-effects</code> finds it again and <code>restore</code> works; a file of another core
+or a window that is gone counts for nothing.
+The cost of a burn is one shader pass over each window, which the frame
+budget of the core watches like every effect (<code>effects.dropped</code>).</p>
 <h2 id="chora-assistant">chora-assistant<a class="headerlink" href="#chora-assistant" title="Permanent link">&para;</a></h2>
 <p><code>chora-assistant</code> is the host of the HUD folders (<code>hud.md</code>). It shows the
 state of the voice agent (D65) as a figure on the first output, its
@@ -3909,7 +4159,6 @@ all others, so <code>chora-tiling</code> tiles them.</p>
 ├── foot.ini                          # the terminal: JetBrains Mono, padding, the palette
 ├── fuzzel.ini                        # the launcher: opaque, the palette
 ├── swaylock.conf                     # the lock screen in the palette
-├── look.sh                           # Light theme, Dark theme and System theme: look.theme at once
 ├── give.sh                           # Move window to the xp desktop (and mc, construct): choractl give
 ├── settings.sh                       # Edit settings: chora-tiling.yaml in $EDITOR (else vi) in foot
 ├── wallpaper.sh                      # swaybg again after a new theme, where no unit runs it
@@ -4018,15 +4267,16 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   beside tiling. It reads the outputs again every 2 seconds and starts
   waybar again when the left-out ones changed. Without jq it ends with
   an error.</li>
-<li><strong>The theme</strong>: <code>look.theme</code> picks the palette. <code>system</code>, the default,
-  asks the system for its colour scheme (<code>org.freedesktop.appearance</code>
+<li><strong>The theme</strong>: <code>appearance.dark</code> of the <a href="#system-settings">System settings</a>
+  picks the palette: <code>true</code> Ink, <code>false</code> Paper. Unset, the default, the look
+  asks the desktop for its colour scheme (<code>org.freedesktop.appearance</code>
   <code>color-scheme</code> through the settings portal, else <code>gsettings</code>
   <code>org.gnome.desktop.interface color-scheme</code>) at the start, on reload and
   every 5 seconds, each time in a thread of its own that gives the portal
   and <code>gsettings</code> 2 seconds, so the window manager never waits for the
   answer, and takes Paper, the light palette, when it asks for
-  light and Ink, the dark one, when it asks for dark or says nothing. <code>ink</code>
-  and <code>paper</code> are fixed. A change recolours the focus border, the key
+  light and Ink, the dark one, when it asks for dark or says nothing. A
+  change recolours the focus border, the key
   list and the chip at once, and <code>chora-tiling</code> writes <code>colors.css</code>,
   <code>fuzzel.ini</code>, <code>foot.ini</code>, <code>swaylock.conf</code> and the icons into
   <code>chora-tiling/theme/</code> of the runtime directory and reloads the panel and
@@ -4050,14 +4300,14 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   in the accent) and <code>swaylock.conf</code> for swaylock.
   It looks in <code>chora/tiling/</code> of the config directory first (a file of
   yours wins), then in <code>chora-tiling/theme/</code> of the runtime directory,
-  which <code>chora-tiling</code> writes from <code>look.theme</code> and <code>look.palette</code> at each
+  which <code>chora-tiling</code> writes from <code>appearance.dark</code> and <code>look.palette</code> at each
   start and on reload (<code>chora-tiling --apply-theme</code> writes it too), then in
   the flavor: <code>CHORA_FLAVOR_DIR</code>, <code>/usr/share/chora/flavors/tiling</code>, and the
   <code>flavors/tiling</code> of the checkout that the running binary comes from, so a
   session without the variable finds it. The launcher lists the entries of
   <code>applications/</code> of the flavor and of the shared folder too: <strong>Chat with a
   helper</strong>, <strong>Screenshot</strong>, <strong>Screenshot of an
-  area</strong>, <strong>Light theme</strong>, <strong>Dark theme</strong>, <strong>System theme</strong> and <strong>Move window to the xp desktop</strong> (also the media center and the construct desktop; <code>give.sh</code> hands the focused window over like <code>Super+Alt+2</code> to <code>4</code>, with a notice when it cannot) are the way for the mouse. <code>chora-tiling --launch fuzzel</code> without arguments gives fuzzel the list itself, as rows of <code>fuzzel --dmenu</code>: the row <strong>Chat with a helper</strong> first (Enter on the preselected row opens the chat, and Escape closes it), then the installed programs, sorted by name, then the rows of the flavor (the theme rows, <strong>Edit settings</strong> and the rows that move a window), so that the nine rows that fuzzel shows always hold the helper, and no Enter takes a screenshot or changes the theme. An entry whose program is not installed is no row. Text that matches no row finds programs by their keywords, their generic name or their command. Text whose first word is an installed program runs as a command. After any other text the list shows again under the row <code>Nothing found for "TEXT"</code>. The theme rows set <code>look.theme</code> to <code>paper</code>, <code>ink</code> or <code>system</code> with <code>settings.set</code> and apply it at once; <code>system</code>, the default, follows the colour scheme of the system. The terminal is JetBrains Mono at 10.5 pt with 16 px of
+  area</strong>, <strong>Light theme</strong>, <strong>Dark theme</strong>, <strong>System theme</strong> and <strong>Move window to the xp desktop</strong> (also the media center and the construct desktop; <code>give.sh</code> hands the focused window over like <code>Super+Alt+2</code> to <code>4</code>, with a notice when it cannot) are the way for the mouse. <code>chora-tiling --launch fuzzel</code> without arguments gives fuzzel the list itself, as rows of <code>fuzzel --dmenu</code>: the row <strong>Chat with a helper</strong> first (Enter on the preselected row opens the chat, and Escape closes it), then the installed programs, sorted by name, then the rows of the flavor (the theme rows, <strong>Edit settings</strong> and the rows that move a window), so that the nine rows that fuzzel shows always hold the helper, and no Enter takes a screenshot or changes the theme. An entry whose program is not installed is no row. Text that matches no row finds programs by their keywords, their generic name or their command. Text whose first word is an installed program runs as a command. After any other text the list shows again under the row <code>Nothing found for "TEXT"</code>. The theme rows are launcher rows of every look (the shared folder, so the launchers of construct and mc list them too): they set <code>appearance.dark</code> to <code>false</code>, <code>true</code> or <code>null</code> with <code>choractl set</code> and apply it at once; <code>null</code>, the default, lets each look keep its own theme (tiling follows the colour scheme of the system). The terminal is JetBrains Mono at 10.5 pt with 16 px of
   padding, so no text touches the rounded corner. <code>MOD+a</code> starts <code>chora-chat</code>, which opens the chat
   with a helper.</li>
 <li><strong>The power menu and screenshots</strong>: <code>MOD+Shift+e</code> and the power icon of
@@ -4795,8 +5045,8 @@ that the file leaves out takes its default:</p>
 </tr>
 <tr>
 <td><code>taskbar</code></td>
-<td>locked, on top, with the clock</td>
-<td><code>locked</code>, <code>auto_hide</code>, <code>on_top</code> and <code>clock</code>, as Taskbar and Start Menu Properties</td>
+<td>locked, on top, with the clock, with the pager</td>
+<td><code>locked</code>, <code>auto_hide</code>, <code>on_top</code> and <code>clock</code>, as Taskbar and Start Menu Properties; <code>pager: false</code> leaves out the buttons of the desktops next to the tray, which XP has not</td>
 </tr>
 <tr>
 <td><code>effects</code></td>

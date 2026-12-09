@@ -1107,6 +1107,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../style-rust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rust style guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../voice/" class="md-nav__link">
         
   
@@ -2006,10 +2034,12 @@ All keys must match. A value of <code>state</code>, <code>agents</code>, <code>c
 light|dark}</code>, at its start, when its settings change and on the event
 <code>assistant.ready</code>, which the host emits once it listens. Any client emits
 <code>look.theme</code> and <code>look.view {pane}</code>; the core adds the name of the emitter
-as <code>look</code>. The host listens to <code>look.*</code> and, for the looks that still
-emit the old names, to <code>construct.theme</code>, <code>construct.view</code>, <code>mc.theme</code>,
-<code>tiling.theme</code> and <code>xp.theme</code>. The context field <code>theme</code> is the theme of
-the client of <code>space</code>, else of <code>wm</code>, else <code>light</code>.</p>
+as <code>look</code>. The host listens to <code>look.*</code> and, for the view of the
+construct, to <code>construct.view</code>. It listens to <code>setting.changed</code> too: a set
+<code>appearance.dark</code> of the <a href="../configuration/#system-settings">system settings</a>
+is the theme of every look, whatever the looks named. The context field
+<code>theme</code> is that dark mode, else the theme of the client of <code>space</code>, else
+of <code>wm</code>, else <code>light</code>.</p>
 <p>A look that names itself needs no rule for its folder: the folder name
 <code>@look</code> in a rule stands for the folder that has the name of the <code>space</code>
 of the context, else of its <code>wm</code>, if that look named itself and shipped one
@@ -2072,7 +2102,7 @@ values only. A folder without the block gets the neutral chat.</p>
 </tr>
 <tr>
 <td><code>form</code></td>
-<td><code>plain</code> or <code>xp</code>. <code>xp</code> draws the balloon as XP does: a close box at the top right, Stop and Send as push buttons, a white field with a 1 px rule of <code>#7F9DB9</code>, a header of two lines (the name and the state word, then the task and the step; outside of a chat the first sentence of the notice, then the rest), and the question in a group box. The words, the order and the keys do not change. Default <code>plain</code>.</td>
+<td><code>plain</code> or <code>xp</code>. <code>xp</code> draws the balloon as XP does: a close box at the top right, Stop and Send as push buttons, a white field with a 1 px rule of <code>#7F9DB9</code>, a header of two lines (the name and the state word, then the task and the step; outside of a chat the first sentence of the notice, then the rest), and the question in a group box. The words, the order and the keys do not change. In the dark theme the field, the push buttons, the rule and the question card take a flat dark palette; the colours of <code>dark:</code> still colour the balloon. Default <code>plain</code>.</td>
 </tr>
 <tr>
 <td><code>glow</code></td>

@@ -1178,6 +1178,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../style-rust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rust style guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../voice/" class="md-nav__link">
         
   
@@ -1849,6 +1877,11 @@ group deeper in the tree has no effect.</p>
 <td>the absolute path of a GLSL ES fragment shader, and its uniforms as for an effect; a uniform <code>{"node": id}</code> is a <code>sampler2D</code> with that node as it shows on its own, and a uniform <code>{"output": name}</code> is a <code>sampler2D</code> with the last frame of a virtual output that the client added, transparent while the output is gone or the session is locked, at most 4 of both together; only the owner of a virtual output reads it, and a client socket or a confined connection reads none; with <code>forward: true</code> such a node passes the pointer into the virtual output that it reads: the pointer is at the point of the output that the node shows under it, by the sizes of both, so hover, presses, button grabs and the manager of a new toplevel see the virtual output; such a node has exactly one output uniform; while a button of a real device is down the pointer stays where the first such press began, which alone chooses the pane, and injected buttons neither hold nor end that press, behind that pane also outside of it, at most one size of the output beyond its edges, or on the screen, and the release of the last button carries the point under the pointer again; one level only, not while the session is locked, and injected pointer positions and the cursor stay on the screen; an update of <code>uniforms</code> replaces all uniforms of the node, so it names each one again</td>
 </tr>
 <tr>
+<td><code>snapshot</code></td>
+<td>shader</td>
+<td><code>true</code>: the node keeps each node texture of its <code>uniforms</code> as it first drew it, a snapshot that shows the node as it was after the node changed, hid or went; it lasts while the shader node does</td>
+</tr>
+<tr>
 <td><code>text</code>, <code>family</code>, <code>font_size</code>, <code>max_width</code></td>
 <td>text</td>
 <td><code>text</code>: UTF-8, needed at <code>create</code>, at most 4 KiB; <code>family</code>: a font family, at most 4 KiB, a system font without it; <code>font_size</code>: logical pixels, from 1 to 1024; <code>max_width</code>: the width at which lines wrap, and nothing else; a text node has no <code>size</code>, it sizes itself by its layout, so it is never a layer; under a transform that is not a 2D translation with a positive scale it is a plane (see below); the core draws it in <code>color</code>, white at 16 logical pixels by default; the raster limit is 16 MiB per output scale, and 256 MiB for all text nodes together; a raster beyond the second limit draws nothing until its node changes; a text beyond it at scale 1 gets no rect and no draw; a text beyond it only at another scale draws nothing at that scale</td>
@@ -2137,6 +2170,16 @@ runs from 0 to 1:</p>
 <!-- parses: commands -->
 <div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">update</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="nv">title</span><span class="p p-Indicator">,</span><span class="nt"> props</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">effects</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">shader</span><span class="p">:</span><span class="w"> </span><span class="nv">/home/me/write.frag</span><span class="p p-Indicator">,</span><span class="nt"> uniforms</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">progress</span><span class="p">:</span><span class="w"> </span><span class="nv">0</span><span class="p p-Indicator">}}]}}</span>
 <span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">animate</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="nv">title</span><span class="p p-Indicator">,</span><span class="nt"> props</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">effects</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">shader</span><span class="p">:</span><span class="w"> </span><span class="nv">/home/me/write.frag</span><span class="p p-Indicator">,</span><span class="nt"> uniforms</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">progress</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">}}]},</span><span class="nt"> duration</span><span class="p">:</span><span class="w"> </span><span class="nv">900</span><span class="p p-Indicator">}</span>
+</code></pre></div>
+<p><code>uniforms</code> of a shader node in <code>animate</code> is the full set of the end. A
+number or 2 to 4 numbers of the node now moves toward the target of the
+same name, and a node texture or another change comes at the end. A
+snapshot of a window that burns over its place is one shader node with
+<code>snapshot: true</code>, a node texture uniform <code>win</code> and an animated
+<code>progress</code>:</p>
+<!-- parses: commands -->
+<div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">create</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="nv">ash</span><span class="p p-Indicator">,</span><span class="nt"> kind</span><span class="p">:</span><span class="w"> </span><span class="nv">shader</span><span class="p p-Indicator">,</span><span class="nt"> parent</span><span class="p">:</span><span class="w"> </span><span class="nv">root</span><span class="p p-Indicator">,</span><span class="nt"> props</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">400</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">300</span><span class="p p-Indicator">],</span><span class="nt"> shader</span><span class="p">:</span><span class="w"> </span><span class="nv">/home/me/burn.frag</span><span class="p p-Indicator">,</span><span class="nt"> snapshot</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">,</span><span class="nt"> uniforms</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">win</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">node</span><span class="p">:</span><span class="w"> </span><span class="nv">s1</span><span class="p p-Indicator">},</span><span class="nt"> progress</span><span class="p">:</span><span class="w"> </span><span class="nv">0</span><span class="p p-Indicator">}}}</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">animate</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="nv">ash</span><span class="p p-Indicator">,</span><span class="nt"> props</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">uniforms</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">win</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">node</span><span class="p">:</span><span class="w"> </span><span class="nv">s1</span><span class="p p-Indicator">},</span><span class="nt"> progress</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">}},</span><span class="nt"> duration</span><span class="p">:</span><span class="w"> </span><span class="nv">1800</span><span class="p p-Indicator">}</span>
 </code></pre></div>
 <p>The duration is in milliseconds, at
 most one minute. A later <code>animate</code> or <code>update</code> of the node ends the
@@ -2693,6 +2736,13 @@ voice agent that tells a HUD its state:</p>
   sent. A HUD host subscribes to <code>look.*</code> once and learns each look by its
   name; a new look needs no change in the host. No other <code>look.</code> name is
   accepted.</li>
+<li><code>setting.changed</code> is shared too: the door of the
+  <a href="../configuration/#system-settings">settings of the system</a> tells the
+  looks that <code>chora/settings.yaml</code> changed, with the <code>key</code> and its new
+  <code>value</code>, and the core sets the field <code>by</code> to the emitter. A look reads
+  the file again and takes no value from the event, so an event of any
+  client only makes the looks read the file. No other <code>setting.</code> name is
+  accepted.</li>
 <li>A connection subscribes to the name, for example <code>voice.state</code>, or to
   a pattern <code>PREFIX.*</code>, for example <code>voice.*</code>. A pattern also works for
   core events, for example <code>surface.*</code>. An empty list means every core
@@ -2833,7 +2883,7 @@ answers every request.</p>
 </tr>
 <tr>
 <td><code>events.emit(event, data)</code></td>
-<td>send an event of this client, named <code>NAME.something</code> after its client name or <code>look.theme</code> or <code>look.view</code> (the core adds <code>look</code> to their data), with <code>data</code> of at most 64 KiB to its subscribers; at most 32 per second per client name, the rest fails with code 6 (see <a href="#events">Events</a>, D65)</td>
+<td>send an event of this client, named <code>NAME.something</code> after its client name, or <code>look.theme</code> or <code>look.view</code> (the core adds <code>look</code> to their data), or <code>setting.changed</code> (the core adds <code>by</code>), with <code>data</code> of at most 64 KiB to its subscribers; at most 32 per second per client name, the rest fails with code 6 (see <a href="#events">Events</a>, D65)</td>
 </tr>
 <tr>
 <td><code>input.grab(binding)</code></td>
@@ -2856,7 +2906,7 @@ answers every request.</p>
 <td>capture an output or a node as a PNG file; needs a grant</td>
 </tr>
 <tr>
-<td><code>record.step(fps)</code>, <code>record.frame(output, pointer)</code>, <code>record.stop</code></td>
+<td><code>record.step(fps)</code>, <code>record.frame(output, pointer)</code>, <code>record.stop</code>, <code>record.hold(on)</code></td>
 <td>a recording with a stepped scene clock (see <a href="#recording">Recording</a>); they work only on the admin socket and only on the headless backend, <code>choractl record</code> calls them</td>
 </tr>
 <tr>
@@ -3444,8 +3494,14 @@ the renderer. It is for demo media and tests of a headless session.</p>
   stays on the screen in every case.</li>
 <li><code>record.stop</code> ends the recording, and so does the end of its
   connection: the clock runs again.</li>
+<li><code>record.hold(on)</code> keeps the scene clock still while no recording
+  steps it: with <code>on</code> true, the animations and the shader time stand
+  still after <code>record.stop</code> too, so that the next recording of a take
+  goes on where the last one stopped and the time between them is no
+  scene time. <code>on</code> false lets the clock run again. A hold belongs to no
+  connection; it ends with <code>record.hold</code>, or with the session.</li>
 </ul>
-<p>The three methods work only on the admin socket and only on the headless
+<p>The four methods work only on the admin socket and only on the headless
 backend, because a recording stops the animations of the whole session
 and shows every output. One connection records at a time.</p>
 <p>A plugin with animations of its own takes their time from
@@ -3459,6 +3515,8 @@ or a call on a session that nobody records, stops no animation for
 long. The method is privileged.
 <code>chora-construct</code> exports it for the glide of the camera and the wobble
 of the panes.</p>
+<p><code>choractl record --hold</code> calls <code>record.hold</code> first, so that the stretches
+of a take follow each other with no scene time between them.</p>
 <p><code>choractl record --fps 30 --frames N --out DIR</code> writes
 <code>DIR/frame-00001.png</code> and on. A first step stops all clocks. Then, for
 each frame, it calls <code>record.step</code>, then <code>clock.step</code> of every plugin
@@ -3881,6 +3939,10 @@ nodes that it does not need (D61).</p>
 <tr>
 <td><code>open_desktop</code></td>
 <td>open the desktop of a look with the focused window alone, the same switch for one window; the other windows stay</td>
+</tr>
+<tr>
+<td><code>get_settings</code>, <code>set_setting</code></td>
+<td>the settings of the system, as <code>choractl get</code> and <code>choractl set</code> (<a href="../configuration/#system-settings">Configuration</a>): <code>set_setting</code> takes <code>key</code> and <code>value</code>, saves, tells the looks and answers both</td>
 </tr>
 <tr>
 <td><code>put_asset</code></td>

@@ -1056,6 +1056,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../style-rust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rust style guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../voice/" class="md-nav__link">
         
   
@@ -1513,7 +1541,7 @@ in a construct without a cube and in xp (principle 1).</p>
 </tr>
 <tr>
 <td>pull a window out of a face into a pane</td>
-<td>a title drag off the face; a click on the hint <code>Super Alt 4 Pull out</code>, which shows only while a window of a face is there to pull</td>
+<td>a plain drag on the window that floats in front of the face, stood back (fly out of the face first: a title drag in use mode never leaves xp); a click on the hint <code>Super Alt 4 Pull out</code>, which shows only while a window of a face is there to pull</td>
 <td><code>Super+Alt+4</code>, the give key of the construct</td>
 <td><code>window.give</code></td>
 </tr>
@@ -1790,7 +1818,7 @@ nothing and move no window.</p>
 eased out; a second press during a turn queues one more turn, and a
 third does nothing. A turn by hand shows every pixel of the drag: no
 turn waits for the release. A drag that starts on a floating window
-turns the cube as well: stood back, a plain drag pulls no window out.</p>
+pulls the window out, stood back (do-2, owner call 12-08); a drag anywhere else on the cube turns it. No modifier.</p>
 <p>While the cube turns in navigate mode the hints stay. The face label
 names the face nearest to the front, so it changes at 45 degrees; the
 dot of the face before the angle loses the accent that the dot of the
@@ -1849,8 +1877,10 @@ again, and the faces work when it connects. A face
 that does not work forwards no pointer input. A manager that connected
 and then ends still closes the cube with its outputs, as before.</p>
 <h2 id="what-the-construct-does-today">What the construct does today<a class="headerlink" href="#what-the-construct-does-today" title="Permanent link">&para;</a></h2>
-<p>In navigate mode a drag on a face or on a window that floats in front of
-it turns the cube. A press on a plane that moves less than 8 px is a
+<p>In navigate mode a drag on a face turns the cube; a plain drag on a window
+that floats in front of it pulls it out of
+its face, and the construct goes on with the drag (the owner's way: fly
+out to the cube, then drag the window from it to the construct). A press on a plane that moves less than 8 px is a
 click on its face. A pane of a pulled window moves by a plain drag
 and, dropped over a face, gives its window back to that face: while the
 cube stands back, the windows of the panes take no pointer input.
@@ -1937,8 +1967,11 @@ after any turn, as a pane is on no face; the key sheet opened during the
 glide keeps the keyboard, so <code>Escape</code> closes it (co-80c r10). A window that opens stood back by its own key, or while the faces
 still start, opens beside the cube, clear of
 it and where the person sees it; it has no home inside the cube, so it
-stays there after <code>Alt+Escape</code> and after a step in, and <code>Tab</code> lists it. A pane that nobody placed and that
-still covers the cube that stands back gives way to it. A saved construct file keeps <code>placed: true</code> of a pane, so it stays in view after a restart.</p>
+stays there after <code>Alt+Escape</code> and after a step in, and <code>Tab</code> lists it. One rule places every pane while the cube stands
+back: a new window, a manager pane, a pane of a construct file, a drop or a <code>pane.move</code> that would cover the cube or another
+pane, and every pane in front of the cube at the step back gets the nearest free slot beside the cube, a box that holds the
+pane and its label, clear of the cube in every turn and of the other panes with their labels. A pane that has to move there
+glides over 0.7 s, and no pane hides to make way. A saved construct file keeps <code>placed: true</code> of a pane, so it stays in view after a restart.</p>
 <p>While the cube stands back or turns, the windows on its faces float in
 front of them, the higher ones of the stack farther; in use mode at rest they lie in the face. A window that
 hangs over an edge of its face shows in full: the overhang reaches out

@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://marpogaus.github.io/chora/dev/voice/">
       
       
-        <link rel="prev" href="../project-structure/">
+        <link rel="prev" href="../style-rust/">
       
       
         <link rel="next" href="../dependencies/">
@@ -857,6 +857,34 @@
     
   
     Project structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../style-rust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rust style guide
   
 
     
@@ -2021,7 +2049,8 @@ chora ends all of them, so a stricter <code>confirm</code> applies at once. Then
 the same full argv of <code>run_program</code>, or the same method <code>CLIENT.METHOD</code>
 with the same parameters (as canonical JSON, keys sorted). For every
 other call, an always word is a single yes: <code>inject_input</code>,
-<code>apply_commands</code>, <code>code_task</code>, <code>agent_start</code>, <code>configure_output</code>, the
+<code>apply_commands</code>, <code>code_task</code>, <code>agent_start</code>, <code>configure_output</code>,
+<code>set_setting</code>, the
 other built-in tools, each <code>settings.set</code> and <code>settings.reload</code>, and
 each change of the agent's own settings. A question of a sub-agent
 takes no always word: it answers nothing, because the agent has no
@@ -2579,6 +2608,7 @@ device.</p>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tool</span><span class="p">:</span><span class="w"> </span><span class="nv">agent_start</span><span class="p p-Indicator">,</span><span class="nt"> prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"Shall</span><span class="nv"> </span><span class="s">I</span><span class="nv"> </span><span class="s">start</span><span class="nv"> </span><span class="s">a</span><span class="nv"> </span><span class="s">helper</span><span class="nv"> </span><span class="s">for</span><span class="nv"> </span><span class="s">{project}?"</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tool</span><span class="p">:</span><span class="w"> </span><span class="nv">run_program</span><span class="p p-Indicator">,</span><span class="nt"> prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"Shall</span><span class="nv"> </span><span class="s">I</span><span class="nv"> </span><span class="s">start</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">program</span><span class="nv"> </span><span class="s">{program}?"</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tool</span><span class="p">:</span><span class="w"> </span><span class="nv">configure_output</span><span class="p p-Indicator">,</span><span class="nt"> prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"Shall</span><span class="nv"> </span><span class="s">I</span><span class="nv"> </span><span class="s">change</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">screen</span><span class="nv"> </span><span class="s">to</span><span class="nv"> </span><span class="s">{args}?"</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tool</span><span class="p">:</span><span class="w"> </span><span class="nv">set_setting</span><span class="p p-Indicator">,</span><span class="nt"> prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"Shall</span><span class="nv"> </span><span class="s">I</span><span class="nv"> </span><span class="s">change</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">setting</span><span class="nv"> </span><span class="s">{key}</span><span class="nv"> </span><span class="s">to</span><span class="nv"> </span><span class="s">{value}?"</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tool</span><span class="p">:</span><span class="w"> </span><span class="nv">reserve_space</span><span class="p p-Indicator">,</span><span class="nt"> prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"Shall</span><span class="nv"> </span><span class="s">I</span><span class="nv"> </span><span class="s">keep</span><span class="nv"> </span><span class="s">space</span><span class="nv"> </span><span class="s">free</span><span class="nv"> </span><span class="s">on</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">screen:</span><span class="nv"> </span><span class="s">{args}?"</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tool</span><span class="p">:</span><span class="w"> </span><span class="s">"*.restart"</span><span class="p p-Indicator">,</span><span class="nt"> prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"Shall</span><span class="nv"> </span><span class="s">I</span><span class="nv"> </span><span class="s">restart</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">plugin?"</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tool</span><span class="p">:</span><span class="w"> </span><span class="nv">call_method</span><span class="p p-Indicator">,</span><span class="nt"> method</span><span class="p">:</span><span class="w"> </span><span class="s">"*restart"</span><span class="p p-Indicator">,</span><span class="nt"> prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"Shall</span><span class="nv"> </span><span class="s">I</span><span class="nv"> </span><span class="s">restart</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">plugin</span><span class="nv"> </span><span class="s">{client}?"</span><span class="p p-Indicator">}</span>
