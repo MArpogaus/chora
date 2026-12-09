@@ -66,8 +66,17 @@ for _ in range(50):
     time.sleep(0.2)
 else:
     sys.exit(f"tiling never moved the requested window {second}")
-time.sleep(0.5)
-mcp.capture_png("capture", {"output": "HEADLESS-1"}, f"{out}/after.png")
+import importlib.util
+spec = importlib.util.spec_from_file_location(
+    "png_pixel", os.path.join(os.path.dirname(os.path.abspath(sys.modules["gate_mcp"].__file__)), "png-pixel.py"))
+png = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(png)
+for _ in range(50):
+    time.sleep(0.2)
+    mcp.capture_png("capture", {"output": "HEADLESS-1"}, f"{out}/after.png")
+    left = [bytes(r) for r in png.rows(open(f"{out}/after.png", "rb").read())][400][400:404]
+    if left == bytes([255, 0, 0, 255]):
+        break
 print(f"the MCP client focused {second} and moved it to the right")
 PY
 ) || fail "the MCP client: $mcp_out"
