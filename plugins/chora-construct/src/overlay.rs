@@ -1115,7 +1115,8 @@ impl Construct {
             return Ok(());
         }
         let same = (self.start_card.out.iter().zip(out)).all(|(a, b)| (a - b).abs() < 0.5);
-        if self.start_card.up && same {
+        let again = std::mem::take(&mut self.start_card.stale) && self.start_card.up;
+        if self.start_card.up && same && !again {
             return Ok(());
         }
         let words = start::words(Language::of_session());
@@ -1147,14 +1148,16 @@ impl Construct {
             };
             start::draw(&s.styled(), &model, out)
         })?);
-        commands.push(crate::panes::update(
-            start::START,
-            PropsUpdate {
-                opacity: Some(0.0),
-                ..PropsUpdate::default()
-            },
-        ));
-        commands.push(hud::fade(start::START, 1.0, hud::FADE_IN));
+        if !again {
+            commands.push(crate::panes::update(
+                start::START,
+                PropsUpdate {
+                    opacity: Some(0.0),
+                    ..PropsUpdate::default()
+                },
+            ));
+            commands.push(hud::fade(start::START, 1.0, hud::FADE_IN));
+        }
         self.rt.conn.apply(commands)?;
         self.start_card.up = true;
         self.start_card.out = out;

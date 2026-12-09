@@ -65,6 +65,7 @@ impl Construct {
     fn redraw_pills(&mut self) -> Result<(), ClientError> {
         self.doors.stale = true;
         self.hints.stale = true;
+        self.start_card.stale = true;
         self.draw_hints()
     }
 
