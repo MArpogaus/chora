@@ -313,3 +313,10 @@ Commit "fix(demo): the space check takes no tree in the selftest" (demo/playbook
 - stage 4: RED foot and chromium-browser overlap on the screen (118 x 149 px)  (the I5 overlap)
 - stage 9: RED sunset is owned by xp, expected construct; RED the pane of the pulled window never showed
 Not the expected red (beat 3 and I5 should be green, only beat 4 red): the proof does not clear beat 3 stages 4 and 9 here. Stopped per the brief; no known-red line, no land.sh, dev untouched.
+
+### stack-land, third run (PM 06:02: land it)
+Commits on claude/stack-land: 973485b2c fix(demo) selftest; 27de819c1 test(gate): playbook is known-red-playbook, beats 3 and 4 (sh-89) (merge-gate.sh:411 renamed, the known-red-STEP form). origin/dev merge: already up to date (cec0ff3d3 in the stack).
+`LAND_JOBS=3 tools/land.sh` (6160 s, 92 steps): gate NOT green, nothing pushed. Red: `pull` (555 s), first line out of 92 steps:
+`FAIL: the window is not at the drop point (700, 400), in the face 700 400 (do-2: the cube stands back): s1 xp VIRTUAL-1 867 413`
+(tests/gate-construct-pull.sh, the do-2 cell, changed on this stack by e1c34964f). land.sh reran acts-construct alone (flake rule): "red alone too" -> a real red, not sh-88. The last step line also read known-red-playbook FAIL (the step itself, expected red under sh-89).
+Outside playbook, so stopped per the rules: no fix. dev untouched. Open: the do-2 drop cell (drop at 700,400 lands at 867,413) on the stack + proof merge.
