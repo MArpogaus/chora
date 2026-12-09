@@ -133,7 +133,6 @@ if want stepped-into-face; then
     key Super+c 2.5
     key Return 2.5
     act move 100 745
-    ctl wait id:construct-hints
     shot stepped-into-face
     stop
 fi
