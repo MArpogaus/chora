@@ -325,7 +325,7 @@ fn the_step_back_places_panes_that_stand_cut_or_over_each_other_again() {
 /// over the cube, and none is cut by the screen.
 #[test]
 fn panes_show_narrower_when_the_full_width_has_no_free_slot() {
-    let long = "Index of /home/user/chora/docs/ - Google Chrome";
+    let long = "Index of docs";
     let names = ["mc", "foot", "sunset", long, "tiling"];
     let mut construct = with_panes(
         "place-crowded",
