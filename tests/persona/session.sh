@@ -52,7 +52,9 @@
 # XDG_DATA_DIRS, whatever the caller gave the core: a cell that points it to
 # an empty folder, so that the launcher lists its own programs only, would
 # leave the portal that waybar starts without GSettings schemas, and the
-# portal dies (signal 5) with the bar.
+# portal dies (signal 5) with the bar. PERSONA_COMPANION_DATA_DIRS names them for a
+# cell that wants that folder, with the schemas in it (the apps of the bar's door
+# list the programs of the folder).
 #
 # The companions that the units of the flavor start (flavors/FLAVOR/) start
 # too, with choractl run, when their programs exist on the machine; the
@@ -408,7 +410,7 @@ if ((${#flavors[@]} == 2)); then
     startup_of "${flavors[1]}"
     companions=("${flavors[1]} ${startup[*]}" "${companions[@]}")
 fi
-companion_data_dirs=/usr/local/share:/usr/share
+companion_data_dirs=${PERSONA_COMPANION_DATA_DIRS:-/usr/local/share:/usr/share}
 started_once=" "
 for line in "${companions[@]}"; do
     read -ra argv <<<"$line"
