@@ -306,3 +306,10 @@ demo/playbook.py:322 `for node in after.nodes` -> AttributeError: 'NoneType' has
 Cause: 7e557ce81 (test(demo): PULL_DEBUG prints the labels and panes of the space) makes check() read `after.nodes`; the selftest still calls check(None).
 Not the expected red (I5/beat 3 green, beat 4 red): the live beats never ran. No fix here (brief). Needs a lane on demo-place-b-proof: selftest passes a tree / check guards None (names 7e557ce81's finding).
 Open: known-red line for beat 4 (sh-89) not added; land.sh not run; dev untouched.
+
+### stack-land, second run (PM 05:55: fix the selftest)
+Commit "fix(demo): the space check takes no tree in the selftest" (demo/playbook.py:322 `after.nodes if after else []`) on claude/stack-land: selftest green.
+`merge-gate.sh --only playbook` (396 s): FAIL, "beat 4: BROKE"; beat 1, 2 PASS; beat 3 FAIL:
+- stage 4: RED foot and chromium-browser overlap on the screen (118 x 149 px)  (the I5 overlap)
+- stage 9: RED sunset is owned by xp, expected construct; RED the pane of the pulled window never showed
+Not the expected red (beat 3 and I5 should be green, only beat 4 red): the proof does not clear beat 3 stages 4 and 9 here. Stopped per the brief; no known-red line, no land.sh, dev untouched.
