@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-09 00:23 UTC)
+## Now (2026-12-09 01:23 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-09: 43.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 00:06 week: 39.1 %
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-09: 43.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 01:23 week: 39.4 %
 trunk: dev cec0ff3d (12-08 23:45; old session branch frozen there); last full-green: none (e2e-2 tiling-apps-click red on trunk, sh-87)
 
 burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = demo (05:24) open
@@ -26,8 +26,8 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 | demo-place-b.md: stopped at context cap; items 1-3 in, head 065f6bac0 (373 unit green); beats 1-4, cells, PULL_DEBUG not rerun | opus high | archived |
 | demo-fix4-shell.md: done at 230 k, head 35e44def9 (items 1-4 green; gate partial); lands via land.sh | sonnet high | archived |
 | land-r2.md: LANDED e6cbd2a87; dev = cec0ff3d (full gate: gate-lib fixed, 3 flakes, sh-87 base red) | sonnet high | archived; landed |
-| stack-fix-r1.md: restarted 00:08 on 0cb17d0d9 (+ item 6 sh-87); item 1 6c131aa9b, on item 2 00:20 | sonnet high, session_016iS3kNnSkQUMxuCeWDFjRQ | running |
-| demo-place-b-proof.md: proof of 065f6bac0 (beats 1-4, cells, stage 9 cause); started 00:08 | sonnet medium, session_016iS3kM5LSqj2cDwKJiihbm | running |
+| stack-fix-r1.md: restarted 00:08 on 0cb17d0d9 (+ item 6 sh-87); items 1-2 done, on item 3 01:13 | sonnet high, session_016iS3kNnSkQUMxuCeWDFjRQ | running |
+| demo-place-b-proof.md: proof of 065f6bac0 (beats 1-4, cells, stage 9 cause); started 00:08; a fix round, proof run 01:17 (114 k) | sonnet medium, session_016iS3kM5LSqj2cDwKJiihbm | running |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (merge, owner 14:17, 14:36) done: trunk = dev cec0ff3d, workflow-r3 applied (start_lane.sh r3 0b23518c, hourly pulse 00:23). Demo stack lands first: stack-fix-r1 (restart 12-09 00:05, + sh-87), one landing; B 065f6bac0 proof lane 12-09 00:05 (~0.3 %)
