@@ -1,4 +1,4 @@
-# Lane rules (start_lane.sh adds this text to every brief; a brief does not repeat it)
+# Lane rules (tools/start_lane.sh prints this after every brief; a brief does not repeat it)
 
 1. Step 0, no setup script: `git fetch --unshallow`, `cargo check --workspace`, `cargo build --workspace`, `fuzzel --version` (>= 1.11). A failure: send_message the PM "<lane> BLOCKED: <line>" and stop.
 2. Show the red first: run the brief's one command and keep its output. Green on your base: report "not red" and stop.
