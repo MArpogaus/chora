@@ -297,7 +297,7 @@ pub enum VoiceHud {
     Host,
 }
 
-fn cube_manager() -> String {
+pub(crate) fn cube_manager() -> String {
     "chora-xp".into()
 }
 
