@@ -216,3 +216,64 @@ fn a_pane_dropped_over_the_cube_glides_to_a_free_slot_and_stays_shown() {
         "p {mine:?} ends clear of the cube {cube:?}"
     );
 }
+
+/// Beat 4 stage 1 (RC 11, F7, sh-89): the panes were placed at the pose of the cube standing back; when the
+/// pose then changes (the fly-out), a pane stands cut by the edge of the screen and another lies over it.
+/// The glide that ends re-places them with the one rule: each pane with its label is on the screen, clear
+/// of the cube and of the other panes with their labels.
+#[test]
+fn a_pose_change_at_the_fly_out_places_the_panes_again() {
+    let long = "Index of /home/user/chora/docs/ and the files there";
+    let mut construct = with_panes(
+        "place-fly-out",
+        &[
+            ("mc", [-150.0, 700.0], [300.0, 200.0]),
+            (long, [150.0, 700.0], [300.0, 200.0]),
+            ("foot", [450.0, 700.0], [300.0, 200.0]),
+        ],
+    );
+    for pane in &mut construct.panes {
+        pane.content = Content::Plugin {
+            plugin: "p".into(),
+            scene: pane.name.clone(),
+        };
+    }
+    stepped_back(&mut construct);
+    let from = construct.pose;
+    let mut to = from;
+    to.x += 330.0;
+    construct.glide = Some(crate::Glide {
+        from,
+        to,
+        start: std::time::Instant::now(),
+        ms: 1e-6,
+        into: None,
+        smooth: false,
+    });
+    construct.step_glide().unwrap();
+    construct.step_asides();
+    let names: Vec<String> = construct.panes.iter().map(|p| p.name.clone()).collect();
+    let cube = cube_box(&mut construct);
+    let width = construct.lens.w;
+    let mut boxes = Vec::new();
+    for name in &names {
+        let mine = labelled(&mut construct, name);
+        assert!(
+            mine[0] >= 0.0 && mine[2] <= width,
+            "{name} {mine:?} stands on the screen"
+        );
+        assert!(
+            clear(cube, mine),
+            "{name} {mine:?} is clear of the cube {cube:?}"
+        );
+        boxes.push((name, mine));
+    }
+    for (k, (a, ba)) in boxes.iter().enumerate() {
+        for (b, bb) in &boxes[k + 1..] {
+            assert!(
+                clear(*ba, *bb),
+                "{a} {ba:?} and {b} {bb:?} lie over each other"
+            );
+        }
+    }
+}
