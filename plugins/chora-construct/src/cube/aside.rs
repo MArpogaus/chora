@@ -308,17 +308,29 @@ impl Construct {
     /// past the edge of the screen goes to its free slot by `make_room`,
     /// the one rule, at once. A pane placed again leaves its aside, so it
     /// does not snap back; with `all` false the panes that gave way at
-    /// this step back keep their asides.
+    /// this step back keep their asides and count at their slots.
     pub(crate) fn make_rooms(&mut self, all: bool) -> Result<(), ClientError> {
-        for i in 0..self.panes.len() {
-            if !all && self.asides.contains_key(&self.panes[i].name) {
-                continue;
-            }
-            if self.make_room(i, None)? {
-                self.asides.remove(&self.panes[i].name);
+        let mut held = Vec::new();
+        if !all {
+            for (i, pane) in self.panes.iter_mut().enumerate() {
+                if let Some(aside) = self.asides.get(&pane.name) {
+                    held.push((i, pane.at, pane.yaw));
+                    (pane.at, pane.yaw) = aside.beside;
+                }
             }
         }
-        Ok(())
+        let placed = (0..self.panes.len())
+            .filter(|&i| held.iter().all(|h| h.0 != i))
+            .try_for_each(|i| {
+                if self.make_room(i, None)? {
+                    self.asides.remove(&self.panes[i].name);
+                }
+                Ok(())
+            });
+        for (i, at, yaw) in held {
+            (self.panes[i].at, self.panes[i].yaw) = (at, yaw);
+        }
+        placed
     }
 
     /// As the cube starts to step back: each pane in front of it, placed
