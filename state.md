@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-09 00:20 UTC)
+## Now (2026-12-09 00:23 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-09: 43.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 00:06 week: 39.1 %
 trunk: dev cec0ff3d (12-08 23:45; old session branch frozen there); last full-green: none (e2e-2 tiling-apps-click red on trunk, sh-87)
@@ -30,7 +30,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 | demo-place-b-proof.md: proof of 065f6bac0 (beats 1-4, cells, stage 9 cause); started 00:08 | sonnet medium, session_016iS3kM5LSqj2cDwKJiihbm | running |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
-0. (merge, owner 14:17, 14:36) done: trunk = dev cec0ff3d, workflow-r3 rules applied 23:50 (start_lane.sh item 18 open: todo). Demo stack lands first: stack-fix-r1 (restart 12-09 00:05, + sh-87), one landing; B 065f6bac0 proof lane 12-09 00:05 (~0.3 %)
+0. (merge, owner 14:17, 14:36) done: trunk = dev cec0ff3d, workflow-r3 applied (start_lane.sh r3 0b23518c, hourly pulse 00:23). Demo stack lands first: stack-fix-r1 (restart 12-09 00:05, + sh-87), one landing; B 065f6bac0 proof lane 12-09 00:05 (~0.3 %)
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open.
 3. (renderer, design/renderer-plan.md) steps 0-3 after fix5 (dj2-3 demo blocker, no timer fix); D22, GPU stall after the take
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.

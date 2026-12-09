@@ -15,7 +15,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - xp-readable chat.show race (mc-volume-r1 gate, passed alone 3x; land-r2 try 3 12-08 19:45) to findings/shared.md | PM
 - qc4-1 COSMETIC (tiling close_when_left polls get_tags 150 ms) to known issues / backlog after rc | PM
 - lever: --jobs 5 trial after flake-load-r1 (shard floor 2626 s at --jobs 4; CPU 45 % idle) | PM
-- --jobs 4 load vs gate-shard numbers (sh-57..61 went to flake-load-r1 19:15)
 - swarm-7 MINORs N3-N6, N7; r3 rows mc-67/68, ti-61/63/64, xp-54/55, mc-69, ti-62 (open: PM) into lane briefs after the MAJORs
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
