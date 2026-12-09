@@ -6,7 +6,7 @@ Red on head: unproven; playbook beat 3 stages 4, 8 (I5), 9 and beat 4 stage 1 we
 Base: 065f6bac0 (claude/demo-place-b head). Branch claude/demo-place-b-proof.
 Scope:
 1. Step 0, then `python3 demo/playbook.py --check --beats 1,2,3,4`; filter the output to verdict lines.
-2. Cells pull, cube, out, rv alone (`tests/merge-gate.sh --only <cell>`); a red cell: the same cell on b544600fb; red the same there = base red, name it, do not fix.
+2. Cells pull, cube, out, rv alone (`tests/merge-gate.sh --only ci-check,<cell>`); a red cell: the same cell on b544600fb; red the same there = base red, name it, do not fix.
 3. The stage 9 drop gap: a `PULL_DEBUG` run that prints `visible` and the pane node per read; name the cause in the report (placement or not).
 4. A red on the head that is green on b544600fb: red test first, then the fix; at most two fix rounds per red, then stop on it and report the cause.
 Not yours: the stack reds (stack-fix-r1 owns ci-check, tiling-windows, pixels, effects, settings-dark, e2e-2), the pull path, new features.
