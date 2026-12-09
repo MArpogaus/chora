@@ -1,12 +1,13 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-08T14:36:00Z
+screened-through: 2026-12-09T08:57:00Z
+- 12-09 08:57Z "what changed after fable review. give me an brief utdaet. demo ready?" -> question (answers.md)
 - 12-08 14:36Z "Yes, land on dev. Have fable Jude you new worklflow. It shall read frictions etc and improve it" -> trunk = dev (cec0ff3d), main at release only (14:33); Fable judge
 - 12-08 14:17Z "This whole mere train thing keeps firing back at us stopping real progress. Rerthink the merge strategy" -> lanes land themselves; full gate after landing
 - 12-08 14:13Z "5% per day is fine." (day caps)
 - 12-08 08:13Z "...recheck our renderer decitions. We want a stable foundation. Not a hacky mess" -> opus judge on renderer, stable foundation; 08:16Z accepted
 - 12-08 08:10Z scope interview: daily driver = v0.9.0, "All four looks", 10 days on the ZBook, 1.0 30 days; monitors = cameras on one scene (D69); perf 60 fps p99, idle < 5 %; voice local; fallback art in public; plugins: manifest + grant + sandbox; renderer gate-driven subset
 - 12-08 07:48Z interview (answers.md): voice calls tools; risky = click Yes; no drag-out of xp in use ("We fly out to qibe, then drag the window from it to construct"); crossing window live; budget end: cut sub-steps; xp strict, cube keys + pager (setting); captions; burn "Closes the apps"; dev 720p, final 1080p; mc hide in beat 1; rc = "Usable poc. Daili driver comes next", only when every path meets the demo bar; demo to 12-12 in day caps
-- 12-08 07:20Z "Ok, you have 10℅ for the day. Continue work. Have an agent sharpen our requirements. It shall reread all previous promos and collect open questions" -> cap 38.9 % on 12-08; resume; opus reader: open questions
+- 12-08 07:20Z "Ok, you have 10℅ for the day..." -> cap 38.9 % on 12-08; opus reader: open questions
 - 12-07 07:25Z "...not well align... Roast me on every aspect of the project, clarify each assumption Abd harden decitions and rules. Ask as mich as you need" -> interview r1-r6 (answers.md), STANDING:
   chora = showcase, rc a usable poc (daily driver next, 12-08); demo = pitch, all shown production ready (no scripted fakes, real apps: foot, a browser, xp classics); rc = demo-ready, every user-reachable path at the same bar; four looks now, more after 1.0
   demo = free composition in construct: fly out from mc, the agent builds live views side by side by voice; input mixed; a live window crossing looks is central; keep mc morning + screencast, tiling rice, dark mode, burn; drag out of xp only standing back (12-08); own paperclip (no MS art)
