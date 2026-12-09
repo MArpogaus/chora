@@ -19,7 +19,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 12-09 11:00Z timebox: stack-pull-fix not green -> split (answers 12-09); then trunk-watch runner session (routines 1, procedures 4) once stack-land has landed (about 07:30); then the beat 3 and beat 4 lanes | PM
+- 12-09 12:10Z stack-pull-fix landed? then trunk-watch runner session (routines 1, procedures 4) once stack-land has landed (about 07:30); then the beat 3 and beat 4 lanes | PM
 - 12-10 05:00Z qc lane r8 (opus high, fresh) after the demo train on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
