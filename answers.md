@@ -572,3 +572,6 @@ Reading: question, idea. PM: the blocker is one check, acts-construct I6: the na
 ## 2026-12-09 15:34 UTC
 "why dos landing take so long?"
 Reading: question. PM: the stack touches core and harness paths, so land.sh runs every cell: 92 steps, most of them headless compositor scenes rendered in software, on a 4-core cloud box at 3 jobs (more jobs gave load flakes on 12-08). Measured walls (gate-runs.tsv): 4402, 3933, 5416, 4829, 6148, 6269 s; the stack runs ~1 h 45 min. Each red cost a full rerun (07:42 pull, 11:50 I6). A one-look lane runs the fast tier plus its own cells only. Levers: small lanes (after this landing), LAND_JOBS=4 trial, --keep-going so one run names every red. cost: none.
+
+## 2026-12-09 19:09 UTC "Still not landed?" (question)
+Not yet. The 17:44 run was red only on the known-red playbook step (red on the base too); the landing gate now skips known-red-* steps like the full gate (8b7de061 red test, bc0be758 fix). The rerun started 17:49 and was at step 80 of 91, all passing, at 18:57. Due about 19:30 UTC. Cost: none extra.

@@ -1,9 +1,9 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-09T15:34:00Z
+screened-through: 2026-12-09T19:09:00Z
+- 12-09 19:09Z "Still not landed?" -> question
 - 12-09 15:34Z "why dos landing take so long?" -> question
 - 12-09 14:45Z "maybe split the stack now, don't wait for the label fix? whats the blcoking issue?" -> idea: split if fix red
 - 12-09 11:42Z "cleanup artefacts and update status page#" -> order
-- 12-09 09:18Z "any idea how to resolove the blocking?"
 - 12-09 09:04Z "did the new startegy pay off?"
 - 12-08 14:36Z "Yes, land on dev. Have fable Jude you new worklflow. It shall read frictions etc and improve it" -> trunk = dev, main at release; Fable judge
 - 12-08 14:17Z "This whole mere train thing keeps firing back at us stopping real progress. Rerthink the merge strategy" -> lanes land themselves; full gate after landing
