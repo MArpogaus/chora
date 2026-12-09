@@ -19,7 +19,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 12-09 18:00Z stack-label-fix landed? then trunk-watch runner session (procedures 4), beat3-bisect + beat4-replace lanes (DEVSHA = the landing) | PM
+- 12-09 19:45Z stack-label-fix landed? (land.sh rerun 18:15, step 7/91) then trunk-watch runner session (procedures 4), beat3-bisect + beat4-replace lanes (DEVSHA = the landing) | PM
 - 12-10 05:00Z qc lane r8 (opus high, fresh) after the demo train on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting
