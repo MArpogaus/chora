@@ -69,7 +69,7 @@ video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 
 <div class="wrap">
 <header>
   <h1>chora demo: where it stands</h1>
-  <p class="meta">2026-12-09 12:35 UTC (13:35 CET) &middot; dev cec0ff3d &middot; last take: r5 (12-07) &middot; PM session log on claude/session-log</p>
+  <p class="meta">2026-12-09 14:50 UTC (15:50 CET) &middot; dev cec0ff3d &middot; last take: r5 (12-07) &middot; PM session log on claude/session-log</p>
 </header>
 
 <section class="card verdict behind">
@@ -98,15 +98,15 @@ video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 
 <section class="card">
   <h2>Budget</h2>
   <div class="bars">
-    <div class="row track-ok"><b>Week used</b><div class="track"><div class="fill" style="width:77.8%"></div><div class="mark" style="left:81%" title="today's cap 43.9 %"></div></div><span class="v">42.0 %</span>
-      <small>Bar runs to the 12-11 cap of 53.9 %; the mark is today's cap of 43.9 % (your 5 % per day). tokens.py at 12:25 UTC. The week ends Sat 12-12 04:00 UTC (05:00 CET).</small></div>
+    <div class="row track-ok"><b>Week used</b><div class="track"><div class="fill" style="width:78.3%"></div><div class="mark" style="left:81%" title="today's cap 43.9 %"></div></div><span class="v">42.2 %</span>
+      <small>Bar runs to the 12-11 cap of 53.9 %; the mark is today's cap of 43.9 % (your 5 % per day). tokens.py at 14:25 UTC. The week ends Sat 12-12 04:00 UTC (05:00 CET).</small></div>
   </div>
 </section>
 
 <section class="card">
   <h2>Plan</h2>
   <ol>
-    <li><b>Label fix</b> (now, sonnet high, ~0.5 %): the pane label reads 4.5:1 on any wallpaper; then the lane lands the stack, the proof, the pull fix and the label fix on dev as one merge.</li>
+    <li><b>Label fix</b> (now, sonnet high, ~0.5 %; paused 13:09-14:26 by the 5-hour usage limit): the pane label reads 4.5:1 on any wallpaper; then the lane lands the stack, the proof, the pull fix and the label fix on dev as one merge.</li>
     <li><b>Beats 3 and 4</b> (after the landing, two sonnet lanes, ~0.5 % each): beat 3 is red at act 1, beat 4 needs panes re-placed on a pose change. They clear the known-red playbook step.</li>
     <li><b>Trunk watch</b>: a runner checks every new dev head with the full gate.</li>
     <li><b>New take</b> on a full-green dev head, two opus judges (~1 %).</li>
@@ -118,6 +118,7 @@ video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 
   <h2>Decision log</h2>
   <div class="scroll"><table>
   <tr><th>Time UTC</th><th>Decision</th><th>Why</th><th>Cost</th></tr>
+  <tr><td class="t">12-09 14:45 (15:45 CET)</td><td>No sixth fix lane on the stack: one more red after the label fix, or no landing by 12-11 06:00, splits it (the stack alone; the proof as its own lane on dev). No beat lane before dev moves.</td><td>Daily critic: five fix generations on one landing is the loop workflow r3 was meant to end; dev has not moved for 15 h</td><td>none; a split costs one more gate run (~0.3 %)</td></tr>
   <tr><td class="t">12-09 12:30 (13:30 CET)</td><td>Cleanup (your 11:42): the old status page (11-19) and the old session log page (11-16) go; tour v9 r6 and the morning demo stay; the stale landing worktree (11 GB) on the PM box is removed</td><td>Both pages were replaced by this one; the box had 9 GB free, a gate needs 6 GB</td><td>none</td></tr>
   <tr><td class="t">12-09 12:25 (13:25 CET)</td><td>New lane stack-label-fix on the stack branch: the label of a pane in the space must read 4.5:1 on any wallpaper; then one landing</td><td>The landing ran 92 steps; only acts-construct is red, red alone too, and red in the 07:42 run: a real red of the stack, not a flake. The check stays as it is.</td><td>~0.5 %</td></tr>
   <tr><td>12-09 09:18 (10:18 CET)</td><td>Timebox the stack fix to 11:00 UTC; if still red, land the stack without the proof, and the proof after as its own lane</td><td>pull is the only real red of 92 steps; a split keeps dev moving today</td><td>~0.3 % if split</td></tr>
