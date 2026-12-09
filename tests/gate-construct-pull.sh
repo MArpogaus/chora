@@ -268,8 +268,8 @@ pull() {
     sleep 1
     [ "$(owner)" = xp ] || fail "do-2: a title drag past the edge of the face in use gave the window away: $(probe)"
     [ "$(pane_of "$surface")" = none ] || fail "do-2: a title drag past the edge of the face in use made a pane: $(pane_of "$surface")"
-    inject "[{\"pointer_move\": {\"position\": [$((x + 90)), $((y - 12))]}}, {\"button\": {\"state\": \"released\"}}]"
     [ "${2:-}" != stay ] || return 0
+    inject "[{\"pointer_move\": {\"position\": [$((x + 90)), $((y - 12))]}}, {\"button\": {\"state\": \"released\"}}]"
     pull_from_plane
 }
 pull_from_plane() {
@@ -356,7 +356,6 @@ print(next(w["name"] for w in json.load(sys.stdin)["windows"] if w["surface"] !=
 until_ok 'test "$(pane_name_of "$second")" != ""' 20 || fail "the second window is no pane: $(call window.list '{}') $(pair_why "$second")"
 call pane.move "{\"name\": \"$first\", \"right\": -700}" >/dev/null || fail "pane.move $first"
 call pane.resize "{\"name\": \"$first\", \"scale\": 3}" >/dev/null || fail "pane.resize $first"
-call pane.move "{\"name\": \"$second\", \"right\": -150}" >/dev/null || fail "pane.move $second"
 eval "$stood_back" || inject '[{"shortcut": {"keys": "Alt+Escape"}}]'
 until_ok "$stood_back" 40 || fail "Alt+Escape did not step back with two panes: forward $(prop construct-cube-face-0 forward), width $(width construct-cube-face-0)"
 settle
@@ -459,7 +458,7 @@ for how in super plain side turned; do
     name=$(pane_name "$surface")
     call pane.move "{\"name\": \"$name\", \"right\": -700}" >/dev/null || fail "pane.move $name"
     call pane.resize "{\"name\": \"$name\", \"scale\": 3}" >/dev/null || fail "pane.resize $name"
-    inject '[{"shortcut": {"keys": "Alt+Escape"}}]'
+    eval "$stood_back" || inject '[{"shortcut": {"keys": "Alt+Escape"}}]'
     until_ok "$stood_back" 40 || fail "Alt+Escape did not step back after the pull-out: forward $(prop construct-cube-face-0 forward), width $(width construct-cube-face-0)"
     settle
     [ -z "${BEHIND_SHOT:-}" ] || ctl capture "$BEHIND_SHOT" >/dev/null
@@ -556,11 +555,19 @@ CHORA_TEST_FLAGS=--test-injected-press-is-real pull returned
 until_ok 'test "$(owner)" = construct' 40 || fail "the window did not go to the construct past the edge: $(probe)"
 inject '[{"pointer_move": {"position": [700, 400]}}, {"button": {"state": "released"}}]'
 until_ok 'probe | grep -q " xp VIRTUAL-1 "' 40 || fail "a pane dropped over the front face did not go back to xp: $(probe)"
-near_the_drop() {
-    read -r _ _ _ nx ny <<<"$(probe)"
-    [ "$nx" -gt 480 ] && [ "$nx" -lt 720 ] && [ "$ny" -gt 380 ] && [ "$ny" -lt 480 ]
+drop_in_face() {
+    ctl query id:construct-cube-face-0 | python3 -I -c '
+import json, sys
+r = json.load(sys.stdin)[0]["rects"]["HEADLESS-1"]
+print(round((700 - r[0]) / r[2] * 1280), round((400 - r[1]) / r[3] * 800))'
 }
-until_ok near_the_drop 20 || fail "the window is not at the drop point (700, 400): $(probe)"
+near_the_drop() {
+    local lx ly
+    read -r lx ly <<<"$(drop_in_face)"
+    read -r _ _ _ nx ny <<<"$(probe)"
+    [ "$nx" -gt $((lx - 220)) ] && [ "$nx" -lt $((lx + 20)) ] && [ "$ny" -gt $((ly - 20)) ] && [ "$ny" -lt $((ly + 80)) ]
+}
+until_ok near_the_drop 20 || fail "the window is not at the drop point (700, 400), in the face $(drop_in_face) (do-2: the cube stands back): $(probe)"
 [ "$(pane_of "$surface")" = none ] || fail "the pane stays after its window went back: $(pane_of "$surface")"
 until_ok 'test "$(task_on VIRTUAL-1)" = 1 && test "$(task_on VIRTUAL-2)" = 0' 20 ||
     fail "the task button of the window that came back is not on the taskbar of its face only: $(task_on VIRTUAL-1) $(task_on VIRTUAL-2)"
