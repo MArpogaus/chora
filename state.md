@@ -1,9 +1,9 @@
 # State
 
-## Now (2026-12-09 19:09 UTC)
+## Now (2026-12-09 19:13 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-09: 43.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 18:27 week: 42.8 %
-trunk: dev cec0ff3d (12-08 23:45; old session branch frozen there); last full-green: none (e2e-2 tiling-apps-click red on trunk, sh-87)
+trunk: dev 9c3c6408 (19:10, stack landing; every cell green in its land.sh run); last full-green: none (trunk-watch 04:00 under the 12-10 cap)
 
 burn-down: none verified on dev (no full-green); F1-4, F5, F6, F8 green on lane heads only; F7 = demo open
 
@@ -24,11 +24,12 @@ burn-down: none verified on dev (no full-green); F1-4, F5, F6, F8 green on lane 
 | Lane | Model, branch | State |
 |---|---|---|
 | stack-pull-fix.md: pull green 2/2 (3ca1164e0); land.sh 11:50 red: acts-construct I6 4.08:1, red alone | sonnet high | archived |
-| stack-label-fix.md: label contrast | sonnet high, session_016iS3kPSFLwJPUFv1FY4DoD | 17:44 red only known-red-playbook; tier gate skips known-red-* (bc0be758); land.sh rerun 17:49: 18:57 at 80/91, all pass |
+| stack-label-fix.md | sonnet high | LANDED 9c3c6408 19:10 (stack, proof, pull, label, tier fix), 91 steps green; archived |
+| beat4-replace.md: beat 4 re-place on pose change (sh-89) | sonnet high, starting | base 9c3c6408 |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
-0. (rc 11, F7) stack-label-fix (12:25): acts-construct I6 red on the stack; then land.sh lands stack + proof + pull fix + label fix as one landing, playbook known-red sh-89. Exception to rules 5/6 (06:02); not landed by 12-11 06:00: split. Trunk = dev cec0ff3d; workflow-r3 applied 12-09 00:40.
-2. (rc 11, F7, sh-89) after the landing: beat3-bisect.md (beat 3 red at act 1 after the pull fix) and briefs/beat4-replace.md: re-place panes on a pose change (fly-out): red unit first; base = dev after stack-land; removes sh-89 known-red; sonnet high ~0.5 %
+0. (rc 11, F7, sh-89) beat4-replace (running). beat3-bisect dropped: beats 1-3 PASS on 9c3c6408. Beats 5-9 red (I5 labels): a lane after beat 4. sh-89 ends 12-11 06:00.
+2. 12-10 04:00 trunk-watch runner on 9c3c6408 (procedures 4), sonnet low ~0.3 %.
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open.
 3. (renderer, design/renderer-plan.md) steps 0-3 after fix5 (dj2-3 demo blocker, no timer fix); D22, GPU stall after the take
 4. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
