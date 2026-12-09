@@ -575,3 +575,8 @@ Reading: question. PM: the stack touches core and harness paths, so land.sh runs
 
 ## 2026-12-09 19:09 UTC "Still not landed?" (question)
 Not yet. The 17:44 run was red only on the known-red playbook step (red on the base too); the landing gate now skips known-red-* steps like the full gate (8b7de061 red test, bc0be758 fix). The rerun started 17:49 and was at step 80 of 91, all passing, at 18:57. Due about 19:30 UTC. Cost: none extra.
+
+## 2026-12-09 19:15 UTC "Why dos it take so long? Why are errors ignored instead of fixed?" (question, critique)
+Long: the stack was too big (stack + proof + pull fix + label fix, an exception to small lanes) and each red cost one ~90 min run of all 91 cells; 4 reds in a row (pull, I6 contrast, label, the known-red mismatch) = 4 runs since 05:50.
+Ignored: fair. Known-red (sh-89) and flake rows were chosen to unblock the landing; sh-87 (e2e-2 Zebra click, MAJOR) was red on trunk since 12-08 23:05 and not chased; flakes sh-85, 86, 88, 90 have rows, no fixes. That breaks the owner rule of 11-09 "Fix them instead of working around."
+Decision: no new known-red entries; a red gets a fix lane before new work; sh-87 lane started 19:15 (sonnet high ~0.5 %); beat4-replace runs (sh-89); 12-10 04:00 one flake lane for sh-88 (known cause) and sh-90; a red alone in a landing is fixed in that lane, not recorded. Cost: within the day caps.
