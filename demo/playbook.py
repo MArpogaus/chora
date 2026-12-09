@@ -319,7 +319,7 @@ def a_space(take, arg):
                 if w > 0.1 * min(b[2], c[2]) and h > 0.1 * min(b[3], c[3]):
                     red.append(f"{n} and {m} overlap on the screen ({w:.0f} x {h:.0f} px)")
         labels = []
-        for node in after.nodes:
+        for node in (after.nodes if after else []):
             nid = str(node.get("id") or "")
             if node.get("visible", True) and (nid == "construct-label" or nid.startswith("construct-label-n-")) and nid.count("-") <= 3:
                 box = take.S.rect(f"id:{nid}", take.screen)
