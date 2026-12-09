@@ -17,4 +17,12 @@
 - routines.md 1: the pulse reads each FAILED child; a usage-limit stop gets a resume message in the same turn.
 
 ## Critic (sonnet, read-only)
-Pending at commit time; points and actions are appended below when it reports.
+
+Points (sonnet critic, 14:45) and actions:
+1. Five fix generations on one landing without a cause lane. Partly true: each lane fixed a different check (playbook, pull, I6), so rule 5 per check holds, but the loop is the one the r3 judge named. Action: the next red on the stack splits it (stack alone, proof as a dev lane); no sixth fix lane.
+2. "The gate stops at the first red". Wrong: the 11:50 land.sh ran all 92 steps; I6 was the only red (reports/demo-fix3.md). No action.
+3. The stack landing is an exception to rules 5 and 6. True. Action: Queue 0 names the exception and the deadline (12-11 06:00, else split).
+4. Burn-down overstated. True. Action: the state.md burn-down now reads "none verified on dev".
+5. Budget: 1.7 % to the cap. Action: no beat lane before dev moves (already Queue 2); status page carries the numbers.
+6. Friction 10:05 closed on paper. True. Action: reopened; tool check queued (backlog fr-0910).
+7. Answers 09:04 and 09:18 missing. Wrong: answers.md:560-562. No action.
