@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-09 07:45 UTC)
+## Now (2026-12-09 08:02 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-09: 43.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 07:45 week: 41.5 %
 trunk: dev cec0ff3d (12-08 23:45; old session branch frozen there); last full-green: none (e2e-2 tiling-apps-click red on trunk, sh-87)
@@ -24,9 +24,9 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 | Lane | Model, branch | State |
 |---|---|---|
 | land-r2.md: LANDED e6cbd2a87; dev = cec0ff3d (full gate: gate-lib fixed, 3 flakes, sh-87 base red) | sonnet high | archived; landed |
-| stack-fix-r2.md: stopped 05:41 at 256 k, head e1c34964f: xp-helper, pull (gate), doors-a fixed; e2e-1 flake sh-88; playbook needs the proof | sonnet high | archived |
+| stack-fix-r2.md: stopped 05:41 at 256 k, head e1c34964f; e2e-1 flake sh-88 | sonnet high | archived |
 | stack-land.md: land.sh 07:43 red: pull (do-2 drop 867,413 not 700,400; red alone, real); nothing on dev | sonnet medium | archived |
-| stack-pull-fix.md: pull red on 27de819c1 (stack + proof merge), unit first, then land.sh | sonnet high, claude/stack-pull-fix | starting 07:47 |
+| stack-pull-fix.md: pull red on 27de819c1 (stack + proof merge), unit first, then land.sh | sonnet high, session_016iS3kMZ54bHHyKMVxqM3x2 | 08:02 step 0 passed, red test running |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) stack-pull-fix: pull red on the stack + proof merge; then land.sh lands stack + proof + fix as one landing, playbook known-red sh-89 (48 h: to 12-11 06:00). Trunk = dev cec0ff3d; workflow-r3 applied 12-09 00:40.
