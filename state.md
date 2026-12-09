@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-09 09:04 UTC)
+## Now (2026-12-09 09:17 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-09: 43.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 07:45 week: 41.5 %
 trunk: dev cec0ff3d (12-08 23:45; old session branch frozen there); last full-green: none (e2e-2 tiling-apps-click red on trunk, sh-87)
@@ -26,10 +26,10 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 | land-r2.md: LANDED e6cbd2a87; dev = cec0ff3d (full gate: gate-lib fixed, 3 flakes, sh-87 base red) | sonnet high | archived; landed |
 | stack-fix-r2.md: stopped 05:41 at 256 k, head e1c34964f; e2e-1 flake sh-88 | sonnet high | archived |
 | stack-land.md: land.sh 07:43 red: pull (do-2 drop 867,413 not 700,400; red alone, real); nothing on dev | sonnet medium | archived |
-| stack-pull-fix.md: pull red on 27de819c1 (stack + proof merge), unit first, then land.sh | sonnet high, session_016iS3kMZ54bHHyKMVxqM3x2 | 08:02 step 0 passed, red test running |
+| stack-pull-fix.md: pull red on 27de819c1, unit first, then land.sh | sonnet high, session_016iS3kMZ54bHHyKMVxqM3x2 | 08:02 step 0 passed, red test running |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
-0. (rc 11, F7) stack-pull-fix: pull red on the stack + proof merge; then land.sh lands stack + proof + fix as one landing, playbook known-red sh-89 (48 h: to 12-11 06:00). Trunk = dev cec0ff3d; workflow-r3 applied 12-09 00:40.
+0. (rc 11, F7) stack-pull-fix (timebox 11:00 UTC, else split: stack alone, proof after): pull red on the stack + proof merge; then land.sh lands stack + proof + fix as one landing, playbook known-red sh-89 (48 h: to 12-11 06:00). Trunk = dev cec0ff3d; workflow-r3 applied 12-09 00:40.
 2. (rc 11, F7, sh-89) after the landing: beat 3 (beat3-bisect.md only if stack-pull-fix leaves it red; stage 9 likely the same drop) and briefs/beat4-replace.md: re-place panes on a pose change (fly-out): red unit first; base = dev after stack-land; removes sh-89 known-red; sonnet high ~0.5 %
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open.
 3. (renderer, design/renderer-plan.md) steps 0-3 after fix5 (dj2-3 demo blocker, no timer fix); D22, GPU stall after the take
