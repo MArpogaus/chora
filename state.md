@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-09 02:25 UTC)
+## Now (2026-12-09 03:11 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-09: 43.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 02:25 week: 39.6 %
 trunk: dev cec0ff3d (12-08 23:45; old session branch frozen there); last full-green: none (e2e-2 tiling-apps-click red on trunk, sh-87)
@@ -25,7 +25,7 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 |---|---|---|
 | land-r2.md: LANDED e6cbd2a87; dev = cec0ff3d (full gate: gate-lib fixed, 3 flakes, sh-87 base red) | sonnet high | archived; landed |
 | stack-fix-r1.md: stopped at context 03:08, NOT landed; head 57f2b7f4c (dev merged); 9 reds fixed incl. sh-87; 5 left | sonnet high | archived |
-| stack-fix-r2.md: pull, xp-helper (PM: greet over windows only on look change), doors-a, e2e-1, playbook; then land | sonnet high, SID | starting 03:20 |
+| stack-fix-r2.md: pull, xp-helper (PM: greet over windows only on look change), doors-a, e2e-1, playbook; then land | sonnet high, session_016iS3kMZwQ4CiTPQZkVa4W4 | running 03:11 |
 | demo-place-b-proof.md: handback 02:13, head 7e557ce81: beats 1-3 PASS (stage 9 fix 05838e676), beat 4 red base (no re-place on pose change); waits idle to land after the stack | sonnet medium, session_016iS3kM5LSqj2cDwKJiihbm | idle, lands after stack |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
