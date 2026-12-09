@@ -296,3 +296,13 @@ Branch `claude/stack-fix-r2` (pushed, head **e1c34964f**), base 57f2b7f4c. **Not
 | 5 playbook | I5 `'Index of /home/user/chora/docs/ - Googl…' overlaps 'mc'` **is red from /home/user/chora too** (not the land path), plus stage 4 `chromium-browser and cube overlap (287 x 193 px)`, stage 9 `sunset is owned by xp` and `the pane of the pulled window never showed`, and beat 4 BROKE (`no pane tiling on the screen`) | not fixed. All of them are the placement and pull-in-the-take rows of the demo lanes (reports above: demo-place-b 065f6bac0 "drops the turn union", 05838e676 stage 9; both only on origin/claude/demo-place-b-proof, not on dev). The playbook cannot be green before that lane and the beat 4 re-place land | open |
 
 Open points for the PM: (1) the playbook step blocks `land.sh` for this branch: either demo-place-b lands first (it is on top of the stack too), or the stack lands with the playbook step known-red under a finding id, owner's call; (2) sh-88 needs a reflow-done wait in mcp-client.py.
+
+## stack-land
+
+BLOCKED at step 1, no landing. Base e1c34964f + `git merge origin/claude/demo-place-b-proof` (clean, merge on claude/stack-land, pushed).
+`tests/merge-gate.sh --only playbook` -> FAIL 11s, before the live run: the playbook selftest, 1 error of 96:
+`ERROR: test_the_space_assert_wants_each_view_shown_side_by_side` (tests/test_playbook.py:756 `check(None)` ->
+demo/playbook.py:322 `for node in after.nodes` -> AttributeError: 'NoneType' has no attribute 'nodes').
+Cause: 7e557ce81 (test(demo): PULL_DEBUG prints the labels and panes of the space) makes check() read `after.nodes`; the selftest still calls check(None).
+Not the expected red (I5/beat 3 green, beat 4 red): the live beats never ran. No fix here (brief). Needs a lane on demo-place-b-proof: selftest passes a tree / check guards None (names 7e557ce81's finding).
+Open: known-red line for beat 4 (sh-89) not added; land.sh not run; dev untouched.
