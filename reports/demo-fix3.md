@@ -229,3 +229,21 @@ Items:
 
 Beats (`--check --beats 1,2,3,4` on 5edda492b): beats 1 and 2 PASS. Beat 3 BROKE. Act 9 is red with I5 `'Foot' (construct-label-...` (the message was cut in the log). Stage 4 breaks with `no pane chromium-browser on the screen`. A rerun of beats 1-3 with a placement log showed the cause: the stood cube box with the turn union was 637 px (face 288), so no slot held chromium's 320 px label. 065f6bac0 drops the turn union. **Not rerun after that commit**, and beat 4 not reached. In that rerun act 9 read `no window chromium-browser in the scene` (chromium did not start in time; it may be flaky).
 Open for the next lane: rerun beats 1-4 on 065f6bac0; the I5 'Foot' line (the slots count no HUD text, such as the face label or the chips); the stage 9 drop gap (no PULL_DEBUG run made); cells pull, cube, out and rv not run; full gate not run.
+
+## demo-place-b-proof
+
+Lane claude/demo-place-b-proof, base 065f6bac0, head **7e557ce81** (pushed). Not done: beat 4 is red and has no fix.
+
+Beats on 065f6bac0 (`--check --beats 1,2,3,4`, first run): beat 1 PASS, beat 2 PASS, beat 3 FAIL (stages 4, 8, 9 red), beat 4 FAIL (all 8 stages). Reruns on the same head: stages 4 and 8 were KNOWN (not red) in three of four runs, so the on-screen overlap of mc and chromium (149 x 83 px) and the mc / Index label overlap (21 x 19 px) of the first run are flaky, not placement-proven red.
+Beats on 05838e676 (the stage 9 fix): beat 1 PASS, beat 2 PASS, beat 3 **PASS** (stages 4, 8, 9 not red), beat 4 FAIL stages 1-8, all with the one I5 line below.
+
+Cells (alone; `ci-check` is red in the gate, see below, so I ran `--only <cell>`):
+- cube PASS, out PASS, mc-remote PASS (there is no gate step `rv`; mc-remote is the remote view).
+- pull RED on 065f6bac0 and RED the same on b544600fb: `stood back after the pull-out the cube is not closed (co-21): only the faces [0] show`. Base red, not mine, not fixed.
+- ci-check RED on both: cut-check names: chora-construct names chora-xp on 6 lines (config.rs:301). Stack red, stack-fix-r1's.
+
+Stage 9 cause (PULL_DEBUG run): not the placement of the pane and not a gap. The pane stays `visible` with opacity 1.0 and moves in steps of about 50 px per 0.13 s until the release, then its rect is None: the window was handed over. The playbook released the pull at the fixed point (260, 340), and with the new placement the pane of mc stands exactly there (box 185..363 x 312..407), so `drop_pane` gave the window to the mc plugin: `sunset is owned by mc, expected construct`. Red first: the stage itself on 065f6bac0 (RED act 15). Green: 05838e676, `bare_point` picks the point nearest (260, 340) that no pane, manager pane or cube face covers (with 40 px), read before the press; stage 9 is then not red.
+
+Beat 4 cause (not fixed): the red is I5, `construct-label-n-2-text` ("Index of ...") overlaps `construct-label-n-3-text` ("tiling") at [70, 419, 33, 15], from act 16 on and unchanged to act 23 (the line 'mc' / "Index" at [264, 420] is the same family). The dump at beat 4 stage 1 shows the panes in the space after "open a tiling desktop": mc [186, 312, 178, 95], tiling [916, 312], s1 [23, 316, 150, 88], s5 (foot) [-78, 314, 194, 93], s6 (chromium) [987, 314, 178, 93]. s5 stands partly off the left of the screen and s1 lies over it (23..173 against -78..116): the panes of beat 3 were placed at the pose of the cube standing back, and after the fly out for beat 4 the pose differs, so the old panes overlap and one is cut by the edge. The placement runs only when a pane is placed or dropped, never on a change of the pose, so it never sees this. A fix is a re-place of the panes whose label or box leaves the clear row after a pose change (make_room for each pane when the pose settles), with a unit red that moves the pose with two panes in a row. That is a new trigger, not a rule change, and I did not start it. 0 of 2 fix rounds used.
+
+Playbook changes: `bare_point` (stage 9), PULL_DEBUG prints `visible`, the label and pane boxes of the space.
