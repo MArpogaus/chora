@@ -797,6 +797,74 @@ mod tests {
         );
     }
 
+    /// The effective opacity and colour of a node of `commands`: its own
+    /// opacity times that of the nodes above it up to the group `root`.
+    fn shown(commands: &[Command], node: &str, root: &str) -> ([f64; 4], f64) {
+        let last = |id: &str, pick: &dyn Fn(&PropsUpdate) -> Option<f64>| {
+            commands
+                .iter()
+                .filter_map(|c| match c {
+                    Command::Create { id: i, props, .. } | Command::Update { id: i, props }
+                        if i == id =>
+                    {
+                        pick(props)
+                    }
+                    _ => None,
+                })
+                .next_back()
+                .unwrap_or(1.0)
+        };
+        let color = commands
+            .iter()
+            .filter_map(|c| match c {
+                Command::Create { id, props, .. } | Command::Update { id, props } if id == node => {
+                    props.color
+                }
+                _ => None,
+            })
+            .next_back()
+            .unwrap();
+        let own = last(node, &|p| p.opacity);
+        let group = last(root, &|p| p.opacity);
+        (color, own * group)
+    }
+
+    /// A pane label of a pane that is not the focus reads at the contrast
+    /// of the guide, 4.5 to 1, over any wallpaper (RC 11, F7): the text
+    /// over its glass over a white, a bright green and a black ground.
+    /// The dim of the label belongs to the glass, not to the words.
+    #[test]
+    fn a_neighbour_label_reads_over_any_ground() {
+        use chora_kit::wcag::contrast;
+        let config = config();
+        let metrics = Metrics::default();
+        let look = look(&config, &metrics);
+        let (label, _) = measured(&metrics, || look.neighbour_label(0, "Chora probe"));
+        let id = neighbour_id(0);
+        let (glass, glass_opacity) = shown(&label, &format!("{id}-glass"), &id);
+        let (text, text_opacity) = shown(&label, &format!("{id}-text"), &id);
+        let over = |top: [f64; 4], opacity: f64, ground: [f64; 3]| -> [f64; 3] {
+            let a = top[3] * opacity;
+            std::array::from_fn(|i| top[i] * a + ground[i] * (1.0 - a))
+        };
+        for (name, ground) in [
+            ("white", [1.0; 3]),
+            (
+                "bright green",
+                [179.0 / 255.0, 222.0 / 255.0, 134.0 / 255.0],
+            ),
+            ("black", [0.0; 3]),
+        ] {
+            let under = over(glass, glass_opacity, ground);
+            let words = over(text, text_opacity, under);
+            let ratio = contrast(words, under);
+            assert!(
+                ratio >= 4.5,
+                "the label of a neighbour over {name} has the contrast {ratio:.2}:1, the guide wants 4.5:1"
+            );
+        }
+    }
+
     /// At most 16 own uniforms per shader (scene.rs).
     #[test]
     fn each_shader_keeps_to_sixteen_uniforms() {
