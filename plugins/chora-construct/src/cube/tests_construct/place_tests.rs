@@ -365,3 +365,25 @@ fn panes_show_narrower_when_the_full_width_has_no_free_slot() {
         }
     }
 }
+
+/// PM round 2 of beat4-replace (sh-89): a pane label is never wider than its pane. The 36-character title
+/// of the Index in the 372 px strip beside the cube gets a label that ends with an ellipsis inside its pane.
+#[test]
+fn a_pane_label_is_never_wider_than_its_pane() {
+    let long = "Index of /home/user/chora/docs/ - Google Chrome";
+    let mut construct = with_panes(
+        "place-label-clamp",
+        &[(long, [500.0, 1100.0], [1280.0, 720.0])],
+    );
+    construct.panes[0].content = Content::Plugin {
+        plugin: "p".into(),
+        scene: long.into(),
+    };
+    stepped_back(&mut construct);
+    let (pane, _) = boxes(&mut construct, long);
+    let with_label = labelled(&mut construct, long);
+    assert!(
+        with_label[2] - with_label[0] <= pane[2] - pane[0] + 0.5,
+        "the label with its pane {with_label:?} is wider than the pane {pane:?}"
+    );
+}
