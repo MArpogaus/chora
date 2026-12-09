@@ -17,6 +17,10 @@
 # FLOOR times the 1-minute load per CPU (CHORA_LOAD_PER_CPU in per-mille, for the selftest).
 # The cap is below the 10 s that the core waits for a method call (TIMEOUT,
 # crates/chora/src/methods.rs:29), past which mc fails anyway.
+# fail TEXT ends the cell with FAIL, unless tests/known-red.txt lists the text for the
+# step in CHORA_GATE_STEP (`step|FAIL text|finding id|date`, known_red_id): then
+# `KNOWN-RED: TEXT` is printed and fail returns, the cell goes on, and the gate fails
+# the step when a listed text did not fire.
 # fail prints the last lines of the log of a core that ended, as headless-session.sh
 # leaves them in the env file (sh-64: a cell that met a closed connection named
 # no cause); the log itself goes with the runtime directory.
@@ -88,7 +92,16 @@ core_death() {
     [ -r "${GATE_ENV:-/none}" ] && grep -aq '^the core ended with' "$GATE_ENV" || return 0
     sed -n '/^the core ended with/,$p' "$GATE_ENV" | cut -c1-300
 }
+known_red_id() {
+    local file=${CHORA_KNOWN_RED:-$(dirname "${BASH_SOURCE[0]}")/known-red.txt}
+    [ -n "${CHORA_GATE_STEP:-}" ] && [ -r "$file" ] || return 1
+    TEXT=$1 awk -F'|' '$1 == ENVIRON["CHORA_GATE_STEP"] && $2 == ENVIRON["TEXT"] { print $3; found = 1 } END { exit !found }' "$file"
+}
 fail() {
+    if known_red_id "$*" >/dev/null; then
+        echo "KNOWN-RED: $*" >&2
+        return 0
+    fi
     echo "FAIL: $*" >&2
     core_death >&2
     exit 1

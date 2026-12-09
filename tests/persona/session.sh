@@ -43,6 +43,17 @@
 #                takes them; --test-injected-press-is-real lets the
 #                injected keys of a persona reach the chat field
 #
+# The panel of tiling must live: after the companions start, the script waits
+# until the bar holds its place in the work area of an output, and ends with
+# "panel died: <end of companions.log>" when the panel pid or the waybar pid
+# is gone first (a bar that died at its start leaves no door and no launcher).
+# The stderr of every companion goes to $PERSONA_DIR/companions.log. The
+# companions on a bus of their own (dbus-run-session) get the standard
+# XDG_DATA_DIRS, whatever the caller gave the core: a cell that points it to
+# an empty folder, so that the launcher lists its own programs only, would
+# leave the portal that waybar starts without GSettings schemas, and the
+# portal dies (signal 5) with the bar.
+#
 # The companions that the units of the flavor start (flavors/FLAVOR/) start
 # too, with choractl run, when their programs exist on the machine; the
 # list of each flavor is the `case` on FLAVOR in this script. chora-tiling
@@ -354,14 +365,25 @@ CHORA_LOG=$dir/chora.log "$repo/tests/headless-session.sh" "$outputs" -- "${star
     >"$out" 2>"$out.err" &
 session=$!
 
-for _ in $(seq 150); do
-    grep -q '^CHORA_SOCKET=' "$out" 2>/dev/null && break
+# shellcheck disable=SC2329 # called by wait_for
+socket_up() {
+    grep -q '^CHORA_SOCKET=' "$out" 2>/dev/null && return 0
     kill -0 "$session" 2>/dev/null || {
         cat "$out.err" >&2
         exit 1
     }
-    sleep 0.2
-done
+    return 1
+}
+wait_for() {
+    local tries=$1 step=$2 _
+    shift 2
+    for _ in $(seq "$tries"); do
+        "$@" && return 0
+        sleep "$step"
+    done
+    return 1
+}
+wait_for 150 0.2 socket_up || true
 grep -q '^CHORA_SOCKET=' "$out" || {
     echo "the session did not start; see $out.err" >&2
     exit 1
@@ -386,6 +408,7 @@ if ((${#flavors[@]} == 2)); then
     startup_of "${flavors[1]}"
     companions=("${flavors[1]} ${startup[*]}" "${companions[@]}")
 fi
+companion_data_dirs=/usr/local/share:/usr/share
 started_once=" "
 for line in "${companions[@]}"; do
     read -ra argv <<<"$line"
@@ -397,14 +420,15 @@ for line in "${companions[@]}"; do
         echo "companion ${argv[0]} not found" >>"$dir/companions.log"
         continue
     }
-    session_wrapper=(dbus-run-session --)
+    session_wrapper=(env "XDG_DATA_DIRS=$companion_data_dirs" dbus-run-session --)
     if [[ $cflavor == xp ]]; then
         session_wrapper=()
     fi
+    # shellcheck disable=SC2016 # $0 and $@ belong to the inner sh
     started=$(
         WAYLAND_DISPLAY=$(sed -n 's/^WAYLAND_DISPLAY=//p' "$out") CHORA_FLAVOR_DIR=$repo/flavors/$cflavor \
             CHORA_SOCKET=$socket XDG_RUNTIME_DIR=$runtime \
-            "$bin/choractl" run setsid "${session_wrapper[@]}" "${argv[@]}"
+            "$bin/choractl" run setsid sh -c 'exec "$@" 2>>"$0"' "$dir/companions.log" "${session_wrapper[@]}" "${argv[@]}"
     )
     unit=$(jq -r '.unit // empty' <<<"$started")
     if [[ -n $unit ]]; then
@@ -413,6 +437,27 @@ for line in "${companions[@]}"; do
         companion_pids+=("$(jq -r .pid <<<"$started")")
     fi
 done
+
+# shellcheck disable=SC2329 # called by wait_for
+panel_up() {
+    local pids=$runtime/chora-tiling pidfile pid
+    for pidfile in panel.pid waybar.pid; do
+        [[ -f $pids/$pidfile ]] || continue
+        pid=$(<"$pids/$pidfile")
+        kill -0 "$pid" 2>/dev/null || {
+            echo "panel died: $(tail -n 5 "$dir/companions.log" 2>/dev/null | tr '\n' ' ')" >&2
+            exit 1
+        }
+    done
+    CHORA_SOCKET=$socket XDG_RUNTIME_DIR=$runtime "$bin/choractl" outputs |
+        jq -e 'any(.[]; .work_area[1] > 0 or .work_area[0] > 0 or .work_area[2] < .size[0] or .work_area[3] < .size[1])' >/dev/null
+}
+if has_flavor tiling && command -v waybar >/dev/null; then
+    wait_for 300 0.1 panel_up || {
+        echo "panel did not take its place in the work area: $(tail -n 5 "$dir/companions.log" 2>/dev/null | tr '\n' ' ')" >&2
+        exit 1
+    }
+fi
 
 first_look_takes_the_keyboard() {
     local ctl=("$bin/choractl") claims point
