@@ -334,6 +334,10 @@ def a_space(take, arg):
                 hit = over(b, c)
                 if hit:
                     red.append(f"the label {n} and {m} overlap on the screen ({hit[0]:.0f} x {hit[1]:.0f} px)")
+        if os.environ.get("PULL_DEBUG"):
+            print("labels", [(n.get("id"), n.get("visible"), n.get("opacity"), (n.get("text") or (n.get("meta") or {}).get("text")), [round(v) for v in ((n.get("rects") or {}).get(take.screen) or [])]) for n in after.nodes if str(n.get("id") or "").startswith("construct-label")], file=sys.stderr)
+            print("panes", [(n.get("id"), n.get("visible"), [round(v) for v in ((n.get("rects") or {}).get(take.screen) or [])]) for n in after.nodes if str(n.get("id") or "").startswith(("construct-pane-", "construct-manager-"))], file=sys.stderr)
+            print("space", [(n, [round(v) for v in b]) for n, b in shown], [(n, [round(v) for v in b]) for n, b in labels], file=sys.stderr)
         return red
 
     return check
