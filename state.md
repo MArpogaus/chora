@@ -23,13 +23,13 @@ burn-down: F1-4, F6, F8 met; F5 met (t177 green; 4 load flakes in todo); F7 = de
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| demo-fix4-shell.md: done at 230 k, head 35e44def9 (items 1-4 green; gate partial); lands via land.sh | sonnet high | archived |
 | land-r2.md: LANDED e6cbd2a87; dev = cec0ff3d (full gate: gate-lib fixed, 3 flakes, sh-87 base red) | sonnet high | archived; landed |
-| stack-fix-r1.md: restarted 00:08 on 0cb17d0d9 (+ item 6 sh-87); in land.sh 02:15 at 314 k (let it land: stop costs the landing; red = stop, small lane) | sonnet high, session_016iS3kNnSkQUMxuCeWDFjRQ | running |
+| stack-fix-r1.md: stopped at context 03:08, NOT landed; head 57f2b7f4c (dev merged); 9 reds fixed incl. sh-87; 5 left | sonnet high | archived |
+| stack-fix-r2.md: pull, xp-helper (PM: greet over windows only on look change), doors-a, e2e-1, playbook; then land | sonnet high, SID | starting 03:20 |
 | demo-place-b-proof.md: handback 02:13, head 7e557ce81: beats 1-3 PASS (stage 9 fix 05838e676), beat 4 red base (no re-place on pose change); waits idle to land after the stack | sonnet medium, session_016iS3kM5LSqj2cDwKJiihbm | idle, lands after stack |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
-0. (rc 11, F7) Demo stack lands first: stack-fix-r1 (+ sh-87), one landing; then the proof lane merges dev and lands 7e557ce81 (message it). Trunk = dev cec0ff3d; workflow-r3 applied 12-09 00:40.
+0. (rc 11, F7) Demo stack lands first: stack-fix-r2 (5 reds), one landing; then the proof lane merges dev and lands 7e557ce81 (message it). Trunk = dev cec0ff3d; workflow-r3 applied 12-09 00:40.
 2. (rc 11, F7, beat 4) re-place panes on a pose change (fly-out): red unit first; base = dev after 7e557ce81 lands; sonnet high ~0.5 %
 1. (rc 1, 9) co-89, co-93, ti-72..76 merged t182; co-94 MINOR open.
 3. (renderer, design/renderer-plan.md) steps 0-3 after fix5 (dj2-3 demo blocker, no timer fix); D22, GPU stall after the take
