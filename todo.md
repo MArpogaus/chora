@@ -20,7 +20,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 12-09 01:00Z start_lane.sh item 18 of design/workflow-r3/land-r2.md (Base, Cause, lane-rules.md; stack lanes exempt); trunk-watch runner + one hourly cron (routines 1) | PM
+- 12-09 02:00Z trunk-watch runner session (routines 1, procedures 4) before the next landing after stack-fix-r1; start_lane.sh item 18 done 00:40 (a restart of stack-fix-r1 or the proof lane is refused by Base: start it by hand, the stack exception) | PM
 - 12-10 05:00Z qc lane r8 (opus high, fresh) after the demo train on the demo head; qc7-1, qc7-2 COSMETIC to known issues | PM
 
 ## Waiting

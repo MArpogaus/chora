@@ -137,6 +137,12 @@ class StartLane(unittest.TestCase):
         (self.d / "design" / "ti-1-cause.md").write_text("cause\n")
         self.assertEqual(self.third_brief("Cause: design/ti-1-cause.md\n")[0], 0)
 
+    def test_none_is_no_check_id(self):
+        for n in ("a.md", "b.md"):
+            (self.d / "briefs" / n).write_text("Red on head: none (a review)\n")
+        self.commit(self.brief(red="Red on head: none (a review round)"))
+        self.assertEqual(self.run_it()[0], 0)
+
     def test_second_brief_needs_no_cause(self):
         (self.d / "briefs" / "tiling-a.md").write_text("Red on head: ti-1 red on 1234567\n")
         self.commit(self.brief())
