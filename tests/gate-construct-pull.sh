@@ -557,6 +557,7 @@ near_the_drop() {
     read -r _ _ _ nx ny <<<"$(probe)"
     [ "$nx" -gt $((lx - 220)) ] && [ "$nx" -lt $((lx + 20)) ] && [ "$ny" -gt $((ly - 20)) ] && [ "$ny" -lt $((ly + 80)) ]
 }
+until_ok 'test "$(call cube.list | jq -r .mode)" = use' 40 || fail "a drop onto the face at the front did not step the cube in (rcr5-2): $(call cube.list | jq -c '{mode, front}')"
 until_ok near_the_drop 20 || fail "the window is not at the drop point (700, 400), in the face $(drop_in_face) (do-2: the cube stands back): $(probe)"
 [ "$(pane_of "$surface")" = none ] || fail "the pane stays after its window went back: $(pane_of "$surface")"
 until_ok 'test "$(task_on VIRTUAL-1)" = 1 && test "$(task_on VIRTUAL-2)" = 0' 20 ||
