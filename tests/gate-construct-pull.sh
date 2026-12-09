@@ -543,22 +543,23 @@ pair_cell
 
 CHORA_TEST_FLAGS=--test-injected-press-is-real pull returned
 until_ok 'test "$(owner)" = construct' 40 || fail "the window did not go to the construct past the edge: $(probe)"
-inject '[{"pointer_move": {"position": [700, 400]}}, {"button": {"state": "released"}}]'
-until_ok 'probe | grep -q " xp VIRTUAL-1 "' 40 || fail "a pane dropped over the front face did not go back to xp: $(probe)"
 drop_in_face() {
     ctl query id:construct-cube-face-0 | python3 -I -c '
 import json, sys
 r = json.load(sys.stdin)[0]["rects"]["HEADLESS-1"]
 print(round((700 - r[0]) / r[2] * 1280), round((400 - r[1]) / r[3] * 800))'
 }
+drop_at=$(drop_in_face)
+inject '[{"pointer_move": {"position": [700, 400]}}, {"button": {"state": "released"}}]'
+until_ok 'probe | grep -q " xp VIRTUAL-1 "' 40 || fail "a pane dropped over the front face did not go back to xp: $(probe)"
 near_the_drop() {
     local lx ly
-    read -r lx ly <<<"$(drop_in_face)"
+    read -r lx ly <<<"$drop_at"
     read -r _ _ _ nx ny <<<"$(probe)"
     [ "$nx" -gt $((lx - 220)) ] && [ "$nx" -lt $((lx + 20)) ] && [ "$ny" -gt $((ly - 20)) ] && [ "$ny" -lt $((ly + 80)) ]
 }
 until_ok 'test "$(call cube.list | jq -r .mode)" = use' 40 || fail "a drop onto the face at the front did not step the cube in (rcr5-2): $(call cube.list | jq -c '{mode, front}')"
-until_ok near_the_drop 20 || fail "the window is not at the drop point (700, 400), in the face $(drop_in_face) (do-2: the cube stands back): $(probe)"
+until_ok near_the_drop 20 || fail "the window is not at the drop point (700, 400), in the face as drawn $drop_at (do-2: the cube stands back): $(probe)"
 [ "$(pane_of "$surface")" = none ] || fail "the pane stays after its window went back: $(pane_of "$surface")"
 until_ok 'test "$(task_on VIRTUAL-1)" = 1 && test "$(task_on VIRTUAL-2)" = 0' 20 ||
     fail "the task button of the window that came back is not on the taskbar of its face only: $(task_on VIRTUAL-1) $(task_on VIRTUAL-2)"
