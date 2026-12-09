@@ -204,9 +204,6 @@ struct Agent {
     /// The greeting is for the entry into xp: it does not wait for a corner without a window, because the
     /// person stepped in on purpose and windows fill the face.
     greet_over: bool,
-    /// The chat form that `greet_on_entry` saw last; none until it has seen one. A session that began in xp
-    /// has no entry into xp.
-    form_seen: Option<chora_kit::hud::ChatForm>,
     /// Until when the greeting shows in the balloon; a press or a window
     /// under the balloon takes it away before.
     greeting: Option<Instant>,
@@ -433,7 +430,6 @@ impl Agent {
         (settings, folder): (settings::File<Config>, String),
     ) -> Result<Self, String> {
         let card_theme = card::theme(&source.cache, HOST_FAMILY)?;
-        let form_at_start = values.chat().form;
         source.loads = source.loads.max(1);
         let own = [chat::exported(), settings::File::<Config>::methods()];
         let methods = [own.concat(), runtime_methods()].concat();
@@ -463,7 +459,6 @@ impl Agent {
             greet: voice::greeting_pending().then(|| clock::now() + voice::GREET_AFTER),
             greeting: None,
             greet_over: false,
-            form_seen: Some(form_at_start),
             state_home: chora_scene::paths::state_home(),
             in_pane: false,
             voice: None,
@@ -1125,7 +1120,6 @@ mod tests {
             greet: None,
             greeting: None,
             greet_over: false,
-            form_seen: None,
             state_home: Some(dir.join("state")),
             in_pane: false,
             voice: None,

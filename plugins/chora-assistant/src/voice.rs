@@ -127,14 +127,13 @@ impl Agent {
     }
 
     /// The look of xp draws now: when the paperclip has not greeted yet, because the session began in
-    /// another look, it greets soon, over a window, as the person stepped in on purpose (do-5). The first
-    /// start in xp is no entry: it keeps its time and waits for a corner without a window (xp-30).
+    /// another look and the time of its first start passed there, it greets soon, over a window, as the
+    /// person stepped in on purpose (do-5). A start in xp has its time still: the look of xp that draws at the
+    /// start is no entry, the greeting waits for a corner without a window (xp-30).
     pub fn greet_on_entry(&mut self, now: Instant) {
-        let form = self.values.chat().form;
-        let first = self.form_seen.replace(form).is_none();
-        if !first
+        if self.greet.is_none()
             && self.greeting.is_none()
-            && form == ChatForm::Xp
+            && self.values.chat().form == ChatForm::Xp
             && greeting_pending_in(self.state_home.clone())
         {
             self.greet = Some(now + GREET_ON_ENTRY);
