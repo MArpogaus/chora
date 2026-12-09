@@ -247,3 +247,38 @@ Stage 9 cause (PULL_DEBUG run): not the placement of the pane and not a gap. The
 Beat 4 cause (not fixed): the red is I5, `construct-label-n-2-text` ("Index of ...") overlaps `construct-label-n-3-text` ("tiling") at [70, 419, 33, 15], from act 16 on and unchanged to act 23 (the line 'mc' / "Index" at [264, 420] is the same family). The dump at beat 4 stage 1 shows the panes in the space after "open a tiling desktop": mc [186, 312, 178, 95], tiling [916, 312], s1 [23, 316, 150, 88], s5 (foot) [-78, 314, 194, 93], s6 (chromium) [987, 314, 178, 93]. s5 stands partly off the left of the screen and s1 lies over it (23..173 against -78..116): the panes of beat 3 were placed at the pose of the cube standing back, and after the fly out for beat 4 the pose differs, so the old panes overlap and one is cut by the edge. The placement runs only when a pane is placed or dropped, never on a change of the pose, so it never sees this. A fix is a re-place of the panes whose label or box leaves the clear row after a pose change (make_room for each pane when the pose settles), with a unit red that moves the pose with two panes in a row. That is a new trigger, not a rule change, and I did not start it. 0 of 2 fix rounds used.
 
 Playbook changes: `bare_point` (stage 9), PULL_DEBUG prints `visible`, the label and pane boxes of the space.
+
+## stack-fix-r1
+
+Branch `claude/stack-fix-r1` (pushed, head 57f2b7f4c), base 0cb17d0d9, `origin/dev` merged (850bb95ee: one conflict in
+tests/merge-gate.sh, ratchets line from the stack, gate-lib line from dev). **Not landed**: `LAND_JOBS=3 tools/land.sh` ran
+once (4531 s) and stopped red; the fixes below came after it. No `--keep-going` run on a landed head.
+
+| item | red | fix | green (sha) |
+|---|---|---|---|
+| 1 ci-check cut-check names | view_tests.rs:24 literal, `chora-construct names chora-xp on 6 lines` | the test takes `config::cube_manager()` | 6c131aa9b, `tools/cut-check` ok |
+| 2 tiling-windows, focus | gate-tiling-focus.sh:62 | an `Update` of a node ends a running `Animate` of it: `border_commands` sent the focus fade before the ring update, so both fades stood at their start. Ring updates first, fade last; a held tile takes its mark at once (unit test red first) | d91cf0363 |
+| 2b tiling-windows, reflow | gate-tiling-close, -gaps, gate-0.8-1 (rect `[647,14,618,772]`, max has a gap) | `Tiling::wake` knew `held` and `leaving`, not the snapshot that waits to be drawn: after a relayout the loop slept to the next event, about 2 s, the tiles where they were. `Snapshots::next` is now a wake-up (unit test red first). This is the real dm-23 regression; gate-0.8-1 is green with its original 0.5 s (my first fix of it, a polling capture e47c27ac9, is restored) | b5ec66a97, tiling-windows PASS 239 s |
+| 3a settings-dark-paths | tiling door black | `XDG_DATA_DIRS=<dir>/none` left the portal of waybar without GSettings schemas: it died with signal 5 and the bar never drew. Dev fixed the same in session.sh (sh-83) but gave the companions the standard dirs, which put the system programs into the list of the door; the cell now passes `PERSONA_COMPANION_DATA_DIRS` (new, default standard) with the schemas in it | faf899afc, 57f2b7f4c; mouse-tiling ok, whole step not rerun after the merge |
+| 3b settings-dark | "glass light, want dark" (construct) | code: the start card was drawn when it appeared or its output changed, so a theme switch left light glass; the fade of the theme draws it again | e5ef8d2bd, PASS 310 s |
+| 3c effects | "6 of the three windows burned" | code: the mirror images of the panes of the walk (`construct-pane-sN-mirror`) burned as windows; then a close asked the core to close pane nodes, which are no surfaces. Panes now list the surfaces behind them | 8b9d79142, PASS 421 s |
+| 4 pixels | 7 cells red | not bisected, cause from the log and d68c6dc96 (dm-1: the HUD is on the cube only): the capture of the face waited for `construct-hints`, ended the run and left no capture for any cell. Check updated to the dm-1 rule (no capsule over the face) | 06c98c7a7, PASS |
+| 4 gate-0.8-1 | after, left black | see 2b | b5ec66a97 |
+| 5 e2e-2 box skips | SKIP without entry | desktop-file-validate, fkeys, pipewire, thunar were already in tests/e2e-skips.txt (the allowlist for skips; known-red.txt takes failures with a finding id, none here); added gate-0.8-9 (no CJK font directory here) | f6c4e28b9, e2e-2 PASS 104 s |
+| 6 gate-tiling-apps-click | "a click on the Zebra row did not start zebra" (sh-87) | the first row of fuzzel 1.11.1 stands at y 274 here, not at the constant 294 (box centred, height follows the font): the click hit the edge of the row below. The row is the selected band of the capture | 04336d02b, 2 of 2 green |
+| ratchets | sleep 776 < 777, lint allow 355 < 356 | raised with `ratchet-raise:` lines (dm-1/do-2 negative waits; chora-effects is new on dev); `tests/ratchet-raise.sh` skips merge commits, because land.sh's merge commit raised the lists that the lane brings (selftest red first) | 955bbe6f6, 8d9479c27, b9e9e64f5 |
+
+### Still red in the landing run (after my fixes, alone)
+
+- `pull`: `stood back after the pull-out the cube is not closed (co-21): stood back only the faces [0] show` (gate-construct-pull.sh:467, scene.boxes shows face 0 only). Red alone twice. Not examined.
+- `xp-helper`: `xp-30: the paperclip greets over a window`. Cause: do-5 (691028fa9, in the stack, not on dev) sets `greet_over` in `greet_on_entry`, called on every look change, so the first start in xp greets over a window, which the xp-30 gate (and unit test `the_greeting_waits_while_a_window_lies_under_the_balloon_xp_30`, which does not go through `greet_on_entry`) forbids. A spec conflict: owner decision (greet over windows only when xp comes after another look, or the gate changes).
+- `doors-a`: xp cells `lock-door` and `screenshot-door` missing. Not examined.
+- `playbook`: `RED I5: ... 'Index of /home/user/chora/.git/land/wt/d…' overlaps 'mc'` — the label holds the path of the work tree of land.sh; probably red there only. Not run alone.
+- `e2e-1`: `agent` failed (logs in /tmp/e2e-sequence.PFgS8Z, gone with the container). Not examined.
+- `settings-dark-paths` was red in that run for the standard dirs (fixed in 57f2b7f4c for the tiling cell, step not rerun whole).
+
+### Next
+
+Fix or file `pull`, `xp-helper` (owner), `doors-a`, `e2e-1`; run `playbook` from a normal path; `git merge origin/dev`; `LAND_JOBS=3 tools/land.sh`
+(about 75 min, 92 steps); then `tests/merge-gate.sh --keep-going` once and `tools/land.sh --record`. Land.sh stops at the first
+red tier-wise, so run the reds alone first: `tests/merge-gate.sh --only pull,xp-helper,doors-a,e2e-1,playbook`.
