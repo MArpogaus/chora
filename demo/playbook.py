@@ -1099,6 +1099,8 @@ class Take:
         rect = ((pane or {}).get("rects") or {}).get(self.screen)
         row = round(self.scene_t, 3), rect, None if frame is None else frame.get("opacity", 1.0), None if pane is None else pane.get("opacity", 1.0)
         if os.environ.get("PULL_DEBUG"):
+            print("visible", None if pane is None else pane.get("visible"), file=sys.stderr)
+        if os.environ.get("PULL_DEBUG"):
             print("pull", row, file=sys.stderr)
         return row
 
@@ -1165,6 +1167,30 @@ class Take:
                     return x, y
         return mine[0] + mine[2] / 2, mine[1] + mine[3] / 2
 
+    def bare_point(self, near):
+        """The point of the screen nearest `near` that no pane, manager pane or face of the cube covers (the drop of a pull
+        lands in the space, not on the pane of mc that stands there: a window dropped on a manager pane joins it)."""
+        self.t.flush("aim")
+        boxes = []
+        for n in self.S.query("*"):
+            nid = str(n.get("id") or "")
+            if nid.startswith(("construct-pane-", "construct-manager-", "construct-cube-face-")) and n.get("visible", True):
+                box = (n.get("rects") or {}).get(self.screen)
+                if box:
+                    boxes.append(box)
+        pad = 40
+        best = None
+        for gy in range(120, 640, 20):
+            for gx in range(60, 1220, 20):
+                if any(b[0] - pad <= gx <= b[0] + b[2] + pad and b[1] - pad <= gy <= b[1] + b[3] + pad for b in boxes):
+                    continue
+                d = (gx - near[0]) ** 2 + (gy - near[1]) ** 2
+                if best is None or d < best[0]:
+                    best = (d, gx, gy)
+        if os.environ.get("PULL_DEBUG"):
+            print("bare", best, boxes, file=sys.stderr)
+        return (best[1], best[2]) if best else near
+
     def pull_standing_back(self, window):
         """Stood back from the cube (do-2, owner call 12-08): the person flew out to the cube, then drags the window from its
         face to the construct; the plane of the window takes the drag with the modifier held, a plain drag turns the cube."""
@@ -1172,6 +1198,7 @@ class Take:
         sid = self.surface(window)
         plane = f"construct-cube-float-{self.front()}-{sid}"
         x, y = self.uncovered(plane)
+        drop = self.bare_point((260, 340))
         t.reach(x, y, hesitate=False)
         self.frame_node = plane
         self.press()
@@ -1179,7 +1206,7 @@ class Take:
         self.scene_t = 0.0
         self.sampled_move(sid, 640, 420, 0.8)
         self.sampled_wait(sid, 0.3)
-        self.sampled_move(sid, 260, 340, 1.2)
+        self.sampled_move(sid, drop[0], drop[1], 1.2)
         self.release()
         self.frame_node = None
 
