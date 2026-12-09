@@ -121,6 +121,8 @@
 #                    it prints the steps that would run (tools/land.sh runs both)
 #   --cells STEP,... run these steps too (with --tier or --areas, or alone); tools/land.sh uses it
 #                    for the cells that the lane diff and the trunk delta both pick
+#                    A known-red-* step runs only when --cells names it (or with --only): a tier or
+#                    areas plan drops it, as the full gate does (sh-89)
 #   --keep-going     a red step does not stop the gate: the steps after it run, the run ends
 #                    with `red steps: A B` and exit 1 (a red build still stops it: no binary,
 #                    no cell can run). The run of tools/trunk-watch.sh on a trunk head; never
@@ -479,7 +481,9 @@ if [ -n "$tier$areas_ref$cells_list" ]; then
     done
     picked_steps=()
     for name in "${step_names[@]}"; do
-        case ",$want," in *",$name,"*) picked_steps+=("$name") ;; esac
+        case ",$want," in *",$name,"*) ;; *) continue ;; esac
+        case $name in known-red-*) case ",$cells_list," in *",$name,"*) ;; *) continue ;; esac ;; esac
+        picked_steps+=("$name")
     done
     only=$(IFS=,; echo "${picked_steps[*]-}")
 fi
