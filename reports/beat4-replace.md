@@ -20,3 +20,11 @@ Why it does not close: beat 4 puts five panes round the cube (mc, foot, sunset, 
 Not done: all beats once (5-9), since beat 4 is not green; `tools/land.sh` not run; no landing sha; known-red-playbook stays.
 
 Open points: land nothing from this branch as is (one red unit test, beat 3 worse). If the label is shortened, the commits 79029dfcc, 2c27c4c95 and e09ec58be are the part that is right (pose change and step back re-place); the narrower slots (25d2d5216) may be dropped.
+
+### Round 2 (PM 21:10Z: labels never wider than the pane)
+
+Head **c580fa5e2..HEAD** on claude/beat4-replace (pushed, not landed). Done: red `a_pane_label_is_never_wider_than_its_pane` (c580fa5e2), then the clamp: `label_width_in` / `neighbour_label(k, name, cap)` cut the neighbour label to the pane width (56 to 320 px, ellipsis), the cache key of the label in voice.rs holds the cap (8 px steps), `label_of` in aside.rs uses the pane width; the focused label keeps 320 px. The slot cap scales with the pane count (`per_side`, three a side with five panes). cargo test chora-construct: 377 pass, 1 FAIL (the crowded-panes test of round 1, still red).
+
+Playbook 1-4 on that head: beat 1, 2 PASS; **beat 3 FAIL**: `mc and chromium-browser overlap on the screen (156 x 85 px)` and I5 `mc` label over `Sunset` label at [76, 416, 21, 18]; **beat 4 FAIL**: the same I5 line. Beats 5-9 not run, nothing landed (land.sh not run).
+
+Cause of what is left (not the label any more): placement is greedy and one pane at a time. A pane that does not crowd keeps the wide slot that `make_way` gave it when fewer panes stood round the cube (mc 178 px, Index about 216 px with its label), so the third pane of a side finds no room and takes "the slot that overlaps least". It needs a re-pack: when a pane is added (or the step back runs), all panes of a side are laid again together, narrowest-first ordering by x, with one width for the side (strip / count), not each against the stale others. That is a change of the rule from "nearest free slot per pane" to "lay a row", so a cause lane (round 3 per the PM rule).
