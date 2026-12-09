@@ -320,3 +320,18 @@ Commits on claude/stack-land: 973485b2c fix(demo) selftest; 27de819c1 test(gate)
 `FAIL: the window is not at the drop point (700, 400), in the face 700 400 (do-2: the cube stands back): s1 xp VIRTUAL-1 867 413`
 (tests/gate-construct-pull.sh, the do-2 cell, changed on this stack by e1c34964f). land.sh reran acts-construct alone (flake rule): "red alone too" -> a real red, not sh-88. The last step line also read known-red-playbook FAIL (the step itself, expected red under sh-89).
 Outside playbook, so stopped per the rules: no fix. dev untouched. Open: the do-2 drop cell (drop at 700,400 lands at 867,413) on the stack + proof merge.
+
+## stack-pull-fix
+
+Base 27de819c1 (stack-land), branch claude/stack-pull-fix, pushed (3ca1164e0). Not landed: acts-construct red (not pull). dev untouched.
+
+Command: `BIN=target/debug tests/gate-construct-pull.sh`.
+Cause (not a product bug; no change in plugins/chora-construct, so no unit test): the do-2 drop cell reads the drop point in the face AFTER the drop. A drop onto the face at the front steps the cube in (rcr5-2), so the face then fills the screen; the window went where the hand let go on the face as drawn (face point 967 400 while stood back, window 867 413 = middle of its 200 px title bar) and the cell compared it with the full-screen point 700 400. Debug timeline of the isolated cell: before release face rect [416,255,375,290] -> 967 400; 0.56 s after, mode use, rect [41,21,1199,757] -> 704 400; from 0.94 s [0,0,1280,800] -> 700 400. Green only when the first poll beats the step in. Not load only: the run on the base was green once (alone), red in land.sh.
+- Red (6d70d8c6c, test): the cell waits for the step in first. Isolated cell: `FAIL: the window is not at the drop point (700, 400), in the face 700 400 (do-2: the cube stands back): s1 xp VIRTUAL-1 867 413`.
+- Fix (3ca1164e0): `drop_at` is read before the release (cell only, check not weakened: same window, same bounds; it still waits for the step in).
+- Green: `gate-construct-pull.sh` full, 2 of 2 (rc=0, 0 FAIL, 34 ok each).
+
+Beat 3 (`PLAYBOOK_BEATS=3 tests/gate-playbook.sh`, once): selftest ok, `beat 3: BROKE`, `RED act 1 Fly out of the page, mc stands live in the space: ['mc is not shown in the space', "no visible text of mc says 'Record a chora screencast'"]`. Beat 3 alone fails at act 1 (earlier than stages 4 and 9 of the full run: no beat 1 before it), so stage 9 was not reached; no claim on its cause. No fix (brief).
+
+Landing: `LAND_JOBS=3 tools/land.sh`, try 1: the worker restarted at step 83 (killed, nothing pushed); rerun detached: 92 steps, one red, `acts-construct`: `FAIL: construct I6: in act 'Alt+Escape with a pane in the space leaves one client with the focus': on HEADLESS-1 'Chora probe' (construct-label-n-0-text) has the contrast 4.08:1 ((83, 102, 71) on (179, 222, 134)), the guide wants 4.5:1`. land.sh reran it alone: red alone too, nothing pushed. Evidence /tmp/acts-run-o7p6w0gk/construct-I6 (still.png: the label of the probe window over the bright hill of the xp wallpaper). The contrast row family is known and intermittent (xp-41, clock-width, co-hint notes), but this one is red twice in a row on this stack; same as the stack-land "acts-construct red alone too" line, so it is a red of the stack, not of the pull cell. I did not touch known-red.toml or the label colour (outside the brief).
+Open: (1) acts-construct I6 label contrast 4.08:1 over the wallpaper hill, a lane or a known-red row decision (PM); then `LAND_JOBS=3 tools/land.sh` from claude/stack-pull-fix (the stack, the proof and the pull fix land as one). (2) beat 3 alone red at act 1; known-red-playbook stays.
