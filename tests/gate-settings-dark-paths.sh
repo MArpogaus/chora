@@ -176,6 +176,8 @@ launcher_cell() {
     dir=$(mktemp -d /tmp/settings-dark-paths.XXXXXX)
     tmp_dirs+=("$dir")
     (
+        mkdir -m 700 "$dir/none"
+        [ ! -d /usr/share/glib-2.0 ] || ln -s /usr/share/glib-2.0 "$dir/none/glib-2.0"
         export XDG_DATA_DIRS=$dir/none
         export XDG_CACHE_HOME=$dir/cache
         PERSONA_DIR=$dir CHORA_BIN=$bin exec "$repo/tests/persona/session.sh" "$look" >"$dir.out" 2>"$dir.err"
