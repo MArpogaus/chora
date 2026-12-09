@@ -564,3 +564,7 @@ first, the cube and the pull-out when D69, cube geometry and E3 land.
 ## 2026-12-09 11:42 UTC
 "cleanup artefacts and update status page#"
 Reading: order. PM: delete the two superseded chora artifacts (old status 11-19, old session log 11-16; keep tour v9 r6 and the morning demo; non-chora ones untouched); free the stale land worktree target (11 G); rewrite the status page to now (stack landing red on a label contrast, fix lane, beats 3-4 next, budget). Cost: PM only, ~0.05 %. RC effect: none.
+
+## 2026-12-09 14:45 UTC
+"maybe split the stack now, don't wait for the label fix? whats the blcoking issue?"
+Reading: question, idea. PM: the blocker is one check, acts-construct I6: the name label of a pane that is not in focus reads 4.08:1 over the bright xp hill wallpaper (the bar is 4.5:1). It comes from the placement proof (cadc85c7, the only hud.rs change; not in the stack e1c34964f). The fix is written; the first check runs used a stale binary, so the lane rebuilt at 14:29 and reruns it twice (result ~15:00). Splitting now gains nothing: the stack alone also needs a full land.sh run (~2-3 h) and has never had one. Decision: label fix green by 15:15 UTC -> land.sh lands all; red -> split at once (stack alone from e1c34964f + the pull cell fix; the proof as a dev lane). cost: none now; a split ~0.3 %.
