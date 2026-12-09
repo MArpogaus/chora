@@ -279,7 +279,8 @@ impl Construct {
         let mine = self.with_label(self.screen_box_of(&self.panes[i]), label);
         let others = self.labelled_boxes(Some(i));
         let shown = space::depth(&self.pose, self.panes[i].at) > 0.0;
-        if shown && !crowds(mine, cube) && !others.iter().any(|o| crowds(mine, *o)) {
+        let cut = mine[0] < 0.0 || mine[2] > self.lens.w;
+        if shown && !cut && !crowds(mine, cube) && !others.iter().any(|o| crowds(mine, *o)) {
             return Ok(false);
         }
         let size = self.panes[i].size;
@@ -299,6 +300,20 @@ impl Construct {
             self.rt.conn.apply(self.placed(&self.panes[i]))?;
         }
         Ok(true)
+    }
+
+    /// While a cube stands back and the pose has changed (a glide of the
+    /// camera ended, as at the fly-out): each pane that now lies over the
+    /// cube, over another pane with its label, or past the edge of the
+    /// screen goes to its free slot by `make_room`, the one rule, at once;
+    /// a pane placed again leaves its aside, so it does not snap back.
+    pub(crate) fn make_rooms(&mut self) -> Result<(), ClientError> {
+        for i in 0..self.panes.len() {
+            if self.make_room(i, None)? {
+                self.asides.remove(&self.panes[i].name);
+            }
+        }
+        Ok(())
     }
 
     /// As the cube starts to step back: each pane in front of it, placed
