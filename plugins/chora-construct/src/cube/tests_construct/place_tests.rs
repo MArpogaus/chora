@@ -277,3 +277,45 @@ fn a_pose_change_at_the_fly_out_places_the_panes_again() {
         }
     }
 }
+
+/// Beat 4 stage 1 (RC 11, F7, sh-89): a pane that stands cut by the edge of the screen at the pose of
+/// the camera now, and another over it, were placed while the camera stood elsewhere; the step back of the
+/// cube places them again with the one rule, though neither lies over the cube.
+#[test]
+fn the_step_back_places_panes_that_stand_cut_or_over_each_other_again() {
+    let mut construct = with_panes(
+        "place-step-back",
+        &[
+            ("foot", [-1100.0, 1100.0], [300.0, 200.0]),
+            ("term", [-900.0, 1100.0], [300.0, 200.0]),
+        ],
+    );
+    for pane in &mut construct.panes {
+        pane.content = Content::Plugin {
+            plugin: "p".into(),
+            scene: pane.name.clone(),
+        };
+    }
+    construct
+        .mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)
+        .unwrap();
+    construct.cube.as_mut().unwrap().stand = 1.0;
+    construct.step_asides();
+    let cube = cube_box(&mut construct);
+    let width = construct.lens.w;
+    let (foot, term) = (
+        labelled(&mut construct, "foot"),
+        labelled(&mut construct, "term"),
+    );
+    for (name, b) in [("foot", foot), ("term", term)] {
+        assert!(
+            b[0] >= 0.0 && b[2] <= width,
+            "{name} {b:?} stands on the screen"
+        );
+        assert!(clear(cube, b), "{name} {b:?} is clear of the cube {cube:?}");
+    }
+    assert!(
+        clear(foot, term),
+        "foot {foot:?} and term {term:?} lie over each other"
+    );
+}
