@@ -595,3 +595,24 @@ fn the_row_is_laid_again_when_the_shape_bends() {
     );
     assert_all_clear(&mut construct, &names);
 }
+
+/// Beat 4 stage 3 (rc 11, F7, sh-89 round 2; act 34, the pull cell, tests/gate-construct-pull.sh rv-1): two
+/// panes lie beside the cube that stands back, both on the left; the person scales the nearer one by 3 with
+/// `pane.resize` (the cell moves it `right -700` first). The pane grows over the other: it is placed again
+/// as a pane that moves is, so that both stay clear of the cube and of each other, with their labels.
+#[test]
+fn a_pane_scaled_beside_the_cube_that_stands_back_lays_clear_of_the_others() {
+    let mut construct = with_panes(
+        "place-scaled",
+        &[
+            ("first", [-150.0, 700.0], [300.0, 200.0]),
+            ("second", [-250.0, 700.0], [300.0, 200.0]),
+        ],
+    );
+    plugin_panes(&mut construct);
+    stepped_back(&mut construct);
+    let names = ["first", "second"];
+    assert_all_clear(&mut construct, &names);
+    construct.resize_pane(0, 3.0).unwrap();
+    assert_all_clear(&mut construct, &names);
+}
