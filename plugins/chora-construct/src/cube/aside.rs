@@ -25,10 +25,6 @@ const CLEAR: f64 = 0.1;
 /// has no slot.
 const NARROWEST: f64 = 64.0;
 
-/// The shares of its width that a pane tries one after the other when
-/// no slot at full width is free.
-const SHARES: [f64; 3] = [0.75, 0.5, 0.35];
-
 /// The width of the label of a pane whose title is not known yet, in
 /// pixels: the pane settles again once it shows (`make_room`).
 const LABEL_GUESS: f64 = 160.0;
@@ -160,15 +156,15 @@ impl Construct {
         &self,
         (size, label): ([f64; 2], f64),
         (cube, depth): ([f64; 4], f64),
-        (limit, left): (f64, bool),
-        share: f64,
+        limit: f64,
+        left: bool,
     ) -> Vec<Slot> {
         let (lens, pose) = (self.lens, self.pose);
         let beside = if left { cube[0] } else { lens.w - cube[2] };
         let room = if left { limit } else { lens.w - limit } - 2.0 * ROW_GAP;
         let natural = size[0] * lens.focal / depth.max(lens.focal * 0.1);
         let cap = (beside / 2.0 - ROW_GAP).min(room);
-        let mut wide = natural.min(cap) * share;
+        let mut wide = natural.min(cap);
         let mut slots = Vec::new();
         if label > room {
             return slots;
@@ -232,24 +228,14 @@ impl Construct {
             let past = (at[0].hypot(at[1]) - radius).max(0.0);
             (area(*b), past, (f64::midpoint(b[0], b[2]) - near_x).abs())
         };
-        let best = |share: f64| {
-            (limits.clone())
-                .flat_map(|limit| self.slots_at(pane, (cube, depth), limit, share))
-                .min_by(|a, b| {
-                    let (a, b) = (score(a), score(b));
-                    (a.0.total_cmp(&b.0))
-                        .then(a.1.total_cmp(&b.1))
-                        .then(a.2.total_cmp(&b.2))
-                })
-        };
-        let full = best(1.0);
-        if full.as_ref().is_some_and(|slot| area(slot.1) <= 0.0) {
-            return full;
-        }
-        let narrower = SHARES
-            .iter()
-            .find_map(|&share| best(share).filter(|slot| area(slot.1) <= 0.0));
-        narrower.or(full)
+        limits
+            .flat_map(|(limit, left)| self.slots_at(pane, (cube, depth), limit, left))
+            .min_by(|a, b| {
+                let (a, b) = (score(a), score(b));
+                (a.0.total_cmp(&b.0))
+                    .then(a.1.total_cmp(&b.1))
+                    .then(a.2.total_cmp(&b.2))
+            })
     }
 
     /// The nearest free slot to the screen point `near_x` for a pane of
