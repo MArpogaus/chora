@@ -500,6 +500,42 @@ mod tests {
         );
     }
 
+    /// qc8-3: a restore whose look at the scene fails keeps the hidden
+    /// windows, so a later restore can still show them.
+    #[test]
+    fn a_restore_that_cannot_see_the_scene_keeps_the_hidden_windows() {
+        let core = chora_kit::testing::FakeCore::start();
+        let dir = chora_kit::testing::TempDir::new("chora-effects-restore");
+        let settings = settings::File::<Config>::load(dir.join("none.yaml"), config::DEFAULT)
+            .expect("the default settings load");
+        let window = Window {
+            id: "s1".to_owned(),
+            output: "HEADLESS-1".to_owned(),
+            rect: [0.0, 0.0, 10.0, 10.0],
+            opacity: 1.0,
+        };
+        let mut effects = Effects {
+            rt: core.runtime(NAME),
+            settings,
+            shaders: Shaders {
+                burn: String::new(),
+                fire: String::new(),
+            },
+            playing: Vec::new(),
+            hidden: vec![window.clone()],
+            burns: 0,
+            done: Vec::new(),
+            looked: Instant::now(),
+            fired: Value::Null,
+        };
+        core.refuse_next("scene.query");
+        assert!(
+            effects.restore().is_err(),
+            "a restore that saw no scene fails"
+        );
+        assert_eq!(effects.hidden, vec![window], "the hidden window is kept");
+    }
+
     #[test]
     fn a_recording_steps_the_clock_of_the_burn() {
         let names: Vec<String> = Effects::methods()
