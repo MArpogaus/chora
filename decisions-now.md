@@ -1,10 +1,10 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-10T11:01:00Z
-- 12-10 11:01Z "Getting forward, or still blocked by tooling/workflow issues?" -> question: forward; gate time, lost runs brake
+screened-through: 2026-12-10T11:03:00Z
+- 12-10 11:03Z "Have fable review our testing strategy and suggest improvemts/speedups. Med effort. Limited context" -> order: Fable lane test-strategy
 - 12-09 19:20Z "...big problem with our merging gates... just run what has been changed." -> agreed: smoke set at landing, full gate on dev
 - 12-09 19:19Z "...merge the thing as is and accept a broken dev state and then launch individual fix lanes..." -> agreed: block only new reds; fix lanes
-- 12-09 19:15Z "Why dos it take so long? Why are errors ignored instead of fixed?" -> critique: no new known-red; fix lanes first
-- 12-08 14:36Z "Yes, land on dev. Have fable Jude you new worklflow. It shall read frictions etc and improve it" -> trunk = dev, main at release; Fable judge
+- 12-09 19:15Z "Why dos it take so long? Why are errors ignored instead of fixed?" -> no new known-red; fix lanes first
+- 12-08 14:36Z "Yes, land on dev. Have fable Jude you new worklflow..." -> trunk = dev, main at release; Fable judge
 - 12-08 14:17Z "This whole mere train thing keeps firing back at us... Rerthink the merge strategy" -> lanes land themselves
 - 12-08 14:13Z "5% per day is fine."
 - 12-08 08:10Z scope interview: daily driver = v0.9.0, "All four looks", 10 days on the ZBook, 1.0 30 days; monitors = cameras on one scene (D69); perf, voice, plugins, renderer: answers.md

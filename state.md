@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-10 11:01 UTC)
+## Now (2026-12-10 11:03 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 10:07 week: 45.5 % (lanes show a seven_day limit warning: check at selfcheck)
 trunk: dev a83e9e4f (10:05 qc-r8; 6e26ad64 land-fast; trunk-watch on 6e26ad64); last full-green: 9c3c6408 (08:00, 91 PASS, 9500 s)
@@ -23,11 +23,11 @@ burn-down: F1-6, F8 to check against full-green 9c3c6408 at the 12:50 selfcheck;
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| beat4-lay.md (sh-89) | sonnet high | r1 NOT LANDED (pull red); archived |
 | beat4-lay-r2.md (sh-89) | sonnet high, session_016iS3kPk5tVPsSRAFH4kGxs | 09:40 gate try 1 red construct-extra (4030 s); 10:23 rerun after a 3d fix |
 | trunk-watch-r1.md | sonnet medium, standing | 08:00 9c3c6408 GREEN 91/91; 09:32 resumed after container restart (6e26ad64) |
 | beat5-xp.md (F7) | sonnet high, session_016iS3kM1n8qA3Acs49ov8hg | 10:19 red tests committed; fixing greeting, tooltip |
 | qc-r8.md (rc 6) | opus high | 10:06 FIX 9c3c6408: qc8-3, qc8-4 LANDED a83e9e4f; qc8-1 MAJOR open; archived |
+| test-strategy.md (owner 11:03) | Fable medium, read-only | 11:03 started |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) beat 5 acts 24, 32: lane beat5-xp; act 34 label gap: beat4-lay-r2 step 3.
