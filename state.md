@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-10 07:24 UTC)
+## Now (2026-12-10 07:37 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 07:24 week: 44.5 %
 trunk: dev 6e26ad64 (07:09 land-fast; 2e887ae4 sh90-toast, 082fabd0 sh88-reflow; trunk-watch on 9c3c6408); last full-green: none (trunk-watch 04:00 under the 12-10 cap)
@@ -24,7 +24,8 @@ burn-down: none verified on dev (no full-green); F1-4, F5, F6, F8 green on lane 
 | Lane | Model, branch | State |
 |---|---|---|
 | beat4-cause.md (sh-89) | opus high, read-only | done 05:10: cause aside.rs:294/305 + 170 (one pane at a time, slot cap strip/2); design "lay a side"; drop 25d2d521; archived |
-| beat4-lay.md (sh-89) | sonnet high | 06:56 landing gate (87 steps) |
+| beat4-lay.md (sh-89) | sonnet high | r1 07:37 NOT LANDED: beats 1-4 4 PASS, gate pull red (rv-1 overlap, lay.rs); 275 k context; archived |
+| beat4-lay-r2.md (sh-89) | sonnet high | 07:37 started: pull overlap, red unit test first |
 | land-fast.md (owner 19:19, 19:20) | sonnet high | LANDED 6e26ad64 07:09 (8521 s, 3 tries): old reds pass, core diff = 9 cells; --jobs 5 gave 6 flakes sh-92..97, lanes use LAND_JOBS=4; archived |
 | trunk-watch-r1.md | sonnet medium, standing | 06:55 full gate on 9c3c6408: 51 PASS, 0 FAIL |
 ## Queue (% week; reserve 0.7 %)
