@@ -718,6 +718,41 @@ fn the_fly_out_of_a_manager_pane_flies_back_to_where_the_fly_in_began() {
     assert_eq!(glide.ms, crate::FLY_OUT_MS);
 }
 
+/// I3 of beat 4 (beat0-flight r2): the window of a window manager had the
+/// core focus while the camera was in its pane; the fly-out gives the
+/// keyboard to the look node of the walk, so the construct holds the focus
+/// again, not that window of another client (`state.get` focus).
+#[test]
+fn the_fly_out_of_a_manager_pane_leaves_the_focus_with_the_look() {
+    use chora_kit::runtime::Plugin as _;
+    let (mut construct, core, _lines) = super::with_hint_bar("reach-fly-out-focus");
+    the_pane_window(&mut construct, &core);
+    construct.cube = None;
+    construct
+        .settings
+        .value
+        .managers
+        .insert("xp".into(), "true".into());
+    construct.open_manager("xp", None, None).unwrap();
+    construct.glide = None;
+    let shown = construct.panes.iter().position(
+        |pane| matches!(&pane.content, crate::Content::Manager { manager } if manager == "xp"),
+    );
+    construct.fly_in(shown.expect("xp keeps its pane")).unwrap();
+    let into = (construct.glide.take()).and_then(|glide| glide.into);
+    construct
+        .snap(into.expect("the fly-in notes the manager pane it flies into"))
+        .unwrap();
+    construct.active = true;
+    construct.core_focus = Some("xp-window".into());
+    construct.fly_out().unwrap();
+    assert_eq!(
+        construct.state().unwrap()["focus"],
+        serde_json::json!({"holder": "construct"}),
+        "the walk holds the focus after the fly-out"
+    );
+}
+
 /// rcrr8-3 (review r8, NIT): an answer false that comes at once (the
 /// face manager refuses the call) is asked again no sooner than
 /// `ASK_LIMIT` after the question, not on the next look: the looks of a
