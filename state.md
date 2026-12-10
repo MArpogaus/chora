@@ -1,9 +1,9 @@
 # State
 
-## Now (2026-12-10 05:23 UTC)
+## Now (2026-12-10 05:28 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 05:23 week: 43.8 %
-trunk: dev 9c3c6408 (19:10, stack landing; every cell green in its land.sh run); last full-green: none (trunk-watch 04:00 under the 12-10 cap)
+trunk: dev 082fabd0 (05:28 sh88-reflow; 9c3c6408 full run by trunk-watch); last full-green: none (trunk-watch 04:00 under the 12-10 cap)
 
 burn-down: none verified on dev (no full-green); F1-4, F5, F6, F8 green on lane heads only; F7 = demo open
 
@@ -28,7 +28,7 @@ burn-down: none verified on dev (no full-green); F1-4, F5, F6, F8 green on lane 
 | beat4-lay.md (sh-89) | sonnet high | started 05:15 from c580fa5e2 |
 | land-fast.md (owner 19:19, 19:20) | sonnet high | 05:06 land.sh gate step 28/91 green |
 | trunk-watch-r1.md | sonnet medium, standing | 05:02 full gate on 9c3c6408: 12 PASS, 0 FAIL |
-| sh88-reflow.md (sh-88, rc 3) | sonnet high | 05:01 e2e-1 6/6 green; landing |
+| sh88-reflow.md (sh-88, rc 3) | sonnet high | LANDED 082fabd0 05:28 (gate 1586 s); sh-88 closed; new flake sh-91 matrix tiling-first; archived |
 | sh90-toast.md (sh-90, rc 11) | sonnet high | 05:09 reading the check before the red run |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
