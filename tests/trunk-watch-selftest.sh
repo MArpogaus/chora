@@ -110,7 +110,7 @@ check "the gate runs the full gate with --keep-going and no --push" \
 logshow() { git --git-dir="$work/remote.git" show "claude/session-log:$1"; }
 steps=$(logshow reports/gate-steps.tsv 2>/dev/null | grep -v -e '^#' -e '^$')
 check "gate-steps.tsv: one line per step of the full run" "$(grep -c . <<<"$steps")" 4
-check "gate-steps.tsv: the fields utc head jobs step result s" "$(grep -c "^[0-9TZ:-]*	$h1	1	build	PASS	1$" <<<"$steps")" 1
+check "gate-steps.tsv: the fields utc head jobs step result s" "$(grep -c "^[0-9TZ:-]*	$h1	4	build	PASS	1$" <<<"$steps")" 1
 check "gate-steps.tsv: every step of the run is named" "$(cut -f4 <<<"$steps" | tr '\n' ' ')" "build xp mc-paths hud "
 check "gate-runs.tsv: the full run has its line" "$(logshow reports/gate-runs.tsv | grep -c "	$h1	.*	trunk-watch	full	.*	green	")" 1
 check "gate-runs.tsv and gate-steps.tsv: one commit" \
