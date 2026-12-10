@@ -21,6 +21,7 @@ Usage: tests/mcp-client.py CHORACTL OUT_DIR (LAYOUT | panel | hud)
 import base64
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -434,6 +435,21 @@ def start(choractl):
     return mcp
 
 
+def stall_from_env():
+    """Holds the apps of CHORA_TEST_STALL_PIDS, so that their windows do not
+    redraw at a new size until `release`: a slow reflow on demand (sh-88)."""
+    pids = [int(p) for p in os.environ.get("CHORA_TEST_STALL_PIDS", "").split()]
+    for pid in pids:
+        os.kill(pid, signal.SIGSTOP)
+    return pids
+
+
+def release(pids):
+    """Lets the apps that `stall_from_env` holds draw again."""
+    for pid in pids:
+        os.kill(pid, signal.SIGCONT)
+
+
 def main():
     choractl, out, layout = sys.argv[1:4]
     mcp = start(choractl)
@@ -455,6 +471,7 @@ def main():
     tiling = [p for p in before["plugins"] if p["name"] == "tiling"]
     if not tiling or "set_layout" not in tiling[0]["methods"]:
         sys.exit(f"tiling exports no set_layout: {before['plugins']}")
+    stalled = stall_from_env()
     result = mcp.tool(
         "call_method",
         {"client": "tiling", "method": "set_layout", "params": {"layout": layout}},
@@ -462,6 +479,7 @@ def main():
     if json.loads(result[0]["text"])["layout"] != layout:
         sys.exit(f"set_layout: {result}")
     describe(mcp, out, "after")
+    release(stalled)
     events(mcp)
     asset(mcp, out)
     mcp.close()
