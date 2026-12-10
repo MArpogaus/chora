@@ -116,8 +116,8 @@
 #                    package-deps, package-lists); never pushes
 #   --areas REF      run the cells that tests/cells-for.sh picks for the paths changed from the
 #                    merge base of REF and HEAD to HEAD (the one map of area cells: it always
-#                    holds pre-commit, ci-check, build, test, clippy and picks every cell for a
-#                    change of the core). With --tier the union runs. Never pushes; --list with
+#                    holds pre-commit, ci-check, build, test, clippy; a change of the core adds
+#                    one smoke cell per look, a change of the harness picks every cell). With --tier the union runs. Never pushes; --list with
 #                    it prints the steps that would run (tools/land.sh runs both)
 #   --cells STEP,... run these steps too (with --tier or --areas, or alone); tools/land.sh uses it
 #                    for the cells that the lane diff and the trunk delta both pick
