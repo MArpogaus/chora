@@ -577,11 +577,20 @@ impl Look<'_> {
     /// node to dim. Answers the commands and the width.
     #[must_use]
     pub fn neighbour_label(&self, k: usize, name: &str, cap: f64) -> (Vec<Command>, f64) {
+        self.neighbour_label_of(k, name, self.label_width_in(name, cap))
+    }
+
+    /// The label of pane `k` exactly `w` wide, its words cut with an ellipsis to fit: the pill of a laid
+    /// row, as wide as its pane, so that the pills of neighbours stand as far apart as their panes do.
+    #[must_use]
+    pub fn neighbour_label_of(&self, k: usize, name: &str, w: f64) -> (Vec<Command>, f64) {
         use chora_kit::glass::{LABEL_CAPSULE, Type};
         let role = Role::Face(Type::Small, 500);
         let pad = 2.0 * self.style.unit;
-        let text = self.one_line(role, name, cap.clamp(LABEL_MIN, LABEL_MAX) - pad * 2.0);
-        let w = self.label_width_in(name, cap);
+        let text = self.one_line(role, name, w - pad * 2.0);
+        let across = ((w - self.size(role, &text, None)[0]) / 2.0)
+            .floor()
+            .max(pad);
         let id = neighbour_id(k);
         let mut commands = crate::glass::surface(
             self,
@@ -601,7 +610,7 @@ impl Look<'_> {
             &format!("{id}-text"),
             &id,
             (role, &text),
-            [pad, (LABEL_CAPSULE - 20.0) / 2.0],
+            [across, (LABEL_CAPSULE - 20.0) / 2.0],
             self.glass.text,
         ));
         for part in ["shadow", "edge", "glass", "hi"] {

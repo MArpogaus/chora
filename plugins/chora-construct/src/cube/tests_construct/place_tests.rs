@@ -616,3 +616,86 @@ fn a_pane_scaled_beside_the_cube_that_stands_back_lays_clear_of_the_others() {
     construct.resize_pane(0, 3.0).unwrap();
     assert_all_clear(&mut construct, &names);
 }
+
+/// The drawn neighbour labels of `construct` as the construct draws them while the cube stands back: for
+/// each pane `k` that has one, the rect `[x, y, w, h]` of its glass on the screen.
+fn drawn_labels(construct: &mut Construct) -> Vec<(usize, [f64; 4])> {
+    let commands = construct.label_commands();
+    let mut size = std::collections::BTreeMap::new();
+    let mut place = std::collections::BTreeMap::new();
+    for command in &commands {
+        match command {
+            Command::Create { id, props, .. } => {
+                if let Some(k) = id
+                    .strip_prefix("construct-label-n-")
+                    .and_then(|r| r.strip_suffix("-glass"))
+                    .and_then(|k| k.parse::<usize>().ok())
+                {
+                    size.insert(k, props.size.expect("a size"));
+                }
+            }
+            Command::Update { id, props } => {
+                if let Some(k) = id
+                    .strip_prefix("construct-label-n-")
+                    .and_then(|k| k.parse::<usize>().ok())
+                {
+                    let m = *props.transform.as_ref().expect("a place").matrix();
+                    place.insert(k, [m[12], m[13]]);
+                }
+            }
+            _ => {}
+        }
+    }
+    size.into_iter()
+        .map(|(k, [w, h])| {
+            let [x, y] = place[&k];
+            (k, [x, y, w, h])
+        })
+        .collect()
+}
+
+/// Beat 6 stage 2 (rc 11, F7; act 34, I2): the labels of a laid row take the width of their pane, so the
+/// pills of two neighbours stand a whole number of units (8) apart, as their panes do, whatever their
+/// titles are. A short title no longer makes a short pill that leaves a gap of 35.
+#[test]
+fn the_labels_of_a_laid_row_take_the_width_of_their_panes() {
+    let mut construct = with_panes(
+        "place-label-gap",
+        &[
+            ("mc", [-300.0, 1100.0], [1280.0, 720.0]),
+            ("Foot", [-500.0, 1100.0], [1280.0, 720.0]),
+            ("Doc", [500.0, 1100.0], [1280.0, 720.0]),
+            ("tiling", [700.0, 1100.0], [1280.0, 720.0]),
+        ],
+    );
+    plugin_panes(&mut construct);
+    stepped_back(&mut construct);
+    construct.make_rooms(true).unwrap();
+    let labels = drawn_labels(&mut construct);
+    assert_eq!(labels.len(), 4, "every pane has a label: {labels:?}");
+    let across = middle(&mut construct);
+    let mut facing = 0;
+    for (n, (_, a)) in labels.iter().enumerate() {
+        for (_, b) in &labels[n + 1..] {
+            let (a, b) = if b[0] < a[0] { (b, a) } else { (a, b) };
+            let gap = b[0] - (a[0] + a[2]);
+            if (a[0] < across) != (b[0] < across) || gap <= 0.5 {
+                continue;
+            }
+            facing += 1;
+            assert!(
+                (gap / 8.0 - (gap / 8.0).round()).abs() * 8.0 <= 0.5,
+                "the pills {a:?} and {b:?} are {gap} apart, no whole number of 8"
+            );
+        }
+    }
+    assert!(facing >= 2, "a row of two on each side faces: {labels:?}");
+    for (k, rect) in &labels {
+        let name = construct.panes[*k].name.clone();
+        let (pane, _) = boxes(&mut construct, &name);
+        assert!(
+            (rect[2] - (pane[2] - pane[0])).abs() <= 1.0,
+            "the pill {rect:?} of pane {k} is as wide as its pane {pane:?}"
+        );
+    }
+}
