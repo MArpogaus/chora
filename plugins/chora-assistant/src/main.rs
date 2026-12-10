@@ -1482,6 +1482,23 @@ mod tests {
         );
     }
 
+    /// b5-3 (demo beat 5): the settings build the figure again (`settings.set hud: xp` a moment after the
+    /// greeting); the sentence that the paperclip still speaks stands again in its balloon, as after a
+    /// change of the look (`redraw`), and does not go with the old figure.
+    #[test]
+    fn a_figure_built_again_by_the_settings_keeps_the_sentence_it_speaks_b5_3() {
+        let (mut agent, _dirs) = xp_agent("say-again-settings");
+        let now = clock::now();
+        agent.said = Some(("Good morning".to_owned(), now + Duration::from_secs(12)));
+        let commands = agent.replace_assistant().unwrap();
+        assert!(
+            commands
+                .iter()
+                .any(|c| matches!(c, Command::Create { id, .. } if id == "hud-line")),
+            "the balloon of the sentence is made again: {commands:?}"
+        );
+    }
+
     /// do-5 / xp-30: the first start in xp keeps xp-30: the greeting waits while a window lies under the
     /// balloon; a look change into xp does not arm the greeting over windows.
     #[test]
