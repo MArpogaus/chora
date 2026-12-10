@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-10 20:20 UTC)
+## Now (2026-12-10 20:23 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 19:23 week: 47.6 % (lanes: seven_day warning, real use higher)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 20:23 week: 47.8 % (lanes: seven_day warning, real use higher)
 trunk: dev 5fc41d7f (20:19 trunk-jobs); last full-green: 15574328 (16:27, 92 PASS, no flake, 12842 s)
 
 burn-down: F7 demo: beats 1-9 PASS on 6eb05ea9; left: beat 0 take metrics, full green, take
@@ -23,8 +23,8 @@ burn-down: F7 demo: beats 1-9 PASS on 6eb05ea9; left: beat 0 take metrics, full 
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| trunk-watch-r1.md | sonnet medium, standing | 19:15 6eb05ea9 full: 74 PASS, 0 FAIL, running |
-| beat0-flight.md (F7, cause 1) | sonnet high, session_016iS3kMJ8dufnaR1JCSKDfn | 19:16 red run; press path |
+| trunk-watch-r1.md | sonnet medium, standing | 20:24 6eb05ea9 done (row pending); told: stop 182ea5ea, run 5fc41d7f at --jobs 4 |
+| beat0-flight.md (F7, cause 1) | sonnet high, session_016iS3kMJ8dufnaR1JCSKDfn | 20:21 fly-in fixed, 385 tests green; playbook run |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) beat 0: take-metrics round 1 red at context (4 causes); round 2: beat0-blend LANDED 2a402503 19:34; beat0-flight; pops (causes 2, 3) 12-11 00:00; then a take on a full-green head, 12-11 (owner 12:28).
