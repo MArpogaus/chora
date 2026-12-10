@@ -535,3 +535,26 @@ fn a_pane_goes_to_the_side_with_fewer_panes() {
     let after = sided(&mut construct, &names);
     assert!(!after[3].0, "sunset lies right of the cube: {after:?}");
 }
+
+/// Beat 3 stage 8 (rc 11, F7, sh-89): a side that has room for another pane keeps the panes that stand clear
+/// where they are: foot is not moved, not even by a pixel, by a pane that opens on its side.
+#[test]
+fn a_side_with_room_keeps_its_panes_still() {
+    let mut construct = with_panes(
+        "place-still",
+        &[
+            ("foot", [-500.0, 1100.0], [300.0, 200.0]),
+            ("term", [500.0, 1100.0], [300.0, 200.0]),
+        ],
+    );
+    plugin_panes(&mut construct);
+    stepped_back(&mut construct);
+    construct.make_rooms(true).unwrap();
+    let held: Vec<([f64; 2], f64)> = construct.panes.iter().map(|p| (p.at, p.yaw)).collect();
+    let new = opened(&mut construct, "sunset", [-100.0, 1100.0]);
+    construct.make_room(new, None).unwrap();
+    let names = ["foot", "term", "sunset"];
+    assert_all_clear(&mut construct, &names);
+    let now: Vec<([f64; 2], f64)> = construct.panes[..2].iter().map(|p| (p.at, p.yaw)).collect();
+    assert_eq!(held, now, "the panes that stood clear did not move");
+}
