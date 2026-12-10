@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-10 15:06 UTC)
+## Now (2026-12-10 15:07 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 14:23 week: 46.6 % (lanes: seven_day warning, real use higher)
 trunk: dev 6eb05ea9 (15:05 beats6-9, playbook beats 1-9 PASS, beat 0 red); last full-green: 6e26ad64 (12:52, 90 PASS, 12274 s; cube flake sh-98)
@@ -24,7 +24,7 @@ burn-down: F7 demo: beats 1-9 PASS on 6eb05ea9; left: beat 0 take metrics, full 
 | Lane | Model, branch | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet medium, standing | 12:52 6e26ad64 GREEN 90 (sh-98 cube flake); next: 15574328 |
-| take-metrics.md (F7, beat 0) | sonnet high | 15:1x starting (beats6-9 LANDED 6eb05ea9 15:05: beats 1-9 PASS) |
+| take-metrics.md (F7, beat 0) | sonnet high, session_016iS3kQY4NMRf7sHZEKoiSV | 15:07 started (beats6-9 LANDED 6eb05ea9 15:05: beats 1-9 PASS) |
 | gate-harness.md (test-strategy 2, 6, 7) | sonnet high, session_016iS3kMGHFk6EFoQf7Jcvx4 | 13:53 try red mc-remote (flake?); 14:14 landing again |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
