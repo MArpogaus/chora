@@ -58,6 +58,7 @@ A13 | 11-09 | rc | after an mc drag onto the construct output, construct loses i
 
 - rpc2-5 NIT (demo/tour/chapters/construct.py:103): act 9 clicks the hidden chip node; acts 9, 10 red; for tour take r3.
 ## Review, docs, logging (rc 6, 8, 9a)
+- qc7-1, qc7-2 COSMETIC (reports/qc.md r7: draw.rs:319 paint args; aside.rs:184): known issues in the release docs pass (PM 12-10 13:2x)
 A2 | 11-09 | rc | security audit as part of the per-area review (rc.md 6 lists charter 11 (a)-(c)); details in archive/charter.md section 15 item 2; the attacker check of the voice paths ran on 11-09 (reports/week-1.md).
 G1 | 11-10 | rc | open from grants2, for the security review: a HUD name whose HUD is not running is free to any process; hello accepts the same executable (several choractl).
 R4 | 11-12 | rc | release notes name the changed mc default keys (Super+a chat, Super+Return terminal scene).
