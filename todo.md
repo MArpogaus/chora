@@ -21,11 +21,12 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Next
 - 12-10 12:30Z check lanes beat5-xp, gate-harness, trunk-watch-r1 (landing) | PM
 - 12-10 12:00Z qc7-1, qc7-2 COSMETIC to known issues | PM
+- 12-11 00:00Z start qc8-1 lane (Queue 2, day cap) | PM
 
 ## Waiting
 
 ## Scheduled
 
 ## Self-optimize
-- 12-10 12:00Z hourly lane pulse (+ context_usage of each lane: over 220 k -> stop message) (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
-- 12-10 12:50Z daily selfcheck: longest wait, friction, one workflow change (owner 11:01: land.sh retries one red cell before failing a try; trunk-watch resumes a lost run) | PM
+- 12-10 13:23Z hourly lane pulse (+ context_usage of each lane: over 220 k -> stop message) (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 12-11 12:50Z daily selfcheck (sonnet critic; Fable cause lane rule new) | PM
