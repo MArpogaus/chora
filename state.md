@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-10 10:23 UTC)
+## Now (2026-12-10 11:01 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 10:07 week: 45.5 % (lanes show a seven_day limit warning: check at selfcheck)
 trunk: dev a83e9e4f (10:05 qc-r8; 6e26ad64 land-fast; trunk-watch on 6e26ad64); last full-green: 9c3c6408 (08:00, 91 PASS, 9500 s)
