@@ -12,6 +12,13 @@
 # and a known-red file over its cap or 48 h are refused. A run is one line in
 # reports/gate-runs.tsv of claude/session-log. `--revert SHA` reverts a merge.
 #
+# A step that is red in the gate and red alone is rerun alone on the trunk head:
+# red there too is an old red (green:old-red:STEPS, OLD-RED STEP on stdout, the
+# landing goes on), green there is a new red and stops the landing. The stub
+# gate takes STUB_RED="a,b" (red steps; STUB_RC=1 and STUB_FLAKE=1 name build),
+# STUB_FLAKE (1 or steps that are green alone) and STUB_OLD (1 or steps that are
+# red alone on the trunk head, the work tree with no lane.txt).
+#
 # Usage: tests/land-selftest.sh
 set -u
 
@@ -50,17 +57,43 @@ case ",${STUB_MOVE_ON:-}," in
     git -C "$STUB_OTHER" push -q origin HEAD:trunk-branch
     ;;
 esac
-case " $* " in *" --only "*) only=1 ;; *) only= ;; esac
-if [ -n "${STUB_FLAKE:-}" ] && [ -n "$only" ]; then
-    echo "build      PASS     1s $STUB_DIR/build.log"
+redlist=${STUB_RED:-}
+if [ -z "$redlist" ] && { [ "${STUB_RC:-0}" != 0 ] || [ -n "${STUB_FLAKE:-}" ]; }; then redlist=build; fi
+in_list() { case ",$2," in *",$1,"* | *",1,"*) return 0 ;; esac; return 1; }
+case " $* " in *" --only "*) only=$(sed -n 's/.*--only \([^ ]*\).*/\1/p' <<<" $* ") ;; *) only= ;; esac
+if [ -n "$only" ]; then
+    bad=""
+    for s in ${only//,/ }; do
+        red=
+        if case ",$redlist," in *",$s,"*) true ;; *) false ;; esac; then
+            if [ -f lane.txt ]; then
+                in_list "$s" "${STUB_FLAKE:-}" || red=1
+            else
+                in_list "$s" "${STUB_OLD:-}" && red=1
+            fi
+        fi
+        if [ -n "$red" ]; then
+            seq 1 40 | sed 's/^/log line /' >"$STUB_DIR/$s.log"
+            echo "$s      FAIL     2s $STUB_DIR/$s.log"
+            bad+="$s "
+            [ "$s" != build ] || break
+        else
+            echo "$s      PASS     1s $STUB_DIR/$s.log"
+        fi
+    done
+    [ -z "$bad" ] || { echo "red steps: ${bad% }"; exit 1; }
     exit 0
 fi
-if [ "${STUB_RC:-0}" != 0 ] || [ -n "${STUB_FLAKE:-}" ]; then
-    seq 1 40 | sed 's/^/log line /' >"$STUB_DIR/build.log"
-    echo "build      FAIL     2s $STUB_DIR/build.log"
-    echo "exit code 1; last 30 lines of $STUB_DIR/build.log:"
-    tail -n 30 "$STUB_DIR/build.log"
-    echo "red steps: build"
+if [ -n "$redlist" ]; then
+    first=""
+    for s in ${redlist//,/ }; do
+        seq 1 40 | sed 's/^/log line /' >"$STUB_DIR/$s.log"
+        echo "$s      FAIL     2s $STUB_DIR/$s.log"
+        first=${first:-$s}
+    done
+    echo "exit code 1; last 30 lines of $STUB_DIR/$first.log:"
+    tail -n 30 "$STUB_DIR/$first.log"
+    echo "red steps: ${redlist//,/ }"
     exit 1
 fi
 echo "build      PASS     1s $STUB_DIR/build.log"
@@ -223,6 +256,41 @@ check "a flake: the lane lands" "$(remote show "$trunk:lane.txt")" lane
 check "a flake: the rerun is alone, with --only" "$(sed -n 2p "$work/log" | grep -c -- '--only build')" 1
 check "a flake: it says FLAKE and the step" "$(grep -c '^land: FLAKE build' "$work/out")" 1
 check "a flake: the run is on the log branch as green with the flake" "$(runs_line | cut -f7)" green:flake:build
+
+fresh
+old=$(remote rev-parse "$trunk")
+STUB_RC=1 STUB_OLD=1 run_land
+check "an old red: exit 0" "$rc" 0
+check "an old red: the lane lands" "$(remote show "$trunk:lane.txt")" lane
+check "an old red: the push is the merge of the lane on the old head" "$(remote rev-parse "$trunk^1")$(remote rev-parse "$trunk^2")" "$old$lane_head"
+check "an old red: the step is rerun alone on the lane merge first" "$(sed -n 2p "$work/log" | grep -c -- '--only build')" 1
+check "an old red: then once on the trunk head" "$(sed -n 3p "$work/log" | cut -d' ' -f1)" "$old"
+check "an old red: that run is alone, with --only" "$(sed -n 3p "$work/log" | grep -c -- '--only build')" 1
+check "an old red: it says OLD-RED and the step" "$(grep -c '^land: OLD-RED build' "$work/out")" 1
+check "an old red: the run is on the log branch as green with the old red" "$(runs_line | cut -f7)" green:old-red:build
+check "an old red: no entry goes into tests/known-red.txt" "$(remote show "$trunk:tests/known-red.txt" | grep -vc '^#')" 0
+check "an old red: the work tree is back on the merge commit" "$(git -C "$work/lane/.git/land/wt" rev-parse HEAD)" "$remote_trunk"
+
+fresh
+old=$(remote rev-parse "$trunk")
+STUB_RC=1 run_land
+check "a new red (green on the trunk head): exit 1" "$rc" 1
+check "a new red: nothing is pushed" "$(remote ls-tree "$trunk" | grep -c lane.txt)" 0
+check "a new red: the step is rerun on the trunk head" "$(sed -n 3p "$work/log" | cut -d' ' -f1)" "$old"
+check "a new red: no OLD-RED is printed" "$(grep -c 'OLD-RED' "$work/out")" 0
+check "a new red: the run is on the log branch as red" "$(runs_line | cut -f7)" red:build
+
+fresh
+STUB_RED=xp,hud STUB_FLAKE=xp STUB_OLD=hud run_land
+check "a flake and an old red: exit 0" "$rc" 0
+check "a flake and an old red: the verdict names both" "$(runs_line | cut -f7)" green:flake:xp:old-red:hud
+check "a flake and an old red: it says FLAKE and OLD-RED" "$(grep -c '^land: FLAKE xp\|^land: OLD-RED hud' "$work/out")" 2
+
+fresh
+STUB_RED=xp,hud STUB_OLD=hud run_land
+check "an old red and a new red: exit 1" "$rc" 1
+check "an old red and a new red: the new red is the verdict" "$(runs_line | cut -f7)" red:xp
+check "an old red and a new red: nothing is pushed" "$(remote ls-tree "$trunk" | grep -c lane.txt)" 0
 
 fresh
 STUB_SKIP=1 run_land
