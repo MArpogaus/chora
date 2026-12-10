@@ -32,3 +32,24 @@ Gate log (`.git/land/gate.log`):
 - `gate-lib FAIL`: `tests/cells-all.txt` lacked the new step's script; fixed in e9aeb21d9 (not run again).
 - `pull FAIL` (tests/gate-construct-pull.sh:362, 526 s): `stood back with two panes the cube is not closed or the panes overlap (rv-1): construct-pane-s1 [42, 281, 255, 238] and construct-pane-s2 [23, 298, 340, 204] overlap`. The cell moves the first pane `right -700`, `pane.resize scale 3`, opens a second probe window and steps back with Alt+Escape. **This is mine**: after the rewrite the second pane ends on the left, 340 px wide, over the first (213 px wide); by rule 1 it should have joined the right (left 1, right 0) or, with no gap, laid the row. Not reproduced in a unit test yet (a probable cause: the pane is not 'covering' at the step back, so `make_rooms(false)` re-places it by `make_room` and `lay` ends in the least-overlap fallback `free_slot_among(None)`; or `side_members` counts the first pane on the wrong side because it is cut by the screen). Next: a red unit test of that cell (first pane at -700 and scaled 3, a second pane in front, `stepped_back`), then fix `lay`; run `tests/gate-construct-pull.sh` alone, then `tools/land.sh`.
 - acts-construct PASS, matrix PASS, build/test/clippy PASS in that run; steps 18-87 not run.
+
+## r2 (pull cell rv-1, 12-10)
+
+Command: `tests/gate-construct-pull.sh` alone (PATH=/root/.local/bin:$PATH).
+Red on e9aeb21d9: `FAIL: stood back with two panes the cube is not closed or the panes overlap (rv-1): construct-pane-s1 [42, 281, 255, 238] and construct-pane-s2 [23, 298, 340, 204] overlap` (tests/gate-construct-pull.sh:362).
+Green on fe0a4757f: rc=0, 34 `ok`, no FAIL.
+Beats: `BIN=target/debug python3 demo/playbook.py --beats 1,2,3,4` is `beat 1 PASS, beat 2 PASS, beat 3 PASS, beat 4 PASS`, summary `4 PASS, 7 FAIL`; the 7 are `beat 0` (take metrics), line for line as in round 1.
+Landed: 414420a6e on dev (tools/land.sh, LAND_JOBS=4; try 1 green in 4014 s with e2e-2 a flake, trunk moved, try 2 green in 5061 s, 13 steps).
+
+### Cause: not `lay`, and not the step back
+Both guesses of round 1 were wrong. I printed the nodes of the cell (a copy of the gate with a dump before the step): at `pane.move right -700` the cube already stands back (`stood_back` is true, face 0 is 375 px wide), so no Alt+Escape is sent and `make_way`/`make_rooms` never run. `pane.move` places the pane again by `make_room`; **`pane.resize scale 3` (`resize_pane`) did not**: the pane grew from 76 to 255 px over the second pane (and, at other positions, over the cube), and nothing looked at it again. rv-1 was red in the cell before the lay rewrite too in principle; it showed only now because the old rule had left the first pane elsewhere.
+
+### Commits (claude/beat4-lay)
+- 8fdc708fc test: red unit test `a_pane_scaled_beside_the_cube_that_stands_back_lays_clear_of_the_others` (place_tests.rs): two panes laid beside the stood back cube, clear; `resize_pane(0, 3.0)`; the pane `[199, 322, 438, 518]` lies over the cube `[416, 255, 864, 545]`.
+- fe0a4757f fix: `resize_pane` ends with `make_room(i, None)` (at once, no glide): a pane that grows over the cube or another pane is placed again as a pane that moves is; `lay` is untouched. Unit tests 383 green.
+- 94b502976 test(gate) sh-89: `construct-extra` (gate-construct-3d.sh, "the label follows the pointer over the window of pane b") was red on the lane (alone too): the neighbour label of pane b is cut to its pane by round 1 and reads `Chora pr…` while the pointer label says the whole title, and the cell compared them with `grep -x`. It now takes a cut label (ending in `…`) as the beginning of the title and keeps the exact match for an uncut one. The other gates of the step (i3, focus, close, drop, handover) were never reached because of the `&&` chain: green alone.
+
+### Open
+- act 34 label gap (`construct-label-n-1-glass and n-2-glass 35 apart`, I2 wants whole units of 8): not touched; it needs the labels of a laid row to take the width of their pane (or I2 to skip neighbour label glasses), a rule across `with_label`, `neighbour_label` and the check, not a one-line change here. Not re-measured after the landing.
+- e2e-2 flake in the first landing gate (green alone, 103 s); row added to sh-95. The red line is lost: try 2 overwrote the gate log.
+- acts 24 and 32 as in r1.
