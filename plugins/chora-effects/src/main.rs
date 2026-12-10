@@ -302,24 +302,29 @@ impl Effects {
     }
 
     /// The hidden windows and panes that are still in the scene.
-    fn present(&mut self, windows: Vec<Window>) -> Vec<Window> {
+    fn present(&mut self, windows: &[Window]) -> Result<Vec<Window>, ClientError> {
         let query = json!({"selector": "*"});
-        let nodes: Vec<Value> = (self.rt.conn)
-            .call("scene.query", query)
-            .unwrap_or_default();
-        windows
-            .into_iter()
+        let nodes: Vec<Value> = (self.rt.conn).call("scene.query", query)?;
+        Ok(windows
+            .iter()
             .filter(|w| {
                 nodes
                     .iter()
                     .any(|n| n["id"].as_str() == Some(w.id.as_str()))
             })
-            .collect()
+            .cloned()
+            .collect())
     }
 
     fn restore(&mut self) -> Result<Value, RpcError> {
         let hidden = std::mem::take(&mut self.hidden);
-        let windows = self.present(hidden);
+        let windows = match self.present(&hidden) {
+            Ok(windows) => windows,
+            Err(err) => {
+                self.hidden = hidden;
+                return Err(rejected(&err));
+            }
+        };
         let ids: Vec<String> = windows.iter().map(|w| w.id.clone()).collect();
         if let Err(err) = self.rt.conn.apply(burn::opacity(&windows, false)) {
             self.hidden = windows;
@@ -438,7 +443,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         fired: Value::Null,
     };
     let kept = kept.map_or_else(Vec::new, |text| burn::unkept(&text, &session_key()));
-    effects.hidden = effects.present(kept);
+    effects.hidden = effects.present(&kept).unwrap_or(kept);
     loop {
         let wait = if effects.playing.is_empty() {
             Duration::from_secs(1)
