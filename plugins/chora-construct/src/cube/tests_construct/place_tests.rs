@@ -558,3 +558,37 @@ fn a_side_with_room_keeps_its_panes_still() {
     let now: Vec<([f64; 2], f64)> = construct.panes[..2].iter().map(|p| (p.at, p.yaw)).collect();
     assert_eq!(held, now, "the panes that stood clear did not move");
 }
+
+/// Beat 7 (rc 11, F7, sh-89; acts 36-42): the panes lie beside the cube that stands back; the cube then
+/// bends to the cylinder, whose box is wider (416..864 becomes 279..995 px). When the bend ends, the row of
+/// each side is laid again: no pane with its label lies over the cylinder, over another pane, or past the
+/// screen.
+#[test]
+fn the_row_is_laid_again_when_the_shape_bends() {
+    let long = "Index of /home/user/chora/docs/ - Google Chrome";
+    let mut construct = with_panes(
+        "place-bend",
+        &[
+            ("foot", [-500.0, 1100.0], [1280.0, 720.0]),
+            (long, [500.0, 1100.0], [1280.0, 720.0]),
+        ],
+    );
+    plugin_panes(&mut construct);
+    stepped_back(&mut construct);
+    construct.make_rooms(true).unwrap();
+    let names = ["foot", long];
+    assert_all_clear(&mut construct, &names);
+    let straight = cube_box(&mut construct);
+    construct
+        .spawn_geometry(&super::super::shape::Spawn::cylinder())
+        .unwrap();
+    construct
+        .step_morph(chora_kit::clock::now() + std::time::Duration::from_secs(5))
+        .unwrap();
+    let round = cube_box(&mut construct);
+    assert!(
+        round[0] < straight[0] && round[2] > straight[2],
+        "the cylinder {round:?} is wider than the cube {straight:?}"
+    );
+    assert_all_clear(&mut construct, &names);
+}
