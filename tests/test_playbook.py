@@ -140,6 +140,17 @@ class File(unittest.TestCase):
         red = take(10**6).capture("toast", 0, None, ink=spec)
         self.assertTrue(any("notify-card-body" in m and "no box" in m for m in red), red)
 
+    def test_the_toast_of_the_costumes_outlives_a_loaded_stage_sh_90(self):
+        """sh-90: under load the stage of the toast takes minutes between the notice and the capture (155 s measured with all cores
+        busy); a toast of 60 s has closed by then and has no box. The toast of the stage lives for ten minutes."""
+        import yaml
+
+        beats = yaml.safe_load((ROOT / "tests" / "configs" / "costumes.yaml").read_text())["beats"]
+        stage = next(st for b in beats if b["id"] == 5 for st in b["stages"] if "toast" in st["name"])
+        shows = [s["params"] for s in stage["steps"] if s.get("method") == "settings.set" and s.get("client") == "notify"]
+        self.assertEqual(len(shows), 1, stage["steps"])
+        self.assertGreaterEqual(min(shows[0]["shortest"], shows[0]["longest"]), 600, shows)
+
     def test_the_burn_card_says_what_the_story_says_dj2_18(self):
         """dj2-18: the person says yes to the burn by voice and the caption says ashes: the card does not say that a spoken yes
         does not count, and does not promise that the panes come back."""
