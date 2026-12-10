@@ -124,9 +124,9 @@
 #                    A known-red-* step runs only when --cells names it (or with --only): a tier or
 #                    areas plan drops it, as the full gate does (sh-89)
 #   --keep-going     a red step does not stop the gate: the steps after it run, the run ends
-#                    with `red steps: A B` and exit 1 (a red build still stops it: no binary,
-#                    no cell can run). The run of tools/trunk-watch.sh on a trunk head; never
-#                    pushes
+#                    with `red steps: A B` and exit 1 (a red build, red-first, identity or
+#                    ratchets still stops it: no binary, or a verdict that no later step can
+#                    change). The run of tools/trunk-watch.sh on a trunk head; never pushes
 #   --push BRANCH    after every step passed, `git push origin HEAD:BRANCH`;
 #                    refuses when the work tree has uncommitted changes
 #   --allow-skip STEP,...  steps that may be SKIP when --push runs; a SKIP
@@ -808,7 +808,7 @@ wait_step() {
     fi
     printf '%-10s %-4s %5ss %s\n' "$name" "$result" "$((SECONDS - started[$pid]))" "$log"
     if [ "$result" = FAIL ]; then
-        if [ -n "$keep_going" ] && [ "$name" != build ]; then
+        if [ -n "$keep_going" ] && ! [[ ",build,red-first,identity,ratchets," == *",$name,"* ]]; then
             echo "exit code $code; last 30 lines of $log:"
             tail -n 30 "$log"
             red_steps+=("$name")

@@ -44,19 +44,22 @@
 #        tools/land.sh --status
 #        tools/land.sh --revert MERGE_SHA
 #        tools/land.sh --record --head SHA --lane NAME --tier TIER --cells LIST --result R --wall S
+#                      [--steps GATE_LOG --jobs N]
 #   --dry-run     merge and run the gate, push and record nothing
 #   --push-only   no gate and no trunk: merge origin/<this branch> and push the
 #                 branch fast-forward (claude/session-log)
-#   --status      one line on the last or running land.sh
+#   --status      one line on the last or running land.sh (the red steps so far)
 #   --revert SHA  `git revert -m 1 SHA` on the trunk head, the fast tier plus the
 #                 cells of the reverted diff, push, one line in gate-runs.tsv;
 #                 prints the steps to land the lane again: on the lane branch
 #                 revert the revert, add the red check, fix, land
-#   --record      append one line to gate-runs.tsv (a full gate run by hand)
+#   --record      append one line to gate-runs.tsv (a full gate run by hand); with
+#                 --steps LOG --jobs N the step lines of that gate log go to
+#                 gate-steps.tsv in the same commit (tools/trunk-watch.sh does)
 #   The trunk is the branch in tests/trunk; no other branch is a push target
 #   (the trunk, the lane branch, the log branch for the run line).
 #   LAND_REMOTE   the remote (default origin)
-#   LAND_JOBS     --jobs N for the gate (default 5: a 4-CPU box ran 45 % idle at 4)
+#   LAND_JOBS     --jobs N for the gate (default 4; 5 gave 6 flakes and a slower gate)
 #   LAND_LOG_BRANCH  the branch with reports/gate-runs.tsv (default claude/session-log)
 #   LAND_GATE, LAND_CELLS_FOR  stand-ins for tests/merge-gate.sh and
 #                 tests/cells-for.sh (tests/land-selftest.sh)
@@ -77,6 +80,7 @@ push_only=""
 mode=land
 revert_sha=""
 rec_head="" rec_lane="" rec_tier="" rec_cells="" rec_result="" rec_wall=""
+steps_log="" steps_jobs=""
 
 owner=(-c "user.name=Marcel Arpogaus" -c "user.email=38564291+MArpogaus@users.noreply.github.com")
 
@@ -132,7 +136,7 @@ while [ $# -gt 0 ]; do
         mode=record
         shift
         ;;
-    --head | --lane | --tier | --cells | --result | --wall)
+    --head | --lane | --tier | --cells | --result | --wall | --steps | --jobs)
         [ $# -ge 2 ] || {
             echo "land: $1 needs a value" >&2
             exit 2
@@ -144,6 +148,8 @@ while [ $# -gt 0 ]; do
         --cells) rec_cells=$2 ;;
         --result) rec_result=$2 ;;
         --wall) rec_wall=$2 ;;
+        --steps) steps_log=$2 ;;
+        --jobs) steps_jobs=$2 ;;
         esac
         shift 2
         ;;
@@ -177,7 +183,8 @@ if [ "$mode" = status ]; then
     total=$(tr ',' '\n' <<<"$plan" | grep -c .)
     done_n=$(grep -cE '^[A-Za-z0-9._-]+ +(PASS|FAIL|SKIP) ' "$glog" 2>/dev/null)
     last=$(grep -E '^[A-Za-z0-9._-]+ +(PASS|FAIL|SKIP) ' "$glog" 2>/dev/null | tail -n 1 | awk '{print $1 " " $2}')
-    echo "land: try $try of $max_tries, $phase, step $done_n of ${total:-0} (last ${last:-none}), ${wall}s"
+    red=$(grep -E '^[A-Za-z0-9._-]+ +FAIL ' "$glog" 2>/dev/null | awk '{print $1}' | paste -sd, -)
+    echo "land: try $try of $max_tries, $phase, step $done_n of ${total:-0} (last ${last:-none})${red:+, red $red}, ${wall}s"
     exit 0
 fi
 
@@ -258,6 +265,13 @@ record() {
             mkdir -p "$tmp/reports"
             printf '%s\n' "$line" >>"$tmp/reports/gate-runs.tsv"
             git -C "$tmp" add reports/gate-runs.tsv
+            if [ -r "$steps_log" ]; then
+                [ -s "$tmp/reports/gate-steps.tsv" ] || printf '# utc\thead\tjobs\tstep\tresult\ts\n' >"$tmp/reports/gate-steps.tsv"
+                awk -v utc="$(date -u +%Y-%m-%dT%H:%M:%SZ)" -v head="$head" -v jobs="${steps_jobs:-?}" \
+                    '$2 ~ /^(PASS|FAIL|SKIP)$/ && $3 ~ /^[0-9]+s$/ { sub(/s$/, "", $3); printf "%s\t%s\t%s\t%s\t%s\t%s\n", utc, head, jobs, $1, $2, $3 }' \
+                    "$steps_log" >>"$tmp/reports/gate-steps.tsv"
+                git -C "$tmp" add reports/gate-steps.tsv
+            fi
             if git -C "$tmp" "${owner[@]}" commit -q -m "chore(log): gate run of ${head:0:9} on $lane_name" >/dev/null 2>&1 &&
                 git -C "$tmp" push -q "$remote" "HEAD:refs/heads/$log_branch" >/dev/null 2>&1; then
                 g worktree remove --force "$tmp" >/dev/null 2>&1
@@ -300,7 +314,8 @@ prepare_wt() {
 
 gate_log=$state/gate.log
 run_gate() {
-    local gate=${LAND_GATE:-$wt/tests/merge-gate.sh} jobs=(--jobs "${LAND_JOBS:-5}")
+    local gate=${LAND_GATE:-$wt/tests/merge-gate.sh} jobs=(--jobs "${LAND_JOBS:-4}")
+    steps_log=$gate_log steps_jobs=${LAND_JOBS:-4}
     set_status "gate"
     (cd "$wt" && "$gate" "$@" --keep-going "${jobs[@]}") >"$gate_log" 2>&1
 }
