@@ -9,6 +9,15 @@ pub(crate) struct Named {
     pub(crate) name: String,
 }
 
+/// Parameters of `pane.fly`: the pane, and the time of the flight in
+/// milliseconds, `FLY_MS` when none.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Fly {
+    pub(crate) name: String,
+    pub(crate) ms: Option<f64>,
+}
+
 /// Parameters of `pane.move`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -225,8 +234,9 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
         ),
         runtime::method(
             "pane.fly",
-            "Flies into a pane by its name, until it covers the output at 1:1.",
-            name(),
+            "Flies into a pane by its name, until it covers the output at 1:1, \
+             in `ms` milliseconds (the time of every fly-in when none).",
+            json!({"name": {"type": "string"}, "ms": {"type": "number"}}),
             &["name"],
         ),
     ];

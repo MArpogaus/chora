@@ -426,6 +426,11 @@ impl Construct {
     /// flight is lost, after the chords of the construct are held, so that
     /// none reaches it (co-83).
     pub(crate) fn fly_in(&mut self, i: usize) -> Result<(), ClientError> {
+        self.fly_in_for(i, FLY_MS)
+    }
+
+    /// `fly_in` in `ms` milliseconds.
+    pub(crate) fn fly_in_for(&mut self, i: usize, ms: f64) -> Result<(), ClientError> {
         self.seen_aside(&self.panes[i].source.clone());
         let left = self.flown.take().or_else(|| take_flight(&mut self.glide));
         if let Some(left) = &left {
@@ -455,7 +460,7 @@ impl Construct {
             }),
         };
         let window = matches!(pane.content, Content::Window { .. }).then(|| pane.source.clone());
-        self.glide_to(to, FLY_MS, into);
+        self.glide_to(to, ms, into);
         self.regrab()?;
         match window {
             Some(surface) => self.rt.conn.apply(vec![focus::give(surface)]),
