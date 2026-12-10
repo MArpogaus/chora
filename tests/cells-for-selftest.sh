@@ -2,7 +2,8 @@
 # Self-test of tests/cells-for.sh: in a temp git repo with a stub
 # merge-gate.sh, a change to a plugin picks the cells that name its binary,
 # a change to a gate script or a lib it sources picks its cells, a change
-# to the core picks every cell, and a docs-only change picks the fixed five.
+# to the core picks the fixed five and one smoke cell per look, a change to the
+# harness picks every cell, and a docs-only change picks the fixed five.
 #
 # Usage: tests/cells-for-selftest.sh
 # shellcheck disable=SC2016 # the stub scripts hold a literal $0
@@ -99,7 +100,7 @@ case_ "demo picks the demo steps" demo/a.py "$fixed,demo,playbook"
 case_ "dist picks the package and e2e steps" dist/a.toml "$fixed,package-deps,package-lists,e2e-1,e2e-2"
 case_ "the CI files pick the package and e2e steps" .github/a.yaml "$fixed,package-deps,package-lists,e2e-1,e2e-2"
 all=$(tests/merge-gate.sh --commands | cut -d'|' -f1 | paste -sd,)
-case_ "core picks all" crates/chora/a.rs "$all"
+case_ "core picks the fast cells and the smoke cells (land-fast)" crates/chora/a.rs "$fixed,xp-paperclip,tiling-empty,mc-scale,walk"
 
 smoke=xp-paperclip,tiling-empty,mc-scale,walk
 case_ "chora-kit picks the fast cells and one smoke cell per look" crates/chora-kit/a.rs "$fixed,$smoke"
@@ -120,7 +121,7 @@ case_ "tools/trunk-watch.sh picks every cell" tools/trunk-watch.sh "$all"
 case_ "tests/cells-for.sh picks every cell" tests/cells-for.sh "$all"
 case_ "tests/gate-lib-selftest.sh picks every cell" tests/gate-lib-selftest.sh "$all"
 
-case_ "merge-gate picks gate-lib" tests/merge-gate.sh "$fixed,red-first,identity,gate-lib"
+case_ "merge-gate picks every cell (land-fast)" tests/merge-gate.sh "$all"
 git checkout -q -B work main
 echo 'x' >tests/gate-x.sh
 got=$(tests/cells-for.sh --base main | tr ',' '\n' | sort | paste -sd,)

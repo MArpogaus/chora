@@ -9,7 +9,14 @@
 #    (plugins/chora-X -> chora-X, services/voice -> chora-voice);
 #    a change to tests/merge-gate.sh or tests/gate-lib* also picks gate-lib;
 # 4. a change to crates/chora, crates/chora-kit, crates/chora-scene, or to a
-#    Cargo.toml or Cargo.lock at the root picks every cell.
+#    Cargo.toml or Cargo.lock at the root picks the fixed five, one smoke cell
+#    per look (xp-paperclip, tiling-empty, mc-scale, walk: the shortest cell of
+#    each look that starts a session of it; measured 6, 16, 10 and 4 s in
+#    reports/gate-runs of 12-09: xp-chat-idle and mc-morning are shorter but
+#    start no session of the look) and the cells of the plugins the diff
+#    touches (rule 3). The full gate stays on dev heads (tools/trunk-watch.sh);
+# 4b. a change to the harness (tests/merge-gate.sh, tests/gate-lib*,
+#    tools/land.sh, tests/cells-for.sh, tools/trunk-watch.sh) picks every cell.
 # 5. a path that no test file names picks by its tree: docs/, mkdocs.yml and the
 #    root documents pick docs; demo/ picks demo and playbook; dist/, examples/
 #    and .github/ pick package-deps, package-lists and the e2e shards.
@@ -61,11 +68,14 @@ cmds=$(tests/merge-gate.sh --commands --base "$base") || exit 2
 
 fixed=(pre-commit ci-check build test clippy)
 all=0
+core=0
+smoke=(xp-paperclip tiling-empty mc-scale walk)
 bins=()
 extra=()
 while IFS= read -r f; do
     case $f in
-    crates/chora/* | crates/chora-kit/* | crates/chora-scene/* | Cargo.toml | Cargo.lock) all=1 ;;
+    tests/merge-gate.sh | tests/gate-lib* | tools/land.sh | tests/cells-for.sh | tools/trunk-watch.sh) all=1 ;;
+    crates/chora/* | crates/chora-kit/* | crates/chora-scene/* | Cargo.toml | Cargo.lock) core=1 ;;
     docs/* | mkdocs.yml | README.md | CHANGELOG.md | CONTRIBUTING.md | plans/* | lychee.toml | _typos.toml | .vale*) extra+=(docs) ;;
     demo/*) extra+=(demo playbook) ;;
     dist/* | examples/* | .github/*) extra+=(package-deps package-lists e2e-1 e2e-2) ;;
@@ -144,6 +154,7 @@ while IFS='|' read -r name cmd; do
     [ "$hit" = 1 ] && picked+=("$name")
 done <<<"$cmds"
 
+[ "$core" = 0 ] || extra+=("${smoke[@]}")
 out=()
 for n in "${fixed[@]}" "${picked[@]+"${picked[@]}"}" "${extra[@]+"${extra[@]}"}"; do
     grep -q "^$n|" <<<"$cmds" || continue
