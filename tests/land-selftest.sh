@@ -230,6 +230,18 @@ check "trunk moves during the gate: the move is on trunk" "$(remote log --format
 check "trunk moves during the gate: one merge of the lane" "$(remote rev-list --merges --count "$trunk")" 1
 
 fresh
+STUB_MOVE_ON=1 STUB_CELLS_LANE=build,known-red-playbook,xp STUB_CELLS_DELTA=build,known-red-playbook,hud run_land
+check "a known-red cell on the retry: lands, exit 0" "$rc" 0
+check "a known-red cell on the retry: the rerun runs twice" "$gates" 2
+check "a known-red cell on the retry: the rerun names no known-red step" "$(sed -n 2p "$work/log" | grep -c 'known-red')" 0
+check "a known-red cell on the retry: the other shared cells stay" "$(sed -n 2p "$work/log" | grep -c -- '--tier fast --cells build --base ')" 1
+
+fresh
+STUB_MOVE_ON=1 STUB_CELLS_LANE=known-red-playbook,xp STUB_CELLS_DELTA=known-red-playbook,hud run_land
+check "only a known-red cell shared on the retry: lands, exit 0" "$rc" 0
+check "only a known-red cell shared on the retry: the rerun has no --cells" "$(sed -n 2p "$work/log" | grep -c -- '--cells')" 0
+
+fresh
 before=$(remote rev-parse "$trunk")
 STUB_MOVE_ON=all run_land
 check "trunk moves every time: exit 1" "$rc" 1
