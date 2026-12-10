@@ -59,7 +59,7 @@ beats:
   - name: The toast in the xp face is the balloon of the tray
     known: 'I6: the balloon of xp is Tahoma 11 px as in Windows XP (spec P5), the guide wants 14 px (findings/demo.md, do-4)'
     steps:
-    - {do: call, client: notify, method: settings.set, params: {shortest: 60, longest: 60}}
+    - {do: call, client: notify, method: settings.set, params: {shortest: 600, longest: 600}}
     - {do: call, client: construct, method: screencast.start}
     - {do: wait, seconds: 1.0}
     - {do: call, client: construct, method: screencast.stop}

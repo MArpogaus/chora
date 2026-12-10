@@ -109,6 +109,48 @@ class File(unittest.TestCase):
         self.assertTrue(any("toast" in m and "255, 255, 225" in m for m in playbook.ink_red(image, rect, glass, "toast")))
         self.assertEqual(len(playbook.ink_red(image, [0, 0, 0, 0], spec, "toast")), 1, "no box")
 
+    def test_a_toast_that_is_not_yet_mapped_is_waited_for_sh_90(self):
+        """sh-90: under load the notice is in the state of chora-notify while its card is not yet a node with a box; the capture
+        waits for the card's own state (a node with a box on the screen), it does not read a box that is not there. A card that
+        never maps is still red, and says so."""
+        from PIL import Image
+
+        spec = {"node": "notify-card-body", "at": [0.1, 0.1], "rgb": [255, 255, 225], "tol": 6}
+        card = {"id": "notify-card-body", "visible": True, "rects": {"HEADLESS-1": [100, 50, 80, 40]}}
+
+        def take(mapped_after):
+            queries = []
+
+            def query(selector):
+                queries.append(selector)
+                return [card] if len(queries) > mapped_after else []
+
+            def capture(path, _output):
+                image = Image.new("RGB", (200, 100), (30, 60, 200))
+                image.paste((255, 255, 225), (100, 50, 180, 90))
+                image.save(path)
+
+            t = object.__new__(playbook.Take)
+            t.S = types.SimpleNamespace(query=query, capture=capture)
+            t.out, t.pngs, t.screen = tempfile.mkdtemp(), {}, "HEADLESS-1"
+            return t
+
+        playbook.CARD_WAIT = 0.6
+        self.assertEqual(take(3).capture("toast", 0, None, ink=spec), [], "the card maps after three reads")
+        red = take(10**6).capture("toast", 0, None, ink=spec)
+        self.assertTrue(any("notify-card-body" in m and "no box" in m for m in red), red)
+
+    def test_the_toast_of_the_costumes_outlives_a_loaded_stage_sh_90(self):
+        """sh-90: under load the stage of the toast takes minutes between the notice and the capture (155 s measured with all cores
+        busy); a toast of 60 s has closed by then and has no box. The toast of the stage lives for ten minutes."""
+        import yaml
+
+        beats = yaml.safe_load((ROOT / "tests" / "configs" / "costumes.yaml").read_text())["beats"]
+        stage = next(st for b in beats if b["id"] == 5 for st in b["stages"] if "toast" in st["name"])
+        shows = [s["params"] for s in stage["steps"] if s.get("method") == "settings.set" and s.get("client") == "notify"]
+        self.assertEqual(len(shows), 1, stage["steps"])
+        self.assertGreaterEqual(min(shows[0]["shortest"], shows[0]["longest"]), 600, shows)
+
     def test_the_burn_card_says_what_the_story_says_dj2_18(self):
         """dj2-18: the person says yes to the burn by voice and the caption says ashes: the card does not say that a spoken yes
         does not count, and does not promise that the panes come back."""
