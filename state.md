@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-10 16:28 UTC)
+## Now (2026-12-10 17:23 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 16:23 week: 46.9 % (lanes: seven_day warning, real use higher)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 17:23 week: 47.0 % (lanes: seven_day warning, real use higher)
 trunk: dev 6eb05ea9 (15:05 beats6-9, playbook beats 1-9 PASS, beat 0 red); last full-green: 15574328 (16:27, 92 PASS, no flake, 12842 s)
 
 burn-down: F7 demo: beats 1-9 PASS on 6eb05ea9; left: beat 0 take metrics, full green, take
@@ -24,8 +24,8 @@ burn-down: F7 demo: beats 1-9 PASS on 6eb05ea9; left: beat 0 take metrics, full 
 | Lane | Model, branch | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet medium, standing | 16:27 15574328 GREEN 92/92; next: 6eb05ea9 |
-| take-metrics.md (F7, beat 0) | sonnet high, session_016iS3kQY4NMRf7sHZEKoiSV | 16:16 red run (debug take) in progress |
-| gate-harness.md (test-strategy 2, 6, 7) | sonnet high, session_016iS3kMGHFk6EFoQf7Jcvx4 | 14:53 landing try 2 (dev moved to 6eb05ea9) |
+| take-metrics.md (F7, beat 0) | sonnet high, session_016iS3kQY4NMRf7sHZEKoiSV | 16:52 debug take done; release take running (rule out a debug stall) |
+| gate-harness.md (test-strategy 2, 6, 7) | sonnet high, session_016iS3kMGHFk6EFoQf7Jcvx4 | 16:53 landing try 4 (since 12:22) |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) beat 0 take metrics: lane take-metrics; then a take on a full-green head, 12-11 (owner 12:28).
