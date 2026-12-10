@@ -896,6 +896,20 @@ check "docs: the step builds the site strict, says SKIP with the reason without 
     "$(grep '^docs|' "$gate" | grep -c 'SKIP: mkdocs is not installed.*FAIL: mkdocs is not installed.*mkdocs build --strict')" 1
 check "docs: no step passes as NOT RUN" "$(grep -c 'NOT RUN' "$gate")" 0
 
+for static in red-first identity ratchets; do
+    rm -f "$work/later"
+    printf '%s|echo boom; exit 1\nlater|touch %s/later\n' "$static" "$work" >"$work/steps"
+    run_gate --keep-going
+    check "keep-going: a red $static fails the gate" "$rc" 1
+    check "keep-going: a red $static runs no later step" "$(test -e "$work/later" && echo ran)" ""
+    check "keep-going: a red $static is named" "$(grep -c "^red steps: $static" "$work/out")" 1
+done
+rm -f "$work/later"
+printf 'cellred|echo boom; exit 1\nlater|touch %s/later\n' "$work" >"$work/steps"
+run_gate --keep-going
+check "keep-going: a red cell still lets the later steps run" "$(test -e "$work/later" && echo ran)" ran
+check "keep-going: a red cell fails the gate" "$rc" 1
+
 for f in "$repo"/tests/*-selftest.sh; do
     n=$(basename "$f")
     check "selftests: $n is named in default_steps" "$("$gate" --commands | grep -c "$n")" 1

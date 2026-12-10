@@ -61,6 +61,13 @@ echo base >"$work/seed/file"
 git -C "$work/seed" add file
 git_as -C "$work/seed" commit -q -m "base"
 git -C "$work/seed" push -q origin "$trunk"
+git -C "$work/seed" checkout -q -b claude/session-log
+mkdir "$work/seed/reports"
+printf '# utc\thead\ttree\tlane\ttier\tcells\tresult\twall\tbox\n' >"$work/seed/reports/gate-runs.tsv"
+git -C "$work/seed" add reports
+git_as -C "$work/seed" commit -q -m "log"
+git -C "$work/seed" push -q origin claude/session-log
+git -C "$work/seed" checkout -q "$trunk"
 git_as clone -q "$work/remote.git" "$work/box" 2>/dev/null
 land() {
     echo "$1" >"$work/seed/$1.txt"
@@ -100,6 +107,14 @@ check "the first head is green" "$(cat "$state/runs/$h1/result")" green
 check "the first green head is the last green head" "$(cat "$state/last-green")" "$h1"
 check "the gate runs the full gate with --keep-going and no --push" \
     "$(head -n 1 "$work/log" | grep -c -- '--keep-going' )$(grep -c -- '--push' "$work/log")" 10
+logshow() { git --git-dir="$work/remote.git" show "claude/session-log:$1"; }
+steps=$(logshow reports/gate-steps.tsv 2>/dev/null | grep -v -e '^#' -e '^$')
+check "gate-steps.tsv: one line per step of the full run" "$(grep -c . <<<"$steps")" 4
+check "gate-steps.tsv: the fields utc head jobs step result s" "$(grep -c "^[0-9TZ:-]*	$h1	1	build	PASS	1$" <<<"$steps")" 1
+check "gate-steps.tsv: every step of the run is named" "$(cut -f4 <<<"$steps" | tr '\n' ' ')" "build xp mc-paths hud "
+check "gate-runs.tsv: the full run has its line" "$(logshow reports/gate-runs.tsv | grep -c "	$h1	.*	trunk-watch	full	.*	green	")" 1
+check "gate-runs.tsv and gate-steps.tsv: one commit" \
+    "$(git --git-dir="$work/remote.git" show --name-only --format= claude/session-log | sort | tr '\n' ' ')" "reports/gate-runs.tsv reports/gate-steps.tsv "
 check "the gate is not told to use only steps in the full run" "$(head -n 1 "$work/log" | grep -c -- '--only')" 0
 
 watch_run

@@ -209,6 +209,25 @@ check "gate-runs.tsv: the box names the cpus" "$(cut -f9 <<<"$line" | grep -c 'n
 check "gate-runs.tsv: the log commit has the owner identity" "$(remote log -1 --format='%an <%ae>' claude/session-log)" "$owner_name <$owner_email>"
 
 fresh
+unset LAND_JOBS
+run_land
+steps_tsv=$(remote show claude/session-log:reports/gate-steps.tsv 2>/dev/null)
+check "gate-steps.tsv: one line per step of the gate log" "$(grep -vcE '^(#|$)' <<<"$steps_tsv")" 1
+sline=$(grep -v '^#' <<<"$steps_tsv" | tail -n 1)
+check "gate-steps.tsv: 6 fields" "$(awk -F'\t' '{print NF}' <<<"$sline")" 6
+check "gate-steps.tsv: the head is the landed merge" "$(cut -f2 <<<"$sline")" "$remote_trunk"
+check "gate-steps.tsv: the jobs of the gate" "$(cut -f3 <<<"$sline")" 4
+check "gate-steps.tsv: the step" "$(cut -f4 <<<"$sline")" build
+check "gate-steps.tsv: the result" "$(cut -f5 <<<"$sline")" PASS
+check "gate-steps.tsv: the seconds" "$(cut -f6 <<<"$sline")" 1
+check "gate-steps.tsv: the run line and the step lines are one commit" \
+    "$(remote show --name-only --format= claude/session-log | sort | tr '\n' ' ')" "reports/gate-runs.tsv reports/gate-steps.tsv "
+fresh
+STUB_RED=xp LAND_JOBS=3 run_land
+steps_tsv=$(remote show claude/session-log:reports/gate-steps.tsv 2>/dev/null)
+check "gate-steps.tsv: a red step is recorded as FAIL with the jobs of the run" "$(grep -c "	3	xp	FAIL	2$" <<<"$steps_tsv")" 1
+
+fresh
 other_commit one
 old=$(remote rev-parse "$trunk")
 run_land
@@ -307,11 +326,11 @@ check "an old red and a new red: nothing is pushed" "$(remote ls-tree "$trunk" |
 fresh
 unset LAND_JOBS
 run_land
-check "LAND_JOBS unset: the gate runs with --jobs 5" "$(head -n 1 "$work/log" | grep -c -- '--jobs 5')" 1
+check "LAND_JOBS unset: the gate runs with --jobs 4 (test-strategy-6)" "$(head -n 1 "$work/log" | grep -c -- '--jobs 4')$(head -n 1 "$work/log" | grep -c -- '--jobs 5')" 10
 
 fresh
 LAND_JOBS=3 run_land
-check "LAND_JOBS=3: the gate runs with --jobs 3, not 5" "$(head -n 1 "$work/log" | grep -c -- '--jobs 3')$(head -n 1 "$work/log" | grep -c -- '--jobs 5')" 10
+check "LAND_JOBS=3: the gate runs with --jobs 3, not 4" "$(head -n 1 "$work/log" | grep -c -- '--jobs 3')$(head -n 1 "$work/log" | grep -c -- '--jobs 4')" 10
 
 fresh
 STUB_SKIP=1 run_land
@@ -453,6 +472,17 @@ run_land
 run_land --status
 check "--status after a run: one line" "$(wc -l <"$work/out")" 1
 check "--status after a run: it says landed" "$(grep -c 'landed' "$work/out")" 1
+
+fresh
+mkdir -p "$work/lane/.git/land"
+printf 'start=%s\ntry=1\nphase=gate\nlane=lane\nresult=\n' "$(date +%s)" >"$work/lane/.git/land/status"
+printf 'plan: build,test,xp,hud\nbuild      PASS     1s /x\ntest       FAIL     2s /x\nxp         FAIL     3s /x\nhud        PASS     4s /x\n' >"$work/lane/.git/land/gate.log"
+run_land --status
+check "--status of a running gate: one line" "$(wc -l <"$work/out")" 1
+check "--status of a running gate: it names the red steps so far" "$(grep -c 'red test,xp' "$work/out")" 1
+printf 'plan: build,test\nbuild      PASS     1s /x\n' >"$work/lane/.git/land/gate.log"
+run_land --status
+check "--status of a running gate: no red step, no red word" "$(grep -c 'red' "$work/out")" 0
 
 fresh
 run_land
