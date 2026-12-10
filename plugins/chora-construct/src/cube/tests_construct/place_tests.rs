@@ -387,3 +387,119 @@ fn a_pane_label_is_never_wider_than_its_pane() {
         "the label with its pane {with_label:?} is wider than the pane {pane:?}"
     );
 }
+
+/// Gives every pane of `construct` the content of a plugin, as the panes of a construct file have.
+fn plugin_panes(construct: &mut Construct) {
+    for pane in &mut construct.panes {
+        pane.content = Content::Plugin {
+            plugin: "p".into(),
+            scene: pane.name.clone(),
+        };
+    }
+}
+
+/// A pane of 1280 by 720 that opened at `at` while the cube stands back.
+fn opened(construct: &mut Construct, name: &str, at: [f64; 2]) -> usize {
+    let eye = [construct.pose.x, construct.pose.z];
+    construct.panes.push(Pane {
+        name: name.into(),
+        source: format!("s-{name}"),
+        content: Content::Plugin {
+            plugin: "p".into(),
+            scene: name.into(),
+        },
+        at,
+        yaw: space::facing(eye, at),
+        size: [1280.0, 720.0],
+        taken: true,
+        attached: false,
+        placed: false,
+    });
+    construct.panes.len() - 1
+}
+
+/// The centre of the cube on the screen, across.
+fn middle(construct: &mut Construct) -> f64 {
+    let cube = cube_box(construct);
+    f64::midpoint(cube[0], cube[2])
+}
+
+/// Whether each of `names` lies left of the cube, its centre and its width on the screen.
+fn sided(construct: &mut Construct, names: &[&str]) -> Vec<(bool, f64, f64)> {
+    let across = middle(construct);
+    (names.iter())
+        .map(|n| {
+            let b = boxes(construct, n).0;
+            let x = f64::midpoint(b[0], b[2]);
+            (x < across, x, b[2] - b[0])
+        })
+        .collect()
+}
+
+/// Every pane of `names` with its label is on the screen, clear of the cube and of the others.
+fn assert_all_clear(construct: &mut Construct, names: &[&str]) {
+    let cube = cube_box(construct);
+    let width = construct.lens.w;
+    let laid: Vec<_> = (names.iter())
+        .map(|name| (*name, labelled(construct, name)))
+        .collect();
+    for (k, (a, ba)) in laid.iter().enumerate() {
+        assert!(ba[0] >= 0.0 && ba[2] <= width, "{a} {ba:?} is cut");
+        assert!(clear(cube, *ba), "{a} {ba:?} is over the cube {cube:?}");
+        for (b, bb) in &laid[k + 1..] {
+            assert!(
+                clear(*ba, *bb),
+                "{a} {ba:?} and {b} {bb:?} lie over each other"
+            );
+        }
+    }
+}
+
+/// Beat 3 stage 8 (rc 11, F7, sh-89; act 15): four panes beside the cube, two on a side, each side with no
+/// free slot at full width. A fifth pane that opens joins a side, and that row is laid again: all five are on
+/// the screen and clear of the cube and of each other, the panes of a side at one width, and the panes that
+/// shared a side before keep their order across it.
+#[test]
+fn a_third_pane_on_a_full_side_lays_the_row_again() {
+    let long = "Index of /home/user/chora/docs/ - Google Chrome";
+    let mut construct = with_panes(
+        "place-third",
+        &[
+            ("mc", [-300.0, 1100.0], [1280.0, 720.0]),
+            ("foot", [-500.0, 1100.0], [1280.0, 720.0]),
+            (long, [500.0, 1100.0], [1280.0, 720.0]),
+            ("tiling", [700.0, 1100.0], [1280.0, 720.0]),
+        ],
+    );
+    plugin_panes(&mut construct);
+    stepped_back(&mut construct);
+    construct.make_rooms(true).unwrap();
+    let four = ["mc", "foot", long, "tiling"];
+    let before = sided(&mut construct, &four);
+    let third = opened(&mut construct, "sunset", [-700.0, 1100.0]);
+    construct.make_room(third, None).unwrap();
+    let names = ["mc", "foot", long, "tiling", "sunset"];
+    assert_all_clear(&mut construct, &names);
+    let after = sided(&mut construct, &names);
+    for left in [true, false] {
+        let wides: Vec<f64> = (after.iter())
+            .filter(|p| p.0 == left)
+            .map(|p| p.2)
+            .collect();
+        assert!(
+            wides.iter().all(|w| (w - wides[0]).abs() <= 1.5),
+            "the panes of a side share one width: {wides:?}"
+        );
+    }
+    let pairs = (0..four.len()).flat_map(|a| (a + 1..four.len()).map(move |b| (a, b)));
+    for (a, b) in pairs.filter(|(a, b)| before[*a].0 == before[*b].0 && after[*a].0 == after[*b].0)
+    {
+        assert_eq!(
+            before[a].1 < before[b].1,
+            after[a].1 < after[b].1,
+            "{} and {} keep their order: {before:?} then {after:?}",
+            four[a],
+            four[b]
+        );
+    }
+}
