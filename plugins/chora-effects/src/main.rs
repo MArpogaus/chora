@@ -11,11 +11,6 @@
 //! the burn is the core's, so a recording steps it frame by frame, and the
 //! burn ends when the core says that the animation ended.
 
-#![allow(
-    clippy::print_stderr,
-    reason = "a plugin logs to stderr, which the session keeps"
-)]
-
 mod burn;
 mod config;
 
@@ -302,24 +297,29 @@ impl Effects {
     }
 
     /// The hidden windows and panes that are still in the scene.
-    fn present(&mut self, windows: Vec<Window>) -> Vec<Window> {
+    fn present(&mut self, windows: &[Window]) -> Result<Vec<Window>, ClientError> {
         let query = json!({"selector": "*"});
-        let nodes: Vec<Value> = (self.rt.conn)
-            .call("scene.query", query)
-            .unwrap_or_default();
-        windows
-            .into_iter()
+        let nodes: Vec<Value> = (self.rt.conn).call("scene.query", query)?;
+        Ok(windows
+            .iter()
             .filter(|w| {
                 nodes
                     .iter()
                     .any(|n| n["id"].as_str() == Some(w.id.as_str()))
             })
-            .collect()
+            .cloned()
+            .collect())
     }
 
     fn restore(&mut self) -> Result<Value, RpcError> {
         let hidden = std::mem::take(&mut self.hidden);
-        let windows = self.present(hidden);
+        let windows = match self.present(&hidden) {
+            Ok(windows) => windows,
+            Err(err) => {
+                self.hidden = hidden;
+                return Err(rejected(&err));
+            }
+        };
         let ids: Vec<String> = windows.iter().map(|w| w.id.clone()).collect();
         if let Err(err) = self.rt.conn.apply(burn::opacity(&windows, false)) {
             self.hidden = windows;
@@ -438,7 +438,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         fired: Value::Null,
     };
     let kept = kept.map_or_else(Vec::new, |text| burn::unkept(&text, &session_key()));
-    effects.hidden = effects.present(kept);
+    effects.hidden = effects.present(&kept).unwrap_or(kept);
     loop {
         let wait = if effects.playing.is_empty() {
             Duration::from_secs(1)
@@ -498,6 +498,42 @@ mod tests {
             (0.95..=0.98).contains(&gone),
             "the last of a pane is gone at {gone} of the burn, not between 0.95 and 0.98"
         );
+    }
+
+    /// qc8-3: a restore whose look at the scene fails keeps the hidden
+    /// windows, so a later restore can still show them.
+    #[test]
+    fn a_restore_that_cannot_see_the_scene_keeps_the_hidden_windows() {
+        let core = chora_kit::testing::FakeCore::start();
+        let dir = chora_kit::testing::TempDir::new("chora-effects-restore");
+        let settings = settings::File::<Config>::load(dir.join("none.yaml"), config::DEFAULT)
+            .expect("the default settings load");
+        let window = Window {
+            id: "s1".to_owned(),
+            output: "HEADLESS-1".to_owned(),
+            rect: [0.0, 0.0, 10.0, 10.0],
+            opacity: 1.0,
+        };
+        let mut effects = Effects {
+            rt: core.runtime(NAME),
+            settings,
+            shaders: Shaders {
+                burn: String::new(),
+                fire: String::new(),
+            },
+            playing: Vec::new(),
+            hidden: vec![window.clone()],
+            burns: 0,
+            done: Vec::new(),
+            looked: Instant::now(),
+            fired: Value::Null,
+        };
+        core.refuse_next("scene.query");
+        assert!(
+            effects.restore().is_err(),
+            "a restore that saw no scene fails"
+        );
+        assert_eq!(effects.hidden, vec![window], "the hidden window is kept");
     }
 
     #[test]
