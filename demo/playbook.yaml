@@ -232,6 +232,7 @@ beats:
     - {do: click, pane: tiling}
     - {do: wait, seconds: 1.2}
     assert:
+    - {space: {entered: tiling}}
     - {windows: {same_as: take}}
     - {capture: {name: tiling, colours: 40, differs_from: space, output: tiling}}
   - name: The window tiles in

@@ -829,6 +829,23 @@ class OneTake(unittest.TestCase):
         take.S = types.SimpleNamespace(rect=lambda sel, out=None: None)
         self.assertTrue(any("not shown" in m for m in check(None)), check(None))
 
+    def test_the_space_assert_entered_reds_a_pane_that_still_stands_back_in_the_space(self):
+        """Take-metrics cause 1: the click on the tiling pane never reached the construct, every state assert stayed green; the
+        pane of a window manager that the construct flew into fills the screen, one that stands back in the space does not."""
+        take = Take()
+        screen = [0, 0, 1280, 720]
+        take.S = types.SimpleNamespace(rect=lambda sel, out=None: {"id:construct-look": screen, "id:construct-manager-tiling": [1157, 333, 114, 54]}.get(sel))
+        check = playbook.a_space(take, {"entered": "tiling"})
+        self.assertTrue(any("did not enter the pane tiling" in m for m in check(None)), check(None))
+        take.S = types.SimpleNamespace(rect=lambda sel, out=None: {"id:construct-look": screen, "id:construct-manager-tiling": [0, 0, 1280, 720]}.get(sel))
+        self.assertEqual(check(None), [])
+        take.S = types.SimpleNamespace(rect=lambda sel, out=None: None)
+        self.assertTrue(any("not shown" in m for m in check(None)), check(None))
+
+    def test_the_fly_in_to_the_tiling_pane_asserts_that_the_construct_entered_it(self):
+        stage = next(st for st in {b["id"]: b for b in playbook.load()["beats"]}[4]["stages"] if st.get("mark") == "tiling.in")
+        self.assertIn({"space": {"entered": "tiling"}}, stage["assert"])
+
 
 class Showcase(unittest.TestCase):
     """dm-10, dm-12, dm-17: the rice showcase of beat 4, the dark crossfade of beat 6, the ending of beat 9."""
