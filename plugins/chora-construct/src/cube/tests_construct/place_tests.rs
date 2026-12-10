@@ -503,3 +503,35 @@ fn a_third_pane_on_a_full_side_lays_the_row_again() {
         );
     }
 }
+
+/// Beat 3 stage 8 (rc 11, F7, sh-89): two panes beside the cube on the left and a wide Index on the right.
+/// A pane that opens over the cube joins the side with fewer panes, the right, though it opened nearer the
+/// left.
+#[test]
+fn a_pane_goes_to_the_side_with_fewer_panes() {
+    let long = "Index of /home/user/chora/docs/ - Google Chrome";
+    let mut construct = with_panes(
+        "place-fewer",
+        &[
+            ("mc", [-300.0, 1100.0], [300.0, 200.0]),
+            ("foot", [-500.0, 1100.0], [300.0, 200.0]),
+            (long, [500.0, 1100.0], [1280.0, 720.0]),
+        ],
+    );
+    plugin_panes(&mut construct);
+    stepped_back(&mut construct);
+    construct.make_rooms(true).unwrap();
+    let three = ["mc", "foot", long];
+    let sides: Vec<bool> = sided(&mut construct, &three).iter().map(|p| p.0).collect();
+    assert_eq!(
+        sides,
+        [true, true, false],
+        "two panes left, the Index right"
+    );
+    let new = opened(&mut construct, "sunset", [-100.0, 1100.0]);
+    construct.make_room(new, None).unwrap();
+    let names = ["mc", "foot", long, "sunset"];
+    assert_all_clear(&mut construct, &names);
+    let after = sided(&mut construct, &names);
+    assert!(!after[3].0, "sunset lies right of the cube: {after:?}");
+}
