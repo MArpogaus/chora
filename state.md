@@ -27,7 +27,7 @@ burn-down: F1-6, F8 to check against full-green 9c3c6408 at the 12:50 selfcheck;
 | beat4-lay-r2.md (sh-89) | sonnet high, session_016iS3kPk5tVPsSRAFH4kGxs | 09:22 landing gate step 29/92, green so far |
 | trunk-watch-r1.md | sonnet medium, standing | 08:00 9c3c6408 GREEN 91/91; idle since 08:01 (6e26ad64 run lost?), PM nudged 09:25 |
 | beat5-xp.md (F7) | sonnet high, session_016iS3kM1n8qA3Acs49ov8hg | 09:09 red run at beat 5 act 29 |
-| qc-r8.md (rc 6) | opus high | 09:24 started on 9c3c6408 |
+| qc-r8.md (rc 6) | opus high, session_016iS3kLezUPgCsq7kUU1xUT | 09:24 started on 9c3c6408 |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) beat 5 acts 24, 32: lane beat5-xp; act 34 label gap: beat4-lay-r2 step 3.
