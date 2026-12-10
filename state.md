@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-10 18:30 UTC)
+## Now (2026-12-10 18:38 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 18:23 week: 47.0 % (lanes: seven_day warning, real use higher)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 18:37 week: 47.5 % (lanes: seven_day warning, real use higher)
 trunk: dev 182ea5ea (18:28 gate-harness); last full-green: 15574328 (16:27, 92 PASS, no flake, 12842 s)
 
 burn-down: F7 demo: beats 1-9 PASS on 6eb05ea9; left: beat 0 take metrics, full green, take
@@ -24,11 +24,12 @@ burn-down: F7 demo: beats 1-9 PASS on 6eb05ea9; left: beat 0 take metrics, full 
 | Lane | Model, branch | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet medium, standing | 16:27 15574328 GREEN 92/92; next: 6eb05ea9 |
-| take-metrics.md (F7, beat 0) | sonnet high, session_016iS3kQY4NMRf7sHZEKoiSV | 16:52 debug take done; release take running (rule out a debug stall) |
+| beat0-blend.md (F7, cause 4) | sonnet medium | 18:4x starting |
+| beat0-flight.md (F7, cause 1) | sonnet high | 18:4x starting |
 | trunk-jobs.md (test-strategy 1) | sonnet medium, session_016iS3kPtiZAyTzz1T1Kb934 | 18:30 started (gate-harness LANDED 182ea5ea 18:28) |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
-0. (rc 11, F7) beat 0 take metrics: lane take-metrics; then a take on a full-green head, 12-11 (owner 12:28).
+0. (rc 11, F7) beat 0: take-metrics round 1 red at context (4 causes); round 2: lanes beat0-blend, beat0-flight; pops (causes 2, 3) 12-11 00:00; then a take on a full-green head, 12-11 (owner 12:28).
 1. (rc 3, owner 11:03) test-strategy 1: lane trunk-jobs; then 3 (gate-steps.txt); 4, 8 after a day of gate-steps.tsv rows.
 2. (rc 1, vision: core lean) qc8-1 MAJOR place.rs:56 give chord in core: a grab flag; 12-11 00:00 (day cap; core path, full gate); qc8-2, 5, 6 MINOR after.
 3. (rc 3) cube (sh-98 + 18:13: 2 in 7 d, fix lane next), load flakes sh-91..97 (6 at --jobs 5 in one run): a fix lane per cell that flakes twice in 7 days (procedures 4); trunk-watch full runs decide.

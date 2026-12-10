@@ -3,6 +3,7 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
+- demo/tour/launch.py:17 hardcodes BIN=target/debug: release takes impossible (take-metrics); make it env-driven in a demo lane | PM
 - 12-08 mc-remote volume-mouse 1920x1080 "door says Volume 50% at the start" red in land.sh gate --jobs 3 (land-r2 try 2), PASS 2/2 alone: flakes ledger (load) | PM
 - 12-08 PM box disk 3.6 G free stopped the gate (needs 6 G): land.sh keeps its worktree target (7.2 G) beside lane worktrees; one target per landing, remove lane targets after (friction) | PM
 - pull cell red 2x in full gate on a 4-core lane box (panel-env), green alone 514 s: flakes ledger, load | PM
@@ -19,7 +20,7 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 12-11 00:00Z start qc8-1 lane (Queue 2) and the cube flake fix lane (Queue 3: sh-98 + 12-10 18:13, two in 7 days), day cap | PM
+- 12-11 00:00Z start qc8-1 lane (Queue 2), beat0-pop lane (take-metrics causes 2, 3: beat 3 24.70 s, beat 5 130.27 s; round 2) and the cube flake fix lane (Queue 3: sh-98 + 12-10 18:13, two in 7 days), day cap | PM
 
 ## Waiting
 
