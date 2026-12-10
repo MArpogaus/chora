@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-10 13:24 UTC)
+## Now (2026-12-10 14:23 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 13:24 week: 46.6 % (lanes: seven_day warning, real use higher)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 14:23 week: 46.6 % (lanes: seven_day warning, real use higher)
 trunk: dev 15574328 (12:45 beat5-xp, beats 1-5 PASS); last full-green: 6e26ad64 (12:52, 90 PASS, 12274 s; cube flake sh-98)
 
 burn-down: no full verdict on dev 15574328 yet (6e26ad64 last); F7 = demo, beats 1-5
@@ -24,8 +24,8 @@ burn-down: no full verdict on dev 15574328 yet (6e26ad64 last); F7 = demo, beats
 | Lane | Model, branch | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet medium, standing | 12:52 6e26ad64 GREEN 90 (sh-98 cube flake); next: 15574328 |
-| beats6-9.md (F7) | sonnet high, session_016iS3kMu8o7ocXSaCHcCyJM | 13:18 beats 7-9 pass; act 34 red: red test first |
-| gate-harness.md (test-strategy 2, 6, 7) | sonnet high, session_016iS3kMGHFk6EFoQf7Jcvx4 | 13:01 landing try 2 (dev moved) |
+| beats6-9.md (F7) | sonnet high, session_016iS3kMu8o7ocXSaCHcCyJM | 14:12 landing try 1 (54 steps) |
+| gate-harness.md (test-strategy 2, 6, 7) | sonnet high, session_016iS3kMGHFk6EFoQf7Jcvx4 | 13:53 try red mc-remote (flake?); 14:14 landing again |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) beats 6-9: lane beats6-9; then a take on a full-green head, 12-11 (owner 12:28).
