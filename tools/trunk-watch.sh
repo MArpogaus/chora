@@ -22,6 +22,8 @@
 #   TRUNK_WATCH_GATE    the gate script (default tests/merge-gate.sh of the work
 #                       tree; tests/trunk-watch-selftest.sh stubs it)
 # A cell that is red in the full run runs once more alone; green alone is a flake.
+# Each full run is one line in gate-runs.tsv and its step seconds are lines in
+# gate-steps.tsv of the log branch, one commit (tools/land.sh --record).
 # Exit status: 0 (also for a red head: read the report), 2 a usage error.
 set -u
 
@@ -129,7 +131,7 @@ work_tree() {
 }
 
 run_inner() {
-    local sha=$inner dir=$state/runs/$inner last base gate code step reds="" flaky="" kept=""
+    local sha=$inner dir=$state/runs/$inner last base gate code step reds="" flaky="" kept="" verdict
     echo $$ >"$dir/pid"
     last=$(cat "$state/last-green" 2>/dev/null)
     base=${last:-$(g rev-parse -q --verify "$sha~1" || echo "$sha")}
@@ -166,6 +168,11 @@ run_inner() {
         echo "$sha" >"$state/last-green"
     fi
     echo "$sha $(cat "$dir/result")" >>"$state/history"
+    verdict=$(cat "$dir/result")
+    [ -z "$kept" ] || verdict="red:$(tr ' ' ',' <<<"${kept% }")"
+    (cd "$repo" && LAND_REMOTE=$remote "$(dirname "$self")/land.sh" --record --head "$sha" --lane trunk-watch \
+        --tier full --cells full --result "$verdict" --wall "$SECONDS" --steps "$dir/gate.log" --jobs 1) \
+        >>"$dir/runner.log" 2>&1
 }
 
 words() { tr '\n' ' ' <"$1" | sed 's/ *$//'; }
