@@ -20,12 +20,12 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - swarm-7 wave 1 MINORs xp-51, mc-64, mc-65, co-82 into ledgers; pointer leads withdrawn (act.py scale fault, fixed 891058e9)
 
 ## Next
-- 12-11 00:00Z start qc8-1 lane (Queue 2), beat0-pop lane (take-metrics causes 2, 3: beat 3 24.70 s, beat 5 130.27 s; round 2) and the cube flake fix lane (Queue 3: sh-98 + 12-10 18:13, two in 7 days), day cap | PM
+- 12-11 00:00Z start qc8-1 lane (Queue 2), beat0-pop lane (take-metrics causes 2, 3: beat 3 24.70 s, beat 5 130.27 s; round 2), the cube flake fix lane (sh-98 + 12-10 18:13) and the xp-readable chat.show flake fix lane (sh-86, sh-100, xp-64), day cap 53.9 | PM
 
 ## Waiting
 
 ## Scheduled
 
 ## Self-optimize
-- 12-10 20:23Z hourly lane pulse (+ context_usage of each lane: over 220 k -> stop message) (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 12-10 21:23Z hourly lane pulse (+ context_usage of each lane: over 220 k -> stop message) (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
 - 12-11 12:50Z daily selfcheck (sonnet critic; Fable cause lane rule new) | PM
