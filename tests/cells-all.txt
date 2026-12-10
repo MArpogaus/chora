@@ -119,6 +119,7 @@ tests/gate-one-cube.sh
 tests/gate-package-deps.sh
 tests/gate-package-lists.sh
 tests/gate-persona-keep.sh
+tests/gate-playbook-beat4.sh
 tests/gate-playbook.sh
 tests/gate-probe-hangup.sh
 tests/gate-ratchets-selftest.sh
