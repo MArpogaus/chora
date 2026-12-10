@@ -686,6 +686,93 @@ fn giving_a_window_to_the_xp_of_a_manager_pane_flies_to_that_pane() {
     );
 }
 
+/// take-metrics cause 1 (beat0-flight): the fly-in to the pane of a window
+/// manager notes no pane to fly back from, so the fly-out key (`Alt+Escape`)
+/// left the camera in the pane. The fly-out flies back to the pose where the
+/// fly-in began, in the time of every fly-out.
+#[test]
+fn the_fly_out_of_a_manager_pane_flies_back_to_where_the_fly_in_began() {
+    let (mut construct, core, _lines) = super::with_hint_bar("reach-fly-out-manager");
+    the_pane_window(&mut construct, &core);
+    construct.cube = None;
+    construct
+        .settings
+        .value
+        .managers
+        .insert("xp".into(), "true".into());
+    construct.open_manager("xp", None, None).unwrap();
+    construct.glide = None;
+    let began = construct.target();
+    let shown = construct.panes.iter().position(
+        |pane| matches!(&pane.content, crate::Content::Manager { manager } if manager == "xp"),
+    );
+    construct.fly_in(shown.expect("xp keeps its pane")).unwrap();
+    let into = (construct.glide.take()).and_then(|glide| glide.into);
+    construct
+        .snap(into.expect("the fly-in notes the manager pane it flies into"))
+        .unwrap();
+    assert!(construct.in_pane(), "the camera is in the pane");
+    construct.fly_out().unwrap();
+    assert_eq!(construct.target(), began, "the camera flies back");
+    let glide = construct.glide.as_ref().expect("the fly-out glides");
+    assert_eq!(glide.ms, crate::FLY_OUT_MS);
+}
+
+/// I3 of beat 4 (beat0-flight r2): the window of a window manager had the
+/// core focus while the camera was in its pane; the fly-out gives the
+/// keyboard to the look node of the walk, so the construct holds the focus
+/// again, not that window of another client (`state.get` focus).
+#[test]
+fn the_fly_out_of_a_manager_pane_leaves_the_focus_with_the_look() {
+    use chora_kit::runtime::Plugin as _;
+    let (mut construct, core, _lines) = super::with_hint_bar("reach-fly-out-focus");
+    the_pane_window(&mut construct, &core);
+    construct.cube = None;
+    construct
+        .settings
+        .value
+        .managers
+        .insert("xp".into(), "true".into());
+    construct.open_manager("xp", None, None).unwrap();
+    construct.glide = None;
+    let shown = construct.panes.iter().position(
+        |pane| matches!(&pane.content, crate::Content::Manager { manager } if manager == "xp"),
+    );
+    construct.fly_in(shown.expect("xp keeps its pane")).unwrap();
+    let into = (construct.glide.take()).and_then(|glide| glide.into);
+    construct
+        .snap(into.expect("the fly-in notes the manager pane it flies into"))
+        .unwrap();
+    construct.active = true;
+    construct.core_focus = Some("xp-window".into());
+    construct.fly_out().unwrap();
+    assert_eq!(
+        construct.state().unwrap()["focus"],
+        serde_json::json!({"holder": "construct"}),
+        "the walk holds the focus after the fly-out"
+    );
+}
+
+/// beat0-flight r2: `pane.fly` takes an optional `ms`, the time of the
+/// fly-in; without it the fly-in takes `FLY_MS`, as every other fly-in.
+#[test]
+fn pane_fly_takes_the_time_of_the_flight_and_keeps_the_default_without() {
+    use chora_kit::runtime::Plugin as _;
+    let (mut construct, core, _lines) = super::with_hint_bar("reach-pane-fly-ms");
+    the_pane_window(&mut construct, &core);
+    let name = construct.panes[0].name.clone();
+    construct
+        .method("pane.fly", serde_json::json!({"name": name, "ms": 700}))
+        .unwrap();
+    assert_eq!(construct.glide.as_ref().map(|g| g.ms), Some(700.0));
+    construct.fly_out().unwrap();
+    construct.glide = None;
+    construct
+        .method("pane.fly", serde_json::json!({"name": name}))
+        .unwrap();
+    assert_eq!(construct.glide.as_ref().map(|g| g.ms), Some(crate::FLY_MS));
+}
+
 /// rcrr8-3 (review r8, NIT): an answer false that comes at once (the
 /// face manager refuses the call) is asked again no sooner than
 /// `ASK_LIMIT` after the question, not on the next look: the looks of a

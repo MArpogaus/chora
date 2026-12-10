@@ -98,7 +98,7 @@ use crate::{
     config::{Action, Config, Own},
     file::{Kind, PaneFile},
     hud::{LIST, LIST_ROWS, Look, Metrics},
-    methods::{GlideTo, ManagerPane, MovePane, Named, OpenCube, ResizePane, exported_methods},
+    methods::{Fly, GlideTo, ManagerPane, MovePane, Named, OpenCube, ResizePane, exported_methods},
     panes::{PaneLook, configure, create, handed_over, mirror_size, shadow_w, update, vec3},
     space::{Lens, Pose},
 };

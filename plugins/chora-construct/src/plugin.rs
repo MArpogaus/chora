@@ -4,9 +4,9 @@
 use chora_kit::cube;
 
 use super::{
-    ClientError, Construct, Entry, Event, Give, GlideTo, Grab, ManagerPane, MovePane, Named,
-    OpenCube, Plugin, Pose, ResizePane, RpcError, Runtime, Store, Value, file, give, json, moved,
-    runtime,
+    ClientError, Construct, Entry, Event, FLY_MS, Fly, Give, GlideTo, Grab, ManagerPane, MovePane,
+    Named, OpenCube, Plugin, Pose, ResizePane, RpcError, Runtime, Store, Value, file, give, json,
+    moved, runtime,
 };
 
 impl Plugin for Construct {
@@ -185,12 +185,12 @@ impl Plugin for Construct {
                 Ok(Value::Null)
             }
             "pane.fly" => {
-                let Named { name } = runtime::params(params)?;
+                let Fly { name, ms } = runtime::params(params)?;
                 let i = self.pane_named(&name)?;
                 if self.flown.is_some() {
                     self.fly_out().map_err(rejected)?;
                 }
-                self.fly_in(i).map_err(rejected)?;
+                self.fly_in_for(i, ms.unwrap_or(FLY_MS)).map_err(rejected)?;
                 Ok(Value::Null)
             }
             _ => Err(RpcError::new(RpcError::METHOD_NOT_FOUND, method)),

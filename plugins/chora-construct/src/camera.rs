@@ -426,6 +426,11 @@ impl Construct {
     /// flight is lost, after the chords of the construct are held, so that
     /// none reaches it (co-83).
     pub(crate) fn fly_in(&mut self, i: usize) -> Result<(), ClientError> {
+        self.fly_in_for(i, FLY_MS)
+    }
+
+    /// `fly_in` in `ms` milliseconds.
+    pub(crate) fn fly_in_for(&mut self, i: usize, ms: f64) -> Result<(), ClientError> {
         self.seen_aside(&self.panes[i].source.clone());
         let left = self.flown.take().or_else(|| take_flight(&mut self.glide));
         if let Some(left) = &left {
@@ -447,10 +452,15 @@ impl Construct {
                 attached: false,
                 plugin: Some((plugin.clone(), scene.clone())),
             }),
-            Content::Manager { .. } => None,
+            Content::Manager { .. } => Some(Flown {
+                surface: pane.source.clone(),
+                back,
+                attached: false,
+                plugin: None,
+            }),
         };
         let window = matches!(pane.content, Content::Window { .. }).then(|| pane.source.clone());
-        self.glide_to(to, FLY_MS, into);
+        self.glide_to(to, ms, into);
         self.regrab()?;
         match window {
             Some(surface) => self.rt.conn.apply(vec![focus::give(surface)]),
@@ -499,7 +509,8 @@ impl Construct {
         )
     }
 
-    /// The end of a fly-in: the window leaves its pane and shows over the
+    /// The end of a fly-in: a pane of a window manager only notes where to
+    /// fly back to; the window leaves its pane and shows over the
     /// space at whole pixels, takes the pointer and the keyboard, and the
     /// fly-out key is grabbed. While the key sheet shows, opened during
     /// the flight, the sheet keeps the keyboard and its close gives it to
@@ -519,6 +530,13 @@ impl Construct {
         }
         let surface = flown.surface.clone();
         self.seen_aside(&surface);
+        if (self.panes.iter())
+            .any(|p| matches!(p.content, Content::Manager { .. }) && p.source == surface)
+        {
+            self.flown = Some(flown);
+            self.frame()?;
+            return self.regrab();
+        }
         let Some(pane) = self.panes.iter().find(|p| p.window() == Some(&surface)) else {
             return Ok(());
         };
@@ -667,7 +685,8 @@ impl Construct {
     }
 
     /// Puts the window back into its pane and gives the keys back to the
-    /// walk.
+    /// walk. A window of another client that had the keys in its pane (a
+    /// manager's) is no focus any more then (I3, beat0-flight r2).
     pub(crate) fn unsnap(&mut self, surface: Option<&str>, walk: bool) -> Result<(), ClientError> {
         let mut commands = vec![update(
             LOOK,
@@ -677,6 +696,9 @@ impl Construct {
             },
         )];
         if walk {
+            if (self.core_focus.as_deref()).is_some_and(|f| !self.own_window(f)) {
+                self.core_focus = None;
+            }
             commands.push(self.keys_to_the_walk());
         }
         let pane = surface.and_then(|s| self.panes.iter().find(|p| p.window() == Some(s)));
