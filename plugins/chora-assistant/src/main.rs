@@ -558,7 +558,21 @@ impl Agent {
         let scale = outputs.iter().map(|o| o.scale).fold(1.0, f64::max);
         let wanted = self.switcher.applied().output.as_str();
         let at = outputs.iter().position(|o| o.name == wanted).unwrap_or(0);
-        Ok(outputs.into_iter().nth(at).map(|o| (o, scale)))
+        let face =
+            self.switcher.in_face() && self.values.chat().form == chora_kit::hud::ChatForm::Xp;
+        Ok(outputs.into_iter().nth(at).map(|mut o| {
+            if face {
+                let [x, y, w, h] = match o.layout_area() {
+                    [_, _, w, h] if w <= 0 || h <= 0 => {
+                        [o.position[0], o.position[1], o.size[0], o.size[1]]
+                    }
+                    area => area,
+                };
+                o.default_work_area = [x, y, w, h - XP_TASKBAR];
+                o.work_area = o.default_work_area;
+            }
+            (o, scale)
+        }))
     }
 
     /// The mark of the item under the pointer shows, and goes when the
@@ -735,6 +749,9 @@ fn serve_wait(agent: &mut Agent) -> Duration {
 
 /// The methods of the core every plugin exports: its state and the clock of
 /// a recording.
+/// The height of the taskbar that a face of xp draws on the screen, in px.
+const XP_TASKBAR: i32 = 30;
+
 fn runtime_methods() -> Vec<ExportMethod> {
     vec![chora_kit::runtime::state_method(), clock::method()]
 }
@@ -1445,6 +1462,41 @@ mod tests {
         agent.greet_with(now, true).unwrap();
         assert!(agent.said.is_none(), "the paperclip greeted over a window");
         assert!(agent.greet.is_some(), "the greeting is still due");
+    }
+
+    /// Beat 5: the camera stands in a face of xp: the taskbar of that face is drawn on the
+    /// screen, but not in the work area of the output, so the paperclip stands above it and covers
+    /// neither the clock nor the speaker of the tray.
+    #[test]
+    fn in_a_face_of_xp_the_paperclip_stands_above_the_taskbar_of_the_face() {
+        let (mut agent, _dirs) = xp_agent("clip-face");
+        let (output, _) = agent.output().unwrap().expect("an output");
+        let whole = assistant::work_area(&output);
+        agent.switcher.set_face("xp", Instant::now());
+        let (output, _) = agent.output().unwrap().expect("an output");
+        let area = assistant::work_area(&output);
+        assert_eq!(
+            area[1] + area[3],
+            whole[1] + whole[3] - 30,
+            "the work area keeps the taskbar of the face out: {area:?} of {whole:?}"
+        );
+    }
+
+    /// b5-3 (demo beat 5): the settings build the figure again (`settings.set hud: xp` a moment after the
+    /// greeting); the sentence that the paperclip still speaks stands again in its balloon, as after a
+    /// change of the look (`redraw`), and does not go with the old figure.
+    #[test]
+    fn a_figure_built_again_by_the_settings_keeps_the_sentence_it_speaks_b5_3() {
+        let (mut agent, _dirs) = xp_agent("say-again-settings");
+        let now = clock::now();
+        agent.said = Some(("Good morning".to_owned(), now + Duration::from_secs(12)));
+        let commands = agent.replace_assistant().unwrap();
+        assert!(
+            commands
+                .iter()
+                .any(|c| matches!(c, Command::Create { id, .. } if id == "hud-line")),
+            "the balloon of the sentence is made again: {commands:?}"
+        );
     }
 
     /// do-5 / xp-30: the first start in xp keeps xp-30: the greeting waits while a window lies under the

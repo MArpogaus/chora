@@ -963,6 +963,7 @@ impl Agent {
             ));
             self.card = Some(shown);
         }
+        commands.extend(self.say_again(now));
         commands.extend(self.sync_badge()?);
         commands.extend(self.sync_row()?);
         Ok(commands)

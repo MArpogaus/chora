@@ -151,6 +151,34 @@ class File(unittest.TestCase):
         self.assertEqual(len(shows), 1, stage["steps"])
         self.assertGreaterEqual(min(shows[0]["shortest"], shows[0]["longest"]), 600, shows)
 
+    def test_beat_5_starts_from_a_state_that_has_not_greeted_b5_1(self):
+        """b5-1: the paperclip greets once per state, at the first look of xp (do-5); the HUD wears the look of its face (do-4), so
+        beat 3, where the cube of xp opens, spends the greeting long before beat 5 asserts the balloon (`hud-line`) at the entry
+        into xp. The first stage of beat 5 forgets the greeting first, as a first morning in xp has not greeted."""
+        beat = next(b for b in playbook.load()["beats"] if b["id"] == 5)
+        first = beat["stages"][0]
+        asks = [c for c in first["assert"] if "node" in c and "hud-line" in c["node"].get("present", [])]
+        self.assertEqual(len(asks), 1, "the stage still asserts the balloon of the greeting")
+        self.assertEqual(first["steps"][0], {"do": "forget", "what": "greeting"}, first["steps"])
+        self.assertIn("forget", playbook.STEPS)
+
+    def test_forget_greeting_removes_the_file_that_keeps_it_once_b5_1(self):
+        """b5-1: the step takes away `assistant-greeted` of the state home of the session, after the cues before it ran, and does
+        not fail when the paperclip has not greeted yet."""
+        flushed = []
+        state = pathlib.Path(tempfile.mkdtemp()) / "state"
+        (state / "chora").mkdir(parents=True)
+        greeted = state / "chora" / "assistant-greeted"
+        greeted.write_text("1\n")
+        t = object.__new__(playbook.Take)
+        t.t = types.SimpleNamespace(flush=flushed.append)
+        t.services = types.SimpleNamespace(env={"XDG_STATE_HOME": str(state)})
+        t.said, t.closing = [], []
+        t.step({"do": "forget", "what": "greeting"})
+        self.assertFalse(greeted.exists())
+        self.assertEqual(len(flushed), 1, "the cues before it have run")
+        t.step({"do": "forget", "what": "greeting"})
+
     def test_the_burn_card_says_what_the_story_says_dj2_18(self):
         """dj2-18: the person says yes to the burn by voice and the caption says ashes: the card does not say that a spoken yes
         does not count, and does not promise that the panes come back."""

@@ -275,6 +275,12 @@ impl Switcher {
         self.told.replace(now.clone()).as_ref() != Some(&now)
     }
 
+    /// The camera stands in a face of a manager.
+    #[must_use]
+    pub fn in_face(&self) -> bool {
+        !self.face.is_empty()
+    }
+
     /// The camera of the construct stands in the face of a manager, named
     /// by `construct.view {face}`, or leaves it (an empty name).
     pub fn set_face(&mut self, face: &str, now: Instant) {
