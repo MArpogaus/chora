@@ -28,7 +28,7 @@ burn-down: F1-6, F8 to check against full-green 9c3c6408 at the 12:50 selfcheck;
 | beat4-lay-r2.md (sh-89) | sonnet high, session_016iS3kPk5tVPsSRAFH4kGxs | 07:37 started: pull overlap, red unit test first |
 | land-fast.md | sonnet high | LANDED 6e26ad64 07:09; archived |
 | trunk-watch-r1.md | sonnet medium, standing | 08:00 9c3c6408 GREEN 91/91; now full run on 6e26ad64 |
-| beat5-xp.md (F7) | sonnet high | 08:01 started: beat 5 acts 24, 32 |
+| beat5-xp.md (F7) | sonnet high, session_016iS3kM1n8qA3Acs49ov8hg | 08:01 started: beat 5 acts 24, 32 |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) beat 5 acts 24, 32: lane beat5-xp; act 34 label gap: beat4-lay-r2 step 3.
