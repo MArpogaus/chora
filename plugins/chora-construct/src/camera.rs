@@ -447,7 +447,12 @@ impl Construct {
                 attached: false,
                 plugin: Some((plugin.clone(), scene.clone())),
             }),
-            Content::Manager { .. } => None,
+            Content::Manager { .. } => Some(Flown {
+                surface: pane.source.clone(),
+                back,
+                attached: false,
+                plugin: None,
+            }),
         };
         let window = matches!(pane.content, Content::Window { .. }).then(|| pane.source.clone());
         self.glide_to(to, FLY_MS, into);
@@ -499,7 +504,8 @@ impl Construct {
         )
     }
 
-    /// The end of a fly-in: the window leaves its pane and shows over the
+    /// The end of a fly-in: a pane of a window manager only notes where to
+    /// fly back to; the window leaves its pane and shows over the
     /// space at whole pixels, takes the pointer and the keyboard, and the
     /// fly-out key is grabbed. While the key sheet shows, opened during
     /// the flight, the sheet keeps the keyboard and its close gives it to
@@ -519,6 +525,13 @@ impl Construct {
         }
         let surface = flown.surface.clone();
         self.seen_aside(&surface);
+        if (self.panes.iter())
+            .any(|p| matches!(p.content, Content::Manager { .. }) && p.source == surface)
+        {
+            self.flown = Some(flown);
+            self.frame()?;
+            return self.regrab();
+        }
         let Some(pane) = self.panes.iter().find(|p| p.window() == Some(&surface)) else {
             return Ok(());
         };
