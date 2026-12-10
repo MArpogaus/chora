@@ -346,3 +346,86 @@ for the train. No gate: no code change on top of qc-r6, which gated green
 Verdict: qc-r7 MERGE-OK c6a72cf06 (nothing new to merge; merge qc-r6).
 Context near the 250 k stop: this worker stops after r7; the PM restarts
 the lane for r8.
+
+## r8
+
+Base 9c3c6408b (dev, first full green 08:00; diff c6a72cf06..9c3c6408b,
+136 Rust files, +9656 -1243; landings 8cf2a1392 rc.4, dce37ce0f,
+9c3c6408b stack-label-fix, plus the trunk tool commits). Branch
+claude/qc-r8.
+
+| Check | r7 (c6a72cf0) | r8 (9c3c6408) | lane head |
+|---|---|---|---|
+| size-ratchet | 0 over 1500 | 0 over 1500 | 0 over 1500 |
+| sleep-ratchet | 776 / 926 | 777 / 927 | 777 / 927 |
+| lint-ratchet | allow 356, no-reason 0, eprintln 17 | the same | the same |
+| clippy -D warnings | clean | clean | clean |
+
+The sleep count rose by one: `sleep 1` in tests/gate-construct-pull.sh:269
+(f89e56690 do-2, baseline 955bbe6f6 with a `ratchet-raise:` line: the check
+waits for a pane that must not come, an until_ok cannot wait for an
+absence), landed in 9c3c6408b (stack-label-fix). Reasoned; no finding.
+
+### Findings in r8
+
+- Good: ar-4 and ar-12 are done (the theme is `appearance.dark` in
+  kit::system through `settings::Common`; three copies.toml rows hold the
+  old names at 0); ar-6 is done (`Geometry` trait in kit geometry.rs:28 with
+  `Cube` and `Cylinder`). No unwrap/expect outside tests, no new `//`
+  comment in production, no new pub item in kit, scene or draw without a
+  user; the Escape that closes a layer popup in the core (input.rs:310) is
+  compositor work, not look policy.
+- qc8-1 MAJOR `crates/chora/src/input/place.rs:56` (05af815f1 co-93, in
+  dce37ce0f): the core sends a grabbed key to "the walk" of another look
+  and decides it by the give-key chord written in the core
+  (place.rs:63-67, Super+Alt+1..4), a copy of the kit's give table
+  (crates/chora-kit/src/give.rs:147-150), plus look roles (the walk,
+  managers of virtual outputs only). Policy in the core grows ar-2 and ar-3;
+  a give key changed in the kit routes wrong in the core with no test red.
+  Fix (M, after the demo): the grab carries the flag (`input.grab
+  {binding, anywhere: true}` for give keys) and the core reads the flag,
+  not the chord.
+- qc8-2 MINOR `plugins/chora-effects/src/burn.rs:252` (b4e8a872c dm-3, in
+  9c3c6408b): effects finds the panes by construct's private id prefixes
+  (`construct-cube-face-`, ... `construct-pane-`) and the `-mirror`
+  suffix (burn.rs:285); a rename in construct drops the fire with no build
+  error. Grows ar-7. Fix (M): a node role the owner sets, or a construct
+  method that lists its panes.
+- qc8-3 MINOR `plugins/chora-effects/src/main.rs:305` `present` read a
+  refused `scene.query` as an empty scene: `restore` then dropped every
+  hidden window from the list and the state file, and they stayed hidden
+  with no way back (D58: no window lost without a word); the start
+  (main.rs:441) dropped the kept windows the same way. FIXED.
+- qc8-4 COSMETIC `plugins/chora-effects/src/main.rs:14` crate-wide
+  `#![allow(clippy::print_stderr)]` in a crate with no stderr print
+  (copied from the other plugins); inner attributes escape the lint
+  ratchet. FIXED.
+- qc8-5 MINOR duplication: a private `fn rejected` around
+  `RpcError::new(RpcError::REJECTED, ..)` six times (core ipc.rs:1077, kit
+  give.rs:362 and screencast.rs:233, effects main.rs:177 new, mc
+  main.rs:951, xp wm/lifecycle.rs:192) and the call spelled out 74 more
+  times outside tests. One `RpcError::rejected` in chora-scene ipc.rs:126
+  replaces them. S to M sweep over mc, xp and kit; after the tag with sr-3.
+- qc8-6 MINOR `plugins/chora-assistant/src/main.rs:427` (691028fa9 do-5):
+  a new `too_many_lines` allow on `start`, whose arguments come in tuples
+  `(Source, Theme, Values, PathBuf), (File<Config>, String)` to keep
+  clippy's argument count: the qc7-1 pattern again. A `Start` struct names
+  them. S, assistant lane.
+- qc8-7 COSMETIC `plugins/chora-construct/src/cube/shape.rs:461` `is_cube`
+  tests the geometry by `shape.name() == "cube"`; a kind on the trait says
+  it. shape.rs is beat4-lay-r2's.
+
+### Fixes
+
+- qc8-3: red 996c8566e (test
+  `a_restore_that_cannot_see_the_scene_keeps_the_hidden_windows`, FakeCore
+  refuses one `scene.query`: panicked at main.rs:532, restore returned Ok),
+  fix 7e3b97571 (`present` returns the error; restore keeps the list and
+  answers REJECTED; the start keeps the kept windows), 15/15 effects tests.
+- qc8-4: ff401a462.
+- Landed a83e9e4f2 on dev (merge on 6e26ad643, gate fast tier green in
+  1415 s, 13 steps, try 1).
+
+Verdict: qc-r8 FIX 9c3c6408b, fixes landed (a83e9e4f2); one MAJOR for the
+PM (qc8-1), MINOR qc8-2, qc8-5, qc8-6 and COSMETIC qc8-7 open, qc7-1 and
+qc7-2 still open.
