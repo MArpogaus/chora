@@ -940,7 +940,7 @@ class Showcase(unittest.TestCase):
         self.assertEqual([(s["tool"], s["args"]) for s in said][0], ("construct__pane__manager", {"manager": "tiling", "size": [1280, 720]}))
         marked = {st["mark"]: st for st in stages if st.get("mark")}
         self.assertEqual(sorted(marked), ["tiling.in", "tiling.out"])
-        self.assertEqual(marked["tiling.in"]["steps"][0], {"do": "call", "client": "construct", "method": "pane.fly", "params": {"name": "tiling"}})
+        self.assertEqual(marked["tiling.in"]["steps"][0], {"do": "call", "client": "construct", "method": "pane.fly", "params": {"name": "tiling", "ms": 700}})
         self.assertIn({"do": "key", "keys": "Alt+Escape"}, marked["tiling.out"]["steps"])
 
     def test_a_fly_out_that_steps_by_more_than_a_third_of_the_picture_is_a_pop_in_beats_3_5_6(self):

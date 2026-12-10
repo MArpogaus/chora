@@ -753,6 +753,26 @@ fn the_fly_out_of_a_manager_pane_leaves_the_focus_with_the_look() {
     );
 }
 
+/// beat0-flight r2: `pane.fly` takes an optional `ms`, the time of the
+/// fly-in; without it the fly-in takes `FLY_MS`, as every other fly-in.
+#[test]
+fn pane_fly_takes_the_time_of_the_flight_and_keeps_the_default_without() {
+    use chora_kit::runtime::Plugin as _;
+    let (mut construct, core, _lines) = super::with_hint_bar("reach-pane-fly-ms");
+    the_pane_window(&mut construct, &core);
+    let name = construct.panes[0].name.clone();
+    construct
+        .method("pane.fly", serde_json::json!({"name": name, "ms": 700}))
+        .unwrap();
+    assert_eq!(construct.glide.as_ref().map(|g| g.ms), Some(700.0));
+    construct.fly_out().unwrap();
+    construct.glide = None;
+    construct
+        .method("pane.fly", serde_json::json!({"name": name}))
+        .unwrap();
+    assert_eq!(construct.glide.as_ref().map(|g| g.ms), Some(crate::FLY_MS));
+}
+
 /// rcrr8-3 (review r8, NIT): an answer false that comes at once (the
 /// face manager refuses the call) is asked again no sooner than
 /// `ASK_LIMIT` after the question, not on the next look: the looks of a
