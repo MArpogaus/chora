@@ -17,6 +17,7 @@ The captions come from the file: `captions.json` in the output folder lists them
 import glob
 import json
 import os
+import pathlib
 import signal
 import subprocess
 import sys
@@ -38,7 +39,7 @@ CELL_SECONDS = 900
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"walk", "scroll", "windows", "drag", "move", "key", "call", "click", "hover", "menu", "pull", "drag_edge", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show", "pause"}
+STEPS = {"walk", "scroll", "windows", "drag", "move", "key", "call", "click", "hover", "menu", "pull", "drag_edge", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show", "pause", "forget"}
 ASSERTS = {"space", "panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray", "title"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
@@ -1299,6 +1300,15 @@ class Take:
         if stage.get("mark"):
             self.marks[stage["mark"]] = self.t.chapter_frames + self.t.frame
 
+    def forget(self, what):
+        """b5-1: `forget: greeting` takes away `assistant-greeted` of the state home of the session, so that the paperclip has not
+        greeted: it greets once per state, at the first look of xp (do-5), and the cube of xp that beat 3 opens spends it before beat 5.
+        The cues before the step run first."""
+        if what != "greeting":
+            raise RuntimeError(f"nothing to forget named {what}")
+        self.t.flush("forget")
+        pathlib.Path(self.services.env["XDG_STATE_HOME"], "chora", "assistant-greeted").unlink(missing_ok=True)
+
     def step(self, s):
         """One step of a stage, as cues of the tour. `answer` takes a bare yes of the YAML file (it reads true) for yes; `say`
         flushes the cues before it (a window.show) so that the voice hears the person after they acted."""
@@ -1378,6 +1388,8 @@ class Take:
         elif do == "pause":
             t.flush("pause")
             time.sleep(float(s["seconds"]))
+        elif do == "forget":
+            self.forget(s["what"])
         elif do == "answer":
             self.t.flush("answer")
             s = {**s, "button": {True: "yes", False: "no"}.get(s["button"], s["button"])}

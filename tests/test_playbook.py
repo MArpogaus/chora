@@ -172,7 +172,7 @@ class File(unittest.TestCase):
         greeted.write_text("1\n")
         t = object.__new__(playbook.Take)
         t.t = types.SimpleNamespace(flush=flushed.append)
-        t.L = types.SimpleNamespace(env={"XDG_STATE_HOME": str(state)})
+        t.services = types.SimpleNamespace(env={"XDG_STATE_HOME": str(state)})
         t.said, t.closing = [], []
         t.step({"do": "forget", "what": "greeting"})
         self.assertFalse(greeted.exists())
