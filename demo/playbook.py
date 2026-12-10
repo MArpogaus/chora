@@ -823,6 +823,9 @@ def a_slid(take, arg):
 ASSERT_FUNCS = {"space": a_space, "slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray, "title": a_title}
 
 
+CARD_WAIT = 20.0
+
+
 class Take:
     """The live part: the one session, the tour harness on it, and what the steps and asserts need to look at."""
 
@@ -983,10 +986,24 @@ class Take:
     def menu_rows(self, snap):
         return {str((n.get("meta") or {}).get("text")) for n in snap.nodes if str(n.get("id")).startswith("xp-item-")}
 
+    def card_box(self, node, wait=None):
+        """The box of the node of a card or toast on the screen, `[0, 0, 0, 0]` when it has none. A card is a client of its own: its
+        notice is in the state of chora-notify before its node has a box (a loaded host maps it late, sh-90), so the box is waited
+        for, up to `wait` seconds (CARD_WAIT), by the node's own state and not by a sleep of fixed length."""
+        end = time.time() + (CARD_WAIT if wait is None else wait)
+        while True:
+            found = [n for n in self.S.query(f"id:{node}") if n.get("visible", True)]
+            rect = ((found[0].get("rects") or {}).get(self.screen) or [0, 0, 0, 0]) if found else [0, 0, 0, 0]
+            if rect[2] > 0 and rect[3] > 0 or time.time() >= end:
+                return rect
+            time.sleep(0.1)
+
     def capture(self, name, colours, differs_from, output=None, luma=None, smooth=None, xheight=None, ink=None):
         from PIL import Image, ImageChops, ImageStat
 
         path = os.path.join(self.out, f"playbook-{name}.png")
+        if ink:
+            self.card_box(ink["node"])
         self.S.capture(path, getattr(self.services, OUTPUT_OF[output]) if output else self.screen)
         image = Image.open(path).convert("RGB")
         self.pngs[name] = image
@@ -1006,9 +1023,7 @@ class Take:
             if px < xheight["min"]:
                 red.append(f"capture {name} has body text with an x-height of {px} px, expected at least {xheight['min']}: it does not read on a 720p take")
         if ink:
-            found = [n for n in self.S.query(f"id:{ink['node']}") if n.get("visible", True)]
-            rect = ((found[0].get("rects") or {}).get(self.screen) or [0, 0, 0, 0]) if found else [0, 0, 0, 0]
-            red += ink_red(image, rect, ink, ink["node"])
+            red += ink_red(image, self.card_box(ink["node"], 0), ink, ink["node"])
         small = image.resize((320, 180))
         bins = len({(r >> 3, g >> 3, b >> 3) for _, (r, g, b) in small.getcolors(maxcolors=320 * 180)})
         if bins < colours:
