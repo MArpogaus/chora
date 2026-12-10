@@ -27,7 +27,7 @@ burn-down: F1-6, F8 to check against full-green 9c3c6408 at the 12:50 selfcheck;
 | trunk-watch-r1.md | sonnet medium, standing | 08:00 9c3c6408 GREEN 91/91; 09:32 resumed after container restart (6e26ad64) |
 | beat5-xp.md (F7) | sonnet high, session_016iS3kM1n8qA3Acs49ov8hg | 10:19 red tests committed; fixing greeting, tooltip |
 | qc-r8.md (rc 6) | opus high | 10:06 FIX 9c3c6408: qc8-3, qc8-4 LANDED a83e9e4f; qc8-1 MAJOR open; archived |
-| test-strategy.md (owner 11:03) | Fable medium, read-only | 11:03 started |
+| test-strategy.md (owner 11:03) | Fable medium, read-only, session_016iS3kMSpGZvP71qT7hiNQE | 11:03 started |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) beat 5 acts 24, 32: lane beat5-xp; act 34 label gap: beat4-lay-r2 step 3.
