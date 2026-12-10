@@ -1,6 +1,6 @@
 # beat4-cause: why panes beside the cube do not fit (read-only; RC 11, F7, sh-89; ~0.5 %)
 
-Model: opus, effort high (cause lane after two sonnet fix rounds on beat 4; placement design across all panes)
+Model: opus, effort high, because two sonnet fix rounds on beat 4 failed and the fix needs a placement design across all panes (rules 5)
 Red on head: playbook beats 3 and 4 FAIL on claude/beat4-replace c580fa5e (I5: mc over chromium 156x85, mc label over Sunset label); beat 3 PASSES on dev 9c3c6408, beat 4 FAILS there.
 Base: 9c3c6408b81e73b98738d6190ae1a8ab2cc78c36 (dev) and claude/beat4-replace (the two fix rounds). Read-only: no commit to chora.
 Cause: reports/beat4-replace.md (rounds 1 and 2; the builder's own hypothesis: greedy per-pane placement keeps make_way's wide slots, the 3rd pane of a side gets no room; a row re-pack, one width per side, is proposed). Check it, do not take it as given.
