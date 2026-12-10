@@ -395,9 +395,11 @@ done
 wait_for count_is 0 'true'
 WAYLAND_DISPLAY=$inner "$bin/chora-probe" window 255 0 0 >>"$out/windows.log" 2>&1 &
 pids+=($!)
+probe_pids=($!)
 wait_for count_is 1 '.owner == "tiling"'
 WAYLAND_DISPLAY=$inner "$bin/chora-probe" window 0 0 255 >>"$out/windows.log" 2>&1 &
 pids+=($!)
+probe_pids+=($!)
 wait_for count_is 2 '.owner == "tiling"'
 ctl call tiling set_layout '{"layout": "fair"}' >/dev/null || fail "set_layout failed"
 wait_for xs_are "14 648"
@@ -406,7 +408,9 @@ wait_for xs_are "14 648"
 # choractl mcp is confined: plugin methods need the grant too.
 "$bin/choractl" grant agent methods.call || fail "the grant failed"
 "$bin/choractl" grant agent methods.privileged || fail "the grant failed"
-timeout 60 python3 -I "$tests/mcp-client.py" "$bin/choractl" "$out" fair_horizontal >"$out/mcp.log" 2>&1 ||
+stall_the_windows="${probe_pids[*]}"
+CHORA_TEST_STALL_PIDS=$stall_the_windows \
+    timeout 60 python3 -I "$tests/mcp-client.py" "$bin/choractl" "$out" fair_horizontal >"$out/mcp.log" 2>&1 ||
     fail "the MCP client: $(cat "$out/mcp.log")"
 color_at() { png_pixel "$out/$1.png" "$2" "$3" | cut -d' ' -f1-3; }
 # The newer window, blue, is the master.
