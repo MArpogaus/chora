@@ -11,11 +11,6 @@
 //! the burn is the core's, so a recording steps it frame by frame, and the
 //! burn ends when the core says that the animation ended.
 
-#![allow(
-    clippy::print_stderr,
-    reason = "a plugin logs to stderr, which the session keeps"
-)]
-
 mod burn;
 mod config;
 
