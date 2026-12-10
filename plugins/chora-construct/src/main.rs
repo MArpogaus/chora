@@ -710,8 +710,9 @@ struct Construct {
     /// The pane that the label names, if it shows.
     labelled: Option<String>,
     /// The labels of the panes beside it, by pane index: the pane's name,
-    /// the text drawn and the width of the capsule.
-    neighbours: std::collections::BTreeMap<usize, (String, String, f64)>,
+    /// the text drawn, the width of the capsule and the width of the pane
+    /// that it was cut to (sh-89).
+    neighbours: std::collections::BTreeMap<usize, (String, String, f64, f64)>,
     /// The window of a pane under the pointer, from `pointer.entered`:
     /// the focus and the label follow it.
     hovered: Option<String>,

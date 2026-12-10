@@ -8,6 +8,12 @@ use super::{
     ClientError, Command, Construct, Look, PropsUpdate, Transform, Value, hud, space, update,
 };
 
+/// Whether a label `w` wide, cut when its pane was `made` wide, still serves a pane `cap` wide now: it is
+/// never wider than its pane, and one that was cut is drawn again once its pane has grown by 16 px.
+fn label_fits(w: f64, made: f64, cap: f64) -> bool {
+    w <= cap.max(hud::LABEL_MIN) && (w < made - 0.5 || cap < made + 16.0)
+}
+
 /// Whether the pane label hides: it hides while any of `reasons` holds;
 /// the last is an open cube, stood back or stepped into a face, where a
 /// label would float over a face or the cube.
@@ -113,11 +119,12 @@ impl Construct {
                 to: None,
             });
         }
-        for (k, _) in want {
+        for (k, b) in want {
             let name = self.pane_title(k);
+            let cap = (b[2] - b[0]).floor();
             let known = self.neighbours.get(&k);
             let width = match known {
-                Some((_, text, w)) if *text == name => *w,
+                Some((_, text, w, made)) if *text == name && label_fits(*w, *made, cap) => *w,
                 _ => {
                     if known.is_some() {
                         commands.push(Command::Remove {
@@ -125,14 +132,14 @@ impl Construct {
                             to: None,
                         });
                     }
-                    let fitted = self.fitted(|s| s.styled().neighbour_label(k, &name));
+                    let fitted = self.fitted(|s| s.styled().neighbour_label(k, &name, cap));
                     let (drawn, w) = fitted.unwrap_or_else(|err| {
                         crate::log::log_warn!("chora-construct: measure the label: {err}");
-                        self.styled().neighbour_label(k, &name)
+                        self.styled().neighbour_label(k, &name, cap)
                     });
                     commands.extend(drawn);
                     self.neighbours
-                        .insert(k, (self.panes[k].name.clone(), name, w));
+                        .insert(k, (self.panes[k].name.clone(), name, w, cap));
                     w
                 }
             };

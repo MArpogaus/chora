@@ -15,7 +15,7 @@ use crate::{ClientError, Command, Construct, Pose, space};
 
 /// The gap between two boxes in the row beside the cube, and between a
 /// box and the edge of the screen, in pixels.
-const ROW_GAP: f64 = 8.0;
+pub(super) const ROW_GAP: f64 = 8.0;
 
 /// The room kept clear on each side of the cube, in widths of its box on
 /// the screen: the cube shifts a little as it settles where it stands.
@@ -23,7 +23,7 @@ const CLEAR: f64 = 0.1;
 
 /// The narrowest a pane in a slot shows, in pixels: a side with less room
 /// has no slot.
-const NARROWEST: f64 = 64.0;
+pub(super) const NARROWEST: f64 = 64.0;
 
 /// The width of the label of a pane whose title is not known yet, in
 /// pixels: the pane settles again once it shows (`make_room`).
@@ -33,7 +33,7 @@ const LABEL_GUESS: f64 = 160.0;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Aside {
     home: ([f64; 2], f64),
-    beside: ([f64; 2], f64),
+    pub(super) beside: ([f64; 2], f64),
 }
 
 impl Aside {
@@ -82,6 +82,17 @@ impl Host {
     }
 }
 
+/// How much of the box `b` lies over the `cube` and the `others`, with `ROW_GAP` of margin on each.
+pub(super) fn overlap_area(b: [f64; 4], cube: [f64; 4], others: &[[f64; 4]]) -> f64 {
+    (others.iter().chain([&cube]))
+        .map(|o| {
+            let w = (b[2].min(o[2]) - b[0].max(o[0]) + ROW_GAP).max(0.0);
+            let h = (b[3].min(o[3]) - b[1].max(o[1]) + ROW_GAP).max(0.0);
+            w * h
+        })
+        .sum()
+}
+
 /// Whether the boxes `a` and `b` come nearer than `ROW_GAP`.
 fn crowds(a: [f64; 4], b: [f64; 4]) -> bool {
     crate::frame::overlaps(
@@ -108,9 +119,11 @@ impl Construct {
     }
 
     /// The box of a pane whose box on the screen is `b` together with its
-    /// label `label` wide: the pill hangs a unit below the middle of its
-    /// bottom edge, inside the output (`place_neighbour`).
+    /// label `label` wide, cut to the width of the pane (sh-89): the pill
+    /// hangs a unit below the middle of its bottom edge, inside the output
+    /// (`place_neighbour`).
     pub(crate) fn with_label(&self, b: [f64; 4], label: f64) -> [f64; 4] {
+        let label = label.min(b[2] - b[0]);
         let unit = self.settings.value.style.unit;
         let x = (f64::midpoint(b[0], b[2]) - label / 2.0)
             .clamp(ROW_GAP, (self.lens.w - label - ROW_GAP).max(ROW_GAP));
@@ -123,7 +136,7 @@ impl Construct {
     }
 
     /// The width of the label of the pane `i`.
-    fn label_of(&mut self, i: usize) -> f64 {
+    pub(super) fn label_of(&mut self, i: usize) -> f64 {
         let title = self.pane_title(i);
         self.styled().label_width(&title)
     }
@@ -143,42 +156,35 @@ impl Construct {
         boxes
     }
 
-    /// The slots on one side of the `cube` box, on the left for `left`,
-    /// for a pane of `size` with a label `label` wide: its box with its
-    /// label ends `ROW_GAP` short of `limit`, toward the cube, in the row
-    /// of `space::slot_beside`. The pane shows at the depth of the cube,
-    /// at most half as wide as the room on its side, so that two panes
-    /// share a side; outside the leash (C4), where the fog hides it, the
-    /// slot also comes nearer, as far as the room lets it, and shows
-    /// larger. None when the box does not fit between `limit` and the edge
-    /// of the screen.
+    /// The slots on one side of the shape, on the left for `left`, for a
+    /// pane of `size` with a label `label` wide: its box with its label
+    /// ends `ROW_GAP` short of `limit`, toward the shape, in the row of
+    /// `space::slot_beside`. The pane shows at the depth of the shape, as
+    /// wide as the room on its side lets it; outside the leash (C4), where
+    /// the fog hides it, the slot also comes nearer, as far as the room
+    /// lets it, and shows larger. The label is as wide as the pane at most.
+    /// None when the box does not fit between `limit` and the edge of the
+    /// screen.
     fn slots_at(
         &self,
         (size, label): ([f64; 2], f64),
-        (cube, depth): ([f64; 4], f64),
-        limit: f64,
-        left: bool,
+        depth: f64,
+        (limit, left): (f64, bool),
     ) -> Vec<Slot> {
         let (lens, pose) = (self.lens, self.pose);
-        let beside = if left { cube[0] } else { lens.w - cube[2] };
         let room = if left { limit } else { lens.w - limit } - 2.0 * ROW_GAP;
         let natural = size[0] * lens.focal / depth.max(lens.focal * 0.1);
-        let cap = (beside / 2.0 - ROW_GAP).min(room);
-        let mut wide = natural.min(cap);
+        let mut wide = natural.min(room);
         let mut slots = Vec::new();
-        if label > room {
-            return slots;
-        }
         let on_screen = |mine: [f64; 4]| mine[0] >= 0.0 && mine[2] <= lens.w;
         for _ in 0..4 {
             if wide < NARROWEST {
                 break;
             }
-            let over = (label.max(wide) - wide) / 2.0;
             let edge = if left {
-                limit - ROW_GAP - over
+                limit - ROW_GAP
             } else {
-                limit + ROW_GAP + over
+                limit + ROW_GAP
             };
             let Some((at, b)) = space::slot_beside(&lens, &pose, size, (edge, 0.0, wide), left)
             else {
@@ -200,36 +206,34 @@ impl Construct {
     /// The nearest slot to the screen point `near_x` for a `pane` (its
     /// size and the width of its label) beside the `cube` box of a cube at
     /// `depth` that crowds none of the boxes `others`, nor the cube: next
-    /// to the cube, or past one of the others, on either side, inside the
-    /// leash where one is free. With no free slot, the one that overlaps
-    /// the cube and the others least: no pane is lost.
-    fn free_slot_among(
+    /// to the cube, or past one of the others, on the side `side` (the left
+    /// for true) or on either, inside the leash where one is free. With no
+    /// free slot, the one that overlaps the cube and the others least: no
+    /// pane is lost.
+    pub(super) fn free_slot_among(
         &self,
         pane: ([f64; 2], f64),
         (cube, depth): ([f64; 4], f64),
         others: &[[f64; 4]],
-        near_x: f64,
+        (near_x, side): (f64, Option<bool>),
     ) -> Option<Slot> {
         let limits = (others.iter())
             .flat_map(|o| [(o[0], true), (o[2], false)])
             .filter(|&(x, left)| if left { x <= cube[0] } else { x >= cube[2] })
-            .chain([(cube[0], true), (cube[2], false)]);
-        let area = |b: [f64; 4]| {
-            (others.iter().chain([&cube]))
-                .map(|o| {
-                    let w = (b[2].min(o[2]) - b[0].max(o[0]) + ROW_GAP).max(0.0);
-                    let h = (b[3].min(o[3]) - b[1].max(o[1]) + ROW_GAP).max(0.0);
-                    w * h
-                })
-                .sum::<f64>()
-        };
+            .chain([(cube[0], true), (cube[2], false)])
+            .filter(|&(_, left)| side.is_none_or(|s| s == left));
         let radius = self.radius();
         let score = |(at, b): &Slot| {
             let past = (at[0].hypot(at[1]) - radius).max(0.0);
-            (area(*b), past, (f64::midpoint(b[0], b[2]) - near_x).abs())
+            let middle = f64::midpoint(b[0], b[2]);
+            (
+                overlap_area(*b, cube, others),
+                past,
+                (middle - near_x).abs(),
+            )
         };
         limits
-            .flat_map(|(limit, left)| self.slots_at(pane, (cube, depth), limit, left))
+            .flat_map(|limit| self.slots_at(pane, depth, limit))
             .min_by(|a, b| {
                 let (a, b) = (score(a), score(b));
                 (a.0.total_cmp(&b.0))
@@ -250,7 +254,7 @@ impl Construct {
         let (centre, cube) = self.standing_cube()?;
         let depth = space::depth(&self.pose, centre);
         let others = self.labelled_boxes(skip);
-        self.free_slot_among(pane, (cube, depth), &others, near_x)
+        self.free_slot_among(pane, (cube, depth), &others, (near_x, None))
             .map(|(at, _)| at)
     }
 
@@ -283,23 +287,33 @@ impl Construct {
         if shown && !cut && !crowds(mine, cube) && !others.iter().any(|o| crowds(mine, *o)) {
             return Ok(false);
         }
-        let size = self.panes[i].size;
         let here = f64::midpoint(mine[0], mine[2]);
         let near_x = glide
             .as_ref()
             .map_or(here, |(_, was)| f64::midpoint(here, *was));
-        let Some(to) = self.free_slot(Some(i), (size, label), near_x) else {
+        let Some(moves) = self.lay(i, &[], near_x) else {
             return Ok(false);
         };
-        if let Some((from, _)) = glide {
-            self.glide_pane(i, to, from)?;
-        } else {
-            let eye = [self.pose.x, self.pose.z];
-            self.panes[i].at = to;
-            self.panes[i].yaw = space::facing(eye, to);
-            self.rt.conn.apply(self.placed(&self.panes[i]))?;
+        let mut glide = glide;
+        for (k, to) in moves {
+            match (k == i).then(|| glide.take()).flatten() {
+                Some((from, _)) => self.glide_pane(k, to, from)?,
+                None => self.relay(k, to)?,
+            }
         }
         Ok(true)
+    }
+
+    /// Puts the pane `k` at `to` at once, facing the eye; a pane that gave way keeps its home and gets
+    /// the new place beside the cube.
+    fn relay(&mut self, k: usize, to: [f64; 2]) -> Result<(), ClientError> {
+        let eye = [self.pose.x, self.pose.z];
+        let beside = (to, space::facing(eye, to));
+        if let Some(aside) = self.asides.get_mut(&self.panes[k].name) {
+            aside.beside = beside;
+        }
+        (self.panes[k].at, self.panes[k].yaw) = beside;
+        self.rt.conn.apply(self.placed(&self.panes[k]))
     }
 
     /// While a cube stands back and the pose has changed (a glide of the
@@ -314,7 +328,7 @@ impl Construct {
         if !all {
             for (i, pane) in self.panes.iter_mut().enumerate() {
                 if let Some(aside) = self.asides.get(&pane.name) {
-                    held.push((i, pane.at, pane.yaw));
+                    held.push((i, pane.at, pane.yaw, aside.beside));
                     (pane.at, pane.yaw) = aside.beside;
                 }
             }
@@ -327,8 +341,11 @@ impl Construct {
                 }
                 Ok(())
             });
-        for (i, at, yaw) in held {
-            (self.panes[i].at, self.panes[i].yaw) = (at, yaw);
+        for (i, at, yaw, beside) in held {
+            let laid = (self.asides.get(&self.panes[i].name)).is_none_or(|a| a.beside != beside);
+            if !laid {
+                (self.panes[i].at, self.panes[i].yaw) = (at, yaw);
+            }
         }
         placed
     }
@@ -355,32 +372,23 @@ impl Construct {
             .map(|(i, p)| (i, host.across(centre, p.at)))
             .collect();
         covering.sort_by(|a, b| a.1.abs().total_cmp(&b.1.abs()));
-        let moving: Vec<usize> = covering.iter().map(|(i, _)| *i).collect();
-        let mut others: Vec<[f64; 4]> = Vec::new();
-        for k in (0..self.panes.len()).filter(|k| !moving.contains(k)) {
-            if space::depth(&pose, self.panes[k].at) > 0.0 {
-                let (b, label) = (self.screen_box_of(&self.panes[k]), self.label_of(k));
-                others.push(self.with_label(b, label));
-            }
-        }
-        let mut asides = Vec::new();
+        let mut pending: Vec<usize> = covering.iter().map(|(i, _)| *i).collect();
         for (i, across) in covering {
-            let label = self.label_of(i);
+            pending.retain(|k| *k != i);
             let b = self.screen_box_of(&self.panes[i]);
             let near_x = f64::midpoint(b[0], b[2]) + across.signum();
-            let pane = (self.panes[i].size, label);
-            let Some((to, b)) = self.free_slot_among(pane, (cube, depth), &others, near_x) else {
+            let Some(moves) = self.lay(i, &pending, near_x) else {
                 continue;
             };
-            others.push(b);
-            let pane = &self.panes[i];
-            let aside = Aside {
-                home: (pane.at, pane.yaw),
-                beside: (to, space::facing(eye, to)),
-            };
-            asides.push((pane.name.clone(), aside));
+            for (k, to) in moves {
+                let beside = (to, space::facing(eye, to));
+                let pane = &self.panes[k];
+                let home = (pane.at, pane.yaw);
+                (self.asides.entry(pane.name.clone()))
+                    .and_modify(|aside| aside.beside = beside)
+                    .or_insert(Aside { home, beside });
+            }
         }
-        self.asides.extend(asides);
     }
 
     /// As the cube steps in: each pane that the front face covers once

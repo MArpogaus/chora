@@ -10,6 +10,7 @@
 mod aside;
 mod construct;
 mod hand;
+mod lay;
 mod role;
 mod shape;
 mod slots;

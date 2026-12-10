@@ -13,7 +13,10 @@ use crate::{Command, Construct, Content, Pane, space};
 /// the middle of its bottom edge, inside the output (`voice.rs`, `place_neighbour`).
 fn labelled(construct: &mut Construct, name: &str) -> [f64; 4] {
     let (b, _) = boxes(construct, name);
-    let wide = construct.styled().neighbour_label(0, name).1;
+    let wide = construct
+        .styled()
+        .neighbour_label(0, name, (b[2] - b[0]).floor())
+        .1;
     let unit = construct.settings.value.style.unit;
     let x = (f64::midpoint(b[0], b[2]) - wide / 2.0)
         .clamp(8.0, (construct.lens.w - wide - 8.0).max(8.0));

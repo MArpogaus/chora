@@ -302,6 +302,7 @@ impl Construct {
             self.rt.conn.apply(commands)?;
             self.tell_cube();
         }
+        self.make_rooms(true)?;
         if let Some(by) = waiting {
             self.turn_cube(by, None, true)?;
         }
