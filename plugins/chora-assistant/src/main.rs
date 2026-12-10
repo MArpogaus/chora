@@ -1447,6 +1447,24 @@ mod tests {
         assert!(agent.greet.is_some(), "the greeting is still due");
     }
 
+    /// Beat 5: the camera stands in a face of xp: the taskbar of that face is drawn on the
+    /// screen, but not in the work area of the output, so the paperclip stands above it and covers
+    /// neither the clock nor the speaker of the tray.
+    #[test]
+    fn in_a_face_of_xp_the_paperclip_stands_above_the_taskbar_of_the_face() {
+        let (mut agent, _dirs) = xp_agent("clip-face");
+        let (output, _) = agent.output().unwrap().expect("an output");
+        let whole = assistant::work_area(&output);
+        agent.switcher.set_face("xp", Instant::now());
+        let (output, _) = agent.output().unwrap().expect("an output");
+        let area = assistant::work_area(&output);
+        assert_eq!(
+            area[1] + area[3],
+            whole[1] + whole[3] - 30,
+            "the work area keeps the taskbar of the face out: {area:?} of {whole:?}"
+        );
+    }
+
     /// do-5 / xp-30: the first start in xp keeps xp-30: the greeting waits while a window lies under the
     /// balloon; a look change into xp does not arm the greeting over windows.
     #[test]
