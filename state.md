@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-12-10 14:23 UTC)
+## Now (2026-12-10 15:06 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 14:23 week: 46.6 % (lanes: seven_day warning, real use higher)
-trunk: dev 15574328 (12:45 beat5-xp, beats 1-5 PASS); last full-green: 6e26ad64 (12:52, 90 PASS, 12274 s; cube flake sh-98)
+trunk: dev 6eb05ea9 (15:05 beats6-9, playbook beats 1-9 PASS, beat 0 red); last full-green: 6e26ad64 (12:52, 90 PASS, 12274 s; cube flake sh-98)
 
-burn-down: no full verdict on dev 15574328 yet (6e26ad64 last); F7 = demo, beats 1-5
+burn-down: F7 demo: beats 1-9 PASS on 6eb05ea9; left: beat 0 take metrics, full green, take
 
 ## RC
 | # | Criterion | State |
@@ -18,17 +18,17 @@ burn-down: no full verdict on dev 15574328 yet (6e26ad64 last); F7 = demo, beats
 | 7 | deny, machete | GUARD-3 (t118) |
 | 8 | Docs, CHANGELOG, known issues | DOCS-RC r2 37730187 |
 | 9 | Flakes, window loss | sl-1, sl-2: MEM-SETTLE r4 merged t172; end loop confirms |
-| 11 | rc = demo-ready (owner r3): spec r2 passes 2 opus judges; same bar on every user path | open: beats 1-5 pass on dev 15574328 (12:45); 6-9: lane beats6-9; take 12-11 |
+| 11 | rc = demo-ready (owner r3): spec r2 passes 2 opus judges; same bar on every user path | open: beats 1-9 pass on dev 6eb05ea9 (15:05); beat 0: lane take-metrics; take 12-11 |
 
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet medium, standing | 12:52 6e26ad64 GREEN 90 (sh-98 cube flake); next: 15574328 |
-| beats6-9.md (F7) | sonnet high, session_016iS3kMu8o7ocXSaCHcCyJM | 14:12 landing try 1 (54 steps) |
+| take-metrics.md (F7, beat 0) | sonnet high | 15:1x starting (beats6-9 LANDED 6eb05ea9 15:05: beats 1-9 PASS) |
 | gate-harness.md (test-strategy 2, 6, 7) | sonnet high, session_016iS3kMGHFk6EFoQf7Jcvx4 | 13:53 try red mc-remote (flake?); 14:14 landing again |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
-0. (rc 11, F7) beats 6-9: lane beats6-9; then a take on a full-green head, 12-11 (owner 12:28).
+0. (rc 11, F7) beat 0 take metrics: lane take-metrics; then a take on a full-green head, 12-11 (owner 12:28).
 1. (rc 3, owner 11:03) test-strategy 1 (trunk-watch --jobs 4, last green from tsv; biggest saving) starts when gate-harness lands, then 3 (gate-steps.txt); 4, 8 after a day of gate-steps.tsv rows.
 2. (rc 1, vision: core lean) qc8-1 MAJOR place.rs:56 give chord in core: a grab flag; 12-11 00:00 (day cap; core path, full gate); qc8-2, 5, 6 MINOR after.
 3. (rc 3) load flakes sh-91..97 (6 at --jobs 5 in one run): a fix lane per cell that flakes twice in 7 days (procedures 4); trunk-watch full runs decide.
