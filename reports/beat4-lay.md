@@ -1,6 +1,6 @@
 ## beat4-lay (sh-89, rc 11, F7)
 
-Lane claude/beat4-lay, base dev 9c3c6408b, head be46f9d4b (rounds 1-2 kept, 25d2d5216 reverted by cabc3d0d6, no force push).
+Lane claude/beat4-lay, base dev 9c3c6408b, head e9aeb21d9 (rounds 1-2 kept, 25d2d5216 reverted by cabc3d0d6, no force push).
 
 Command: `BIN=target/debug python3 demo/playbook.py --beats 1,2,3,4` (PATH=/root/.local/bin:$PATH).
 
@@ -26,3 +26,9 @@ Beats 1, 2, 3, 4, 7, 8, 9 PASS. The placement acts 33 and 36-42 are all `known` 
 - act 34 label gap above; acts 24 and 32 need their own lane or rows (not checked on dev).
 - The laid row moves the other panes at once (one `lift` at a time exists), only the pane that was pulled glides; the pop check did not flag it in beats 1-4 or 7-9 (beat 0 pop FAIL is the same as red).
 - `lay` ignores the leash bump of the old `slots_at` for a laid row (a row of four per side shows 87 px wide, far out); beats 3 and 4 do not show fog on it.
+
+### Landing: NOT landed (gate red, tools/land.sh try 1 stopped by me at step 17 of 87)
+Gate log (`.git/land/gate.log`):
+- `gate-lib FAIL`: `tests/cells-all.txt` lacked the new step's script; fixed in e9aeb21d9 (not run again).
+- `pull FAIL` (tests/gate-construct-pull.sh:362, 526 s): `stood back with two panes the cube is not closed or the panes overlap (rv-1): construct-pane-s1 [42, 281, 255, 238] and construct-pane-s2 [23, 298, 340, 204] overlap`. The cell moves the first pane `right -700`, `pane.resize scale 3`, opens a second probe window and steps back with Alt+Escape. **This is mine**: after the rewrite the second pane ends on the left, 340 px wide, over the first (213 px wide); by rule 1 it should have joined the right (left 1, right 0) or, with no gap, laid the row. Not reproduced in a unit test yet (a probable cause: the pane is not 'covering' at the step back, so `make_rooms(false)` re-places it by `make_room` and `lay` ends in the least-overlap fallback `free_slot_among(None)`; or `side_members` counts the first pane on the wrong side because it is cut by the screen). Next: a red unit test of that cell (first pane at -700 and scaled 3, a second pane in front, `stepped_back`), then fix `lay`; run `tests/gate-construct-pull.sh` alone, then `tools/land.sh`.
+- acts-construct PASS, matrix PASS, build/test/clippy PASS in that run; steps 18-87 not run.
