@@ -65,6 +65,18 @@ class File(unittest.TestCase):
     def test_the_file_is_well_formed(self):
         self.assertEqual(playbook.validate(self.doc), [])
 
+    def test_every_blend_allowance_has_a_mark_in_the_playbook(self):
+        """beat0-blend: an allowance of BLEND_ALLOWED applies only to a key some stage `mark:`s or a `setting` step sets."""
+        keys = set()
+        for beat in self.doc["beats"]:
+            for stage in beat.get("stages") or []:
+                if stage.get("mark"):
+                    keys.add(stage["mark"])
+                for step in stage.get("steps") or []:
+                    if step.get("do") == "setting":
+                        keys.add(step["key"])
+        self.assertEqual(sorted(set(playbook.BLEND_ALLOWED) - keys), [])
+
     def test_nine_beats_in_order_with_a_caption_each(self):
         beats = self.doc["beats"]
         self.assertEqual([b["id"] for b in beats], list(range(1, 10)))
