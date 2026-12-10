@@ -300,7 +300,9 @@ def a_windows(take, arg):
 
 
 def a_space(take, arg):
-    """`space: {panes: [NAMES], cube: true}`: spec r2 beat 3 (dj2-2): each view stands in the space side by side, shown on
+    """`space: {entered: NAME}`: the pane of the window manager NAME fills the screen, the construct flew into it (take-metrics
+    cause 1: a click that never reached the construct left the cube stood back with every state assert green; a pane flown
+    into fills the screen at 1:1, a pane stood back in the space does not). `space: {panes: [NAMES], cube: true}`: spec r2 beat 3 (dj2-2): each view stands in the space side by side, shown on
     the screen with no overlap: a window manager pane by its client name (mc, tiling), a window pane by its app id, and the
     front face of the cube. No pane label (the pill under a pane, focused or not) lies over a view or another label
     (design/beat3-cause.md cause 2)."""
@@ -312,6 +314,14 @@ def a_space(take, arg):
         if arg.get("cube"):
             boxes["cube"] = take.S.rect("id:construct-cube-face-0", take.screen)
         red = [f"{name} is not shown in the space" for name, box in boxes.items() if not box]
+        entered = arg.get("entered")
+        if entered:
+            screen = take.S.rect("id:construct-look", take.screen)
+            box = take.S.rect(f"id:construct-manager-{entered}", take.screen)
+            if not screen or not box:
+                red.append(f"{entered} is not shown, the construct did not enter it")
+            elif box[2] < 0.9 * screen[2] or box[3] < 0.9 * screen[3]:
+                red.append(f"the construct did not enter the pane {entered}: it shows {box[2]:.0f} x {box[3]:.0f} px of a screen of {screen[2]:.0f} x {screen[3]:.0f}")
         shown = [(n, b) for n, b in boxes.items() if b]
         for i, (n, b) in enumerate(shown):
             for m, c in shown[i + 1:]:
