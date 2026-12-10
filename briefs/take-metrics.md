@@ -2,7 +2,7 @@
 
 Model: sonnet, effort high
 Red on head: playbook beat 0 red on dev 6eb05ea9d: 11 FAIL, kinds static, pop, flight, blend (reports/beats6-9.md "## Green"); beats 1-9 PASS. Beat 0 was green on 932e1052d (12-06, reports/demo-merge.md line 139: 9 PASS, no RED line), so these are regressions since.
-Base: 6eb05ea9d (dev; full sha from `git rev-parse origin/dev`)
+Base: 6eb05ea9d758c8a06e932827f1c4d08bf2c7dec8 (dev)
 Command: `BIN=target/debug python3 demo/playbook.py`; green = 9 PASS, 0 FAIL, no `playbook: RED` line.
 Steps:
 1. Run the command; list each `playbook: RED <kind>: <line>` with its time and beat (captions.json spans). Group by cause (look at the frames around each time with the contact sheet).
