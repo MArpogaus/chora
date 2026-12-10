@@ -12,3 +12,6 @@ persistent haiku session that has the repo. On a takeover only the PM id in the 
 prompt reads it from state.md). Prompt: see trigger trig_01Km6VqUaYY2zYz476YHk5AK (trig_01Pwz3VkyKtmTZhv46srXYvG on the first host is disabled); on an alarm it pushes
 to the owner with PushNotification. The first heartbeat trigger trig_01UQ3xs5ZbNC3LAKuMB7px8R (fresh
 session, no repo) is disabled.
+
+## trunk-watch hourly wake trig_019W3FFbvqNVf1A7TPrKdeyb, cron `51 * * * *` (12-10 12:51, selfcheck), bound to the trunk-watch runner session_016iS3kNqKeGxDMSbwdQuxYn
+Procedures 4 named an hourly cron that did not exist; a container restart lost the 6e26ad64 run (08:01-09:25). The wake resumes a lost run or starts the newest dev head without a full row. Rebind it when the runner session changes.
