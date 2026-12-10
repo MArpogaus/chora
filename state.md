@@ -24,7 +24,7 @@ burn-down: F1-6, F8 to check against full-green 9c3c6408 at the 12:50 selfcheck;
 | Lane | Model, branch | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet medium, standing | 08:00 9c3c6408 GREEN 91/91; 09:32 resumed after container restart (6e26ad64) |
-| beats6-9.md (F7) | sonnet high | 12:50 started (beat5-xp LANDED 15574328 12:45) |
+| beats6-9.md (F7) | sonnet high, session_016iS3kMu8o7ocXSaCHcCyJM | 12:50 started (beat5-xp LANDED 15574328 12:45) |
 | gate-harness.md (test-strategy 2, 6, 7) | sonnet high, session_016iS3kMGHFk6EFoQf7Jcvx4 | 12:22 landing, xp-readable red: rerun alone |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
