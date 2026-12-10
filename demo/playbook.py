@@ -1818,7 +1818,7 @@ BLEND_LOOKS = 12.0
 BLEND_DARK = 30.0
 BLEND_FIT = 0.15
 BLEND_SIZE = (160, 90)
-BLEND_ALLOWED = {"appearance.dark": 2.0, "geometry.in": 4.0, "geometry.out": 3.0}
+BLEND_ALLOWED = {"appearance.dark": 2.0, "geometry.in": 4.0, "facts.in": 4.0, "geometry.out": 3.0}
 """The crossfades of one look that P1 allows: the dark switch (beat 6) and the blur of the background that fades in and out
 with the cylinder (beats 7 and 9), from the mark of each for those seconds."""
 
