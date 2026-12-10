@@ -680,7 +680,8 @@ impl Construct {
     }
 
     /// Puts the window back into its pane and gives the keys back to the
-    /// walk.
+    /// walk. A window of another client that had the keys in its pane (a
+    /// manager's) is no focus any more then (I3, beat0-flight r2).
     pub(crate) fn unsnap(&mut self, surface: Option<&str>, walk: bool) -> Result<(), ClientError> {
         let mut commands = vec![update(
             LOOK,
@@ -690,6 +691,9 @@ impl Construct {
             },
         )];
         if walk {
+            if (self.core_focus.as_deref()).is_some_and(|f| !self.own_window(f)) {
+                self.core_focus = None;
+            }
             commands.push(self.keys_to_the_walk());
         }
         let pane = surface.and_then(|s| self.panes.iter().find(|p| p.window() == Some(s)));
