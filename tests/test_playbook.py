@@ -920,14 +920,15 @@ class Showcase(unittest.TestCase):
         self.assertTrue(any("0.5 s" in m for m in playbook.fade_red(short, 5.0)))
 
     def test_the_move_into_tiling_and_back_is_a_flight_through_the_space(self):
-        """Dm-22 under spec r2 P1 (dj2-1): the voice spawns the tiling view as a pane in the space, a click on it flies in
+        """Dm-22 under spec r2 P1 (dj2-1): the voice spawns the tiling view as a pane in the space, pane.fly flies in
+        (take-metrics cause 1: a click on a manager pane goes into its output, D69, and never reaches the construct)
         and the fly-out key flies back out; both moves are marked in the take and neither dissolves."""
         stages = self.beats()[4]["stages"]
         said = [s for st in stages for s in st.get("steps") or [] if s["do"] == "say"]
         self.assertEqual([(s["tool"], s["args"]) for s in said][0], ("construct__pane__manager", {"manager": "tiling", "size": [1280, 720]}))
         marked = {st["mark"]: st for st in stages if st.get("mark")}
         self.assertEqual(sorted(marked), ["tiling.in", "tiling.out"])
-        self.assertEqual(marked["tiling.in"]["steps"][0], {"do": "click", "pane": "tiling"})
+        self.assertEqual(marked["tiling.in"]["steps"][0], {"do": "call", "client": "construct", "method": "pane.fly", "params": {"name": "tiling"}})
         self.assertIn({"do": "key", "keys": "Alt+Escape"}, marked["tiling.out"]["steps"])
 
     def test_a_fly_out_that_steps_by_more_than_a_third_of_the_picture_is_a_pop_in_beats_3_5_6(self):
