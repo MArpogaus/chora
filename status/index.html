@@ -69,12 +69,12 @@ video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 
 <div class="wrap">
 <header>
   <h1>chora demo: where it stands</h1>
-  <p class="meta">2026-12-09 15:20 UTC (16:20 CET) &middot; dev cec0ff3d &middot; last take: r5 (12-07) &middot; PM session log on claude/session-log</p>
+  <p class="meta">2026-12-10 05:15 UTC (06:15 CET) &middot; dev 9c3c6408 &middot; last take: r5 (12-07) &middot; PM session log on claude/session-log</p>
 </header>
 
 <section class="card verdict behind">
-  <b>Not demo-ready. One label colour holds up the big landing.</b>
-  <p>The demo stack, the placement proof and the pull fix wait on one branch to land on dev as one merge. 91 of 92 gate steps pass. The one red: the name label of a pane in the space reads 4.08:1 over the bright xp hill wallpaper; the guide wants 4.5:1. A small fix lane started at 12:25 UTC (13:25 CET). After the landing, beats 3 and 4 get their own lanes, then a new take and two opus judges.</p>
+  <b>Not demo-ready. The stack is on dev; beat 4 placement is being rebuilt.</b>
+  <p>The stack landed on dev 12-09 19:10 UTC (9c3c6408). Beats 1-3 pass there; beat 4 and later fail because panes beside the cube are placed one at a time and the third pane of a side has no room. A cause lane found this; a fix lane (beat4-lay) started 05:13 UTC. In parallel: faster landings (only new reds block), the first full gate on dev, and two flake fixes.</p>
 </section>
 
 <section class="card">
@@ -98,8 +98,8 @@ video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 
 <section class="card">
   <h2>Budget</h2>
   <div class="bars">
-    <div class="row track-ok"><b>Week used</b><div class="track"><div class="fill" style="width:78.3%"></div><div class="mark" style="left:81%" title="today's cap 43.9 %"></div></div><span class="v">42.2 %</span>
-      <small>Bar runs to the 12-11 cap of 53.9 %; the mark is today's cap of 43.9 % (your 5 % per day). tokens.py at 14:25 UTC. The week ends Sat 12-12 04:00 UTC (05:00 CET).</small></div>
+    <div class="row track-ok"><b>Week used</b><div class="track"><div class="fill" style="width:80.7%"></div><div class="mark" style="left:90.7%" title="today's cap 48.9 %"></div></div><span class="v">43.5 %</span>
+      <small>Bar runs to the 12-11 cap of 53.9 %; the mark is today's cap of 48.9 % (your 5 % per day). tokens.py at 04:25 UTC. The week ends Sat 12-12 04:00 UTC (05:00 CET).</small></div>
   </div>
 </section>
 
@@ -118,6 +118,7 @@ video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 
   <h2>Decision log</h2>
   <div class="scroll"><table>
   <tr><th>Time UTC</th><th>Decision</th><th>Why</th><th>Cost</th></tr>
+<tr><td>12-10 05:13 (06:13 CET)</td><td>beat4-cause done; started beat4-lay (sonnet high): one width per side, re-lay on a shape change, the label clamp again; drop 25d2d521</td><td>Cause lane: panes are placed one at a time against fixed boxes (aside.rs:294/305, slot cap at 170); the clamp of round 2 was lost</td><td>~0.6 %</td></tr>
 <tr><td>12-10 04:28 (05:28 CET)</td><td>Started 5 lanes: beat4-cause (opus, read-only), land-fast (new reds only, smoke cells for core), trunk-watch-r1 (full gate on dev 9c3c6408), sh88-reflow, sh90-toast</td><td>Owner 12-09 19:15-19:20: fix reds, block only new reds, shorter landing gate; 12-10 day cap 48.9 %</td><td>~2.0 % (43.5 % now)</td></tr>
   <tr><td class="t">12-09 21:10 (CET +1)</td><td>A pane label in construct is never wider than its pane (ellipsis); the demo keeps five panes, no second row</td><td>Beat 4: five panes and a 320 px title do not fit in 372 px beside the cube; KISS and a calm HUD</td><td>round 2 of the beat 4 lane, ~0.4 %</td></tr>
   <tr><td class="t">12-09 19:20 (CET +1)</td><td>Your idea, agreed: a change in the core no longer runs every check at landing; it runs the fast checks, one smoke check per look and the changed plugins. The full gate runs on dev after landing. Target: under 20 min per landing</td><td>Every landing since 12-08 hit the core rule: 81-92 checks, 65-117 min; the one that did not took 14 min</td><td>~0.6 % (one harness lane at 04:00)</td></tr>
