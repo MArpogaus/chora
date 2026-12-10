@@ -56,7 +56,7 @@
 #   The trunk is the branch in tests/trunk; no other branch is a push target
 #   (the trunk, the lane branch, the log branch for the run line).
 #   LAND_REMOTE   the remote (default origin)
-#   LAND_JOBS     --jobs N for the gate
+#   LAND_JOBS     --jobs N for the gate (default 5: a 4-CPU box ran 45 % idle at 4)
 #   LAND_LOG_BRANCH  the branch with reports/gate-runs.tsv (default claude/session-log)
 #   LAND_GATE, LAND_CELLS_FOR  stand-ins for tests/merge-gate.sh and
 #                 tests/cells-for.sh (tests/land-selftest.sh)
@@ -300,8 +300,7 @@ prepare_wt() {
 
 gate_log=$state/gate.log
 run_gate() {
-    local gate=${LAND_GATE:-$wt/tests/merge-gate.sh} jobs=()
-    [ -z "${LAND_JOBS:-}" ] || jobs=(--jobs "$LAND_JOBS")
+    local gate=${LAND_GATE:-$wt/tests/merge-gate.sh} jobs=(--jobs "${LAND_JOBS:-5}")
     set_status "gate"
     (cd "$wt" && "$gate" "$@" --keep-going "${jobs[@]}") >"$gate_log" 2>&1
 }
