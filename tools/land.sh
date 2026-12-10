@@ -26,7 +26,8 @@
 #    on, no entry in tests/known-red.txt), green there is a new red and stops;
 # 4. trunk moved meanwhile: the merge is made again on the new head and the gate
 #    runs the fast tier plus the cells that the lane diff and the trunk delta
-#    both pick (two lanes can be green alone and red together); 3 tries in all;
+#    both pick, with no known-red-* step (two lanes can be green alone and red
+#    together); 3 tries in all;
 # 5. `git push origin HEAD:TRUNK` from the work tree (never forced), then the
 #    lane branch itself, then one line in reports/gate-runs.tsv on the session log:
 #    UTC time, head, tree, lane, tier, cells, result, wall seconds, box.
@@ -385,6 +386,10 @@ cells_for() {
     (cd "$wt" && "$script" "$@")
 }
 
+drop_known_red() {
+    tr ',' '\n' <<<"$1" | grep -v '^known-red-' | grep . | paste -sd, -
+}
+
 intersect() {
     comm -12 <(tr ',' '\n' <<<"$1" | grep . | sort -u) <(tr ',' '\n' <<<"$2" | grep . | sort -u) | paste -sd, -
 }
@@ -461,7 +466,7 @@ land_lane() {
             mb=$(g merge-base "$prev_trunk" "$lane_head")
             lane_cells=$(cells_for --base "$mb" --head "$lane_head")
             delta_cells=$(cells_for --base "$prev_trunk" --head "$new_trunk")
-            cells=$(intersect "$lane_cells" "$delta_cells")
+            cells=$(drop_known_red "$(intersect "$lane_cells" "$delta_cells")")
             args=(--tier fast)
             [ -z "$cells" ] || args+=(--cells "$cells")
             args+=(--base "$new_trunk")
@@ -521,7 +526,7 @@ revert_merge() {
             git -C "$wt" revert --abort >/dev/null 2>&1
             die "the revert of ${full:0:9} conflicts with later work: revert by hand on a lane"
         fi
-        cells=$(cells_for --base "$full^1" --head "$full")
+        cells=$(drop_known_red "$(cells_for --base "$full^1" --head "$full")")
         say "gate: the fast tier and the cells of the reverted diff"
         run_gate --tier fast --cells "$cells" --base "$new_trunk"
         gate_verdict $?
