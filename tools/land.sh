@@ -20,7 +20,10 @@
 #    for the lane); a cell that ends in SKIP is refused, and a tool below its
 #    pinned minimum fails the gate (land.sh never allows a skip); with
 #    --keep-going, and each red step runs once more alone: green alone is a
-#    flake (verdict green:flake:STEPS, the landing goes on), red alone stops;
+#    flake (verdict green:flake:STEPS, the landing goes on); red alone runs
+#    once more alone on the trunk head: red there too is an old red (verdict
+#    green:old-red:STEPS, `OLD-RED step` on stdout for the PM, the landing goes
+#    on, no entry in tests/known-red.txt), green there is a new red and stops;
 # 4. trunk moved meanwhile: the merge is made again on the new head and the gate
 #    runs the fast tier plus the cells that the lane diff and the trunk delta
 #    both pick (two lanes can be green alone and red together); 3 tries in all;
@@ -303,20 +306,55 @@ run_gate() {
 }
 
 flake_rerun() {
-    local gate=${LAND_GATE:-$wt/tests/merge-gate.sh} reds step flakes=
+    local gate=${LAND_GATE:-$wt/tests/merge-gate.sh} trunk_head=$1 reds step flakes="" olds="" news="" alone=() merge_head only
     case $verdict in red:*) ;; *) return 0 ;; esac
     reds=$(grep -E '^[A-Za-z0-9._-]+ +FAIL ' "$gate_log" | awk '{print $1}' | sort -u)
     [ -n "$reds" ] || return 0
     for step in $reds; do
         say "rerunning $step alone (flake rule)"
-        if ! (cd "$wt" && "$gate" --only "$step") >"$gate_log.$step" 2>&1; then
+        if (cd "$wt" && "$gate" --only "$step") >"$gate_log.$step" 2>&1; then
+            echo "land: FLAKE $step: red in the landing gate, green alone; add a flake row"
+            flakes=${flakes:+$flakes,}$step
+        else
             say "$step is red alone too"
+            alone+=("$step")
+        fi
+    done
+    if [ "${#alone[@]}" -gt 0 ]; then
+        merge_head=$(git -C "$wt" rev-parse HEAD)
+        only=build
+        for step in "${alone[@]}"; do
+            [ "$step" = build ] || only+=",$step"
+        done
+        say "rerunning ${alone[*]} alone on the trunk head ${trunk_head:0:9} (old-red rule)"
+        wt_at "$trunk_head"
+        (cd "$wt" && "$gate" --only "$only") >"$gate_log.trunk" 2>&1
+        wt_at "$merge_head"
+        for step in "${alone[@]}"; do
+            if grep -Eq "^$step +FAIL " "$gate_log.trunk"; then
+                olds=${olds:+$olds,}$step
+            else
+                news=${news:+$news,}$step
+            fi
+        done
+        if [ -n "$news" ]; then
+            say "${news%%,*} is red on the lane and green on the trunk head: a new red"
+            verdict="red:${news%%,*}"
             return 0
         fi
-        echo "land: FLAKE $step: red in the landing gate, green alone; add a flake row"
-        flakes=${flakes:+$flakes,}$step
-    done
-    verdict="green:flake:$flakes"
+        for step in ${olds//,/ }; do
+            echo "land: OLD-RED $step: red on the trunk head too; the landing goes on, start a fix lane"
+        done
+    fi
+    verdict=green
+    [ -z "$flakes" ] || verdict+=":flake:$flakes"
+    [ -z "$olds" ] || verdict+=":old-red:$olds"
+}
+
+wt_at() {
+    git -C "$wt" reset -q --hard >/dev/null 2>&1
+    git -C "$wt" clean -fdq >/dev/null 2>&1
+    git -C "$wt" checkout -q --detach "$1" || die "cannot check out $1 in $wt"
 }
 
 gate_verdict() {
@@ -431,7 +469,7 @@ land_lane() {
         fi
         run_gate "${args[@]}"
         gate_verdict $?
-        flake_rerun
+        flake_rerun "$new_trunk"
         head=$(git -C "$wt" rev-parse HEAD)
         wall=$(($(date +%s) - start_epoch))
         if [ "${verdict%%:*}" != green ]; then

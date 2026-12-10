@@ -246,7 +246,7 @@ check "a red gate: the last 30 lines of the red log" "$(grep -c '^log line' "$wo
 check "a red gate: not the 10th line" "$(grep -c '^log line 10$' "$work/out")" 0
 check "a red gate: one work tree is kept" "$(git -C "$work/lane" worktree list | wc -l)" 2
 check "a red gate: the run is on the log branch as red" "$(runs_line | cut -f7)" red:build
-check "a red gate: the red step is rerun alone once" "$(grep -c -- '--only build' "$work/log")" 1
+check "a red gate: the red step is rerun alone once on the merge commit" "$(grep -c "^$(git -C "$work/lane/.git/land/wt" rev-parse HEAD) .*--only build" "$work/log")" 1
 check "a red gate: the landing gate keeps going past a red step" "$(head -n 1 "$work/log" | grep -c -- '--keep-going')" 1
 
 fresh
