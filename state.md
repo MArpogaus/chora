@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-12-10 12:52 UTC)
+## Now (2026-12-10 12:54 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 12:51 week: 46.4 % (lanes: seven_day warning, real use higher)
-trunk: dev 15574328 (12:45 beat5-xp, beats 1-5 PASS; trunk-watch on 6e26ad64, 11:54 71 PASS, cube red: rerun alone); last full-green: 9c3c6408 (08:00, 91 PASS, 9500 s)
+trunk: dev 15574328 (12:45 beat5-xp, beats 1-5 PASS); last full-green: 6e26ad64 (12:52, 90 PASS, 12274 s; cube flake sh-98)
 
-burn-down: no full verdict on dev 15574328 yet (9c3c6408 last); F7 = demo, beats 1-5
+burn-down: no full verdict on dev 15574328 yet (6e26ad64 last); F7 = demo, beats 1-5
 
 ## RC
 | # | Criterion | State |
@@ -23,8 +23,8 @@ burn-down: no full verdict on dev 15574328 yet (9c3c6408 last); F7 = demo, beats
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| trunk-watch-r1.md | sonnet medium, standing | 08:00 9c3c6408 GREEN 91/91; 09:32 resumed after container restart (6e26ad64) |
-| beats6-9.md (F7) | sonnet high, session_016iS3kMu8o7ocXSaCHcCyJM | 12:50 started (beat5-xp LANDED 15574328 12:45) |
+| trunk-watch-r1.md | sonnet medium, standing | 12:52 6e26ad64 GREEN 90 (sh-98 cube flake); next: 15574328 |
+| beats6-9.md (F7) | sonnet high, session_016iS3kMu8o7ocXSaCHcCyJM | 12:54 running (beat5-xp LANDED 15574328 12:45) |
 | gate-harness.md (test-strategy 2, 6, 7) | sonnet high, session_016iS3kMGHFk6EFoQf7Jcvx4 | 12:22 landing, xp-readable red: rerun alone |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
