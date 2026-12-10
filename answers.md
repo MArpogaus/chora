@@ -597,3 +597,6 @@ Done: read-only lane test-strategy on Fable, effort medium, context stop 120 k, 
 
 ## 2026-12-10 12:03 UTC "Remember to ask fable if you can't solve sich issues or blockers on your own in the future" (order, standing)
 Agreed and written into rules.md 9 ("Fable by named need or when stuck"). From now: when the PM cannot solve an issue or blocker itself (a lane red after round 2 with no clear cause, a workflow friction that recurs, a design question it cannot settle from the files), it starts a short read-only Fable consult with limited context and acts on its answer, instead of looping or parking the item. cost: ~0.3-1 % per consult; effect on the rc: faster unblocking, no change to checks.
+
+## 2026-12-10 12:08 UTC "Still seeing 4 Chors artefacts. Cleanup" (order)
+Done: deleted "chora tour v9 r6" (E6ZdRuU4R5Q6yXU33JZhaM, 11-29, superseded by the demo) and "chora morning demo" (5BbuP6FmdectwKwALxquiA, 12-05 draft take, superseded). The only chora artifact left is the status page (GXmcSEwuzRMXF1QiyUXHFe). The listing showed 3 chora artifacts, not 4; a fourth the owner sees is outside what the PM can list (another gallery or org): the owner deletes it, or sends its link. From now the PM keeps one chora artifact (the status page) plus the current take only. cost: none; effect on the rc: none.
