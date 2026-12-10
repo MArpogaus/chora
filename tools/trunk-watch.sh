@@ -19,9 +19,13 @@
 # State in TRUNK_WATCH_DIR (default ~/.cache/chora-trunk-watch): runs/SHA/gate.log,
 # result (green or red), red, flaky; last-green; history; wt (the work tree).
 #   TRUNK_WATCH_REMOTE  the remote (default origin)
+#   TRUNK_WATCH_JOBS    cells run at once in the full gate (default 4: --jobs)
 #   TRUNK_WATCH_GATE    the gate script (default tests/merge-gate.sh of the work
 #                       tree; tests/trunk-watch-selftest.sh stubs it)
 # A cell that is red in the full run runs once more alone; green alone is a flake.
+# A new container has no last green of its own: it is the newest full green row
+# of reports/gate-runs.tsv on the log branch, and a head whose tree has such a
+# row has run already.
 # Each full run is one line in gate-runs.tsv and its step seconds are lines in
 # gate-steps.tsv of the log branch, one commit (tools/land.sh --record).
 # Exit status: 0 (also for a red head: read the report), 2 a usage error.
@@ -42,6 +46,29 @@ inner=""
 usage() { sed -n '2,/^set -u/p' "$0" | sed '$d; s/^# \{0,1\}//'; }
 say() { echo "trunk-watch: $*"; }
 g() { git -C "$repo" "$@"; }
+log_branch=${LAND_LOG_BRANCH:-claude/session-log}
+
+full_green_rows() {
+    g fetch -q "$remote" "$log_branch" 2>/dev/null || true
+    g show "$remote/$log_branch:reports/gate-runs.tsv" 2>/dev/null |
+        awk -F'\t' '$5 == "full" && $7 == "green" {print $2 "\t" $3}'
+}
+
+recorded_green() {
+    local tree
+    tree=$(g rev-parse -q --verify "$1^{tree}" 2>/dev/null) || return 1
+    full_green_rows | awk -F'\t' -v h="$1" -v t="$tree" '$1 == h || $2 == t {f = 1} END {exit !f}'
+}
+
+recorded_last_green() {
+    local h
+    full_green_rows | cut -f1 | tac | while read -r h; do
+        if g cat-file -e "$h^{commit}" 2>/dev/null; then
+            echo "$h"
+            break
+        fi
+    done
+}
 
 while [ $# -gt 0 ]; do
     case $1 in
@@ -113,6 +140,10 @@ start() {
         fi
         return 0
     fi
+    if recorded_green "$head"; then
+        say "$head already run: green (gate-runs.tsv)"
+        return 0
+    fi
     rm -rf "$dir"
     mkdir -p "$dir"
     (cd "$repo" && setsid nohup "$self" --run "$head" >"$dir/runner.log" 2>&1 </dev/null &
@@ -134,6 +165,7 @@ run_inner() {
     local sha=$inner dir=$state/runs/$inner last base gate code step reds="" flaky="" kept="" verdict
     echo $$ >"$dir/pid"
     last=$(cat "$state/last-green" 2>/dev/null)
+    [ -n "$last" ] || last=$(recorded_last_green)
     base=${last:-$(g rev-parse -q --verify "$sha~1" || echo "$sha")}
     echo "$base" >"$dir/base"
     work_tree "$sha" || {
@@ -143,7 +175,7 @@ run_inner() {
         return 0
     }
     gate=${TRUNK_WATCH_GATE:-$state/wt/tests/merge-gate.sh}
-    (cd "$state/wt" && "$gate" --keep-going --base "$base") >"$dir/gate.log" 2>&1
+    (cd "$state/wt" && "$gate" --keep-going --jobs "${TRUNK_WATCH_JOBS:-4}" --base "$base") >"$dir/gate.log" 2>&1
     code=$?
     if [ "$code" != 0 ]; then
         reds=$(grep -E '^[A-Za-z0-9._-]+ +FAIL ' "$dir/gate.log" | awk '{print $1}')
@@ -171,7 +203,7 @@ run_inner() {
     verdict=$(cat "$dir/result")
     [ -z "$kept" ] || verdict="red:$(tr ' ' ',' <<<"${kept% }")"
     (cd "$repo" && LAND_REMOTE=$remote "$(dirname "$self")/land.sh" --record --head "$sha" --lane trunk-watch \
-        --tier full --cells full --result "$verdict" --wall "$SECONDS" --steps "$dir/gate.log" --jobs 1) \
+        --tier full --cells full --result "$verdict" --wall "$SECONDS" --steps "$dir/gate.log" --jobs "${TRUNK_WATCH_JOBS:-4}") \
         >>"$dir/runner.log" 2>&1
 }
 

@@ -110,7 +110,7 @@ check "the gate runs the full gate with --keep-going and no --push" \
 logshow() { git --git-dir="$work/remote.git" show "claude/session-log:$1"; }
 steps=$(logshow reports/gate-steps.tsv 2>/dev/null | grep -v -e '^#' -e '^$')
 check "gate-steps.tsv: one line per step of the full run" "$(grep -c . <<<"$steps")" 4
-check "gate-steps.tsv: the fields utc head jobs step result s" "$(grep -c "^[0-9TZ:-]*	$h1	1	build	PASS	1$" <<<"$steps")" 1
+check "gate-steps.tsv: the fields utc head jobs step result s" "$(grep -c "^[0-9TZ:-]*	$h1	4	build	PASS	1$" <<<"$steps")" 1
 check "gate-steps.tsv: every step of the run is named" "$(cut -f4 <<<"$steps" | tr '\n' ' ')" "build xp mc-paths hud "
 check "gate-runs.tsv: the full run has its line" "$(logshow reports/gate-runs.tsv | grep -c "	$h1	.*	trunk-watch	full	.*	green	")" 1
 check "gate-runs.tsv and gate-steps.tsv: one commit" \
@@ -177,6 +177,43 @@ check "the run in progress ends" "$?" 0
 watch_run
 wait_for "$h7"
 check "after it the newest head runs" "$(cat "$state/runs/$h7/result")" green
+
+check "the full run of the last head passes --jobs 4 when TRUNK_WATCH_JOBS is unset" \
+    "$(grep -- '--keep-going' "$work/log" | tail -n 1 | grep -c -- '--jobs 4')" 1
+
+logrow() {
+    local t
+    t=$(git --git-dir="$work/remote.git" rev-parse "$1^{tree}")
+    git -C "$work/seed" fetch -q origin claude/session-log
+    git -C "$work/seed" checkout -q -B claude/session-log origin/claude/session-log
+    printf '2026-12-10T00:00:00Z\t%s\t%s\tolder-box\tfull\tall\tgreen\t100\tnproc=4\n' "$1" "$t" \
+        >>"$work/seed/reports/gate-runs.tsv"
+    git -C "$work/seed" add reports/gate-runs.tsv
+    git_as -C "$work/seed" commit -q -m "row $1"
+    git -C "$work/seed" push -q origin claude/session-log
+    git -C "$work/seed" checkout -q "$trunk"
+}
+land z
+hz=$(head_sha)
+logrow "$hz"
+state=$work/state-new1
+n=$(wc -l <"$work/log")
+watch_run
+check "an empty state directory: a head with a full green row in gate-runs.tsv already ran" "$(grep -c 'already run' "$work/out")" 1
+check "an empty state directory: that head does not run again" "$(wc -l <"$work/log")" "$n"
+land w
+land y
+hy=$(head_sha)
+state=$work/state-new2
+watch_run
+wait_for "$hy"
+check "an empty state directory: the base is the last green head of gate-runs.tsv" \
+    "$(grep -- '--keep-going' "$work/log" | tail -n 1 | grep -c -- "--base $hz")" 1
+land x
+hx=$(head_sha)
+TRUNK_WATCH_JOBS=2 watch_run
+wait_for "$hx"
+check "TRUNK_WATCH_JOBS=2 passes --jobs 2" "$(grep -- '--keep-going' "$work/log" | tail -n 1 | grep -c -- '--jobs 2')" 1
 
 check "the script never pushes" "$(grep -cE 'git[^|]* push' "$watch")" 0
 check "the script never reverts or resets the remote" "$(grep -cE 'git[^|]* (revert|reset --hard origin|push)' "$watch")" 0
