@@ -120,44 +120,66 @@ impl Construct {
             });
         }
         for (k, b) in want {
-            let name = self.pane_title(k);
-            let cap = (b[2] - b[0]).floor();
-            let known = self.neighbours.get(&k);
-            let width = match known {
-                Some((_, text, w, made)) if *text == name && label_fits(*w, *made, cap) => *w,
-                _ => {
-                    if known.is_some() {
-                        commands.push(Command::Remove {
-                            id: hud::neighbour_id(k),
-                            to: None,
-                        });
-                    }
-                    let fitted = self.fitted(|s| s.styled().neighbour_label(k, &name, cap));
-                    let (drawn, w) = fitted.unwrap_or_else(|err| {
-                        crate::log::log_warn!("chora-construct: measure the label: {err}");
-                        self.styled().neighbour_label(k, &name, cap)
-                    });
-                    commands.extend(drawn);
-                    self.neighbours
-                        .insert(k, (self.panes[k].name.clone(), name, w, cap));
-                    w
-                }
-            };
-            commands.push(self.place_neighbour(k, width));
+            let cap = (b[2].round() - b[0].round()).max(16.0);
+            let row = stood_back.then_some((b[0].round(), cap));
+            let width = self.neighbour_width(k, (b[2] - b[0]).floor(), row, &mut commands);
+            commands.push(self.place_neighbour(k, width, row.map(|(left, _)| left)));
         }
         commands
     }
 
+    /// The width of the label of pane `k`, `cap` wide at most, drawn into `commands` when it is new or
+    /// no longer serves; `row` is the left edge and the width of a pane of a laid row, whose pill takes
+    /// the width of its pane.
+    fn neighbour_width(
+        &mut self,
+        k: usize,
+        cap: f64,
+        row: Option<(f64, f64)>,
+        commands: &mut Vec<Command>,
+    ) -> f64 {
+        let name = self.pane_title(k);
+        let known = self.neighbours.get(&k);
+        if let Some((_, text, w, made)) = known
+            && *text == name
+            && match row {
+                Some((_, full)) => (*w - full).abs() < 0.5,
+                None => label_fits(*w, *made, cap),
+            }
+        {
+            return *w;
+        }
+        if known.is_some() {
+            commands.push(Command::Remove {
+                id: hud::neighbour_id(k),
+                to: None,
+            });
+        }
+        let draw = |s: &Self| match row {
+            Some((_, full)) => s.styled().neighbour_label_of(k, &name, full),
+            None => s.styled().neighbour_label(k, &name, cap),
+        };
+        let fitted = self.fitted(|s| draw(s));
+        let (drawn, w) = fitted.unwrap_or_else(|err| {
+            crate::log::log_warn!("chora-construct: measure the label: {err}");
+            draw(self)
+        });
+        commands.extend(drawn);
+        self.neighbours
+            .insert(k, (self.panes[k].name.clone(), name, w, cap));
+        w
+    }
+
     /// Moves the label of pane `k` of `width` under the pane, inside the
-    /// output, so that a pane cut by its edge keeps its name.
-    fn place_neighbour(&self, k: usize, width: f64) -> Command {
+    /// output, so that a pane cut by its edge keeps its name; the pill of a
+    /// laid row (`left` is its left edge) hangs at the left edge of its pane.
+    fn place_neighbour(&self, k: usize, width: f64, left: Option<f64>) -> Command {
         let pane = &self.panes[k];
         let matrix = space::pane_matrix(&self.lens, &self.pose, pane.at, pane.size, pane.yaw);
         let [x, y] = space::bottom_middle(&matrix, pane.size);
         let unit = self.settings.value.style.unit;
-        let x = (x - width / 2.0)
-            .round()
-            .clamp(8.0, (self.lens.w - width - 8.0).max(8.0));
+        let x = left.unwrap_or_else(|| (x - width / 2.0).round());
+        let x = x.clamp(8.0, (self.lens.w - width - 8.0).max(8.0));
         update(
             &hud::neighbour_id(k),
             PropsUpdate {
