@@ -1,9 +1,9 @@
 # State
 
-## Now (2026-12-10 05:12 UTC)
+## Now (2026-12-10 06:36 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 04:25 week: 43.5 %
-trunk: dev 9c3c6408 (19:10, stack landing; every cell green in its land.sh run); last full-green: none (trunk-watch 04:00 under the 12-10 cap)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 06:24 week: 44.0 %
+trunk: dev 2e887ae4 (06:36 sh90-toast; 082fabd0 05:28 sh88-reflow; trunk-watch on 9c3c6408); last full-green: none (trunk-watch 04:00 under the 12-10 cap)
 
 burn-down: none verified on dev (no full-green); F1-4, F5, F6, F8 green on lane heads only; F7 = demo open
 
@@ -25,11 +25,10 @@ burn-down: none verified on dev (no full-green); F1-4, F5, F6, F8 green on lane 
 |---|---|---|
 | beat4-replace.md (sh-89) | sonnet high | r2 21:27 red: clamp done (labels <= pane), beats 3-4 FAIL I5 (3rd pane of a side has no room; greedy placement); not landed; archived |
 | beat4-cause.md (sh-89) | opus high, read-only | done 05:10: cause aside.rs:294/305 + 170 (one pane at a time, slot cap strip/2); design "lay a side"; drop 25d2d521; archived |
-| beat4-lay.md (sh-89) | sonnet high | started 05:15 from c580fa5e2 |
-| land-fast.md (owner 19:19, 19:20) | sonnet high | started 04:40; lands alone, every cell |
-| trunk-watch-r1.md | sonnet medium, standing | started 04:40: full gate on dev 9c3c6408 |
-| sh88-reflow.md (sh-88, rc 3) | sonnet high | started 04:40 |
-| sh90-toast.md (sh-90, rc 11) | sonnet high | started 04:40 |
+| beat4-lay.md (sh-89) | sonnet high | 06:23 playbook beats 1-9 running, then gate wiring |
+| land-fast.md (owner 19:19, 19:20) | sonnet high | 05:46 landing gate done; flake reruns and trunk-head check |
+| trunk-watch-r1.md | sonnet medium, standing | 06:17 full gate on 9c3c6408: 34 PASS, 0 FAIL |
+| sh90-toast.md (sh-90, rc 11) | sonnet high | LANDED 2e887ae4 06:36: toast expired (60 s life, stage took 155 s under load); 600 s life + card_box waits; sh-90 closed; archived |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) after beat4-lay: beat 5-6 non-placement acts 24 (no hud-line), 32 (tooltip None), 34 (I2 9 px): check on dev, one lane each or flake rows.
