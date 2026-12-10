@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-10 23:18 UTC)
+## Now (2026-12-10 23:23 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 22:24 week: 48.1 % (lanes: seven_day warning, real use higher)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 23:23 week: 48.4 % (lanes: seven_day warning, real use higher)
 trunk: dev 93652763 (23:14 beat0-flight-r2); last full-green: 15574328 (16:27, 92 PASS, no flake, 12842 s)
 
 burn-down: F7 demo: beats 1-9 PASS on 6eb05ea9; left: beat 0 take metrics, full green, take
@@ -23,7 +23,7 @@ burn-down: F7 demo: beats 1-9 PASS on 6eb05ea9; left: beat 0 take metrics, full 
 ## Lanes
 | Lane | Model, branch | State |
 |---|---|---|
-| trunk-watch-r1.md | sonnet medium, standing | 22:14 182ea5ea 51/92 jobs 1; ignored 2 msgs; 22:26 interrupted + resent (6eb05ea9 row, run 5fc41d7f jobs 4) |
+| trunk-watch-r1.md | sonnet medium, standing | 22:51 5fc41d7f full --jobs 4: 28 PASS, 0 FAIL, running |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) beat 0: round 2: beat0-blend LANDED 2a402503 19:34; beat0-flight-r2 LANDED 93652763 23:14; left: co-95 flight first frames (Fable cause lane, read-only, 12-11), pops (causes 2, 3) 12-11 00:00, pace; then a take on a full-green head, 12-11 (owner 12:28).
