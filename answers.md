@@ -594,3 +594,6 @@ Brakes: (1) a landing that touches construct or core still runs 67-142 min, and 
 
 ## 2026-12-10 11:03 UTC "Have fable review our testing strategy and suggest improvemts/speedups. Med effort. Limited context" (order)
 Done: read-only lane test-strategy on Fable, effort medium, context stop 120 k, no code change. It reads the gate scripts and the timings in reports/gate-runs.tsv and writes reports/test-strategy.md: ranked proposals with the saving each would give (from measured times), its risk to catching reds, and its cost. The PM turns the top proposals into lanes. cost: ~1 % of the week; effect on the rc: none until a proposal lands.
+
+## 2026-12-10 12:03 UTC "Remember to ask fable if you can't solve sich issues or blockers on your own in the future" (order, standing)
+Agreed and written into rules.md 9 ("Fable by named need or when stuck"). From now: when the PM cannot solve an issue or blocker itself (a lane red after round 2 with no clear cause, a workflow friction that recurs, a design question it cannot settle from the files), it starts a short read-only Fable consult with limited context and acts on its answer, instead of looping or parking the item. cost: ~0.3-1 % per consult; effect on the rc: faster unblocking, no change to checks.

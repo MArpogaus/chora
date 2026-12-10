@@ -1,6 +1,6 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-10T11:03:00Z
-- 12-10 11:03Z "Have fable review our testing strategy and suggest improvemts/speedups. Med effort. Limited context" -> order: Fable lane test-strategy
+screened-through: 2026-12-10T12:03:00Z
+- 12-10 12:03Z "Remember to ask fable if you can't solve sich issues or blockers on your own in the future" -> STANDING order: PM stuck on an issue or blocker: a Fable consult
 - 12-09 19:20Z "...big problem with our merging gates... just run what has been changed." -> agreed: smoke set at landing, full gate on dev
 - 12-09 19:19Z "...merge the thing as is and accept a broken dev state and then launch individual fix lanes..." -> agreed: block only new reds; fix lanes
 - 12-09 19:15Z "Why dos it take so long? Why are errors ignored instead of fixed?" -> no new known-red; fix lanes first
