@@ -672,8 +672,9 @@ fn a_pane_that_does_not_cover_the_cube_stays() {
     }
 }
 
-/// Two panes on one side take places that overlap neither each other
-/// nor the cube (rv-1): the one nearer the cube takes the inner place.
+/// Two panes on one side of the cube take places that overlap neither each other nor the cube (rv-1). Since
+/// sh-89 a pane joins the side with fewer panes: the one nearer the cube takes its own side, the other the
+/// side across, where the room is free.
 #[test]
 fn two_panes_on_one_side_go_beside_the_cube_without_overlap() {
     let mut construct = with_panes(
@@ -689,8 +690,12 @@ fn two_panes_on_one_side_go_beside_the_cube_without_overlap() {
     assert!(!crate::frame::overlaps(far, near), "{far:?} and {near:?}");
     assert!(!crate::frame::overlaps(cube, far) && !crate::frame::overlaps(cube, near));
     assert!(
-        near[2] > far[2],
-        "the pane nearer the cube is the inner one"
+        near[2] <= cube[0],
+        "the nearer pane keeps its side: {near:?}"
+    );
+    assert!(
+        far[0] >= cube[2],
+        "the other takes the side across: {far:?}"
     );
 }
 

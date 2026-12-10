@@ -248,7 +248,9 @@ impl Construct {
     }
 
     /// Scales a pane. A window of the flavor gets the new size, so that
-    /// its content stays at 1:1; other panes stretch.
+    /// its content stays at 1:1; other panes stretch. While a cube stands
+    /// back a pane that grows over the cube or another pane is placed
+    /// again as a pane that moves is (sh-89).
     pub(crate) fn resize_pane(&mut self, i: usize, scale: f64) -> Result<(), ClientError> {
         let pane = &mut self.panes[i];
         let size = pane
@@ -261,6 +263,7 @@ impl Construct {
             commands.push(configure(surface, size));
         }
         self.rt.conn.apply(commands)?;
+        self.make_room(i, None)?;
         self.frame()
     }
 

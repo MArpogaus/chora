@@ -151,6 +151,12 @@ title_of() { ctl query "id:construct-label-n-$1-text" | python3 -I -c 'import js
 name_of() { call construct.list | python3 -I -c "import json, sys; print(next(p['name'] for p in json.load(sys.stdin)['panes'] if [round(x) for x in p['at']] == [$1]))"; }
 
 focused() { ctl query "$1" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(n[0].get("focused") if n else "")'; }
+label_is() {
+    local shown want=${1,,}
+    shown=$(label)
+    shown=${shown,,}
+    if [[ $want == *… ]]; then [[ $shown == "${want%…}"* ]]; else [[ $shown == "$want" ]]; fi
+}
 label() { ctl query id:construct-label-body-text | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(n[0]["text"] if n and n[0]["visible"] else "")'; }
 visible() { ctl query "id:$1" | python3 -I -c 'import json, sys; print(json.load(sys.stdin)[0]["visible"])'; }
 surface_of() { call construct.list | python3 -I -c "import json, sys; print(next(p['surface'] for p in json.load(sys.stdin)['panes'] if [round(x) for x in p['at']] == [round(float(x)) for x in '$1'.split(',')]))"; }
@@ -201,7 +207,7 @@ until_ok 'labelled $b_k' 8
 b_title=$(title_of "$b_k")
 inject "[{\"pointer_move\": {\"position\": [$(screen b 240 180)]}}]"
 check "the label follows the pointer over the window of pane b ($b_title)" \
-    'until_ok "test -n \"$b_title\" && label | grep -qixF \"$b_title\" && ! labelled $b_k && labelled $c_k" 8'
+    'until_ok "test -n \"$b_title\" && label_is \"$b_title\" && ! labelled $b_k && labelled $c_k" 8'
 
 e_surface=$(surface_of "-3000, 0")
 check "a pane that shows its back to the camera is hidden" \

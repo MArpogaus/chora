@@ -77,6 +77,9 @@ pub fn neighbour_id(k: usize) -> String {
 
 /// The width of the pill of a pane label at most.
 const LABEL_MAX: f64 = 320.0;
+
+/// The narrowest a pane label is cut to, in pixels: the glass of two paddings and an ellipsis.
+pub(crate) const LABEL_MIN: f64 = 48.0;
 /// The most characters of a single line that the fit tries: more never
 /// fits a panel of the guide.
 const LINE_CHARS: usize = 120;
@@ -551,26 +554,34 @@ impl Look<'_> {
         (commands, w)
     }
 
-    /// The label of a pane that is not the focus (the brief: every pane
-    /// has a label): the capsule of [`Self::label`] with a dimmer glass in a group of
-    /// its own, `construct-label-n-{k}`, which the walk moves with each
-    /// frame. Without shaders the surface has no shadow node to dim. Answers
-    /// the commands and the width.
-    #[must_use]
     /// The width of the pill of the label `name` of a pane, the focused one or another.
+    #[must_use]
     pub fn label_width(&self, name: &str) -> f64 {
+        self.label_width_in(name, LABEL_MAX)
+    }
+
+    /// The width of the pill of the label `name` of a pane, cut with an ellipsis to at most `cap`
+    /// wide, between `LABEL_MIN` and `LABEL_MAX`: a label is never wider than its pane (sh-89).
+    #[must_use]
+    pub fn label_width_in(&self, name: &str, cap: f64) -> f64 {
         let role = Role::Face(chora_kit::glass::Type::Small, 500);
         let pad = 2.0 * self.style.unit;
-        let text = self.one_line(role, name, LABEL_MAX - pad * 2.0);
+        let text = self.one_line(role, name, cap.clamp(LABEL_MIN, LABEL_MAX) - pad * 2.0);
         (self.size(role, &text, None)[0] + pad * 2.0).ceil()
     }
 
-    pub fn neighbour_label(&self, k: usize, name: &str) -> (Vec<Command>, f64) {
+    /// The label of a pane that is not the focus (the brief: every pane
+    /// has a label): the capsule of [`Self::label`] with a dimmer glass in a group of
+    /// its own, `construct-label-n-{k}`, which the walk moves with each
+    /// frame, at most `cap` wide, as wide as its pane. Without shaders the surface has no shadow
+    /// node to dim. Answers the commands and the width.
+    #[must_use]
+    pub fn neighbour_label(&self, k: usize, name: &str, cap: f64) -> (Vec<Command>, f64) {
         use chora_kit::glass::{LABEL_CAPSULE, Type};
         let role = Role::Face(Type::Small, 500);
         let pad = 2.0 * self.style.unit;
-        let text = self.one_line(role, name, LABEL_MAX - pad * 2.0);
-        let w = self.label_width(name);
+        let text = self.one_line(role, name, cap.clamp(LABEL_MIN, LABEL_MAX) - pad * 2.0);
+        let w = self.label_width_in(name, cap);
         let id = neighbour_id(k);
         let mut commands = crate::glass::surface(
             self,
@@ -848,7 +859,9 @@ mod tests {
         let config = config();
         let metrics = Metrics::default();
         let look = look(&config, &metrics);
-        let (label, _) = measured(&metrics, || look.neighbour_label(0, "Chora probe"));
+        let (label, _) = measured(&metrics, || {
+            look.neighbour_label(0, "Chora probe", LABEL_MAX)
+        });
         let id = neighbour_id(0);
         let (glass, glass_opacity) = shown(&label, &format!("{id}-glass"), &id);
         let (text, text_opacity) = shown(&label, &format!("{id}-text"), &id);

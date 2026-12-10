@@ -13,7 +13,10 @@ use crate::{Command, Construct, Content, Pane, space};
 /// the middle of its bottom edge, inside the output (`voice.rs`, `place_neighbour`).
 fn labelled(construct: &mut Construct, name: &str) -> [f64; 4] {
     let (b, _) = boxes(construct, name);
-    let wide = construct.styled().neighbour_label(0, name).1;
+    let wide = construct
+        .styled()
+        .neighbour_label(0, name, (b[2] - b[0]).floor())
+        .1;
     let unit = construct.settings.value.style.unit;
     let x = (f64::midpoint(b[0], b[2]) - wide / 2.0)
         .clamp(8.0, (construct.lens.w - wide - 8.0).max(8.0));
@@ -215,4 +218,401 @@ fn a_pane_dropped_over_the_cube_glides_to_a_free_slot_and_stays_shown() {
         clear(cube, mine),
         "p {mine:?} ends clear of the cube {cube:?}"
     );
+}
+
+/// Beat 4 stage 1 (RC 11, F7, sh-89): the panes were placed at the pose of the cube standing back; when the
+/// pose then changes (the fly-out), a pane stands cut by the edge of the screen and another lies over it.
+/// The glide that ends re-places them with the one rule: each pane with its label is on the screen, clear
+/// of the cube and of the other panes with their labels.
+#[test]
+fn a_pose_change_at_the_fly_out_places_the_panes_again() {
+    let long = "Index of /home/user/chora/docs/ and the files there";
+    let mut construct = with_panes(
+        "place-fly-out",
+        &[
+            ("mc", [-150.0, 700.0], [300.0, 200.0]),
+            (long, [150.0, 700.0], [300.0, 200.0]),
+            ("foot", [450.0, 700.0], [300.0, 200.0]),
+        ],
+    );
+    for pane in &mut construct.panes {
+        pane.content = Content::Plugin {
+            plugin: "p".into(),
+            scene: pane.name.clone(),
+        };
+    }
+    stepped_back(&mut construct);
+    let from = construct.pose;
+    let mut to = from;
+    to.x += 330.0;
+    construct.glide = Some(crate::Glide {
+        from,
+        to,
+        start: std::time::Instant::now(),
+        ms: 1e-6,
+        into: None,
+        smooth: false,
+    });
+    construct.step_glide().unwrap();
+    construct.step_asides();
+    let names: Vec<String> = construct.panes.iter().map(|p| p.name.clone()).collect();
+    let cube = cube_box(&mut construct);
+    let width = construct.lens.w;
+    let mut boxes = Vec::new();
+    for name in &names {
+        let mine = labelled(&mut construct, name);
+        assert!(
+            mine[0] >= 0.0 && mine[2] <= width,
+            "{name} {mine:?} stands on the screen"
+        );
+        assert!(
+            clear(cube, mine),
+            "{name} {mine:?} is clear of the cube {cube:?}"
+        );
+        boxes.push((name, mine));
+    }
+    for (k, (a, ba)) in boxes.iter().enumerate() {
+        for (b, bb) in &boxes[k + 1..] {
+            assert!(
+                clear(*ba, *bb),
+                "{a} {ba:?} and {b} {bb:?} lie over each other"
+            );
+        }
+    }
+}
+
+/// Beat 4 stage 1 (RC 11, F7, sh-89): a pane that stands cut by the edge of the screen at the pose of
+/// the camera now, and another over it, were placed while the camera stood elsewhere; the step back of the
+/// cube places them again with the one rule, though neither lies over the cube.
+#[test]
+fn the_step_back_places_panes_that_stand_cut_or_over_each_other_again() {
+    let mut construct = with_panes(
+        "place-step-back",
+        &[
+            ("foot", [-1100.0, 1100.0], [300.0, 200.0]),
+            ("term", [-900.0, 1100.0], [300.0, 200.0]),
+        ],
+    );
+    for pane in &mut construct.panes {
+        pane.content = Content::Plugin {
+            plugin: "p".into(),
+            scene: pane.name.clone(),
+        };
+    }
+    construct
+        .mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)
+        .unwrap();
+    construct.cube.as_mut().unwrap().stand = 1.0;
+    construct.step_asides();
+    let cube = cube_box(&mut construct);
+    let width = construct.lens.w;
+    let (foot, term) = (
+        labelled(&mut construct, "foot"),
+        labelled(&mut construct, "term"),
+    );
+    for (name, b) in [("foot", foot), ("term", term)] {
+        assert!(
+            b[0] >= 0.0 && b[2] <= width,
+            "{name} {b:?} stands on the screen"
+        );
+        assert!(clear(cube, b), "{name} {b:?} is clear of the cube {cube:?}");
+    }
+    assert!(
+        clear(foot, term),
+        "foot {foot:?} and term {term:?} lie over each other"
+    );
+}
+
+/// Beat 4 stage 1 (sh-89): five panes stand around the cube, three of them where only 372 px lie left of
+/// the cube: a pane shows narrower when the full width has no free slot, so that none lies over another or
+/// over the cube, and none is cut by the screen.
+#[test]
+fn panes_show_narrower_when_the_full_width_has_no_free_slot() {
+    let long = "Index of /home/user/chora/docs/ - Google Chrome";
+    let names = ["mc", "foot", "sunset", long, "tiling"];
+    let mut construct = with_panes(
+        "place-crowded",
+        &[
+            ("mc", [-300.0, 1100.0], [1280.0, 720.0]),
+            ("foot", [-500.0, 1100.0], [1280.0, 720.0]),
+            ("sunset", [-700.0, 1100.0], [1280.0, 720.0]),
+            (long, [500.0, 1100.0], [1280.0, 720.0]),
+            ("tiling", [700.0, 1100.0], [1280.0, 720.0]),
+        ],
+    );
+    for pane in &mut construct.panes {
+        pane.content = Content::Plugin {
+            plugin: "p".into(),
+            scene: pane.name.clone(),
+        };
+    }
+    stepped_back(&mut construct);
+    construct.make_rooms(true).unwrap();
+    let cube = cube_box(&mut construct);
+    let width = construct.lens.w;
+    let boxes: Vec<_> = names
+        .iter()
+        .map(|name| (*name, labelled(&mut construct, name)))
+        .collect();
+    for (k, (a, ba)) in boxes.iter().enumerate() {
+        assert!(
+            ba[0] >= 0.0 && ba[2] <= width,
+            "{a} {ba:?} stands on the screen"
+        );
+        assert!(clear(cube, *ba), "{a} {ba:?} is clear of the cube {cube:?}");
+        for (b, bb) in &boxes[k + 1..] {
+            assert!(
+                clear(*ba, *bb),
+                "{a} {ba:?} and {b} {bb:?} lie over each other"
+            );
+        }
+    }
+}
+
+/// PM round 2 of beat4-replace (sh-89): a pane label is never wider than its pane. The 36-character title
+/// of the Index in the 372 px strip beside the cube gets a label that ends with an ellipsis inside its pane.
+#[test]
+fn a_pane_label_is_never_wider_than_its_pane() {
+    let long = "Index of /home/user/chora/docs/ - Google Chrome";
+    let mut construct = with_panes(
+        "place-label-clamp",
+        &[(long, [500.0, 1100.0], [1280.0, 720.0])],
+    );
+    construct.panes[0].content = Content::Plugin {
+        plugin: "p".into(),
+        scene: long.into(),
+    };
+    stepped_back(&mut construct);
+    let (pane, _) = boxes(&mut construct, long);
+    let with_label = labelled(&mut construct, long);
+    assert!(
+        with_label[2] - with_label[0] <= pane[2] - pane[0] + 0.5,
+        "the label with its pane {with_label:?} is wider than the pane {pane:?}"
+    );
+}
+
+/// Gives every pane of `construct` the content of a plugin, as the panes of a construct file have.
+fn plugin_panes(construct: &mut Construct) {
+    for pane in &mut construct.panes {
+        pane.content = Content::Plugin {
+            plugin: "p".into(),
+            scene: pane.name.clone(),
+        };
+    }
+}
+
+/// A pane of 1280 by 720 that opened at `at` while the cube stands back.
+fn opened(construct: &mut Construct, name: &str, at: [f64; 2]) -> usize {
+    let eye = [construct.pose.x, construct.pose.z];
+    construct.panes.push(Pane {
+        name: name.into(),
+        source: format!("s-{name}"),
+        content: Content::Plugin {
+            plugin: "p".into(),
+            scene: name.into(),
+        },
+        at,
+        yaw: space::facing(eye, at),
+        size: [1280.0, 720.0],
+        taken: true,
+        attached: false,
+        placed: false,
+    });
+    construct.panes.len() - 1
+}
+
+/// The centre of the cube on the screen, across.
+fn middle(construct: &mut Construct) -> f64 {
+    let cube = cube_box(construct);
+    f64::midpoint(cube[0], cube[2])
+}
+
+/// Whether each of `names` lies left of the cube, its centre and its width on the screen.
+fn sided(construct: &mut Construct, names: &[&str]) -> Vec<(bool, f64, f64)> {
+    let across = middle(construct);
+    (names.iter())
+        .map(|n| {
+            let b = boxes(construct, n).0;
+            let x = f64::midpoint(b[0], b[2]);
+            (x < across, x, b[2] - b[0])
+        })
+        .collect()
+}
+
+/// Every pane of `names` with its label is on the screen, clear of the cube and of the others.
+fn assert_all_clear(construct: &mut Construct, names: &[&str]) {
+    let cube = cube_box(construct);
+    let width = construct.lens.w;
+    let laid: Vec<_> = (names.iter())
+        .map(|name| (*name, labelled(construct, name)))
+        .collect();
+    for (k, (a, ba)) in laid.iter().enumerate() {
+        assert!(ba[0] >= 0.0 && ba[2] <= width, "{a} {ba:?} is cut");
+        assert!(clear(cube, *ba), "{a} {ba:?} is over the cube {cube:?}");
+        for (b, bb) in &laid[k + 1..] {
+            assert!(
+                clear(*ba, *bb),
+                "{a} {ba:?} and {b} {bb:?} lie over each other"
+            );
+        }
+    }
+}
+
+/// Beat 3 stage 8 (rc 11, F7, sh-89; act 15): four panes beside the cube, two on a side, each side with no
+/// free slot at full width. A fifth pane that opens joins a side, and that row is laid again: all five are on
+/// the screen and clear of the cube and of each other, the panes of a side at one width, and the panes that
+/// shared a side before keep their order across it.
+#[test]
+fn a_third_pane_on_a_full_side_lays_the_row_again() {
+    let long = "Index of /home/user/chora/docs/ - Google Chrome";
+    let mut construct = with_panes(
+        "place-third",
+        &[
+            ("mc", [-300.0, 1100.0], [1280.0, 720.0]),
+            ("foot", [-500.0, 1100.0], [1280.0, 720.0]),
+            (long, [500.0, 1100.0], [1280.0, 720.0]),
+            ("tiling", [700.0, 1100.0], [1280.0, 720.0]),
+        ],
+    );
+    plugin_panes(&mut construct);
+    stepped_back(&mut construct);
+    construct.make_rooms(true).unwrap();
+    let four = ["mc", "foot", long, "tiling"];
+    let before = sided(&mut construct, &four);
+    let third = opened(&mut construct, "sunset", [-700.0, 1100.0]);
+    construct.make_room(third, None).unwrap();
+    let names = ["mc", "foot", long, "tiling", "sunset"];
+    assert_all_clear(&mut construct, &names);
+    let after = sided(&mut construct, &names);
+    for left in [true, false] {
+        let wides: Vec<f64> = (after.iter())
+            .filter(|p| p.0 == left)
+            .map(|p| p.2)
+            .collect();
+        assert!(
+            wides.iter().all(|w| (w - wides[0]).abs() <= 1.5),
+            "the panes of a side share one width: {wides:?}"
+        );
+    }
+    let pairs = (0..four.len()).flat_map(|a| (a + 1..four.len()).map(move |b| (a, b)));
+    for (a, b) in pairs.filter(|(a, b)| before[*a].0 == before[*b].0 && after[*a].0 == after[*b].0)
+    {
+        assert_eq!(
+            before[a].1 < before[b].1,
+            after[a].1 < after[b].1,
+            "{} and {} keep their order: {before:?} then {after:?}",
+            four[a],
+            four[b]
+        );
+    }
+}
+
+/// Beat 3 stage 8 (rc 11, F7, sh-89): two panes beside the cube on the left and a wide Index on the right.
+/// A pane that opens over the cube joins the side with fewer panes, the right, though it opened nearer the
+/// left.
+#[test]
+fn a_pane_goes_to_the_side_with_fewer_panes() {
+    let long = "Index of /home/user/chora/docs/ - Google Chrome";
+    let mut construct = with_panes(
+        "place-fewer",
+        &[
+            ("mc", [-300.0, 1100.0], [300.0, 200.0]),
+            ("foot", [-500.0, 1100.0], [300.0, 200.0]),
+            (long, [500.0, 1100.0], [1280.0, 720.0]),
+        ],
+    );
+    plugin_panes(&mut construct);
+    stepped_back(&mut construct);
+    construct.make_rooms(true).unwrap();
+    let three = ["mc", "foot", long];
+    let sides: Vec<bool> = sided(&mut construct, &three).iter().map(|p| p.0).collect();
+    assert_eq!(
+        sides,
+        [true, true, false],
+        "two panes left, the Index right"
+    );
+    let new = opened(&mut construct, "sunset", [-100.0, 1100.0]);
+    construct.make_room(new, None).unwrap();
+    let names = ["mc", "foot", long, "sunset"];
+    assert_all_clear(&mut construct, &names);
+    let after = sided(&mut construct, &names);
+    assert!(!after[3].0, "sunset lies right of the cube: {after:?}");
+}
+
+/// Beat 3 stage 8 (rc 11, F7, sh-89): a side that has room for another pane keeps the panes that stand clear
+/// where they are: foot is not moved, not even by a pixel, by a pane that opens on its side.
+#[test]
+fn a_side_with_room_keeps_its_panes_still() {
+    let mut construct = with_panes(
+        "place-still",
+        &[
+            ("foot", [-500.0, 1100.0], [300.0, 200.0]),
+            ("term", [500.0, 1100.0], [300.0, 200.0]),
+        ],
+    );
+    plugin_panes(&mut construct);
+    stepped_back(&mut construct);
+    construct.make_rooms(true).unwrap();
+    let held: Vec<([f64; 2], f64)> = construct.panes.iter().map(|p| (p.at, p.yaw)).collect();
+    let new = opened(&mut construct, "sunset", [-100.0, 1100.0]);
+    construct.make_room(new, None).unwrap();
+    let names = ["foot", "term", "sunset"];
+    assert_all_clear(&mut construct, &names);
+    let now: Vec<([f64; 2], f64)> = construct.panes[..2].iter().map(|p| (p.at, p.yaw)).collect();
+    assert_eq!(held, now, "the panes that stood clear did not move");
+}
+
+/// Beat 7 (rc 11, F7, sh-89; acts 36-42): the panes lie beside the cube that stands back; the cube then
+/// bends to the cylinder, whose box is wider (416..864 becomes 279..995 px). When the bend ends, the row of
+/// each side is laid again: no pane with its label lies over the cylinder, over another pane, or past the
+/// screen.
+#[test]
+fn the_row_is_laid_again_when_the_shape_bends() {
+    let long = "Index of /home/user/chora/docs/ - Google Chrome";
+    let mut construct = with_panes(
+        "place-bend",
+        &[
+            ("foot", [-500.0, 1100.0], [1280.0, 720.0]),
+            (long, [500.0, 1100.0], [1280.0, 720.0]),
+        ],
+    );
+    plugin_panes(&mut construct);
+    stepped_back(&mut construct);
+    construct.make_rooms(true).unwrap();
+    let names = ["foot", long];
+    assert_all_clear(&mut construct, &names);
+    let straight = cube_box(&mut construct);
+    construct
+        .spawn_geometry(&super::super::shape::Spawn::cylinder())
+        .unwrap();
+    construct
+        .step_morph(chora_kit::clock::now() + std::time::Duration::from_secs(5))
+        .unwrap();
+    let round = cube_box(&mut construct);
+    assert!(
+        round[0] < straight[0] && round[2] > straight[2],
+        "the cylinder {round:?} is wider than the cube {straight:?}"
+    );
+    assert_all_clear(&mut construct, &names);
+}
+
+/// Beat 4 stage 3 (rc 11, F7, sh-89 round 2; act 34, the pull cell, tests/gate-construct-pull.sh rv-1): two
+/// panes lie beside the cube that stands back, both on the left; the person scales the nearer one by 3 with
+/// `pane.resize` (the cell moves it `right -700` first). The pane grows over the other: it is placed again
+/// as a pane that moves is, so that both stay clear of the cube and of each other, with their labels.
+#[test]
+fn a_pane_scaled_beside_the_cube_that_stands_back_lays_clear_of_the_others() {
+    let mut construct = with_panes(
+        "place-scaled",
+        &[
+            ("first", [-150.0, 700.0], [300.0, 200.0]),
+            ("second", [-250.0, 700.0], [300.0, 200.0]),
+        ],
+    );
+    plugin_panes(&mut construct);
+    stepped_back(&mut construct);
+    let names = ["first", "second"];
+    assert_all_clear(&mut construct, &names);
+    construct.resize_pane(0, 3.0).unwrap();
+    assert_all_clear(&mut construct, &names);
 }
