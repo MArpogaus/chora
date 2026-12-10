@@ -305,6 +305,15 @@ check "an old red and a new red: the new red is the verdict" "$(runs_line | cut 
 check "an old red and a new red: nothing is pushed" "$(remote ls-tree "$trunk" | grep -c lane.txt)" 0
 
 fresh
+unset LAND_JOBS
+run_land
+check "LAND_JOBS unset: the gate runs with --jobs 5" "$(head -n 1 "$work/log" | grep -c -- '--jobs 5')" 1
+
+fresh
+LAND_JOBS=3 run_land
+check "LAND_JOBS=3: the gate runs with --jobs 3, not 5" "$(head -n 1 "$work/log" | grep -c -- '--jobs 3')$(head -n 1 "$work/log" | grep -c -- '--jobs 5')" 10
+
+fresh
 STUB_SKIP=1 run_land
 check "a SKIP in a cell: exit 1" "$rc" 1
 check "a SKIP in a cell: nothing is pushed" "$(remote ls-tree "$trunk" | grep -c lane.txt)" 0
