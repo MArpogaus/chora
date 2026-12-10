@@ -69,7 +69,7 @@ video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 
 <div class="wrap">
 <header>
   <h1>chora demo: where it stands</h1>
-  <p class="meta">2026-12-10 05:15 UTC (06:15 CET) &middot; dev 9c3c6408 &middot; last take: r5 (12-07) &middot; PM session log on claude/session-log</p>
+  <p class="meta">2026-12-10 07:15 UTC (08:15 CET) &middot; dev 6e26ad64 &middot; last take: r5 (12-07) &middot; PM session log on claude/session-log</p>
 </header>
 
 <section class="card verdict behind">
@@ -118,6 +118,7 @@ video { width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 
   <h2>Decision log</h2>
   <div class="scroll"><table>
   <tr><th>Time UTC</th><th>Decision</th><th>Why</th><th>Cost</th></tr>
+<tr><td>12-10 07:15 (08:15 CET)</td><td>Your landing change is live (6e26ad64): a red that dev has too no longer blocks; a core change runs 9 checks, not 91. Lanes land with 4 parallel jobs, not 5. Both flake fixes landed (sh-88 e2e, sh-90 toast)</td><td>The 5-job trial gave 6 flakes in one run and a slower gate (6152 s vs 4857 s); the new flakes get fix lanes when they repeat</td><td>~1.6 % for the three lanes</td></tr>
 <tr><td>12-10 05:13 (06:13 CET)</td><td>beat4-cause done; started beat4-lay (sonnet high): one width per side, re-lay on a shape change, the label clamp again; drop 25d2d521</td><td>Cause lane: panes are placed one at a time against fixed boxes (aside.rs:294/305, slot cap at 170); the clamp of round 2 was lost</td><td>~0.6 %</td></tr>
 <tr><td>12-10 04:28 (05:28 CET)</td><td>Started 5 lanes: beat4-cause (opus, read-only), land-fast (new reds only, smoke cells for core), trunk-watch-r1 (full gate on dev 9c3c6408), sh88-reflow, sh90-toast</td><td>Owner 12-09 19:15-19:20: fix reds, block only new reds, shorter landing gate; 12-10 day cap 48.9 %</td><td>~2.0 % (43.5 % now)</td></tr>
   <tr><td class="t">12-09 21:10 (CET +1)</td><td>A pane label in construct is never wider than its pane (ellipsis); the demo keeps five panes, no second row</td><td>Beat 4: five panes and a 320 px title do not fit in 372 px beside the cube; KISS and a calm HUD</td><td>round 2 of the beat 4 lane, ~0.4 %</td></tr>
