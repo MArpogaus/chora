@@ -435,6 +435,31 @@ def start(choractl):
     return mcp
 
 
+def boxes_of(mcp):
+    """The box of every window as the core reports it, with the size of the
+    window geometry that the app has drawn: {id: ([x, y, w, h], [w, h])}."""
+    nodes = json.loads(mcp.tool("query_scene", {"selector": "kind:surface"})[0]["text"])
+    return {n["id"]: (list(n["rects"].values())[0], n["surface"]["size"]) for n in nodes}
+
+
+def settle(mcp, before, stalled, deadline=10):
+    """Polls the scene until every window stands in a box other than before
+    and has drawn the size of its box: the reflow of the layout is over, so
+    that a capture shows the new layout. The held apps (`stall_from_env`)
+    are released after the first poll that finds the reflow not over."""
+    end = time.monotonic() + deadline
+    while time.monotonic() < end:
+        now = boxes_of(mcp)
+        if now.keys() == before.keys() and all(
+            now[i][0] != before[i][0] and now[i][0][2:] == [float(v) for v in now[i][1]]
+            for i in now
+        ):
+            release(stalled)
+            return
+        release(stalled)
+    sys.exit(f"no settled layout in {deadline} s: before {before}, now {boxes_of(mcp)}")
+
+
 def stall_from_env():
     """Holds the apps of CHORA_TEST_STALL_PIDS, so that their windows do not
     redraw at a new size until `release`: a slow reflow on demand (sh-88)."""
@@ -468,6 +493,7 @@ def main():
         print("the MCP client read its probe, scaled the output and kept its HUD")
         return
     before = describe(mcp, out, "before")
+    boxes_before = boxes_of(mcp)
     tiling = [p for p in before["plugins"] if p["name"] == "tiling"]
     if not tiling or "set_layout" not in tiling[0]["methods"]:
         sys.exit(f"tiling exports no set_layout: {before['plugins']}")
@@ -478,8 +504,8 @@ def main():
     )
     if json.loads(result[0]["text"])["layout"] != layout:
         sys.exit(f"set_layout: {result}")
+    settle(mcp, boxes_before, stalled)
     describe(mcp, out, "after")
-    release(stalled)
     events(mcp)
     asset(mcp, out)
     mcp.close()
