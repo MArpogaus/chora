@@ -1,7 +1,7 @@
 # beat5-xp: demo beat 5 "Cube to xp" acts 24 and 32 (rc 11, F7; ~0.5 %)
 
 Model: sonnet, effort high (two asserts of one demo beat; the cause is unknown, find it from the red output)
-Red on head: playbook beat 5 FAIL on claude/beat4-lay ac49a4c88: act 24 `no node hud-line` (stage 1 "Drag the terminal onto the xp face and step into it"), act 32 `the tooltip says None, expected 'Volume 40%'` (stage 9 "Rest on the speaker in the tray"); not placement (reports/beat4-cause.md line 75); not yet run on dev.
+Red on head: playbook-beat5 FAIL on claude/beat4-lay ac49a4c88: act 24 `no node hud-line` (stage 1 "Drag the terminal onto the xp face and step into it"), act 32 `the tooltip says None, expected 'Volume 40%'` (stage 9 "Rest on the speaker in the tray"); not placement (reports/beat4-cause.md line 75); not yet run on dev.
 Base: 6e26ad643410377ac31c4913fae3330e34debe5c (dev)
 Command: `BIN=target/debug python3 demo/playbook.py --beats 1,2,3,4,5` (PATH=/root/.local/bin:$PATH); green = beat 5 PASS. Beats 3 and 4 are red on dev (sh-89, lane beat4-lay-r2); ignore them. Step 0 of the rules shows the red first: beat 5 PASS on dev = report "not red" and stop.
 Steps:
