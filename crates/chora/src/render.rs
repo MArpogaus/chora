@@ -327,6 +327,12 @@ where
 /// overlay, the scene, and the layer surfaces below it. No cursor and no
 /// node of a client covers the mark (D23). A locked session shows only
 /// the cursor and the lock surface.
+///
+/// The overlay of the output, above the scene and without its camera
+/// (D43).
+///
+/// The layers that this frame of the output leaves out, for
+/// `layers.dropped` once the frame shows.
 pub fn screen_elements<R>(
     parts: &mut Parts<'_>,
     renderer: &mut R,
@@ -359,8 +365,6 @@ where
     prune_assets(parts);
     begin_view(parts.assets, output, view);
     let scene = parts.scene;
-    // The overlay of the output, above the scene and without its camera
-    // (D43).
     let screen = View {
         camera: Transform::IDENTITY,
         scale: view.scale,
@@ -380,8 +384,6 @@ where
     out.extend(elements(parts, renderer, &list, view));
     out.extend(layer_elements(renderer, output, &layers::BELOW, view.scale));
     settle_backdrops(parts.assets, &mut out, view.scale);
-    // The layers that this frame of the output leaves out, for
-    // `layers.dropped` once the frame shows.
     let assets = &mut *parts.assets;
     assets
         .frame_left_out
@@ -746,6 +748,8 @@ fn plane<R: MeshRenderer>(
 
 /// The element of a layer node: renders the node and its descendants into
 /// its texture and draws that with the transform of the node.
+///
+/// A layer outside of the output renders nothing.
 fn layer<R: MeshRenderer>(
     parts: &mut Parts<'_>,
     renderer: &mut R,
@@ -759,7 +763,6 @@ fn layer<R: MeshRenderer>(
         scale: view.scale,
         near: view.near,
     };
-    // A layer outside of the output renders nothing.
     let shape = mesh::shape(node, &at)?;
     if !shape.bounds.overlaps(Rectangle::from_size(view.size)) {
         return None;
@@ -801,14 +804,15 @@ pub fn flat_elements<R: MeshRenderer>(
 /// node: as [`flat_elements`], but with the shape, the shader and the clip
 /// of the node itself. Its mesh and its effects stay out, so that a
 /// capture shows the content of a window.
+///
+/// A capture of a node has a pixel budget of its own, not the rest of
+/// the last frame.
 pub fn shown_elements<R: MeshRenderer>(
     parts: &mut Parts<'_>,
     renderer: &mut R,
     id: &str,
     view: &View,
 ) -> Option<Vec<SceneElement<R>>> {
-    // A capture of a node has a pixel budget of its own, not the rest of
-    // the last frame.
     parts.assets.layers.new_budget();
     root_elements(parts, renderer, id, view)
 }
@@ -841,6 +845,14 @@ pub fn root_elements<R: MeshRenderer>(
 /// The render elements of one node that is not a layer, front first. The
 /// rects keep one buffer per rect node, so that damage tracking sees
 /// unchanged rects as unchanged.
+///
+/// Physical pixels from here on.
+///
+/// Smithay sizes a surface by the output scale only, so the node
+/// scale applies afterwards, around the node position.
+///
+/// A shader node draws as a layer; outside of one it shows
+/// nothing.
 fn node_elements<R: MeshRenderer>(
     parts: &mut Parts<'_>,
     renderer: &mut R,
@@ -851,7 +863,6 @@ fn node_elements<R: MeshRenderer>(
     let Some((offset, (sx, sy))) = location_and_scale(&transform) else {
         return Vec::new();
     };
-    // Physical pixels from here on.
     let offset = offset.upscale(view.scale);
     let scale = (sx * view.scale, sy * view.scale);
     #[expect(
@@ -864,8 +875,6 @@ fn node_elements<R: MeshRenderer>(
             let Some(window) = parts.windows.get(&placed.node.id) else {
                 return Vec::new();
             };
-            // Smithay sizes a surface by the output scale only, so the node
-            // scale applies afterwards, around the node position.
             let origin = offset.to_physical_precise_round(1.0);
             let loc = offset - window.geometry().loc.to_f64().upscale(view.scale);
             window
@@ -894,8 +903,6 @@ fn node_elements<R: MeshRenderer>(
             let Assets { images, cells, .. } = &mut *parts.assets;
             image(placed, images, cells, renderer, &at)
         }
-        // A shader node draws as a layer; outside of one it shows
-        // nothing.
         NodeKind::Group | NodeKind::Shader => Vec::new(),
         NodeKind::Text => text::element(
             &parts.assets.texts,
@@ -1018,6 +1025,9 @@ pub(crate) fn node_size(state: &State, node: &Node) -> [f64; 2] {
 /// Sends frame callbacks for one output: every frame to the toplevels that
 /// it shows, once per second to the others, so that hidden clients do not
 /// draw for nothing. Taskbars learn the toplevels on the output too.
+///
+/// Smithay sends every frame to a surface whose primary output is
+/// this one, and applies the throttle only to the others.
 pub fn send_frames(state: &mut State, output: &Output) {
     let visible = shown_surfaces(state, output);
     let time = state.time.now().saturating_duration_since(state.start_time);
@@ -1028,8 +1038,6 @@ pub fn send_frames(state: &mut State, output: &Output) {
         } else {
             window.output_leave(output);
         }
-        // Smithay sends every frame to a surface whose primary output is
-        // this one, and applies the throttle only to the others.
         let primary = on_output.then(|| output.clone());
         window.send_frame(output, time, Some(Duration::from_secs(1)), |_, _| {
             primary.clone()
@@ -1058,11 +1066,12 @@ pub fn send_frames(state: &mut State, output: &Output) {
 
 /// The surface nodes that an output shows: those whose scene rectangle
 /// overlaps the scene area of the output.
+///
+/// The overlay sits in output coordinates.
 pub(crate) fn shown_surfaces(state: &State, output: &Output) -> HashSet<String> {
     let screen = Rectangle::from_size(output_area(output).size);
     let shown = scene_rect(&state.camera(output), screen);
     let overlay = state.scene.overlay_draw_list(&output.name());
-    // The overlay sits in output coordinates.
     let draw_list = state.scene.draw_list();
     let placed = draw_list.iter().map(|p| (p, shown));
     placed

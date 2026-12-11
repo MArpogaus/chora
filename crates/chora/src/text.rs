@@ -200,6 +200,7 @@ impl Texts {
 
     /// The raster and the layout size of a node at a physical scale,
     /// laid out and rasterized again when the props or the scale changed.
+    /// An output that changed its scale leaves its old raster.
     fn laid_out(
         &self,
         node: &Node,
@@ -225,7 +226,6 @@ impl Texts {
             fits
         });
         let entry = cache.nodes.get_mut(&node.id)?;
-        // An output that changed its scale leaves its old raster.
         if entry.rasters.len() >= MAX_SCALES {
             entry.rasters.clear();
         }
@@ -253,6 +253,8 @@ fn props_key(node: &Node) -> Option<Key> {
 }
 
 /// The attributes cosmic-text shapes a key with.
+///
+/// The scene checks for four bytes.
 #[allow(
     clippy::cast_possible_truncation,
     reason = "a letter spacing within 1 em"
@@ -260,7 +262,6 @@ fn props_key(node: &Node) -> Option<Key> {
 fn attrs(key: &Key) -> Attrs<'_> {
     let mut features = FontFeatures::new();
     for (tag, value) in &key.features {
-        // The scene checks for four bytes.
         if let Ok(tag) = <&[u8; 4]>::try_from(tag.as_bytes()) {
             features.set(FeatureTag::new(tag), *value);
         }
@@ -317,13 +318,16 @@ fn within_limit(w: usize, h: usize) -> bool {
 /// Lays out one key at a physical scale and measures it; `None` for
 /// empty text, a line under [`MIN_LINE`] or a raster beyond [`MAX_RASTER_BYTES`]. Returns the
 /// buffer, the layout size in logical pixels and the raster size.
+/// Without any font, cosmic-text panics in the shaping.
+///
+/// Whole pixels: the raster and the render buffer must agree on its
+/// row length, or each row starts off by a part of a pixel.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "layout sizes are non-negative pixel values from cosmic-text"
 )]
 fn layout(fonts: &mut Fonts, key: &Key, scale: f32) -> Option<(Buffer, [f64; 2], [f32; 2])> {
-    // Without any font, cosmic-text panics in the shaping.
     if fonts.system.db().is_empty() {
         return None;
     }
@@ -342,8 +346,6 @@ fn layout(fonts: &mut Fonts, key: &Key, scale: f32) -> Option<(Buffer, [f64; 2],
         width = width.max(run.line_w);
         height = height.max(run.line_top + run.line_height);
     }
-    // Whole pixels: the raster and the render buffer must agree on its
-    // row length, or each row starts off by a part of a pixel.
     let (width, height) = (width.ceil(), height.ceil());
     if width <= 0.0 || height <= 0.0 || !within_limit(width as usize, height as usize) {
         return None;
@@ -444,6 +446,11 @@ fn paint_runs(
 /// Draws one glyph into the raster; when the laid out font draws
 /// nothing for it, for example a `COLRv1` glyph, asks the other fonts
 /// of the database. Whether any pixel landed.
+/// Uncached: the node keeps its raster, and a cache of each glyph per
+/// size would grow with every `font_size` a client tries.
+///
+/// The fallback search walks the whole database, so only after the
+/// laid out font drew nothing.
 #[expect(
     clippy::too_many_arguments,
     reason = "the glyph painter takes its inputs flat, as the caller passes them"
@@ -458,8 +465,6 @@ fn paint_glyph(
     word: &str,
     color: [u8; 4],
 ) -> bool {
-    // Uncached: the node keeps its raster, and a cache of each glyph per
-    // size would grow with every font_size a client tries.
     let mut draw = |fonts: &mut Fonts, key| {
         let image = fonts.swash.get_image_uncached(&mut fonts.system, key);
         inked(image.as_ref()).map(|image| blit(rgba, raster, at, image, color))
@@ -467,8 +472,6 @@ fn paint_glyph(
     if draw(fonts, cache_key).is_some() {
         return true;
     }
-    // The fallback search walks the whole database, so only after the
-    // laid out font drew nothing.
     redraw(fonts, family, word, cache_key)
         .into_iter()
         .any(|key| draw(fonts, key).is_some())
@@ -534,6 +537,9 @@ fn straight(color: Option<&[f64; 4]>) -> [u8; 4] {
 /// Draws one glyph image into the premultiplied RGBA buffer at `x`, `y`.
 /// Overlapping pixels keep the larger value per channel, so a combining
 /// mark keeps the pixels of the glyph below it.
+/// Color data is straight alpha; the buffer is premultiplied.
+///
+/// Subpixel masks land as plain coverage.
 #[expect(
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,
@@ -561,7 +567,6 @@ fn blit(
             let bpp = image.data.len() / (gw as usize * gh as usize).max(1);
             let off = (row as usize * gw as usize + col as usize) * bpp;
             let value = match image.content {
-                // color data is straight alpha; the buffer is premultiplied.
                 SwashContent::Color => {
                     let alpha = mul(image.data[off + 3], color[3]);
                     [
@@ -571,7 +576,6 @@ fn blit(
                         alpha,
                     ]
                 }
-                // subpixel masks land as plain coverage.
                 SwashContent::Mask | SwashContent::SubpixelMask => {
                     let cov = mul(image.data[off], color[3]);
                     [
@@ -606,6 +610,8 @@ fn mul(c: u8, a: u8) -> u8 {
 /// The render element of a text node: the raster at the output scale,
 /// drawn at the layout size times the node scale. `None` for a node
 /// without text or beyond the raster limits.
+///
+/// the wrap keeps the variant apart from the cursor's element.
 pub fn element<R>(
     texts: &Texts,
     renderer: &mut R,
@@ -635,7 +641,6 @@ where
         Kind::Unspecified,
     )
     .ok()
-    // the wrap keeps the variant apart from the cursor's element.
     .map(|element| {
         SceneElement::Text(RescaleRenderElement::from_element(
             element,
@@ -827,6 +832,7 @@ mod tests {
         assert_eq!(attrs.font_features.features, vec![smcp]);
     }
 
+    /// Three letters of 0.2 em of 20 px each.
     #[test]
     fn letter_spacing_and_line_height_grow_the_layout() {
         if !fonts_present() {
@@ -845,7 +851,6 @@ mod tests {
             ..plain.props.clone()
         });
         let [w2, h2] = layout_of(&spaced);
-        // Three letters of 0.2 em of 20 px each.
         assert!(w2 >= w1 + 11.0, "{w1} to {w2}");
         assert!((h2 - 2.0 * h1).abs() <= 1.0, "{h1} to {h2}");
     }

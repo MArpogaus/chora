@@ -387,6 +387,9 @@ fn new_assets(loop_handle: &LoopHandle<'static, State>) -> Assets {
 }
 
 /// The one seat, with a keyboard of the default keymap and a pointer.
+///
+/// The core itself acts as the input method, so that `input.inject`
+/// can commit texts into the focused text inputs (D33).
 #[allow(clippy::expect_used, reason = "the default keymap is built in")]
 fn new_seat(dh: &DisplayHandle) -> (SeatState<State>, Seat<State>) {
     let mut seat_state = SeatState::new();
@@ -400,8 +403,6 @@ fn new_seat(dh: &DisplayHandle) -> (SeatState<State>, Seat<State>) {
     seat.add_keyboard(smithay::input::keyboard::XkbConfig::default(), delay, rate)
         .expect("the default keymap compiles");
     seat.add_pointer();
-    // The core itself acts as the input method, so that `input.inject`
-    // can commit texts into the focused text inputs (D33).
     seat.text_input().set_compositor_input_method(true);
     (seat_state, seat)
 }
@@ -527,12 +528,12 @@ impl State {
 
     /// The work after each turn of the event loop: animations, errors of
     /// effects, popups, the focus, and the output to all clients.
+    /// The focus follows the protocols, for example after a popup grab
+    /// ended.
     pub fn after_events(&mut self) {
         self.advance_animations();
         self.report_effect_errors();
         self.popups.cleanup();
-        // The focus follows the protocols, for example after a popup grab
-        // ended.
         self.update_focus();
         self.tell_key_node();
         self.ipc_flush();
@@ -738,6 +739,7 @@ impl State {
     /// with a claim; never `except`, and only connected clients with a
     /// claim. Only that one hears `surface.detached`. Without one, the core
     /// shows the surface itself.
+    /// A client socket manages only the windows of its own name.
     pub fn hand_over(&mut self, surface: &str, giver: Option<&str>, except: Option<&str>) {
         if !self.free(surface) {
             return;
@@ -757,7 +759,6 @@ impl State {
             point: pointer,
             first: first.as_deref(),
         };
-        // A client socket manages only the windows of its own name.
         let manager = |n: &str| {
             Some(n) != except
                 && ipc.has_client(n)
@@ -850,8 +851,9 @@ impl State {
     }
 
     /// Executes the effects of an applied transaction.
+    /// A surface that a window manager attached waits no more.
+    /// The transaction sent its configure events when it started.
     pub fn execute(&mut self, effects: Vec<Effect>) {
-        // A surface that a window manager attached waits no more.
         let scene = &self.scene;
         (self.waiting).retain(|s, _| scene.node(s).is_some_and(|n| n.owner.is_none()));
         let with = |s: &str, to: &str| {
@@ -861,7 +863,6 @@ impl State {
         self.given_by.retain(|s, (_, to)| with(s, to));
         for effect in effects {
             match effect {
-                // The transaction sent its configure events when it started.
                 Effect::Configure { .. } => {}
                 Effect::Focus(surface) => self.focus_of_scene(surface.as_deref()),
                 Effect::Close(surface) => {
@@ -1187,9 +1188,10 @@ impl State {
     /// has the focus, a layer surface after a click, or the focused surface
     /// node. A popup grab keeps the keyboard, unless the session locks, a
     /// layer surface takes it or a node gets the focus.
+    /// A clicked layer surface keeps the keyboard only while it accepts it.
+    /// A launcher ends a popup grab, for example of an open menu.
     pub fn update_focus(&mut self) {
         let keyboard = self.keyboard();
-        // A clicked layer surface keeps the keyboard only while it accepts it.
         self.layer_focus = self
             .layer_focus
             .take()
@@ -1205,7 +1207,6 @@ impl State {
             self.release_pointer_constraint();
             return;
         }
-        // A launcher ends a popup grab, for example of an open menu.
         let exclusive = self.exclusive_layer();
         let node = self.key_node().is_some();
         if popup_grabbed(&keyboard) {
@@ -1413,12 +1414,12 @@ mod tests {
         assert_eq!(keyboard(&core), None);
     }
 
+    /// The focus of a window of another client is only a request (D31).
     #[test]
     fn a_client_focuses_only_its_own_surfaces() {
         let (mut core, _wayland, mut wm, first, _second) = two_windows();
         wm.ok(&mut core, "scene.apply", focus(Some("s1")));
         let mut agent = core.named("agent");
-        // The focus of a window of another client is only a request (D31).
         agent.ok(&mut core, "scene.apply", focus(Some("s2")));
         assert_eq!(keyboard(&core), Some(id(&first)));
     }

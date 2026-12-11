@@ -118,6 +118,7 @@ pub fn root_surface(surface: &WlSurface) -> WlSurface {
 impl State {
     /// Removes the node of a toplevel that the client destroyed or
     /// unmapped, and tells the plugins with `surface.destroyed`.
+    /// A toplevel without a `surface.created` gets no event.
     fn surface_gone(&mut self, id: &str) {
         if self.focused_surface() == Some(id) {
             self.focus(None);
@@ -135,7 +136,6 @@ impl State {
         self.scene.remove_surface(id);
         self.transactions.forget(id);
         self.complete_transactions();
-        // A toplevel without a `surface.created` gets no event.
         if announced {
             let event = Event::SurfaceDestroyed { surface: id.into() };
             self.ipc.broadcast(&event, |_| client.clone());
@@ -208,6 +208,14 @@ impl State {
 
     /// Handles a commit of a toplevel: the initial configure, and
     /// `surface.created` at the end of the batch.
+    /// A commit without a buffer unmapped this toplevel, and Smithay
+    /// reset its role state. Its next commit is an initial commit, so
+    /// the toplevel goes as a destroyed one does.
+    /// Without an output, the pointer is in no claim.
+    /// A client socket manages only the windows of its own name.
+    /// A client often activates right after its first commit, in
+    /// the same batch, as foot does: the event waits for the end of
+    /// the batch, so that it carries the token.
     fn toplevel_committed(&mut self, id: &str) {
         #[allow(clippy::expect_used, reason = "windows holds xdg toplevels only")]
         let toplevel = self.windows[id]
@@ -215,9 +223,6 @@ impl State {
             .expect("windows are toplevels")
             .clone();
         if !toplevel.is_initial_configure_sent() {
-            // A commit without a buffer unmapped this toplevel, and Smithay
-            // reset its role state. Its next commit is an initial commit, so
-            // the toplevel goes as a destroyed one does.
             if self.scene.node(id).is_some() {
                 self.surface_gone(id);
                 return;
@@ -225,7 +230,6 @@ impl State {
             toplevel.send_configure();
             let info = self.surface_info(id);
             self.scene.add_surface(id, info.clone());
-            // Without an output, the pointer is in no claim.
             let spot = self.spot(self.pointer_layout);
             let pointer = spot
                 .as_ref()
@@ -236,7 +240,6 @@ impl State {
             let parent = toplevel.parent().and_then(|p| self.surface_id(&p));
             let first = self.first_manager();
             let ipc = &self.ipc;
-            // A client socket manages only the windows of its own name.
             let own = |n: &str| !ipc.has_socket(n) || info.client.as_deref() == Some(n);
             let live = |n: &str| ipc.live(n) && own(n);
             let new = chora_scene::NewToplevel {
@@ -252,9 +255,6 @@ impl State {
             self.scene.reserve(id, to.as_deref());
             self.reserved(id, None, false);
             self.list_toplevel(id);
-            // A client often activates right after its first commit, in
-            // the same batch, as foot does: the event waits for the end of
-            // the batch, so that it carries the token.
             if self.unannounced.is_empty() {
                 self.loop_handle.insert_idle(Self::announce);
             }
@@ -506,9 +506,9 @@ impl XdgShellHandler for State {
 
     /// A popup grab, for example of a menu: input goes to the popup until a
     /// click outside closes it.
+    /// A popup grabs the input only for the input event of its client
+    /// that opened it, and never while the session is locked.
     fn grab(&mut self, surface: PopupSurface, seat: WlSeat, serial: Serial) {
-        // A popup grabs the input only for the input event of its client
-        // that opened it, and never while the session is locked.
         if self.lock.is_some() || !self.pressed(surface.wl_surface(), serial) {
             surface.send_popup_done();
             return;
@@ -560,6 +560,7 @@ impl State {
             })
     }
 
+    /// Before its first commit, the window has no node to name its client.
     fn surface_changed(&mut self, surface: &ToplevelSurface) {
         let Some(id) = self.surface_id(surface.wl_surface()) else {
             return;
@@ -567,7 +568,6 @@ impl State {
         let info = self.surface_info(&id);
         self.scene.set_surface_info(&id, info.clone());
         self.relist_toplevel(&id);
-        // Before its first commit, the window has no node to name its client.
         let client = info.client.clone();
         let event = Event::SurfaceChanged {
             surface: id,

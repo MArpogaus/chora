@@ -259,6 +259,9 @@ impl Watchdog {
     /// The part of the time that the thread `waited` for a CPU does not
     /// count: a frame that is over the budget only with it is not slow,
     /// and one that waited for half its time is not calm either.
+    /// A disconnect helps once, but not again and again, for example on
+    /// a slow GPU. Another client must not wait for the pause: while the
+    /// watchdog holds back, its nodes starve the core.
     fn note(
         &mut self,
         output: &str,
@@ -293,9 +296,6 @@ impl Watchdog {
         let Some(client) = self.suspect.take() else {
             return Some(Action::Blame);
         };
-        // A disconnect helps once, but not again and again, for example on
-        // a slow GPU. Another client must not wait for the pause: while the
-        // watchdog holds back, its nodes starve the core.
         if self
             .last_disconnect
             .get(&client)
@@ -460,6 +460,7 @@ impl State {
     /// client and ends only the Wayland clients that a capability gave a
     /// protocol. It also drops the unused activation tokens of no client.
     /// The IPC connections stay.
+    /// Only the clients that a capability gave a protocol go.
     pub fn revoke_all(&mut self) {
         self.forget_unused_tokens(std::time::Duration::ZERO);
         let names = self.grants.revoke_all();
@@ -468,7 +469,6 @@ impl State {
         }
         tracing::warn!(clients = ?names, "the revoke binding took the capabilities of every client");
         for name in names {
-            // Only the clients that a capability gave a protocol go.
             self.disconnect_wayland(&name, &chora_scene::ipc::Capability::ALL);
             self.revoke_free_grabs(&name);
         }
@@ -478,9 +478,9 @@ impl State {
     /// revokes all grants, drops the unused activation tokens of no client,
     /// puts all surfaces in a grid that fills the output and focuses the
     /// first one.
+    /// The transactions of the clients end without effect, so that a
+    /// close does not start the next one.
     pub fn reset(&mut self) {
-        // The transactions of the clients end without effect, so that a
-        // close does not start the next one.
         for conn in self.ipc.conn_ids() {
             let held = self.transactions.drop_conn(conn);
             self.release(&held);
@@ -571,6 +571,9 @@ mod tests {
         assert_eq!(core.state.activation_state.tokens().count(), 0);
     }
 
+    /// An injected shortcut never reaches the safety layer (D23).
+    /// A waiting token of no client goes with the grants.
+    /// The fixed binding: Ctrl+Alt+i.
     #[test]
     fn the_revoke_binding_takes_the_capabilities_of_all_clients() {
         let mut core = Core::new();
@@ -581,7 +584,6 @@ mod tests {
         ctl.ok(&mut core, "grants.set", eye);
         let mut agent = core.named("agent");
         agent.ok(&mut core, "input.inject", json!({"events": []}));
-        // An injected shortcut never reaches the safety layer (D23).
         let shortcut = json!({"events": [{"shortcut": {"keys": "Ctrl+Alt+i"}}]});
         agent.ok(&mut core, "input.inject", shortcut);
         let list = ctl.ok(&mut core, "grants.list", Value::Null);
@@ -590,10 +592,8 @@ mod tests {
             json!(["input.inject", "input.grab-any"]),
             "{list}"
         );
-        // A waiting token of no client goes with the grants.
         ctl.ok(&mut core, "activation.token", Value::Null);
         assert_eq!(core.state.activation_state.tokens().count(), 1);
-        // The fixed binding: Ctrl+Alt+i.
         press(&mut core, CTRL, true);
         press(&mut core, ALT, true);
         press(&mut core, I, true);
@@ -630,18 +630,21 @@ mod tests {
         actions
     }
 
+    /// Slow again soon after: a blame, but no second disconnect.
     #[test]
     fn slow_frames_blame_a_client_and_then_disconnect_it_once() {
         let mut watchdog = Watchdog::default();
         let start = Instant::now();
         let actions = slow_for(&mut watchdog, start, 4100, Some("heavy"));
         assert_eq!(actions, [Action::Blame, Action::Disconnect("heavy".into())]);
-        // Slow again soon after: a blame, but no second disconnect.
         let later = start + Duration::from_millis(4200);
         let actions = slow_for(&mut watchdog, later, 4100, Some("heavy"));
         assert_eq!(actions, [Action::Blame]);
     }
 
+    /// Right after: the same client stays, but a new suspect goes at once.
+    /// Frames get fast again, so the suspect is forgotten; the pause of
+    /// "a" stays in place.
     #[test]
     fn the_pause_covers_only_the_client_that_went() {
         let mut watchdog = Watchdog::default();
@@ -650,14 +653,11 @@ mod tests {
             slow_for(&mut watchdog, start, 4100, Some("a")),
             [Action::Blame, Action::Disconnect("a".into())]
         );
-        // Right after: the same client stays, but a new suspect goes at once.
         let later = start + Duration::from_millis(4200);
         assert_eq!(
             slow_for(&mut watchdog, later, 4100, Some("a")),
             [Action::Blame]
         );
-        // Frames get fast again, so the suspect is forgotten; the pause of
-        // "a" stays in place.
         let calm = later + Duration::from_secs(15);
         for i in 0..1000 {
             watchdog.note(
@@ -1112,11 +1112,11 @@ mod tests {
         assert_eq!(effects(&core, "glass"), 1, "other clients keep theirs");
     }
 
+    /// Battle W12: the client reads why, then the end of the stream.
     #[test]
     fn frames_that_stay_slow_disconnect_only_that_client() {
         let (mut core, mut wm, mut loader, mut heavy) = three_clients();
         slow_frames(&mut core, 4200);
-        // Battle W12: the client reads why, then the end of the stream.
         let said = heavy.responses();
         assert_eq!(said.len(), 1, "{said:?}");
         assert_eq!(said[0]["error"]["code"], RpcError::LIMIT_REACHED);
