@@ -1,9 +1,9 @@
 # State
 
-## Now (2026-12-11 06:23 UTC)
+## Now (2026-12-11 06:31 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 06:23 week: 51.1 % (lanes: seven_day warning)
-trunk: dev e5b8b474 (05:52 matrix-flake); last full-green: a784e666 (05:03, flakes sh-108 matrix, sh-109 keys; 4412 s)
+trunk: dev e5b8b474 (05:52 matrix-flake); last full-green: 1d88091b (06:31, flakes sh-110 matrix, sh-111 e2e-2; 4705 s)
 
 burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
 
@@ -23,7 +23,7 @@ burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
 ## Lanes
 | Lane | Model, id | State |
 |---|---|---|
-| trunk-watch-r1.md | sonnet med, standing | 05:03 a784e666 GREEN (sh-108, 109); 1d88091b: 79 PASS, matrix red, rerun |
+| trunk-watch-r1.md | sonnet med, standing | 06:31 1d88091b GREEN (sh-110, 111); e5b8b474 run |
 | co95-fix.md (F7, co-95) | sonnet med, …waLjP | 06:18 flight green; land gate 49/53 |
 | xp-readable-flake.md (xp-64) | sonnet med, …kDt1y9 | 05:18 land gate 52/92 |
 ## Queue (% week; reserve 0.7 %)
