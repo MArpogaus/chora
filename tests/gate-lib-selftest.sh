@@ -359,6 +359,13 @@ out=$(CHORA_GATE_LOCK_HELD=x bash -c '. "$1/tests/gate-lib.sh"; until_ok false 2
     echo "FAIL: until_ok does not give up on a state that never comes: $out"
     failures=$((failures + 1))
 }
+out=$(CHORA_GATE_LOCK_HELD=x bash -c '. "$1/tests/gate-lib.sh"; n=0
+ctl() { n=$((n + 1)); if [ "$n" -lt 3 ]; then echo "[{\"rects\":{}}]"; else echo "[{\"rects\":{\"o\":[10,20,100,50]}}]"; fi; }
+tile_spot' gate "$repo" 2>&1)
+[ "$out" = "60 45" ] || {
+    echo "FAIL: tile_spot does not wait for the tile to get a rect (sh-91, sh-102): $out"
+    failures=$((failures + 1))
+}
 lsl() { CHORA_GATE_LOCK_HELD=x CHORA_LOAD_PER_CPU=${LOAD:-0} bash -c '. "$1/tests/gate-lib.sh"; load_scaled_limit "$2" "$3" "$4"' gate "$repo" "$@" 2>&1; }
 idle=$(lsl 5000 69 44)
 [ "$idle" = 5000 ] || {
