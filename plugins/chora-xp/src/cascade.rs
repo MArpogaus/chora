@@ -411,6 +411,28 @@ mod tests {
         assert_eq!(c.rect[3], 5 * ROW + 6);
     }
 
+    fn meets(a: Rect, b: Rect) -> bool {
+        a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
+    }
+
+    /// xp-66: with no room on either side of a menu at the left edge of a
+    /// narrow work area, the clamp to the area put the cascade over the row
+    /// it opens from; without a parent menu, with and without room left.
+    #[test]
+    fn a_cascade_never_lies_over_its_row() {
+        let narrow = [0, 0, 380, 738];
+        let parent = [0, 100, 141, 226];
+        let row = [6, 167, 130, 22];
+        let c = Cascade::new(0, &[200.0; 3], MARGINS, [row, narrow], Some(parent));
+        assert!(!meets(c.rect, row), "{:?} over {row:?}", c.rect);
+        let button = [100, 674, 179, 24];
+        let c = Cascade::new(0, &[200.0; 3], MARGINS, [button, narrow], None);
+        assert!(!meets(c.rect, button), "{:?} over {button:?}", c.rect);
+        let button = [900, 674, 179, 24];
+        let c = Cascade::new(0, &[60.0; 10], MARGINS, [button, AREA], None);
+        assert!(!meets(c.rect, button), "{:?} over {button:?}", c.rect);
+    }
+
     #[test]
     fn rows_parse_their_node() {
         assert_eq!(row_of(&row_id(2, 17)), Some((2, 17)));
