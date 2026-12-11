@@ -24,10 +24,10 @@ burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
 | Lane | Model, branch | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet medium, standing | 23:43 5fc41d7f full GREEN 92/0, 4451 s; next 93652763 |
-| beat0-take.md (F7, co-95, co-96, xp-65) | sonnet high | 00:45 start |
+| beat0-take.md (F7, co-95, 96, xp-65) | sonnet high, …a7RBjF | 00:35 start |
 | qc8-1.md (rc 1) | sonnet medium, …y4AmFx | 00:23 fix in, landing |
-| cube-flake.md (rc 3, sh-98) | sonnet medium, …Tdk7MU | 00:23 counting |
-| xp-readable-flake.md (rc 3, xp-64) | sonnet medium, …kDt1y9 | 00:23 red 1/2 loaded |
+| cube-flake.md (sh-98) | sonnet medium, …Tdk7MU | 00:23 counting |
+| xp-readable-flake.md (xp-64) | sonnet medium, …kDt1y9 | 00:23 red 1/2 loaded |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) beat 0: round 2: beat0-blend LANDED 2a402503 19:34; beat0-flight-r2 LANDED 93652763 23:14; beat0-cause (Fable) 00:34: 3 product causes; lane beat0-take; xp-66 (I5 start menu) after xp-readable-flake; pace; then a take on a full-green head, 12-11 (owner 12:28).
