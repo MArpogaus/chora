@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-10 23:44 UTC)
+## Now (2026-12-11 00:02 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-10: 48.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 23:23 week: 48.4 % (lanes: seven_day warning, real use higher)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 00:02 week: 48.4 % (lanes: seven_day warning, real use higher)
 trunk: dev 93652763 (23:14 beat0-flight-r2); last full-green: 5fc41d7f (23:43, 92 PASS, no flake, 4451 s at --jobs 4)
 
 burn-down: F7 demo: beats 1-9 PASS on 6eb05ea9; left: beat 0 take metrics, full green, take
@@ -24,12 +24,16 @@ burn-down: F7 demo: beats 1-9 PASS on 6eb05ea9; left: beat 0 take metrics, full 
 | Lane | Model, branch | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet medium, standing | 23:43 5fc41d7f full GREEN 92/0, 4451 s; next 93652763 |
+| beat0-cause.md (F7, co-95 + pops) | Fable medium, read-only | 00:10 start |
+| qc8-1.md (rc 1) | sonnet medium | 00:10 start |
+| cube-flake.md (rc 3, sh-98) | sonnet medium | 00:10 start |
+| xp-readable-flake.md (rc 3, xp-64) | sonnet medium | 00:10 start |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
-0. (rc 11, F7) beat 0: round 2: beat0-blend LANDED 2a402503 19:34; beat0-flight-r2 LANDED 93652763 23:14; left: co-95 flight first frames (Fable cause lane, read-only, 12-11), pops (causes 2, 3) 12-11 00:00, pace; then a take on a full-green head, 12-11 (owner 12:28).
+0. (rc 11, F7) beat 0: round 2: beat0-blend LANDED 2a402503 19:34; beat0-flight-r2 LANDED 93652763 23:14; left: lane beat0-cause (Fable, co-95 + pops 2, 3: one cause?), then a fix lane; pace; then a take on a full-green head, 12-11 (owner 12:28).
 1. (rc 3, owner 11:03) test-strategy 1 LANDED 5fc41d7f 20:19 (full gate 4451 s at --jobs 4, was 12842 s); then 3 (gate-steps.txt); 4, 8 after a day of gate-steps.tsv rows.
-2. (rc 1, vision: core lean) qc8-1 MAJOR place.rs:56 give chord in core: a grab flag; 12-11 00:00 (day cap; core path, full gate); qc8-2, 5, 6 MINOR after.
-3. (rc 3) fix lanes 12-11 00:00: cube (sh-98 + 18:13) and xp-readable chat.show (sh-86, sh-100, xp-64: 3 in 3 d); load flakes sh-91..97 (6 at --jobs 5 in one run): a fix lane per cell that flakes twice in 7 days (procedures 4); trunk-watch full runs decide.
+2. (rc 1, vision: core lean) qc8-1 MAJOR place.rs:56 give chord in core: lane qc8-1 00:10; qc8-2, 5, 6 MINOR after.
+3. (rc 3) lanes cube-flake, xp-readable-flake 00:10; load flakes sh-91..97 (6 at --jobs 5 in one run): a fix lane per cell that flakes twice in 7 days (procedures 4); trunk-watch full runs decide.
 4. (rc 1, 9) co-94 MINOR open.
 5. (renderer, design/renderer-plan.md) steps 0-3 after fix5 (dj2-3 demo blocker, no timer fix); D22, GPU stall after the take
 6. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
