@@ -25,7 +25,7 @@ burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
 |---|---|---|
 | trunk-watch-r1.md | sonnet med, standing | e5b8b474 GREEN 08:04 (sh-112, 113); d7b66231 run |
 | demo-take-r1.md (F7, rc 11) | sonnet med, …j6ESVdp | 07:49 start on d7b66231 (counts if trunk green) |
-| construct-extra-flake.md (sh-112) | sonnet med | 08:24 start |
+| construct-extra-flake.md (sh-112) | sonnet med, …miwyE7 | 08:24 start |
 | xp-readable-flake.md (xp-64) | sonnet med, …kDt1y9 | land try 3 after a dev merge (08:14) |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
