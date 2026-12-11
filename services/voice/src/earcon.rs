@@ -22,6 +22,7 @@ impl Earcon {
     }
 
     /// The PCM at 24 kHz; `volume` from 0 to 1.
+    /// 5 ms fades keep the tone free of clicks.
     pub fn pcm(self, volume: f64) -> Vec<i16> {
         let amplitude = volume.clamp(0.0, 1.0) * 16_000.0;
         let fade = f64::from(RATE) * 0.005;
@@ -30,7 +31,6 @@ impl Earcon {
             let n = RATE * ms / 1000;
             pcm.extend((0..n).map(|i| {
                 let (i, n) = (f64::from(i), f64::from(n));
-                // 5 ms fades keep the tone free of clicks.
                 let envelope = (i / fade).min((n - i) / fade).min(1.0);
                 let t = i / f64::from(RATE);
                 let s = amplitude * envelope * (std::f64::consts::TAU * freq * t).sin();

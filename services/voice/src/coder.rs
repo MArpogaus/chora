@@ -296,6 +296,7 @@ impl Coder {
 
     /// Runs the harness in `dir` and reads its output; answers whether it
     /// ended well, and its result.
+    /// Its own process group, so that a stop ends what it started too.
     async fn run(
         &self,
         cmd: &[String],
@@ -311,7 +312,6 @@ impl Coder {
             std::fs::File::create(&log_path).map_err(|e| format!("{}: {e}", log_path.display()))?;
         let err = log.try_clone().map_err(|e| e.to_string())?;
         let (program, args) = cmd.split_first().ok_or("coder_cmd is empty")?;
-        // Its own process group, so that a stop ends what it started too.
         let mut command = tokio::process::Command::new(program);
         command
             .args(args)
@@ -363,6 +363,8 @@ impl Coder {
 
 /// A clone of `source` in `dir` on the branch `voice/N` without its
 /// remote, or an empty repository without a source.
+///
+/// No remote: a push from the clone must not reach the project.
 async fn clone(source: Option<&Path>, dir: &Path, number: u32) -> Result<(), String> {
     let branch = format!("voice/{number}");
     let d = dir.to_string_lossy();
@@ -372,7 +374,6 @@ async fn clone(source: Option<&Path>, dir: &Path, number: u32) -> Result<(), Str
     let s = source.to_string_lossy();
     git(&["clone", "--quiet", "--no-hardlinks", &s, &d]).await?;
     git(&["-C", &d, "switch", "--quiet", "-c", &branch]).await?;
-    // No remote: a push from the clone must not reach the project.
     git(&["-C", &d, "remote", "remove", "origin"]).await
 }
 
@@ -404,11 +405,11 @@ fn kill_group(pgid: u32, signal: &str) -> bool {
 }
 
 impl Drop for Group {
+    /// ponytail: a fixed grace in a thread; the group may ignore
+    /// TERM. At the exit `end_groups` waits instead.
     fn drop(&mut self) {
         let Some(pid) = self.0 else { return };
         if kill_group(pid, "TERM") {
-            // ponytail: a fixed grace in a thread; the group may ignore
-            // TERM. At the exit `end_groups` waits instead.
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_secs(5));
                 kill_group(pid, "KILL");
@@ -449,13 +450,14 @@ pub(crate) fn end(mut groups: Vec<u32>) {
 }
 
 /// Whether a process of the group `pgid` runs; a zombie has ended.
+///
+/// After the name: the state, the parent and the group.
 pub fn group_alive(pgid: u32) -> bool {
     let pgid = pgid.to_string();
     let entries = std::fs::read_dir("/proc").into_iter().flatten().flatten();
     entries
         .filter_map(|e| std::fs::read_to_string(e.path().join("stat")).ok())
         .any(|stat| {
-            // After the name: the state, the parent and the group.
             let rest = stat.rsplit_once(") ").map_or("", |(_, r)| r);
             let fields: Vec<&str> = rest.split(' ').take(3).collect();
             fields.len() == 3 && fields[0] != "Z" && fields[2] == pgid
@@ -630,6 +632,7 @@ mod tests {
         assert_eq!(home.trim(), "unset");
     }
 
+    /// The task is the last argument; $0 is "coder".
     #[tokio::test]
     async fn a_task_runs_in_a_clone_without_origin_and_logs_next_to_it() {
         let (_guard, lines) = crate::log::capture::all();
@@ -639,7 +642,6 @@ mod tests {
             .await
             .unwrap();
         let (tx, rx) = mpsc::channel();
-        // The task is the last argument; $0 is "coder".
         let coder = Coder::new(
             sh(
                 r#"echo "$1" > task.txt; git remote; echo working; echo '{"type":"result","result":"Alles gut."}'"#,
@@ -693,6 +695,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&data);
     }
 
+    /// The sleep in the group ends with it.
+    /// A zombie counts as gone.
     #[tokio::test]
     async fn a_cancel_stops_the_task_and_its_children() {
         let data = temp("coder-cancel");
@@ -727,9 +731,7 @@ mod tests {
             unreachable!()
         };
         assert!(!ok && said.contains("was cancelled"), "{said}");
-        // The sleep in the group ends with it.
         let pid = std::fs::read_to_string(dir.join("pid")).unwrap();
-        // A zombie counts as gone.
         let alive = || {
             std::fs::read_to_string(format!("/proc/{}/stat", pid.trim()))
                 .is_ok_and(|stat| !stat.contains(") Z "))

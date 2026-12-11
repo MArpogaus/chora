@@ -26,9 +26,9 @@ impl Vad {
     /// # Errors
     ///
     /// `tract` cannot load or optimize the model.
+    /// The branches name the batch axis; a 1 there does not unify.
     pub fn new() -> TractResult<Self> {
         let model = tract_onnx::onnx().model_for_read(&mut std::io::Cursor::new(MODEL))?;
-        // The branches name the batch axis; a 1 there does not unify.
         let batch = model.symbols.sym("batch");
         let [b, len] = [TDim::from(batch.clone()), (CONTEXT + FRAME).into()];
         let state = [STATE[0].into(), b.clone(), STATE[2].into()];
@@ -99,9 +99,9 @@ mod tests {
             .collect()
     }
 
+    /// 1 s of quiet room, speech from 1.0 s to 4.04 s, 1.5 s quiet.
     #[test]
     fn silero_finds_the_speech_of_a_tts_clip() {
-        // 1 s of quiet room, speech from 1.0 s to 4.04 s, 1.5 s quiet.
         let p = replay(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/tests/data/corpus/hallo-chora/mic.wav"

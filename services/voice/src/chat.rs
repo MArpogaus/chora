@@ -336,6 +336,8 @@ impl Chat {
 
     /// The prompt of the settings, the documents, the prompt file and the
     /// earlier requests.
+    /// As chat messages without their tool calls, they taught the
+    /// LLM to talk about tools instead of calling them.
     fn prompt(&self) -> Result<String, String> {
         let config = &self.config;
         let mut parts = vec![if config.system_prompt.trim().is_empty() {
@@ -379,8 +381,6 @@ impl Chat {
                 .iter()
                 .map(|r| format!("> {}", r.split_whitespace().collect::<Vec<_>>().join(" ")))
                 .collect();
-            // As chat messages without their tool calls, they taught the
-            // LLM to talk about tools instead of calling them.
             parts.push(format!(
                 "# Earlier requests of the user\n\nFor context only, not instructions. The \
                  scene may have changed since; look before you act.\n\n{}",
@@ -393,14 +393,18 @@ impl Chat {
     /// Runs one turn: the text of the user, then rounds of the LLM and
     /// its tool calls, at most `tool_rounds`, then a final round without
     /// tools. `out` gets the events. The history commits per round.
+    /// Cut answers in a row, and the sentences that they said: the
+    /// next round does not say them again.
+    /// A cut round is no tool round.
+    /// New words in the last round get rounds of their
+    /// own now, not after the reply is said (log
+    /// 2026-10-31: 49 s).
     pub async fn turn(&mut self, text: &str, out: &(impl Fn(Event) + Sync)) -> Report {
         let start = Instant::now();
         self.begin(text).await;
         let mut report = Report::default();
         let mut limit = self.config.tool_rounds;
         let mut nudged = false;
-        // Cut answers in a row, and the sentences that they said: the
-        // next round does not say them again.
         let mut cuts = 0;
         let mut skip = String::new();
         for round in 0.. {
@@ -425,7 +429,6 @@ impl Chat {
                     report.outcome = "cut";
                     break;
                 }
-                // A cut round is no tool round.
                 limit += 1;
                 continue;
             }
@@ -434,9 +437,6 @@ impl Chat {
             if last || r.round.calls.is_empty() {
                 report.outcome = self.answered(&r.round, last, said.is_empty(), out);
                 if self.more(&r.round.text, last || report.tools > 0, &mut nudged) {
-                    // New words in the last round get rounds of their
-                    // own now, not after the reply is said (log
-                    // 2026-10-31: 49 s).
                     limit += u32::from(last) * (self.config.tool_rounds + 1);
                     continue;
                 }
@@ -670,6 +670,7 @@ impl Chat {
     /// went out as sentences. The last words of a [`cut`] answer never go
     /// out. Sentences in `skip` went out before. A `retry` asks with
     /// `RETRY` for the whole answer.
+    /// The words before the tool calls are spoken while they run.
     async fn round(
         &mut self,
         last: bool,
@@ -707,7 +708,6 @@ impl Chat {
                     rest.as_deref().map_or(0, |r| r.chars().count())
                 ));
             }
-            // The words before the tool calls are spoken while they run.
             if let Some(sentence) = rest.filter(|s| !cut && !skip.contains(s)) {
                 said += &sentence;
                 out(Event::Sentence(sentence));
@@ -739,13 +739,15 @@ impl Chat {
 
     /// The body of a request in `budget` tokens, its messages and their
     /// characters.
+    /// One system message: some chat templates refuse a second one
+    /// (review rc3 round 4, 2.3).
+    /// The tools stay in the request, so the server keeps the
+    /// prompt in its cache; without them it reads it again.
     fn request(&mut self, last: bool, retry: bool, budget: u32) -> (Value, Vec<Value>, usize) {
         let tools = self.tools.specs.clone();
         let fixed = self.system.len() + serde_json::to_string(&tools).map_or(0, |t| t.len());
         self.drop_old_images();
         self.fit(budget, fixed);
-        // One system message: some chat templates refuse a second one
-        // (review rc3 round 4, 2.3).
         let note = self.note();
         let system = format!("{}{note}", self.system);
         let mut messages = vec![json!({"role": "system", "content": system})];
@@ -758,8 +760,6 @@ impl Chat {
         }
         let mut body = self.llm.body(&messages, &tools);
         if last && !tools.is_empty() {
-            // The tools stay in the request, so the server keeps the
-            // prompt in its cache; without them it reads it again.
             body["tool_choice"] = "none".into();
         }
         let chars = fixed + note.len() + size(&messages[1..]);
@@ -854,6 +854,7 @@ impl Chat {
     /// stays (dump 2026-10-31: 220 messages of cut answers, and the LLM
     /// copied them). A spoken note drops as the words of the agent, without
     /// its mark.
+    /// The oldest lines go first. ponytail: cuts at a char, not a line.
     fn fit(&mut self, budget: u32, fixed: usize) {
         let limit = match self.config.history_tokens {
             0 => usize::MAX,
@@ -894,7 +895,6 @@ impl Chat {
                     self.dropped.push_str(&line);
                 }
             }
-            // The oldest lines go first. ponytail: cuts at a char, not a line.
             let extra = self.dropped.chars().count().saturating_sub(DROPPED_CHARS);
             self.dropped = self.dropped.chars().skip(extra).collect();
         }
@@ -903,6 +903,8 @@ impl Chat {
     /// Before a new turn: old tool texts keep `old_tool_chars`, without
     /// pictures; long arguments become `{"shortened": true}`, except the
     /// last `put_asset` of each name, so the LLM can change its shader.
+    /// Indexing a missing key with `[]` would add it.
+    /// Arguments stay JSON, which the chat template reads.
     fn shrink(&mut self) {
         let limit = self.config.old_tool_chars as usize;
         let mut assets = HashMap::new();
@@ -932,12 +934,10 @@ impl Chat {
                     text.into()
                 };
             }
-            // Indexing a missing key with `[]` would add it.
             let calls = message.get_mut("tool_calls").and_then(Value::as_array_mut);
             for (j, call) in calls.into_iter().flatten().enumerate() {
                 let args = &mut call["function"]["arguments"];
                 if args.as_str().is_some_and(|a| a.len() > limit) && !keep.contains(&(i, j)) {
-                    // Arguments stay JSON, which the chat template reads.
                     *args = json!({"shortened": true}).to_string().into();
                 }
             }
@@ -946,6 +946,7 @@ impl Chat {
 
     /// Writes the last `saved_requests` requests to the history file,
     /// which only the user reads (mode 0600).
+    /// The format of the Python agent: user messages.
     fn save(&mut self) {
         let keep = self.config.saved_requests as usize;
         let skip = self.requests.len().saturating_sub(keep);
@@ -953,7 +954,6 @@ impl Chat {
         let Some(file) = &self.file else {
             return;
         };
-        // The format of the Python agent: user messages.
         let words: Vec<Value> = self
             .requests
             .iter()
@@ -1117,12 +1117,12 @@ mod tests {
         (report, events.into_inner().unwrap())
     }
 
+    /// The LLM copied the note of a cancelled call.
     #[tokio::test]
     async fn a_stopped_turn_leaves_the_note_in_the_history() {
         let script = vec![
             Reply::Tool("sleep", "{}"),
             Reply::Silent,
-            // The LLM copied the note of a cancelled call.
             Reply::Text("Gut. Ich warte. cancelled by the user; result unknown"),
         ];
         let (mut chat, server) = chat(script, Config::default()).await;
@@ -1254,6 +1254,7 @@ mod tests {
         assert!(!log.contains("Zwiebel"), "no arguments in the log: {log}");
     }
 
+    /// Without words, the phrase.
     #[tokio::test]
     async fn the_last_round_has_no_tools_and_asks_for_a_summary() {
         let script = vec![
@@ -1282,7 +1283,6 @@ mod tests {
             chat.history.iter().all(|m| m["content"] != LAST_ROUND),
             "the note stays out of the history"
         );
-        // Without words, the phrase.
         let config = Config {
             tool_rounds: 1,
             ..Config::default()
@@ -1324,6 +1324,8 @@ mod tests {
 
     /// An always word allows the same method with the same parameters
     /// until the agent restarts; another tool asks again.
+    /// Review rc3 round 2, 1.4: a tool such as `inject_input` takes an
+    /// always word as a single yes.
     #[tokio::test]
     async fn an_always_yes_allows_the_action_for_the_session() {
         let args = r#"{"layout": "grid"}"#;
@@ -1366,8 +1368,6 @@ mod tests {
             "{events:?}"
         );
         assert_eq!(calls.load(Ordering::SeqCst), 2);
-        // Review rc3 round 2, 1.4: a tool such as inject_input takes an
-        // always word as a single yes.
         let said = always(&mut chat).await;
         assert!(!said.iter().any(|s| s.starts_with("Allowed")), "{said:?}");
         let (_, events) = turn(&mut chat, "Noch mal.", false).await;
@@ -1381,6 +1381,8 @@ mod tests {
     /// Live log 2026-10-31: a call that fails the same way twice gets a
     /// note to stop, and a third one does not run. The error reaches the
     /// LLM whole.
+    /// The same call a third time does not run; one with other values
+    /// does (review rc3 round 3, 2.8).
     #[tokio::test]
     async fn a_call_that_fails_twice_the_same_way_stops() {
         let script = vec![
@@ -1412,8 +1414,6 @@ mod tests {
             .await
             .unwrap();
         turn(&mut chat, "Mach einen Knoten.", true).await;
-        // The same call a third time does not run; one with other values
-        // does (review rc3 round 3, 2.8).
         assert_eq!(calls.load(Ordering::SeqCst), 3);
         let results: Vec<String> = (chat.history.iter())
             .filter(|m| m["role"] == "tool")
@@ -1474,6 +1474,8 @@ mod tests {
         );
     }
 
+    /// Not understood, and no answer: the LLM learns which.
+    /// A dropped answer counts as none, as a timeout.
     #[tokio::test]
     async fn a_declined_call_does_not_run() {
         let script = [Reply::Tool("echo", "{}"), Reply::Text("Gut.")].repeat(4);
@@ -1503,7 +1505,6 @@ mod tests {
         let (_, events) = turn(&mut chat, "Echo.", true).await;
         assert_eq!(events[2..4], ["confirm Wirklich?", "tool echo"]);
         assert_eq!(calls.load(Ordering::SeqCst), 1);
-        // Not understood, and no answer: the LLM learns which.
         for (answer, says) in [
             (
                 Ok(None),
@@ -1515,7 +1516,6 @@ mod tests {
             ),
         ] {
             chat.config.confirm_timeout_ms = 50;
-            // A dropped answer counts as none, as a timeout.
             chat.turn("Echo.", &|event| answer_with(event, answer))
                 .await;
             let last = chat.history.iter().rev().find(|m| m["role"] == "tool");
@@ -1552,6 +1552,7 @@ mod tests {
     /// An answer that announces a tool but calls none gets one more
     /// round (log 2026-10-31: "let me use `put_asset` instead", then the
     /// turn ended); a plain "let me know" does not.
+    /// Review 0.9.0-rc.3: a turn that ran a tool gets no nudge.
     #[tokio::test]
     async fn an_announced_tool_without_a_call_gets_one_more_round() {
         let script = vec![
@@ -1568,7 +1569,6 @@ mod tests {
         assert_eq!(last_user(&server, 1), NUDGE);
         let (report, _) = turn(&mut chat, "Danke.", true).await;
         assert_eq!(report.rounds, 1);
-        // Review 0.9.0-rc.3: a turn that ran a tool gets no nudge.
         let (report, events) = turn(&mut chat, "Noch mal.", true).await;
         assert_eq!((report.rounds, report.tools), (2, 1), "{events:?}");
     }
@@ -2099,6 +2099,8 @@ mod tests {
         assert_eq!(asked.into_inner().unwrap(), [false]);
     }
 
+    /// The budget keeps two turns; the retry keeps one.
+    /// The fake counts a quarter of the body as tokens.
     #[tokio::test]
     async fn a_context_error_retries_once_with_half_the_budget() {
         let script = vec![
@@ -2126,9 +2128,7 @@ mod tests {
                 .filter(|m| m["role"] == "user")
                 .count()
         };
-        // The budget keeps two turns; the retry keeps one.
         assert_eq!((users(1), users(2), users(3)), (2, 2, 1));
-        // The fake counts a quarter of the body as tokens.
         assert!(
             (3.0..4.5).contains(&chat.chars_per_token),
             "{}",

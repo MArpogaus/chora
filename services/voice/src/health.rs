@@ -35,8 +35,8 @@ struct Status {
     retry_at: Option<Instant>,
 }
 
-// ponytail: one global lock for a few reports per turn; per-server
-// atomics if it ever shows in a profile.
+/// ponytail: one global lock for a few reports per turn; per-server
+/// atomics if it ever shows in a profile.
 static HEALTH: Mutex<BTreeMap<&'static str, Status>> = Mutex::new(BTreeMap::new());
 
 fn with<T>(server: &'static str, f: impl FnOnce(&mut Status) -> T) -> T {

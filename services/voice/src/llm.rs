@@ -74,11 +74,11 @@ fn secs(s: u32) -> Duration {
 }
 
 impl Llm {
+    /// The server is on the local network: no proxy.
     #[allow(clippy::expect_used, reason = "a client without TLS builds")]
     pub fn new(config: &Config) -> Self {
         crate::health::install_tls();
         Self {
-            // The server is on the local network: no proxy.
             http: reqwest::Client::builder()
                 .no_proxy()
                 .connect_timeout(Duration::from_secs(5))
@@ -142,16 +142,16 @@ impl Llm {
     }
 
     /// The request body; no `tools` key without tools.
+    /// Gufo thinks by default, which keeps each reply silent for
+    /// seconds.
+    /// Empty for a server that refuses the key.
     pub fn body(&self, messages: &[Value], tools: &[Value]) -> Value {
-        // Gufo thinks by default, which keeps each reply silent for
-        // seconds.
         let mut body = json!({
             "model": self.model,
             "messages": messages,
             "stream": true,
             "stream_options": {"include_usage": true},
         });
-        // Empty for a server that refuses the key.
         if !self.reasoning_effort.is_empty() {
             body["reasoning_effort"] = self.reasoning_effort.as_str().into();
         }
@@ -231,10 +231,10 @@ impl Llm {
     /// # Errors
     ///
     /// The server refuses or is away.
+    /// The chat template of Qwen refuses a prompt without a user
+    /// message.
     pub async fn warm(&self, system: &str, tools: &[Value]) -> Result<Duration, String> {
         let start = Instant::now();
-        // The chat template of Qwen refuses a prompt without a user
-        // message.
         let messages = [
             json!({"role": "system", "content": system}),
             json!({"role": "user", "content": "Hallo"}),
@@ -279,11 +279,12 @@ fn dump(line: &str) {
 }
 
 /// An answer that is not 2xx; the server says why.
+///
+/// Gufo: code `context_length_exceeded`; llama.cpp:
+/// `exceed_context_size_error`; vLLM: "maximum context length".
 fn refusal(status: u16, text: &str) -> Error {
     let text: String = text.chars().take(500).collect();
     let message = format!("the LLM answered {status}: {text}");
-    // Gufo: code context_length_exceeded; llama.cpp:
-    // exceed_context_size_error; vLLM: "maximum context length".
     if text.contains("context") {
         Error::Context(message)
     } else {
@@ -294,6 +295,8 @@ fn refusal(status: u16, text: &str) -> Error {
 impl Round {
     /// Adds one SSE event; answers its words, or an empty string for a
     /// piece of a tool call.
+    /// A call comes in parts: the id and the name first, then the
+    /// arguments piece by piece.
     fn add(&mut self, event: &Value) -> Result<Option<String>, Error> {
         if !event["error"].is_null() {
             return Err(refusal(200, &event["error"].to_string()));
@@ -307,8 +310,6 @@ impl Round {
         }
         let delta = &choice["delta"];
         let mut seen = None;
-        // A call comes in parts: the id and the name first, then the
-        // arguments piece by piece.
         for part in delta["tool_calls"].as_array().into_iter().flatten() {
             let index = part["index"].as_u64().unwrap_or(0);
             let index = usize::try_from(index).unwrap_or(usize::MAX);

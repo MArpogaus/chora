@@ -127,6 +127,8 @@ impl Gate {
     /// is false, for example, while the mic is muted. `key` is the
     /// push-to-talk key: down starts an utterance at once, and up ends
     /// one that it started or held.
+    /// The onset frames, and the pre-roll before them.
+    /// The key counts as speech: a held key is an explicit request.
     pub fn push(&mut self, frame: &Frame, listen: bool, key: bool) -> Option<Event> {
         let l = &self.limits;
         let Some(u) = &mut self.utterance else {
@@ -143,7 +145,6 @@ impl Gate {
             if !key && self.run < l.onset {
                 return None;
             }
-            // The onset frames, and the pre-roll before them.
             let take = (self.run as usize + l.preroll).min(self.before.len());
             let pcm = self
                 .before
@@ -165,7 +166,6 @@ impl Gate {
         u.pcm.extend_from_slice(&frame.samples);
         u.frames += 1;
         u.by_key |= key;
-        // The key counts as speech: a held key is an explicit request.
         if key || (listen && f64::from(frame.prob) >= l.release) {
             u.speech += 1;
             u.quiet = 0;
@@ -285,15 +285,15 @@ impl BargeIn {
 
     /// Takes a mic frame during playback and the played level with it;
     /// true once the speech over the gate lasted `barge_in_ms`.
+    /// ponytail: a median tracker of mic over played level. Frames
+    /// that count as speech raise it only slowly: the user's words
+    /// until the barge-in, or echo over a coupling that is still too
+    /// low. An adaptive filter on the played PCM would know more.
     pub fn push(&mut self, frame: &Frame, played: f64) -> bool {
         let rms = crate::pcm::rms(&frame.samples);
         let echo = self.coupling * played;
         let speech =
             f64::from(frame.prob) > self.threshold && rms > self.floor().max(echo * self.ratio);
-        // ponytail: a median tracker of mic over played level. Frames
-        // that count as speech raise it only slowly: the user's words
-        // until the barge-in, or echo over a coupling that is still too
-        // low. An adaptive filter on the played PCM would know more.
         if played > LEARN_FROM {
             let step = match (rms > echo, speech) {
                 (false, _) => 1.0 / LEARN_STEP,
@@ -353,10 +353,10 @@ mod tests {
         pcm.chunks(N).map(|c| c[0]).collect()
     }
 
+    /// Quiet 0..5, speech 5..12, quiet after.
     #[test]
     fn speech_starts_after_onset_and_keeps_the_preroll() {
         let mut gate = Gate::new(&config());
-        // Quiet 0..5, speech 5..12, quiet after.
         let probs = [[0.1; 5].as_slice(), &[0.9; 7], &[0.1; 6]].concat();
         let events = run(&mut gate, &probs, &[]);
         assert_eq!(events[0], (6, Event::Onset), "two frames of onset");
@@ -394,24 +394,24 @@ mod tests {
         assert_eq!(values(pcm)[0], 5, "starts at the first speech frame");
     }
 
+    /// A dip of two frames under the release stays in one utterance.
     #[test]
     fn a_short_sound_is_noise_and_a_dip_does_not_end_speech() {
         let mut gate = Gate::new(&config());
         let probs = [0.9, 0.9, 0.9, 0.1, 0.1, 0.1];
         let events = run(&mut gate, &probs, &[]);
         assert_eq!(events[1].1, Event::Noise { speech_ms: 96 });
-        // A dip of two frames under the release stays in one utterance.
         let probs = [0.9, 0.9, 0.9, 0.2, 0.2, 0.9, 0.9, 0.1, 0.1, 0.1];
         let events = run(&mut gate, &probs, &[]);
         assert_eq!(events.len(), 2, "{events:?}");
         assert!(matches!(events[1], (9, Event::End { speech_ms: 160, .. })));
     }
 
+    /// Onset at frame 1 with 2 frames, then 18 more: 20 frames = 640 ms.
     #[test]
     fn a_long_turn_ends_at_max_turn() {
         let mut gate = Gate::new(&config());
         let events = run(&mut gate, &[0.9; 30], &[]);
-        // Onset at frame 1 with 2 frames, then 18 more: 20 frames = 640 ms.
         assert!(matches!(events[1], (19, Event::End { .. })), "{events:?}");
     }
 
@@ -447,6 +447,7 @@ mod tests {
             .count()
     }
 
+    /// Quiet turns (RMS 30) lower the floor to 12.
     #[test]
     fn the_barge_in_floor_follows_the_level_of_the_turns() {
         let b = &mut BargeIn::new(&Config {
@@ -454,7 +455,6 @@ mod tests {
             ..Config::default()
         });
         assert_eq!(fires(b, 0.9, 12, 0.0, 10), 0, "under the first floor");
-        // Quiet turns (RMS 30) lower the floor to 12.
         for _ in 0..3 {
             b.heard(&[30; 768 * 4]);
         }
@@ -463,6 +463,7 @@ mod tests {
         assert_eq!(fires(b, 0.9, 11, 0.0, 10), 0, "under the floor");
     }
 
+    /// Echo that Silero calls speech teaches a coupling of 0.2.
     #[test]
     fn barge_in_needs_loud_speech_for_barge_in_ms() {
         let b = &mut BargeIn::new(&Config {
@@ -472,7 +473,6 @@ mod tests {
         });
         assert_eq!(fires(b, 0.9, 200, 0.0, 10), 0, "under barge_in_min_rms");
         assert_eq!(fires(b, 0.9, 1000, 0.0, 10), 1, "once, after 3 frames");
-        // Echo that Silero calls speech teaches a coupling of 0.2.
         assert_eq!(fires(b, 0.9, 800, 4000.0, 100), 0, "loud echo");
         assert!((b.coupling() - 0.2).abs() < 0.02, "{}", b.coupling());
         assert_eq!(fires(b, 0.9, 1500, 4000.0, 3), 0, "under twice the echo");

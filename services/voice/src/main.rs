@@ -200,6 +200,10 @@ async fn quit_on_signal(tx: mpsc::Sender<Input>) {
 }
 
 /// Runs the agent until chora stays away or a thread ends.
+///
+/// `agent_start` spawns its actor on the runtime.
+///
+/// The sub-agents end with the agent.
 fn run(name: String, settings: settings::File<Config>) -> Result<(), String> {
     let config = settings.value.localized();
     log::info(&format!("settings: {}", settings.file().display()));
@@ -243,7 +247,6 @@ fn run(name: String, settings: settings::File<Config>) -> Result<(), String> {
         match rx.recv() {
             Ok(Input::Quit) => break Ok(()),
             Ok(Input::AgentCall(tool, args, reply)) => {
-                // agent_start spawns its actor on the runtime.
                 let _runtime = agent.net.enter();
                 let _ = reply.send(agents.call(&tool, &args));
             }
@@ -259,7 +262,6 @@ fn run(name: String, settings: settings::File<Config>) -> Result<(), String> {
             Err(_) => break Err("an audio thread ended".into()),
         }
     };
-    // The sub-agents end with the agent.
     agents.shutdown();
     result
 }
@@ -351,8 +353,8 @@ impl Agent {
     }
 
     /// Runs an input through the core and its effects.
+    /// The agent works with the phrases of `reply_language`.
     fn step(&mut self, mut input: Input) -> Result<(), String> {
-        // The agent works with the phrases of `reply_language`.
         match &mut input {
             Input::Settings(config) => **config = config.localized(),
             Input::Code(coder::Event::Done { said, .. }) => {
@@ -514,10 +516,10 @@ impl Agent {
     }
 
     /// The effects for the HUD thread: a sentence and the questions.
+    /// A plugin that claimed the dot shows the question.
     fn hud(&self, effect: Effect) {
         let report = match effect {
             Effect::Say { text, at, len } => mc::Report::Say { text, at, len },
-            // A plugin that claimed the dot shows the question.
             Effect::Confirm {
                 id,
                 prompt,
@@ -557,6 +559,7 @@ impl Agent {
 impl Agent {
     /// Starts the reply of an `Ask` effect; its events go to the core. A
     /// stop ends the turn with the note of the words that played.
+    /// The turn starts before a stop can drop it.
     fn ask(&mut self, ask: Effect) {
         let Effect::Ask {
             reply: id,
@@ -593,7 +596,6 @@ impl Agent {
                 &on,
             );
             let (report, spoken) = tokio::select! {
-                // The turn starts before a stop can drop it.
                 biased;
                 done = reply => done,
                 played = &mut stopped => {
@@ -833,6 +835,8 @@ mod tests {
 
     /// The agent with the fake servers: the ASR hears a question, a
     /// cancel word and the next question; the LLM answers two of them.
+    /// The fake LLM has a context of 4000 tokens.
+    /// The short "Stopp." of the clip.
     fn agent() -> (Run, fake::Server) {
         let net = tokio::runtime::Runtime::new().unwrap();
         let texts = &["Wie spät ist es?", "Stopp.", "Und morgen?"];
@@ -848,7 +852,6 @@ mod tests {
             llm_url: llm.url.clone(),
             playback_cmd: ["sh", "-c", "cat > /dev/null"].map(Into::into).to_vec(),
             system_prompt: "Du bist ein Test.".into(),
-            // The fake LLM has a context of 4000 tokens.
             context_docs: vec![
                 Path::new(env!("CARGO_MANIFEST_DIR"))
                     .join("tests/data/corpus/hallo-chora/labels.txt")
@@ -856,7 +859,6 @@ mod tests {
                     .to_string(),
             ],
             prompt_file: String::new(),
-            // The short "Stopp." of the clip.
             barge_in_ms: 128,
             ..Config::default()
         };
@@ -964,13 +966,13 @@ mod tests {
         );
     }
 
+    /// Speech from 1.00 s to 4.04 s; onset after 96 ms of speech.
     #[test]
     fn the_gate_finds_the_one_utterance_of_the_tts_clip() {
         let clip =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/corpus/hallo-chora/mic.wav");
         let lines = utterances(&Config::default(), &clip).unwrap();
         assert_eq!(lines.len(), 2, "{lines:?}");
-        // Speech from 1.00 s to 4.04 s; onset after 96 ms of speech.
         let time = |line: &str, key: &str| -> f64 {
             let field = line.split(' ').find_map(|f| f.strip_prefix(key)).unwrap();
             field.parse().unwrap()

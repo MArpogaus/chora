@@ -79,6 +79,8 @@ pub fn asr(config: &Config, file: &Path) -> Result<(), String> {
 
 /// `chora-voice tts TEXT`: speaks with the playback command, or writes
 /// the sound to a WAV file.
+///
+/// The process must live until the sound ends.
 pub fn tts(config: &Config, text: &str, out: Option<&Path>) -> Result<(), String> {
     let pcm = speak(config, text)?;
     if let Some(path) = out {
@@ -90,7 +92,6 @@ pub fn tts(config: &Config, text: &str, out: Option<&Path>) -> Result<(), String
     Speaker::new(config.playback_cmd.clone())
         .play(&pcm)
         .map_err(|e| format!("playback: {e}"))?;
-    // The process must live until the sound ends.
     std::thread::sleep(Duration::from_millis(ms(pcm.len()) as u64 + 500));
     Ok(())
 }
@@ -104,6 +105,8 @@ pub fn roundtrip(config: &Config, text: &str) -> Result<(), String> {
 
 /// `chora-voice ask TEXT`: one turn with the LLM and the tools of chora
 /// under the client name `name`, without the history file.
+///
+/// Nothing pauses the speech here.
 pub fn ask(config: &Config, name: &str, text: &str, speak: bool, yes: bool) -> Result<(), String> {
     runtime()?.block_on(async {
         let start = Instant::now();
@@ -115,7 +118,6 @@ pub fn ask(config: &Config, name: &str, text: &str, speak: bool, yes: bool) -> R
         );
         chat.warm().await;
         let speaker = speak.then(|| Speaker::new(config.playback_cmd.clone()));
-        // Nothing pauses the speech here.
         let (_pause, control) = tokio::sync::mpsc::unbounded_channel();
         let start = Instant::now();
         let at = || start.elapsed().as_millis();

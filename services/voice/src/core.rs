@@ -276,7 +276,7 @@ const ECHO_MEMORY: Duration = Duration::from_secs(3);
 /// drops the oldest.
 const NOTES: usize = 8;
 
-// ponytail: the flags of the state machine; one state enum if they grow.
+/// ponytail: the flags of the state machine; one state enum if they grow.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "the core keeps several independent flags"
@@ -540,18 +540,18 @@ impl Core {
     }
 
     /// Drops the questions that waited too long: a no.
+    /// A question of a sub-agent that timed out is gone: a no.
+    /// A question of the reply without an answer in time: the dropped
+    /// answer tells the LLM so. Speech that started in time still
+    /// answers while it records or waits for its text.
+    /// It also started after the question did: an older text, still
+    /// in the ASR, answers nothing and keeps nothing open.
     fn expire(&mut self) {
-        // A question of a sub-agent that timed out is gone: a no.
         let late = Instant::now() >= self.sub_until;
         if (self.sub_confirm.as_ref()).is_some_and(|(_, a)| late || a.is_closed()) {
             self.sub_confirm = None;
         }
-        // A question of the reply without an answer in time: the dropped
-        // answer tells the LLM so. Speech that started in time still
-        // answers while it records or waits for its text.
         let until = self.confirm_until;
-        // It also started after the question did: an older text, still
-        // in the ASR, answers nothing and keeps nothing open.
         let from = self.confirm_from;
         let in_time = |onset: Instant| from.is_some_and(|f| onset >= f) && onset <= until;
         let in_time = (self.gate.pcm().is_some() && in_time(self.onset))
@@ -568,6 +568,15 @@ impl Core {
         (self.config.earcons && !self.muted.speaker).then_some(Effect::Earcon(kind))
     }
 
+    /// The cut utterance is gone with the mic.
+    /// The caller may have gone after its timeout.
+    /// The loop of the agent takes them before.
+    /// A barge-in that came to nothing: the speech goes on.
+    /// The question that ended is not read on: not its sound, not
+    /// its sentence in the queue.
+    /// A muted speaker never queued the sentence; a Cancel would wait
+    /// in the player and skip the same question later (review rc3
+    /// round 4, 2.6).
     pub fn handle(&mut self, input: Input) -> Vec<Effect> {
         let mut effects = match input {
             Input::Frame(frame) => {
@@ -577,7 +586,6 @@ impl Core {
             Input::MicDown if self.mic_down => Vec::new(),
             Input::MicDown => {
                 self.mic_down = true;
-                // The cut utterance is gone with the mic.
                 self.gate.reset();
                 self.earcon(Earcon::Error).into_iter().collect()
             }
@@ -589,7 +597,6 @@ impl Core {
             Input::Call(call, reply) => {
                 let effects = self.call(call);
                 self.refresh();
-                // The caller may have gone after its timeout.
                 let _ = reply.send(self.record());
                 effects
             }
@@ -609,20 +616,13 @@ impl Core {
             Input::Code(event) => self.code(event),
             Input::Agent(event) => self.sub(event),
             Input::Ready => self.ready(),
-            // The loop of the agent takes them before.
             Input::Quit | Input::AgentCall(..) | Input::Claimed(_) => Vec::new(),
         };
-        // A barge-in that came to nothing: the speech goes on.
         if self.paused && self.gate.pcm().is_none() && self.pending.is_empty() {
             self.paused = false;
             effects.push(Effect::Speech(Control::Resume { skip: false }));
         }
         self.refresh();
-        // The question that ended is not read on: not its sound, not
-        // its sentence in the queue.
-        // A muted speaker never queued the sentence; a Cancel would wait
-        // in the player and skip the same question later (review rc3
-        // round 4, 2.6).
         if let Some(prompt) = self.cancel_prompt.take().filter(|_| !self.muted.speaker) {
             effects.insert(0, Effect::Speech(Control::Cancel(prompt)));
         }
@@ -636,6 +636,7 @@ impl Core {
 
     /// Says the next note when the agent listens: a coding result waits,
     /// so it cuts no speech of the user.
+    /// The question waits from when it is spoken.
     fn say_note(&mut self) -> Vec<Effect> {
         let mut effects = Vec::new();
         if matches!(self.state, State::Listening | State::Working)
@@ -655,7 +656,6 @@ impl Core {
                 *voice = note.voice;
             }
             effects.extend(ask);
-            // The question waits from when it is spoken.
             if note.ask.is_some() {
                 self.confirm_from = Some(Instant::now());
                 let name = note.ask.as_ref().map(|(name, _)| agents::title(name));
@@ -854,6 +854,11 @@ impl Core {
 
     /// The reply asks for a confirmation; the screen shows the full
     /// command or value (`detail`) while it waits.
+    /// The wait starts when the question is said; until then, or
+    /// without its sound, at most `UNSPOKEN` longer.
+    /// Only speech after the question started answers it: a queued
+    /// text never does (review 0.9.0-rc.3). Without its sound, the
+    /// question shows now.
     fn asked(
         &mut self,
         prompt: String,
@@ -864,8 +869,6 @@ impl Core {
         self.confirm = Some(answer);
         self.physical = physical;
         self.unclear = 0;
-        // The wait starts when the question is said; until then, or
-        // without its sound, at most `UNSPOKEN` longer.
         let wait = Duration::from_millis(self.config.confirm_timeout_ms.into());
         let unspoken = if self.muted.speaker {
             Duration::ZERO
@@ -874,9 +877,6 @@ impl Core {
         };
         self.confirm_until = Instant::now() + wait + unspoken;
         self.confirm_prompt.clone_from(&prompt);
-        // Only speech after the question started answers it: a queued
-        // text never does (review 0.9.0-rc.3). Without its sound, the
-        // question shows now.
         self.confirm_from = self.muted.speaker.then(Instant::now);
         self.show((prompt, detail), physical, None)
     }
@@ -890,8 +890,8 @@ impl Core {
                 .is_some_and(|(from, onset)| onset >= from)
     }
 
+    /// A late event of a stopped reply; a dropped confirmation is a no.
     fn reply(&mut self, reply: u64, event: Reply) -> Vec<Effect> {
-        // A late event of a stopped reply; a dropped confirmation is a no.
         if self.asking != Some(reply) {
             return Vec::new();
         }
@@ -968,8 +968,8 @@ impl Core {
     }
 
     /// An interim text of the utterance in progress.
+    /// A late interim text drops.
     fn interim_text(&mut self, turn: u64, result: Result<Transcript, String>) {
-        // A late interim text drops.
         if self.gate.pcm().is_none() || turn != self.turn + 1 {
             return;
         }
@@ -987,6 +987,9 @@ impl Core {
         }
     }
 
+    /// The final text of an older utterance still counts: no speech is
+    /// dropped.
+    /// A request says so when the agent listens again.
     fn transcript(
         &mut self,
         turn: u64,
@@ -997,8 +1000,6 @@ impl Core {
             self.interim_text(turn, result);
             return Vec::new();
         }
-        // The final text of an older utterance still counts: no speech is
-        // dropped.
         let at = self.pending.iter().position(|p| p.turn == turn);
         let (speech_ms, heard, onset) = at.map_or((u32::MAX, self.awake, None), |at| {
             let p = self.pending.remove(at);
@@ -1014,7 +1015,6 @@ impl Core {
             }
             Err(e) => {
                 crate::log::error(&format!("turn={turn} asr: {e}"));
-                // A request says so when the agent listens again.
                 let phrase = &self.config.phrases.asr_failed;
                 if heard && !self.notes.iter().any(|n| n.text == *phrase) {
                     self.note(phrase.clone().into());
@@ -1056,6 +1056,13 @@ impl Core {
     }
 
     /// A text without a command word.
+    /// A new request: a no, and the text starts the next turn.
+    /// The HUD shows the text before the agent acts on it.
+    /// New words over the agent's speech, with or without a
+    /// barge-in: the reply ends, the words and those that wait
+    /// start the next one.
+    /// While the reply thinks or runs tools, any text but a pure yes
+    /// or no goes into its next round ("Und größer.", "Nein, rot.").
     fn text(&mut self, text: String, answers: bool) -> Vec<Effect> {
         if text.is_empty() || self.echo(&text) {
             crate::log::info("empty or echo");
@@ -1066,7 +1073,6 @@ impl Core {
         }
         if answers {
             if words::answer(&self.config, &text) == words::Answer::Request {
-                // A new request: a no, and the text starts the next turn.
                 crate::log::info("confirm: a new request");
                 self.answer(Some(false));
             } else {
@@ -1078,7 +1084,6 @@ impl Core {
                 return Vec::new();
             }
         }
-        // The HUD shows the text before the agent acts on it.
         let mut effects = vec![Effect::Say {
             text: self.config.phrases.heard.replace("{text}", &text),
             at: Instant::now(),
@@ -1089,9 +1094,6 @@ impl Core {
             return effects;
         }
         if self.paused || self.sounding(Instant::now()) {
-            // New words over the agent's speech, with or without a
-            // barge-in: the reply ends, the words and those that wait
-            // start the next one.
             crate::log::debug(&format!("over the reply: chars={}", text.chars().count()));
             let queued = std::mem::take(&mut self.queue);
             effects.extend(self.stop(None));
@@ -1099,8 +1101,6 @@ impl Core {
             effects.extend(self.ask(text, false));
             return effects;
         }
-        // While the reply thinks or runs tools, any text but a pure yes
-        // or no goes into its next round ("Und größer.", "Nein, rot.").
         crate::log::debug(&format!("queued: chars={}", text.chars().count()));
         if !words::answer(&self.config, &text).pure() {
             effects.push(Effect::Inject(text.clone()));
@@ -1592,6 +1592,8 @@ mod tests {
 
     /// A looping sub-agent: its new question replaces its old ones, a
     /// dropped question is not spoken, and the texts that wait are few.
+    /// Awake, it says the sentences one by one, but not the dropped
+    /// question.
     #[test]
     fn the_texts_of_sub_agents_are_bounded() {
         let mut core = with_coder();
@@ -1630,8 +1632,6 @@ mod tests {
         drop(rx3);
         let texts: Vec<&str> = core.notes.iter().map(|n| n.text.as_str()).collect();
         assert_eq!(texts.last(), Some(&"Drei?"));
-        // Awake, it says the sentences one by one, but not the dropped
-        // question.
         core.notes.retain(|n| n.ask.is_some());
         let (effects, _) = call(&mut core, Call::Wake);
         assert!(no_ask(&effects), "{effects:?}");
@@ -1839,13 +1839,15 @@ mod tests {
         assert_eq!(asks(&effects), [(2, "Wie spät ist es morgen?")]);
     }
 
+    /// Echo or nothing: the speech goes on from the cut sentence.
+    /// New words: the reply ends and they start the next one.
+    /// A muted mic barges in nowhere.
     #[test]
     fn a_barge_in_pauses_the_speech_and_its_text_decides() {
         let config = Config {
             barge_in_ms: 96,
             ..Config::default()
         };
-        // Echo or nothing: the speech goes on from the cut sentence.
         let mut core = Core::new(config.clone());
         say(&mut core, "hallo");
         core.handle(sound(1, 5000));
@@ -1866,14 +1868,12 @@ mod tests {
         let effects = core.handle(text(2, false, Ok("")));
         assert_eq!(effects, [Effect::Speech(Control::Resume { skip: false })]);
         assert_eq!(core.state(), State::Speaking, "the speech goes on");
-        // New words: the reply ends and they start the next one.
         core.handle(sound(1, 5000));
         (0..11).for_each(|_| drop(core.handle(loud())));
         quiet(&mut core, 26);
         let effects = core.handle(text(3, false, Ok("Und morgen?")));
         assert_eq!(effects[1], stop());
         assert_eq!(asks(&effects), [(2, "Und morgen?")]);
-        // A muted mic barges in nowhere.
         call(
             &mut core,
             Call::Mute {
@@ -1885,6 +1885,7 @@ mod tests {
         assert!((0..5).flat_map(|_| core.handle(loud())).next().is_none());
     }
 
+    /// A cancel word drops the queue with the reply.
     #[test]
     fn speech_during_a_reply_waits_in_the_queue_and_starts_the_next() {
         let mut core = asking();
@@ -1894,7 +1895,6 @@ mod tests {
         assert_eq!(call(&mut core, Call::State).1["queued"], 1);
         let effects = core.handle(Input::Reply(1, Reply::Done("Gut.".into())));
         assert_eq!(asks(&effects), [(2, "Und mach das Fenster größer.")]);
-        // A cancel word drops the queue with the reply.
         say(&mut core, "Noch etwas.");
         say(&mut core, "Vergiss es.");
         assert_eq!(call(&mut core, Call::State).1["queued"], 0);
@@ -1904,6 +1904,8 @@ mod tests {
     /// After a barge-in the utterance goes on until the user's sentence
     /// ends: a pause shorter than `silence_ms` makes no second turn, and
     /// the utterance starts with the barge-in speech and its pre-roll.
+    /// 11 + 15 + 10 + 25 frames after the barge-in frame, and up to
+    /// `preroll_ms` (10 frames) before.
     #[test]
     fn a_barge_in_records_the_whole_sentence() {
         let mut core = Core::new(Config {
@@ -1923,8 +1925,6 @@ mod tests {
                 _ => None,
             })
             .collect();
-        // 11 + 15 + 10 + 25 frames after the barge-in frame, and up to
-        // `preroll_ms` (10 frames) before.
         let [frames] = lengths[..] else {
             panic!("one utterance: {lengths:?}");
         };
@@ -2100,6 +2100,7 @@ mod tests {
 
     /// The user's decision on 4.4: a question about a security setting
     /// takes no spoken yes and no yes of `voice.confirm`, only the key.
+    /// A key answers no other question.
     #[test]
     fn only_the_key_answers_a_physical_question() {
         let mut core = asking();
@@ -2131,7 +2132,6 @@ mod tests {
         wait_for_key(&mut core);
         core.handle(Input::ConfirmKey(true));
         assert_eq!(rx.try_recv(), Ok(Some(true)));
-        // A key answers no other question.
         let mut rx = confirm(&mut core, "Wirklich?");
         wait_for_key(&mut core);
         core.handle(Input::ConfirmKey(true));
@@ -2197,6 +2197,7 @@ mod tests {
 
     /// A button of a HUD answers the question on the screen by its id,
     /// also one that waits for a key; a stale id answers nothing.
+    /// A normal question takes a button too.
     #[test]
     fn a_button_answers_the_open_question_by_its_id() {
         let button = |core: &mut Core, id: u64, yes: bool| {
@@ -2223,7 +2224,6 @@ mod tests {
         assert!(button(&mut core, id, true));
         assert_eq!(rx.try_recv(), Ok(Some(true)));
         assert!(!button(&mut core, id, false), "the question ended");
-        // A normal question takes a button too.
         let mut rx = confirm(&mut core, "Wirklich?");
         wait_for_key(&mut core);
         assert!(button(&mut core, id + 1, false));
@@ -2300,6 +2300,8 @@ mod tests {
 
     /// Review 0.9.0-rc.3: a text said before the question plays never
     /// answers it, queued or still in the ASR.
+    /// Asked, not yet said: nothing answers.
+    /// Speech that started before the question played.
     #[test]
     fn speech_before_the_question_plays_does_not_answer_it() {
         let mut core = asking();
@@ -2308,7 +2310,6 @@ mod tests {
         let mut rx = confirm(&mut core, "Soll ich den Bildschirm ändern?");
         assert!(rx.try_recv().is_err(), "the queued yes waits");
         assert_eq!(call(&mut core, Call::State).1["queued"], 1);
-        // Asked, not yet said: nothing answers.
         let (answer, mut rx) = oneshot::channel();
         let event = chat::Event::Confirm {
             prompt: "Soll ich das Fenster schließen?".into(),
@@ -2320,7 +2321,6 @@ mod tests {
         core.handle(reply(1, event));
         say(&mut core, "Ja.");
         assert!(rx.try_recv().is_err(), "the question did not play");
-        // Speech that started before the question played.
         let mut effects = speak(&mut core, 10);
         let mut rx = confirm(&mut core, "Wirklich?");
         effects.extend(quiet(&mut core, 26));
@@ -2336,6 +2336,7 @@ mod tests {
 
     /// Each question goes out with its full command, and its end when
     /// it is answered or dropped.
+    /// A timeout ends it too.
     #[test]
     fn a_question_shows_its_full_command_until_it_ends() {
         let mut core = asking();
@@ -2364,7 +2365,6 @@ mod tests {
         core.handle(Input::Reply(1, said));
         let effects = say(&mut core, "Ja.");
         assert!(effects.contains(&Effect::ConfirmDone(1)), "{effects:?}");
-        // A timeout ends it too.
         let mut rx = confirm(&mut core, "Wirklich?");
         core.confirm_until = Instant::now();
         let effects = core.handle(frame(0.0));
@@ -2412,9 +2412,9 @@ mod tests {
         assert!(no_ask(&effects), "{effects:?}");
     }
 
+    /// Live 2026-10-31: 1856 ms of speech in 2848 ms went to the LLM.
     #[test]
     fn a_slow_sleep_word_during_a_reply_acts_at_once() {
-        // Live 2026-10-31: 1856 ms of speech in 2848 ms went to the LLM.
         let mut core = asking();
         let mut effects = speak(&mut core, 58);
         effects.extend(quiet(&mut core, 26));
@@ -2481,6 +2481,7 @@ mod tests {
         assert_eq!(core.state(), State::Sleeping, "and asleep again");
     }
 
+    /// The utterance starts with the 3 frames of its onset.
     #[test]
     fn interim_texts_come_every_asr_interim_ms_while_recording() {
         let mut core = Core::new(Config {
@@ -2495,7 +2496,6 @@ mod tests {
                 _ => None,
             })
             .collect();
-        // The utterance starts with the 3 frames of its onset.
         assert_eq!(lengths, [13, 23], "{effects:?}");
         core.handle(text(1, true, Ok("hallo")));
         assert_eq!(call(&mut core, Call::State).1["last_transcript"], "hallo");
@@ -2546,6 +2546,7 @@ mod tests {
         assert!(effects.is_empty(), "nothing to cancel");
     }
 
+    /// Asleep, speech still records: the ASR looks for the wake word.
     #[test]
     fn sleep_and_wake_switch_the_state_and_count_seq() {
         let mut core = Core::new(Config::default());
@@ -2555,7 +2556,6 @@ mod tests {
             (record["state"].as_str(), record["awake"].as_bool()),
             (Some("sleeping"), Some(false))
         );
-        // Asleep, speech still records: the ASR looks for the wake word.
         speak(&mut core, 10);
         let effects = quiet(&mut core, 25);
         assert!(matches!(

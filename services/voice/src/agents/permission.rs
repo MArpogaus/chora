@@ -20,6 +20,8 @@ pub(super) struct Permission {
 /// The spoken question of a permission request: `asks`, or "Always
 /// allow?" when the only allowing option is `allow_always`, so that a
 /// yes never allows always unheard.
+///
+/// ponytail: English and German, as the verbs of `asked`.
 pub(super) fn question(
     asks: &str,
     name: &str,
@@ -29,7 +31,6 @@ pub(super) fn question(
 ) -> String {
     let has = |kind: &str| options.iter().any(|o| o["kind"] == kind);
     if !has("allow_once") && has("allow_always") {
-        // ponytail: English and German, as the verbs of `asked`.
         return if german {
             format!("{} möchte {what}. Immer erlauben?", title(name))
         } else {
@@ -110,6 +111,9 @@ pub(super) fn detail(tool: &Value) -> String {
 /// What a permission request asks, short enough to speak: the title of
 /// its tool call, a path as its file name for an edit, a read, a delete
 /// and a move, and the kind as a verb.
+///
+/// ponytail: English and German verbs, as the default phrases; a
+/// phrase per kind in the settings when another language needs it.
 pub(super) fn asked(tool: &Value, german: bool) -> String {
     let title = tool["title"].as_str().unwrap_or_default().trim();
     let short = matches!(
@@ -124,8 +128,6 @@ pub(super) fn asked(tool: &Value, german: bool) -> String {
         title.into()
     };
     let title: String = title.chars().take(80).collect();
-    // ponytail: English and German verbs, as the default phrases; a
-    // phrase per kind in the settings when another language needs it.
     let (en, de) = match tool["kind"].as_str() {
         Some("edit") => ("edit", "ändern"),
         Some("delete") => ("delete", "löschen"),

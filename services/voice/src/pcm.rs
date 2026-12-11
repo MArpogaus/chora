@@ -126,8 +126,9 @@ pub fn bytes(samples: &[i16]) -> Vec<u8> {
 /// # Errors
 ///
 /// The file cannot be read, or it is not 16 bit mono PCM.
+///
+/// Three hours at 24 kHz; a device such as /dev/zero never ends.
 pub fn read_wav(path: &Path) -> io::Result<(u32, Vec<i16>)> {
-    // Three hours at 24 kHz; a device such as /dev/zero never ends.
     let data = chora_kit::read_file(path, 512 << 20)?;
     let bad = |what: &str| {
         io::Error::new(
@@ -220,22 +221,22 @@ mod tests {
         input.chunks(768).flat_map(|c| down.push(c)).collect()
     }
 
+    /// 1 kHz at 16 kHz: 16 samples per period, so one period later the
+    /// sample repeats.
     #[test]
     fn the_downsampler_keeps_speech_and_drops_what_16_khz_cannot_hold() {
         let out = down(&sine(1_000.0, 7_680));
         assert_eq!(out.len(), 5_120, "two out per three in");
         let kept = level(&out[100..]);
         assert!((0.9..1.1).contains(&kept), "1 kHz keeps its level: {kept}");
-        // 1 kHz at 16 kHz: 16 samples per period, so one period later the
-        // sample repeats.
         assert!((out[1000] - out[1016]).abs() < 0.02);
         let alias = level(&down(&sine(10_000.0, 7_680))[100..]);
         assert!(alias < 0.1, "10 kHz would fold to 6 kHz: {alias}");
     }
 
+    /// Behind the echo canceller (live 2026-10-31): peak 23 at -63 dBFS.
     #[test]
     fn quiet_speech_reaches_minus_3_dbfs_for_the_asr_without_clipping() {
-        // Behind the echo canceller (live 2026-10-31): peak 23 at -63 dBFS.
         let quiet = [0i16, 23, -23, 5, i16::MIN / 2000];
         assert_eq!(
             normalized(&quiet),

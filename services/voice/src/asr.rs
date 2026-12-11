@@ -61,12 +61,13 @@ impl Request {
 /// # Errors
 ///
 /// Both tries fail: the server is away, slow, or answers an error.
+///
+/// Behind the echo canceller speech can be as quiet as -80 dBFS.
 pub async fn transcribe(
     request: &Request,
     pcm: &[i16],
     timeout: Duration,
 ) -> Result<Transcript, String> {
-    // Behind the echo canceller speech can be as quiet as -80 dBFS.
     let pcm = &pcm::normalized(pcm);
     let result = match once(request, pcm, timeout).await {
         Ok(t) => Ok(t),
@@ -107,6 +108,8 @@ async fn once(request: &Request, pcm: &[i16], timeout: Duration) -> Result<Trans
         .map_err(|_| format!("no transcript within {timeout:?}"))?
 }
 
+/// The server closes a socket with 128 messages in its queue: pieces
+/// of one second keep a turn of 30 s at 30.
 async fn session(request: &Request, pcm: &[i16]) -> Result<Transcript, String> {
     let backend = request.backend.as_ref()?;
     let mut ws = crate::health::connect(backend).await?;
@@ -119,8 +122,6 @@ async fn session(request: &Request, pcm: &[i16]) -> Result<Transcript, String> {
         "type": "session.update",
         "session": {"type": "transcription", "audio": {"input": audio}},
     })];
-    // The server closes a socket with 128 messages in its queue: pieces
-    // of one second keep a turn of 30 s at 30.
     for piece in pcm.chunks(RATE as usize) {
         let audio = base64::engine::general_purpose::STANDARD.encode(pcm::bytes(piece));
         out.push(json!({"type": "input_audio_buffer.append", "audio": audio}));

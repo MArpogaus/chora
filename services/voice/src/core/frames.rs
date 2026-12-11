@@ -26,8 +26,8 @@ impl Core {
     /// Whether the reply speaks: its sound plays, or ran dry between
     /// two sentences a moment ago. A question that waits for its answer
     /// is the last sentence: only its echo tail counts.
+    /// ponytail: a fixed gap; the speech could report its queue.
     pub(super) fn sounding(&self, now: Instant) -> bool {
-        // ponytail: a fixed gap; the speech could report its queue.
         let gap = if self.confirm.is_some() {
             ECHO_TAIL
         } else {
@@ -37,6 +37,7 @@ impl Core {
     }
 
     /// Speech over the agent's sound pauses it and starts an utterance.
+    /// The speech that made the barge-in, and the pre-roll before it.
     pub(super) fn barge_in(&mut self, now: Instant, level: f64) -> Vec<Effect> {
         crate::log::info(&format!(
             "barge-in played={level:.0} coupling={:.3}",
@@ -46,25 +47,24 @@ impl Core {
         self.sound_end = Some(now);
         let barge = Duration::from_millis(self.config.barge_in_ms.into());
         self.onset = now.checked_sub(barge).unwrap_or(now);
-        // The speech that made the barge-in, and the pre-roll before it.
         self.gate
             .open(self.config.barge_in_ms + self.config.preroll_ms);
         self.recorded = 0;
         vec![Effect::Speech(Control::Pause), Effect::Mark("barge")]
     }
 
+    /// Push to talk: no speech opens the gate, only the key does.
+    /// Only the barge-in gate listens over the agent's sound.
+    /// The gate keeps its pre-roll.
     pub(super) fn frame(&mut self, frame: &Frame) -> Vec<Effect> {
         let now = Instant::now();
         let playing = self.asking.is_some() && !self.paused && self.sounding(now);
-        // Push to talk: no speech opens the gate, only the key does.
         let vad = !self.muted.mic && self.config.listen == Listen::Always;
         if playing && self.gate.pcm().is_none() && !self.key.down {
-            // Only the barge-in gate listens over the agent's sound.
             let level = self.played_level(now);
             if vad && self.barge.push(frame, level) {
                 return self.barge_in(now, level);
             }
-            // The gate keeps its pre-roll.
             self.gate.push(frame, false, false);
             return Vec::new();
         }

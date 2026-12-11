@@ -58,8 +58,8 @@ impl Splitter {
         out.pop()
     }
 
+    /// The TTS would read the marks of markdown aloud.
     fn give(&mut self, text: &str, out: &mut Vec<String>) {
-        // The TTS would read the marks of markdown aloud.
         let text: String = text.chars().filter(|c| !"*#`_".contains(*c)).collect();
         let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
         if !text.is_empty() {
@@ -71,6 +71,7 @@ impl Splitter {
     /// The end of the first sentence in the buffer: after `.!?;` and a
     /// space, or at a line break. A colon ends none: it stands in inline
     /// code too ("set `modifier: Alt`", review 0.9.0-rc.3).
+    /// The first piece may end at a comma.
     fn boundary(&self, text: &str) -> Option<usize> {
         let mut chars = text.char_indices().peekable();
         while let Some((i, c)) = chars.next() {
@@ -90,7 +91,6 @@ impl Splitter {
         if self.started {
             return None;
         }
-        // The first piece may end at a comma.
         let comma = text
             .char_indices()
             .skip(FIRST_PIECE)
@@ -303,12 +303,12 @@ impl<F: FnMut(Out)> Player<F> {
         }
     }
 
+    /// The cut sentence and those after it play again.
     fn control(&mut self, control: Control) {
         match control {
             Control::Pause if !self.paused => {
                 self.paused = true;
                 (self.out)(Out::Stop);
-                // The cut sentence and those after it play again.
                 let now = Instant::now();
                 let cut = self
                     .sents
@@ -335,6 +335,8 @@ impl<F: FnMut(Out)> Player<F> {
     /// Drops the last sentence `text` that has not played to its end, or
     /// the one that is yet to come (ponytail: an earlier equal prompt
     /// that played decides "nothing to drop").
+    /// As a pause: the sound stops, what was written after it plays
+    /// again.
     fn cancel(&mut self, text: String) {
         let now = Instant::now();
         let over = |s: &Sent| s.done && s.at.is_some_and(|at| at + duration(s.pcm.len()) <= now);
@@ -350,8 +352,6 @@ impl<F: FnMut(Out)> Player<F> {
         if !sounding || self.paused {
             return;
         }
-        // As a pause: the sound stops, what was written after it plays
-        // again.
         (self.out)(Out::Stop);
         let cut = (self.sents.iter())
             .position(|s| !s.skip && s.at.is_none_or(|at| at + duration(s.written) > now))
@@ -373,6 +373,9 @@ impl<F: FnMut(Out)> Player<F> {
 /// `playback_buffer_ms` of sound or the whole sentence is there, and
 /// again so after it ran dry. A pause stops the sound; the resume plays
 /// the cut sentence again or skips it. Ends when the sound ends.
+///
+/// A pause whose control is gone: the reply ends with its
+/// stop.
 pub async fn speak(
     config: &Config,
     sentences: UnboundedReceiver<String>,
@@ -409,8 +412,6 @@ pub async fn speak(
                     None => controlled = false,
                 },
                 () = tokio::time::sleep_until(player.end.into()), if ended => {}
-                // A pause whose control is gone: the reply ends with its
-                // stop.
                 else => std::future::pending::<()>().await,
             }
         }
@@ -543,6 +544,9 @@ mod tests {
         assert_eq!(split(&["Ja, gern."]), ["Ja, gern."], "a short start waits");
     }
 
+    /// 60 ms of sound per character: 1.2 s and 0.18 s.
+    /// The fake sends 2400 samples per message: the first write holds
+    /// 0.5 s (12000 samples) of it.
     #[tokio::test]
     async fn playback_waits_for_a_buffer_or_the_end_of_the_sentence() {
         let (_guard, lines) = crate::log::capture::all();
@@ -553,7 +557,6 @@ mod tests {
             ..Config::default()
         };
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
-        // 60 ms of sound per character: 1.2 s and 0.18 s.
         tx.send("Zwanzig Zeichen hier.".into()).unwrap();
         tx.send("Ok.".into()).unwrap();
         drop(tx);
@@ -568,8 +571,6 @@ mod tests {
         .await;
         assert_eq!(spoken.sentences, 2);
         assert_eq!(spoken.errors, 0);
-        // The fake sends 2400 samples per message: the first write holds
-        // 0.5 s (12000 samples) of it.
         assert!(pieces[0] >= 12_000, "{pieces:?}");
         assert_eq!(pieces.iter().sum::<usize>(), 24 * 1440);
         assert!(
@@ -647,17 +648,19 @@ mod tests {
         assert_eq!(after, 5 * 1440, "{log:?}");
     }
 
+    /// The first write holds the whole first sentence, so the
+    /// pause cuts it however late the player sees the control.
+    /// 60 ms of sound per character: 0.9 s and 0.3 s.
+    /// The player may name the sentence once before the pause, as
+    /// it names a sentence when it writes it.
     #[tokio::test]
     async fn a_pause_stops_the_sound_and_the_resume_plays_the_cut_sentence_again() {
         let server = fake::tts(fake::Tts::Speak).await;
         let config = Config {
             tts_url: server.url,
-            // The first write holds the whole first sentence, so the
-            // pause cuts it however late the player sees the control.
             playback_buffer_ms: 900,
             ..Config::default()
         };
-        // 60 ms of sound per character: 0.9 s and 0.3 s.
         let (eins, vier) = (15 * 1440, 5 * 1440);
         for (skip, after) in [(false, eins + vier), (true, vier)] {
             let log = paused(&config, skip).await;
@@ -667,8 +670,6 @@ mod tests {
                 .filter_map(|l| l.strip_prefix("pcm ")?.parse::<usize>().ok())
                 .sum();
             assert_eq!(played, after, "skip={skip}: {log:?}");
-            // The player may name the sentence once before the pause, as
-            // it names a sentence when it writes it.
             let said: Vec<_> = log[stop..]
                 .iter()
                 .filter(|l| l.starts_with("said"))

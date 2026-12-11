@@ -537,12 +537,12 @@ impl Agents {
     }
 
     /// Starts an agent for `project` in its directory.
+    /// The ASR and the LLM may capitalize the name.
     pub fn start(&self, project: &str, name: Option<&str>, voice: Option<&str>) -> String {
         let mut inner = self.lock();
         if inner.settings.cmd.is_empty() {
             return "error: no agent_cmd in the settings".into();
         }
-        // The ASR and the LLM may capitalize the name.
         let found = (self.projects(&inner.settings).into_iter())
             .find(|(p, _)| p.eq_ignore_ascii_case(project));
         let Some((project, dir)) = found else {
@@ -765,6 +765,7 @@ struct Session {
 }
 
 impl Actor {
+    /// Stopped: it is gone already.
     async fn run(
         self,
         command: Vec<String>,
@@ -775,7 +776,6 @@ impl Actor {
         let end = self.drive(&command, &dir, &log, cmds).await;
         let (name, id) = (&self.name, self.id);
         crate::log::info(&format!("agent {name}: ended: {end:?}"));
-        // Stopped: it is gone already.
         if end == Ok(true) {
             return;
         }
@@ -891,6 +891,7 @@ impl Actor {
     }
 
     /// One message of the agent: a response, a request or a notification.
+    /// We offer no file system and no terminal.
     async fn message(
         &self,
         rpc: &mut Rpc,
@@ -907,7 +908,6 @@ impl Actor {
             ("session/request_permission", Some(rpc_id)) => {
                 self.permission(rpc, session, rpc_id, params).await?;
             }
-            // We offer no file system and no terminal.
             (_, Some(rpc_id)) => {
                 rpc.send(&json!({"jsonrpc": "2.0", "id": rpc_id,
                     "error": {"code": -32601, "message": format!("no method {method}")}}))
@@ -1289,6 +1289,7 @@ mod tests {
     /// At the exit, the group of an agent ends also when its leader has
     /// ended already: the other processes of the group count. Not through
     /// `shutdown`, which would end the agents of the other tests.
+    /// Never leave the sleep behind.
     #[test]
     fn shutdown_ends_the_group_without_its_leader() {
         use std::os::unix::process::CommandExt;
@@ -1311,7 +1312,6 @@ mod tests {
         assert!(signal("0"), "the sleep runs");
         crate::coder::end(vec![pgid]);
         let ended = !crate::coder::group_alive(pgid);
-        // Never leave the sleep behind.
         signal("KILL");
         assert!(ended, "the group runs on");
     }

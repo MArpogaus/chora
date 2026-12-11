@@ -41,6 +41,8 @@ pub struct Timing {
 /// # Errors
 ///
 /// The server is away or slow, answers an error, or sends another rate.
+///
+/// The receiver may stop listening, for example on a barge-in.
 pub async fn speak(config: &Config, text: &str, tx: UnboundedSender<Event>) -> Result<(), String> {
     let wait = Duration::from_secs(config.tts_timeout_s.into());
     let timeout = || format!("no answer within {wait:?}");
@@ -90,7 +92,6 @@ pub async fn speak(config: &Config, text: &str, tx: UnboundedSender<Event>) -> R
             Message::Close(_) => return Err("the server closed the socket".into()),
             _ => continue,
         };
-        // The receiver may stop listening, for example on a barge-in.
         if tx.send(event).is_err() {
             return Ok(());
         }
@@ -159,13 +160,13 @@ mod tests {
         }
     }
 
+    /// 60 ms per character: 6 and 12 characters.
     #[tokio::test]
     async fn each_sentence_comes_with_its_text_and_sound() {
         let server = fake::tts(fake::Tts::Speak).await;
         let (pcm, timings) = collect(&config(&server.url), "Hallo. Wie geht es?")
             .await
             .unwrap();
-        // 60 ms per character: 6 and 12 characters.
         assert_eq!(pcm.len(), 18 * 1440);
         let texts: Vec<_> = timings.iter().map(|t| (t.index, t.text.as_str())).collect();
         assert_eq!(texts, [(0, "Hallo."), (1, "Wie geht es?")]);

@@ -135,8 +135,9 @@ impl Reporter {
         }
     }
 
+    /// The sentences that wait for their sound.
+    /// A late sentence shows its words faster.
     fn run(&mut self, rx: &Receiver<Report>) {
-        // The sentences that wait for their sound.
         let mut says: VecDeque<(Instant, String, Duration)> = VecDeque::new();
         loop {
             let report = match says.front() {
@@ -175,7 +176,6 @@ impl Reporter {
                     let Some((at, text, len)) = says.pop_front() else {
                         continue;
                     };
-                    // A late sentence shows its words faster.
                     let left = len.saturating_sub(at.elapsed());
                     let params = json!({"state": "speaking", "text": text,
                         "duration_ms": left.as_millis()});
@@ -187,6 +187,8 @@ impl Reporter {
 
     /// Shows a question on the own HUD with `hud`, and emits it; its
     /// texts without the characters that hide or reorder text (sh-26).
+    /// chora-mc reads the id as a text.
+    /// A claimer may answer by `confirm.answer`.
     fn confirm(&mut self, report: Report) {
         let Report::Confirm {
             id,
@@ -205,9 +207,7 @@ impl Reporter {
             let line = keys_line(keys.as_ref());
             self.question(Some(&question_text(&prompt, &detail, &line)));
         }
-        // chora-mc reads the id as a text.
         let mut data = json!({"id": id.to_string(), "prompt": prompt, "detail": detail});
-        // A claimer may answer by `confirm.answer`.
         if !hud {
             data["buttons"] = true.into();
         }
@@ -223,6 +223,7 @@ impl Reporter {
 
     /// Calls a method of the core on the connection, which it opens at
     /// most once per `RETRY`; answers none on an error.
+    /// The core refused the call: the connection is fine.
     fn rpc(&mut self, method: &str, params: impl serde::Serialize) -> Option<Value> {
         if self.conn.is_none() && self.failed.is_none_or(|t| t.elapsed() >= RETRY) {
             match Conn::connect(&self.client) {
@@ -242,7 +243,6 @@ impl Reporter {
                 self.quiet = false;
                 Some(v)
             }
-            // The core refused the call: the connection is fine.
             Err(ClientError::Rpc(e)) => {
                 self.log(&format!("{method}: {e}"));
                 None
@@ -257,6 +257,8 @@ impl Reporter {
 
     /// Shows the state in the dot; creates it on the first output, again
     /// at a new place.
+    /// ponytail: placed once; a new output size moves it on the
+    /// next connection only.
     fn indicate(&mut self, state: Option<(State, Place)>) {
         let commands = match state {
             None if self.dot.is_none() => return,
@@ -265,8 +267,6 @@ impl Reporter {
                 json!([{"update": {"id": DOT, "props": {"color": color(state)}}}])
             }
             Some((state, (corner, offset))) => {
-                // ponytail: placed once; a new output size moves it on the
-                // next connection only.
                 let Some(outputs) = self.rpc("output.list", Value::Null) else {
                     return;
                 };
@@ -467,6 +467,8 @@ mod tests {
 
     /// The state goes out at once, a sentence when its sound starts, both
     /// as events of the agent (D65); no connection to chora is needed.
+    /// Review rc3 round 2, 1.1: the id is a text, as chora-mc reads it.
+    /// A question about a security setting names its keys.
     #[test]
     fn reports_become_events() {
         let (emits, emitted) = mpsc::channel();
@@ -495,13 +497,11 @@ mod tests {
             name: None,
         };
         reports.send(confirm).unwrap();
-        // Review rc3 round 2, 1.1: the id is a text, as chora-mc reads it.
         let shown = json!({"id": "3", "prompt": "Wirklich?", "detail": detail, "buttons": true});
         assert_eq!(emitted.recv_timeout(wait).unwrap(), ("confirm", shown));
         reports.send(Report::ConfirmDone(3)).unwrap();
         let done = json!({"id": "3", "done": true});
         assert_eq!(emitted.recv_timeout(wait).unwrap(), ("confirm", done));
-        // A question about a security setting names its keys.
         let confirm = Report::Confirm {
             id: 4,
             prompt: "Sicher?".into(),

@@ -317,6 +317,9 @@ impl Tools {
     /// Runs a tool and answers the content of the tool message: the text,
     /// and the pictures when the LLM reads them. An error is a text that
     /// starts with `error:`, which the LLM reads.
+    /// The plugin tool of the own settings takes `{"patch": ...}`;
+    /// `call_method` keeps its own arguments.
+    /// A dropped call sends notifications/cancelled.
     #[allow(clippy::too_many_lines, reason = "one early return per own tool")]
     pub async fn call(&mut self, function: &str, args: &Value) -> Value {
         let Some(name) = self.mcp_name(function).map(str::to_owned) else {
@@ -351,8 +354,6 @@ impl Tools {
         {
             return read(&agents.roots(), &Value::Object(args)).into();
         }
-        // The plugin tool of the own settings takes `{"patch": ...}`;
-        // `call_method` keeps its own arguments.
         let args = match self.own_settings_set(&name, &Value::Object(args.clone())) {
             Some(Value::Object(patch)) if name != "call_method" => patch.clone(),
             _ => args,
@@ -364,7 +365,6 @@ impl Tools {
         };
         let tool = name.clone();
         let params = CallToolRequestParams::new(name).with_arguments(args);
-        // A dropped call sends notifications/cancelled.
         match tokio::time::timeout(self.timeout, service.call_tool_once(params)).await {
             Err(_) => format!(
                 "error: no answer within {:?}; the call was cancelled, its result is unknown",
@@ -524,6 +524,8 @@ pub fn read(roots: &BTreeMap<String, PathBuf>, args: &Value) -> String {
         .unwrap_or_else(|e| format!("error: {e}"))
 }
 
+/// One handle for all checks and the read: a FIFO does not block
+/// the open, and a path swapped after the check does not count.
 fn read_path(roots: &BTreeMap<String, PathBuf>, path: &str, line: usize) -> Result<String, String> {
     let names = || roots.keys().map(|n| format!("{n}/")).collect::<Vec<_>>();
     let path = path.trim().trim_end_matches('/');
@@ -549,8 +551,6 @@ fn read_path(roots: &BTreeMap<String, PathBuf>, path: &str, line: usize) -> Resu
         return Err(format!("{path} is outside the project folders"));
     }
     let io = |e: std::io::Error| format!("{path}: {e}");
-    // One handle for all checks and the read: a FIFO does not block
-    // the open, and a path swapped after the check does not count.
     let file = std::fs::OpenOptions::new()
         .read(true)
         .custom_flags(O_NONBLOCK)
@@ -837,6 +837,8 @@ pub mod tests {
         text, image, group, surface, mirror, shader, at line 1 column 31 of the JSON of the \
         commands, which the scene refuses as a whole before it changes any node.";
 
+    /// A relay between the two ends: `quit` cuts it, as a
+    /// child that ends.
     pub fn fake(fail: usize) -> (Tools, Arc<AtomicUsize>) {
         let calls = Arc::<AtomicUsize>::default();
         let fake = Fake {
@@ -850,8 +852,6 @@ pub mod tests {
                 if tries.fetch_add(1, Ordering::SeqCst) < fail {
                     return Err("no choractl".into());
                 }
-                // A relay between the two ends: `quit` cuts it, as a
-                // child that ends.
                 let (client, mut near) = tokio::io::duplex(1 << 16);
                 let (mut far, server) = tokio::io::duplex(1 << 16);
                 let relay = tokio::spawn(async move {
@@ -895,12 +895,12 @@ pub mod tests {
 
     /// The LLM calls no method of the agent itself, also not through
     /// `call_method`; other clients it calls.
+    /// The fake has no `call_method`: it echoes it as any tool.
     #[tokio::test]
     async fn the_agent_calls_no_method_of_its_own_clients() {
         let (mut tools, calls) = fake(0);
         tools.own = "tiling".into();
         tools.refresh().await;
-        // The fake has no call_method: it echoes it as any tool.
         let call_method = "call_method".to_owned();
         tools.names.insert(call_method.clone(), call_method);
         for client in ["tiling", "tiling-hud", "tiling-mcp"] {
@@ -918,13 +918,15 @@ pub mod tests {
 
     /// The LLM changes the settings of the agent itself: `skipped` does
     /// not hide them, and no other method of the agent's client opens.
+    /// The LLM sees a lean patch, not the schema of the settings.
+    /// The LLM never presses a button of a question: not by its plugin
+    /// tool, which `skipped_tools` hides, nor by `call_method`.
     #[tokio::test]
     async fn the_agent_calls_its_own_settings_methods() {
         let (mut tools, calls) = fake(0);
         tools.own = "voice".into();
         tools.refresh().await;
         assert_eq!(tools.mcp_name("voice__state"), None, "skipped");
-        // The LLM sees a lean patch, not the schema of the settings.
         let spec = tools
             .specs
             .iter()
@@ -946,8 +948,6 @@ pub mod tests {
             assert!(answer.as_str().unwrap().starts_with("error:"), "{answer}");
         }
         assert_eq!(calls.load(Ordering::SeqCst), 2);
-        // The LLM never presses a button of a question: not by its plugin
-        // tool, which `skipped_tools` hides, nor by `call_method`.
         assert_eq!(tools.mcp_name("voice__confirm__answer"), None, "skipped");
         let button = "voice__confirm__answer".to_owned();
         tools
@@ -1078,6 +1078,7 @@ pub mod tests {
         assert!(!answer.as_str().unwrap().contains("sk-SECRET"));
     }
 
+    /// The text of a picture answer is cut, the picture stays.
     #[test]
     fn large_answers_are_trimmed_for_the_llm() {
         let nodes: Vec<Value> = (0..100)
@@ -1092,7 +1093,6 @@ pub mod tests {
         assert_eq!(kept.len(), SCENE_NODES);
         assert_eq!(kept[0], json!({"id": "n0", "kind": "rect", "size": [4, 5]}));
         assert_eq!(note, "… 40 more; narrow the selector");
-        // The text of a picture answer is cut, the picture stays.
         let long = "w".repeat(RESULT_CHARS + 50);
         let parts = json!([{"type": "text", "text": long}, {"type": "image_url"}]);
         let parts = trimmed("describe_screen", parts);

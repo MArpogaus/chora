@@ -152,9 +152,10 @@ impl Drop for Recorder {
 }
 
 /// `YYYYMMDD-HHMMSS` in UTC of seconds since the epoch.
+///
+/// Days to the civil date (Howard Hinnant's algorithm).
 fn stamp(secs: u64) -> String {
     let (days, rest) = (secs / 86_400, secs % 86_400);
-    // Days to the civil date (Howard Hinnant's algorithm).
     let z = days + 719_468;
     let era = z / 146_097;
     let doe = z % 146_097;
@@ -197,6 +198,7 @@ mod tests {
         assert_eq!(modes, [0o700, 0o600, 0o600, 0o600]);
     }
 
+    /// A crash before the end: the header has no length yet.
     #[test]
     fn a_recording_keeps_mic_played_and_events() {
         let root = chora_kit::testing::TempDir::unmade("chora-voice-rec");
@@ -206,7 +208,6 @@ mod tests {
         rec.event("onset").unwrap();
         rec.played(&[7; 100], 0).unwrap();
         rec.mic(&[2; 768]).unwrap();
-        // A crash before the end: the header has no length yet.
         rec.mic.file.flush().unwrap();
         let (_, cut) = pcm::read_wav(&dir.join("mic.wav")).unwrap();
         assert_eq!(

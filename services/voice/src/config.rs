@@ -376,6 +376,8 @@ fn rule(tool: &str, prompt: &str) -> Confirm {
 }
 
 /// The tools that ask first (docs/voice.md section 9).
+///
+/// A program can do all that the user can (D42).
 fn default_confirm() -> Vec<Confirm> {
     vec![
         Confirm {
@@ -387,7 +389,6 @@ fn default_confirm() -> Vec<Confirm> {
         rule("inject_input", "Shall I type or click: {input}?"),
         rule("code_task", "Shall I start the coding task?"),
         rule("agent_start", "Shall I start a helper for {project}?"),
-        // A program can do all that the user can (D42).
         rule("run_program", "Shall I start the program {program}?"),
         rule("configure_output", "Shall I change the screen to {args}?"),
         rule(
@@ -552,12 +553,12 @@ impl Config {
     }
 
     /// The spoken result of a coding task in `reply_language`.
+    /// ponytail: the English sentence of `coder.rs` piece by piece; a
+    /// phrase per state in the settings when another language needs it.
     pub fn code_said(&self, said: &str) -> String {
         if self.reply_language != "de" {
             return said.into();
         }
-        // ponytail: the English sentence of `coder.rs` piece by piece; a
-        // phrase per state in the settings when another language needs it.
         (CODE_GERMAN.iter()).fold(said.to_owned(), |s, (en, de)| s.replacen(en, de, 1))
     }
 
@@ -565,10 +566,10 @@ impl Config {
     /// with `patch`: its keys and values, as a security setting when one
     /// key is. A security value is never cut: the default question says
     /// only the key, and the full value is on the screen.
+    /// Underscores would go: the TTS hears the words.
     pub fn settings_question(&self, patch: &serde_json::Value) -> String {
         let empty = serde_json::Map::new();
         let patch = patch.as_object().unwrap_or(&empty);
-        // Underscores would go: the TTS hears the words.
         let keys: Vec<String> = patch.keys().map(|k| k.replace('_', " ")).collect();
         let security = patch.keys().any(|k| security_key(k));
         let value = |v: &serde_json::Value| {
@@ -1088,6 +1089,12 @@ impl Config {
     }
 
     /// The key, the words and the rules.
+    /// chora reports the release of a key with its modifier only.
+    /// A filler word may answer a confirmation ("Bitte.").
+    /// A glob would allow whole groups, such as `*.settings.set`; a
+    /// path or a space could never match, or match a file of the coder.
+    /// A program entry is a bare name, or a name with arguments
+    /// split by single spaces, which must match the whole argv.
     fn check_words(&self) -> Result<(), String> {
         let key: Binding = self.ptt_key.parse().map_err(|e| format!("ptt_key: {e}"))?;
         let ConfirmKeys { yes, no } = &self.confirm_keys;
@@ -1098,7 +1105,6 @@ impl Config {
         if yes == no || [&yes, &no].contains(&&key.to_string()) {
             return Err("confirm_keys: two keys, other than ptt_key".into());
         }
-        // chora reports the release of a key with its modifier only.
         if !(key.mods.ctrl || key.mods.alt || key.mods.logo) {
             return Err("ptt_key: needs Ctrl, Alt or Super".into());
         }
@@ -1112,7 +1118,6 @@ impl Config {
                 if word.is_empty() {
                     return Err(format!("{key}: an empty word"));
                 }
-                // A filler word may answer a confirmation ("Bitte.").
                 if let Some(other) = seen.insert(word.clone(), key)
                     && other != key
                     && ![key, other].contains(&"filler_words")
@@ -1121,13 +1126,9 @@ impl Config {
                 }
             }
         }
-        // A glob would allow whole groups, such as `*.settings.set`; a
-        // path or a space could never match, or match a file of the coder.
         let bad = |e: &String| {
             e.is_empty() || e.contains(char::is_whitespace) || e.contains(['*', '?', '['])
         };
-        // A program entry is a bare name, or a name with arguments
-        // split by single spaces, which must match the whole argv.
         let program = |e: &String| {
             let words: Vec<&str> = e.split(' ').collect();
             e.contains(['*', '?', '['])
@@ -1343,6 +1344,7 @@ mod tests {
         String::from_utf8_lossy(&out.stdout).trim().to_owned()
     }
 
+    /// Review rc3 round 2, 1.7.
     #[test]
     fn the_indicator_is_off_on_or_placed() {
         let place = |yaml: &str| parse::<Config>(yaml).map(|c| c.indicator.place());
@@ -1359,7 +1361,6 @@ mod tests {
             Ok(Some((Corner::BottomLeft, [12, 12])))
         );
         assert!(place("indicator: {corner: middle}").is_err());
-        // Review rc3 round 2, 1.7.
         assert!(place("indicator: {corne: top-left}").is_err());
     }
 

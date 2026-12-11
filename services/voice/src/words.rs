@@ -38,6 +38,8 @@ pub fn normalize(text: &str) -> Vec<String> {
 
 /// Whether two words are equal, or differ by one edit when both have
 /// four letters or more.
+///
+/// One substitution, insertion or deletion.
 fn near(a: &str, b: &str) -> bool {
     if a == b {
         return true;
@@ -46,7 +48,6 @@ fn near(a: &str, b: &str) -> bool {
     if a.len().min(b.len()) < 4 || a.len().abs_diff(b.len()) > 1 {
         return false;
     }
-    // One substitution, insertion or deletion.
     let (short, long) = if a.len() <= b.len() {
         (&a, &b)
     } else {
@@ -183,6 +184,9 @@ pub fn answer(config: &Config, text: &str) -> Answer {
 
 /// The agent of `names` whose name starts `text` ("Coder, mach weiter"),
 /// near as a command word, and the rest of the text after it.
+///
+/// A name word of five letters or more may differ by one edit: so
+/// "oder" is not "coder".
 pub fn addressed<'a>(
     text: &str,
     names: impl IntoIterator<Item = &'a String>,
@@ -195,8 +199,6 @@ pub fn addressed<'a>(
             return None;
         }
         let head = normalize(&tokens[..n].join(" "));
-        // A name word of five letters or more may differ by one edit: so
-        // "oder" is not "coder".
         let near_all = head.len() == n && want.iter().zip(&head).all(|(w, h)| close(w, h));
         (near_all || head.concat() == want.concat()).then(|| (name.clone(), tokens[n..].join(" ")))
     })
@@ -289,6 +291,7 @@ mod tests {
         );
     }
 
+    /// Review 0.9.0-rc.3: a request with a yes word in it is no yes.
     #[test]
     fn only_a_pure_yes_answers_a_confirmation() {
         let config = Config::default();
@@ -305,7 +308,6 @@ mod tests {
         ] {
             assert_eq!(a(text), Answer::Yes, "{text}");
         }
-        // Review 0.9.0-rc.3: a request with a yes word in it is no yes.
         for (text, want) in [
             ("Mach das andere Fenster zu.", Answer::Request),
             ("Ja, die Skalierung des Bildschirms.", Answer::Request),
@@ -359,6 +361,7 @@ mod tests {
         assert_eq!(answer(&config, "Klar, aber nicht"), Answer::Request);
     }
 
+    /// As a command word in a confirmation, of any length.
     #[test]
     fn an_answer_with_both_or_none_is_unclear_or_a_request() {
         let config = Config::default();
@@ -379,7 +382,6 @@ mod tests {
         ] {
             assert_eq!(a(text), want, "{text}");
         }
-        // As a command word in a confirmation, of any length.
         let m = |text, ms, confirming| matches(&config, text, ms, confirming);
         assert_eq!(
             [

@@ -23,6 +23,8 @@ use crate::{
 /// Samples per frame at 24 kHz: 32 ms, 512 samples at 16 kHz.
 pub const FRAME: usize = vad::FRAME * 3 / 2;
 
+/// ponytail: one loud click keeps the gain at 1 for a while; a
+/// percentile of the speech levels if that matters.
 fn spawn(cmd: &[String], stdin: Stdio, stdout: Stdio) -> io::Result<Child> {
     let (program, args) = cmd.split_first().ok_or(io::ErrorKind::InvalidInput)?;
     Command::new(program)
@@ -45,8 +47,6 @@ pub struct Analyzer {
     down: Downsampler,
     /// The decaying peak level of the mic. Silero hears quiet speech
     /// (RMS 20-70 behind an echo canceller) late or not at all.
-    // ponytail: one loud click keeps the gain at 1 for a while; a
-    // percentile of the speech levels if that matters.
     peak: f64,
     /// Frames slower than real time since the last log line.
     slow: u32,
@@ -112,6 +112,7 @@ pub struct Mic {
 }
 
 impl Mic {
+    /// A command that ran a while starts a new episode.
     pub fn start(cmd: Vec<String>, mut analyzer: Analyzer, tx: Sender<Input>) -> Self {
         let mic = Self {
             cmd: Arc::new(Mutex::new(cmd)),
@@ -139,7 +140,6 @@ impl Mic {
                 if tx.send(Input::MicDown).is_err() {
                     return;
                 }
-                // A command that ran a while starts a new episode.
                 if started.elapsed() > Duration::from_secs(5) {
                     backoff = Duration::from_millis(500);
                 }
@@ -231,8 +231,8 @@ impl Speaker {
     /// # Errors
     ///
     /// The command does not start.
+    /// The thread plays it even when the player is gone at once.
     pub fn play(&self, pcm: &[i16]) -> io::Result<()> {
-        // The thread plays it even when the player is gone at once.
         let _ = self.stream()?.send(pcm.to_vec());
         Ok(())
     }
@@ -244,6 +244,8 @@ impl Speaker {
     /// # Errors
     ///
     /// The command does not start.
+    /// When the sound written so far ends.
+    /// A stopped player closes the pipe.
     pub fn stream(&self) -> io::Result<Player> {
         self.stop();
         let mut child = spawn(&self.cmd, Stdio::piped(), Stdio::null())?;
@@ -254,13 +256,11 @@ impl Speaker {
         let slot = self.child.clone();
         let (tx, rx) = mpsc::channel::<Vec<i16>>();
         thread::spawn(move || {
-            // When the sound written so far ends.
             let mut end = Instant::now();
             for pcm in rx {
                 let samples = u64::try_from(pcm.len()).unwrap_or(u64::MAX);
                 end = end.max(Instant::now())
                     + Duration::from_micros(samples * 1_000_000 / u64::from(RATE));
-                // A stopped player closes the pipe.
                 if stdin.write_all(&pcm::bytes(&pcm)).is_err() {
                     break;
                 }
@@ -309,10 +309,10 @@ mod tests {
         ["sh", "-c", script].map(Into::into).to_vec()
     }
 
+    /// Three frames of silence, then the command ends.
     #[test]
     fn the_mic_sends_frames_and_restarts_a_command_that_ends() {
         let (tx, rx) = mpsc::channel();
-        // Three frames of silence, then the command ends.
         let cmd = sh(&format!("head -c {} /dev/zero", FRAME * 2 * 3));
         let _mic = Mic::start(cmd, Analyzer::new(Vad::new().unwrap()), tx);
         let mut seen = Vec::new();

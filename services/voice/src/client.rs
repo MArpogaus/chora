@@ -40,8 +40,8 @@ fn hud_client(name: &str) -> bool {
 /// How long a method waits for the core.
 const ANSWER: Duration = Duration::from_secs(1);
 /// How often the thread looks for events to emit.
-// ponytail: one thread cannot block on the socket and the channel at once,
-// so it polls; a wake-up fd if the idle wake-ups ever matter.
+/// ponytail: one thread cannot block on the socket and the channel at once,
+/// so it polls; a wake-up fd if the idle wake-ups ever matter.
 const EMIT_POLL: Duration = Duration::from_millis(50);
 /// The wait before a state that the core refused goes again: the core
 /// counts its rate per second.
@@ -338,6 +338,11 @@ fn load(path: PathBuf) -> Result<settings::File<Config>, String> {
     settings::File::load(path, "{}").and_then(crate::unbroken)
 }
 
+/// The claims of the session before are gone.
+///
+/// A new session reads the file again, which an edit may have changed.
+///
+/// A key that nobody follows is up.
 fn session(
     name: &str,
     settings: settings::File<Config>,
@@ -355,11 +360,9 @@ fn session(
         confirming: false,
         waiting: None,
     };
-    // The claims of the session before are gone.
     let _ = tx.send(Input::Claimed(false));
     let (reply, _) = mpsc::channel();
     let _ = tx.send(Input::AgentCall("chat.gone".into(), json!({}), reply));
-    // A new session reads the file again, which an edit may have changed.
     client.apply().map_err(|e| e.message)?;
     crate::log::info(&format!("connected to chora as {name}"));
     crate::health::ok("chora");
@@ -367,13 +370,14 @@ fn session(
     if let Err(e) = &result {
         crate::health::down("chora", &e.to_string());
     }
-    // A key that nobody follows is up.
     let _ = tx.send(Input::PttUp);
     Ok(result?)
 }
 
 /// Handles the events of chora and emits the events of the HUD until the
 /// connection fails.
+///
+/// The runtime drops the caller, which a claim needs.
 #[allow(clippy::too_many_lines, reason = "one arm per event")]
 fn serve(
     client: &mut Client,
@@ -383,7 +387,6 @@ fn serve(
     let mut held = Held::default();
     loop {
         match client.rt.conn.next_event_timeout(EMIT_POLL)? {
-            // The runtime drops the caller, which a claim needs.
             Some(Event::MethodCalled {
                 call,
                 caller,
@@ -492,6 +495,8 @@ struct Held {
 }
 
 impl Held {
+    /// The sub-agent of the state, or none for the agent; a NUL
+    /// is in no name.
     fn emit(
         &mut self,
         new: impl Iterator<Item = crate::mc::Emit>,
@@ -505,8 +510,6 @@ impl Held {
         }
         out.extend(new);
         for (event, data) in out {
-            // The sub-agent of the state, or none for the agent; a NUL
-            // is in no name.
             let key = match event {
                 "state" | "remove" => Some(data["name"].as_str().unwrap_or_default().to_owned()),
                 "confirm" => Some("\0confirm".to_owned()),
@@ -531,6 +534,16 @@ impl Held {
     }
 }
 
+/// Privileged (review rc3 round 2, 4.5): an unmuted mic, a pressed
+/// key or a hidden dot lets a client record without a sign. The
+/// export flag cannot depend on `mic`, so all of `mute` is.
+///
+/// Privileged: a yes runs programs and allows what sub-agents ask.
+///
+/// Privileged, and only a claimer of the indicator: a yes runs
+/// programs and changes security settings.
+///
+/// Privileged (D62): it starts programs.
 #[allow(clippy::too_many_lines, reason = "one entry per method")]
 fn exported_methods() -> Vec<ExportMethod> {
     let none = json!({});
@@ -555,9 +568,6 @@ fn exported_methods() -> Vec<ExportMethod> {
             &[],
         ),
         runtime::method("wake", "Wakes the agent up.", none.clone(), &[]),
-        // Privileged (review rc3 round 2, 4.5): an unmuted mic, a pressed
-        // key or a hidden dot lets a client record without a sign. The
-        // export flag cannot depend on `mic`, so all of `mute` is.
         runtime::privileged(runtime::method(
             "mute",
             "Mutes or unmutes the mic and the speaker, each on its own; a muted mic still \
@@ -565,7 +575,6 @@ fn exported_methods() -> Vec<ExportMethod> {
             json!({"mic": {"type": "boolean"}, "speaker": {"type": "boolean"}}),
             &[],
         )),
-        // Privileged: a yes runs programs and allows what sub-agents ask.
         runtime::privileged(runtime::method(
             "confirm",
             "Answers the question of the agent before a tool call: yes runs the call, no \
@@ -573,8 +582,6 @@ fn exported_methods() -> Vec<ExportMethod> {
             json!({"answer": {"type": "string", "enum": ["yes", "no"]}}),
             &["answer"],
         )),
-        // Privileged, and only a claimer of the indicator: a yes runs
-        // programs and changes security settings.
         runtime::privileged(runtime::method(
             chora_kit::ask::ANSWER_METHOD,
             "The Yes or No button of a HUD of indicator_clients that claimed the indicator on \
@@ -597,7 +604,6 @@ fn exported_methods() -> Vec<ExportMethod> {
             none.clone(),
             &[],
         ),
-        // Privileged (D62): it starts programs.
         runtime::privileged(runtime::method(
             "agent",
             "Runs a tool of the ACP agents without the LLM: tool is agent_list, agent_start \
@@ -835,6 +841,7 @@ impl Plugin for Client {
         without_headers(settings)
     }
 
+    /// The core is gone only when the process ends.
     fn event(&mut self, event: Event) -> Result<(), ClientError> {
         if let Event::ClientDisconnected { name } = &event {
             if self.claims.0.values().any(|c| c == name) {
@@ -854,7 +861,6 @@ impl Plugin for Client {
             && let Some(&key) = self.rt.action(&binding)
             && let Some(input) = key_input(key, state, injected)
         {
-            // The core is gone only when the process ends.
             let _ = self.tx.send(input);
         }
         Ok(())
@@ -1351,6 +1357,7 @@ mod tests {
 
     /// A burst over the rate limit: the last state of each name goes
     /// again after the wait, a removal too; a refused sentence is gone.
+    /// Within the wait a new state waits behind the others.
     #[test]
     fn refused_states_go_again_after_the_wait() {
         let mut held = Held::default();
@@ -1365,7 +1372,6 @@ mod tests {
             ("state", json!({"state": "listening"})),
         ];
         assert_eq!(emit(&mut held, burst, t0, true), none);
-        // Within the wait a new state waits behind the others.
         assert_eq!(emit(&mut held, vec![state("a", "done")], t0, false), none);
         let before = t0 + RESEND.saturating_sub(Duration::from_millis(1));
         assert_eq!(emit(&mut held, vec![], before, false), none);
