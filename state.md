@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-11 11:28 UTC)
+## Now (2026-12-11 14:23 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 11:25 week: 53.1 % (cap reached: start nothing new today) (lanes: seven_day warning)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 14:23 week: 53.2 % (cap reached: start nothing new today) (lanes: seven_day warning)
 trunk: dev 076f9684 = last full-green (11:28, 4979 s; flake sh-117 construct-extra "a window is lost": red in 4 of the last 7 full runs, green alone)
 
 burn-down: F7 demo: take r1 judged FIX by both (r3a 6 MAJOR, r3b 4 MAJOR); left: fix lanes, take r2
@@ -24,7 +24,7 @@ burn-down: F7 demo: take r1 judged FIX by both (r3a 6 MAJOR, r3b 4 MAJOR); left:
 | Lane | Model, id | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet med, standing | 076f9684 GREEN 11:28; polling 10 min |
-| xp66-fix.md (xp-66, rc 11) | sonnet med, …WuYAL | fix built; 11:05 take c1 2 RED beat 0 (orphan take, no I5); c2 running |
+| xp66-fix.md (xp-66, rc 11) | sonnet med, …WuYAL | takes done; land.sh running since 13:54 |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) take r1 (d7b66231): judges r3a, r3b FIX; at the 12-12 04:00 reset: demo-burn, demo-panes, demo-tilein, demo-cards (MAJOR); then construct drag, flights; take r2 (owner 12:28).
