@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-11 03:23 UTC)
+## Now (2026-12-11 03:29 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 03:23 week: 49.4 % (lanes: seven_day warning)
 trunk: dev a784e666 (02:25 mc-remote-flake); last full-green: 93652763 (01:15, 90 PASS + 2 flakes, 4934 s)
@@ -27,7 +27,7 @@ burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
 | matrix-flake.md | sonnet med, …djeYAd | 03:24 7/8 (red = sh-85); landing |
 | beat0-take.md (F7, co-95, 96, xp-65) | sonnet high, …a7RBjF | 03:24 take run, RED static |
 | cube-flake.md (sh-98) | sonnet med, …Tdk7MU | 03:24 landing |
-| xp-readable-flake.md (xp-64) | sonnet med, …kDt1y9 | 03:24 landing, reruns |
+| xp-readable-flake.md (xp-64) | sonnet med, …kDt1y9 | 03:30 8/8 fixed; land retry (nohup) |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) beat 0: round 2: beat0-blend LANDED 2a402503 19:34; beat0-flight-r2 LANDED 93652763 23:14; beat0-cause (Fable) 00:34: 3 product causes; lane beat0-take; xp-66 (I5 start menu) after xp-readable-flake; pace; then a take on a full-green head, 12-11 (owner 12:28).
