@@ -98,8 +98,9 @@ type Spec = (Choice, &'static str, &'static str, bool, i32);
 /// The buttons of a dialog, Cancel last. Stand By is enabled only when its
 /// command is on `$PATH`. The five of Turn off stand 58 px apart, not XP's
 /// 56: at 56 the 14 px captions of Stand By and Turn Off were 3 px apart (rxm1-1).
+///
+/// The left edges of the icons in XP's screenshots.
 pub fn buttons(mode: Mode, suspend: bool) -> Vec<Button> {
-    // The left edges of the icons in XP's screenshots.
     let (width, list): (i32, &[Spec]) = match mode {
         Mode::LogOff => (
             76,
@@ -194,6 +195,8 @@ impl Dialog {
 
     /// Creates the shield, the dialog and its buttons on the overlay root
     /// of the output.
+    /// Clear, so that the desktop shows through; it takes the
+    /// clicks outside the dialog.
     pub fn create(&self, theme: &mut Theme) -> Vec<Command> {
         let title = title(self.mode);
         let frame = Picture::new(SIZE[0], SIZE[1])
@@ -213,8 +216,6 @@ impl Dialog {
                 parent: format!("screen:{}", self.output),
                 props: PropsUpdate::default(),
             },
-            // Clear, so that the desktop shows through; it takes the
-            // clicks outside the dialog.
             Command::Create {
                 id: SHIELD.into(),
                 kind: NodeKind::Rect,
@@ -283,12 +284,12 @@ impl Dialog {
 
     /// A press: on a button it goes down, on the dialog nothing happens.
     /// `None` for a press outside the dialog, which closes it.
+    /// A disabled button is part of the dialog too.
     pub fn press(&mut self, theme: &mut Theme, node: &str) -> Option<Vec<Command>> {
         if let Some(i) = self.button_of(node) {
             self.pressed = Some(i);
             return Some(vec![self.look(theme, i)]);
         }
-        // A disabled button is part of the dialog too.
         (node == FRAME || node.starts_with("xp-session-button-")).then(Vec::new)
     }
 
@@ -447,6 +448,7 @@ mod tests {
         assert!(CANCEL[0] + CANCEL[2] <= SIZE[0] - 8 && CANCEL[1] + CANCEL[3] <= SIZE[1] - 8);
     }
 
+    /// Stand By is disabled without a way to suspend.
     #[test]
     fn the_buttons_sit_where_xp_has_them() {
         let turn_off = buttons(Mode::TurnOff, true);
@@ -456,7 +458,6 @@ mod tests {
         let log_off = buttons(Mode::LogOff, true);
         assert_eq!(log_off.len(), 3);
         assert!(!log_off[0].enabled && log_off[1].enabled);
-        // Stand By is disabled without a way to suspend.
         assert!(!buttons(Mode::TurnOff, false)[2].enabled);
     }
 

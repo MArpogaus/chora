@@ -207,6 +207,8 @@ fn start_menu_tab(theme: &mut Theme, body: &mut Picture, controls: &mut Vec<Cont
 
 /// XP's start menu in small, above the start button: the blue header,
 /// the white and the blue column and the footer of the theme.
+///
+/// Lines for the entries of the two columns.
 fn start_menu_preview(theme: &Theme) -> Picture {
     let [w, h] = [PREVIEW_WIDTH, 176];
     let bar = taskbar::preview(theme, [w, h], &[], [false, true], None);
@@ -215,7 +217,6 @@ fn start_menu_preview(theme: &Theme) -> Picture {
         .element(sheets::WINXP, "startmenu-header", [mx, 6, mw, 22])
         .element(sheets::WINXP, "startmenu-body", [mx, 28, mw, 98])
         .element(sheets::WINXP, "startmenu-footer", [mx, 126, mw, 16]);
-    // Lines for the entries of the two columns.
     let mut svg = String::new();
     for i in 0..6 {
         let y = 36 + i * 14;

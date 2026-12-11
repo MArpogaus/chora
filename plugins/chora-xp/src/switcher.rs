@@ -128,6 +128,8 @@ mod tests {
             .collect()
     }
 
+    /// Shift+Tab goes back to the last one.
+    /// A window that closes leaves; the choice stays on its window.
     #[test]
     fn tab_goes_to_the_next_window_and_around() {
         let mut s = Switcher::new(entries(3), 1).expect("windows");
@@ -135,11 +137,9 @@ mod tests {
         s.step(1);
         s.step(1);
         assert_eq!(s.chosen(), "s0");
-        // Shift+Tab goes back to the last one.
         let back = Switcher::new(entries(3), -1).expect("windows");
         assert_eq!(back.chosen(), "s2");
         assert!(Switcher::new(Vec::new(), 1).is_none());
-        // A window that closes leaves; the choice stays on its window.
         let mut s = Switcher::new(entries(3), 1).expect("windows");
         s.step(1);
         assert!(s.remove("s0"));
@@ -149,6 +149,7 @@ mod tests {
         assert!(!s.remove("s1"));
     }
 
+    /// `CHORA_XP_PREVIEW=dir` cargo test writes the box there.
     #[test]
     fn the_box_holds_seven_icons_a_row() {
         let (mut theme, cache) = crate::dialog::tests::theme("alttab");
@@ -159,7 +160,6 @@ mod tests {
         }
         let s = Switcher::new(list, 1).expect("windows");
         let picture = s.picture(&theme);
-        // CHORA_XP_PREVIEW=dir cargo test writes the box there.
         if let Some(dir) = std::env::var_os("CHORA_XP_PREVIEW") {
             let file = theme.render(&picture);
             std::fs::copy(file, std::path::Path::new(&dir).join("alttab.png")).expect("a copy");

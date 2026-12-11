@@ -206,6 +206,8 @@ fn client_offset(maximized: bool) -> [f64; 2] {
 /// Creates the nodes of a decoration in a hidden group, bottom to top.
 /// The surface follows them, so that it lies above them; for a window of
 /// the plugin, `own`, a group of that id takes its place.
+///
+/// Above the surface, so that they win over the shadow of a client.
 pub fn create(surface: &str, parent: &str, own: bool) -> Vec<Command> {
     let group = Command::Create {
         id: group_id(surface),
@@ -241,7 +243,6 @@ pub fn create(surface: &str, parent: &str, own: bool) -> Vec<Command> {
         }
     };
     commands.push(surface_node);
-    // Above the surface, so that they win over the shadow of a client.
     commands.extend((0..4).map(|side| Command::Create {
         id: grip_id(surface, side),
         kind: NodeKind::Rect,
@@ -284,6 +285,9 @@ pub fn update(theme: &mut Theme, surface: &str, look: &Look<'_>) -> Vec<Command>
 
 /// A window that draws its own frame: the parts of the frame hide, and the
 /// client sits at the corner of the frame.
+///
+/// The strips just outside the client, the corners on the top and
+/// the bottom one.
 fn unframed(surface: &str, look: &Look<'_>) -> Vec<Command> {
     let hide = |id: String| Command::Update {
         id,
@@ -301,8 +305,6 @@ fn unframed(surface: &str, look: &Look<'_>) -> Vec<Command> {
         },
     ];
     commands.extend(Button::ALL.map(|b| hide(button_id(surface, b))));
-    // The strips just outside the client, the corners on the top and
-    // the bottom one.
     let ([w, h], g) = (look.size, GRIP);
     let strips = [
         [-g, -g, w + 2 * g, g],
@@ -323,11 +325,11 @@ fn unframed(surface: &str, look: &Look<'_>) -> Vec<Command> {
     commands
 }
 
+/// A title bar without borders, stretched over the width.
 fn frame(theme: &mut Theme, surface: &str, look: &Look<'_>) -> Command {
     let [w, h] = look.outer();
     let inactive = if look.active { "" } else { "-inactive" };
     let props = if look.maximized {
-        // A title bar without borders, stretched over the width.
         let id = format!("decoration-maximized{inactive}-center");
         let [nw, nh] = theme.size(sheets::DECORATION, &id).unwrap_or([1, TITLE]);
         let picture = Picture::new(nw, nh).element(sheets::DECORATION, &id, [0, 0, nw, nh]);

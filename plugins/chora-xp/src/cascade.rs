@@ -185,6 +185,7 @@ impl Cascade {
 
     /// A row: highlight, icon or a placeholder, name and, for a group, the
     /// arrow.
+    /// XP's 8 pixel check box, in the middle of the icon column.
     fn picture(&self, theme: &Theme, row: &Row<'_>, lit: bool) -> Picture {
         let w = self.column_width;
         let mut picture = Picture::new(w, ROW);
@@ -202,7 +203,6 @@ impl Cascade {
             } else {
                 "winxp/check.svg"
             };
-            // XP's 8 pixel check box, in the middle of the icon column.
             picture = picture.file(&theme.path(check), [8, (ROW - 8) / 2, 8, 8]);
         }
         let color = if lit {
@@ -360,47 +360,47 @@ mod tests {
         let _ = std::fs::remove_dir_all(cache);
     }
 
+    /// The last row ends level with the button.
+    /// No room on the right: it shifts left.
     #[test]
     fn all_programs_grows_up_from_its_button() {
         let button = [6, 674, 179, 24];
         let c = Cascade::new(0, &[60.0; 10], MARGINS, [button, AREA], None);
         assert_eq!(c.rect, [185, 477, 141, 226]);
-        // The last row ends level with the button.
         assert_eq!(c.row(9)[1] + ROW, 698);
-        // No room on the right: it shifts left.
         let c = Cascade::new(0, &[60.0; 10], MARGINS, [[900, 674, 179, 24], AREA], None);
         assert_eq!(c.rect[0], 1024 - 141);
     }
 
+    /// Overlapping the parent by 2 pixels, the first row level with
+    /// the row.
     #[test]
     fn a_cascade_opens_beside_its_row() {
         let parent = [185, 100, 141, 226];
         let row = [191, 167, 130, 22];
         let c = Cascade::new(1, &[200.0; 3], MARGINS, [row, AREA], Some(parent));
-        // Overlapping the parent by 2 pixels, the first row level with
-        // the row.
         assert_eq!(c.rect[..2], [185 + 141 - 4 - 2, 166]);
         assert_eq!(c.row(0)[..2], [c.rect[0] + 6, 167]);
         assert_eq!(c.rect[2], 263);
     }
 
+    /// Left of the parent, ending level with the row.
     #[test]
     fn a_cascade_flips_at_the_edges() {
         let parent = [800, 500, 141, 226];
         let row = [806, 700, 130, 22];
         let c = Cascade::new(1, &[200.0; 3], MARGINS, [row, AREA], Some(parent));
-        // Left of the parent, ending level with the row.
         assert_eq!(c.rect[0], 800 + 2 - (263 - 4));
         assert_eq!(c.row(2)[1] + ROW, 722);
     }
 
+    /// At least five rows on a tiny screen.
     #[test]
     fn long_menus_wrap_into_columns() {
         let c = Cascade::new(0, &[10.0; 70], MARGINS, [[6, 674, 179, 24], AREA], None);
         assert_eq!(c.rect[2], 3 * 130 + 11);
         assert_eq!(c.rect[3], 33 * ROW + 6);
         assert_eq!(c.row(33)[..2], [c.rect[0] + 6 + 130, c.rect[1] + 1]);
-        // At least five rows on a tiny screen.
         let c = Cascade::new(
             0,
             &[10.0; 7],

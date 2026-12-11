@@ -1411,9 +1411,9 @@ mod tests {
         ));
     }
 
+    /// The cube has four faces.
     #[test]
     fn a_bad_call_fails_with_the_right_rpc_error() {
-        // The cube has four faces.
         for (method, params, code) in [
             ("turn_to", Value::Null, RpcError::INVALID_PARAMS),
             ("start_menu", Value::Null, RpcError::INVALID_PARAMS),
@@ -1438,11 +1438,11 @@ mod tests {
         assert!(!is_own(""));
     }
 
+    /// Beyond the new area, the title bar stays inside it.
     #[test]
     fn a_window_moves_to_the_same_place_on_another_output() {
         let (from, to) = ([1920, 0, 2560, 1400], [0, 0, 1920, 1040]);
         assert_eq!(moved([2020, 100], from, to), [100, 100]);
-        // Beyond the new area, the title bar stays inside it.
         assert_eq!(moved([4300, 1300], from, to), [1856, 976]);
     }
 

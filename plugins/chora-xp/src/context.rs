@@ -781,6 +781,8 @@ impl Menu {
         commands
     }
 
+    /// Right of the menu, the first row level with the row; left of
+    /// it, or higher, where there is no room.
     fn open_sub(&mut self, theme: &mut Theme, parent: &str, index: usize) -> Vec<Command> {
         let root = &self.levels[0];
         let [rx, ry, rw, _] = root.rect;
@@ -788,8 +790,6 @@ impl Menu {
         let mut sub = Level::new(root.entries[index].sub.clone(), theme, 0);
         let [w, h] = [sub.rect[2], sub.rect[3]];
         let [ax, ay, aw, ah] = self.area;
-        // Right of the menu, the first row level with the row; left of
-        // it, or higher, where there is no room.
         let mut x = rx + rw - SHADOW - PAD;
         if x + w > ax + aw {
             x = rx - w + SHADOW + PAD;
@@ -1007,10 +1007,11 @@ pub fn place([w, h]: [i32; 2], [px, py]: [i32; 2], [ax, ay, aw, ah]: Rect) -> [i
 }
 
 /// The white menu with its gray border and the soft shadow.
+///
+/// The shadow: four steps that fade out.
 fn frame(w: i32, h: i32) -> Picture {
     let [mw, mh] = [w - SHADOW, h - SHADOW];
     let mut svg = String::new();
-    // The shadow: four steps that fade out.
     for i in 0..SHADOW {
         let alpha = 0.18 - 0.04 * f64::from(i);
         let _ = write!(
@@ -1032,6 +1033,8 @@ fn frame(w: i32, h: i32) -> Picture {
 
 /// A row: the highlight, the check mark, the text and the arrow of a
 /// submenu, or a separator.
+///
+/// XP's arrow of a submenu, 4 by 7 pixels, in the color of the text.
 #[allow(clippy::many_single_char_names, reason = "colors and coordinates")]
 fn row(theme: &Theme, entry: &Entry, [w, h]: [i32; 2], lit: bool, cues: bool) -> Picture {
     let mut picture = Picture::new(w, h);
@@ -1081,7 +1084,6 @@ fn row(theme: &Theme, entry: &Entry, [w, h]: [i32; 2], lit: bool, cues: bool) ->
         picture = slider_track(picture, [w, h], percent);
     }
     if entry.group {
-        // XP's arrow of a submenu, 4 by 7 pixels, in the color of the text.
         let y = f64::from(h) / 2.0;
         picture = picture.svg(format!(
             r#"<path d="M{} {}l4 3.5l-4 3.5z" fill="rgb({r},{g},{b})"/>"#,
@@ -1107,6 +1109,8 @@ fn slider_track(picture: Picture, [w, h]: [i32; 2], percent: u32) -> Picture {
 }
 
 /// The glyph and the shortcut of a row of the system menu.
+///
+/// The cross of Close is a line, the others are areas.
 #[allow(clippy::many_single_char_names, reason = "colors and coordinates")]
 fn system_parts(
     mut picture: Picture,
@@ -1117,7 +1121,6 @@ fn system_parts(
 ) -> Picture {
     if let Some(sys) = entry.glyph {
         let color = format!("rgb({r},{g},{b})");
-        // The cross of Close is a line, the others are areas.
         let (fill, stroke) = if sys == Sys::Close {
             ("none", color.as_str())
         } else {
@@ -1163,13 +1166,13 @@ mod tests {
 
     const SCREEN: Rect = [0, 0, 1280, 800];
 
+    /// Near the right edge it opens left of the pointer, near the
+    /// bottom above it: the taskbar menu grows up from the taskbar.
+    /// Larger than the room on both sides: inside the screen.
     #[test]
     fn a_menu_opens_beside_the_pointer_and_stays_on_the_screen() {
         assert_eq!(place([150, 200], [100, 100], SCREEN), [100, 100]);
-        // Near the right edge it opens left of the pointer, near the
-        // bottom above it: the taskbar menu grows up from the taskbar.
         assert_eq!(place([150, 200], [1200, 790], SCREEN), [1050, 590]);
-        // Larger than the room on both sides: inside the screen.
         assert_eq!(place([150, 700], [600, 400], SCREEN), [600, 0]);
         assert_eq!(place([150, 200], [-10, 0], SCREEN), [0, 0]);
     }
@@ -1295,6 +1298,7 @@ mod tests {
         drop((&mut theme, cache));
     }
 
+    /// Toolbars, a separator, four rows, a separator...
     #[test]
     fn the_rows_follow_each_other() {
         let level = Level {
@@ -1303,7 +1307,6 @@ mod tests {
             hovered: None,
             open: None,
         };
-        // Toolbars, a separator, four rows, a separator...
         assert_eq!(level.row(0), [PAD, PAD, 200 - SHADOW - 2 * PAD, ROW]);
         assert_eq!(level.row(1)[1], PAD + ROW);
         assert_eq!(level.row(2)[1], PAD + ROW + SEPARATOR);
@@ -1404,6 +1407,7 @@ mod tests {
         );
     }
 
+    /// Open is the default row; the gray rows do nothing.
     #[test]
     fn open_is_the_default_row() {
         let rows = |t: Target| -> Vec<(String, bool)> {
@@ -1413,7 +1417,6 @@ mod tests {
                 .map(|e| (e.title, e.enabled))
                 .collect()
         };
-        // Open is the default row; the gray rows do nothing.
         let menu = item(Target::File);
         assert!(menu[0].bold && menu[0].act == Some(Act::Item(Item::Open)));
         assert!(rows(Target::File).contains(&("Rename".into(), false)));
@@ -1452,16 +1455,16 @@ mod tests {
         Menu::new(theme, entries, [10, 10], SCREEN, 0)
     }
 
+    /// The gray row and the separator are skipped.
+    /// Right opens the submenu on its first row; Return acts there.
     #[test]
     fn the_keys_move_over_the_enabled_rows_into_the_submenu() {
         let (mut theme, cache) = crate::dialog::tests::theme("menukeys");
         let mut menu = keyed(&theme);
         menu.key(&mut theme, "root", "Down");
         assert_eq!(menu.levels[0].hovered, Some(0));
-        // The gray row and the separator are skipped.
         menu.key(&mut theme, "root", "Down");
         assert_eq!(menu.levels[0].hovered, Some(3));
-        // Right opens the submenu on its first row; Return acts there.
         menu.key(&mut theme, "root", "Right");
         assert_eq!(menu.levels.len(), 2);
         assert_eq!(
@@ -1471,6 +1474,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(cache);
     }
 
+    /// Up goes around to the first enabled row from the last one.
     #[test]
     fn escape_closes_the_submenu_then_the_menu() {
         let (mut theme, cache) = crate::dialog::tests::theme("menuescape");
@@ -1480,7 +1484,6 @@ mod tests {
         menu.key(&mut theme, "root", "Escape");
         assert_eq!(menu.levels.len(), 1);
         assert_eq!(menu.key(&mut theme, "root", "Escape"), Key::Close);
-        // Up goes around to the first enabled row from the last one.
         menu.key(&mut theme, "root", "Up");
         assert_eq!(
             menu.key(&mut theme, "root", "Return"),
@@ -1506,12 +1509,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(cache);
     }
 
+    /// Ca&scade Windows; the gray &Toolbars takes no letter.
     #[test]
     fn a_letter_acts_on_the_row_of_its_access_key() {
         let (mut theme, cache) = crate::dialog::tests::theme("menuaccess");
         let mut menu = keyed(&theme);
         assert!(!menu.cues);
-        // Ca&scade Windows; the gray &Toolbars takes no letter.
         assert!(matches!(
             menu.key(&mut theme, "root", "t"),
             Key::Commands(_)

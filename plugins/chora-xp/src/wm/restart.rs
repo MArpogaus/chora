@@ -111,6 +111,8 @@ impl Wm {
     /// too. Returns whether the root group is still there: it holds the
     /// claim of the plugin, so it goes only with the creation of the new
     /// one.
+    /// The surfaces stay reserved for chora-xp, so that no other window
+    /// manager takes them before the new scene adopts them (D55).
     pub(super) fn take_kept(&mut self) -> Result<bool, ClientError> {
         let nodes = self.rt.conn.query(&format!("owner:{NAME}"))?;
         if let Some(desktop) = nodes.iter().find(|n| n.id == NAME).and_then(read) {
@@ -128,8 +130,6 @@ impl Wm {
                 self.kept.insert(surface.into(), kept);
             }
         }
-        // The surfaces stay reserved for chora-xp, so that no other window
-        // manager takes them before the new scene adopts them (D55).
         let mut commands: Vec<Command> = nodes
             .iter()
             .filter(|n| n.kind == NodeKind::Surface)
@@ -153,6 +153,7 @@ impl Wm {
 mod tests {
     use super::*;
 
+    /// One window fits into the 1 KiB of a value of meta.
     #[test]
     fn a_kept_window_reads_back_from_its_meta() {
         let kept = KeptWindow {
@@ -169,7 +170,6 @@ mod tests {
             serde_json::from_str::<KeptWindow>(&meta[KEY]).ok(),
             Some(kept)
         );
-        // One window fits into the 1 KiB of a value of meta.
         assert!(meta[KEY].len() < 1024);
     }
 }

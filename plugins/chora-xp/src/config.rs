@@ -214,6 +214,10 @@ impl Settings for Config {
 
     /// Two spellings of one key would lose one grab at runtime, so they
     /// fail the settings, as a binding that is no key does.
+    /// The clock fits the tray of the taskbar; a long format such as
+    /// 600 times %A made a text of kilobytes each minute (W10).
+    /// A missing file may come back, for example with a disk; a device
+    /// or a FIFO never is a picture.
     fn check(&self) -> Result<(), String> {
         let mut keys = std::collections::BTreeMap::new();
         for binding in self.common.bindings.keys() {
@@ -248,8 +252,6 @@ impl Settings for Config {
         {
             return Err("programs: a program without a title or a command".into());
         }
-        // The clock fits the tray of the taskbar; a long format such as
-        // 600 times %A made a text of kilobytes each minute (W10).
         if self.clock_format.chars().count() > 64 {
             return Err("clock_format: at most 64 characters".into());
         }
@@ -269,8 +271,6 @@ impl Settings for Config {
                 file.display()
             ));
         }
-        // A missing file may come back, for example with a disk; a device
-        // or a FIFO never is a picture.
         if let Picture::File(file) = &self.wallpaper.picture
             && file.exists()
         {

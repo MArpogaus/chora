@@ -446,6 +446,7 @@ impl DisplayDialog {
         body
     }
 
+    /// The desktop with a taskbar, as XP's small picture of it.
     fn settings_tab(
         &self,
         theme: &mut Theme,
@@ -453,7 +454,6 @@ impl DisplayDialog {
         controls: &mut Vec<Control>,
     ) -> Picture {
         let [.., sw, sh] = SCREEN;
-        // The desktop with a taskbar, as XP's small picture of it.
         let screen = self.screen_picture(theme).svg(format!(
             r##"<rect y="{}" width="{sw}" height="6" fill="#245EDB"/><rect y="{}" width="20" height="6" rx="1.5" fill="#3C9A3C"/>"##,
             sh - 6,
@@ -917,24 +917,24 @@ mod tests {
         p.click(&Hit::Control(name.into(), at))
     }
 
+    /// Content of twice the view: the thumb is half the track.
+    /// Nothing to scroll: the thumb fills the track.
     #[test]
     fn the_thumb_follows_the_offset() {
-        // Content of twice the view: the thumb is half the track.
         assert_eq!(thumb(400, 200, 400, 0), (0, 200));
         assert_eq!(thumb(400, 200, 400, 200), (200, 200));
         assert_eq!(thumb(400, 200, 400, 100), (100, 200));
-        // Nothing to scroll: the thumb fills the track.
         assert_eq!(thumb(400, 500, 400, 0), (0, 400));
     }
 
+    /// (None) is the first row.
+    /// The second row is the first wallpaper.
     #[test]
     fn the_list_chooses_the_background_and_apply_takes_it() {
         let mut p = panel(1);
         assert_eq!(p.chosen(), 4);
-        // (None) is the first row.
         assert_eq!(click(&mut p, "list", [40, 3]), Click::Redraw);
         assert_eq!(file(&p.shown), None);
-        // The second row is the first wallpaper.
         click(&mut p, "list", [40, 1 + ROW + 3]);
         assert_eq!(file(&p.shown), Some(&"/w/wall0.png".into()));
         p.set_position(0);
@@ -952,18 +952,18 @@ mod tests {
         assert_eq!(click(&mut p, "cancel", [1, 1]), Click::Close);
     }
 
+    /// Ten rows, six show.
+    /// A click on the track below the thumb goes a page down, to the
+    /// end at most.
     #[test]
     fn the_scroll_bar_scrolls_the_list() {
         let mut p = panel(1);
-        // Ten rows, six show.
         assert_eq!((p.top, p.max_top()), (0, 4));
         let bar = LIST[2] - 1 - SCROLL + 3;
         click(&mut p, "list", [bar, LIST[3] - 5]);
         assert_eq!(p.top, 1);
         click(&mut p, "list", [bar, 3]);
         assert_eq!(p.top, 0);
-        // A click on the track below the thumb goes a page down, to the
-        // end at most.
         click(&mut p, "list", [bar, LIST[3] - SCROLL - 4]);
         assert_eq!(p.top, 4);
     }

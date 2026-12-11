@@ -58,13 +58,14 @@ impl Position {
 
 /// Where a picture of a size goes on a screen of a size: the rectangle of
 /// the picture, or of the first tile.
+///
+/// The larger of the two scales, so that no edge stays empty.
 pub fn place(position: Position, [iw, ih]: [i32; 2], [w, h]: [i32; 2]) -> Rect {
     match position {
         Position::Center => [(w - iw) / 2, (h - ih) / 2, iw, ih],
         Position::Tile => [0, 0, iw, ih],
         Position::Stretch => [0, 0, w, h],
         Position::Fill => {
-            // The larger of the two scales, so that no edge stays empty.
             let wide = i64::from(iw) * i64::from(h) >= i64::from(ih) * i64::from(w);
             let [fw, fh] = if wide {
                 [scale(iw, h, ih), h]
@@ -84,6 +85,10 @@ fn scale(n: i32, by: i32, of: i32) -> i32 {
 
 /// The desktop of a screen of a size, drawn into a picture of another
 /// size: the wallpaper itself, or its preview in Display Properties.
+///
+/// An unknown size: the picture covers the screen.
+///
+/// From the screen to the picture.
 #[allow(clippy::many_single_char_names, reason = "coordinates and colors")]
 pub fn picture(theme: &Theme, style: &Wallpaper, screen: [i32; 2], [w, h]: [i32; 2]) -> Picture {
     let [r, g, b] = style.color;
@@ -94,11 +99,9 @@ pub fn picture(theme: &Theme, style: &Wallpaper, screen: [i32; 2], [w, h]: [i32;
         return picture;
     };
     let Some(size) = theme.image_size(file) else {
-        // An unknown size: the picture covers the screen.
         return picture.fit(file, [0, 0, w, h], Fit::Cover);
     };
     let [x, y, pw, ph] = place(style.position, size, screen);
-    // From the screen to the picture.
     let sx = |n: i32| scale(n, w, screen[0]);
     let sy = |n: i32| scale(n, h, screen[1]);
     let rect = [sx(x), sy(y), sx(pw).max(1), sy(ph).max(1)];
@@ -140,9 +143,10 @@ pub fn create(
 }
 
 /// Draws the desktop over the work area of its output.
+///
+/// Where the default camera shows it, so that a camera move keeps it
+/// in place in the scene.
 pub fn update(theme: &mut Theme, style: &Wallpaper, output: &OutputInfo) -> Command {
-    // Where the default camera shows it, so that a camera move keeps it
-    // in place in the scene.
     let [x, y, w, h] = output.layout_area();
     let image = theme.render(&picture(theme, style, [w, h], [w, h]));
     Command::Update {
@@ -171,10 +175,14 @@ pub fn dirs(theme: &Theme) -> Vec<PathBuf> {
 mod tests {
     use super::*;
 
+    /// Center: its own size in the middle, also when it is larger.
+    /// Tile: the first tile at the top-left corner.
+    /// Stretch: the whole screen.
+    /// Fill: the whole screen at the aspect ratio of the picture; the
+    /// overflow hangs out on both sides.
     #[test]
     fn the_positions_place_the_picture_like_xp() {
         let screen = [1280, 800];
-        // Center: its own size in the middle, also when it is larger.
         assert_eq!(
             place(Position::Center, [800, 600], screen),
             [240, 100, 800, 600]
@@ -183,15 +191,11 @@ mod tests {
             place(Position::Center, [1600, 1000], screen),
             [-160, -100, 1600, 1000]
         );
-        // Tile: the first tile at the top-left corner.
         assert_eq!(place(Position::Tile, [32, 32], screen), [0, 0, 32, 32]);
-        // Stretch: the whole screen.
         assert_eq!(
             place(Position::Stretch, [800, 600], screen),
             [0, 0, 1280, 800]
         );
-        // Fill: the whole screen at the aspect ratio of the picture; the
-        // overflow hangs out on both sides.
         assert_eq!(
             place(Position::Fill, [800, 600], screen),
             [0, -80, 1280, 960]

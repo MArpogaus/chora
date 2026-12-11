@@ -135,6 +135,7 @@ impl Control {
     }
 
     /// The control under the pointer, down or not.
+    /// The label of the selected tab sits 1 pixel higher.
     pub fn picture(&self, hovered: bool, down: bool) -> Picture {
         let [_, _, w, h] = self.rect;
         let hot = hovered && self.enabled;
@@ -175,7 +176,6 @@ impl Control {
                 ))
             }
             Kind::Tab(selected) => {
-                // The label of the selected tab sits 1 pixel higher.
                 let top = i32::from(*selected);
                 picture.svg(tab_svg(w, h, *selected, hot)).text(
                     Text::new(&self.label, Font::Ui, BLACK, [0, top, w, TAB_HEIGHT]).centered(),
@@ -210,6 +210,8 @@ pub struct Page {
 /// A row of tabs from the left edge of a page at `x`, `y` the top of the
 /// page: each as wide as its label and 10 pixels, 1 pixel apart, the
 /// selected one 2 pixels larger on each side and on top.
+///
+/// The selected tab lies above its neighbors.
 pub fn tabs(theme: &Theme, [x, y]: [i32; 2], labels: &[&str], selected: usize) -> Vec<Control> {
     let mut left = x + 2;
     let mut out = Vec::new();
@@ -229,7 +231,6 @@ pub fn tabs(theme: &Theme, [x, y]: [i32; 2], labels: &[&str], selected: usize) -
         ));
         left += w + 1;
     }
-    // The selected tab lies above its neighbors.
     out.sort_by_key(|c| matches!(c.kind, Kind::Tab(true)));
     out
 }
@@ -261,11 +262,12 @@ pub fn tab_page([x, y, w, h]: Rect) -> String {
 
 /// A group box: a rounded line around a rectangle with the caption in
 /// blue at its top left, which breaks the line.
+///
+/// The line runs through the middle of the caption.
 #[allow(clippy::many_single_char_names, reason = "coordinates")]
 pub fn group_box(theme: &Theme, picture: Picture, [x, y, w, h]: Rect, caption: &str) -> Picture {
     #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
     let width = theme.text_width(caption, Font::Ui).ceil() as i32;
-    // The line runs through the middle of the caption.
     let top = f64::from(y + 6) + 0.5;
     let [l, r, b] = [
         f64::from(x) + 0.5,
@@ -379,13 +381,14 @@ pub fn push_face(w: i32, h: i32, enabled: bool) -> String {
 }
 
 /// A drop-down list of a size with its text, gray when disabled.
+///
+/// XP pales the button of a disabled list.
 pub fn combo([w, h]: [i32; 2], text: &str, enabled: bool) -> Picture {
     let color = if enabled { BLACK } else { GRAY };
     let mut picture = Picture::new(w, h)
         .svg(field([0, 0, w, h]))
         .svg(arrow_button([w - 18, 2, 16, h - 4], false));
     if !enabled {
-        // XP pales the button of a disabled list.
         picture = picture.svg(format!(
             r##"<rect x="{}" y="2" width="16" height="{}" fill="#fff" fill-opacity="0.55"/>"##,
             w - 18,
@@ -543,6 +546,8 @@ fn button_svg(w: i32, h: i32, look: Look) -> String {
 /// A check box at the left, `y` from the top: XP's green check in a box
 /// with a dark blue border and a face that grows white to the bottom
 /// right.
+///
+/// Seven columns of three pixels: the hook of XP's check.
 fn check_svg(y: i32, on: bool, look: Look) -> String {
     let mut svg = box_face(y, look, false);
     if on {
@@ -551,7 +556,6 @@ fn check_svg(y: i32, on: bool, look: Look) -> String {
         } else {
             "#21A121"
         };
-        // Seven columns of three pixels: the hook of XP's check.
         for (i, top) in [2, 3, 4, 3, 2, 1, 0].into_iter().enumerate() {
             let _ = write!(
                 svg,
@@ -618,6 +622,8 @@ fn box_face(y: i32, look: Look, round: bool) -> String {
 /// A tab: rounded at the top, white growing gray to the bottom; the
 /// selected one is white with XP's orange line on top, as is a tab under
 /// the pointer.
+///
+/// Without a bottom edge: the selected tab joins its page.
 #[allow(clippy::many_single_char_names, reason = "coordinates")]
 fn tab_svg(w: i32, h: i32, selected: bool, hot: bool) -> String {
     let stops = if selected {
@@ -626,7 +632,6 @@ fn tab_svg(w: i32, h: i32, selected: bool, hot: bool) -> String {
         "#FFFFFF:0,#F3F3EF:0.6,#ECEBE6:1"
     };
     let mut svg = gradient("tab", stops, false);
-    // Without a bottom edge: the selected tab joins its page.
     let bottom = if selected { h } else { h - 1 };
     let [l, r] = [0.5, f64::from(w) - 0.5];
     let t = 0.5;
@@ -713,6 +718,7 @@ impl Content {
     }
 
     /// Creates the group with the nodes of a page.
+    /// A click on the face stays in the window.
     pub fn create(&mut self, theme: &mut Theme, page: Page) -> Vec<Command> {
         self.page = page;
         let mut commands = vec![Command::Create {
@@ -729,7 +735,6 @@ impl Content {
                 props: PropsUpdate {
                     image: Some(theme.render(body)),
                     meta: Some(spoken(body)),
-                    // A click on the face stays in the window.
                     input: Some(InputMode::Accept),
                     ..PropsUpdate::default()
                 },
@@ -1242,11 +1247,11 @@ pub mod tests {
         std::fs::copy(out, &target).expect("the preview is written");
     }
 
+    /// The selected tab comes last, so that it lies on top.
     #[test]
     fn tabs_line_up_with_the_selected_one_on_top() {
         let (theme, cache) = theme("tabs");
         let tabs = tabs(&theme, [6, 27], &["Taskbar", "Start Menu"], 0);
-        // The selected tab comes last, so that it lies on top.
         assert_eq!(tabs[1].kind, Kind::Tab(true));
         let [x, y, w, h] = tabs[1].rect;
         assert_eq!([x, y, h], [6, 7, 21]);
@@ -1255,6 +1260,8 @@ pub mod tests {
         let _ = std::fs::remove_dir_all(cache);
     }
 
+    /// A disabled button takes no click, and a release elsewhere
+    /// clicks nothing.
     #[test]
     fn a_click_reports_the_control_and_the_point_in_it() {
         let (mut theme, cache) = theme("click");
@@ -1277,8 +1284,6 @@ pub mod tests {
             click(&mut dialog, &mut theme, "xp-dlg-t-content-c-ok", [160, 290]),
             Some(Hit::Control("ok".into(), [4, 3]))
         );
-        // A disabled button takes no click, and a release elsewhere
-        // clicks nothing.
         assert_eq!(
             click(
                 &mut dialog,
@@ -1296,6 +1301,8 @@ pub mod tests {
         let _ = std::fs::remove_dir_all(cache);
     }
 
+    /// The group sits at the corner of the shadow, for the layer of
+    /// the wobble.
     #[test]
     fn the_title_bar_drags_the_dialog() {
         let (mut theme, cache) = theme("drag");
@@ -1305,8 +1312,6 @@ pub mod tests {
         assert!(dialog.dragging());
         dialog.drag([350.0, 100.0], [0, 0, 800, 570]);
         assert_eq!(dialog.origin, [origin[0] + 50, origin[1] - 160]);
-        // The group sits at the corner of the shadow, for the layer of
-        // the wobble.
         let ([lx, ly], [lw, _]) = dialog.layer();
         assert_eq!(
             [lx, ly],

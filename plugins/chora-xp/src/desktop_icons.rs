@@ -271,8 +271,8 @@ impl DesktopIcons {
     /// Where each icon goes: its moved place, else the cell it kept, else
     /// the next free cell of the columns, and the Recycle Bin at the
     /// bottom right.
+    /// Enough cells for the new icons beside the kept ones.
     fn place(&self, kept: &HashMap<String, [i32; 2]>) -> Vec<[i32; 2]> {
-        // Enough cells for the new icons beside the kept ones.
         let (grid, bin) = layout(self.items.len() + kept.len(), self.area);
         let fixed = |item: &Item| {
             if item.open == Open::Trash {
@@ -341,6 +341,7 @@ impl DesktopIcons {
     }
 
     /// Selects some icons, and shows those whose look changed.
+    /// A selected label shows whole, above the icons below it, as on XP.
     fn set_selection(
         &mut self,
         theme: &mut Theme,
@@ -358,7 +359,6 @@ impl DesktopIcons {
             .iter()
             .map(|&i| self.look(theme, icons, i))
             .collect();
-        // A selected label shows whole, above the icons below it, as on XP.
         commands.extend(
             changed
                 .into_iter()
@@ -549,6 +549,7 @@ impl DesktopIcons {
         Some(commands)
     }
 
+    /// ponytail: all or nothing; XP finds the nearest free cell for each.
     pub fn release(
         &mut self,
         theme: &mut Theme,
@@ -587,7 +588,6 @@ impl DesktopIcons {
             .map(|j| self.places[j])
             .collect();
         let cells: Vec<[i32; 2]> = moved.iter().map(|(_, c)| *c).collect();
-        // ponytail: all or nothing; XP finds the nearest free cell for each.
         if fits(&cells, &staying) {
             for (i, cell) in &moved {
                 self.places[*i] = *cell;
@@ -647,6 +647,8 @@ fn fits(cells: &[[i32; 2]], staying: &[[i32; 2]]) -> bool {
 /// the label below it, in at most two lines unless it is selected. A
 /// selected label is white on XP's dark blue, with a dotted focus
 /// rectangle while the desktop has the focus.
+///
+/// The box as on XP: 1 pixel of room left of the ink, 2 right of it.
 fn picture(
     theme: &mut Theme,
     icons: &mut Icons,
@@ -660,7 +662,6 @@ fn picture(
     #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
     let text = widths.iter().copied().fold(0.0, f64::max).ceil() as i32;
     let rows = i32::try_from(lines.len()).unwrap_or(1);
-    // The box as on XP: 1 pixel of room left of the ink, 2 right of it.
     let boxed = [
         (CELL_W - text - 2) / 2,
         LABEL_TOP,
@@ -1038,9 +1039,9 @@ mod tests {
         assert_eq!(desk.strip([0, 0, 800, 570]), 88);
     }
 
+    /// From any corner to the opposite one.
     #[test]
     fn the_selection_rectangle_touches_icons_and_labels() {
-        // From any corner to the opposite one.
         assert_eq!(band_rect([50.4, 90.0], [10.0, 20.7]), [10, 20, 40, 70]);
         let cell = [0, 88];
         assert!(touches([60, 60, 20, 40], cell));
@@ -1050,6 +1051,10 @@ mod tests {
         assert!(!touches([0, 40, 80, 36], cell));
     }
 
+    /// A band from the empty desktop over the first two icons.
+    /// A drag of one of them moves both by two cells to the right.
+    /// The right button on one of them keeps both selected.
+    /// A click on the empty desktop clears the selection.
     #[test]
     fn a_band_selects_and_a_drag_moves_the_selected_icons_together() {
         let (mut theme, cache) = crate::dialog::tests::theme("band");
@@ -1064,22 +1069,18 @@ mod tests {
         desk.items = vec![item("a"), item("b"), item("c")];
         desk.places = vec![[8, 8], [8, 96], [300, 300]];
         desk.area = [0, 0, 800, 570];
-        // A band from the empty desktop over the first two icons.
         desk.press_empty(&mut theme, &mut icons, [100.0, 10.0]);
         assert_eq!(desk.band, Some([100.0, 10.0]));
         desk.drag(&mut theme, &mut icons, [20.0, 100.0]);
         assert_eq!(desk.selected, ["a", "b"]);
         desk.release(&mut theme, &mut icons, [20.0, 100.0]);
         assert_eq!(desk.band, None);
-        // A drag of one of them moves both by two cells to the right.
         desk.press(&mut theme, &mut icons, "xp-icon-1", [37.0, 100.0]);
         assert_eq!(desk.drag(&mut theme, &mut icons, [187.0, 104.0]).len(), 2);
         desk.release(&mut theme, &mut icons, [187.0, 104.0]);
         assert_eq!(desk.places, [[168, 8], [168, 96], [300, 300]]);
-        // The right button on one of them keeps both selected.
         desk.select_for_menu(&mut theme, &mut icons, "a".into());
         assert_eq!(desk.selected, ["a", "b"]);
-        // A click on the empty desktop clears the selection.
         desk.press_empty(&mut theme, &mut icons, [600.0, 10.0]);
         desk.release(&mut theme, &mut icons, [600.0, 10.0]);
         assert_eq!(desk.selected, Vec::<String>::new());
@@ -1177,6 +1178,8 @@ mod tests {
         );
     }
 
+    /// b goes to the trash: c stays where it is.
+    /// A new icon takes the free cell of b.
     #[test]
     fn icons_keep_their_cells_and_new_ones_take_free_cells() {
         let mut desk = DesktopIcons::new("foot");
@@ -1190,11 +1193,9 @@ mod tests {
         desk.items = vec![item("a"), item("b"), item("c")];
         desk.places = desk.place(&HashMap::new());
         assert_eq!(desk.places, [[8, 8], [8, 96], [8, 184]]);
-        // b goes to the trash: c stays where it is.
         let kept = desk.cells();
         desk.items = vec![item("a"), item("c")];
         assert_eq!(desk.place(&kept), [[8, 8], [8, 184]]);
-        // A new icon takes the free cell of b.
         desk.items = vec![item("a"), item("aa"), item("c")];
         assert_eq!(desk.place(&kept), [[8, 8], [8, 96], [8, 184]]);
     }

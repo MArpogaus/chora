@@ -100,6 +100,8 @@ fn main() -> ExitCode {
 }
 
 /// One connection to the core: window management until Turn Off.
+///
+/// Nodes of a plugin with resume outlive it for the grace time.
 fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings::File::<Config>::path(args.config.clone(), "chora-xp")?;
     let settings = settings::File::<Config>::load(path, config::DEFAULT)?;
@@ -122,7 +124,6 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         drop(wm);
         return Err(restart().into());
     }
-    // Nodes of a plugin with resume outlive it for the grace time.
     Ok(wm.leave()?)
 }
 
@@ -175,11 +176,14 @@ fn event_loop(wm: &mut Wm) -> Result<(), ClientError> {
 /// Moves of the pointer that queued up, as during a slow redraw of a
 /// drag, count as the last one: the event to handle, and the one after
 /// the moves.
+///
+/// injected: only coalesces moves; hears drops injected ones in the handler
+///
+/// injected: only coalesces moves; hears drops injected ones in the handler
 fn last_move(wm: &mut Wm, mut event: Event) -> Result<(Event, Option<Event>), ClientError> {
     while matches!(event, Event::PointerMoved { .. }) {
-        // injected: only coalesces moves; hears drops injected ones in the handler
         match wm.conn_event(Duration::from_micros(1))? {
-            Some(next @ Event::PointerMoved { .. }) => event = next, // injected: only coalesces moves; hears drops injected ones in the handler
+            Some(next @ Event::PointerMoved { .. }) => event = next,
             next => return Ok((event, next)),
         }
     }

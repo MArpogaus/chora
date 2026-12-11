@@ -145,6 +145,8 @@ pub struct Menu {
 
 impl Menu {
     /// Lays out the menu.
+    /// XP: 4 pixels from the column, 6 from its right and bottom.
+    /// Without desktop files, All Programs runs the launcher.
     pub fn new(config: &Config, apps: Vec<Node>, theme: &Theme, icons: &mut Icons) -> Self {
         let places = places(config, icons);
         let pool = fill_pool(config, &apps, &apps::terminal_emulators());
@@ -158,7 +160,6 @@ impl Menu {
         let body = body_height(&entries, &places);
         let height = HEADER + 1 + body + 1 + FOOTER;
         let top = HEADER + 1;
-        // XP: 4 pixels from the column, 6 from its right and bottom.
         let all = [
             FRAME + 4,
             top + body - 6 - ALL_PROGRAMS,
@@ -176,7 +177,6 @@ impl Menu {
             icon: None,
             bold: true,
             kind: Kind::AllPrograms,
-            // Without desktop files, All Programs runs the launcher.
             action: Action::Run(config.launcher.clone()),
             cascade: !apps.is_empty(),
             rect: all,
@@ -437,11 +437,11 @@ impl Menu {
     /// Highlights the entry or the row under the pointer, as XP does, or
     /// ends the highlight when the pointer leaves it. Resting on it opens
     /// or closes cascades after a delay.
+    /// The entry of an open context menu stays lit.
     pub fn hover(&mut self, theme: &mut Theme, node: &str, on: bool) -> Vec<Command> {
         let Some(part) = self.part(node) else {
             return Vec::new();
         };
-        // The entry of an open context menu stays lit.
         if !on && self.held == Some(part) {
             return Vec::new();
         }
@@ -496,14 +496,14 @@ impl Menu {
 
     /// Opens the cascade of the entry or row that the pointer rests on, or
     /// closes the cascades that it left.
+    /// Only for what is still under the pointer, not for what it
+    /// crossed on its way into a cascade.
     pub fn rest(&mut self, theme: &mut Theme, icons: &mut Icons, now: Instant) -> Vec<Command> {
         let Some((_, part)) = self.pending.filter(|(at, _)| now >= *at) else {
             return Vec::new();
         };
         self.pending = None;
         match part {
-            // Only for what is still under the pointer, not for what it
-            // crossed on its way into a cascade.
             Press::Entry(i) if self.hovered != Some(i) => Vec::new(),
             Press::Entry(i) if self.entries[i].cascade => self.open_root(theme, icons, i),
             Press::Entry(_) => self.close_from(theme, 0),
@@ -577,6 +577,7 @@ impl Menu {
     /// highlight in a column or a cascade, Left and Right go between the
     /// columns and into and out of the cascades, Return acts, and Escape
     /// closes the innermost cascade, then the menu.
+    /// Back to the entry of the cascade.
     pub fn key(&mut self, theme: &mut Theme, icons: &mut Icons, key: &str) -> Key<Action> {
         let Some(level) = self.cascades.iter().rposition(|c| c.hovered.is_some()) else {
             return self.entry_key(theme, icons, key);
@@ -605,7 +606,6 @@ impl Menu {
             "Left" | "Escape" => {
                 let mut commands = self.close_from(theme, level);
                 if level == 0 {
-                    // Back to the entry of the cascade.
                     let old = self.hovered.replace(self.root);
                     commands.extend(old.map(|i| self.look(theme, i)));
                     commands.push(self.look(theme, self.root));
@@ -619,16 +619,17 @@ impl Menu {
     }
 
     /// A key on the entries of the two columns.
+    /// A cascade that the pointer opened closes first.
+    /// &Log Off and T&urn Off Computer, as on XP.
+    /// The entry of the other column nearest in height.
     fn entry_key(&mut self, theme: &mut Theme, icons: &mut Icons, key: &str) -> Key<Action> {
         let target = match (key, self.hovered) {
-            // A cascade that the pointer opened closes first.
             ("Escape", _) => {
                 return match self.cascades.len().checked_sub(1) {
                     Some(innermost) => Key::Commands(self.close_from(theme, innermost)),
                     None => Key::Close,
                 };
             }
-            // &Log Off and T&urn Off Computer, as on XP.
             ("l" | "L", _) => return Key::Act(Action::LogOff),
             ("u" | "U", _) => return Key::Act(Action::TurnOff),
             ("Down" | "Up", None) => self.column(true).first().copied(),
@@ -655,7 +656,6 @@ impl Menu {
                 return Key::Act(self.entries[i].action.clone());
             }
             ("Left" | "Right", Some(i)) => {
-                // The entry of the other column nearest in height.
                 let [x, y, ..] = self.entries[i].rect;
                 self.column(x >= LEFT)
                     .into_iter()
@@ -705,6 +705,7 @@ impl Menu {
     /// it is open, and closes the other one. All Programs grows up from its
     /// button; the Control Panel opens beside the menu, level with its
     /// row.
+    /// As if the menu had the shadow of a cascade.
     fn open_root(&mut self, theme: &mut Theme, icons: &mut Icons, index: usize) -> Vec<Command> {
         if self.root == index && !self.cascades.is_empty() {
             return Vec::new();
@@ -714,7 +715,6 @@ impl Menu {
         let [x, y, w, h] = self.entries[index].rect;
         let row = [self.origin[0] + x, self.origin[1] + y, w, h];
         let parent = (self.entries[index].kind != Kind::AllPrograms).then(|| {
-            // As if the menu had the shadow of a cascade.
             let shadow = self.margins.shadow();
             [self.origin[0], self.origin[1], WIDTH + shadow, self.height]
         });
@@ -1030,9 +1030,12 @@ fn full_name(passwd: &str, login: &str) -> Option<String> {
 }
 
 /// The places of the right column; an empty title is a separator.
+///
+/// The user directories, else the folders of XP's names in the home
+/// directory.
+///
+/// A cascade, as with XP's "Display as a menu".
 fn places(config: &Config, icons: &mut Icons) -> Vec<Entry> {
-    // The user directories, else the folders of XP's names in the home
-    // directory.
     let open = |dir: &Path| Action::Run(desktop_icons::open_with(&config.file_manager, dir));
     let home = chora_scene::paths::home().unwrap_or_else(|| "/".into());
     let folder = |var: &str, name: &str| {
@@ -1055,7 +1058,6 @@ fn places(config: &Config, icons: &mut Icons) -> Vec<Entry> {
         ("My Music", folder("MUSIC", "Music"), "folder-music", true),
         ("My Computer", open(Path::new("/")), "computer", true),
         ("", run(""), "", false),
-        // A cascade, as with XP's "Display as a menu".
         (CONTROL_PANEL, run(""), "preferences-system", false),
         ("", run(""), "", false),
         ("Help and Support", Action::Help, "help-browser", false),
@@ -1761,6 +1763,7 @@ mod tests {
         }
     }
 
+    /// Escape closes the cascades one by one, then the menu.
     #[test]
     fn the_keys_walk_the_columns_and_the_cascades() {
         let (mut theme, cache) = crate::dialog::tests::theme("startkeys");
@@ -1790,7 +1793,6 @@ mod tests {
         key(&mut menu, "Right");
         assert_eq!(menu.cascades.len(), 2);
         assert!(matches!(key(&mut menu, "Return"), Key::Act(Action::Run(c)) if c == "calc"));
-        // Escape closes the cascades one by one, then the menu.
         key(&mut menu, "Escape");
         key(&mut menu, "Escape");
         assert!(menu.cascades.is_empty());

@@ -266,10 +266,10 @@ impl Window {
     }
 
     /// Fills an area, keeping the old frame to restore it.
+    /// Before its first commit a window has no size yet; it restores
+    /// to the size that it picks (0 in a configure).
     pub fn maximize(&mut self, area: Rect) {
         if self.restore.is_none() {
-            // Before its first commit a window has no size yet; it restores
-            // to the size that it picks (0 in a configure).
             let [w, h] = self.size.unwrap_or([0, 0]);
             self.restore = Some([self.pos[0], self.pos[1], w, h]);
         }
@@ -442,7 +442,7 @@ impl Places {
 /// The frames of `count` windows tiled over an area: in rows one above
 /// the other, or in columns side by side. The last one takes the pixels
 /// that the division leaves.
-// ponytail: strips only; XP tiles four and more windows in a grid.
+/// ponytail: strips only; XP tiles four and more windows in a grid.
 #[allow(clippy::many_single_char_names, reason = "coordinates")]
 pub fn tile(count: usize, [x, y, w, h]: Rect, columns: bool) -> Vec<Rect> {
     let n = i32::try_from(count.max(1)).unwrap_or(i32::MAX);
@@ -489,11 +489,12 @@ mod tests {
             .collect()
     }
 
+    /// The 4 pixel border inside, and 6 pixels of the shadow outside;
+    /// the corners reach 16 pixels along both edges.
+    /// A window that draws its own frame has only the grip outside.
     #[test]
     fn the_border_and_the_grip_outside_take_the_edges() {
         let frame = [100, 100, 400, 300];
-        // The 4 pixel border inside, and 6 pixels of the shadow outside;
-        // the corners reach 16 pixels along both edges.
         let cases = [
             (100.0, 250.0, "l"),
             (94.0, 250.0, "l"),
@@ -516,11 +517,11 @@ mod tests {
         for (x, y, want) in cases {
             assert_eq!(named(edges_at(frame, BORDER, [x, y])), want, "{x} {y}");
         }
-        // A window that draws its own frame has only the grip outside.
         assert_eq!(named(edges_at(frame, 0, [100.0, 250.0])), "-");
         assert_eq!(named(edges_at(frame, 0, [97.0, 250.0])), "l");
     }
 
+    /// Left and top move; right (500) and bottom (400) stay.
     #[test]
     fn a_resize_keeps_the_opposite_edges_and_a_smallest_size() {
         let frame = [100, 100, 400, 300];
@@ -530,7 +531,6 @@ mod tests {
             top: true,
             ..Edges::default()
         };
-        // Left and top move; right (500) and bottom (400) stay.
         assert_eq!(
             resized(frame, left_top, [-20, 30], min),
             [80, 130, 420, 270]
@@ -570,12 +570,12 @@ mod tests {
         assert_eq!(tile(0, area, true), Vec::<Rect>::new());
     }
 
+    /// It restores to a size of its own choice.
     #[test]
     fn a_window_maximized_before_its_first_commit_stays_maximized() {
         let mut w = Window::new("s1", None, None);
         w.maximize([0, 0, 1280, 770]);
         assert!(w.maximized());
-        // It restores to a size of its own choice.
         let Some(Command::Configure { size, .. }) = w.unmaximize(false) else {
             panic!("a configure");
         };

@@ -131,6 +131,9 @@ pub fn wallpapers(dirs: &[PathBuf]) -> Vec<PathBuf> {
 }
 
 /// The cascade of the Control Panel for the wallpaper and the effects.
+///
+/// XP draws a calendar; the `WindowsXP` theme has no
+/// `preferences-system-time`.
 pub fn menu(
     wallpaper: Option<&Path>,
     walls: &[PathBuf],
@@ -172,8 +175,6 @@ pub fn menu(
     let mut nodes = vec![
         Node {
             title: "Date and Time".into(),
-            // XP draws a calendar; the WindowsXP theme has no
-            // preferences-system-time.
             icon: "x-office-calendar".into(),
             kind: Kind::Pick(Setting::DateTime, false),
         },

@@ -355,11 +355,14 @@ fn time_box(now: NaiveDateTime) -> Picture {
 /// XP's analog clock: gray dots for the minutes, turquoise squares for
 /// the hours, the turquoise hour and minute hands with their gray shadow,
 /// and the second hand, which inverts what lies below it.
+///
+/// The page grows gray to the bottom; the clock carries its piece of
+/// it, so that the second hand can invert it.
+///
+/// A kite, widest near the middle, with a short tail.
 fn clock_face(now: NaiveDateTime) -> Picture {
     let [_, top, w, h] = CLOCK;
     let c = f64::from(w) / 2.0;
-    // The page grows gray to the bottom; the clock carries its piece of
-    // it, so that the second hand can invert it.
     let shade = |y: i32| {
         let t = f64::from(y - PAGE[1]) / f64::from(PAGE[3]);
         let mix = |from: f64, to: f64| (from + (to - from) * t).round();
@@ -378,7 +381,6 @@ fn clock_face(now: NaiveDateTime) -> Picture {
     svg += &dial(c, 61.0);
     let [hour, minute, second] = hands(now.hour(), now.minute(), now.second());
     for (angle, length) in [(hour, 35.0), (minute, 47.0)] {
-        // A kite, widest near the middle, with a short tail.
         let kite = format!(
             "M0 -{length}L3 -{:.1}L0 5L-3 -{:.1}Z",
             length * 0.18,
@@ -497,9 +499,11 @@ mod tests {
         assert_eq!(days_in_month(2000, 2), 29);
     }
 
+    /// April 2003 of XP's screenshot starts on a Tuesday.
+    /// March 2026 starts on a Sunday; August 2026 on a Saturday and
+    /// needs the sixth week.
     #[test]
     fn weeks_start_on_sunday() {
-        // April 2003 of XP's screenshot starts on a Tuesday.
         let april = grid(2003, 4);
         assert_eq!(
             april[0],
@@ -508,8 +512,6 @@ mod tests {
         assert_eq!(april[2][2], Some(15));
         assert_eq!(april[4][3], Some(30));
         assert_eq!(april[5], [None; 7]);
-        // March 2026 starts on a Sunday; August 2026 on a Saturday and
-        // needs the sixth week.
         assert_eq!(grid(2026, 3)[0][0], Some(1));
         let august = grid(2026, 8);
         assert_eq!(august[0][6], Some(1));
@@ -525,19 +527,19 @@ mod tests {
         assert_eq!(s, 342.0);
     }
 
+    /// The cell of the 30th: the fifth row, the fourth column.
+    /// February has no 30th.
     #[test]
     fn a_click_on_the_calendar_chooses_the_day() {
         let april = NaiveDate::from_ymd_opt(2003, 4, 15)
             .and_then(|d| d.and_hms_opt(11, 41, 57))
             .expect("a date");
         let mut panel = DateDialog::new(april, [0, 0, 1280, 770]);
-        // The cell of the 30th: the fifth row, the fourth column.
         let [x, y, ..] = cell(3, 4, CALENDAR[2] - 4, 0);
         assert_eq!(panel.day_at([x + 3, y + 3]), Some(30));
         assert_eq!(panel.day_at([5, 25]), None);
         panel.click(&Hit::Control("calendar".into(), [x + 3, y + 3]));
         assert_eq!(panel.day, 30);
-        // February has no 30th.
         panel.set_month(2);
         assert_eq!(panel.day, 28);
         assert_eq!(

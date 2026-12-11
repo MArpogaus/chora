@@ -770,6 +770,8 @@ fn start_button(theme: &Theme, look: &str) -> Picture {
 /// `windows` lists the titles of task buttons, the first one active; the
 /// taskbar shows only its strip when `hidden`, and a window covers part
 /// of it when it is not `on_top`.
+///
+/// A window with XP's blue frame over the taskbar.
 pub fn preview(
     theme: &Theme,
     [w, h]: [i32; 2],
@@ -824,7 +826,6 @@ pub fn preview(
         }
     }
     if !on_top {
-        // A window with XP's blue frame over the taskbar.
         let x = w * 2 / 5;
         picture = picture.svg(format!(
             r##"<rect x="{x}.5" y="2.5" width="{}" height="{}" fill="#fff" stroke="#0831D9" stroke-width="5"/>"##,
@@ -1043,6 +1044,8 @@ mod tests {
         assert_eq!(bar(1).task_target("s0"), Some([105.0, 773.0, 160.0, 24.0]));
     }
 
+    /// It slides down until its strip of 2 pixels shows, in 0.15 s.
+    /// The pointer at the bottom edge brings it back.
     #[test]
     fn a_taskbar_that_hides_itself_leaves_the_work_area_to_the_windows() {
         let mut bar = bar(0);
@@ -1052,14 +1055,12 @@ mod tests {
             ..crate::config::defaults().taskbar
         });
         assert_eq!(bar.usable(), [0, 0, 1280, 798]);
-        // It slides down until its strip of 2 pixels shows, in 0.15 s.
         assert!(bar.sliding());
         bar.slide(0.1);
         assert!(bar.sliding());
         bar.slide(0.1);
         assert!(!bar.sliding());
         assert!((bar.offset - 28.0).abs() < 1e-9);
-        // The pointer at the bottom edge brings it back.
         bar.hide(false);
         bar.slide(0.2);
         assert!(bar.offset.abs() < 1e-9);
