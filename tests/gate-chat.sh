@@ -78,6 +78,7 @@ run_folder() {
     ctl wait id:hud-figure --timeout 20 >/dev/null || fail "$folder: no figure"
     emit voice.state '{"name": "Atlas", "state": "working", "task": "Write file", "step": 2, "steps": 2, "seq": 5}'
     sleep 1
+    wait_exported assistant || fail "$folder: the assistant exports no methods"
     ctl call assistant chat.show '{"name": "atlas"}' >/dev/null || fail "$folder: chat.show failed"
     ctl wait id:hud-chat --timeout 10 >/dev/null || fail "$folder: no chat view"
     local text lines=$out/$folder.lines

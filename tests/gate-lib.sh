@@ -240,6 +240,7 @@ until_ok() {
         sleep 0.25
     done
 }
+wait_exported() { until_ok "ctl call '$1' state.get >/dev/null 2>&1" "${2:-120}"; }
 grant() { "$bin/choractl" grant agent "$@" || fail "the grant $*"; }
 holds() {
     local step
