@@ -2791,6 +2791,36 @@ pub(crate) mod tests {
         ));
     }
 
+    /// qc8-1: the flag of the grab says "give key", not a chord in the core.
+    #[test]
+    fn place_a_grab_with_the_anywhere_flag_goes_to_its_grab_whatever_the_chord() {
+        let (mut core, _walk, mut xp) = walk_beside_xp();
+        xp.ok(
+            &mut core,
+            "input.grab",
+            json!({"binding": "Super+g", "anywhere": true}),
+        );
+        assert!(matches!(
+            super_key(&core, false, smithay::input::keyboard::Keysym::g),
+            Some(super::KeyAction::Grab(..))
+        ));
+    }
+
+    #[test]
+    fn place_a_super_alt_digit_grab_without_the_flag_goes_to_the_walk() {
+        let mut core = Core::new();
+        core.add_output("screen", (64, 48));
+        core.add_output("other", (64, 48));
+        let mut walk = claimer(&mut core, "walk", [0.0, 0.0, 64.0, 48.0]);
+        let mut xp = claimer(&mut core, "xp", [64.0, 0.0, 64.0, 48.0]);
+        xp.ok(&mut core, "input.grab", json!({"binding": "Super+Alt+1"}));
+        apply(&mut walk, &mut core, &focus_node(Some("walk")));
+        assert!(
+            super_key(&core, true, smithay::input::keyboard::Keysym::_1).is_none(),
+            "without the flag the chord is a key of the walk"
+        );
+    }
+
     #[test]
     fn a_key_of_a_look_on_the_same_screen_stays_with_its_grab() {
         let mut core = Core::new();
