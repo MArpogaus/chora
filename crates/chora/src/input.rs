@@ -2768,7 +2768,11 @@ pub(crate) mod tests {
         let mut walk = claimer(&mut core, "walk", [0.0, 0.0, 64.0, 48.0]);
         let mut xp = claimer(&mut core, "xp", [64.0, 0.0, 64.0, 48.0]);
         xp.ok(&mut core, "input.grab", json!({"binding": "Super+t"}));
-        xp.ok(&mut core, "input.grab", json!({"binding": "Super+Alt+2"}));
+        xp.ok(
+            &mut core,
+            "input.grab",
+            json!({"binding": "Super+Alt+2", "anywhere": true}),
+        );
         apply(&mut walk, &mut core, &focus_node(Some("walk")));
         (core, walk, xp)
     }

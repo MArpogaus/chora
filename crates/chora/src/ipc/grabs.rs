@@ -19,7 +19,12 @@ impl State {
     /// Only on the main socket: a confined client could claim a little
     /// less than an output and so take every press of the binding.
     /// Each window manager gets the moves of its own windows.
-    pub(super) fn ipc_grab(&mut self, conn: u64, binding: Binding) -> Result<Value, RpcError> {
+    pub(super) fn ipc_grab(
+        &mut self,
+        conn: u64,
+        binding: Binding,
+        anywhere: bool,
+    ) -> Result<Value, RpcError> {
         let Some(name) = self.ipc.name(conn).map(str::to_owned) else {
             return Err(rejected("send hello first"));
         };
@@ -57,6 +62,9 @@ impl State {
             ));
         }
         let normal = binding.to_string();
+        if anywhere {
+            self.ipc.anywhere.push((conn, binding.clone()));
+        }
         self.ipc.grabs.push((binding, trigger, conn));
         Ok(Value::String(normal))
     }
@@ -70,6 +78,9 @@ impl State {
         self.ipc
             .grabs
             .retain(|(b, t, c)| !(*c == conn && b.mods == binding.mods && *t == trigger));
+        self.ipc
+            .anywhere
+            .retain(|(c, b)| !(*c == conn && b == binding));
         if self.ipc.grabs.len() == before {
             return Err(rejected(format!("{binding} is no grab of this connection")));
         }

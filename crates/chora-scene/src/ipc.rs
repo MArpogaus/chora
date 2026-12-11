@@ -392,6 +392,21 @@ pub struct Subscribe {
 pub struct Grab {
     /// The binding, for example `Super+Return`.
     pub binding: crate::Binding,
+    /// A give key: the key goes to the grab wherever the keyboard is, also
+    /// while another look has it. Absent means false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub anywhere: bool,
+}
+
+impl Grab {
+    /// The grab of a binding that is no give key.
+    #[must_use]
+    pub fn new(binding: crate::Binding) -> Self {
+        Self {
+            binding,
+            anywhere: false,
+        }
+    }
 }
 
 /// Parameters of `output.reserve`: space at the edges of an output that the

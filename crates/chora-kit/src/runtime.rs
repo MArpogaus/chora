@@ -195,6 +195,8 @@ pub struct Runtime<A> {
     pub(crate) swallow: Option<(String, A)>,
     /// The grabbed bindings that swallow, as the core names them.
     pub(crate) swallowed: std::collections::HashSet<String>,
+    /// The held grabs that the core knows as give keys (`anywhere`).
+    anywhere: std::collections::HashSet<String>,
     /// The window managers that connected after the plugin.
     pub(crate) after: std::collections::BTreeSet<String>,
     /// The window managers of [`Self::after`] that said that they swallow
@@ -260,6 +262,7 @@ impl<A> Runtime<A> {
             waiting: Vec::new(),
             swallow: None,
             swallowed: std::collections::HashSet::new(),
+            anywhere: std::collections::HashSet::new(),
             after: std::collections::BTreeSet::new(),
             joined: std::collections::BTreeSet::new(),
             said: false,
@@ -451,6 +454,10 @@ impl<A> Runtime<A> {
     ) -> Result<bool, ClientError> {
         let text = binding.to_string();
         self.waiting.retain(|(waits, ..)| *waits != text);
+        let anywhere = !swallows && self.give_keys.is_some() && crate::give::is_give_key(&text);
+        if anywhere != self.anywhere.contains(&text) {
+            self.let_go(&text)?;
+        }
         let normal = if let Some(held) = self.grabs.iter_mut().find(|(b, _)| *b == text) {
             held.1 = action;
             text
@@ -459,7 +466,10 @@ impl<A> Runtime<A> {
             self.grabs.push((normal.clone(), action));
             normal
         } else {
-            match self.conn.call::<_, String>("input.grab", Grab { binding }) {
+            match self
+                .conn
+                .call::<_, String>("input.grab", Grab { binding, anywhere })
+            {
                 Ok(normal) => {
                     self.grabs.push((normal.clone(), action));
                     normal
@@ -477,12 +487,40 @@ impl<A> Runtime<A> {
                 Err(err) => return Err(err),
             }
         };
+        if anywhere {
+            self.anywhere.insert(normal.clone());
+        }
         if swallows {
             self.swallowed.insert(normal);
         } else {
             self.swallowed.remove(&normal);
         }
         Ok(true)
+    }
+
+    /// Lets a held binding go before it is grabbed again with the other
+    /// flag `anywhere`: a swallow that becomes a give key, or the reverse.
+    fn let_go(&mut self, text: &str) -> Result<(), ClientError> {
+        let held =
+            self.grabs.iter().any(|(b, _)| b == text) || self.old_grabs.iter().any(|b| b == text);
+        if !held {
+            return Ok(());
+        }
+        let binding = text
+            .parse()
+            .map_err(|err| RpcError::new(RpcError::INVALID_PARAMS, format!("{text}: {err}")))?;
+        self.conn.call::<_, Value>(
+            "input.ungrab",
+            Grab {
+                binding,
+                anywhere: false,
+            },
+        )?;
+        self.grabs.retain(|(b, _)| b != text);
+        self.old_grabs.retain(|b| b != text);
+        self.anywhere.remove(text);
+        self.swallowed.remove(text);
+        Ok(())
     }
 
     /// Lets all grabbed bindings go, except the give keys while the
@@ -539,8 +577,14 @@ impl<A> Runtime<A> {
             let binding = normal.parse().map_err(|err| {
                 RpcError::new(RpcError::INVALID_PARAMS, format!("{normal}: {err}"))
             })?;
-            self.conn
-                .call::<_, Value>("input.ungrab", Grab { binding })?;
+            self.anywhere.remove(&normal);
+            self.conn.call::<_, Value>(
+                "input.ungrab",
+                Grab {
+                    binding,
+                    anywhere: false,
+                },
+            )?;
         }
         Ok(())
     }
