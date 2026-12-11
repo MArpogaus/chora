@@ -186,7 +186,7 @@ fn media_key(trigger: Trigger) -> bool {
     matches!(trigger, Trigger::Key(sym) if MEDIA_KEYS.contains(&sym))
 }
 
-// Each bool is one fact of the connection; no state machine joins them.
+/// Each bool is one fact of the connection; no state machine joins them.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "the connection keeps several independent flags"
@@ -817,7 +817,15 @@ impl State {
 
     /// Registers a connection of the main socket, or with `fixed` of a
     /// client socket.
+    ///
+    /// The event loop watches a copy; reads go through `Conn::stream`.
     fn ipc_accept_as(&mut self, stream: UnixStream, socket: Socket) -> Result<(), String> {
+        /// A close with unread bytes in the receive queue sends an RST
+        /// and eats the error line, so read what arrived before closing.
+        fn drain(mut stream: &UnixStream) {
+            let mut buf = [0; 4096];
+            while matches!(stream.read(&mut buf), Ok(n) if n > 0) {}
+        }
         fn failed(err: impl std::fmt::Display) -> String {
             format!("a connection failed: {err}")
         }
@@ -826,13 +834,9 @@ impl State {
         if let Some(reason) = self.ipc.refusal(pid, socket.name()) {
             let error = RpcError::new(RpcError::LIMIT_REACHED, reason.clone());
             let _ = (&stream).write_all(&line(&Message::error(Value::Null, error)));
-            // A close with unread bytes in the receive queue sends an RST
-            // and eats the error line, so read what arrived before closing.
-            let mut drain = [0; 4096];
-            while matches!((&stream).read(&mut drain), Ok(n) if n > 0) {}
+            drain(&stream);
             return Err(format!("refusing a connection: {reason}"));
         }
-        // The event loop watches a copy; reads go through `Conn::stream`.
         let watched = stream.try_clone().map_err(failed)?;
         let id = self.ipc.next;
         self.ipc.next += 1;
@@ -1213,6 +1217,7 @@ mod tests {
             .unwrap_or(Value::Null)
     }
 
+    /// The 10x10 rect scales to 20x20 at (100, 50) and the pan moves it.
     #[test]
     fn query_reports_the_screen_rect_of_a_node() {
         let mut core = Core::new();
@@ -1228,7 +1233,6 @@ mod tests {
             {"camera": {"output": "out", "transform": {"translate": [-30, -20]}}},
         ]});
         wm.ok(&mut core, "scene.apply", setup);
-        // The 10x10 rect scales to 20x20 at (100, 50) and the pan moves it.
         assert_eq!(
             query_node(&mut wm, &mut core, "here")["rects"],
             json!({"out": [70.0, 30.0, 20.0, 20.0]}),
@@ -1278,6 +1282,7 @@ mod tests {
         );
     }
 
+    /// The w row divides x by 1 + 0.01 * x, so x = 100 lands at 50.
     #[test]
     fn query_gives_the_box_of_the_projected_shape_for_a_mesh_or_perspective() {
         let mut core = Core::new();
@@ -1287,7 +1292,6 @@ mod tests {
         for i in [0, 5, 10, 15] {
             matrix[i] = 1.0;
         }
-        // The w row divides x by 1 + 0.01 * x, so x = 100 lands at 50.
         matrix[3] = 0.01;
         let setup = json!({"commands": [
             {"create": {"id": "wobbly", "kind": "rect", "parent": "root",
@@ -1312,6 +1316,7 @@ mod tests {
         );
     }
 
+    /// The answer waits for the worker that decodes the file.
     #[test]
     fn query_boxes_mirrored_and_rotated_nodes_and_leaves_out_collapsed_ones() {
         let mut core = Core::new();
@@ -1334,7 +1339,6 @@ mod tests {
                     "props": {"size": [50, 50], "transform": {"scale": [1, 0]}}}},
             ]}),
         );
-        // The answer waits for the worker that decodes the file.
         for _ in 0..1000 {
             if wm.answer(&mut core, sent).is_some() {
                 break;
@@ -1364,13 +1368,13 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
     }
 
+    /// A shader with a size is a layer and draws wherever it stands,
+    /// also outside of any other layer.
     #[test]
     fn query_reports_the_box_of_a_shader_node_with_a_size() {
         let mut core = Core::new();
         core.add_output("out", (800, 600));
         let mut wm = core.named("wm");
-        // A shader with a size is a layer and draws wherever it stands,
-        // also outside of any other layer.
         let setup = json!({"commands": [
             {"create": {"id": "glow", "kind": "shader", "parent": "root",
                 "props": {"size": [40, 20], "shader": "/glow.glsl",
@@ -1391,14 +1395,14 @@ mod tests {
         );
     }
 
+    /// The layer composes into a texture of its size: the mesh stretches
+    /// it to x 120, and nodes outside the size are drawn nowhere. The
+    /// mesh does not move the box of the node inside.
     #[test]
     fn query_cuts_nodes_to_their_ancestor_layer() {
         let mut core = Core::new();
         core.add_output("out", (800, 600));
         let mut wm = core.named("wm");
-        // The layer composes into a texture of its size: the mesh stretches
-        // it to x 120, and nodes outside the size are drawn nowhere. The
-        // mesh does not move the box of the node inside.
         let setup = json!({"commands": [
             {"create": {"id": "mat", "kind": "group", "parent": "root",
                 "props": {"size": [100, 100], "mesh": {"cols": 1, "rows": 1,
@@ -1421,6 +1425,9 @@ mod tests {
         );
     }
 
+    /// The w row divides x by 1 + 0.1 * x, so x 50 lands at 8.33. The
+    /// renderer draws x 40 to 50 at 8.0 to 8.33; the affine box would
+    /// say 40.0 to 50.0.
     #[test]
     fn query_cuts_a_clip_under_a_perspective_matrix_like_the_renderer() {
         let mut core = Core::new();
@@ -1430,7 +1437,6 @@ mod tests {
         for i in [0, 5, 10, 15] {
             matrix[i] = 1.0;
         }
-        // The w row divides x by 1 + 0.1 * x, so x 50 lands at 8.33.
         matrix[3] = 0.1;
         let setup = json!({"commands": [
             {"create": {"id": "win", "kind": "group", "parent": "root",
@@ -1447,8 +1453,6 @@ mod tests {
             .map(Value::as_f64)
             .collect::<Option<Vec<f64>>>()
             .expect("six numbers");
-        // The renderer draws x 40 to 50 at 8.0 to 8.33; the affine box
-        // would say 40.0 to 50.0.
         let near = |got: f64, want: f64| (got - want).abs() < 1e-9;
         assert!(
             near(got[0], 8.0) && near(got[1], 0.0) && near(got[2], 1.0 / 3.0) && near(got[3], 2.0),
@@ -1456,6 +1460,7 @@ mod tests {
         );
     }
 
+    /// The answer waits for the worker that decodes the file.
     #[test]
     fn query_leaves_out_an_image_without_its_asset() {
         let mut core = Core::new();
@@ -1469,7 +1474,6 @@ mod tests {
                     "props": {"size": [10, 10], "image": &path}}},
             ]}),
         );
-        // The answer waits for the worker that decodes the file.
         for _ in 0..1000 {
             if wm.answer(&mut core, sent).is_some() {
                 break;
@@ -1857,6 +1861,7 @@ mod tests {
         client.ok(&mut core, "hello", json!({"name": "wm", "protocol": 0}));
     }
 
+    /// Beyond u32 the answer is still the protocol code.
     #[test]
     fn hello_with_a_higher_protocol_fails_with_the_protocol_code() {
         let mut core = Core::new();
@@ -1868,7 +1873,6 @@ mod tests {
             message.contains("client protocol 2") && message.contains("core protocol 1"),
             "{message}"
         );
-        // Beyond u32 the answer is still the protocol code.
         let (error_code, _) = client.fails(
             &mut core,
             "hello",
@@ -2128,6 +2132,7 @@ mod tests {
 
     /// `choractl mcp` confines its connection of the main socket: the
     /// rules of a client socket hold until a grant of its name opens them.
+    /// Another connection of the name without the flag stays free.
     #[test]
     fn a_confined_main_socket_connection_needs_the_grants_of_a_client_socket() {
         let mut core = Core::new();
@@ -2160,7 +2165,6 @@ mod tests {
         admin.ok(&mut core, "grants.set", grant);
         mcp.send("methods.call", open);
         assert_eq!(mc.event_names(&mut core), ["method.called"]);
-        // Another connection of the name without the flag stays free.
         let mut free = core.connect();
         free.ok(&mut core, "hello", json!({"name": "other"}));
         free.ok(&mut core, "activation.token", Value::Null);
@@ -2554,6 +2558,7 @@ mod tests {
                 .any(|p| p.node.id == "s1")
     }
 
+    /// No window manager is left: the core shows the window.
     #[test]
     fn a_reservation_for_a_keep_nodes_client_ends_with_it() {
         let mut core = Core::new();
@@ -2571,7 +2576,6 @@ mod tests {
         wm.ok(&mut core, "scene.apply", remove_s1_to("agent"));
         drop(agent);
         core.dispatch();
-        // No window manager is left: the core shows the window.
         assert!(placed_by_the_core(&core), "{:?}", whereabouts(&core, "s1"));
         other.ok(&mut core, "scene.apply", attach_s1("root"));
     }
@@ -2648,6 +2652,7 @@ mod tests {
     /// Battle W14: several window managers die in one tick. The windows of
     /// a dead one go only to a connected one, again when that one dies
     /// before it attaches them, and the core shows them after the last.
+    /// b is under the pointer, but it dies in the same tick.
     #[test]
     fn the_windows_of_a_dead_manager_go_to_a_live_one_until_none_is_left() {
         let mut core = Core::new();
@@ -2660,7 +2665,6 @@ mod tests {
         let mut c = claimer(&mut core, "c", [400.0, 0.0, 400.0, 600.0]);
         c.ok(&mut core, "events.subscribe", json!({"events": []}));
         core.state.pointer_layout = (100.0, 100.0).into();
-        // b is under the pointer, but it dies in the same tick.
         drop(a);
         drop(b);
         core.dispatch();
@@ -2675,6 +2679,7 @@ mod tests {
         assert!(placed_by_the_core(&core), "{:?}", whereabouts(&core, "s1"));
     }
 
+    /// A reservation for a client that goes ends: anyone takes it.
     #[test]
     fn a_surface_removed_to_a_client_goes_only_to_it() {
         let mut core = Core::new();
@@ -2707,7 +2712,6 @@ mod tests {
             (node.owner.as_deref(), node.to.as_deref()),
             (Some("b"), None)
         );
-        // A reservation for a client that goes ends: anyone takes it.
         b.ok(&mut core, "scene.apply", remove_s1_to("other"));
         drop(other);
         core.dispatch();
@@ -2719,6 +2723,10 @@ mod tests {
     }
 
     /// A client changes a node of another client only by request (D31).
+    /// The owner gets every action with the arguments of the command and
+    /// decides by doing it or not: nothing happened to the window. Changes
+    /// beyond the four actions stay refused; the owner still changes its
+    /// own node without a request.
     #[test]
     fn a_change_of_a_foreign_node_reaches_its_owner_as_a_request() {
         let mut core = Core::new();
@@ -2728,7 +2736,6 @@ mod tests {
         b.ok(&mut core, "events.subscribe", json!({"events": []}));
         let mut watcher = core.named("watcher");
         watcher.ok(&mut core, "events.subscribe", json!({"events": []}));
-        // The owner gets every action with the arguments of the command.
         for (command, action, args) in [
             (json!({"close": {"surface": "s1"}}), "close", json!({})),
             (json!({"focus": {"surface": "s1"}}), "focus", json!({})),
@@ -2760,19 +2767,15 @@ mod tests {
                 "only the owner"
             );
         }
-        // Nothing happened to the window: the owner decides by doing it
-        // or not.
         assert!(core.state.windows.contains_key("s1"));
         assert_eq!(
             core.state.scene.node("s1").unwrap().parent.as_deref(),
             Some("g")
         );
         assert_eq!(core.state.focused_surface(), None);
-        // Changes beyond the four actions stay refused.
         let update = json!({"commands": [{"update": {"id": "s1", "props": {"visible": false}}}]});
         let (_, message) = b.fails(&mut core, "scene.apply", update);
         assert!(message.contains("belongs to"), "{message}");
-        // The owner still changes its own node without a request.
         wm.ok(
             &mut core,
             "scene.apply",
@@ -2784,6 +2787,7 @@ mod tests {
 
     /// An update of the look of a foreign node reaches its owner after the
     /// core checked it (D58).
+    /// An owner that does not listen would lose the change.
     #[test]
     fn an_update_of_a_foreign_node_reaches_its_owner_as_a_request() {
         let mut core = Core::new();
@@ -2812,7 +2816,6 @@ mod tests {
             "the owner-only props: {message}"
         );
         assert_eq!(wm.events_now(&mut core), Vec::<Value>::new());
-        // An owner that does not listen would lose the change.
         wm.ok(
             &mut core,
             "events.subscribe",
@@ -3004,6 +3007,8 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// The 17th closes at once: it reads the end of the stream. The core
+    /// itself says when the place is free.
     #[test]
     fn a_client_wayland_socket_holds_at_most_16_clients() {
         let (mut core, dir) = socket_dir("wayland-cap");
@@ -3013,7 +3018,6 @@ mod tests {
         let mut clients: Vec<Wayland> = (0..clients::MAX_PER_SOCKET)
             .map(|_| Wayland::connect_to(&mut core, &path))
             .collect();
-        // The 17th closes at once: it reads the end of the stream.
         let refused = |core: &mut Core| {
             let mut extra = UnixStream::connect(&path).unwrap();
             core.dispatch();
@@ -3022,7 +3026,6 @@ mod tests {
         };
         assert!(refused(&mut core));
         clients.pop();
-        // The core itself says when the place is free.
         let held = |core: &Core| {
             usize::try_from(
                 core.state.ipc.clients["agent"]
@@ -3163,6 +3166,7 @@ mod tests {
     }
 
     /// The bound of the logical size holds for `output.configure` too.
+    /// The same size at scale 1 reaches the backend untouched.
     #[test]
     fn a_configure_makes_the_logical_side_not_grow() {
         let mut core = Core::new();
@@ -3175,7 +3179,6 @@ mod tests {
         );
         assert_eq!(error_code, RpcError::REJECTED);
         assert!(text.contains("logical side"), "{text}");
-        // The same size at scale 1 reaches the backend untouched.
         let (_, text) = wm.fails(
             &mut core,
             "output.configure",
@@ -3229,18 +3232,20 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// Each connection counts as from a process of its own, as in a
+    /// container. One more than the cap, with the first: the last is
+    /// refused. Many client sockets together keep room for the main
+    /// socket.
     #[test]
     fn a_client_socket_leaves_room_for_the_main_socket() {
         let (mut core, dir) = socket_dir("flood");
         let mut admin = core.admin();
         let (first, path) = fixed(&mut core, &mut admin, "agent");
-        // Each connection as from a process of its own, as in a container.
         let connect = |core: &mut Core, path: &Path| {
             let client = core.connect_to(path);
             as_other_processes(core);
             client
         };
-        // One more than the cap, with the first: the last is refused.
         let flood: Vec<Client> = (1..=clients::MAX_PER_SOCKET)
             .map(|_| connect(&mut core, &path))
             .collect();
@@ -3254,7 +3259,6 @@ mod tests {
         };
         assert_eq!(fixed_conns(&core), clients::MAX_PER_SOCKET);
         drop((first, flood));
-        // Many client sockets together keep room for the main socket.
         let mut all = Vec::new();
         for i in 0..8 {
             let created = admin.ok(
@@ -3313,9 +3317,9 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// A long directory, so that a long name passes no socket path.
     #[test]
     fn a_client_socket_dir_is_private_and_fits_a_socket_path() {
-        // A long directory, so that a long name passes no socket path.
         let (mut core, dir) = socket_dir("dirs-long");
         let mut admin = core.admin();
         fixed(&mut core, &mut admin, "agent");
@@ -3633,6 +3637,8 @@ mod tests {
         assert_eq!(error, RpcError::MISSING_CAPABILITY, "a confined client");
     }
 
+    /// The safety layer stays free even with the capability, and a bare
+    /// grab fails once the capability is revoked.
     #[test]
     fn grab_any_grabs_keys_without_a_modifier() {
         let mut core = Core::new();
@@ -3642,12 +3648,10 @@ mod tests {
         let grab = |binding: &str| json!({"binding": binding});
         assert_eq!(agent.ok(&mut core, "input.grab", grab("F13")), "F13");
         assert_eq!(agent.ok(&mut core, "input.grab", grab("a")), "a");
-        // the safety layer stays free even with the capability
         let (_, message) = agent.fails(&mut core, "input.grab", grab("Ctrl+Alt+F3"));
         assert_eq!(message, "Ctrl+Alt+F3 belongs to the safety layer");
         core.admin()
             .ok(&mut core, "grants.revoke", json!({"client": "agent"}));
-        // revoked: the next bare grab fails
         let mut late = core.named("agent");
         let (_, message) = late.fails(&mut core, "input.grab", grab("b"));
         assert_eq!(
@@ -3879,12 +3883,12 @@ mod tests {
         assert!(client.closed(&mut core));
     }
 
+    /// A child between its fork and its exec holds such a copy.
     #[test]
     fn a_closed_connection_ends_while_a_forked_child_holds_its_socket() {
         let mut core = Core::new();
         let mut client = core.named("wm");
         let conn = *core.state.ipc.conns.keys().next().expect("a connection");
-        // A child between its fork and its exec holds such a copy.
         let _copy = core.state.ipc.conns[&conn].stream.try_clone().unwrap();
         client.shut_down_writes();
         assert!(client.closed(&mut core));
@@ -4058,6 +4062,7 @@ mod tests {
         }
     }
 
+    /// A process without a connection gets a kept slot, but no second.
     #[test]
     fn the_core_refuses_connections_beyond_its_limits_with_a_reason() {
         let mut core = Core::new();
@@ -4071,7 +4076,6 @@ mod tests {
             clients.push(core.connect());
             as_other_processes(&mut core);
         }
-        // A process without a connection gets a kept slot, but no second.
         clients.push(core.connect());
         assert_eq!(
             refused(&mut core),
@@ -4130,8 +4134,8 @@ mod tests {
         assert_eq!(core.state.ipc.reserved("DP-1"), Edges::default());
     }
 
-    // A claim of a keep_nodes client outlives it; new toplevels must not
-    // stay reserved for a client that is gone.
+    /// A claim of a `keep_nodes` client outlives it; new toplevels must not
+    /// stay reserved for a client that is gone.
     #[test]
     fn a_claim_of_a_gone_client_reserves_nothing() {
         let mut core = Core::new();
@@ -4173,7 +4177,7 @@ mod tests {
         assert_eq!(reserved_for(&core, "s1"), None);
     }
 
-    // A claim goes with null.
+    /// A claim goes with null.
     #[test]
     fn a_claim_goes_with_null() {
         let mut core = Core::new();
@@ -4399,7 +4403,7 @@ mod tests {
         );
     }
 
-    // A dialog goes to the window manager of its parent, not by the pointer.
+    /// A dialog goes to the window manager of its parent, not by the pointer.
     #[test]
     fn a_child_toplevel_goes_to_the_manager_of_its_parent() {
         let mut core = Core::new();
