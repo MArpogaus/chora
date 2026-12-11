@@ -4,15 +4,15 @@
 
 use std::time::{Duration, Instant};
 
-use base64::Engine;
-use futures_util::{SinkExt, StreamExt};
-use serde_json::{Value, json};
-use tokio_tungstenite::tungstenite::Message;
-
 use crate::{
     config::{Backend, Config},
     pcm::{self, RATE},
 };
+
+use base64::Engine;
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{Value, json};
+use tokio_tungstenite::tungstenite::Message;
 
 /// A transcript and the wait from the commit to it.
 #[derive(Debug, PartialEq)]

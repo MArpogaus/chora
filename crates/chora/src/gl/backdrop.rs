@@ -4,7 +4,9 @@
 
 use std::collections::BTreeMap;
 
+use super::{Draw, Program, compile, draw};
 use chora_scene::Uniform;
+
 use smithay::{
     backend::renderer::{
         FrameContext,
@@ -12,8 +14,6 @@ use smithay::{
     },
     utils::{Buffer, Physical, Rectangle, Size},
 };
-
-use super::{Draw, Program, compile, draw};
 
 /// A rectangle of the target of a frame in window coordinates: x and y
 /// from the bottom left, width and height.

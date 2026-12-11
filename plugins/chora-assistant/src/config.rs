@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use crate::folders;
 use chora_draw::{
     bubble::{Corner, Style},
     theme::Sheet,
@@ -13,10 +14,9 @@ use chora_kit::{
     hud::{Anchor, Context, Hud, Source, When},
     settings::Settings,
 };
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-
-use crate::folders;
 
 /// The default settings.
 pub const DEFAULT: &str = include_str!("../assistant.yaml");

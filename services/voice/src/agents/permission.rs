@@ -3,10 +3,10 @@
 
 use std::path::Path;
 
+use super::title;
+
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
-
-use super::title;
 
 /// A question of the agent that waits for the user.
 pub(super) struct Permission {

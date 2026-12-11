@@ -3,12 +3,11 @@
 
 use std::path::PathBuf;
 
-use chora_scene::{Command, Mesh, PropsUpdate, ToplevelState, Transform};
-
 use crate::{
     decoration::{self, BORDER, Button, Look, SHADOW},
     theme::{Rect, Theme},
 };
+use chora_scene::{Command, Mesh, PropsUpdate, ToplevelState, Transform};
 
 /// How far beyond its frame a window still takes a press on an edge, the
 /// only grip of a window that draws its own frame.

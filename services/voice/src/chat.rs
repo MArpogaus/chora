@@ -10,15 +10,15 @@ use std::{
     time::{Duration, Instant},
 };
 
-use serde_json::{Value, json};
-use tokio::sync::{mpsc::UnboundedReceiver, oneshot};
-
 use crate::{
     config::Config,
     llm::{self, Llm, Round},
     speech::Splitter,
     tools::{self, Tools},
 };
+
+use serde_json::{Value, json};
+use tokio::sync::{mpsc::UnboundedReceiver, oneshot};
 
 mod gate;
 mod notes;

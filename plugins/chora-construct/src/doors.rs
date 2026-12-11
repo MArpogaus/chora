@@ -9,6 +9,11 @@
 
 use std::time::{Duration, Instant};
 
+use crate::{
+    BTN_LEFT, ClientError, Construct, NAME,
+    glass::{Surface, face, group, rect, surface, text},
+    hud::Look,
+};
 use chora_kit::{actions::System, volume::Change};
 use chora_kit::{
     glass::{CAPSULE, Material, Type, margin},
@@ -17,12 +22,6 @@ use chora_kit::{
     words::{Language, Word},
 };
 use chora_scene::{Command, Event, InputMode};
-
-use crate::{
-    BTN_LEFT, ClientError, Construct, NAME,
-    glass::{Surface, face, group, rect, surface, text},
-    hud::Look,
-};
 
 /// The group of the doors, and the group of the nodes that take clicks,
 /// which sits at the origin of the output.

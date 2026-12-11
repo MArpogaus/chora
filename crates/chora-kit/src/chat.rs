@@ -9,12 +9,12 @@
 
 use std::collections::VecDeque;
 
-use serde_json::Value;
-
 use crate::{
     ask::{Keys, show_key},
     words::{Language, Word, say},
 };
+
+use serde_json::Value;
 
 /// The entries that the chat keeps, as many as voice keeps.
 const KEPT: usize = 500;

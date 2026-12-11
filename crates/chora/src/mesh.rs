@@ -22,8 +22,8 @@ use std::{
 };
 
 use crate::{gl, render::RenderStats};
-
 use chora_scene::{Mesh, Node, Scene, Transform};
+
 use smithay::{
     backend::{
         allocator::Fourcc,

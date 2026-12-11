@@ -11,7 +11,9 @@ use std::{
     thread::JoinHandle,
 };
 
+use crate::{images::Placement, mesh::MeshRenderer, render::SceneElement};
 use chora_scene::{FontStyle, Node};
+
 use cosmic_text::{
     Attrs, Buffer, CacheKey, CacheKeyFlags, Family, FeatureTag, FontFeatures, FontSystem, Metrics,
     Shaping, Style, SwashCache, SwashContent, SwashImage, Weight, fallback::FontFallbackIter,
@@ -27,8 +29,6 @@ use smithay::{
     },
     utils::{Point, Rectangle, Size, Transform},
 };
-
-use crate::{images::Placement, mesh::MeshRenderer, render::SceneElement};
 
 /// The font size of a text node without `font_size`, in logical pixels.
 pub(crate) const FONT_SIZE: f64 = 16.0;

@@ -4,19 +4,19 @@
 //! the draw list back to front and hits each node under its translation
 //! and positive scale.
 
-use chora_scene::{InputMode, NodeKind, Placed, Transform};
-use serde_json::{Value, json};
-use smithay::{
-    desktop::WindowSurfaceType,
-    reexports::wayland_server::protocol::wl_surface::WlSurface,
-    utils::{Logical, Point},
-};
-
 use super::{node_under, surface_under};
 use crate::{
     output::Spot,
     state::State,
     testing::{Client, Core, wayland::Wayland},
+};
+use chora_scene::{InputMode, NodeKind, Placed, Transform};
+
+use serde_json::{Value, json};
+use smithay::{
+    desktop::WindowSurfaceType,
+    reexports::wayland_server::protocol::wl_surface::WlSurface,
+    utils::{Logical, Point},
 };
 
 enum Hit {

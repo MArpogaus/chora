@@ -16,9 +16,8 @@ use std::{
     collections::{BTreeMap, HashMap},
 };
 
-use chora_scene::{Border, Command, Easing, InputMode, NodeKind, PropsUpdate, Transform, Uniform};
-
 use crate::config::{Colors, Style};
+use chora_scene::{Border, Command, Easing, InputMode, NodeKind, PropsUpdate, Transform, Uniform};
 
 pub const LABEL: &str = "construct-label";
 const LABEL_GLASS: &str = "construct-label-glass";

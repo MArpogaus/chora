@@ -11,10 +11,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{Command, Event};
+
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
-
-use crate::{Command, Event};
 
 /// The environment variable with the path of the IPC socket.
 pub const SOCKET_ENV: &str = "CHORA_SOCKET";

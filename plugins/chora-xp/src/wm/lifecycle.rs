@@ -5,6 +5,8 @@
 //! `refused`. What a window does once it is xp's (the frame, the focus,
 //! the taskbar) stays in `windows.rs`.
 
+use super::{NAME, Wm};
+use crate::taskbar::Bar;
 use chora_kit::{
     give::Give,
     wm::{Change, Created, Origin, Phase, Why},
@@ -13,10 +15,8 @@ use chora_scene::{
     Command, Event,
     ipc::{ClientError, RpcError},
 };
-use serde_json::Value;
 
-use super::{NAME, Wm};
-use crate::taskbar::Bar;
+use serde_json::Value;
 
 impl Wm {
     /// A surface was created: the launch that waited for it is done, and

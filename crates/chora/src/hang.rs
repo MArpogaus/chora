@@ -30,9 +30,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use calloop::EventLoop;
-
 use crate::words::say;
+
+use calloop::EventLoop;
 
 /// The longest sleep of an idle main loop between two beats.
 pub const BEAT_EVERY: Duration = Duration::from_secs(1);

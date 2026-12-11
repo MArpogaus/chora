@@ -19,6 +19,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{
+    burn::{After, Shaders, Window},
+    config::Config,
+};
 use chora_kit::{
     clock,
     runtime::{self, Plugin, Runtime},
@@ -28,14 +32,10 @@ use chora_scene::{
     Event,
     ipc::{ClientError, RpcError},
 };
+
 use clap::Parser;
 use serde::Deserialize;
 use serde_json::{Value, json};
-
-use crate::{
-    burn::{After, Shaders, Window},
-    config::Config,
-};
 
 /// The client name of the plugin, the prefix of its methods.
 const NAME: &str = "effects";

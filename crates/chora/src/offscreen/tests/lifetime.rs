@@ -1,13 +1,13 @@
 //! What happens to the windows of a virtual output that goes: no window
 //! stays where no screen shows it.
 
-use serde_json::{Value, json};
-
 use super::{SIDE, SLOT_1};
 use crate::{
     state::RESERVATION,
     testing::{Client, Core, wayland::Wayland},
 };
+
+use serde_json::{Value, json};
 
 /// A client whose group claims an area.
 fn manager(core: &mut Core, name: &str, claim: [i32; 4]) -> Client {

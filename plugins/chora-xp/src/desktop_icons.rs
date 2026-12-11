@@ -16,13 +16,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chora_kit::{desktop_entry, icons::Icons};
-use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
-
 use crate::{
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
+use chora_kit::{desktop_entry, icons::Icons};
+use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
 
 /// The group of the icons, between the wallpapers and the windows.
 pub const GROUP: &str = "xp-icons";

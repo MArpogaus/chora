@@ -13,11 +13,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::runtime;
 use chora_scene::ipc::{ExportMethod, RpcError};
+
 use serde::Deserialize;
 use serde_json::{Value, json};
-
-use crate::runtime;
 
 /// The name of the method that steps the clock.
 pub const METHOD: &str = "clock.step";

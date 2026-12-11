@@ -41,6 +41,13 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{
+    assistant::Assistant,
+    card::Shown,
+    chat::{Session, ShowParams},
+    config::{Config, DOT, NEUTRAL, Raw, Values},
+    context::Switcher,
+};
 use chora_draw::{
     assets,
     theme::{self, Sheet, Theme},
@@ -56,16 +63,9 @@ use chora_scene::{
     Command, Event, OutputInfo,
     ipc::{ClientError, ExportMethod, RpcError},
 };
+
 use clap::Parser;
 use serde_json::Value;
-
-use crate::{
-    assistant::Assistant,
-    card::Shown,
-    chat::{Session, ShowParams},
-    config::{Config, DOT, NEUTRAL, Raw, Values},
-    context::Switcher,
-};
 
 /// The client name of the plugin, the prefix of its methods.
 const NAME: &str = "assistant";

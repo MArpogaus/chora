@@ -9,7 +9,15 @@
 
 use std::time::Instant;
 
+use crate::{
+    backend::headless::{Spec, parse_specs},
+    ipc::{params_of, rejected, window_client},
+    output::{Spot, frame_duration, output_area, to_scene},
+    render,
+    state::{RESERVATION, State},
+};
 use chora_scene::{Command, Effect, Node, Scene, Uniform, ipc::RpcError};
+
 use serde::Deserialize;
 use serde_json::Value;
 use smithay::{
@@ -28,14 +36,6 @@ use smithay::{
     },
     utils::{Buffer, Logical, Point, Rectangle, Size},
     wayland::presentation::Refresh,
-};
-
-use crate::{
-    backend::headless::{Spec, parse_specs},
-    ipc::{params_of, rejected, window_client},
-    output::{Spot, frame_duration, output_area, to_scene},
-    render,
-    state::{RESERVATION, State},
 };
 
 /// The most virtual outputs of a session.

@@ -10,6 +10,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{
+    config::Config,
+    core::{Call, Input},
+};
 use chora_kit::{
     runtime::{self, Plugin, Runtime},
     settings::{self, Store},
@@ -18,14 +22,10 @@ use chora_scene::{
     Binding, BindingError, Event,
     ipc::{ClientError, Emit, ExportMethod, PressState, RpcError},
 };
+
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
-
-use crate::{
-    config::Config,
-    core::{Call, Input},
-};
 
 /// The only client name that emits the events of the HUD: subscribers
 /// check `client == "voice"`, so an agent under another name emits none

@@ -12,11 +12,11 @@
 
 use std::collections::BTreeMap;
 
+use super::{give::pass_on, kept};
 use chora_scene::{Command, Event, PropsUpdate, ipc::Emit};
+
 use serde::Serialize;
 use serde_json::{Value, json};
-
-use super::{give::pass_on, kept};
 
 /// Where a window of the look came from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

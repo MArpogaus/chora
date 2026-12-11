@@ -14,14 +14,14 @@ use std::io::Read;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use chora_scene::ipc::{ExportMethod, RpcError};
-use serde::Serialize;
-use serde_json::{Value, json};
-
 use crate::conn::Conn;
 use crate::notice::{self, Notice, Urgency};
 use crate::words::{Language, Word};
 use crate::{runtime, shared};
+use chora_scene::ipc::{ExportMethod, RpcError};
+
+use serde::Serialize;
+use serde_json::{Value, json};
 
 /// The method that starts a recording.
 pub const START: &str = "screencast.start";

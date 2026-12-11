@@ -7,14 +7,14 @@
 
 use std::{fmt::Write as _, path::Path};
 
-use chrono::{Datelike, NaiveDate, NaiveDateTime, Timelike};
-
 use crate::{
     context::{Act, Entry},
     dialog::{self, Control, Dialog, Hit, Page},
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
+
+use chrono::{Datelike, NaiveDate, NaiveDateTime, Timelike};
 
 /// The title of the dialog, which its task button shows.
 pub const WINDOW_TITLE: &str = "Date and Time Properties";

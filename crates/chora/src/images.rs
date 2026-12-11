@@ -17,9 +17,9 @@ use std::{
     time::SystemTime,
 };
 
-use smithay::reexports::calloop::channel;
-
 use chora_scene::{Command, NodeKind, Scene};
+
+use smithay::reexports::calloop::channel;
 use smithay::{
     backend::{
         allocator::Fourcc,

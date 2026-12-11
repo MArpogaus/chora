@@ -5,6 +5,7 @@
 
 use std::time::Instant;
 
+use crate::{ClientError, Construct};
 use chora_kit::{
     actions::{
         System,
@@ -13,8 +14,6 @@ use chora_kit::{
     volume::Change,
     words::Language,
 };
-
-use crate::{ClientError, Construct};
 
 /// The notice of a key that did not start its program.
 #[must_use]

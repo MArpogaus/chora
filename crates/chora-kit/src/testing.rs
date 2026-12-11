@@ -16,10 +16,10 @@ use std::{
     },
 };
 
-use chora_scene::{Command, ipc::RpcError};
-use serde_json::{Value, json};
-
 use crate::{conn::Conn, runtime::Runtime};
+use chora_scene::{Command, ipc::RpcError};
+
+use serde_json::{Value, json};
 
 mod script;
 

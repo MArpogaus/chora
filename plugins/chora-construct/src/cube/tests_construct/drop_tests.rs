@@ -6,15 +6,15 @@
 //! window that the face manager could not place, leaves the keyboard with
 //! the construct, so no key goes into a window the person cannot see.
 
+use super::{host_of, with_hint_bar};
+use crate::{Construct, LOOK, Moving, PANES};
 use chora_kit::{
     modes::Mode,
     testing::{FakeCore, Log},
 };
 use chora_scene::{Command, NodeKind, PropsUpdate, ROOT};
-use serde_json::{Value, json};
 
-use super::{host_of, with_hint_bar};
-use crate::{Construct, LOOK, Moving, PANES};
+use serde_json::{Value, json};
 
 /// The cube of `with_hint_bar` stood back, its face manager `xp`, with
 /// the look node of the construct, and the window `s1` of the pane

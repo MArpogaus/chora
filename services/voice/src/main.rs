@@ -39,10 +39,6 @@ use std::{
     time::Duration,
 };
 
-use chora_kit::settings;
-use clap::{Parser, Subcommand};
-use tokio::sync::{mpsc::UnboundedSender, oneshot};
-
 use crate::{
     audio::{Analyzer, FRAME, Mic, Speaker},
     chat::Chat,
@@ -54,6 +50,10 @@ use crate::{
     tools::Tools,
     vad::Vad,
 };
+use chora_kit::settings;
+
+use clap::{Parser, Subcommand};
+use tokio::sync::{mpsc::UnboundedSender, oneshot};
 
 /// The voice agent of chora.
 #[derive(Parser)]

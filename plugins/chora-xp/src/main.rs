@@ -40,13 +40,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{config::Config, theme::Theme, wm::Wm};
+use chora_draw::{assets, icons, text, theme};
 use chora_kit::{runtime, settings};
 use chora_scene::{Event, ipc::ClientError};
+
 use clap::Parser;
-
-use chora_draw::{assets, icons, text, theme};
-
-use crate::{config::Config, theme::Theme, wm::Wm};
 
 /// How often the plugin checks the clock.
 const TICK: Duration = Duration::from_secs(1);

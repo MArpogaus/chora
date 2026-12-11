@@ -9,6 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::chat::Face;
 use chora_draw::{
     bubble::Style,
     text::{Font, Text, escape, wrap},
@@ -19,9 +20,8 @@ use chora_kit::{
     words::{Language, Word},
 };
 use chora_scene::{Command, Easing, InputMode, NodeKind, PropsUpdate, Transform};
-use serde_json::{Value, json};
 
-use crate::chat::Face;
+use serde_json::{Value, json};
 
 /// The group above the group of the HUD folder; it holds the card and the
 /// badge and is created after it.

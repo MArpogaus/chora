@@ -17,7 +17,11 @@ use std::{
     time::Duration,
 };
 
-use base64::{Engine, engine::general_purpose::STANDARD};
+use crate::{
+    events::{self, Subscription},
+    look::{self, Scope},
+    schema, view,
+};
 use chora_scene::{
     Node, NodeKind, OutputInfo, Transform,
     ipc::{
@@ -25,6 +29,8 @@ use chora_scene::{
         Picture, Query, Reserve, RpcError, SOCKET_ENV,
     },
 };
+
+use base64::{Engine, engine::general_purpose::STANDARD};
 use rmcp::{
     model::{
         CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorCode,
@@ -36,12 +42,6 @@ use rmcp::{
 };
 use serde_json::{Value, json};
 use tokio::task::{block_in_place, spawn_blocking};
-
-use crate::{
-    events::{self, Subscription},
-    look::{self, Scope},
-    schema, view,
-};
 
 /// The custom JSON-RPC code of a cancelled call, from the LSP.
 const CANCELLED: ErrorCode = ErrorCode(-32800);

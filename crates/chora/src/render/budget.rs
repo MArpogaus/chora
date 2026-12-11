@@ -3,10 +3,10 @@
 //! budget left out of the last frame of an output takes input there and
 //! gives it to nobody.
 
-use serde_json::{Value, json};
-
 use super::planes::{click, decode, forward, motions, move_to, node_events, transform};
 use crate::testing::{Client, Core, wayland::Wayland};
+
+use serde_json::{Value, json};
 
 fn granted(core: &mut Core) -> Client {
     let wm = core.named("wm");

@@ -6,6 +6,7 @@
 use std::{io::IsTerminal, sync::Mutex};
 
 use chora_scene::logs;
+
 use tracing::{Level, Metadata, Subscriber};
 use tracing_subscriber::{
     EnvFilter,

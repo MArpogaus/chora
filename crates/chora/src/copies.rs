@@ -6,6 +6,8 @@
 
 use std::{collections::HashMap, rc::Rc, time::Duration};
 
+use crate::{capture::Pixels, image_capture, screencopy, state::State};
+
 use smithay::{
     output::Output,
     reexports::{
@@ -13,8 +15,6 @@ use smithay::{
         wayland_server::backend::ClientId,
     },
 };
-
-use crate::{capture::Pixels, image_capture, screencopy, state::State};
 
 /// The most frames of one client that wait for a tick.
 pub const MAX_WAITING: usize = 4;

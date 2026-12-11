@@ -3,12 +3,12 @@
 //! the HUD host says so and turns it on. A press of the person on the
 //! word calls `mute` of the agent.
 
-use serde_json::{Value, json};
-
 use crate::{
     Mc,
     region::{Item, Put},
 };
+
+use serde_json::{Value, json};
 
 /// What mc knows of the microphone of the voice agent.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

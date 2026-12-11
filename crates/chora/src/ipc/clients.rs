@@ -14,19 +14,18 @@ use std::{
     },
 };
 
+use super::{RpcError, Socket, private_dir, rejected, socket_rule};
+use crate::state::{ClientState, Slot, State};
+use chora_scene::Command;
 use chora_scene::ipc::Capability;
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+use smithay::reexports::calloop::{Interest, Mode, PostAction, generic::Generic};
 use smithay::reexports::{
     calloop::RegistrationToken,
     wayland_server::backend::{ClientId, DisconnectReason},
 };
-
-use chora_scene::Command;
-use serde::Deserialize;
-use serde_json::{Value, json};
-use smithay::reexports::calloop::{Interest, Mode, PostAction, generic::Generic};
-
-use super::{RpcError, Socket, private_dir, rejected, socket_rule};
-use crate::state::{ClientState, Slot, State};
 
 /// The most client sockets.
 const MAX_SOCKETS: usize = 64;

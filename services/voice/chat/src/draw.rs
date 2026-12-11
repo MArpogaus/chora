@@ -11,12 +11,12 @@
 
 use std::{cell::RefCell, collections::HashMap};
 
+use crate::session::Session;
 use chora_draw::text::{Font, Fonts, SANS_SERIF, Text, escape};
 use chora_kit::chat::wrap;
+
 use resvg::tiny_skia::{Color, Paint, Pixmap, Rect, Transform};
 use serde::Deserialize;
-
-use crate::session::Session;
 
 /// The space around the text.
 const PAD: u32 = 8;

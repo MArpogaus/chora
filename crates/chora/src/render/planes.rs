@@ -2,20 +2,20 @@
 //! translation with a positive scale render and take input through the
 //! homography of their plane (D75).
 
-use base64::{Engine, engine::general_purpose::STANDARD};
-use chora_scene::Transform;
-use serde_json::{Value, json};
-use smithay::{
-    backend::input::{ButtonState, InputTime},
-    utils::Point,
-};
-
 use crate::{
     input::{move_pointer, press_button},
     testing::{
         Client, Core,
         wayland::{PointerEvent, Toplevel, Wayland},
     },
+};
+use chora_scene::Transform;
+
+use base64::{Engine, engine::general_purpose::STANDARD};
+use serde_json::{Value, json};
+use smithay::{
+    backend::input::{ButtonState, InputTime},
+    utils::Point,
 };
 
 const TOLERANCE: f64 = 0.5;

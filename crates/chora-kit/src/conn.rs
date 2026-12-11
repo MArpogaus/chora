@@ -8,6 +8,7 @@ use chora_scene::{
     Command, Event, Node, OutputInfo,
     ipc::{Client, ClientError, Hello, Query, RpcError},
 };
+
 use serde_json::Value;
 
 /// How long [`Conn::call_agent`] waits for the voice agent: its own bound

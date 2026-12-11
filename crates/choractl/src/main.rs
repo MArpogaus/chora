@@ -22,8 +22,6 @@ use std::{
     process::ExitCode,
 };
 
-use base64::{Engine, engine::general_purpose::STANDARD};
-
 use chora_scene::{
     Event,
     ipc::{
@@ -32,6 +30,8 @@ use chora_scene::{
         SOCKET_ENV, Subscribe, admin_socket,
     },
 };
+
+use base64::{Engine, engine::general_purpose::STANDARD};
 use clap::{Parser, Subcommand};
 use serde_json::Value;
 

@@ -2,7 +2,10 @@
 
 use std::collections::BTreeMap;
 
+use super::{Layers, NEAR, Passed, Placing, clip_space, float_size, project, triangles};
+use crate::{gl, render::RenderStats};
 use chora_scene::{Mesh, Node, NodeKind, Transform, Uniform};
+
 use smithay::{
     backend::renderer::{
         Bind, Color32F, Frame, Renderer, Texture,
@@ -10,9 +13,6 @@ use smithay::{
     },
     utils::Rectangle,
 };
-
-use super::{Layers, NEAR, Passed, Placing, clip_space, float_size, project, triangles};
-use crate::{gl, render::RenderStats};
 
 /// One pass of a layer texture through a shader.
 #[derive(Debug)]

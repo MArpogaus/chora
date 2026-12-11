@@ -6,6 +6,11 @@
 
 use std::time::{Duration, Instant};
 
+use crate::{
+    chat::Face,
+    config::{Figure, Values},
+    island::{self, Content},
+};
 use chora_draw::{
     bubble::Style,
     text::{Font, Text, wrap},
@@ -14,12 +19,6 @@ use chora_draw::{
 use chora_kit::hud::{Anchor, render};
 use chora_scene::{
     Command, Easing, InputMode, NodeKind, OutputInfo, PropsUpdate, Transform, Uniform,
-};
-
-use crate::{
-    chat::Face,
-    config::{Figure, Values},
-    island::{self, Content},
 };
 
 /// The group of the HUD folder under `screen:OUTPUT`.

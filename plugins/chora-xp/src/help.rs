@@ -9,15 +9,8 @@
     reason = "rows and pixels of a small page"
 )]
 
-use std::fmt::Write as _;
-
 use std::collections::BTreeMap;
-
-use chora_kit::{
-    actions::{Step, System, Turn},
-    give, keysheet, volume,
-    words::Language,
-};
+use std::fmt::Write as _;
 
 use crate::{
     config::{KeyAction, Look},
@@ -25,6 +18,11 @@ use crate::{
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
     wm::fallback,
+};
+use chora_kit::{
+    actions::{Step, System, Turn},
+    give, keysheet, volume,
+    words::Language,
 };
 
 /// The client area: the pane and the page.

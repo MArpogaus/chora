@@ -5,13 +5,13 @@
 
 use std::time::Duration;
 
-use chora_scene::Event;
-use serde_json::{Value, json};
-
 use crate::{
     conn::Conn,
     words::{self, Language, Word},
 };
+use chora_scene::Event;
+
+use serde_json::{Value, json};
 
 /// The events that the machine hears; a look subscribes them all, the
 /// voice events or `voice.*`, so that its state is the one of the

@@ -5,11 +5,11 @@
 //! role and never names the plugin: [`exporter`] finds the client with
 //! `methods.list`. Without an exporter a look switches its desks flat.
 
+use crate::{conn::Conn, runtime};
 use chora_scene::ipc::{ClientError, ExportMethod};
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-
-use crate::{conn::Conn, runtime};
 
 /// The method that lists the faces.
 pub const LIST: &str = "cube.list";

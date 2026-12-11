@@ -1,12 +1,12 @@
 //! The end of a connection: its nodes, its grace time and its output.
 
+use super::{GRACE, MAX_OUTPUT, State};
 use chora_scene::{
     Event,
     ipc::{Message, RpcError},
 };
-use serde_json::Value;
 
-use super::{GRACE, MAX_OUTPUT, State};
+use serde_json::Value;
 
 impl State {
     /// Removes the nodes, the cameras and the assets of a client name, and

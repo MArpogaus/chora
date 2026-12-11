@@ -19,11 +19,11 @@
 
 use std::path::PathBuf;
 
+use crate::settings::{File, Settings, Store};
 use chora_scene::Event;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-
-use crate::settings::{File, Settings, Store};
 
 /// The event that tells the looks that the file changed: `data` has the
 /// changed `key` and its new `value`, and the core adds `by`, the client

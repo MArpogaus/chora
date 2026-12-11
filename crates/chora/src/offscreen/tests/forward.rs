@@ -1,16 +1,16 @@
 //! A shader node with `forward` passes the pointer into the virtual
 //! output that it reads: the pointer is where the pane says it is.
 
-use serde_json::{Value, json};
-use smithay::{
-    backend::input::{ButtonState, InputTime, KeyState},
-    input::keyboard::Keycode,
-};
-
 use super::{Faced, PANE, SIDE, SLOT_1, face_shader, faced};
 use crate::{
     input,
     testing::{Client, wayland::PointerEvent},
+};
+
+use serde_json::{Value, json};
+use smithay::{
+    backend::input::{ButtonState, InputTime, KeyState},
+    input::keyboard::Keycode,
 };
 
 const LEFT: u32 = 272;

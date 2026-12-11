@@ -2,9 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
-
 use crate::Transform;
+
+use serde::{Deserialize, Serialize};
 
 /// The id of the root group. Every other node is a descendant of it.
 pub const ROOT: &str = "root";

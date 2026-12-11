@@ -10,12 +10,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chora_scene::{Command, Easing, InputMode, NodeKind, NodeTexture, PropsUpdate, Uniform};
-
 use crate::{
     commands::{fit_of, update},
     wm::Placement,
 };
+use chora_scene::{Command, Easing, InputMode, NodeKind, NodeTexture, PropsUpdate, Uniform};
 
 /// The text of the shader of the snapshots.
 pub const SHADER: &str = include_str!("../snapshot.frag");

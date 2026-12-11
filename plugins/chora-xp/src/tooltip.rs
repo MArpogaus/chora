@@ -4,12 +4,11 @@
 
 use std::time::{Duration, Instant};
 
-use chora_scene::{Command, NodeKind, PropsUpdate, Transform};
-
 use crate::{
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
+use chora_scene::{Command, NodeKind, PropsUpdate, Transform};
 
 /// The id of the node of the tooltip.
 pub const ID: &str = "xp-tooltip";

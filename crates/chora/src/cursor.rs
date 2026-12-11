@@ -6,6 +6,8 @@
 
 use std::{collections::HashMap, sync::PoisonError};
 
+use crate::{mesh::MeshRenderer, render::SceneElement};
+
 use smithay::{
     backend::{
         allocator::Fourcc,
@@ -21,8 +23,6 @@ use smithay::{
     wayland::compositor::with_states,
 };
 use xcursor::{CursorTheme, parser::parse_xcursor};
-
-use crate::{mesh::MeshRenderer, render::SceneElement};
 
 /// The images of the cursor theme, each loaded on first use.
 pub struct Cursors {

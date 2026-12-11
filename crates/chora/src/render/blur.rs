@@ -4,14 +4,14 @@
 
 use std::time::Instant;
 
-use serde_json::{Value, json};
-
 use super::context::{EYE, chain, translate, turn_y};
 use super::planes::decode;
 use crate::{
     backend::headless::{render_all, screen_row},
     testing::{Client, Core},
 };
+
+use serde_json::{Value, json};
 
 const OUTPUT: &str = "HEADLESS-1";
 /// The edge between black and white behind the glass, in the middle of

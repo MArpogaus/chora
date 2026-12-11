@@ -17,6 +17,7 @@ use std::{
 };
 
 use chora_scene::{Placed, Transform};
+
 use euclid::default::{Point3D, Vector3D};
 use plane_split::{BspSplitter, Clipper, Plane, Polygon};
 

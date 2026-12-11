@@ -2,10 +2,10 @@
 //! after the person stepped into a face learns it from `assistant.ready`
 //! (do-4).
 
-use chora_scene::Event;
-use serde_json::{Value, json};
-
 use super::close_tests::in_a_face_beside_a_pane;
+use chora_scene::Event;
+
+use serde_json::{Value, json};
 
 fn views(core: &chora_kit::testing::FakeCore) -> Vec<Value> {
     let model = core.model();

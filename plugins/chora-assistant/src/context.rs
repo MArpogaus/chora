@@ -10,14 +10,14 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{Agent, assistant::Assistant, card, folders};
 use chora_kit::hud::Context;
 use chora_scene::{
     Command, OutputInfo,
     ipc::{ClientError, Filter, Query},
 };
-use serde_json::Value;
 
-use crate::{Agent, assistant::Assistant, card, folders};
+use serde_json::Value;
 
 /// How long the host waits after the last change before it re-evaluates.
 pub const DEBOUNCE: Duration = Duration::from_millis(150);

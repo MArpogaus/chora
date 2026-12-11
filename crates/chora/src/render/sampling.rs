@@ -2,13 +2,13 @@
 //! the mean of the covered pixels, and an image sized to whole physical
 //! pixels at a fractional output scale stays sharp.
 
-use serde_json::json;
-
 use super::planes::decode;
 use crate::{
     backend::headless::render_all,
     testing::{Client, Core},
 };
+
+use serde_json::json;
 
 const OUTPUT: &str = "HEADLESS-1";
 

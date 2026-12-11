@@ -7,11 +7,11 @@
 //! no question and runs at once, by a click, by the key, or by voice
 //! (`screencast.stop`).
 
+use crate::Mc;
 use chora_kit::screencast::{self, State};
 use chora_scene::ipc::RpcError;
-use serde_json::Value;
 
-use crate::Mc;
+use serde_json::Value;
 
 impl Mc {
     /// A method of the screencast door: the shared script runs, and the

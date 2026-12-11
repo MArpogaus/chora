@@ -2,10 +2,10 @@
 //! of the faces, a turn by quarters or to a face, and the event that
 //! tells each change of the front face or the turning once.
 
-use chora_kit::cube;
-use serde_json::{Value, json};
-
 use super::{ClientError, Construct, Health, Host, RpcError};
+use chora_kit::cube;
+
+use serde_json::{Value, json};
 
 impl Host {
     /// The answer of `cube.list`.

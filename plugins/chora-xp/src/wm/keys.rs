@@ -2,14 +2,13 @@
 
 use std::convert::Infallible;
 
-use chora_kit::actions::perform::{Failure, Host, perform};
-use chora_kit::actions::{Step, Turn};
-
 use super::{
     Binding, ClientError, Command, Event, Grab, HELP_TASK, KeyAction, Look, MENU_KEY, MENUS, Mode,
     NodeKind, PressState, PropsUpdate, RpcError, SWITCHER, Switcher, Transform, Value, Window, Wm,
     add_help, close, control, give, help, switcher, taskbar,
 };
+use chora_kit::actions::perform::{Failure, Host, perform};
+use chora_kit::actions::{Step, Turn};
 
 /// The key that cancels the switch, in the normal form of `input.key`.
 const ALT_ESCAPE: &str = "Alt+Escape";

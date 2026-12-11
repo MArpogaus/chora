@@ -9,11 +9,11 @@
 
 use std::collections::BTreeMap;
 
-use chora_scene::{Command, Node, NodeKind, PropsUpdate, ipc::ClientError};
-use serde::{Deserialize, Serialize};
-
 use super::{NAME, Wm};
 use crate::{decoration, theme::Rect};
+use chora_scene::{Command, Node, NodeKind, PropsUpdate, ipc::ClientError};
+
+use serde::{Deserialize, Serialize};
 
 /// The key of the meta.
 pub(super) const KEY: &str = "xp";

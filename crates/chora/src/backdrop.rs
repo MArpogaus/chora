@@ -31,7 +31,15 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{
+    gl::{
+        self,
+        backdrop::{Glass, Grabbed, Window},
+    },
+    mesh::{self, MeshRenderer, Shape},
+};
 use chora_scene::{Node, Uniform};
+
 use smithay::{
     backend::renderer::{
         Offscreen, Texture,
@@ -40,14 +48,6 @@ use smithay::{
         utils::{CommitCounter, DamageSet, OpaqueRegions},
     },
     utils::{Buffer as BufferCoords, Physical, Rectangle, Scale},
-};
-
-use crate::{
-    gl::{
-        self,
-        backdrop::{Glass, Grabbed, Window},
-    },
-    mesh::{self, MeshRenderer, Shape},
 };
 
 /// How long a blur that no frame used keeps its textures.

@@ -3,9 +3,6 @@
 //! the planes is computed once, and live windows on a ring show their
 //! newest color.
 
-use serde_json::{Value, json};
-use wayland_client::protocol::wl_shm::Format;
-
 use super::context::{
     EYE, Matrix, RED, capture, chain, rect, shown, space, translate, turn_x, turn_y,
 };
@@ -18,6 +15,9 @@ use crate::{
         wayland::{Toplevel, Wayland},
     },
 };
+
+use serde_json::{Value, json};
+use wayland_client::protocol::wl_shm::Format;
 
 const OUTPUT: &str = "HEADLESS-1";
 const SIZE: [f64; 2] = [640.0, 480.0];

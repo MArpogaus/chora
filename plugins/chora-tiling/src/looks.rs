@@ -8,6 +8,7 @@ use chora_kit::{
     give,
     words::{Language, Word},
 };
+
 use serde_json::Value;
 
 /// The other looks that a window can go to, by the name of their client.

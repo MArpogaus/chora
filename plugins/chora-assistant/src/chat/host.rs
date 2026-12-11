@@ -8,6 +8,20 @@ use std::{
     time::{Duration, Instant},
 };
 
+use super::{
+    Frame, Link, Outside, colours, held_box, rgba, slot_box,
+    view::{
+        CHAT, CLOSE, GAP, LINE, PAD, ROW, SEND, STOP, create, image, pick_of, refuses_injected,
+        style_of,
+    },
+};
+use crate::{
+    Agent,
+    assistant::{self, origin},
+    config::Values,
+    field::Field,
+    rows,
+};
 use chora_draw::{
     bubble::Style,
     text::{Font, Text},
@@ -24,22 +38,8 @@ use chora_scene::{
     Command, InputMode, NodeKind, PropsUpdate,
     ipc::{ClientError, RpcError},
 };
-use serde_json::{Value, json};
 
-use super::{
-    Frame, Link, Outside, colours, held_box, rgba, slot_box,
-    view::{
-        CHAT, CLOSE, GAP, LINE, PAD, ROW, SEND, STOP, create, image, pick_of, refuses_injected,
-        style_of,
-    },
-};
-use crate::{
-    Agent,
-    assistant::{self, origin},
-    config::Values,
-    field::Field,
-    rows,
-};
+use serde_json::{Value, json};
 
 /// How long the chat goes without a pull before the host reads again: voice
 /// ends a chat that nobody reads for ten minutes.

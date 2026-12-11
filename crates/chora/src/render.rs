@@ -6,7 +6,19 @@ use std::{
     time::Duration,
 };
 
+use crate::{
+    backdrop::{BackdropElement, Backdrops},
+    images::{self, CellElement, Images, Placement},
+    layers,
+    lock::Lock,
+    mesh::{self, Layers, MeshElement, MeshRenderer, Placing},
+    output::{Spot, default_camera, output_area, scene_rect},
+    space,
+    state::State,
+    text::{self, Texts},
+};
 use chora_scene::{InputMode, Node, NodeKind, Placed, ROOT, Scene, Transform, overlay_id};
+
 use smithay::{
     backend::allocator::Fourcc,
     backend::renderer::{
@@ -37,18 +49,6 @@ use smithay::{
     render_elements,
     utils::{Logical, Point, Rectangle, Scale},
     wayland::{compositor::SurfaceData, shell::wlr_layer::Layer},
-};
-
-use crate::{
-    backdrop::{BackdropElement, Backdrops},
-    images::{self, CellElement, Images, Placement},
-    layers,
-    lock::Lock,
-    mesh::{self, Layers, MeshElement, MeshRenderer, Placing},
-    output::{Spot, default_camera, output_area, scene_rect},
-    space,
-    state::State,
-    text::{self, Texts},
 };
 
 mod picking;

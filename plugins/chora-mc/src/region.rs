@@ -8,13 +8,6 @@
 
 use std::collections::BTreeMap;
 
-use chora_kit::actions::System;
-use chora_scene::{
-    Command, Easing, NodeKind, PropsUpdate, ToplevelState, Transform, ipc::ClientError,
-};
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-
 use crate::{
     Mc,
     config::{Look, Style, Type},
@@ -24,6 +17,13 @@ use crate::{
     scene::{MAX_TEXT, Scene, check_name},
     title_of,
 };
+use chora_kit::actions::System;
+use chora_scene::{
+    Command, Easing, NodeKind, PropsUpdate, ToplevelState, Transform, ipc::ClientError,
+};
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 mod fit;
 mod hits;

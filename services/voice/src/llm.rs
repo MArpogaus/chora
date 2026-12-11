@@ -3,10 +3,10 @@
 
 use std::time::{Duration, Instant};
 
+use crate::config::Config;
+
 use futures_util::StreamExt;
 use serde_json::{Value, json};
-
-use crate::config::Config;
 
 /// A tool call of the LLM, put together from its deltas.
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -1,12 +1,12 @@
 //! What a key of the keyboard means to the field.
 
+use crate::session::Key;
+
 use xkbcommon::xkb::keysyms::{
     KEY_BackSpace as BACKSPACE, KEY_Delete as DELETE, KEY_End as END, KEY_Escape as ESCAPE,
     KEY_Home as HOME, KEY_Insert as INSERT, KEY_KP_Enter as KP_ENTER, KEY_Left as LEFT,
     KEY_Return as RETURN, KEY_Right as RIGHT, KEY_period as PERIOD,
 };
-
-use crate::session::Key;
 
 /// The modifiers that count.
 #[derive(Clone, Copy, Debug, Default)]

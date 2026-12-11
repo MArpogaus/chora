@@ -2,13 +2,13 @@
 
 use std::time::Duration;
 
+use super::{State, rejected};
 use chora_scene::{
     Event,
     ipc::{Emit, Query, RpcError, Subscribe},
 };
-use serde_json::Value;
 
-use super::{State, rejected};
+use serde_json::Value;
 
 /// The most bytes of the data of one emitted event (D65).
 const MAX_EMIT: usize = 64 << 10;

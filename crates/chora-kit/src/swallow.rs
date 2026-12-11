@@ -7,13 +7,13 @@
 //! another modifier swallows nothing. With `Super` every other modifier
 //! counts: `Super+Alt+9` is no key of a program either.
 
+use crate::runtime::Runtime;
 use chora_scene::{
     Binding, Event,
     ipc::{ClientError, RpcError},
 };
-use serde_json::{Value, json};
 
-use crate::runtime::Runtime;
+use serde_json::{Value, json};
 
 /// The keys that chords swallow when no binding uses them: letters,
 /// digits, punctuation, the function keys and the keys of navigation.

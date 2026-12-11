@@ -8,14 +8,13 @@
 
 use std::path::Path;
 
-use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
-
 use crate::{
     sheets,
     text::{Font, Text},
     theme::{Picture, Rect, Sheet, Theme},
     window::GRIP,
 };
+use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
 
 /// The width of the left, right and bottom borders.
 pub const BORDER: i32 = 4;

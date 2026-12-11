@@ -6,17 +6,17 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
+use crate::{
+    config::{Config, DEFAULT},
+    folders,
+};
 use chora_draw::theme::{Sheet, Theme};
 use chora_kit::{
     hud::{self, Chat, Hud},
     settings::{self, Store as _},
 };
-use serde_json::json;
 
-use crate::{
-    config::{Config, DEFAULT},
-    folders,
-};
+use serde_json::json;
 
 /// The colours of the neutral chat, which a folder's `chat:` block inherits
 /// where it leaves a colour out.

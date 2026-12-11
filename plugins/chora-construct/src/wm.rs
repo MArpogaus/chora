@@ -14,10 +14,10 @@ use std::{
     time::Instant,
 };
 
-use chora_scene::Event;
-use serde_json::{Value, json};
-
 use super::{ClientError, Construct, Content, Pane, PaneFile, RpcError, cube};
+use chora_scene::Event;
+
+use serde_json::{Value, json};
 
 /// The size of a new pane without one, in logical pixels.
 const SIZE: [f64; 2] = [1024.0, 768.0];

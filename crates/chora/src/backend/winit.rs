@@ -1,5 +1,9 @@
 //! The winit backend: chora as a window inside another session.
 
+use super::Backend;
+use crate::{output::frame_duration, render, state::State};
+
+use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::{
     backend::{
         allocator::dmabuf::Dmabuf,
@@ -13,11 +17,6 @@ use smithay::{
     utils::{Physical, Size, Transform},
     wayland::{dmabuf::DmabufFeedbackBuilder, presentation::Refresh},
 };
-
-use super::Backend;
-use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-
-use crate::{output::frame_duration, render, state::State};
 
 /// The name of the one output of the winit backend.
 const OUTPUT: &str = "winit";

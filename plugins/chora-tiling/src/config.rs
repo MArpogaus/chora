@@ -4,18 +4,18 @@
 
 use std::{collections::BTreeMap, path::Path};
 
+use crate::{
+    layout::Layout,
+    theme::{self, Colors, Scheme},
+};
 use chora_kit::{
     actions::System,
     settings::{Common, Settings},
 };
 use chora_scene::{Binding, ShaderEffect};
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-
-use crate::{
-    layout::Layout,
-    theme::{self, Colors, Scheme},
-};
 
 /// The default configuration.
 pub const DEFAULT: &str = include_str!("../tiling.yaml");

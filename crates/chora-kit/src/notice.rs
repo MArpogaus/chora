@@ -4,10 +4,10 @@
 
 use std::{fmt, time::Duration};
 
+use crate::conn::Conn;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-
-use crate::conn::Conn;
 
 /// The client that serves the notices.
 pub const CLIENT: &str = "notify";

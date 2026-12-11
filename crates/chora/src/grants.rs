@@ -19,10 +19,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use chora_scene::ipc::{Capability, GrantChange, RpcError};
-use serde_json::Value;
-
 use crate::{ipc::rejected, state::State};
+use chora_scene::ipc::{Capability, GrantChange, RpcError};
+
+use serde_json::Value;
 
 /// The grants by client name.
 #[derive(Default)]

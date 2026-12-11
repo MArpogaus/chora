@@ -11,12 +11,12 @@
 
 use std::path::{Path, PathBuf};
 
-use base64::{Engine, engine::general_purpose::STANDARD};
+use crate::Client;
 use chora_scene::ipc::{MethodCall, Picture};
+
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::Deserialize;
 use serde_json::{Value, json};
-
-use crate::Client;
 
 /// The method of a plugin that takes the time of a frame.
 const CLOCK: &str = "clock.step";

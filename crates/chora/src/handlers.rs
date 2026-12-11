@@ -3,7 +3,13 @@
 
 use std::{any::Any, sync::atomic::Ordering};
 
+use crate::{
+    backend::import::CommitImports,
+    output::output_area,
+    state::{ClientState, State},
+};
 use chora_scene::{Event, SurfaceRequest};
+
 use smithay::{
     backend::renderer::utils::on_commit_buffer_handler,
     delegate_dispatch2,
@@ -52,12 +58,6 @@ use smithay::{
         },
         shm::{ShmHandler, ShmState},
     },
-};
-
-use crate::{
-    backend::import::CommitImports,
-    output::output_area,
-    state::{ClientState, State},
 };
 
 impl CompositorHandler for State {

@@ -4,15 +4,15 @@
 
 use std::time::{Duration, Instant};
 
+use super::{FACES, Health, Turn, tests::host_of};
+use crate::{Config, Construct, Flown, NAME, Pose, config, settings};
 use chora_kit::{
     modes::Act,
     testing::{FakeCore, Log},
 };
 use chora_scene::{OutputInfo, Transform};
-use serde_json::{Value, json};
 
-use super::{FACES, Health, Turn, tests::host_of};
-use crate::{Config, Construct, Flown, NAME, Pose, config, settings};
+use serde_json::{Value, json};
 
 /// A construct on a fake core that answers each request with `answer`,
 /// which gets the method and the parameters; the methods that it saw.

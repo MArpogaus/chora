@@ -4,10 +4,10 @@
 //! them. Title and app id are core facts that tiling does not keep;
 //! `views` and `texts` stay out.
 
-use chora_kit::wm::state::{Desks, State, Window};
-use serde_json::{Value, json};
-
 use crate::{NAME, Tiling};
+use chora_kit::wm::state::{Desks, State, Window};
+
+use serde_json::{Value, json};
 
 impl Tiling {
     /// What still moves.

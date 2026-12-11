@@ -4,15 +4,14 @@
 
 use std::collections::BTreeMap;
 
-use chora_kit::{actions::System, keysheet, volume::Change, words::Language};
-use chora_scene::{Backdrop, Border, Command, NodeKind, PropsUpdate, Transform};
-
 use crate::{
     NAME,
     config::{Action, Config, Own},
     layout::Layout,
     theme::{Colors, channels},
 };
+use chora_kit::{actions::System, keysheet, volume::Change, words::Language};
+use chora_scene::{Backdrop, Border, Command, NodeKind, PropsUpdate, Transform};
 
 /// The group of the key list, and of the layout chip.
 pub const KEYS: &str = "tiling-keys";

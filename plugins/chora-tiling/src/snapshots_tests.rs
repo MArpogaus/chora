@@ -2,10 +2,10 @@
 
 use std::time::{Duration, Instant};
 
-use chora_scene::{Command, NodeKind, Uniform};
-use serde_json::Value;
-
 use super::tests::on_fake_core;
+use chora_scene::{Command, NodeKind, Uniform};
+
+use serde_json::Value;
 
 fn since(methods: &chora_kit::testing::Log, from: usize) -> Vec<Command> {
     let calls = methods.lock().unwrap().clone();

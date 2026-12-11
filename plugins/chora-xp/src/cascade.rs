@@ -5,13 +5,12 @@
 
 use std::path::{Path, PathBuf};
 
-use chora_scene::{Command, NodeKind, PropsUpdate, Transform};
-
 use crate::{
     sheets,
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
+use chora_scene::{Command, NodeKind, PropsUpdate, Transform};
 
 /// The height of a row.
 pub const ROW: i32 = 22;

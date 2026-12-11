@@ -13,6 +13,14 @@
 
 use std::time::Duration;
 
+use crate::{
+    copies::{self, Pictures},
+    render,
+    security::may_capture,
+    shm,
+    state::State,
+};
+
 use smithay::{
     output::{Output, WeakOutput},
     reexports::wayland_server::{backend::ClientId, protocol::wl_shm},
@@ -28,14 +36,6 @@ use smithay::{
             ImageCopyCaptureState, Session, SessionRef,
         },
     },
-};
-
-use crate::{
-    copies::{self, Pictures},
-    render,
-    security::may_capture,
-    shm,
-    state::State,
 };
 
 /// The globals of the capture protocols, and the sessions that run.

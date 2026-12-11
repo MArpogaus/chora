@@ -3,13 +3,6 @@
 //! release, a drag that leaves the plane, and a drag and drop onto a
 //! second window (D75).
 
-use serde_json::json;
-use smithay::{
-    backend::input::{ButtonState, InputTime, KeyState},
-    utils::{Logical, Point},
-};
-use wayland_client::Proxy;
-
 use super::{
     context::{chain, shown, space, translate, turn_y},
     planes::{click, close, forward, move_to, window_under},
@@ -18,6 +11,13 @@ use crate::testing::{
     Client, Core,
     wayland::{DndEvent, PointerEvent, Popup, Toplevel, Wayland},
 };
+
+use serde_json::json;
+use smithay::{
+    backend::input::{ButtonState, InputTime, KeyState},
+    utils::{Logical, Point},
+};
+use wayland_client::Proxy;
 
 type Shown = Box<dyn Fn(f64, f64) -> Point<f64, Logical>>;
 

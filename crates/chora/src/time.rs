@@ -3,9 +3,9 @@
 
 use std::time::Instant;
 
-use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-
 use crate::ipc::rejected;
+
+use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 
 /// The time of the deadlines: the monotonic clock, or a fixed time in a
 /// test.

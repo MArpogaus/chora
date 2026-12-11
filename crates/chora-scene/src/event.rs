@@ -1,8 +1,8 @@
 //! Events that the core sends to subscribed clients.
 
-use serde::{Deserialize, Serialize};
-
 use crate::{Decoration, Transform};
+
+use serde::{Deserialize, Serialize};
 
 /// One event. The JSON form carries the name in the field `event`, for
 /// example `{"event": "surface.created", "surface": "s1", ...}`.

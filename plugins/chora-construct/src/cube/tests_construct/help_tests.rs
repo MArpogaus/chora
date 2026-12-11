@@ -6,15 +6,15 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
+use super::close_tests::in_a_face_beside_a_pane;
+use crate::Construct;
 use chora_kit::{
     actions::System,
     modes::Act,
     testing::{FakeCore, focus_changed},
 };
-use serde_json::json;
 
-use super::close_tests::in_a_face_beside_a_pane;
-use crate::Construct;
+use serde_json::json;
 
 /// The core that the real one is: a node that takes the keyboard (the walk
 /// takes it at the step out of a pane) ends the focus of the surface.

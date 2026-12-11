@@ -2,10 +2,10 @@
 //! that every look answers the same keys. Act contracts and invariants
 //! read it (tests/acts); a port to `kit::wm` leaves it unchanged.
 
+use super::book::Origin;
+
 use serde::Serialize;
 use serde_json::{Map, Value};
-
-use super::book::Origin;
 
 /// What a look shows and holds.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]

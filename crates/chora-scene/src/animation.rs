@@ -9,10 +9,10 @@
 
 use std::collections::BTreeMap;
 
+use crate::{Decomposed, Mesh, Props, PropsUpdate, ShaderEffect, Transform, Uniform};
+
 use glam::DQuat;
 use serde::{Deserialize, Serialize};
-
-use crate::{Decomposed, Mesh, Props, PropsUpdate, ShaderEffect, Transform, Uniform};
 
 /// The longest animation, in milliseconds.
 pub const MAX_DURATION: f64 = 60_000.0;

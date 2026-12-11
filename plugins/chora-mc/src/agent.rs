@@ -2,15 +2,6 @@
 //! line of the regions and the agents scene, and the notices of
 //! `notify.push`, which the notification server shows.
 
-use chora_kit::{
-    ask::Card,
-    notice::{self, Notice},
-    words::{Language, Word},
-};
-use chora_scene::ipc::RpcError;
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
-
 use crate::{
     Mc, NAME,
     config::{Color, Style},
@@ -18,6 +9,15 @@ use crate::{
     region::{self, Content, Item, Put, Region},
     scene::{Panel, check_name},
 };
+use chora_kit::{
+    ask::Card,
+    notice::{self, Notice},
+    words::{Language, Word},
+};
+use chora_scene::ipc::RpcError;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 /// The scene that shows the agents, one column each.
 pub(crate) const SCENE: &str = "agents";

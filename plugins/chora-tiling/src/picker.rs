@@ -1,11 +1,11 @@
 //! The scrim and the fuzzel of the pickers that the bar starts (the Looks menu, the Apps launcher): a press outside or a switch of
 //! workspace ends the picker (ti-63, ti-65).
 
+use crate::{NAME, launch_conn, looks};
 use chora_kit::conn::Conn;
 use chora_scene::{Command, Event, NodeKind, PropsUpdate};
-use serde_json::{Value, json};
 
-use crate::{NAME, launch_conn, looks};
+use serde_json::{Value, json};
 
 /// Ends the fuzzel that this process started.
 pub(crate) fn close_fuzzel() {

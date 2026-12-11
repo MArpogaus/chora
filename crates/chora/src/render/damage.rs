@@ -3,12 +3,12 @@
 //! element that draws past it blends its translucent pixels a second time
 //! over the frame before.
 
-use serde_json::json;
-
 use crate::{
     backend::headless::{render_all, screen_row},
     testing::{Core, scratch_dir},
 };
+
+use serde_json::json;
 
 const ROW: i32 = 200;
 const VEIL_PIXEL: i32 = 200;

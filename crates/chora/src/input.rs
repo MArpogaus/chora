@@ -8,9 +8,15 @@
 
 use std::{sync::atomic::Ordering, time::Duration};
 
+use crate::{
+    output::{Spot, output_area, scene_rect},
+    render,
+    state::{ButtonGrab, ClientState, HeldGrab, NodeGrab, Repeat, State, Suppressed},
+};
 use chora_scene::{
     Binding, Event as SceneEvent, GivenGrab, MOVE, NodeKind, ScrollSource, ipc::PressState,
 };
+
 use smithay::{
     backend::input::{
         AbsolutePositionEvent, Axis, AxisSource, ButtonState, Event, InputBackend, InputEvent,
@@ -33,12 +39,6 @@ use smithay::{
     reexports::wayland_server::{Resource, protocol::wl_surface::WlSurface},
     utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Serial},
     wayland::pointer_constraints::{PointerConstraint, with_pointer_constraint},
-};
-
-use crate::{
-    output::{Spot, output_area, scene_rect},
-    render,
-    state::{ButtonGrab, ClientState, HeldGrab, NodeGrab, Repeat, State, Suppressed},
 };
 
 mod grabs;

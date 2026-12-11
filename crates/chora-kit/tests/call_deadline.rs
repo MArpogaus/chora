@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use chora_kit::cube::{self, Turn};
 use chora_kit::testing::FakeCore;
+
 use serde_json::json;
 
 /// The peer sleeps three seconds before it answers `cube.turn`.

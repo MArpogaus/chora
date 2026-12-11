@@ -13,9 +13,9 @@ use std::{
     thread,
 };
 
+use crate::chat::Link;
 use chora_kit::ask::Question;
 
-use crate::chat::Link;
 use serde_json::{Value, json};
 
 /// What the field tells the host.

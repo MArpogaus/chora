@@ -20,16 +20,16 @@
 //! one stretch started (a burn) goes on in the next where it stopped, and
 //! the time that the checks between the stretches take is no scene time.
 
-use chora_scene::ipc::{Capture, RpcError};
-use serde::Deserialize;
-use serde_json::{Value, json};
-
 use crate::{
     backend::Backend,
     capture::Pixels,
     ipc::{params_of, rejected},
     state::State,
 };
+use chora_scene::ipc::{Capture, RpcError};
+
+use serde::Deserialize;
+use serde_json::{Value, json};
 
 /// The highest frame rate of a recording.
 const MAX_FPS: u32 = 240;

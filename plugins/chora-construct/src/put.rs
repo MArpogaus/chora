@@ -15,6 +15,7 @@ use std::{
 };
 
 use chora_scene::ipc::MethodCall;
+
 use serde_json::{Value, json};
 
 /// How long the thread waits for the answer of the face manager.

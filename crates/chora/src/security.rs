@@ -9,14 +9,15 @@
 
 use std::{os::unix::net::UnixStream, sync::Arc};
 
+use crate::state::{ClientState, State};
+use chora_scene::ipc::Capability;
+
 use smithay::{
     reexports::wayland_server::Client,
     wayland::security_context::{
         SecurityContext, SecurityContextHandler, SecurityContextListenerSource,
     },
 };
-
-use chora_scene::ipc::Capability;
 use smithay::{
     reexports::{
         calloop::LoopHandle,
@@ -34,8 +35,6 @@ use smithay::{
         pointer_constraints::with_pointer_constraint,
     },
 };
-
-use crate::state::{ClientState, State};
 
 /// Whether a client connected outside of a sandbox, and so sees the
 /// privileged protocols.

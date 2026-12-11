@@ -12,13 +12,12 @@
 
 use std::time::{Duration, Instant};
 
-use chora_kit::glass::{CAPSULE, Material, Type, margin};
-use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
-
 use crate::{
     glass::{Surface, face, group, keycaps, keycaps_width, rect, surface, text},
     hud::Look,
 };
+use chora_kit::glass::{CAPSULE, Material, Type, margin};
+use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
 
 /// The face label of a cube stood back.
 pub const FACE_LABEL: &str = "construct-face-label";

@@ -4,12 +4,11 @@
 
 use std::time::{Duration, Instant};
 
-use chora_kit::effects::{Driver, Pour, Target};
-use chora_scene::Command;
-
 use super::{Panel, Wm};
 use crate::window::Window;
 use crate::{control::Toggles, decoration};
+use chora_kit::effects::{Driver, Pour, Target};
+use chora_scene::Command;
 
 /// How long the magic lamp takes, before slow motion.
 const LAMP_TIME: Duration = Duration::from_millis(400);

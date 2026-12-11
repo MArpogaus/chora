@@ -7,9 +7,27 @@ use std::{
     time::Instant,
 };
 
+use crate::{
+    backend::Backend,
+    copies::Copies,
+    foreign_toplevel::ForeignToplevelManagerState,
+    grants::Grants,
+    image_capture::ImageCapture,
+    ipc::{Ipc, window_client},
+    lock::Lock,
+    methods::Methods,
+    output_management::OutputManagement,
+    render::Assets,
+    safety::Watchdog,
+    security::{trusted, unrestricted},
+    time::Time,
+    transaction::Transactions,
+};
 use chora_scene::{
     Binding, Decoration, Effect, Event, Scene, SurfaceInfo, SurfaceRequest, ToplevelState,
 };
+
+use smithay::wayland::security_context::{SecurityContext, SecurityContextState};
 use smithay::{
     backend::input::InputTime,
     desktop::{PopupManager, Window},
@@ -57,25 +75,6 @@ use smithay::{
         viewporter::ViewporterState,
         xdg_activation::XdgActivationState,
     },
-};
-
-use smithay::wayland::security_context::{SecurityContext, SecurityContextState};
-
-use crate::{
-    backend::Backend,
-    copies::Copies,
-    foreign_toplevel::ForeignToplevelManagerState,
-    grants::Grants,
-    image_capture::ImageCapture,
-    ipc::{Ipc, window_client},
-    lock::Lock,
-    methods::Methods,
-    output_management::OutputManagement,
-    render::Assets,
-    safety::Watchdog,
-    security::{trusted, unrestricted},
-    time::Time,
-    transaction::Transactions,
 };
 
 /// The drag of a rect or an image node: the node, the button, and the last

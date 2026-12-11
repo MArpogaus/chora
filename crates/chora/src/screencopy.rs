@@ -13,6 +13,12 @@ use std::{
     time::Duration,
 };
 
+use crate::{
+    copies::{self, Pictures},
+    render, shm,
+    state::State,
+};
+
 use smithay::{
     output::Output,
     reexports::{
@@ -27,12 +33,6 @@ use smithay::{
         },
     },
     wayland::{Dispatch2, GlobalDispatch2},
-};
-
-use crate::{
-    copies::{self, Pictures},
-    render, shm,
-    state::State,
 };
 
 /// Version 3 adds `buffer_done` and dmabuf buffers; the core offers shm

@@ -44,9 +44,9 @@ mod transaction;
 mod uploads;
 mod words;
 
-use smithay::reexports::{calloop::EventLoop, wayland_server::Display};
-
 use crate::state::State;
+
+use smithay::reexports::{calloop::EventLoop, wayland_server::Display};
 
 const USAGE: &str = "usage: chora [--version] \
      [--headless WxH[@SCALE][+X+Y][,...] [--test-injected-press-is-real]] [-- COMMAND [ARGS...]]";

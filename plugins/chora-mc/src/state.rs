@@ -4,9 +4,9 @@
 //! (desks, views, texts) are left out: a field that is absent is not read
 //! as empty.
 
-use serde_json::{Value, json};
-
 use crate::{Mc, NAME};
+
+use serde_json::{Value, json};
 
 /// The node of the key list.
 const KEYS: &str = "mc-keys";

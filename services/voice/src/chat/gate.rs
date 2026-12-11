@@ -10,11 +10,11 @@ use std::{
     time::Duration,
 };
 
+use super::{Chat, Config, Event, FAILED_TWICE, Failed, SAID_NEW, tools};
 use chora_kit::chat::hides;
+
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
-
-use super::{Chat, Config, Event, FAILED_TWICE, Failed, SAID_NEW, tools};
 
 /// What a yes with an always word allows for the session: the same
 /// full argv of `run_program`, or the same method `CLIENT.METHOD` with

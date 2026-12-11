@@ -2,17 +2,17 @@
 //! on the headless renderer. They hold the numbers of the 2D path before
 //! 3D work, so that a change of the render path shows as a failing test.
 
-use serde_json::{Value, json};
-use smithay::output::Output;
-use wayland_protocols_wlr::layer_shell::v1::client::{
-    zwlr_layer_shell_v1::Layer, zwlr_layer_surface_v1::KeyboardInteractivity,
-};
-
 use super::render_all;
 use crate::{
     backend::Backend,
     render::{self, RenderStats, Variant},
     testing::{Client, Core, wayland::Wayland},
+};
+
+use serde_json::{Value, json};
+use smithay::output::Output;
+use wayland_protocols_wlr::layer_shell::v1::client::{
+    zwlr_layer_shell_v1::Layer, zwlr_layer_surface_v1::KeyboardInteractivity,
 };
 
 const OUTPUT: &str = "HEADLESS-1";

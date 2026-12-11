@@ -5,11 +5,11 @@
 //! proposal with `confirm` or `refused`. What a pane does with its window
 //! (placing, the camera, the keyboard) stays in `adopt.rs` and `list.rs`.
 
+use super::{ClientError, Construct};
 use chora_kit::wm::{Change, Created, Phase, Why};
 use chora_scene::Event;
-use serde_json::Value;
 
-use super::{ClientError, Construct};
+use serde_json::Value;
 
 impl Construct {
     /// A surface was created: the book says whether it is free for the

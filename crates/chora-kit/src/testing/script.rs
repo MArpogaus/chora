@@ -9,10 +9,10 @@
     reason = "a script for tests: a failure is a failed test"
 )]
 
-use chora_scene::{Command, Event, NodeKind, OutputInfo, PropsUpdate, ROOT, SurfaceInfo};
-use serde_json::{Value, json};
-
 use super::{FakeCore, Model};
+use chora_scene::{Command, Event, NodeKind, OutputInfo, PropsUpdate, ROOT, SurfaceInfo};
+
+use serde_json::{Value, json};
 
 /// A look that the script drives.
 pub trait Subject {

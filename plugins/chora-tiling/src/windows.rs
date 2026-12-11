@@ -2,9 +2,6 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use chora_kit::wm::{Why, kept, stack::Rules};
-use chora_scene::{Command, Event, NodeKind, PropsUpdate, ipc::ClientError};
-
 use crate::{
     NAME, Tiling, closer,
     commands::{changes, clip_of, configure, fit_of, frame_nodes, group_of, meta_change, styled},
@@ -12,6 +9,8 @@ use crate::{
     theme,
     wm::{Placement, WINDOW_KEY},
 };
+use chora_kit::wm::{Why, kept, stack::Rules};
+use chora_scene::{Command, Event, NodeKind, PropsUpdate, ipc::ClientError};
 
 /// How long a window may take to commit the size it was asked for before
 /// the layout moves on without it.

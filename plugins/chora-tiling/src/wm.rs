@@ -4,13 +4,13 @@
 
 use std::collections::BTreeMap;
 
-use chora_scene::SurfaceRequest;
-use serde::{Deserialize, Serialize};
-
 use crate::{
     config::{Config, Focus, NewWindow, Own, SHARE},
     layout::{self, Layout, Params, Rect},
 };
+use chora_scene::SurfaceRequest;
+
+use serde::{Deserialize, Serialize};
 
 /// The stacking ranks, from the bottom. As in awesome, the last raised
 /// window of an output covers the others; a fullscreen window lies below

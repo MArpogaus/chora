@@ -7,6 +7,11 @@ use std::{
     hash::{Hash, Hasher},
 };
 
+use super::{
+    Colours, Frame, Mode, Session, colours,
+    face::{self, Face},
+    rgba,
+};
 use chora_draw::{
     bubble::Style,
     text::{Font, Text},
@@ -18,12 +23,6 @@ use chora_kit::{
     words::{Language, Word},
 };
 use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
-
-use super::{
-    Colours, Frame, Mode, Session, colours,
-    face::{self, Face},
-    rgba,
-};
 
 /// The group of the view under `screen:OUTPUT`.
 pub const VIEW: &str = "hud-chat-view";

@@ -16,6 +16,7 @@ use chora_scene::{
     Binding, Event,
     ipc::{Client, ClientError, Grab, Hello, Subscribe},
 };
+
 use serde_json::{Value, json};
 
 /// The most events that wait in the buffer; older ones go.

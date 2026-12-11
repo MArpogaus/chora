@@ -5,9 +5,9 @@
 
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
-
 use crate::space::Pose;
+
+use serde::{Deserialize, Serialize};
 
 /// What a pane shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]

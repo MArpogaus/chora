@@ -2,8 +2,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use imbl::OrdMap;
-
 use crate::{
     Command, Easing, Effect, InputMode, MAX_DURATION, MAX_EFFECTS, MAX_MESH_CELLS,
     MAX_NODE_TEXTURES, MAX_UNIFORMS, Node, NodeKind, Order, Props, PropsUpdate, ROOT, Selector,
@@ -11,6 +9,8 @@ use crate::{
     animation::{Animation, CameraMove},
     node::apply_meta,
 };
+
+use imbl::OrdMap;
 
 mod checks;
 mod commands;

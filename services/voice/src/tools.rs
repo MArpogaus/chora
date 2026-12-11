@@ -15,6 +15,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{agents::Agents, coder::Coder, config::Confirm};
+
 use rmcp::{
     ServiceExt,
     model::{CallToolRequestParams, CallToolResponse, ContentBlock},
@@ -22,8 +24,6 @@ use rmcp::{
     transport::TokioChildProcess,
 };
 use serde_json::{Value, json};
-
-use crate::{agents::Agents, coder::Coder, config::Confirm};
 
 pub type Service = RunningService<RoleClient, ()>;
 type Connecting = Pin<Box<dyn Future<Output = Result<Service, String>> + Send>>;

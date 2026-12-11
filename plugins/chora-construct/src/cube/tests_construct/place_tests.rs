@@ -3,11 +3,11 @@
 //! cube and of every other pane with its label; a pane that has to move there glides over `LIFT_MS`, and no
 //! pane is ever hidden to make room.
 
-use chora_kit::runtime::Plugin;
-use serde_json::json;
-
 use super::{boxes, stepped_back, with_panes};
 use crate::{Command, Construct, Content, Pane, space};
+use chora_kit::runtime::Plugin;
+
+use serde_json::json;
 
 /// The box of the pane `name` on the screen together with its label: the pill that hangs a unit below
 /// the middle of its bottom edge, inside the output (`voice.rs`, `place_neighbour`).

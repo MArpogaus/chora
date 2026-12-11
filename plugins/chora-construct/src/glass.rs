@@ -14,10 +14,9 @@
 
 use std::collections::BTreeMap;
 
+use crate::hud::{Look, Role};
 use chora_kit::glass::{KEY_GAP, KEY_HEIGHT, KEY_PAD, KEY_RADIUS, Material, Type, caps};
 use chora_scene::{Border, Command, InputMode, NodeKind, PropsUpdate, Transform, Uniform};
-
-use crate::hud::{Look, Role};
 
 /// How far the shadow reaches out of a surface.
 pub const REACH: f64 = 96.0;

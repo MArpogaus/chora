@@ -5,14 +5,6 @@
 
 use std::time::{Duration, Instant};
 
-use chora_kit::{
-    ask::Question,
-    hud::{Anchor, ChatForm},
-    words::{self, Language, Word},
-};
-use chora_scene::{Command, NodeKind, OutputInfo, PropsUpdate, ipc::ClientError};
-use serde_json::{Value, json};
-
 use crate::{
     Agent,
     assistant::{self, Assistant},
@@ -21,6 +13,14 @@ use crate::{
     context,
     rows::Helper,
 };
+use chora_kit::{
+    ask::Question,
+    hud::{Anchor, ChatForm},
+    words::{self, Language, Word},
+};
+use chora_scene::{Command, NodeKind, OutputInfo, PropsUpdate, ipc::ClientError};
+
+use serde_json::{Value, json};
 
 /// The client name of the voice agent before its first event.
 const VOICE: &str = "voice";

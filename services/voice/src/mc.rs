@@ -15,14 +15,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chora_kit::{ask::show_key, chat::sanitize, conn::Conn};
-use chora_scene::ipc::ClientError;
-use serde_json::{Value, json};
-
 use crate::{
     config::{ConfirmKeys, Corner},
     core::State,
 };
+use chora_kit::{ask::show_key, chat::sanitize, conn::Conn};
+use chora_scene::ipc::ClientError;
+
+use serde_json::{Value, json};
 
 /// An event for the `chora` thread: the name after `NAME.` and the data.
 pub type Emit = (&'static str, Value);

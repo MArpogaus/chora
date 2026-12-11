@@ -1,10 +1,10 @@
 //! Unit tests of the exported methods of tiling: the names, the required
 //! parameters and the layout schema that `methods.list` answers.
 
-use chora_scene::ipc::{DescribedMethod, ExportMethod};
-use serde_json::{Value, json};
-
 use super::{exported_methods, layout_schema};
+use chora_scene::ipc::{DescribedMethod, ExportMethod};
+
+use serde_json::{Value, json};
 
 /// The described form of the method of the name `name`.
 fn find<'a>(methods: &'a [ExportMethod], name: &str) -> &'a DescribedMethod {

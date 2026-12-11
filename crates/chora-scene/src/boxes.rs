@@ -5,9 +5,9 @@
 
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
-
 use crate::{Node, NodeKind, Order, Transform};
+
+use serde::{Deserialize, Serialize};
 
 /// Where a box sits in the stack of an output, bottom first: the layer
 /// surfaces below the scene, the scene, the overlay of the output, and

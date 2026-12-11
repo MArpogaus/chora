@@ -4,9 +4,8 @@
 
 use std::collections::BTreeMap;
 
-use chora_kit::words::{self, Language};
-
 use crate::folders::good_name;
+use chora_kit::words::{self, Language};
 
 /// What stands between the parts of a row.
 pub const SEPARATOR: &str = " · ";

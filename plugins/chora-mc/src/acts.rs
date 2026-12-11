@@ -1,10 +1,10 @@
-use chora_kit::actions::System;
-use chora_kit::actions::perform::{Failure, Host};
 use std::convert::Infallible;
 
 use super::{Action, ClientError, Mc, PressState, Query};
 use crate::config::Look;
 use crate::region::{DOORS, Region};
+use chora_kit::actions::System;
+use chora_kit::actions::perform::{Failure, Host};
 
 impl Mc {
     /// A drag (D55): the press takes the window of mc that asked for a

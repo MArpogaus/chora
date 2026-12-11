@@ -7,17 +7,16 @@
 
 use std::fmt::Write as _;
 
-use chora_kit::{
-    volume::{Change, Reading},
-    words::Language,
-};
-use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
-
 use crate::{
     sheets,
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
+use chora_kit::{
+    volume::{Change, Reading},
+    words::Language,
+};
+use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
 
 /// The height of a row.
 const ROW: i32 = 22;

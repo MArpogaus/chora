@@ -7,11 +7,17 @@
 //! own coordinates, without its transform, opacity, mesh and effects, on a
 //! transparent background.
 
-use base64::{Engine, engine::general_purpose::STANDARD};
+use crate::{
+    ipc::{params_of, rejected},
+    render::{self, Parts, View},
+    state::State,
+};
 use chora_scene::{
     NodeKind, Transform,
     ipc::{Capability, Capture, Picture, RpcError},
 };
+
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::Value;
 use smithay::{
     backend::{
@@ -24,12 +30,6 @@ use smithay::{
     },
     output::Output,
     utils::{Buffer, Rectangle, Size},
-};
-
-use crate::{
-    ipc::{params_of, rejected},
-    render::{self, Parts, View},
-    state::State,
 };
 
 /// The longest side of a picture.

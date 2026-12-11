@@ -8,6 +8,8 @@
 
 use std::sync::PoisonError;
 
+use crate::state::State;
+
 use smithay::{
     desktop::{LayerSurface, PopupKind, PopupManager, WindowSurfaceType, layer_map_for_output},
     output::Output,
@@ -24,8 +26,6 @@ use smithay::{
         },
     },
 };
-
-use crate::state::State;
 
 /// The layers above the scene, front first.
 pub const ABOVE: [Layer; 2] = [Layer::Overlay, Layer::Top];

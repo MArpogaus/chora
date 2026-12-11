@@ -3,13 +3,13 @@
 
 use std::collections::BTreeMap;
 
+use crate::region::{self, Content, Preset, Region, Regions, Rule};
 use chora_kit::actions::System;
 use chora_kit::settings::{Common, Settings};
 use chora_scene::{Binding, FontStyle, PropsUpdate};
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-
-use crate::region::{self, Content, Preset, Region, Regions, Rule};
 
 /// The default settings.
 pub const DEFAULT: &str = include_str!("../mc.yaml");

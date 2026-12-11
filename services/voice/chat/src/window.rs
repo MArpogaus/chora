@@ -13,6 +13,14 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{
+    draw::{Look, Painter},
+    host::{Msg, Request, Wake},
+    keys::{self, Decoded, Mods},
+    paste,
+    session::{Effect, Key, Session},
+};
+
 use rustix::{
     event::{PollFd, PollFlags, Timespec, poll},
     fs::{MemfdFlags, memfd_create},
@@ -48,14 +56,6 @@ use wayland_protocols_wlr::layer_shell::v1::client::{
     zwlr_layer_surface_v1::{Anchor, KeyboardInteractivity, ZwlrLayerSurfaceV1},
 };
 use xkbcommon::xkb;
-
-use crate::{
-    draw::{Look, Painter},
-    host::{Msg, Request, Wake},
-    keys::{self, Decoded, Mods},
-    paste,
-    session::{Effect, Key, Session},
-};
 
 /// The width of the field when a place names none.
 const DEFAULT_WIDTH: u32 = 400;

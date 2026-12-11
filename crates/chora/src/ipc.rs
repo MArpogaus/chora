@@ -17,6 +17,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{
+    output::output_area,
+    render::{bounding_box_from, projected_box, window_rect},
+    state::State,
+    uploads::Uploads,
+};
 use chora_scene::{
     Binding, Event, MOVE, Modifiers, Node, NodeKind, Placed, Scene, Selector, Transform,
     ipc::{
@@ -24,6 +30,7 @@ use chora_scene::{
     },
     paths::{self, private_dir},
 };
+
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use smithay::utils::{Logical, Rectangle};
@@ -35,13 +42,6 @@ use smithay::{
         timer::{TimeoutAction, Timer},
     },
     reexports::rustix::{net::sockopt::socket_peercred, process::Pid},
-};
-
-use crate::{
-    output::output_area,
-    render::{bounding_box_from, projected_box, window_rect},
-    state::State,
-    uploads::Uploads,
 };
 
 mod clients;

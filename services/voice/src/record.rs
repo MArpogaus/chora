@@ -9,9 +9,9 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use serde_json::json;
-
 use crate::pcm::{self, RATE};
+
+use serde_json::json;
 
 /// A new file that only the user reads and writes (mode 0600): a
 /// recording has the voice of the user.

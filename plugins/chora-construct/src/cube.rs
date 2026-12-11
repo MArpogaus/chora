@@ -34,11 +34,12 @@ use chora_scene::NodeKind;
 
 pub(crate) use self::aside::Aside;
 pub(crate) use self::shape::Spawn;
-use self::start::{Tail, launch};
 use super::{
     ClientError, Command, Construct, FLY_MS, FLY_OUT_MS, PANES, Pose, PropsUpdate, RpcError,
     Transform, create, faces::Health, update,
 };
+
+use self::start::{Tail, launch};
 
 /// The group of the cube in the camera group, and the prefix of a face.
 pub(crate) const CUBE: &str = "construct-cube";

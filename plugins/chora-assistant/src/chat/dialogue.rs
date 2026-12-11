@@ -1,16 +1,16 @@
 //! The voice events, the questions and the lines of the chat session,
 //! split from the root of the chat.
 
-use chora_kit::{
-    chat::{Line, Measure},
-    words::{self, Language},
-};
-use serde_json::Value;
-
 use super::{
     Answered, MAX_STATES, Mode, ONE_LINE_FIELD, Outside, PULLS, Pick, Question, Role, Session,
     Status, Transcript, Where, Word, json, names, sanitize, say, show_key, view, wrap,
 };
+use chora_kit::{
+    chat::{Line, Measure},
+    words::{self, Language},
+};
+
+use serde_json::Value;
 
 impl Session {
     /// A voice event; the view is marked for drawing if it changed.

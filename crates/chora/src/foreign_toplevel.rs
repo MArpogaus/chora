@@ -17,7 +17,9 @@
 
 use std::collections::HashSet;
 
+use crate::state::State;
 use chora_scene::{SurfaceInfo, SurfaceRequest, ToplevelState};
+
 use smithay::{
     desktop::Window,
     output::Output,
@@ -33,8 +35,6 @@ use smithay::{
     },
     wayland::{Dispatch2, GlobalDispatch2},
 };
-
-use crate::state::State;
 
 /// The highest version of the protocol. Version 3 adds the parent of a
 /// toplevel; the core sends no parent.

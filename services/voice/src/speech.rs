@@ -4,8 +4,6 @@
 
 use std::time::{Duration, Instant};
 
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
-
 use crate::{
     audio::Speaker,
     chat::{self, Chat, Event, Report},
@@ -14,6 +12,8 @@ use crate::{
     pcm::RATE,
     tts,
 };
+
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 /// The first piece of a reply may end at a comma after this many
 /// characters, so the first sound comes sooner.

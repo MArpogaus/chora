@@ -4,12 +4,12 @@
 
 use std::{collections::BTreeMap, path::Path};
 
-use serde::{Deserialize, Serialize};
-
 use crate::{
     config::{Layout, Style},
     region::Region,
 };
+
+use serde::{Deserialize, Serialize};
 
 /// The scenes that ship with the plugin; a file of the same name replaces
 /// one.

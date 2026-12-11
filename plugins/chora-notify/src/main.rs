@@ -25,6 +25,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{
+    bus::{Bus, Ids, Note, Reason, Request, Signal, StartError, next_id},
+    card::{Card, Queue, Values},
+    config::Config,
+};
 use chora_draw::{
     assets, icons,
     theme::{self, Theme},
@@ -39,15 +44,10 @@ use chora_scene::{
     Command, Event, OutputInfo,
     ipc::{ClientError, RpcError},
 };
+
 use clap::Parser;
 use serde::Deserialize;
 use serde_json::{Value, json};
-
-use crate::{
-    bus::{Bus, Ids, Note, Reason, Request, Signal, StartError, next_id},
-    card::{Card, Queue, Values},
-    config::Config,
-};
 
 /// The client name of the plugin, the prefix of its methods.
 const NAME: &str = "notify";

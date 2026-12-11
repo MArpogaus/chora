@@ -7,12 +7,11 @@
 
 use std::sync::{Arc, Mutex};
 
-use chora_kit::{launch::Why, notice};
-
 use super::super::tests::{wm_on_fake_core, wm_on_kit_core};
 use super::super::*;
 use super::*;
 use crate::decoration::{self, Button};
+use chora_kit::{launch::Why, notice};
 
 /// A window of xp on the desktop that shows, as a client that mapped it.
 fn own_window(wm: &mut Wm, surface: &str) {

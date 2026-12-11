@@ -2,12 +2,12 @@
 //! with layer, opacity and owner, and the projected corners of planes
 //! and of the nodes of a 3D context.
 
-use chora_scene::boxes::{self, Layer, NodeBox, OutputBoxes};
-use smithay::{desktop::layer_map_for_output, output::Output, wayland::shell::wlr_layer};
-
 use super::{
     HashMap, Logical, NodeKind, Placed, Rectangle, State, Transform, Value, clients, output_area,
 };
+use chora_scene::boxes::{self, Layer, NodeBox, OutputBoxes};
+
+use smithay::{desktop::layer_map_for_output, output::Output, wayland::shell::wlr_layer};
 
 impl State {
     /// The boxes of every output (`scene.boxes`); a client socket sees

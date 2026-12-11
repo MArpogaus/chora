@@ -35,6 +35,14 @@ use std::{
     process::ExitCode,
 };
 
+use crate::{
+    commands::{GROUP, answers, leaves_tiling, runtime_shader},
+    config::{Action, Config, Own},
+    layout::Layout,
+    methods::exported_methods,
+    wm::{Effect, OutputTags, Placement, WINDOW_KEY, Wm},
+};
+use chora_kit::wm::focus::Focus;
 use chora_kit::{
     actions::{
         System,
@@ -52,19 +60,10 @@ use chora_scene::{
     Command, Event, NodeKind, OutputInfo, PropsUpdate, ROOT, SurfaceRequest,
     ipc::{ClientError, PressState, Query, RpcError},
 };
+
 use clap::Parser;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-
-use chora_kit::wm::focus::Focus;
-
-use crate::{
-    commands::{GROUP, answers, leaves_tiling, runtime_shader},
-    config::{Action, Config, Own},
-    layout::Layout,
-    methods::exported_methods,
-    wm::{Effect, OutputTags, Placement, WINDOW_KEY, Wm},
-};
 
 /// The client name, and the group that holds the windows.
 const NAME: &str = "tiling";

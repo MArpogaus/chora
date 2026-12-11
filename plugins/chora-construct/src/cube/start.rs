@@ -17,10 +17,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chora_kit::geometry::Cube;
-use serde_json::Value;
-
 use super::{CUBE, ClientError, Construct, Health, NodeKind, PANES, PropsUpdate, create};
+use chora_kit::geometry::Cube;
+
+use serde_json::Value;
 
 /// The last line that a window manager wrote to its error output, and how
 /// far the reader of the file got.

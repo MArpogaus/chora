@@ -4,13 +4,12 @@
 
 use std::{collections::HashMap, fmt::Write as _, path::PathBuf};
 
-use chora_scene::{Command, NodeKind, OutputInfo, PropsUpdate, Transform};
-
 use crate::{
     sheets,
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
+use chora_scene::{Command, NodeKind, OutputInfo, PropsUpdate, Transform};
 
 /// The number of desktops, one per button of the pager.
 pub const DESKTOPS: usize = 4;

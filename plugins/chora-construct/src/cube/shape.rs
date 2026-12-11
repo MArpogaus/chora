@@ -13,13 +13,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chora_kit::geometry::{Cube, Cylinder, Geometry, Turn};
-use chora_scene::{Backdrop, InputMode, Mesh, NodeKind, OutputTexture, Uniform};
-use serde::Deserialize;
-use serde_json::{Value, json};
-
 use super::{CUBE, Host, Matrix, fill_id, mirrored, slots};
 use crate::{ClientError, Command, Construct, PropsUpdate, RpcError, Transform, create, update};
+use chora_kit::geometry::{Cube, Cylinder, Geometry, Turn};
+use chora_scene::{Backdrop, InputMode, Mesh, NodeKind, OutputTexture, Uniform};
+
+use serde::Deserialize;
+use serde_json::{Value, json};
 
 /// How long the cube takes to bend into a cylinder (dm-13), and to come
 /// back.

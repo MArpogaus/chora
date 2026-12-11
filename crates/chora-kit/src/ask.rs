@@ -6,13 +6,13 @@
 
 use std::time::{Duration, Instant};
 
-use serde::Deserialize;
-use serde_json::Value;
-
 use crate::{
     chat::sanitize,
     words::{Language, Word, say},
 };
+
+use serde::Deserialize;
+use serde_json::Value;
 
 /// The method that answers a question, on the client `voice`.
 pub const ANSWER_METHOD: &str = "confirm.answer";

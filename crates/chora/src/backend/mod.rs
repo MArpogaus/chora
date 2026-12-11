@@ -8,13 +8,13 @@ pub mod import;
 pub mod tty;
 pub mod winit;
 
+use crate::state::State;
+
 use smithay::{
     backend::allocator::dmabuf::Dmabuf,
     output::{Mode, Output},
     wayland::dmabuf::{DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier},
 };
-
-use crate::state::State;
 
 /// The backend that drives the outputs and the input devices.
 pub enum Backend {

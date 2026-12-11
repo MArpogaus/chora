@@ -7,6 +7,7 @@ use chora_kit::{
     notice::{self, Gone, Notice, Urgency},
     testing::FakeCore,
 };
+
 use serde_json::json;
 
 fn notice(summary: &str) -> Notice<'_> {

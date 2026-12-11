@@ -9,9 +9,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chora_kit::icons::Icons;
-use chora_scene::{Command, NodeKind, PropsUpdate, Transform};
-
 use crate::{
     apps::{self, Node},
     cascade::{self, Cascade, Margins, Row},
@@ -22,6 +19,8 @@ use crate::{
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
+use chora_kit::icons::Icons;
+use chora_scene::{Command, NodeKind, PropsUpdate, Transform};
 
 const WIDTH: i32 = 380;
 const HEADER: i32 = 66;

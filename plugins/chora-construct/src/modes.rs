@@ -6,19 +6,19 @@
 //! in use mode, TURN LEFT, TURN RIGHT and STEP IN in navigate mode. `chora_kit::modes` holds the
 //! model; this file draws it and takes its input.
 
-use chora_kit::{
-    modes::{Act, Mode, View},
-    words::{Language, Word},
-};
-use chora_scene::{Event, ipc::PressState};
-use serde_json::{Value, json};
-
 use super::{
     Action, BTN_LEFT, ClientError, Command, Construct, Duration, FLY_MS, Grab, InputMode, LOOK,
     NAME, NodeKind, Own, PropsUpdate, Query, RpcError, System, create, cube,
     faces::{self, Health},
     input::walk_key,
 };
+use chora_kit::{
+    modes::{Act, Mode, View},
+    words::{Language, Word},
+};
+use chora_scene::{Event, ipc::PressState};
+
+use serde_json::{Value, json};
 
 /// The group of the chips, and the prefix of a chip.
 pub(crate) const MODES: &str = "construct-modes";

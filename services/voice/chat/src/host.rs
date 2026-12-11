@@ -17,11 +17,11 @@ use std::{
     sync::mpsc::{Receiver, Sender},
 };
 
+use crate::window::Place;
 use chora_kit::ask::Keys;
+
 use serde::Deserialize;
 use serde_json::{Value, json};
-
-use crate::window::Place;
 
 /// What the host tells the window.
 #[derive(Debug)]

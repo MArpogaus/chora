@@ -14,6 +14,11 @@
 
 use std::sync::{Mutex, PoisonError};
 
+use crate::{
+    output::{ModeChoice, OutputChanges, OutputConfig},
+    state::State,
+};
+
 use smithay::{
     output::{Mode, Output, PhysicalProperties},
     reexports::{
@@ -32,11 +37,6 @@ use smithay::{
         },
     },
     utils::{Logical, Point, SERIAL_COUNTER, Transform},
-};
-
-use crate::{
-    output::{ModeChoice, OutputChanges, OutputConfig},
-    state::State,
 };
 
 /// The version of the global. Version 4 adds adaptive sync.

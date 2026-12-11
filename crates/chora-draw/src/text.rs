@@ -7,7 +7,9 @@
 
 use std::{fmt::Write as _, path::Path, sync::Arc};
 
+use crate::theme::Rect;
 use chora_kit::xdg::data_dirs;
+
 use resvg::{
     tiny_skia::{PixmapMut, Transform},
     usvg::{
@@ -15,8 +17,6 @@ use resvg::{
         fontdb::{Database, Family, Query, Style, Weight},
     },
 };
-
-use crate::theme::Rect;
 
 /// The family name that stands for the sans-serif family of the system.
 pub const SANS_SERIF: &str = "sans-serif";

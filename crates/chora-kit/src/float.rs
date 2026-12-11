@@ -8,11 +8,11 @@
 //! own, in front of the face. The window manager emits the event
 //! `NAME.floating` when the windows of a floating output change.
 
+use crate::runtime;
 use chora_scene::ipc::ExportMethod;
+
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-
-use crate::runtime;
 
 /// The name of the method.
 pub const METHOD: &str = "windows.float";

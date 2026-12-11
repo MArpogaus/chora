@@ -28,19 +28,19 @@
 //! output reads nothing, and the first frame of a slow run has no wait
 //! to excuse, which only makes the watchdog stricter.
 
-use calloop::{
-    LoopHandle,
-    signals::{Signal, Signals},
-};
 use std::{
     collections::{BTreeMap, HashMap},
     path::Path,
     time::{Duration, Instant},
 };
 
+use crate::state::State;
 use chora_scene::{Effect, Event, ipc::RpcError};
 
-use crate::state::State;
+use calloop::{
+    LoopHandle,
+    signals::{Signal, Signals},
+};
 
 /// SIGUSR1 starts the emergency reset, for example from a text console.
 /// It works while the event loop dispatches: a hung shader blocks the

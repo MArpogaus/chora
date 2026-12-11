@@ -2,11 +2,11 @@
 //! the book decides which windows are tiling's, tiling settles its
 //! proposals and keeps where and how the windows show.
 
+use crate::{NAME, Tiling, commands::GROUP, wm};
 use chora_kit::wm::{Book, Change, Origin, Phase, Why};
 use chora_scene::{Event, ipc::ClientError};
-use serde_json::Value;
 
-use crate::{NAME, Tiling, commands::GROUP, wm};
+use serde_json::Value;
 
 /// The book of tiling: its windows carry groups `tw-`, and its meta keys
 /// of before the versioned key stay its own.

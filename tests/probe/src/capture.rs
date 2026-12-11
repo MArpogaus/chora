@@ -6,6 +6,8 @@
 
 use std::{fs::File, io::Read, io::Seek, os::fd::AsFd};
 
+use crate::{Probe, Queue, TIMEOUT, dispatch_until};
+
 use rustix::fs::{MemfdFlags, memfd_create};
 use wayland_client::{
     Connection, Dispatch, QueueHandle, delegate_noop, event_created_child,
@@ -27,8 +29,6 @@ use wayland_protocols::ext::{
         ext_image_copy_capture_session_v1::{self, ExtImageCopyCaptureSessionV1},
     },
 };
-
-use crate::{Probe, Queue, TIMEOUT, dispatch_until};
 
 /// The globals of the capture and what chora answered.
 #[derive(Default)]

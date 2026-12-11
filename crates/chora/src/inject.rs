@@ -15,24 +15,24 @@
 
 use std::{collections::HashMap, time::Duration};
 
-use chora_scene::{
-    Binding, MARK_SIDE, Node, NodeKind, Transform,
-    ipc::{Capability, Inject, InjectEvent, Key, PressState, RpcError},
-};
-use serde_json::Value;
-use smithay::{
-    backend::input::{ButtonState, InputTime, KeyState},
-    input::keyboard::{Keycode, Keysym, xkb},
-    utils::{Logical, Point, Rectangle},
-    wayland::text_input::TextInputSeat,
-};
-
 use crate::{
     input,
     ipc::{keysym, params_of, rejected},
     output::output_area,
     render::{node_size, node_under, project_point},
     state::State,
+};
+use chora_scene::{
+    Binding, MARK_SIDE, Node, NodeKind, Transform,
+    ipc::{Capability, Inject, InjectEvent, Key, PressState, RpcError},
+};
+
+use serde_json::Value;
+use smithay::{
+    backend::input::{ButtonState, InputTime, KeyState},
+    input::keyboard::{Keycode, Keysym, xkb},
+    utils::{Logical, Point, Rectangle},
+    wayland::text_input::TextInputSeat,
 };
 
 /// The most events of one request.

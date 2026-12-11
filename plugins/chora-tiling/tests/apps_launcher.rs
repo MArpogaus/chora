@@ -8,6 +8,7 @@ use std::{os::unix::fs::PermissionsExt as _, path::Path, process::Command};
 
 use chora_kit::testing::{FakeCore, TempDir};
 use chora_scene::{Node, NodeKind, Props};
+
 use serde_json::json;
 
 /// A core that lists xp as a client and, when `focus`, has a focused

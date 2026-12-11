@@ -10,17 +10,17 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
+use super::{
+    BTN_LEFT, ClientError, Construct, Event, FLY_MS, LIFT_MS, Moving, NAME, PressState, cube,
+    float, give, space, space::Pose,
+};
 use chora_kit::effects::Target;
 use chora_scene::{
     Command, GivenGrab, OutputInfo, PropsUpdate, Uniform,
     ipc::{MethodCall, Query},
 };
-use serde_json::{Value, json};
 
-use super::{
-    BTN_LEFT, ClientError, Construct, Event, FLY_MS, LIFT_MS, Moving, NAME, PressState, cube,
-    float, give, space, space::Pose,
-};
+use serde_json::{Value, json};
 
 /// How long the window manager of a face may take to place a window.
 /// How long the plane of a pulled window stays and fades.

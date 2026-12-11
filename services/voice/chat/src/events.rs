@@ -2,6 +2,8 @@
 
 use std::sync::Mutex;
 
+use crate::window::Window;
+
 use wayland_client::{
     Connection, Dispatch, QueueHandle, WEnum, delegate_noop, event_created_child,
     protocol::{
@@ -32,8 +34,6 @@ use wayland_protocols_wlr::layer_shell::v1::client::{
     zwlr_layer_surface_v1::{self, ZwlrLayerSurfaceV1},
 };
 use xkbcommon::xkb;
-
-use crate::window::Window;
 
 /// The mime types that an offer lists.
 #[derive(Default)]

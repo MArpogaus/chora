@@ -2,16 +2,16 @@
 //! first, then the other scenes in the order they appeared. The number of
 //! a scene is its place in that order.
 
+use crate::{Mc, chapter_id, config::Layout, invalid, rejected, scene, title_of, wheel_id};
 use chora_kit::give::Give;
 use chora_kit::settings::Store as _;
 use chora_scene::{
     Command,
     ipc::{ClientError, RpcError},
 };
+
 use serde::Deserialize;
 use serde_json::Value;
-
-use crate::{Mc, chapter_id, config::Layout, invalid, rejected, scene, title_of, wheel_id};
 
 /// The scene that lists all scenes.
 pub const OVERVIEW: &str = "overview";

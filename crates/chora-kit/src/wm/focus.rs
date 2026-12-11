@@ -8,14 +8,14 @@
 //! none until one of its windows takes it back, so that no relayout of
 //! the look steals the keyboard.
 
+use super::{Why, state};
+use crate::conn::Conn;
 use chora_scene::{
     Command, Event,
     ipc::{Filter, Query},
 };
-use serde_json::Value;
 
-use super::{Why, state};
-use crate::conn::Conn;
+use serde_json::Value;
 
 /// The rules of focus that a look decides; it sees its own model.
 pub trait Policy {

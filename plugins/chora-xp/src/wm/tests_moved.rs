@@ -4,14 +4,14 @@
 //! outputs. They run on the fake core of `wm.rs`, which answers every call
 //! with null and records the methods, so that a test sees what xp sent.
 
+use super::tests::{wm_on_fake_core, wm_on_kit_core};
+use super::*;
 use chora_kit::{
     give::Windows as _,
     volume::{Reading, Volume},
 };
-use serde_json::{Value, json};
 
-use super::tests::{wm_on_fake_core, wm_on_kit_core};
-use super::*;
+use serde_json::{Value, json};
 
 /// An event as the core sends it.
 fn wire(event: Value) -> Event {

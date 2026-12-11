@@ -16,13 +16,13 @@
 
 use std::time::{Duration, Instant};
 
-use chora_kit::float::{self, Float, Floated, Floating};
-use chora_scene::NodeTexture;
-use serde_json::json;
-
 use super::{
     BTreeMap, ClientError, Command, Construct, NodeKind, PropsUpdate, Uniform, create, cube,
 };
+use chora_kit::float::{self, Float, Floated, Floating};
+use chora_scene::NodeTexture;
+
+use serde_json::json;
 
 /// How long the planes stay after the windows show in the output again:
 /// the output draws them first, so that no frame lacks a window.

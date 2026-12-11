@@ -15,14 +15,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use base64::{Engine, engine::general_purpose::STANDARD};
-use chora_scene::ipc::{Asset, AssetPut, AssetRemove, RpcError};
-use serde_json::Value;
-
 use crate::{
     ipc::{params_of, rejected},
     state::State,
 };
+use chora_scene::ipc::{Asset, AssetPut, AssetRemove, RpcError};
+
+use base64::{Engine, engine::general_purpose::STANDARD};
+use serde_json::Value;
 
 /// The largest file; its base64 fits in one IPC line.
 const MAX_FILE: usize = 512 << 10;

@@ -12,18 +12,18 @@ use std::{
     time::Duration,
 };
 
+use crate::{backend::Backend, ipc::rejected, state::State};
 use chora_scene::{
     Event, OutputInfo, Transform,
     ipc::{Capability, Edges, OutputConfigure, OutputTransform, Reserve, RpcError},
 };
+
 use serde_json::Value;
 use smithay::{
     desktop::{layer_map_for_output, space::SpaceElement},
     output::{Mode, Output, Scale},
     utils::{self, Logical, Physical, Point, Rectangle, Size},
 };
-
-use crate::{backend::Backend, ipc::rejected, state::State};
 
 /// The scales that a client can give an output.
 const SCALES: RangeInclusive<f64> = 0.1..=10.0;

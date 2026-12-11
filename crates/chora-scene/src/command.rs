@@ -1,8 +1,8 @@
 //! Commands that change the scene, and the effects they ask of the core.
 
-use serde::{Deserialize, Serialize};
-
 use crate::{Easing, NodeKind, PropsUpdate, Transform};
+
+use serde::{Deserialize, Serialize};
 
 /// One command of a transaction.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

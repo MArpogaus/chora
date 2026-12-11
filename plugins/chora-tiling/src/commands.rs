@@ -2,16 +2,16 @@
 
 use std::collections::BTreeMap;
 
-use chora_scene::{
-    Clip, Command, Easing, InputMode, NodeKind, PropsUpdate, ToplevelState, Transform, Uniform,
-};
-use serde_json::Value;
-
 use crate::{
     NAME, closer, config,
     dress::{self, Dress},
     wm::{Mark, Placement, States, Wm},
 };
+use chora_scene::{
+    Clip, Command, Easing, InputMode, NodeKind, PropsUpdate, ToplevelState, Transform, Uniform,
+};
+
+use serde_json::Value;
 
 /// The window that a drag takes: the window of tiling that asked for a
 /// move, from its title bar for example, else the window `under` the

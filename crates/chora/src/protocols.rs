@@ -6,7 +6,9 @@
 //! Requests that change a window, for example fullscreen or activation, go
 //! to plugins as `surface.requested`; the core changes nothing by itself.
 
+use crate::state::{ClientState, State};
 use chora_scene::{Event, SurfaceRequest};
+
 use smithay::{
     desktop::{PopupKind, PopupManager, Window, layer_map_for_output},
     input::tablet::TabletSeatHandler,
@@ -27,8 +29,6 @@ use smithay::{
         },
     },
 };
-
-use crate::state::{ClientState, State};
 
 /// The most requests of one surface that wait for its `surface.created`;
 /// beyond it a request is dropped, so a client that never commits cannot

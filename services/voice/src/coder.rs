@@ -15,13 +15,13 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::core::Input;
+
 use serde_json::{Value, json};
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     sync::oneshot,
 };
-
-use crate::core::Input;
 
 /// The tools of the LLM.
 pub const TOOLS: [&str; 4] = ["code_task", "code_status", "code_cancel", "list_projects"];

@@ -16,6 +16,9 @@ use std::{
     rc::Rc,
 };
 
+use crate::text::{Font, Fonts, Run, Text};
+use chora_scene::Command;
+
 use resvg::{
     tiny_skia::{
         self, FilterQuality, IntSize, Paint, Pattern, Pixmap, PixmapMut, PixmapPaint, SpreadMode,
@@ -27,10 +30,6 @@ use zune_jpeg::{
     JpegDecoder,
     zune_core::{colorspace::ColorSpace, options::DecoderOptions},
 };
-
-use chora_scene::Command;
-
-use crate::text::{Font, Fonts, Run, Text};
 
 /// A rectangle: x, y, width and height in logical pixels.
 pub type Rect = [i32; 4];

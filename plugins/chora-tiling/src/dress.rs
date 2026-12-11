@@ -7,12 +7,11 @@
 
 use std::collections::BTreeMap;
 
-use chora_scene::{Command, Easing, NodeKind, PropsUpdate, Transform, Uniform};
-
 use crate::{
     closer,
     wm::{Mark, Placement},
 };
+use chora_scene::{Command, Easing, NodeKind, PropsUpdate, Transform, Uniform};
 
 /// The text of the shader of the shadows.
 pub const SHADOW_SHADER: &str = include_str!("../shadow.frag");

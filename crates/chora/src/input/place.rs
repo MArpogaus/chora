@@ -2,12 +2,12 @@
 //! when a key goes down, and which grabs wait for that place. The safety
 //! layer (D23) is decided before this rule and stays above every plugin.
 
+use super::{KeyAction, State};
+
 use smithay::{
     input::keyboard::{Keysym, ModifiersState},
     utils::{Logical, Point},
 };
-
-use super::{KeyAction, State};
 
 /// The grab of a binding, unless the session is locked. A grab that waits
 /// for the manager of another place swallows the key: it must not reach

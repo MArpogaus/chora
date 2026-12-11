@@ -76,6 +76,15 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{
+    camera::{moved, takes_the_camera, window_flown_into},
+    config::{Action, Config, Own},
+    file::{Kind, PaneFile},
+    hud::{LIST, LIST_ROWS, Look, Metrics},
+    methods::{Fly, GlideTo, ManagerPane, MovePane, Named, OpenCube, ResizePane, exported_methods},
+    panes::{PaneLook, configure, create, handed_over, mirror_size, shadow_w, update, vec3},
+    space::{Lens, Pose},
+};
 use chora_kit::{
     actions::System,
     effects,
@@ -89,19 +98,10 @@ use chora_scene::{
     ipc::{ClientError, ExportMethod, Filter, PressState, Query, RpcError},
     overlay_id,
 };
+
 use clap::Parser;
 use serde::Deserialize;
 use serde_json::{Value, json};
-
-use crate::{
-    camera::{moved, takes_the_camera, window_flown_into},
-    config::{Action, Config, Own},
-    file::{Kind, PaneFile},
-    hud::{LIST, LIST_ROWS, Look, Metrics},
-    methods::{Fly, GlideTo, ManagerPane, MovePane, Named, OpenCube, ResizePane, exported_methods},
-    panes::{PaneLook, configure, create, handed_over, mirror_size, shadow_w, update, vec3},
-    space::{Lens, Pose},
-};
 
 /// The client name, and the id of the group of the space.
 const NAME: &str = "construct";

@@ -8,16 +8,15 @@
 
 use std::time::Duration;
 
+use crate::{
+    glass::{Surface, face, rect, surface, text},
+    hud::{Look, Role},
+};
 use chora_kit::{
     glass::{PANEL_RADIUS, Type, WELL_RADIUS},
     words::Language,
 };
 use chora_scene::{Command, InputMode};
-
-use crate::{
-    glass::{Surface, face, rect, surface, text},
-    hud::{Look, Role},
-};
 
 /// The group of the card.
 pub const CARD: &str = "construct-face-card";

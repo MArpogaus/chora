@@ -3,15 +3,15 @@
 
 use std::time::Instant;
 
+use super::with_hint_bar;
+use crate::{Construct, PANES};
 use chora_kit::{
     modes::Act,
     testing::{FakeCore, Log, focus_changed, has},
 };
 use chora_scene::{Command, NodeKind, PropsUpdate, ROOT};
-use serde_json::Value;
 
-use super::with_hint_bar;
-use crate::{Construct, PANES};
+use serde_json::Value;
 
 /// A cube stepped into with the terminal pane `s1` of `with_hint_bar` at
 /// home in front of it, and the window `s2` of the face manager `xp` on

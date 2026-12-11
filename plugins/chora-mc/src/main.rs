@@ -50,6 +50,13 @@ use std::{
     time::Instant,
 };
 
+use crate::{
+    config::{Action, Config, Layout, Look, Style, Type},
+    exports::exported_methods,
+    fonts::Ink,
+    region::{FIT_MS, Kind, PARKED, REGIONS, Region, Rule},
+    scene::{Panel, Scene},
+};
 use chora_kit::{
     launch,
     runtime::{self, Plugin, Runtime},
@@ -61,17 +68,10 @@ use chora_scene::{
     ToplevelState, Transform, Uniform,
     ipc::{ClientError, ExportMethod, Filter, PressState, Query, RpcError},
 };
+
 use clap::Parser;
 use serde::Deserialize;
 use serde_json::{Value, json};
-
-use crate::{
-    config::{Action, Config, Layout, Look, Style, Type},
-    exports::exported_methods,
-    fonts::Ink,
-    region::{FIT_MS, Kind, PARKED, REGIONS, Region, Rule},
-    scene::{Panel, Scene},
-};
 
 /// The client name, and the id of the group that holds the scenes.
 const NAME: &str = "mc";

@@ -10,17 +10,16 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{
+    bus::{Note, Reason, Signal},
+    config::Config,
+};
 use chora_draw::{
     bubble::{Corner, Style},
     text::{Font, Text, wrap},
     theme::{Picture, Rect, Theme},
 };
 use chora_scene::{Command, Easing, InputMode, NodeKind, OutputInfo, PropsUpdate, Transform};
-
-use crate::{
-    bus::{Note, Reason, Signal},
-    config::Config,
-};
 
 /// The widest line of the text of the small text of the host.
 const MAX_TEXT: f64 = 300.0;

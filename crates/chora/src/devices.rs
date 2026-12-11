@@ -2,14 +2,14 @@
 //! the key repeat and the libinput settings of touchpads and mice. The
 //! core reads no file; a view or a tool calls the method.
 
-use chora_scene::ipc::{AccelProfile, Capability, InputSettings, RpcError};
-use serde_json::Value;
-use smithay::reexports::input;
-
 use crate::{
     ipc::{params_of, rejected},
     state::{REPEAT_DELAY, REPEAT_RATE, State},
 };
+use chora_scene::ipc::{AccelProfile, Capability, InputSettings, RpcError};
+
+use serde_json::Value;
+use smithay::reexports::input;
 
 /// What the core sets on an input device: libinput on the tty backend, a
 /// fake in tests.

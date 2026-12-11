@@ -10,14 +10,14 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{conn::Conn, settings::Store};
 use chora_scene::{
     Binding, Event, OutputInfo,
     ipc::{ClientError, DescribedMethod, Export, ExportMethod, Grab, RpcError, Subscribe},
 };
+
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-
-use crate::{conn::Conn, settings::Store};
 
 /// The pointer buttons of a binding, as the core names them.
 const BUTTONS: [&str; 7] = [

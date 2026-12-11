@@ -9,6 +9,7 @@ use chora_kit::{
     words::{Language, Word},
 };
 use chora_scene::ipc::ClientError;
+
 use serde_json::{Value, json};
 
 /// The client name of the opener.

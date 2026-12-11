@@ -7,6 +7,7 @@ use std::{os::unix::fs::PermissionsExt as _, path::Path, process::Command};
 
 use chora_kit::testing::{FakeCore, TempDir};
 use chora_scene::{Node, NodeKind, Props};
+
 use serde_json::json;
 
 /// A directory with the stand-ins `(name, shell code)` first on a PATH

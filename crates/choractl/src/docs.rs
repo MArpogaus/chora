@@ -2,16 +2,16 @@
 //! and the code agree, and fit the schemas of the MCP tools. A
 //! comment `<!-- parses: KIND -->` before a code block names the type.
 
-use chora_scene::{
-    Command,
-    ipc::{Apply, Inject},
-};
-use serde_json::{Value, json};
-
 use crate::{
     schema,
     view::{Manifest, View, parse_yaml},
 };
+use chora_scene::{
+    Command,
+    ipc::{Apply, Inject},
+};
+
+use serde_json::{Value, json};
 
 const DOCS: [(&str, &str); 2] = [
     ("api.md", include_str!("../../../docs/api.md")),

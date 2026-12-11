@@ -7,13 +7,13 @@ use std::{
     time::Duration,
 };
 
+use crate::state::State;
+
 use serde_json::{Value, json};
 use smithay::{
     output::{Mode, Output, PhysicalProperties, Subpixel},
     reexports::{calloop::EventLoop, wayland_server::Display},
 };
-
-use crate::state::State;
 
 pub mod wayland;
 

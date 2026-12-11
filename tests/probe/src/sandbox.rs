@@ -10,13 +10,13 @@ use std::{
     path::PathBuf,
 };
 
+use crate::{Probe, Queue};
+
 use wayland_client::{Connection, Dispatch, QueueHandle, delegate_noop, protocol::wl_registry};
 use wayland_protocols::wp::security_context::v1::client::{
     wp_security_context_manager_v1::WpSecurityContextManagerV1,
     wp_security_context_v1::WpSecurityContextV1,
 };
-
-use crate::{Probe, Queue};
 
 /// The globals that only clients outside of a sandbox see.
 pub const PRIVILEGED: [&str; 11] = [

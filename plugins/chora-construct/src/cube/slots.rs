@@ -5,11 +5,11 @@
 //! pointer, so a click on a pane turns the geometry to it. A pane is an
 //! ordinary node with text, which any client can read or change.
 
-use chora_scene::{InputMode, NodeKind};
-use serde::Deserialize;
-
 use super::{CUBE, Host};
 use crate::{Command, Construct, PropsUpdate, Transform, create};
+use chora_scene::{InputMode, NodeKind};
+
+use serde::Deserialize;
 
 /// The start of the id of the group of the pane on slot `i`.
 const PANE: &str = "construct-cube-pane-";

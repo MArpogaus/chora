@@ -3,12 +3,12 @@
 
 use std::path::PathBuf;
 
+use crate::{control::Toggles, taskbar, theme::Theme, wallpaper};
 use chora_kit::actions::{Step, System, Turn};
 use chora_kit::settings::{Common, Settings};
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-
-use crate::{control::Toggles, taskbar, theme::Theme, wallpaper};
 
 /// The default settings.
 pub const DEFAULT: &str = include_str!("../xp.yaml");

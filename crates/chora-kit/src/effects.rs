@@ -12,11 +12,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{lamp::Lamp, wobbly::Wobble};
 use chora_scene::{Command, Mesh, PropsUpdate};
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-
-use crate::{lamp::Lamp, wobbly::Wobble};
 
 /// How long the driver goes without effects after the watchdog of the
 /// core dropped them. Slow frames within ten seconds after a drop reset the

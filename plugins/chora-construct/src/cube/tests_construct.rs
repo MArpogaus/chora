@@ -8,17 +8,17 @@ use std::{
     time::{Duration, Instant},
 };
 
+use super::tests::host_of;
+use super::{CUBE, EDGE, EDGE_GLOW, EDGE_WIDTH, FACES, Health, face_id, fill_id, mirror_id};
+use crate::{Config, Construct, MIRRORS, NAME, PANES, config, settings};
 use chora_kit::{
     geometry::Cube,
     modes::Act,
     testing::{FakeCore, Log, focus_changed, has},
 };
 use chora_scene::{Command, Event, InputMode, NodeKind, OutputInfo, PropsUpdate, ROOT, Transform};
-use serde_json::{Value, json};
 
-use super::tests::host_of;
-use super::{CUBE, EDGE, EDGE_GLOW, EDGE_WIDTH, FACES, Health, face_id, fill_id, mirror_id};
-use crate::{Config, Construct, MIRRORS, NAME, PANES, config, settings};
+use serde_json::{Value, json};
 
 /// A manager that runs until the cube closes it.
 const RUNS: &str = "sh -c 'sleep 30' #";

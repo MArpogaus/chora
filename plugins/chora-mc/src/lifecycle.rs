@@ -3,13 +3,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{Look, windows::Named};
-
 use super::{
     Action, CLOCK, ClientError, Command, EVENTS, ExportMethod, HUD, Mc, NAME, PARKED, PropsUpdate,
     Query, Shaders, TICK, Target, VOLUME, VOLUME_AGAIN, Value, WAIT, launch, needs_claim, panel_id,
     scene_id, volume_wait,
 };
+use crate::{Look, windows::Named};
 
 /// How long after its duration a fade keeps mc busy when the core does not
 /// tell its end.

@@ -9,7 +9,12 @@ use std::{
     time::Duration,
 };
 
+use crate::{
+    state::ClientState,
+    testing::{Core, wayland::Wayland},
+};
 use chora_scene::ipc::RpcError;
+
 use serde_json::json;
 use smithay::backend::input::{ButtonState, InputTime, KeyState};
 use wayland_client::{
@@ -41,11 +46,6 @@ use wayland_protocols_wlr::{
         zwlr_screencopy_frame_v1::{self, ZwlrScreencopyFrameV1},
         zwlr_screencopy_manager_v1::ZwlrScreencopyManagerV1,
     },
-};
-
-use crate::{
-    state::ClientState,
-    testing::{Core, wayland::Wayland},
 };
 
 #[derive(Default)]

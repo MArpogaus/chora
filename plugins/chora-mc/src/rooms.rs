@@ -5,11 +5,10 @@
 //! geometry, so that a pill or a card that stands elsewhere moves the end
 //! of the header and of the page with it (rmm1-2).
 
-use serde_json::{Value, json};
-
+use crate::{ClientError, Mc, region::Region};
 use chora_scene::ipc::Query;
 
-use crate::{ClientError, Mc, region::Region};
+use serde_json::{Value, json};
 
 /// The nodes of the pill of the HUD host: its word and its mark, and the
 /// badge of a muted mic, which is wider than the word.

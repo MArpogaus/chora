@@ -2,10 +2,10 @@
 //! splits and clips the planes of its descendants, and the nearest plane
 //! under a ray from the eye takes the input (D75).
 
-use serde_json::{Value, json};
-
 use super::planes::{click, close, decode, local, motions, move_to, node_events};
 use crate::testing::{Core, wayland::Wayland};
+
+use serde_json::{Value, json};
 
 /// The distance of the eye in front of the centre of the context.
 pub(super) const EYE: f64 = 800.0;

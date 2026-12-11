@@ -1,14 +1,14 @@
 //! The methods of the regions, the agents and the follow-up of events,
 //! split from the root of the plugin.
 
-use chora_kit::runtime;
-use chora_scene::ipc::{ClientError, RpcError};
-use serde_json::{Value, json};
-
 use crate::{
     ASSISTANT, AddLine, Chat, Holder, Look, Mc, NAME, Put, Query, SetContent, Show, SoloParams,
     Toggle, VOICE, agent, config, invalid, keys, mic, page_id, region, region::MAX_LINES,
 };
+use chora_kit::runtime;
+use chora_scene::ipc::{ClientError, RpcError};
+
+use serde_json::{Value, json};
 
 impl Mc {
     /// The methods of the regions and their contents.

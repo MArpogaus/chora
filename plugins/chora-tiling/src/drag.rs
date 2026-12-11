@@ -1,13 +1,13 @@
 //! Handing windows to other window managers and dragging windows with the pointer.
 
+use crate::{Tiling, commands::taken, config::Action, only};
 use chora_kit::{actions::System, effects::Target, give::Give, runtime, wm::Why};
 use chora_scene::{
     GivenGrab,
     ipc::{ClientError, PressState, RpcError},
 };
-use serde_json::Value;
 
-use crate::{Tiling, commands::taken, config::Action, only};
+use serde_json::Value;
 
 impl Tiling {
     /// `window.give`: hands a window to another window manager, and

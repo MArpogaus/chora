@@ -13,6 +13,12 @@
 
 use std::collections::BTreeMap;
 
+use crate::{
+    assistant::origin,
+    check::host_chat,
+    config::TAIL,
+    field::{FieldEvent, say_params},
+};
 use chora_draw::bubble::Style;
 use chora_kit::{
     ask::{Keys, Question, show_key},
@@ -20,14 +26,8 @@ use chora_kit::{
     hud::{Anchor, Chat as Look, ChatStyle},
     words::{Language, Word, say},
 };
-use serde_json::{Value, json};
 
-use crate::{
-    assistant::origin,
-    check::host_chat,
-    config::TAIL,
-    field::{FieldEvent, say_params},
-};
+use serde_json::{Value, json};
 
 mod dialogue;
 mod face;

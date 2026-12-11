@@ -9,6 +9,15 @@
 
 use std::{sync::Mutex, time::Duration};
 
+use super::Backend;
+use crate::{
+    ipc::{params_of, rejected},
+    offscreen::{OutputTexture, render_and_present},
+    render,
+    state::State,
+};
+use chora_scene::ipc::RpcError;
+
 use serde::Deserialize;
 use serde_json::Value;
 use smithay::{
@@ -22,16 +31,6 @@ use smithay::{
         calloop::timer::{TimeoutAction, Timer},
         wayland_server::backend::GlobalId,
     },
-};
-
-use chora_scene::ipc::RpcError;
-
-use super::Backend;
-use crate::{
-    ipc::{params_of, rejected},
-    offscreen::{OutputTexture, render_and_present},
-    render,
-    state::State,
 };
 
 /// The refresh rate of the virtual outputs, in mHz.

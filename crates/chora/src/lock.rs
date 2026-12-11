@@ -18,6 +18,8 @@ use std::{
     time::Duration,
 };
 
+use crate::{output::output_area, state::State};
+
 use smithay::{
     backend::input::InputTime,
     output::Output,
@@ -37,8 +39,6 @@ use smithay::{
         LockSurface, SessionLockHandler, SessionLockManagerState, SessionLocker,
     },
 };
-
-use crate::{output::output_area, state::State};
 
 /// The longest wait for locked frames before the core confirms a lock.
 const CONFIRM_DEADLINE: Duration = Duration::from_secs(1);

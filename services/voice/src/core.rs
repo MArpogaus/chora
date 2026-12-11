@@ -12,12 +12,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chora_kit::ask::show_key;
-use tokio::sync::oneshot;
-
-use serde::Serialize;
-use serde_json::{Value, json};
-
 use crate::{
     agents,
     asr::Transcript,
@@ -28,6 +22,11 @@ use crate::{
     speech::Control,
     words::{self, Word},
 };
+use chora_kit::ask::show_key;
+
+use serde::Serialize;
+use serde_json::{Value, json};
+use tokio::sync::oneshot;
 
 mod confirm;
 mod frames;

@@ -10,11 +10,11 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use super::{Bar, NAME, Wm, decoration};
 use chora_kit::float::{self, Float, Floated, Floating};
 use chora_scene::{Command, PropsUpdate, ipc::RpcError};
-use serde_json::Value;
 
-use super::{Bar, NAME, Wm, decoration};
+use serde_json::Value;
 
 /// The outputs that float, each with the client that added it, the
 /// windows that float as last sent, and the opacity that another client

@@ -3,10 +3,10 @@
 
 use std::time::{Duration, Instant};
 
-use chora_kit::hud;
-use serde_json::{Value, json};
-
 use crate::{CHIP_TIME, NAME, Tiling, tests::on_fake_core, theme};
+use chora_kit::hud;
+
+use serde_json::{Value, json};
 
 /// The number of requests of the method `method` that the fake core saw.
 fn calls(methods: &chora_kit::testing::Log, method: &str) -> usize {

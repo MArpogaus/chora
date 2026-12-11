@@ -7,14 +7,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chora_kit::{
-    geometry::{Cube, Geometry},
-    modes::View,
-    words::Language,
-};
-use chora_scene::{Border, Event, InputMode, NodeKind, OutputInfo, OutputTexture};
-use serde_json::{Value, json};
-
 use super::{
     CUBE, EDGE, EDGE_GLOW, EDGE_LIFT, EDGE_OUT, EDGE_WIDTH, Edge, FACES, Host, IDENTITY, LIT_GLOW,
     STAND, TURN, Tail, face_id, fill_id, launch, mirror_id, mul4,
@@ -23,6 +15,14 @@ use crate::{
     BTreeMap, ClientError, Command, Construct, FLY_OUT_MS, PANES, Pose, PropsUpdate, RpcError,
     Transform, Uniform, create, faces::Health, update,
 };
+use chora_kit::{
+    geometry::{Cube, Geometry},
+    modes::View,
+    words::Language,
+};
+use chora_scene::{Border, Event, InputMode, NodeKind, OutputInfo, OutputTexture};
+
+use serde_json::{Value, json};
 
 /// How long a cube that opens takes to fade in (co-96): the group of the
 /// cube is updated in each frame (its place), which would end an animation

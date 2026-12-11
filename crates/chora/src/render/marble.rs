@@ -6,13 +6,13 @@
 
 use std::path::PathBuf;
 
-use serde_json::json;
-
 use super::planes::decode;
 use crate::{
     backend::headless::render_all,
     testing::{Client, Core},
 };
+
+use serde_json::json;
 
 const OUTPUT: &str = "HEADLESS-1";
 

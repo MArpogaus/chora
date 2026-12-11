@@ -12,15 +12,14 @@
 
 use std::fmt::Write as _;
 
-use chora_draw::theme::Layer;
-use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
-
 use crate::{
     decoration::{self, BORDER, Button, SHADOW, TITLE},
     sheets,
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
+use chora_draw::theme::Layer;
+use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
 
 /// The face of dialogs.
 pub const FACE: &str = "#ECE9D8";

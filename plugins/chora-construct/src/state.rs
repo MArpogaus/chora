@@ -7,10 +7,10 @@
 //! window has no rectangle on the output; desks are the cube's faces,
 //! which the window manager on them reports.
 
-use chora_kit::wm::open::{Kind, Open, Surface};
-use serde_json::{Value, json};
-
 use super::{Construct, Content, NAME, hud};
+use chora_kit::wm::open::{Kind, Open, Surface};
+
+use serde_json::{Value, json};
 
 impl Construct {
     /// The windows that the construct owns, the views of the others, the

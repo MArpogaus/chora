@@ -7,12 +7,11 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::apps::{Kind, Node};
 use chora_kit::{
     volume::{Change, Reading},
     words::Language,
 };
-
-use crate::apps::{Kind, Node};
 
 /// The scales of the outputs that Display Properties offers, in percent.
 pub const SCALES: [u32; 4] = [100, 125, 150, 200];

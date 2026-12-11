@@ -1,16 +1,16 @@
 //! Windows that move between window managers (D55): the claim under a
 //! point, and the method `window.give` that every window manager exports.
 
+use std::time::Duration;
+
+use crate::{conn::Conn, runtime, words::Language};
 use chora_scene::{
     Command, GivenGrab, Node, claimant_at,
     ipc::{ClientError, ExportMethod, Filter, MethodCall, Query, RpcError},
 };
-use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-
-use crate::{conn::Conn, runtime, words::Language};
 
 /// The name of the method that hands a window to another window manager.
 pub const METHOD: &str = "window.give";

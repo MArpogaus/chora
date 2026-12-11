@@ -7,13 +7,13 @@
 //! stays out: xp shows no window of another look. `texts` are the runs
 //! of text that chora-draw reports for the image nodes of xp.
 
+use super::{NAME, Wm};
 use chora_kit::wm::{
     Origin,
     state::{Desks, Focus, Open, State, Window},
 };
-use serde_json::{Map, Value, json};
 
-use super::{NAME, Wm};
+use serde_json::{Map, Value, json};
 
 impl Wm {
     /// A window shows: on this desktop, not minimized, not hidden by a

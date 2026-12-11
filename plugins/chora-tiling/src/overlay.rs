@@ -1,13 +1,13 @@
 //! The bar, theme, chip and key list that tiling draws over the windows.
 
-use chora_kit::{actions::System, keysheet};
-use chora_scene::{Command, PropsUpdate, ipc::ClientError};
-use serde_json::Value;
-
 use crate::{
     ANSWER_CHECK, Action, CHIP_TIME, HINT_AGAIN, HINT_TIME, PANEL_UNIT, THEME_CHECK, Tiling,
     WALLPAPER_UNIT, dress, keys, theme,
 };
+use chora_kit::{actions::System, keysheet};
+use chora_scene::{Command, PropsUpdate, ipc::ClientError};
+
+use serde_json::Value;
 
 impl Tiling {
     /// When the loop must wake without an event: the next frame of an

@@ -4,12 +4,11 @@
 
 use std::path::{Path, PathBuf};
 
-use chora_scene::{Command, InputMode, NodeKind, OutputInfo, PropsUpdate, Transform};
-
 use crate::{
     config::Wallpaper,
     theme::{Fit, Picture, Rect, Theme},
 };
+use chora_scene::{Command, InputMode, NodeKind, OutputInfo, PropsUpdate, Transform};
 
 /// XP's blue of the desktop, behind a centered picture or without one.
 pub const DESKTOP_BLUE: [u8; 3] = [0x00, 0x4E, 0x98];

@@ -23,10 +23,16 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{
+    images::{self, Decoded},
+    ipc::rejected,
+    state::State,
+};
 use chora_scene::{
     Command, Effect, InputMode, NodeKind, SceneError, TransactionError,
     ipc::{Message, RpcError},
 };
+
 use serde_json::{Value, json};
 use smithay::{
     reexports::wayland_server::{Resource, protocol::wl_surface::WlSurface},
@@ -35,12 +41,6 @@ use smithay::{
         compositor::{Barrier, CompositorHandler, add_blocker, with_states},
         shell::xdg::XdgToplevelSurfaceData,
     },
-};
-
-use crate::{
-    images::{self, Decoded},
-    ipc::rejected,
-    state::State,
 };
 
 /// How long a transaction waits for its clients.

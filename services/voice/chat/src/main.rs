@@ -27,12 +27,12 @@ use std::{
     thread,
 };
 
+use crate::{host::Wake, session::Session, window::Window};
 use chora_kit::words::Language;
+
 use clap::Parser;
 use rustix::pipe::{PipeFlags, pipe_with};
 use wayland_client::Connection;
-
-use crate::{host::Wake, session::Session, window::Window};
 
 /// The chat with a helper.
 #[derive(Parser)]

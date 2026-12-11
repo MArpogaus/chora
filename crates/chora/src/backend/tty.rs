@@ -14,6 +14,15 @@
 
 use std::{collections::HashMap, path::Path, time::Duration};
 
+use super::Backend;
+use crate::{
+    cursor::{self, Cursors},
+    mesh::MeshRenderer,
+    output::{frame_duration, output_area},
+    render::{self, SceneElement, View},
+    state::State,
+};
+
 use smithay::{
     backend::{
         allocator::{
@@ -59,15 +68,6 @@ use smithay::{
 use smithay_drm_extras::{
     display_info,
     drm_scanner::{DrmScanEvent, DrmScanner},
-};
-
-use super::Backend;
-use crate::{
-    cursor::{self, Cursors},
-    mesh::MeshRenderer,
-    output::{frame_duration, output_area},
-    render::{self, SceneElement, View},
-    state::State,
 };
 
 type Gles = GbmGlesBackend<GlesRenderer, DrmDeviceFd>;
