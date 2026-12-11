@@ -436,6 +436,7 @@ cell_terminal_chat() {
     has_text "Chat with a helper ..." || fail "the terminal page has no door of the chat"
     has_text "Back one step" || fail "the terminal page has no key list"
     [ "$(rect_of right-edge)" = "[860.0,37.0,1.0,738.0]" ] || fail "the terminal page has no hairline of the column: $(rect_of right-edge)"
+    wait_exported assistant || fail "the assistant exports no methods"
     ctl call assistant chat.show '{"name": "atlas"}' >/dev/null || fail "chat.show"
     until_ok 'node_exists hud-chat' 40 || fail "the host draws no chat on the terminal page"
     sleep 1

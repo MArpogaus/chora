@@ -359,6 +359,19 @@ out=$(CHORA_GATE_LOCK_HELD=x bash -c '. "$1/tests/gate-lib.sh"; until_ok false 2
     echo "FAIL: until_ok does not give up on a state that never comes: $out"
     failures=$((failures + 1))
 }
+fake_ctl='ctl() { [ -e "$LINKED" ] || { echo "$2.$3 is no exported method" >&2; return 1; }; }'
+export LINKED=$work/linked
+out=$(CHORA_GATE_LOCK_HELD=x bash -c '. "$1/tests/gate-lib.sh"; '"$fake_ctl"'; (timeout 1 tail -f /dev/null; touch "$LINKED") & wait_exported assistant 20 && echo came' gate "$repo" 2>&1)
+[ "$out" = came ] || {
+    echo "FAIL: wait_exported does not wait for a plugin that exports after 1 s (xp-64): $out"
+    failures=$((failures + 1))
+}
+rm -f "$LINKED"
+out=$(CHORA_GATE_LOCK_HELD=x bash -c '. "$1/tests/gate-lib.sh"; '"$fake_ctl"'; wait_exported assistant 2 || echo gave-up' gate "$repo" 2>&1)
+[ "$out" = gave-up ] || {
+    echo "FAIL: wait_exported does not give up on a plugin that never exports (xp-64): $out"
+    failures=$((failures + 1))
+}
 out=$(CHORA_GATE_LOCK_HELD=x bash -c '. "$1/tests/gate-lib.sh"; n=$(mktemp); trap "rm -f $n" EXIT
 ctl() { echo x >>"$n"; if [ "$(wc -l <"$n")" -lt 3 ]; then echo "[{\"rects\":{}}]"; else echo "[{\"rects\":{\"o\":[10,20,100,50]}}]"; fi; }
 tile_spot' gate "$repo" 2>&1)

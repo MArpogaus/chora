@@ -208,6 +208,7 @@ read -r x y w h <<<"$(rect xp-dlg-datetime-close)"
 inj '[{"pointer_move": {"position": ['"$((x + 10)), $((y + 10))"']}}, {"click": {}}]'
 sleep 1
 
+wait_exported assistant || fail "the assistant exports no methods"
 ctl call assistant chat.show '{"name": "atlas"}' >/dev/null || fail "chat.show failed"
 sleep 2.5
 ctl capture "$shots/chat.png" >/dev/null

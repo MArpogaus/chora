@@ -338,6 +338,7 @@ chat_session() {
     has_text "Back one step" || fail "no key list before the chat"
     sleep 1
     page_shot "$before"
+    wait_exported assistant || fail "the assistant exports no methods"
     ctl call assistant chat.show '{"name": "atlas"}' >/dev/null || fail "chat.show"
     until_ok 'ctl query id:hud-chat | jq -e "length > 0" >/dev/null' 40 || fail "the host draws no chat"
     sleep 1
