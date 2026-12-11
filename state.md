@@ -25,7 +25,7 @@ burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
 |---|---|---|
 | trunk-watch-r1.md | sonnet med, standing | 03:36 a2c8d673 GREEN, sh-105..107; a784e666 run |
 | matrix-flake.md | sonnet med, …djeYAd | 03:24 7/8 (red = sh-85); landing |
-| co95-cause.md (F7, co-95) | Fable med, … | 03:52 start |
+| co95-cause.md (F7, co-95) | Fable med, …dkP2tH | 03:52 start |
 | cube-flake.md (sh-98) | sonnet med, …Tdk7MU | 03:24 landing |
 | xp-readable-flake.md (xp-64) | sonnet med, …kDt1y9 | 03:30 8/8 fixed; land retry (nohup) |
 ## Queue (% week; reserve 0.7 %)
