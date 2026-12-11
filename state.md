@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-12-11 09:48 UTC)
+## Now (2026-12-11 09:50 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 09:23 week: 51.7 % (lanes: seven_day warning)
-trunk: dev 076f9684 (09:47 xp-readable-flake; d7b66231 gate running, 40 PASS 09:30); last full-green: e5b8b474 (08:04, flakes sh-112 construct-extra, sh-113 screencast; 4622 s)
+trunk: dev 076f9684 (09:47 xp-readable-flake, gate running); last full-green: d7b66231 (09:49, flakes sh-114 construct-extra, sh-115 mc-remote, sh-116 tiling-windows; 4853 s)
 
-burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
+burn-down: F7 demo: take r1 9 PASS; left: judges
 
 ## RC
 | # | Criterion | State |
@@ -23,12 +23,14 @@ burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
 ## Lanes
 | Lane | Model, id | State |
 |---|---|---|
-| trunk-watch-r1.md | sonnet med, standing | e5b8b474 GREEN 08:04 (sh-112, 113); d7b66231 run |
+| trunk-watch-r1.md | sonnet med, standing | d7b66231 GREEN 09:49; 076f9684 run |
+| demo-judge-r3a.md (rc 11) | opus high | 09:52 start (take r1) |
+| demo-judge-r3b.md (rc 11) | opus high | 09:52 start |
 | xp66-fix.md (xp-66, rc 11) | sonnet med, …WuYAL | 09:16 start; 09:23 running (step 0) |
 | construct-extra-flake.md (sh-112) | sonnet med, …miwyE7 | base count under load: 2/2 green, runs 3-6 (09:17) |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
-0. (rc 11, F7) beat 0: round 2: beat0-blend, beat0-flight-r2 LANDED; beat0-take, co95-fix LANDED d7b66231 (co-95, 96, xp-65 closed); take demo-take-r1 DONE (9 PASS run 3; xp-66 I5 red run 2: lane xp66-fix); 2 opus judges when d7b66231 full green, 12-11 (owner 12:28).
+0. (rc 11, F7) beat 0: round 2: beat0-blend, beat0-flight-r2 LANDED; beat0-take, co95-fix LANDED d7b66231 (co-95, 96, xp-65 closed); take demo-take-r1 DONE (9 PASS run 3; xp-66 I5 red run 2: lane xp66-fix); d7b66231 GREEN: judges r3a, r3b running, 12-11 (owner 12:28).
 1. (rc 3, owner 11:03) test-strategy 1 LANDED 5fc41d7f (full gate 4451 s, was 12842); then 3 (gate-steps.txt); 4, 8 after a day of gate-steps.tsv rows.
 2. (rc 1, vision: core lean) qc8-1 LANDED a2c8d673 01:46 (grab flag); qc8-2, 5, 6 MINOR after.
 3. (rc 3) xp-readable-flake LANDED 076f9684; lane construct-extra-flake (sh-93, 106, 112); after the 12-12 reset: pull (sh-105), matrix (sh-85, 108, 110), mc-remote (sh-99, 101, 107; red alone on d7b66231); a fix lane per cell that flakes twice in 7 days (procedures 4).
