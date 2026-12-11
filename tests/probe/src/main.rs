@@ -249,10 +249,13 @@ fn main() -> ExitCode {
 /// Shows a toplevel that carries an activation token, the one of
 /// `choractl run` if the environment has it, so that
 /// `surface.created` can show its pid and token.
+///
+/// The token of `choractl run` wins over one of the probe's own (D42).
+///
+/// Stay mapped for a moment, so that a test can watch the events.
 fn activated(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
     let activation = probe.activation.clone().ok_or("no xdg activation")?;
     let qh = queue.handle();
-    // The token of `choractl run` wins over one of the probe's own (D42).
     let token = if let Ok(token) = std::env::var("XDG_ACTIVATION_TOKEN") {
         token
     } else {
@@ -273,7 +276,6 @@ fn activated(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
         return Err("no configure of the activated toplevel".into());
     }
     surface.commit();
-    // Stay mapped for a moment, so that a test can watch the events.
     let end = Instant::now() + Duration::from_millis(1500);
     while Instant::now() < end {
         dispatch_until(queue, probe, Duration::from_millis(100), |_| false);
@@ -419,6 +421,9 @@ const EXTENT: [u32; 2] = [1280, 800];
 const BTN_LEFT: u32 = 272;
 
 /// Drags with the left button from one point to another, in steps.
+///
+/// Lets the client under the pointer see the new seat capability
+/// and each step.
 fn drag(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
     let points: Vec<u32> = std::env::args()
         .skip(2)
@@ -432,8 +437,6 @@ fn drag(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
     let start = Instant::now();
     let time = || u32::try_from(start.elapsed().as_millis()).unwrap_or(u32::MAX);
     let pause = |queue: &mut Queue, probe: &mut Probe| {
-        // Lets the client under the pointer see the new seat capability
-        // and each step.
         dispatch_until(queue, probe, Duration::from_millis(150), |_| false);
     };
     let to = |x: u32, y: u32| pointer.motion_absolute(time(), x, y, EXTENT[0], EXTENT[1]);
@@ -460,6 +463,11 @@ fn drag(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
 
 /// Holds the left button while the pointer moves to a point and circles
 /// around it, then releases there.
+///
+/// As in drag: the client under the pointer sees the new seat capability
+/// first, then the first point, then the press.
+///
+/// A quarter of a second to the point, then circles around it.
 fn wiggle(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
     let args: Vec<u32> = std::env::args()
         .skip(2)
@@ -485,8 +493,6 @@ fn wiggle(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
         [f64::from(x0), f64::from(y0)],
         [f64::from(x1), f64::from(y1)],
     );
-    // As in drag: the client under the pointer sees the new seat capability
-    // first, then the first point, then the press.
     dispatch_until(queue, probe, Duration::from_millis(150), |_| false);
     to(a[0], a[1]);
     dispatch_until(queue, probe, Duration::from_millis(150), |_| false);
@@ -496,7 +502,6 @@ fn wiggle(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
     let held = Instant::now();
     while held.elapsed() < Duration::from_millis(u64::from(ms)) {
         let s = held.elapsed().as_secs_f64();
-        // A quarter of a second to the point, then circles around it.
         let reach = (s / 0.25).min(1.0);
         let (sin, cos) = (s * 9.0).sin_cos();
         let swing = 70.0 * reach;
@@ -553,6 +558,8 @@ const KEYMAP: &str = "xkb_keymap {
 ";
 
 /// Holds keys down in order and lets them go in reverse.
+///
+/// The keymap ends with a nul byte, which its size counts.
 fn keys(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
     let combo = std::env::args().nth(2).unwrap_or_default();
     let codes: Vec<u32> = combo.split('+').filter_map(|c| c.parse().ok()).collect();
@@ -566,7 +573,6 @@ fn keys(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
         .clone()
         .ok_or("no virtual keyboard")?;
     let keyboard = manager.create_virtual_keyboard(&seat, &qh, ());
-    // The keymap ends with a nul byte, which its size counts.
     let fd = memfd_create("chora-probe-keymap", MemfdFlags::CLOEXEC).map_err(|e| e.to_string())?;
     let mut file = File::from(fd);
     file.write_all(KEYMAP.as_bytes())
@@ -786,6 +792,9 @@ fn show(
 }
 
 /// Attaches a buffer of a size in one XRGB8888 pixel and commits.
+///
+/// The buffer keeps the memory; a pool per paint would pile up in the
+/// core.
 fn paint(
     probe: &Probe,
     qh: &QueueHandle<Probe>,
@@ -801,8 +810,6 @@ fn paint(
         .map_err(|e| e.to_string())?;
     let pool = shm.create_pool(file.as_fd(), w * h * 4, qh, ());
     let buffer = pool.create_buffer(0, w, h, w * 4, wl_shm::Format::Xrgb8888, qh, ());
-    // The buffer keeps the memory; a pool per paint would pile up in the
-    // core.
     pool.destroy();
     surface.attach(Some(&buffer), 0, 0);
     surface.damage_buffer(0, 0, w, h);
@@ -867,6 +874,7 @@ fn monotonic() -> Duration {
 }
 
 impl Dispatch<wl_registry::WlRegistry, ()> for Probe {
+    /// Version 4 for `repeat_info`.
     fn event(
         probe: &mut Self,
         registry: &wl_registry::WlRegistry,
@@ -891,7 +899,6 @@ impl Dispatch<wl_registry::WlRegistry, ()> for Probe {
             "wl_compositor" => probe.compositor = Some(registry.bind(name, 4, qh, ())),
             "wl_shm" => probe.shm = Some(registry.bind(name, 1, qh, ())),
             "xdg_wm_base" => probe.wm_base = Some(registry.bind(name, 1, qh, ())),
-            // Version 4 for `repeat_info`.
             "wl_seat" => probe.seat = Some(registry.bind(name, version.min(4), qh, ())),
             "ext_session_lock_manager_v1" => {
                 probe.lock_manager = Some(registry.bind(name, 1, qh, ()));

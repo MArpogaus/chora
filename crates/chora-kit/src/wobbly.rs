@@ -17,8 +17,8 @@
 //! mesh goes out with a depth for each point, relative to the place of
 //! the window and kept within `MAX`, in the z of `chora_scene`: the eye
 //! looks along +z, so a smaller z is nearer.
-
-// The grids have at most 21 points a side, so `usize` to `f64` is exact.
+//!
+//! The grids have at most 21 points a side, so `usize` to `f64` is exact.
 #![allow(clippy::cast_precision_loss)]
 
 use std::time::Instant;

@@ -9,8 +9,8 @@ fn git(args: &[&str]) -> Option<String> {
     out.status.success().then(|| text.trim().to_owned())
 }
 
+/// A new commit or another branch changes the version.
 fn main() {
-    // A new commit or another branch changes the version.
     let branch = git(&["symbolic-ref", "-q", "HEAD"]);
     for name in ["HEAD"].into_iter().chain(branch.as_deref()) {
         if let Some(path) = git(&["rev-parse", "--git-path", name]) {

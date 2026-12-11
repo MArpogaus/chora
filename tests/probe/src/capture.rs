@@ -76,6 +76,9 @@ impl Capture {
 }
 
 /// Captures the first output or the first toplevel.
+///
+/// A session has one frame at a time, so a flood takes a session per
+/// frame.
 pub fn capture(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
     let qh = queue.handle();
     let what = std::env::args().nth(2).unwrap_or_default();
@@ -86,8 +89,6 @@ pub fn capture(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
         .manager
         .clone()
         .ok_or("no ext_image_copy_capture_manager_v1")?;
-    // A session has one frame at a time, so a flood takes a session per
-    // frame.
     let sessions: Vec<_> = (0..frames)
         .map(|_| manager.create_session(&source, Options::empty(), &qh, ()))
         .collect();

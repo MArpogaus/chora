@@ -41,6 +41,8 @@ const ORDINARY: [&str; 4] = ["wl_compositor", "wl_shm", "wl_seat", "xdg_wm_base"
 struct Globals(Vec<String>);
 
 /// Connects through a new security context and lists its globals.
+///
+/// The context ends when the write end closes, at the end of this mode.
 pub fn sandbox(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
     let missing: Vec<_> = PRIVILEGED
         .iter()
@@ -57,7 +59,6 @@ pub fn sandbox(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
     let path = PathBuf::from(runtime).join(format!("chora-probe-{}.sock", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let listener = UnixListener::bind(&path).map_err(|e| e.to_string())?;
-    // The context ends when the write end closes, at the end of this mode.
     let (close_read, _close_write) = rustix::pipe::pipe().map_err(|e| e.to_string())?;
     let qh = queue.handle();
     let context = manager.create_listener(listener.as_fd(), close_read.as_fd(), &qh, ());
