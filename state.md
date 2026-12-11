@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-11 01:17 UTC)
+## Now (2026-12-11 01:24 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 01:17 week: 49.1 % (lanes: seven_day warning)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 01:24 week: 49.1 % (lanes: seven_day warning)
 trunk: dev 93652763 (23:14 beat0-flight-r2); last full-green: 93652763 (01:15, 90 PASS + 2 flakes, 4934 s)
 
 burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
@@ -26,10 +26,10 @@ burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
 | trunk-watch-r1.md | sonnet med, standing | 01:15 93652763 GREEN, flakes sh-102, 103 |
 | matrix-flake.md | sonnet med, …djeYAd | 01:17 start |
 | mc-remote-flake.md | sonnet med, …ZjmLmcv | 01:17 start |
-| beat0-take.md (F7, co-95, 96, xp-65) | sonnet high, …a7RBjF | 00:35 start |
-| qc8-1.md (rc 1) | sonnet med, …y4AmFx | 00:23 fix in, landing |
-| cube-flake.md (sh-98) | sonnet med, …Tdk7MU | 00:23 counting |
-| xp-readable-flake.md (xp-64) | sonnet med, …kDt1y9 | 00:23 red 1/2 loaded |
+| beat0-take.md (F7, co-95, 96, xp-65) | sonnet high, …a7RBjF | 01:25 take run |
+| qc8-1.md (rc 1) | sonnet med, …y4AmFx | 01:25 gate 58/92 |
+| cube-flake.md (sh-98) | sonnet med, …Tdk7MU | 01:25 8-run loop |
+| xp-readable-flake.md (xp-64) | sonnet med, …kDt1y9 | 01:25 8/8, landing |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) beat 0: round 2: beat0-blend LANDED 2a402503 19:34; beat0-flight-r2 LANDED 93652763 23:14; beat0-cause (Fable) 00:34: 3 product causes; lane beat0-take; xp-66 (I5 start menu) after xp-readable-flake; pace; then a take on a full-green head, 12-11 (owner 12:28).
