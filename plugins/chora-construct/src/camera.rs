@@ -59,6 +59,53 @@ pub(crate) fn ease_in_out(k: f64) -> f64 {
     k * k * k * (k * (k * 6.0 - 15.0) + 10.0)
 }
 
+/// The share of the way that a flight is at after `k` of its time. A
+/// flight into or out of a pane keeps the pane growing or shrinking by the
+/// same factor in each frame, as a flight of constant speed in the
+/// picture: `zoom` is the factor of the whole flight and whether it is the
+/// fly-in (co-95). Else the flight is eased in and out, or only out.
+pub(crate) fn share(zoom: Option<(f64, bool)>, smooth: bool, k: f64) -> f64 {
+    let e = ease_in_out(k);
+    match zoom {
+        Some((rho, true)) => 1.0 - (rho.powf(1.0 - e) - 1.0) / (rho - 1.0),
+        Some((rho, false)) => (rho.powf(e) - 1.0) / (rho - 1.0),
+        None if smooth => e,
+        None => ease(k),
+    }
+}
+
+/// The place for a curve round the circle of `radius` about `centre`, if
+/// the straight way from `from` to `to` comes nearer to the centre than
+/// that: out on the side of the nearest point, at twice the radius.
+pub(crate) fn detour(
+    from: [f64; 2],
+    to: [f64; 2],
+    centre: [f64; 2],
+    radius: f64,
+) -> Option<[f64; 2]> {
+    let way = [to[0] - from[0], to[1] - from[1]];
+    let length = way[0].hypot(way[1]);
+    let t = ((centre[0] - from[0]) * way[0] + (centre[1] - from[1]) * way[1]) / length.powi(2);
+    let near = [
+        from[0] + way[0] * t.clamp(0.0, 1.0),
+        from[1] + way[1] * t.clamp(0.0, 1.0),
+    ];
+    let out = [near[0] - centre[0], near[1] - centre[1]];
+    let gap = out[0].hypot(out[1]);
+    if !length.is_finite() || length < f64::EPSILON || gap >= radius {
+        return None;
+    }
+    let side = if gap < f64::EPSILON {
+        [-way[1] / length, way[0] / length]
+    } else {
+        [out[0] / gap, out[1] / gap]
+    };
+    Some([
+        centre[0] + side[0] * 2.0 * radius,
+        centre[1] + side[1] * 2.0 * radius,
+    ])
+}
+
 /// The taps of the modifier `Super` alone, which a window in a pane does
 /// not get either: without them the press of Super reaches the window
 /// before each swallowed chord. Another modifier swallows nothing, as in
@@ -151,7 +198,24 @@ impl Construct {
             ms,
             into,
             smooth: false,
+            zoom: None,
+            via: None,
         });
+    }
+
+    /// Shapes the glide of a flight into or out of a pane (co-95): the
+    /// share follows the picture of the pane, and the way bends round
+    /// the cube when the straight way would cross it.
+    fn shape_flight(&mut self, flying_in: bool) {
+        let focal = self.lens.focal;
+        let round = self.cube.as_ref().map(super::cube::Host::round);
+        let Some(glide) = self.glide.as_mut() else {
+            return;
+        };
+        let (from, to) = ([glide.from.x, glide.from.z], [glide.to.x, glide.to.z]);
+        let rho = (focal + (to[0] - from[0]).hypot(to[1] - from[1])) / focal;
+        glide.zoom = (rho > 1.0 + 1e-6).then_some((rho, flying_in));
+        glide.via = round.and_then(|(centre, reach)| detour(from, to, centre, focal + reach));
     }
 
     /// `camera.glide`: flies the camera to a pose in `ms` milliseconds,
@@ -187,6 +251,8 @@ impl Construct {
             ms: ms.max(1.0),
             into: None,
             smooth: true,
+            zoom: None,
+            via: None,
         });
         Ok(())
     }
@@ -461,6 +527,7 @@ impl Construct {
         };
         let window = matches!(pane.content, Content::Window { .. }).then(|| pane.source.clone());
         self.glide_to(to, ms, into);
+        self.shape_flight(true);
         self.regrab()?;
         match window {
             Some(surface) => self.rt.conn.apply(vec![focus::give(surface)]),
@@ -473,12 +540,15 @@ impl Construct {
             return Ok(());
         };
         let k = (chora_kit::clock::since(glide.start).as_secs_f64() * 1000.0 / glide.ms).min(1.0);
-        let share = if glide.smooth {
-            ease_in_out(k)
-        } else {
-            ease(k)
-        };
+        let share = share(glide.zoom, glide.smooth, k);
         self.pose = glide.from.lerp(&glide.to, share);
+        if let Some(via) = glide.via {
+            let bend = |a: f64, v: f64, b: f64| {
+                (1.0 - share).powi(2) * a + 2.0 * (1.0 - share) * share * v + share.powi(2) * b
+            };
+            self.pose.x = bend(glide.from.x, via[0], glide.to.x);
+            self.pose.z = bend(glide.from.z, via[1], glide.to.z);
+        }
         if k < 1.0 {
             return self.frame();
         }
@@ -741,6 +811,7 @@ impl Construct {
         if let Some(glide) = self.glide.as_mut() {
             glide.smooth = true;
         }
+        self.shape_flight(false);
         self.frame()
     }
 

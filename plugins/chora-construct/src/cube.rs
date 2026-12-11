@@ -586,6 +586,12 @@ impl Host {
     }
 
     /// The centre now: the place, stepped back along the view of the open.
+    /// The centre of the cube on the ground and the reach of its faces: the
+    /// circle that a flight round the cube keeps away from (co-95).
+    pub(crate) fn round(&self) -> ([f64; 2], f64) {
+        (self.centre(), self.shape.reach())
+    }
+
     fn centre(&self) -> [f64; 2] {
         let back = step_back(self.angle, self.step(), self.shape.reach()) + self.stand * self.far;
         let (s, c) = self.yaw.sin_cos();

@@ -548,6 +548,15 @@ struct Glide {
     /// Whether the move also starts slowly, as a flight of
     /// `camera.glide` does.
     smooth: bool,
+    /// For a flight into or out of a pane: how much the pane grows or
+    /// shrinks in the picture over the flight (the factor of the distance
+    /// from the pane at its start to the one at its end), and whether it
+    /// is the fly-in. The share of the path then follows the picture, not
+    /// the distance: the picture is 1/distance (co-95).
+    zoom: Option<(f64, bool)>,
+    /// A place that the camera passes on a curve round the cube, which
+    /// the straight way would cross (co-95).
+    via: Option<[f64; 2]>,
 }
 
 /// The pose with the snap: the window of the pane that the camera flew

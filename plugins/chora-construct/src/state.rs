@@ -329,6 +329,8 @@ pub(crate) mod tests {
             ms: 1.0,
             into: None,
             smooth: false,
+            zoom: None,
+            via: None,
         });
         std::thread::sleep(std::time::Duration::from_millis(20));
         c.step_glide().unwrap();
