@@ -991,3 +991,110 @@ fn a_fly_into_a_window_opened_aside_keeps_its_focus() {
         "the window flown into lost the keyboard to the face window out of sight: {given:?}"
     );
 }
+
+/// The place of a manager pane right of the cube and far enough behind it
+/// that the straight line from the camera to the front of the pane grazes
+/// the cube, at 0.8 of its reach from the centre: the flight of the take
+/// was about 7 focal lengths long and passed the corner of the cube.
+fn a_pane_behind_the_cube(
+    construct: &mut crate::Construct,
+    centre: [f64; 2],
+    reach: f64,
+) -> [f64; 2] {
+    let (focal, size) = (construct.lens.focal, [construct.lens.w, construct.lens.h]);
+    let beside = reach + size[0] / 2.0;
+    let behind = ((centre[1] * beside / (0.8 * reach)).powi(2) - beside * beside).sqrt();
+    let at = [centre[0] + beside, behind + focal];
+    construct.panes.clear();
+    construct.panes.push(crate::Pane {
+        name: "xp".into(),
+        source: "xp-output".into(),
+        content: crate::Content::Manager {
+            manager: "xp".into(),
+        },
+        at,
+        yaw: 0.0,
+        size,
+        taken: false,
+        attached: false,
+        placed: true,
+    });
+    at
+}
+
+/// Steps the glide of `construct` in frames of 33.3 ms from `ms` on, and
+/// asserts after each that the camera is at least `reach` from `centre`
+/// and that the pane at `at` changes by at most a factor of 1.25. The
+/// corners of the cube reach 1.41 times its faces, so the camera keeps 1.5
+/// reach away: nearer, the cube fills the picture for a frame.
+fn steps_evenly(
+    construct: &mut crate::Construct,
+    (centre, reach, at): ([f64; 2], f64, [f64; 2]),
+    ms: &mut f64,
+    what: &str,
+) {
+    let distance = |pose: &crate::Pose| (pose.x - at[0]).hypot(pose.z - at[1]);
+    let mut last = distance(&construct.pose);
+    let mut frames = 0;
+    while construct.glide.is_some() {
+        *ms += 33.3;
+        chora_kit::clock::set(Some(*ms));
+        construct.step_glide().unwrap();
+        frames += 1;
+        let pose = construct.pose;
+        let cube = (pose.x - centre[0]).hypot(pose.z - centre[1]);
+        assert!(
+            cube >= reach * 1.5,
+            "{what}, frame {frames}: {cube:.0} from the cube"
+        );
+        let now = distance(&pose);
+        let factor = (last / now).max(now / last);
+        assert!(
+            factor <= 1.25,
+            "{what}, frame {frames}: the pane changes by {factor:.2} ({last:.0} to {now:.0})"
+        );
+        last = now;
+    }
+    assert!(frames > 5, "{what}: {frames} frames");
+}
+
+/// co-95 (beat0-take, flight tiling.in and tiling.out of the take): a
+/// flight between the stood back cube and a manager pane right of it is
+/// even. The camera never comes nearer to the cube than its reach (the
+/// straight line passed the corner of the cube, which filled the picture
+/// for one frame), and the pane in the picture changes by at most a
+/// factor of 1.25 from one frame to the next (the line was linear in the
+/// distance, the picture is 1/distance: a jump of 40 in the first frames
+/// of a fly-out). Frames of 33.3 ms on a stepped clock, in and out.
+#[test]
+fn a_flight_between_the_stood_back_cube_and_a_pane_is_even() {
+    let (mut construct, _core, _lines) = super::with_hint_bar("reach-flight-even");
+    let (centre, reach) = {
+        let host = construct.cube.as_ref().unwrap();
+        (host.centre(), host.shape.reach())
+    };
+    let at = a_pane_behind_the_cube(&mut construct, centre, reach);
+    let (from, to) = (
+        [construct.pose.x, construct.pose.z],
+        [at[0], at[1] - construct.lens.focal],
+    );
+    let line = |s: f64| {
+        [
+            from[0] + (to[0] - from[0]) * s,
+            from[1] + (to[1] - from[1]) * s,
+        ]
+    };
+    let near = (0..=100)
+        .map(|n| f64::from(n) / 100.0)
+        .map(|s| (line(s)[0] - centre[0]).hypot(line(s)[1] - centre[1]))
+        .fold(f64::MAX, f64::min);
+    assert!(near < reach, "the straight line passes the cube: {near}");
+    let mut ms = 0.0;
+    chora_kit::clock::set(Some(ms));
+    construct.fly_in_for(0, 700.0).unwrap();
+    steps_evenly(&mut construct, (centre, reach, at), &mut ms, "fly-in");
+    assert!(construct.in_pane(), "the camera is in the pane");
+    construct.fly_out().unwrap();
+    steps_evenly(&mut construct, (centre, reach, at), &mut ms, "fly-out");
+    chora_kit::clock::set(None);
+}

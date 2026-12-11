@@ -20,9 +20,23 @@ use super::{
     STAND, TURN, Tail, face_id, fill_id, launch, mirror_id, mul4,
 };
 use crate::{
-    BTreeMap, ClientError, Command, Construct, PANES, PropsUpdate, RpcError, Transform, Uniform,
-    create, faces::Health, update,
+    BTreeMap, ClientError, Command, Construct, FLY_OUT_MS, PANES, Pose, PropsUpdate, RpcError,
+    Transform, Uniform, create, faces::Health, update,
 };
+
+/// How long a cube that opens takes to fade in (co-96): the group of the
+/// cube is updated in each frame (its place), which would end an animation
+/// of the core, so `Host::faces` sets its opacity as the cube opens.
+pub(super) const OPEN_MS: f64 = 400.0;
+
+/// The group of the cube, clear: it fades in as the cube opens (co-96).
+fn cube_group() -> Command {
+    let clear = PropsUpdate {
+        opacity: Some(0.0),
+        ..PropsUpdate::default()
+    };
+    create(CUBE, NodeKind::Group, PANES, clear)
+}
 
 impl Construct {
     /// Opens the cube: `faces` virtual outputs of the size of the view at
@@ -70,7 +84,8 @@ impl Construct {
             (&manager, &command),
             Box::new(Cube { size, caps: false }),
         );
-        let mut commands = vec![create(CUBE, NodeKind::Group, PANES, PropsUpdate::default())];
+        host.opened = Some(chora_kit::clock::now());
+        let mut commands = vec![cube_group()];
         commands.extend(self.face_nodes(&outputs, &*host.shape));
         commands.extend(self.edge_nodes());
         commands.extend(host.faces([self.pose.x, self.pose.z], self.lens.ground));
@@ -79,11 +94,30 @@ impl Construct {
             self.remove_outputs(&outputs);
             return Err(ClientError::Rpc(err));
         }
+        let reach = host.shape.reach();
         self.cube = Some(host);
         self.covered_focus_to_nobody()?;
         self.open_modes()?;
+        self.glide_in_from(reach);
         self.frame()?;
         Ok(json!({"outputs": outputs}))
+    }
+
+    /// The cube that opens comes into view: the camera starts `reach`
+    /// further back and glides smoothly to its place, while the cube fades
+    /// in (co-96).
+    fn glide_in_from(&mut self, reach: f64) {
+        let place = self.pose;
+        let [fx, fz] = place.forward();
+        self.pose = Pose {
+            x: place.x - fx * reach,
+            z: place.z - fz * reach,
+            ..place
+        };
+        self.glide_to(place, FLY_OUT_MS, None);
+        if let Some(glide) = self.glide.as_mut() {
+            glide.smooth = true;
+        }
     }
 
     /// The host of a new cube ahead of the camera, in use mode.
@@ -148,6 +182,7 @@ impl Construct {
             told: None,
             put_later: None,
             drops_later: Vec::new(),
+            opened: None,
         };
         host.seen_from = host.eye([self.pose.x, self.pose.z]);
         host

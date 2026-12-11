@@ -64,6 +64,8 @@ fn the_window_flown_into_includes_the_glide_into_it() {
         ms: 380.0,
         into,
         smooth: false,
+        zoom: None,
+        via: None,
     };
     assert_eq!(window_flown_into(None, None), None);
     assert_eq!(window_flown_into(Some(&flown("s1")), None), Some("s1"));
@@ -256,6 +258,8 @@ fn a_walk_during_a_drag_keeps_its_place() {
         ms: STEP_MS,
         into: None,
         smooth: false,
+        zoom: None,
+        via: None,
     };
     turn(&mut pose, Some(&mut glide), 10.0, -5.0);
     pose = glide.from.lerp(&glide.to, 1.0);
@@ -451,6 +455,8 @@ fn taking_the_flight_into_a_pane_keeps_a_plain_glide() {
         ms: 380.0,
         into,
         smooth: false,
+        zoom: None,
+        via: None,
     };
     let flown = Flown {
         surface: "s1".into(),
@@ -699,6 +705,8 @@ fn a_window_pulled_during_the_flight_into_it_comes_at_1_to_1_where_the_camera_st
             plugin: None,
         }),
         smooth: false,
+        zoom: None,
+        via: None,
     });
     let grab = chora_scene::GivenGrab {
         point: [100.0, 20.0],
