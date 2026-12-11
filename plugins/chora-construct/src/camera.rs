@@ -76,7 +76,9 @@ pub(crate) fn share(zoom: Option<(f64, bool)>, smooth: bool, k: f64) -> f64 {
 
 /// The place for a curve round the circle of `radius` about `centre`, if
 /// the straight way from `from` to `to` comes nearer to the centre than
-/// that: out on the side of the nearest point, at twice the radius.
+/// that: out on the side of the nearest point, as far as the curve through
+/// it keeps three quarters of the radius from the centre (the corners of a
+/// cube reach 1.41 times its faces), at most eight radii out.
 pub(crate) fn detour(
     from: [f64; 2],
     to: [f64; 2],
@@ -100,10 +102,29 @@ pub(crate) fn detour(
     } else {
         [out[0] / gap, out[1] / gap]
     };
-    Some([
-        centre[0] + side[0] * 2.0 * radius,
-        centre[1] + side[1] * 2.0 * radius,
-    ])
+    let via = |radii: f64| {
+        [
+            centre[0] + side[0] * radii * radius,
+            centre[1] + side[1] * radii * radius,
+        ]
+    };
+    let clearance = |via: [f64; 2]| {
+        (0..=32)
+            .map(|n| f64::from(n) / 32.0)
+            .map(|s| {
+                let at = |a: f64, v: f64, b: f64| {
+                    (1.0 - s).powi(2) * a + 2.0 * (1.0 - s) * s * v + s.powi(2) * b
+                };
+                (at(from[0], via[0], to[0]) - centre[0])
+                    .hypot(at(from[1], via[1], to[1]) - centre[1])
+            })
+            .fold(f64::MAX, f64::min)
+    };
+    let radii = (4..=16)
+        .map(|n| f64::from(n) / 2.0)
+        .find(|r| clearance(via(*r)) >= 0.75 * radius)
+        .unwrap_or(8.0);
+    Some(via(radii))
 }
 
 /// The taps of the modifier `Super` alone, which a window in a pane does

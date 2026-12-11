@@ -1024,7 +1024,9 @@ fn a_pane_behind_the_cube(
 
 /// Steps the glide of `construct` in frames of 33.3 ms from `ms` on, and
 /// asserts after each that the camera is at least `reach` from `centre`
-/// and that the pane at `at` changes by at most a factor of 1.25.
+/// and that the pane at `at` changes by at most a factor of 1.25. The
+/// corners of the cube reach 1.41 times its faces, so the camera keeps 1.5
+/// reach away: nearer, the cube fills the picture for a frame.
 fn steps_evenly(
     construct: &mut crate::Construct,
     (centre, reach, at): ([f64; 2], f64, [f64; 2]),
@@ -1042,7 +1044,7 @@ fn steps_evenly(
         let pose = construct.pose;
         let cube = (pose.x - centre[0]).hypot(pose.z - centre[1]);
         assert!(
-            cube >= reach,
+            cube >= reach * 1.5,
             "{what}, frame {frames}: {cube:.0} from the cube"
         );
         let now = distance(&pose);
