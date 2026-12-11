@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-11 09:15 UTC)
+## Now (2026-12-11 09:23 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 08:23 week: 51.5 % (lanes: seven_day warning)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 09:23 week: 51.7 % (lanes: seven_day warning)
 trunk: dev d7b66231 (07:12 co95-fix, gate running); last full-green: e5b8b474 (08:04, flakes sh-112 construct-extra, sh-113 screencast; 4622 s)
 
 burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
@@ -24,8 +24,8 @@ burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
 | Lane | Model, id | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet med, standing | e5b8b474 GREEN 08:04 (sh-112, 113); d7b66231 run |
-| xp66-fix.md (xp-66, rc 11) | sonnet med | 09:20 start (I5 red in take run 2) |
-| construct-extra-flake.md (sh-112) | sonnet med, …miwyE7 | 08:24 start |
+| xp66-fix.md (xp-66, rc 11) | sonnet med, …WuYAL | 09:16 start; 09:23 running (step 0) |
+| construct-extra-flake.md (sh-112) | sonnet med, …miwyE7 | base count under load: 2/2 green, runs 3-6 (09:17) |
 | xp-readable-flake.md (xp-64) | sonnet med, …kDt1y9 | land try 3 after a dev merge (08:14) |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
