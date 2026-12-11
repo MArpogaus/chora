@@ -45,12 +45,14 @@ impl State {
     /// Closes a connection. Without `keep_nodes`, the nodes and the assets
     /// of its name go when the last connection of the name closes; with
     /// `resume`, they go after the grace time.
+    /// The client sees the end at once, also while a child that the core
+    /// forks holds a copy of the socket until its exec.
+    /// A dropped head lets the next transaction start.
+    /// Kept nodes stay, but a surface reserved for the name is free.
     pub fn ipc_close(&mut self, conn: u64) {
         let Some(closed) = self.ipc.conns.remove(&conn) else {
             return;
         };
-        // The client sees the end at once, also while a child that the core
-        // forks holds a copy of the socket until its exec.
         let _ = closed.stream.shutdown(std::net::Shutdown::Both);
         if let Some(reader) = closed.reader {
             self.loop_handle.remove(reader);
@@ -67,7 +69,6 @@ impl State {
         self.recording_closed(conn);
         let held = self.transactions.drop_conn(conn);
         self.release(&held);
-        // A dropped head lets the next transaction start.
         self.complete_transactions();
         let Some(name) = closed.name else { return };
         if self
@@ -89,7 +90,6 @@ impl State {
         } else if !closed.keep_nodes {
             self.drop_nodes(&name);
         } else {
-            // Kept nodes stay, but a surface reserved for the name is free.
             self.drop_virtuals_of(&name);
             let effects = self.scene.unreserve(&name);
             self.execute_gone(effects, &name);

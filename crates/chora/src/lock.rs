@@ -114,6 +114,7 @@ impl SessionLockHandler for State {
         tracing::info!("the session is unlocked");
     }
 
+    /// The pointer enters the lock surface without a move.
     fn new_surface(&mut self, surface: LockSurface, output: WlOutput) {
         let Some(output) =
             Output::from_resource(&output).filter(|o| self.all_outputs().contains(o))
@@ -135,7 +136,6 @@ impl SessionLockHandler for State {
         lock.surfaces.retain(|(name, _)| *name != output.name());
         lock.surfaces.push((output.name(), surface));
         self.update_focus();
-        // The pointer enters the lock surface without a move.
         self.refresh_pointer();
     }
 }

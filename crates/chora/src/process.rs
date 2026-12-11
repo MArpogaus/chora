@@ -41,9 +41,10 @@ pub fn reap(child: Child, argv: &[String], ended: calloop::channel::Sender<ExitS
 
 /// Waits for the child and logs its exit status or signal with its
 /// command line.
+///
+/// One macro: each tracing macro counts much for clippy's complexity.
 fn wait(mut child: Child, argv: &[String]) -> std::io::Result<ExitStatus> {
     let status = child.wait();
-    // One macro: each tracing macro counts much for clippy's complexity.
     let how = status
         .as_ref()
         .map_or_else(ToString::to_string, ToString::to_string);

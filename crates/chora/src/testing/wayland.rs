@@ -241,6 +241,8 @@ impl Wayland {
     /// comes before the dispatch, so that the core really reads the sync
     /// and not an older request, which the last round would otherwise
     /// leave unprocessed under load.
+    /// EOF means the core closed the connection, which
+    /// is what a killed client leaves behind.
     pub fn closed(&mut self, core: &mut Core) -> bool {
         for _ in 0..5 {
             self.conn.display().sync(&self.queue.handle(), ());
@@ -255,8 +257,6 @@ impl Wayland {
                 match guard.read() {
                     Err(wayland_client::backend::WaylandError::Io(e))
                         if e.kind() == std::io::ErrorKind::WouldBlock => {}
-                    // EOF means the core closed the connection, which
-                    // is what a killed client leaves behind.
                     Err(_) | Ok(0) => return true,
                     Ok(_) => {}
                 }
@@ -286,6 +286,7 @@ impl Wayland {
 
     /// Sends the requests, turns the core, and handles the events, until
     /// the core answered all requests.
+    /// Nothing to read is no error.
     pub fn roundtrip(&mut self, core: &mut Core) {
         self.app.synced = false;
         self.conn.display().sync(&self.queue.handle(), ());
@@ -293,7 +294,6 @@ impl Wayland {
             self.conn.flush().expect("the client sends");
             core.dispatch();
             if let Some(guard) = self.queue.prepare_read() {
-                // Nothing to read is no error.
                 let _ = guard.read();
             }
             self.queue
@@ -580,6 +580,7 @@ impl Wayland {
     }
 
     /// A layer surface on the output, after its first configure.
+    /// The commit after the ack of the first configure.
     pub fn layer(
         &mut self,
         core: &mut Core,
@@ -598,7 +599,6 @@ impl Wayland {
         layer.set_keyboard_interactivity(keyboard);
         surface.commit();
         self.roundtrip(core);
-        // The commit after the ack of the first configure.
         surface.commit();
         self.roundtrip(core);
         LayerSurface { surface, layer }
@@ -1027,6 +1027,7 @@ impl Dispatch<XdgToplevel, usize> for App {
 }
 
 impl Dispatch<ZwlrLayerSurfaceV1, usize> for App {
+    /// A layer surface answers each configure at once.
     fn event(
         app: &mut Self,
         layer: &ZwlrLayerSurfaceV1,
@@ -1036,7 +1037,6 @@ impl Dispatch<ZwlrLayerSurfaceV1, usize> for App {
         _: &QueueHandle<Self>,
     ) {
         if let zwlr_layer_surface_v1::Event::Configure { serial, .. } = event {
-            // A layer surface answers each configure at once.
             layer.ack_configure(serial);
             app.surfaces[*index].count += 1;
         }

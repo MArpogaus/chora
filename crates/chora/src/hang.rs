@@ -317,6 +317,8 @@ mod tests {
     /// A main loop that blocks for 5 s triggers the watchdog thread; `start`
     /// is taken before the stop timer, whose deadline is `created + 9 s`. An
     /// idle loop does not.
+    /// The debug hook: a source that blocks the loop after 2 idle
+    /// seconds.
     #[test]
     fn a_main_loop_that_blocks_for_5_s_triggers_the_watchdog() {
         let mut event_loop: EventLoop<()> = EventLoop::try_new().unwrap();
@@ -328,8 +330,6 @@ mod tests {
         .unwrap();
         let start = Instant::now();
         let handle = event_loop.handle();
-        // The debug hook: a source that blocks the loop after 2 idle
-        // seconds.
         handle
             .insert_source(Timer::from_duration(2 * S), |_, (), ()| {
                 thread::sleep(5 * S);

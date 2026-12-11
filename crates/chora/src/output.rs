@@ -135,10 +135,10 @@ impl State {
 
     /// Takes an output out of the layout and announces it. A client can
     /// turn it on again through output configuration.
+    /// Layer surfaces of the output close; a client can open them again
+    /// on another output.
     pub(crate) fn leave_layout(&mut self, output: &Output) {
         self.outputs.retain(|o| o != output);
-        // Layer surfaces of the output close; a client can open them again
-        // on another output.
         let mut map = layer_map_for_output(output);
         for layer in map.layers().cloned().collect::<Vec<_>>() {
             layer.layer_surface().send_close();
@@ -163,11 +163,11 @@ impl State {
 
     /// Announces new modes, scales or positions of the outputs, to plugins
     /// and to the clients of output configuration.
+    /// Every output has an overlay root; it stays when the output goes,
+    /// with the nodes of the clients, for its return (D43).
     pub fn output_changed(&mut self) {
         self.sync_virtual_refresh();
         self.sync_default_cameras();
-        // Every output has an overlay root; it stays when the output goes,
-        // with the nodes of the clients, for its return (D43).
         for output in &self.all_outputs() {
             self.scene.add_overlay(&output.name());
         }
@@ -744,9 +744,10 @@ pub(crate) fn default_camera(output: &Output) -> Transform {
 }
 
 /// A zone without space at its edges; at least one pixel stays.
+///
+/// The space of the start edge, then of the end edge, within a side.
 fn shrink(zone: Rectangle<i32, Logical>, edges: Edges) -> Rectangle<i32, Logical> {
     let px = |v: u32| i32::try_from(v).unwrap_or(i32::MAX);
-    // The space of the start edge, then of the end edge, within a side.
     let side = |side: i32, start: u32, end: u32| {
         let start = px(start).min(side - 1).max(0);
         let end = px(end).min(side - 1 - start).max(0);
@@ -764,12 +765,12 @@ fn shrink(zone: Rectangle<i32, Logical>, edges: Edges) -> Rectangle<i32, Logical
 mod tests {
     use super::*;
 
+    /// A camera changes nothing: the area depends on the layout only.
     #[test]
     fn the_default_work_area_is_the_zone_at_the_place_of_the_output() {
         let output = Rectangle::new((1280, 0).into(), (1920, 1080).into());
         let zone = Rectangle::new((0, 30).into(), (1920, 1050).into());
         assert_eq!(default_area(output, zone), [1280, 30, 1920, 1050]);
-        // A camera changes nothing: the area depends on the layout only.
         let camera = Transform::scale(2.0, 2.0, 1.0);
         assert_ne!(scene_area(&camera, zone), default_area(output, zone));
     }

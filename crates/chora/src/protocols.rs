@@ -219,6 +219,7 @@ impl XdgActivationHandler for State {
     /// Keeps a token of a client of a client socket only with the serial of
     /// its last key or button press, so that a container cannot take the
     /// focus without input of the user. Other clients keep every token.
+    /// One press gives one token.
     fn token_created(&mut self, _token: XdgActivationToken, data: XdgActivationTokenData) -> bool {
         let id = data.client_id.clone();
         let client = id.clone().and_then(|id| {
@@ -246,7 +247,6 @@ impl XdgActivationHandler for State {
             self.last_real_press.map(u32::from),
         );
         if allowed && client.name.is_some() {
-            // One press gives one token.
             client
                 .last_press
                 .store(0, std::sync::atomic::Ordering::Relaxed);
@@ -256,6 +256,7 @@ impl XdgActivationHandler for State {
 
     /// Passes the request to plugins; a token works once, within 10 s and
     /// only while its client still has the keyboard focus.
+    /// Before `surface.created`, the token belongs to that event.
     fn request_activation(
         &mut self,
         token: XdgActivationToken,
@@ -290,7 +291,6 @@ impl XdgActivationHandler for State {
             self.request(&toplevel, SurfaceRequest::Activate);
             return;
         }
-        // Before `surface.created`, the token belongs to that event.
         self.pending_activations.retain(|(s, _)| *s != surface);
         self.pending_activations
             .push((surface.clone(), token.as_str().to_owned()));

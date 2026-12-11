@@ -136,18 +136,18 @@ impl From<&str> for Error {
 impl Images {
     /// Starts the worker thread, which sends each file it decoded to the
     /// event loop. It ends when `Images` goes.
+    /// This thread starts before the loop owns SIGUSR1, so it
+    /// blocks the signal here: the kernel wakes one thread that
+    /// does not, and the default action ends the core.
+    /// The copy into the buffer runs here too: for a large
+    /// image it takes a while.
     pub fn start_worker(&mut self, done: channel::Sender<Decoded>) {
         let (jobs, todo) = mpsc::channel::<Job>();
         let worker = std::thread::Builder::new()
             .name("chora-images".into())
             .spawn(move || {
-                // This thread starts before the loop owns SIGUSR1, so it
-                // blocks the signal here: the kernel wakes one thread that
-                // does not, and the default action ends the core.
                 block_usr1();
                 for job in todo {
-                    // The copy into the buffer runs here too: for a large
-                    // image it takes a while.
                     let result = decode(job.file, job.budget).map(|(pixels, size)| {
                         halvings(pixels, size)
                             .into_iter()
@@ -470,11 +470,12 @@ pub type Cell = (Rectangle<f64, Logical>, Edges);
 
 /// The cells of an image: the source in pixels of the file and the
 /// destination in node coordinates. Without a slice the image is one cell.
+///
+/// The insets shrink together when they do not fit.
 pub fn cells(file: [u32; 2], size: [f64; 2], slice: Option<[f64; 4]>) -> Vec<Cell> {
     let file = [f64::from(file[0]), f64::from(file[1])];
     let [left, top, right, bottom] = slice.unwrap_or_default();
     let axis = |len: f64, size: f64, a: f64, b: f64| {
-        // The insets shrink together when they do not fit.
         let fit = (len.min(size) / (a + b)).min(1.0);
         let (a, b) = if a + b > 0.0 {
             (a * fit, b * fit)

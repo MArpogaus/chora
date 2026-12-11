@@ -70,6 +70,8 @@ impl WlrLayerShellHandler for State {
         self.unconstrain_popup(&popup);
     }
 
+    /// The unmap places the other layers again, so the zone
+    /// before it decides whether the work area changed.
     fn layer_destroyed(&mut self, surface: WlrLayerSurface) {
         for output in self.all_outputs() {
             let mut map = layer_map_for_output(&output);
@@ -78,8 +80,6 @@ impl WlrLayerShellHandler for State {
                 .find(|l| l.layer_surface() == &surface)
                 .cloned();
             if let Some(layer) = layer {
-                // The unmap places the other layers again, so the zone
-                // before it decides whether the work area changed.
                 let before = map.non_exclusive_zone();
                 map.unmap_layer(&layer);
                 drop(map);
@@ -92,6 +92,10 @@ impl WlrLayerShellHandler for State {
 impl State {
     /// Handles a commit of a layer surface: the initial configure and the
     /// new placement. Returns `false` for other surfaces.
+    /// A client of a client socket that moves its layer surface to the
+    /// overlay layer loses it.
+    /// The placement comes first, so that the initial configure has a
+    /// size.
     pub fn layer_committed(&mut self, surface: &WlSurface) -> bool {
         let Some(output) = self.output_of_layer(surface) else {
             return false;
@@ -103,8 +107,6 @@ impl State {
                     .initial_configure_sent
             })
         });
-        // A client of a client socket that moves its layer surface to the
-        // overlay layer loses it.
         let overlay = layer_map_for_output(&output)
             .layer_for_surface(surface, WindowSurfaceType::TOPLEVEL)
             .filter(|l| l.layer() == Layer::Overlay)
@@ -115,8 +117,6 @@ impl State {
             layer.layer_surface().send_close();
             layer_map_for_output(&output).unmap_layer(&layer);
         }
-        // The placement comes first, so that the initial configure has a
-        // size.
         self.layers_changed(&output);
         if !configured
             && let Some(layer) = layer_map_for_output(&output)

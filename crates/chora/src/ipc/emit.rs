@@ -155,6 +155,7 @@ mod tests {
     use crate::testing::{Core, rect};
 
     /// A typo in a name is an answer, not silence until the end of time.
+    /// Outside the core names, a name is the event of a client (D65).
     #[test]
     fn subscribe_wants_known_event_names() {
         let mut core = Core::new();
@@ -171,7 +172,6 @@ mod tests {
             json!({"events": ["surface.created", "surface.creatd"]}),
         );
         assert!(message.contains("no event \"surface.creatd\""), "{message}");
-        // Outside the core names, a name is the event of a client (D65).
         let clients = json!({"events": ["voice.state", "voice.*", "surface.*"]});
         client.ok(&mut core, "events.subscribe", clients);
         for bad in ["voice", "Voice.state", ".*", "output.state"] {
@@ -300,6 +300,7 @@ mod tests {
 
     /// D65: the data has at most 64 KiB, and a name emits at most 32
     /// events per second; the rest is refused with code 6.
+    /// The line is longer than one read of the core.
     #[test]
     fn emitted_events_have_a_size_and_a_rate_limit() {
         let mut core = Core::new();
@@ -312,7 +313,6 @@ mod tests {
         );
         let mut voice = core.named("voice");
         let big = json!({"event": "voice.big", "data": "x".repeat(MAX_EMIT)});
-        // The line is longer than one read of the core.
         let id = voice.send("events.emit", big);
         let answer = std::iter::repeat_with(|| voice.answer(&mut core, id))
             .flatten()
@@ -339,6 +339,9 @@ mod tests {
 
     /// Gate check 5 of 0.8: a subscription that starts while transactions
     /// run misses no event and sees no event twice.
+    /// Every camera transaction sends one `output.changed`.
+    /// The subscription lands between two transactions of a waiting
+    /// list of `TOTAL`. Batches keep the socket buffers free.
     #[test]
     fn a_subscription_answers_with_a_snapshot_and_numbers_its_events() {
         const TOTAL: usize = 1000;
@@ -347,10 +350,7 @@ mod tests {
         core.add_output("DP-1", (800, 600));
         let mut watcher = core.named("watcher");
         watcher.ok(&mut core, "scene.apply", rect("kept"));
-        // Every camera transaction sends one `output.changed`.
         let camera = json!({"commands": [{"camera": {"output": "DP-1"}}]});
-        // The subscription lands between two transactions of a waiting
-        // list of `TOTAL`. Batches keep the socket buffers free.
         let mut sub = 0;
         let mut messages: Vec<Value> = Vec::new();
         for sent in 0..TOTAL {

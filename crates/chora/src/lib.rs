@@ -96,6 +96,13 @@ fn test_mode<T>(state: &mut State, specs: T, test: bool) -> T {
 ///
 /// Wrong arguments, and a failed start of the event loop, the display, the
 /// IPC socket or the backend.
+///
+/// The order matters. Only the images worker exists, and it blocks
+/// SIGUSR1 itself, so the startup command gets an empty signal mask;
+/// std does not reset the mask everywhere. Then the signal source
+/// blocks SIGUSR1 in this thread, and all later threads inherit the
+/// block, Mesa's included. A thread without it would receive SIGUSR1,
+/// and its default action ends the process.
 pub fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     words::install();
     let (headless, args) = headless_outputs(args)?;
@@ -122,12 +129,6 @@ pub fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let mut state = State::new(display, event_loop.handle(), event_loop.get_signal());
     state.listen_in(&runtime)?;
     let socket = ipc::listen(&mut state)?;
-    // The order matters. Only the images worker exists, and it blocks
-    // SIGUSR1 itself, so the startup command gets an empty signal mask;
-    // std does not reset the mask everywhere. Then the signal source
-    // blocks SIGUSR1 in this thread, and all later threads inherit the
-    // block, Mesa's included. A thread without it would receive SIGUSR1,
-    // and its default action ends the process.
     let child = (!command.is_empty())
         .then(|| process::start(command, &state.socket_name, &socket))
         .and_then(|started| {

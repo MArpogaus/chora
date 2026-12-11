@@ -86,6 +86,7 @@ impl Methods {
 impl State {
     /// `methods.export`, `methods.call` and `methods.return`. `None` means
     /// that the answer of a call comes later.
+    /// Plugin settings and some methods run commands.
     pub fn ipc_methods(
         &mut self,
         conn: u64,
@@ -106,7 +107,6 @@ impl State {
                     Ok(c) => c,
                     Err(e) => return Some(Err(e)),
                 };
-                // Plugin settings and some methods run commands.
                 let privileged = ExportMethod::from(call.method.as_str()).privileged()
                     || self
                         .exporter(&call.client, &call.method)

@@ -41,6 +41,8 @@ pub struct Winit {
 }
 
 /// Opens the window, creates its output and starts the render loop.
+///
+/// The global stays when its handle drops.
 pub fn init(state: &mut State, command: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let attributes = smithay::reexports::winit::window::WindowAttributes::default()
         .with_surface_size(smithay::reexports::winit::dpi::LogicalSize::new(
@@ -72,7 +74,6 @@ pub fn init(state: &mut State, command: &[String]) -> Result<(), Box<dyn std::er
     let node = EGLDevice::device_for_display(graphics.renderer().egl_context().display())
         .ok()
         .and_then(|d| d.try_get_render_node().ok().flatten());
-    // The global stays when its handle drops.
     match node.and_then(|n| {
         DmabufFeedbackBuilder::new(n.dev_id(), formats.clone())
             .build()
@@ -115,6 +116,8 @@ fn take_host_keymap(state: &mut State) {
     }
 }
 
+/// The host gets the releases of keys that went down here, for
+/// example Super for its overview, so chora lets them go too.
 fn handle(state: &mut State, event: WinitEvent) {
     match event {
         WinitEvent::Resized { size, scale_factor } => {
@@ -135,8 +138,6 @@ fn handle(state: &mut State, event: WinitEvent) {
         WinitEvent::Input(event) => crate::input::process(state, event),
         WinitEvent::Redraw => redraw(state),
         WinitEvent::CloseRequested => state.quit("the host closed the window"),
-        // The host gets the releases of keys that went down here, for
-        // example Super for its overview, so chora lets them go too.
         WinitEvent::Focus(false) => crate::input::release_keys(state),
         WinitEvent::Focus(true) => {}
     }
@@ -164,6 +165,7 @@ fn resize(output: &Output, size: Size<i32, Physical>) {
     layer_map_for_output(output).arrange();
 }
 
+/// The swap waits for the host, which paces the next frame.
 fn redraw(state: &mut State) {
     let Some(output) = winit(state).map(|w| w.output.clone()) else {
         return;
@@ -174,7 +176,6 @@ fn redraw(state: &mut State) {
     let submitted = shown(state, &output, rendered);
     render::send_frames(state, &output);
     if submitted {
-        // The swap waits for the host, which paces the next frame.
         if let Some(backend) = winit(state) {
             backend.graphics.window().request_redraw();
         }
@@ -216,6 +217,10 @@ fn redraw_later(state: &mut State, delay: std::time::Duration) {
 
 /// Renders the damaged parts of the scene into the window and shows them.
 /// Returns whether a frame with damage went to the host.
+///
+/// 0 means a full redraw.
+///
+/// The window shows the frame at an unknown time; now is the best guess.
 fn render_frame(state: &mut State, output: &Output) -> Result<bool, String> {
     let view = render::View::of(state, output);
     let State {
@@ -234,7 +239,6 @@ fn render_frame(state: &mut State, output: &Output) -> Result<bool, String> {
         backend.damage_tracker = OutputDamageTracker::from_mode_source(mode);
     }
     make_current(backend)?;
-    // 0 means a full redraw.
     let age = backend.graphics.buffer_age().unwrap_or(0);
     let damage = {
         let (renderer, mut framebuffer) =
@@ -271,7 +275,6 @@ fn render_frame(state: &mut State, output: &Output) -> Result<bool, String> {
         .graphics
         .submit(Some(&damage))
         .map_err(|e| format!("submitting the frame failed: {e}"))?;
-    // The window shows the frame at an unknown time; now is the best guess.
     feedback.presented(
         state.clock.now(),
         Refresh::fixed(frame_duration(output)),

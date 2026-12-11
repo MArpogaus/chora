@@ -66,9 +66,9 @@ impl Uploads {
 
     /// Stores a file of a client, or replaces it, and returns its path.
     /// A limit of the assets answers with the limit code.
+    /// In hex, the name of the directory must stay within a path part.
     pub fn put(&mut self, client: &str, name: &str, data: &[u8]) -> Result<PathBuf, RpcError> {
         check_name(name).map_err(rejected)?;
-        // In hex, the name of the directory must stay within a path part.
         if client.len() > MAX_CLIENT_NAME {
             return Err(RpcError::new(
                 RpcError::LIMIT_REACHED,
@@ -186,6 +186,8 @@ fn write(dir: &Path, name: &str, data: &[u8]) -> io::Result<PathBuf> {
 
 impl State {
     /// `assets.put` and `assets.remove`.
+    /// A replace must reach the nodes that show the file: the docs
+    /// promise that they load it again.
     pub fn ipc_assets(
         &mut self,
         conn: u64,
@@ -211,8 +213,6 @@ impl State {
         let path = path
             .to_str()
             .ok_or_else(|| rejected("the asset directory is no UTF-8 path"))?;
-        // A replace must reach the nodes that show the file: the docs
-        // promise that they load it again.
         self.assets.images.reload(path);
         Ok(serde_json::json!(Asset { path: path.into() }))
     }

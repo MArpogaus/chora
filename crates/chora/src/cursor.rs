@@ -72,6 +72,9 @@ impl Cursors {
 const MAX_FILE: u64 = 16 << 20;
 
 /// The first image of the nearest size; animations show their first frame.
+///
+/// xcursor stores ARGB words in little endian, which are the bytes
+/// that this name calls rgba.
 fn load(theme: &CursorTheme, name: &str, size: u32) -> Option<CursorImage> {
     let path = theme.load_icon(name)?;
     let (file, _) = crate::images::open_file(path.to_str()?, MAX_FILE).ok()?;
@@ -81,8 +84,6 @@ fn load(theme: &CursorTheme, name: &str, size: u32) -> Option<CursorImage> {
     let image = images.iter().min_by_key(|i| i.size.abs_diff(size))?;
     let int = |v: u32| i32::try_from(v).ok();
     let buffer = MemoryRenderBuffer::from_slice(
-        // xcursor stores ARGB words in little endian, which are the bytes
-        // that this name calls rgba.
         &image.pixels_rgba,
         Fourcc::Argb8888,
         (int(image.width)?, int(image.height)?),

@@ -84,6 +84,7 @@ impl Grants {
 
 impl State {
     /// `grants.set`, `grants.revoke` and `grants.list`.
+    /// A Wayland client got its protocols at its connection.
     pub fn ipc_grants(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
         if method == "grants.list" {
             return Ok(self.grants.list());
@@ -100,7 +101,6 @@ impl State {
             self.grants.set(change)?;
         } else {
             self.grants.revoke(&change);
-            // A Wayland client got its protocols at its connection.
             self.disconnect_wayland(&change.client, &change.capabilities);
             if change.capabilities.is_empty() || change.capabilities.contains(&Capability::GrabAny)
             {

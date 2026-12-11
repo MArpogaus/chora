@@ -624,6 +624,11 @@ pub fn pixel_size([w, h]: [f64; 2], scale: f64, max: f64) -> Option<Size<i32, Bu
 /// element says it is opaque. `age` is 0 for a texture without content and
 /// 1 when it holds the last render of the tracker. Returns whether
 /// anything drew.
+///
+/// An output shows no alpha, so a window that says it is opaque shows
+/// there whatever alpha it draws, for example a GL client with the 2
+/// bits of alpha of ARGB2101010. A texture keeps that alpha; alpha 1
+/// makes it show what an output shows.
 fn render_into<E>(
     gles: &mut GlesRenderer,
     texture: &mut GlesTexture,
@@ -644,10 +649,6 @@ where
     if !drew {
         return Ok(false);
     }
-    // An output shows no alpha, so a window that says it is opaque shows
-    // there whatever alpha it draws, for example a GL client with the 2
-    // bits of alpha of ARGB2101010. A texture keeps that alpha; alpha 1
-    // makes it show what an output shows.
     let scale = Scale::from(scale);
     let opaque: Vec<Rectangle<i32, Physical>> = elements
         .iter()

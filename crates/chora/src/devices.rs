@@ -356,11 +356,11 @@ mod tests {
     /// calls it, sets tap and key repeat. A Wayland client gets the new
     /// `repeat_info`, and a touchpad of before and one that comes later
     /// get tap.
+    /// The keyboard binds in the second roundtrip of connect.
     #[test]
     fn input_configure_sets_tap_and_key_repeat() {
         let mut core = Core::new();
         let mut wayland = Wayland::connect(&mut core);
-        // The keyboard binds in the second roundtrip of connect.
         wayland.roundtrip(&mut core);
         assert_eq!(wayland.repeat_info(), Some((25, 200)));
         let (before, tapped_before) = fake(true);

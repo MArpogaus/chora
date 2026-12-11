@@ -122,9 +122,9 @@ impl Waiting {
 
     /// Writes the picture of the source into the buffer, or fails the
     /// frame. A source of a new size gives the session the new size first.
+    /// A client that went gets nothing.
     pub fn serve(self, state: &mut State, pictures: &mut Pictures) {
         let Waiting { session, frame } = self;
-        // A client that went gets nothing.
         if session.client().is_none() {
             return;
         }
