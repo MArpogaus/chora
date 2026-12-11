@@ -406,7 +406,8 @@ fn paint(fonts: &mut Fonts, key: &Key, scale: f64) -> Option<([f64; 2], [f32; 2]
 }
 
 /// Paints all layout runs into the premultiplied RGBA buffer; the
-/// number of glyphs that no font drew.
+/// number of glyphs that no font drew. A space lays out with no image
+/// and draws none.
 #[expect(
     clippy::too_many_arguments,
     reason = "the glyph painter takes its inputs flat, as the caller passes them"
@@ -424,7 +425,7 @@ fn paint_runs(
         for glyph in run.glyphs {
             let word = run.text.get(glyph.start..glyph.end).unwrap_or("");
             if word.trim().is_empty() {
-                continue; // a space lays out with no image and draws none
+                continue;
             }
             let at = glyph.physical((0.0, run.line_y), 1.0);
             let drawn = paint_glyph(

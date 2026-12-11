@@ -1483,13 +1483,14 @@ mod tests {
         assert_eq!(wm.shown_windows(), ["a"]);
     }
 
+    /// b shows nowhere, so it gets the urgent mark.
     #[test]
     fn tags_tell_shown_focused_occupied_and_urgent() {
         let mut wm = wm(&["a", "b"]);
         wm.set_output("B", [100, 0, 100, 60], [100, 0, 100, 80]);
         assert!(wm.move_to_tag("a", 2));
         wm.act(&Own::Minimize);
-        wm.focus("b"); // b shows nowhere, so it gets the urgent mark
+        wm.focus("b");
         let tags = wm.tags();
         let marks = |o: &OutputTags| -> Vec<_> {
             o.tags

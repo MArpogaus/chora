@@ -1072,7 +1072,8 @@ mod tests {
 
     /// The battle finding: two stress clients make the frames slow
     /// together. Neither alone reaches the owner budget (4000), so the
-    /// watchdog drops effects and disconnects neither (D57).
+    /// watchdog drops effects and disconnects neither (D57). The snake
+    /// client carries a load of 3000, the budget client one of 2500.
     #[test]
     fn a_shared_slowdown_disconnects_neither_owner() {
         let mut core = Core::new();
@@ -1082,8 +1083,8 @@ mod tests {
             "events.subscribe",
             json!({"events": ["effects.dropped"]}),
         );
-        let mut snake = stress_client(&mut core, "snake", 50, 450); // load 3000
-        let mut budget = stress_client(&mut core, "budget", 40, 460); // load 2500
+        let mut snake = stress_client(&mut core, "snake", 50, 450);
+        let mut budget = stress_client(&mut core, "budget", 40, 460);
         let loads: Vec<u64> = core.state.scene.load_by_owner().values().copied().collect();
         assert_eq!(loads, [2500, 3000], "alphabetical owners");
         wm.take_events();

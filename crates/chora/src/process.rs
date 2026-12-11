@@ -149,7 +149,7 @@ mod tests {
         let mut sites = Vec::new();
         for path in sources(&src) {
             if path.file_name().is_some_and(|n| n == "process.rs") {
-                continue; // the startup command of the core lives here
+                continue;
             }
             let text = fs::read_to_string(&path).unwrap();
             let production = production_code(&text);

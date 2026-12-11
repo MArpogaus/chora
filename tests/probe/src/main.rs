@@ -481,7 +481,7 @@ fn wiggle(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
     let start = Instant::now();
     let time = || u32::try_from(start.elapsed().as_millis()).unwrap_or(u32::MAX);
     let to = |x: f64, y: f64| {
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // clamped
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let (x, y) = (
             x.clamp(0.0, f64::from(EXTENT[0] - 1)) as u32,
             y.clamp(0.0, f64::from(EXTENT[1] - 1)) as u32,

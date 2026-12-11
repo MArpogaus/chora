@@ -861,9 +861,9 @@ mod tests {
         assert_eq!(place(&LENS, &pose, 2000.0, size, &full), None);
     }
 
-    /// A pane turned by 60 degrees shows about half as wide: its far
-    /// left edge lies at 520, so a click at 544 hits, one at 512
-    /// misses; facing, both hit.
+    /// A pane turned by 60 degrees shows about half as wide: it stands
+    /// at twice the focal length, its far left edge lies at 520, so a
+    /// click at 544 hits, one at 512 misses; facing, both hit.
     #[test]
     fn a_click_hits_the_pane_under_it() {
         let pose = Pose {
@@ -872,7 +872,7 @@ mod tests {
             yaw: 0.0,
             pitch: 0.0,
         };
-        let at = [0.0, 1664.0]; // twice the focal length: half size
+        let at = [0.0, 1664.0];
         let size = [1280.0, 800.0];
         assert!(
             (hit(&LENS, &pose, [640.0, 400.0], at, size, 0.0).unwrap().0 - 1664.0).abs() < 1e-9
