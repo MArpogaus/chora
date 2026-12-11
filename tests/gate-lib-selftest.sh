@@ -359,6 +359,18 @@ out=$(CHORA_GATE_LOCK_HELD=x bash -c '. "$1/tests/gate-lib.sh"; until_ok false 2
     echo "FAIL: until_ok does not give up on a state that never comes: $out"
     failures=$((failures + 1))
 }
+fake_ctl='ctl() { [ -e "$LINKED" ] || { echo "$2.$3 is no exported method" >&2; return 1; }; }'
+export LINKED=$work/linked
+out=$(CHORA_GATE_LOCK_HELD=x bash -c '. "$1/tests/gate-lib.sh"; '"$fake_ctl"'; (sleep 1; touch "$LINKED") & wait_exported assistant 20 && echo came' gate "$repo" 2>&1)
+[ "$out" = came ] || {
+    echo "FAIL: wait_exported does not wait for a plugin that exports after 1 s (xp-64): $out"
+    failures=$((failures + 1))
+}
+out=$(CHORA_GATE_LOCK_HELD=x bash -c '. "$1/tests/gate-lib.sh"; '"$fake_ctl"'; wait_exported assistant 2 || echo gave-up' gate "$repo" 2>&1)
+[ "$out" = gave-up ] || {
+    echo "FAIL: wait_exported does not give up on a plugin that never exports (xp-64): $out"
+    failures=$((failures + 1))
+}
 lsl() { CHORA_GATE_LOCK_HELD=x CHORA_LOAD_PER_CPU=${LOAD:-0} bash -c '. "$1/tests/gate-lib.sh"; load_scaled_limit "$2" "$3" "$4"' gate "$repo" "$@" 2>&1; }
 idle=$(lsl 5000 69 44)
 [ "$idle" = 5000 ] || {
