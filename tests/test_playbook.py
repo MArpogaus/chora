@@ -949,6 +949,11 @@ class Showcase(unittest.TestCase):
         pops = playbook.pop_red(steps, spans)
         self.assertEqual([p.split(",")[0] for p in pops], ["beat 3", "beat 5", "beat 6"], pops)
 
+    def test_a_fade_names_every_jump_after_the_switch(self):
+        steps = [(10.0 + k / 30, 40.0) for k in range(5)] + [(11.0, 2.0)]
+        jumps = [line for line in playbook.fade_red(steps, 10.0, minimum=0.1) if "jumps" in line]
+        self.assertEqual(len(jumps), 5, jumps)
+
     def test_a_pop_in_beat_4_is_red_and_a_hard_cut_into_tiling_is_not_a_fade(self):
         spans = [{"beat": 4, "start": 10.0, "end": 40.0}]
         self.assertEqual(len(playbook.pop_red([(13.9, 82.0)], spans)), 1)
