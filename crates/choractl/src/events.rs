@@ -47,8 +47,8 @@ pub struct Subscription {
 }
 
 impl Drop for Subscription {
+    /// The thread then reads the end of the stream and stops.
     fn drop(&mut self) {
-        // The thread then reads the end of the stream and stops.
         let _ = self.socket.shutdown(std::net::Shutdown::Both);
     }
 }
@@ -126,12 +126,13 @@ impl Subscription {
 
 /// Grabs a binding. If `again`, a binding that is grabbed already gets more
 /// tries for up to a second.
+///
+/// Only a binding of the old connection is worth a second try.
 fn grab(client: &mut Client, binding: &Binding, again: bool) -> Result<String, ClientError> {
     let tries = if again { 50 } else { 1 };
     let mut result = Err(ClientError::Closed);
     for _ in 0..tries {
         result = client.call::<_, String>("input.grab", Grab::new(binding.clone()));
-        // Only a binding of the old connection is worth a second try.
         let taken =
             matches!(&result, Err(ClientError::Rpc(e)) if e.message.contains("grabbed already"));
         if !taken {

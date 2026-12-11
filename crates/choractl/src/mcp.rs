@@ -104,6 +104,8 @@ impl Core {
 
     /// The connection. A new one reserves the space of the old one again,
     /// since a reserve ends with its connection.
+    /// A reserve that the core refuses now, for example of an output
+    /// that is gone, goes; a lost connection fails the call.
     fn connected(&mut self) -> Result<&mut Client, ClientError> {
         if self.client.is_none() {
             let hello = Hello {
@@ -113,8 +115,6 @@ impl Core {
                 ..Hello::default()
             };
             let mut client = Client::from_env(&hello)?;
-            // A reserve that the core refuses now, for example of an output
-            // that is gone, goes; a lost connection fails the call.
             let mut refused = Vec::new();
             for (output, reserve) in &self.reserves {
                 match client.call::<_, Value>("output.reserve", reserve) {
@@ -149,9 +149,9 @@ impl Mcp {
     }
 
     /// Runs one tool, or routes `client.method` to `methods.call`.
+    /// The subscription lives on a connection of its own.
     fn dispatch(&self, name: &str, args: &Value) -> Result<Vec<ContentBlock>, Failure> {
         if name == "subscribe_events" {
-            // The subscription lives on a connection of its own.
             return self.subscribe(args);
         }
         let mut core = self.locked();
@@ -175,6 +175,8 @@ impl Mcp {
     }
 
     /// Starts a subscription, which replaces the earlier one.
+    /// The old subscription ends first, since its grabs block the new
+    /// ones; its events and keys bring it back if the new one fails.
     fn subscribe(&self, args: &Value) -> Result<Vec<ContentBlock>, Failure> {
         let strings = |key: &str| -> Result<Vec<String>, Failure> {
             match args.get(key) {
@@ -191,8 +193,6 @@ impl Mcp {
                     .map_err(|e| Failure::Tool(e.to_string()))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        // The old subscription ends first, since its grabs block the new
-        // ones; its events and keys bring it back if the new one fails.
         let old = self
             .subscription
             .lock()
@@ -234,6 +234,13 @@ impl Mcp {
     /// The events of the subscription. rmcp cancels the context token on
     /// `notifications/cancelled`; the wait ends within one slice then, and
     /// also when the process shuts down.
+    /// A `take` drains the buffer, so a `max` of 0 ends the wait
+    /// before it reaches one: it looks at nothing and keeps nothing.
+    /// First the finished `take`: it drains the buffer, so its
+    /// events must not go to a cancel that arrives at the same
+    /// instant as the last slice.
+    /// rmcp swallows the answer of a cancelled call, so the
+    /// line on stderr is all the gate check 0.8-3 can see.
     async fn wait(
         &self,
         args: &Value,
@@ -261,22 +268,15 @@ impl Mcp {
         loop {
             let left = deadline.saturating_duration_since(tokio::time::Instant::now());
             let want = max - collected.len();
-            // A `take` drains the buffer, so a `max` of 0 ends the wait
-            // before it reaches one: it looks at nothing and keeps nothing.
             if want == 0 {
                 break;
             }
             let filled = Arc::clone(&subscription);
             let pending = spawn_blocking(move || filled.take(want, left.min(SLICE)));
             let taken = tokio::select! {
-                // First the finished `take`: it drains the buffer, so its
-                // events must not go to a cancel that arrives at the same
-                // instant as the last slice.
                 biased;
                 got = pending => got.map_err(|e| ErrorData::internal_error(e.to_string(), None))?,
                 () = context.ct.cancelled() => {
-                    // rmcp swallows the answer of a cancelled call, so the
-                    // line on stderr is all the gate check 0.8-3 can see.
                     eprintln!("wait_events cancelled");
                     return Err(ErrorData::new(CANCELLED, "call cancelled", None));
                 }
@@ -307,6 +307,9 @@ impl rmcp::ServerHandler for Mcp {
     /// The built-in tools plus one tool per exported plugin method. The
     /// list answers fresh on every call, so a later `methods.export` needs
     /// no restart and no list-changed notification.
+    /// Off the worker, as in `call_tool`: the core socket blocks.
+    /// The built-ins stay, since a client that cached the list would
+    /// else show a dead server until it restarts.
     fn list_tools(
         &self,
         _page: Option<PaginatedRequestParams>,
@@ -314,11 +317,8 @@ impl rmcp::ServerHandler for Mcp {
     ) -> impl std::future::Future<Output = Result<ListToolsResult, ErrorData>>
     + rmcp::service::MaybeSendFuture
     + '_ {
-        // Off the worker, as in `call_tool`: the core socket blocks.
         let exported = block_in_place(|| self.exported());
         if let Err(e) = &exported {
-            // The built-ins stay, since a client that cached the list would
-            // else show a dead server until it restarts.
             eprintln!("tools/list without the plugin tools: {e}");
         }
         let mut all = tools();
@@ -326,6 +326,8 @@ impl rmcp::ServerHandler for Mcp {
         std::future::ready(Ok(ListToolsResult::with_all_items(all)))
     }
 
+    /// Off the worker: the core socket blocks, and a plugin method may
+    /// wait for seconds. The transport must still read the cancel.
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
@@ -335,8 +337,6 @@ impl rmcp::ServerHandler for Mcp {
         if request.name == "wait_events" {
             return self.wait(&args, &context).await;
         }
-        // Off the worker: the core socket blocks, and a plugin method may
-        // wait for seconds. The transport must still read the cancel.
         let answer = block_in_place(|| self.dispatch(&request.name, &args));
         Ok(match answer {
             Ok(blocks) => CallToolResult::success(blocks).into(),
@@ -685,6 +685,9 @@ fn arg<T: serde::de::DeserializeOwned>(args: &Value) -> Result<T, Failure> {
         .map_err(|e| Failure::Tool(format!("invalid arguments: {e}")))
 }
 
+/// An agent loads views by name only, not any file by path.
+///
+/// Confined as the server: see `view::connect`.
 fn run_tool(core: &mut Core, name: &str, args: &Value) -> Result<Vec<ContentBlock>, Failure> {
     let string = |key: &str| -> Result<String, Failure> {
         args[key]
@@ -728,10 +731,8 @@ fn run_tool(core: &mut Core, name: &str, args: &Value) -> Result<Vec<ContentBloc
             Ok(vec![ContentBlock::text("injected")])
         }
         "load_view" => {
-            // An agent loads views by name only, not any file by path.
             let name = string("name")?;
             view::check_name(&name)?;
-            // Confined as the server: see `view::connect`.
             Ok(vec![json_text(&view::load(&name, true)?)])
         }
         "save_view" => Ok(vec![json_text(&view::save(&string("name")?, None, true)?)]),
@@ -852,6 +853,9 @@ fn pass<P: serde::de::DeserializeOwned + serde::Serialize>(
 }
 
 /// Reserves space at the edges of an output for the life of the server.
+///
+/// By the name of the output in the answer, so that the first output
+/// and its name are one entry.
 fn reserve_space(core: &mut Core, args: &Value) -> Result<Vec<ContentBlock>, Failure> {
     let mut edges = if args.is_object() {
         args.clone()
@@ -869,8 +873,6 @@ fn reserve_space(core: &mut Core, args: &Value) -> Result<Vec<ContentBlock>, Fai
         edges: arg(&edges)?,
     };
     let output: Value = core.call("output.reserve", &reserve)?;
-    // By the name of the output in the answer, so that the first output
-    // and its name are one entry.
     let name = output["name"].as_str().unwrap_or_default().to_owned();
     if reserve.edges.is_empty() {
         core.reserves.remove(&name);
@@ -896,6 +898,7 @@ fn put_asset(core: &mut Core, args: &Value) -> Result<Vec<ContentBlock>, Failure
     Ok(vec![json_text(&asset)])
 }
 
+/// The picture shows these nodes, but the screen does not.
 fn picture_info(picture: &Picture) -> Value {
     let mut info = json!({
         "width": picture.width,
@@ -903,7 +906,6 @@ fn picture_info(picture: &Picture) -> Value {
         "scale": picture.scale,
         "origin": picture.origin,
     });
-    // The picture shows these nodes, but the screen does not.
     if !picture.left_out.is_empty() {
         info["left_out_of_the_screen"] = json!(picture.left_out);
         info["note"] = json!(
@@ -1100,10 +1102,10 @@ mod tests {
         assert!(READ_ONLY.contains(&"methods.list"), "{READ_ONLY:?}");
     }
 
+    /// Gate check 3 of 0.8 measures the end of a cancelled wait against
+    /// 100 ms, which one slice plus the wake must beat.
     #[test]
     fn the_wait_slice_stays_under_the_cancelled_second() {
-        // Gate check 3 of 0.8 measures the end of a cancelled wait against
-        // 100 ms, which one slice plus the wake must beat.
         assert!(SLICE * 2 <= Duration::from_millis(100), "{SLICE:?}");
     }
 

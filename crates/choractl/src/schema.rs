@@ -45,6 +45,7 @@ mod tests {
         json!({"matrix": vec![1.0; n]})
     }
 
+    /// Wrong shapes.
     #[test]
     fn the_schema_of_a_command_agrees_with_its_type() {
         agree::<Command>(&[
@@ -72,7 +73,6 @@ mod tests {
             json!({"camera": {"output": "X"}}),
             json!({"camera": {"output": "X", "transform": {"scale": 2}, "duration": 300,
                 "easing": "ease_out"}}),
-            // Wrong shapes.
             json!({"create": {"id": "a", "kind": "rect"}}),
             json!({"create": {"id": "a", "kind": "circle", "parent": "root"}}),
             json!({"update": {"id": "a", "props": {"radious": 3}}}),
@@ -92,6 +92,7 @@ mod tests {
         ]);
     }
 
+    /// Wrong shapes.
     #[test]
     fn the_schema_of_an_input_event_agrees_with_its_type() {
         agree::<InjectEvent>(&[
@@ -103,7 +104,6 @@ mod tests {
             json!({"key": {"key": "Return", "state": "released"}}),
             json!({"shortcut": {"keys": "Ctrl+Shift+t"}}),
             json!({"text": {"text": "hi\n"}}),
-            // Wrong shapes.
             json!({"click": {"button": -1}}),
             json!({"key": {"key": "a"}}),
             json!({"pointer_move": {"position": [1, 2, 3]}}),

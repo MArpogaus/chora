@@ -300,6 +300,8 @@ fn check(view: &View) -> Result<(), String> {
 
 /// Starts the plugins that do not run, and configures all of them. Returns
 /// the names of the started plugins.
+///
+/// A unit that runs already answers no token: nothing started.
 fn start_plugins(client: &mut Client, plugins: &[PluginUse]) -> Result<Vec<String>, String> {
     let manifests: Vec<Manifest> = plugins
         .iter()
@@ -322,7 +324,6 @@ fn start_plugins(client: &mut Client, plugins: &[PluginUse]) -> Result<Vec<Strin
             let argv = ["sh".into(), "-c".into(), manifest.exec.clone()];
             let answer = crate::run_program(client, &argv, (Some(&manifest.name), None))
                 .map_err(|e| format!("{}: {e}", manifest.name))?;
-            // A unit that runs already answers no token: nothing started.
             if !answer["token"].is_null() {
                 started.push(manifest.name.clone());
             }

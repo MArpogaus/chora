@@ -575,6 +575,9 @@ fn set_setting(name: Option<String>, key: &str, value: &str, quiet: bool) -> Res
 
 /// Connects to the core: grants and client sockets through the admin
 /// socket (D40), the rest through `CHORA_SOCKET`.
+///
+/// A symlink to the socket names the directory of the core only once
+/// resolved.
 fn connect(command: &Cmd, hello: &Hello) -> Result<Client, String> {
     let admin = matches!(
         command,
@@ -588,8 +591,6 @@ fn connect(command: &Cmd, hello: &Hello) -> Result<Client, String> {
         return Client::from_env(hello).map_err(|e| e.to_string());
     }
     let main = std::env::var_os(SOCKET_ENV).ok_or("CHORA_SOCKET is not set")?;
-    // A symlink to the socket names the directory of the core only once
-    // resolved.
     let main = std::fs::canonicalize(&main).unwrap_or_else(|_| main.into());
     let path = admin_socket(&main);
     Client::connect(&path, hello).map_err(|e| format!("{}: {e}", path.display()))
@@ -685,6 +686,11 @@ fn taken_socket(name: &str, err: &RpcError) -> Option<String> {
 /// window. With `plugin`, the unit is the one of `view_unit` and
 /// restarts the program when it fails, as the unit of a flavor does.
 /// With `given`, the program gets that token instead of a new one.
+///
+/// A plugin that starts, or waits for its restart, has its unit already.
+///
+/// The unit started; a short program ended and was collected
+/// before its pid was read.
 pub(crate) fn run_program(
     client: &mut Client,
     argv: &[String],
@@ -706,7 +712,6 @@ pub(crate) fn run_program(
         },
         view_unit,
     );
-    // A plugin that starts, or waits for its restart, has its unit already.
     if plugin.is_some() && matches!(unit_state(&unit).as_str(), "active" | "activating") {
         return Ok(serde_json::json!({ "pid": null, "unit": unit, "token": null }));
     }
@@ -728,8 +733,6 @@ pub(crate) fn run_program(
             })?),
             None,
         ),
-        // The unit started; a short program ended and was collected
-        // before its pid was read.
         RunStart::Unknown => (None, Some(unit)),
         RunStart::Refused(error) => {
             return Err(ClientError::Io(std::io::Error::other(format!(
@@ -773,6 +776,14 @@ fn classify_start(main_pid: &str) -> RunStart {
 /// until the last process in it ends, so a launcher may exit before the
 /// app it started. The arguments reach the program literally. Output
 /// goes to the journal, never into the line on stdout.
+///
+/// The MCP protocol of `choractl mcp` runs on stdin and stdout. The
+/// error goes into the answer, so that an MCP client reads it too.
+///
+/// A unit fills in `MainPID` a moment after the start job. Wait for
+/// it, then report what is known: a pid, or the error of the unknown
+/// pid. A unit that ended and was collected before the first query
+/// counts as unknown too; the program ran, but `run` cannot say so.
 fn systemd_unit(argv: &[String], token: &str, unit: &str, restart: bool) -> RunStart {
     if !manager_runs() {
         return RunStart::NoManager;
@@ -795,8 +806,6 @@ fn systemd_unit(argv: &[String], token: &str, unit: &str, restart: bool) -> RunS
     if restart {
         started.arg("-pRestart=on-failure");
     }
-    // The MCP protocol of `choractl mcp` runs on stdin and stdout. The
-    // error goes into the answer, so that an MCP client reads it too.
     let out = started
         .arg("--")
         .args(argv)
@@ -809,10 +818,6 @@ fn systemd_unit(argv: &[String], token: &str, unit: &str, restart: bool) -> RunS
         Ok(out) => return RunStart::Refused(String::from_utf8_lossy(&out.stderr).trim().into()),
         Err(err) => return RunStart::Refused(format!("systemd-run: {err}")),
     }
-    // A unit fills in `MainPID` a moment after the start job. Wait for
-    // it, then report what is known: a pid, or the error of the unknown
-    // pid. A unit that ended and was collected before the first query
-    // counts as unknown too; the program ran, but `run` cannot say so.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     loop {
         let decision = classify_start(&systemctl(&["show", "--property=MainPID", "--value", unit]));
@@ -838,6 +843,8 @@ fn caller_token(env: impl Fn(&str) -> Option<String>) -> Option<String> {
     env(RUN_TOKEN).filter(|token| !token.is_empty())
 }
 
+/// `choractl mcp` lives long: wait for the child, so it never stays a
+/// zombie.
 fn start_child(argv: &[String], token: &str) -> Result<u32, std::io::Error> {
     let mut child = std::process::Command::new(&argv[0])
         .args(&argv[1..])
@@ -849,8 +856,6 @@ fn start_child(argv: &[String], token: &str) -> Result<u32, std::io::Error> {
         .stderr(std::process::Stdio::null())
         .spawn()?;
     let pid = child.id();
-    // `choractl mcp` lives long: wait for the child, so it never stays a
-    // zombie.
     std::thread::spawn(move || child.wait());
     Ok(pid)
 }
@@ -908,20 +913,23 @@ fn manager_display() -> Option<String> {
 /// `choractl restart` (D42): restarts the systemd user unit of a plugin,
 /// the unit of a view in this session or else the unit of the flavor of
 /// this session, and prints the unit as one JSON line.
+///
+/// The flavor unit belongs to the session of the user manager, not to
+/// a nested chora on it.
+///
+/// A plain restart would also start a plugin that does not run.
+///
+/// Not the helper: the user sees the error of systemctl on stderr.
 fn restart_program(name: &str) -> Result<(), String> {
     view::check_name(name)?;
     let mut units = vec![view_unit(name)];
-    // The flavor unit belongs to the session of the user manager, not to
-    // a nested chora on it.
     if manager_display() == std::env::var("WAYLAND_DISPLAY").ok() {
         units.push(format!("chora-{name}.service"));
     }
-    // A plain restart would also start a plugin that does not run.
     let unit = units
         .iter()
         .find(|unit| unit_state(unit) == "active")
         .ok_or_else(|| format!("{name}: no active unit {}", units.join(" or ")))?;
-    // Not the helper: the user sees the error of systemctl on stderr.
     let restarted = std::process::Command::new("systemctl")
         .args(["--user", "restart", unit])
         .status()
@@ -938,8 +946,9 @@ fn restart_program(name: &str) -> Result<(), String> {
 /// user manager may hold the variables of another session, for example
 /// the host of a nested chora, so each host variable gets this session's
 /// value or none. All other variables come from the user manager.
+///
+/// GTK 3 reads the token only from `DESKTOP_STARTUP_ID`.
 fn unit_env() -> Vec<String> {
-    // GTK 3 reads the token only from DESKTOP_STARTUP_ID.
     let mut options = vec![
         "--setenv=XDG_ACTIVATION_TOKEN".to_owned(),
         "--setenv=DESKTOP_STARTUP_ID".to_owned(),
@@ -1141,6 +1150,11 @@ struct ClientSpec {
 /// capabilities make the core recreate it. Only a name that is connected
 /// gets no socket yet; `sync_grants` then carries its capabilities until
 /// the create works.
+///
+/// Equal capabilities: the socket and its connections stay.
+///
+/// No socket yet: until the name disconnects, its capabilities
+/// live in the grants, which still work for it.
 fn clients_up(client: &mut Client, file: Option<&str>) -> Result<(), ClientError> {
     let bad = |e: String| ClientError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e));
     let text = match file {
@@ -1177,10 +1191,7 @@ fn clients_up(client: &mut Client, file: Option<&str>) -> Result<(), ClientError
             .and_then(|d| d.get("reason"))
             .and_then(Value::as_str)
         {
-            // Equal capabilities: the socket and its connections stay.
             Some("socket_exists") => println!("{name}"),
-            // No socket yet: until the name disconnects, its capabilities
-            // live in the grants, which still work for it.
             Some("connected") => {
                 eprintln!("{name}: connected: socket not opened, only grants synced");
                 sync_grants(client, &name, spec.grants)?;
@@ -1338,17 +1349,18 @@ fn read_json<T: serde::de::DeserializeOwned>(file: Option<&str>) -> Result<T, St
     serde_json::from_str(&text).map_err(|e| format!("{name}: {e}"))
 }
 
+/// A closed stdout, for example after `| head`, is no error.
 fn print(value: &Value) {
     let text = format!("{value:#}");
-    // A closed stdout, for example after `| head`, is no error.
     let _ = writeln!(std::io::stdout(), "{text}");
 }
 
 /// Prints a value as one JSON line, for the answers scripts read. Takes the
 /// writer so that a test can read the line.
+///
+/// A closed stdout, for example after `| head`, is no error.
 fn print_line<W: Write>(mut out: W, value: &Value) {
     let line = value.to_string();
-    // A closed stdout, for example after `| head`, is no error.
     let _ = writeln!(out, "{line}");
 }
 
