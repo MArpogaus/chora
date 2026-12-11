@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-12-11 10:06 UTC)
+## Now (2026-12-11 10:07 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 09:23 week: 51.7 % (lanes: seven_day warning)
 trunk: dev 076f9684 (09:47 xp-readable-flake, gate running); last full-green: d7b66231 (09:49, flakes sh-114 construct-extra, sh-115 mc-remote, sh-116 tiling-windows; 4853 s)
 
-burn-down: F7 demo: take r1 9 PASS; left: judges
+burn-down: F7 demo: take r1 9 PASS; r3b FIX (4 MAJOR); left: r3a, fix groups
 
 ## RC
 | # | Criterion | State |
@@ -25,7 +25,7 @@ burn-down: F7 demo: take r1 9 PASS; left: judges
 |---|---|---|
 | trunk-watch-r1.md | sonnet med, standing | d7b66231 GREEN 09:49; 076f9684 run |
 | demo-judge-r3a.md (rc 11) | opus high, …WBKb | 09:52 start (take r1) |
-| demo-judge-r3b.md (rc 11) | opus high, …yXZ | 09:52 start |
+| demo-judge-r3b.md (rc 11) | opus high | FIX 10:07: 4 MAJOR, 17 MINOR, 3 COSM; groups A-H (demo-judge.md r3b) |
 | xp66-fix.md (xp-66, rc 11) | sonnet med, …WuYAL | 09:16 start; 09:23 running (step 0) |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
