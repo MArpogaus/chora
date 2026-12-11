@@ -270,9 +270,10 @@ fn placeholder_icon() -> String {
 /// The top-left corner of a cascade of a size (with its shadow): right of
 /// the menu it comes from, overlapping it, with the first row level with
 /// the row it opens from; mirrored when there is no room on the right,
-/// and ending level with the row when there is none below. Without a
+/// and ending level with the row when there is none below. Without room on
+/// either side it lies below the row, or above it, never over it. Without a
 /// parent menu (All Programs), it starts right of the row and ends level
-/// with its bottom.
+/// with its bottom, left of the row when there is no room on the right.
 fn place(
     [w, h]: [i32; 2],
     margins: Margins,
@@ -283,19 +284,33 @@ fn place(
     let [_, top, ..] = margins.0;
     let shadow = margins.shadow();
     let (right, bottom) = (ax + aw, ay + ah);
-    let (x, y) = match parent {
-        Some([px, _, pw, _]) => {
-            let mut x = px + pw - shadow - OVERLAP;
-            if x + w > right {
-                x = px + OVERLAP - (w - shadow);
-            }
-            let mut y = ry - top;
-            if y + h > bottom {
-                y = ry + rh + top - (h - shadow);
-            }
-            (x, y)
+    let beside = |x: i32, y: i32| (x >= ax).then_some((x, y));
+    let clear_of_row = |y: i32| {
+        let below = ry + rh;
+        if below + h <= bottom {
+            below
+        } else {
+            y.min(ry - h)
         }
-        None => ((rx + rw).min(right - w), ry + rh + top - (h - shadow)),
+    };
+    let (x, y) = if let Some([px, _, pw, _]) = parent {
+        let mut x = px + pw - shadow - OVERLAP;
+        if x + w > right {
+            x = px + OVERLAP - (w - shadow);
+        }
+        let mut y = ry - top;
+        if y + h > bottom {
+            y = ry + rh + top - (h - shadow);
+        }
+        beside(x, y).unwrap_or((ax, clear_of_row(y)))
+    } else {
+        let y = ry + rh + top - (h - shadow);
+        let right_of_row = rx + rw;
+        if right_of_row + w <= right {
+            (right_of_row, y)
+        } else {
+            beside(rx - w, y).unwrap_or(((right - w).max(ax), ry - h))
+        }
     };
     [x.max(ax), y.max(ay)]
 }
@@ -367,9 +382,8 @@ mod tests {
         assert_eq!(c.rect, [185, 477, 141, 226]);
         // The last row ends level with the button.
         assert_eq!(c.row(9)[1] + ROW, 698);
-        // No room on the right: it shifts left.
         let c = Cascade::new(0, &[60.0; 10], MARGINS, [[900, 674, 179, 24], AREA], None);
-        assert_eq!(c.rect[0], 1024 - 141);
+        assert_eq!(c.rect[0], 900 - 141);
     }
 
     #[test]
