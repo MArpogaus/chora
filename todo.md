@@ -4,7 +4,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 
 ## Inbox
 - 12-11 flake rows missing for the 076f9684 landing gate (acts-tiling, construct-extra, screencast green alone; xp-readable-flake wrote none): ask trunk-watch to file them if its run on 076f9684 repeats them | PM
-- 12-11 briefs for a later-beat red must use the full take (xp66-cause: `--beats 5` alone breaks in stage 1): note in procedures 2 | PM
 - demo/tour/launch.py:17 hardcodes BIN=target/debug: release takes impossible (take-metrics); make it env-driven in a demo lane | PM
 - 12-08 PM box disk 3.6 G free stopped the gate (needs 6 G): land.sh keeps its worktree target (7.2 G) beside lane worktrees; one target per landing, remove lane targets after (friction) | PM
 - pull cell red 2x in full gate on a 4-core lane box (panel-env), green alone 514 s: flakes ledger, load | PM
@@ -28,4 +27,5 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 
 ## Self-optimize
 - 12-11 11:23Z hourly lane pulse (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
-- 12-11 12:50Z daily selfcheck (sonnet critic; Fable cause lane rule new) | PM
+- 12-12 04:30Z opus critic + week report (deferred from 12-11 selfcheck, budget) | PM
+- 12-12 12:50Z daily selfcheck | PM
