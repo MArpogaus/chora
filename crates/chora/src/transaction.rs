@@ -233,12 +233,13 @@ impl State {
 
     /// Puts an image that the worker decoded into the cache, and lets its
     /// transaction go on.
+    /// A file that a node already shows, loaded again after
+    /// `assets.put` replaced it. The next frame draws the new
+    /// bytes; a failure keeps the old image.
+    /// The connection closed.
     pub fn decoded(&mut self, decoded: Decoded) {
         let ticket = decoded.ticket;
         if ticket == crate::images::RELOAD_TICKET {
-            // A file that a node already shows, loaded again after
-            // `assets.put` replaced it. The next frame draws the new
-            // bytes; a failure keeps the old image.
             if let Err(error) = self.assets.images.insert(decoded) {
                 tracing::warn!(error = %error, "a replaced asset does not load");
             }
@@ -250,7 +251,6 @@ impl State {
             .iter_mut()
             .find(|p| p.ticket == ticket)
         else {
-            // The connection closed.
             return;
         };
         pending.decoding -= 1;
@@ -270,6 +270,8 @@ impl State {
 
     /// Starts and completes the transactions at the head of the queue, as
     /// far as their clients allow.
+    /// The surfaces that still wait missed the deadline: now they
+    /// are late.
     pub fn complete_transactions(&mut self) {
         while let Some(mut head) = self.transactions.queue.pop_front() {
             if head.deadline.is_none()
@@ -284,8 +286,6 @@ impl State {
                 self.transactions.queue.push_front(head);
                 break;
             }
-            // The surfaces that still wait missed the deadline: now they
-            // are late.
             self.transactions.late.extend(head.waiting.drain());
             self.finish(head);
         }
@@ -293,6 +293,7 @@ impl State {
 
     /// Checks the transaction on a copy of the scene and sends its
     /// configure events.
+    /// A missing timer is logged; the clients still end the wait.
     fn start(&mut self, head: &mut Pending) -> Result<(), RpcError> {
         let effects = self
             .scene
@@ -322,7 +323,6 @@ impl State {
         let deadline = self.time.now() + DEADLINE;
         head.deadline = Some(deadline);
         if !head.waiting.is_empty() {
-            // A missing timer is logged; the clients still end the wait.
             let _ = self.expire_at(deadline);
         }
         Ok(())
@@ -434,10 +434,10 @@ impl State {
 
     /// Applies the transaction to the scene, answers the client, and then
     /// applies the commits that the transaction held.
+    /// A `to:` target that ended during the wait must not get its
+    /// reservation: the whole transaction fails instead.
     fn finish(&mut self, mut head: Pending) {
         self.sync_default_cameras();
-        // A `to:` target that ended during the wait must not get its
-        // reservation: the whole transaction fails instead.
         let applied = self
             .check_targets(&head.commands)
             .map_err(rejected)
@@ -465,9 +465,12 @@ impl State {
 
     /// The warnings of a transaction that applied (D59): what will not
     /// work as the client probably expects.
+    /// The cost of a layer grows with the scale: the smallest scale
+    /// decides whether any output can draw it.
+    /// The node and its layer ancestors: a node under a big layer
+    /// can push that layer over the budget. The outermost layer
+    /// over it is the one that no frame draws.
     fn warnings(&self, commands: &[Command]) -> Vec<Value> {
-        // The cost of a layer grows with the scale: the smallest scale
-        // decides whether any output can draw it.
         let scale = self
             .outputs
             .iter()
@@ -505,9 +508,6 @@ impl State {
                     "an ancestor has input pass or block, so the surface gets no pointer input",
                 );
             }
-            // The node and its layer ancestors: a node under a big layer
-            // can push that layer over the budget. The outermost layer
-            // over it is the one that no frame draws.
             let over = scale.and_then(|scale| {
                 scene
                     .ancestors(id)
@@ -696,6 +696,8 @@ mod tests {
 
     /// The `to:` target of a `remove` may end while the transaction
     /// waits: the transaction must not reserve the surface for it.
+    /// The transaction of `wm` waits with a configure out and a
+    /// `remove s1 to agent` in it.
     #[test]
     fn a_remove_to_a_client_that_ends_while_waiting_is_rejected() {
         let mut core = Core::new();
@@ -715,8 +717,6 @@ mod tests {
             "hello",
             json!({"name": "agent", "keep_nodes": true}),
         );
-        // The transaction of `wm` waits with a configure out and a
-        // `remove s1 to agent` in it.
         let deadline = core.state.time.now() + DEADLINE;
         let mut head = waiting(0, 5, &[("s1", 1)], deadline);
         head.commands =
@@ -779,13 +779,15 @@ mod tests {
         assert_eq!(warned(&answer), [], "the root accepts input");
     }
 
+    /// 3 textures of 4096 x 4096 for the clip and the effect, and 2
+    /// for the clip of the inner layer: 5 x 16 Mi pixels, over 64 Mi.
+    /// A child added later under the big layer warns for that layer:
+    /// first one under the budget, then one more that passes it.
     #[test]
     fn a_layer_over_the_pixel_budget_of_every_output_warns() {
         let mut core = Core::new();
         core.add_output("DP-1", (1920, 1080));
         let mut wm = core.named("wm");
-        // 3 textures of 4096 x 4096 for the clip and the effect, and 2
-        // for the clip of the inner layer: 5 x 16 Mi pixels, over 64 Mi.
         let side = json!([4096, 4096]);
         let answer = wm.ok(
             &mut core,
@@ -799,8 +801,6 @@ mod tests {
             ]}),
         );
         assert_eq!(warned(&answer), [("layer_over_budget", "big")]);
-        // A child added later under the big layer warns for that layer:
-        // first one under the budget, then one more that passes it.
         let answer = wm.ok(
             &mut core,
             "scene.apply",

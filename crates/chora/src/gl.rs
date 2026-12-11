@@ -161,12 +161,15 @@ pub struct Draw<'a> {
 }
 
 /// Draws triangles with a program into the target of a frame.
+///
+/// Smithay's instanced draws leave divisors on attribute indices.
+///
+/// Samples past an edge take the edge, not the opposite side.
 pub fn draw(
     frame: &mut GlesFrame<'_, '_>,
     program: &Program,
     call: &Draw<'_>,
 ) -> Result<(), GlesError> {
-    // Smithay's instanced draws leave divisors on attribute indices.
     let instancing = frame.capabilities().contains(&Capability::Instancing);
     let count = i32::try_from(call.indices.len()).unwrap_or(0);
     let seconds =
@@ -179,7 +182,6 @@ pub fn draw(
         for parameter in [ffi::TEXTURE_MIN_FILTER, ffi::TEXTURE_MAG_FILTER] {
             gl.TexParameteri(ffi::TEXTURE_2D, parameter, ffi::LINEAR.cast_signed());
         }
-        // Samples past an edge take the edge, not the opposite side.
         for parameter in [ffi::TEXTURE_WRAP_S, ffi::TEXTURE_WRAP_T] {
             gl.TexParameteri(ffi::TEXTURE_2D, parameter, ffi::CLAMP_TO_EDGE.cast_signed());
         }
@@ -424,6 +426,8 @@ fn read_source(path: &str) -> Result<String, String> {
 /// without the extension, `enable` gives a warning, not an error. The line
 /// goes after the `#version` line, which must come first, also after
 /// comments; GLSL ES 3.00 has the functions without the extension.
+///
+/// The version is the token after `#version`, also after a tab.
 fn with_derivatives(source: String) -> String {
     let uses = ["fwidth", "dFdx", "dFdy"]
         .iter()
@@ -442,7 +446,6 @@ fn with_derivatives(source: String) -> String {
     let end = source[start..]
         .find('\n')
         .map_or(source.len(), |n| start + n + 1);
-    // The version is the token after `#version`, also after a tab.
     let token = source[start + "#version".len()..end]
         .split_whitespace()
         .next();
@@ -456,6 +459,8 @@ fn with_derivatives(source: String) -> String {
 
 /// Compiles and links a fragment shader with the vertex shader of meshes.
 /// Returns the log of the compiler on an error.
+///
+/// -1 is the location of an unknown name.
 unsafe fn compile(gl: &ffi::Gles2, fragment: &str) -> Result<Program, String> {
     // SAFETY: plain GL calls on the current context with valid strings.
     unsafe {
@@ -481,7 +486,6 @@ unsafe fn compile(gl: &ffi::Gles2, fragment: &str) -> Result<Program, String> {
             return Err(log);
         }
         let location = |name: &str, uniform: bool| {
-            // -1 is the location of an unknown name.
             let Ok(name) = CString::new(name) else {
                 return -1;
             };
@@ -545,11 +549,11 @@ mod tests {
 
     /// A file of `/proc` claims 0 bytes and passes the size check; the
     /// read stops after the limit all the same (#31).
+    /// Not `unwrap_err`: on a failure it would print the whole file.
     #[test]
     fn a_proc_file_reads_no_more_than_the_limit() {
         let path = "/proc/self/smaps";
         assert!(std::fs::read(path).unwrap().len() as u64 > MAX_SOURCE);
-        // Not `unwrap_err`: on a failure it would print the whole file.
         let Err(err) = read_source(path) else {
             panic!("the read must stop at the limit");
         };

@@ -134,6 +134,7 @@ impl State {
 
     /// The nodes that the last frame left out of the output of a capture,
     /// or of any output for a capture of a node.
+    /// The node and its descendants that some output left out.
     fn left_out_of(&self, shot: &Shot) -> Vec<String> {
         let mut nodes: Vec<String> = match &shot.what {
             Source::Output(output) => self
@@ -142,7 +143,6 @@ impl State {
                 .get(&output.name())
                 .cloned()
                 .unwrap_or_default(),
-            // The node and its descendants that some output left out.
             Source::Node(id) => self
                 .assets
                 .left_out
@@ -182,12 +182,15 @@ impl State {
     }
 
     /// The view and the source of a capture.
+    ///
+    /// The factor that fits a size of pixels into `max_side` and into
+    /// `MAX_PIXELS`.
+    ///
+    /// The sharpest output decides the pixels of a logical pixel.
     fn plan(&self, capture: &Capture) -> Result<Shot, RpcError> {
         if capture.max_side == Some(0) {
             return Err(rejected("max_side must be at least 1"));
         }
-        // The factor that fits a size of pixels into max_side and into
-        // MAX_PIXELS.
         let shrink = |w: f64, h: f64| {
             let side = capture.max_side.map_or(MAX_SIDE, f64::from).min(MAX_SIDE);
             (side / w.max(h))
@@ -201,7 +204,6 @@ impl State {
             let [x, y, w, h] = self
                 .bounds(id)
                 .ok_or_else(|| rejected(format!("{id} is no visible node with a size")))?;
-            // The sharpest output decides the pixels of a logical pixel.
             let sharpest = self
                 .outputs
                 .iter()
@@ -245,6 +247,10 @@ impl State {
 
     /// The area of a node and its descendants, in node coordinates: x, y,
     /// width and height. Nodes without a size do not count.
+    /// An image without a size has the size of its file, as
+    /// when it draws.
+    /// A text node is sized by its layout, like an image
+    /// without a size.
     fn bounds(&self, id: &str) -> Option<[f64; 4]> {
         let mut corners = Vec::new();
         for placed in self.scene.layer_list(id) {
@@ -253,8 +259,6 @@ impl State {
                     let size = w.geometry().size;
                     [f64::from(size.w), f64::from(size.h)]
                 }),
-                // An image without a size has the size of its file, as
-                // when it draws.
                 NodeKind::Image => placed.node.props.size.or_else(|| {
                     placed
                         .node
@@ -264,8 +268,6 @@ impl State {
                         .and_then(|p| self.assets.images.get(p))
                         .map(|i| [f64::from(i.size[0]), f64::from(i.size[1])])
                 }),
-                // A text node is sized by its layout, like an image
-                // without a size.
                 NodeKind::Text => self.assets.texts.size(placed.node),
                 _ => placed.node.props.size,
             };
@@ -289,6 +291,8 @@ impl State {
         (w.is_finite() && h.is_finite() && w >= 1.0 && h >= 1.0).then_some([left, top, w, h])
     }
 
+    /// A capture renders no frame of the screen, so the layers that the
+    /// screen left out stay as they were.
     fn render_shot(&mut self, shot: &Shot) -> Result<Pixels, String> {
         let backend = self.backend.as_mut().ok_or("no renderer yet")?;
         let mut parts = Parts {
@@ -298,8 +302,6 @@ impl State {
             lock: None,
             depth: 0,
         };
-        // A capture renders no frame of the screen, so the layers that the
-        // screen left out stay as they were.
         let screen = parts.assets.frame_left_out.clone();
         let dark = parts.assets.frame_dark.clone();
         let pixels = backend.with_gles(|gles| render_pixels(gles, &mut parts, shot));
@@ -323,6 +325,7 @@ fn pixel_size(w: f64, h: f64) -> smithay::utils::Size<i32, smithay::utils::Physi
     (side(w), side(h)).into()
 }
 
+/// A mapping that is not flipped starts with the bottom row, as GL does.
 fn render_pixels(
     gles: &mut GlesRenderer,
     parts: &mut Parts<'_>,
@@ -360,7 +363,6 @@ fn render_pixels(
         .map_err(|e| e.to_string())?
         .to_vec();
     let (width, height) = (size.w.unsigned_abs(), size.h.unsigned_abs());
-    // A mapping that is not flipped starts with the bottom row, as GL does.
     if !mapping.flipped() {
         flip_rows(&mut rgba, width as usize * 4);
     }
@@ -381,13 +383,14 @@ fn flip_rows(rgba: &mut [u8], stride: usize) {
 }
 
 /// A PNG file of premultiplied pixels, with straight alpha as PNG wants.
+///
+/// At most 255, since a color is at most its alpha.
 fn encode(pixels: &Pixels) -> Result<Vec<u8>, String> {
     let mut rgba = pixels.rgba.clone();
     for px in rgba.as_chunks_mut::<4>().0 {
         let a = u32::from(px[3]);
         if a != 0 && a != 255 {
             for c in &mut px[..3] {
-                // At most 255, since a color is at most its alpha.
                 let straight = (u32::from(*c) * 255 / a).min(255) as u8;
                 *c = straight;
             }
@@ -493,6 +496,7 @@ mod tests {
         }
     }
 
+    /// One pixel of slack absorbs the rounding of the box.
     #[test]
     #[allow(clippy::cast_precision_loss, reason = "screen coordinates")]
     fn a_text_node_shows_its_text_inside_its_rect() {
@@ -539,7 +543,6 @@ mod tests {
                 if (x..x + w).contains(&fx) && (y..y + h).contains(&fy) {
                     ink += usize::from(pixel != black);
                 }
-                // One pixel of slack absorbs the rounding of the box.
                 let outside = fx < x - 1.0 || fx > x + w + 1.0 || fy < y - 1.0 || fy > y + h + 1.0;
                 assert!(
                     !(outside && pixel != black),
@@ -593,6 +596,12 @@ mod tests {
     /// A window shows through the node texture of a shader node as it
     /// shows on the output: in each format, also with 10 bits a channel,
     /// and opaque where it says it is opaque, whatever its alpha.
+    /// Red in each format, in an opaque region: also without alpha, as a
+    /// GL client may draw where it does not care about alpha (2 bits in
+    /// ARGB2101010).
+    /// On white, so that a pane without alpha does not show; the
+    /// window shows itself too, at the top left.
+    /// An output shows no alpha.
     #[test]
     fn a_window_shows_through_a_node_texture_in_each_format() {
         use smithay::reexports::wayland_server::protocol::wl_shm::Format as Server;
@@ -606,9 +615,6 @@ mod tests {
              void main() { gl_FragColor = texture2D(win, v_uv); }\n",
         )
         .unwrap();
-        // Red in each format, in an opaque region: also without alpha, as a
-        // GL client may draw where it does not care about alpha (2 bits in
-        // ARGB2101010).
         let reds = [
             (Format::Argb8888, 0xFFFF_0000),
             (Format::Abgr2101010, 0xC000_03FF),
@@ -625,8 +631,6 @@ mod tests {
             let mut wm = core.named("wm");
             let grant = json!({"client": "wm", "capabilities": ["screen.capture"]});
             core.admin().ok(&mut core, "grants.set", grant);
-            // On white, so that a pane without alpha does not show; the
-            // window shows itself too, at the top left.
             let white = json!({"size": [64, 48], "color": [1.0, 1.0, 1.0, 1.0]});
             let pane = json!({"size": [32, 32], "shader": shader,
                 "uniforms": {"win": {"node": "s1"}}, "transform": {"translate": [16, 8]}});
@@ -640,7 +644,6 @@ mod tests {
             let (width, rgba) = decode(&picture);
             let pixel = |x: usize, y: usize| &rgba[(y * width + x) * 4..][..4];
             assert_eq!(pixel(60, 44), [255; 4], "{format:?}: beside both");
-            // An output shows no alpha.
             assert_eq!(pixel(4, 4)[..3], [255, 0, 0], "{format:?}: {red:#x} itself");
             assert_eq!(
                 pixel(40, 36),
