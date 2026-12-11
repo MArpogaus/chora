@@ -21,15 +21,15 @@ burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
 | 11 | rc = demo-ready (owner r3): spec r2 passes 2 opus judges; same bar on every user path | open: beats 1-9 pass (6eb05ea9); beat 0: lane beat0-take; take 12-11 |
 
 ## Lanes
-| Lane | Model, branch | State |
+| Lane | Model, id | State |
 |---|---|---|
-| trunk-watch-r1.md | sonnet medium, standing | 01:15 93652763 GREEN, flakes sh-102, 103 |
-| matrix-flake.md | sonnet medium | 01:25 start |
-| mc-remote-flake.md | sonnet medium | 01:25 start |
+| trunk-watch-r1.md | sonnet med, standing | 01:15 93652763 GREEN, flakes sh-102, 103 |
+| matrix-flake.md | sonnet med, …djeYAd | 01:17 start |
+| mc-remote-flake.md | sonnet med, …ZjmLmcv | 01:17 start |
 | beat0-take.md (F7, co-95, 96, xp-65) | sonnet high, …a7RBjF | 00:35 start |
-| qc8-1.md (rc 1) | sonnet medium, …y4AmFx | 00:23 fix in, landing |
-| cube-flake.md (sh-98) | sonnet medium, …Tdk7MU | 00:23 counting |
-| xp-readable-flake.md (xp-64) | sonnet medium, …kDt1y9 | 00:23 red 1/2 loaded |
+| qc8-1.md (rc 1) | sonnet med, …y4AmFx | 00:23 fix in, landing |
+| cube-flake.md (sh-98) | sonnet med, …Tdk7MU | 00:23 counting |
+| xp-readable-flake.md (xp-64) | sonnet med, …kDt1y9 | 00:23 red 1/2 loaded |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) beat 0: round 2: beat0-blend LANDED 2a402503 19:34; beat0-flight-r2 LANDED 93652763 23:14; beat0-cause (Fable) 00:34: 3 product causes; lane beat0-take; xp-66 (I5 start menu) after xp-readable-flake; pace; then a take on a full-green head, 12-11 (owner 12:28).
