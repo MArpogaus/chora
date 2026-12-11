@@ -42,6 +42,7 @@ fn a_failed_command_rolls_back_the_whole_transaction() {
     assert_eq!(scene, before);
 }
 
+/// An empty update is no request of the look (D58).
 #[test]
 fn only_the_owner_changes_a_node() {
     let mut scene = Scene::default();
@@ -60,7 +61,6 @@ fn only_the_owner_changes_a_node() {
         err.error,
         SceneError::NotOwner("work".into(), "view".into())
     );
-    // An empty update is no request of the look (D58).
     let empty = Command::Update {
         id: "work".into(),
         props: PropsUpdate::default(),
@@ -236,10 +236,10 @@ fn commands_reject_unknown_fields() {
     assert!(serde_json::from_str::<Vec<Command>>(json).is_ok());
 }
 
+/// As deep as the depth limit allows.
 #[test]
 fn deep_trees_do_not_overflow_the_stack() {
     let mut scene = Scene::default();
-    // As deep as the depth limit allows.
     let commands: Vec<Command> = (0..MAX_DEPTH)
         .map(|i| {
             let parent = if i == 0 {
@@ -697,13 +697,13 @@ fn surface_ids_are_reserved_for_surfaces() {
     }
 }
 
+/// Neither surfaces nor the root count.
 #[test]
 fn the_scene_has_a_node_limit() {
     let mut scene = Scene::default();
     let groups = |range: std::ops::Range<usize>| -> Vec<Command> {
         range.map(|i| group(&format!("g{i}"), ROOT)).collect()
     };
-    // Neither surfaces nor the root count.
     for i in 1..=10 {
         scene.add_surface(&format!("s{i}"), SurfaceInfo::default());
     }
@@ -715,6 +715,8 @@ fn the_scene_has_a_node_limit() {
 }
 
 /// A chain of 5000 nested groups stalled the core for 10 s (W12).
+///
+/// A subtree moves only where all of it fits.
 #[test]
 fn the_scene_has_a_depth_limit() {
     let mut scene = Scene::default();
@@ -734,7 +736,6 @@ fn the_scene_has_a_depth_limit() {
     let last = format!("g{}", MAX_DEPTH - 1);
     let err = scene.apply("wm", &[group("deep", &last)]).unwrap_err();
     assert!(matches!(err.error, SceneError::Limit(_)), "{err}");
-    // A subtree moves only where all of it fits.
     scene
         .apply("wm", &[group("a", ROOT), group("b", "a")])
         .unwrap();
@@ -770,6 +771,7 @@ fn camera_move(output: &str, transform: Option<Transform>, duration: f64) -> Com
     }
 }
 
+/// A new move starts in the middle, here back to the default camera.
 #[test]
 fn a_camera_moves_from_where_it_is_and_tells_its_end() {
     let mut scene = Scene::default();
@@ -784,7 +786,6 @@ fn a_camera_moves_from_where_it_is_and_tells_its_end() {
     assert_eq!(x(&scene), Some(-1920.0));
     assert_eq!(scene.advance_cameras(50.0), Vec::<String>::new());
     assert_eq!(x(&scene), Some(-2420.0));
-    // A new move starts in the middle, here back to the default camera.
     scene
         .apply("wm", &[camera_move("DP-1", None, 100.0)])
         .unwrap();
@@ -890,6 +891,7 @@ fn a_camera_ignores_the_z_axis() {
     );
 }
 
+/// A camera of a known output can still change.
 #[test]
 fn the_number_of_cameras_has_a_limit() {
     let mut scene = Scene::default();
@@ -902,7 +904,6 @@ fn the_number_of_cameras_has_a_limit() {
         .map(|i| camera(&format!("out-{i}"), pan))
         .collect();
     scene.apply("wm", &cameras).unwrap();
-    // A camera of a known output can still change.
     scene
         .apply("wm", &[camera("out-0", None), camera("out-0", pan)])
         .unwrap();
@@ -1110,6 +1111,7 @@ fn a_rounded_rect_with_a_border_is_a_layer() {
     assert!(!node.is_layer());
 }
 
+/// A border without a color does not even parse.
 #[test]
 fn corners_belong_to_rects_and_shaders_to_shader_nodes() {
     let mut scene = Scene::default();
@@ -1121,7 +1123,6 @@ fn corners_belong_to_rects_and_shaders_to_shader_nodes() {
         ("shader", serde_json::json!({"size": [10, 10]})),
         ("shader", serde_json::json!({"shader": "x.frag"})),
     ] {
-        // A border without a color does not even parse.
         let command: Result<Command, _> = serde_json::from_value(serde_json::json!({
             "create": {"id": "n", "kind": kind, "parent": ROOT, "props": props}
         }));
@@ -1327,6 +1328,12 @@ fn a_context_projects_its_descendants_in_the_draw_list() {
     assert_eq!(scene.layer_list(ROOT).len(), 1);
 }
 
+/// Another client only asks the window manager for the focus (D31),
+/// but after it cleared the focus, it gives it back, once. A focus that
+/// the user gave elsewhere since ends the return, and so does a focus
+/// that the window manager gave elsewhere since. A transaction that
+/// focuses an own surface and clears the focus gives it back to that
+/// surface; so does the end of the client.
 #[test]
 fn a_client_that_cleared_the_focus_gives_it_back() {
     let mut scene = scene_with_surface();
@@ -1343,10 +1350,8 @@ fn a_client_that_cleared_the_focus_gives_it_back() {
     let focus = |surface: Option<&str>| Command::Focus {
         surface: surface.map(Into::into),
     };
-    // Another client only asks the window manager for the focus (D31) ...
     scene.apply("walk", &[focus(Some("s1"))]).unwrap();
     assert_eq!(scene.focused_surface(), Some("s1"), "a request");
-    // ... but after it cleared the focus, it gives it back, once.
     scene.apply("walk", &[focus(None)]).unwrap();
     scene.apply("walk", &[focus(Some("s1"))]).unwrap();
     scene.apply("walk", &[focus(Some("s1"))]).unwrap();
@@ -1355,12 +1360,10 @@ fn a_client_that_cleared_the_focus_gives_it_back() {
         Some("s1"),
         "the focus after the return is a request"
     );
-    // A focus that the user gave elsewhere since ends the return.
     scene.apply("walk", &[focus(None)]).unwrap();
     scene.set_focused(Some("s2"));
     scene.apply("walk", &[focus(Some("s1"))]).unwrap();
     assert_eq!(scene.focused_surface(), Some("s2"), "a request");
-    // So does a focus that the window manager gave elsewhere since.
     scene.add_surface("s2", SurfaceInfo::default());
     scene
         .apply("wm", &[attach("s2", ROOT), focus(Some("s1"))])
@@ -1369,8 +1372,6 @@ fn a_client_that_cleared_the_focus_gives_it_back() {
     scene.apply("wm", &[focus(Some("s2"))]).unwrap();
     scene.apply("walk", &[focus(Some("s1"))]).unwrap();
     assert_eq!(scene.focused_surface(), Some("s2"), "a request");
-    // A transaction that focuses an own surface and clears the focus gives
-    // it back to that surface.
     scene.add_surface("s5", SurfaceInfo::default());
     scene
         .apply(
@@ -1388,7 +1389,6 @@ fn a_client_that_cleared_the_focus_gives_it_back() {
     scene.apply("walk", &[focus(Some("s1"))]).unwrap();
     assert_eq!(scene.focused_surface(), None, "a request");
     scene.apply("walk", &[focus(Some("s5"))]).unwrap();
-    // So does the end of the client.
     scene.set_focused(Some("s1"));
     scene.apply("walk", &[focus(None)]).unwrap();
     scene.disconnect("walk");
@@ -1410,6 +1410,11 @@ fn a_gone_surface_is_no_missing_node_of_the_client() {
     assert!(!scene.apply("wm", &[remove]).unwrap_err().is_gone_surface());
 }
 
+/// The overlay is no part of the scene of the cameras.
+///
+/// Clients cannot create or remove an overlay root.
+///
+/// The reset empties the overlay, and keeps it.
 #[test]
 fn an_overlay_root_holds_nodes_fixed_to_its_output() {
     let mut scene = Scene::default();
@@ -1425,12 +1430,10 @@ fn an_overlay_root_holds_nodes_fixed_to_its_output() {
         },
     };
     scene.apply("agent", &[hud]).unwrap();
-    // The overlay is no part of the scene of the cameras.
     assert!(scene.draw_list().iter().all(|p| p.node.id != "hud"));
     let overlay = scene.overlay_draw_list("DP-1");
     let placed = overlay.iter().find(|p| p.node.id == "hud").unwrap();
     assert_eq!(placed.transform.translation_2d(), (10.0, 5.0));
-    // Clients cannot create or remove an overlay root.
     let fake = Command::Create {
         id: overlay_id("HDMI-1"),
         kind: NodeKind::Group,
@@ -1443,7 +1446,6 @@ fn an_overlay_root_holds_nodes_fixed_to_its_output() {
         to: None,
     };
     assert!(scene.apply("agent", &[remove]).is_err());
-    // The reset empties the overlay, and keeps it.
     scene.reset([0.0, 0.0, 100.0, 100.0]);
     assert_eq!(
         scene.node(&overlay_id("DP-1")).unwrap().children,
@@ -1472,6 +1474,9 @@ fn the_id_of_the_injection_mark_is_reserved_for_the_core() {
     assert!(scene.node(INJECTION).is_none());
 }
 
+/// Only the owner gives it back.
+///
+/// The focus of a surface and the removal of the node end it.
 #[test]
 fn a_client_gives_the_keyboard_to_its_own_node_until_a_surface_takes_it() {
     let mut scene = scene_with_surface();
@@ -1485,12 +1490,10 @@ fn a_client_gives_the_keyboard_to_its_own_node_until_a_surface_takes_it() {
     scene.apply("xp", &[focus_node(Some("menu"))]).unwrap();
     assert_eq!(scene.focused_node(), Some("menu"));
     assert_eq!(scene.focused_node_owner(), Some("xp"));
-    // Only the owner gives it back.
     scene.apply("wm", &[focus_node(None)]).unwrap();
     assert_eq!(scene.focused_node(), Some("menu"));
     scene.apply("xp", &[focus_node(None)]).unwrap();
     assert_eq!(scene.focused_node(), None);
-    // The focus of a surface and the removal of the node end it.
     scene.apply("xp", &[focus_node(Some("menu"))]).unwrap();
     let focus = Command::Focus {
         surface: Some("s1".into()),
@@ -1520,6 +1523,7 @@ fn set_meta(id: &str, meta: &[(&str, String)]) -> Command {
     }
 }
 
+/// An empty value removes a key and makes room.
 #[test]
 fn the_meta_data_of_a_node_has_limits() {
     let mut scene = Scene::default();
@@ -1545,7 +1549,6 @@ fn the_meta_data_of_a_node_has_limits() {
         limits,
         "the updates add up"
     );
-    // An empty value removes a key and makes room.
     scene
         .apply(
             "c",

@@ -448,6 +448,8 @@ impl Scene {
     }
 
     /// Runs the commands in place; a failure leaves a partial change.
+    /// A window manager that gave up its last claim frees the surfaces
+    /// reserved for it.
     fn run(&mut self, owner: &str, commands: &[Command]) -> Result<Vec<Effect>, TransactionError> {
         let mut effects = Vec::new();
         let had = self.holds_claim(owner);
@@ -455,8 +457,6 @@ impl Scene {
             self.apply_one(owner, command, &mut effects)
                 .map_err(|error| TransactionError { index, error })?;
         }
-        // A window manager that gave up its last claim frees the surfaces
-        // reserved for it.
         if had && !self.holds_claim(owner) {
             effects.extend(self.unreserve(owner));
         }
@@ -657,6 +657,8 @@ impl Scene {
         self.walk(id, Stop::Layers)
     }
 
+    /// The start of a layer list shows without its own transform,
+    /// opacity and clip; the layer applies them.
     fn walk(&self, start: &str, stop: Stop) -> Vec<Placed<'_>> {
         let Some(first) = self.nodes.get(start) else {
             return Vec::new();
@@ -672,8 +674,6 @@ impl Scene {
                 Vec::new(),
             ));
         } else if first.props.visible {
-            // The start of a layer list shows without its own transform,
-            // opacity and clip; the layer applies them.
             let placed = Placed {
                 node: first,
                 transform: Transform::IDENTITY,
@@ -736,14 +736,14 @@ impl Scene {
 
     /// Puts the children of a placed node on the stack of a walk, the
     /// bottom one last.
+    /// A missing child is a bug of the tree links; a frame without
+    /// it is better than a crash of the session.
     fn push_children<'a>(&'a self, stack: &mut Vec<Step<'a>>, placed: &Placed<'a>) {
         let parent = placed
             .node
             .projection()
             .map_or(placed.transform, |p| placed.transform.then(&p));
         for id in placed.node.children.iter().rev() {
-            // A missing child is a bug of the tree links; a frame without
-            // it is better than a crash of the session.
             debug_assert!(self.nodes.contains_key(id), "missing child {id:?}");
             if let Some(child) = self.nodes.get(id) {
                 stack.push((
@@ -760,6 +760,7 @@ impl Scene {
     /// Runs `update` and `animate`. Either ends a running animation of the
     /// node where it is. An `update` of opacity, effects or meta of a node
     /// of another client answers with a request (D58).
+    /// An empty update asks for nothing and stays refused.
     fn change_props(
         &mut self,
         owner: &str,
@@ -787,7 +788,6 @@ impl Scene {
             meta: props.meta.clone(),
             ..PropsUpdate::default()
         };
-        // An empty update asks for nothing and stays refused.
         if timing.is_none()
             && look != PropsUpdate::default()
             && let Some(other) = self.other_owner(owner, id)
@@ -886,9 +886,9 @@ impl Scene {
     /// the projection of a 3D context.
     #[must_use]
     pub fn load_by_owner(&self) -> BTreeMap<String, u64> {
-        // ponytail: fixed weights from the thresholds of #59, where 200
-        // rounded rects slow a frame as much as 5000 plain ones; measure
-        // the passes of each owner if the blame misses.
+        /// ponytail: fixed weights from the thresholds of #59, where 200
+        /// rounded rects slow a frame as much as 5000 plain ones; measure
+        /// the passes of each owner if the blame misses.
         const LAYER: u64 = 25;
         let mut load = BTreeMap::new();
         let overlays = self.nodes.keys().filter(|id| is_overlay(id));
@@ -1027,8 +1027,8 @@ impl Scene {
 
     /// Refuses `levels` levels of nodes, `id` on top, under `parent`
     /// when they pass [`MAX_DEPTH`].
+    /// The ancestors of the parent count the parent and the root.
     fn check_depth(&self, id: &str, parent: &str, levels: usize) -> Result<(), SceneError> {
-        // The ancestors of the parent count the parent and the root.
         if self.ancestors(parent).count() - 1 + levels > MAX_DEPTH {
             return Err(SceneError::Limit(format!(
                 "{id:?}: the scene is at most {MAX_DEPTH} levels deep"
@@ -1090,14 +1090,14 @@ impl Scene {
     /// client. A new focus ends every return, as in [`Scene::set_focused`].
     /// The focus of a surface of another client answers with a request
     /// (D31).
+    /// The focus follows the commands, so that a later command of the
+    /// same transaction sees it.
     fn focus_command(
         &mut self,
         owner: &str,
         surface: Option<&str>,
         effects: &mut Vec<Effect>,
     ) -> Result<(), SceneError> {
-        // The focus follows the commands, so that a later command of the
-        // same transaction sees it.
         let Some(id) = surface else {
             if let Some(had) = self.focused.take() {
                 self.focus_returns.insert(owner.into(), had);

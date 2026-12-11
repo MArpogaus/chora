@@ -1203,6 +1203,9 @@ impl Client {
         Ok(answers.into_iter().flatten().collect())
     }
 
+    /// A core that refuses a connection sends the reason first.
+    /// An error without id answers a request that the core could not
+    /// parse, so it belongs to this call.
     fn call_until<P: Serialize, R: DeserializeOwned>(
         &mut self,
         method: &str,
@@ -1220,7 +1223,6 @@ impl Client {
         let mut line = serde_json::to_string(&request)?;
         line.push('\n');
         if let Err(err) = self.writer.write_all(line.as_bytes()) {
-            // A core that refuses a connection sends the reason first.
             return Err(match self.read() {
                 Ok(Message {
                     error: Some(error), ..
@@ -1242,8 +1244,6 @@ impl Client {
                     message?
                 }
             };
-            // An error without id answers a request that the core could not
-            // parse, so it belongs to this call.
             let mine = match &message.id {
                 Some(v) => v.as_u64() == Some(id),
                 None => message.error.is_some(),
@@ -1347,8 +1347,8 @@ impl Client {
         }
     }
 
+    /// A timeout keeps the bytes of the line so far for the next read.
     fn read(&mut self) -> Result<Message, ClientError> {
-        // A timeout keeps the bytes of the line so far for the next read.
         if self.reader.read_until(b'\n', &mut self.partial)? == 0 {
             return Err(ClientError::Closed);
         }
