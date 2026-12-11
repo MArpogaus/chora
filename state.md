@@ -1,9 +1,9 @@
 # State
 
-## Now (2026-12-11 10:09 UTC)
+## Now (2026-12-11 11:25 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 10:09 week: 53.0 % (cap reached: start nothing new today) (lanes: seven_day warning)
-trunk: dev 076f9684 (09:47 xp-readable-flake, gate running); last full-green: d7b66231 (09:49, flakes sh-114 construct-extra, sh-115 mc-remote, sh-116 tiling-windows; 4853 s)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 11:25 week: 53.1 % (cap reached: start nothing new today) (lanes: seven_day warning)
+trunk: dev 076f9684 (09:47 xp-readable-flake; gate 11:24: construct-extra red, rerun alone); last full-green: d7b66231 (09:49, flakes sh-114 construct-extra, sh-115 mc-remote, sh-116 tiling-windows; 4853 s)
 
 burn-down: F7 demo: take r1 judged FIX by both (r3a 6 MAJOR, r3b 4 MAJOR); left: fix lanes, take r2
 
@@ -23,8 +23,8 @@ burn-down: F7 demo: take r1 judged FIX by both (r3a 6 MAJOR, r3b 4 MAJOR); left:
 ## Lanes
 | Lane | Model, id | State |
 |---|---|---|
-| trunk-watch-r1.md | sonnet med, standing | d7b66231 GREEN 09:49; 076f9684 run |
-| xp66-fix.md (xp-66, rc 11) | sonnet med, …WuYAL | 09:16 start; 09:23 running (step 0) |
+| trunk-watch-r1.md | sonnet med, standing | d7b66231 GREEN 09:49; 076f9684 construct-extra red, rerun 11:24 |
+| xp66-fix.md (xp-66, rc 11) | sonnet med, …WuYAL | fix built; 11:05 take c1 2 RED beat 0 (orphan take, no I5); c2 running |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) take r1 (d7b66231): judges r3a, r3b FIX; at the 12-12 04:00 reset: demo-burn, demo-panes, demo-tilein, demo-cards (MAJOR); then construct drag, flights; take r2 (owner 12:28).
