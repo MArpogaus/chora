@@ -13,11 +13,10 @@ Command: `for i in $(seq 8); do tests/merge-gate.sh --only xp-readable --jobs 4 
 ## After
 8 of 8 green under the same load (`fix.out`: only DONE, no RED line).
 
-## Landing: NOT landed
-`LAND_JOBS=4 tools/land.sh` ran 92 steps in ~5300 s. Reds in the gate: matrix (xp-first, Super+Return opened tiling), construct-extra, cube, screencast: all green alone (flake rows needed, land.sh says so); mc-remote red alone too, the rerun on the trunk head 93652763c was running when the background task hit its 2 h limit. No push to dev.
+## Landing: landed 076f9684a on dev (12-11)
+Third `LAND_JOBS=4 tools/land.sh` (after dev a784e666e and d7b662316; one merge of origin/dev into the lane for gate-lib.sh and gate-lib-selftest.sh, both additions): gate green in 7240 s, 92 steps. Flakes (green alone): acts-tiling, construct-extra, screencast, and in earlier tries matrix, cube, e2e-2, launcher-mc. mc-remote: red alone on the lane in every try, red on the trunk head too (OLD-RED rule, land.sh: "start a fix lane"); the sh-103 until_ok change did not cure it. No flake rows written by me for those.
 
 ## Open
-- Run `LAND_JOBS=4 tools/land.sh` again from claude/xp-readable-flake (pushed); the 4-CPU box with a 92-step gate takes about 90 min, the loaded gate flakes in matrix/cube/construct-extra/screencast (flake rows not written by me).
-- mc-remote: is it red on the trunk head? Not answered.
-- gate-hud, gate-construct-layout, gate-tiling-audit, xp.sh, xp-fields, xp-question, mc-host also call assistant after a background start; not changed (they do not call chat.show right after the start or have a wait of their own).
-- sh-86, sh-100, xp-64 left open with a pointer to the fix, to close on landing.
+- mc-remote old-red on trunk (needs a fix lane).
+- gate-hud, gate-construct-layout, gate-tiling-audit, xp.sh, xp-fields, xp-question, mc-host also call assistant after a background start; not changed.
+- sh-86, sh-100, xp-64 marked fixed.

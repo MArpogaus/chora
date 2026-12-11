@@ -1,0 +1,19 @@
+# demo-judge-r3a (Queue 0, RC 11, F7; ~0.5 %): one of 2 independent opus judges of take r1 (rules 8: the PM watched it, then 2 opus judge it; any MINOR is FIX)
+
+Model: opus, effort high because judging a take frame by frame against the owner's spec is judging, not routine (owner 12-05 17:02 "Have opus judge the demo frame by frame"; 20:37 goal: fresh judges find 0 BLOCK/MAJOR/MINOR); two judges work blind to each other.
+Base: d7b662316b9bf3df203ce9fe1c9a41e5ab24c16e (dev; the take was recorded on it)
+Red on head: none (a judge round): the take passes 9 beats (run 3), yet the checks cannot see glitches; this round finds what they miss. xp-66 (I5 start menu overlap, run 2) is known and has its own lane: do not count it again.
+Checked: reports/demo-take-r1.md; findings/demo.md; PM glance at 2 fps (not a judgment, confirm or reject each with frames): P1 beat 5 103-120 s the terminal moved into xp is an empty black window for about 17 s, 105-113 s static but the pointer; P2 beat 9 183-190 s only the xp cube burns, the mc pane and the right panes stay until the fade, although the caption says every pane burns; P3 beat 4 67.5-69.5 s the flight into tiling shows a white or empty frame with a black block, then about 2 s of an empty lavender desktop before the windows; P4 beat 1 3-5 s the mc page content jumps up; P5 156.5 s a dark blend frame on the cylinder. Vision card: four looks, KISS, POLS, stability and looks over new features.
+
+Step 0: the take is the private Artifact https://claude.ai/artifact/2Xb3nUqoLxyHnSDGuYzy1Y. Read it with the Artifact tool (action read, url), then fetch the MP4 with action read, url, path "3c69faf14c7fe099d6687a6903083456" (one asset per call; a several-path read fails) and the frame sheets the same way if you want them. No build needed; a retake of one beat only if a BLOCK or MAJOR needs its second sighting (then `git fetch --unshallow origin`, `cargo build --workspace`, `BIN=target/debug python3 demo/playbook.py`, the full take: `--beats N` alone breaks for later beats).
+
+## Scope (read and judge; no product, test or tool change)
+1. Read design/demo-spec.md (the owner's spec, judge against it first), design/demo-playbook.md (the 9 beats), findings/demo.md, findings/README.md (severities). Read reports/demo-judge.md (earlier rounds) only after your own pass. Do not read reports/demo-judge.md "## r3a" or "## r3b" of the other judge.
+2. Extract frames with ffmpeg: 4 fps for the whole take, 30 fps around every cut, drag, tile-in, morph, fade, burn and caption. Judge each beat: motion continuity (no pop, jump, one-frame snap, flash, see-through, stretched content), dead time (static > 4 s), text readable and true (no temp paths, wrong dates, empty states), HUD only where it belongs, each look on brand (xp Luna, tiling rice, mc typeset, construct glass), the story of each beat told without words.
+3. Each open or "not yet judged" row of findings/demo.md: closed on this take (frame) or still open (frame).
+4. New findings: id dj3a-N, beat, time (s, frame), severity (BLOCK/MAJOR/MINOR/COSMETIC per findings/README.md), element, one line, frame file. A BLOCK or MAJOR needs a second sighting (a second place in the take or a retake); say which.
+5. Verdict: PASS only with 0 BLOCK, 0 MAJOR, 0 MINOR; else FIX with a list grouped by cause (file or plugin), each group small enough for one sonnet lane.
+
+## Report and handback
+reports/demo-judge.md "## r3a" on claude/session-log (verdict first, then the table per beat, then the row checks); frames under media/demo-judge-r3a/ (each < 500 KB, at most 40); new rows appended to findings/demo.md. Then `python3 tokens.py dump --name demo-judge-r3a >> usage/ledger.jsonl` (root of claude/session-log), commit, push (reject: fetch, merge, push), then send_message to the PM, at most 6 lines with the verdict and counts.
+Context: stop at 200 k (push, report, dump, hand back).

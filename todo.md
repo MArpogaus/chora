@@ -3,6 +3,7 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
+- 12-11 flake rows missing for the 076f9684 landing gate (acts-tiling, construct-extra, screencast green alone; xp-readable-flake wrote none): ask trunk-watch to file them if its run on 076f9684 repeats them | PM
 - 12-11 briefs for a later-beat red must use the full take (xp66-cause: `--beats 5` alone breaks in stage 1): note in procedures 2 | PM
 - demo/tour/launch.py:17 hardcodes BIN=target/debug: release takes impossible (take-metrics); make it env-driven in a demo lane | PM
 - 12-08 mc-remote volume-mouse 1920x1080 "door says Volume 50% at the start" red in land.sh gate --jobs 3 (land-r2 try 2), PASS 2/2 alone: flakes ledger (load) | PM
@@ -27,5 +28,5 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Scheduled
 
 ## Self-optimize
-- 12-11 09:23Z hourly lane pulse (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 12-11 10:23Z hourly lane pulse (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
 - 12-11 12:50Z daily selfcheck (sonnet critic; Fable cause lane rule new) | PM
