@@ -1880,7 +1880,7 @@ def fade_red(steps, start, minimum=FADE_SECONDS, limit=FADE_STEP, fps=FPS):
     frame for at least `minimum` seconds (every step above FADE_QUIET) and no step is above `limit` (one frame of the whole change
     steps by about 150)."""
     after = [(t, c) for t, c in steps if start - 0.05 <= t <= start + 2.0]
-    red = [f"{t:.2f} s: the picture jumps by {c:.0f} in one frame after the switch" for t, c in after if c > limit][:2]
+    red = [f"{t:.2f} s: the picture jumps by {c:.0f} in one frame after the switch" for t, c in after if c > limit]
     run, longest = 0, 0
     for _, c in after:
         run = run + 1 if c > FADE_QUIET else 0
