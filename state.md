@@ -1,9 +1,9 @@
 # State
 
-## Now (2026-12-11 15:50 UTC)
+## Now (2026-12-11 16:24 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 14:23 week: 53.2 % (cap reached: start nothing new today) (lanes: seven_day warning)
-trunk: dev d3efbc77 (15:4x xp66-fix, xp-66 closed; gate to run); last full-green: 076f9684 (11:28; flakes sh-117 construct-extra 4/7, sh-118 matrix)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 16:24 week: 53.5 % (cap reached: start nothing new today) (lanes: seven_day warning)
+trunk: dev d3efbc77 (15:4x xp66-fix, xp-66 closed; full gate running); last full-green: 076f9684 (11:28; flakes sh-117 construct-extra 4/7, sh-118 matrix)
 
 burn-down: F7 demo: take r1 judged FIX by both (r3a 6 MAJOR, r3b 4 MAJOR); left: fix lanes, take r2
 
@@ -23,7 +23,7 @@ burn-down: F7 demo: take r1 judged FIX by both (r3a 6 MAJOR, r3b 4 MAJOR); left:
 ## Lanes
 | Lane | Model, id | State |
 |---|---|---|
-| trunk-watch-r1.md | sonnet med, standing | 076f9684 GREEN 11:28; polling 10 min |
+| trunk-watch-r1.md | sonnet med, standing | 076f9684 GREEN 11:28; d3efbc77 full gate running |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) take r1 (d7b66231): judges r3a, r3b FIX; at the 12-12 04:00 reset: first take-flake (beat 0/4 video REDs in 5 of 7 xp66-fix takes; 3 takes on 076f9684 vs d3efbc77), then demo-burn, demo-panes, demo-tilein, demo-cards (MAJOR); then construct drag, flights; take r2 (owner 12:28).
