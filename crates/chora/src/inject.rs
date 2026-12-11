@@ -230,6 +230,8 @@ impl State {
     /// The point must lie in the box the node draws; `output`, if given,
     /// limits the search to that output. A mesh, a perspective or a clip
     /// may draw the point elsewhere.
+    /// The overlay sits in the coordinates of its output, without
+    /// its camera (D43).
     fn node_point(
         &self,
         node: &str,
@@ -251,8 +253,6 @@ impl State {
         for output in outputs {
             let name = output.name();
             let area = output_area(output);
-            // The overlay sits in the coordinates of its output, without
-            // its camera (D43).
             let views = [
                 (Transform::IDENTITY, self.scene.overlay_draw_list(&name)),
                 (self.camera(output), self.scene.draw_list()),
@@ -309,6 +309,7 @@ impl State {
     /// subsurfaces and decorations. The bounds are the box of the bounds:
     /// `hit` in the renderer is stricter, it also takes the clips and the
     /// surface tree into account.
+    /// A text node draws inside the box of its layout.
     fn shows_point(&self, node: &Node, x: f64, y: f64) -> bool {
         let (at_x, at_y, w, h) = match node.kind {
             NodeKind::Rect | NodeKind::Image => {
@@ -328,7 +329,6 @@ impl State {
                     bbox.size.h,
                 )
             }
-            // A text node draws inside the box of its layout.
             NodeKind::Text => match self.assets.texts.size(node) {
                 Some([w, h]) => (0.0, 0.0, w, h),
                 None => return false,
@@ -901,6 +901,10 @@ mod tests {
         );
     }
 
+    /// The watcher reports the pointer events of its rect at the origin.
+    /// A wrong key symbol fails the check.
+    /// A good batch passes and sends nothing.
+    /// The same batch without the dry run does send.
     #[test]
     fn a_dry_run_checks_the_events_and_sends_nothing() {
         let mut core = Core::new();
@@ -909,7 +913,6 @@ mod tests {
         let grant = json!({"client": "agent", "capabilities": ["input.inject"]});
         ctl.ok(&mut core, "grants.set", grant);
         let mut agent = core.named("agent");
-        // The watcher reports the pointer events of its rect at the origin.
         let mut watcher = core.named("watcher");
         watcher.ok(
             &mut core,
@@ -919,12 +922,10 @@ mod tests {
                 "color": [1, 1, 1, 1]}}}]}),
         );
         watcher.ok(&mut core, "events.subscribe", json!({"events": []}));
-        // A wrong key symbol fails the check.
         let bad = json!({"dry_run": true,
             "events": [{"key": {"key": "NoSuchKey", "state": "pressed"}}]});
         let (_, message) = agent.fails(&mut core, "input.inject", bad);
         assert!(message.contains("NoSuchKey"), "{message}");
-        // A good batch passes and sends nothing.
         let batch = json!({"events": [
             {"pointer_move": {"position": [50.0, 50.0]}},
             {"button": {"state": "pressed"}}
@@ -937,12 +938,14 @@ mod tests {
             !names.iter().any(|e| e.starts_with("pointer.")),
             "the dry run sends nothing: {names:?}"
         );
-        // The same batch without the dry run does send.
         agent.ok(&mut core, "input.inject", batch);
         let names = watcher.event_names(&mut core);
         assert!(names.iter().any(|e| e == "pointer.pressed"), "{names:?}");
     }
 
+    /// The watcher reports the button events of its rect at the origin.
+    /// A second request releases it.
+    /// Without hold the core releases the button at the end.
     #[test]
     fn a_held_button_stays_down_until_a_later_request_releases_it() {
         let mut core = Core::new();
@@ -951,7 +954,6 @@ mod tests {
         let grant = json!({"client": "agent", "capabilities": ["input.inject"]});
         ctl.ok(&mut core, "grants.set", grant);
         let mut agent = core.named("agent");
-        // The watcher reports the button events of its rect at the origin.
         let mut watcher = core.named("watcher");
         watcher.ok(
             &mut core,
@@ -974,7 +976,6 @@ mod tests {
             !names.iter().any(|e| e == "pointer.released"),
             "the held button stays down: {names:?}"
         );
-        // A second request releases it.
         agent.ok(
             &mut core,
             "input.inject",
@@ -982,7 +983,6 @@ mod tests {
         );
         let names = watcher.event_names(&mut core);
         assert!(names.iter().any(|e| e == "pointer.released"), "{names:?}");
-        // Without hold the core releases the button at the end.
         agent.ok(&mut core, "input.inject", button_press(false));
         let names = watcher.event_names(&mut core);
         assert!(names.iter().any(|e| e == "pointer.pressed"), "{names:?}");
@@ -992,6 +992,11 @@ mod tests {
         );
     }
 
+    /// The watcher owns a child under a parent that doubles it and
+    /// moves it, so node coordinates and screen coordinates differ.
+    /// The middle of the node, read through the rects of the query.
+    /// A move with neither position nor node and point fails.
+    /// A move to a node that shows nowhere fails.
     #[test]
     fn a_node_point_lands_where_the_query_shows_the_rect() {
         let mut core = Core::new();
@@ -1000,8 +1005,6 @@ mod tests {
         let grant = json!({"client": "agent", "capabilities": ["input.inject"]});
         ctl.ok(&mut core, "grants.set", grant);
         let mut agent = core.named("agent");
-        // The watcher owns a child under a parent that doubles it and
-        // moves it, so node coordinates and screen coordinates differ.
         let mut watcher = core.named("watcher");
         watcher.ok(
             &mut core,
@@ -1042,16 +1045,13 @@ mod tests {
             .iter()
             .map(|v| v.as_f64().expect("a number"))
             .collect();
-        // The middle of the node, read through the rects of the query.
         assert_eq!(at, vec![rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0]);
-        // A move with neither position nor node and point fails.
         let (_, message) = agent.fails(
             &mut core,
             "input.inject",
             json!({"events": [{"pointer_move": {}}]}),
         );
         assert!(message.contains("position or node"), "{message}");
-        // A move to a node that shows nowhere fails.
         let (_, message) = agent.fails(
             &mut core,
             "input.inject",
@@ -1060,6 +1060,10 @@ mod tests {
         assert!(message.contains("gone"), "{message}");
     }
 
+    /// A node fixed to the overlay of DP-1 shows on that output only.
+    /// The output that shows the node nowhere rejects the request.
+    /// A point outside the box the node draws fails on its own output.
+    /// The named output takes the pointer to the node there.
     #[test]
     fn a_node_point_is_sought_on_the_named_output_only() {
         let mut core = Core::new();
@@ -1069,7 +1073,6 @@ mod tests {
         let grant = json!({"client": "agent", "capabilities": ["input.inject"]});
         ctl.ok(&mut core, "grants.set", grant);
         let mut agent = core.named("agent");
-        // A node fixed to the overlay of DP-1 shows on that output only.
         let mut watcher = core.named("watcher");
         watcher.ok(
             &mut core,
@@ -1086,17 +1089,14 @@ mod tests {
             .iter()
             .map(|v| v.as_f64().expect("a number"))
             .collect();
-        // The output that shows the node nowhere rejects the request.
         let bad = json!({"pointer_move": {"node": "badge", "point": [10.0, 10.0],
                                           "output": "HDMI-1"}});
         let (_, message) = agent.fails(&mut core, "input.inject", json!({"events": [bad]}));
         assert!(message.contains("badge"), "{message}");
-        // A point outside the box the node draws fails on its own output.
         let bad = json!({"pointer_move": {"node": "badge", "point": [150.0, 50.0],
                                           "output": "DP-1"}});
         let (_, message) = agent.fails(&mut core, "input.inject", json!({"events": [bad]}));
         assert!(message.contains("badge"), "{message}");
-        // The named output takes the pointer to the node there.
         let tap = json!({"pointer_move": {"node": "badge", "point": [10.0, 10.0],
                                           "output": "DP-1"}});
         agent.ok(
@@ -1118,6 +1118,8 @@ mod tests {
         assert_eq!(at, vec![rect[0] + 10.0, rect[1] + 10.0]);
     }
 
+    /// A toplevel attached to a parent that doubles it: node
+    /// coordinates and screen coordinates differ.
     #[test]
     fn a_node_point_of_a_surface_lands_where_the_query_shows_its_rect() {
         let mut core = Core::new();
@@ -1126,8 +1128,6 @@ mod tests {
         let grant = json!({"client": "agent", "capabilities": ["input.inject"]});
         ctl.ok(&mut core, "grants.set", grant);
         let mut agent = core.named("agent");
-        // A toplevel attached to a parent that doubles it: node
-        // coordinates and screen coordinates differ.
         let mut windows = Wayland::connect(&mut core);
         let window = windows.toplevel(&mut core, "app");
         windows.attach(&mut core, &window, (100, 80));
@@ -1190,11 +1190,13 @@ mod tests {
         Step::Key(Keycode::new(code + XKB_OFFSET), state)
     }
 
+    /// A client with a US keymap and an enabled text input.
+    /// Umlauts that the US keymap cannot reach.
+    /// Without a text input the same text still needs the keymap.
     #[test]
     fn a_text_goes_as_one_commit_to_the_text_input_of_the_focus() {
         let mut core = Core::new();
         core.add_output("HDMI-1", (800, 600));
-        // A client with a US keymap and an enabled text input.
         let mut wayland = Wayland::connect(&mut core);
         let _window = wayland.toplevel(&mut core, "app");
         let mut wm = core.named("wm");
@@ -1211,7 +1213,6 @@ mod tests {
         let grant = json!({"client": "agent", "capabilities": ["input.inject"]});
         ctl.ok(&mut core, "grants.set", grant);
         let mut agent = core.named("agent");
-        // Umlauts that the US keymap cannot reach.
         agent.ok(
             &mut core,
             "input.inject",
@@ -1219,7 +1220,6 @@ mod tests {
         );
         wayland.roundtrip(&mut core);
         assert_eq!(wayland.commits(), ["Grüße äöüß"]);
-        // Without a text input the same text still needs the keymap.
         wm.ok(
             &mut core,
             "scene.apply",
@@ -1230,11 +1230,11 @@ mod tests {
         assert!(message.contains("the keymap cannot type 'ü'"), "{message}");
     }
 
+    /// a is key 30, `Shift_L` 42, Return 28.
     #[test]
     fn text_types_with_shift_where_needed() {
         use KeyState::{Pressed, Released};
         let keys = us();
-        // a is key 30, Shift_L 42, Return 28.
         assert_eq!(
             keys.text("aA\n").unwrap(),
             vec![
@@ -1251,11 +1251,11 @@ mod tests {
         assert!(keys.text("é").is_err());
     }
 
+    /// `Control_L` is key 29, t is key 20.
     #[test]
     fn a_shortcut_holds_its_modifiers() {
         use KeyState::{Pressed, Released};
         let keys = us();
-        // Control_L is key 29, t is key 20.
         let binding: Binding = "Ctrl+t".parse().unwrap();
         assert_eq!(
             keys.shortcut(&binding).unwrap(),
@@ -1278,6 +1278,8 @@ mod tests {
         assert!(linux_key(0).is_err());
     }
 
+    /// A rejected request shows nothing.
+    /// A new injection moves the mark and starts the time again.
     #[test]
     fn a_mark_shows_injection_and_goes_after_half_a_second() {
         let mut core = Core::new();
@@ -1286,7 +1288,6 @@ mod tests {
         let grant = json!({"client": "agent", "capabilities": ["input.inject"]});
         ctl.ok(&mut core, "grants.set", grant);
         let mut agent = core.named("agent");
-        // A rejected request shows nothing.
         let bad = json!({"events": [{"key": {"key": "NoSuchKey", "state": "pressed"}}]});
         agent.fails(&mut core, "input.inject", bad);
         assert!(core.state.scene.node(INJECTION).is_none());
@@ -1303,7 +1304,6 @@ mod tests {
             (108.0, 88.0),
             "the mark sits next to the pointer"
         );
-        // A new injection moves the mark and starts the time again.
         core.advance(Duration::from_millis(400));
         agent.ok(
             &mut core,

@@ -131,10 +131,11 @@ pub fn release_keys(state: &mut State) {
 
 /// A key goes down or up: the safety layer first, then the grabs, then a
 /// node with the keyboard focus, then the focused surface. An injected key never reaches the safety layer (D23).
+///
+/// A grab that a client took in this loop iteration, for example of an
+/// input method, must not see a key of the lock screen.
 pub fn key(state: &mut State, code: Keycode, key_state: KeyState, time: InputTime, injected: bool) {
     let keyboard = state.keyboard();
-    // A grab that a client took in this loop iteration, for example of an
-    // input method, must not see a key of the lock screen.
     if state.lock.is_some() && keyboard.is_grabbed() {
         keyboard.unset_grab(state);
     }
@@ -229,6 +230,8 @@ fn hold_grab(state: &mut State, conn: u64, binding: Binding, code: Keycode, inje
 
 /// Where the release of a key goes: to the surface, unless its press went
 /// elsewhere.
+///
+/// A grab without Ctrl, Alt or Super ends with its own key.
 fn released_key(
     state: &mut State,
     code: Keycode,
@@ -239,7 +242,6 @@ fn released_key(
     if state.held.repeat.as_ref().is_some_and(|r| r.code == code) {
         state.held.repeat = None;
     }
-    // A grab without Ctrl, Alt or Super ends with its own key.
     let (free, held_grabs) = std::mem::take(&mut state.held.grabs)
         .into_iter()
         .partition(|h| h.code == code && free_binding(&h.binding));
@@ -267,6 +269,10 @@ fn released_key(
 
 /// Where the press of a key goes: the safety layer, a grab, a node with the
 /// keyboard focus, or the surface. The core notes where its release goes.
+///
+/// Another key ends the repeat of a node key.
+///
+/// A repeated press without a release keeps one entry.
 fn pressed_key(
     state: &mut State,
     code: Keycode,
@@ -274,7 +280,6 @@ fn pressed_key(
     handle: &KeysymHandle<'_>,
     injected: bool,
 ) -> FilterResult<KeyAction> {
-    // Another key ends the repeat of a node key.
     state.held.repeat = None;
     let syms = (handle.raw_syms(), handle.modified_syms());
     let (action, suppressed) = if let Some(action) = press_action(state, mods, &syms, injected) {
@@ -301,7 +306,6 @@ fn pressed_key(
     } else {
         return FilterResult::Forward;
     };
-    // A repeated press without a release keeps one entry.
     state.held.keys.retain(|(k, _)| *k != code);
     state.held.keys.push((code, suppressed));
     FilterResult::Intercept(action)
@@ -404,12 +408,13 @@ impl State {
     /// Sends the held key of a node again when its time came, as a client
     /// repeats a held key of `wl_keyboard`. The repeat ends with the focus
     /// of the node.
+    ///
+    /// The repeat resends a key with the flag it was sent with.
     pub fn repeat_key(&mut self) {
         let Some(repeat) = self.held.repeat.take() else {
             return;
         };
         let SceneEvent::NodeKey { node, .. } = &repeat.event else {
-            // injected: the repeat resends a key with the flag it was sent with
             return;
         };
         if self.key_node() != Some((node.clone(), repeat.owner.clone())) {
@@ -511,9 +516,12 @@ fn press_action(
 
 /// Relative motion, as from a mouse on real hardware. The pointer stays on
 /// the outputs.
+///
+/// A grabbed button keeps the motion from the surfaces.
+///
+/// A locked pointer only reports relative motion, as games want.
 fn relative_motion<I: InputBackend>(state: &mut State, event: &I::PointerMotionEvent) {
     let pointer = state.pointer();
-    // A grabbed button keeps the motion from the surfaces.
     let under = state
         .spot(state.pointer_layout)
         .filter(|_| state.button_grab.is_none())
@@ -534,7 +542,6 @@ fn relative_motion<I: InputBackend>(state: &mut State, event: &I::PointerMotionE
         .zip(local)
         .and_then(|(u, local)| active_constraint(&pointer, &u.surface, local));
     match constraint {
-        // A locked pointer only reports relative motion, as games want.
         Some(Constraint::Locked) => pointer.frame(state),
         Some(Constraint::Confined) if leaves(state, target, under.as_ref()) => {
             pointer.frame(state);
@@ -595,6 +602,8 @@ fn activate_constraint(
 /// Absolute motion, as from the winit window, which shows the first output.
 /// The renderer shows the output through the inverse of its transform, so
 /// the transform maps a point of the window back to the output.
+///
+/// A drag past the edge of the window reports points outside of it.
 fn motion<I: InputBackend>(state: &mut State, event: &I::PointerMotionAbsoluteEvent) {
     let Some(output) = state.outputs.first() else {
         return;
@@ -603,7 +612,6 @@ fn motion<I: InputBackend>(state: &mut State, event: &I::PointerMotionAbsoluteEv
     let transform = output.current_transform();
     let window = transform.transform_size(area.size);
     let local = transform.transform_point_in(event.position_transformed(window), &window.to_f64());
-    // A drag past the edge of the window reports points outside of it.
     let layout = state.clamp_to_outputs(area.loc.to_f64() + local);
     move_pointer(state, layout, event.time());
 }
@@ -840,6 +848,12 @@ fn close_button_grab(state: &mut State, code: u32) -> Option<Grabbed> {
 /// the release go to the client of the grab and to no surface. The release
 /// comes also when the modifiers went up first. Returns whether the grab
 /// took the button.
+///
+/// The press of a move reached the pointer, so its release does too,
+/// to no surface.
+///
+/// The surface under the pointer gets a leave, and an enter after the
+/// release.
 fn grab_button(state: &mut State, code: u32, button_state: ButtonState, time: InputTime) -> bool {
     let grab = if button_state == ButtonState::Pressed {
         open_button_grab(state, code)
@@ -855,8 +869,6 @@ fn grab_button(state: &mut State, code: u32, button_state: ButtonState, time: In
     }
     send_button(state, (conn, binding), press, None, injected);
     if moved {
-        // The press of a move reached the pointer, so its release does too,
-        // to no surface.
         let pointer = state.pointer();
         let event = ButtonEvent {
             button: code,
@@ -867,8 +879,6 @@ fn grab_button(state: &mut State, code: u32, button_state: ButtonState, time: In
         pointer.button(state, &event);
         pointer.frame(state);
     }
-    // The surface under the pointer gets a leave, and an enter after the
-    // release.
     move_pointer(state, state.pointer_layout, time);
     true
 }
@@ -887,6 +897,8 @@ fn window_under_pointer(state: &State) -> Option<String> {
 /// The press of `serial` must still hold the pointer, on `toplevel` or one
 /// of its subsurfaces: a stale serial of a window in the background does
 /// not cut off a drag in another window.
+///
+/// The click of the client ends here; the core keeps the button.
 pub fn start_move(state: &mut State, toplevel: &WlSurface, surface: &str, serial: Serial) {
     let pointer = state.pointer();
     if !pointer.has_grab(serial) {
@@ -909,7 +921,6 @@ pub fn start_move(state: &mut State, toplevel: &WlSurface, surface: &str, serial
     let Some(conn) = owner.and_then(|o| state.ipc.move_grab_of(o)) else {
         return;
     };
-    // The click of the client ends here; the core keeps the button.
     pointer.unset_grab(state, SERIAL_COUNTER.next_serial(), InputTime::now());
     let real = real_press_of(state, button);
     state.button_grab = Some(ButtonGrab {
@@ -1094,6 +1105,8 @@ fn managers_on(state: &State, output: &Output) -> Vec<String> {
 
 /// Tells plugins about a press over a node. Over a rect or an image, the
 /// moves and the release of the button follow.
+///
+/// A window counts for the client that it came from.
 fn press_node(state: &mut State, button: u32, injected: bool) {
     if state.node_grab.is_some() {
         return;
@@ -1107,7 +1120,6 @@ fn press_node(state: &mut State, button: u32, injected: bool) {
     let local = [local.x, local.y];
     let hit = state.scene.node(&node);
     let area = hit.is_some_and(|n| n.kind != NodeKind::Surface);
-    // A window counts for the client that it came from.
     if !injected {
         state.pressed = hit.and_then(|n| {
             n.surface
@@ -1429,6 +1441,7 @@ pub(crate) mod tests {
             .collect()
     }
 
+    /// Another key ends the repeat; a modifier does not repeat.
     #[test]
     fn a_held_key_repeats_for_a_node_as_for_a_surface() {
         let (mut core, _wayland, _window, _wm, mut xp) = window_and_menu();
@@ -1445,7 +1458,6 @@ pub(crate) mod tests {
         press(&mut core, A, false);
         core.advance(ms(400));
         assert_eq!(node_keys(&mut xp, &mut core, A), ["released"]);
-        // Another key ends the repeat; a modifier does not repeat.
         press(&mut core, A, true);
         assert_eq!(node_keys(&mut xp, &mut core, A), ["pressed"]);
         press(&mut core, SHIFT, true);
@@ -1485,6 +1497,8 @@ pub(crate) mod tests {
         assert_eq!(wayland.key_serials().len(), 4, "Super and Super+a");
     }
 
+    /// A forked child of another test may hold the socket for a while,
+    /// so the test asks the core.
     #[test]
     fn the_safety_layer_works_while_a_node_has_the_focus() {
         let (mut core, _wayland, _window, _wm, mut xp) = window_and_menu();
@@ -1492,20 +1506,19 @@ pub(crate) mod tests {
         press(&mut core, CTRL, true);
         press(&mut core, ALT, true);
         tap(&mut core, ESCAPE);
-        // A forked child of another test may hold the socket for a while,
-        // so the test asks the core.
         assert!(core.state.ipc.conn_ids().is_empty(), "the reset closes all");
         assert_eq!(core.state.scene.focused_node(), None);
         assert!(surface_has_keyboard(&core));
     }
 
+    /// A client that keeps its nodes gives the focus back as it goes.
+    /// The focus of a surface ends it.
     #[test]
     fn the_focus_returns_when_the_node_or_its_client_goes() {
         let (mut core, _wayland, _window, mut wm, mut xp) = window_and_menu();
         apply(&mut xp, &mut core, &focus_node(Some("menu")));
         apply(&mut xp, &mut core, &json!([{"remove": {"id": "menu"}}]));
         assert!(surface_has_keyboard(&core), "after the removal");
-        // A client that keeps its nodes gives the focus back as it goes.
         let mut kept = core.connect();
         kept.ok(
             &mut core,
@@ -1519,7 +1532,6 @@ pub(crate) mod tests {
         core.dispatch();
         assert!(core.state.scene.node("menu").is_some());
         assert!(surface_has_keyboard(&core), "after the disconnect");
-        // The focus of a surface ends it.
         rect(&mut xp, &mut core, "list");
         apply(&mut xp, &mut core, &focus_node(Some("list")));
         assert!(!surface_has_keyboard(&core));
@@ -1801,6 +1813,8 @@ pub(crate) mod tests {
         );
     }
 
+    /// The release comes also after the modifier went up.
+    /// Without the modifier, the window gets the click.
     #[test]
     fn a_grabbed_button_goes_with_its_moves_to_the_grab_and_to_no_surface() {
         let (mut core, mut wayland, window, mut wm, mut xp) = window_and_menu();
@@ -1819,7 +1833,6 @@ pub(crate) mod tests {
         click(&mut core, true);
         assert!(!pointer_focused(&core), "the window gets a leave");
         move_to(&mut core, 60.0, 70.0);
-        // The release comes also after the modifier went up.
         press(&mut core, SUPER, false);
         click(&mut core, false);
         assert!(pointer_focused(&core), "the window gets an enter");
@@ -1839,7 +1852,6 @@ pub(crate) mod tests {
             expected.push(event);
         }
         assert_eq!(events(&mut wm, &mut core), expected);
-        // Without the modifier, the window gets the click.
         click(&mut core, true);
         click(&mut core, false);
         let pressed = named(&events(&mut wm, &mut core), "pointer.pressed");
@@ -1972,6 +1984,9 @@ pub(crate) mod tests {
             .collect()
     }
 
+    /// The drag stays with the client of the press, across claims.
+    /// The smallest claim wins.
+    /// No claim under the pointer: the first grab.
     #[test]
     fn a_shared_button_grab_goes_to_the_claim_under_the_pointer() {
         let mut core = Core::new();
@@ -1992,18 +2007,15 @@ pub(crate) mod tests {
             press(core, SUPER, false);
         };
         let all = ["pressed", "moved", "released"];
-        // The drag stays with the client of the press, across claims.
         drag(&mut core, (100.0, 100.0), (700.0, 500.0));
         assert_eq!(buttons(&mut left, &mut core), all);
         assert_eq!(buttons(&mut right, &mut core), Vec::<String>::new());
         drag(&mut core, (700.0, 500.0), (100.0, 100.0));
         assert_eq!(buttons(&mut right, &mut core), all);
         assert_eq!(buttons(&mut left, &mut core), Vec::<String>::new());
-        // The smallest claim wins.
         drag(&mut core, (550.0, 150.0), (560.0, 160.0));
         assert_eq!(buttons(&mut inner, &mut core), all);
         assert_eq!(buttons(&mut right, &mut core), Vec::<String>::new());
-        // No claim under the pointer: the first grab.
         apply(
             &mut right,
             &mut core,
@@ -2063,6 +2075,9 @@ pub(crate) mod tests {
         assert_eq!(buttons(&mut mc, &mut core), Vec::<String>::new());
     }
 
+    /// A first grab without a claim keeps the binding to itself.
+    /// A second grab needs a claim too.
+    /// Key bindings stay with the first grab, claims or not.
     #[test]
     fn a_button_grab_without_a_claim_has_one_owner() {
         let mut core = Core::new();
@@ -2071,17 +2086,14 @@ pub(crate) mod tests {
         let mut plain = core.named("plain");
         let mut claimed = claimer(&mut core, "claimed", [0.0, 0.0, 400.0, 600.0]);
         let mut other = claimer(&mut core, "other", [400.0, 0.0, 400.0, 600.0]);
-        // A first grab without a claim keeps the binding to itself.
         plain.ok(&mut core, "input.grab", grab.clone());
         let (_, message) = claimed.fails(&mut core, "input.grab", grab.clone());
         assert_eq!(message, "Super+BTN_LEFT is grabbed already");
         plain.ok(&mut core, "input.ungrab", grab.clone());
-        // A second grab needs a claim too.
         claimed.ok(&mut core, "input.grab", grab.clone());
         let (_, message) = plain.fails(&mut core, "input.grab", grab.clone());
         assert_eq!(message, "Super+BTN_LEFT is grabbed already");
         other.ok(&mut core, "input.grab", grab);
-        // Key bindings stay with the first grab, claims or not.
         let key = json!({"binding": "Super+a"});
         claimed.ok(&mut core, "input.grab", key.clone());
         let (_, message) = other.fails(&mut core, "input.grab", key);
@@ -2097,6 +2109,9 @@ pub(crate) mod tests {
         data.last_press.load(super::Ordering::Relaxed)
     }
 
+    /// Without the grab of move, the client keeps its press.
+    /// The press names the window that asked for the move.
+    /// A second press works as before.
     #[test]
     fn a_move_of_a_client_is_a_drag_of_the_window_manager_that_grabbed_move() {
         let (mut core, mut wayland, window, mut wm, mut xp) = window_and_menu();
@@ -2111,7 +2126,6 @@ pub(crate) mod tests {
             click(core, false);
             move_to(core, 50.0, 50.0);
         };
-        // Without the grab of move, the client keeps its press.
         wm.ok(&mut core, "events.subscribe", json!({"events": []}));
         drag(&mut core, &mut wayland);
         assert_eq!(buttons(&mut wm, &mut core), Vec::<String>::new());
@@ -2128,11 +2142,9 @@ pub(crate) mod tests {
             .map(|e| e["state"].as_str().unwrap_or("moved"))
             .collect();
         assert_eq!(states, ["pressed", "moved", "released"]);
-        // The press names the window that asked for the move.
         assert_eq!(grabbed[0]["surface"], "s1");
         assert!(grabbed[2].get("surface").is_none());
         assert!(pointer_focused(&core), "the window gets an enter");
-        // A second press works as before.
         click(&mut core, true);
         click(&mut core, false);
         let pressed = named(&events(&mut wm, &mut core), "pointer.pressed");
@@ -2141,6 +2153,7 @@ pub(crate) mod tests {
 
     /// A client that kept the serial of an old press cannot cut off a drag
     /// in another window with a move (4.7).
+    /// The user holds the button on the other window.
     #[test]
     fn a_move_with_a_stale_serial_starts_no_drag() {
         let (mut core, mut wayland, window, mut wm, mut xp) = window_and_menu();
@@ -2161,7 +2174,6 @@ pub(crate) mod tests {
         click(&mut core, true);
         let stale = last_press(&core, "s1");
         click(&mut core, false);
-        // The user holds the button on the other window.
         move_to(&mut core, 350.0, 350.0);
         click(&mut core, true);
         wayland.request_move(&mut core, &window, stale);
@@ -2197,6 +2209,9 @@ pub(crate) mod tests {
             .collect()
     }
 
+    /// A modifier that goes up before the key ends the grab as well, and
+    /// the release of the key reaches no surface.
+    /// Only the presses and releases of Alt reach the window.
     #[test]
     fn a_held_grab_ends_when_its_modifier_goes_up() {
         let (mut core, mut wayland, _window, mut wm, _xp) = window_and_menu();
@@ -2210,8 +2225,6 @@ pub(crate) mod tests {
         );
         press(&mut core, ALT, false);
         assert_eq!(key_states(&mut wm, &mut core, "Alt+Tab"), ["released"]);
-        // A modifier that goes up before the key ends the grab as well, and
-        // the release of the key reaches no surface.
         press(&mut core, ALT, true);
         press(&mut core, TAB, true);
         press(&mut core, ALT, false);
@@ -2225,7 +2238,6 @@ pub(crate) mod tests {
             Vec::<String>::new()
         );
         wayland.roundtrip(&mut core);
-        // Only the presses and releases of Alt reach the window.
         assert_eq!(wayland.key_serials().len(), 4);
     }
 
