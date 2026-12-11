@@ -252,6 +252,8 @@ fn a_pose_change_at_the_fly_out_places_the_panes_again() {
         ms: 1e-6,
         into: None,
         smooth: false,
+        zoom: None,
+        via: None,
     });
     construct.step_glide().unwrap();
     construct.step_asides();

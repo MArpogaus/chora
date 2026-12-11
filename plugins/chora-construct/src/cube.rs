@@ -161,6 +161,8 @@ pub(crate) struct Host {
     /// The pose that shows the front face at 1:1, and the window that
     /// had the keyboard before the step back.
     home: Pose,
+    /// When the cube opened, until it has faded in (co-96).
+    opened: Option<Instant>,
     focus: Option<(String, usize)>,
     /// A turn that a person asked for during a turn took the place of
     /// the end of the running one; one such turn at most.
@@ -586,6 +588,22 @@ impl Host {
     }
 
     /// The centre now: the place, stepped back along the view of the open.
+    /// The opacity of the cube while it fades in, as it opens, else none.
+    fn opening(&mut self) -> Option<f64> {
+        let k = (chora_kit::clock::since(self.opened?).as_secs_f64() * 1000.0 / construct::OPEN_MS)
+            .min(1.0);
+        if k >= 1.0 {
+            self.opened = None;
+        }
+        Some(crate::camera::ease(k))
+    }
+
+    /// The centre of the cube on the ground and the reach of its faces: the
+    /// circle that a flight round the cube keeps away from (co-95).
+    pub(crate) fn round(&self) -> ([f64; 2], f64) {
+        (self.centre(), self.shape.reach())
+    }
+
     fn centre(&self) -> [f64; 2] {
         let back = step_back(self.angle, self.step(), self.shape.reach()) + self.stand * self.far;
         let (s, c) = self.yaw.sin_cos();
@@ -685,10 +703,12 @@ impl Host {
     pub(crate) fn faces(&mut self, eye: [f64; 2], ground: f64) -> Vec<Command> {
         let eye = self.eye(eye);
         self.seen_from = eye;
+        let opacity = self.opening();
         let mut commands = vec![update(
             CUBE,
             PropsUpdate {
                 transform: Some(Transform::from_matrix(placement(self.centre(), self.yaw))),
+                opacity,
                 ..PropsUpdate::default()
             },
         )];
@@ -1445,6 +1465,7 @@ mod tests {
             lean: 0.0,
             step: None,
             home: Pose::default(),
+            opened: None,
             focus: None,
             queued: false,
             after_morph: None,

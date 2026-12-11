@@ -150,6 +150,14 @@ pub const KEYS: [(&str, &str); 4] = [
     ("Super+Alt+4", "construct"),
 ];
 
+/// Whether a binding in its normal form is one of the [`KEYS`].
+#[must_use]
+pub fn is_give_key(normal: &str) -> bool {
+    KEYS.iter()
+        .filter_map(|(key, _)| key.parse::<chora_scene::Binding>().ok())
+        .any(|b| b.to_string() == normal)
+}
+
 /// The give keys as one row of a key list: the keys as a span from the
 /// first to the digit of the last, with `to` between them, and the names
 /// of the window managers in the order of the keys.

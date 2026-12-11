@@ -241,6 +241,12 @@ until_ok() {
     done
 }
 wait_exported() { until_ok "ctl call '$1' state.get >/dev/null 2>&1" "${2:-120}"; }
+tile_spot() {
+    local spot
+    # shellcheck disable=SC2016
+    until_ok 'spot=$(ctl query kind:surface | jq -er ".[0].rects | to_entries[0].value | \"\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)\"" 2>/dev/null)' 40 || return 1
+    echo "$spot"
+}
 grant() { "$bin/choractl" grant agent "$@" || fail "the grant $*"; }
 holds() {
     local step

@@ -1366,6 +1366,8 @@ class Take:
         elif do == "menu":
             t.reach(*self.item(s["item"]))
             t.click()
+            if s.get("mark"):
+                self.marks[s["mark"]] = t.chapter_frames + t.frame
         elif do == "drag_edge":
             self.drag_edge(s["window"])
         elif do == "pull":
@@ -1702,15 +1704,26 @@ def frame_steps(path):
     return steps
 
 
-def pop_red(steps, spans, beats=(3, 4, 5, 6), limit=POP_LIMIT, limits=POP_LIMITS):
+POP_ALLOWED = {"notepad.open": 0.1}
+"""The one pop of the take that the check allows, from the mark of its step for those seconds (xp-65, PM decision 12-11, owner 12-08
+"xp strict"): the Notepad that beat 5 opens shows whole in one frame, as the real XP maps a window, so chora-xp has no fade-in. The pop
+check is for camera motion (dm-2, dm-9), not for a window that maps."""
+
+
+def pop_red(steps, spans, beats=(3, 4, 5, 6), limit=POP_LIMIT, limits=POP_LIMITS, allowed=()):
     """Dm-2, dm-9: the pull out of a face and the fly out of a pane are motions, never a pop: no step from one frame to the next
     of a beat in `beats` changes the picture by more than its limit: 30 in the beats of the construct (3, 5, 6; dj1-3: a fly out eases in and
     peaks at about 20 a frame, where the ease-out that stepped from the first frame was 46 to 53), `limit` (50) in the others."""
     red = []
+    slack = 0.5 / FPS
     for span in spans:
         if span["beat"] in beats:
             top = limits.get(span["beat"], limit)
-            red += [f"beat {span['beat']}, {t:.2f} s: the picture changes by {c:.0f} in one frame, a pop" for t, c in steps if span["start"] <= t <= span["end"] and c > top]
+            red += [
+                f"beat {span['beat']}, {t:.2f} s: the picture changes by {c:.0f} in one frame, a pop"
+                for t, c in steps
+                if span["start"] <= t <= span["end"] and c > top and not any(lo - slack <= t <= hi + slack for lo, hi in allowed)
+            ]
     return red
 
 
@@ -1880,7 +1893,7 @@ def fade_red(steps, start, minimum=FADE_SECONDS, limit=FADE_STEP, fps=FPS):
     frame for at least `minimum` seconds (every step above FADE_QUIET) and no step is above `limit` (one frame of the whole change
     steps by about 150)."""
     after = [(t, c) for t, c in steps if start - 0.05 <= t <= start + 2.0]
-    red = [f"{t:.2f} s: the picture jumps by {c:.0f} in one frame after the switch" for t, c in after if c > limit][:2]
+    red = [f"{t:.2f} s: the picture jumps by {c:.0f} in one frame after the switch" for t, c in after if c > limit]
     run, longest = 0, 0
     for _, c in after:
         run = run + 1 if c > FADE_QUIET else 0
@@ -1990,7 +2003,8 @@ def main(argv):
     if take and not check and os.path.exists(video):
         steps = frame_steps(video)
         covers = [{"start": a, "end": b} for a, b in closing_cover(closing, video_seconds(video))]
-        found = [("static", static_red(frozen_stretches(video), spans, said + covers)), ("pop", pop_red(steps, spans)), ("flash", flash_red(steps, spans)), ("flat", flat_red(flat_shares(video), spans))]
+        popped = [(marks[k], marks[k] + sec) for k, sec in POP_ALLOWED.items() if k in marks]
+        found = [("static", static_red(frozen_stretches(video), spans, said + covers)), ("pop", pop_red(steps, spans, allowed=popped)), ("flash", flash_red(steps, spans)), ("flat", flat_red(flat_shares(video), spans))]
         if "appearance.dark" in marks:
             found.append(("fade", fade_red(steps, marks["appearance.dark"])))
         for key in ("tiling.in", "tiling.out"):

@@ -309,7 +309,7 @@ cell_volume_mouse() {
         act look --max-side 1280 >/dev/null || fail "$what: look"
         at=$(door doors-volume) || fail "$what: no Volume door"
         read -r x y <<<"$at"
-        [ "$(level_words)" = "Volume 50%" ] || fail "$what: the door says '$(level_words)' at the start"
+        until_ok '[ "$(level_words)" = "Volume 50%" ]' 40 || fail "$what: the door says '$(level_words)' at the start"
         point "$x" "$y"
         pace 1
         act scroll 0 -40 >/dev/null || fail "$what: scroll up"

@@ -413,7 +413,7 @@ impl Wm {
             match self
                 .rt
                 .conn
-                .call::<_, String>("input.grab", Grab { binding })
+                .call::<_, String>("input.grab", Grab::new(binding))
             {
                 Ok(normal) => self.system_key = Some(normal),
                 Err(err) => chora_kit::runtime::report(crate::wm::NAME, &err),
@@ -421,7 +421,7 @@ impl Wm {
         } else if let Err(err) = self
             .rt
             .conn
-            .call::<_, Value>("input.ungrab", Grab { binding })
+            .call::<_, Value>("input.ungrab", Grab::new(binding))
         {
             chora_kit::runtime::report(crate::wm::NAME, &err);
         }
@@ -472,7 +472,7 @@ impl Wm {
                 return;
             }
         };
-        let grab = Grab { binding };
+        let grab = Grab::new(binding);
         match self.rt.conn.call::<_, String>("input.grab", grab) {
             Ok(normal) => self.switch_escape = Some(normal),
             Err(err) if held_by_a_client(&err) => {}
@@ -511,7 +511,7 @@ impl Wm {
                 .map_err(|e| e.to_string())
                 .and_then(|binding| {
                     (self.rt.conn)
-                        .call::<_, Value>("input.ungrab", Grab { binding })
+                        .call::<_, Value>("input.ungrab", Grab::new(binding))
                         .map_err(|e| e.to_string())
                 });
             if let Err(err) = ungrab {

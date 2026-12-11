@@ -112,8 +112,8 @@ cell() {
         owner=$(surface_owner)
         echo "$name: after the tile closed and a second key: $(holders), window of $owner"
         [ "$owner" = tiling ] || fail "$name: after the tile closed, Super+Return opened a window of $owner"
-        spot=$(ctl query kind:surface | jq -r '.[0].rects | to_entries[0].value | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"') ||
-            fail "$name: no rect of the tile"
+        spot=$(tile_spot) ||
+            fail "$name: no rect of the tile: $(ctl query kind:surface | jq -c .)"
         echo "[{\"pointer_move\": {\"position\": [${spot% *}, ${spot#* }]}}, {\"button\": {\"state\": \"pressed\"}}, {\"button\": {\"state\": \"released\"}}]" |
             ctl inject >/dev/null || fail "$name: inject the click"
         sleep 0.5
