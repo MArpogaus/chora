@@ -3,6 +3,7 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
+- 12-11 briefs for a later-beat red must use the full take (xp66-cause: `--beats 5` alone breaks in stage 1): note in procedures 2 | PM
 - demo/tour/launch.py:17 hardcodes BIN=target/debug: release takes impossible (take-metrics); make it env-driven in a demo lane | PM
 - 12-08 mc-remote volume-mouse 1920x1080 "door says Volume 50% at the start" red in land.sh gate --jobs 3 (land-r2 try 2), PASS 2/2 alone: flakes ledger (load) | PM
 - 12-08 PM box disk 3.6 G free stopped the gate (needs 6 G): land.sh keeps its worktree target (7.2 G) beside lane worktrees; one target per landing, remove lane targets after (friction) | PM
