@@ -6,7 +6,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - 12-11 flake rows missing for the 076f9684 landing gate (acts-tiling, construct-extra, screencast green alone; xp-readable-flake wrote none): ask trunk-watch to file them if its run on 076f9684 repeats them | PM
 - 12-11 briefs for a later-beat red must use the full take (xp66-cause: `--beats 5` alone breaks in stage 1): note in procedures 2 | PM
 - demo/tour/launch.py:17 hardcodes BIN=target/debug: release takes impossible (take-metrics); make it env-driven in a demo lane | PM
-- 12-08 mc-remote volume-mouse 1920x1080 "door says Volume 50% at the start" red in land.sh gate --jobs 3 (land-r2 try 2), PASS 2/2 alone: flakes ledger (load) | PM
 - 12-08 PM box disk 3.6 G free stopped the gate (needs 6 G): land.sh keeps its worktree target (7.2 G) beside lane worktrees; one target per landing, remove lane targets after (friction) | PM
 - pull cell red 2x in full gate on a 4-core lane box (panel-env), green alone 514 s: flakes ledger, load | PM
 - 12-07 sh-70 cube co-79 red 6/6 alone on 932e1052d+5f2482157 (lane container), green in demo-gate-r1: first item of the resume (cargo build --workspace, rerun cube) | PM
@@ -15,7 +14,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 - layout-dark-s flake (dark twin of sh-63, refused-give notice reads ''; xp-61-r1 gate, 3/3 alone) to flakes ledger | PM
 - chora-kit volume::tests mixer test flaked once in co-majors-r2 run 3 (NoOutput for Level 30; 3/3 alone) to flakes ledger | PM
 - ti-66 residual (press on bar strip leaves launcher open; needs core layer-press event) to backlog | PM
-- xp-readable chat.show race (mc-volume-r1 gate, passed alone 3x; land-r2 try 3 12-08 19:45) to findings/shared.md | PM
 - qc4-1 COSMETIC (tiling close_when_left polls get_tags 150 ms) to known issues / backlog after rc | PM
 - lever: --jobs 5 trial after flake-load-r1 (shard floor 2626 s at --jobs 4; CPU 45 % idle) | PM
 - swarm-7 MINORs N3-N6, N7; r3 rows mc-67/68, ti-61/63/64, xp-54/55, mc-69, ti-62 (open: PM) into lane briefs after the MAJORs
@@ -26,7 +24,8 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Waiting
 
 ## Scheduled
+- 12-12 04:05Z start demo-burn, demo-panes, demo-tilein, demo-cards (briefs ready; Base: re-check dev head) after tokens.py on the new week | PM | trig_012P8WM2rA6MLfFCZfjBVfDt
 
 ## Self-optimize
-- 12-11 10:23Z hourly lane pulse (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 12-11 11:23Z hourly lane pulse (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
 - 12-11 12:50Z daily selfcheck (sonnet critic; Fable cause lane rule new) | PM
