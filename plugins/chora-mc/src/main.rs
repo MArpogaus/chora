@@ -723,6 +723,8 @@ impl Plugin for Mc {
         Some(self.state_value())
     }
 
+    /// injected: the runtime drops an injected binding key unless it accepts them
+    /// injected: `Plugin::event` drops an injected pointer event first
     #[allow(clippy::too_many_lines, reason = "one arm per event")]
     fn event(&mut self, event: Event) -> Result<(), ClientError> {
         if !chora_kit::runtime::hears_pointer(&event, self.rt.accepts_injected()) {
@@ -779,7 +781,7 @@ impl Plugin for Mc {
             Event::InputKey {
                 binding,
                 state: PressState::Pressed,
-                .. // injected: the runtime drops an injected binding key unless it accepts them
+                ..
             } => {
                 self.act(&binding);
                 Ok(())
@@ -789,7 +791,7 @@ impl Plugin for Mc {
                 state,
                 position,
                 surface,
-                .. // injected: Plugin::event drops an injected pointer event first
+                ..
             } => {
                 self.drag(&binding, state, position, surface);
                 Ok(())
@@ -816,7 +818,7 @@ impl Plugin for Mc {
                 dy,
                 discrete,
                 source,
-                .. // injected: Plugin::event drops an injected pointer event first
+                ..
             } => self.wheel(&node, dy, discrete, source),
             Event::PointerPressed {
                 node,
@@ -836,7 +838,7 @@ impl Plugin for Mc {
                 }
                 Ok(())
             }
-            Event::PointerEntered { node, .. } => self.mark(&node, true), // injected: Plugin::event drops an injected pointer event first
+            Event::PointerEntered { node, .. } => self.mark(&node, true),
             Event::PointerLeft { node } => self.mark(&node, false),
             _ => Ok(()),
         }
