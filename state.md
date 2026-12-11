@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-11 09:50 UTC)
+## Now (2026-12-11 09:52 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 09:23 week: 51.7 % (lanes: seven_day warning)
 trunk: dev 076f9684 (09:47 xp-readable-flake, gate running); last full-green: d7b66231 (09:49, flakes sh-114 construct-extra, sh-115 mc-remote, sh-116 tiling-windows; 4853 s)
@@ -17,15 +17,15 @@ burn-down: F7 demo: take r1 9 PASS; left: judges
 | 6 | Review per area | r1 MERGE-OK (shas: reports/review-*.md) |
 | 7 | deny, machete | GUARD-3 (t118) |
 | 8 | Docs, CHANGELOG, known issues | DOCS-RC r2 37730187 |
-| 9 | Flakes, window loss | sl-1, sl-2: MEM-SETTLE r4 merged t172; end loop confirms |
+| 9 | Flakes, window loss | sl-1, sl-2 fixed t172; end loop confirms |
 | 11 | rc = demo-ready (owner r3): spec r2 passes 2 opus judges; same bar on every user path | open: beats 1-9 pass (6eb05ea9); beat 0: lane beat0-take; take 12-11 |
 
 ## Lanes
 | Lane | Model, id | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet med, standing | d7b66231 GREEN 09:49; 076f9684 run |
-| demo-judge-r3a.md (rc 11) | opus high | 09:52 start (take r1) |
-| demo-judge-r3b.md (rc 11) | opus high | 09:52 start |
+| demo-judge-r3a.md (rc 11) | opus high, …WBKb | 09:52 start (take r1) |
+| demo-judge-r3b.md (rc 11) | opus high, …yXZ | 09:52 start |
 | xp66-fix.md (xp-66, rc 11) | sonnet med, …WuYAL | 09:16 start; 09:23 running (step 0) |
 | construct-extra-flake.md (sh-112) | sonnet med, …miwyE7 | base count under load: 2/2 green, runs 3-6 (09:17) |
 ## Queue (% week; reserve 0.7 %)
