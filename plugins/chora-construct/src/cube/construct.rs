@@ -12,7 +12,7 @@ use chora_kit::{
     modes::View,
     words::Language,
 };
-use chora_scene::{Border, Easing, Event, InputMode, NodeKind, OutputInfo, OutputTexture};
+use chora_scene::{Border, Event, InputMode, NodeKind, OutputInfo, OutputTexture};
 use serde_json::{Value, json};
 
 use super::{
@@ -24,8 +24,10 @@ use crate::{
     Transform, Uniform, create, faces::Health, update,
 };
 
-/// How long a cube that opens takes to fade in (co-96).
-const OPEN_MS: f64 = 400.0;
+/// How long a cube that opens takes to fade in (co-96): the group of the
+/// cube is updated in each frame (its place), which would end an animation
+/// of the core, so `Host::faces` sets its opacity as the cube opens.
+pub(super) const OPEN_MS: f64 = 400.0;
 
 /// The group of the cube, clear: it fades in as the cube opens (co-96).
 fn cube_group() -> Command {
@@ -34,19 +36,6 @@ fn cube_group() -> Command {
         ..PropsUpdate::default()
     };
     create(CUBE, NodeKind::Group, PANES, clear)
-}
-
-/// The fade of the group of the cube to its full opacity.
-fn fade_in() -> Command {
-    Command::Animate {
-        id: CUBE.into(),
-        props: PropsUpdate {
-            opacity: Some(1.0),
-            ..PropsUpdate::default()
-        },
-        duration: OPEN_MS,
-        easing: Easing::EaseOut,
-    }
 }
 
 impl Construct {
@@ -95,11 +84,11 @@ impl Construct {
             (&manager, &command),
             Box::new(Cube { size, caps: false }),
         );
+        host.opened = Some(chora_kit::clock::now());
         let mut commands = vec![cube_group()];
         commands.extend(self.face_nodes(&outputs, &*host.shape));
         commands.extend(self.edge_nodes());
         commands.extend(host.faces([self.pose.x, self.pose.z], self.lens.ground));
-        commands.push(fade_in());
         if let Some(err) = self.rt.conn.try_apply(commands)? {
             host.end_manager();
             self.remove_outputs(&outputs);
@@ -193,6 +182,7 @@ impl Construct {
             told: None,
             put_later: None,
             drops_later: Vec::new(),
+            opened: None,
         };
         host.seen_from = host.eye([self.pose.x, self.pose.z]);
         host

@@ -237,15 +237,36 @@ fn open_adds_the_outputs_and_starts_the_manager_on_them() {
 }
 
 /// co-96 (beat0-take, pop of beat 3 at 24.70 s): opening a cube is a
-/// motion, not a cut. The group of the cube is created clear and fades in
-/// over at least 300 ms in the core, and the camera glides to its place
-/// from further back, so that the first frame of the cube is not a screen
-/// of the xp desktop that was not there the frame before.
+/// motion, not a cut. The group of the cube is created clear and its
+/// opacity rises to 1 over at least 300 ms of frames (the group is updated
+/// in each frame, which would end an animation of the core, so the
+/// construct sets the opacity in those updates), and the camera glides to
+/// its place from further back, so that the first frame of the cube is not
+/// a screen of the xp desktop that was not there the frame before.
 #[test]
 fn opening_a_cube_is_a_motion() {
-    let (mut construct, _core, lines) = on_core("open-motion", cube_core(json!([])));
+    let (mut construct, core, lines) = on_core("open-motion", cube_core(json!([])));
     construct.settings.value.cube_manager = RUNS.into();
+    core.model().lock().unwrap().scene.add_overlay("test");
+    construct.output = Some(chora_kit::testing::output("test"));
+    construct.metrics.keep_estimates();
+    let group = Command::Create {
+        id: NAME.into(),
+        kind: NodeKind::Group,
+        parent: ROOT.into(),
+        props: PropsUpdate::default(),
+    };
+    construct.rt.conn.apply(vec![group]).unwrap();
+    let mut ms = 0.0;
+    chora_kit::clock::set(Some(ms));
     construct.open_cube(2).unwrap();
+    assert!(construct.glide.is_some(), "the camera glides to its place");
+    while construct.glide.is_some() {
+        ms += 33.3;
+        chora_kit::clock::set(Some(ms));
+        construct.step_glide().unwrap();
+    }
+    chora_kit::clock::set(None);
     let commands: Vec<Command> = (lines.lock().unwrap().iter())
         .filter_map(|line| line.strip_prefix("scene.apply "))
         .filter_map(|params| serde_json::from_str::<Value>(params).ok())
@@ -256,20 +277,23 @@ fn opening_a_cube_is_a_motion() {
         .collect();
     let (_, _, props) = created(&commands, CUBE).expect("the cube group is created");
     assert_eq!(props.opacity, Some(0.0), "the cube group starts clear");
-    let fades = commands.iter().find_map(|c| match c {
-        Command::Animate {
-            id,
-            props,
-            duration,
-            ..
-        } if id == CUBE && props.opacity == Some(1.0) => Some(*duration),
-        _ => None,
-    });
+    let opacities: Vec<f64> = commands
+        .iter()
+        .filter_map(|c| match c {
+            Command::Update { id, props } if id == CUBE => props.opacity,
+            _ => None,
+        })
+        .collect();
     assert!(
-        fades.is_some_and(|ms| ms >= 300.0),
-        "the cube group fades in over 300 ms or more: {fades:?}"
+        opacities.windows(2).all(|w| w[0] <= w[1]),
+        "the opacity only rises: {opacities:?}"
     );
-    assert!(construct.glide.is_some(), "the camera glides to its place");
+    assert_eq!(opacities.last(), Some(&1.0), "it ends whole: {opacities:?}");
+    let rising = opacities.iter().filter(|o| **o < 1.0).count();
+    assert!(
+        rising >= 9,
+        "it rises over 300 ms or more of frames: {rising} in {opacities:?}"
+    );
 }
 
 /// The nodes of an open cube are in the scene; closing the cube ends its
