@@ -294,16 +294,22 @@ impl Construct {
         self.sync_float()
     }
 
-    /// The updates of the faces of the cube for the pose now, and of the
+    /// The updates of the faces of the cube, aimed from where the person stood
+    /// during a flight to a pane and in it, else from the pose now, and of the
     /// lit edge.
     pub(crate) fn cube_faces(&mut self) -> Vec<Command> {
         let eye = [self.pose.x, self.pose.z];
         let ground = self.lens.ground;
         let (lens, pose) = (self.lens, self.pose);
+        let stood = match (&self.glide, &self.flown) {
+            (Some(g), _) if g.zoom.is_some() => g.into.as_ref().map_or(g.to, |f| f.back),
+            (_, Some(f)) => f.back,
+            _ => pose,
+        };
         let Some(host) = self.cube.as_mut() else {
             return Vec::new();
         };
-        host.aim(&lens, &pose);
+        host.aim(&lens, &stood);
         let mut commands = host.faces(eye, ground);
         let plan = host.edge_plan();
         commands.extend(self.edge_commands(plan));
