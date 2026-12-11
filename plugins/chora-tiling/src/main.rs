@@ -831,6 +831,11 @@ impl Tiling {
     /// windows: a chord that comes while the nodes stand and no key is held
     /// has no holder, and the core drops it. The relayout grabs again when
     /// it sets the claim (D55).
+    /// The nodes that the core kept over a restart with resume.
+    /// Free surfaces, and those the core reserved for tiling, for example
+    /// during the grace time of a restart.
+    /// The relayout grabs when it sets the claim: with a claim, a
+    /// pointer binding can be shared with another window manager (D55).
     fn start(&mut self) -> Result<(), ClientError> {
         self.voiced.ask(&mut self.rt.conn);
         for output in self.rt.outputs()? {
@@ -839,7 +844,6 @@ impl Tiling {
             let _ = self.book.set_output(&output.name);
         }
         self.grab_without_claim()?;
-        // The nodes that the core kept over a restart with resume.
         let kept = self.query(&format!("owner:{NAME}"))?;
         if kept.iter().any(|n| n["id"] == NAME) {
             self.restore(&kept);
@@ -852,16 +856,12 @@ impl Tiling {
             };
             self.call_apply(vec![group])?;
         }
-        // Free surfaces, and those the core reserved for tiling, for example
-        // during the grace time of a restart.
         for node in self.query("kind:surface")? {
             if let (Some(id), None) = (node["id"].as_str(), node["owner"].as_str()) {
                 let changes = self.book.claim(id, node["to"].as_str(), None);
                 self.settle(changes)?;
             }
         }
-        // The relayout grabs when it sets the claim: with a claim, a
-        // pointer binding can be shared with another window manager (D55).
         self.relayout()?;
         if self.claimed.is_none() {
             self.grab_all()?;
@@ -1014,6 +1014,12 @@ impl Tiling {
         Ok(())
     }
 
+    /// A window that follows the pointer.
+    ///
+    /// injected: the runtime drops an injected binding key unless it accepts them
+    /// injected: hears drops an injected event unless tiling accepts them
+    /// injected: hears drops an injected entry unless tiling accepts them
+    /// injected: hears drops an injected press unless tiling accepts them
     fn handle_scene(&mut self, event: Event) -> Result<(), ClientError> {
         if self.focus.hear(&event).is_some() || matches!(event, Event::FocusNode { .. }) {
             return Ok(());
@@ -1033,7 +1039,7 @@ impl Tiling {
             Event::InputKey {
                 binding,
                 state: PressState::Pressed,
-                .. // injected: the runtime drops an injected binding key unless it accepts them
+                ..
             } => return self.act(&binding),
             Event::InputButton {
                 binding,
@@ -1041,21 +1047,20 @@ impl Tiling {
                 position,
                 surface,
                 grab,
-                .. // injected: hears drops an injected event unless tiling accepts them
+                ..
             } => {
                 self.drag(&binding, state, position, surface);
                 self.take_given_drag(grab);
             }
-            // A window that follows the pointer.
             Event::InputMoved {
-                binding, position, .. // injected: hears drops an injected event unless tiling accepts them
+                binding, position, ..
             } if self.drag_to(&binding, position) => {}
-            Event::PointerEntered { node, moved, .. } => { // injected: hears drops an injected entry unless tiling accepts them
+            Event::PointerEntered { node, moved, .. } => {
                 if !self.pointer_focus(&node, false, moved) {
                     return Ok(());
                 }
             }
-            Event::PointerPressed { node, .. } => { // injected: hears drops an injected press unless tiling accepts them
+            Event::PointerPressed { node, .. } => {
                 if !self.pointer_focus(&node, true, true) {
                     return Ok(());
                 }
@@ -1125,6 +1130,8 @@ impl Tiling {
     /// something, relayouts like the matching binding, and answers with
     /// the layout info of the current tag. A failed relayout fails the
     /// method.
+    /// A method that moves the focus of tiling takes it back, as a
+    /// binding does.
     fn run(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
         if method == give::METHOD {
             return self.give(params);
@@ -1149,8 +1156,6 @@ impl Tiling {
         if method != "get_layout" {
             let before = self.wm.focused().map(String::from);
             let focuses = self.tune(method, params)?;
-            // A method that moves the focus of tiling takes it back, as a
-            // binding does.
             if focuses || self.wm.focused() != before.as_deref() {
                 self.focus.take();
             }
@@ -1185,6 +1190,7 @@ impl Tiling {
 
     /// Changes what a method other than `window.give` and `get_layout` names.
     /// True when the method focuses a window on its own.
+    /// A window that shows nowhere only gets the urgent mark.
     fn tune(&mut self, method: &str, params: Value) -> Result<bool, RpcError> {
         Ok(match method {
             "show_keys" => {
@@ -1220,7 +1226,6 @@ impl Tiling {
                 only(self.wm.has(&surface), || {
                     format!("tiling has no window {surface}")
                 })?;
-                // A window that shows nowhere only gets the urgent mark.
                 self.wm.focus(&surface);
                 self.wm.focused() == Some(surface.as_str())
             }
@@ -1250,6 +1255,9 @@ impl Tiling {
 
     /// The events of the key list: `Esc` and a click outside hide it, and
     /// the keys that it takes go nowhere else. `None` for any other event.
+    ///
+    /// injected: hears drops an injected key unless tiling accepts them
+    /// injected: hears drops an injected press unless tiling accepts them
     fn overlay_event(&mut self, event: &Event) -> Option<Result<(), ClientError>> {
         match event {
             Event::NodeKey {
@@ -1259,12 +1267,12 @@ impl Tiling {
                 code: _,
                 modifiers: _,
                 text: _,
-                injected: _, // injected: hears drops an injected key unless tiling accepts them
+                injected: _,
             } => {
                 let escape = self.keys_open() && key == "Escape" && *state == PressState::Pressed;
                 Some(if escape { self.hide_keys() } else { Ok(()) })
             }
-            Event::PointerPressed { node, .. } // injected: hears drops an injected press unless tiling accepts them
+            Event::PointerPressed { node, .. }
                 if self.keys_open() && node.starts_with(keys::KEYS) =>
             {
                 Some(if node.ends_with("scrim") {
@@ -1374,10 +1382,11 @@ impl Tiling {
 
     /// Does an action of tiling: a change of the windows, the layouts or
     /// the tags.
+    /// A binding that moves the focus of tiling takes it back.
+    /// The same path as the method `settings.reload`.
     fn turn(&mut self, action: &Own) -> Result<(), ClientError> {
         let before = self.wm.focused().map(String::from);
         let effect = self.wm.act(action);
-        // A binding that moves the focus of tiling takes it back.
         if self.wm.focused() != before.as_deref() {
             self.focus.take();
         }
@@ -1388,7 +1397,6 @@ impl Tiling {
                 self.show_chip()
             }
             Some(Effect::Relayout) => self.relayout(),
-            // The same path as the method `settings.reload`.
             Some(Effect::Reload) => {
                 match runtime::reload_settings(self) {
                     Ok(_) => self.dismiss_reload_notice(),
@@ -2069,22 +2077,22 @@ mod tests {
         assert_eq!(taken(None, ours, under).as_deref(), Some("s2"));
     }
 
+    /// chora-xp takes the focus: a relayout, even with a new focus of
+    /// tiling, as after a window exits, sends nothing.
+    /// The pointer on s3 takes it back, though tiling sent s3 before.
+    /// The core confirms the focus of tiling.
     #[test]
     fn a_relayout_takes_no_focus_from_another_window_manager() {
         let mut shown = Focus::default();
         assert!(shown.sends(Some("s3")));
         shown.sent(Some("s3".into()));
         assert!(!shown.sends(Some("s3")));
-        // chora-xp takes the focus: a relayout, even with a new focus of
-        // tiling, as after a window exits, sends nothing.
         shown.moved(Some("s1"));
         assert!(!shown.sends(Some("s3")));
         assert!(!shown.sends(Some("s4")));
-        // The pointer on s3 takes it back, though tiling sent s3 before.
         shown.take();
         assert!(shown.sends(Some("s3")));
         shown.sent(Some("s3".into()));
-        // The core confirms the focus of tiling.
         shown.moved(Some("s3"));
         assert!(!shown.lost && !shown.sends(Some("s3")));
     }
@@ -2449,15 +2457,15 @@ mod tests {
         );
     }
 
+    /// The focused window of tiling exits: the core empties the focus.
+    /// Another window manager still takes it with its own window.
     #[test]
     fn a_focus_emptied_by_a_closed_window_is_no_loss() {
         let mut shown = Focus::default();
         shown.sent(Some("s3".into()));
-        // The focused window of tiling exits: the core empties the focus.
         shown.moved(None);
         assert!(!shown.lost, "an empty focus is not another owner");
         assert!(shown.sends(Some("s4")), "the next window gets the focus");
-        // Another window manager still takes it with its own window.
         shown.moved(Some("s9"));
         assert!(shown.lost && !shown.sends(Some("s4")));
     }

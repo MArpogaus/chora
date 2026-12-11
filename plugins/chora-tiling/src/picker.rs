@@ -22,6 +22,8 @@ pub(crate) fn close_fuzzel() {
 /// switch to another workspace. Escape and a row end it as before. The
 /// rects go with the connection. Without a connection it only waits
 /// (ti-63, ti-65).
+///
+/// injected: any press leaves the picker, a test's too
 pub(crate) fn close_when_left(mut running: impl FnMut() -> bool) {
     let Ok(mut conn) = launch_conn() else {
         return;
@@ -51,7 +53,7 @@ pub(crate) fn close_when_left(mut running: impl FnMut() -> bool) {
     while running() {
         let pressed = matches!(
             conn.next_event_timeout(std::time::Duration::from_millis(150)),
-            Ok(Some(Event::PointerPressed { .. })) // injected: any press leaves the picker, a test's too
+            Ok(Some(Event::PointerPressed { .. }))
         );
         if pressed || view(&mut conn) != shown {
             close_fuzzel();

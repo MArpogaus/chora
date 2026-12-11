@@ -324,6 +324,12 @@ impl Construct {
     }
 
     /// The keys and the pointer of the walk, and the fly-out binding.
+    ///
+    /// injected: the runtime drops an injected binding key unless it accepts them
+    /// injected: `Construct::event` drops an injected pointer event first
+    /// injected: `look_pointer` in the guard drops an injected press
+    /// injected: `look_pointer` in the guard drops an injected move
+    /// injected: `look_pointer` in the guard drops an injected release
     #[allow(clippy::too_many_lines, reason = "one arm per event")]
     pub(crate) fn input(&mut self, event: Event) -> Result<(), ClientError> {
         if let Event::NodeKey {
@@ -357,9 +363,10 @@ impl Construct {
             Event::InputKey {
                 binding,
                 state: PressState::Pressed,
-                .. // injected: the runtime drops an injected binding key unless it accepts them
+                ..
             } => {
-                let grab = (self.rt.action(&binding).cloned()).or_else(|| self.let_go_grab(&binding));
+                let grab =
+                    (self.rt.action(&binding).cloned()).or_else(|| self.let_go_grab(&binding));
                 return match grab {
                     Some(Grab::Give(to)) => self.give_key(to),
                     Some(Grab::Swallow) => Ok(()),
@@ -379,7 +386,7 @@ impl Construct {
                 };
             }
             Event::InputButton {
-                state, position, .. // injected: Construct::event drops an injected pointer event first
+                state, position, ..
             } => {
                 let at = self.local(position);
                 let inside = self.inside();
@@ -392,8 +399,8 @@ impl Construct {
                     PressState::Released => self.release(at, None),
                 };
             }
-            Event::InputMoved { position, .. } => return self.moved(self.local(position)), // injected: Construct::event drops an injected pointer event first
-            Event::PointerEntered { node, .. } => { // injected: Construct::event drops an injected pointer event first
+            Event::InputMoved { position, .. } => return self.moved(self.local(position)),
+            Event::PointerEntered { node, .. } => {
                 let hovered = self.own_window(&node).then_some(node);
                 if hovered != self.hovered {
                     self.hovered = hovered;
@@ -418,17 +425,17 @@ impl Construct {
                 node,
                 position,
                 modifiers,
-                .. // injected: look_pointer in the guard drops an injected press
+                ..
             } if look_pointer(&event, accepts) && self.on_look(&node) => {
                 let held = modifiers.contains(&self.settings.value.modifier);
                 return self.press(position, held);
             }
-            Event::PointerMoved { node, position, .. } // injected: look_pointer in the guard drops an injected move
+            Event::PointerMoved { node, position, .. }
                 if look_pointer(&event, accepts) && self.on_look(&node) =>
             {
                 return self.moved(position);
             }
-            Event::PointerReleased { node, position, .. } // injected: look_pointer in the guard drops an injected release
+            Event::PointerReleased { node, position, .. }
                 if look_pointer(&event, accepts) && self.on_look(&node) =>
             {
                 return self.release(position, self.texture_pane(&node));
@@ -438,7 +445,7 @@ impl Construct {
                 position,
                 dy,
                 modifiers,
-                .. // injected: Construct::event drops an injected pointer event first
+                ..
             } if node == LOOK || self.texture_pane(&node).is_some() => {
                 let held = modifiers.contains(&self.settings.value.modifier);
                 let pane = self.texture_pane(&node).or_else(|| self.pane_at(position));
@@ -670,6 +677,8 @@ impl Construct {
 
     /// The pointer over a row of the start card fills it, and a click on
     /// it starts what its keys start; whether the card took the event.
+    ///
+    /// injected: `Construct::event` drops an injected pointer event first
     fn start_input(&mut self, event: &Event) -> Result<bool, ClientError> {
         use crate::start::{Act, act, row_of};
         if !self.start_card.up {
@@ -693,11 +702,11 @@ impl Construct {
                 }
                 Ok(true)
             }
-            Event::PointerEntered { node, .. } | Event::PointerLeft { node } // injected: Construct::event drops an injected pointer event first
+            Event::PointerEntered { node, .. } | Event::PointerLeft { node }
                 if row_of(node).is_some() =>
             {
                 let row = row_of(node);
-                let over = matches!(event, Event::PointerEntered { .. }); // injected: Construct::event drops an injected pointer event first
+                let over = matches!(event, Event::PointerEntered { .. });
                 let hovered = if over {
                     row
                 } else {
@@ -716,6 +725,9 @@ impl Construct {
 
     /// A click on a hint, the pointer over a hint, and the pointer at the
     /// bottom of the output; whether a hint took the event.
+    /// injected: `Construct::event` drops an injected pointer event first
+    ///
+    /// injected: `Construct::event` drops an injected pointer event first
     fn hint_input(&mut self, event: &Event) -> Result<bool, ClientError> {
         match event {
             Event::PointerPressed {
@@ -729,10 +741,9 @@ impl Construct {
             {
                 self.hint_press(node)
             }
-            Event::PointerEntered { node, .. } => self.hint_hovered(node, true), // injected: Construct::event drops an injected pointer event first
+            Event::PointerEntered { node, .. } => self.hint_hovered(node, true),
             Event::PointerLeft { node } => self.hint_hovered(node, false),
             Event::InputMoved { position, .. } => {
-                // injected: Construct::event drops an injected pointer event first
                 let [_, y] = self.local(*position);
                 self.hint_pointer(y)?;
                 Ok(false)
@@ -807,18 +818,24 @@ impl Construct {
     /// the event. Typed letters filter it, Backspace takes one back, Esc
     /// clears the search and then closes it. A press on the space closes
     /// the list and goes on.
+    ///
+    /// injected: `walk_key` below drops an injected key, which the list takes
+    /// injected: `pressed_row` ignores an injected press
+    /// injected: `Construct::event` drops an injected pointer event first
+    /// injected: `look_pointer` in the guard drops an injected press
     pub(crate) fn list_input(&mut self, event: &Event) -> Result<bool, ClientError> {
         let Some((sel, searching)) = self.list.as_ref().map(|l| (l.sel, !l.query.is_empty()))
         else {
             return Ok(false);
         };
         match event {
-            Event::NodeKey { node, state, .. } if node == LOOK => { // injected: walk_key below drops an injected key, which the list takes
+            Event::NodeKey { node, state, .. } if node == LOOK => {
                 let Some((key, modifiers, text)) = walk_key(event, self.rt.accepts_injected())
                 else {
                     return Ok(*state == PressState::Pressed);
                 };
-                let toggle = self.settings.value.common.bindings.get(key) == Some(&Action::Look(Own::Windows));
+                let toggle = self.settings.value.common.bindings.get(key)
+                    == Some(&Action::Look(Own::Windows));
                 match key {
                     "Escape" if searching => self.search_list(String::clear),
                     "Escape" => self.close_list(),
@@ -835,15 +852,15 @@ impl Construct {
                     },
                 }?;
             }
-            Event::PointerPressed { node, .. } if node.starts_with(LIST) => { // injected: pressed_row ignores an injected press
+            Event::PointerPressed { node, .. } if node.starts_with(LIST) => {
                 if let Some(k) = pressed_row(event, self.rt.accepts_injected()) {
                     self.choose(k)?;
                 }
             }
-            Event::PointerEntered { node, .. } | Event::PointerLeft { node } // injected: Construct::event drops an injected pointer event first
+            Event::PointerEntered { node, .. } | Event::PointerLeft { node }
                 if node.starts_with(LIST_ROW) =>
             {
-                let over = matches!(event, Event::PointerEntered { .. }); // injected: Construct::event drops an injected pointer event first
+                let over = matches!(event, Event::PointerEntered { .. });
                 let row = (node.strip_prefix(LIST_ROW)).and_then(|r| r.parse::<usize>().ok());
                 let hovered = if over { row } else { None };
                 if let Some(list) = self.list.as_mut().filter(|l| l.hovered != hovered) {
@@ -851,7 +868,7 @@ impl Construct {
                     self.draw_list(false)?;
                 }
             }
-            Event::PointerPressed { node, .. } // injected: look_pointer in the guard drops an injected press
+            Event::PointerPressed { node, .. }
                 if node == LOOK && look_pointer(event, self.rt.accepts_injected()) =>
             {
                 self.close_list()?;

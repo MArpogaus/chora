@@ -160,9 +160,9 @@ impl Metrics {
     }
 
     /// A measured size.
+    /// ponytail: forget all at 4096 texts; an LRU if that churns.
     pub fn insert(&self, probe: Probe, size: [f64; 2]) {
         let mut sizes = self.sizes.borrow_mut();
-        // ponytail: forget all at 4096 texts; an LRU if that churns.
         if sizes.len() >= 4096 {
             sizes.clear();
         }

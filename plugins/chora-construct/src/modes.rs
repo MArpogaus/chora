@@ -558,9 +558,11 @@ impl Construct {
 
     /// The act of a press or a release on the card of a failed face: the
     /// release tries again, an injected one outside a test session not.
+    ///
+    /// injected: the press only takes the card; its release checks the flag
     fn card_act(&self, event: &Event) -> Option<Pressed> {
         match event {
-            Event::PointerPressed { node, button, .. } // injected: the press only takes the card; its release checks the flag
+            Event::PointerPressed { node, button, .. }
                 if *button == BTN_LEFT && node.starts_with(faces::CARD) =>
             {
                 Some(Pressed::Nothing)
@@ -606,6 +608,9 @@ impl Construct {
     /// The input of the modes, before the walk gets it: a grabbed key of
     /// the cube, a plain key, a click on a chip, and a click on a face
     /// in navigate mode. Answers whether the event was for the modes.
+    ///
+    /// injected: the runtime drops an injected binding key unless it accepts them
+    /// injected: `Construct::event` drops an injected pointer event first
     pub(crate) fn modes_input(&mut self, event: &Event) -> Result<bool, ClientError> {
         let Some(view) = self.cube.as_ref().map(cube::Host::view) else {
             return Ok(false);
@@ -623,7 +628,7 @@ impl Construct {
             Event::InputKey {
                 binding,
                 state: PressState::Pressed,
-                .. // injected: the runtime drops an injected binding key unless it accepts them
+                ..
             } => match self.rt.action(binding) {
                 Some(&Grab::StepBack) => Some(Pressed::Act(Act::StepBack)),
                 Some(&Grab::Turn(by)) => Some(Pressed::Act(Act::Turn(by))),
@@ -632,7 +637,7 @@ impl Construct {
             _ if walked.is_some() => {
                 walked.and_then(|(key, modifiers, _)| self.key_act(view, key, modifiers))
             }
-            Event::PointerEntered { node, .. } => return self.hover_act(node, true), // injected: Construct::event drops an injected pointer event first
+            Event::PointerEntered { node, .. } => return self.hover_act(node, true),
             Event::PointerLeft { node } => return self.hover_act(node, false),
             _ => self.pointer_act(view, event)?,
         };

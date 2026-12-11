@@ -263,6 +263,8 @@ pub fn depth(pose: &Pose, at: [f64; 2]) -> f64 {
 /// Where a pane (`at`, `size`, `yaw`) is for the camera: `shown` when its centre is on
 /// the output, else `behind` the eye, `far` beyond the depth `far`, or
 /// `aside` out of the view (F29).
+///
+/// As `frame` hides it: a corner at or behind the eye is not shown.
 #[must_use]
 pub fn sight(
     lens: &Lens,
@@ -273,7 +275,6 @@ pub fn sight(
     let v = view(pose);
     let cam = |r: usize| v[r][0] * at[0] + v[r][2] * at[1] + v[r][3];
     let d = cam(2);
-    // As `frame` hides it: a corner at or behind the eye is not shown.
     if d <= lens.focal * 0.1 || !in_front(lens, pose, at, size, yaw) {
         return "behind";
     }
@@ -427,6 +428,9 @@ pub fn screen_box(
 /// output and on the ground. `others` are the centres, sizes and yaws of
 /// the panes; the new pane faces the camera. `None` when no spot in the
 /// view is free.
+///
+/// ponytail: a fixed grid of 7 depths and 17 shifts of 1/16 of the
+/// output; a finer search if panes get packed tight.
 #[must_use]
 pub fn place(
     lens: &Lens,
@@ -452,8 +456,6 @@ pub fn place(
             .all(|(q, s, _)| (p[0] - q[0]).hypot(p[1] - q[1]) >= f64::midpoint(size[0], s[0]));
         inside && clear && apart
     };
-    // ponytail: a fixed grid of 7 depths and 17 shifts of 1/16 of the
-    // output; a finer search if panes get packed tight.
     [1.0, 0.8, 1.25, 1.6, 2.0, 2.5, 3.0]
         .into_iter()
         .flat_map(|k| {
@@ -578,6 +580,10 @@ pub fn beside(
 /// `None`. Only a press that the construct grabs needs it: the core casts
 /// the ray of all other input. With the distance comes the point (u, v)
 /// of the pane under the ray.
+///
+/// The ray in camera space, then undo the pitch and the yaw.
+///
+/// The plane of the pane, its normal along its yaw.
 #[must_use]
 #[allow(clippy::too_many_arguments, reason = "the ray and the pane")]
 pub fn hit(
@@ -588,7 +594,6 @@ pub fn hit(
     size: [f64; 2],
     yaw: f64,
 ) -> Option<(f64, [f64; 2])> {
-    // The ray in camera space, then undo the pitch and the yaw.
     let (x, y) = (
         (p[0] - lens.w / 2.0) / lens.focal,
         -(p[1] - lens.h / 2.0) / lens.focal,
@@ -597,7 +602,6 @@ pub fn hit(
     let (ry, rz) = (cp * y + sp, -sp * y + cp);
     let (s, c) = pose.yaw.sin_cos();
     let ray = [c * x + s * rz, ry, -s * x + c * rz];
-    // The plane of the pane, its normal along its yaw.
     let eye = [pose.x, pose.z];
     let r = right(yaw);
     let n = [-r[1], r[0]];
@@ -685,12 +689,13 @@ mod tests {
             "in the view: {shown:?}"
         );
     }
+    /// A camera that stands back from the pane and looks at it.
+    /// Facing: both edges equally far, so equally tall on screen.
     #[test]
     fn a_pane_faces_the_camera() {
         let at = [300.0, 2000.0];
         for yaw_deg in [0.0, 70.0, 160.0, -120.0] {
             let yaw = f64::to_radians(yaw_deg);
-            // A camera that stands back from the pane and looks at it.
             let pose = Pose {
                 x: at[0] - yaw.sin() * 1500.0,
                 z: at[1] - yaw.cos() * 1500.0,
@@ -705,7 +710,6 @@ mod tests {
                 l[0] < r[0] && t[1] < b[1],
                 "{yaw_deg}: {l:?} {r:?} {t:?} {b:?}"
             );
-            // Facing: both edges equally far, so equally tall on screen.
             assert!((l[0] + r[0] - 1280.0).abs() < 1e-6, "centred: {l:?} {r:?}");
             let scale = (r[0] - l[0]) / 1280.0;
             assert!((scale - 832.0 / 1500.0).abs() < 1e-9, "{scale}");
@@ -715,6 +719,7 @@ mod tests {
     /// From the fly-in pose, the pane of the output size covers the
     /// output at 1:1: the matrix maps each corner to itself, also for a
     /// pane that the camera sees at an angle before.
+    /// A smaller window shows centred at 1:1.
     #[test]
     fn the_fly_in_pose_shows_the_pane_at_one_to_one() {
         let at = [-900.0, 2400.0];
@@ -726,7 +731,6 @@ mod tests {
         for (u, v) in [(0.0, 0.0), (1280.0, 0.0), (0.0, 800.0), (1280.0, 800.0)] {
             assert!(close(project(&m, u, v), [u, v]), "{u} {v}");
         }
-        // A smaller window shows centred at 1:1.
         let m = pane_matrix(&LENS, &pose, at, [800.0, 600.0], yaw);
         assert!(close(project(&m, 0.0, 0.0), [240.0, 100.0]));
         assert!(close(project(&m, 800.0, 600.0), [1040.0, 700.0]));
@@ -784,11 +788,11 @@ mod tests {
     /// The mirror image hangs under the ground: the pane's bottom row
     /// shows as deep below the ground as the pane floats above it, the
     /// top row deeper still.
+    /// The world point (0, y, 2000) shows at 400 - y * 832 / 2000.
     #[test]
     fn the_mirror_image_hangs_under_the_ground() {
         let at = [0.0, 2000.0];
         let m = mirror_model(&LENS, at, [1280.0, 800.0], 0.0, 4.0);
-        // The world point (0, y, 2000) shows at 400 - y * 832 / 2000.
         let screen = |y: f64| [640.0, 400.0 - y * 832.0 / 2000.0];
         let pose = Pose::default();
         assert!(close(
@@ -811,20 +815,20 @@ mod tests {
         assert!((y - 600.0).abs() < 1e-9, "{y}");
     }
 
+    /// In the outer quarter, outwards: slower.
+    /// At R, outwards: no move; inwards: the full step.
+    /// A step along the border never leaves the circle.
+    /// No number of steps passes R.
     #[test]
     fn the_leash_slows_near_r_and_stops_at_r() {
         let r = 1000.0;
         assert_eq!(leash([0.0, 0.0], [0.0, 100.0], r), [0.0, 100.0]);
-        // In the outer quarter, outwards: slower.
         let near = leash([0.0, 875.0], [0.0, 100.0], r);
         assert!((near[1] - 925.0).abs() < 1e-9, "{near:?}");
-        // At R, outwards: no move; inwards: the full step.
         assert_eq!(leash([0.0, 1000.0], [0.0, 100.0], r), [0.0, 1000.0]);
         assert_eq!(leash([0.0, 1000.0], [0.0, -100.0], r), [0.0, 900.0]);
-        // A step along the border never leaves the circle.
         let side = leash([0.0, 990.0], [300.0, 0.0], r);
         assert!(side[0].hypot(side[1]) <= r + 1e-9, "{side:?}");
-        // No number of steps passes R.
         let mut p = [0.0, 0.0];
         for _ in 0..1000 {
             p = leash(p, [37.0, 59.0], r);
@@ -834,6 +838,7 @@ mod tests {
 
     /// A new pane goes ahead if it is free, else to a spot in the view;
     /// with the view full, nowhere.
+    /// A pane that fills the view leaves no room.
     #[test]
     fn a_new_pane_goes_into_the_view_or_nowhere() {
         let pose = Pose::default();
@@ -852,11 +857,13 @@ mod tests {
             b[0] >= a[2] || b[2] <= a[0] || b[1] >= a[3] || b[3] <= a[1],
             "{a:?} {b:?}"
         );
-        // A pane that fills the view leaves no room.
         let full = [([0.0, 800.0], [1400.0, 900.0], 0.0)];
         assert_eq!(place(&LENS, &pose, 2000.0, size, &full), None);
     }
 
+    /// A pane turned by 60 degrees shows about half as wide: its far
+    /// left edge lies at 520, so a click at 544 hits, one at 512
+    /// misses; facing, both hit.
     #[test]
     fn a_click_hits_the_pane_under_it() {
         let pose = Pose {
@@ -875,9 +882,6 @@ mod tests {
         assert!(hit(&LENS, &pose, [640.0, 190.0], at, size, 0.0).is_none());
         let behind = Pose { yaw: 3.0, ..pose };
         assert!(hit(&LENS, &behind, [640.0, 400.0], at, size, 0.0).is_none());
-        // A pane turned by 60 degrees shows about half as wide: its far
-        // left edge lies at 520, so a click at 544 hits, one at 512
-        // misses; facing, both hit.
         let turned = f64::to_radians(60.0);
         assert!(hit(&LENS, &pose, [544.0, 400.0], at, size, turned).is_some());
         assert!(hit(&LENS, &pose, [512.0, 400.0], at, size, turned).is_none());
@@ -887,6 +891,7 @@ mod tests {
     /// A pane keeps its yaw while the camera walks past it and looks at
     /// it: its matrix is the one of a fixed object, so the near edge
     /// shows taller than the far one.
+    /// The right edge is nearer to a camera on the right.
     #[test]
     fn a_pane_does_not_turn_while_the_camera_walks() {
         let at = [0.0, 2000.0];
@@ -899,7 +904,6 @@ mod tests {
         };
         let m = pane_matrix(&LENS, &past, at, size, yaw);
         let height = |u: f64| project(&m, u, size[1])[1] - project(&m, u, 0.0)[1];
-        // The right edge is nearer to a camera on the right.
         assert!(
             height(size[0]) > height(0.0) * 1.1,
             "{} {}",
@@ -925,6 +929,7 @@ mod tests {
         assert!(!in_front(&LENS, &beside, at, size, 0.5));
     }
 
+    /// The centre shows, but a corner of the turned pane is behind the eye.
     #[test]
     fn the_sight_tells_where_a_pane_is() {
         let pose = Pose::default();
@@ -950,7 +955,6 @@ mod tests {
             "aside"
         );
         let up = Pose { pitch: 1.0, ..pose };
-        // The centre shows, but a corner of the turned pane is behind the eye.
         let turned = ([0.0, 400.0], [4000.0, 400.0], std::f64::consts::FRAC_PI_2);
         assert_eq!(sight(&LENS, &pose, turned, 6000.0), "behind");
         assert_eq!(

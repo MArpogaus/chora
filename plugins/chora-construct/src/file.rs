@@ -285,6 +285,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// A hand-written file may leave the poses out.
     #[test]
     fn wrong_files_and_names_are_refused() {
         let dir = temp_dir();
@@ -307,7 +308,6 @@ mod tests {
         ] {
             assert!(parse(text).is_err(), "{text}");
         }
-        // A hand-written file may leave the poses out.
         let file = parse("panes: [{kind: program, command: foot}]").unwrap();
         assert_eq!(file.camera, Pose::default());
         assert_eq!(file.panes[0].at, None);

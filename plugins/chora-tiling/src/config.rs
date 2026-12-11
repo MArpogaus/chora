@@ -353,6 +353,9 @@ impl Settings for Config {
         warnings
     }
 
+    /// Checked here, so that settings.set refuses it, and not at every
+    /// new window.
+    /// Two spellings of one key would lose one grab at runtime.
     fn check(&self) -> Result<(), String> {
         if !(1..=MAX_TAGS).contains(&self.tags) {
             return Err(format!("tags: 1 to {MAX_TAGS}"));
@@ -376,15 +379,12 @@ impl Settings for Config {
         if self.effects.contains(&chora_kit::effects::Kind::Lamp) {
             return Err("effects: tiling has no task button, so only wobbly".into());
         }
-        // Checked here, so that settings.set refuses it, and not at every
-        // new window.
         for effect in &self.style.effects {
             chora_kit::check_file(Path::new(&effect.shader))
                 .map_err(|e| format!("style.effects: no shader file {e}"))?;
         }
         let mut keys = BTreeMap::new();
         for (binding, action) in &self.common.bindings {
-            // Two spellings of one key would lose one grab at runtime.
             if let Some(other) = keys.insert(self.binding(binding)?.to_string(), binding) {
                 return Err(format!("{binding}: the same key as {other}"));
             }

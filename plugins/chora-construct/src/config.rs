@@ -876,6 +876,7 @@ mod tests {
 
     /// The defaults reach the ratios of rule 5, and a muted that is too
     /// pale, or a colour out of range, fails.
+    /// Over a black pane the light glass stays a clean white, not grey.
     #[test]
     fn the_style_keeps_its_contrast() {
         let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
@@ -886,7 +887,6 @@ mod tests {
             contrast(c, std::array::from_fn(|i| g[i] * g[3] + (1.0 - g[3])))
         };
         assert!(over_white(light.text) > 12.0, "{}", over_white(light.text));
-        // Over a black pane the light glass stays a clean white, not grey.
         let over_black: [f64; 3] = std::array::from_fn(|i| light.glass[i] * light.glass[3]);
         assert!(over_black.iter().all(|c| *c > 0.9), "{over_black:?}");
         assert!(contrast(light.text, over_black) > 15.0);

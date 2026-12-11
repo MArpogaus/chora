@@ -684,11 +684,11 @@ impl Wm {
     }
 
     /// Where each window shows, from the bottom to the top.
+    /// A stable sort keeps the order of the layout within a rank.
     pub fn arrange(&self) -> Vec<Placement> {
         let mut shown: Vec<(u8, Placement)> = (0..self.outputs.len())
             .flat_map(|index| self.arrange_output(index))
             .collect();
-        // A stable sort keeps the order of the layout within a rank.
         shown.sort_by_key(|(rank, _)| *rank);
         let hidden: Vec<Placement> = self
             .windows
@@ -1172,6 +1172,7 @@ fn tiled_rank(window: &Window, top: bool, shown: bool) -> u8 {
     }
 }
 
+/// Inside the work area; a window larger than it at its top left.
 fn float(
     window: &Window,
     output: &Output,
@@ -1208,7 +1209,6 @@ fn float(
     let (mx, my) = window.maximized;
     let (w, h) = (if mx { aw } else { sw }, if my { ah } else { sh });
     let at = match window.at {
-        // Inside the work area; a window larger than it at its top left.
         Some([x, y]) if !(mx || my) => [
             (ax + x).min(ax + aw - w).max(ax),
             (ay + y).min(ay + ah - h).max(ay),
@@ -1412,18 +1412,20 @@ mod tests {
         }
     }
 
+    /// The focused master lies on top.
     #[test]
     fn a_new_window_becomes_the_focused_master() {
         let wm = wm(&["a", "b"]);
         assert_eq!(wm.shown_windows(), ["b", "a"]);
         assert_eq!(wm.focused(), Some("b"));
-        // The focused master lies on top.
         let master = wm.arrange().pop().unwrap();
         assert_eq!((master.id.as_str(), master.at), ("b", Some([0, 0])));
         assert_eq!(master.size, Some([50, 60]));
         assert!(master.states.tiled && master.states.activated);
     }
 
+    /// The last shown tag stays shown.
+    /// From tags 1 and 2, the next tag is 2, then 3.
     #[test]
     fn tags_hide_and_show_windows() {
         let mut wm = wm(&["a"]);
@@ -1432,7 +1434,6 @@ mod tests {
         assert_eq!(wm.focused(), None);
         wm.act(&Own::ToggleTagView(2));
         assert_eq!(wm.focused(), Some("a"));
-        // The last shown tag stays shown.
         wm.act(&Own::ToggleTagView(1));
         wm.act(&Own::ToggleTagView(2));
         assert_eq!(wm.shown_windows(), ["a"]);
@@ -1440,13 +1441,13 @@ mod tests {
         wm.act(&Own::ViewTag(3));
         wm.act(&Own::ViewBack);
         assert_eq!(wm.shown_windows(), ["a"]);
-        // From tags 1 and 2, the next tag is 2, then 3.
         wm.act(&Own::ViewNext);
         assert_eq!(wm.shown_windows(), ["a"]);
         wm.act(&Own::ViewNext);
         assert_eq!(wm.shown_windows(), Vec::<String>::new());
     }
 
+    /// As in awesome, the focused window swaps with the master.
     #[test]
     fn focus_moves_back_and_swaps() {
         let mut wm = wm(&["a", "b", "c"]);
@@ -1456,7 +1457,6 @@ mod tests {
         assert_eq!(wm.focused(), Some("c"));
         wm.act(&Own::SwapNext);
         assert_eq!(wm.shown_windows(), ["b", "c", "a"]);
-        // As in awesome, the focused window swaps with the master.
         wm.act(&Own::FocusNext);
         wm.act(&Own::MoveToMaster);
         assert_eq!(wm.shown_windows(), ["a", "c", "b"]);
@@ -1666,12 +1666,12 @@ mod tests {
     /// A floating window stays in the work area of its output: after a
     /// drag past its edge, a move of the output, a drag onto another
     /// output that then goes, and a failed hand-over (2.4).
+    /// 50 x 30, half the work area: dragged past the right edge.
     #[test]
     fn a_floating_window_never_ends_off_screen() {
         let mut wm = wm(&["a"]);
         wm.act(&Own::ToggleFloating);
         let at = |wm: &Wm| wm.arrange().pop().unwrap().at;
-        // 50 x 30, half the work area: dragged past the right edge.
         wm.place("a", [500, 6], [99.0, 10.0]);
         assert_eq!(at(&wm), Some([50, 6]));
         wm.set_output("A", [1000, 0, 100, 60], [1000, 0, 100, 80]);

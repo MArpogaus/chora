@@ -301,6 +301,9 @@ struct ListState {
 
 /// A unique label from `base`, at most 32 characters, with `-2`, `-3`
 /// and on after it.
+///
+/// ponytail: the label follows the pointer from the last press, drag
+/// or release; a hover needs a pointer position event of the core.
 fn unique(base: &str, taken: impl Fn(&str) -> bool) -> String {
     let base: String = base.trim().chars().take(32).collect();
     let base = if base.is_empty() { "pane".into() } else { base };
@@ -713,8 +716,6 @@ struct Construct {
     glass: Glass,
     /// The last point of the pointer over the space that the core told:
     /// it tells the place only from a press to its release.
-    // ponytail: the label follows the pointer from the last press, drag
-    // or release; a hover needs a pointer position event of the core.
     pointer: Option<[f64; 2]>,
     /// The pane that the label names, if it shows.
     labelled: Option<String>,
