@@ -603,3 +603,6 @@ Done: deleted "chora tour v9 r6" (E6ZdRuU4R5Q6yXU33JZhaM, 11-29, superseded by t
 
 ## 2026-12-10 12:28 UTC "when will the demo land?" (question)
 Estimate (not a promise): a judged take on 12-11 morning, the final take 12-11 evening, inside the 12-12 target. Path: beat 5 lands about 13:30 UTC (beat5-xp, 9/9 stages green, gate running); beats 6-9 were last run before the placement fix (414420a6) and need one lane (act 34 label gap plus whatever is red in 6-9), playbook 1-9 green on dev about 18:00-20:00; a full-green dev head (trunk-watch) about 21:00-23:00; take, PM watch, 2 opus judges overnight. Risk: open judge MAJORs (findings/demo.md dm-2 drag-out, dm-6, dm-9, dj rows) need a fix round after the first judged take; each round can find new ones. cost: about 3-5 % of the week to the final take (12-11 cap 53.9 %); effect on the rc: the demo is rc 11.
+
+## 2026-12-11 11:00 UTC "whats the branch with latest state?" (question)
+Answer: `dev` is the trunk with the newest code: head 076f9684 (xp-readable-flake, 07:46 UTC), full gate running; last full-green dev head d7b66231. Session state (state.md, reports, findings) lives on `claude/session-log`. `main` stays at d060dc03 (v0.9.0-rc.4) until the next release. cost: none; rc: none.

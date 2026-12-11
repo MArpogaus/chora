@@ -1,9 +1,9 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-10T12:30:00Z
+screened-through: 2026-12-11T11:00:00Z
+- 12-11 11:00Z "whats the branch with latest state?" -> question: answered (dev; answers.md)
 - 12-10 12:03Z "Remember to ask fable if you can't solve sich issues or blockers on your own in the future" -> STANDING order: PM stuck on an issue or blocker: a Fable consult
 - 12-09 19:20Z "...big problem with our merging gates... just run what has been changed." -> agreed: smoke set at landing, full gate on dev
 - 12-09 19:19Z "...merge the thing as is and accept a broken dev state and then launch individual fix lanes..." -> agreed: block only new reds; fix lanes
-- 12-09 19:15Z "Why dos it take so long? Why are errors ignored instead of fixed?" -> no new known-red; fix lanes first
 - 12-08 14:36Z "Yes, land on dev. Have fable Jude you new worklflow..." -> trunk = dev, main at release; Fable judge
 - 12-08 14:17Z "This whole mere train thing keeps firing back at us... Rerthink the merge strategy" -> lanes land themselves
 - 12-08 14:13Z "5% per day is fine."
