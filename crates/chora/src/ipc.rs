@@ -88,6 +88,7 @@ pub struct Ipc {
     conns: HashMap<u64, Conn>,
     next: u64,
     grabs: Vec<(Binding, Trigger, u64)>,
+    anywhere: Vec<(u64, Binding)>,
     /// The client names with `resume` without a connection, and the end of
     /// their grace time.
     graces: HashMap<String, Instant>,
@@ -432,6 +433,12 @@ impl Ipc {
         dropped: impl Fn(&Binding, Trigger, u64) -> bool,
     ) -> Vec<Binding> {
         let mut told = Vec::new();
+        self.anywhere.retain(|(c, b)| {
+            !self
+                .grabs
+                .iter()
+                .any(|(gb, t, gc)| gc == c && gb == b && dropped(gb, *t, *gc))
+        });
         self.grabs.retain(|(b, t, c)| {
             let gone = dropped(b, *t, *c);
             if gone {
@@ -460,6 +467,14 @@ impl Ipc {
             |t| matches!(t, Trigger::Key(sym) if syms.contains(&sym)),
             allowed,
         )
+    }
+
+    /// Whether the grab of `binding` by `conn` is a give key: it goes to
+    /// the grab wherever the keyboard is.
+    pub fn is_anywhere(&self, conn: u64, binding: &Binding) -> bool {
+        self.anywhere
+            .iter()
+            .any(|(c, b)| *c == conn && b == binding)
     }
 
     /// The connection of a client name that grabbed the interactive moves.
@@ -953,7 +968,9 @@ impl State {
                 params_of::<Subscribe>(params).and_then(|s| self.ipc_subscribe(conn, s))
             }
             "events.emit" => params_of::<Emit>(params).and_then(|e| self.ipc_emit(conn, e)),
-            "input.grab" => params_of::<Grab>(params).and_then(|g| self.ipc_grab(conn, g.binding)),
+            "input.grab" => {
+                params_of::<Grab>(params).and_then(|g| self.ipc_grab(conn, g.binding, g.anywhere))
+            }
             "input.ungrab" => {
                 params_of::<Grab>(params).and_then(|g| self.ipc_ungrab(conn, &g.binding))
             }
