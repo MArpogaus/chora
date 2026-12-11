@@ -185,6 +185,7 @@ pub struct Style {
 
 impl Style {
     /// This style over `under`: the fields that this one sets win.
+    /// A size, an em and a step replace each other.
     fn over(&self, under: Self) -> Self {
         let sized = self.size.is_some() || self.em.is_some() || self.step.is_some();
         Self {
@@ -192,7 +193,6 @@ impl Style {
             family: self.family.clone().or(under.family),
             weight: self.weight.or(under.weight),
             style: self.style.or(under.style),
-            // A size, an em and a step replace each other.
             size: if sized { self.size } else { under.size },
             em: if sized { self.em } else { under.em },
             step: if sized { self.step } else { under.step },
@@ -248,6 +248,7 @@ impl Type {
     }
 
     /// The props of a text node with this type.
+    /// A text node needs a text.
     pub fn props(&self, text: &str) -> PropsUpdate {
         let style = &self.style;
         let text = if style.uppercase == Some(true) {
@@ -256,7 +257,6 @@ impl Type {
             text.into()
         };
         PropsUpdate {
-            // A text node needs a text.
             text: Some(if text.is_empty() { " ".into() } else { text }),
             family: style.family.as_deref().map(crate::fonts::pick),
             font_size: Some(self.size),
@@ -436,6 +436,7 @@ impl Config {
     }
 
     /// The size, the line and the color of a style.
+    /// Whole lines of the grid; a hair less than a line stays one.
     fn finish(&self, name: &str, style: Style) -> Result<Type, String> {
         let Scale {
             base,
@@ -452,7 +453,6 @@ impl Config {
         if !(0.5..=4.0).contains(&height) {
             return Err(format!("styles.{name}: a line_height from 0.5 to 4"));
         }
-        // Whole lines of the grid; a hair less than a line stays one.
         let line = baseline * (size * height / baseline - 0.05).ceil().max(1.0);
         let color = match style.color.clone().unwrap_or(Color::Name("text".into())) {
             Color::Rgba(rgba) => rgba,
@@ -508,6 +508,8 @@ impl Settings for Config {
         Some(&mut self.common.dark)
     }
 
+    /// Both themes, so that a switch of the theme cannot fail.
+    /// Two spellings of one key would lose one grab at runtime.
     fn check(&self) -> Result<(), String> {
         for (name, colors) in [("light", &self.themes.light), ("dark", &self.themes.dark)] {
             if colors.values().flatten().any(|c| !(0.0..=1.0).contains(c)) {
@@ -523,7 +525,6 @@ impl Settings for Config {
                 return Err(format!("styles: no {name}"));
             }
         }
-        // Both themes, so that a switch of the theme cannot fail.
         for dark in [false, true] {
             let mut config = self.clone();
             config.common.dark = Some(dark);
@@ -551,7 +552,6 @@ impl Settings for Config {
         let mut keys = BTreeMap::new();
         for binding in self.common.bindings.keys() {
             let parsed: Binding = binding.parse().map_err(|e| format!("{binding}: {e}"))?;
-            // Two spellings of one key would lose one grab at runtime.
             if let Some(other) = keys.insert(parsed.to_string(), binding) {
                 return Err(format!("{binding}: the same key as {other}"));
             }
@@ -840,9 +840,9 @@ mod tests {
         );
     }
 
+    /// A file whose themes lack magenta, and cyan in the dark one.
     #[test]
     fn both_themes_fill_every_color_of_the_terminal() {
-        // A file whose themes lack magenta, and cyan in the dark one.
         let text = DEFAULT.replace("    magenta: [0.52, 0.25, 0.50, 1.0]\n", "");
         let text = text.replace("    cyan: [0.52, 0.76, 0.76, 1.0]\n", "");
         assert!(!text.contains("magenta: [0.52") && !text.contains("cyan: [0.52"));
@@ -871,6 +871,8 @@ mod tests {
         config
     }
 
+    /// A local size replaces the step of the base.
+    /// An em follows the base: the running head of the default.
     #[test]
     fn a_style_builds_on_its_base_and_snaps_to_the_grid() {
         let mut config = sheet();
@@ -887,14 +889,12 @@ mod tests {
         assert_eq!(ty.style.family, margin.style.family, "from the base");
         assert_eq!(ty.line % 30.0, 0.0, "whole lines of the grid");
         assert!(ty.line >= 45.0);
-        // A local size replaces the step of the base.
         config.styles.get_mut("margin").unwrap().step = Some(3);
         let sized = Style {
             size: Some(12.0),
             ..Style::default()
         };
         assert_eq!(config.resolve("margin", Some(&sized)).unwrap().size, 12.0);
-        // An em follows the base: the running head of the default.
         let mut config = parse::<Config>(DEFAULT).unwrap();
         let head = |c: &Config| c.resolve("running_head", None).unwrap().size;
         assert!((head(&config) - 14.25).abs() < 0.01, "{}", head(&config));

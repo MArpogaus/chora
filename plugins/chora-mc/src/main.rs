@@ -493,6 +493,7 @@ fn launch(argv: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// One file for all starts, written when it differs.
 fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings::File::<Config>::path(args.config.clone(), "chora-mc")?;
     let mut settings = settings::File::<Config>::load(path, config::DEFAULT)?;
@@ -504,7 +505,6 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         .ok_or("no $XDG_CONFIG_HOME or $HOME")?;
     let mut methods = exported_methods();
     methods.extend(settings::File::<Config>::methods());
-    // One file for all starts, written when it differs.
     let [shader, blur] = [("write", WRITE_SHADER), ("blur", BLUR_SHADER)]
         .map(|(name, text)| chora_kit::runtime_file("chora-mc", &format!("{name}.frag"), text));
     let (shader, blur) = (shader?, blur?);
@@ -725,6 +725,7 @@ impl Plugin for Mc {
 
     /// injected: the runtime drops an injected binding key unless it accepts them
     /// injected: `Plugin::event` drops an injected pointer event first
+    /// The next output that stays takes the scenes (W11).
     #[allow(clippy::too_many_lines, reason = "one arm per event")]
     fn event(&mut self, event: Event) -> Result<(), ClientError> {
         if !chora_kit::runtime::hears_pointer(&event, self.rt.accepts_injected()) {
@@ -762,7 +763,6 @@ impl Plugin for Mc {
             Event::OutputRemoved { name }
                 if self.output.as_ref().is_some_and(|o| o.name == name) =>
             {
-                // The next output that stays takes the scenes (W11).
                 self.output = (self.rt.outputs()?.into_iter()).find(|o| o.name != name);
                 if self.output.is_some() {
                     self.build()?;

@@ -242,6 +242,8 @@ pub struct Preset {
 }
 
 /// The contents of each region of a scene, by slot.
+///
+/// An app has no place in a line.
 pub fn layout<'a>(
     rules: &[Rule],
     contents: &'a BTreeMap<String, Content>,
@@ -251,7 +253,6 @@ pub fn layout<'a>(
     let mut out: BTreeMap<Region, Vec<(i32, &str)>> = BTreeMap::new();
     for (name, content) in contents {
         let rule = rules.iter().find(|r| r.matches(name, content, scene, app));
-        // An app has no place in a line.
         if let Some(rule) = rule.filter(|r| !(r.region.is_line() && content.kind == Kind::App)) {
             out.entry(rule.region)
                 .or_default()
@@ -447,6 +448,8 @@ impl Mc {
     /// Shows a content alone in a region, or hides it again: the region
     /// then shows as before. Answers whether it shows. Only for the user
     /// the keyboard leaves a docked app that the solo hides.
+    /// A docked app of the region waits hidden: the keyboard goes
+    /// back to the scene.
     pub fn solo(
         &mut self,
         content: &str,
@@ -469,8 +472,6 @@ impl Mc {
                 before: self.toggled.get(&region).copied(),
             });
             self.toggled.insert(region, true);
-            // A docked app of the region waits hidden: the keyboard goes
-            // back to the scene.
             if user && self.focused_dock().is_some() {
                 let name = self.current.clone().unwrap_or_default();
                 let window = self.windows.get(&name).cloned();
@@ -484,6 +485,8 @@ impl Mc {
     /// The widths of the left and the right side of a scene, 0 for a side
     /// without contents, and both 0 when the sides would leave the text
     /// less than three quarters of the measure of a column.
+    /// One column of text, since the columns of the grid wrap where
+    /// they do not fit; all of them hid the sides below 1900 pixels.
     pub fn side_widths(&self, name: &str) -> [f64; 2] {
         let Some(output) = &self.output else {
             return [0.0, 0.0];
@@ -507,8 +510,6 @@ impl Mc {
             }
         });
         let need: f64 = sides.iter().filter(|w| **w > 0.0).map(|w| w + gap).sum();
-        // One column of text, since the columns of the grid wrap where
-        // they do not fit; all of them hid the sides below 1900 pixels.
         if room - need < 0.75 * page.measure * em {
             [0.0, 0.0]
         } else {
@@ -533,6 +534,12 @@ impl Mc {
     /// The boxes of the regions that show in a scene, and of its window.
     /// The header and the footer stand over the text of a page, else
     /// over the app.
+    /// A scene without a head, such as of a window that no scene
+    /// started: the text block of an empty page, so that the lines
+    /// stay where they are between scenes.
+    /// Each side has a box, also one that fades out.
+    /// The window of an app scene fills its text block, above the
+    /// drawer.
     fn boxes(&self, name: &str, visible: &[Region]) -> Option<Boxes> {
         let output = self.output.as_ref()?;
         let [w, h] = output.size.map(f64::from);
@@ -547,9 +554,6 @@ impl Mc {
         } else {
             0.0
         };
-        // A scene without a head, such as of a window that no scene
-        // started: the text block of an empty page, so that the lines
-        // stay where they are between scenes.
         let headless = (self.scenes.get(name)).is_none_or(|s| !Self::has_chapter(s));
         let geo = if headless {
             self.geometry_of(name, &Scene::default())?
@@ -584,15 +588,12 @@ impl Mc {
         ];
         let mut window = [0.0, head, w, (drawer_top - head).max(b)];
         if headless {
-            // Each side has a box, also one that fades out.
             regions.insert(Region::Left, [b, side_top, lw, side_h]);
             regions.insert(Region::Right, column);
             window[0] = 2.0 * b + if on(Region::Left) { lw } else { 0.0 };
             let right = 2.0 * b + if on(Region::Right) { rw + 2.0 * b } else { 0.0 };
             window[2] = (w - window[0] - right).max(b);
         } else {
-            // The window of an app scene fills its text block, above the
-            // drawer.
             let [_, _, _, height] = geo.text;
             window = [x, top, width, height.min(drawer_top - b - top).max(b)];
             let left = x - note - 2.0 * gap - lw;
@@ -686,6 +687,10 @@ impl Mc {
     /// the new set of regions waits invisible until the core has laid it
     /// out, and then cross-fades with the old one: a region that changed
     /// fades in over it, one that stayed the same shows at once.
+    /// The ids without the set, which alternates with each new set.
+    /// The window of an app scene leaves the regions free; also when
+    /// the regions stay, since it may have come after them.
+    /// A docked app whose region hides fades out with the old set.
     pub fn regions(&mut self) -> Result<Vec<Command>, ClientError> {
         let Some(name) = self.current.clone() else {
             return Ok(Vec::new());
@@ -699,7 +704,6 @@ impl Mc {
             return Ok(Vec::new());
         };
         items.retain(|r, _| visible.contains(r));
-        // The ids without the set, which alternates with each new set.
         let set = format!("mc-r{}-", self.set);
         let key: Vec<String> = std::iter::once(name.clone())
             .chain(visible.iter().map(|r| r.name().into()))
@@ -710,8 +714,6 @@ impl Mc {
         let sigs: BTreeMap<Region, String> = (items.iter())
             .map(|(r, plan)| (*r, signature(plan, boxes.regions[r])))
             .collect();
-        // The window of an app scene leaves the regions free; also when
-        // the regions stay, since it may have come after them.
         let window = (self.windows.get(&name)).map(|s| place(s, boxes.window, self.output_size()));
         if self.rendered.as_ref() == Some(&key) {
             self.sigs = sigs;
@@ -722,7 +724,6 @@ impl Mc {
         let old = self.rendered.is_some().then(|| set_id(self.set));
         let items = self.prepare(&name, &visible, &boxes, &sigs)?;
         let (mut commands, placed) = self.switch(&items, &boxes, &sigs)?;
-        // A docked app whose region hides fades out with the old set.
         let left: Vec<String> = (self.docks.values())
             .filter(|s| !placed.contains(s))
             .cloned()
@@ -749,6 +750,7 @@ impl Mc {
     /// The same items with new texts: measured on hidden copies first, so
     /// that their texts change and they move in one transaction, without
     /// a fade.
+    /// In a transaction of its own: the caller's may be refused.
     fn update(&mut self, items: &Plan, boxes: &Boxes) -> Result<Vec<Command>, ClientError> {
         let hidden = PropsUpdate {
             opacity: Some(0.0),
@@ -772,7 +774,6 @@ impl Mc {
         }
         self.apply(probes)?;
         let moves = self.arrange(items, boxes, true);
-        // In a transaction of its own: the caller's may be refused.
         self.apply(vec![Command::Remove {
             id: PROBE.into(),
             to: None,
@@ -784,6 +785,7 @@ impl Mc {
     /// Creates the new set of the regions, invisible, so that the core
     /// lays it out; the set before the last one goes, with the docked apps
     /// that faded out in it. Answers the items of the new set.
+    /// A refused transaction changed nothing: the last set stays.
     fn prepare(
         &mut self,
         name: &str,
@@ -814,7 +816,6 @@ impl Mc {
             let same = self.sigs.get(region) == sigs.get(region);
             commands.extend(self.region(*region, plan, boxes, same));
         }
-        // A refused transaction changed nothing: the last set stays.
         if let Err(err) = self.apply(commands) {
             self.set ^= 1;
             return Err(err);
@@ -890,6 +891,7 @@ impl Mc {
     /// Creates a region with its items, in the new set: at once when it
     /// shows the same as in the old set, else transparent until it fades
     /// in. Its docked app comes with the switch.
+    /// A sheet of the page over the text under it, and a hairline.
     fn region(
         &self,
         region: Region,
@@ -921,7 +923,6 @@ impl Mc {
             commands.push(rect(&format!("{id}-edge"), &id, edge, faint));
         }
         if region == Region::Drawer {
-            // A sheet of the page over the text under it, and a hairline.
             let baseline = config.scale.baseline;
             let screen = f64::from(self.output_size()[0]);
             commands.push(rect(
@@ -1494,6 +1495,7 @@ mod tests {
     /// Live at 1156 logical pixels (scale 1.5): the right side showed
     /// as open but drew nothing, since the sides had to leave room for
     /// all four columns of the grid, which wrap there anyway.
+    /// A side that does not leave a column of text still hides.
     #[test]
     fn the_sides_show_on_a_narrow_output() {
         let (mut mc, model) = crate::testing::mc("narrow", [1156, 1115]);
@@ -1503,7 +1505,6 @@ mod tests {
         let id = format!("{}-notes", mc.region_id(Region::Right));
         assert!(crate::testing::has(&model, &id), "{id}");
         assert!(mc.side_widths("agenda")[1] > 0.0);
-        // A side that does not leave a column of text still hides.
         let (mc, _) = crate::testing::mc("tiny", [700, 700]);
         assert_eq!(mc.side_widths("agenda"), [0.0, 0.0]);
     }

@@ -353,6 +353,7 @@ impl Mc {
 
     /// Renames a scene: its file, its entry in the order and the scene.
     /// A built-in scene without a file has nothing to rename.
+    /// A file that did not parse is no scene, but it is a file.
     pub fn rename_scene(&mut self, Rename { name, to }: Rename) -> Result<(), RpcError> {
         scene::check_name(&to).map_err(|e| invalid(format!("to: {e}")))?;
         if !self.scenes.contains_key(&name) {
@@ -363,7 +364,6 @@ impl Mc {
         }
         let path = self.dir.join(format!("{to}.yaml"));
         if path.exists() {
-            // A file that did not parse is no scene, but it is a file.
             return Err(invalid(format!("{} exists", path.display())));
         }
         if !self.transient.contains(&name) {
@@ -616,6 +616,9 @@ mod tests {
     /// and the scene after a closed window had no keyboard. A new window
     /// takes it, except one of app.open; the scene after a closed window
     /// takes it too.
+    /// A key started the terminal of its scene.
+    /// app.open of voice or an agent.
+    /// Its window closes: the scene before it takes the keyboard.
     #[test]
     fn a_new_window_takes_the_keyboard_unless_app_open_started_it() {
         let (mut mc, model) = testing::mc("keyboard", [1920, 1080]);
@@ -625,7 +628,6 @@ mod tests {
         };
         let last = || model.lock().unwrap().focuses.last().cloned().flatten();
         mc.show("agenda", true).unwrap();
-        // A key started the terminal of its scene.
         surface("s1");
         mc.starting
             .insert("t1".into(), crate::Target::Scene("terminal".into()));
@@ -634,7 +636,6 @@ mod tests {
         surface("s2");
         mc.adopt("s2", Some("firefox"), None, true).unwrap();
         assert_eq!(last().as_deref(), Some("s2"));
-        // app.open of voice or an agent.
         let count = model.lock().unwrap().focuses.len();
         let open = mc.app_scene("foot -e top").unwrap();
         mc.starting
@@ -644,7 +645,6 @@ mod tests {
         mc.adopt("s3", Some("foot"), Some("t3"), true).unwrap();
         assert_eq!(mc.current.as_deref(), Some(open.as_str()));
         assert_eq!(model.lock().unwrap().focuses.len(), count);
-        // Its window closes: the scene before it takes the keyboard.
         mc.forget("s3").unwrap();
         assert_eq!(mc.current.as_deref(), Some("firefox"));
         assert_eq!(last().as_deref(), Some("s2"));

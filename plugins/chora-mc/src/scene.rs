@@ -292,6 +292,8 @@ pub fn save(dir: &Path, name: &str, scene: &Scene) -> Result<(), String> {
 
 /// The box `[x, y, w, h]` of a cell in the `area` `[x, y, w, h]`, with
 /// `gap` between the columns and between the rows.
+///
+/// A small output leaves no room for the gaps.
 pub fn place(cell: [u32; 4], grid: [u32; 2], area: [f64; 4], gap: [f64; 2]) -> [f64; 4] {
     let [x, y, w, h] = cell.map(f64::from);
     let [cols, rows] = grid.map(f64::from);
@@ -300,7 +302,6 @@ pub fn place(cell: [u32; 4], grid: [u32; 2], area: [f64; 4], gap: [f64; 2]) -> [
     [
         area[0] + x * (cell_w + gap[0]),
         area[1] + y * (cell_h + gap[1]),
-        // A small output leaves no room for the gaps.
         (w * cell_w + (w - 1.0) * gap[0]).max(0.0),
         (h * cell_h + (h - 1.0) * gap[1]).max(0.0),
     ]
@@ -384,6 +385,10 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    /// Without a grid of its own, the cell is outside the default
+    /// grid.
+    /// The page is one for all scenes, in the settings.
+    /// W11: a huge grid blanked mc, a cell near `u32::MAX` overflowed.
     #[test]
     fn mistakes_fail() {
         for (name, text) in BUILT_IN {
@@ -394,17 +399,13 @@ mod tests {
         assert!(!dir.exists(), "a wrong scene writes nothing");
         for wrong in [
             "grid: [0, 1]\n",
-            // Without a grid of its own, the cell is outside the default
-            // grid.
             "panels: [{id: a, cell: [4, 0, 1, 1]}]\n",
             "panels: [{id: a, cell: [0, 0, 1, 1]}, {id: a, cell: [0, 0, 1, 1]}]\n",
             "panels: [{id: a/b, cell: [0, 0, 1, 1]}]\n",
             "app: ' '\n",
             "frame: true\n",
-            // The page is one for all scenes, in the settings.
             "page: {measure: 20, margin: 4, gap: 1}\n",
             "panels: [{id: a, cell: [0, 0, 1, 1], opacity: 2}]\n",
-            // W11: a huge grid blanked mc, a cell near u32::MAX overflowed.
             "grid: [4294967295, 4294967295]\n",
             "grid: [25, 1]\n",
             "grid: [2, 1]\npanels: [{id: a, cell: [4294967295, 0, 1, 1]}]\n",
@@ -431,11 +432,11 @@ mod tests {
         assert_eq!(panel.columns(), None);
     }
 
+    /// Four columns of 225 with three gaps of 20.
     #[test]
     fn cells_share_the_area_with_gaps() {
         let area = [20.0, 20.0, 960.0, 460.0];
         assert_eq!(place([0, 0, 1, 1], [1, 1], area, [20.0, 20.0]), area);
-        // Four columns of 225 with three gaps of 20.
         assert_eq!(
             place([1, 0, 2, 1], [4, 1], area, [20.0, 20.0]),
             [265.0, 20.0, 470.0, 460.0]
@@ -446,9 +447,9 @@ mod tests {
         );
     }
 
+    /// The morning scene on two columns: the lead, then the rest below.
     #[test]
     fn panels_that_do_not_fit_wrap_in_reading_order() {
-        // The morning scene on two columns: the lead, then the rest below.
         let cells = [
             [0, 0, 2, 2],
             [2, 0, 1, 1],

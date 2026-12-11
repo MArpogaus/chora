@@ -12,13 +12,13 @@ use crate::{
 
 impl Mc {
     /// The methods of the regions and their contents.
+    /// A scene that is not shown takes no keyboard (review
+    /// rc3 round 4, 2.7).
     pub(crate) fn region_method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
         let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
         match method {
             "pane.focus" => {
                 let Show { name } = runtime::params(params)?;
-                // A scene that is not shown takes no keyboard (review
-                // rc3 round 4, 2.7).
                 if self.current.as_deref() != Some(name.as_str()) {
                     return Err(RpcError::new(
                         RpcError::REJECTED,

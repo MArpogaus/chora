@@ -511,6 +511,8 @@ impl Mc {
 
     /// The column of one agent: the title in the color of its state, and
     /// the body muted while it rests.
+    /// A faint title would vanish; it is muted instead.
+    /// ponytail: a fixed cut keeps the panel under its 4 KiB.
     fn agent_panel(&self, panel: &Panel, agent: Option<&Agent>) -> Panel {
         let Some(agent) = agent else {
             let words = Word::NoHelper.text(Language::of_session());
@@ -528,7 +530,6 @@ impl Mc {
         };
         let state = self.settings.value.states.get(&agent.state);
         let color = state.map_or("text", |s| s.color.as_str());
-        // A faint title would vanish; it is muted instead.
         let title_color = if color == "faint" { "muted" } else { color };
         let style = |base: &str, color: &str| Style {
             base: Some(base.into()),
@@ -556,7 +557,6 @@ impl Mc {
             lines.extend(agent.plan.iter().cloned());
         }
         if !agent.said.is_empty() {
-            // ponytail: a fixed cut keeps the panel under its 4 KiB.
             let said: String = agent.said.chars().take(SAID_CHARS).collect();
             lines.extend([String::new(), format!("“{said}”")]);
         }
