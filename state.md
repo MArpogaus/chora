@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-11 07:14 UTC)
+## Now (2026-12-11 07:23 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 06:23 week: 51.1 % (lanes: seven_day warning)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 07:23 week: 51.3 % (lanes: seven_day warning)
 trunk: dev d7b66231 (07:12 co95-fix); last full-green: 1d88091b (06:31, flakes sh-110 matrix, sh-111 e2e-2; 4705 s)
 
 burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
@@ -24,8 +24,8 @@ burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
 | Lane | Model, id | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet med, standing | 06:31 1d88091b GREEN (sh-110, 111); e5b8b474 run |
-| xp66-cause.md (F7, xp-66) | opus med | 07:22 start (read-only) |
-| xp-readable-flake.md (xp-64) | sonnet med, …kDt1y9 | 05:18 land gate 52/92 |
+| xp66-cause.md (F7, xp-66) | opus med, …PAp6vG | running since 07:17 (read-only) |
+| xp-readable-flake.md (xp-64) | sonnet med, …kDt1y9 | land try 2, gate 54/92 (07:07) |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) beat 0: round 2: beat0-blend, beat0-flight-r2 LANDED; beat0-take, co95-fix LANDED d7b66231 (co-95, 96, xp-65 closed); xp-66 (I5 start menu): opus xp66-cause, then a fix lane; pace; then a take on a full-green head, 12-11 (owner 12:28).
