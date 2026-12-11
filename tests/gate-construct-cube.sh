@@ -1133,6 +1133,7 @@ until_ok 'test "$(keys_in "$work/term.log")" -gt "$before"' 20 || fail "co-79: t
 until_ok 'no_pull_hint' 20 || fail "dm-1: in the face with the window of the Terminal row a hint bar shows"
 ok "co-79: Terminal row, Alt+Escape, the told Super+C and the told Super+Alt+2: the window is in face 0 and takes keys"
 camera() { call construct.list | jq -c .camera; }
+camera_still() { local now; now=$(camera); if [ "$now" = "$camera_prev" ]; then camera_hold=$((camera_hold + 1)); else camera_hold=0; fi; camera_prev=$now; [ "$camera_hold" -ge 2 ]; }
 # shellcheck disable=SC2034 # used in the until_ok string
 cam_before=$(camera)
 key Super+Alt+4
@@ -1271,6 +1272,8 @@ in_new_pane() {
     until_ok 'fresh | grep -q " construct "' 100 || fail "co-79 r8 ($1): the Terminal row started no pane: $(probe)"
     read -r term _ <<<"$(fresh | head -n 1)"
     until_ok 'no_hint_bar' 40 || fail "dm-1: co-79 r8 ($1): in the pane of the Terminal row a hint bar shows (bar: $(hint_words); camera $(camera); panes $(call construct.list | jq -c "[.panes[].name]"); $(bar_state))"
+    camera_prev='' camera_hold=0
+    until_ok 'camera_still' 80 || fail "co-79 r8 ($1): the camera did not come to rest in the new pane: $(camera), focused $(core_focus)"
 }
 in_new_pane "co-81a"
 key Super+c
@@ -1394,6 +1397,8 @@ until_ok 'no_hint_bar' 40 || fail "dm-1: co-79 r8 (xp runs): a hint bar shows in
 until_ok 'no_hint_bar' 20 ||
     fail "dm-1: co-79 r8: in a pane with xp running a hint bar shows (bar: $(hint_words))"
 ok "co-79 r8: in a pane with xp running no hint bar shows (dm-1)"
+camera_prev='' camera_hold=0
+until_ok 'camera_still' 80 || fail "co-79 r8: the camera did not come to rest in the pane with xp running: $(camera), focused $(core_focus)"
 key Super+Alt+2
 until_ok 'probe | grep -q "^$term xp $manager_out "' 40 ||
     fail "co-79 r8: the told Super+Alt+2 in a pane with xp running did not give the window to it: $(probe | grep "^$term "), notices '$(notices)'"

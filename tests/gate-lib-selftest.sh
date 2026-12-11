@@ -404,5 +404,16 @@ probes=$(wc -l <"$stub/runs" 2>/dev/null || echo 0)
     echo "FAIL: cpu_probe_ms ran $probes workers, want 4 (one process understates the slowdown of the 4 threads of the renderer, sh-66)"
     failures=$((failures + 1))
 }
+in_new_pane_body=$(sed -n '/^in_new_pane() {/,/^}/p' "$repo/tests/gate-construct-cube.sh")
+manager_give_body=$(sed -n '/pane.manager .{"manager": "xp"/,/^key Super+Alt+2$/p' "$repo/tests/gate-construct-cube.sh")
+for body in "$in_new_pane_body" "$manager_give_body"; do
+    case $body in
+    *camera_still*) ;;
+    *)
+        echo "FAIL: gate-construct-cube.sh sends a told key (Super+Alt+2, co-79 r8) while the camera still glides into the new pane: it must wait for camera_still first (sh-98, sh-100: the key is lost, notices '')"
+        failures=$((failures + 1))
+        ;;
+    esac
+done
 [ "$failures" = 0 ] || exit 1
 echo "ok: gate-lib-selftest"
