@@ -298,6 +298,9 @@ fn send_identity(head: &ZwlrOutputHeadV1, properties: &PhysicalProperties) {
 }
 
 /// Creates a mode object of a head and sends its properties.
+///
+/// The mode event comes first, because it creates the object for the
+/// client. wlr-randr shows 0x0 modes otherwise.
 fn new_mode(
     display: &DisplayHandle,
     head: &ZwlrOutputHeadV1,
@@ -308,8 +311,6 @@ fn new_mode(
     let object = client
         .create_resource::<ZwlrOutputModeV1, _, State>(display, head.version(), mode)
         .ok()?;
-    // The mode event comes first, because it creates the object for the
-    // client. wlr-randr shows 0x0 modes otherwise.
     head.mode(&object);
     object.size(mode.size.w, mode.size.h);
     if mode.refresh > 0 {
@@ -345,6 +346,9 @@ fn sync_modes(
 
 /// Sends the properties of a head that differ from `old`, or all of them
 /// without `old`.
+///
+/// The other properties count only while the head is on; a head that
+/// turns on gets all of them.
 fn send_state(
     head: &ZwlrOutputHeadV1,
     modes: &[ZwlrOutputModeV1],
@@ -354,8 +358,6 @@ fn send_state(
     if old.is_none_or(|o| o.enabled != new.enabled) {
         head.enabled(i32::from(new.enabled));
     }
-    // The other properties count only while the head is on; a head that
-    // turns on gets all of them.
     if new.enabled {
         send_properties(head, modes, new, old.filter(|o| o.enabled));
     }
@@ -420,6 +422,7 @@ impl Pending {
 
 impl State {
     /// Records the choice of a client for one head of a configuration.
+    /// A head of another manager.
     fn choose(
         &self,
         object: &ZwlrOutputConfigurationV1,
@@ -443,7 +446,6 @@ impl State {
                 config::Error::AlreadyConfiguredHead,
                 "the head is already configured",
             ),
-            // A head of another manager.
             None => {}
         }
     }

@@ -299,6 +299,7 @@ impl Tty {
     }
 
     /// Turns an output on again in a mode, with a new global.
+    /// The new compositor takes the mode of the output.
     pub fn enable_output(&mut self, output: &Output, mode: Mode) -> Result<(), String> {
         let (node, crtc) = self.find_off(output)?;
         let connector = self
@@ -308,7 +309,6 @@ impl Tty {
             .map(|(_, c)| c.clone())
             .ok_or("the output is gone")?;
         let drm = drm_mode(&connector, mode)?;
-        // The new compositor takes the mode of the output.
         output.change_current_state(Some(mode), None, None, None);
         let surface = self.start((node, crtc), output, &connector, drm)?;
         let device = self.devices.get_mut(&node).ok_or("the GPU is gone")?;
@@ -321,6 +321,7 @@ impl Tty {
 
     /// Turns an output off: its CRTC stops and its global goes away. The
     /// connector stays for [`Self::enable_output`].
+    /// The drop of the `DrmOutput` turns the CRTC off.
     pub fn disable_output(&mut self, output: &Output) -> Result<(), String> {
         let (node, crtc) = self.find_on(output)?;
         let device = self.devices.get_mut(&node).ok_or("the GPU is gone")?;
@@ -332,7 +333,6 @@ impl Tty {
         device
             .disabled
             .insert(crtc, (surface.output, surface.connector));
-        // The drop of the DrmOutput turns the CRTC off.
         drop(surface.compositor);
         Ok(())
     }
@@ -471,6 +471,8 @@ fn find_primary_gpu(seat: &str) -> Option<DrmNode> {
 }
 
 /// Shares the buffer formats of the primary GPU with the clients.
+///
+/// The global stays when its handle drops.
 fn init_buffers(state: &mut State) -> Result<(), String> {
     let State {
         backend,
@@ -490,7 +492,6 @@ fn init_buffers(state: &mut State) -> Result<(), String> {
     let feedback = DmabufFeedbackBuilder::new(tty.primary_gpu.dev_id(), renderer.dmabuf_formats())
         .build()
         .map_err(|e| format!("dmabuf feedback: {e:?}"))?;
-    // The global stays when its handle drops.
     dmabuf_state.create_global_with_default_feedback::<State>(display_handle, &feedback);
     Ok(())
 }
@@ -674,8 +675,6 @@ fn create_output(
 }
 
 /// The size, make, model and serial number of a monitor, from its EDID.
-// The type of the EDID info is private in smithay-drm-extras, so the
-// closures cannot name its methods.
 #[expect(
     clippy::redundant_closure_for_method_calls,
     reason = "the EDID type is private in smithay-drm-extras, so the closures cannot name its methods"
@@ -736,6 +735,9 @@ pub(crate) fn retire_global(
 
 /// Renders an output, unless a frame of it still waits for its vblank. A
 /// paused session renders nothing; its activation renders all outputs.
+///
+/// Without damage, the screen keeps the frame of an earlier lock,
+/// and that hides the session as well.
 fn render(state: &mut State, node: DrmNode, crtc: crtc::Handle) {
     if tty(state).is_some_and(|t| !t.session.is_active()) {
         return;
@@ -759,8 +761,6 @@ fn render(state: &mut State, node: DrmNode, crtc: crtc::Handle) {
         surface.rendered_at = Some(frame);
     }
     if !queued {
-        // Without damage, the screen keeps the frame of an earlier lock,
-        // and that hides the session as well.
         if surface(state, node, crtc).is_some_and(|s| s.shown_lock.is_some()) {
             let generation = state.lock_generation();
             state.frame_shown(&output, generation);
@@ -778,6 +778,8 @@ fn pointer_on(state: &State, output: &Output) -> Option<Point<f64, Logical>> {
 }
 
 /// Renders the cursor and the scene. Returns whether the frame has damage.
+///
+/// Over the lock, only the lock client sets the cursor.
 fn draw(
     state: &mut State,
     node: DrmNode,
@@ -808,7 +810,6 @@ fn draw(
             .renderer(&tty.primary_gpu, &device.render_node, format)
     }
     .map_err(|e| format!("{e:?}"))?;
-    // Over the lock, only the lock client sets the cursor.
     let fallback = CursorImageStatus::default_named();
     let cursor_status = match (&*lock, &*cursor_status) {
         (Some(lock), CursorImageStatus::Surface(s)) if !lock.owns(s) => &fallback,
@@ -839,6 +840,9 @@ fn draw(
 /// Renders the elements. Returns whether the frame has damage. A frame
 /// with a backdrop scans out only the cursor, so that the frame behind
 /// the backdrop holds every element that it blurs.
+///
+/// Another session can leave the CRTCs bound otherwise, for
+/// example after a VT switch; a fresh state recovers.
 fn present<'a>(
     manager: &mut Manager,
     surface: &mut Surface,
@@ -859,8 +863,6 @@ fn present<'a>(
     let frame = match frame {
         Ok(frame) => frame,
         Err(err) => {
-            // Another session can leave the CRTCs bound otherwise, for
-            // example after a VT switch; a fresh state recovers.
             if test_failed(&err) {
                 log_error("resetting a GPU failed", manager.device_mut().reset_state());
             }
@@ -907,6 +909,9 @@ fn test_failed(err: &(dyn std::error::Error + 'static)) -> bool {
 
 /// The frame reached the screen: its surfaces learn when, and the output
 /// can render again.
+///
+/// The GPU work and the wait for the vblank count; one refresh of wait
+/// is normal.
 fn vblank(state: &mut State, node: DrmNode, crtc: crtc::Handle, meta: Option<&DrmEventMetadata>) {
     let now = state.clock.now();
     let Some(entry) = surface(state, node, crtc) else {
@@ -914,8 +919,6 @@ fn vblank(state: &mut State, node: DrmNode, crtc: crtc::Handle, meta: Option<&Dr
     };
     entry.queued = false;
     let output = entry.output.clone();
-    // The GPU work and the wait for the vblank count; one refresh of wait
-    // is normal.
     if let Some(frame) = entry.rendered_at.take() {
         let budget = frame_duration(&output) * 2;
         state.frame_rendered(&output.name(), budget, frame);
@@ -973,6 +976,10 @@ fn schedule(state: &mut State, node: DrmNode, crtc: crtc::Handle, delay: Duratio
 }
 
 /// Another session took the devices, or gave them back.
+///
+/// Another session can have lit the CRTCs of the outputs
+/// that are off; a fresh state turns them off, and the
+/// outputs that are on set their modes again.
 fn session_event(state: &mut State, event: SessionEvent) {
     if matches!(event, SessionEvent::PauseSession) {
         state.press_via = None;
@@ -993,9 +1000,6 @@ fn session_event(state: &mut State, event: SessionEvent) {
                     "resuming a GPU failed",
                     device.manager.lock().activate(false),
                 );
-                // Another session can have lit the CRTCs of the outputs
-                // that are off; a fresh state turns them off, and the
-                // outputs that are on set their modes again.
                 if !device.disabled.is_empty() {
                     log_error(
                         "resetting a GPU failed",
@@ -1014,6 +1018,9 @@ fn session_event(state: &mut State, event: SessionEvent) {
     }
 }
 
+/// The sysfs entry of a removed device is gone, and
+/// `DrmNode::from_dev_id` fails without it: the open devices
+/// know their node.
 fn udev_event(state: &mut State, event: UdevEvent) {
     match event {
         UdevEvent::Added { device_id, path } => {
@@ -1025,9 +1032,6 @@ fn udev_event(state: &mut State, event: UdevEvent) {
             }
         }
         UdevEvent::Removed { device_id } => {
-            // The sysfs entry of a removed device is gone, and
-            // `DrmNode::from_dev_id` fails without it: the open devices
-            // know their node.
             let node = tty(state)
                 .and_then(|t| t.devices.keys().find(|n| n.dev_id() == device_id).copied());
             if let Some(node) = node {

@@ -312,6 +312,8 @@ fn named(core: &mut Core, admin: &mut crate::testing::Client, cap: Option<&str>)
 
 /// A frame queued before a lost capability gets nothing of the screen
 /// into the shm of the killed client.
+///
+/// The client sends nothing more; the tick comes one refresh later.
 #[test]
 fn a_lost_capability_drops_the_queued_frames_of_a_capturer() {
     let (mut core, dir) = socket_dir("cap");
@@ -332,7 +334,6 @@ fn a_lost_capability_drops_the_queued_frames_of_a_capturer() {
         "clients.create",
         json!({"name": "agent", "capabilities": []}),
     );
-    // The client sends nothing more; the tick comes one refresh later.
     std::thread::sleep(Duration::from_millis(60));
     core.dispatch();
     core.dispatch();
@@ -348,6 +349,8 @@ fn a_lost_capability_drops_the_queued_frames_of_a_capturer() {
 }
 
 /// A client without any input gets no token with serial 0.
+///
+/// The wiring works: a token without a serial is refused.
 #[test]
 fn a_token_with_serial_zero_is_refused() {
     let (mut core, dir) = socket_dir("zero");
@@ -361,7 +364,6 @@ fn a_token_with_serial_zero_is_refused() {
     token.commit();
     agent.roundtrip(&mut core);
     let kept = core.state.activation_state.tokens().count();
-    // The wiring works: a token without a serial is refused.
     let refused = activation.get_activation_token(&agent.queue.handle(), ());
     refused.commit();
     agent.roundtrip(&mut core);
@@ -423,6 +425,15 @@ fn map_layer(
 /// A full-screen top-layer panel of a client socket gets the keys after one
 /// click; that click mints no tokens once the user moved on to another
 /// client.
+///
+/// The user clicks into the panel and types.
+///
+/// The user moves on: a launcher of the main socket in the overlay
+/// layer gets the next clicks and keys.
+///
+/// Later, the agent mints two tokens with its old serial.
+///
+/// Typed keys reach a top layer panel after a click, as documented.
 #[test]
 fn one_old_press_mints_no_tokens_after_the_focus_moved() {
     let (mut core, dir) = socket_dir("lock");
@@ -434,13 +445,10 @@ fn one_old_press_mints_no_tokens_after_the_focus_moved() {
     let _keyboard = seat.get_keyboard(&agent.queue.handle(), ());
     let full = KeyboardInteractivity::Exclusive;
     let _panel = map_layer(&mut agent, &mut core, Layer::Top, None, full);
-    // The user clicks into the panel and types.
     click_and_type(&mut core, (30.0, 20.0));
     agent.roundtrip(&mut core);
     let typed = agent.app.keys;
     let press = *agent.app.button_serials.last().expect("a press");
-    // The user moves on: a launcher of the main socket in the overlay
-    // layer gets the next clicks and keys.
     let (ours, theirs) = UnixStream::pair().unwrap();
     core.state
         .display_handle
@@ -462,7 +470,6 @@ fn one_old_press_mints_no_tokens_after_the_focus_moved() {
     agent.roundtrip(&mut core);
     assert_eq!(agent.app.keys, typed, "the agent got no further keys");
     assert!(other.app.keys >= 1, "the other client got the keys");
-    // Later, the agent mints two tokens with its old serial.
     let activation: XdgActivationV1 = agent.bind(1);
     for _ in 0..2 {
         let token = activation.get_activation_token(&agent.queue.handle(), ());
@@ -474,7 +481,6 @@ fn one_old_press_mints_no_tokens_after_the_focus_moved() {
     drop(other);
     drop(core);
     std::fs::remove_dir_all(&dir).unwrap();
-    // Typed keys reach a top layer panel after a click, as documented.
     assert!(typed > 0);
     assert_eq!(
         tokens, 0,
@@ -484,6 +490,8 @@ fn one_old_press_mints_no_tokens_after_the_focus_moved() {
 
 /// The main socket keeps the idle globals and the security context
 /// manager, and a sandbox keeps the idle globals.
+///
+/// An idle inhibitor of the main socket binds and works.
 #[test]
 fn a_sandbox_keeps_the_idle_globals() {
     let mut core = Core::new();
@@ -502,7 +510,6 @@ fn a_sandbox_keeps_the_idle_globals() {
     ] {
         assert!(main.offers(part), "main socket lacks {part}");
     }
-    // An idle inhibitor of the main socket binds and works.
     let (ours, theirs) = UnixStream::pair().unwrap();
     let sandbox = ClientState {
         security_context: Some(smithay::wayland::security_context::SecurityContext {
@@ -527,6 +534,8 @@ fn a_sandbox_keeps_the_idle_globals() {
 
 /// A popup grab of a client socket with serial 0 and no input takes no
 /// keyboard.
+///
+/// The user types into a launcher of the main socket.
 #[test]
 fn a_popup_grab_with_serial_zero_keeps_no_keyboard() {
     let (mut core, dir) = socket_dir("popup");
@@ -534,7 +543,6 @@ fn a_popup_grab_with_serial_zero_keeps_no_keyboard() {
     let mut admin = core.admin();
     let created = admin.ok(&mut core, "clients.create", json!({"name": "agent"}));
     let path = PathBuf::from(created["wayland"].as_str().unwrap());
-    // The user types into a launcher of the main socket.
     let mut user = Wayland::connect(&mut core);
     user.layer(&mut core, Layer::Top, KeyboardInteractivity::OnDemand);
     let launcher = smithay::desktop::layer_map_for_output(&output)
@@ -621,6 +629,8 @@ delegate_noop!(App: ignore wayland_protocols::wp::pointer_constraints::zv1::clie
 
 /// A full-screen top-layer panel of a client socket locks no pointer that
 /// only passes over it, without the keyboard focus.
+///
+/// The user only moves the pointer across the screen.
 #[test]
 fn a_hover_locks_no_pointer_of_a_client_socket() {
     use wayland_protocols::wp::pointer_constraints::zv1::client::zwp_pointer_constraints_v1::{
@@ -644,7 +654,6 @@ fn a_hover_locks_no_pointer_of_a_client_socket() {
         (),
     );
     agent.roundtrip(&mut core);
-    // The user only moves the pointer across the screen.
     crate::input::move_pointer(&mut core.state, (30.0, 20.0).into(), InputTime::now());
     agent.roundtrip(&mut core);
     let server = core.state.seat.get_pointer().unwrap();
@@ -721,6 +730,8 @@ fn a_client_socket_takes_no_camera() {
 
 /// A client socket attaches, focuses, closes and configures only the
 /// windows of its own Wayland socket, and a claim gets it no others.
+///
+/// New windows under the claim of the agent: only its own go to it.
 #[test]
 fn a_client_socket_adopts_no_foreign_window() {
     let (mut core, dir, mut agent, wayland) = agent_ipc("adopt");
@@ -756,7 +767,6 @@ fn a_client_socket_adopts_no_foreign_window() {
     assert!(message.contains("only right after a press"), "{message}");
     core.state.pressed = Some("agent".into());
     agent.ok(&mut core, "scene.apply", focus);
-    // New windows under the claim of the agent: only its own go to it.
     core.state.pointer_layout = (10.0, 10.0).into();
     user.toplevel(&mut core, "next");
     own.toplevel(&mut core, "own-next");
@@ -809,6 +819,10 @@ fn click(core: &mut Core, at: (f64, f64)) {
 /// A client socket takes the keyboard with `focus_node` only right after
 /// a click on its own node, once per click; a key press in between ends
 /// the chance.
+///
+/// Holding the keyboard, it moves it among its nodes.
+///
+/// The main socket keeps `focus_node` without a press.
 #[test]
 fn a_client_socket_focuses_a_node_only_after_its_own_press() {
     let (mut core, dir, mut agent, _) = agent_ipc("focus-node");
@@ -825,7 +839,6 @@ fn a_client_socket_focuses_a_node_only_after_its_own_press() {
     click(&mut core, (10.0, 10.0));
     agent.ok(&mut core, "scene.apply", focus.clone());
     assert_eq!(core.state.scene.focused_node(), Some("field"));
-    // Holding the keyboard, it moves it among its nodes.
     agent.ok(&mut core, "scene.apply", focus.clone());
     agent.ok(&mut core, "scene.apply", unfocus);
     refused(&mut agent, &mut core);
@@ -839,7 +852,6 @@ fn a_client_socket_focuses_a_node_only_after_its_own_press() {
         false,
     );
     refused(&mut agent, &mut core);
-    // The main socket keeps focus_node without a press.
     let mut wm = core.named("wm");
     let menu = json!({"create": {"id": "menu", "kind": "group", "parent": "root"}});
     wm.ok(
@@ -1069,10 +1081,15 @@ fn open_agent(
 /// `clients.create` (D33, D40): the granted one passes the gate, one
 /// without it gets the capability code, and an equal create answers that
 /// the socket exists.
+///
+/// No renderer here either: the granted capture then fails with "no
+/// renderer yet" instead, which the test reads as "past the gate".
+///
+/// A socket without the capability gets the capability code.
+///
+/// Equal capabilities keep the socket.
 #[test]
 fn a_client_socket_has_the_capabilities_of_its_file() {
-    // No renderer here either: the granted capture then fails with "no
-    // renderer yet" instead, which the test reads as "past the gate".
     let dir = crate::testing::scratch_dir("chora-caps");
     let mut core = Core::new();
     core.state.ipc.path = Some(dir.join("wayland-1.sock"));
@@ -1083,13 +1100,11 @@ fn a_client_socket_has_the_capabilities_of_its_file() {
     agent.ok(&mut core, "hello", json!({"name": "agent"}));
     let (error_code, message) = agent.fails(&mut core, "screen.capture", json!({"output": "A"}));
     assert_ne!(error_code, RpcError::MISSING_CAPABILITY, "{message}");
-    // A socket without the capability gets the capability code.
     let guest = admin.ok(&mut core, "clients.create", json!({"name": "guest"}));
     let mut visitor = core.connect_to(&PathBuf::from(guest["path"].as_str().unwrap()));
     visitor.ok(&mut core, "hello", json!({"name": "guest"}));
     let (error_code, _) = visitor.fails(&mut core, "screen.capture", json!({"output": "A"}));
     assert_eq!(error_code, RpcError::MISSING_CAPABILITY);
-    // Equal capabilities keep the socket.
     let (error_code, _) = admin.fails(
         &mut core,
         "clients.create",
@@ -1105,6 +1120,8 @@ fn a_client_socket_has_the_capabilities_of_its_file() {
 /// hint to change `clients.yaml`, the list of `grants.list` stays what
 /// the create gave, and a create with other capabilities recreates the
 /// socket at the same path.
+///
+/// Other capabilities recreate the socket: the capture is gone.
 #[test]
 fn the_grants_of_a_client_socket_name_point_at_the_file() {
     let dir = crate::testing::scratch_dir("chora-caps-file");
@@ -1126,7 +1143,6 @@ fn the_grants_of_a_client_socket_name_point_at_the_file() {
         admin.ok(&mut core, "grants.list", json!({})),
         json!({"agent": ["screen.capture"]}),
     );
-    // Other capabilities recreate the socket: the capture is gone.
     let again = open_agent(&mut core, &mut admin, &[]);
     assert_eq!(again["path"], created["path"]);
     assert!(path.exists(), "the recreated socket keeps its path");

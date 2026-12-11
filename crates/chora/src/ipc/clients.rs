@@ -58,6 +58,8 @@ impl State {
     /// a name with its capabilities, and returns their paths. The same
     /// capabilities keep the socket; other capabilities recreate it and
     /// end its Wayland clients (D33, D40).
+    /// Beyond the cap, the stream closes at once.
+    /// A connection through the socket has exactly these (D33).
     pub(super) fn ipc_client_socket(&mut self, create: &Create) -> Result<Value, RpcError> {
         let name = &create.name;
         let base = (self.ipc.path.as_ref())
@@ -92,7 +94,6 @@ impl State {
             Generic::new(wayland, Interest::READ, Mode::Level),
             move |_, listener, state| {
                 while let Ok((stream, _)) = listener.accept() {
-                    // Beyond the cap, the stream closes at once.
                     if count.load(Ordering::Relaxed) < MAX_PER_SOCKET_U32 {
                         state.insert_named_client(stream, &owner, &count);
                     }
@@ -114,13 +115,13 @@ impl State {
                 capabilities: wanted.clone(),
             },
         );
-        // A connection through the socket has exactly these (D33).
         self.grants.set_exact(name.clone(), wanted);
         Ok(json!({"path": dir.join(IPC), "wayland": dir.join(WAYLAND)}))
     }
 
     /// Inserts a Wayland client of the client socket of a name, with the
     /// grants of the name at this moment.
+    /// Clients that went leave the list here.
     fn insert_named_client(&mut self, stream: UnixStream, name: &str, count: &Arc<AtomicU32>) {
         let granted = [Capability::InputInject, Capability::ScreenCapture]
             .into_iter()
@@ -137,7 +138,6 @@ impl State {
             Ok(client) => {
                 let handle = self.display_handle.backend_handle();
                 if let Some(socket) = self.ipc.clients.get_mut(name) {
-                    // Clients that went leave the list here.
                     socket
                         .clients
                         .retain(|id| handle.get_client_data(id.clone()).is_ok());
@@ -151,6 +151,8 @@ impl State {
     /// Disconnects the Wayland clients of the client socket of a name that
     /// got one of the capabilities, or all of them without capabilities,
     /// so that a revoke ends what a client got at its connection.
+    /// A killed client stays until its next request; its frames that
+    /// wait for a tick must not get the screen.
     pub fn disconnect_wayland(&mut self, name: &str, capabilities: &[Capability]) {
         let Some(socket) = self.ipc.clients.get_mut(name) else {
             return;
@@ -171,8 +173,6 @@ impl State {
             }
             !hit
         });
-        // A killed client stays until its next request; its frames that
-        // wait for a tick must not get the screen.
         let gone = |client: Option<ClientId>| client.is_some_and(|id| killed.contains(&id));
         self.copies.wlr.retain(|c| !gone(c.client()));
         self.copies.ext.retain(|w| !gone(w.client()));
@@ -181,6 +181,9 @@ impl State {
     /// The capabilities for a new socket of a name. An existing socket
     /// with the same capabilities, or with none asked for, stays and
     /// answers `socket_exists`; other capabilities close it first (D40).
+    /// The same file gives back what the revoke binding took.
+    /// The old connections keep running; they get the new
+    /// capabilities first, also when the new socket fails to open.
     fn settle_socket(
         &mut self,
         name: &str,
@@ -189,7 +192,6 @@ impl State {
     ) -> Result<BTreeSet<Capability>, RpcError> {
         if let Some(socket) = self.ipc.clients.get(name) {
             if wanted.as_ref().is_none_or(|w| *w == socket.capabilities) {
-                // The same file gives back what the revoke binding took.
                 if let Some(wanted) = wanted {
                     self.grants.set_exact(name.to_owned(), wanted);
                 }
@@ -200,8 +202,6 @@ impl State {
         }
         let wanted = wanted.unwrap_or_default();
         if self.ipc.clients.contains_key(name) {
-            // The old connections keep running; they get the new
-            // capabilities first, also when the new socket fails to open.
             self.grants.set_exact(name.to_owned(), wanted.clone());
             if !wanted.contains(&Capability::GrabAny) {
                 self.revoke_free_grabs(name);
@@ -213,13 +213,13 @@ impl State {
 
     /// Why `clients.create` of a name without a socket must fail, if it
     /// must.
+    /// A live connection of the name would share the nodes and grants.
     fn check_new_socket(&self, name: &str) -> Result<(), RpcError> {
         if !crate::methods::valid_name(name) {
             return Err(rejected(format!(
                 "{name:?}: a client name for a socket has lowercase letters, digits, _, - and ., from a letter"
             )));
         }
-        // A live connection of the name would share the nodes and grants.
         if self.ipc.live(name) {
             return Err(RpcError::new(
                 RpcError::NAME_TAKEN,
