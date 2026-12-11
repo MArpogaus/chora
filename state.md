@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-11 05:04 UTC)
+## Now (2026-12-11 05:24 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 04:23 week: 50.1 % (lanes: seven_day warning)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 05:24 week: 50.9 % (lanes: seven_day warning)
 trunk: dev 1d88091b (04:47 cube-flake); last full-green: a784e666 (05:03, flakes sh-108 matrix, sh-109 keys; 4412 s)
 
 burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
@@ -24,9 +24,9 @@ burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
 | Lane | Model, id | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet med, standing | 05:03 a784e666 GREEN (sh-108, 109); 1d88091b run |
-| matrix-flake.md | sonnet med, …djeYAd | 04:00 land gate step 87/92 |
-| co95-fix.md (F7, co-95) | sonnet med, …waLjP | 04:40 start (cause: cube aimed from the flying camera) |
-| xp-readable-flake.md (xp-64) | sonnet med, …kDt1y9 | 03:30 8/8 fixed; land retry (nohup) |
+| matrix-flake.md | sonnet med, …djeYAd | 05:00 land try 3 (dev moved) |
+| co95-fix.md (F7, co-95) | sonnet med, …waLjP | 05:08 flight reds cleared; rerun for a blend red |
+| xp-readable-flake.md (xp-64) | sonnet med, …kDt1y9 | 05:18 land gate 52/92 |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
 0. (rc 11, F7) beat 0: round 2: beat0-blend, beat0-flight-r2 LANDED; beat0-take LANDED fecb3276 (co-96, xp-65 closed; co-95 open): co95-cause DONE (cube aim), co95-fix; xp-66 (I5 start menu) after xp-readable-flake; pace; then a take on a full-green head, 12-11 (owner 12:28).
