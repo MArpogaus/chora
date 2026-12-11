@@ -1098,3 +1098,44 @@ fn a_flight_between_the_stood_back_cube_and_a_pane_is_even() {
     steps_evenly(&mut construct, (centre, reach, at), &mut ms, "fly-out");
     chora_kit::clock::set(None);
 }
+
+/// co-95 (beat0-take, flight tiling.in and tiling.out, rc 11 F7): the
+/// stood back cube stands still while the camera flies to a pane and
+/// back. `cube_faces` aimed it from the flying camera, so it slid up to
+/// 1121 px towards the view axis and dropped back in one frame when the
+/// camera passed its first corner. Its centre on the screen stays within
+/// 1 px of where it stood in every frame of the fly-in and the fly-out.
+#[test]
+fn the_cube_stands_still_while_the_camera_flies_to_a_pane() {
+    let (mut construct, _core, _lines) = super::with_hint_bar("reach-flight-still");
+    let (centre, reach) = {
+        let host = construct.cube.as_ref().unwrap();
+        (host.centre(), host.shape.reach())
+    };
+    a_pane_behind_the_cube(&mut construct, centre, reach);
+    construct.frame().unwrap();
+    let before = construct.cube.as_ref().unwrap().round().0[0];
+    let mut ms = 0.0;
+    chora_kit::clock::set(Some(ms));
+    for (what, fly) in [("fly-in", true), ("fly-out", false)] {
+        if fly {
+            construct.fly_in_for(0, 700.0).unwrap();
+        } else {
+            construct.fly_out().unwrap();
+        }
+        let mut frames = 0;
+        while construct.glide.is_some() {
+            ms += 33.3;
+            chora_kit::clock::set(Some(ms));
+            construct.step_glide().unwrap();
+            frames += 1;
+            let now = construct.cube.as_ref().unwrap().round().0[0];
+            assert!(
+                (now - before).abs() <= 1.0,
+                "{what}, frame {frames}: the cube moved from {before:.1} to {now:.1}"
+            );
+        }
+        assert!(frames > 5, "{what}: {frames} frames");
+    }
+    chora_kit::clock::set(None);
+}
