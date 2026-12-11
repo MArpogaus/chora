@@ -1,8 +1,8 @@
 # State
 
-## Now (2026-12-11 03:48 UTC)
+## Now (2026-12-11 04:23 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 03:23 week: 49.4 % (lanes: seven_day warning)
+budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-11: 53.9 %, then +5 %/day (owner 12-08 14:13); tokens.py 04:23 week: 50.1 % (lanes: seven_day warning)
 trunk: dev fecb3276 (03:46 beat0-take); last full-green: a2c8d673 (03:35, 89 PASS + 3 flakes, 4325 s)
 
 burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
@@ -24,8 +24,8 @@ burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
 | Lane | Model, id | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet med, standing | 03:36 a2c8d673 GREEN, sh-105..107; a784e666 run |
-| matrix-flake.md | sonnet med, …djeYAd | 03:24 7/8 (red = sh-85); landing |
-| co95-cause.md (F7, co-95) | Fable med, …dkP2tH | 03:52 start |
+| matrix-flake.md | sonnet med, …djeYAd | 04:00 land gate step 87/92 |
+| co95-cause.md (F7, co-95) | Fable med, …dkP2tH | 04:22 reading flight poses |
 | cube-flake.md (sh-98) | sonnet med, …Tdk7MU | 03:24 landing |
 | xp-readable-flake.md (xp-64) | sonnet med, …kDt1y9 | 03:30 8/8 fixed; land retry (nohup) |
 ## Queue (% week; reserve 0.7 %)
