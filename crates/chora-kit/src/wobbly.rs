@@ -336,6 +336,8 @@ impl Wobble {
     }
 
     /// One step of 10 ms.
+    /// Each neighbour pulls the point to keep the distance between
+    /// their places.
     fn integrate(&mut self, origin: [f64; 2]) {
         let (ms, level) = (STEP_MS, self.level);
         let mut acceleration = [[0.0; 3]; COUNT];
@@ -349,8 +351,6 @@ impl Wobble {
                 ];
                 continue;
             }
-            // Each neighbour pulls the point to keep the distance between
-            // their places.
             let near = neighbours(i);
             for j in &near {
                 let rest = self.place(*j, origin);
@@ -387,6 +387,7 @@ impl Wobble {
 
     /// A point of the Bézier surface of the control points at (u, v) from
     /// 0 to 1.
+    /// Moved on by the time since the last step.
     fn bezier(&self, u: f64, v: f64) -> [f64; 3] {
         let weights = |t: f64| {
             let s = 1.0 - t;
@@ -396,7 +397,6 @@ impl Wobble {
         let mut point = [0.0; 3];
         for (row, a) in wv.iter().enumerate() {
             for (col, b) in wu.iter().enumerate() {
-                // Moved on by the time since the last step.
                 let i = row * SIDE + col;
                 let p = [0, 1, 2].map(|axis| {
                     self.at[i][axis]
@@ -470,17 +470,17 @@ fn smooth(data: &[[f64; 3]; COUNT]) -> [[f64; 3]; COUNT] {
 mod tests {
     use super::*;
 
+    /// The window jumps 100 pixels to the right with the pointer.
+    /// The drawn mesh has the fine grid.
     #[test]
     fn a_drag_bends_the_far_side_more_than_the_grab_point() {
         let size = [400.0, 300.0];
         let mut w = Wobble::new(size, [0.0, 0.0], [200.0, 10.0]);
-        // The window jumps 100 pixels to the right with the pointer.
         w.step([100.0, 0.0], 1.0 / 60.0);
         let grab_lag = 100.0 + w.place(w.grab, [0.0, 0.0])[0] - w.at[w.grab][0];
         let corner_lag = 100.0 + w.place(COUNT - 1, [0.0, 0.0])[0] - w.at[COUNT - 1][0];
         assert!(corner_lag > grab_lag + 10.0, "{corner_lag} vs {grab_lag}");
         assert!(w.bend([100.0, 0.0]) > 20.0);
-        // The drawn mesh has the fine grid.
         let mesh = w.mesh([100.0, 0.0]);
         assert_eq!(mesh.points.len(), 21 * 21);
     }
@@ -566,9 +566,10 @@ mod tests {
         (bend, origin[0] + grab[0] - drawn[0])
     }
 
+    /// Within one step of 10 ms, in which the window moves 12 pixels.
+    /// The drawn point under the pointer lags only a little.
     #[test]
     fn the_grid_moves_the_same_at_any_rate_of_the_pointer() {
-        // Within one step of 10 ms, in which the window moves 12 pixels.
         let (steady, lag) = drag(10);
         for ms in [1, 2, 8] {
             let (bend, _) = drag(ms);
@@ -577,14 +578,13 @@ mod tests {
                 "{bend} at {ms} ms, {steady} at 10 ms"
             );
         }
-        // The drawn point under the pointer lags only a little.
         assert!(lag > 1.0 && lag < 15.0, "the drawn point lags {lag} pixels");
     }
 
+    /// A drag at 1200 pixels a second with a move every 4 ms, drawn
+    /// every 16 ms.
     #[test]
     fn the_drawn_window_moves_evenly_from_frame_to_frame() {
-        // A drag at 1200 pixels a second with a move every 4 ms, drawn
-        // every 16 ms.
         let grab = [200.0, 0.0];
         let mut w = Wobble::new([400.0, 300.0], [0.0, 0.0], grab);
         let start = Instant::now();

@@ -175,11 +175,11 @@ impl<S: Settings> File<S> {
 
     /// Refuses a change while the file is broken, so that no save writes
     /// over it.
+    /// The fix comes first, since the answer may be cut.
     fn unbroken(&self) -> Result<(), RpcError> {
         let Some(err) = &self.broken else {
             return Ok(());
         };
-        // The fix comes first, since the answer may be cut.
         Err(RpcError::new(
             RpcError::REJECTED,
             format!(
@@ -218,14 +218,14 @@ impl<S: Settings> File<S> {
     }
 
     /// `settings.get` and `settings.set`, with the schema of `S`.
+    /// `settings.set` takes the keys to change only, also of a
+    /// nested struct.
     #[must_use]
     pub fn methods() -> Vec<ExportMethod> {
         let mut schema = schema::<S>();
         if let Some(root) = schema.as_object_mut() {
             root.remove("$schema");
             root.remove("title");
-            // `settings.set` takes the keys to change only, also of a
-            // nested struct.
             root.remove("required");
             let defs = root.get_mut("$defs").and_then(Value::as_object_mut);
             for def in defs.into_iter().flat_map(|d| d.values_mut()) {
@@ -315,15 +315,16 @@ impl<S: Settings> Store for File<S> {
 }
 
 /// Reads the settings at `path`, or `default` without a file there.
+///
+/// One path for every file, so that a key it leaves out takes its
+/// default also where the type has an `Option`. A wrong value then
+/// has no line number; a wrong YAML still has one.
 fn read<S: Settings>(path: &Path, default: &str) -> Result<S, String> {
     let text = match crate::read_text(path, crate::MAX_TEXT) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => default.into(),
         Err(e) => return Err(format!("{}: {e}", path.display())),
     };
-    // One path for every file, so that a key it leaves out takes its
-    // default also where the type has an `Option`. A wrong value then
-    // has no line number; a wrong YAML still has one.
     serde_saphyr::from_str_with_options(&text, options())
         .map_err(|e| e.to_string())
         .and_then(|v| complete(v, default))
@@ -644,6 +645,7 @@ pub(crate) mod tests {
 
     /// The saved file has mode 0600, and a symlink to the settings, for
     /// example into a dotfiles repository, stays a symlink.
+    /// A dangling symlink keeps its target too.
     #[test]
     fn a_save_writes_through_a_symlink_with_mode_0600() {
         use std::os::unix::fs::PermissionsExt as _;
@@ -660,7 +662,6 @@ pub(crate) mod tests {
         assert!(std::fs::read_to_string(&real).unwrap().contains("gap: 6"));
         let mode = real.metadata().unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
-        // A dangling symlink keeps its target too.
         std::fs::remove_file(&real).unwrap();
         file.save().unwrap();
         assert!(link.symlink_metadata().unwrap().is_symlink());

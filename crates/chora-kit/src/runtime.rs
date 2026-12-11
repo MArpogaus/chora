@@ -1048,6 +1048,7 @@ mod tests {
 
     /// Check, apply, save: a change that fails to apply leaves the file
     /// as it was; a change that fails to save stays applied.
+    /// A directory where the file should be: the save fails.
     #[test]
     fn set_settings_applies_before_it_saves() {
         let dir = dir("runtime-set");
@@ -1067,7 +1068,6 @@ mod tests {
         assert_eq!(plugin.applied, 9);
         assert!(std::fs::read_to_string(&path).unwrap().contains("gap: 9"));
 
-        // A directory where the file should be: the save fails.
         let blocked = dir.join("blocked.yaml");
         plugin.settings = File::<Demo>::load(blocked.clone(), DEFAULT).unwrap();
         std::fs::create_dir_all(&blocked).unwrap();

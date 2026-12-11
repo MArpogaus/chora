@@ -54,12 +54,13 @@ pub mod xdg;
 /// # Errors
 ///
 /// The directory, the temporary file or the rename fails.
+///
+/// A dangling symlink still names its target.
 pub fn write_file(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
     use std::io::Write as _;
     let dir = path.parent().unwrap_or(std::path::Path::new("."));
     std::fs::create_dir_all(dir)?;
     let target = std::fs::canonicalize(path).unwrap_or_else(|_| {
-        // A dangling symlink still names its target.
         std::fs::read_link(path).map_or_else(|_| path.to_path_buf(), |l| dir.join(l))
     });
     let (tmp, mut file) = new_temp(&target)?;
@@ -262,13 +263,13 @@ mod tests {
         std::fs::remove_dir_all(runtime).unwrap();
     }
 
+    /// A file of /proc claims 0 bytes; the read stops at the cap.
     #[test]
     fn devices_fifos_and_large_files_are_refused() {
         let err = super::read_file(Path::new("/dev/zero"), 1 << 20).unwrap_err();
         assert!(err.to_string().contains("not a regular file"), "{err}");
         assert!(super::check_file(Path::new("/dev/zero")).is_err());
         assert!(super::check_file(Path::new("/proc/self/mem")).is_err());
-        // A file of /proc claims 0 bytes; the read stops at the cap.
         assert!(super::read_file(Path::new("/proc/self/maps"), 10).is_err());
     }
 

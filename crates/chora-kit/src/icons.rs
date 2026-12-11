@@ -193,8 +193,8 @@ fn read_small_png(path: &Path) -> Option<Vec<u8>> {
         .then_some(bytes)
 }
 
+/// Desktop files may name an icon by its path.
 fn search_all(order: &[String], name: &str, size: Option<u32>) -> Option<PathBuf> {
-    // Desktop files may name an icon by its path.
     let path = Path::new(name);
     if path.is_absolute() {
         return path.is_file().then(|| path.into());

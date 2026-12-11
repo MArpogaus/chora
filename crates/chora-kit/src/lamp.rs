@@ -78,6 +78,8 @@ impl Lamp {
 
 /// The grid points of the genie in scene coordinates at a progress from 0
 /// (the window) to 1 (inside the button).
+///
+/// The bottom rows start first and reach the button first.
 fn genie(from: [f64; 4], to: [f64; 4], progress: f64) -> Vec<[f64; 2]> {
     let [left0, top0, width, height] = from;
     let [left1, top1, width1, height1] = to;
@@ -87,7 +89,6 @@ fn genie(from: [f64; 4], to: [f64; 4], progress: f64) -> Vec<[f64; 2]> {
     let mut points = Vec::with_capacity(((COLS + 1) * (ROWS + 1)) as usize);
     for row in 0..=ROWS {
         let down = f64::from(row) / f64::from(ROWS);
-        // The bottom rows start first and reach the button first.
         let way = smooth((flow * (1.0 + LAG) - (1.0 - down) * LAG).clamp(0.0, 1.0));
         let start = top0 + down * height;
         let row_y = start + (top1 + down * height1 - start) * way;
