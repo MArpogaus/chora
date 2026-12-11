@@ -24,8 +24,8 @@ burn-down: F7 demo: beats 1-9 PASS (6eb05ea9); left: beat 0, take
 | Lane | Model, id | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet med, standing | 01:15 93652763 GREEN, flakes sh-102, 103 |
-| matrix-flake.md | sonnet med, …djeYAd | 01:17 start |
-| mc-remote-flake.md | sonnet med, …ZjmLmcv | 01:17 start |
+| matrix-flake.md | sonnet med, …djeYAd | 01:25 baseline |
+| mc-remote-flake.md | sonnet med, …ZjmLmcv | 01:49 not red 8/8; until_ok :312 |
 | beat0-take.md (F7, co-95, 96, xp-65) | sonnet high, …a7RBjF | 01:25 take run |
 | cube-flake.md (sh-98) | sonnet med, …Tdk7MU | 01:25 8-run loop |
 | xp-readable-flake.md (xp-64) | sonnet med, …kDt1y9 | 01:25 8/8, landing |
