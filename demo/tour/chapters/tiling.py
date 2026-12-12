@@ -9,7 +9,6 @@ from harness import Expect
 from slides import slide
 from chapters.checks import Diff, shown, gone, both, logged, notice_is_new, moved, fuzzel_log, box_says, rows_have, volume_is, first_rows
 
-NOTES = "/home/user/notes"
 O = "HEADLESS-1"
 
 

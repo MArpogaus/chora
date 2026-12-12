@@ -75,7 +75,7 @@ def run(ctx):
     stub = f"{L.dir}/stub"; os.makedirs(stub, exist_ok=True)
     yaml = open(f"{REPO}/plugins/chora-xp/xp.yaml").read().replace("sounds: true", "sounds: false").replace("test_accept_injected_keys: false", "test_accept_injected_keys: true")
     open(f"{L.dir}/xp.yaml", "w").write(yaml)
-    open("/home/user/notes/letter.txt", "w").write("")
+    open(f"{NOTES}/letter.txt", "w").write("")
     fuzzel_log(L.dir, stub)
     env = L.start([f"{BIN}/chora-xp", "--theme", f"{REPO}/flavors/xp/theme", "--config", f"{L.dir}/xp.yaml"], flavor="xp", xp=True,
                   companions=[[f"{BIN}/chora-notify", "--assets", f"{REPO}/flavors/xp/assets/notify"], [f"{BIN}/chora-assistant"]])
@@ -126,7 +126,7 @@ def run(ctx):
         t.wait(1.0); t.still("01-02b-no-editor"); t.wait(1.5); t.done()
         t.flush("card gone")
         S.dismiss_notices()
-        open(f"{stub}/mousepad", "w").write("#!/bin/sh\nexec foot --app-id=Notepad --title=Notepad -o pad=14x12 -o colors.background=ffffff -o colors.foreground=000000 -o 'font=DejaVu Sans Mono:size=11' -o cursor.blink=no -e sh -c 'cat >>/home/user/notes/letter.txt'\n")
+        open(f"{stub}/mousepad", "w").write(f"#!/bin/sh\nexec foot --app-id=Notepad --title=Notepad -o pad=14x12 -o colors.background=ffffff -o colors.foreground=000000 -o 'font=DejaVu Sans Mono:size=11' -o cursor.blink=no -e sh -c 'cat >>{NOTES}/letter.txt'\n")
         os.chmod(f"{stub}/mousepad", 0o755)
         print("SET", S.ctl("call", "xp", "settings.set", json.dumps({"editor": "mousepad"})), flush=True)
         t.flush("set")

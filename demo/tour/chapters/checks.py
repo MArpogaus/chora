@@ -6,7 +6,8 @@ import dataclasses, os, shutil
 
 from harness import Expect
 
-LETTER = "/home/user/notes/letter.txt"
+DEMO_HOME = os.environ.get("DEMO_HOME", "/home/user")
+LETTER = f"{DEMO_HOME}/notes/letter.txt"
 
 
 @dataclasses.dataclass

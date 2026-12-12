@@ -48,11 +48,12 @@ CAPTION_SECONDS = 6.0
 SAID_SECONDS = 3.0
 CLOSING_FADE = 1.5
 OUTPUT_OF = {"tiling": "tiling_output", "mc": "mc_output"}
-FILES = {"letter": "/home/user/notes/letter.txt"}
+DEMO_HOME = os.environ.get("DEMO_HOME", "/home/user")
+FILES = {"letter": f"{DEMO_HOME}/notes/letter.txt"}
 EDGE = "640x720+1280+0"
 FPS = 30
 FACE_OUTPUT = "VIRTUAL-{}"
-CHROMIUM = "/opt/pw-browsers/chromium-*/chrome-linux64/chrome"
+CHROMIUM = os.environ.get("CHORA_CHROMIUM", "/opt/pw-browsers/chromium-*/chrome-linux64/chrome")
 
 
 def load(path=DEFAULT_FILE):

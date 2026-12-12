@@ -98,6 +98,7 @@ YAML
 
 env_file=$config/env
 XDG_CONFIG_HOME=$config CHORA_BIN=$bin PATH=$bin:$PATH CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000} \
+    CHORA_XP_THEME=$repo/flavors/xp/theme \
     "$repo/tests/headless-session.sh" "$size" -- "$bin/chora-construct" >"$env_file" 2>&1 &
 session=$!
 for _ in $(seq 120); do

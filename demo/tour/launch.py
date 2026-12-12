@@ -14,7 +14,9 @@ import tempfile
 import time
 
 REPO = os.environ.get("TOUR_REPO") or str(pathlib.Path(__file__).resolve().parents[2])
-BIN = f"{REPO}/target/debug"
+BIN = os.environ.get("CHORA_BIN") or f"{REPO}/target/debug"
+DEMO_HOME = os.environ.get("DEMO_HOME", "/home/user")
+NOTES = f"{DEMO_HOME}/notes"
 SCRATCH = os.environ.get("TOUR_SCRATCH", "/tmp/claude-0/tour")
 CONTENT = f"{REPO}/demo/content.py"
 SAMPLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample.rs")
@@ -92,7 +94,7 @@ def foot_stub(directory, history, sample):
     return f"""#!/bin/sh
 c={directory}/count; n=$(cat $c 2>/dev/null || echo 0); echo $((n+1)) >$c
 colors="-o colors.background=1a1b26 -o colors.foreground=c0caf5 -o pad=14x12 -o cursor.blink=no"
-if [ $n = 0 ]; then exec env HISTFILE={history} PS1='$ ' PROMPT_COMMAND='history -a' /usr/bin/foot --app-id=shell --title=shell $colors -o 'font=DejaVu Sans Mono:size=10' sh -c 'cd /home/user/notes; exec bash --norc --noprofile -i'; fi
+if [ $n = 0 ]; then exec env HISTFILE={history} PS1='$ ' PROMPT_COMMAND='history -a' /usr/bin/foot --app-id=shell --title=shell $colors -o 'font=DejaVu Sans Mono:size=10' sh -c 'cd {NOTES}; exec bash --norc --noprofile -i'; fi
 case $((n % 3)) in 1) k=code;; 2) k=notes;; 0) k=page;; esac
 args=""; [ $k = code ] && args={sample}
 exec /usr/bin/foot --app-id=$k --title=$k $colors -o 'font=DejaVu Sans Mono:size=9' -e sh -c "sleep {TILE_WAIT}; python3 -I {CONTENT} $k $args; exec sleep infinity"
@@ -153,7 +155,7 @@ esac
 
 def programs_yaml(stub):
     items = [
-        ("Editor", "editor", "nano /home/user/notes/friday.md"),
+        ("Editor", "editor", f"nano {NOTES}/friday.md"),
         ("Notes", "notes", "python3 -I %s notes" % CONTENT),
         ("Chart", "chart", "python3 -I %s palette" % CONTENT),
         ("Page", "page", "python3 -I %s page" % CONTENT),
@@ -198,7 +200,7 @@ def without_writers(directory, path):
     return joined
 
 
-def notepad_stub(stub, letter="/home/user/notes/letter.txt"):
+def notepad_stub(stub, letter=f"{NOTES}/letter.txt"):
     """The GUI editor that Notepad of xp finds (a `mousepad` on PATH): a foot window that appends what is typed to
     `letter`, so a gate reads the text from a file. Returns the path of the stub."""
     path = f"{stub}/mousepad"
@@ -208,7 +210,7 @@ def notepad_stub(stub, letter="/home/user/notes/letter.txt"):
     return path
 
 
-def notepad_app(stub, letter="/home/user/notes/letter.txt"):
+def notepad_app(stub, letter=f"{NOTES}/letter.txt"):
     """The Notepad of the demo (a `mousepad` on PATH): demo/notepad.py in a white foot window titled "Untitled - Notepad", a menu
     bar on its first row and a beam as caret; it writes the whole text to `letter` after each key. Returns the path."""
     path = f"{stub}/mousepad"
@@ -232,8 +234,8 @@ class Launcher:
         self.entries = ENTRIES if entries is None else entries
         os.makedirs(SCRATCH, exist_ok=True)
         self.dir = tempfile.mkdtemp(prefix=f"{name}.", dir=SCRATCH)
-        os.makedirs("/home/user/notes", exist_ok=True)
-        with open("/home/user/notes/friday.md", "w") as f:
+        os.makedirs(NOTES, exist_ok=True)
+        with open(f"{NOTES}/friday.md", "w") as f:
             f.write(FRIDAY)
         os.makedirs(f"{self.dir}/data/nano", exist_ok=True)
         self.name = name
@@ -272,7 +274,7 @@ class Launcher:
 
     def spawn(self, argv, env, log, **kw):
         out = open(os.path.join(self.dir, log), "w")
-        p = subprocess.Popen(argv, env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True, cwd="/home/user/notes", **kw)
+        p = subprocess.Popen(argv, env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True, cwd=NOTES, **kw)
         self.pids.append(p.pid)
         return p
 
