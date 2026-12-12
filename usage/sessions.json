@@ -530,5 +530,65 @@
    "input_tokens": 199,
    "output_tokens": 50176
   }
+ },
+ {
+  "id": "session_016iS3kQkCcV6PiCKvNhtTbZ",
+  "title": "chora lane demo-cards",
+  "created": "2026-12-12T00:27:13Z",
+  "updated": "2026-12-12T05:06:01Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cost_usd": 3.6575165
+  }
+ },
+ {
+  "id": "session_016iS3kM8iqu163KsJEy52uE",
+  "title": "chora lane demo-tilein",
+  "created": "2026-12-12T00:27:11Z",
+  "updated": "2026-12-12T05:11:07Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cost_usd": 1.09101624
+  }
+ },
+ {
+  "id": "session_016iS3kNvShqk2GFkHgJCtQM",
+  "title": "chora lane demo-panes",
+  "created": "2026-12-12T00:27:08Z",
+  "updated": "2026-12-12T05:09:32Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cost_usd": 1.56052948
+  }
+ },
+ {
+  "id": "session_016iS3kNRUBTgLJZW1iwQ1YS",
+  "title": "chora lane demo-burn",
+  "created": "2026-12-12T00:27:06Z",
+  "updated": "2026-12-12T05:17:03Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cost_usd": 1.2918605
+  }
+ },
+ {
+  "id": "session_016iS3kQ1WbTjr2PERDTCgdJ",
+  "title": "chora lane take-flake",
+  "created": "2026-12-12T00:27:04Z",
+  "updated": "2026-12-12T05:08:06Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cost_usd": 0.7924994
+  }
+ },
+ {
+  "id": "session_016iS3kNqKeGxDMSbwdQuxYn",
+  "title": "trunk-watch-r1",
+  "created": "2026-12-10T04:28:30Z",
+  "updated": "2026-12-12T04:51:50Z",
+  "model": "claude-sonnet-5-5",
+  "usage": {
+   "cost_usd": 9.56694236
+  }
  }
 ]
