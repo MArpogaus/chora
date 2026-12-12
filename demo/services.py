@@ -62,7 +62,7 @@ class Services:
         for `foot`, and not the chromium of this machine with its path and its flags (dj3a-2, dj3b-20); they stay in this script."""
         folder = os.path.join(self.dir, "stub-bin")
         os.makedirs(folder, exist_ok=True)
-        found = sorted(glob.glob("/opt/pw-browsers/chromium-*/chrome-linux64/chrome"))
+        found = sorted(glob.glob(os.environ.get("CHORA_CHROMIUM", "/opt/pw-browsers/chromium-*/chrome-linux64/chrome")))
         chromium = found[0] if found else "chromium"
         flags = ["--ozone-platform=wayland", "--no-sandbox", "--disable-gpu", "--no-first-run", f"--user-data-dir={REPO}/target/demo-browser", f"file://{REPO}/docs/"]
         path = os.path.join(folder, "browser")
