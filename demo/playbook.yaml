@@ -161,6 +161,7 @@ beats:
     steps:
     - {do: walk, keys: Down, seconds: 1.2}
     - {do: drag, pane: chromium-browser, x: 1180, y: 330, seconds: 1.4}
+    - {do: wait, seconds: 0.4}
     assert:
     - {space: {panes: [mc, foot, chromium-browser], cube: true}}
     - {capture: {name: arranged, colours: 40}}

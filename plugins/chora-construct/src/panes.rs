@@ -1,7 +1,9 @@
 //! Panes and their scene nodes: building the space, the pane nodes,
 //! uniforms, and moving, resizing and removing a pane.
 
-use chora_scene::ShaderEffect;
+use chora_scene::{Easing, ShaderEffect};
+
+use crate::hud::fade;
 
 use super::{
     BTreeMap, ClientError, Command, Construct, Content, FOCUS, FOG, FRONT, InputMode, Kind, LOOK,
@@ -9,6 +11,10 @@ use super::{
     PropsUpdate, RpcError, SKY, SPACE, ToplevelState, Transform, Uniform, WINDOWS, overlay_id,
     space, unique,
 };
+
+/// How long a pane takes to fade in and to move to a place that the construct gave it (dj3b-1,
+/// dj3b-2): a tween, never a jump from one frame to the next.
+pub(crate) const SETTLE_MS: f64 = 250.0;
 
 /// What the effects of the panes and their mirror images show: the
 /// focused pane, the fog, the accent, the gloss of the floor, the focal
@@ -472,6 +478,23 @@ impl Construct {
         self.placed_with(pane, lifting)
     }
 
+    /// The pane moves to its new place over `SETTLE_MS`, eased, as the commands of [`Self::placed`]
+    /// say it: a row that is laid again, or a pane that finds its slot, never jumps (dj3b-2).
+    pub(crate) fn settled(&self, pane: &Pane) -> Vec<Command> {
+        self.placed_with(pane, false)
+            .into_iter()
+            .map(|command| match command {
+                Command::Update { id, props } => Command::Animate {
+                    id,
+                    props,
+                    duration: SETTLE_MS,
+                    easing: Easing::EaseInOut,
+                },
+                other => other,
+            })
+            .collect()
+    }
+
     /// As [`Self::placed`], with no transform of the pane and its mirror image while `lifting`: the
     /// lift places them itself.
     pub(crate) fn placed_with(&self, pane: &Pane, lifting: bool) -> Vec<Command> {
@@ -656,6 +679,7 @@ impl Construct {
                     transform: Some(Transform::from_matrix(space::mirror_model(
                         &self.lens, pane.at, pane.size, pane.yaw, k,
                     ))),
+                    opacity: Some(0.0),
                     ..PropsUpdate::default()
                 },
             ),
@@ -669,6 +693,7 @@ impl Construct {
                     transform: Some(Transform::from_matrix(space::pane_model(
                         pane.at, pane.size, pane.yaw,
                     ))),
+                    opacity: Some(0.0),
                     ..PropsUpdate::default()
                 },
             ),
@@ -687,6 +712,7 @@ impl Construct {
                 },
             ));
         }
+        commands.extend([&pane.mirror(), &pane.node()].map(|id| fade(id, 1.0, SETTLE_MS)));
         commands
     }
 }

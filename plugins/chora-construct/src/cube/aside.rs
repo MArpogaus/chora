@@ -304,7 +304,7 @@ impl Construct {
         Ok(true)
     }
 
-    /// Puts the pane `k` at `to` at once, facing the eye; a pane that gave way keeps its home and gets
+    /// Moves the pane `k` to `to` over `SETTLE_MS`, facing the eye; a pane that gave way keeps its home and gets
     /// the new place beside the cube.
     fn relay(&mut self, k: usize, to: [f64; 2]) -> Result<(), ClientError> {
         let eye = [self.pose.x, self.pose.z];
@@ -313,7 +313,7 @@ impl Construct {
             aside.beside = beside;
         }
         (self.panes[k].at, self.panes[k].yaw) = beside;
-        self.rt.conn.apply(self.placed(&self.panes[k]))
+        self.rt.conn.apply(self.settled(&self.panes[k]))
     }
 
     /// While a cube stands back and the pose has changed (a glide of the
