@@ -2749,12 +2749,12 @@ pub(crate) mod tests {
         assert!(none.is_none(), "a plain key goes to the client");
     }
     #[test]
-    fn an_injected_key_that_counts_as_real_keeps_the_pointer_gate() {
+    fn an_injected_key_never_follows_the_pointer_gate() {
         let (mut core, _face, _space) = manager_of_a_face_and_one_under_the_pointer();
         core.state.injected_press_is_real = true;
         assert!(
-            matches!(alt_y(&core, true), Some(super::KeyAction::Swallow)),
-            "in the test mode an injected key is a key of the person"
+            matches!(alt_y(&core, true), Some(super::KeyAction::Grab(_, _, true))),
+            "an injected key follows the keyboard of the person, never the pointer"
         );
     }
 

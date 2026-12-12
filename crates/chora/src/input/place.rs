@@ -16,8 +16,9 @@ use smithay::{
 /// a chord of another manager took the place. An injected key follows the
 /// same place, the keyboard of the person, but never the pointer, which
 /// an injection moves too: without a keyboard place it goes to the grab.
-/// In the test mode of `injected_press_is_real` it counts as a key of
-/// the person.
+/// The test mode of `injected_press_is_real` counts an injected button
+/// press as an act of the person; it never makes an injected key follow
+/// the pointer.
 pub(super) fn grab_action(
     state: &State,
     mods: &ModifiersState,
@@ -28,7 +29,7 @@ pub(super) fn grab_action(
         return None;
     }
     state.ipc.grab_for_where(mods, syms, |_| true)?;
-    let by_pointer = !injected || state.injected_press_is_real;
+    let by_pointer = !injected;
     let place = key_place(state, by_pointer);
     let keyboard = focus_owner(state);
     let held_back = |conn| {
