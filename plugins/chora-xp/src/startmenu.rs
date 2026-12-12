@@ -703,8 +703,9 @@ impl Menu {
 
     /// Opens the cascade of All Programs or of the Control Panel, unless
     /// it is open, and closes the other one. All Programs grows up from its
-    /// button; the Control Panel opens beside the menu, level with its
-    /// row.
+    /// button, beside the whole menu and not over its right column, whose
+    /// rows a click must reach (xp-66); the Control Panel opens beside the
+    /// menu, level with its row.
     fn open_root(&mut self, theme: &mut Theme, icons: &mut Icons, index: usize) -> Vec<Command> {
         if self.root == index && !self.cascades.is_empty() {
             return Vec::new();
@@ -712,8 +713,10 @@ impl Menu {
         let mut commands = self.close_from(theme, 0);
         self.root = index;
         let [x, y, w, h] = self.entries[index].rect;
+        let all_programs = self.entries[index].kind == Kind::AllPrograms;
+        let w = if all_programs { WIDTH - x - FRAME } else { w };
         let row = [self.origin[0] + x, self.origin[1] + y, w, h];
-        let parent = (self.entries[index].kind != Kind::AllPrograms).then(|| {
+        let parent = (!all_programs).then(|| {
             // As if the menu had the shadow of a cascade.
             let shadow = self.margins.shadow();
             [self.origin[0], self.origin[1], WIDTH + shadow, self.height]
