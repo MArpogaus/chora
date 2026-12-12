@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-12 06:17 UTC)
+## Now (2026-12-12 06:24 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-12 04:00 to 12-19 04:00 UTC; cap 12-12: 14 %, +14 %/day, 98 % 12-18 (true scale: tokens.py CAL_K); tokens.py 05:24 week: 0.7 % (stop sign: lanes rate_limit seven_day warning)
 trunk: dev d3efbc77 = last full-green (17:20, 4808 s; flakes sh-119 xp-readable, sh-120 tiling-windows, sh-121 e2e-2)
@@ -24,11 +24,11 @@ burn-down: F7 demo: take r1 judged FIX by both (r3a 6 MAJOR, r3b 4 MAJOR); left:
 | Lane | Model, id | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet med, standing | d3efbc77 GREEN 17:20; idle |
-| mc-remote-cause.md (rc 3) | Fable med, L1v3 | 06:17 start (read-only) |
-| demo-burn.md (dj3a-1) | sonnet high, NRUB | red take; fixing |
-| demo-panes-r2.md (dj3b-1, 2) | sonnet high, PRMG | r1 PARTIAL 556812a8 (ctx); r2 05:32 |
-| demo-tilein.md (dj3a-6) | sonnet high, M8iq | fix in; take 2 |
-| demo-cards.md (dj3a-2) | sonnet high, QkCc | take 9 PASS; landing |
+| mc-remote-cause.md (rc 3) | Fable med, L1v3 | 06:17 running (read-only) |
+| demo-burn.md (dj3a-1) | sonnet high, NRUB | pane checks green; ash film rerun |
+| demo-panes-r2.md (dj3b-1, 2) | sonnet high, PRMG | red repro 556812a8; test next |
+| demo-tilein.md (dj3a-6) | sonnet high, M8iq | take 4 9/9 PASS; report, then land |
+| demo-cards.md (dj3a-2) | sonnet high, QkCc | land try 2 06:07 (226 k ctx; kept to land) |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-12 14 %, 12-13 28, 12-14 42, 12-15 56, 12-16 70, 12-17 84, 12-18 98. Old week ended at the limit 12-12 00:40 (lanes 429 until 04:00).
 0. (rc 11, F7) take r1 FIX (r3a, r3b); 5 lanes above; then construct drag, flights; take r2.
