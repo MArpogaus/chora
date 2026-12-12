@@ -825,7 +825,7 @@ class OneTake(unittest.TestCase):
         self.assertIn("construct__cube__open", tools)
         argv = [a["argv"][0] for t, a in said if t == "run_program"]
         self.assertIn("foot", argv)
-        self.assertTrue(any("chrom" in x for x in argv), argv)
+        self.assertIn("browser", argv)
         self.assertTrue(any(s["do"] == "drag" for s in steps), "the person arranges the views with the mouse")
         spaces = [c["space"] for st in self.beats()[3]["stages"] for c in st["assert"] if "space" in c]
         self.assertTrue(any({"mc", "foot"} <= set(sp["panes"]) and sp.get("cube") for sp in spaces), spaces)
@@ -1237,7 +1237,7 @@ class CardWords(unittest.TestCase):
             'construct.cube.open {"faces":4}',
             "Shall I start the program /opt/pw-browsers/chromium-1243/chrome-linux64/chrome --no-sandbox?",
             "call the method screencast.start of the client mc",
-            "file:///home/user/chora/docs/",
+            "file:///srv/site/docs/",
             "chrome --disable-gpu",
         ]:
             self.assertTrue(playbook.card_plain_errors(bad), bad)
