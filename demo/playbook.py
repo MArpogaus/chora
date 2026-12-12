@@ -495,9 +495,10 @@ def ink_red(image, rect, spec, name):
 
 
 def x_height(image, box, share=0.4, light=False):
-    """The x-height in px of the last line of dark text in `box` (fractions of the image: left, top, right, bottom): the rows
+    """The x-height in px of the last line of body text in `box` (fractions of the image: left, top, right, bottom): the rows
     of the line whose ink is at least `share` of the ink of its fullest row, where only the letters without ascender or
-    descender reach; 0 when the box has no ink. With `light` the text is light on a dark pane."""
+    descender reach; 0 when the box has no ink. A line of ink across the whole box is a bar (status line, scrollbar),
+    chrome and not text. With `light` the text is light on a dark pane."""
     width, height = image.size
     grey = image.convert("L").crop((int(box[0] * width), int(box[1] * height), int(box[2] * width), int(box[3] * height)))
     cols, rows = grey.size
@@ -508,7 +509,9 @@ def x_height(image, box, share=0.4, light=False):
         if count and start is None:
             start = y
         elif not count and start is not None:
-            line, start = (start, y), None
+            if ink[start] < 0.98 * cols:
+                line = (start, y)
+            start = None
     if line is None:
         return 0
     most = max(ink[line[0] : line[1]])

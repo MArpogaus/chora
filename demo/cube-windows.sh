@@ -34,7 +34,7 @@ import json, sys
 print(next((n["id"] for n in json.load(sys.stdin) if n["surface"].get("app_id") == sys.argv[1] and n.get("owner") == "xp"), ""))' "$1"
 }
 window() {
-    local name=$1 face=$2 x=$3 y=$4 width=$5 height=$6 pad=14x12 font=9 surface
+    local name=$1 face=$2 x=$3 y=$4 width=$5 height=$6 pad=14x12 font=13 surface
     shift 6
     [[ $face != - ]] || return 0
     if [[ $1 == mosaic || $1 == bars ]]; then

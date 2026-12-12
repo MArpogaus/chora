@@ -97,7 +97,7 @@ colors="-o colors.background=1a1b26 -o colors.foreground=c0caf5 -o pad=14x12 -o 
 if [ $n = 0 ]; then exec env HISTFILE={history} PS1='$ ' PROMPT_COMMAND='history -a' /usr/bin/foot --app-id=shell --title=shell $colors -o 'font=DejaVu Sans Mono:size=10' sh -c 'cd {NOTES}; exec bash --norc --noprofile -i'; fi
 case $((n % 3)) in 1) k=code;; 2) k=notes;; 0) k=page;; esac
 args=""; [ $k = code ] && args={sample}
-exec /usr/bin/foot --app-id=$k --title=$k $colors -o 'font=DejaVu Sans Mono:size=9' -e sh -c "sleep {TILE_WAIT}; python3 -I {CONTENT} $k $args; exec sleep infinity"
+exec /usr/bin/foot --app-id=$k --title=$k $colors -o 'font=DejaVu Sans Mono:size=13' -e sh -c "sleep {TILE_WAIT}; python3 -I {CONTENT} $k $args; exec sleep infinity"
 """
 
 
