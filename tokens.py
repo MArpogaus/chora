@@ -31,7 +31,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 UTC = timezone.utc
-RESET = "2026-12-12T04:00"  # next reset, Saturday 04:00 UTC
+RESET = "2026-12-19T04:00"  # next reset, Saturday 04:00 UTC
 # Owner readings (UTC, percent of the week, all models). Append each one.
 READINGS = [
     ("2026-12-05T17:02", 6),
@@ -40,6 +40,11 @@ READINGS = [
     ("2026-12-06T14:29", 16),
     ("2026-12-07T07:05", 18),
 ]
+# Week 12-05: every lane got "weekly limit" (seven_day 429) at 12-12 00:40 UTC
+# while this script counted 247.4 Mtok (it read 53.8 %: sessions.json stale
+# since 12-06, running lanes have no ledger line). Counted Mtok per percent
+# when no reading lies inside the week; the same blind spots, so it holds.
+CAL_K = 247.4e6 / 100
 MODEL_WEIGHT = {"opus": 1.0, "fable": 2.0, "sonnet": 0.6, "haiku": 0.2}
 COST = (1.0, 1.25, 0.1, 5.0)  # input, cache write, cache read, output
 KEYS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
@@ -168,7 +173,8 @@ def week(_args):
             print(f"  reading {p:3d} %  computed {c / k:5.1f} %")
         print(f"computed now: {grand / k:.1f} % (counts only listed sources)")
     else:
-        print("fit: no reading inside the counted window")
+        print(f"fit: no reading this week; CAL_K {CAL_K / 1e6:.2f} Mtok per percent (12-12 limit hit)")
+        print(f"computed now: {grand / CAL_K:.1f} % (counts only listed sources)")
 
 
 def forecast(_args):
