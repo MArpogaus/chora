@@ -176,13 +176,12 @@ fn event_loop(wm: &mut Wm) -> Result<(), ClientError> {
 /// drag, count as the last one: the event to handle, and the one after
 /// the moves.
 ///
-/// injected: only coalesces moves; hears drops injected ones in the handler
 ///
-/// injected: only coalesces moves; hears drops injected ones in the handler
 fn last_move(wm: &mut Wm, mut event: Event) -> Result<(Event, Option<Event>), ClientError> {
     while matches!(event, Event::PointerMoved { .. }) {
+        // injected: only coalesces moves; hears drops injected ones in the handler
         match wm.conn_event(Duration::from_micros(1))? {
-            Some(next @ Event::PointerMoved { .. }) => event = next,
+            Some(next @ Event::PointerMoved { .. }) => event = next, // injected: only coalesces moves; hears drops injected ones in the handler
             next => return Ok((event, next)),
         }
     }

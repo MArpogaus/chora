@@ -1015,10 +1015,6 @@ impl Tiling {
 
     /// A window that follows the pointer.
     ///
-    /// injected: the runtime drops an injected binding key unless it accepts them
-    /// injected: hears drops an injected event unless tiling accepts them
-    /// injected: hears drops an injected entry unless tiling accepts them
-    /// injected: hears drops an injected press unless tiling accepts them
     fn handle_scene(&mut self, event: Event) -> Result<(), ClientError> {
         if self.focus.hear(&event).is_some() || matches!(event, Event::FocusNode { .. }) {
             return Ok(());
@@ -1038,7 +1034,7 @@ impl Tiling {
             Event::InputKey {
                 binding,
                 state: PressState::Pressed,
-                ..
+                .. // injected: the runtime drops an injected binding key unless it accepts them
             } => return self.act(&binding),
             Event::InputButton {
                 binding,
@@ -1046,20 +1042,22 @@ impl Tiling {
                 position,
                 surface,
                 grab,
-                ..
+                .. // injected: hears drops an injected event unless tiling accepts them
             } => {
                 self.drag(&binding, state, position, surface);
                 self.take_given_drag(grab);
             }
             Event::InputMoved {
-                binding, position, ..
+                binding, position, .. // injected: hears drops an injected event unless tiling accepts them
             } if self.drag_to(&binding, position) => {}
             Event::PointerEntered { node, moved, .. } => {
+            // injected: hears drops an injected entry unless tiling accepts them
                 if !self.pointer_focus(&node, false, moved) {
                     return Ok(());
                 }
             }
             Event::PointerPressed { node, .. } => {
+            // injected: hears drops an injected press unless tiling accepts them
                 if !self.pointer_focus(&node, true, true) {
                     return Ok(());
                 }
@@ -1255,8 +1253,6 @@ impl Tiling {
     /// The events of the key list: `Esc` and a click outside hide it, and
     /// the keys that it takes go nowhere else. `None` for any other event.
     ///
-    /// injected: hears drops an injected key unless tiling accepts them
-    /// injected: hears drops an injected press unless tiling accepts them
     fn overlay_event(&mut self, event: &Event) -> Option<Result<(), ClientError>> {
         match event {
             Event::NodeKey {
@@ -1266,12 +1262,12 @@ impl Tiling {
                 code: _,
                 modifiers: _,
                 text: _,
-                injected: _,
+                injected: _, // injected: hears drops an injected key unless tiling accepts them
             } => {
                 let escape = self.keys_open() && key == "Escape" && *state == PressState::Pressed;
                 Some(if escape { self.hide_keys() } else { Ok(()) })
             }
-            Event::PointerPressed { node, .. }
+            Event::PointerPressed { node, .. } // injected: hears drops an injected press unless tiling accepts them
                 if self.keys_open() && node.starts_with(keys::KEYS) =>
             {
                 Some(if node.ends_with("scrim") {

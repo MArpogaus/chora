@@ -120,9 +120,6 @@ impl Host for Acting<'_> {
 impl Wm {
     /// The events of the grabs of keys and buttons.
     ///
-    /// injected: hears drops an injected key unless xp accepts them
-    /// injected: the runtime drops an injected binding key unless it accepts them
-    /// injected: hears drops an injected event unless xp accepts them
     pub(super) fn input(&mut self, event: Event) -> Vec<Command> {
         match event {
             Event::NodeKey {
@@ -132,7 +129,7 @@ impl Wm {
                 node: _,
                 code: _,
                 text: _,
-                injected: _,
+                injected: _, // injected: hears drops an injected key unless xp accepts them
             } => {
                 let shift = modifiers.iter().any(|m| m == "Shift");
                 let menu = key == "Menu" || (key == "F10" && shift);
@@ -141,20 +138,20 @@ impl Wm {
             Event::InputKey {
                 binding,
                 state: PressState::Pressed,
-                ..
+                .. // injected: the runtime drops an injected binding key unless it accepts them
             } => self.key(&binding),
             Event::InputKey {
                 binding,
                 state: PressState::Released,
-                ..
+                .. // injected: the runtime drops an injected binding key unless it accepts them
             } => self.key_released(&binding),
             Event::InputButton {
                 binding,
                 state,
                 position,
-                ..
+                .. // injected: hears drops an injected event unless xp accepts them
             } => self.button(&binding, state, position),
-            Event::InputMoved { position, .. } => self.drag_cube(position),
+            Event::InputMoved { position, .. } => self.drag_cube(position), // injected: hears drops an injected event unless xp accepts them
             _ => Vec::new(),
         }
     }

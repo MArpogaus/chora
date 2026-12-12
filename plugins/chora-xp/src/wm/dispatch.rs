@@ -18,12 +18,6 @@ impl Wm {
     /// client may ask to close a window of xp (`node.requested` close, D31),
     /// as the construct does on Super+x in a face (co-75).
     ///
-    /// injected: hears drops an injected press unless xp accepts them
-    /// injected: hears drops an injected move unless xp accepts them
-    /// injected: hears drops an injected release unless xp accepts them
-    /// injected: an injected wheel scrolls Help like a hand does
-    /// injected: hears drops an injected key unless xp accepts them
-    /// injected: hears drops an injected event unless xp accepts them
     #[expect(
         clippy::too_many_lines,
         reason = "one match over every event kind, in dispatch order"
@@ -75,11 +69,11 @@ impl Wm {
                 node,
                 button,
                 position,
-                ..
+                .. // injected: hears drops an injected press unless xp accepts them
             } => self.pressed(&node, button, position),
-            Event::PointerMoved { position, .. } => self.dragged(position),
-            Event::PointerReleased { node, position, .. } => self.released(&node, position),
-            Event::PointerScroll { node, dy, .. } => self.scrolled(&node, dy),
+            Event::PointerMoved { position, .. } => self.dragged(position), // injected: hears drops an injected move unless xp accepts them
+            Event::PointerReleased { node, position, .. } => self.released(&node, position), // injected: hears drops an injected release unless xp accepts them
+            Event::PointerScroll { node, dy, .. } => self.scrolled(&node, dy), // injected: an injected wheel scrolls Help like a hand does
             Event::OutputChanged { output } => {
                 let output = without_reserve(&self.reserved, output);
                 [self.rescale()?, self.output_changed(&output)].concat()
@@ -115,11 +109,11 @@ impl Wm {
             Event::Emitted { event, data, .. } if self.is_host_event(&event) => {
                 serde_json::from_value(data).map_or_else(|_| Vec::new(), |t| self.host_turned(t))
             }
-            event @ (Event::InputKey { .. }
-            | Event::InputButton { .. }
-            | Event::InputMoved { .. }
-            | Event::NodeKey { .. }) => self.input(event),
-            Event::PointerEntered { node, .. } => self.hovered(&node, true),
+            event @ (Event::InputKey { .. } // injected: hears drops an injected key unless xp accepts them
+            | Event::InputButton { .. } // injected: hears drops an injected event unless xp accepts them
+            | Event::InputMoved { .. } // injected: hears drops an injected event unless xp accepts them
+            | Event::NodeKey { .. }) => self.input(event), // injected: hears drops an injected key unless xp accepts them
+            Event::PointerEntered { node, .. } => self.hovered(&node, true), // injected: hears drops an injected event unless xp accepts them
             Event::PointerLeft { node } => self.hovered(&node, false),
             Event::EffectsDropped { client } if is_own(&client) => self.effects_dropped(),
             Event::AnimationDone {

@@ -392,7 +392,6 @@ impl Construct {
 
     /// A click on a word, and the pointer over one; whether a word took
     /// the event.
-    /// injected: `Construct::event` drops an injected pointer event first
     pub(crate) fn door_input(&mut self, event: &Event) -> Result<bool, ClientError> {
         match event {
             Event::PointerPressed {
@@ -410,6 +409,7 @@ impl Construct {
                 Ok(true)
             }
             Event::PointerEntered { node, .. } => {
+                // injected: Construct::event drops an injected pointer event first
                 self.doors.hover = Door::of(node).or(self.doors.hover);
                 Ok(false)
             }

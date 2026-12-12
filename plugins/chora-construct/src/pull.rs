@@ -200,16 +200,14 @@ impl Construct {
     /// output the designed drag works, and stood back a drag turns the
     /// cube, so no hint shows there.
     ///
-    /// injected: a hint draws, nothing acts
-    /// injected: a hint goes, nothing acts
     pub(crate) fn title_hint(&mut self, event: &Event) -> Result<(), ClientError> {
         let held = match event {
-            Event::PointerPressed { node, button, .. }
+            Event::PointerPressed { node, button, .. } // injected: a hint draws, nothing acts
                 if *button == BTN_LEFT && node.starts_with(TITLE) =>
             {
                 true
             }
-            Event::PointerReleased { node, button, .. }
+            Event::PointerReleased { node, button, .. } // injected: a hint goes, nothing acts
                 if *button == BTN_LEFT && node.starts_with(TITLE) =>
             {
                 false
@@ -247,7 +245,6 @@ impl Construct {
     /// title bar, moves no pane while the camera is in a window. Any
     /// other event goes back to the caller.
     ///
-    /// injected: `Construct::event` drops an injected pointer event first
     pub(crate) fn pulled(&mut self, event: Event) -> Result<Option<Event>, ClientError> {
         let released = match &event {
             Event::InputButton {
@@ -255,7 +252,7 @@ impl Construct {
                 position,
                 output,
                 local,
-                ..
+                .. // injected: Construct::event drops an injected pointer event first
             } => Some((output.clone(), *local, self.local(*position))),
             _ => None,
         };
@@ -274,7 +271,7 @@ impl Construct {
                 position,
                 surface: Some(surface),
                 grab: Some(grab),
-                ..
+                .. // injected: Construct::event drops an injected pointer event first
             } if binding == give::MOVE => {
                 let at = self.local(position);
                 self.take_pulled(&surface, at, &grab).map(|()| None)
@@ -283,7 +280,7 @@ impl Construct {
                 binding,
                 state: PressState::Pressed,
                 grab: None,
-                ..
+                .. // injected: Construct::event drops an injected pointer event first
             } if binding == give::MOVE && self.inside().is_some() => Ok(None),
             event => Ok(Some(event)),
         }
