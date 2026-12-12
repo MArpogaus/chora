@@ -336,6 +336,7 @@ pub fn dim(item: &Item) -> Vec<Command> {
 
 /// One hint: the caps of its key, its word, the keys after the word, the
 /// node that takes its click, and that node is a chip that exists.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Item {
     pub keys: Vec<String>,
     pub word: String,
@@ -363,6 +364,24 @@ pub fn capsule_width(look: &Look, items: &[Item]) -> f64 {
     #[allow(clippy::cast_precision_loss, reason = "a few hints")]
     let gaps = items.len().saturating_sub(1) as f64 * SEPARATOR;
     (2.0 * PAD + inner + gaps).ceil()
+}
+
+/// The items and the named face of a cube draw: while the cube turns,
+/// the pair the rest kept, so that a held turn leaves every screen-fixed
+/// node on its pixel; else the pair of now, which the draws keep for the
+/// next turn.
+#[must_use]
+#[allow(
+    dead_code,
+    reason = "the test reads it until the fix commits wire the draws"
+)]
+pub fn cube_draw(
+    kept: Option<&(Vec<Item>, usize)>,
+    now: (Vec<Item>, usize),
+    turning: bool,
+) -> (Vec<Item>, usize) {
+    let _ = (kept, turning);
+    now
 }
 
 /// The capsule over a program has one rounded rim: the hairline outside,
@@ -961,6 +980,53 @@ mod tests {
             assert!(key >= 8.0, "the dim key at {share:.2} reads {key:.2}:1");
             assert!(word >= 8.0, "the dim word at {share:.2} reads {word:.2}:1");
         }
+    }
+
+    /// Invariant I2 of the acts: a held turn leaves every screen-fixed
+    /// node on its pixel. The turn start names the next face and takes
+    /// the pull hint away, so a draw of the turn recomputes the items
+    /// and the capsule would move; the draws keep the pair of the rest
+    /// while the cube turns.
+    #[test]
+    fn a_held_turn_draws_the_cube_hints_of_the_rest() {
+        let item = |hit: &str, word: &str, chip| Item {
+            keys: vec!["Return".into()],
+            word: (*word).into(),
+            keys_last: false,
+            hit: (*hit).into(),
+            chip,
+        };
+        let rest = (
+            vec![
+                item("construct-mode-turn-left", "Turn left", true),
+                item("construct-mode-step-in", "Step in", true),
+                item("construct-mode-turn-right", "Turn right", true),
+                item("construct-hint-pull-out", "Pull out", false),
+                item("construct-hint-keys", "All keys", false),
+            ],
+            1usize,
+        );
+        let turn = (
+            vec![
+                rest.0[0].clone(),
+                rest.0[1].clone(),
+                rest.0[2].clone(),
+                rest.0[4].clone(),
+            ],
+            2usize,
+        );
+        let (items, named) = cube_draw(Some(&rest), (turn.0.clone(), turn.1), true);
+        assert_eq!(items, rest.0, "a held turn keeps the items of the rest");
+        assert_eq!(named, rest.1, "and the face the rest named");
+        let (items, named) = cube_draw(Some(&rest), (turn.0.clone(), turn.1), false);
+        assert_eq!(items, turn.0, "at rest the pair of now stands");
+        assert_eq!(named, turn.1);
+        let (items, named) = cube_draw(None, (turn.0.clone(), turn.1), true);
+        assert_eq!(
+            items, turn.0,
+            "a turn without the pair of the rest draws now"
+        );
+        assert_eq!(named, turn.1);
     }
 
     #[test]
