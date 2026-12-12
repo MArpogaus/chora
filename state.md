@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-12 07:49 UTC)
+## Now (2026-12-12 07:50 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-12 04:00 to 12-19 04:00 UTC; cap 12-12: 14 %, +14 %/day, 98 % 12-18; METER seven_day 3 % (lane rate_limit_event 07:01); tokens.py 07:24 week: 2.7 % (stop: seven_day warning)
 trunk: dev 730487ec (tilein 07:00); last full-green d3efbc77 (17:20, 4808 s; flakes sh-119 xp-readable, sh-120 tiling-windows, sh-121 e2e-2)
@@ -25,10 +25,10 @@ burn-down: F7 demo: take r1 FIX (r3a 6, r3b 4 MAJOR); left: fix lanes, take r2
 |---|---|---|
 | trunk-watch-r2.md | sonnet med, MhsP | 07:24 full gate on 730487ec |
 | mc-chat-light.md (rc 3, sh-126) | sonnet high, Lhcj | 07:08 start |
-| demo-burn-r2.md (dj3a-1) | sonnet high | on e08c3c99; ash 0.9 s red |
+| demo-burn-r2.md (dj3a-1) | sonnet high, Lhuq | 07:50 on e08c3c99; ash 0.9 s red |
 | demo-panes-r2.md (dj3b-1, 2) | sonnet high, PRMG | red repro 556812a8; test next |
 | demo-flights.md (dj3a-5, 4, dj3b-3) | sonnet high, PGbR | 07:02 start |
-| xp66-r2.md (xp-66, sh-125) | sonnet high | cascade over Control Panel |
+| xp66-r2.md (xp-66, sh-125) | sonnet high, Lk1b | 07:50 start |
 | demo-cards.md (dj3a-2) | sonnet high, QkCc | land try 2 06:07 (226 k ctx; kept to land) |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-12 14 %, 12-13 28, 12-14 42, 12-15 56, 12-16 70, 12-17 84, 12-18 98. Old week hit the limit 12-12 00:40.
