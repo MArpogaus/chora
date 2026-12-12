@@ -26,7 +26,7 @@ burn-down: F7 demo: take r1 judged FIX by both (r3a 6 MAJOR, r3b 4 MAJOR); left:
 | trunk-watch-r1.md | sonnet med, standing | d3efbc77 GREEN 17:20; idle |
 | take-flake.md (rc 11) | sonnet med, Q1Wb | b1 red on 076f9684 (base): 6 takes running |
 | demo-burn.md (dj3a-1) | sonnet high, NRUB | red take; fixing |
-| demo-panes-r2.md (dj3b-1, 2) | sonnet high | r1 PARTIAL 556812a8 (ctx); r2 05:4x |
+| demo-panes-r2.md (dj3b-1, 2) | sonnet high, PRMG | r1 PARTIAL 556812a8 (ctx); r2 05:32 |
 | demo-tilein.md (dj3a-6) | sonnet high, M8iq | fix in; take 2 |
 | demo-cards.md (dj3a-2) | sonnet high, QkCc | take 9 PASS; landing |
 ## Queue (% week; reserve 0.7 %)
