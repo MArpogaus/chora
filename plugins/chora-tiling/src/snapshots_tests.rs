@@ -199,3 +199,101 @@ fn the_empty_frame_of_a_window_that_leaves_has_no_glow_and_no_shadow() {
         );
     }
 }
+
+/// dj3a-6 (dj2-15, dm-23): the old picture of a tile hung under the fit of its surface, which scales a side that shrinks: the node had
+/// the new, smaller side, the fit drew it at the old size and brought it down to the new one, and the text of the old picture came
+/// out stretched, then condensed. The old picture hangs under the clip, never scaled, at its old size, and the box crops it.
+#[test]
+fn the_old_picture_of_a_tile_is_never_scaled_by_the_fit_of_its_surface() {
+    let (mut tiling, methods) = with_one_window("snapshot-unscaled");
+    let start = Instant::now();
+    let before = since(&methods, 0).len();
+    tiling.relayout_at(start).unwrap();
+    let covered = since(&methods, before);
+    let made = covered
+        .iter()
+        .find_map(|c| match c {
+            Command::Create {
+                id,
+                kind: NodeKind::Shader,
+                parent,
+                props,
+            } if props.snapshot == Some(true) => Some((id.clone(), parent.clone(), props.size)),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("a snapshot of s1: {covered:?}"));
+    assert_eq!(
+        made.1, "tc-s1",
+        "the snapshot hangs under the clip, not the fit: {covered:?}"
+    );
+    let old = made.2.expect("the snapshot has a size");
+    let before = since(&methods, 0).len();
+    tiling.release(start + Duration::from_millis(80)).unwrap();
+    let asked = since(&methods, before);
+    committed(&mut tiling, &covered);
+    committed(&mut tiling, &asked);
+    let before = since(&methods, 0).len();
+    tiling
+        .relayout_at(start + Duration::from_millis(100))
+        .unwrap();
+    let shown = since(&methods, before);
+    assert!(
+        !shown
+            .iter()
+            .any(|c| matches!(c, Command::Update { id, props }
+            if *id == made.0 && props.size.is_some_and(|size| size.map(f64::to_bits) != old.map(f64::to_bits)))),
+        "the snapshot keeps its old size, {old:?}: {shown:?}"
+    );
+}
+
+/// dj3a-6 (dj2-15): the old picture faded out over the new one in 200 ms while the box took 600 ms to its new size: a double image of
+/// two layouts, then the box with a strip. The old picture stands, cropped by the box, until the box has its new size, and goes
+/// at once: the new picture is the one that comes, never a blend.
+#[test]
+fn the_old_picture_stands_until_the_box_has_its_new_size_and_goes_without_a_blend() {
+    let (mut tiling, methods) = with_one_window("snapshot-cut");
+    let start = Instant::now();
+    let before = since(&methods, 0).len();
+    tiling.relayout_at(start).unwrap();
+    let covered = since(&methods, before);
+    let node = snapshot_node(&covered, "s1").or_else(|| {
+        covered.iter().find_map(|c| match c {
+            Command::Create { id, props, .. } if props.snapshot == Some(true) => Some(id.clone()),
+            _ => None,
+        })
+    });
+    let node = node.unwrap_or_else(|| panic!("a snapshot of s1: {covered:?}"));
+    let before = since(&methods, 0).len();
+    tiling.release(start + Duration::from_millis(80)).unwrap();
+    let asked = since(&methods, before);
+    committed(&mut tiling, &covered);
+    committed(&mut tiling, &asked);
+    let at = start + Duration::from_millis(100);
+    let before = since(&methods, 0).len();
+    tiling.relayout_at(at).unwrap();
+    let released = since(&methods, before);
+    let mid = at + Duration::from_secs_f64(crate::dress::RESHAPE / 2000.0);
+    let before = since(&methods, 0).len();
+    tiling.release(mid).unwrap();
+    let during = since(&methods, before);
+    let all: Vec<&Command> = released.iter().chain(&during).collect();
+    assert!(
+        !all.iter()
+            .any(|c| matches!(c, Command::Remove { id, .. } if *id == node)),
+        "the old picture stands while the box takes its new size: {all:?}"
+    );
+    assert!(
+        !all.iter()
+            .any(|c| matches!(c, Command::Animate { id, .. } if *id == node)),
+        "the old picture does not fade over the new one, a double image: {all:?}"
+    );
+    let end = at + Duration::from_secs_f64(crate::dress::RESHAPE / 1000.0 + 0.06);
+    let before = since(&methods, 0).len();
+    tiling.release(end).unwrap();
+    let gone = since(&methods, before);
+    assert!(
+        gone.iter()
+            .any(|c| matches!(c, Command::Remove { id, .. } if *id == node)),
+        "the old picture goes when the box has its new size: {gone:?}"
+    );
+}

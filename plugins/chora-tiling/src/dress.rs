@@ -353,6 +353,37 @@ mod tests {
         assert!(sx <= 0.75 && sy <= 0.75, "opens at {sx} x {sy} of its tile");
     }
 
+    /// dj3a-6 (dm-23, dj2-15, dj1-6): a new tile grows and fades in, eased out, from its start rect: it did appear opaque at 60 % of its
+    /// size in one frame (f2101), a pop.
+    #[test]
+    fn a_new_window_grows_and_fades_in_eased_out_from_nothing() {
+        let new = placed(Some([20, 20]), Mark::Focus);
+        let commands = place(None, &new, [20, 20], &ON);
+        let Command::Update { props, .. } = &commands[0] else {
+            panic!("{commands:?}")
+        };
+        assert!(
+            props.opacity.is_some_and(|o| o <= 0.1),
+            "the tile starts at an opacity of {:?}, not nothing: a pop",
+            props.opacity
+        );
+        let Some(Command::Animate {
+            props,
+            easing,
+            duration,
+            ..
+        }) = commands.get(1)
+        else {
+            panic!("{commands:?}")
+        };
+        assert_eq!(props.opacity, Some(1.0));
+        assert!(*duration >= OPEN, "{duration}");
+        assert!(
+            matches!(easing, Easing::EaseOut),
+            "a tile that opens starts fast and settles, {easing:?}"
+        );
+    }
+
     #[test]
     fn a_moved_window_slides_over_the_move_time_and_the_size_is_not_animated() {
         let before = placed(Some([20, 20]), Mark::Line);
