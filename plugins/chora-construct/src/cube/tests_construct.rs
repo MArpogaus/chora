@@ -240,9 +240,10 @@ fn open_adds_the_outputs_and_starts_the_manager_on_them() {
 /// motion, not a cut. The group of the cube is created clear and its
 /// opacity rises to 1 over at least 300 ms of frames (the group is updated
 /// in each frame, which would end an animation of the core, so the
-/// construct sets the opacity in those updates), and the camera glides to
-/// its place from further back, so that the first frame of the cube is not
-/// a screen of the xp desktop that was not there the frame before.
+/// construct sets the opacity in those updates), and the camera stays at
+/// its place (dj3b-1: a camera that starts further back moves every pane
+/// in the first frame), so that the first frame of the cube is not a
+/// screen of the xp desktop that was not there the frame before.
 #[test]
 fn opening_a_cube_is_a_motion() {
     let (mut construct, core, lines) = on_core("open-motion", cube_core(json!([])));
@@ -260,7 +261,10 @@ fn opening_a_cube_is_a_motion() {
     let mut ms = 0.0;
     chora_kit::clock::set(Some(ms));
     construct.open_cube(2).unwrap();
-    assert!(construct.glide.is_some(), "the camera glides to its place");
+    assert!(
+        construct.glide.is_some(),
+        "the frames come while the cube fades in"
+    );
     while construct.glide.is_some() {
         ms += 33.3;
         chora_kit::clock::set(Some(ms));

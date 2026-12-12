@@ -20,8 +20,8 @@ use super::{
     STAND, TURN, Tail, face_id, fill_id, launch, mirror_id, mul4,
 };
 use crate::{
-    BTreeMap, ClientError, Command, Construct, FLY_OUT_MS, PANES, Pose, PropsUpdate, RpcError,
-    Transform, Uniform, create, faces::Health, update,
+    BTreeMap, ClientError, Command, Construct, FLY_OUT_MS, PANES, PropsUpdate, RpcError, Transform,
+    Uniform, create, faces::Health, update,
 };
 
 /// How long a cube that opens takes to fade in (co-96): the group of the
@@ -94,26 +94,21 @@ impl Construct {
             self.remove_outputs(&outputs);
             return Err(ClientError::Rpc(err));
         }
-        let reach = host.shape.reach();
         self.cube = Some(host);
         self.covered_focus_to_nobody()?;
         self.open_modes()?;
-        self.glide_in_from(reach);
+        self.glide_in_place();
         self.frame()?;
         Ok(json!({"outputs": outputs}))
     }
 
-    /// The cube that opens comes into view: the camera starts `reach`
-    /// further back and glides smoothly to its place, while the cube fades
-    /// in (co-96).
-    fn glide_in_from(&mut self, reach: f64) {
+    /// The cube that opens fades in (co-96) with the camera where it is:
+    /// a camera that started further back would move every pane of the
+    /// space by a third of its size in the first frame (dj3b-1). The
+    /// glide goes nowhere; it only brings a frame every 16 ms while the
+    /// cube fades in.
+    fn glide_in_place(&mut self) {
         let place = self.pose;
-        let [fx, fz] = place.forward();
-        self.pose = Pose {
-            x: place.x - fx * reach,
-            z: place.z - fz * reach,
-            ..place
-        };
         self.glide_to(place, FLY_OUT_MS, None);
         if let Some(glide) = self.glide.as_mut() {
             glide.smooth = true;
