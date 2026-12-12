@@ -30,7 +30,7 @@ pub const RECOLOR: f64 = 600.0;
 /// the window to slide with them, in milliseconds.
 pub const RESHAPE: f64 = RECOLOR;
 
-/// The scale from which a window opens, about its centre.
+/// The scale from which a window opens, about its centre, from no opacity at all (dj3a-6).
 const OPEN_SCALE: f64 = 0.6;
 
 /// Blur, offset down and opacity of the shadow of a window without the
@@ -135,6 +135,17 @@ pub fn shadow_updates(placement: &Placement, on: bool, accent: [f64; 3]) -> Vec<
     .collect()
 }
 
+/// The change that opens a window: over `duration`, quick at first and settling, so that a tile grows and fades in and does not pop.
+#[must_use]
+pub fn open(id: String, props: PropsUpdate, duration: f64) -> Command {
+    Command::Animate {
+        id,
+        props,
+        duration,
+        easing: Easing::EaseOut,
+    }
+}
+
 /// A change of `props` of a node: at once, or over `duration`.
 #[must_use]
 pub fn change(id: String, props: PropsUpdate, animate: Option<f64>) -> Command {
@@ -193,7 +204,8 @@ pub fn scaled(at: [f64; 2], frame: [f64; 2], scale: f64) -> Transform {
 }
 
 /// The commands that put a window group at its place: a new window opens
-/// from 60 % (opaque, so that it is never see-through over a neighbour that slides away), a window that a tag switch brings back
+/// from 60 % and from no opacity, eased out (dj3a-6: it popped in at 60 % in one frame; a tile that
+/// is not ready is held until the ones that make room for it are, so that it never lies over them), a window that a tag switch brings back
 /// slides in, a window that moved slides, and without `animate` every one
 /// jumps. Every branch that is not an open carries the opacity 1: an update
 /// ends an open that still runs where it stands (a rebuild after a reload
@@ -230,9 +242,9 @@ pub fn place(
         None => vec![
             Command::Update {
                 id: group.clone(),
-                props: shown(scaled(target, frame, OPEN_SCALE), Some(1.0)),
+                props: shown(scaled(target, frame, OPEN_SCALE), Some(0.0)),
             },
-            change(group, to(end, Some(1.0)), Some(OPEN)),
+            open(group, to(end, Some(1.0)), OPEN),
         ],
         Some(s) if s.at.is_none() && dress.slide != 0.0 => vec![
             Command::Update {
@@ -333,7 +345,7 @@ mod tests {
         let Command::Update { props, .. } = &commands[0] else {
             panic!("{commands:?}")
         };
-        assert_eq!(props.opacity, Some(1.0));
+        assert_eq!(props.opacity, Some(0.0), "dj3a-6: it opens from nothing");
         assert_eq!(props.visible, Some(true));
     }
 
@@ -351,6 +363,37 @@ mod tests {
             .and_then(Transform::scale_2d)
             .unwrap();
         assert!(sx <= 0.75 && sy <= 0.75, "opens at {sx} x {sy} of its tile");
+    }
+
+    /// dj3a-6 (dm-23, dj2-15, dj1-6): a new tile grows and fades in, eased out, from its start rect: it did appear opaque at 60 % of its
+    /// size in one frame (f2101), a pop.
+    #[test]
+    fn a_new_window_grows_and_fades_in_eased_out_from_nothing() {
+        let new = placed(Some([20, 20]), Mark::Focus);
+        let commands = place(None, &new, [20, 20], &ON);
+        let Command::Update { props, .. } = &commands[0] else {
+            panic!("{commands:?}")
+        };
+        assert!(
+            props.opacity.is_some_and(|o| o <= 0.1),
+            "the tile starts at an opacity of {:?}, not nothing: a pop",
+            props.opacity
+        );
+        let Some(Command::Animate {
+            props,
+            easing,
+            duration,
+            ..
+        }) = commands.get(1)
+        else {
+            panic!("{commands:?}")
+        };
+        assert_eq!(props.opacity, Some(1.0));
+        assert!(*duration >= OPEN, "{duration}");
+        assert!(
+            matches!(easing, Easing::EaseOut),
+            "a tile that opens starts fast and settles, {easing:?}"
+        );
     }
 
     #[test]
@@ -476,15 +519,16 @@ mod tests {
         assert_eq!(from_of(&commands, "tg-s1", true), Vec::<[f64; 3]>::new());
     }
 
-    /// Demo-fix-b dm-23: a tile-in is a motion that a viewer reads: at least 250 ms, eased, and never see-through.
+    /// Demo-fix-b dm-23: a tile-in is a motion that a viewer reads: at least 250 ms and eased. dj3a-6: it fades in from nothing (the
+    /// tile is held until the ones that make room for it have, so it is not see-through over a neighbour); a move stays opaque.
     #[test]
-    fn a_tile_in_lasts_250_ms_or_more_is_eased_and_stays_opaque() {
+    fn a_tile_in_lasts_250_ms_or_more_is_eased_and_a_move_stays_opaque() {
         let new = placed(Some([20, 20]), Mark::Focus);
         let opened = place(None, &new, [20, 20], &ON);
         let before = placed(Some([20, 20]), Mark::Line);
         let after = placed(Some([300, 20]), Mark::Line);
         let moved = place(Some(&before), &after, [300, 20], &ON);
-        for commands in [&opened, &moved] {
+        for (commands, eased) in [(&opened, Easing::EaseOut), (&moved, Easing::EaseInOut)] {
             let [
                 ..,
                 Command::Animate {
@@ -498,7 +542,7 @@ mod tests {
                 panic!("{commands:?}")
             };
             assert!(*duration >= 250.0, "{duration} ms");
-            assert_eq!(*easing, Easing::EaseInOut);
+            assert_eq!(*easing, eased);
             assert_eq!(props.opacity, Some(1.0));
         }
         let Command::Update { props, .. } = &opened[0] else {
@@ -506,8 +550,8 @@ mod tests {
         };
         assert_eq!(
             props.opacity,
-            Some(1.0),
-            "a window that opens is never see-through over its neighbours"
+            Some(0.0),
+            "dj3a-6: a window opens from nothing"
         );
     }
 
