@@ -767,7 +767,7 @@ fn dropped_on(frame: Rect, area: Rect, point: [i32; 2], grab: [i32; 2]) -> Optio
 /// The place of a frame of a width whose title bar was dropped at a point
 /// of an output with the area `area`: the middle of the title bar under
 /// the point, and at least a part of the title bar inside the area.
-fn dropped_at(area: Rect, width: i32, [px, py]: [i32; 2]) -> [i32; 2] {
+pub(crate) fn dropped_at(area: Rect, width: i32, [px, py]: [i32; 2]) -> [i32; 2] {
     let [ax, ay, ..] = area;
     reachable(
         [ax + px - width / 2, ay + py - decoration::TITLE / 2],
