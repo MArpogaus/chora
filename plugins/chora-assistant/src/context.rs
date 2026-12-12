@@ -741,6 +741,34 @@ mod tests {
         assert_eq!(switcher.applied().theme, "light");
     }
 
+    /// sh-126: the chat opens and takes the keyboard before mc names its
+    /// theme (a slow start under load: the host starts in `light`), and the
+    /// panel stays light until the chat closes, since nothing switches
+    /// while the field has the keyboard.
+    #[test]
+    fn a_theme_that_arrives_while_the_field_has_the_keyboard_is_applied() {
+        let now = Instant::now();
+        let mut switcher = Switcher::new();
+        let mc = Place {
+            wm: "mc".into(),
+            space: "mc".into(),
+            app: "foot".into(),
+            output: "HEADLESS-1".into(),
+            focused: true,
+            screens: vec!["HEADLESS-1".into()],
+        };
+        switcher.resolve(Some(mc), now);
+        assert_eq!(switcher.applied().theme, "light", "no theme named yet");
+        switcher.hold_field(true, now);
+        switcher.set_theme("mc", "dark", now);
+        let due = switcher
+            .due()
+            .expect("a theme named while the field has the keyboard is due");
+        let shown = switcher.resolve(None, due).expect("the new theme");
+        assert_eq!(shown.theme, "dark");
+        assert_eq!(shown.space, "mc", "nothing but the theme changed");
+    }
+
     #[test]
     fn a_fifth_look_that_named_itself_gets_the_folder_of_its_name() {
         let now = Instant::now();
