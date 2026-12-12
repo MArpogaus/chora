@@ -25,6 +25,6 @@ the hook prints DUE NOW after each compaction and on each prompt. Someday: backl
 ## Scheduled
 
 ## Self-optimize
-- 12-12 05:23Z hourly lane pulse (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
-- 12-12 04:30Z opus critic + week report (deferred from 12-11 selfcheck, budget) | PM
+- 12-12 06:23Z hourly lane pulse (+ tokens.py, pace line) (also list_events of train-runner): list_sessions children status_bucket vs Lanes, no blind hour between handbacks | PM
+- 12-12 07:00Z read week-4 report + critic (opus agent started 05:3x) | PM
 - 12-12 12:50Z daily selfcheck | PM
