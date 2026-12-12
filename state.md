@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-12 06:16 UTC)
+## Now (2026-12-12 06:17 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-12 04:00 to 12-19 04:00 UTC; cap 12-12: 14 %, +14 %/day, 98 % 12-18 (true scale: tokens.py CAL_K); tokens.py 05:24 week: 0.7 % (stop sign: lanes rate_limit seven_day warning)
 trunk: dev d3efbc77 = last full-green (17:20, 4808 s; flakes sh-119 xp-readable, sh-120 tiling-windows, sh-121 e2e-2)
@@ -24,7 +24,7 @@ burn-down: F7 demo: take r1 judged FIX by both (r3a 6 MAJOR, r3b 4 MAJOR); left:
 | Lane | Model, id | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet med, standing | d3efbc77 GREEN 17:20; idle |
-| mc-remote-cause.md (rc 3) | Fable med | 06:2x start (read-only) |
+| mc-remote-cause.md (rc 3) | Fable med, L1v3 | 06:17 start (read-only) |
 | demo-burn.md (dj3a-1) | sonnet high, NRUB | red take; fixing |
 | demo-panes-r2.md (dj3b-1, 2) | sonnet high, PRMG | r1 PARTIAL 556812a8 (ctx); r2 05:32 |
 | demo-tilein.md (dj3a-6) | sonnet high, M8iq | fix in; take 2 |
@@ -34,7 +34,7 @@ CAP 12-12 14 %, 12-13 28, 12-14 42, 12-15 56, 12-16 70, 12-17 84, 12-18 98. Old 
 0. (rc 11, F7) take r1 FIX (r3a, r3b); 5 lanes above; then construct drag, flights; take r2.
 1. (rc 3, owner 11:03) test-strategy 1 LANDED 5fc41d7f (full gate 4451 s, was 12842); then 3 (gate-steps.txt); 4, 8 after a day of gate-steps.tsv rows.
 2. (rc 1, vision: core lean) qc8-1 LANDED a2c8d673 01:46 (grab flag); qc8-2, 5, 6 MINOR after.
-3. (rc 3) take-flake: no regression (sh-122, 123). mc-remote-cause 06:2x; construct-extra (sh-117), pull (sh-105), matrix (sh-85, 108, 110), mc-remote (sh-99, 101, 107), tiling-windows (sh-116, 120), xp-readable (sh-119 after its fix).
+3. (rc 3) take-flake: no regression (sh-122, 123). mc-remote-cause 06:17; construct-extra (sh-117), pull (sh-105), matrix (sh-85, 108, 110), mc-remote (sh-99, 101, 107), tiling-windows (sh-116, 120), xp-readable (sh-119 after its fix).
 4. (rc 1, 9) co-94 MINOR open.
 5. (renderer, design/renderer-plan.md) steps 0-3 after fix5 (dj2-3); D22, GPU stall after the take
 6. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
