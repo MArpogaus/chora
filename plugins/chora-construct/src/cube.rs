@@ -163,6 +163,10 @@ pub(crate) struct Host {
     home: Pose,
     /// When the cube opened, until it has faded in (co-96).
     opened: Option<Instant>,
+    /// How far out of its place the cube that opens is in this frame
+    /// (`opening`): it comes in as it fades in, so that the camera and the
+    /// panes stay where they are (dj3b-1).
+    coming: f64,
     focus: Option<(String, usize)>,
     /// A turn that a person asked for during a turn took the place of
     /// the end of the running one; one such turn at most.
@@ -587,7 +591,6 @@ impl Host {
         mul4(&flip, &mul4(&self.world(i), &scale))
     }
 
-    /// The centre now: the place, stepped back along the view of the open.
     /// The opacity of the cube while it fades in, as it opens, else none.
     fn opening(&mut self) -> Option<f64> {
         let k = (chora_kit::clock::since(self.opened?).as_secs_f64() * 1000.0 / construct::OPEN_MS)
@@ -595,6 +598,7 @@ impl Host {
         if k >= 1.0 {
             self.opened = None;
         }
+        self.coming = (1.0 - crate::camera::ease(k)) * self.shape.reach();
         Some(crate::camera::ease(k))
     }
 
@@ -604,8 +608,12 @@ impl Host {
         (self.centre(), self.shape.reach())
     }
 
+    /// The centre now: the place, stepped back along the view and, as the
+    /// cube opens, further out by `coming`.
     fn centre(&self) -> [f64; 2] {
-        let back = step_back(self.angle, self.step(), self.shape.reach()) + self.stand * self.far;
+        let back = step_back(self.angle, self.step(), self.shape.reach())
+            + self.stand * self.far
+            + self.coming;
         let (s, c) = self.yaw.sin_cos();
         [
             self.at[0] + s * back + c * self.shift,
@@ -1466,6 +1474,7 @@ mod tests {
             step: None,
             home: Pose::default(),
             opened: None,
+            coming: 0.0,
             focus: None,
             queued: false,
             after_morph: None,

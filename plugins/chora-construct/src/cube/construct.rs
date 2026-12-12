@@ -102,11 +102,11 @@ impl Construct {
         Ok(json!({"outputs": outputs}))
     }
 
-    /// The cube that opens fades in (co-96) with the camera where it is:
-    /// a camera that started further back would move every pane of the
-    /// space by a third of its size in the first frame (dj3b-1). The
-    /// glide goes nowhere; it only brings a frame every 16 ms while the
-    /// cube fades in.
+    /// The cube that opens fades in (co-96) and comes in from further out
+    /// (`Host::coming`) with the camera where it is: a camera that
+    /// started further back would move every pane of the space by a third
+    /// of its size in the first frame (dj3b-1). The glide goes nowhere; it
+    /// only brings a frame every 16 ms while the cube opens.
     fn glide_in_place(&mut self) {
         let place = self.pose;
         self.glide_to(place, FLY_OUT_MS, None);
@@ -178,6 +178,7 @@ impl Construct {
             put_later: None,
             drops_later: Vec::new(),
             opened: None,
+            coming: 0.0,
         };
         host.seen_from = host.eye([self.pose.x, self.pose.z]);
         host

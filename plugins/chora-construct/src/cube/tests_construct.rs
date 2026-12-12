@@ -336,6 +336,10 @@ fn opening_a_cube_keeps_the_boxes_of_the_panes_in_its_first_frame() {
     construct.open_cube(2).unwrap();
     let mut last = construct.screen_box_of(&construct.panes[0]);
     let first = last;
+    assert!(
+        construct.cube.as_ref().unwrap().coming > 0.0,
+        "the cube starts out from its place"
+    );
     let mut widest = 0.0_f64;
     while construct.glide.is_some() {
         ms += 33.3;
@@ -346,6 +350,11 @@ fn opening_a_cube_keeps_the_boxes_of_the_panes_in_its_first_frame() {
         last = now;
     }
     chora_kit::clock::set(None);
+    assert_eq!(
+        construct.cube.as_ref().unwrap().coming,
+        0.0,
+        "it is in place"
+    );
     let jump = (0..4)
         .map(|i| (first[i] - before[i]).abs())
         .fold(0.0, f64::max);
