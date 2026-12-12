@@ -18,6 +18,9 @@ pub struct Icons {
     /// The private folder in the temp directory, made at the first copy
     /// without a runtime directory; its name has a random part.
     temp_dir: Option<PathBuf>,
+    /// The root of the source tree of a run from a build directory,
+    /// which holds the loose icons of the flavors.
+    source: Option<PathBuf>,
 }
 
 /// Numbers the copies of all `Icons` of a process.
@@ -60,6 +63,7 @@ impl Icons {
             found: HashMap::new(),
             copies: VecDeque::new(),
             temp_dir: None,
+            source: source_root(std::env::current_exe().ok().as_deref()),
         }
     }
 
@@ -69,7 +73,7 @@ impl Icons {
         if let Some(found) = self.found.get(name) {
             return found.clone();
         }
-        let found = search_all(&self.themes, name, None);
+        let found = search_all(&self.themes, name, None, self.source.as_deref());
         self.found.insert(name.into(), found.clone());
         found
     }
@@ -153,7 +157,7 @@ impl Icons {
         if let Some(found) = self.found.get(&key) {
             return found.clone();
         }
-        let found = search_all(&self.themes, name, Some(size));
+        let found = search_all(&self.themes, name, Some(size), self.source.as_deref());
         self.found.insert(key, found.clone());
         found
     }
@@ -194,7 +198,12 @@ fn read_small_png(path: &Path) -> Option<Vec<u8>> {
 }
 
 /// Desktop files may name an icon by its path.
-fn search_all(order: &[String], name: &str, size: Option<u32>) -> Option<PathBuf> {
+fn search_all(
+    order: &[String],
+    name: &str,
+    size: Option<u32>,
+    source: Option<&Path>,
+) -> Option<PathBuf> {
     let path = Path::new(name);
     if path.is_absolute() {
         return path.is_file().then(|| path.into());
@@ -214,6 +223,42 @@ fn search_all(order: &[String], name: &str, size: Option<u32>) -> Option<PathBuf
             let pixmap = Path::new("/usr/share/pixmaps").join(format!("{name}.png"));
             pixmap.is_file().then_some(pixmap)
         })
+        .or_else(|| source.and_then(|root| flavors(root, name, size)))
+}
+
+/// The root of a source tree run: the parent of the nearest `target`
+/// directory above the directory of the executable
+/// (`target/<profile>/NAME`), when it holds a `flavors` folder.
+fn source_root(exe: Option<&Path>) -> Option<PathBuf> {
+    let target = exe?
+        .parent()?
+        .ancestors()
+        .find(|dir| dir.file_name().is_some_and(|name| name == "target"))?;
+    let root = target.parent()?;
+    root.join("flavors").is_dir().then(|| root.to_path_buf())
+}
+
+/// The loose icons of the flavor tree, `flavors/<flavor>/theme/<theme>/`,
+/// in the order of the folders: the size variant of the name first when
+/// a size is asked, then the plain SVG.
+fn flavors(root: &Path, name: &str, size: Option<u32>) -> Option<PathBuf> {
+    let variant = size.map(|size| format!("{name}@{size}.svg"));
+    let svg = format!("{name}.svg");
+    for flavor in subdirs(&root.join("flavors")) {
+        for theme in subdirs(&flavor.join("theme")) {
+            if let Some(variant) = &variant {
+                let path = theme.join(variant);
+                if path.is_file() {
+                    return Some(path);
+                }
+            }
+            let path = theme.join(&svg);
+            if path.is_file() {
+                return Some(path);
+            }
+        }
+    }
+    None
 }
 
 /// The theme directories of a base whose name starts with a prefix.
@@ -556,6 +601,41 @@ mod tests {
         let mut icons = Icons::new(["none"]);
         let names = ["chora-no-such-icon-xyz", path.to_str().unwrap()];
         assert_eq!(icons.first_sized(&names, 24), Some(path));
+    }
+
+    #[test]
+    fn a_run_from_a_source_tree_finds_the_loose_flavor_icon() {
+        let root = crate::testing::TempDir::new("chora-icons-tree");
+        let exe = root.path().join("target/debug/chora-xp");
+        fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        let winxp = root.path().join("flavors/xp/theme/winxp");
+        fs::create_dir_all(&winxp).unwrap();
+        fs::write(winxp.join("glyph.svg"), b"<svg/>").unwrap();
+        fs::write(winxp.join("glyph@48.svg"), b"<svg/>").unwrap();
+        assert_eq!(source_root(Some(&exe)), Some(root.path().to_path_buf()));
+        let mut icons = Icons::new(["WinXPSVG"]);
+        icons.source = Some(root.path().to_path_buf());
+        assert_eq!(icons.find("glyph"), Some(winxp.join("glyph.svg")));
+        assert_eq!(
+            icons.find_sized("glyph", 48),
+            Some(winxp.join("glyph@48.svg"))
+        );
+        assert_eq!(icons.find_sized("glyph", 16), Some(winxp.join("glyph.svg")));
+        assert_eq!(icons.find("other"), None);
+    }
+
+    #[test]
+    fn an_installed_run_has_no_source_root() {
+        assert_eq!(source_root(None), None);
+        assert_eq!(source_root(Some(Path::new("/usr/bin/chora"))), None);
+        let bare = crate::testing::TempDir::new("chora-icons-installed");
+        let exe = bare.path().join("target/debug/chora");
+        fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        assert_eq!(
+            source_root(Some(&exe)),
+            None,
+            "no flavors is no source tree"
+        );
     }
 
     #[test]
