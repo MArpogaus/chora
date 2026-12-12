@@ -413,6 +413,7 @@ beats:
     mark: geometry.in
     steps:
     - {do: click, node: construct-cube-face-0}
+    - {do: key, keys: Alt+Escape}
     - {do: key, keys: Super+y}
     - {do: wait, seconds: 3.5}
     assert:
