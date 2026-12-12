@@ -296,6 +296,65 @@ fn opening_a_cube_is_a_motion() {
     );
 }
 
+/// dj3b-1, dj3b-2 (demo-panes r2, beat 3 at 24.70 s): the cube that opens
+/// does not move the camera in its first frame, so no pane of the space
+/// moves by more than the eased glide of the camera: a pane keeps its
+/// box on the screen on the frame that the cube opens, and in every frame
+/// after it moves by a few pixels only.
+#[test]
+fn opening_a_cube_keeps_the_boxes_of_the_panes_in_its_first_frame() {
+    let (mut construct, core, _lines) = on_core("open-first-frame", cube_core(json!([])));
+    construct.settings.value.cube_manager = RUNS.into();
+    core.model().lock().unwrap().scene.add_overlay("test");
+    construct.output = Some(chora_kit::testing::output("test"));
+    construct.metrics.keep_estimates();
+    let group = Command::Create {
+        id: NAME.into(),
+        kind: NodeKind::Group,
+        parent: ROOT.into(),
+        props: PropsUpdate::default(),
+    };
+    construct.rt.conn.apply(vec![group]).unwrap();
+    construct.panes.push(crate::Pane {
+        name: "mc".into(),
+        source: "s-mc".into(),
+        content: crate::Content::Window { command: None },
+        at: [0.0, 700.0],
+        yaw: 0.0,
+        size: [532.0, 300.0],
+        taken: true,
+        attached: false,
+        placed: true,
+    });
+    let before = construct.screen_box_of(&construct.panes[0]);
+    let mut ms = 0.0;
+    chora_kit::clock::set(Some(ms));
+    construct.open_cube(2).unwrap();
+    let mut last = construct.screen_box_of(&construct.panes[0]);
+    let first = last;
+    let mut widest = 0.0_f64;
+    while construct.glide.is_some() {
+        ms += 33.3;
+        chora_kit::clock::set(Some(ms));
+        construct.step_glide().unwrap();
+        let now = construct.screen_box_of(&construct.panes[0]);
+        widest = widest.max((0..4).map(|i| (now[i] - last[i]).abs()).fold(0.0, f64::max));
+        last = now;
+    }
+    chora_kit::clock::set(None);
+    let jump = (0..4)
+        .map(|i| (first[i] - before[i]).abs())
+        .fold(0.0, f64::max);
+    assert!(
+        jump < 1.0,
+        "the pane moves by {jump:.0} px on the frame that the cube opens: {before:?} to {first:?}"
+    );
+    assert!(
+        widest < 30.0,
+        "the pane moves by {widest:.0} px in one frame of the glide"
+    );
+}
+
 /// The nodes of an open cube are in the scene; closing the cube ends its
 /// manager, removes its outputs and takes its nodes away.
 #[test]
