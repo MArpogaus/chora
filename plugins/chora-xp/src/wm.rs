@@ -766,14 +766,18 @@ fn dropped_on(frame: Rect, area: Rect, point: [i32; 2], grab: [i32; 2]) -> Optio
 
 /// The place of a frame of a width whose title bar was dropped at a point
 /// of an output with the area `area`: the middle of the title bar under
-/// the point, and at least a part of the title bar inside the area.
-pub(crate) fn dropped_at(area: Rect, width: i32, [px, py]: [i32; 2]) -> [i32; 2] {
+/// the point, at least a part of the title bar inside the area, and the
+/// frame right of `icons` pixels of desktop icons on the left of the
+/// area, so the title bar never lands over an icon label.
+pub(crate) fn dropped_at(area: Rect, width: i32, [px, py]: [i32; 2], icons: i32) -> [i32; 2] {
     let [ax, ay, ..] = area;
-    reachable(
+    let [x, y] = reachable(
         [ax + px - width / 2, ay + py - decoration::TITLE / 2],
         width,
         area,
-    )
+    );
+    let x = if icons == 0 { x } else { x.max(ax + icons) };
+    [x, y]
 }
 
 /// The place of a frame of a width that XP keeps in reach: at least a
@@ -1346,16 +1350,19 @@ mod tests {
 
     /// A window that comes back from the space lands with the middle of
     /// its title bar at the drop point, and never wholly off its output.
+    /// A drop onto the column of icons lands right of it.
     #[test]
     fn a_dropped_window_has_its_title_bar_under_the_drop_point() {
         let area = [-262_144, -262_144, 1280, 770];
         let title = decoration::TITLE;
-        let at = dropped_at(area, 228, [700, 400]);
+        let at = dropped_at(area, 228, [700, 400], 0);
         assert_eq!(at, [-262_144 + 586, -262_144 + 400 - title / 2]);
-        let corner = dropped_at(area, 228, [-500, -500]);
+        let corner = dropped_at(area, 228, [-500, -500], 0);
         assert_eq!(corner, [-262_144 + 64 - 228, -262_144]);
-        let far = dropped_at(area, 228, [5000, 5000]);
+        let far = dropped_at(area, 228, [5000, 5000], 0);
         assert_eq!(far, [-262_144 + 1280 - 64, -262_144 + 770 - title]);
+        let over_icons = dropped_at(area, 228, [100, 300], 168);
+        assert_eq!(over_icons, [-262_144 + 168, -262_144 + 300 - title / 2]);
     }
 
     /// A title bar that a drag left on the taskbar or off the area comes

@@ -1228,7 +1228,8 @@ mod tests {
         assert_eq!(opened, [112, 24]);
         let [lx, ly] = desk.places[0];
         let at = [lx + CELL_W / 2, ly + LABEL_TOP + 1 + LINE / 2];
-        let dropped = crate::wm::dropped_at(area, 568, at);
+        let dropped = crate::wm::dropped_at(area, 568, at, icons);
+        assert_eq!(dropped, [88, 43]);
 
         let hits = |a: Rect, b: Rect| {
             a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]

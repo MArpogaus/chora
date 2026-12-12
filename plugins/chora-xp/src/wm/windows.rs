@@ -449,7 +449,8 @@ impl Wm {
     /// Moves a window to another output of the plugin, to the same place
     /// there, as far as it fits, and raises it. With `at`, a point of
     /// that output, the middle of its title bar goes there instead, as
-    /// after a drop.
+    /// after a drop, but the frame stays right of the column of desktop
+    /// icons, so the title bar never lands over an icon label.
     pub(super) fn move_to_output(
         &mut self,
         surface: &str,
@@ -466,7 +467,8 @@ impl Wm {
         let mut commands = self.move_window(i, from, target);
         if let Some(at) = at.filter(|_| !self.windows[i].maximized()) {
             let [.., w, _] = self.windows[i].rect();
-            self.windows[i].pos = dropped_at(target, w, at);
+            let icons = self.desk.strip(target);
+            self.windows[i].pos = dropped_at(target, w, at, icons);
             commands.push(self.windows[i].place());
         }
         commands.extend(self.activate(surface));
