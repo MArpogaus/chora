@@ -78,13 +78,33 @@ pub(crate) fn detail(tool: &str, patch: Option<&Value>, args: &Value) -> String 
     }
     match (tool, args["argv"].as_array()) {
         ("run_program", Some(items)) => items.iter().map(text).collect::<Vec<_>>().join(" "),
-        ("call_method", _) => format!(
-            "{}.{} {}",
-            text(&args["client"]),
-            text(&args["method"]),
-            args["params"]
-        ),
-        _ => format!("{tool} {args}"),
+        ("call_method", _) => {
+            let name = format!("{}.{}", text(&args["client"]), text(&args["method"]));
+            call_words(&name, &args["params"])
+        }
+        _ => call_words(tool, args),
+    }
+}
+
+/// A call as plain words (dj3b-20): its name as words and its params as
+/// `key value`, `construct cube open: faces 4`, so that no dotted name and
+/// no JSON stands on the screen. Every param shows: a value that is not
+/// a text, a number or a boolean has no plain words, and the call stays
+/// as it is, the name and the JSON whole.
+fn call_words(name: &str, params: &Value) -> String {
+    let words = name.replace(['.', '_'], " ");
+    let scalar = |v: &Value| v.is_string() || v.is_number() || v.is_boolean();
+    match params {
+        Value::Null => words,
+        Value::Object(map) if map.is_empty() => words,
+        Value::Object(map) if map.values().all(scalar) => {
+            let list = map.iter().map(|(k, v)| {
+                let value = v.as_str().map_or_else(|| v.to_string(), str::to_owned);
+                format!("{} {value}", k.replace('_', " "))
+            });
+            format!("{words}: {}", list.collect::<Vec<_>>().join(", "))
+        }
+        other => format!("{name} {other}"),
     }
 }
 
@@ -545,6 +565,24 @@ mod tests {
         assert_eq!(direct["params"], json!({"a": 1}));
     }
 
+    /// dj3b-20: the detail of a method call is plain words, not the call:
+    /// no dotted name, no JSON; a nested param, which has no plain words,
+    /// stays whole.
+    #[test]
+    fn the_detail_of_a_method_call_is_plain_words() {
+        let call = json!({"client": "construct", "method": "cube.open", "params": {"faces": 4}});
+        assert_eq!(
+            detail("call_method", None, &call),
+            "construct cube open: faces 4"
+        );
+        let tool = detail("construct.cube.open", None, &json!({"faces": 4}));
+        assert_eq!(tool, "construct cube open: faces 4");
+        let bare = json!({"client": "mc", "method": "scene.list"});
+        assert_eq!(detail("call_method", None, &bare), "mc scene list");
+        let nested = json!({"client": "mc", "method": "x", "params": {"a": {"b": 1}}});
+        assert!(detail("call_method", None, &nested).contains(r#"{"b":1}"#));
+    }
+
     /// Review rc3 round 2, 4.2: the screen and the event get no secret.
     #[test]
     fn the_detail_hides_secrets() {
@@ -587,9 +625,6 @@ mod tests {
         let argv = json!({"argv": ["foot", "-e", "sh"]});
         assert_eq!(detail("run_program", None, &argv), "foot -e sh");
         let call = json!({"client": "mc", "method": "app.open", "params": {"app": "foot"}});
-        assert_eq!(
-            detail("call_method", None, &call),
-            r#"mc.app.open {"app":"foot"}"#
-        );
+        assert_eq!(detail("call_method", None, &call), "mc app open: app foot");
     }
 }

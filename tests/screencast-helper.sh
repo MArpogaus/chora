@@ -15,7 +15,7 @@ echo '{"jsonrpc":"2.0","id":2,"result":{"sessionId":"s1"}}'
 id=3
 while read -r prompt; do
     case "$prompt" in *session/prompt*) ;; *) continue ;; esac
-    client=$(printf '%s' "$prompt" | sed -n 's/.*screencast\.start of the client \([a-z-]*\).*/\1/p')
+    client=$(printf '%s' "$prompt" | sed -n 's/.*screencast tool of \([a-z-]*\).*/\1/p')
     say '{"sessionUpdate":"tool_call","toolCallId":"t1","title":"Record the screen","kind":"execute","status":"pending"}'
     echo '{"jsonrpc":"2.0","id":"p1","method":"session/request_permission","params":{"sessionId":"s1","toolCall":{"toolCallId":"t1","title":"record the screen","kind":"other"},"options":[{"optionId":"yes","name":"Allow","kind":"allow_once"},{"optionId":"no","name":"Reject","kind":"reject_once"}]}}'
     read -r answer || exit 0

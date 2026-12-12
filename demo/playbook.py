@@ -18,6 +18,7 @@ import glob
 import json
 import os
 import pathlib
+import re
 import signal
 import subprocess
 import sys
@@ -40,7 +41,7 @@ BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
 STEPS = {"walk", "scroll", "windows", "drag", "move", "key", "call", "click", "hover", "menu", "pull", "drag_edge", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show", "pause", "forget"}
-ASSERTS = {"space", "panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray", "title"}
+ASSERTS = {"space", "panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray", "title", "cards"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 BEFORE_SECONDS = 0.8
@@ -743,6 +744,37 @@ def a_setting(take, arg):
     return check
 
 
+CARD_BAD = (
+    (re.compile(r'[{\[]\s*"|"\s*:'), "JSON"),
+    (re.compile(r"\b[a-z][a-z0-9_]*(?:\.(?!(?:txt|md|mp4|yaml|yml|org|py|rs|sh|png|toml)\b)[a-z][a-z0-9_]*)+\b"), "a dotted method name"),
+    (re.compile(r"(?:^|[\s=:(])/[\w.-]+/|file://"), "an absolute path"),
+    (re.compile(r"(?:^|\s)--[a-z][\w-]*"), "a --flag"),
+)
+
+
+def card_plain_errors(text):
+    """The words of a card of the take (the question card of the assistant, the chat of the helper) in plain speech, never a call
+    (dj3a-2, dj3b-20): no JSON, no dotted method name, no absolute path, no --flag."""
+    return [f"a card says {m.group(0).strip()!r}, {what}: {text!r}" for pattern, what in CARD_BAD for m in [pattern.search(text)] if m]
+
+
+def card_texts(nodes):
+    """The texts of the card nodes (the card, the chat of the helper) in a query answer; the buttons say Yes and No."""
+    return [str((n.get("meta") or {}).get("text") or "") for n in nodes if n.get("id") in ("hud-card", "hud-chat") and (n.get("meta") or {}).get("text")]
+
+
+def a_cards(take, arg):
+    """`cards: plain`: every card text of the take so far (those read when a question was answered, and those on the screen now)
+    says nothing but plain words (card_plain_errors)."""
+
+    def check(after):
+        seen, take.card_texts = take.card_texts + card_texts(after.nodes), []
+        unread = ["the card of an answer shows no text to read"] * ("" in seen)
+        return unread + [e for text in dict.fromkeys(seen) if text for e in card_plain_errors(text)]
+
+    return check
+
+
 def a_answered(take, arg):
     """`answered: true|false`: the helper got a yes (true) or a no (false) to its question (the fake voice agent keeps them)."""
 
@@ -832,7 +864,7 @@ def a_slid(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"space": a_space, "slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray, "title": a_title}
+ASSERT_FUNCS = {"space": a_space, "slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray, "title": a_title, "cards": a_cards}
 
 
 CARD_WAIT = 20.0
@@ -852,6 +884,7 @@ class Take:
         self.voice = None
         self.started = []
         self.said = []
+        self.card_texts = []
         self.seen = {}
         self.closing = []
         self.burn = None
@@ -1415,6 +1448,8 @@ class Take:
                 if rect is not None:
                     break
                 time.sleep(0.25)
+            read = card_texts(self.S.query("*"))
+            self.card_texts += read or [""]
             if rect is None:
                 raise RuntimeError(f"no button hud-card-{s['button']} on the screen: {[(n.get('id'), n.get('visible'), n.get('rects')) for n in found]}, cards {[n.get('id') for n in self.S.query('id:hud-card*')]}")
             t.reach(rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)

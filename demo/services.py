@@ -16,6 +16,7 @@ The panes of mc and tiling start through the setting `managers` of the construct
 demo/manager.sh: it reads the environment that `look_env` writes here.
 """
 
+import glob
 import json
 import os
 import shlex
@@ -54,6 +55,21 @@ class Services:
             RUST_LOG="chora_voice=debug,info,tract_linalg=warn,rmcp=warn",
         )
         self.env.pop("DBUS_SESSION_BUS_ADDRESS", None)
+        self.env["PATH"] = f"{self.browser_stub()}:{self.env.get('PATH', '')}"
+
+    def browser_stub(self):
+        """The folder of `browser`, the browser of the demo on the docs: the question before it names the program, as it does
+        for `foot`, and not the chromium of this machine with its path and its flags (dj3a-2, dj3b-20); they stay in this script."""
+        folder = os.path.join(self.dir, "stub-bin")
+        os.makedirs(folder, exist_ok=True)
+        found = sorted(glob.glob("/opt/pw-browsers/chromium-*/chrome-linux64/chrome"))
+        chromium = found[0] if found else "chromium"
+        flags = ["--ozone-platform=wayland", "--no-sandbox", "--disable-gpu", "--no-first-run", f"--user-data-dir={REPO}/target/demo-browser", f"file://{REPO}/docs/"]
+        path = os.path.join(folder, "browser")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(f"#!/bin/sh\nexec {shlex.quote(chromium)} {' '.join(shlex.quote(a) for a in flags)}\n")
+        os.chmod(path, 0o755)
+        return folder
 
     def share_settings(self, config):
         """The services keep their own config folder, but the settings of the system are one file for every look

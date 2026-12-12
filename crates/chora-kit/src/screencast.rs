@@ -170,8 +170,8 @@ const VOICE: &str = "voice";
 /// What a look asks a helper to do when the person starts the recording.
 fn task(client: &str) -> String {
     format!(
-        "Please record a screencast of the screen: ask me first, then call the method \
-         screencast.start of the client {client} and tell me the file. I stop it with the key \
+        "Please record a screencast of the screen: ask me first, then start it with the \
+         screencast tool of {client} and tell me the file. I stop it with the key \
          Super+Shift+Print or by voice."
     )
 }
@@ -237,6 +237,21 @@ fn rejected(reason: &str) -> RpcError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// dj3a-16, dj2-8: the task that the helper chat and the task card show
+    /// is plain words: no dotted method name, no path, no flag.
+    #[test]
+    fn the_task_of_a_helper_is_plain_words() {
+        let text = task("mc");
+        for word in text.split_whitespace() {
+            let word = word.trim_end_matches(['.', ',', ':']);
+            assert!(
+                !word.contains('.') && !word.starts_with('/') && !word.starts_with("--"),
+                "{text}"
+            );
+        }
+        assert!(text.contains("screencast") && text.contains("mc"), "{text}");
+    }
 
     #[test]
     fn a_script_that_sleeps_does_not_hold_the_caller() {

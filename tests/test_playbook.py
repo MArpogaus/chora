@@ -825,7 +825,7 @@ class OneTake(unittest.TestCase):
         self.assertIn("construct__cube__open", tools)
         argv = [a["argv"][0] for t, a in said if t == "run_program"]
         self.assertIn("foot", argv)
-        self.assertTrue(any("chrom" in x for x in argv), argv)
+        self.assertIn("browser", argv)
         self.assertTrue(any(s["do"] == "drag" for s in steps), "the person arranges the views with the mouse")
         spaces = [c["space"] for st in self.beats()[3]["stages"] for c in st["assert"] if "space" in c]
         self.assertTrue(any({"mc", "foot"} <= set(sp["panes"]) and sp.get("cube") for sp in spaces), spaces)
@@ -1227,6 +1227,43 @@ class OneSystem(unittest.TestCase):
             s = services.Services(session, scene, "/bin")
             with open(os.path.join(s.env["XDG_CONFIG_HOME"], "chora", "settings.yaml")) as f:
                 self.assertIn("dark: false", f.read())
+
+
+class CardWords(unittest.TestCase):
+    """dj3a-2, dj3b-20: the cards of the take speak plain words, never a call, a path or a command line."""
+
+    def test_a_card_with_a_call_a_path_or_a_flag_is_red(self):
+        for bad in [
+            'construct.cube.open {"faces":4}',
+            "Shall I start the program /opt/pw-browsers/chromium-1243/chrome-linux64/chrome --no-sandbox?",
+            "call the method screencast.start of the client mc",
+            "file:///srv/site/docs/",
+            "chrome --disable-gpu",
+        ]:
+            self.assertTrue(playbook.card_plain_errors(bad), bad)
+
+    def test_plain_words_pass(self):
+        for good in [
+            "Shall I open a cube with 4 faces?",
+            "Shall I start the program browser?",
+            "Atlas wants to write the file notes.txt.",
+            "Press Alt+y for yes or Alt+n for no. Yes/No",
+            "Record a screencast of the screen",
+        ]:
+            self.assertEqual(playbook.card_plain_errors(good), [], good)
+
+    def test_the_cards_check_reads_what_was_seen_at_the_answer(self):
+        take = Take()
+        take.card_texts = ['Shall I run construct.cube.open {"faces":4}?']
+        errors = playbook.a_cards(take, "plain")(snap())
+        self.assertTrue(errors, errors)
+        self.assertEqual(take.card_texts, [])
+        self.assertEqual(playbook.a_cards(take, "plain")(snap()), [])
+
+    def test_an_answer_that_read_no_card_is_red(self):
+        take = Take()
+        take.card_texts = [""]
+        self.assertTrue(playbook.a_cards(take, "plain")(snap()))
 
 
 class Notes(unittest.TestCase):
