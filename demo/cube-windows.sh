@@ -54,7 +54,7 @@ window() {
         "{\"surface\": \"$surface\", \"output\": \"$face\", \"at\": [$((x + width / 2)), $((y - 15))]}" \
         >/dev/null || die "window.move $name"
 }
-window sunset "$1" 70 64 560 375 mosaic
+window sunset "$1" 96 64 560 375 mosaic
 window chora "$1" 690 262 520 400 notes
 window wobbly.rs "$2" 110 90 560 420 code "$repo/crates/chora-kit/src/wobbly.rs"
 window top "$2" 90 330 470 290 top
