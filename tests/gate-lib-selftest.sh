@@ -23,6 +23,11 @@
 # (sh-34): with fuzzel 1.9.2 it ends in SKIP naming the version, not after 30 s
 # in "the Foot row of Programs started no foot".
 #
+#
+# The wait of the mc-remote chat-enter cell for a label in a capture
+# (label_wait) counts tries, not seconds (sh-99, sh-101, sh-107, sh-115):
+# until_ok's 20 s deadline gave 1-2 tries when one try took 10 s on a loaded
+# host. A label_box that sleeps 11 s and answers at the third try gets 3 tries.
 # Usage: tests/gate-lib-selftest.sh
 # shellcheck disable=SC2016 # the inner gate expands its own arguments
 set -u
@@ -435,5 +440,27 @@ for body in "$in_new_pane_body" "$manager_give_body"; do
         ;;
     esac
 done
+label_wait_body=$(sed -n '/^label_wait() {/,/^}/p' "$repo/tests/gate-mc-remote.sh")
+if [ -z "$label_wait_body" ]; then
+    echo "FAIL: gate-mc-remote.sh has no label_wait: its waits for a label stand on until_ok 'label_box ...' 40, a 20 s deadline of 1-2 tries at load (sh-99, sh-101, sh-107, sh-115)"
+    failures=$((failures + 1))
+else
+    tries=$(bash -c '
+. "$1/tests/gate-lib.sh"
+eval "$2"
+n=0
+label_box() { n=$((n + 1)); sleep 11; [ "$n" -ge 3 ]; }
+label_wait x >/dev/null 2>&1
+echo "$n"
+' _ "$repo" "$label_wait_body")
+    [ "$tries" = 3 ] || {
+        echo "FAIL: label_wait gave $tries tries for a label_box of 11 s that answers at the third, want 3 (sh-99, sh-101)"
+        failures=$((failures + 1))
+    }
+fi
+if grep -n "until_ok 'label_box" "$repo/tests/gate-mc-remote.sh"; then
+    echo "FAIL: gate-mc-remote.sh waits for label_box with until_ok seconds, not tries (sh-99, sh-101)"
+    failures=$((failures + 1))
+fi
 [ "$failures" = 0 ] || exit 1
 echo "ok: gate-lib-selftest"
