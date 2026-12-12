@@ -545,6 +545,24 @@ mod tests {
         assert_eq!(direct["params"], json!({"a": 1}));
     }
 
+    /// dj3b-20: the detail of a method call is plain words, not the call:
+    /// no dotted name, no JSON; a nested param, which has no plain words,
+    /// stays whole.
+    #[test]
+    fn the_detail_of_a_method_call_is_plain_words() {
+        let call = json!({"client": "construct", "method": "cube.open", "params": {"faces": 4}});
+        assert_eq!(
+            detail("call_method", None, &call),
+            "construct cube open: faces 4"
+        );
+        let tool = detail("construct.cube.open", None, &json!({"faces": 4}));
+        assert_eq!(tool, "construct cube open: faces 4");
+        let bare = json!({"client": "mc", "method": "scene.list"});
+        assert_eq!(detail("call_method", None, &bare), "mc scene list");
+        let nested = json!({"client": "mc", "method": "x", "params": {"a": {"b": 1}}});
+        assert!(detail("call_method", None, &nested).contains(r#"{"b":1}"#));
+    }
+
     /// Review rc3 round 2, 4.2: the screen and the event get no secret.
     #[test]
     fn the_detail_hides_secrets() {

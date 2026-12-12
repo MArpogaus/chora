@@ -1229,6 +1229,38 @@ class OneSystem(unittest.TestCase):
                 self.assertIn("dark: false", f.read())
 
 
+class CardWords(unittest.TestCase):
+    """dj3a-2, dj3b-20: the cards of the take speak plain words, never a call, a path or a command line."""
+
+    def test_a_card_with_a_call_a_path_or_a_flag_is_red(self):
+        for bad in [
+            'construct.cube.open {"faces":4}',
+            "Shall I start the program /opt/pw-browsers/chromium-1243/chrome-linux64/chrome --no-sandbox?",
+            "call the method screencast.start of the client mc",
+            "file:///home/user/chora/docs/",
+            "chrome --disable-gpu",
+        ]:
+            self.assertTrue(playbook.card_plain_errors(bad), bad)
+
+    def test_plain_words_pass(self):
+        for good in [
+            "Shall I open a cube with 4 faces?",
+            "Shall I start the program browser?",
+            "Atlas wants to write the file notes.txt.",
+            "Press Alt+y for yes or Alt+n for no. Yes/No",
+            "Record a screencast of the screen",
+        ]:
+            self.assertEqual(playbook.card_plain_errors(good), [], good)
+
+    def test_the_cards_check_reads_what_was_seen_at_the_answer(self):
+        take = Take()
+        take.card_texts = ['Shall I run construct.cube.open {"faces":4}?']
+        errors = playbook.a_cards(take, "plain")(snap())
+        self.assertTrue(errors, errors)
+        self.assertEqual(take.card_texts, [])
+        self.assertEqual(playbook.a_cards(take, "plain")(snap()), [])
+
+
 class Notes(unittest.TestCase):
     """dj1-4: the chora page of beat 4 grows with its tile: a tile that fills a column showed the page in its upper part and a dark void
     below, which read as a grey tile."""

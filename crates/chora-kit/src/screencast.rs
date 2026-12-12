@@ -238,6 +238,21 @@ fn rejected(reason: &str) -> RpcError {
 mod tests {
     use super::*;
 
+    /// dj3a-16, dj2-8: the task that the helper chat and the task card show
+    /// is plain words: no dotted method name, no path, no flag.
+    #[test]
+    fn the_task_of_a_helper_is_plain_words() {
+        let text = task("mc");
+        for word in text.split_whitespace() {
+            let word = word.trim_end_matches(['.', ',', ':']);
+            assert!(
+                !word.contains('.') && !word.starts_with('/') && !word.starts_with("--"),
+                "{text}"
+            );
+        }
+        assert!(text.contains("screencast") && text.contains("mc"), "{text}");
+    }
+
     #[test]
     fn a_script_that_sleeps_does_not_hold_the_caller() {
         let start = std::time::Instant::now();

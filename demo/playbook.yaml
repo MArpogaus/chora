@@ -94,6 +94,7 @@ beats:
     - {node: {present: [hud-card, hud-card-yes, hud-card-no], shown: {screen: [hud-card]}}}
     - {recording: false}
     - {capture: {name: ask, colours: 40}}
+    - {cards: plain}
   - name: The person says yes
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
@@ -142,6 +143,7 @@ beats:
     assert:
     - {cube: {faces: 4, mode: navigate}}
     - {space: {panes: [mc], cube: true}}
+    - {cards: plain}
   - name: Say open a terminal and a browser, both stand beside them
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
@@ -156,6 +158,7 @@ beats:
     assert:
     - {owner: {window: foot, look: construct}}
     - {owner: {window: chromium-browser, look: construct}}
+    - {cards: plain}
   - name: The person arranges the views with the mouse
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
@@ -326,6 +329,7 @@ beats:
     - {do: wait, seconds: 0.8}
     assert:
     - {node: {present: [hud-chat-close]}}
+    - {cards: plain}
   - name: Close the helper
     known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
@@ -510,6 +514,7 @@ beats:
     - {panes: {hidden: 0}}
     - {node: {present: [hud-card, hud-card-yes, hud-card-no]}}
     - {capture: {name: before-burn, colours: 40}}
+    - {cards: plain}
   - name: The person says yes, the card closes
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
