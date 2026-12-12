@@ -616,6 +616,19 @@ mod tests {
         }
     }
 
+    /// The keys rail of the light page reads its texts in `muted` (mc-76):
+    /// anti-aliased glyphs of a capture fall under the nominal ratio, so
+    /// `muted` keeps a margin over the guide's 7:1 for the key line.
+    #[test]
+    fn the_light_muted_keeps_margin_over_the_guide() {
+        let config = parse::<Config>(DEFAULT).unwrap();
+        let ratio = contrast(
+            config.themes.light["muted"],
+            config.themes.light["background"],
+        );
+        assert!(ratio >= 9.0, "light muted: {ratio:.2} is under 9");
+    }
+
     /// Nothing that a person reads is under 14 pixels: the review of the
     /// look found the running head and the clock at 11.6.
     #[test]
