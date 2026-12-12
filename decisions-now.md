@@ -1,6 +1,6 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-11T11:00:00Z
-- 12-11 11:00Z "whats the branch with latest state?" -> question: answered (dev; answers.md)
+screened-through: 2026-12-12T08:30:00Z
+- 12-12 08:30Z "Stop" -> order: lanes stopped, triggers disabled; nothing new until go
 - 12-10 12:03Z "Remember to ask fable if you can't solve sich issues or blockers on your own in the future" -> STANDING order: PM stuck on an issue or blocker: a Fable consult
 - 12-09 19:20Z "...big problem with our merging gates... just run what has been changed." -> agreed: smoke set at landing, full gate on dev
 - 12-09 19:19Z "...merge the thing as is and accept a broken dev state and then launch individual fix lanes..." -> agreed: block only new reds; fix lanes
