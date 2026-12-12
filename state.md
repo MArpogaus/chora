@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-12 06:35 UTC)
+## Now (2026-12-12 06:36 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-12 04:00 to 12-19 04:00 UTC; cap 12-12: 14 %, +14 %/day, 98 % 12-18 (true scale: tokens.py CAL_K); tokens.py 05:24 week: 0.7 % (stop sign: lanes rate_limit seven_day warning)
 trunk: dev d3efbc77 = last full-green (17:20, 4808 s; flakes sh-119 xp-readable, sh-120 tiling-windows, sh-121 e2e-2)
@@ -24,7 +24,7 @@ burn-down: F7 demo: take r1 judged FIX by both (r3a 6 MAJOR, r3b 4 MAJOR); left:
 | Lane | Model, id | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet med, standing | d3efbc77 GREEN 17:20; idle |
-| mc-remote-r3.md (rc 3) | sonnet med | 06:4x start (cause: not proven; A) |
+| mc-remote-r3.md (rc 3) | sonnet med, Mrt7 | 06:36 start (cause not proven; candidate A) |
 | demo-burn.md (dj3a-1) | sonnet high, NRUB | pane checks green; ash film rerun |
 | demo-panes-r2.md (dj3b-1, 2) | sonnet high, PRMG | red repro 556812a8; test next |
 | demo-tilein.md (dj3a-6) | sonnet high, M8iq | take 4 9/9 PASS; report, then land |

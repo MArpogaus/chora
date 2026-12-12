@@ -3,6 +3,7 @@ Format: `- [MM-DD ]HH:MMZ what | who | reminder`. tools/todo.py check runs on ev
 the hook prints DUE NOW after each compaction and on each prompt. Someday: backlog.md. Done: prune daily.
 
 ## Inbox
+- 12-12 mc-remote-cause: trunk-watch and land.sh should keep mc-remote.log and /tmp/mc-remote.*/{typed.png,chora.log,fake/calls.log} on a red (harness landing, full gate); candidate B (wpctl kill, volume.rs:31) waits for a kept calls.log | PM
 - 12-11 flake rows missing for the 076f9684 landing gate (acts-tiling, construct-extra, screencast green alone; xp-readable-flake wrote none): ask trunk-watch to file them if its run on 076f9684 repeats them | PM
 - demo/tour/launch.py:17 hardcodes BIN=target/debug: release takes impossible (take-metrics); make it env-driven in a demo lane | PM
 - 12-08 PM box disk 3.6 G free stopped the gate (needs 6 G): land.sh keeps its worktree target (7.2 G) beside lane worktrees; one target per landing, remove lane targets after (friction) | PM
