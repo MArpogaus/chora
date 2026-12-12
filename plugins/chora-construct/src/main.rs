@@ -640,6 +640,11 @@ struct Construct {
     theme_fade: Option<ThemeFade>,
     /// The pane that lifts out of a face and when it has lifted.
     lift: Option<(String, Instant)>,
+    /// The panes that fade in: the node, its mirror image and when the
+    /// fade ends. The core ends the animation of a node with each update
+    /// of it, so every command for such a node carries the fade on
+    /// (`Construct::keep_fading`, dj3b-1).
+    fading: std::cell::RefCell<Vec<(String, String, Instant)>>,
     /// The way of the lift, from its start: the node, its props at the
     /// start and at the end. The plugin moves the pane along it one frame
     /// at a time, as an animation of the core ends with the first update
@@ -838,6 +843,7 @@ impl Construct {
             lit_theme,
             theme_fade: None,
             lift: None,
+            fading: std::cell::RefCell::default(),
             lift_path: None,
             held_plane: None,
             stride: None,

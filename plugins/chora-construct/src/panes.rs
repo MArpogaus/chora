@@ -484,12 +484,17 @@ impl Construct {
         self.placed_with(pane, false)
             .into_iter()
             .map(|command| match command {
-                Command::Update { id, props } => Command::Animate {
-                    id,
-                    props,
-                    duration: SETTLE_MS,
-                    easing: Easing::EaseInOut,
-                },
+                Command::Update { id, mut props } => {
+                    if self.fade_left(&id).is_some() {
+                        props.opacity = Some(1.0);
+                    }
+                    Command::Animate {
+                        id,
+                        props,
+                        duration: SETTLE_MS,
+                        easing: Easing::EaseInOut,
+                    }
+                }
                 other => other,
             })
             .collect()
@@ -713,7 +718,42 @@ impl Construct {
             ));
         }
         commands.extend([&pane.mirror(), &pane.node()].map(|id| fade(id, 1.0, SETTLE_MS)));
+        self.note_fade(pane);
         commands
+    }
+
+    /// Notes that `pane` fades in over `SETTLE_MS` from now.
+    fn note_fade(&self, pane: &Pane) {
+        let now = chora_kit::clock::now();
+        let mut fading = self.fading.borrow_mut();
+        fading.retain(|(_, _, until)| now < *until);
+        fading.push((
+            pane.node(),
+            pane.mirror(),
+            now + std::time::Duration::from_secs_f64(SETTLE_MS / 1000.0),
+        ));
+    }
+
+    /// The milliseconds that the fade-in of the node `id` has left, if it fades in.
+    fn fade_left(&self, id: &str) -> Option<f64> {
+        let now = chora_kit::clock::now();
+        (self.fading.borrow().iter())
+            .find(|(node, mirror, until)| (node == id || mirror == id) && now < *until)
+            .map(|(_, _, until)| until.saturating_duration_since(now).as_secs_f64() * 1000.0)
+    }
+
+    /// `commands` for panes that fade in, with the fade on: after the
+    /// updates of a node, which end its animation, the fade goes on for the time left.
+    pub(crate) fn keep_fading(&self, commands: &mut Vec<Command>) {
+        let mut more = Vec::new();
+        for command in commands.iter() {
+            if let Command::Update { id, .. } = command
+                && let Some(left) = self.fade_left(id)
+            {
+                more.push(fade(id, 1.0, left));
+            }
+        }
+        commands.extend(more);
     }
 }
 

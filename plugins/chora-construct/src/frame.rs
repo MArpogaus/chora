@@ -210,9 +210,11 @@ impl Construct {
     /// focused pane when only the focus moved, else of every pane.
     pub(crate) fn restyle_panes(&self, look: &PaneLook) -> Vec<Command> {
         let Some(sent) = &self.sent else {
-            return (self.panes.iter())
+            let mut commands: Vec<Command> = (self.panes.iter())
                 .flat_map(|p| self.pane_effects(p, look))
                 .collect();
+            self.keep_fading(&mut commands);
+            return commands;
         };
         if sent == look {
             return Vec::new();
@@ -221,13 +223,15 @@ impl Construct {
             focus: look.focus.clone(),
             ..sent.clone()
         } == *look;
-        (self.panes.iter())
+        let mut commands: Vec<Command> = (self.panes.iter())
             .filter(|p| {
                 let named = |f: &Option<String>| f.as_deref() == Some(p.name.as_str());
                 !only_focus || named(&sent.focus) || named(&look.focus)
             })
             .flat_map(|p| self.pane_effects(p, look))
-            .collect()
+            .collect();
+        self.keep_fading(&mut commands);
+        commands
     }
 
     /// The box `[left, top, right, bottom]` that a pane covers on the
