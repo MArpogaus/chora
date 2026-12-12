@@ -43,15 +43,6 @@ node = "xp-session-button-3"
 reason = "authentic Luna caption Turn Off of Turn off computer: white as in XP on the panel fill of winxp/dialog.svg, measured (148, 179, 244) between its stops #92B1F3 and #95B4F5, within 2 per channel (2.1:1 white; tests/gate-xp-readable.sh keeps the fill)"
 
 [[red]]
-act = "a drag with the modifier on the front face turns the cube"
-capture = "construct-mode-step-in"
-finding = "guide-checks r2: construct-mode-step-in: no whole number of 8"
-id = "I2"
-look = "construct"
-match = "no whole number of 8"
-slice = "none yet: the look is not fixed in this lane"
-
-[[red]]
 act = "the cube is held halfway through a turn"
 finding = "guide-checks r2: a held screen-fixed node: screen-fixed"
 id = "I2"

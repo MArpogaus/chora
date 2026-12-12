@@ -348,7 +348,7 @@ pub struct Item {
 /// room of a separator.
 const PAD: f64 = 8.0;
 const GAP: f64 = 8.0;
-const SEPARATOR: f64 = 9.0;
+const SEPARATOR: f64 = 8.0;
 const ITEM: f64 = 24.0;
 
 fn width_of(look: &Look, item: &Item) -> f64 {
