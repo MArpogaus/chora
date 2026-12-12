@@ -208,7 +208,7 @@ impl Construct {
 
     /// The effects of the panes whose look changed: of the old and the new
     /// focused pane when only the focus moved, else of every pane.
-    fn restyle_panes(&self, look: &PaneLook) -> Vec<Command> {
+    pub(crate) fn restyle_panes(&self, look: &PaneLook) -> Vec<Command> {
         let Some(sent) = &self.sent else {
             return (self.panes.iter())
                 .flat_map(|p| self.pane_effects(p, look))

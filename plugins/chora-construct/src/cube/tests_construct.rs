@@ -368,6 +368,53 @@ fn opening_a_cube_keeps_the_boxes_of_the_panes_in_its_first_frame() {
     );
 }
 
+/// dj3b-1 (demo-panes r2): a pane that opens fades in over `SETTLE_MS`,
+/// and the restyle of the panes right after it opened (the first frame
+/// after its creation sends every pane its effect) does not stop the
+/// fade, which the core ends with each update of the node: the pane
+/// would stay at the share that it had reached, and its label pill with
+/// no pane box that shows.
+#[test]
+fn a_frame_after_a_pane_opened_does_not_stop_its_fade_in() {
+    let (mut construct, core, _lines) = on_core("fade-kept", cube_core(json!([])));
+    core.model().lock().unwrap().scene.add_overlay("test");
+    construct.output = Some(chora_kit::testing::output("test"));
+    construct.metrics.keep_estimates();
+    let pane = crate::Pane {
+        name: "mc".into(),
+        source: "s-mc".into(),
+        content: crate::Content::Window { command: None },
+        at: [0.0, 700.0],
+        yaw: 0.0,
+        size: [532.0, 300.0],
+        taken: true,
+        attached: false,
+        placed: true,
+    };
+    let node = pane.node();
+    chora_kit::clock::set(Some(0.0));
+    construct
+        .rt
+        .conn
+        .apply(construct.pane_nodes(&pane))
+        .unwrap();
+    construct.panes.push(pane);
+    core.model().lock().unwrap().scene.advance(22.0);
+    chora_kit::clock::set(Some(22.0));
+    let look = construct.pane_look(None);
+    let restyle = construct.restyle_panes(&look);
+    construct.rt.conn.apply(restyle).unwrap();
+    let model = core.model();
+    let mut model = model.lock().unwrap();
+    model.scene.advance(crate::panes::SETTLE_MS + 50.0);
+    chora_kit::clock::set(None);
+    let opacity = model.scene.node(&node).unwrap().props.opacity;
+    assert!(
+        (opacity - 1.0).abs() < 1e-9,
+        "the pane is whole after its fade-in: {opacity}"
+    );
+}
+
 /// The nodes of an open cube are in the scene; closing the cube ends its
 /// manager, removes its outputs and takes its nodes away.
 #[test]
