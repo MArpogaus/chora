@@ -439,16 +439,32 @@ impl Switcher {
 
     /// When to re-evaluate; never while a question waits or the field has
     /// the keyboard.
+    ///
+    /// The one change that the field does not hold is the theme: a look
+    /// that names its theme late (a slow start) would stay in the wrong
+    /// one until the chat closes (sh-126), so the theme moves alone.
     #[must_use]
     pub fn due(&self) -> Option<Instant> {
-        self.due.filter(|_| !self.held())
+        self.due
+            .filter(|_| !self.question && (!self.field || self.theme_pending()))
+    }
+
+    /// The theme that is wanted is not the one that shows.
+    fn theme_pending(&self) -> bool {
+        self.wanted.theme != self.applied.theme
     }
 
     /// Whether the scene changed since the last evaluation, so that the
     /// place of the focus is to be read again.
     #[must_use]
     pub fn wants_place(&self) -> bool {
-        self.scene
+        self.scene && !self.theme_only()
+    }
+
+    /// The field has the keyboard and no question waits: only the theme
+    /// is evaluated, the rest of the context waits for the field.
+    fn theme_only(&self) -> bool {
+        self.field && !self.question
     }
 
     /// Ends a burst with the place of the focus, when it was read. The new
@@ -456,6 +472,9 @@ impl Switcher {
     /// manager claims the screen, the place is read again after
     /// [`MAX_WAIT`], since a claim sends no event.
     pub fn resolve(&mut self, place: Option<Place>, now: Instant) -> Option<Context> {
+        if self.theme_only() {
+            return self.resolve_theme(now);
+        }
         self.due = None;
         self.first = None;
         self.scene = false;
@@ -492,6 +511,23 @@ impl Switcher {
             self.switched = Some(now);
             self.applied = self.wanted.clone();
             self.applied.clone()
+        })
+    }
+}
+
+impl Switcher {
+    /// The evaluation while the field has the keyboard: the context that
+    /// shows takes the theme that is wanted and nothing else. What else
+    /// changed stays due, held until the field lets go.
+    fn resolve_theme(&mut self, now: Instant) -> Option<Context> {
+        let mut shown = self.applied.clone();
+        shown.theme.clone_from(&self.wanted.theme);
+        self.first = None;
+        self.due = (shown != self.wanted || self.scene).then_some(now + DEBOUNCE);
+        (shown != self.applied).then(|| {
+            self.switched = Some(now);
+            self.applied = shown.clone();
+            shown
         })
     }
 }
@@ -767,6 +803,38 @@ mod tests {
         let shown = switcher.resolve(None, due).expect("the new theme");
         assert_eq!(shown.theme, "dark");
         assert_eq!(shown.space, "mc", "nothing but the theme changed");
+    }
+
+    #[test]
+    fn only_the_theme_moves_while_the_field_has_the_keyboard() {
+        let now = Instant::now();
+        let mut switcher = Switcher::new();
+        let place = |space: &str| Place {
+            wm: "mc".into(),
+            space: space.into(),
+            app: "foot".into(),
+            output: "HEADLESS-1".into(),
+            focused: true,
+            screens: vec!["HEADLESS-1".into()],
+        };
+        switcher.resolve(Some(place("mc")), now);
+        switcher.hold_field(true, now);
+        switcher.touch(now);
+        assert_eq!(switcher.due(), None, "a change of the scene waits");
+        switcher.set_theme("mc", "dark", now);
+        let due = switcher.due().expect("the theme is due");
+        assert!(!switcher.wants_place(), "the place is not read");
+        let shown = switcher
+            .resolve(Some(place("tiling")), due)
+            .expect("the theme");
+        assert_eq!((shown.theme.as_str(), shown.space.as_str()), ("dark", "mc"));
+        assert_eq!(switcher.due(), None, "the rest waits for the field");
+        switcher.hold_field(false, due);
+        assert!(
+            switcher.due().is_some(),
+            "and is due when the field lets go"
+        );
+        assert!(switcher.wants_place());
     }
 
     #[test]
