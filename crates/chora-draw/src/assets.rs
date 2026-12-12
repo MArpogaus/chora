@@ -155,9 +155,10 @@ pub fn data_resolver() -> ImageHrefResolver<'static> {
 }
 
 /// The asset folder: the given one, else the installed one if it exists,
-/// else `source` below the root of the source tree, two levels above the
-/// directory of `exe` (`target/<profile>/NAME`). Falls back to the
-/// installed path, so that the error of a missing folder names it.
+/// else `source` below the root of the source tree, the parent of the
+/// nearest `target` directory on the way up from the directory of `exe`
+/// (`target/<profile>/NAME`). Falls back to the installed path, so that
+/// the error of a missing folder names it.
 pub fn resolve(
     given: Option<PathBuf>,
     installed: &Path,
@@ -170,8 +171,15 @@ pub fn resolve(
     if installed.is_dir() {
         return installed.to_path_buf();
     }
-    exe.and_then(Path::parent)
-        .and_then(|dir| dir.join("../..").join(source).canonicalize().ok())
+    let root = exe
+        .and_then(Path::parent)
+        .and_then(|dir| {
+            dir.ancestors()
+                .find(|dir| dir.file_name().is_some_and(|name| name == "target"))
+        })
+        .and_then(Path::parent);
+    root.map(|root| root.join(source))
+        .and_then(|dir| dir.canonicalize().ok())
         .filter(|dir| dir.is_dir())
         .unwrap_or_else(|| installed.to_path_buf())
 }
@@ -229,6 +237,21 @@ mod tests {
         assert_eq!(resolve(None, &installed, Some(&exe)), installed);
         assert_eq!(resolve(Some(given.clone()), &installed, Some(&exe)), given);
         assert_eq!(resolve(None, &installed, None), installed);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_source_tree_is_found_at_any_target_depth() {
+        let root = chora_kit::testing::TempDir::unmade("chora-draw-assets-depth");
+        let installed = root.join("usr/notify/assets");
+        let exe = root.join("tree/target/rig/debug/chora-notify");
+        let source = root.join("tree/plugins/chora-notify/assets");
+        std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(&source).unwrap();
+        assert_eq!(
+            resolve(None, &installed, Some(&exe), "plugins/chora-notify/assets"),
+            source.canonicalize().unwrap()
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
