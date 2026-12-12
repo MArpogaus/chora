@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-12 08:31 UTC)
+## Now (2026-12-12 08:41 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-12 04:00 to 12-19 04:00 UTC; cap 12-12: 14 %, +14 %/day, 98 % 12-18; METER seven_day 4 % (lane rate_limit_event 08:10); tokens.py 08:24 week: 3.1 % (stop: seven_day warning)
 trunk: dev 730487ec (tilein 07:00); last full-green d3efbc77 (17:20, 4808 s; flakes sh-119 xp-readable, sh-120 tiling-windows, sh-121 e2e-2)
@@ -23,13 +23,13 @@ burn-down: STOPPED by owner 08:30 ("Stop"); F7 demo: take r1 FIX open
 ## Lanes
 | Lane | Model, id | State |
 |---|---|---|
-| trunk-watch-r2.md | sonnet med, MhsP | stopped 08:30 (owner) |
-| mc-chat-light.md (rc 3, sh-126) | sonnet high, Lhcj | stopped 08:30 (owner) |
-| demo-burn-r2.md (dj3a-1) | sonnet high, Lhuq | stopped 08:30 (owner) |
-| demo-panes-r2.md (dj3b-1, 2) | sonnet high, PRMG | stopped 08:30 (owner) |
-| demo-flights.md (dj3a-5, 4, dj3b-3) | sonnet high, PGbR | stopped 08:30 (owner) |
-| xp66-r2.md (xp-66, sh-125) | sonnet high, Lk1b | stopped 08:30 (owner) |
-| demo-cards-land.md (dj3a-2) | sonnet med, MJSV | stopped 08:30 (owner) |
+| trunk-watch-r2.md | sonnet med, MhsP | stop; 58 PASS 0 FAIL |
+| mc-chat-light.md (rc 3, sh-126) | sonnet high, Lhcj | stop; 68143a10 green |
+| demo-burn-r2.md (dj3a-1) | sonnet high, Lhuq | stop; e08c3c99 (shader tail) |
+| demo-panes-r2.md (dj3b-1, 2) | sonnet high, PRMG | stop; ca28fba9 |
+| demo-flights.md (dj3a-5, 4, dj3b-3) | sonnet high, PGbR | stop; db0ae271 red |
+| xp66-r2.md (xp-66, sh-125) | sonnet high, Lk1b | stop; d9f6d5a4 |
+| demo-cards-land.md (dj3a-2) | sonnet med, MJSV | stop; fecabe3b green |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-12 14 %, 12-13 28, 12-14 42, 12-15 56, 12-16 70, 12-17 84, 12-18 98. Old week hit the limit 12-12 00:40.
 0. (rc 11, F7) take r1 FIX: tilein LANDED 730487ec; lanes above; then drag (dj3a-3); take r2.
