@@ -40,7 +40,7 @@ BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
 STEPS = {"walk", "scroll", "windows", "drag", "move", "key", "call", "click", "hover", "menu", "pull", "drag_edge", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show", "pause", "forget"}
-ASSERTS = {"space", "panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray", "title"}
+ASSERTS = {"space", "panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray", "title", "flight"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 BEFORE_SECONDS = 0.8
@@ -806,6 +806,79 @@ def a_pulled(take, arg):
     return check
 
 
+VIEWS = ("construct-cube-face-", "construct-pane-", "construct-manager-")
+
+
+def screen_share(rect, screen):
+    """The share of the screen `screen` ([x, y, w, h]) that the box `rect` covers."""
+    w = min(rect[0] + rect[2], screen[0] + screen[2]) - max(rect[0], screen[0])
+    h = min(rect[1] + rect[3], screen[1] + screen[3]) - max(rect[1], screen[1])
+    return 0.0 if w <= 0 or h <= 0 else w * h / max(screen[2] * screen[3], 1.0)
+
+
+def turn_of(a, b):
+    """The turn from yaw `a` to yaw `b` in degrees, the short way round."""
+    import math
+
+    return (math.degrees(b - a) + 180.0) % 360.0 - 180.0
+
+
+def a_flight(take, arg):
+    """`flight: {yaw_step, empty, overlap, target, hold}` (dj3a-4, dj3a-5, dj3b-3): a flight between two looks of the space (a stage with `watch: flight`
+    reads the scene after every other frame: the camera and the views on the screen) never cuts, whips or shows an empty space.
+    No reading shows no view: some cube face, pane or window manager covers at least `empty` (0.5 %) of the screen in each. The camera
+    turns by at most `yaw_step` degrees between two readings, a step of one eased turn (the share of the whole turn that a smooth ease
+    makes in one reading, twice the mean). With `overlap` no two views that cover each other show over more than `overlap` of the
+    smaller at once while both are at least 30 % opaque (a double exposure, P1). With `target` (a window manager) some other view
+    stays on the screen while `target` covers less than `hold` (0.3) of it: the old view stays until the new one is drawn."""
+
+    def check(after):
+        rows = take.flight
+        if len(rows) < 3:
+            return [f"the flight was read {len(rows)} times, expected a stage with `watch: flight` and a wait"]
+        red = []
+        empty = arg.get("empty", 0.005)
+        for at, camera, views in rows:
+            if not any(screen_share(r, take.screen_rect) >= empty for _, r, _ in views):
+                red.append(f"at {at:.2f} s no cube, pane or window manager shows on the screen (yaw {camera.get('yaw', 0):.2f}, at {camera.get('x', 0):.0f}, {camera.get('z', 0):.0f})")
+        yaws = [camera.get("yaw", 0.0) for _, camera, _ in rows]
+        turns = [turn_of(a, b) for a, b in zip(yaws, yaws[1:])]
+        whole = abs(sum(turns))
+        moving = sum(1 for t in turns if abs(t) > 1e-3) or 1
+        step = arg.get("yaw_step", 25.0)
+        allowed = max(step, 2.0 * whole / moving)
+        if os.environ.get("FLIGHT_DEBUG"):
+            print("flight", [(round(at, 2), {k: round(v, 2) for k, v in camera.items()}, [(n, [round(x) for x in r], o) for n, r, o in views]) for at, camera, views in rows], file=sys.stderr)
+        for (at, _, _), t in zip(rows[1:], turns):
+            if abs(t) > allowed:
+                red.append(f"at {at:.2f} s the camera turns by {abs(t):.0f} degrees in one reading, expected at most {allowed:.0f}")
+        target, hold = arg.get("target"), arg.get("hold", 0.3)
+        if target:
+            for at, _, views in rows:
+                mine = [r for n, r, _ in views if n.startswith(f"construct-manager-{target}")]
+                share = max([screen_share(r, take.screen_rect) for r in mine] or [0.0])
+                old = [r for n, r, _ in views if not n.startswith(f"construct-manager-{target}") and not n.endswith(("-mirror", "-source"))]
+                if 0.0 < share < hold and not any(screen_share(r, take.screen_rect) >= 0.01 for r in old):
+                    red.append(f"at {at:.2f} s the old view is gone (no cube, pane or window on the screen) while {target} covers only {share:.0%} of it")
+        limit = arg.get("overlap")
+        if limit is not None:
+            for at, _, views in rows:
+                solid = [(n, r) for n, r, o in views if o >= 0.3 and screen_share(r, take.screen_rect) > 0.01]
+                for i, (n, r) in enumerate(solid):
+                    for m, q in solid[i + 1:]:
+                        w = min(r[0] + r[2], q[0] + q[2]) - max(r[0], q[0])
+                        h = min(r[1] + r[3], q[1] + q[3]) - max(r[1], q[1])
+                        if w > 0 and h > 0 and w * h > limit * min(r[2] * r[3], q[2] * q[3]):
+                            red.append(f"at {at:.2f} s {n} and {m} show over each other ({w:.0f} x {h:.0f} px)")
+                            break
+                    else:
+                        continue
+                    break
+        return red[:6]
+
+    return check
+
+
 def a_video(take, arg):
     """`video: {grows: true}`: the file of the recording is bigger a moment later; `{valid: true}`: ffprobe reads a length above zero."""
 
@@ -831,7 +904,7 @@ def a_slid(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"space": a_space, "slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray, "title": a_title}
+ASSERT_FUNCS = {"space": a_space, "slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "flight": a_flight, "tray": a_tray, "title": a_title}
 
 
 CARD_WAIT = 20.0
@@ -858,6 +931,8 @@ class Take:
         self.thumbs = {}
         self.marks = {}
         self.trace = []
+        self.flight = []
+        self.watching = False
         self.scene_t = 0.0
         self.looks = ["construct", "xp"] if os.environ.get("PLAYBOOK_CUBE_SCENE") else ["construct"]
         if not os.environ.get("PLAYBOOK_CUBE_SCENE"):
@@ -872,6 +947,7 @@ class Take:
         self.S.ctl("set", "appearance.dark", "false")
         self.edge = json.loads(self.S.ctl("add-output", EDGE))["name"]
         self.screen = "HEADLESS-1"
+        self.screen_rect = [0, 0, 1280, 720]
         self.t = Quick(self.S, out, f"{self.L.dir}/work", checker=checker_for(self.S, self.looks, self.L.dir, wallpaper={self.screen}))
         self.t.scale = "1280:720"
         self.t.run_segment = self.counted(self.t.run_segment)
@@ -1134,6 +1210,32 @@ class Take:
             print("pull", row, file=sys.stderr)
         return row
 
+
+    def watch_wait(self, seconds, step=1 / FPS):
+        """`seconds` of the scene in steps of one cue (two frames), the camera and the views on the screen read after each: a flight
+        (`watch: flight` of the stage, `flight`)."""
+        for _ in range(max(1, round(seconds / step))):
+            self.t.wait(step)
+            frames = self.t.frame
+            self.t.flush("watch")
+            self.scene_t += (frames + 1) / FPS
+            try:
+                camera = (self.S.call("construct", "construct.list") or {}).get("camera") or {}
+                nodes = self.t.checker.snapshot().nodes
+            except Exception as err:  # noqa: BLE001
+                print(f"watch: {err}", file=sys.stderr)
+                continue
+            by_id = {n.get("id"): n for n in nodes}
+            views = []
+            for node in nodes:
+                nid = str(node.get("id") or "")
+                rect = (node.get("rects") or {}).get(self.screen)
+                if not nid.startswith(VIEWS) or nid.count("-") > 3 + nid.startswith("construct-cube-face-") or not rect or node.get("visible") is False:
+                    continue
+                opacity = min(node.get("opacity", 1.0), (by_id.get(node.get("parent")) or {}).get("opacity", 1.0))
+                views.append((nid, rect, opacity))
+            self.flight.append((round(self.scene_t, 3), camera, views))
+
     def sampled_wait(self, sid, seconds, step=0.1):
         """`seconds` of the scene in steps of `step`, the pull-out read after each (the take of a pull is a motion that the
         scene shows at 30 frames a second, so the reading is at the time of the scene)."""
@@ -1307,6 +1409,9 @@ class Take:
     def begin_stage(self, stage):
         """A stage with `mark: KEY` notes the first frame of its chunk in `marks` (a flight between two views of the space, or a
         crossfade of one look, which the video checks find again)."""
+        self.watching = stage.get("watch") == "flight"
+        if self.watching:
+            self.flight = []
         if stage.get("mark"):
             self.marks[stage["mark"]] = self.t.chapter_frames + self.t.frame
 
@@ -1395,6 +1500,8 @@ class Take:
                 t.wait(float(s.get("seconds", 1.0)) / abs(notches))
         elif do == "type":
             t.type_quick(s["text"])
+        elif do == "wait" and self.watching and s.get("watch"):
+            self.watch_wait(float(s["seconds"]))
         elif do == "wait":
             t.wait(float(s["seconds"]))
         elif do == "pause":

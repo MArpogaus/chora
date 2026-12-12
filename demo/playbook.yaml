@@ -130,18 +130,20 @@ beats:
     - {text: {owner: mc, has: [Record a chora screencast]}}
     - {capture: {name: space-mc, colours: 40}}
   - name: Say put xp on a cube, the xp cube stands beside mc, its desktops come
+    watch: flight
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: say, text: Put xp on a cube next to it., tool: construct__cube__open, args: {faces: 4}, heard: true}
     - {do: wait, seconds: 1.0}
     - {do: answer, button: yes}
-    - {do: wait, seconds: 1.5}
+    - {do: wait, seconds: 1.5, watch: true}
     - {do: windows, faces: [3, 2, null, null]}
     - {do: key, keys: Alt+Escape}
-    - {do: wait, seconds: 1.5}
+    - {do: wait, seconds: 1.5, watch: true}
     assert:
     - {cube: {faces: 4, mode: navigate}}
     - {space: {panes: [mc], cube: true}}
+    - {flight: {overlap: 0.25}}
   - name: Say open a terminal and a browser, both stand beside them
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
@@ -227,12 +229,14 @@ beats:
     - {windows: {same_as: take}}
   - name: Fly into the tiling view
     mark: tiling.in
+    watch: flight
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: call, client: construct, method: pane.fly, params: {name: tiling, ms: 700}}
-    - {do: wait, seconds: 1.2}
+    - {do: wait, seconds: 1.2, watch: true}
     assert:
     - {space: {entered: tiling}}
+    - {flight: {target: tiling}}
     - {windows: {same_as: take}}
     - {capture: {name: tiling, colours: 40, differs_from: space, output: tiling}}
   - name: The window tiles in
