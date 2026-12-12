@@ -409,8 +409,21 @@ helper_state() { admin query "owner:mc kind:text" | jq -r '[.[] | select(.visibl
 keep_shot() { [ -z "${CHAT_CAPTURES:-}" ] || { mkdir -p "$CHAT_CAPTURES" && cp "$1" "$CHAT_CAPTURES/$2.png"; }; }
 
 label_box() {
-    admin capture "$1" >/dev/null || return 1
+    admin capture "$1" >/dev/null
+    label_capture_rc=$?
+    [ "$label_capture_rc" = 0 ] || return 1
     chat_ink label "$1"
+    label_rc=$?
+    return "$label_rc"
+}
+label_wait() {
+    local shot=$1 also=${2:-true}
+    label_capture_rc=- label_rc=-
+    for _ in $(seq 20); do
+        label_box "$shot" >/dev/null && eval "$also" && return 0
+        sleep 0.25
+    done
+    return 1
 }
 field_text() { [ "$(chat_ink bright "$1" "$2" "$3" "$4" "$5")" -gt 20 ]; }
 
@@ -425,7 +438,7 @@ cell_chat_enter() {
         pace 1
         act type "first line" >/dev/null || fail "$what: type"
         shot=$dir/typed.png
-        until_ok 'label_box "$shot" >/dev/null' 40 || fail "$what: no field with a send label in the capture"
+        label_wait "$shot" || fail "$what: no field with a send label in the capture (capture rc $label_capture_rc, label rc $label_rc)"
         read -r x0 y0 x1 y1 left top <<<"$(label_box "$shot")"
         w=$((x1 - x0 + 1))
         h=$((y1 - y0 + 1))
@@ -451,7 +464,7 @@ cell_chat_enter() {
         until_ok '[ "$(helper_state)" != working ]' 120 || fail "$what: the helper does not finish"
         act move "$(python3 -c "print(($x0 - 120) * $scale)")" "$(python3 -c "print($cy * $scale)")" >/dev/null || fail "$what: move away"
         act type "third line" >/dev/null || fail "$what: type a third time"
-        until_ok 'label_box "$shot" >/dev/null && field_text "$shot" "$left" "$top" $((x0 - left - 12)) 28' 40 || fail "$what: the third line does not show"
+        label_wait "$shot" 'field_text "$shot" "$left" "$top" $((x0 - left - 12)) 28' || fail "$what: the third line does not show (capture rc $label_capture_rc, label rc $label_rc)"
         outside=$(chat_ink bright "$shot" $((x0 - 14)) "$((y0 - 2))" 8 14)
         [ "$outside" = 0 ] || fail "$what: a mark stands left of the label before the pointer is there: $outside"
         act move "$(python3 -c "print($cx * $scale)")" "$(python3 -c "print($cy * $scale)")" >/dev/null || fail "$what: move onto the label"
