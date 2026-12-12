@@ -61,8 +61,10 @@ pub fn roots_in(exe: Option<&Path>, data_home: Option<&Path>, data_dirs: &str) -
         .map(|dir| Path::new(dir).join(BELOW));
     let tree = exe
         .and_then(Path::parent)
-        .and_then(Path::parent)
-        .filter(|target| target.file_name().is_some_and(|name| name == "target"))
+        .and_then(|dir| {
+            dir.ancestors()
+                .find(|dir| dir.file_name().is_some_and(|name| name == "target"))
+        })
         .and_then(Path::parent)
         .map(Path::to_path_buf);
     let source = tree.into_iter().flat_map(|root| {
@@ -187,6 +189,10 @@ mod tests {
         let without = tree("/nonexistent/bin/chora-assistant");
         assert_eq!(
             tree("/nonexistent/x/target/debug/chora-assistant"),
+            without + SOURCE.len()
+        );
+        assert_eq!(
+            tree("/nonexistent/x/target/rig/debug/chora-assistant"),
             without + SOURCE.len()
         );
         assert_eq!(tree("/nonexistent/x/other/debug/chora-assistant"), without);
