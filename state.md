@@ -1,11 +1,11 @@
 # State
 
-## Now (2026-12-12 04:09 UTC)
+## Now (2026-12-12 07:25 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
-budget: week 12-12 04:00 to 12-19 04:00 UTC; cap 12-12: 14 %, +14 %/day, 98 % 12-18 (true scale: tokens.py CAL_K); tokens.py 04:09 week: 0.1 %
-trunk: dev d3efbc77 = last full-green (17:20, 4808 s; flakes sh-119 xp-readable, sh-120 tiling-windows, sh-121 e2e-2)
+budget: week 12-12 04:00 to 12-19 04:00 UTC; cap 12-12: 14 %, +14 %/day, 98 % 12-18; METER seven_day 3 % (lane rate_limit_event 07:01); tokens.py 07:24 week: 2.7 % (stop: seven_day warning)
+trunk: dev 730487ec (tilein 07:00); last full-green d3efbc77 (17:20, 4808 s; flakes sh-119 xp-readable, sh-120 tiling-windows, sh-121 e2e-2)
 
-burn-down: F7 demo: take r1 judged FIX by both (r3a 6 MAJOR, r3b 4 MAJOR); left: fix lanes, take r2
+burn-down: F7 demo: take r1 FIX (r3a 6, r3b 4 MAJOR); left: fix lanes, take r2
 
 ## RC
 | # | Criterion | State |
@@ -23,21 +23,22 @@ burn-down: F7 demo: take r1 judged FIX by both (r3a 6 MAJOR, r3b 4 MAJOR); left:
 ## Lanes
 | Lane | Model, id | State |
 |---|---|---|
-| trunk-watch-r1.md | sonnet med, standing | d3efbc77 GREEN 17:20; idle |
-| take-flake.md (rc 11) | sonnet med, Q1Wb | 429 00:40, resumed 04:09 |
-| demo-burn.md (dj3a-1) | sonnet high, NRUB | 429 00:40, resumed 04:09 |
-| demo-panes.md (dj3b-1, 2) | sonnet high, NvSh | 429 00:40, resumed 04:09 |
-| demo-tilein.md (dj3a-6) | sonnet high, M8iq | 429 00:40, resumed 04:09 |
-| demo-cards.md (dj3a-2) | sonnet high, QkCc | 429 00:40, resumed 04:09 |
+| trunk-watch-r2.md | sonnet med, MhsP | 07:24 start, full gate on 730487ec |
+| mc-chat-light.md (rc 3, sh-126) | sonnet high, Lhcj | 07:08 start (on a122b3e2) |
+| demo-burn.md (dj3a-1) | sonnet high, NRUB | pane checks green; ash film rerun |
+| demo-panes-r2.md (dj3b-1, 2) | sonnet high, PRMG | red repro 556812a8; test next |
+| demo-flights.md (dj3a-5, 4, dj3b-3) | sonnet high, PGbR | 07:02 start |
+| demo-cards.md (dj3a-2) | sonnet high, QkCc | land try 2 06:07 (226 k ctx; kept to land) |
 ## Queue (% week; reserve 0.7 %)
-CAP 12-12 14 %, 12-13 28, 12-14 42, 12-15 56, 12-16 70, 12-17 84, 12-18 98. Old week ended at the limit 12-12 00:40 (lanes 429 until 04:00).
-0. (rc 11, F7) take r1 (d7b66231): judges r3a, r3b FIX; 00:27 take-flake, demo-burn, demo-panes, demo-tilein, demo-cards started (old-week budget); then construct drag, flights; take r2 (owner 12:28).
+CAP 12-12 14 %, 12-13 28, 12-14 42, 12-15 56, 12-16 70, 12-17 84, 12-18 98. Old week hit the limit 12-12 00:40.
+0. (rc 11, F7) take r1 FIX: tilein LANDED 730487ec; 4 lanes above; then construct drag (dj3a-3); take r2.
 1. (rc 3, owner 11:03) test-strategy 1 LANDED 5fc41d7f (full gate 4451 s, was 12842); then 3 (gate-steps.txt); 4, 8 after a day of gate-steps.tsv rows.
 2. (rc 1, vision: core lean) qc8-1 LANDED a2c8d673 01:46 (grab flag); qc8-2, 5, 6 MINOR after.
-3. (rc 3) after the 12-12 reset: construct-extra (sh-117, 4/7 full runs; first), pull (sh-105), matrix (sh-85, 108, 110), mc-remote (sh-99, 101, 107), tiling-windows (sh-116, 120), xp-readable (sh-119 after its fix); fix lane per cell flaking twice in 7 days.
+3. (rc 3) mc-remote: light chat panel (sh-126), mc-chat-light; construct-extra (sh-117), pull (sh-105), matrix (sh-85, 108, 110), mc-remote (sh-99, 101, 107), tiling-windows (sh-116, 120), xp-readable (sh-119 after its fix).
 4. (rc 1, 9) co-94 MINOR open.
-5. (renderer, design/renderer-plan.md) steps 0-3 after fix5 (dj2-3 demo blocker, no timer fix); D22, GPU stall after the take
+5. (renderer, design/renderer-plan.md) steps 0-3 after fix5 (dj2-3); D22, GPU stall after the take
 6. (rc 6) end review loop after the demo trains; then rc 3: 3 greens on the candidate.
 ## Needs owner
+- Weekly %: now read from lane rate_limit_event (3 % 07:01).
 - Delete claude/morning-r1 (proxy refuses).
 - Push tag v0.9.0-rc.4 (Q15; proxy refuses; on d060dc03).

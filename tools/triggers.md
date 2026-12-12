@@ -13,5 +13,5 @@ prompt reads it from state.md). Prompt: see trigger trig_01Km6VqUaYY2zYz476YHk5A
 to the owner with PushNotification. The first heartbeat trigger trig_01UQ3xs5ZbNC3LAKuMB7px8R (fresh
 session, no repo) is disabled.
 
-## trunk-watch hourly wake trig_019W3FFbvqNVf1A7TPrKdeyb, cron `51 * * * *` (12-10 12:51, selfcheck), bound to the trunk-watch runner session_016iS3kNqKeGxDMSbwdQuxYn
+## trunk-watch hourly wake trig_01RAUySHkJFmKmAx5onfryx4, cron `51 * * * *` (12-12 07:24; r1 trigger deleted), bound to trunk-watch-r2 session_016iS3kMhsPoXyK1GqhiYUS7
 Procedures 4 named an hourly cron that did not exist; a container restart lost the 6e26ad64 run (08:01-09:25). The wake resumes a lost run or starts the newest dev head without a full row. Rebind it when the runner session changes.
