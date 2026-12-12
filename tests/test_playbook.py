@@ -1260,6 +1260,11 @@ class CardWords(unittest.TestCase):
         self.assertEqual(take.card_texts, [])
         self.assertEqual(playbook.a_cards(take, "plain")(snap()), [])
 
+    def test_an_answer_that_read_no_card_is_red(self):
+        take = Take()
+        take.card_texts = [""]
+        self.assertTrue(playbook.a_cards(take, "plain")(snap()))
+
 
 class Notes(unittest.TestCase):
     """dj1-4: the chora page of beat 4 grows with its tile: a tile that fills a column showed the page in its upper part and a dark void

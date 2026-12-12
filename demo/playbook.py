@@ -768,7 +768,8 @@ def a_cards(take, arg):
 
     def check(after):
         seen, take.card_texts = take.card_texts + card_texts(after.nodes), []
-        return [e for text in dict.fromkeys(seen) for e in card_plain_errors(text)]
+        unread = ["the card of an answer shows no text to read"] * ("" in seen)
+        return unread + [e for text in dict.fromkeys(seen) if text for e in card_plain_errors(text)]
 
     return check
 
@@ -1446,7 +1447,8 @@ class Take:
                 if rect is not None:
                     break
                 time.sleep(0.25)
-            self.card_texts += card_texts(self.S.query("id:hud-card*"))
+            read = card_texts(self.S.query("*"))
+            self.card_texts += read or [""]
             if rect is None:
                 raise RuntimeError(f"no button hud-card-{s['button']} on the screen: {[(n.get('id'), n.get('visible'), n.get('rects')) for n in found]}, cards {[n.get('id') for n in self.S.query('id:hud-card*')]}")
             t.reach(rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
