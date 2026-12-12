@@ -237,7 +237,6 @@ beats:
     assert:
     - {space: {entered: tiling}}
     - {windows: {same_as: take}}
-    - {capture: {name: tiling, colours: 40, differs_from: space, output: tiling}}
   - name: The window tiles in
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
@@ -247,6 +246,7 @@ beats:
     - {owner: {window: sunset, look: tiling}}
     - {windows: {same_as: take}}
     - {tiling: {windows: 1}}
+    - {capture: {name: tiling, colours: 40, differs_from: space, output: tiling}}
   - name: A terminal tiles in beside it
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
