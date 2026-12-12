@@ -378,6 +378,8 @@ class Tour:
         self.frames_wanted = []
         self.held = {}
         self.on_frames = None
+        self.watch = []
+        self.trace_file = os.path.join(self.work, "trace.jsonl")
         self.hold_clock = False
 
     def begin(self, chapter, slug):
@@ -493,6 +495,7 @@ class Tour:
         presses = [{"key": {"key": m, "state": "pressed"}} for m in mods]
         presses.append({"button": {"button": button, "state": "pressed", "hold": True}})
         self.inject(presses)
+        self.pressed_at = self.chapter_frames + self.frame
         self.wait(hold)
         if mid_still:
             xm, ym = x1 + (x2 - x1) * 0.6, y1 + (y2 - y1) * 0.6
@@ -750,6 +753,8 @@ class Tour:
             args += ["--output", self.output]
         if self.hold_clock:
             args.append("--hold")
+        if self.watch:
+            args += ["--trace", self.trace_file] + [a for sel in self.watch for a in ("--watch", sel)]
         self.s.ctl(*args, timeout=3600)
         took = time.time() - started
         if self.on_frames:

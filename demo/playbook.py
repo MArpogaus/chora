@@ -858,6 +858,7 @@ class Take:
         self.thumbs = {}
         self.marks = {}
         self.trace = []
+        self.panes = []
         self.scene_t = 0.0
         self.looks = ["construct", "xp"] if os.environ.get("PLAYBOOK_CUBE_SCENE") else ["construct"]
         if not os.environ.get("PLAYBOOK_CUBE_SCENE"):
@@ -877,6 +878,7 @@ class Take:
         self.t.run_segment = self.counted(self.t.run_segment)
         self.t.on_frames = self.keep_frames
         self.t.hold_clock = True
+        self.t.watch = list(PANE_WATCH)
         self.services = Services(self.S, self.L.dir, BIN)
         self.services.home = f"{self.L.dir}/home"
         self.t.begin("playbook: a morning with chora", "playbook")
@@ -1251,6 +1253,7 @@ class Take:
     def keep_frames(self, frames_dir, count):
         """The thumbnails of the frames from the call of a burn on (dm-26): what the video shows of it, read by `burn: {film: true}`.
         `run_segment` has counted this stretch already, so its frame k is the take's frame `recorded - count + k`."""
+        self.keep_panes(count)
         if not self.burn:
             return
         from PIL import Image
@@ -1261,6 +1264,18 @@ class Take:
             if first + k >= self.burn["frame"]:
                 with Image.open(os.path.join(frames_dir, f"frame-{k:05d}.png")) as image:
                     self.thumbs[first + k] = np.asarray(image.convert("L").resize((96, 54), Image.BOX))
+
+    def keep_panes(self, count):
+        """The panes and label pills of each frame of the chunk that was recorded (`--watch`, dj3b-1, dj3b-2), as (video frame, nodes)
+        pairs in `panes`; the frames that the chunk cuts are not kept, so the frame is that of the video (the `chapter_frames` of the marks)."""
+        try:
+            with open(self.t.trace_file, encoding="utf-8") as f:
+                lines = [json.loads(line) for line in f if line.strip()]
+        except OSError:
+            return
+        dropped = {n for a, b in self.t.cuts for n in range(a, b + 1)}
+        kept = [row for row in lines if row["frame"] not in dropped]
+        self.panes += [(self.t.chapter_frames + k, row["nodes"]) for k, row in enumerate(kept, 1)]
 
     def counted(self, run_segment):
         """`run_segment` of the tour that adds the frames it records to `recorded`, which `--check` (it records no chunk) keeps too."""
@@ -1349,6 +1364,7 @@ class Take:
             rect = self.pane_rect(s["pane"])
             x, y = float(s["x"]), float(s["y"])
             t.drag(rect[0] + rect[2] / 2, rect[1] + rect[3] * 0.4, x, y, seconds=float(s.get("seconds", 1.0)), mods=("Super_L",), hold=0.2)
+            self.marks["pane.pickup"] = t.pressed_at
         elif do == "click" and s.get("window"):
             sid = self.surface(s["window"])
             pane = self.S.rect(f"id:construct-pane-{sid}", self.screen)
@@ -1727,6 +1743,57 @@ def pop_red(steps, spans, beats=(3, 4, 5, 6), limit=POP_LIMIT, limits=POP_LIMITS
     return red
 
 
+PANE_WATCH = ("id:construct-pane-*", "id:construct-manager-*", "id:construct-label-n-*")
+PANE_BEATS = (3, 7)
+PANE_SHOWN = 0.5
+PANE_STEP = 120.0
+PANE_ALLOWED = {"pane.pickup": 0.6}
+"""The lift of a pane that the person picks up (a drag with Super held) is a motion of its own (dm-21), from the press for those
+seconds; what the check is for (dj3b-1, dj3b-2) is the panes that the construct places, spawns and drops."""
+
+
+def pane_red(frames, spans, screen="HEADLESS-1", beats=PANE_BEATS, shown=PANE_SHOWN, step=PANE_STEP, allowed=()):
+    """Dj3b-1, dj3b-2: a pane of the construct, with its label pill, is no pop: between two frames of a beat in `beats` a pane box
+    (`construct-pane-*`, `construct-manager-*`) may not go (from `shown` of its opacity to nothing), may not come (to `shown` or more) and may not
+    move by more than `step` px at its edges, as it does when a row of panes is laid again in one frame; it fades or tweens. A label
+    pill (`construct-label-n-*`) may not show without a pane box on the screen. The mirror image and the texture of a pane
+    (`-mirror`, `-source`) follow its box and are not read. `frames` are (frame, nodes) pairs, `nodes` the `--watch` readings of the
+    frame; `allowed` are (from, to) seconds in which a pane may move (`PANE_ALLOWED`)."""
+
+    def seen(nodes):
+        boxes, pills = {}, 0
+        for n in nodes:
+            rect = (n.get("rects") or {}).get(screen)
+            on = bool(n.get("visible", True)) and rect and rect[2] > 0 and rect[3] > 0
+            opacity = float(n.get("opacity", 1.0)) if on else 0.0
+            if str(n["id"]).startswith("construct-label-n-"):
+                pills += opacity >= shown
+            elif not str(n["id"]).endswith(("-mirror", "-source")):
+                boxes[n["id"]] = (opacity, rect if on else None)
+        return boxes, pills
+
+    red = []
+    previous = None
+    for frame, nodes in frames:
+        now = seen(nodes)
+        beat = next((s["beat"] for s in spans if s["start"] <= frame / FPS <= s["end"]), None)
+        if previous is not None and beat in beats:
+            (old, _), (new, pills) = previous, now
+            at = f"beat {beat}, {frame / FPS:.2f} s"
+            for name in sorted(set(old) | set(new)):
+                a, b = old.get(name, (0.0, None)), new.get(name, (0.0, None))
+                if a[0] >= shown and b[0] <= 0.0:
+                    red.append(f"{at}: {name} vanishes in one frame, expected a fade or a tween")
+                elif b[0] >= shown and a[0] <= 0.0:
+                    red.append(f"{at}: {name} appears in one frame, expected a fade or a tween")
+                elif a[1] and b[1] and max(abs(p - q) for p, q in zip(a[1], b[1])) > step and not any(lo <= frame / FPS <= hi for lo, hi in allowed):
+                    red.append(f"{at}: {name} moves by {max(abs(p - q) for p, q in zip(a[1], b[1])):.0f} px in one frame, expected a tween")
+            if pills and not any(o >= shown for o, _ in new.values()):
+                red.append(f"{at}: {pills} label pill(s) show with no pane box on the screen")
+        previous = now
+    return red
+
+
 def flash_red(steps, spans, beats=(4,), within=FLASH_SECONDS, limit=FLASH_LIMIT):
     """Dm-11: a flash is a picture that comes and goes again within `within` seconds: two changes above `limit` in a beat of
     `beats`, each of one run of frames, that start more than 0.1 s and at most `within` apart."""
@@ -2004,7 +2071,9 @@ def main(argv):
         steps = frame_steps(video)
         covers = [{"start": a, "end": b} for a, b in closing_cover(closing, video_seconds(video))]
         popped = [(marks[k], marks[k] + sec) for k, sec in POP_ALLOWED.items() if k in marks]
-        found = [("static", static_red(frozen_stretches(video), spans, said + covers)), ("pop", pop_red(steps, spans, allowed=popped)), ("flash", flash_red(steps, spans)), ("flat", flat_red(flat_shares(video), spans))]
+        with open(os.path.join(out, "panes.json"), "w", encoding="utf-8") as f:
+            json.dump(take.panes, f)
+        found = [("static", static_red(frozen_stretches(video), spans, said + covers)), ("pop", pop_red(steps, spans, allowed=popped) + pane_red(take.panes, spans, allowed=[(marks[k], marks[k] + sec) for k, sec in PANE_ALLOWED.items() if k in marks])), ("flash", flash_red(steps, spans)), ("flat", flat_red(flat_shares(video), spans))]
         if "appearance.dark" in marks:
             found.append(("fade", fade_red(steps, marks["appearance.dark"])))
         for key in ("tiling.in", "tiling.out"):

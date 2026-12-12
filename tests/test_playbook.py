@@ -949,6 +949,29 @@ class Showcase(unittest.TestCase):
         pops = playbook.pop_red(steps, spans)
         self.assertEqual([p.split(",")[0] for p in pops], ["beat 3", "beat 5", "beat 6"], pops)
 
+    def test_a_pane_that_goes_comes_or_jumps_in_one_frame_is_a_pop_in_beats_3_and_7(self):
+        """Dj3b-1, dj3b-2: a pane box (and its label pill) fades or tweens; between two frames it may not vanish, appear whole or move by
+        more than the step; a pill may not stand with no pane box on the screen."""
+        spans = [{"beat": 3, "start": 0.0, "end": 10.0}, {"beat": 4, "start": 10.0, "end": 20.0}, {"beat": 7, "start": 20.0, "end": 30.0}]
+
+        def node(name, rect, opacity=1.0):
+            return {"id": name, "visible": True, "opacity": opacity, "rects": {"HEADLESS-1": rect}}
+
+        pane = lambda x, o=1.0: node("construct-pane-1", [x, 100.0, 300.0, 200.0], o)  # noqa: E731
+        pill = node("construct-label-n-1", [100.0, 80.0, 60.0, 20.0])
+        faded = lambda o: node("construct-label-n-1", [100.0, 80.0, 60.0, 20.0], o)  # noqa: E731
+        frames = lambda at, rows: [(round((at + k / playbook.FPS) * playbook.FPS), nodes) for k, nodes in enumerate(rows)]  # noqa: E731
+        calm = frames(5.0, [[pane(100.0 + 40 * k), pill] for k in range(5)] + [[pane(260.0, 0.6), faded(0.6)], [pane(260.0, 0.3), faded(0.3)], [pane(260.0, 0.0), faded(0.0)]])
+        self.assertEqual(playbook.pane_red(calm, spans), [])
+        gone = frames(25.0, [[pane(100.0), pill], [pill]])
+        lines = playbook.pane_red(gone, spans)
+        self.assertEqual(len(lines), 2, lines)
+        self.assertIn("construct-pane-1 vanishes in one frame", lines[0])
+        self.assertIn("label pill", lines[1])
+        self.assertIn("appears in one frame", playbook.pane_red(frames(5.0, [[pill], [pane(100.0), pill]]), spans)[0])
+        self.assertIn("moves by 400 px", playbook.pane_red(frames(5.0, [[pane(100.0), pill], [pane(500.0), pill]]), spans)[0])
+        self.assertEqual(playbook.pane_red(frames(15.0, [[pane(100.0)], [pane(500.0)], []]), spans), [])
+
     def test_a_fade_names_every_jump_after_the_switch(self):
         steps = [(10.0 + k / 30, 40.0) for k in range(5)] + [(11.0, 2.0)]
         jumps = [line for line in playbook.fade_red(steps, 10.0, minimum=0.1) if "jumps" in line]

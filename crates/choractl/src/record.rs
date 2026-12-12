@@ -9,10 +9,11 @@
 //! still after the recording too, so that the next recording goes on
 //! where this one stopped.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use chora_scene::ipc::{MethodCall, Picture};
+use chora_scene::ipc::{MethodCall, Picture, Query};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -49,6 +50,14 @@ pub struct Recording {
     /// each other, with no scene time in between (`record.hold`).
     #[arg(long)]
     hold: bool,
+    /// A selector whose nodes are read after each frame (more than one
+    /// may be given): what the frame shows, as the scene holds it.
+    #[arg(long, requires = "trace")]
+    watch: Vec<String>,
+    /// The file of the `--watch` readings, one JSON object per frame:
+    /// {"frame": N, "nodes": [{"id", "visible", "opacity", "rects"}]}.
+    #[arg(long, requires = "watch")]
+    trace: Option<PathBuf>,
 }
 
 /// A request of a script, sent before the step of its frame.
@@ -83,6 +92,61 @@ pub fn parse_script(text: &str) -> Result<Vec<Cue>, String> {
     }
     cues.sort_by_key(|c| c.frame);
     Ok(cues)
+}
+
+/// The line of the trace of one frame: the nodes of the watched selectors, each with what a
+/// frame shows of it (the id, whether it shows, its opacity, its rects per output).
+pub fn trace_line(frame: u32, found: &[Value]) -> Value {
+    let nodes: Vec<Value> = found
+        .iter()
+        .map(|n| {
+            json!({
+                "id": n["id"],
+                "visible": n.get("visible").cloned().unwrap_or(Value::Bool(true)),
+                "opacity": n.get("opacity").cloned().unwrap_or(json!(1.0)),
+                "rects": n.get("rects").cloned().unwrap_or(Value::Null),
+            })
+        })
+        .collect();
+    json!({"frame": frame, "nodes": nodes})
+}
+
+/// The nodes that the watched selectors match now, once each. `id:PREFIX*` is no selector of the
+/// scene (it takes ids whole): it matches the nodes whose id starts with PREFIX.
+fn watched(client: &mut Client, selectors: &[String]) -> Result<Vec<Value>, String> {
+    let mut found: Vec<Value> = Vec::new();
+    let mut every: Option<Vec<Value>> = None;
+    for selector in selectors {
+        let prefix = selector
+            .strip_prefix("id:")
+            .and_then(|p| p.strip_suffix('*'));
+        let nodes: Vec<Value> = match prefix {
+            Some(prefix) => {
+                if every.is_none() {
+                    every = Some(
+                        client
+                            .call("scene.query", Query::new("*"))
+                            .map_err(|e| format!("scene.query *: {e}"))?,
+                    );
+                }
+                every
+                    .iter()
+                    .flatten()
+                    .filter(|n| n["id"].as_str().is_some_and(|id| id.starts_with(prefix)))
+                    .cloned()
+                    .collect()
+            }
+            None => client
+                .call("scene.query", Query::new(selector.clone()))
+                .map_err(|e| format!("scene.query {selector}: {e}"))?,
+        };
+        for node in nodes {
+            if !found.iter().any(|f| f["id"] == node["id"]) {
+                found.push(node);
+            }
+        }
+    }
+    Ok(found)
 }
 
 /// The file of a frame, counted from 1.
@@ -135,6 +199,12 @@ fn frames(client: &mut Client, recording: &Recording, clocks: &[String]) -> Resu
         None => Vec::new(),
     };
     let mut cues = script.into_iter().peekable();
+    let mut trace = match &recording.trace {
+        Some(path) => Some(std::io::BufWriter::new(
+            std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?,
+        )),
+        None => None,
+    };
     step(client, recording.fps, clocks)?;
     for frame in 1..=recording.frames {
         while let Some(cue) = cues.next_if(|c| c.frame <= frame) {
@@ -154,6 +224,13 @@ fn frames(client: &mut Client, recording: &Recording, clocks: &[String]) -> Resu
             .map_err(|e| format!("the picture is no base64: {e}"))?;
         let file = frame_file(&recording.out, frame);
         std::fs::write(&file, png).map_err(|e| format!("{}: {e}", file.display()))?;
+        if let Some(out) = trace.as_mut() {
+            let line = trace_line(frame, &watched(client, &recording.watch)?);
+            writeln!(out, "{line}").map_err(|e| format!("trace: {e}"))?;
+        }
+    }
+    if let Some(out) = trace.as_mut() {
+        out.flush().map_err(|e| format!("trace: {e}"))?;
     }
     Ok(())
 }
@@ -248,6 +325,35 @@ mod tests {
         assert!(err.starts_with("script line 2"), "{err}");
         let err = parse_script("{\"frame\": 1, \"method\": \"record.stop\"}").unwrap_err();
         assert!(err.contains("record.stop"), "{err}");
+    }
+
+    #[test]
+    fn a_trace_line_keeps_what_a_frame_shows_of_a_node() {
+        let node = json!({"id": "construct-pane-3", "kind": "surface", "visible": true, "opacity": 0.5, "rects": {"HEADLESS-1": [1.0, 2.0, 30.0, 40.0]}});
+        let line = trace_line(7, &[node]);
+        assert_eq!(line["frame"], 7);
+        assert_eq!(line["nodes"][0]["id"], "construct-pane-3");
+        assert_eq!(line["nodes"][0]["opacity"], 0.5);
+        assert_eq!(line["nodes"][0]["rects"]["HEADLESS-1"][2], 30.0);
+        assert!(line["nodes"][0].get("kind").is_none());
+    }
+
+    #[test]
+    fn a_trace_needs_a_watch_and_a_watch_a_trace() {
+        use clap::Parser;
+
+        let both = Wrapper::try_parse_from([
+            "r", "--frames", "3", "--out", "d", "--watch", "id:a*", "--trace", "t",
+        ])
+        .unwrap();
+        assert_eq!(both.recording.watch, vec!["id:a*".to_string()]);
+        assert!(
+            Wrapper::try_parse_from(["r", "--frames", "3", "--out", "d", "--watch", "id:a*"])
+                .is_err()
+        );
+        assert!(
+            Wrapper::try_parse_from(["r", "--frames", "3", "--out", "d", "--trace", "t"]).is_err()
+        );
     }
 
     #[test]
