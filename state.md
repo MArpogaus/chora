@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-12 00:24 UTC)
+## Now (2026-12-12 00:27 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-05 04:00 to 12-12 04:00 UTC; cap 12-12: 58.9 % to the 04:00 reset (old-week budget, else lost) (owner 12-08 14:13); tokens.py 00:24 week: 53.7 % (lanes: seven_day warning)
 trunk: dev d3efbc77 = last full-green (17:20, 4808 s; flakes sh-119 xp-readable, sh-120 tiling-windows, sh-121 e2e-2)
@@ -24,14 +24,14 @@ burn-down: F7 demo: take r1 judged FIX by both (r3a 6 MAJOR, r3b 4 MAJOR); left:
 | Lane | Model, id | State |
 |---|---|---|
 | trunk-watch-r1.md | sonnet med, standing | d3efbc77 GREEN 17:20; idle |
-| take-flake.md (rc 11) | sonnet med | 00:3x start |
-| demo-burn.md (dj3a-1) | sonnet high | 00:3x start |
-| demo-panes.md (dj3b-1, 2) | sonnet high | 00:3x start |
-| demo-tilein.md (dj3a-6) | sonnet high | 00:3x start |
-| demo-cards.md (dj3a-2) | sonnet high | 00:3x start |
+| take-flake.md (rc 11) | sonnet med, Q1Wb | started 00:27 on d3efbc77 |
+| demo-burn.md (dj3a-1) | sonnet high, NRUB | started 00:27 on d3efbc77 |
+| demo-panes.md (dj3b-1, 2) | sonnet high, NvSh | started 00:27 on d3efbc77 |
+| demo-tilein.md (dj3a-6) | sonnet high, M8iq | started 00:27 on d3efbc77 |
+| demo-cards.md (dj3a-2) | sonnet high, QkCc | started 00:27 on d3efbc77 |
 ## Queue (% week; reserve 0.7 %)
 CAP 12-08 38.9 %, 12-09 43.9, 12-10 48.9, 12-11 53.9 (owner 14:13).
-0. (rc 11, F7) take r1 (d7b66231): judges r3a, r3b FIX; 00:3x take-flake, demo-burn, demo-panes, demo-tilein, demo-cards started (old-week budget); then construct drag, flights; take r2 (owner 12:28).
+0. (rc 11, F7) take r1 (d7b66231): judges r3a, r3b FIX; 00:27 take-flake, demo-burn, demo-panes, demo-tilein, demo-cards started (old-week budget); then construct drag, flights; take r2 (owner 12:28).
 1. (rc 3, owner 11:03) test-strategy 1 LANDED 5fc41d7f (full gate 4451 s, was 12842); then 3 (gate-steps.txt); 4, 8 after a day of gate-steps.tsv rows.
 2. (rc 1, vision: core lean) qc8-1 LANDED a2c8d673 01:46 (grab flag); qc8-2, 5, 6 MINOR after.
 3. (rc 3) after the 12-12 reset: construct-extra (sh-117, 4/7 full runs; first), pull (sh-105), matrix (sh-85, 108, 110), mc-remote (sh-99, 101, 107), tiling-windows (sh-116, 120), xp-readable (sh-119 after its fix); fix lane per cell flaking twice in 7 days.
