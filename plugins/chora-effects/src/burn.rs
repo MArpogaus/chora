@@ -246,14 +246,18 @@ pub fn close(windows: &[Window]) -> Vec<Command> {
 
 /// The id prefixes of the panes of a look in 3D (construct, dm-3): the
 /// faces of its cube, the windows that float on them, the panes on the
-/// slots of a geometry and the panes of windows in the space. A burn of
-/// everything burns them where they stand, in the plane of each, with a
-/// glow around them; their owner hides them on request (D58).
-pub const PANES: [&str; 4] = [
+/// slots of a geometry, the panes of windows in the space and the panes
+/// of the plugins and window managers in it (dj3a-1, dj3b-4: the panes of
+/// mc and tiling burn as well). A burn of everything burns them where they
+/// stand, in the plane of each, with a glow around them; their owner
+/// hides them on request (D58).
+pub const PANES: [&str; 6] = [
     "construct-cube-face-",
     "construct-cube-float-",
     "construct-cube-pane-",
     "construct-pane-",
+    "construct-plugin-",
+    "construct-manager-",
 ];
 
 /// A pane of a look in 3D to burn.
@@ -368,7 +372,7 @@ impl Pane {
     }
 }
 
-fn fire_uniforms(pane: &Pane, index: usize, progress: f64) -> BTreeMap<String, Uniform> {
+fn fire_uniforms(pane: &Pane, index: usize, progress: f64, hold: f64) -> BTreeMap<String, Uniform> {
     let [w, h] = pane.size;
     let seed = f64::from(u32::try_from(index).unwrap_or(0)).mul_add(1.37, 0.5);
     BTreeMap::from([
@@ -382,6 +386,7 @@ fn fire_uniforms(pane: &Pane, index: usize, progress: f64) -> BTreeMap<String, U
         ("size".to_owned(), Uniform::Vector(vec![w, h])),
         ("margin".to_owned(), Uniform::Float(pane.margin())),
         ("seed".to_owned(), Uniform::Float(seed)),
+        ("hold".to_owned(), Uniform::Float(hold)),
     ])
 }
 
@@ -413,7 +418,7 @@ pub fn start_fire(
                 transform: Some(at),
                 shader: Some(shader.to_owned()),
                 snapshot: Some(true),
-                uniforms: Some(fire_uniforms(pane, index, 0.0)),
+                uniforms: Some(fire_uniforms(pane, index, 0.0, 0.0)),
                 ..PropsUpdate::default()
             },
         });
@@ -423,7 +428,7 @@ pub fn start_fire(
         commands.push(Command::Animate {
             id: id.clone(),
             props: PropsUpdate {
-                uniforms: Some(fire_uniforms(pane, index, 1.0)),
+                uniforms: Some(fire_uniforms(pane, index, 1.0, 0.0)),
                 ..PropsUpdate::default()
             },
             duration: f64::from(u32::try_from(duration_ms).unwrap_or(u32::MAX)),
@@ -431,6 +436,27 @@ pub fn start_fire(
         });
     }
     (commands, nodes)
+}
+
+/// The commands that let the ash of the fires lie (dj2-16): after the burn each fire keeps its ash, settled, for
+/// `ash_ms` more, on the clock of the core, by an animated `hold` from 0 to 1. Its end removes the fires.
+#[must_use]
+pub fn lie(panes: &[Pane], nodes: &[String], ash_ms: u64) -> Vec<Command> {
+    let shown: Vec<&Pane> = panes.iter().filter(|p| p.seen).collect();
+    nodes
+        .iter()
+        .zip(&shown)
+        .enumerate()
+        .map(|(index, (id, pane))| Command::Animate {
+            id: id.clone(),
+            props: PropsUpdate {
+                uniforms: Some(fire_uniforms(pane, index, 1.0, 1.0)),
+                ..PropsUpdate::default()
+            },
+            duration: f64::from(u32::try_from(ash_ms).unwrap_or(u32::MAX)),
+            easing: Easing::Linear,
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -590,6 +616,44 @@ mod tests {
             3,
             "every pane hides, also the one turned away"
         );
+    }
+
+    #[test]
+    fn the_panes_of_mc_and_tiling_burn_with_the_rest_dj3a_1() {
+        let pane = |id: &str, x: i32| {
+            json!({"id": id, "parent": "construct-panes", "size": [640, 400],
+                   "rects": {"HEADLESS-1": [x, 100, 640, 400]}})
+        };
+        let nodes = [
+            pane("construct-manager-mc", 0),
+            pane("construct-manager-tiling", 700),
+            pane("construct-plugin-foot", 900),
+            pane("construct-label-n-1", 0),
+        ];
+        let found = panes(&nodes);
+        let ids: Vec<_> = found.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            [
+                "construct-manager-mc",
+                "construct-manager-tiling",
+                "construct-plugin-foot"
+            ],
+            "every pane of the space, no label"
+        );
+        let (_, fires) = start_fire(2, &found, "/f.frag", 7000);
+        assert_eq!(fires.len(), 3, "one fire for each of them");
+    }
+
+    #[test]
+    fn the_ash_lies_on_the_clock_of_the_core_after_the_fire_dj2_16() {
+        let found = panes(&construct());
+        let (_, fires) = start_fire(4, &found, "/f.frag", 3000);
+        let lie = serde_json::to_value(lie(&found, &fires, 4500)).unwrap();
+        assert_eq!(lie.as_array().unwrap().len(), fires.len());
+        assert_eq!(lie[0]["animate"]["duration"], 4500.0);
+        assert_eq!(lie[0]["animate"]["props"]["uniforms"]["hold"], 1.0);
+        assert_eq!(lie[0]["animate"]["props"]["uniforms"]["progress"], 1.0);
     }
 
     #[test]

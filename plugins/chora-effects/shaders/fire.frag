@@ -4,13 +4,16 @@
 // the pane while it burns; sparks rise; what burnt leaves grey ash that
 // drifts up and fades. The node is the pane with a margin on each side,
 // in the plane of the pane; `progress` (0 to 1) is the only clock, so a
-// recording steps it frame by frame.
+// recording steps it frame by frame. After the burn the ash settles
+// and stays, the same to the last frame: `hold` (0 to 1) only times how long
+// it lies, the node goes at its end (dj2-16).
 precision highp float;
 uniform sampler2D win;
 uniform float progress;
 uniform vec2 size;
 uniform float margin;
 uniform float seed;
+uniform float hold;
 varying vec2 v_uv;
 
 float hash(vec2 p) {
@@ -67,6 +70,7 @@ void main() {
     float edge = min(min(p.x, size.x - p.x), min(p.y, size.y - p.y));
     bool inside = edge >= 0.0;
     float t = progress * 9.0;
+    float burnt_to = -1.0;
 
     float heat = smoothstep(0.0, 0.12, progress) * (1.0 - smoothstep(0.7, 1.0, progress));
     float flicker = 0.82 + 0.18 * noise(vec2(t * 2.3, seed));
@@ -80,6 +84,7 @@ void main() {
         float climb = 0.18 * (1.0 - q.y);
         float lights = 0.06 + 0.74 * clamp(reach + rough * 0.42 + climb, 0.0, 1.0);
         float s = progress - lights;
+        burnt_to = s;
 
         vec4 c = texture2D(win, q);
         vec3 base = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);
@@ -99,7 +104,7 @@ void main() {
             float gone = smoothstep(0.06, 0.16, s);
             float rise = s * 0.9;
             vec2 fq = q * vec2(7.0, 5.0) + vec2(0.0, rise * 6.0 + t * 0.4);
-            float tongue = fbm(fq) * (1.0 - smoothstep(0.0, 0.16, s));
+            float tongue = fbm(fq) * (1.0 - smoothstep(0.0, 0.1, s));
             float fire = smoothstep(0.32, 0.75, tongue) * flicker;
             float drift = fbm(q * vec2(34.0, 27.0) + vec2(sin(t * 0.7) * 0.6, rise * 22.0));
             float ash = smoothstep(0.58, 0.72, drift) * (1.0 - smoothstep(0.08, 0.42, s));
@@ -111,7 +116,7 @@ void main() {
             a = a * body + ash * gone * 0.9;
             rgb = mix(rgb, flame(fire), fire);
             a = max(a, fire);
-            float glowing = smoothstep(0.66, 0.8, drift) * (1.0 - smoothstep(0.02, 0.2, s));
+            float glowing = smoothstep(0.66, 0.8, drift) * (1.0 - smoothstep(0.02, 0.12, s));
             rgb += vec3(1.0, 0.35, 0.05) * glowing;
             a = max(a, glowing * 0.8);
         }
@@ -149,6 +154,16 @@ void main() {
     float ash_up = flake * late * near * (inside ? 0.35 : 0.8);
     rgb = mix(rgb, vec3(0.45, 0.43, 0.41), ash_up * (1.0 - a));
     a = max(a, ash_up * 0.75);
+
+    // The ash that has settled where the pane stood: it does not drift or fade, it lies there to the end of the hold.
+    if (inside && burnt_to > 0.05) {
+        float settle = smoothstep(0.25, 0.7, progress) * smoothstep(0.05, 0.25, burnt_to);
+        float heap = smoothstep(0.42, 0.7, fbm(p / side * vec2(16.0, 12.0) + seed * 3.0));
+        float lay = heap * settle * 0.85;
+        vec3 grey = mix(vec3(0.2, 0.19, 0.18), vec3(0.55, 0.53, 0.5), noise(p * 0.15 + seed));
+        rgb = mix(rgb, grey, lay * (1.0 - a));
+        a = max(a, lay);
+    }
 
     a = clamp(a, 0.0, 1.0);
     gl_FragColor = vec4(rgb * a + add * (1.0 - a), clamp(a + add_a * (1.0 - a), 0.0, 1.0));

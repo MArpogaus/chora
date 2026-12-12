@@ -122,13 +122,16 @@ pub(crate) const HAZE: [f64; 3] = [0.5, 3.0, 0.9];
 /// How much of the fog covers a pane at `far` of the leash radius.
 /// Whether a node is a pane of the scene whose opacity another client may
 /// ask for (D58, dm-3): a face of the cube, a window that floats on a
-/// face, a pane on a slot of a geometry, or the pane of a window.
+/// face, a pane on a slot of a geometry, the pane of a window, or the pane
+/// of a plugin or a window manager (dj3a-1, dj3b-4).
 pub(crate) fn burnable(node: &str) -> bool {
     [
         "construct-cube-face-",
         "construct-cube-float-",
         "construct-cube-pane-",
         "construct-pane-",
+        "construct-plugin-",
+        "construct-manager-",
     ]
     .iter()
     .any(|prefix| node.starts_with(prefix))

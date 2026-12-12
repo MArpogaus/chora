@@ -66,6 +66,9 @@ struct Burn {
     after: After,
     #[serde(default)]
     duration_ms: Option<u64>,
+    /// How long the ash of a burn of panes lies on its place after the fire (dj2-16), as the clock of the core runs it.
+    #[serde(default)]
+    ash_ms: Option<u64>,
 }
 
 /// A burn that plays.
@@ -76,6 +79,10 @@ struct Playing {
     /// they are not the windows of the burn (the panes of a look in 3D).
     surfaces: Vec<String>,
     after: After,
+    /// What lets the ash lie after the fire (dj2-16): the animation, until the core ends it; empty for a burn with no ash
+    /// and for a burn whose ash lies already.
+    ash: Vec<chora_scene::Command>,
+    lying: bool,
 }
 
 /// The events that the plugin wants: the end of the animation of a burn.
@@ -186,6 +193,7 @@ impl Effects {
                 "windows": {"type": "array", "items": {"type": "string"}},
                 "after": {"enum": ["hide", "close", "keep"]},
                 "duration_ms": {"type": "integer"},
+                "ash_ms": {"type": "integer"},
             }),
             &[],
         ));
@@ -238,6 +246,8 @@ impl Effects {
             windows,
             surfaces: Vec::new(),
             after: call.after,
+            ash: Vec::new(),
+            lying: false,
         });
         Ok(json!({"burned": ids, "after": call.after, "duration_ms": duration_ms}))
     }
@@ -260,6 +270,7 @@ impl Effects {
         let (commands, nodes) =
             burn::start_fire(self.burns, &panes, &self.shaders.fire, duration_ms);
         let windows: Vec<Window> = panes.iter().map(burn::Pane::window).collect();
+        let nodes_of_fire = nodes.clone();
         self.rt.conn.apply(commands).map_err(|e| rejected(&e))?;
         let seen: Vec<&str> = (panes.iter().filter(|p| p.seen))
             .map(|p| p.id.as_str())
@@ -275,6 +286,8 @@ impl Effects {
             windows,
             surfaces,
             after: call.after,
+            ash: burn::lie(&panes, &nodes_of_fire, call.ash_ms.unwrap_or(0)),
+            lying: false,
         });
         Ok(Some(
             json!({"burned": ids, "after": call.after, "duration_ms": duration_ms, "panes": true}),
@@ -378,13 +391,16 @@ impl Effects {
             .into_iter()
             .partition(|p| ended(&self.done, p));
         self.playing = playing;
-        for burn in finished {
+        for mut burn in finished {
             self.done.retain(|n| !burn.nodes.contains(n));
+            if burn.lying {
+                self.rt.conn.apply(burn::end(&burn.nodes))?;
+                continue;
+            }
             self.fired["ended"] = self.progress_of(&burn.nodes);
-            self.rt.conn.apply(burn::end(&burn.nodes))?;
             match burn.after {
                 After::Hide => {
-                    self.hidden.extend(burn.windows);
+                    self.hidden.extend(burn.windows.iter().cloned());
                     self.keep();
                 }
                 After::Keep => self.rt.conn.apply(burn::opacity(&burn.windows, false))?,
@@ -396,6 +412,13 @@ impl Effects {
                         .apply(burn::close(closing.as_deref().unwrap_or(&burn.windows)))?;
                     self.rt.conn.apply(burn::opacity(&burn.windows, false))?;
                 }
+            }
+            if burn.ash.is_empty() {
+                self.rt.conn.apply(burn::end(&burn.nodes))?;
+            } else {
+                self.rt.conn.apply(std::mem::take(&mut burn.ash))?;
+                burn.lying = true;
+                self.playing.push(burn);
             }
         }
         Ok(())
