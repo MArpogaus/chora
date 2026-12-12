@@ -28,7 +28,7 @@ fn snapshot_node(commands: &[Command], window: &str) -> Option<String> {
             kind: NodeKind::Shader,
             parent,
             props,
-        } if parent == &format!("tz-{window}")
+        } if parent == &format!("tc-{window}")
             && props.snapshot == Some(true)
             && matches!(props.uniforms.as_ref().and_then(|u| u.get("win")),
                 Some(Uniform::Texture(texture)) if texture.node == window) =>
@@ -98,7 +98,8 @@ fn the_loop_wakes_for_the_snapshot_that_waits_to_be_drawn() {
 /// dj2-4: the client commits the new size before the core has drawn it over the old box, and the box then showed the new buffer in
 /// the old frame: a bare lower half (the glow and the shadow of the old frame) for one frame. A tile that is resized is covered by a
 /// snapshot of its old picture first (a node over its surface, which the core draws once), then the client is asked, and the
-/// snapshot fades out over the new picture when the tile is released and goes after it.
+/// snapshot stands, cropped by the box, when the tile is released and goes after the box has its new size (dj3a-6: it faded out over
+/// the new picture, a double image of two layouts).
 #[test]
 fn a_tile_that_resizes_is_covered_by_its_old_picture_before_the_client_is_asked() {
     let (mut tiling, methods) = with_one_window("snapshot-cover");
@@ -130,11 +131,10 @@ fn a_tile_that_resizes_is_covered_by_its_old_picture_before_the_client_is_asked(
         .unwrap();
     let shown = since(&methods, before);
     assert!(
-        shown
-            .iter()
-            .any(|c| matches!(c, Command::Animate { id, props, .. }
-            if *id == node && props.opacity == Some(0.0))),
-        "the snapshot fades out over the new picture: {shown:?}"
+        !shown.iter().any(
+            |c| matches!(c, Command::Animate { id, .. } | Command::Remove { id, .. } if *id == node)
+        ),
+        "the snapshot stands while the box takes its new size, dj3a-6: {shown:?}"
     );
     let before = since(&methods, 0).len();
     tiling.release(start + Duration::from_secs(2)).unwrap();
