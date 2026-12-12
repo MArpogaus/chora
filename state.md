@@ -1,6 +1,6 @@
 # State
 
-## Now (2026-12-12 05:24 UTC)
+## Now (2026-12-12 05:32 UTC)
 pm: session_016iS3kLFcYmUQ3S8Zp7sDaN
 budget: week 12-12 04:00 to 12-19 04:00 UTC; cap 12-12: 14 %, +14 %/day, 98 % 12-18 (true scale: tokens.py CAL_K); tokens.py 05:24 week: 0.7 % (stop sign: lanes rate_limit seven_day warning)
 trunk: dev d3efbc77 = last full-green (17:20, 4808 s; flakes sh-119 xp-readable, sh-120 tiling-windows, sh-121 e2e-2)
@@ -26,7 +26,7 @@ burn-down: F7 demo: take r1 judged FIX by both (r3a 6 MAJOR, r3b 4 MAJOR); left:
 | trunk-watch-r1.md | sonnet med, standing | d3efbc77 GREEN 17:20; idle |
 | take-flake.md (rc 11) | sonnet med, Q1Wb | b1 red on 076f9684 (base): 6 takes running |
 | demo-burn.md (dj3a-1) | sonnet high, NRUB | red take; fixing |
-| demo-panes.md (dj3b-1, 2) | sonnet high, NvSh | red ea536424; fixing |
+| demo-panes-r2.md (dj3b-1, 2) | sonnet high | r1 PARTIAL 556812a8 (ctx); r2 05:4x |
 | demo-tilein.md (dj3a-6) | sonnet high, M8iq | fix in; take 2 |
 | demo-cards.md (dj3a-2) | sonnet high, QkCc | take 9 PASS; landing |
 ## Queue (% week; reserve 0.7 %)
