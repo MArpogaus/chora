@@ -510,6 +510,7 @@ beats:
     - {panes: {hidden: 0}}
     - {node: {present: [hud-card, hud-card-yes, hud-card-no]}}
     - {capture: {name: before-burn, colours: 40}}
+    - {panes: {boxes: remember}}
   - name: The person says yes, the card closes
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
@@ -533,6 +534,7 @@ beats:
     assert:
     - {windows: {same_as: before}}
     - {capture: {name: ashes, differs_from: before-burn}}
+    - {panes: {changed: {from: before-burn, to: ashes}}}
   - name: The ashes settle, the closing line, the take fades to black
     known: 'I2,I6: guide-checks r2: construct-mode-step-in and the two turn chips are 9 px apart, no whole number of 8 (tests/acts/known-red.toml; red in the tour chapter construct too); I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
@@ -542,5 +544,7 @@ beats:
     - {panes: {ran_out: true}}
     - {panes: {hidden: all}}
     - {burn: {recorded: 1.0, film: true}}
+    - {capture: {name: settled, differs_from: before-burn}}
+    - {panes: {ash: settled}}
     - {windows: {same_as: before}}
     - {capture: {name: settled, differs_from: before-burn}}

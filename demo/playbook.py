@@ -626,6 +626,61 @@ def a_faded(take, arg):
 
 
 PANES = ("construct-cube-face-", "construct-cube-float-", "construct-cube-pane-", "construct-pane-")
+SHOWN = PANES + ("construct-plugin-", "construct-manager-")
+BURN_CHANGED = 0.25
+BURN_ASH = 0.02
+
+
+def pane_boxes(nodes, screen):
+    """dj3a-1, dj3b-4: the box on `screen` of every pane of the space that shows (the cube faces and floats, the panes of windows,
+    the panes of mc, tiling and the plugins), by node id, as [x, y, w, h]; the mirror images are no panes."""
+    boxes = {}
+    for n in nodes:
+        nid = str(n.get("id") or "")
+        rect = (n.get("rects") or {}).get(screen)
+        if nid.startswith(SHOWN) and not nid.endswith(("-mirror", "-source")) and n.get("visible", True) and n.get("opacity", 1.0) > 0 and rect and rect[2] > 0 and rect[3] > 0:
+            boxes[nid] = rect
+    return boxes
+
+
+def box_share(image, rect, keep):
+    """The share of the pixels inside `rect` (screen pixels, clamped to the image) for which `keep(pixel)` holds, `image` a PIL image."""
+    x0, y0 = max(0, int(rect[0])), max(0, int(rect[1]))
+    x1, y1 = min(image.size[0], int(rect[0] + rect[2])), min(image.size[1], int(rect[1] + rect[3]))
+    if x1 <= x0 or y1 <= y0:
+        return None
+    crop = image.crop((x0, y0, x1, y1))
+    return sum(crop.point(keep).histogram()[255:]) / ((x1 - x0) * (y1 - y0))
+
+
+def pane_pixels_red(take, arg):
+    """`panes: {changed: {from: NAME, to: NAME}}` (dj3a-1, dj3b-4): each pane box remembered by `panes: {boxes: ...}`, inside its own
+    box, differs from the capture `from` in at least BURN_CHANGED of its pixels in the capture `to` (the pane burnt, not only the
+    cube); `panes: {ash: NAME}` (dj2-16): the capture NAME still shows ash inside each box: BURN_ASH of its pixels are neither
+    the dark of the space nor the pane as it was."""
+    from PIL import ImageChops
+
+    boxes = getattr(take, "pane_boxes", None) or {}
+    if not boxes:
+        return ["no pane boxes remembered: panes: {boxes: ...} comes first"]
+    spec = arg.get("changed")
+    name = spec["to"] if spec else arg["ash"]
+    after = take.pngs.get(name)
+    before = take.pngs.get(spec["from"] if spec else "before-burn")
+    if after is None or before is None:
+        return [f"no capture {name} or no capture of before the burn"]
+    red = []
+    diff = ImageChops.difference(after, before.resize(after.size)).convert("L").point(lambda v: 255 if v > 24 else 0)
+    lit = after.convert("L").point(lambda v: 255 if v > 40 else 0)
+    for nid, rect in sorted(boxes.items()):
+        changed = box_share(diff, rect, lambda v: 255 if v else 0)
+        if changed is None:
+            continue
+        if changed < BURN_CHANGED:
+            red.append(f"the pane {nid} differs from before the burn in {changed:.2f} of its box in {name}, expected {BURN_CHANGED}: it did not burn")
+        elif not spec and (box_share(lit, rect, lambda v: 255 if v else 0) or 0) < BURN_ASH:
+            red.append(f"the pane {nid} shows no ash in {name}: the ashes did not stay")
+    return red
 
 
 def a_panes(take, arg):
@@ -636,6 +691,11 @@ def a_panes(take, arg):
 
     def check(after):
         panes = [n for n in after.nodes if str(n.get("id", "")).startswith(PANES)]
+        if "boxes" in arg:
+            take.pane_boxes = pane_boxes(after.nodes, take.screen)
+            return [] if take.pane_boxes else ["no pane shows on the screen: nothing to burn"]
+        if "changed" in arg or "ash" in arg:
+            return pane_pixels_red(take, arg)
         if "burning" in arg:
             fired = (take.effects_state() or {}).get("fired") or {}
             seen = sorted(fired.get("panes") or [])
