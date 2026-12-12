@@ -151,7 +151,7 @@ beats:
     - {do: wait, seconds: 1.0}
     - {do: answer, button: yes}
     - {do: wait, seconds: 1.0}
-    - {do: say, text: And a browser on the docs., tool: run_program, args: {argv: ['{chromium}', --ozone-platform=wayland, --no-sandbox, --disable-gpu, --no-first-run, '--user-data-dir={repo}/target/demo-browser', 'file://{repo}/docs/']}, heard: true}
+    - {do: say, text: And a browser on the docs., tool: run_program, args: {argv: [browser]}, heard: true}
     - {do: wait, seconds: 1.0}
     - {do: answer, button: yes}
     - {do: wait, seconds: 1.5}

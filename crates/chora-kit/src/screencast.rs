@@ -170,8 +170,8 @@ const VOICE: &str = "voice";
 /// What a look asks a helper to do when the person starts the recording.
 fn task(client: &str) -> String {
     format!(
-        "Please record a screencast of the screen: ask me first, then call the method \
-         screencast.start of the client {client} and tell me the file. I stop it with the key \
+        "Please record a screencast of the screen: ask me first, then start it with the \
+         screencast tool of {client} and tell me the file. I stop it with the key \
          Super+Shift+Print or by voice."
     )
 }

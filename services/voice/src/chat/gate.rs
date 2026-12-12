@@ -78,13 +78,33 @@ pub(crate) fn detail(tool: &str, patch: Option<&Value>, args: &Value) -> String 
     }
     match (tool, args["argv"].as_array()) {
         ("run_program", Some(items)) => items.iter().map(text).collect::<Vec<_>>().join(" "),
-        ("call_method", _) => format!(
-            "{}.{} {}",
-            text(&args["client"]),
-            text(&args["method"]),
-            args["params"]
-        ),
-        _ => format!("{tool} {args}"),
+        ("call_method", _) => {
+            let name = format!("{}.{}", text(&args["client"]), text(&args["method"]));
+            call_words(&name, &args["params"])
+        }
+        _ => call_words(tool, args),
+    }
+}
+
+/// A call as plain words (dj3b-20): its name as words and its params as
+/// `key value`, `construct cube open: faces 4`, so that no dotted name and
+/// no JSON stands on the screen. Every param shows: a value that is not
+/// a text, a number or a boolean has no plain words, and the call stays
+/// as it is, the name and the JSON whole.
+fn call_words(name: &str, params: &Value) -> String {
+    let words = name.replace(['.', '_'], " ");
+    let scalar = |v: &Value| v.is_string() || v.is_number() || v.is_boolean();
+    match params {
+        Value::Null => words,
+        Value::Object(map) if map.is_empty() => words,
+        Value::Object(map) if map.values().all(scalar) => {
+            let list = map.iter().map(|(k, v)| {
+                let value = v.as_str().map_or_else(|| v.to_string(), str::to_owned);
+                format!("{} {value}", k.replace('_', " "))
+            });
+            format!("{words}: {}", list.collect::<Vec<_>>().join(", "))
+        }
+        other => format!("{name} {other}"),
     }
 }
 
@@ -605,9 +625,6 @@ mod tests {
         let argv = json!({"argv": ["foot", "-e", "sh"]});
         assert_eq!(detail("run_program", None, &argv), "foot -e sh");
         let call = json!({"client": "mc", "method": "app.open", "params": {"app": "foot"}});
-        assert_eq!(
-            detail("call_method", None, &call),
-            r#"mc.app.open {"app":"foot"}"#
-        );
+        assert_eq!(detail("call_method", None, &call), "mc app open: app foot");
     }
 }
