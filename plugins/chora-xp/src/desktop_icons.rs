@@ -1198,4 +1198,56 @@ mod tests {
         desk.items = vec![item("a"), item("aa"), item("c")];
         assert_eq!(desk.place(&kept), [[8, 8], [8, 96], [8, 184]]);
     }
+
+    /// The windows of the desktop land right of the icons: neither the
+    /// first one that opens nor one dropped onto a label may cover an
+    /// icon label, as invariant I5 of the demo checks.
+    #[test]
+    fn no_window_lands_over_a_desktop_icon_label() {
+        let area = [0, 0, 800, 570];
+        let item = |key: &str, open| Item {
+            key: key.into(),
+            title: key.into(),
+            icon: String::new(),
+            open,
+        };
+        let mut desk = DesktopIcons::new("foot");
+        desk.items = vec![
+            item("My Documents", Open::Computer),
+            item("My Computer", Open::Computer),
+            item("trash", Open::Trash),
+        ];
+        desk.area = area;
+        desk.places = desk.place(&HashMap::new());
+        let icons = desk.strip(area);
+        assert_eq!(icons, 88);
+
+        let mut places = crate::window::Places::default();
+        let turn = places.turn();
+        let opened = places.place(turn, [568, 383], area, icons);
+        assert_eq!(opened, [112, 24]);
+        let [lx, ly] = desk.places[0];
+        let at = [lx + CELL_W / 2, ly + LABEL_TOP + 1 + LINE / 2];
+        let dropped = crate::wm::dropped_at(area, 568, at, icons);
+        assert_eq!(dropped, [88, 43]);
+
+        let hits = |a: Rect, b: Rect| {
+            a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
+        };
+        for pos in [opened, dropped] {
+            for [x, y] in &desk.places {
+                let label = [
+                    x + (CELL_W - LABEL_PX) / 2,
+                    y + LABEL_TOP + 1,
+                    LABEL_PX,
+                    LINE,
+                ];
+                let title = [pos[0], pos[1], 568, crate::decoration::TITLE];
+                assert!(
+                    !hits(title, label),
+                    "the title bar at {title:?} covers the label at {label:?}"
+                );
+            }
+        }
+    }
 }
