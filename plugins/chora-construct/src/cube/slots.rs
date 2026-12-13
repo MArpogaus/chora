@@ -159,7 +159,7 @@ fn pane_group(look: &Look<'_>, host: &Host, i: usize, pane: &SlotPane) -> Vec<Co
         create(
             &format!("{id}-fill"),
             NodeKind::Rect,
-            CUBE,
+            &id,
             PropsUpdate {
                 size: Some(host.size_of(i)),
                 color: Some(look.glass.opaque().strong),
