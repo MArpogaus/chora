@@ -434,7 +434,7 @@ beats:
     - {slid: 2.0}
     - {cube: {front: 7, turning: false}}
     - {node: {present: [construct-cube-pane-7], curved: [construct-cube-pane-7]}}
-    - {capture: {name: first-pane, colours: 40, differs_from: panes, xheight: {box: [0.3, 0.38, 0.55, 0.64], min: 14}}}
+    - {capture: {name: first-pane, colours: 40, differs_from: panes, xheight: {box: [0.3, 0.38, 0.55, 0.64], min: 14, light: true}}}
   - name: The second pane slides in
     steps:
     - {do: call, client: construct, method: cube.turn, params: {to: 6, ms: 2600}}
@@ -443,7 +443,7 @@ beats:
     - {slid: 2.0}
     - {cube: {front: 6, turning: false}}
     - {node: {present: [construct-cube-pane-6], curved: [construct-cube-pane-6]}}
-    - {capture: {name: second-pane, colours: 40, differs_from: first-pane, xheight: {box: [0.3, 0.38, 0.55, 0.64], min: 14}}}
+    - {capture: {name: second-pane, colours: 40, differs_from: first-pane, xheight: {box: [0.3, 0.38, 0.55, 0.64], min: 14, light: true}}}
   - name: The third pane slides in
     steps:
     - {do: call, client: construct, method: cube.turn, params: {to: 5, ms: 2600}}
@@ -452,7 +452,7 @@ beats:
     - {slid: 2.0}
     - {cube: {front: 5, turning: false}}
     - {node: {present: [construct-cube-pane-5], curved: [construct-cube-pane-5]}}
-    - {capture: {name: third-pane, colours: 40, differs_from: second-pane, xheight: {box: [0.3, 0.38, 0.55, 0.64], min: 14}}}
+    - {capture: {name: third-pane, colours: 40, differs_from: second-pane, xheight: {box: [0.3, 0.38, 0.55, 0.64], min: 14, light: true}}}
 
 - id: 9
   name: Ashes
