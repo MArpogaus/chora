@@ -335,6 +335,19 @@ impl Material {
         if dark { DARK } else { LIGHT }
     }
 
+    /// The same material without a see-through tint: the surfaces that
+    /// sit over the live wallpaper, where the guide reads the key line
+    /// over the hills and a translucent ground moves the ratio with
+    /// them.
+    #[must_use]
+    pub fn opaque(&self) -> Self {
+        Self {
+            tint: [self.tint[0], self.tint[1], self.tint[2], 1.0],
+            strong: [self.strong[0], self.strong[1], self.strong[2], 1.0],
+            ..*self
+        }
+    }
+
     /// The tint of a surface over its blur: `strong` for the text-heavy
     /// ones (the question, the chat, the window list, the help). Without a
     /// blur, [`Material::plain`].

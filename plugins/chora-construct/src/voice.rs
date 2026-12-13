@@ -119,13 +119,42 @@ impl Construct {
                 to: None,
             });
         }
-        for (k, b) in want {
-            let cap = (b[2].round() - b[0].round()).max(16.0);
-            let row = stood_back.then_some((b[0].round(), cap));
-            let width = self.neighbour_width(k, (b[2] - b[0]).floor(), row, &mut commands);
-            commands.push(self.place_neighbour(k, width, row.map(|(left, _)| left)));
+        let mut order: Vec<(f64, f64, usize)> = want
+            .iter()
+            .map(|(k, b)| (b[0].round(), b[2].round(), *k))
+            .collect();
+        order.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        let pills = Self::row_pills(
+            &order.iter().map(|e| e.0).collect::<Vec<f64>>(),
+            &order.iter().map(|e| e.1).collect::<Vec<f64>>(),
+        );
+        for ((_, right, k), (left, width)) in order.iter().zip(&pills) {
+            let row = stood_back.then_some((*left, *width));
+            let drawn = self.neighbour_width(*k, (*right - *left).floor(), row, &mut commands);
+            commands.push(self.place_neighbour(*k, drawn, row.map(|(l, _)| l)));
         }
         commands
+    }
+
+    /// The pills of a laid row: as wide as their pane, and the next pill
+    /// starts one whole unit of the guide after the end of this one, so
+    /// that the rounding of the edges of a pane cannot move the gap off the
+    /// unit.
+    #[must_use]
+    pub fn row_pills(lefts: &[f64], rights: &[f64]) -> Vec<(f64, f64)> {
+        let mut out = Vec::with_capacity(lefts.len());
+        let mut end = 0.0;
+        for (i, &left) in lefts.iter().enumerate() {
+            let x = if i == 0 {
+                left
+            } else {
+                end + crate::hints::GAP
+            };
+            let w = (rights[i] - left).max(16.0);
+            out.push((x, w));
+            end = x + w;
+        }
+        out
     }
 
     /// The width of the label of pane `k`, `cap` wide at most, drawn into `commands` when it is new or
@@ -286,5 +315,14 @@ mod tests {
             "20 %"
         );
         assert!(!neighbour_shows([5.0, 0.0, 5.0, 340.0], 1280.0), "no width");
+    }
+    /// The edges of two panes round to 100 and 201, and the next left
+    /// edge to 208: the pills of the roundings stand 7 apart, the pills
+    /// of the row stand 8.
+    #[test]
+    fn the_pill_of_a_row_leaves_the_whole_gap() {
+        let pills = super::Construct::row_pills(&[100.0, 208.0], &[201.0, 300.0]);
+        assert_eq!(pills[0], (100.0, 101.0));
+        assert_eq!(pills[1].0 - (pills[0].0 + pills[0].1), 8.0);
     }
 }

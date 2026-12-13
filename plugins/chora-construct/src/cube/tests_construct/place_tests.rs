@@ -676,20 +676,23 @@ fn the_labels_of_a_laid_row_take_the_width_of_their_panes() {
     let labels = drawn_labels(&mut construct);
     assert_eq!(labels.len(), 4, "every pane has a label: {labels:?}");
     let across = middle(&mut construct);
+    let mut sorted: Vec<&[f64; 4]> = labels.iter().map(|(_, a)| a).collect();
+    sorted.sort_unstable_by(|a, b| a[0].total_cmp(&b[0]));
     let mut facing = 0;
-    for (n, (_, a)) in labels.iter().enumerate() {
-        for (_, b) in &labels[n + 1..] {
-            let (a, b) = if b[0] < a[0] { (b, a) } else { (a, b) };
-            let gap = b[0] - (a[0] + a[2]);
-            if (a[0] < across) != (b[0] < across) || gap <= 0.5 {
-                continue;
-            }
-            facing += 1;
-            assert!(
-                (gap / 8.0 - (gap / 8.0).round()).abs() * 8.0 <= 0.5,
-                "the pills {a:?} and {b:?} are {gap} apart, no whole number of 8"
-            );
+    for pair in sorted.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        if (a[0] < across) != (b[0] < across) {
+            continue;
         }
+        let gap = b[0] - (a[0] + a[2]);
+        if gap <= 0.5 {
+            continue;
+        }
+        facing += 1;
+        assert!(
+            (gap / 8.0 - (gap / 8.0).round()).abs() * 8.0 <= 0.5,
+            "the pills {a:?} and {b:?} are {gap} apart, no whole number of 8"
+        );
     }
     assert!(facing >= 2, "a row of two on each side faces: {labels:?}");
     for (k, rect) in &labels {

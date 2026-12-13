@@ -523,7 +523,7 @@ impl Look<'_> {
         }
         commands.extend(crate::glass::surface(
             self,
-            &self.glass,
+            &self.glass.opaque(),
             &crate::glass::Surface {
                 id: LABEL_BODY,
                 parent: LABEL,
@@ -593,7 +593,7 @@ impl Look<'_> {
         let id = neighbour_id(k);
         let mut commands = crate::glass::surface(
             self,
-            &self.glass,
+            &self.glass.opaque(),
             &crate::glass::Surface {
                 id: &id,
                 parent: crate::NAME,

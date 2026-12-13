@@ -322,7 +322,7 @@ pub struct Item {
 /// The gaps of a hint: its padding, the gap between keys and word, and the
 /// room of a separator.
 const PAD: f64 = 8.0;
-const GAP: f64 = 8.0;
+pub const GAP: f64 = 8.0;
 const SEPARATOR: f64 = 8.0;
 const ITEM: f64 = 24.0;
 
@@ -385,7 +385,7 @@ pub fn draw(
     hovered: Option<&str>,
     over_content: bool,
 ) -> Vec<Command> {
-    let m = &look.glass;
+    let m = &look.glass.opaque();
     let w = capsule_width(look, items);
     let x = ((out[0] - w) / 2.0).round();
     let y = out[1] - margin(out[0]) - CAPSULE;
@@ -557,7 +557,7 @@ pub fn face_label(
     [centre, bottom]: [f64; 2],
     hollow: &[bool],
 ) -> Vec<Command> {
-    let m = &look.glass;
+    let m = &look.glass.opaque();
     let (name_role, words_role) = (face(Type::Small, 500), face(Type::Small, 400));
     let name_w = look.size(name_role, manager, None)[0].ceil();
     let words_w = look.size(words_role, words, None)[0].ceil();
@@ -809,8 +809,11 @@ mod tests {
                 .expect("the glass of the capsule")
         };
         let dark = Material::of(true);
-        assert_eq!(fill(&over_content(&light), true), dark.fill(true));
-        assert_eq!(fill(&light, false), Material::of(false).fill(false));
+        assert_eq!(fill(&over_content(&light), true), dark.opaque().fill(true));
+        assert_eq!(
+            fill(&light, false),
+            Material::of(false).opaque().fill(false)
+        );
         assert_eq!(over_content(&light).glass.text, dark.text);
     }
 
