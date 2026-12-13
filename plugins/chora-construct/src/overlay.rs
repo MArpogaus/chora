@@ -986,17 +986,22 @@ impl Construct {
             let language = chora_kit::words::Language::of_session();
             commands.extend(crate::hints::hide_chip_words(&self.cube_hints(language)));
         }
+        if set != Some(crate::hints::Set::Cube) {
+            self.hints.kept = None;
+        }
         if let Some(set) = set {
             let items = self.hint_items(set);
             let out = [self.lens.w, self.lens.h];
+            let (items, named) = if set == crate::hints::Set::Cube {
+                self.cube_draw_items(items)
+            } else {
+                (items, 0)
+            };
             let hover = self.hovered_hint();
             commands.extend(self.hint_capsule(set, &items, hover.as_deref())?);
             if set == crate::hints::Set::Cube {
                 let corner = crate::hints::origin(&self.styled(), &items, out);
-                commands.extend(self.face_label(corner)?);
-                if self.cube.as_ref().is_some_and(crate::cube::Host::turning) {
-                    commands.extend(crate::hints::dim(&items[1]));
-                }
+                commands.extend(self.face_label(corner, named)?);
                 commands.push(Command::Move {
                     id: crate::modes::MODES.into(),
                     parent: None,
@@ -1008,6 +1013,24 @@ impl Construct {
         self.hints.weights.clear();
         self.rt.conn.apply(commands)?;
         self.turn_dots()
+    }
+
+    /// The items and the named face of the cube hints: while the cube
+    /// turns the draws keep the pair the rest kept, so that a held turn
+    /// leaves the capsule and the label on their pixel; at the rest the
+    /// pair of now stands, and the draws keep it for the next turn.
+    fn cube_draw_items(
+        &mut self,
+        items: Vec<crate::hints::Item>,
+    ) -> (Vec<crate::hints::Item>, usize) {
+        let turning = self.cube.as_ref().is_some_and(crate::cube::Host::turning);
+        let face = self.cube.as_ref().map_or(0, crate::cube::Host::label_face);
+        let (items, face) =
+            crate::hints::cube_draw(self.hints.kept.as_ref(), (items, face), turning);
+        if !turning {
+            self.hints.kept = Some((items.clone(), face));
+        }
+        (items, face)
     }
 
     /// The capsule of the hints of `set`: the glass, the hits and the
@@ -1178,10 +1201,14 @@ impl Construct {
         Ok(<[f64; 4]>::try_from(sides).ok())
     }
 
-    /// The face label under the front face of the cube stood back. It
-    /// names the face nearest to the front while the cube turns, and it
+    /// The face label under the front face of the cube stood back: the
+    /// face `named`, which the draws keep while the cube turns, and it
     /// hangs under the middle of the projected bottom edge of that face.
-    fn face_label(&mut self, [hx, hy]: [f64; 2]) -> Result<Vec<Command>, ClientError> {
+    fn face_label(
+        &mut self,
+        [hx, hy]: [f64; 2],
+        named: usize,
+    ) -> Result<Vec<Command>, ClientError> {
         use chora_kit::words::{Language, Word, say};
         let Some(host) = self.cube.as_ref() else {
             return Ok(Vec::new());
@@ -1190,7 +1217,7 @@ impl Construct {
             return Ok(Vec::new());
         };
         let faces = host.front_face().1;
-        let (named, language) = (host.label_face(), Language::of_session());
+        let language = Language::of_session();
         let manager = host.manager_name().to_owned();
         let pane = host.slot_title(named).map(str::to_owned);
         let failed = |i: usize| matches!(host.health_of(i), crate::faces::Health::Failed(_));

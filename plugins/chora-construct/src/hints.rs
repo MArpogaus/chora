@@ -84,6 +84,10 @@ pub struct State {
     /// The face label as last drawn, and the shares of its dots last sent.
     pub label: Option<Label>,
     pub weights: Vec<f64>,
+    /// The items and the named face of the cube hints as the rest drew
+    /// them: while the cube turns, the draws keep the pair, so that a
+    /// held turn leaves every screen-fixed node on its pixel.
+    pub kept: Option<(Vec<Item>, usize)>,
 }
 
 /// The face label as drawn: its width, the corner of the hints that its
@@ -296,42 +300,12 @@ pub fn dot_updates(m: &Material, weights: &[f64]) -> Vec<Command> {
         .collect()
 }
 
-/// How dim the hint `Step in` is while the cube turns.
-pub const DIM: f64 = 0.6;
-
 /// The hint that has the hover fill: the one under the pointer, else,
 /// while the pointer lights the edge of a face, the hint `step_in` that
 /// steps into that face.
 #[must_use]
 pub fn hovered(pointer: Option<&str>, face_lit: bool, step_in: &str) -> Option<String> {
     (pointer.map(str::to_owned)).or_else(|| face_lit.then(|| step_in.to_owned()))
-}
-
-/// The updates that dim a hint to `DIM` while the cube turns: its keycaps
-/// and its word.
-#[must_use]
-pub fn dim(item: &Item) -> Vec<Command> {
-    let id = format!("{HINTS}-{}", item.hit.trim_start_matches(HINT));
-    let word = if item.chip {
-        format!("{}-text", item.hit)
-    } else {
-        format!("{id}-word")
-    };
-    let mut nodes = vec![word];
-    for k in 0..item.keys.len() {
-        let cap = format!("{id}-keys-{k}");
-        nodes.extend([format!("{cap}-low"), format!("{cap}-text"), cap]);
-    }
-    nodes
-        .into_iter()
-        .map(|id| Command::Update {
-            id,
-            props: PropsUpdate {
-                opacity: Some(DIM),
-                ..PropsUpdate::default()
-            },
-        })
-        .collect()
 }
 
 /// One hint: the caps of its key, its word, the keys after the word, the
@@ -371,17 +345,16 @@ pub fn capsule_width(look: &Look, items: &[Item]) -> f64 {
 /// node on its pixel; else the pair of now, which the draws keep for the
 /// next turn.
 #[must_use]
-#[allow(
-    dead_code,
-    reason = "the test reads it until the fix commits wire the draws"
-)]
 pub fn cube_draw(
     kept: Option<&(Vec<Item>, usize)>,
     now: (Vec<Item>, usize),
     turning: bool,
 ) -> (Vec<Item>, usize) {
-    let _ = (kept, turning);
-    now
+    if turning {
+        kept.cloned().unwrap_or(now)
+    } else {
+        now
+    }
 }
 
 /// The capsule over a program has one rounded rim: the hairline outside,
@@ -944,44 +917,6 @@ mod tests {
         );
     }
 
-    /// Invariant I6 of the acts: the dim keys keep their contrast over
-    /// the guide floor at every point of the dim, not only at the ends.
-    /// While the cube turns, the light scene crossfades behind the
-    /// capsule; the lightest of it shows through the glass and the
-    /// keycap, and the dimmed key text on it keeps the 7:1 floor of a
-    /// key line with a margin the anti-aliased glyphs need, at every
-    /// share between the dim and the full text.
-    #[test]
-    fn the_dim_keys_keep_their_contrast_at_every_share_of_the_dim() {
-        let lin = |c: f64| {
-            if c <= 0.04045 {
-                c / 12.92
-            } else {
-                ((c + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        let lum = |c: [f64; 3]| 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
-        let over = |fg: [f64; 4], bg: [f64; 3]| {
-            std::array::from_fn(|i| fg[i] * fg[3] + bg[i] * (1.0 - fg[3]))
-        };
-        let ratio = |a: [f64; 3], b: [f64; 3]| {
-            let (x, y) = (lum(a), lum(b));
-            (x.max(y) + 0.05) / (x.min(y) + 0.05)
-        };
-        let m = Material::of(false);
-        let scene = [1.0, 1.0, 1.0];
-        let glass = over(m.tint, scene);
-        for step in 0..=10 {
-            let share = DIM + (1.0 - DIM) * f64::from(step) / 10.0;
-            let cap = over([m.cap[0], m.cap[1], m.cap[2], share], glass);
-            let text = over([m.text[0], m.text[1], m.text[2], share], cap);
-            let word = over([m.text[0], m.text[1], m.text[2], share], glass);
-            let (key, word) = (ratio(text, cap), ratio(word, glass));
-            assert!(key >= 8.0, "the dim key at {share:.2} reads {key:.2}:1");
-            assert!(word >= 8.0, "the dim word at {share:.2} reads {word:.2}:1");
-        }
-    }
-
     /// Invariant I2 of the acts: a held turn leaves every screen-fixed
     /// node on its pixel. The turn start names the next face and takes
     /// the pull hint away, so a draw of the turn recomputes the items
@@ -1059,30 +994,6 @@ mod tests {
         assert!(
             (muted[3] - 0.35).abs() < 1e-9,
             "a dot without a share stays muted"
-        );
-        let item = Item {
-            keys: vec!["Return".into()],
-            word: "Step in".into(),
-            keys_last: false,
-            hit: "construct-mode-step-in".into(),
-            chip: true,
-        };
-        assert!((DIM - 0.6).abs() < 1e-9, "0.6 keeps 4.5:1");
-        let dimmed = dim(&item);
-        let opacity = |id: &str| {
-            dimmed.iter().find_map(|c| match c {
-                Command::Update { id: i, props } if i == id => props.opacity,
-                _ => None,
-            })
-        };
-        assert_eq!(opacity("construct-mode-step-in-text"), Some(DIM));
-        assert_eq!(
-            opacity("construct-hints-construct-mode-step-in-keys-0"),
-            Some(DIM)
-        );
-        assert_eq!(
-            opacity("construct-hints-construct-mode-step-in-keys-0-text"),
-            Some(DIM)
         );
     }
 
