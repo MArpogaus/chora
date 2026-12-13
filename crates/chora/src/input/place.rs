@@ -19,6 +19,12 @@ use smithay::{
 /// The test mode of `injected_press_is_real` counts an injected button
 /// press as an act of the person; it never makes an injected key follow
 /// the pointer.
+///
+/// A Super chord of a look that lives on virtual outputs still reaches it
+/// while the keyboard sits with the window of another look: a pane of the
+/// cube takes the keyboard on the fly-in, and the magic keys of the cube
+/// follow the screen the person sees, not the pane. Chords without Super
+/// stay held back, for they are keys of the walk under the person.
 pub(super) fn grab_action(
     state: &State,
     mods: &ModifiersState,
@@ -38,7 +44,10 @@ pub(super) fn grab_action(
                 && keyboard.is_none_or(|owner| state.ipc.name(conn) != Some(owner))
         })
     };
-    let Some((conn, binding)) = state.ipc.grab_for_where(mods, syms, |c| !held_back(c)) else {
+    let Some((conn, binding)) = state
+        .ipc
+        .grab_for_where(mods, syms, |c| !held_back(c) || mods.logo)
+    else {
         return Some(KeyAction::Swallow);
     };
     let give_key = state.ipc.is_anywhere(conn, &binding);

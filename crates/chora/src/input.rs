@@ -2808,6 +2808,72 @@ pub(crate) mod tests {
         ));
     }
 
+    /// A core without a backend, a virtual output of "construct" that holds
+    /// `Super+y`, and "tiling" on the screen with the keyboard on its
+    /// window: the person types in a pane of the cube while the cube is the
+    /// screen they see (the act-37 flake).
+    fn virtual_manager_behind_a_pane() -> Core {
+        let mut core = Core::new();
+        let mut construct = core.named("construct");
+        construct.ok(
+            &mut core,
+            "output.add",
+            json!({"spec": "32x32", "virtual": true}),
+        );
+        construct.ok(
+            &mut core,
+            "scene.apply",
+            json!({"commands": [
+                {"create": {"id": "cube", "kind": "group", "parent": "root",
+                    "props": {"claim": [-262_144.0, -262_144.0, 32.0, 32.0]}}},
+            ]}),
+        );
+        construct.ok(&mut core, "input.grab", json!({"binding": "Super+y"}));
+        construct.ok(&mut core, "input.grab", json!({"binding": "Ctrl+Left"}));
+        let mut tiling = core.named("tiling");
+        tiling.ok(
+            &mut core,
+            "scene.apply",
+            json!({"commands": [
+                {"create": {"id": "tiling", "kind": "group", "parent": "root",
+                    "props": {"claim": [0.0, 0.0, 64.0, 48.0]}}},
+                {"focus_node": {"node": "tiling"}},
+            ]}),
+        );
+        core
+    }
+
+    #[test]
+    fn a_super_chord_of_a_virtual_manager_reaches_it_behind_a_pane() {
+        let core = virtual_manager_behind_a_pane();
+        assert!(
+            matches!(
+                super_key(&core, false, smithay::input::keyboard::Keysym::y),
+                Some(super::KeyAction::Grab(..))
+            ),
+            "Super+y reaches the cube while the keyboard is with a pane window"
+        );
+    }
+
+    #[test]
+    fn a_walk_chord_of_a_virtual_manager_stays_behind_a_pane() {
+        let core = virtual_manager_behind_a_pane();
+        let mods = smithay::input::keyboard::ModifiersState {
+            ctrl: true,
+            ..Default::default()
+        };
+        assert!(
+            super::grab_action(
+                &core.state,
+                &mods,
+                &[smithay::input::keyboard::Keysym::Left],
+                false
+            )
+            .is_some_and(|a| matches!(a, super::KeyAction::Swallow)),
+            "Ctrl+Left stays with the window of the person, not the cube"
+        );
+    }
+
     /// qc8-1: the flag of the grab says "give key", not a chord in the core.
     #[test]
     fn place_a_grab_with_the_anywhere_flag_goes_to_its_grab_whatever_the_chord() {
