@@ -546,7 +546,9 @@ impl Construct {
     /// The set of hints that applies now, and the hint of the pointer,
     /// none while a command surface, a question or a moving pane hides
     /// them. A change of the camera into or out of a pane starts the time
-    /// of its hints.
+    /// of its hints. While the cube turns the time stands still: a held
+    /// act reads the same pose twice and a screen-fixed capsule that
+    /// rests between the two reads moves (I2).
     fn hint_set(&mut self) -> Option<crate::hints::Set> {
         use crate::hints::{FLOWN, Set, WALK};
         use chora_kit::modes::Mode;
@@ -565,7 +567,8 @@ impl Construct {
         }
         self.hints.flown = flown;
         self.hints.engaged = engaged;
-        if self.hints.until.is_some_and(|t| t <= now) {
+        let turning = self.cube.as_ref().is_some_and(crate::cube::Host::turning);
+        if !turning && self.hints.until.is_some_and(|t| t <= now) {
             self.hints.until = None;
         }
         let stood_back = self.cube.as_ref().is_some_and(|c| !c.view().forwards());
