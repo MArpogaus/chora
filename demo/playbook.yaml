@@ -405,7 +405,7 @@ beats:
     - {do: key, keys: Alt+Escape}
     - {do: wait, seconds: 2.0}
     - {do: key, keys: Super+Alt+4}
-    - {do: wait, seconds: 1.0}
+    - {do: wait, seconds: 2.5}
     - {do: key, keys: Super+y}
     - {do: wait, seconds: 4.0}
     assert:
