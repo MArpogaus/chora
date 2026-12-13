@@ -43,7 +43,6 @@ beats:
   uses: [mc, screencast]
   stages:
   - name: The page of the morning shows the day, the mail and the brief, flown into the pane of mc
-    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     before:
     - {do: call, client: construct, method: pane.fly, params: {name: mc}}
     - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: lead, title: Good morning, lines: ['3 entries today, the next at 09:30: Standup with the team.']}}
@@ -61,7 +60,6 @@ beats:
     - {text: {owner: mc, has: [Standup with the team, 09:30, Notes for the demo, 3 new, 07:42, Sunny intervals, 'Next: 09:30'], lacks: [No weather yet, Sound unavailable, No helper, Nothing overnight, Nothing to read yet, No briefing yet]}}
     - {capture: {name: mc-morning, output: mc, colours: 20}}
   - name: The lead is the task of today, and its card stands beside it
-    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: scroll, notches: -16, seconds: 0.9, said: Record a chora screencast.}
     - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: lead, title: Record a chora screencast, lines: ['3 entries today, the next at 09:30: Standup with the team.', '', 'Also due: Water the plants.']}}
@@ -79,7 +77,6 @@ beats:
   uses: [mc, screencast]
   stages:
   - name: The person presses Start on the task card
-    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: click, node: mc-r1-right-screencast-door-hit, at: mc}
     - {do: wait, seconds: 0.8}
@@ -87,7 +84,6 @@ beats:
     - {recording: false}
     - {text: {owner: mc, has: [Record a chora screencast, Start, Not recording]}}
   - name: The helper asks first, on the screen of the person
-    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: wait, seconds: 1.6}
     assert:
@@ -96,7 +92,6 @@ beats:
     - {capture: {name: ask, colours: 40}}
     - {cards: plain}
   - name: The person says yes
-    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: answer, button: yes}
     - {do: wait, seconds: 0.8}
@@ -106,7 +101,6 @@ beats:
     - {video: {grows: true}}
     - {node: {absent: [hud-card]}}
   - name: Stop the recording
-    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: call, client: construct, method: screencast.stop}
     - {do: wait, seconds: 0.5}
@@ -305,7 +299,6 @@ beats:
     - {owner: {window: foot, look: xp}}
     - {capture: {name: xp-terminal, colours: 40}}
   - name: Click the paperclip, the helper opens
-    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: click, node: hud-figure}
     - {do: wait, seconds: 0.8}
@@ -313,14 +306,12 @@ beats:
     - {node: {present: [hud-chat-close]}}
     - {cards: plain}
   - name: Close the helper
-    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: click, node: hud-chat-close}
     - {do: wait, seconds: 0.5}
     assert:
     - {node: {absent: [hud-chat-close], present: [hud-figure]}}
   - name: Open the Start menu
-    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     opens: [xp-menu]
     steps:
     - {do: click, node: 'xp-start-{face}'}
@@ -330,7 +321,6 @@ beats:
     - {menu: {has: [Control Panel, Notepad, Search, Run..., Log Off, Turn Off Computer], lacks: [Lock, Screenshot, Foot, Foot Client]}}
     - {node: {absent: ['xp-pager-0-{face}', 'xp-pager-1-{face}', 'xp-pager-2-{face}', 'xp-pager-3-{face}']}}
   - name: Open the Control Panel
-    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: menu, item: Control Panel}
     - {do: wait, seconds: 1.0}
@@ -338,7 +328,6 @@ beats:
     - {open: [xp-menu]}
     - {capture: {name: control-panel, differs_from: space}}
   - name: Start the Notepad
-    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     closes: [xp-menu]
     steps:
     - {do: menu, item: Notepad, mark: notepad.open}
@@ -348,7 +337,6 @@ beats:
     - {title: {has: [Untitled - Notepad]}}
     - {open: []}
   - name: Type in the Notepad
-    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: type, text: "A morning with chora\n"}
     - {do: wait, seconds: 1.0}
@@ -356,7 +344,6 @@ beats:
     - {file: {path: letter, text: A morning with chora}}
     - {capture: {name: notepad, differs_from: control-panel}}
   - name: Rest on the speaker in the tray
-    known: 'I6: mc-76: the keys rail of the mc page (Super+A, KEYS, the key words, the agent sign) reads 5.5 to 6.7:1 on the light page, the guide wants 7:1 (findings/mc.md)'
     steps:
     - {do: hover, node: 'xp-speaker-{face}', seconds: 2.0}
     assert:
@@ -404,6 +391,7 @@ beats:
   stages:
   - name: Stand back from the cube
     steps:
+    - {do: call, client: construct, method: pane.move, params: {name: tiling, right: 2500, ahead: 0}}
     - {do: key, keys: Alt+Escape}
     - {do: wait, seconds: 1.5}
     assert:
@@ -413,8 +401,13 @@ beats:
     mark: geometry.in
     steps:
     - {do: click, node: construct-cube-face-0}
+    - {do: wait, seconds: 2.0}
+    - {do: key, keys: Alt+Escape}
+    - {do: wait, seconds: 2.0}
+    - {do: key, keys: Super+Alt+4}
+    - {do: wait, seconds: 1.0}
     - {do: key, keys: Super+y}
-    - {do: wait, seconds: 3.5}
+    - {do: wait, seconds: 4.0}
     assert:
     - {cube: {faces: 4, mode: navigate, turning: false}}
     - {node: {present: [construct-cube-blur, construct-cube-ambient], curved: [construct-cube-face-0, construct-cube-face-1]}}
