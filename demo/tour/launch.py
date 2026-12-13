@@ -398,7 +398,14 @@ class SceneScript:
         path = os.environ["PATH"] if writers else without_writers(self.dir, os.environ["PATH"])
         if not writers:
             notepad(f"{self.dir}/stub")
-        env = dict(os.environ, CHORA_BIN=BIN, PATH=f"{self.dir}/stub:{path}", XDG_VIDEOS_DIR=self.videos, CHORA_NOW=str(CLOCK_EPOCH))
+        env = dict(
+            os.environ,
+            CHORA_BIN=BIN,
+            PATH=f"{self.dir}/stub:{path}",
+            XDG_VIDEOS_DIR=self.videos,
+            CHORA_NOW=str(CLOCK_EPOCH),
+            CHORA_LOG=f"{self.dir}/chora.log",
+        )
         if home:
             env["HOME"] = f"{self.dir}/home"
         self.log = f"{self.dir}/scene.out"
