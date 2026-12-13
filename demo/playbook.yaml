@@ -215,7 +215,7 @@ beats:
   - name: Fly into the tiling view
     mark: tiling.in
     steps:
-    - {do: call, client: construct, method: pane.fly, params: {name: tiling, ms: 700}}
+    - {do: call, client: construct, method: pane.fly, params: {name: tiling, ms: 1400}}
     - {do: wait, seconds: 1.2}
     assert:
     - {space: {entered: tiling}}

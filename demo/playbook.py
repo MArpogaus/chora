@@ -1872,6 +1872,11 @@ def static_red(stretches, spans, said, limit=STATIC_SECONDS):
 FADE_SECONDS = 0.5
 FADE_STEP = 30.0
 FADE_QUIET = 0.2
+FLIGHT_STEP = 50.0
+"""The step a camera flight may take in one frame: the pop limit of dm-2 and
+dm-9 for a flight outside the construct beats (POP_LIMIT). A flight is camera
+motion over a whole scene, not a cross-fade of a still picture, so FADE_STEP
+does not fit it."""
 DISSOLVE_SECONDS = 0.65
 
 
@@ -1880,9 +1885,10 @@ BLEND_LOOKS = 12.0
 BLEND_DARK = 30.0
 BLEND_FIT = 0.15
 BLEND_SIZE = (160, 90)
-BLEND_ALLOWED = {"appearance.dark": 2.0, "geometry.in": 4.0, "facts.in": 4.0, "geometry.out": 3.0}
+BLEND_ALLOWED = {"appearance.dark": 2.0, "geometry.in": 12.0, "facts.in": 4.0, "geometry.out": 3.0}
 """The crossfades of one look that P1 allows: the dark switch (beat 6) and the blur of the background that fades in and out
-with the cylinder (beats 7 and 9), from the mark of each for those seconds."""
+with the cylinder (beats 7 and 9), from the mark of each for those seconds. The geometry marks open at the start of their
+stage, and the stage curves the cylinder several seconds later, so the window of geometry.in runs to the end of the stage."""
 
 
 def film_frames(path, size=BLEND_SIZE):
@@ -2048,7 +2054,7 @@ def main(argv):
             found.append(("fade", fade_red(steps, marks["appearance.dark"])))
         for key in ("tiling.in", "tiling.out"):
             if key in marks:
-                found.append(("flight", [f"{key}: {m}" for m in fade_red(steps, marks[key], minimum=DISSOLVE_SECONDS)]))
+                found.append(("flight", [f"{key}: {m}" for m in fade_red(steps, marks[key], minimum=DISSOLVE_SECONDS, limit=FLIGHT_STEP)]))
         allowed = [(marks[k], marks[k] + s) for k, s in BLEND_ALLOWED.items() if k in marks]
         found.append(("blend", blend_red(film_frames(video), allowed=allowed + [(marks.get("burn", 1e9), 1e9)])))
         for kind, lines in found:
