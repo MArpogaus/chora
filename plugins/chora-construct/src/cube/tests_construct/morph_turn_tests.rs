@@ -52,3 +52,20 @@ fn a_turn_of_the_api_during_the_morph_is_ignored_and_leaves_no_trace() {
     );
     construct.close_cube().unwrap();
 }
+
+/// The cube turned to another face still lays on a cylinder: the demo
+/// clicks a face, hops out and presses the cylinder key (act 37).
+#[test]
+fn a_turned_cube_still_lays_on_the_cylinder() {
+    let (mut construct, _core, _lines) = open_two("turn-then-cylinder");
+    construct.turn_cube(1, None, true).unwrap();
+    construct
+        .step_morph(chora_kit::clock::now() + Duration::from_secs(5))
+        .unwrap();
+    let answer = construct.spawn_geometry(&Spawn::cylinder());
+    assert!(
+        answer.is_ok(),
+        "the cylinder refuses after a turn: {answer:?}"
+    );
+    construct.close_cube().unwrap();
+}
