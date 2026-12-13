@@ -191,7 +191,9 @@ fn fitted_text(look: &Look<'_>, text: &str, size: f64, inner: f64, room: f64) ->
 
 impl Host {
     /// The update of the pane on slot `i`, with the transform and the
-    /// visibility that the fill of the slot gets.
+    /// visibility that the fill of the slot gets. Only the card of the
+    /// front face shows: the cards of the side faces lie outside the
+    /// silhouette of a cylinder and read as words on the wallpaper.
     pub(super) fn pane_update(&self, i: usize, eye: [f64; 3]) -> Option<Command> {
         self.pane_of(i)?;
         let angle = self.drawn_angle();
@@ -200,7 +202,7 @@ impl Host {
             &pane_id(i),
             PropsUpdate {
                 transform: Some(Transform::from_matrix(self.face_at(i, angle))),
-                visible: Some(self.faces_eye_at(i, angle, eye)),
+                visible: Some(self.faces_eye_at(i, angle, eye) && i == self.front),
                 mesh: self.mesh_of(i, eye, 1.0),
                 opacity: Some(self.fade.map_or(1.0, |f| f.at(now)) * self.slots_clear()),
                 ..PropsUpdate::default()
