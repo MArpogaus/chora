@@ -466,3 +466,24 @@ fn a_cube_closed_in_a_turn_tells_its_rest_last() {
         "a cube at rest that goes tells nothing more"
     );
 }
+
+/// One binding that no key name parses must not take the other keys of
+/// the construct with it: the regrab logs the bad chord and goes on with
+/// the rest, so that the cylinder key lives even with a typo in the
+/// settings.
+#[test]
+fn a_bad_binding_does_not_kill_the_other_keys() {
+    let (mut construct, _) = on_core("bad-binding", |_, _| None);
+    construct.cube = Some(host_of(FACES));
+    construct
+        .settings
+        .value
+        .common
+        .bindings
+        .insert("Super+".into(), config::Action::Look(config::Own::Cylinder));
+    construct.regrab().unwrap();
+    assert!(
+        construct.rt.action("Super+y").is_some(),
+        "the cylinder key lives on past a bad binding"
+    );
+}

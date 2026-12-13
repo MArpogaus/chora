@@ -7,6 +7,7 @@ use super::{
     Transform, Value, json, space, stride, update,
 };
 use chora_kit::wm::focus;
+use chora_scene::Binding;
 
 /// The surface that the camera is in or on its way into.
 pub(crate) fn window_flown_into<'a>(
@@ -701,28 +702,21 @@ impl Construct {
         self.rt.give_keys(serves.then_some(Grab::Give));
         self.rt.start_grabs();
         let mut drag_errors = Vec::new();
-        if claimed && self.active && !self.overlay {
-            let drag = parse(format!("{}+BTN_LEFT", self.settings.value.modifier))?;
-            if let Err(err) = self.rt.grab(drag, Grab::Drag) {
-                drag_errors.push(format!("the drag: {err}"));
-            }
+        self.grab_drags(claimed, &parse, &mut drag_errors)?;
+        if let Err(err) = self.rt.grab_give_keys() {
+            drag_errors.push(format!("the give keys: {err}"));
         }
-        if self.active && !self.overlay && self.flown.is_none() {
-            let moves = parse(chora_kit::give::MOVE.into())?;
-            if let Err(err) = self.rt.grab(moves, Grab::Drag) {
-                drag_errors.push(format!("the drag of a given window: {err}"));
+        if self.in_pane() {
+            let fly_out = parse(self.settings.value.fly_out.clone())?;
+            if let Err(err) = self.rt.grab(fly_out, Grab::FlyOut) {
+                drag_errors.push(format!("the fly-out key: {err}"));
             }
         }
         if !drag_errors.is_empty() {
             crate::log::log_warn!("chora-construct: {}", drag_errors.join("; "));
         }
-        self.rt.grab_give_keys()?;
-        if self.in_pane() {
-            let fly_out = parse(self.settings.value.fly_out.clone())?;
-            self.rt.grab(fly_out, Grab::FlyOut)?;
-        }
         if self.keys_with_pane() || self.cube.is_some() {
-            self.grab_pane_keys(claimed)?;
+            self.grab_pane_keys(claimed);
         }
         self.grab_cube_keys();
         if self.keys_with_pane() && self.cube.is_none() {
@@ -732,22 +726,48 @@ impl Construct {
         self.rt.end_grabs()
     }
 
+    /// The two drags of [`Self::regrab_with`]: the modifier drag and the
+    /// drag of a given window. A refusal of either is collected in
+    /// `errors`, because a drag another client holds must not stop the
+    /// keys of the regrab.
+    fn grab_drags(
+        &mut self,
+        claimed: bool,
+        parse: &impl Fn(String) -> Result<Binding, ClientError>,
+        errors: &mut Vec<String>,
+    ) -> Result<(), ClientError> {
+        if claimed && self.active && !self.overlay {
+            let drag = parse(format!("{}+BTN_LEFT", self.settings.value.modifier))?;
+            if let Err(err) = self.rt.grab(drag, Grab::Drag) {
+                errors.push(format!("the drag: {err}"));
+            }
+        }
+        if self.active && !self.overlay && self.flown.is_none() {
+            let moves = parse(chora_kit::give::MOVE.into())?;
+            if let Err(err) = self.rt.grab(moves, Grab::Drag) {
+                errors.push(format!("the drag of a given window: {err}"));
+            }
+        }
+        Ok(())
+    }
+
     /// Grabs the chords of [`Self::grab_keys`]; without the `claimed` space,
-    /// those that need a claim wait.
-    fn grab_pane_keys(&mut self, claimed: bool) -> Result<(), ClientError> {
+    /// those that need a claim wait. A chord that does not parse or that
+    /// another client holds is logged and passed over, so that one bad or
+    /// contested binding cannot take the other keys of the construct with it.
+    fn grab_pane_keys(&mut self, claimed: bool) {
         for (key, grab) in self.grab_keys() {
             if !claimed && chora_kit::runtime::needs_claim(&key) {
                 continue;
             }
-            let binding = key.parse().map_err(|e| {
-                ClientError::Rpc(RpcError::new(
-                    RpcError::INVALID_PARAMS,
-                    format!("{key}: {e}"),
-                ))
-            })?;
-            self.rt.grab(binding, grab)?;
+            let Ok(binding) = key.parse() else {
+                crate::log::log_warn!("chora-construct: the pane key {key}: no key name");
+                continue;
+            };
+            if let Err(err) = self.rt.grab(binding, grab) {
+                crate::log::log_warn!("chora-construct: the pane key {key}: {err}");
+            }
         }
-        Ok(())
     }
 
     /// Swallows the chords of the modifier that no binding uses, and the
