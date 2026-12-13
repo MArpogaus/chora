@@ -232,7 +232,9 @@ fn to_next_minute() -> Duration {
     Duration::from_millis(ms + 50)
 }
 
-/// The width of the capsule with `clock` and the `words`.
+/// The width of the capsule with `clock` and the `words`: a whole unit
+/// of the guide, so that a tick of the clock cannot move the capsule of
+/// a held act.
 #[must_use]
 pub fn capsule_width(look: &Look, clock: &str, words: &[String]) -> f64 {
     let small = |role, line: &str| look.size(role, line, None)[0].ceil();
@@ -240,7 +242,8 @@ pub fn capsule_width(look: &Look, clock: &str, words: &[String]) -> f64 {
     let doors: f64 = (words.iter())
         .map(|w| small(face(Type::Small, 400), w) + 2.0 * INSET)
         .sum();
-    PAD + INSET + clock_w + INSET + SEPARATOR + doors + PAD
+    let w = PAD + INSET + clock_w + INSET + SEPARATOR + doors + PAD;
+    (w / 8.0).round() * 8.0
 }
 
 /// The capsule in the top left corner of an output of `out`, made anew.

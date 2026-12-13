@@ -515,14 +515,17 @@ fn rgb(c: [f64; 4]) -> [f64; 3] {
     [c[0], c[1], c[2]]
 }
 
-/// The width of the face label of `faces` dots.
+/// The width of the face label of `faces` dots: a whole unit of the
+/// guide, so that a pixel of text metrics cannot move the capsule of a
+/// held turn.
 #[must_use]
 pub fn face_label_width(look: &Look, (manager, words): (&str, &str), faces: usize) -> f64 {
     let name_w = look.size(face(Type::Small, 500), manager, None)[0].ceil();
     let words_w = look.size(face(Type::Small, 400), words, None)[0].ceil();
     #[allow(clippy::cast_precision_loss, reason = "a few faces")]
     let dots_w = faces as f64 * 6.0 + faces.saturating_sub(1) as f64 * 4.0;
-    16.0 + name_w + GAP + words_w + GAP + 4.0 + dots_w + 16.0
+    let w = 16.0 + name_w + GAP + words_w + GAP + 4.0 + dots_w + 16.0;
+    (w / 8.0).round() * 8.0
 }
 
 /// The place of a face label of `width` under the point `[centre, bottom]`

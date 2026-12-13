@@ -986,7 +986,9 @@ impl Construct {
             let language = chora_kit::words::Language::of_session();
             commands.extend(crate::hints::hide_chip_words(&self.cube_hints(language)));
         }
-        if set != Some(crate::hints::Set::Cube) {
+        if set != Some(crate::hints::Set::Cube)
+            && !self.cube.as_ref().is_some_and(crate::cube::Host::turning)
+        {
             self.hints.kept = None;
         }
         if let Some(set) = set {
