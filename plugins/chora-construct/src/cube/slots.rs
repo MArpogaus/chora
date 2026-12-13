@@ -6,7 +6,10 @@
 //! ordinary node with text, which any client can read or change.
 
 use super::{CUBE, Host};
-use crate::{Command, Construct, PropsUpdate, Transform, create};
+use crate::{
+    Command, Construct, PropsUpdate, Transform, create,
+    hud::{Look, Role},
+};
 use chora_scene::{InputMode, NodeKind};
 
 use serde::Deserialize;
@@ -82,66 +85,16 @@ impl Host {
 impl Construct {
     /// The nodes of the panes on the slots of the cube: for each, the
     /// group that stands in the place of its slot, hidden until the
-    /// slot shows, with the title and the text.
+    /// slot shows, with an opaque fill under the title and the text, so
+    /// the words read over the live wallpaper (I6).
     pub(super) fn slot_pane_nodes(&self) -> Vec<Command> {
         let Some(host) = &self.cube else {
             return Vec::new();
         };
         let look = self.styled();
-        let [width, _] = host.size_of(0);
-        let (edge, title, text) = (
-            EDGE * width / 100.0,
-            TITLE_SIZE * width / 100.0,
-            TEXT_SIZE * width / 100.0,
-        );
-        let [r, g, b] = look.colors.text;
-        let line = |id: &str, role: &str, (size, weight): (f64, u16), (shown, y): (&str, f64)| {
-            create(
-                &format!("{id}-{role}"),
-                NodeKind::Text,
-                id,
-                PropsUpdate {
-                    transform: Some(Transform::translate(edge, y, 0.0)),
-                    text: Some(if shown.is_empty() { " " } else { shown }.into()),
-                    family: Some(look.style.font.clone()),
-                    font_size: Some(size),
-                    line_height: Some(1.3),
-                    weight: Some(weight),
-                    color: Some([r, g, b, 1.0]),
-                    max_width: Some(width - 2.0 * edge),
-                    input: Some(InputMode::Pass),
-                    ..PropsUpdate::default()
-                },
-            )
-        };
         host.paned()
             .filter_map(|i| Some((i, host.pane_of(i)?)))
-            .flat_map(|(i, pane)| {
-                let id = pane_id(i);
-                let group = create(
-                    &id,
-                    NodeKind::Group,
-                    CUBE,
-                    PropsUpdate {
-                        size: Some(host.size_of(i)),
-                        visible: Some(false),
-                        opacity: Some(0.0),
-                        ..PropsUpdate::default()
-                    },
-                );
-                let title_at = edge * 1.6;
-                let chars =
-                    f64::from(u32::try_from(pane.title.chars().count()).unwrap_or(u32::MAX));
-                let lines = (chars * CHAR_WIDTH * title / (width - 2.0 * edge))
-                    .ceil()
-                    .max(1.0);
-                let text_at = title_at + lines * title * 1.3 + edge * 0.6;
-                [
-                    group,
-                    line(&id, "title", (title, 600), (&pane.title, title_at)),
-                    line(&id, "text", (text, 400), (&pane.text, text_at)),
-                ]
-            })
+            .flat_map(|(i, pane)| pane_group(&look, host, i, pane))
             .collect()
     }
 
@@ -152,6 +105,88 @@ impl Construct {
         };
         host.paned().map(pane_id).collect()
     }
+}
+
+/// The nodes of the pane on slot `i`: the hidden group, the opaque fill
+/// and the two texts over it.
+fn pane_group(look: &Look<'_>, host: &Host, i: usize, pane: &SlotPane) -> Vec<Command> {
+    let [width, height] = host.size_of(0);
+    let (edge, title, text) = (
+        EDGE * width / 100.0,
+        TITLE_SIZE * width / 100.0,
+        TEXT_SIZE * width / 100.0,
+    );
+    let [r, g, b] = look.colors.text;
+    let line = |role: &str, (size, weight): (f64, u16), (shown, y): (&str, f64)| {
+        create(
+            &format!("{}-{role}", pane_id(i)),
+            NodeKind::Text,
+            &pane_id(i),
+            PropsUpdate {
+                transform: Some(Transform::translate(edge, y, 0.0)),
+                text: Some(if shown.is_empty() { " " } else { shown }.into()),
+                family: Some(look.style.font.clone()),
+                font_size: Some(size),
+                line_height: Some(1.3),
+                weight: Some(weight),
+                color: Some([r, g, b, 1.0]),
+                max_width: Some(width - 2.0 * edge),
+                input: Some(InputMode::Pass),
+                ..PropsUpdate::default()
+            },
+        )
+    };
+    let id = pane_id(i);
+    let title_at = edge * 1.6;
+    let chars = f64::from(u32::try_from(pane.title.chars().count()).unwrap_or(u32::MAX));
+    let lines = (chars * CHAR_WIDTH * title / (width - 2.0 * edge))
+        .ceil()
+        .max(1.0);
+    let text_at = title_at + lines * title * 1.3 + edge * 0.6;
+    let size = fitted_text(look, &pane.text, text, width - 2.0 * edge, height - text_at);
+    vec![
+        create(
+            &id,
+            NodeKind::Group,
+            CUBE,
+            PropsUpdate {
+                size: Some(host.size_of(i)),
+                visible: Some(false),
+                opacity: Some(0.0),
+                ..PropsUpdate::default()
+            },
+        ),
+        create(
+            &format!("{id}-fill"),
+            NodeKind::Rect,
+            CUBE,
+            PropsUpdate {
+                size: Some(host.size_of(i)),
+                color: Some(look.glass.opaque().strong),
+                ..PropsUpdate::default()
+            },
+        ),
+        line("title", (title, 600), (&pane.title, title_at)),
+        line("text", (size, 400), (&pane.text, text_at)),
+    ]
+}
+
+/// The size of the text of a pane that wraps inside `room`: a fact one
+/// line too long would run under the pane, where the label of a
+/// neighbour pane reads (I5).
+fn fitted_text(look: &Look<'_>, text: &str, size: f64, inner: f64, room: f64) -> f64 {
+    let role = Role::Face(chora_kit::glass::Type::Text, 400);
+    let base = chora_kit::glass::Type::Text.face().size;
+    let lines = |s: f64| {
+        ((look.size(role, text, None)[0] * s / base) / inner)
+            .ceil()
+            .max(1.0)
+    };
+    let mut size = size;
+    while size > 4.0 && lines(size) * size * 1.3 > room {
+        size *= 0.9;
+    }
+    size
 }
 
 impl Host {
