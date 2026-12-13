@@ -231,7 +231,9 @@ impl Mc {
     pub(crate) fn launch_scene(&mut self, name: &str, command: &str) -> Result<(), ClientError> {
         let config = &self.settings.value;
         let command = match config.contents.get(command) {
-            Some(app) if app.kind == Kind::App => region::command(&app.command, config.colors()),
+            Some(app) if app.kind == Kind::App => {
+                region::command(&app.command, config.colors(), config.section())
+            }
             _ => command.into(),
         };
         let mint = self.rt.conn.activation_token();

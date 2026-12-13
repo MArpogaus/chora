@@ -341,9 +341,11 @@ fn hex(rgba: [f64; 4]) -> String {
     format!("{r:02x}{g:02x}{b:02x}")
 }
 
-/// The command of an app with the colors of the theme in it.
-pub fn command(command: &str, colors: &BTreeMap<String, [f64; 4]>) -> String {
-    colors.iter().fold(command.into(), |text, (name, rgba)| {
+/// The command of an app with the colors of the theme in it: `{section}` fills with the name of the
+/// foot section the theme fills, `{name}` with the color of that name.
+pub fn command(command: &str, colors: &BTreeMap<String, [f64; 4]>, section: &str) -> String {
+    let command = command.replace("{section}", section);
+    colors.iter().fold(command, |text, (name, rgba)| {
         text.replace(&format!("{{{name}}}"), &hex(*rgba))
     })
 }
@@ -1277,7 +1279,11 @@ impl Mc {
             return;
         }
         let config = &self.settings.value;
-        let command = command(&config.contents[app].command, config.colors());
+        let command = command(
+            &config.contents[app].command,
+            config.colors(),
+            config.section(),
+        );
         let mint = self.rt.conn.activation_token();
         if let Some((token, _)) = crate::launch::start(&command, mint.as_deref()) {
             self.starting.insert(token, crate::Target::Dock(app.into()));
@@ -1746,8 +1752,12 @@ mod tests {
     fn colors_go_into_the_command() {
         let colors = [("background".to_owned(), [1.0, 0.5, 0.0, 1.0])].into();
         assert_eq!(
-            command("foot -o bg={background} {x}", &colors),
-            "foot -o bg=ff8000 {x}"
+            command(
+                "foot -o {section}.bg={background} {x}",
+                &colors,
+                "colors-dark"
+            ),
+            "foot -o colors-dark.bg=ff8000 {x}"
         );
     }
 }

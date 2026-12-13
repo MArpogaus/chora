@@ -412,6 +412,15 @@ impl Config {
         }
     }
 
+    /// The name of the foot section the theme now fills: foot 1.26 and later reject a section
+    /// named `colors`, so every theme fills the section of its own name.
+    pub fn section(&self) -> &'static str {
+        match self.theme() {
+            Theme::Light => "colors-light",
+            Theme::Dark => "colors-dark",
+        }
+    }
+
     /// The background of the current theme.
     pub fn background(&self) -> [f64; 4] {
         self.colors()["background"]
@@ -860,16 +869,31 @@ mod tests {
         let text = text.replace("    cyan: [0.52, 0.76, 0.76, 1.0]\n", "");
         assert!(!text.contains("magenta: [0.52") && !text.contains("cyan: [0.52"));
         let config = parse::<Config>(&text).unwrap();
-        let shell = region::command(&config.contents["shell"].command, &config.themes.light);
+        let shell = region::command(
+            &config.contents["shell"].command,
+            &config.themes.light,
+            "colors-light",
+        );
         assert!(!shell.contains('{'), "{shell}");
         assert_eq!(config.themes.dark["cyan"], [0.52, 0.76, 0.76, 1.0]);
 
         let config = parse::<Config>(DEFAULT).unwrap();
-        for colors in [&config.themes.light, &config.themes.dark] {
-            let command = region::command(&config.contents["shell"].command, colors);
+        for (colors, section) in [
+            (&config.themes.light, "colors-light"),
+            (&config.themes.dark, "colors-dark"),
+        ] {
+            let command = region::command(&config.contents["shell"].command, colors, section);
             assert!(!command.contains('{'), "{command}");
-            assert!(command.contains("colors.regular5="), "{command}");
-            assert!(!command.contains("colors-dark"), "{command}");
+            assert!(
+                command.contains(&format!("{section}.regular5=")),
+                "{command}"
+            );
+            let other = if section == "colors-light" {
+                "colors-dark"
+            } else {
+                "colors-light"
+            };
+            assert!(!command.contains(other), "{command}");
             assert!(command.contains("pixelsize=15"), "{command}");
         }
     }

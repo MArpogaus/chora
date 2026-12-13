@@ -366,8 +366,12 @@ mod tests {
         }
         let (mc, _) = crate::testing::mc("audit-foot", [1280, 800]);
         let config = &mc.settings.value;
-        for colors in [&config.themes.light, &config.themes.dark] {
-            let command = crate::region::command(&config.contents["shell"].command, colors);
+        for (colors, section) in [
+            (&config.themes.light, "colors-light"),
+            (&config.themes.dark, "colors-dark"),
+        ] {
+            let command =
+                crate::region::command(&config.contents["shell"].command, colors, section);
             let run = std::process::Command::new("sh")
                 .args(["-c", &format!("{command} --check-config")])
                 .output()
@@ -572,8 +576,11 @@ mod tests {
     fn the_terminal_is_set_at_14_pixels_or_more_on_the_grid() {
         let (mc, _) = crate::testing::mc("audit-mono", [1280, 800]);
         let config = &mc.settings.value;
-        let command =
-            crate::region::command(&config.contents["shell"].command, &config.themes.light);
+        let command = crate::region::command(
+            &config.contents["shell"].command,
+            &config.themes.light,
+            "colors-light",
+        );
         let number = |key: &str| -> f64 {
             let at = command
                 .find(key)

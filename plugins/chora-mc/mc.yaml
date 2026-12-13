@@ -252,26 +252,26 @@ contents:
   outline: {kind: text, title: Outline}
   # foot in the colors of the theme, also in the terminal scene, at 15
   # pixels with the line of the baseline grid, so that no text of mc is
-  # under 14 pixels. The section is colors, which every foot
-  # reads: foot 1.26 and later take it as colors-dark, and before 1.26 a
-  # section colors-dark is an error that fills the terminal.
+  # under 14 pixels. The section is {section}, which fills with colors-light
+  # or colors-dark of the theme now: foot 1.26 and later reject a section
+  # named colors, and each theme fills the section of its own name.
   shell:
     kind: app
     command: >-
       foot -o pad=0x0 -o 'font=DejaVu Sans Mono:pixelsize=15'
       -o line-height=28px
-      -o colors.background={background} -o colors.foreground={text}
-      -o 'cursor.color={background} {text}'
-      -o colors.selection-background={faint}
-      -o colors.selection-foreground={text}
-      -o colors.regular0={faint} -o colors.bright0={muted}
-      -o colors.regular1={red} -o colors.bright1={red}
-      -o colors.regular2={green} -o colors.bright2={green}
-      -o colors.regular3={amber} -o colors.bright3={amber}
-      -o colors.regular4={blue} -o colors.bright4={blue}
-      -o colors.regular5={magenta} -o colors.bright5={magenta}
-      -o colors.regular6={cyan} -o colors.bright6={cyan}
-      -o colors.regular7={text} -o colors.bright7={text}
+      -o {section}.background={background} -o {section}.foreground={text}
+      -o '{section}.cursor={background} {text}'
+      -o {section}.selection-background={faint}
+      -o {section}.selection-foreground={text}
+      -o {section}.regular0={faint} -o {section}.bright0={muted}
+      -o {section}.regular1={red} -o {section}.bright1={red}
+      -o {section}.regular2={green} -o {section}.bright2={green}
+      -o {section}.regular3={amber} -o {section}.bright3={amber}
+      -o {section}.regular4={blue} -o {section}.bright4={blue}
+      -o {section}.regular5={magenta} -o {section}.bright5={magenta}
+      -o {section}.regular6={cyan} -o {section}.bright6={cyan}
+      -o {section}.regular7={text} -o {section}.bright7={text}
 # Which content goes where: the first rule that matches wins. A rule names
 # a content or a kind, optionally the scenes (names, @app or @page), a
 # region and a slot. In a line a slot below 0 goes left, 0 in the middle,
