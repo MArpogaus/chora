@@ -39,6 +39,8 @@ python3 -I -c 'import PIL' 2>/dev/null || {
 }
 
 config=$(mktemp -d /tmp/chora-demo.XXXXXX)
+mkdir -p "$config/foot"
+printf '[main]\nfont=DejaVu Sans Mono:size=13\n' > "$config/foot/foot.ini"
 session=
 cleanup() {
     trap - EXIT INT TERM HUP
