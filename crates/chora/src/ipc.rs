@@ -88,6 +88,9 @@ pub struct Ipc {
     conns: HashMap<u64, Conn>,
     next: u64,
     grabs: Vec<(Binding, Trigger, u64)>,
+    /// The chords that a client holds as a swallow of a chord that no
+    /// binding uses; an explicit grab takes them over.
+    swallow_holds: std::collections::HashSet<String>,
     anywhere: Vec<(u64, Binding)>,
     /// The client names with `resume` without a connection, and the end of
     /// their grace time.
@@ -439,6 +442,15 @@ impl Ipc {
                 .iter()
                 .any(|(gb, t, gc)| gc == c && gb == b && dropped(gb, *t, *gc))
         });
+        let gone: Vec<Binding> = self
+            .grabs
+            .iter()
+            .filter(|(b, t, c)| dropped(b, *t, *c))
+            .map(|(b, _, _)| b.clone())
+            .collect();
+        for b in &gone {
+            self.swallow_holds.remove(&b.to_string());
+        }
         self.grabs.retain(|(b, t, c)| {
             let gone = dropped(b, *t, *c);
             if gone {
@@ -972,9 +984,8 @@ impl State {
                 params_of::<Subscribe>(params).and_then(|s| self.ipc_subscribe(conn, s))
             }
             "events.emit" => params_of::<Emit>(params).and_then(|e| self.ipc_emit(conn, e)),
-            "input.grab" => {
-                params_of::<Grab>(params).and_then(|g| self.ipc_grab(conn, g.binding, g.anywhere))
-            }
+            "input.grab" => params_of::<Grab>(params)
+                .and_then(|g| self.ipc_grab(conn, g.binding, g.anywhere, g.swallow)),
             "input.ungrab" => {
                 params_of::<Grab>(params).and_then(|g| self.ipc_ungrab(conn, &g.binding))
             }
@@ -3557,6 +3568,46 @@ mod tests {
         core.dispatch();
         core.state.reset();
         assert!(core.state.ipc.graces.is_empty());
+    }
+
+    /// A swallow holds only the chords that no binding uses, and a look
+    /// that binds a chord takes it over: the swallow of another client
+    /// steps aside (the act-37 flake of the demo).
+    #[test]
+    fn an_explicit_grab_displaces_a_swallow_of_the_same_chord() {
+        let mut core = Core::new();
+        let mut swallow = core.named("mc");
+        let mut bind = core.named("construct");
+        swallow.ok(
+            &mut core,
+            "input.grab",
+            json!({"binding": "Super+y", "swallow": true}),
+        );
+        bind.ok(&mut core, "input.grab", json!({"binding": "Super+y"}));
+        let mods = smithay::input::keyboard::ModifiersState {
+            logo: true,
+            ..Default::default()
+        };
+        let holder = core
+            .state
+            .ipc
+            .grab_for_where(&mods, &[smithay::input::keyboard::Keysym::y], |_| true)
+            .map(|(conn, _)| core.state.ipc.name(conn).unwrap_or("?").to_owned());
+        assert_eq!(holder.as_deref(), Some("construct"));
+    }
+
+    #[test]
+    fn a_swallow_stays_refused_over_an_explicit_grab() {
+        let mut core = Core::new();
+        let mut bind = core.named("construct");
+        let mut swallow = core.named("mc");
+        bind.ok(&mut core, "input.grab", json!({"binding": "Super+y"}));
+        let answer = swallow.call(
+            &mut core,
+            "input.grab",
+            json!({"binding": "Super+y", "swallow": true}),
+        );
+        assert!(answer.is_err(), "the swallow of a bound chord is refused");
     }
 
     #[test]

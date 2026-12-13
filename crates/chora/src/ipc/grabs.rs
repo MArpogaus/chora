@@ -19,11 +19,17 @@ impl State {
     /// Only on the main socket: a confined client could claim a little
     /// less than an output and so take every press of the binding.
     /// Each window manager gets the moves of its own windows.
+    /// A grab marked `swallow` holds only the chords that no binding uses:
+    /// an explicit grab ungrabs the swallow holders of its chord and takes
+    /// it over, and a swallow over an explicit grab stays refused, so that
+    /// a look which binds a chord never loses it to the swallow of another
+    /// client (the act-37 flake of the demo).
     pub(super) fn ipc_grab(
         &mut self,
         conn: u64,
         binding: Binding,
         anywhere: bool,
+        swallow: bool,
     ) -> Result<Value, RpcError> {
         let Some(name) = self.ipc.name(conn).map(str::to_owned) else {
             return Err(rejected("send hello first"));
@@ -47,12 +53,21 @@ impl State {
             !self.ipc.confined(c) && (self.ipc.name(c)).is_some_and(|n| self.scene.holds_claim(n))
         };
         let own = trigger == Trigger::Move;
-        let mut holders = (self.ipc.grabs.iter())
-            .filter(|(b, t, c)| b.mods == binding.mods && *t == trigger && (!own || *c == conn))
-            .map(|(_, _, c)| *c)
-            .peekable();
+        let normal = binding.to_string();
         let shared = matches!(trigger, Trigger::Button(_)) && claims(conn);
-        if holders.peek().is_some() && !(shared && holders.all(|c| c != conn && claims(c))) {
+        let mut held: Vec<(u64, bool)> = (self.ipc.grabs.iter())
+            .filter(|(b, t, c)| b.mods == binding.mods && *t == trigger && (!own || *c == conn))
+            .map(|(_, _, c)| (*c, claims(*c)))
+            .collect();
+        if !swallow && self.ipc.swallow_holds.contains(&normal) && !held.is_empty() {
+            for (holder, _) in held.clone() {
+                let _ = self.ipc_ungrab(holder, &binding);
+            }
+            self.ipc.swallow_holds.remove(&normal);
+            held.clear();
+        }
+        let shared_holds_it = shared && held.iter().all(|(c, claim)| *c != conn && *claim);
+        if !held.is_empty() && !shared_holds_it {
             return Err(rejected(format!("{binding} is grabbed already")));
         }
         if self.ipc.grabs.iter().filter(|(_, _, c)| *c == conn).count() >= MAX_GRABS {
@@ -61,9 +76,11 @@ impl State {
                 format!("a connection holds at most {MAX_GRABS} grabs"),
             ));
         }
-        let normal = binding.to_string();
         if anywhere {
             self.ipc.anywhere.push((conn, binding.clone()));
+        }
+        if swallow {
+            self.ipc.swallow_holds.insert(normal.clone());
         }
         self.ipc.grabs.push((binding, trigger, conn));
         Ok(Value::String(normal))
@@ -81,6 +98,7 @@ impl State {
         self.ipc
             .anywhere
             .retain(|(c, b)| !(*c == conn && b == binding));
+        self.ipc.swallow_holds.remove(&binding.to_string());
         if self.ipc.grabs.len() == before {
             return Err(rejected(format!("{binding} is no grab of this connection")));
         }

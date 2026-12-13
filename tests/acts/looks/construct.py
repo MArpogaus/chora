@@ -738,6 +738,25 @@ def keys_acts(s):
     )
 
 
+def faces_curved(laid):
+    """A check: with `laid` the faces of the cube lie on a curved surface
+    (a face carries a depth in its mesh and the blur of the cylinder is
+    up); without it they lie flat on the cube."""
+
+    def verify(after):
+        out = []
+        nodes = after.by_id()
+        for i in (0, 1):
+            mesh = (nodes.get(f"construct-cube-face-{i}") or {}).get("mesh") or {}
+            if ("depth" in mesh) != laid:
+                out.append(f"face {i} is {'curved' if laid else 'flat'}, as asked {laid}")
+        if ("construct-cube-blur" in nodes) != laid:
+            out.append("the blur of the cylinder is up although it should not be")
+        return out
+
+    return verify
+
+
 def cube_acts(s):
     """The cube turns by key, pager and drag, comes back to 1:1 with no
     construct surface left, stands back and is read held in a turn and at
@@ -748,6 +767,16 @@ def cube_acts(s):
         [open_cube],
         expect=Expect(cube={"faces": 4, "front": 0, "turning": False, "mode": "use"}),
         timeout=60,
+    )
+    s.act(
+        "the cylinder key lays the faces on a cylinder",
+        [key("Super+y")],
+        expect=Expect(verify=faces_curved(True)),
+    )
+    s.act(
+        "the cylinder key lays the faces back on the cube",
+        [key("Super+y")],
+        expect=Expect(cube={"faces": 4, "turning": False}, verify=faces_curved(False)),
     )
     s.act(
         "a window opens on the front face",

@@ -261,7 +261,7 @@ impl<A: Clone> Runtime<A> {
             return Ok(());
         }
         let calls: Vec<(&str, Value)> = (asked.iter())
-            .map(|text| ("input.grab", json!({"binding": text})))
+            .map(|text| ("input.grab", json!({"binding": text, "swallow": true})))
             .collect();
         let answers = self.conn.call_all(&calls)?;
         for (text, answer) in asked.into_iter().zip(answers) {

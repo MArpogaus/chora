@@ -466,10 +466,14 @@ impl<A> Runtime<A> {
             self.grabs.push((normal.clone(), action));
             normal
         } else {
-            match self
-                .conn
-                .call::<_, String>("input.grab", Grab { binding, anywhere })
-            {
+            match self.conn.call::<_, String>(
+                "input.grab",
+                Grab {
+                    binding,
+                    anywhere,
+                    swallow: swallows,
+                },
+            ) {
                 Ok(normal) => {
                     self.grabs.push((normal.clone(), action));
                     normal
@@ -509,13 +513,8 @@ impl<A> Runtime<A> {
         let binding = text
             .parse()
             .map_err(|err| RpcError::new(RpcError::INVALID_PARAMS, format!("{text}: {err}")))?;
-        self.conn.call::<_, Value>(
-            "input.ungrab",
-            Grab {
-                binding,
-                anywhere: false,
-            },
-        )?;
+        self.conn
+            .call::<_, Value>("input.ungrab", Grab::new(binding))?;
         self.grabs.retain(|(b, _)| b != text);
         self.old_grabs.retain(|b| b != text);
         self.anywhere.remove(text);
@@ -578,13 +577,8 @@ impl<A> Runtime<A> {
                 RpcError::new(RpcError::INVALID_PARAMS, format!("{normal}: {err}"))
             })?;
             self.anywhere.remove(&normal);
-            self.conn.call::<_, Value>(
-                "input.ungrab",
-                Grab {
-                    binding,
-                    anywhere: false,
-                },
-            )?;
+            self.conn
+                .call::<_, Value>("input.ungrab", Grab::new(binding))?;
         }
         Ok(())
     }

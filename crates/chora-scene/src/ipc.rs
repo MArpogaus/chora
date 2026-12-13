@@ -396,6 +396,11 @@ pub struct Grab {
     /// while another look has it. Absent means false.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub anywhere: bool,
+    /// A swallow of a chord that no binding uses: an explicit grab takes
+    /// the chord over from it, and a swallow never takes an explicit grab.
+    /// Absent means false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub swallow: bool,
 }
 
 impl Grab {
@@ -405,6 +410,7 @@ impl Grab {
         Self {
             binding,
             anywhere: false,
+            swallow: false,
         }
     }
 }
