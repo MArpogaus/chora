@@ -643,3 +643,14 @@ Done: STRATEGY.md replaces rules, procedures, routines, state, todo; PM hooks of
 
 ## 2026-12-14 13:51 UTC (decision, bug, question)
 "rost me on open question. indipendet geometries shall exist. should be able to spawn a cylinder and add panes/windows interactivly. should be shown in demo. cube transforms to cylineder. dont like it. walc through construct and just spawn a ne cylinder and add elenets to it somewehere elses. then close by walkin away untill all visible and burn down. currentyl ony cube is buren. all panes shall burn. flames dont look realistic."
+
+## 2026-12-14 14:10 UTC (interview: "sorry missed it, interview me now")
+- Helper in the recording: "Stand-ins + live proof"
+- Cylinder spawn: "Key and voice" (two steps in front of the person, facing them)
+- Fill: "Drag + voice, windows and facts"
+- Burn: "Close the apps"
+- Morning: "mc's own collector"
+- XP art in the video: "Our fallback art"
+- Flames: "Paper burning from edges"
+- Done: "Clean take, no date"
+- 0:59: "Record full-res here"

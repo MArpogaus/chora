@@ -27,6 +27,14 @@ interactively by a person with all components installed and set up:
 - each assert checks what a person sees.
 The full gate runs once a day on dev; a red there is fixed first.
 
+## Owner answers 12-14 (interview)
+- Recording: stand-in ASR and LLM (scripted tool per sentence), plus one live run with a real model.
+- Cylinder: spawned by key and by voice, two steps in front of the person; filled by drag and by
+  voice with live windows and the fact panes. The burn closes the apps (after: close).
+- Morning: mc's own collector fills the page. XP art in the video: our fallback art only.
+- Flames: paper burning from the edges, last. Done: a clean take and two fresh reviews, no date.
+- 0:59: record full-res frames here.
+
 ## Open (owner list 12-14 12:50; order of work)
 1. Ending: burn panes and windows; walk back until all are visible first.
 2. 0:50 a window unmaps and remaps mid-arrange.
