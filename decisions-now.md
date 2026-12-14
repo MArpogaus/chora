@@ -1,11 +1,11 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-14T13:02:00Z
-- 12-14 13:02Z "was 27b parameter model running locally... am i to harsh?..." -> reading
+screened-through: 2026-12-14T13:07:00Z
+- 12-14 13:07Z "...stillt kept me waiting fro resulst for week. this has to change... how do we continou" -> goal change
 - 12-14 12:50Z, 12:57Z "what agent...": "pull latzest dev, and judeg against your katest chnages. demo has open isseus: [8, answers.md]" -> question, bugs
 - 12-12 08:30Z "Stop" -> order: lanes stopped, triggers disabled; nothing new until go
 - 12-10 12:03Z "Remember to ask fable if you can't solve sich issues or blockers on your own in the future" -> STANDING: PM stuck: a Fable consult
 - 12-09 19:20Z "...just run what has been changed." -> smoke at landing
-- 12-09 19:19Z "...merge the thing as is and accept a broken dev state and then launch individual fix lanes..." -> block only new reds; fix lanes
+- 12-09 19:19Z "...merge the thing as is and accept a broken dev state..." -> fix lanes
 - 12-08 14:36Z "Yes, land on dev. Have fable Jude you new worklflow..." -> trunk dev
 - 12-08 14:17Z "This whole mere train thing keeps firing back at us..." -> lanes land themselves
 - 12-08 14:13Z "5% per day is fine."
