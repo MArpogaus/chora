@@ -634,3 +634,9 @@ Answer: counts (dev, no merges): ours 1597 commits 11-21..12-11, 298 in the last
 ## 2026-12-14 13:07 UTC (question, goal change; Stop still holds)
 "local runn was fully autonomous no obeservation no network no advice form lager moderls or mysel. yust said get the demo read. record open issus fix bugs. make production ready and it deliver in just a bit over 1 day working locally on my machine. 27b parameters 40 tok/s. should not have been possible, im impressed and dvastaed by the experience we both had on our automonous session during the last weeks. so: how shall we continou. you should be smarter and faster, stillt kept me waiting fro resulst for week. this has to change. all the other model had was this repo, local rig and the skills from my agent repos dev. how do we continou from here?"
 Answer: proposal in chat: same setup as the local run (repo, skills, one worker, red test, fix, push dev); PM layer retired; first result the burn fix within hours of go.
+
+## 2026-12-14 13:15 UTC (order: go; PM layer retired)
+"go, retire the PM layer and start with the burn fix. demo shall be a "production ready" reccoring of existing behv. eacsh scean shall be interactivly reproducable when all componets are instaleld and setup. no
+ hacks now / workaroundt. not tuning viusals, tune the implemnation to be robust and not allow any of the seen glitches. sharpen the playbook and update your
+ working startegy. anything you need from me? target for geomoetries in construct clear?"
+Done: STRATEGY.md replaces rules, procedures, routines, state, todo; PM hooks off (/home/user/.claude/settings.local.json; old copy in .claude/pm/settings.local.json.retired); triggers stay disabled.

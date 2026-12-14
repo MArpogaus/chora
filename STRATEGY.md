@@ -1,0 +1,42 @@
+# Working strategy (owner go 2026-12-14 13:15 UTC)
+
+The PM layer is retired: rules.md, procedures.md, routines.md, state.md, todo.md,
+decisions-now.md, the status page, the triggers, briefs and lanes. They stay here
+as an archive. This file and the open list below are all that remains.
+
+## Setup
+- Inputs: the repo (dev), the agent_skills dev skills, docs/rig.md, the owner's list.
+- One session works the code directly, in /home/user/wt/dev (branch work, tracks origin/dev).
+  Helpers only for a read-only search or a review, never to own a fix.
+- Commits: the owner's identity, no attribution lines, never --no-verify. Push to dev.
+
+## Loop per issue
+1. Reproduce it on the real path (the playbook beat or the acts).
+2. A red test that shows the glitch.
+3. Fix the implementation so the glitch cannot happen. No visual tuning, no fixed waits,
+   no workaround in the playbook or the test.
+4. Area tests and the demo beat green; commit; push dev.
+5. One line to the owner: issue, commit, test.
+
+## The demo bar (owner 12-14)
+A production-ready recording of existing behaviour. Every scene is reproducible
+interactively by a person with all components installed and set up:
+- each step is an action a person or the helper can do (key, click, voice through the
+  real helper, a documented choractl call); nothing the product cannot produce itself;
+- each wait waits for a state, not a time;
+- each assert checks what a person sees.
+The full gate runs once a day on dev; a red there is fixed first.
+
+## Open (owner list 12-14 12:50; order of work)
+1. Ending: burn panes and windows; walk back until all are visible first.
+2. 0:50 a window unmaps and remaps mid-arrange.
+3. 0:59 the pane tears or jumps while pulled off the face (full-res frames).
+4. 1:05 grey placeholder cards over the cube scene.
+5. 0:25/0:30 everything in place on the first frame of the shot.
+6. 0:54 + 1:42 XP demo right after xp spawns; deformed notice bubble; icon-less XP taskbar.
+7. 2:40 cylinder: walk through, spawn an independent cylinder elsewhere, add elements,
+   walk back (new chora-construct code; D76).
+8. Flames realism: shader pass, last.
+Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
+
+## Done
