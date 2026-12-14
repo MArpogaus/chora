@@ -1,12 +1,13 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-14T12:50:00Z
-- 12-14 12:50Z "pull latzest dev, and judeg against your katest chnages. demo has open isseus: [8, answers.md] who do you think did these commits..." -> question, bugs; Stop on
+screened-through: 2026-12-14T12:57:00Z
+- 12-14 12:57Z "what agent do you think did it. how do you judge the quality?" -> question
+- 12-14 12:50Z "pull latzest dev, and judeg against your katest chnages. demo has open isseus: [8 + who did it, answers.md]" -> question, bugs
 - 12-12 08:30Z "Stop" -> order: lanes stopped, triggers disabled; nothing new until go
 - 12-10 12:03Z "Remember to ask fable if you can't solve sich issues or blockers on your own in the future" -> STANDING: PM stuck: a Fable consult
 - 12-09 19:20Z "...just run what has been changed." -> smoke set at landing, full gate on dev
-- 12-09 19:19Z "...merge the thing as is and accept a broken dev state and then launch individual fix lanes..." -> agreed: block only new reds; fix lanes
-- 12-08 14:36Z "Yes, land on dev. Have fable Jude you new worklflow..." -> trunk = dev, main at release; Fable judge
-- 12-08 14:17Z "This whole mere train thing keeps firing back at us... Rerthink the merge strategy" -> lanes land themselves
+- 12-09 19:19Z "...merge the thing as is and accept a broken dev state and then launch individual fix lanes..." -> block only new reds; fix lanes
+- 12-08 14:36Z "Yes, land on dev. Have fable Jude you new worklflow..." -> trunk dev
+- 12-08 14:17Z "This whole mere train thing keeps firing back at us..." -> lanes land themselves
 - 12-08 14:13Z "5% per day is fine."
 - 12-08 08:10Z scope interview: daily driver = v0.9.0, "All four looks", 10 days on the ZBook, 1.0 30 days; monitors = cameras on one scene (D69); perf, voice, plugins, renderer: answers.md
 - 12-08 07:48Z interview (answers.md): voice calls tools; risky = click Yes; no drag-out of xp in use ("We fly out to qibe, then drag the window from it to construct"); crossing window live; budget end: cut sub-steps; xp strict, cube keys + pager (setting); captions; burn "Closes the apps"; dev 720p, final 1080p; mc hide in beat 1; rc = "Usable poc. Daili driver comes next", only when every path meets the demo bar; demo to 12-12 in day caps
