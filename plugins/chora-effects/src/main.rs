@@ -72,8 +72,9 @@ struct Burn {
 struct Playing {
     nodes: Vec<String>,
     windows: Vec<Window>,
-    /// The surfaces that close when the burn ends with `close`, when
-    /// they are not the windows of the burn (the panes of a look in 3D).
+    /// The apps that close when the burn ends with `close`, when they are
+    /// not the windows of the burn: those behind the panes of a look in 3D
+    /// and the windows that stand beside them.
     surfaces: Vec<String>,
     after: After,
 }
@@ -180,7 +181,7 @@ impl Effects {
         methods.push(clock::method());
         methods.push(runtime::method(
             "burn",
-            "Burns windows to ashes on a snapshot. `all` burns every window, `windows` names some. `after`: hide (the default; they stay hidden until restore), close, or keep (a dry run: they show again). Refused while the effects are off.",
+            "Burns windows to ashes on a snapshot. `all` burns every window, `windows` names some. `after`: hide (the default; they stay hidden until restore), close (the apps close; what burned stays hidden), or keep (a dry run: they show again). Refused while the effects are off.",
             json!({
                 "all": {"type": "boolean"},
                 "windows": {"type": "array", "items": {"type": "string"}},
@@ -260,10 +261,8 @@ impl Effects {
         panes: &[burn::Pane],
         duration_ms: u64,
     ) -> Result<Value, RpcError> {
-        let mut surfaces: Vec<String> = panes.iter().flat_map(|p| p.surfaces(nodes)).collect();
-        surfaces.sort();
-        surfaces.dedup();
         let standing = burn::standing(nodes, panes);
+        let surfaces = burn::to_close(nodes, panes, &standing);
         self.burns += 1;
         let (mut commands, mut fires) =
             burn::start_fire(self.burns, panes, &self.shaders.fire, duration_ms);
@@ -395,20 +394,11 @@ impl Effects {
             self.done.retain(|n| !burn.nodes.contains(n));
             self.fired["ended"] = self.progress_of(&burn.nodes);
             self.rt.conn.apply(burn::end(&burn.nodes))?;
-            match burn.after {
-                After::Hide => {
-                    self.hidden.extend(burn.windows);
-                    self.keep();
-                }
-                After::Keep => self.rt.conn.apply(burn::opacity(&burn.windows, false))?,
-                After::Close => {
-                    let closing =
-                        (!burn.surfaces.is_empty()).then(|| burn::surfaces(&burn.surfaces));
-                    self.rt
-                        .conn
-                        .apply(burn::close(closing.as_deref().unwrap_or(&burn.windows)))?;
-                    self.rt.conn.apply(burn::opacity(&burn.windows, false))?;
-                }
+            let (commands, hidden) = burn::ended(burn.after, &burn.windows, &burn.surfaces);
+            self.rt.conn.apply(commands)?;
+            if !hidden.is_empty() {
+                self.hidden.extend(hidden);
+                self.keep();
             }
         }
         Ok(())

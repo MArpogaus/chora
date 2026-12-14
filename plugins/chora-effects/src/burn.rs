@@ -234,6 +234,32 @@ pub fn surfaces(ids: &[String]) -> Vec<Window> {
         .collect()
 }
 
+/// The apps that a burn of the panes and the `standing` windows closes:
+/// the surfaces behind the panes and the windows that stand.
+#[must_use]
+pub fn to_close(nodes: &[Value], panes: &[Pane], standing: &[Window]) -> Vec<String> {
+    let mut apps: Vec<String> = panes.iter().flat_map(|p| p.surfaces(nodes)).collect();
+    apps.extend(standing.iter().map(|w| w.id.clone()));
+    apps.sort();
+    apps.dedup();
+    apps
+}
+
+/// The end of a burn that played: the commands, and the windows and panes
+/// that stay hidden until `restore`. `close` asks the apps of `surfaces`
+/// (else the windows) to close and keeps all that burned hidden: a burned
+/// pane never shows again, and a window whose app does not close stays
+/// out of sight instead of showing whole for a frame.
+#[must_use]
+pub fn ended(after: After, windows: &[Window], surfaces: &[String]) -> (Vec<Command>, Vec<Window>) {
+    match after {
+        After::Hide => (Vec::new(), windows.to_vec()),
+        After::Keep => (opacity(windows, false), Vec::new()),
+        After::Close if surfaces.is_empty() => (close(windows), windows.to_vec()),
+        After::Close => (close(&self::surfaces(surfaces)), windows.to_vec()),
+    }
+}
+
 /// The requests that close windows.
 #[must_use]
 pub fn close(windows: &[Window]) -> Vec<Command> {
@@ -532,6 +558,43 @@ mod tests {
         let closing: Vec<Vec<String>> = found.iter().map(|p| p.surfaces(&nodes)).collect();
         let want: [&[&str]; 4] = [&[], &[], &["s2"], &["s3"]];
         assert_eq!(closing, want);
+    }
+
+    /// Playbook beat 9 (take 5, `after: close`): the burned panes showed
+    /// again at the end and the cube went in one frame; a window that
+    /// stood in the space burned but stayed open.
+    #[test]
+    fn a_burn_that_closes_closes_every_app_and_keeps_what_burned_hidden() {
+        let mut nodes = construct();
+        nodes.extend([
+            json!({"id": "construct-pane-s3", "parent": "construct-panes", "size": [640, 400],
+                   "rects": {"HEADLESS-1": [100, 100, 640, 400]}}),
+            json!({"id": "s3", "kind": "surface", "parent": "construct-pane-s3"}),
+            json!({"id": "s2", "kind": "surface", "parent": "xp-win-s2"}),
+            json!({"id": "s7", "kind": "surface", "parent": "construct-space",
+                   "rects": {"HEADLESS-1": [900, 120, 300, 200]}}),
+        ]);
+        let found = panes(&nodes);
+        let stand = standing(&nodes, &found);
+        let apps = to_close(&nodes, &found, &stand);
+        assert_eq!(apps, ["s2", "s3", "s7"]);
+        let mut burned: Vec<Window> = found.iter().map(Pane::window).collect();
+        burned.extend(stand);
+        let (commands, hidden) = ended(After::Close, &burned, &apps);
+        let closed: Vec<&str> = (commands.iter())
+            .map(|c| match c {
+                Command::Close { surface } => surface.as_str(),
+                other => panic!("only closes, nothing shows again: {other:?}"),
+            })
+            .collect();
+        assert_eq!(closed, ["s2", "s3", "s7"]);
+        assert_eq!(hidden, burned, "what burned stays hidden until restore");
+        let (commands, hidden) = ended(After::Keep, &burned, &apps);
+        assert_eq!(commands, opacity(&burned, false));
+        assert_eq!(hidden, []);
+        let (commands, hidden) = ended(After::Hide, &burned, &apps);
+        assert_eq!(commands, []);
+        assert_eq!(hidden, burned);
     }
 
     #[test]

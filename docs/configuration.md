@@ -1556,7 +1556,7 @@ changes them at once, for example
 
 | Method | Parameters | Result |
 |--------|------------|--------|
-| `burn` | `all`: burn every visible window; `windows`: node ids to burn; `after`: `hide` (default), `close` or `keep`; `duration_ms` | the `burned` window ids, `after` and `duration_ms`; an error while the effects are off |
+| `burn` | `all`: burn every visible window; `windows`: node ids to burn; `after`: `hide` (default; they stay hidden until `restore`), `close` (the apps close, what burned stays hidden) or `keep` (they show again); `duration_ms` | the `burned` window ids, `after` and `duration_ms`; an error while the effects are off |
 | `restore` | none | the `restored` window ids: the windows that a burn hid show again |
 
 `choractl effect burn --all` calls `burn`; `--window ID` names a window,

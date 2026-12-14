@@ -508,5 +508,5 @@ beats:
     - {panes: {ran_out: true}}
     - {panes: {hidden: all}}
     - {burn: {recorded: 1.0, film: true}}
-    - {windows: {same_as: before}}
+    - {windows: {count: 0}}
     - {capture: {name: settled, differs_from: before-burn}}
