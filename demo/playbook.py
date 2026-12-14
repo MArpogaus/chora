@@ -296,7 +296,10 @@ def a_windows(take, arg):
             if want is None:
                 return [f"no windows remembered as {arg['same_as']}"]
             return [] if after.toplevels == want else [f"the windows are {sorted(after.toplevels)}, expected {sorted(want)}"]
-        return [] if len(after.toplevels) == arg["count"] else [f"{len(after.toplevels)} windows, expected {arg['count']}: {sorted(after.toplevels)}"]
+        if len(after.toplevels) == arg["count"]:
+            return []
+        apps = {n.get("id"): ((n.get("surface") or {}).get("app_id"), n.get("owner")) for n in after.nodes if n.get("id") in after.toplevels}
+        return [f"{len(after.toplevels)} windows, expected {arg['count']}: {sorted(apps.items())}"]
 
     return check
 
