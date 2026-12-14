@@ -1,8 +1,9 @@
 # Standing owner decisions: time UTC, sentence verbatim -> reading. Full log: answers.md
-screened-through: 2026-12-12T08:30:00Z
+screened-through: 2026-12-14T12:50:00Z
+- 12-14 12:50Z "pull latzest dev, and judeg against your katest chnages. demo has open isseus: [8, answers.md] who do you think did these commits..." -> question, bugs; Stop on
 - 12-12 08:30Z "Stop" -> order: lanes stopped, triggers disabled; nothing new until go
-- 12-10 12:03Z "Remember to ask fable if you can't solve sich issues or blockers on your own in the future" -> STANDING order: PM stuck on an issue or blocker: a Fable consult
-- 12-09 19:20Z "...big problem with our merging gates... just run what has been changed." -> agreed: smoke set at landing, full gate on dev
+- 12-10 12:03Z "Remember to ask fable if you can't solve sich issues or blockers on your own in the future" -> STANDING: PM stuck: a Fable consult
+- 12-09 19:20Z "...just run what has been changed." -> smoke set at landing, full gate on dev
 - 12-09 19:19Z "...merge the thing as is and accept a broken dev state and then launch individual fix lanes..." -> agreed: block only new reds; fix lanes
 - 12-08 14:36Z "Yes, land on dev. Have fable Jude you new worklflow..." -> trunk = dev, main at release; Fable judge
 - 12-08 14:17Z "This whole mere train thing keeps firing back at us... Rerthink the merge strategy" -> lanes land themselves
@@ -16,7 +17,6 @@ screened-through: 2026-12-12T08:30:00Z
   autonomy: decide, log each decision on the status page decision log, go; open items when the owner is reachable; show takes only when feedback is needed or asked; 2 opus judges per take, xp judged against real screenshots found online; rules rewritten now
 - 12-05 05:22Z demo = design/demo-spec.md (r2 12-07) + demo-playbook.md beat table; STANDING, never prune
 - 12-07 07:54Z no haiku for code; sonnet low minimum
-- 12-07 07:58Z scoped arch review; full after demo; less code
 - 12-07 08:21Z style guide, guards, cleanup per merge
 - 12-06 14:49Z "Never guess what can be calculated!"
 - 12-05 20:37Z "Push to limits. Aim for perfection..." -> demo: zero BLOCK/MAJOR/MINOR by fresh judges, then rc

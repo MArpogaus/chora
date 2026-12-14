@@ -609,3 +609,16 @@ Answer: `dev` is the trunk with the newest code: head 076f9684 (xp-readable-flak
 
 ## 2026-12-12 08:30 UTC "Stop" (order)
 Done at 08:31: the PM pulse, the trunk-watch wake and the heartbeat triggers are disabled (12:51: the workday-close trigger trig_01PLAjQtez6yyh2Q4vmLdLr1 too, its run skipped) (not deleted); all 7 lanes (6 build plus trunk-watch-r2) got a stop message with priority now: kill land.sh, the gate and the takes, no landing, push only their own branch. No new lane, no PM work until the owner says go. dev stays 730487ec. cost: none (saves spend); effect on the rc: the demo fix lanes (take r1 FIX) halt; nothing landed since 730487ec.
+
+## 2026-12-14 12:50 UTC (question + bug list; Stop still holds)
+Verbatim: "pull latzest dev, and judeg against your katest chnages. demo has open isseus:
+ - 0:25/0:30 — pane and cube slide into place after the caption asks for it. Retime the beat: everything in place on the first frame of the shot.
+ - 0:50 — yes, a window unmaps and remaps mid-arrange (disappear/reappear). Bug: one move or a fade instead.
+ - 0:54 — the XP look (taskbar + wallpaper) paints over the cube while the cube is still the show. Reorder, see 1:42.
+ - 0:59 — pane tears/jumps while pulled off the face. Bug; needs full-res frames to diagnose.
+ - 1:05 — grey placeholder cards stand over the cube scene. They belong to an earlier beat and must be hidden there.
+ - 1:42 — agreed, the XP demo is in the wrong place: it cuts the tiling rice mid-view. Move it right after xp spawns; plus two bugs you spotted: the deformed notice bubble and the icon-less XP taskbar.
+ - 2:40 cylinder — agreed, the in-view transform is the wrong story. New choreography: walk through, spawn the cylinder elsewhere, add elements, walk back. Code fact: geometry.spawn {shape: cylinder} today only re-lays an open cube's faces — an independent second cylinder is new code in chora-construct.
+ - Ending — root cause of "only the cube burns" found: burn_panes in plugins/chora-effects/src/main.rs returns early whenever any pane shows, so standing windows never catch fire. Fix: burn panes and windows, walk back until all visible first. Flames realism = a shader/art pass, last.
+who do you think did these commits, how do you compare code quality/before after"
+Answer (chat 12-14): dev 1e4f2c37, 65 commits over 730487ec; author = owner identity, not our lanes (worker/wN merges, nix rig, no land.sh, no gate-runs rows; a local line from 076f9684 since 12-11 11:33, merged 12-12 13:25; demo-cards merged by hand 13:34). Quality: root causes over our flake rows (act 37, cylinder grab), red test first, small diffs; risks: no recorded full gate, a 2.5 s wait (4881fecf), a raised flight limit (8e3d36d5). Burn: confirmed main.rs:215-219 returns before windows; our e08c3c99 widened panes but kept the return. Branches not on dev: mc-chat-light (clean), xp66-r2, demo-panes, demo-flights, demo-burn (conflicts only from the doc/import refactor). cost: none; rc: the 8 items reopen rc 11 (demo).
