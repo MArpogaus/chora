@@ -480,7 +480,7 @@ beats:
     - {capture: {name: before-burn, colours: 40}}
   - name: Say burn everything down, the helper asks first
     steps:
-    - {do: say, text: Burn everything down., tool: effects__burn, args: {all: true, duration_ms: 7000}, heard: true}
+    - {do: say, text: Burn everything down., tool: effects__burn, args: {all: true, after: close, duration_ms: 7000}, heard: true}
     - {do: wait, seconds: 2.0}
     assert:
     - {node: {present: [hud-card, hud-card-yes, hud-card-no]}}
