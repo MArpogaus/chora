@@ -640,3 +640,6 @@ Answer: proposal in chat: same setup as the local run (repo, skills, one worker,
  hacks now / workaroundt. not tuning viusals, tune the implemnation to be robust and not allow any of the seen glitches. sharpen the playbook and update your
  working startegy. anything you need from me? target for geomoetries in construct clear?"
 Done: STRATEGY.md replaces rules, procedures, routines, state, todo; PM hooks off (/home/user/.claude/settings.local.json; old copy in .claude/pm/settings.local.json.retired); triggers stay disabled.
+
+## 2026-12-14 14:05 UTC (decision, bug, question)
+"rost me on open question. indipendet geometries shall exist. should be able to spawn a cylinder and add panes/windows interactivly. should be shown in demo. cube transforms to cylineder. dont like it. walc through construct and just spawn a ne cylinder and add elenets to it somewehere elses. then close by walkin away untill all visible and burn down. currentyl ony cube is buren. all panes shall burn. flames dont look realistic."
