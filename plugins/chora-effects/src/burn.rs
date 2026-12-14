@@ -295,6 +295,9 @@ pub struct Pane {
     /// The node whose picture the pane shows: the node that its shader
     /// reads, else the pane itself.
     pub source: String,
+    /// The output whose picture the pane shows (a face of the cube shows
+    /// a virtual output): the windows on it are behind the pane.
+    pub output: Option<String>,
     /// Whether it shows on a screen now, and its opacity before the burn.
     pub seen: bool,
     pub opacity: f64,
@@ -330,6 +333,9 @@ pub fn panes(nodes: &[Value]) -> Vec<Pane> {
             let source = (node["uniforms"].as_object())
                 .and_then(|u| u.values().find_map(|v| v["node"].as_str()))
                 .unwrap_or(id);
+            let output = (node["uniforms"].as_object())
+                .and_then(|u| u.values().find_map(|v| v["output"].as_str()))
+                .map(str::to_owned);
             let seen = node["visible"].as_bool() != Some(false)
                 && node["rects"].as_object().is_some_and(|rects| {
                     rects.iter().any(|(output, rect)| {
@@ -343,6 +349,7 @@ pub fn panes(nodes: &[Value]) -> Vec<Pane> {
                 size,
                 matrix,
                 source: source.to_owned(),
+                output,
                 seen,
                 opacity,
             })
@@ -362,7 +369,7 @@ impl Pane {
     /// what closes when the burn closes (the pane is a node of its
     /// owner, and only a surface closes): the surface of a pane of the
     /// walk, which the pane is named after, the surface that a node of a
-    /// face or a float holds.
+    /// float holds, and the windows on the output that a face shows.
     #[must_use]
     pub fn surfaces(&self, nodes: &[Value]) -> Vec<String> {
         let of = |n: &&Value| n["kind"] == "surface";
@@ -376,8 +383,11 @@ impl Pane {
         {
             return vec![own.to_owned()];
         }
+        let on_output = |n: &&&Value| {
+            (self.output.as_deref()).is_some_and(|o| n["rects"].get(o).is_some_and(Value::is_array))
+        };
         (surfaces.iter())
-            .filter(|n| n["parent"] == self.source.as_str())
+            .filter(|n| n["parent"] == self.source.as_str() || on_output(n))
             .filter_map(|n| n["id"].as_str().map(str::to_owned))
             .collect()
     }
@@ -558,6 +568,25 @@ mod tests {
         let closing: Vec<Vec<String>> = found.iter().map(|p| p.surfaces(&nodes)).collect();
         let want: [&[&str]; 4] = [&[], &[], &["s2"], &["s3"]];
         assert_eq!(closing, want);
+    }
+
+    /// Playbook beat 9 (take 6, `after: close`): the windows of xp on the
+    /// faces of the cube stayed open; a face shows a virtual output, and
+    /// the windows on it are its apps.
+    #[test]
+    fn a_face_of_the_cube_closes_the_windows_on_its_output() {
+        let mut nodes = construct();
+        nodes.extend([
+            json!({"id": "s5", "kind": "surface", "parent": "xp-win-s5",
+                   "rects": {"VIRTUAL-1": [0, 0, 400, 300]}}),
+            json!({"id": "s6", "kind": "surface", "parent": "xp-win-s6",
+                   "rects": {"VIRTUAL-2": [0, 0, 400, 300]}}),
+        ]);
+        let found = panes(&nodes);
+        let face = found.iter().find(|p| p.id == "construct-cube-face-0");
+        assert_eq!(face.unwrap().surfaces(&nodes), ["s5"]);
+        let stand = standing(&nodes, &found);
+        assert_eq!(to_close(&nodes, &found, &stand), ["s5"]);
     }
 
     /// Playbook beat 9 (take 5, `after: close`): the burned panes showed

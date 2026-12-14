@@ -296,7 +296,7 @@ def a_windows(take, arg):
             if want is None:
                 return [f"no windows remembered as {arg['same_as']}"]
             return [] if after.toplevels == want else [f"the windows are {sorted(after.toplevels)}, expected {sorted(want)}"]
-        return [] if len(after.toplevels) == arg["count"] else [f"{len(after.toplevels)} windows, expected {arg['count']}"]
+        return [] if len(after.toplevels) == arg["count"] else [f"{len(after.toplevels)} windows, expected {arg['count']}: {sorted(after.toplevels)}"]
 
     return check
 
@@ -1140,7 +1140,9 @@ class Take:
         """Starts a client of the scene that no flavor starts (`effects`: the burn effect, turned on)."""
         from launch import BIN
 
-        proc = subprocess.Popen([f"{BIN}/chora-{client}"], env=self.L.env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, start_new_session=True)
+        os.makedirs(os.path.join(self.L.dir, "services"), exist_ok=True)
+        with open(os.path.join(self.L.dir, "services", f"{client}.log"), "ab") as log:
+            proc = subprocess.Popen([f"{BIN}/chora-{client}"], env=self.L.env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         self.started.append(proc.pid)
         for _ in range(80):
             try:

@@ -395,7 +395,15 @@ impl Effects {
             self.fired["ended"] = self.progress_of(&burn.nodes);
             self.rt.conn.apply(burn::end(&burn.nodes))?;
             let (commands, hidden) = burn::ended(burn.after, &burn.windows, &burn.surfaces);
-            self.rt.conn.apply(commands)?;
+            for command in commands {
+                let what = format!("{command:?}");
+                if let Err(err) = self.rt.conn.apply(vec![command]) {
+                    chora_kit::runtime::report(
+                        NAME,
+                        &format_args!("the end of a burn: {what}: {err}"),
+                    );
+                }
+            }
             if !hidden.is_empty() {
                 self.hidden.extend(hidden);
                 self.keep();
