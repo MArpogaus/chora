@@ -626,3 +626,7 @@ Answer (chat 12-14): dev 1e4f2c37, 65 commits over 730487ec; author = owner iden
 ## 2026-12-14 12:57 UTC (question; Stop still holds)
 "what agent do you think did it. how do you judge the quality?"
 Answer: a Claude Code orchestrator on the owner's machine (nix rig) with at least 6 worker sessions (worker/w1..w6), same agent_skills conventions and commit voice as our lanes; the model cannot be read from git. Evidence: 65 commits with no land.sh and no gate-runs rows; work across 27 h without a gap over 2.5 h; red test to fix in 5 min (b03c7428 -> 3888ef03). Quality: better diagnosis than our lanes (three bugs we filed as flakes are real: e5aba9ff, 5f7b990c, 61eaad3a; burn early return), small diffs, red tests first. Risks: no recorded full gate, a fixed 2.5 s wait (4881fecf), a looser flight limit (8e3d36d5), cards hidden not placed (71811f4a).
+
+## 2026-12-14 13:02 UTC (reading, question; Stop still holds)
+"was 27b parameter model running locally. delivering in a 2 day session more than you could in 3 weeks. am i to harsh? think this is embarassing but mayby only partly your fault. maybe our setup causes most of the frictions and slowdowns."
+Answer: counts (dev, no merges): ours 1597 commits 11-21..12-11, 298 in the last 5 days (120 fix); theirs 59 (31 fix). claude/session-log: 570 commits in 5 days, more than dev. Verdict in chat: on the demo fix loop the local run was better; most friction is the process the PM built (rules, logs, gates, parallel lanes) on a slow cloud loop; the diagnoses are the PM's fault.
