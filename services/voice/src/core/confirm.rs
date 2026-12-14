@@ -36,6 +36,18 @@ impl Core {
         }]
     }
 
+    /// The time that a recording held the scene moves the end of the
+    /// open questions on.
+    pub(super) fn held(&mut self, held: Duration) -> Vec<Effect> {
+        if self.confirm.is_some() {
+            self.confirm_until += held;
+        }
+        if self.sub_confirm.is_some() {
+            self.sub_until += held;
+        }
+        Vec::new()
+    }
+
     /// Whether a confirmation waits: of the reply or of a sub-agent.
     pub(super) fn confirming(&self) -> bool {
         self.confirm.is_some() || self.sub_confirm.is_some()

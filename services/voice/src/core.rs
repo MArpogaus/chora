@@ -134,6 +134,9 @@ pub enum Input {
     AgentCall(String, Value, Sender<Value>),
     /// Whether a plugin that shows the state claimed the indicator.
     Claimed(bool),
+    /// A recording held the scene for this long: an open question waits
+    /// as much longer (`scene_clock`).
+    Held(Duration),
     /// A key of `confirm_keys`: yes or no.
     ConfirmKey(bool),
     /// A button of a HUD that claimed the indicator (`confirm.answer`):
@@ -615,6 +618,7 @@ impl Core {
             Input::Code(event) => self.code(event),
             Input::Agent(event) => self.sub(event),
             Input::Ready => self.ready(),
+            Input::Held(held) => self.held(held),
             Input::Quit | Input::AgentCall(..) | Input::Claimed(_) => Vec::new(),
         };
         if self.paused && self.gate.pcm().is_none() && self.pending.is_empty() {
@@ -2077,6 +2081,26 @@ mod tests {
         core.handle(frame(0.0));
         assert_eq!(rx.try_recv(), Err(oneshot::error::TryRecvError::Closed));
         assert_eq!(core.state(), State::Thinking);
+    }
+
+    /// A recording that renders slower than real time holds the time of
+    /// the scene: the question waits that much longer, so the person of
+    /// the recording has the whole window to answer (playbook beat 9).
+    #[test]
+    fn a_held_recording_moves_the_end_of_the_question_on() {
+        let mut core = asking();
+        let mut rx = confirm(&mut core, "Wirklich?");
+        let until = core.confirm_until;
+        let held = Duration::from_secs(30);
+        core.handle(Input::Held(held));
+        assert_eq!(core.confirm_until, until + held);
+        core.handle(frame(0.0));
+        assert!(rx.try_recv().is_err(), "the question still waits");
+        assert_eq!(core.state(), State::Confirming);
+        core.answer(Some(true));
+        let before = core.confirm_until;
+        core.handle(Input::Held(held));
+        assert_eq!(core.confirm_until, before, "no question, nothing moves");
     }
 
     /// A short yes (224 ms) right after the sound of the question ends

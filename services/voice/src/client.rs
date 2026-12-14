@@ -64,6 +64,8 @@ struct Client {
     confirming: bool,
     /// A change of a security key that waits for a key press.
     waiting: Option<(Waiting, oneshot::Receiver<bool>)>,
+    /// The steps of a recording (`clock.step`).
+    scene: crate::scene_clock::SceneClock,
 }
 
 /// The clients that show the state of the agent themselves and claimed
@@ -359,6 +361,7 @@ fn session(
         claims: Claims::default(),
         confirming: false,
         waiting: None,
+        scene: crate::scene_clock::SceneClock::default(),
     };
     let _ = tx.send(Input::Claimed(false));
     let (reply, _) = mpsc::channel();
@@ -649,6 +652,7 @@ fn exported_methods() -> Vec<ExportMethod> {
             none,
             &[],
         )),
+        chora_kit::clock::method(),
     ]
 }
 
@@ -665,6 +669,19 @@ fn binding(key: &str) -> Result<Binding, ClientError> {
 }
 
 impl Client {
+    /// A step of a recording (`clock.step`): the time that the recording
+    /// held the scene since the step before goes to the core, which moves
+    /// the end of an open question on by it.
+    fn step(&mut self, params: Value) -> Result<Value, RpcError> {
+        let ms = params.get("ms").and_then(Value::as_f64);
+        let answer = chora_kit::clock::step(params)?;
+        let held = self.scene.step(ms, Instant::now());
+        if !held.is_zero() {
+            let _ = self.tx.send(Input::Held(held));
+        }
+        Ok(answer)
+    }
+
     /// Grabs the push-to-talk key; a key that another client holds only
     /// logs.
     fn grab(&mut self) -> Result<(), ClientError> {
@@ -869,6 +886,7 @@ impl Plugin for Client {
     fn method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
         let call = match method {
             "health" => return Ok(crate::health::record()),
+            chora_kit::clock::METHOD => return self.step(params),
             "agent" => {
                 let tool = params["tool"].as_str().unwrap_or_default().to_owned();
                 if !crate::agents::TOOLS.contains(&tool.as_str()) {
@@ -1199,6 +1217,7 @@ mod tests {
             claims: Claims::default(),
             confirming: false,
             waiting: None,
+            scene: crate::scene_clock::SceneClock::default(),
         };
         (client, rx, returned, dir)
     }
@@ -1390,7 +1409,8 @@ mod tests {
 
     /// A yes and the agent tools start programs; mute, talk and the
     /// claim of the dot can record without a sign (review rc3 round 2,
-    /// 4.5): a confined client needs `methods.privileged` for them.
+    /// 4.5), and the step of a recording keeps a question open: a
+    /// confined client needs `methods.privileged` for them.
     #[test]
     fn the_methods_that_run_or_record_are_privileged() {
         let privileged: Vec<String> = (super::exported_methods().into_iter())
@@ -1411,7 +1431,8 @@ mod tests {
                 "agent.cancel",
                 "chat.open",
                 "chat.close",
-                "indicator.claim"
+                "indicator.claim",
+                chora_kit::clock::METHOD
             ]
         );
     }
@@ -1455,6 +1476,7 @@ mod tests {
             claims: Claims::default(),
             confirming: false,
             waiting: None,
+            scene: crate::scene_clock::SceneClock::default(),
         };
         let ptt = client.settings.value.ptt_key.clone();
         client.grab().unwrap();

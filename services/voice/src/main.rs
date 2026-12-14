@@ -22,6 +22,7 @@ mod mc;
 mod pcm;
 mod record;
 mod replay;
+mod scene_clock;
 mod speech;
 mod tools;
 mod tts;
