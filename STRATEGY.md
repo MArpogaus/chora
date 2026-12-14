@@ -34,7 +34,7 @@ The full gate runs once a day on dev; a red there is fixed first.
 4. 1:05 grey placeholder cards over the cube scene.
 5. 0:25/0:30 everything in place on the first frame of the shot.
 6. 0:54 + 1:42 XP demo right after xp spawns; deformed notice bubble; icon-less XP taskbar.
-7. 2:40 cylinder (owner 12-14 14:05): independent geometries; a person spawns a cylinder
+7. 2:40 cylinder (owner 12-14 13:51): independent geometries; a person spawns a cylinder
    and adds panes and windows to it interactively, somewhere else in the space; shown in
    the demo. The cube-to-cylinder morph goes. Ending: walk away until all is visible, burn.
 8. Flames realism: shader pass, last.
