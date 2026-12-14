@@ -26,3 +26,6 @@ plans/heartbeat.out
 
 # run folders of the local pi driver (alive, state, heartbeat logs)
 plans/run-*/
+
+# The imported XP assets stay out of git (tests/xp-assets.sh).
+/xp-assets/
