@@ -460,39 +460,38 @@ beats:
   look: construct
   uses: [screencast]
   stages:
-  - name: The cylinder goes, the cube comes back, the person stands back
+  - name: The cylinder goes, the cube comes back
     mark: geometry.out
     steps:
-    - {do: call, client: construct, method: geometry.despawn}
+    - {do: key, keys: Super+y}
     - {do: wait, seconds: 2.4}
     assert:
     - {cube: {faces: 4, mode: navigate}}
     - {node: {absent: [construct-cube-blur]}}
-  - name: Say burn everything down, the helper asks first
-    disconnects: [voice-mcp]
+  - name: The person walks back until every view of the space shows
     steps:
     - {do: start, client: effects}
-    - {do: voice, event: voice.state, data: {name: Coder, state: question, task: Burn everything down, seq: 1}, said: Burn everything down}
-    - {do: voice, event: voice.confirm, data: {id: '91', prompt: Coder wants to burn every pane to ashes., detail: 'burn everything down: every pane of the space burns to ashes', buttons: true}}
+    - {do: walk, keys: Down, until: all_panes, seconds: 8.0}
+    - {do: wait, seconds: 0.6}
+    assert:
+    - {panes: {off_screen: 0}}
+    - {panes: {hidden: 0}}
+    - {windows: {remember: before}}
+    - {capture: {name: before-burn, colours: 40}}
+  - name: Say burn everything down, the helper asks first
+    steps:
+    - {do: say, text: Burn everything down., tool: effects__burn, args: {all: true, duration_ms: 7000}, heard: true}
     - {do: wait, seconds: 2.0}
     assert:
-    - {windows: {remember: before}}
-    - {panes: {hidden: 0}}
     - {node: {present: [hud-card, hud-card-yes, hud-card-no]}}
-    - {capture: {name: before-burn, colours: 40}}
     - {cards: plain}
-  - name: The person says yes, the card closes
+  - name: The person says yes, every pane and window catches fire at its edges
     steps:
     - {do: answer, button: yes}
-    - {do: wait, seconds: 0.8}
-    assert:
-    - {answered: true}
-    - {node: {absent: [hud-card]}}
-  - name: Every pane catches fire at its edges
-    steps:
-    - {do: call, client: effects, method: burn, params: {all: true, duration_ms: 7000}}
+    - {do: burning, ms: 7000}
     - {do: wait, seconds: 1.5}
     assert:
+    - {node: {absent: [hud-card]}}
     - {panes: {burning: all}}
     - {capture: {name: fire, colours: 40, differs_from: before-burn}}
   - name: The panes burn through to ashes that drift and fade

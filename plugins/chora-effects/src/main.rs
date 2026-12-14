@@ -212,16 +212,22 @@ impl Effects {
             ));
         }
         let duration_ms = call.duration_ms.unwrap_or(self.settings.value.duration_ms);
-        if call.all
-            && let Some(burned) = self.burn_panes(call, duration_ms)?
-        {
-            return Ok(burned);
-        }
-        let query = json!({"selector": "kind:surface"});
         let nodes: Vec<Value> = (self.rt.conn)
-            .call("scene.query", query)
+            .call("scene.query", json!({"selector": "*"}))
             .map_err(|e| rejected(&e))?;
-        let windows = burn::windows(&nodes, &call.windows);
+        let panes = if call.all {
+            burn::panes(&nodes)
+        } else {
+            Vec::new()
+        };
+        if panes.iter().any(|p| p.seen) {
+            return self.burn_space(call, &nodes, &panes, duration_ms);
+        }
+        let surfaces: Vec<Value> = (nodes.iter())
+            .filter(|n| n["kind"] == "surface")
+            .cloned()
+            .collect();
+        let windows = burn::windows(&surfaces, &call.windows);
         self.burns += 1;
         let (commands, nodes) = burn::start(self.burns, &windows, &self.shaders, duration_ms);
         let ids: Vec<String> = windows.iter().map(|w| w.id.clone()).collect();
@@ -243,42 +249,49 @@ impl Effects {
     }
 
     /// A burn of everything in a look in 3D (dm-3): every pane of it that
-    /// shows catches fire in its own plane, and every pane hides through
-    /// its owner. `None` when no pane shows on a screen: the windows burn.
-    fn burn_panes(&mut self, call: &Burn, duration_ms: u64) -> Result<Option<Value>, RpcError> {
-        let nodes: Vec<Value> = (self.rt.conn)
-            .call("scene.query", json!({"selector": "*"}))
-            .map_err(|e| rejected(&e))?;
-        let panes = burn::panes(&nodes);
-        let mut surfaces: Vec<String> = panes.iter().flat_map(|p| p.surfaces(&nodes)).collect();
+    /// shows catches fire in its own plane, every window that stands
+    /// outside the panes burns in its box on the screen, and all of them
+    /// hide through their owners. A pane that shows on no screen hides
+    /// without a fire.
+    fn burn_space(
+        &mut self,
+        call: &Burn,
+        nodes: &[Value],
+        panes: &[burn::Pane],
+        duration_ms: u64,
+    ) -> Result<Value, RpcError> {
+        let mut surfaces: Vec<String> = panes.iter().flat_map(|p| p.surfaces(nodes)).collect();
         surfaces.sort();
         surfaces.dedup();
-        if !panes.iter().any(|p| p.seen) {
-            return Ok(None);
-        }
+        let standing = burn::standing(nodes, panes);
         self.burns += 1;
-        let (commands, nodes) =
-            burn::start_fire(self.burns, &panes, &self.shaders.fire, duration_ms);
-        let windows: Vec<Window> = panes.iter().map(burn::Pane::window).collect();
+        let (mut commands, mut fires) =
+            burn::start_fire(self.burns, panes, &self.shaders.fire, duration_ms);
+        self.burns += 1;
+        let (flames, flame_nodes) = burn::start(self.burns, &standing, &self.shaders, duration_ms);
+        commands.extend(flames);
+        let mut windows: Vec<Window> = panes.iter().map(burn::Pane::window).collect();
+        windows.extend(standing.iter().cloned());
         self.rt.conn.apply(commands).map_err(|e| rejected(&e))?;
         let seen: Vec<&str> = (panes.iter().filter(|p| p.seen))
             .map(|p| p.id.as_str())
             .collect();
-        self.fired = json!({"panes": seen, "fires": nodes});
+        let stood: Vec<&str> = standing.iter().map(|w| w.id.as_str()).collect();
+        self.fired =
+            json!({"panes": seen, "fires": fires, "windows": stood, "flames": flame_nodes});
+        fires.extend(flame_nodes);
         self.rt
             .conn
             .apply(burn::opacity(&windows, true))
             .map_err(|e| rejected(&e))?;
         let ids: Vec<String> = windows.iter().map(|w| w.id.clone()).collect();
         self.playing.push(Playing {
-            nodes,
+            nodes: fires,
             windows,
             surfaces,
             after: call.after,
         });
-        Ok(Some(
-            json!({"burned": ids, "after": call.after, "duration_ms": duration_ms, "panes": true}),
-        ))
+        Ok(json!({"burned": ids, "after": call.after, "duration_ms": duration_ms, "panes": true}))
     }
 
     fn keep(&self) {

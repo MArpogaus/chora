@@ -369,6 +369,28 @@ impl Pane {
     }
 }
 
+/// The windows that stand in a look in 3D outside every pane: the
+/// surfaces among the nodes of a `scene.query` that show on a screen
+/// (not on a virtual output, whose picture a face shows) and that no
+/// pane of `panes` shows. A burn of everything burns them with the
+/// panes, each in its box on the screen.
+#[must_use]
+pub fn standing(nodes: &[Value], panes: &[Pane]) -> Vec<Window> {
+    let behind: Vec<String> = panes.iter().flat_map(|p| p.surfaces(nodes)).collect();
+    let surfaces: Vec<Value> = (nodes.iter())
+        .filter(|n| n["kind"] == "surface")
+        .filter(|n| {
+            !n["id"]
+                .as_str()
+                .is_some_and(|id| behind.iter().any(|b| b == id))
+        })
+        .cloned()
+        .collect();
+    let mut found = windows(&surfaces, &[]);
+    found.retain(|w| w.seen() && !w.output.starts_with("VIRTUAL"));
+    found
+}
+
 fn fire_uniforms(pane: &Pane, index: usize, progress: f64) -> BTreeMap<String, Uniform> {
     let [w, h] = pane.size;
     let seed = f64::from(u32::try_from(index).unwrap_or(0)).mul_add(1.37, 0.5);
@@ -510,6 +532,31 @@ mod tests {
         let closing: Vec<Vec<String>> = found.iter().map(|p| p.surfaces(&nodes)).collect();
         let want: [&[&str]; 4] = [&[], &[], &["s2"], &["s3"]];
         assert_eq!(closing, want);
+    }
+
+    #[test]
+    fn a_window_that_stands_outside_the_panes_burns_with_them() {
+        let mut nodes = construct();
+        nodes.extend([
+            json!({"id": "construct-pane-s3", "parent": "construct-panes", "size": [640, 400],
+                   "rects": {"HEADLESS-1": [100, 100, 640, 400]}}),
+            json!({"id": "s3", "kind": "surface", "parent": "construct-pane-s3",
+                   "rects": {"HEADLESS-1": [100, 100, 640, 400]}}),
+            json!({"id": "s2", "kind": "surface", "parent": "xp-win-s2",
+                   "rects": {"VIRTUAL-1": [0, 0, 520, 400]}}),
+            json!({"id": "s7", "kind": "surface", "parent": "construct-space",
+                   "rects": {"HEADLESS-1": [900, 120, 300, 200]}}),
+            json!({"id": "s8", "kind": "surface", "parent": "construct-space", "rects": {}}),
+        ]);
+        let ids: Vec<String> = standing(&nodes, &panes(&nodes))
+            .into_iter()
+            .map(|w| w.id)
+            .collect();
+        assert_eq!(
+            ids,
+            ["s7"],
+            "behind a pane, on a face or off the screen it burns with its pane"
+        );
     }
 
     #[test]

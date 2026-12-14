@@ -400,6 +400,11 @@ fn default_confirm() -> Vec<Confirm> {
             "reserve_space",
             "Shall I keep space free on the screen: {args}?",
         ),
+        rule("effects.burn", "Shall I burn the windows to ashes?"),
+        Confirm {
+            method: Some("burn".into()),
+            ..rule("call_method", "Shall I burn the windows to ashes?")
+        },
         rule("*.restart", "Shall I restart the plugin?"),
         Confirm {
             method: Some("*restart".into()),
@@ -745,7 +750,7 @@ pub fn security_key(key: &str) -> bool {
 }
 
 /// The default phrases and confirm prompts, and their German.
-const GERMAN: [(&str, &str); 29] = [
+const GERMAN: [(&str, &str); 30] = [
     ("One moment.", "Moment."),
     ("Allowed for this session.", "Für diese Sitzung erlaubt."),
     ("Ready.", "Bereit."),
@@ -826,6 +831,10 @@ const GERMAN: [(&str, &str); 29] = [
     (
         "Shall I keep space free on the screen: {args}?",
         "Soll ich auf dem Bildschirm Platz freihalten: {args}?",
+    ),
+    (
+        "Shall I burn the windows to ashes?",
+        "Soll ich die Fenster zu Asche verbrennen?",
     ),
     (
         "Shall I restart the plugin?",

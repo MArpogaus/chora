@@ -657,6 +657,8 @@ confirm:
   - {tool: configure_output, prompt: "Shall I change the screen to {args}?"}
   - {tool: set_setting, prompt: "Shall I change the setting {key} to {value}?"}
   - {tool: reserve_space, prompt: "Shall I keep space free on the screen: {args}?"}
+  - {tool: effects.burn, prompt: "Shall I burn the windows to ashes?"}
+  - {tool: call_method, method: burn, prompt: "Shall I burn the windows to ashes?"}
   - {tool: "*.restart", prompt: "Shall I restart the plugin?"}
   - {tool: call_method, method: "*restart", prompt: "Shall I restart the plugin {client}?"}
 ```

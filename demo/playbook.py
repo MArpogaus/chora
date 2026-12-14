@@ -40,7 +40,7 @@ CELL_SECONDS = 900
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"walk", "scroll", "windows", "drag", "move", "key", "call", "click", "hover", "menu", "pull", "drag_edge", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show", "pause", "forget"}
+STEPS = {"burning", "walk", "scroll", "windows", "drag", "move", "key", "call", "click", "hover", "menu", "pull", "drag_edge", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show", "pause", "forget"}
 ASSERTS = {"space", "panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray", "title", "cards"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
@@ -634,21 +634,23 @@ PANES = ("construct-cube-face-", "construct-cube-float-", "construct-cube-pane-"
 
 
 def a_panes(take, arg):
-    """`panes`, dm-3, the burn of construct: `burning: all` every pane of the scene that shows on the screen has a fire of
-    the effects (a node `fx-*` on the screen beside it), and at least one does; `hidden: all` every pane is hidden
+    """`panes`, dm-3, the burn of construct: `burning: all` every pane of the space has a fire of the effects (a node
+    `fx-*` beside it), so the person stood back far enough to see them all; `off_screen: N` N panes do not show whole on the screen; `hidden: all` every pane is hidden
     (opacity 0); `hidden: 0` none is; `ran_out: true` (dm-18) every fire of the last burn had `progress` 1 when it was removed,
     so the recording shows the burn to its end."""
 
     def check(after):
-        panes = [n for n in after.nodes if str(n.get("id", "")).startswith(PANES)]
+        panes = [n for n in after.nodes if str(n.get("id", "")).startswith(PANES) and not str(n.get("id", "")).endswith("-mirror")]
+        if "off_screen" in arg:
+            off = take.panes_off_screen()
+            return [] if len(off) == arg["off_screen"] else [f"{len(off)} panes do not show whole on the screen: {off}"]
         if "burning" in arg:
             fired = (take.effects_state() or {}).get("fired") or {}
             seen = sorted(fired.get("panes") or [])
-            shown = sorted(n["id"] for n in panes if (n.get("rects") or {}).get(take.screen) and n.get("visible", True))
             if not seen:
                 return ["no pane showed on the screen when the burn began, nothing burnt"]
             out = [f"{len(fired.get('fires') or [])} fires for {len(seen)} panes that showed: {seen}"] if len(fired.get("fires") or []) != len(seen) else []
-            return out + [f"the pane {i} shows but did not burn" for i in shown if i not in seen]
+            return out + [f"the pane {n['id']} did not burn" for n in panes if n["id"] not in seen and n.get("visible") is not False]
         if "ran_out" in arg:
             ended = ((take.effects_state() or {}).get("fired") or {}).get("ended") or []
             short = [f"{e['id']} ended at {e['progress']}" for e in ended if (e.get("progress") or 0) < 0.99]
@@ -1309,6 +1311,55 @@ class Take:
 
         return run
 
+    def panes_off_screen(self):
+        """The panes of the space that do not show whole on the screen of the take: not their mirror images, not the hidden
+        ones, not a face of the cube that faces away (`visible: false`)."""
+        width, height = (int(v) for v in os.environ.get("DEMO_SIZE", "1280x720").split("x"))
+        off = []
+        for n in self.S.query("*"):
+            nid = str(n.get("id", ""))
+            if not nid.startswith(PANES) or nid.endswith("-mirror") or n.get("opacity", 1.0) <= 0 or n.get("visible") is False:
+                continue
+            rect = (n.get("rects") or {}).get(self.screen)
+            inside = rect and rect[0] >= 0 and rect[1] >= 0 and rect[0] + rect[2] <= width and rect[1] + rect[3] <= height
+            if not inside:
+                off.append(nid)
+        return off
+
+    def walk_until_all_panes(self, keys, limit):
+        """The person holds the walk key until every pane of the space shows whole on the screen: the key goes down, the
+        scene is read every tenth of a second of the take, the key comes up once nothing is off the screen. Red after
+        `limit` seconds of walking."""
+        t = self.t
+        t.inject([{"key": {"key": keys, "state": "pressed"}}])
+        walked, off = 0.0, self.panes_off_screen()
+        while off and walked < limit:
+            t.wait(0.1)
+            t.flush("walk")
+            walked += 0.1
+            off = self.panes_off_screen()
+        t.inject([{"key": {"key": keys, "state": "released"}}])
+        t.frame += 1
+        if off:
+            raise RuntimeError(f"walked back {walked:.1f} s and still off the screen: {off}")
+
+    def burn_began(self, ms):
+        """The burn that the helper started after the yes: the frame of the take where its fires began, read from the
+        `progress` of a fire as the core has it (the helper calls the tool on its own time, not on a cue of the take)."""
+        t = self.t
+        t.flush("burning")
+        for _ in range(40):
+            fires = ((self.effects_state() or {}).get("fired") or {}).get("fires") or []
+            nodes = self.S.query(f"id:{fires[0]}") if fires else []
+            progress = (nodes[0].get("uniforms") or {}).get("progress") if nodes else None
+            if isinstance(progress, (int, float)):
+                back = round(float(progress) * ms / 1000 * FPS)
+                self.marks["burn"] = t.chapter_frames + t.frame - back
+                self.burn = {"frame": self.recorded + t.frame - back, "ms": ms}
+                return
+            time.sleep(0.25)
+        raise RuntimeError("the helper started no burn after the yes")
+
     def effects_state(self):
         """What chora-effects holds (`state.get`), or None while it does not run."""
         try:
@@ -1423,8 +1474,12 @@ class Take:
             self.release()
         elif do == "move":
             t.move(float(s["x"]), float(s["y"]), float(s.get("seconds", 1.0)))
+        elif do == "walk" and s.get("until") == "all_panes":
+            self.walk_until_all_panes(s["keys"], float(s.get("seconds", 8.0)))
         elif do == "walk":
             t.hold(s["keys"], float(s.get("seconds", 1.0)))
+        elif do == "burning":
+            self.burn_began(int(s["ms"]))
         elif do == "scroll":
             notches = int(s["notches"])
             for _ in range(abs(notches)):
