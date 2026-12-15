@@ -49,3 +49,9 @@ The full gate runs once a day on dev; a red there is fixed first.
 Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 
 ## Done
+- 12-15 Ending (item 1): dev f7b272b3, full take 9/9 green. The burn takes every pane (cube,
+  floats, slots, window, manager and plugin panes) and standing windows; after: close closes
+  their apps (also those on a face's or manager pane's output), what burned stays hidden; the
+  voice confirm waits as long as the recording holds the scene. Gate: tests/gate-effects-construct-panes.sh.
+- Practice: small headless repro (seconds) per bug; a beat subset can mislead (Super+y toggles);
+  the full take is the final gate.
