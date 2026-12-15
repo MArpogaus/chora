@@ -48,6 +48,15 @@ The full gate runs once a day on dev; a red there is fixed first.
 8. Flames realism: shader pass, last.
 Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 
+## Next (handoff 12-15)
+- 0:50 (item 2): find the stage first. A --check take keeps no video and no per-stage frame
+  times (frames leave work/frames per segment), so record one take with the video (or log the
+  frame offset of each stage in playbook.py), then map 0:50 = frame 1500 at 30 fps. Likely in the
+  cube/xp arrange (cube-windows.sh hands windows to xp). Then a headless repro that watches
+  the window's mapped/visible state per frame, a red test, the fix (one move or a fade).
+- A killed take leaks its session and services (SIGTERM to playbook.py): fix with a process group.
+- Beat subsets mislead: beat 9 alone toggles Super+y into a cylinder; use 1-9 for the ending.
+
 ## Done
 - 12-15 Ending (item 1): dev f7b272b3, full take 9/9 green. The burn takes every pane (cube,
   floats, slots, window, manager and plugin panes) and standing windows; after: close closes
