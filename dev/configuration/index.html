@@ -3915,7 +3915,7 @@ changes them at once, for example
 <tbody>
 <tr>
 <td><code>burn</code></td>
-<td><code>all</code>: burn every visible window; <code>windows</code>: node ids to burn; <code>after</code>: <code>hide</code> (default), <code>close</code> or <code>keep</code>; <code>duration_ms</code></td>
+<td><code>all</code>: burn every visible window; <code>windows</code>: node ids to burn; <code>after</code>: <code>hide</code> (default; they stay hidden until <code>restore</code>), <code>close</code> (the apps close, what burned stays hidden) or <code>keep</code> (they show again); <code>duration_ms</code></td>
 <td>the <code>burned</code> window ids, <code>after</code> and <code>duration_ms</code>; an error while the effects are off</td>
 </tr>
 <tr>
@@ -3942,6 +3942,11 @@ with an animated <code>progress</code>, and at the end removes the snapshot. The
 <li><code>close</code>: the windows are asked to close, as by their close button.</li>
 <li><code>keep</code>, the dry run: the windows show again with the opacity they had.</li>
 </ul>
+<p>In construct, <code>all</code> burns every pane of the space where it stands: the
+faces of the cube and the windows on them, the panes on the slots of a
+geometry, and the panes of windows, of window managers and of plugins.
+With <code>close</code> the apps behind them close: a window on its pane, and the
+windows on the output that a face or a manager's pane shows.</p>
 <p>A burn closes or deletes no window unless <code>close</code> says so. The plugin
 keeps the list of hidden windows in
 <code>$XDG_STATE_HOME/chora/effects-hidden.json</code> (by default under
