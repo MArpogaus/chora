@@ -273,14 +273,17 @@ pub fn close(windows: &[Window]) -> Vec<Command> {
 
 /// The id prefixes of the panes of a look in 3D (construct, dm-3): the
 /// faces of its cube, the windows that float on them, the panes on the
-/// slots of a geometry and the panes of windows in the space. A burn of
+/// slots of a geometry, the panes of windows in the space, the panes
+/// of window managers (their output) and of plugins (their scene). A burn of
 /// everything burns them where they stand, in the plane of each, with a
 /// glow around them; their owner hides them on request (D58).
-pub const PANES: [&str; 4] = [
+pub const PANES: [&str; 6] = [
     "construct-cube-face-",
     "construct-cube-float-",
     "construct-cube-pane-",
     "construct-pane-",
+    "construct-manager-",
+    "construct-plugin-",
 ];
 
 /// A pane of a look in 3D to burn.
@@ -587,6 +590,31 @@ mod tests {
         assert_eq!(face.unwrap().surfaces(&nodes), ["s5"]);
         let stand = standing(&nodes, &found);
         assert_eq!(to_close(&nodes, &found, &stand), ["s5"]);
+    }
+
+    /// Playbook beat 9 (take 8, `after: close`): the windows of the
+    /// tiling desktop stayed open; construct shows a manager's output on
+    /// a manager pane and a plugin's scene on a plugin pane, and both burn.
+    #[test]
+    fn a_manager_pane_and_a_plugin_pane_burn_and_the_managed_windows_close() {
+        let mut nodes = construct();
+        nodes.extend([
+            json!({"id": "construct-manager-tiling", "parent": "construct-panes", "size": [1280, 720],
+                   "uniforms": {"win": {"output": "VIRTUAL-6"}},
+                   "rects": {"HEADLESS-1": [700, 100, 400, 230]}}),
+            json!({"id": "construct-plugin-agenda", "parent": "construct-panes", "size": [600, 400],
+                   "rects": {"HEADLESS-1": [100, 400, 300, 200]}}),
+            json!({"id": "s1", "kind": "surface", "parent": "tiling-s1",
+                   "rects": {"VIRTUAL-6": [0, 0, 640, 720]}}),
+            json!({"id": "s4", "kind": "surface", "parent": "tiling-s4",
+                   "rects": {"VIRTUAL-6": [640, 0, 640, 720]}}),
+        ]);
+        let found = panes(&nodes);
+        let ids: Vec<&str> = found.iter().map(|p| p.id.as_str()).collect();
+        assert!(ids.contains(&"construct-manager-tiling"), "{ids:?}");
+        assert!(ids.contains(&"construct-plugin-agenda"), "{ids:?}");
+        let stand = standing(&nodes, &found);
+        assert_eq!(to_close(&nodes, &found, &stand), ["s1", "s4"]);
     }
 
     /// Playbook beat 9 (take 5, `after: close`): the burned panes showed

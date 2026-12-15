@@ -1577,6 +1577,12 @@ with an animated `progress`, and at the end removes the snapshot. Then:
 - `close`: the windows are asked to close, as by their close button.
 - `keep`, the dry run: the windows show again with the opacity they had.
 
+In construct, `all` burns every pane of the space where it stands: the
+faces of the cube and the windows on them, the panes on the slots of a
+geometry, and the panes of windows, of window managers and of plugins.
+With `close` the apps behind them close: a window on its pane, and the
+windows on the output that a face or a manager's pane shows.
+
 A burn closes or deletes no window unless `close` says so. The plugin
 keeps the list of hidden windows in
 `$XDG_STATE_HOME/chora/effects-hidden.json` (by default under

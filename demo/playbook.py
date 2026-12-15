@@ -633,7 +633,7 @@ def a_faded(take, arg):
     return check
 
 
-PANES = ("construct-cube-face-", "construct-cube-float-", "construct-cube-pane-", "construct-pane-")
+PANES = ("construct-cube-face-", "construct-cube-float-", "construct-cube-pane-", "construct-pane-", "construct-manager-", "construct-plugin-")
 
 
 def a_panes(take, arg):
