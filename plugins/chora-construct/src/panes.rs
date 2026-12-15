@@ -122,13 +122,16 @@ pub(crate) const HAZE: [f64; 3] = [0.5, 3.0, 0.9];
 /// How much of the fog covers a pane at `far` of the leash radius.
 /// Whether a node is a pane of the scene whose opacity another client may
 /// ask for (D58, dm-3): a face of the cube, a window that floats on a
-/// face, a pane on a slot of a geometry, or the pane of a window.
+/// face, a pane on a slot of a geometry, the pane of a window, of a
+/// window manager or of a plugin.
 pub(crate) fn burnable(node: &str) -> bool {
     [
         "construct-cube-face-",
         "construct-cube-float-",
         "construct-cube-pane-",
         "construct-pane-",
+        "construct-manager-",
+        "construct-plugin-",
     ]
     .iter()
     .any(|prefix| node.starts_with(prefix))
@@ -278,6 +281,7 @@ impl Construct {
         }
         let Some(surface) = self.panes[i].window().map(String::from) else {
             let pane = self.panes.remove(i);
+            self.burnt.remove(&pane.node());
             self.rt.conn.apply(pane.remove().into())?;
             if let Content::Manager { manager } = &pane.content {
                 self.end_manager(manager);
@@ -576,7 +580,8 @@ impl Construct {
     /// the scene (D58, dm-3: a burn of an effects plugin): a face of the
     /// cube with its mirror image and, for the first face, the edges; a
     /// window that floats on a face; a pane on a slot; a pane of a window
-    /// in the space as its window would. 0 hides, any other value shows.
+    /// in the space as its window would; the pane of a window manager or
+    /// of a plugin with its mirror image. 0 hides, any other value shows.
     pub(crate) fn pane_requested(
         &mut self,
         node: &str,
@@ -602,6 +607,8 @@ impl Construct {
             if face == 0 {
                 ids.extend(crate::cube::EDGES.map(str::to_owned));
             }
+        } else if let Some(pane) = self.panes.iter().find(|p| p.node() == node) {
+            ids.push(pane.mirror());
         }
         let commands: Vec<Command> = ids
             .iter()
@@ -624,9 +631,11 @@ impl Construct {
         self.panes.get(k).is_some_and(|p| self.vanished_at(p))
     }
 
-    /// Whether another client hid the window of a pane (D58).
+    /// Whether another client hid the window of a pane, or the pane of a
+    /// window manager or of a plugin (D58).
     pub(crate) fn vanished_at(&self, pane: &Pane) -> bool {
         pane.window().is_some_and(|w| self.vanished.contains(w))
+            || self.burnt.contains(&pane.node())
     }
 
     /// The nodes of a new pane: its mirror image, a shader node that reads

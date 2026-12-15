@@ -643,7 +643,7 @@ def a_panes(take, arg):
     so the recording shows the burn to its end."""
 
     def check(after):
-        panes = [n for n in after.nodes if str(n.get("id", "")).startswith(PANES) and not str(n.get("id", "")).endswith("-mirror")]
+        panes = [n for n in after.nodes if str(n.get("id", "")).startswith(PANES) and not str(n.get("id", "")).endswith(("-mirror", "-source"))]
         if "off_screen" in arg:
             off = take.panes_off_screen()
             return [] if len(off) == arg["off_screen"] else [f"{len(off)} panes do not show whole on the screen: {off}"]

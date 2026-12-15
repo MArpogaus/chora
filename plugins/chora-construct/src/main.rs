@@ -732,7 +732,9 @@ struct Construct {
     /// pane, mirror image and label are gone until the opacity comes back.
     vanished: std::collections::BTreeSet<String>,
     /// The panes of the scene that another client hid (D58, dm-3: the
-    /// burn of an effects plugin): no lit edge shows around them.
+    /// burn of an effects plugin): no lit edge shows around them, and a
+    /// hidden pane of a window manager or a plugin casts no shadow and
+    /// takes no focus.
     burnt: std::collections::BTreeSet<String>,
     /// The focus glow as last sent.
     glow: Option<PropsUpdate>,

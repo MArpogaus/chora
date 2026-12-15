@@ -298,15 +298,17 @@ pub struct Pane {
     /// The node whose picture the pane shows: the node that its shader
     /// reads, else the pane itself.
     pub source: String,
-    /// The output whose picture the pane shows (a face of the cube shows
-    /// a virtual output): the windows on it are behind the pane.
+    /// The output whose picture the pane or a node in it shows (a face of
+    /// the cube and the pane of a window manager show a virtual output):
+    /// the windows on it are behind the pane.
     pub output: Option<String>,
     /// Whether it shows on a screen now, and its opacity before the burn.
     pub seen: bool,
     pub opacity: f64,
 }
 
-/// The panes among the nodes of a `scene.query`: the nodes of `PANES`, not their mirror images,
+/// The panes among the nodes of a `scene.query`: the nodes of `PANES`, not their mirror images
+/// or the shader nodes that show their source,
 /// with a size, a transform and a parent. A pane that shows on no screen
 /// (a face turned away) burns no fire, but it hides with the others.
 #[must_use]
@@ -315,7 +317,10 @@ pub fn panes(nodes: &[Value]) -> Vec<Pane> {
         .iter()
         .filter_map(|node| {
             let id = node["id"].as_str()?;
-            if !PANES.iter().any(|p| id.starts_with(p)) || id.ends_with("-mirror") {
+            if !PANES.iter().any(|p| id.starts_with(p))
+                || id.ends_with("-mirror")
+                || id.ends_with("-source")
+            {
                 return None;
             }
             let opacity = node["opacity"].as_f64().unwrap_or(1.0);
@@ -336,9 +341,16 @@ pub fn panes(nodes: &[Value]) -> Vec<Pane> {
             let source = (node["uniforms"].as_object())
                 .and_then(|u| u.values().find_map(|v| v["node"].as_str()))
                 .unwrap_or(id);
-            let output = (node["uniforms"].as_object())
-                .and_then(|u| u.values().find_map(|v| v["output"].as_str()))
-                .map(str::to_owned);
+            let output_of = |node: &Value| {
+                (node["uniforms"].as_object())
+                    .and_then(|u| u.values().find_map(|v| v["output"].as_str()))
+                    .map(str::to_owned)
+            };
+            let output = output_of(node).or_else(|| {
+                (nodes.iter())
+                    .filter(|n| n["parent"] == id)
+                    .find_map(output_of)
+            });
             let seen = node["visible"].as_bool() != Some(false)
                 && node["rects"].as_object().is_some_and(|rects| {
                     rects.iter().any(|(output, rect)| {
@@ -599,11 +611,14 @@ mod tests {
     fn a_manager_pane_and_a_plugin_pane_burn_and_the_managed_windows_close() {
         let mut nodes = construct();
         nodes.extend([
-            json!({"id": "construct-manager-tiling", "parent": "construct-panes", "size": [1280, 720],
-                   "uniforms": {"win": {"output": "VIRTUAL-6"}},
+            json!({"id": "construct-manager-tiling", "kind": "group", "parent": "construct-panes",
+                   "size": [1280, 720],
                    "rects": {"HEADLESS-1": [700, 100, 400, 230]}}),
             json!({"id": "construct-plugin-agenda", "parent": "construct-panes", "size": [600, 400],
                    "rects": {"HEADLESS-1": [100, 400, 300, 200]}}),
+            json!({"id": "construct-manager-tiling-source", "parent": "construct-manager-tiling",
+                   "size": [1280, 720], "uniforms": {"win": {"output": "VIRTUAL-6"}},
+                   "rects": {"HEADLESS-1": [700, 100, 400, 230]}}),
             json!({"id": "s1", "kind": "surface", "parent": "tiling-s1",
                    "rects": {"VIRTUAL-6": [0, 0, 640, 720]}}),
             json!({"id": "s4", "kind": "surface", "parent": "tiling-s4",
@@ -613,6 +628,7 @@ mod tests {
         let ids: Vec<&str> = found.iter().map(|p| p.id.as_str()).collect();
         assert!(ids.contains(&"construct-manager-tiling"), "{ids:?}");
         assert!(ids.contains(&"construct-plugin-agenda"), "{ids:?}");
+        assert!(!ids.contains(&"construct-manager-tiling-source"), "{ids:?}");
         let stand = standing(&nodes, &found);
         assert_eq!(to_close(&nodes, &found, &stand), ["s1", "s4"]);
     }
