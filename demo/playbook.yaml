@@ -118,7 +118,7 @@ beats:
   - name: Fly out of the page, mc stands live in the space
     steps:
     - {do: key, keys: Alt+Escape}
-    - {do: wait, seconds: 1.8}
+    - {do: wait, until: still, seconds: 6.0}
     assert:
     - {space: {panes: [mc]}}
     - {text: {owner: mc, has: [Record a chora screencast]}}
@@ -126,12 +126,12 @@ beats:
   - name: Say put xp on a cube, the xp cube stands beside mc, its desktops come
     steps:
     - {do: say, text: Put xp on a cube next to it., tool: construct__cube__open, args: {faces: 4}, heard: true}
-    - {do: wait, seconds: 1.0}
+    - {do: wait, until: still, seconds: 4.0}
     - {do: answer, button: yes}
-    - {do: wait, seconds: 1.5}
+    - {do: wait, until: still, seconds: 8.0}
     - {do: windows, faces: [3, 2, null, null]}
     - {do: key, keys: Alt+Escape}
-    - {do: wait, seconds: 1.5}
+    - {do: wait, until: still, seconds: 6.0}
     assert:
     - {cube: {faces: 4, mode: navigate}}
     - {space: {panes: [mc], cube: true}}
@@ -139,13 +139,13 @@ beats:
   - name: Say open a terminal and a browser, both stand beside them
     steps:
     - {do: say, text: Open a terminal., tool: run_program, args: {argv: [foot]}, heard: true}
-    - {do: wait, seconds: 1.0}
+    - {do: wait, until: still, seconds: 4.0}
     - {do: answer, button: yes}
-    - {do: wait, seconds: 1.0}
+    - {do: wait, until: still, seconds: 4.0}
     - {do: say, text: And a browser on the docs., tool: run_program, args: {argv: [browser]}, heard: true}
-    - {do: wait, seconds: 1.0}
+    - {do: wait, until: still, seconds: 4.0}
     - {do: answer, button: yes}
-    - {do: wait, seconds: 1.5}
+    - {do: wait, until: still, seconds: 6.0}
     assert:
     - {owner: {window: foot, look: construct}}
     - {owner: {window: chromium-browser, look: construct}}
@@ -184,7 +184,7 @@ beats:
   - name: A drag in xp in use stays in xp
     steps:
     - {do: drag_edge, window: sunset}
-    - {do: wait, seconds: 0.6}
+    - {do: wait, until: still, seconds: 3.0}
     assert:
     - {owner: {window: sunset, look: xp}}
     - {edge: {window: sunset}}
@@ -222,7 +222,7 @@ beats:
   - name: Say "open a tiling desktop", the tiling view comes
     steps:
     - {do: say, text: open a tiling desktop, tool: construct__pane__manager, args: {manager: tiling, size: [1280, 720]}, yes: true, output: true}
-    - {do: wait, seconds: 1.5}
+    - {do: wait, until: still, seconds: 6.0}
     assert:
     - {space: {panes: [tiling]}}
     - {windows: {same_as: take}}
@@ -231,14 +231,14 @@ beats:
     mark: tiling.in
     steps:
     - {do: call, client: construct, method: pane.fly, params: {name: tiling, ms: 1400}}
-    - {do: wait, seconds: 1.2}
+    - {do: wait, until: still, seconds: 6.0}
     assert:
     - {space: {entered: tiling}}
     - {windows: {same_as: take}}
   - name: The window tiles in
     steps:
     - {do: give, window: sunset, look: tiling}
-    - {do: wait, seconds: 1.5}
+    - {do: wait, until: still, seconds: 4.0}
     assert:
     - {owner: {window: sunset, look: tiling}}
     - {windows: {same_as: take}}
@@ -247,7 +247,7 @@ beats:
   - name: A terminal tiles in beside it
     steps:
     - {do: give, window: chora, look: tiling}
-    - {do: wait, seconds: 1.5}
+    - {do: wait, until: still, seconds: 4.0}
     assert:
     - {owner: {window: chora, look: tiling}}
     - {windows: {same_as: take}}
@@ -255,7 +255,7 @@ beats:
   - name: An editor tiles in as the third window
     steps:
     - {do: give, window: wobbly.rs, look: tiling}
-    - {do: wait, seconds: 1.5}
+    - {do: wait, until: still, seconds: 4.0}
     assert:
     - {owner: {window: wobbly.rs, look: tiling}}
     - {windows: {same_as: take}}
