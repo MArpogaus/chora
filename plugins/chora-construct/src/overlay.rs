@@ -965,7 +965,11 @@ impl Construct {
         self.draw_doors()?;
         self.draw_start()?;
         self.draw_face_card()?;
-        let set = self.hint_set();
+        let turning = self
+            .cube
+            .as_ref()
+            .is_some_and(crate::cube::Host::hides_hints);
+        let set = self.hint_set_at_rest(turning);
         self.hint_hover = self.hint_hover.take().filter(|_| set.is_some());
         if std::mem::take(&mut self.hints.announce) {
             self.emit_view();
@@ -995,13 +999,8 @@ impl Construct {
             self.hints.kept = None;
         }
         if let Some(set) = set {
-            let items = self.hint_items(set);
             let out = [self.lens.w, self.lens.h];
-            let (items, named) = if set == crate::hints::Set::Cube {
-                self.cube_draw_items(items)
-            } else {
-                (items, 0)
-            };
+            let (items, named) = self.capsule_items(set, turning);
             let hover = self.hovered_hint();
             commands.extend(self.hint_capsule(set, &items, hover.as_deref())?);
             if set == crate::hints::Set::Cube {
@@ -1024,6 +1023,36 @@ impl Construct {
     /// turns the draws keep the pair the rest kept, so that a held turn
     /// leaves the capsule and the label on their pixel; at the rest the
     /// pair of now stands, and the draws keep it for the next turn.
+    /// The set of the hint bar at this look: while the cube moves the
+    /// set on the screen stays, so that a held turn or step leaves the
+    /// bar on its pixel; at the rest the set of now stands.
+    fn hint_set_at_rest(&mut self, turning: bool) -> Option<crate::hints::Set> {
+        if turning {
+            self.hints.shown.clone().map(|(shown, _, _)| shown)
+        } else {
+            self.hint_set()
+        }
+    }
+
+    /// The words of the capsule of `set` at this look: while the cube
+    /// moves the bar keeps its last words, at the rest the words of now
+    /// stand and are kept for the next move.
+    fn capsule_items(
+        &mut self,
+        set: crate::hints::Set,
+        turning: bool,
+    ) -> (Vec<crate::hints::Item>, usize) {
+        if set == crate::hints::Set::Cube {
+            return self.cube_draw_items(self.hint_items(set));
+        }
+        let items = self.hint_items(set);
+        if turning {
+            return (self.hints.rest_kept.clone().unwrap_or(items), 0);
+        }
+        self.hints.rest_kept = Some(items.clone());
+        (items, 0)
+    }
+
     fn cube_draw_items(
         &mut self,
         items: Vec<crate::hints::Item>,

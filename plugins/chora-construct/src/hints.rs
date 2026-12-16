@@ -88,6 +88,10 @@ pub struct State {
     /// them: while the cube turns, the draws keep the pair, so that a
     /// held turn leaves every screen-fixed node on its pixel.
     pub kept: Option<(Vec<Item>, usize)>,
+    /// The items of a set that is not the cube as the rest drew them: a
+    /// turn or a step leaves the bar on its pixel, so the bar keeps its
+    /// last words while the cube moves.
+    pub rest_kept: Option<Vec<Item>>,
 }
 
 /// The face label as drawn: its width, the corner of the hints that its
