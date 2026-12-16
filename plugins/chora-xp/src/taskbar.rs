@@ -723,6 +723,20 @@ fn tray(theme: &Theme, width: i32, clock: Option<&str>, icons: Icons) -> Picture
     picture
 }
 
+/// The glyph of a task button whose app has no icon of the theme: a page
+/// in the icon slot, so that no button leaves the slot empty.
+fn task_fallback(x: i32, y: i32) -> String {
+    format!(
+        r##"<rect x="{rx}.5" y="{ry}.5" width="9" height="12" fill="#ffffff" stroke="#7F9DB9"/><path d="M{lx} {y1} h6 M{lx} {y2} h6 M{lx} {y3} h4" stroke="#7F9DB9"/>"##,
+        rx = x + 3,
+        ry = y + 1,
+        lx = x + 5,
+        y1 = y + 4,
+        y2 = y + 7,
+        y3 = y + 10,
+    )
+}
+
 /// The picture of a task button of a width: the frame of its look, the
 /// icon and the title on one centre line.
 fn task_picture(w: i32, task: &Task<'_>) -> Picture {
@@ -736,10 +750,14 @@ fn task_picture(w: i32, task: &Task<'_>) -> Picture {
     let shift = i32::from(task.active && !task.minimized);
     let mut picture =
         Picture::new(w, TASK_HEIGHT).frame(sheets::TASKS, prefix, [0, 0, w, TASK_HEIGHT]);
-    let mut left = 8;
-    if let Some(icon) = &task.icon {
-        picture = picture.file(icon, [5 + shift, (TASK_HEIGHT - 16) / 2 + shift, 16, 16]);
-        left = 25;
+    let left = 25;
+    match &task.icon {
+        Some(icon) => {
+            picture = picture.file(icon, [5 + shift, (TASK_HEIGHT - 16) / 2 + shift, 16, 16]);
+        }
+        None => {
+            picture = picture.svg(task_fallback(5 + shift, (TASK_HEIGHT - 16) / 2 + shift));
+        }
     }
     picture.text(Text::new(
         task.title,
