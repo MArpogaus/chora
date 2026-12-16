@@ -1414,7 +1414,7 @@ class Take:
         sig = []
         for n in self.S.query("*"):
             nid = str(n.get("id", ""))
-            if not nid.startswith(PANES) and not nid.startswith("xp-"):
+            if not nid.startswith(PANES) and not nid.startswith("construct-cube-") and not nid.startswith("xp-"):
                 continue
             rect = (n.get("rects") or {}).get(self.screen) or []
             sig.append((nid, tuple(round(v) for v in rect), n.get("opacity")))
