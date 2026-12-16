@@ -41,11 +41,10 @@ fn cube_group() -> Command {
 impl Construct {
     /// Opens the cube: `faces` virtual outputs of the size of the view at
     /// its scale, one window manager on all of them, and a face for each,
-    /// ahead of the camera, which levels smoothly, so that the front face
-    /// shows its output at 1:1. From inside a pane the camera first leaves
-    /// it; a running glide gives way to the leveling, and the camera keeps
-    /// its place, so that the open never cuts the picture. Refused while
-    /// another client `xp` runs.
+    /// ahead of the camera. From inside a pane the camera first leaves it;
+    /// the camera then glides smoothly back by the reach of the cube, so
+    /// that the cube stands before it while it fades in, and the open never
+    /// cuts the picture. Refused while another client `xp` runs.
     pub(crate) fn open_cube(&mut self, faces: usize) -> Result<Value, ClientError> {
         let refuse = |m: String| Err(ClientError::Rpc(RpcError::new(RpcError::REJECTED, m)));
         if self.cube.is_some() {
@@ -98,11 +97,31 @@ impl Construct {
             self.remove_outputs(&outputs);
             return Err(ClientError::Rpc(err));
         }
+        let reach = host.shape.reach();
         self.cube = Some(host);
         self.covered_focus_to_nobody()?;
         self.open_modes()?;
+        self.glide_in_from(reach);
         self.frame()?;
         Ok(json!({"outputs": outputs}))
+    }
+
+    /// The cube that opens comes into view: the camera glides smoothly
+    /// `reach` back from the face, so that the cube stands before it while
+    /// the cube fades in (co-96). The glide starts where the camera stands,
+    /// so that the open never cuts the picture.
+    fn glide_in_from(&mut self, reach: f64) {
+        let place = self.pose;
+        let [fx, fz] = place.forward();
+        let back = Pose {
+            x: place.x - fx * reach,
+            z: place.z - fz * reach,
+            ..place
+        };
+        self.glide_to(back, FLY_OUT_MS, None);
+        if let Some(glide) = self.glide.as_mut() {
+            glide.smooth = true;
+        }
     }
 
     /// The host of a new cube ahead of the camera, in use mode.

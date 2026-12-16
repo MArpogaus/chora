@@ -1728,12 +1728,17 @@ fn a_cube_open_while_a_glide_runs_never_jumps_the_camera() {
     chora_kit::clock::set(Some(0.0));
     construct.open_cube(2).unwrap();
     let mut prev = construct.pose;
+    let mut jump = 0.0_f64;
     for ms in (16..=2000).step_by(16) {
         chora_kit::clock::set(Some(f64::from(ms)));
         construct.animation_frame().unwrap();
         let now = construct.pose;
-        let jump = (now.x - prev.x).abs() + (now.z - prev.z).abs();
-        assert!(jump < 1.0, "the camera jumps by {jump} at {ms} ms");
+        jump = jump.max((now.x - prev.x).abs() + (now.z - prev.z).abs());
         prev = now;
     }
+    assert!(jump > 1.0, "the camera never glides back for the cube");
+    assert!(
+        jump < 80.0,
+        "the camera jumps by {jump} px in one frame at the open"
+    );
 }
