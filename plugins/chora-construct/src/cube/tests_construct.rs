@@ -1347,6 +1347,38 @@ fn a_pane_beside_the_cube_names_its_click() {
     );
 }
 
+/// The box of a node of the model: where it sits and how big it is.
+fn box_of(core: &FakeCore, id: &str) -> Option<(chora_scene::Transform, Option<[f64; 2]>)> {
+    let model = core.model();
+    let guard = model.lock().unwrap();
+    let node = guard.scene.node(id)?;
+    Some((node.props.transform, node.props.size))
+}
+
+/// A held turn leaves the hint capsule on its pixel: while the cube
+/// turns, the bar neither jumps when the turn starts nor moves inside
+/// the turn.
+#[test]
+fn a_held_turn_leaves_the_hint_capsule_on_its_pixel() {
+    let (mut construct, core, _lines) = with_hint_bar("held-turn-capsule");
+    construct.draw_hints().unwrap();
+    let before = box_of(&core, "construct-hints-glass");
+    let turning = construct
+        .cube
+        .as_mut()
+        .unwrap()
+        .act(Act::Turn(1), std::time::Instant::now());
+    assert!(turning, "the cube turns");
+    construct.draw_hints().unwrap();
+    let first = box_of(&core, "construct-hints-glass");
+    chora_kit::clock::set(Some(1000.0));
+    construct.draw_hints().unwrap();
+    let later = box_of(&core, "construct-hints-glass");
+    chora_kit::clock::set(None);
+    assert_eq!(before, first, "the bar jumps when the turn starts");
+    assert_eq!(first, later, "the bar moves inside a held turn");
+}
+
 /// The hint bar names `Super Alt 4 Pull out` only where the key acts: it
 /// gives the window with the keyboard to the construct, and the window of
 /// a pane is the construct's already, so with the keyboard in the pane
