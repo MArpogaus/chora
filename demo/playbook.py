@@ -41,7 +41,7 @@ BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
 STEPS = {"burning", "walk", "scroll", "windows", "drag", "move", "key", "call", "click", "hover", "menu", "pull", "drag_edge", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show", "pause", "forget"}
-ASSERTS = {"space", "panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray", "title", "cards"}
+ASSERTS = {"edge", "space", "panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray", "title", "cards"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 BEFORE_SECONDS = 0.8
@@ -355,6 +355,20 @@ def a_space(take, arg):
             print("panes", [(n.get("id"), n.get("visible"), [round(v) for v in ((n.get("rects") or {}).get(take.screen) or [])]) for n in after.nodes if str(n.get("id") or "").startswith(("construct-pane-", "construct-manager-"))], file=sys.stderr)
             print("space", [(n, [round(v) for v in b]) for n, b in shown], [(n, [round(v) for v in b]) for n, b in labels], file=sys.stderr)
         return red
+
+    return check
+
+
+def a_edge(take, arg):
+    """`edge: {window: APP_ID}`, 0:50: while the drag of `drag_edge` holds the pointer on the edge screen, the window still
+    shows on its face, in each sample of the crossing: it does not vanish and come back."""
+
+    def check(after):
+        seen = take.edge_seen.get(arg["window"])
+        if not seen:
+            return [f"no sample of {arg['window']} while the pointer was on the edge screen"]
+        gone = [rect for rect in seen if not rect or rect[2] <= 0 or rect[3] <= 0 or rect[0] >= 1280 or rect[0] + rect[2] <= 0]
+        return [f"{arg['window']} left its face while the pointer was on the edge screen: {seen}"] if gone else []
 
     return check
 
@@ -872,7 +886,7 @@ def a_slid(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"space": a_space, "slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray, "title": a_title, "cards": a_cards}
+ASSERT_FUNCS = {"edge": a_edge, "space": a_space, "slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray, "title": a_title, "cards": a_cards}
 
 
 CARD_WAIT = 20.0
@@ -913,6 +927,7 @@ class Take:
         open(FILES["letter"], "w").close()
         self.S.ctl("set", "appearance.dark", "false")
         self.edge = json.loads(self.S.ctl("add-output", EDGE))["name"]
+        self.edge_seen = {}
         self.screen = "HEADLESS-1"
         self.t = Quick(self.S, out, f"{self.L.dir}/work", checker=checker_for(self.S, self.looks, self.L.dir, wallpaper={self.screen}))
         self.t.scale = "1280:720"
@@ -1219,7 +1234,11 @@ class Take:
         t.move(1240, 300, 1.2)
         t.inject([{"pointer_move": {"position": [8, 300], "output": self.edge}}])
         t.px, t.py = 8.0, 300.0
-        t.wait(0.3)
+        seen = self.edge_seen.setdefault(window, [])
+        for _ in range(3):
+            t.wait(0.1)
+            t.flush("aim")
+            seen.append(self.S.rect(f"id:{sid}", self.face_output()))
         t.inject([{"pointer_move": {"position": [1240, 300], "output": self.screen}}])
         t.px, t.py = 1240.0, 300.0
         t.move(x, y, 1.0)

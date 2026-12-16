@@ -179,6 +179,7 @@ beats:
     - {do: wait, seconds: 0.6}
     assert:
     - {owner: {window: sunset, look: xp}}
+    - {edge: {window: sunset}}
     - {windows: {same_as: take}}
   - name: Fly out to the cube, the windows float standing back
     steps:
