@@ -859,6 +859,28 @@ class Session:
         look=None,
         held=None,
     ):
+        """The act, and with ACTS_ACT the acts up to the first whose name
+        holds the filter: a single act is then run with the state the acts
+        before it leave, and the look stops after it."""
+        if getattr(self, "rest", False):
+            return
+        self._act(name, cues, expect, opens, closes, disconnects, timeout, look, held)
+        only = os.environ.get("ACTS_ACT")
+        if only and only in name:
+            self.rest = True
+
+    def _act(
+        self,
+        name,
+        cues=(),
+        expect=None,
+        opens=(),
+        closes=(),
+        disconnects=(),
+        timeout=10,
+        look=None,
+        held=None,
+    ):
         """Run an act, record its result and those of the invariants. With
         `held` seconds the act reads the session that long after its cues
         without waiting for quiet: a look that animates is read in the

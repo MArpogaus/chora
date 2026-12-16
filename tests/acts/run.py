@@ -7,11 +7,14 @@ The acts of a look are the function `run(s)` of tests/acts/looks/LOOK.py.
 Prints one line per cell: `cell LOOK ID pass|red|FAIL`, then the
 blocking lines, and exits 1 when one blocks.
 
-Usage: tests/acts/run.py [--no-selftest] [LOOK...]   BIN: the binaries
+Usage: tests/acts/run.py [--no-selftest] [--act=NAME] [LOOK...]   BIN: the
+  binaries
   LOOK  xp, tiling, mc, construct (default all)
+  --act=NAME  the acts up to the first whose name holds NAME, then stop
 """
 
 import importlib
+import os
 import pathlib
 import shutil
 import sys
@@ -32,6 +35,9 @@ def main():
     """Run the selftest and the acts, print the cells, judge."""
     args = sys.argv[1:]
     selftest = "--no-selftest" not in args
+    only = next((a for a in args if a.startswith("--act=")), None)
+    if only:
+        os.environ["ACTS_ACT"] = only.split("=", 1)[1]
     looks = [a for a in args if not a.startswith("--")] or LOOKS
     runs = pathlib.Path(tempfile.mkdtemp(prefix="acts-run-"))
     print(f"acts: evidence in {runs}")
