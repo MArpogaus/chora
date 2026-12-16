@@ -892,6 +892,24 @@ fn rows(width: i32, top: i32) -> String {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_task_button_without_an_icon_draws_the_fallback_glyph() {
+        use crate::theme::Layer;
+        let task = Task {
+            surface: "s1",
+            title: "foot",
+            icon: None,
+            active: false,
+            minimized: false,
+            hovered: false,
+        };
+        let picture = task_picture(200, &task);
+        assert!(
+            picture.layers.iter().any(|l| matches!(l, Layer::Svg(_))),
+            "a button without an icon leaves the slot empty"
+        );
+    }
+
     fn bar(tasks: usize) -> Bar {
         Bar {
             output: "DP-1".into(),
