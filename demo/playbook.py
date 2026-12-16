@@ -2149,10 +2149,28 @@ def caption_video(path, spans, said, work, closing=()):
     os.replace(tmp, path)
 
 
+def film_gates(video, spans, said, closing, marks):
+    """The gates of the record path over a finished video: every red line
+    as `(kind, [lines])`, in the order the record run prints them."""
+    steps = frame_steps(video)
+    covers = [{"start": a, "end": b} for a, b in closing_cover(closing, video_seconds(video))]
+    popped = [(marks[k], marks[k] + sec) for k, sec in POP_ALLOWED.items() if k in marks]
+    found = [("static", static_red(frozen_stretches(video), spans, said + covers)), ("pop", pop_red(steps, spans, allowed=popped)), ("flash", flash_red(steps, spans)), ("flat", flat_red(flat_shares(video), spans))]
+    if "appearance.dark" in marks:
+        found.append(("fade", fade_red(steps, marks["appearance.dark"])))
+    for key in ("tiling.in", "tiling.out"):
+        if key in marks:
+            found.append(("flight", [f"{key}: {m}" for m in fade_red(steps, marks[key], minimum=DISSOLVE_SECONDS, limit=FLIGHT_STEP)]))
+    allowed = [(marks[k], marks[k] + s) for k, s in BLEND_ALLOWED.items() if k in marks]
+    found.append(("blend", blend_red(film_frames(video), allowed=allowed + [(marks.get("burn", 1e9), 1e9)])))
+    return found
+
+
 def main(argv):
     check = "--check" in argv
+    gates = "--gates-only" in argv
     only, path = set(), DEFAULT_FILE
-    args = [a for a in argv if a != "--check"]
+    args = [a for a in argv if a not in ("--check", "--gates-only")]
     while args:
         a = args.pop(0)
         if a == "--beats":
@@ -2173,6 +2191,19 @@ def main(argv):
     else:
         out = os.environ.get("PLAYBOOK_OUT", "/tmp/claude-0/playbook")
         os.makedirs(out, exist_ok=True)
+    if gates:
+        video = os.path.join(out, "playbook.mp4")
+        with open(os.path.join(out, "captions.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        spans = [{"beat": b["beat"], "start": b["start"], "end": b["end"]} for b in data["beats"]]
+        found = film_gates(video, spans, data.get("said", []), data.get("closing", []), data.get("marks", {}))
+        red = 0
+        for kind, lines in found:
+            for line in lines:
+                print(f"playbook: RED {kind}: {line}")
+                red += 1
+        print(f"playbook: gates over {video}: {red} red lines")
+        return 1 if red else 0
     take = None
     results = []
     said = []
@@ -2194,21 +2225,10 @@ def main(argv):
     spans = caption_spans(results, FPS) if not check else []
     with open(os.path.join(out, "captions.json"), "w", encoding="utf-8") as f:
         by_beat = {s["beat"]: s for s in spans}
-        json.dump({"beats": [{"beat": r["beat"], "status": r["status"], **r["caption"], **{k: by_beat[r["beat"]][k] for k in ("start", "end") if r["beat"] in by_beat}} for r in results], "said": said, "closing": closing}, f, indent=1)
+        json.dump({"beats": [{"beat": r["beat"], "status": r["status"], **r["caption"], **{k: by_beat[r["beat"]][k] for k in ("start", "end") if r["beat"] in by_beat}} for r in results], "said": said, "closing": closing, "marks": marks}, f, indent=1)
     video = os.path.join(out, "playbook.mp4")
     if take and not check and os.path.exists(video):
-        steps = frame_steps(video)
-        covers = [{"start": a, "end": b} for a, b in closing_cover(closing, video_seconds(video))]
-        popped = [(marks[k], marks[k] + sec) for k, sec in POP_ALLOWED.items() if k in marks]
-        found = [("static", static_red(frozen_stretches(video), spans, said + covers)), ("pop", pop_red(steps, spans, allowed=popped)), ("flash", flash_red(steps, spans)), ("flat", flat_red(flat_shares(video), spans))]
-        if "appearance.dark" in marks:
-            found.append(("fade", fade_red(steps, marks["appearance.dark"])))
-        for key in ("tiling.in", "tiling.out"):
-            if key in marks:
-                found.append(("flight", [f"{key}: {m}" for m in fade_red(steps, marks[key], minimum=DISSOLVE_SECONDS, limit=FLIGHT_STEP)]))
-        allowed = [(marks[k], marks[k] + s) for k, s in BLEND_ALLOWED.items() if k in marks]
-        found.append(("blend", blend_red(film_frames(video), allowed=allowed + [(marks.get("burn", 1e9), 1e9)])))
-        for kind, lines in found:
+        for kind, lines in film_gates(video, spans, said, closing, marks):
             for line in lines:
                 print(f"playbook: RED {kind}: {line}")
                 results.append({"beat": 0, "name": kind, "status": FAIL, "pending": None, "needs": None, "caption": {}, "red": [line], "stages": []})
