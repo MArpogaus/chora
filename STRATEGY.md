@@ -49,7 +49,7 @@ The full gate runs once a day on dev; a red there is fixed first.
 Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 
 ## Next (handoff 12-15)
-- 0:50 (item 2): find the stage first. A --check take keeps no video and no per-stage frame
+- (done 12-16) 0:50 (item 2): find the stage first. A --check take keeps no video and no per-stage frame
   times (frames leave work/frames per segment), so record one take with the video (or log the
   frame offset of each stage in playbook.py), then map 0:50 = frame 1500 at 30 fps. Likely in the
   cube/xp arrange (cube-windows.sh hands windows to xp). Then a headless repro that watches
@@ -58,6 +58,10 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Beat subsets mislead: beat 9 alone toggles Super+y into a cylinder; use 1-9 for the ending.
 
 ## Done
+- 12-16 0:50 (item 2): dev 512e4e6f0, full take 9/9 green. A title drag in xp holds the
+  pointer on the face it was last on, so a window dragged past the screen edge stops at the
+  edge of its face (it left every output for 0.3 s, then jumped to the nearest face). Tests:
+  chora-xp pointer tests_moved (two), playbook assert `edge` in beat 3.
 - 12-15 Ending (item 1): dev f7b272b3, full take 9/9 green. The burn takes every pane (cube,
   floats, slots, window, manager and plugin panes) and standing windows; after: close closes
   their apps (also those on a face's or manager pane's output), what burned stays hidden; the
