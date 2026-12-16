@@ -367,7 +367,11 @@ def a_edge(take, arg):
         seen = take.edge_seen.get(arg["window"])
         if not seen:
             return [f"no sample of {arg['window']} while the pointer was on the edge screen"]
-        gone = [rect for rect in seen if not rect or rect[2] <= 0 or rect[3] <= 0 or rect[0] >= 1280 or rect[0] + rect[2] <= 0]
+        def shows(sample):
+            rect = sample.get(sample["face"])
+            return bool(rect) and rect[2] > 0 and rect[3] > 0
+
+        gone = [sample for sample in seen if not shows(sample)]
         return [f"{arg['window']} left its face while the pointer was on the edge screen: {seen}"] if gone else []
 
     return check
@@ -1238,7 +1242,8 @@ class Take:
         for _ in range(3):
             t.wait(0.1)
             t.flush("aim")
-            seen.append(self.S.rect(f"id:{sid}", self.face_output()))
+            node = (self.S.query(f"id:{sid}") or [{}])[0]
+            seen.append({"face": self.face_output(), **(node.get("rects") or {})})
         t.inject([{"pointer_move": {"position": [1240, 300], "output": self.screen}}])
         t.px, t.py = 1240.0, 300.0
         t.move(x, y, 1.0)
