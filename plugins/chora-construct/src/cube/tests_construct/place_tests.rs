@@ -704,3 +704,45 @@ fn the_labels_of_a_laid_row_take_the_width_of_their_panes() {
         );
     }
 }
+
+/// The pills of the neighbour panes keep the unit of the guide between
+/// them, whether the cube stands back or not: a row cut at two pixels is
+/// no row of the guide (hud-audit, the gaps).
+#[test]
+fn the_neighbour_pills_keep_the_unit_whether_the_cube_stands_back() {
+    let mut construct = with_panes(
+        "label-gap",
+        &[
+            ("a", [-500.0, 700.0], [400.0, 300.0]),
+            ("b", [0.0, 700.0], [400.0, 300.0]),
+            ("c", [500.0, 700.0], [400.0, 300.0]),
+        ],
+    );
+    let unit = construct.settings.value.style.unit;
+    for stood in [false, true] {
+        let commands = construct.neighbour_labels(Some(2), false, stood);
+        let pills: Vec<(f64, f64)> = (0..2)
+            .map(|k| {
+                let x = commands
+                    .iter()
+                    .find_map(|c| match c {
+                        Command::Update { id, props }
+                            if id.as_str() == crate::hud::neighbour_id(k).as_str() =>
+                        {
+                            props.transform.map(|t| t.translation_2d().0)
+                        }
+                        _ => None,
+                    })
+                    .expect("the pill is placed");
+                (x, construct.neighbours[&k].2)
+            })
+            .collect();
+        let gap = pills[1].0 - (pills[0].0 + pills[0].1);
+        let share = gap / unit;
+        assert!(
+            (share - share.round()).abs() * unit <= 0.5,
+            "the pills stand {gap} apart, no whole number of {unit} with the cube {} back",
+            if stood { "stands" } else { "does not stand" }
+        );
+    }
+}

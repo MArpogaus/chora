@@ -81,7 +81,7 @@ impl Construct {
     /// The labels of the other panes that show at least 40 % (every pane
     /// has a label, the brief), named at 60 % and 8 below their bottom
     /// edge. None while the label hides.
-    fn neighbour_labels(
+    pub(crate) fn neighbour_labels(
         &mut self,
         focus: Option<usize>,
         hidden: bool,
