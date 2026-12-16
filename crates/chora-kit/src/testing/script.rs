@@ -302,6 +302,7 @@ pub fn phases(model: &Model, look: &str) -> Vec<(String, String)> {
 /// window manager goes.
 pub fn detach(model: &Model, id: &str) {
     let mut core = model.lock().unwrap();
+    let info = core.scene.node(id).and_then(|n| n.surface.clone());
     core.scene.remove_surface(id);
-    core.scene.add_surface(id, SurfaceInfo::default());
+    core.scene.add_surface(id, info.unwrap_or_default());
 }
