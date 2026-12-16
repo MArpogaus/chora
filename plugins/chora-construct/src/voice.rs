@@ -129,7 +129,7 @@ impl Construct {
             &order.iter().map(|e| e.1).collect::<Vec<f64>>(),
         );
         for ((_, right, k), (left, width)) in order.iter().zip(&pills) {
-            let row = stood_back.then_some((*left, *width));
+            let row = Some((*left, *width));
             let drawn = self.neighbour_width(*k, (*right - *left).floor(), row, &mut commands);
             commands.push(self.place_neighbour(*k, drawn, row.map(|(l, _)| l)));
         }
