@@ -41,7 +41,7 @@ BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
 STEPS = {"burning", "walk", "scroll", "windows", "drag", "move", "key", "call", "click", "hover", "menu", "pull", "drag_edge", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show", "pause", "forget"}
-ASSERTS = {"edge", "space", "panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray", "title", "cards"}
+ASSERTS = {"edge", "space", "panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray", "title", "cards", "greycards"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 BEFORE_SECONDS = 0.8
@@ -801,6 +801,22 @@ def a_cards(take, arg):
     return check
 
 
+def a_greycards(take, arg):
+    """`greycards: none`: no grey placeholder card (a node of the construct plugin
+    whose id starts with `construct-wait-`) is visible; a pane shows only with its
+    first buffer (owner 12-16, issue 2)."""
+
+    def check(after):
+        seen = [
+            n.get("id")
+            for n in (after.nodes if after else [])
+            if str(n.get("id") or "").startswith("construct-wait-") and n.get("visible")
+        ]
+        return [] if not seen else [f"the grey placeholder card {i} is on the screen; a pane shows only with its first buffer" for i in seen]
+
+    return check
+
+
 def a_answered(take, arg):
     """`answered: true|false`: the helper got a yes (true) or a no (false) to its question (the fake voice agent keeps them)."""
 
@@ -890,7 +906,7 @@ def a_slid(take, arg):
     return check
 
 
-ASSERT_FUNCS = {"edge": a_edge, "space": a_space, "slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray, "title": a_title, "cards": a_cards}
+ASSERT_FUNCS = {"edge": a_edge, "space": a_space, "slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray, "title": a_title, "cards": a_cards, "greycards": a_greycards}
 
 
 CARD_WAIT = 20.0
@@ -1195,6 +1211,14 @@ class Take:
             print("visible", None if pane is None else pane.get("visible"), file=sys.stderr)
         if os.environ.get("PULL_DEBUG"):
             print("pull", row, file=sys.stderr)
+        if os.environ.get("CHORA_TRACE"):
+            extra = {}
+            for tag in ("construct-manager-mc",):
+                node = one(f"id:{tag}")
+                if node is not None:
+                    extra[tag] = ((node.get("rects") or {}).get(self.screen), node.get("opacity", 1.0), node.get("visible"))
+            print("trace", self.scene_t, extra, file=sys.stderr)
+            row = (*row, extra)
         return row
 
     def sampled_wait(self, sid, seconds, step=0.1):

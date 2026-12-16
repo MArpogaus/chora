@@ -199,6 +199,7 @@ beats:
     - {pulled: {window: sunset, frame_ms: 300, step_px: 150}}
     - {cube: {faces: 4, mode: navigate}}
     - {capture: {name: space, colours: 40}}
+    - {greycards: none}
 
 - id: 4
   name: A tiling desktop by voice
@@ -213,6 +214,7 @@ beats:
     assert:
     - {space: {panes: [tiling]}}
     - {windows: {same_as: take}}
+    - {greycards: none}
   - name: Fly into the tiling view
     mark: tiling.in
     steps:
