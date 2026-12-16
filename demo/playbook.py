@@ -1379,6 +1379,40 @@ class Take:
                 off.append(nid)
         return off
 
+    def wait_until(self, what, limit):
+        """The take runs on in tenths of a second until the scene reaches the state `what`: `flying` is the first reading
+        that differs from the one before the motion, `still` two readings that hold. Red after `limit` seconds."""
+        t = self.t
+        walked, start, last, held = 0.0, None, None, 0
+        while walked < limit:
+            t.wait(0.1)
+            t.flush("wait")
+            walked += 0.1
+            sig = self.scene_signature()
+            if what == "flying":
+                if start is None:
+                    start = sig
+                elif sig != start:
+                    return
+            else:
+                held = held + 1 if sig == last else 0
+                last = sig
+                if held >= 2:
+                    return
+        raise RuntimeError(f"the scene never reached {what} within {limit:.1f} s of the take")
+
+    def scene_signature(self):
+        """What the person sees of the construct and xp scene: the rect and the opacity of every pane and face node,
+        rounded to a whole pixel."""
+        sig = []
+        for n in self.S.query("*"):
+            nid = str(n.get("id", ""))
+            if not nid.startswith(PANES) and not nid.startswith("xp-"):
+                continue
+            rect = (n.get("rects") or {}).get(self.screen) or []
+            sig.append((nid, tuple(round(v) for v in rect), n.get("opacity")))
+        return tuple(sig)
+
     def walk_until_all_panes(self, keys, limit):
         """The person holds the walk key until every pane of the space shows whole on the screen: the key goes down, the
         scene is read every tenth of a second of the take, the key comes up once nothing is off the screen. Red after
@@ -1540,6 +1574,8 @@ class Take:
                 t.wait(float(s.get("seconds", 1.0)) / abs(notches))
         elif do == "type":
             t.type_quick(s["text"])
+        elif do == "wait" and s.get("until"):
+            self.wait_until(s["until"], float(s.get("seconds", 8.0)))
         elif do == "wait":
             t.wait(float(s["seconds"]))
         elif do == "pause":

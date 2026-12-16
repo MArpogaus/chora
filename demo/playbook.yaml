@@ -161,18 +161,26 @@ beats:
   - name: Turn the cube to the desktop with the windows, they float standing back
     steps:
     - {do: key, keys: Ctrl+Alt+Left}
-    - {do: wait, seconds: 1.6}
+    - {do: wait, until: flying, seconds: 0.5}
+    assert:
+    - {capture: {name: turned, colours: 40}}
+  - name: The turn ends, the windows float standing back
+    steps:
+    - {do: wait, until: still, seconds: 6.0}
     assert:
     - {cube: {faces: 4, front: 3, mode: navigate, turning: false}}
-    - {capture: {name: turned, colours: 40}}
   - name: Step in, the windows lie flat at 1:1
     steps:
     - {do: key, keys: Return}
-    - {do: wait, seconds: 1.2}
+    - {do: wait, until: flying, seconds: 0.5}
+    assert:
+    - {capture: {name: stepped, colours: 40}}
+  - name: The step in ends, the windows lie flat at 1:1
+    steps:
+    - {do: wait, until: still, seconds: 6.0}
     assert:
     - {cube: {front: 3, mode: use}}
     - {windows: {same_as: take}}
-    - {capture: {name: stepped, colours: 40}}
   - name: A drag in xp in use stays in xp
     steps:
     - {do: drag_edge, window: sunset}
@@ -184,15 +192,19 @@ beats:
   - name: Fly out to the cube, the windows float standing back
     steps:
     - {do: key, keys: Alt+Escape}
-    - {do: wait, seconds: 1.6}
+    - {do: wait, until: flying, seconds: 0.5}
+    assert:
+    - {capture: {name: stood-back, colours: 40}}
+  - name: The fly out ends, the windows float standing back
+    steps:
+    - {do: wait, until: still, seconds: 6.0}
     assert:
     - {cube: {faces: 4, front: 3, mode: navigate}}
     - {owner: {window: sunset, look: xp}}
-    - {capture: {name: stood-back, colours: 40}}
   - name: Pull the window out of its face, standing back from the cube
     steps:
     - {do: pull, window: sunset}
-    - {do: wait, seconds: 0.6}
+    - {do: wait, until: still, seconds: 4.0}
     assert:
     - {owner: {window: sunset, look: construct}}
     - {windows: {same_as: take}}
