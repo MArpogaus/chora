@@ -1711,3 +1711,29 @@ fn a_pane_stays_off_the_screen_until_its_first_buffer() {
     construct.resize("s9", [640.0, 480.0]).unwrap();
     assert_eq!(construct.panes.len(), 1, "the first buffer brings the pane");
 }
+
+/// A cube open while a glide runs must not jump the camera: the picture
+/// of one frame may not cut to another (owner 12-16, the pop gate at the
+/// cube open of the film).
+#[test]
+fn a_cube_open_while_a_glide_runs_never_jumps_the_camera() {
+    let (mut construct, _core, _lines) = on_core("open-jump", cube_core(json!([])));
+    construct.settings.value.cube_manager = RUNS.into();
+    let from = construct.pose;
+    let to = crate::space::Pose {
+        x: from.x + 500.0,
+        ..from
+    };
+    construct.glide_to(to, 4000.0, None);
+    chora_kit::clock::set(Some(0.0));
+    construct.open_cube(2).unwrap();
+    let mut prev = construct.pose;
+    for ms in (16..=2000).step_by(16) {
+        chora_kit::clock::set(Some(f64::from(ms)));
+        construct.animation_frame().unwrap();
+        let now = construct.pose;
+        let jump = (now.x - prev.x).abs() + (now.z - prev.z).abs();
+        assert!(jump < 1.0, "the camera jumps by {jump} at {ms} ms");
+        prev = now;
+    }
+}
