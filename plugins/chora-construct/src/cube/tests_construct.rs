@@ -1655,3 +1655,20 @@ mod place_tests;
 mod reach_tests;
 #[cfg(test)]
 mod view_tests;
+
+/// A pane shows only with its first buffer: a window that opened but has
+/// not drawn yet stays off the screen, instead of a grey placeholder card
+/// (owner 12-16, issue 2).
+#[test]
+fn a_pane_stays_off_the_screen_until_its_first_buffer() {
+    let mut construct = with_panes("wait-buffer", &[]);
+    construct
+        .adopt("s9", "foot", None, crate::Hold::Taken, true)
+        .unwrap();
+    assert!(
+        construct.panes.is_empty(),
+        "a pane shows before its first buffer"
+    );
+    construct.resize("s9", [640.0, 480.0]).unwrap();
+    assert_eq!(construct.panes.len(), 1, "the first buffer brings the pane");
+}
