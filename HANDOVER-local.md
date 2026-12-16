@@ -118,6 +118,9 @@ pkill -f demo/playbook.py; pkill -f headless-session.sh; pkill -f <repo>/target/
 - It is done when it passes a clean take and two fresh reviews.
 
 ### Also
+- Recording /tmp/rec2 of dev 512e4e6f0 (12-16): all 9 beats PASS, but the pace check of the video is red:
+  "126.9 to 130.9 s: nothing moves for 4.1 s and no caption shows", in beat 5 (XP, 98.7-138.6 s).
+  The recording only proves green when this check is green too; find the step that waits there.
 - Redo `origin/claude/mc-chat-light` (68143a10, sh-99 sleep ratchet) and `origin/claude/xp66-r2` (d9f6d5a4, xp-66: All Programs opens beside the whole Start menu) on the current dev. Cherry-pick or redo each, red-first, then run the take and push.
 - A killed take leaks its session and services. Fix with a process group in `demo/playbook.py` / `headless-session.sh`: SIGTERM must take everything down.
 - 22 playbook steps bypass a person or the helper. Replace each with an action a person or the helper can do.
