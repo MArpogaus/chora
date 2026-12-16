@@ -253,6 +253,39 @@ mod parts {
         );
     }
 
+    /// 0:50 of the take, with the faces of a cube: a pointer that leaves
+    /// the face of the drag onto another screen holds the window on the
+    /// face it is dragged on, even when another face of xp is nearer to
+    /// that point. It does not jump onto that face.
+    #[test]
+    fn a_title_drag_off_every_face_keeps_the_window_on_the_face_of_the_drag() {
+        let (mut wm, _methods) = wm_on_fake_core("pointer-drag-own-face");
+        placed(&mut wm, "s1", [100, 100], [300, 200]);
+        let mut face = crate::wm::tests_moved::fake_output();
+        face.is_virtual = Some(true);
+        face.owner = Some("construct".into());
+        let mut other = face.clone();
+        other.name = "Y".into();
+        other.position = [1400, 0];
+        other.work_area = [1400, 0, 1280, 800];
+        other.default_work_area = other.work_area;
+        wm.bars = vec![
+            crate::taskbar::Bar::new(&face),
+            crate::taskbar::Bar::new(&other),
+        ];
+        assert_eq!(wm.bars[1].area()[0], 1400, "the other face lies beside it");
+        wm.press_node("xp-title-s1", LEFT_BUTTON, [150.0, 110.0]);
+        wm.dragged([600.0, 300.0]);
+        wm.dragged([1350.0, 110.0]);
+        let [x, y, w, h] = wm.bars[0].area();
+        let [wx, wy] = wm.windows[0].pos;
+        assert!(
+            wx >= x && wx < x + w && wy >= y && wy < y + h,
+            "the window stays on the face of the drag, not on the nearer face beside it: {:?}",
+            wm.windows[0].pos
+        );
+    }
+
     /// A drag of the desktop draws its selection, and a drag with nothing
     /// pressed changes nothing.
     #[test]
