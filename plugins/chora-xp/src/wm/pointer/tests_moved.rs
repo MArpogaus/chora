@@ -219,8 +219,9 @@ mod parts {
     }
 
     /// Owner call 12-08: no drag-out of xp in use. A title drag that goes past the edge of its face
-    /// stays in xp: the window follows the pointer, is never given to the construct, and the drag
-    /// goes on. The person flies out and pulls the window from the face of the cube instead.
+    /// stays in xp: the window follows the pointer to the edge and stops there (it does not vanish
+    /// from the face and come back), is never given to the construct, and the drag goes on. The
+    /// person flies out and pulls the window from the face of the cube instead.
     #[test]
     fn a_title_drag_past_the_edge_of_its_face_keeps_the_window_in_xp() {
         let (mut wm, methods) = wm_on_fake_core("pointer-drag-face");
@@ -238,10 +239,12 @@ mod parts {
             wm.drag.as_ref().is_some_and(|d| d.surface == "s1"),
             "the drag goes on in xp"
         );
+        let [x, _, w, _] = wm.bars[0].usable();
         assert_eq!(
             wm.windows[0].pos,
-            [1450, 100],
-            "the window follows the pointer past the edge"
+            [100 + (x + w - 1 - 150), 100],
+            "0:50 of the take: the window stops at the edge of its face and does not leave it, \
+             the drag point stays on the last pixel of the face"
         );
         let calls = methods.lock().unwrap()[before..].to_vec();
         assert!(
