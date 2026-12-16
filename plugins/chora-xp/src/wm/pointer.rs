@@ -241,10 +241,11 @@ impl Wm {
 
     /// The point of a drag held on the outputs of xp, as a pointer stops
     /// at the edge of the screen in XP: a point on no output goes to the
-    /// nearest point of the work area of the nearest output. A pointer
-    /// that leaves the face that shows xp, onto another screen, so leaves
-    /// the window at the edge of the face (0:50 of the take: it vanished
-    /// from the face and came back).
+    /// nearest point of the work area of the output the drag was last on
+    /// (`last`), else of the nearest output. A pointer that leaves the
+    /// face that shows xp, onto another screen, so leaves the window at
+    /// the edge of that face (0:50 of the take: it vanished from the face
+    /// and came back, then jumped onto the face nearest the pointer).
     fn on_a_screen(&self, [px, py]: [f64; 2]) -> [f64; 2] {
         let inside = |[x, y, w, h]: Rect| {
             px >= f64::from(x)
@@ -261,6 +262,18 @@ impl Wm {
                 py.clamp(f64::from(y), f64::from(y + h - 1)),
             ]
         };
+        let last = self.drag.as_ref().map(|d| d.last);
+        let held = |[x, y, w, h]: Rect| {
+            last.is_some_and(|[lx, ly]| {
+                lx >= f64::from(x)
+                    && lx < f64::from(x + w)
+                    && ly >= f64::from(y)
+                    && ly < f64::from(y + h)
+            })
+        };
+        if let Some(bar) = self.bars.iter().find(|b| held(b.area())) {
+            return nearest(bar.usable());
+        }
         let away = |[qx, qy]: [f64; 2]| (qx - px).hypot(qy - py);
         (self.bars.iter())
             .map(|b| nearest(b.usable()))
