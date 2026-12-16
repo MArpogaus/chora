@@ -84,7 +84,7 @@ impl<'a> Script<'a> {
     fn open_and_refuse(&self, look: &mut impl Subject) {
         let (model, name) = (self.core.model(), self.name);
 
-        surface(&model, "s1");
+        sized_surface(&model, "s1", [640, 480]);
         look.hear(created("s1", None));
         assert!(look.has("s1"), "a created window is the look's");
         assert_eq!(owner(&model, "s1").as_deref(), Some(name));
@@ -92,13 +92,13 @@ impl<'a> Script<'a> {
         look.hear(created("s1", None));
         assert_eq!(phases(&model, name).len(), 1, "a window opens once");
 
-        surface(&model, "s2");
+        sized_surface(&model, "s2", [640, 480]);
         self.core.refuse_next("scene.apply");
         look.hear(created("s2", None));
         assert!(!look.has("s2"), "a refused attach leaves the window");
         assert_eq!(phases(&model, name).len(), 1, "nothing opened");
 
-        surface(&model, "s3");
+        sized_surface(&model, "s3", [640, 480]);
         look.hear(created("s3", Some(self.other)));
         assert!(
             !look.has("s3"),
@@ -136,7 +136,7 @@ impl<'a> Script<'a> {
     fn output_removed(&self, look: &mut impl Subject, output: &str) {
         let model = self.core.model();
 
-        surface(&model, "s4");
+        sized_surface(&model, "s4", [640, 480]);
         look.hear(created("s4", None));
         assert!(look.has("s4"));
         look.hear(Event::OutputRemoved {
@@ -164,7 +164,7 @@ impl<'a> Script<'a> {
     fn give_in_and_out(&self, look: &mut impl Subject) {
         let (model, name) = (self.core.model(), self.name);
 
-        surface(&model, "s5");
+        sized_surface(&model, "s5", [640, 480]);
         model.lock().unwrap().scene.reserve("s5", Some(name));
         look.hear(created("s5", Some(name)));
         assert!(look.has("s5"), "a window given in is the look's");
@@ -201,6 +201,17 @@ impl<'a> Script<'a> {
 pub fn surface(model: &Model, id: &str) {
     let info = SurfaceInfo {
         app_id: Some("probe".into()),
+        ..SurfaceInfo::default()
+    };
+    model.lock().unwrap().scene.add_surface(id, info);
+}
+
+/// Puts a free surface of the app `probe` into the model with a buffer of
+/// `size`, as the core does when the client has drawn its first frame.
+pub fn sized_surface(model: &Model, id: &str, size: [i32; 2]) {
+    let info = SurfaceInfo {
+        app_id: Some("probe".into()),
+        size: Some(size),
         ..SurfaceInfo::default()
     };
     model.lock().unwrap().scene.add_surface(id, info);

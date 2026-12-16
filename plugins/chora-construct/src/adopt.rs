@@ -7,6 +7,16 @@ use super::{
 };
 use chora_kit::wm::focus;
 
+/// A window that waits for its first buffer: its adoption waits until the
+/// buffer arrives, so no pane and no placeholder card shows before it.
+pub(crate) struct Pending {
+    pub(crate) surface: String,
+    pub(crate) label: String,
+    pub(crate) hold: Hold,
+    pub(crate) force: bool,
+    pub(crate) file: Option<PaneFile>,
+}
+
 /// Whether a window with the token of the launcher is the launcher's own:
 /// a launcher without a window, such as fuzzel, may pass its token on to
 /// the program that it starts, another process. The launcher runs under
@@ -94,6 +104,33 @@ impl Construct {
         if !self.active || self.panes.iter().any(|p| p.window() == Some(surface)) {
             return Ok(());
         }
+        if self.pending.iter().any(|p| p.surface == surface) {
+            return Ok(());
+        }
+        if self.no_buffer(surface) {
+            self.pending.push(Pending {
+                surface: surface.into(),
+                label: label.into(),
+                hold,
+                force,
+                file: file.cloned(),
+            });
+            return Ok(());
+        }
+        self.admit(surface, label, file, hold, force)
+    }
+
+    /// The pane of a window whose first buffer has arrived: the place, the
+    /// nodes and the commands that put it on the screen.
+    #[allow(clippy::too_many_arguments, reason = "the window and how it comes")]
+    fn admit(
+        &mut self,
+        surface: &str,
+        label: &str,
+        file: Option<&PaneFile>,
+        hold: Hold,
+        force: bool,
+    ) -> Result<(), ClientError> {
         let size = (file.and_then(|f| f.size)).unwrap_or([self.lens.w, self.lens.h]);
         let Some(at) = self.place(file.and_then(|f| f.at), size, force) else {
             self.tell(NO_ROOM);
@@ -425,6 +462,16 @@ impl Construct {
             };
             self.rt.conn.try_apply(vec![gone])?;
         }
+        if let Some(pos) = (self.pending.iter()).position(|p| p.surface == surface) {
+            let entry = self.pending.remove(pos);
+            return self.admit(
+                &entry.surface,
+                &entry.label,
+                entry.file.as_ref(),
+                entry.hold,
+                entry.force,
+            );
+        }
         let Some(i) = (self.panes.iter()).position(|p| p.window() == Some(surface)) else {
             return Ok(());
         };
@@ -457,6 +504,7 @@ impl Construct {
         };
         let pane = self.panes.remove(i);
         self.unfilled.retain(|s| s != surface);
+        self.pending.retain(|p| p.surface != surface);
         self.spawned.retain(|s| s != surface);
         self.rt.conn.apply(pane.remove().into())?;
         if let Some(flown) = self.flown.take_if(|f| f.surface == surface) {

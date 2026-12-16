@@ -26,7 +26,8 @@ mod script;
 pub use chora_scene::testing::TempDir;
 
 pub use script::{
-    Script, Subject, created, created_by, created_child, detach, output, owner, phases, surface,
+    Script, Subject, created, created_by, created_child, detach, output, owner, phases,
+    sized_surface, surface,
 };
 
 /// The scene model of the fake core, shared with the test.

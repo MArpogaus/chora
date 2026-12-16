@@ -1467,6 +1467,7 @@ fn a_window_that_opens_while_the_cube_stands_back_shows_beside_it() {
     construct
         .adopt("s9", "foot", None, crate::Hold::Taken, true)
         .unwrap();
+    construct.resize("s9", [640.0, 480.0]).unwrap();
     let (pane, cube) = boxes(&mut construct, "foot");
     let screen = [0.0, 0.0, construct.lens.w, construct.lens.h];
     assert!(
@@ -1509,7 +1510,10 @@ fn a_window_that_opened_by_itself_is_not_given_to_the_faces_at_the_step_in() {
     let (mut construct, core, lines) = on_core("aside-spawned", cube_core(json!([])));
     construct.cube = Some(host_of(2));
     stepped_back(&mut construct);
-    let info = chora_scene::SurfaceInfo::default();
+    let info = chora_scene::SurfaceInfo {
+        size: Some([640, 480]),
+        ..Default::default()
+    };
     core.model().lock().unwrap().scene.add_surface("s9", info);
     construct.created(&free_window("s9", "foot"), true).unwrap();
     construct.book.keep("s9");
@@ -1542,7 +1546,10 @@ fn a_third_window_that_opens_beside_the_cube_covers_no_pane() {
     stepped_back(&mut construct);
     for (n, app) in ["mc", "foot", "browser"].into_iter().enumerate() {
         let surface = format!("s{n}");
-        let info = chora_scene::SurfaceInfo::default();
+        let info = chora_scene::SurfaceInfo {
+            size: Some([640, 480]),
+            ..Default::default()
+        };
         core.model()
             .lock()
             .unwrap()
