@@ -921,6 +921,7 @@ class Take:
         from tour import Session, checker_for
 
         self.out = out
+        self.last_sig = None
         self.remembered = {}
         self.pngs = {}
         self.voice = None
@@ -1217,6 +1218,12 @@ class Take:
                 node = one(f"id:{tag}")
                 if node is not None:
                     extra[tag] = ((node.get("rects") or {}).get(self.screen), node.get("opacity", 1.0), node.get("visible"))
+            sig = self.scene_signature()
+            if self.last_sig is not None:
+                moved = [s for s in sig if s not in self.last_sig]
+                if moved:
+                    print("moved", self.scene_t, moved, file=sys.stderr)
+            self.last_sig = sig
             print("trace", self.scene_t, extra, file=sys.stderr)
             row = (*row, extra)
         return row
