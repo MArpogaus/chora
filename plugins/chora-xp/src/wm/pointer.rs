@@ -204,6 +204,7 @@ impl Wm {
             }
             return Vec::new();
         }
+        let [px, py] = self.on_a_screen([px, py]);
         let Some(drag) = &mut self.drag else {
             return Vec::new();
         };
@@ -236,6 +237,35 @@ impl Wm {
         let mut commands = vec![self.windows[i].place()];
         commands.extend(self.wobble_mesh(&surface));
         commands
+    }
+
+    /// The point of a drag held on the outputs of xp, as a pointer stops
+    /// at the edge of the screen in XP: a point on no output goes to the
+    /// nearest point of the work area of the nearest output. A pointer
+    /// that leaves the face that shows xp, onto another screen, so leaves
+    /// the window at the edge of the face (0:50 of the take: it vanished
+    /// from the face and came back).
+    fn on_a_screen(&self, [px, py]: [f64; 2]) -> [f64; 2] {
+        let inside = |[x, y, w, h]: Rect| {
+            px >= f64::from(x)
+                && px < f64::from(x + w)
+                && py >= f64::from(y)
+                && py < f64::from(y + h)
+        };
+        if self.bars.is_empty() || self.bars.iter().any(|b| inside(b.area())) {
+            return [px, py];
+        }
+        let nearest = |[x, y, w, h]: Rect| {
+            [
+                px.clamp(f64::from(x), f64::from(x + w - 1)),
+                py.clamp(f64::from(y), f64::from(y + h - 1)),
+            ]
+        };
+        let away = |[qx, qy]: [f64; 2]| (qx - px).hypot(qy - py);
+        (self.bars.iter())
+            .map(|b| nearest(b.usable()))
+            .min_by(|a, b| away(*a).total_cmp(&away(*b)))
+            .unwrap_or([px, py])
     }
 
     /// The top of a window at a place, held so that its title bar stays
