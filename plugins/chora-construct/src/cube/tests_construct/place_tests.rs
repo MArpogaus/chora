@@ -3,7 +3,7 @@
 //! cube and of every other pane with its label; a pane that has to move there glides over `LIFT_MS`, and no
 //! pane is ever hidden to make room.
 
-use super::{boxes, stepped_back, with_panes};
+use super::{boxes, cube_core, on_core, stepped_back, with_panes};
 use crate::{Command, Construct, Content, Pane, space};
 use chora_kit::runtime::Plugin;
 
@@ -745,4 +745,37 @@ fn the_neighbour_pills_keep_the_unit_whether_the_cube_stands_back() {
             if stood { "stands" } else { "does not stand" }
         );
     }
+}
+
+/// A window that waits for its first buffer is a window of the space: the
+/// person or the voice gives it away like any other, and the give does not
+/// refuse it for having no pane yet (the Pending gate of 2049b0617).
+#[test]
+fn a_pending_window_can_be_given_while_it_waits() {
+    let (mut construct, core, _lines) = on_core("give-pending", cube_core(json!([])));
+    core.model()
+        .lock()
+        .unwrap()
+        .scene
+        .add_surface("s1", chora_scene::SurfaceInfo::default());
+    construct
+        .created(&super::free_window("s1", "foot"), true)
+        .unwrap();
+    let mut receiver = core.connect("xp");
+    receiver
+        .apply(vec![chora_scene::Command::Create {
+            id: "xp".into(),
+            kind: chora_scene::NodeKind::Group,
+            parent: chora_scene::ROOT.into(),
+            props: chora_scene::PropsUpdate {
+                claim: Some(Some([0.0, 0.0, 800.0, 600.0])),
+                ..chora_scene::PropsUpdate::default()
+            },
+        }])
+        .unwrap();
+    let answer = construct.give("s1", "xp");
+    assert!(
+        answer.is_ok(),
+        "a pending window is a window of the space: {answer:?}"
+    );
 }
