@@ -168,10 +168,13 @@ impl Construct {
     /// The construct gives an own window to `to`: a proposal of the
     /// book that the core settles. False when the window is not its own.
     pub(crate) fn propose_give(&mut self, surface: &str, to: &str) -> bool {
-        if self.book.give(surface, to) {
-            return true;
+        if !self.book.has(surface)
+            && to != crate::NAME
+            && (self.pending.iter()).any(|p| p.surface == surface)
+        {
+            self.book.keep(surface);
         }
-        to != crate::NAME && (self.pending.iter()).any(|p| p.surface == surface)
+        self.book.give(surface, to)
     }
 
     /// The core took the give: the phase `given`, and the pane goes.
