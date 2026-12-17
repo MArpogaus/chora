@@ -108,7 +108,6 @@ impl Construct {
             return Ok(());
         }
         if self.no_buffer(surface) {
-            self.book.keep(surface);
             self.pending.push(Pending {
                 surface: surface.into(),
                 label: label.into(),
