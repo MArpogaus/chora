@@ -104,11 +104,21 @@ impl Construct {
                 .collect()
         };
         let mut commands = Vec::new();
+        let mut order: Vec<(f64, f64, usize)> = want
+            .iter()
+            .map(|(k, b)| (b[0].round(), b[2].round(), *k))
+            .collect();
+        order.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        let mut pills = Self::row_pills(
+            &order.iter().map(|e| e.0).collect::<Vec<f64>>(),
+            &order.iter().map(|e| e.1).collect::<Vec<f64>>(),
+        );
+        Self::fit_row(&mut pills, &mut order, self.lens.w);
         let gone: Vec<usize> = self
             .neighbours
             .iter()
             .filter(|(k, (name, ..))| {
-                (want.iter()).all(|(w, _)| w != *k || self.panes[*w].name != *name)
+                (order.iter()).all(|(_, _, w)| *w != **k || self.panes[*w].name != *name)
             })
             .map(|(k, _)| *k)
             .collect();
@@ -119,21 +129,40 @@ impl Construct {
                 to: None,
             });
         }
-        let mut order: Vec<(f64, f64, usize)> = want
-            .iter()
-            .map(|(k, b)| (b[0].round(), b[2].round(), *k))
-            .collect();
-        order.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-        let pills = Self::row_pills(
-            &order.iter().map(|e| e.0).collect::<Vec<f64>>(),
-            &order.iter().map(|e| e.1).collect::<Vec<f64>>(),
-        );
         for ((_, right, k), (left, width)) in order.iter().zip(&pills) {
             let row = Some((*left, *width));
             let drawn = self.neighbour_width(*k, (*right - *left).floor(), row, &mut commands);
             commands.push(self.place_neighbour(*k, drawn, row.map(|(l, _)| l)));
         }
         commands
+    }
+
+    /// The row of the pills lies in the lens: a pill whose end passes the
+    /// lens does not draw, and the row shifts as a whole so that its first
+    /// pill stands at the lens and its last ends before it, which keeps the
+    /// gap of the row on the unit of the guide (D21).
+    fn fit_row(pills: &mut Vec<(f64, f64)>, order: &mut Vec<(f64, f64, usize)>, width: f64) {
+        while pills.len() > 1 {
+            let end = pills.len() - 1;
+            let (x, w) = pills[end];
+            if x + w <= width - 8.0 {
+                break;
+            }
+            pills.pop();
+            order.pop();
+        }
+        let Some((first, _)) = pills.first() else {
+            return;
+        };
+        let end = pills.len() - 1;
+        let last = pills[end].0 + pills[end].1;
+        let mut shift = ((width - 8.0) - last).min(0.0);
+        if first + shift < 8.0 {
+            shift = 8.0 - first;
+        }
+        for (left, _) in pills.iter_mut() {
+            *left += shift;
+        }
     }
 
     /// The pills of a laid row: as wide as their pane, and the next pill
