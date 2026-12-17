@@ -788,3 +788,63 @@ fn a_pending_window_can_be_given_while_it_waits() {
         "a pending window is a window of the space: {answer:?}"
     );
 }
+
+/// The row of the pills lies in the lens: a row whose first pill would
+/// stand left of the lens shifts as a whole, and a row whose last pill
+/// passes the lens drops it, so that no pill is clamped on its own and
+/// the gap stays on the unit of the guide (the cylinder of beat 7).
+#[test]
+fn the_row_of_the_pills_lies_in_the_lens() {
+    let mut construct = with_panes(
+        "label-row",
+        &[
+            ("a", [-100.0, 700.0], [400.0, 300.0]),
+            ("b", [300.0, 700.0], [400.0, 300.0]),
+            ("c", [700.0, 700.0], [400.0, 300.0]),
+        ],
+    );
+    let unit = construct.settings.value.style.unit;
+    let commands = construct.neighbour_labels(Some(2), false, false);
+    let pills: Vec<(f64, f64)> = (0..2)
+        .map(|k| {
+            let x = commands
+                .iter()
+                .find_map(|c| match c {
+                    Command::Update { id, props }
+                        if id.as_str() == crate::hud::neighbour_id(k).as_str() =>
+                    {
+                        props.transform.map(|t| t.translation_2d().0)
+                    }
+                    _ => None,
+                })
+                .expect("the pill is placed");
+            (x, construct.neighbours[&k].2)
+        })
+        .collect();
+    assert!(pills[0].0 >= 8.0, "the row stands left of the lens");
+    let gap = pills[1].0 - (pills[0].0 + pills[0].1);
+    let share = gap / unit;
+    assert!(
+        (share - share.round()).abs() * unit <= 0.5,
+        "the pills stand {gap} apart, no whole number of {unit}"
+    );
+    let lens_w = construct.lens.w;
+    let mut wide = with_panes(
+        "label-row-wide",
+        &[
+            ("a", [lens_w - 1200.0, 700.0], [400.0, 300.0]),
+            ("b", [lens_w - 800.0, 700.0], [400.0, 300.0]),
+            ("c", [lens_w - 400.0, 700.0], [400.0, 300.0]),
+        ],
+    );
+    let commands = wide.neighbour_labels(Some(0), false, false);
+    let placed: Vec<usize> = (0..2)
+        .filter(|k| {
+            commands.iter().any(|c| match c {
+                Command::Update { id, .. } => id.as_str() == crate::hud::neighbour_id(*k).as_str(),
+                _ => false,
+            })
+        })
+        .collect();
+    assert_eq!(placed, [1], "the pill past the lens does not draw");
+}
