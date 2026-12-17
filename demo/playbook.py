@@ -1557,6 +1557,8 @@ class Take:
         elif do == "drag_pull_back":
             sid = self.surface(s["window"])
             pane = self.S.rect(f"id:construct-pane-{sid}", self.screen)
+            if pane is None:
+                pane = self.S.rect(f"id:{sid}", self.screen)
             t.flush("back-prep")
             face = self.S.rect(f"id:construct-cube-face-{self.front()}", self.screen)
             if not pane or not face:
