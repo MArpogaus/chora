@@ -753,11 +753,20 @@ fn the_neighbour_pills_keep_the_unit_whether_the_cube_stands_back() {
 #[test]
 fn a_pending_window_can_be_given_while_it_waits() {
     let (mut construct, core, _lines) = on_core("give-pending", cube_core(json!([])));
-    core.model()
-        .lock()
-        .unwrap()
-        .scene
-        .add_surface("s1", chora_scene::SurfaceInfo::default());
+    let model = core.model();
+    {
+        let mut scene = model.lock().unwrap();
+        scene
+            .scene
+            .add_surface("s1", chora_scene::SurfaceInfo::default());
+        scene.scene.reserve("s1", Some(crate::NAME));
+    }
+    core.connect(crate::NAME)
+        .apply(vec![chora_scene::Command::Attach {
+            surface: "s1".into(),
+            parent: chora_scene::ROOT.into(),
+        }])
+        .unwrap();
     construct
         .created(&super::free_window("s1", "foot"), true)
         .unwrap();

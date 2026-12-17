@@ -266,17 +266,26 @@ impl Construct {
         grab: Option<chora_scene::GivenGrab>,
     ) -> Result<Value, ClientError> {
         let refuse = |m: String| Err(ClientError::Rpc(RpcError::new(RpcError::REJECTED, m)));
-        let Some(pane) = self.panes.iter().find(|p| p.window() == Some(surface)) else {
-            return refuse(format!("{surface} is no pane"));
-        };
-        if !pane.attached {
-            return refuse(format!(
-                "the window {} belongs to another client, which gives it",
-                pane.name
-            ));
-        }
-        if !self.propose_give(surface, to) {
-            return refuse(format!("{surface} is no window of the construct"));
+        let pending = self.pending.iter().any(|p| p.surface == surface);
+        let pane = self.panes.iter().find(|p| p.window() == Some(surface));
+        match pane {
+            Some(pane) => {
+                if !pane.attached {
+                    return refuse(format!(
+                        "the window {} belongs to another client, which gives it",
+                        pane.name
+                    ));
+                }
+                if !self.propose_give(surface, to) {
+                    return refuse(format!("{surface} is no window of the construct"));
+                }
+            }
+            None if pending => {
+                if !self.propose_give(surface, to) {
+                    return refuse(format!("{surface} is no window of the construct"));
+                }
+            }
+            None => return refuse(format!("{surface} is no pane")),
         }
         let answer = match (self.rt.conn).give_dragged(surface, to, grab) {
             Ok(answer) => answer,
@@ -285,6 +294,7 @@ impl Construct {
                 return Err(ClientError::Rpc(err));
             }
         };
+        self.pending.retain(|p| p.surface != surface);
         self.gave(surface)?;
         self.forget_with(surface, false)?;
         Ok(answer)
