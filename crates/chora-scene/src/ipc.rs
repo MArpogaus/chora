@@ -1318,12 +1318,7 @@ impl Client {
         let deadline = Instant::now() + timeout;
         loop {
             let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return Ok(None);
-            }
-            self.reader.get_ref().set_read_timeout(Some(left))?;
-            let message = self.read();
-            self.reader.get_ref().set_read_timeout(None)?;
+            let message = self.read_within(left)?;
             match message {
                 Ok(message) => self.queue(message),
                 Err(ClientError::Io(e))
@@ -1351,6 +1346,22 @@ impl Client {
         if let Some(event) = message.params.and_then(|p| serde_json::from_value(p).ok()) {
             self.events.push_back(event);
         }
+    }
+
+    /// Reads a message and waits at most `left` for it; with no time left
+    /// it reads what has come already. The outer error is that of the
+    /// socket's settings, the inner one that of the read.
+    fn read_within(&mut self, left: Duration) -> Result<Result<Message, ClientError>, ClientError> {
+        if left.is_zero() {
+            self.reader.get_ref().set_nonblocking(true)?;
+            let message = self.read();
+            self.reader.get_ref().set_nonblocking(false)?;
+            return Ok(message);
+        }
+        self.reader.get_ref().set_read_timeout(Some(left))?;
+        let message = self.read();
+        self.reader.get_ref().set_read_timeout(None)?;
+        Ok(message)
     }
 
     /// A timeout keeps the bytes of the line so far for the next read.
@@ -1569,6 +1580,32 @@ mod tests {
                 output: None
             })
         );
+    }
+
+    /// A plugin whose deadline has passed waits for no time. It must hear
+    /// what the core sent all the same: the construct, whose hints ended
+    /// while a person held the cube, never heard the hand let go.
+    #[test]
+    fn no_wait_still_hears_what_the_core_sent() {
+        let (client, server) = UnixStream::pair().unwrap();
+        let mut writer = server.try_clone().unwrap();
+        writeln!(writer, r#"{{"jsonrpc":"2.0","id":1,"result":null}}"#).unwrap();
+        let mut client = Client::from_stream(client, &hello()).unwrap();
+        assert!(client.next_event_timeout(Duration::ZERO).unwrap().is_none());
+        for _ in 0..2 {
+            let event = r#"{"jsonrpc":"2.0","method":"event","params":{"event":"animation.done"}}"#;
+            writeln!(writer, "{event}").unwrap();
+        }
+        for _ in 0..2 {
+            let heard = client.next_event_timeout(Duration::ZERO).unwrap();
+            assert!(
+                matches!(heard, Some(Event::AnimationDone { .. })),
+                "{heard:?}"
+            );
+        }
+        assert!(client.next_event_timeout(Duration::ZERO).unwrap().is_none());
+        drop((writer, server));
+        assert!(client.next_event_timeout(Duration::ZERO).is_err());
     }
 
     #[test]

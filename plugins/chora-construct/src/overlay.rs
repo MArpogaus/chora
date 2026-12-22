@@ -543,6 +543,13 @@ fn close_word(query: &str, language: chora_kit::words::Language) -> String {
 }
 
 impl Construct {
+    /// When the time of the hints ends; never while the cube turns or a
+    /// hand holds it, as the time stands still then.
+    pub(crate) fn hint_deadline(&self) -> Option<Instant> {
+        let turning = self.cube.as_ref().is_some_and(crate::cube::Host::turning);
+        self.hints.until.filter(|_| !turning)
+    }
+
     /// The set of hints that applies now, and the hint of the pointer,
     /// none while a command surface, a question or a moving pane hides
     /// them. A change of the camera into or out of a pane starts the time
@@ -567,8 +574,7 @@ impl Construct {
         }
         self.hints.flown = flown;
         self.hints.engaged = engaged;
-        let turning = self.cube.as_ref().is_some_and(crate::cube::Host::turning);
-        if !turning && self.hints.until.is_some_and(|t| t <= now) {
+        if self.hint_deadline().is_some_and(|t| t <= now) {
             self.hints.until = None;
         }
         let stood_back = self.cube.as_ref().is_some_and(|c| !c.view().forwards());

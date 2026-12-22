@@ -70,34 +70,45 @@ impl Construct {
         Ok(())
     }
 
+    /// A pane waits for its plugin or its window manager.
+    fn waits_for_plugins(&self) -> bool {
+        self.waiting.iter().any(|w| w.pane.kind != Kind::Program)
+    }
+
+    /// How long the construct sleeps when nothing happens: until its next
+    /// frame or its next deadline.
+    pub(crate) fn wait(&self) -> Duration {
+        let wait = if self.glide.is_some()
+            || self.stride.is_some()
+            || self.effects.animating()
+            || !self.lifts.is_empty()
+            || self.cube_turns()
+            || self.theme_fade.is_some()
+        {
+            FRAME
+        } else if self.waits_for_plugins() {
+            RETRY
+        } else {
+            Duration::from_secs(3600)
+        };
+        (self.cube_deadline().into_iter())
+            .chain(self.lifts.values().map(|lift| {
+                let left = lift.until();
+                Instant::now() + left.saturating_duration_since(chora_kit::clock::now())
+            }))
+            .chain(self.hint_deadline())
+            .chain(self.rising().then(|| Instant::now() + FRAME))
+            .chain(self.doors.deadline())
+            .fold(wait, |wait, t| {
+                wait.min(t.saturating_duration_since(Instant::now()))
+            })
+    }
+
     /// Handles events; during a glide, frames come every 16 ms.
     pub(crate) fn serve(&mut self) -> Result<(), ClientError> {
         loop {
-            let plugins = self.waiting.iter().any(|w| w.pane.kind != Kind::Program);
-            let wait = if self.glide.is_some()
-                || self.stride.is_some()
-                || self.effects.animating()
-                || !self.lifts.is_empty()
-                || self.cube_turns()
-                || self.theme_fade.is_some()
-            {
-                FRAME
-            } else if plugins {
-                RETRY
-            } else {
-                Duration::from_secs(3600)
-            };
-            let wait = (self.cube_deadline().into_iter())
-                .chain(self.lifts.values().map(|lift| {
-                    let left = lift.until();
-                    Instant::now() + left.saturating_duration_since(chora_kit::clock::now())
-                }))
-                .chain(self.hints.until)
-                .chain(self.rising().then(|| Instant::now() + FRAME))
-                .chain(self.doors.deadline())
-                .fold(wait, |wait, t| {
-                    wait.min(t.saturating_duration_since(Instant::now()))
-                });
+            let plugins = self.waits_for_plugins();
+            let wait = self.wait();
             match self.rt.conn.next_event_timeout(wait)? {
                 Some(event) => runtime::dispatch(self, event)?,
                 None if plugins => self.retry_plugins()?,

@@ -1509,6 +1509,29 @@ fn the_pull_key_is_named_in_a_face_window_stood_back_with_no_pane_beside() {
     );
 }
 
+/// The time of the hints ends while a person holds the cube. It stays
+/// until the cube rests, so it is no deadline: the construct span without
+/// a pause and never heard the hand move or let go.
+#[test]
+fn the_end_of_the_hints_wakes_no_construct_whose_cube_is_held() {
+    let (mut construct, _core, _lines) = with_hint_bar("held-hints");
+    let now = std::time::Instant::now();
+    let host = construct.cube.as_mut().unwrap();
+    host.live = Some(super::Live {
+        base: host.angle,
+        from: host.angle,
+        width: 640.0,
+        samples: Vec::new(),
+    });
+    construct.hints.until = Some(now);
+    construct.draw_hints().unwrap();
+    assert!(construct.hints.until.is_some(), "the time stands still");
+    let wait = construct.wait();
+    assert!(!wait.is_zero(), "the end of the hints is no deadline now");
+    construct.cube.as_mut().unwrap().live = None;
+    assert!(construct.wait().is_zero(), "at rest the hints end now");
+}
+
 /// Flown into a pane from the cube stood back, as a program started from
 /// Programs or the click on a pane does, no hint bar shows over the
 /// window of the pane (dm-1; it named the way out, co-65).
