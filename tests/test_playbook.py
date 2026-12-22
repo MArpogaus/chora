@@ -191,16 +191,14 @@ class File(unittest.TestCase):
         self.assertEqual(len(flushed), 1, "the cues before it have run")
         t.step({"do": "forget", "what": "greeting"})
 
-    def test_the_burn_card_says_what_the_story_says_dj2_18(self):
-        """dj2-18: the person says yes to the burn by voice and the caption says ashes: the card does not say that a spoken yes
-        does not count, and does not promise that the panes come back."""
+    def test_the_burn_card_is_the_one_of_the_helper_dj2_18(self):
+        """dj2-18: the card of the burn is the question of the real helper about its tool, so the take writes no words of
+        its own into it; the burn closes what it burns."""
         beat = next(b for b in playbook.load()["beats"] if b["id"] == 9)
-        asks = [s["data"] for st in beat["stages"] for s in st.get("steps", []) if s.get("event") == "voice.confirm"]
-        self.assertEqual(len(asks), 1)
-        self.assertFalse(asks[0].get("physical"), "a spoken yes answers it")
-        words = f"{asks[0]['prompt']} {asks[0]['detail']}".lower()
-        self.assertIn("ashes", words)
-        self.assertNotIn("restore", words)
+        steps = [s for st in beat["stages"] for s in st["steps"]]
+        self.assertFalse([s for s in steps if s.get("event") == "voice.confirm"], "a staged card")
+        asked = [s for s in steps if s.get("tool") == "effects__burn"]
+        self.assertEqual([(s["do"], s["args"]["after"], s["args"]["all"]) for s in asked], [("say", "close", True)])
 
 
 class Validate(unittest.TestCase):
@@ -496,7 +494,7 @@ class Asserts(unittest.TestCase):
         self.assertTrue(any("0 fires for 1 panes" in m for m in cold), cold)
         self.assertTrue(any("nothing burnt" in m for m in burning(None, [face])))
         missed = burning({"panes": ["construct-cube-face-1"], "fires": ["fx-1-0"]}, [face])
-        self.assertTrue(any("construct-cube-face-0 shows but did not burn" in m for m in missed), missed)
+        self.assertTrue(any("construct-cube-face-0 did not burn" in m for m in missed), missed)
         gone = [{**face, "opacity": 0}, {**away, "opacity": 0}]
         self.assertEqual(self.check([{"panes": {"hidden": "all"}}], snap(nodes=gone)), [])
         self.assertTrue(self.check([{"panes": {"hidden": "all"}}], snap(nodes=[face, gone[1]])))
@@ -597,28 +595,30 @@ class Asserts(unittest.TestCase):
         self.assertIn("fade=t=out:st=10.000:d=", graph.split("drawtext")[0], "the picture fades to black before the line is drawn")
 
     def test_the_stages_of_beat_9_record_the_burn_to_its_end_dm_26(self):
-        beat = next(b for b in playbook.load()["beats"] if b["id"] == 9)
-        steps = [s for stage in beat["stages"] for s in stage.get("steps") or []]
-        call = next(i for i, s in enumerate(steps) if s["do"] == "call" and s.get("method") == "burn")
-        ms = steps[call]["params"]["duration_ms"]
-        after = [st for st in beat["stages"] if any(s.get("method") == "burn" for s in st.get("steps") or [])]
-        later = beat["stages"][beat["stages"].index(after[0]):]
-        waited = sum(s["seconds"] for s in steps[call:] if s["do"] == "wait") + (playbook.STAGE_LEAD + playbook.STAGE_SETTLE) * (len(later) - 1)
-        self.assertGreaterEqual(waited, ms / 1000 + 1.0, "the stages from the call on record the burn, the ashes and the closing line")
-        before = sum(s["seconds"] for s in steps[call:] if s["do"] == "wait" and not s.get("closing")) + (playbook.STAGE_LEAD + playbook.STAGE_SETTLE) * (len(later) - 1)
+        stages = next(b for b in playbook.load()["beats"] if b["id"] == 9)["stages"]
+        first = next(i for i, st in enumerate(stages) if any(s["do"] == "burning" for s in st["steps"]))
+        asked = next(s for st in stages for s in st["steps"] if s.get("tool") == "effects__burn")
+        steps = [s for st in stages[first:] for s in st["steps"]]
+        burning = next(i for i, s in enumerate(steps) if s["do"] == "burning")
+        ms = asked["args"]["duration_ms"]
+        self.assertEqual(steps[burning]["ms"], ms, "the take films the burn that the person asked for")
+        waits = [s for s in steps[burning:] if s["do"] == "wait"]
+        between = (playbook.STAGE_LEAD + playbook.STAGE_SETTLE) * (len(stages) - first - 1)
+        whole = sum(s["seconds"] for s in waits) + between
+        self.assertGreaterEqual(whole, ms / 1000 + 1.0, "the stages from the yes on record the burn, the ashes and the closing line")
+        before = sum(s["seconds"] for s in waits if not s.get("closing")) + between
         self.assertLessEqual(before, ms / 1000 + 1.5, "dj1-10: the closing line follows the ashes within 1.5 s, the stage is not empty")
 
     def test_beat_9_answers_the_question_of_the_helper_by_the_card_dm_25(self):
         beat = next(b for b in playbook.load()["beats"] if b["id"] == 9)
-        stages = beat["stages"]
-        steps = [s for stage in stages for s in stage.get("steps") or []]
+        steps = [s for stage in beat["stages"] for s in stage["steps"]]
         self.assertFalse([s for s in steps if s["do"] == "key" and s["keys"] == "Alt+y"], "the card has buttons")
-        answer = next(i for i, stage in enumerate(stages) if any(x["do"] == "answer" and x["button"] in (True, "yes") for x in stage.get("steps") or []))
-        asserts = stages[answer]["assert"]
-        self.assertIn({"answered": True}, asserts)
-        self.assertIn({"node": {"absent": ["hud-card"]}}, asserts)
-        burn = next(i for i, stage in enumerate(stages) if any(s.get("method") == "burn" for s in stage.get("steps") or []))
-        self.assertLess(answer, burn, "the card closes before the burn")
+        self.assertFalse([s for s in steps if s.get("method") == "burn"], "the helper starts the burn, not the take")
+        order = [next(i for i, s in enumerate(steps) if match(s)) for match in (
+            lambda s: s.get("tool") == "effects__burn", lambda s: s["do"] == "answer", lambda s: s["do"] == "burning")]
+        self.assertEqual(order, sorted(order), "the question, the yes, the burn")
+        yes = next(st for st in beat["stages"] if any(s["do"] == "answer" for s in st["steps"]))
+        self.assertIn({"node": {"absent": ["hud-card"]}}, yes["assert"])
 
     def test_the_windows_of_the_take_are_kept(self):
         take = Take()
@@ -940,7 +940,7 @@ class Showcase(unittest.TestCase):
         self.assertEqual([(s["tool"], s["args"]) for s in said][0], ("construct__pane__manager", {"manager": "tiling", "size": [1280, 720]}))
         marked = {st["mark"]: st for st in stages if st.get("mark")}
         self.assertEqual(sorted(marked), ["tiling.in", "tiling.out"])
-        self.assertEqual(marked["tiling.in"]["steps"][0], {"do": "call", "client": "construct", "method": "pane.fly", "params": {"name": "tiling", "ms": 700}})
+        self.assertEqual(marked["tiling.in"]["steps"][0], {"do": "call", "client": "construct", "method": "pane.fly", "params": {"name": "tiling", "ms": 1400}})
         self.assertIn({"do": "key", "keys": "Alt+Escape"}, marked["tiling.out"]["steps"])
 
     def test_a_fly_out_that_steps_by_more_than_a_third_of_the_picture_is_a_pop_in_beats_3_5_6(self):
