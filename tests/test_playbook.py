@@ -11,6 +11,7 @@ import fcntl
 import json
 import os
 import pathlib
+import re
 import pty
 import select
 import signal
@@ -1227,6 +1228,20 @@ class Captions(unittest.TestCase):
             )
             self.assertEqual(graph.count("drawtext="), 1)
             self.assertIn("between(t,30.000,", graph)
+
+    def test_a_spoken_sentence_goes_when_the_next_one_starts(self):
+        said = [{"text": "open a terminal", "start": 30.0}, {"text": "and a browser", "start": 31.5}]
+        with tempfile.TemporaryDirectory() as work:
+            graph = playbook.caption_filter([], said, work)
+        self.assertIn("between(t,30.000,31.500)", graph)
+        self.assertIn("between(t,31.500,34.500)", graph)
+
+    def test_the_caption_of_a_beat_stands_above_the_label_of_the_face(self):
+        """The label of the face starts 112 px above the lower edge of a screen of 720 px."""
+        with tempfile.TemporaryDirectory() as work:
+            graph = playbook.caption_filter(self.SPANS[:1], [], work)
+        line = next(p for p in graph.split("drawtext=") if "fontsize=22" in p)
+        self.assertGreaterEqual(int(re.search(r"y=h-(\d+)", line)[1]) - 22 - 10, 112)
 
     def test_the_spans_of_the_beats_come_from_their_frames(self):
         results = [

@@ -1856,7 +1856,7 @@ def caption_spans(results, fps):
 
 def caption_filter(spans, said, work, closing=(), length=None):
     """The ffmpeg filter that draws the captions of the playbook on the video: the title and the line of a beat for
-    its first CAPTION_SECONDS at the lower left, a sentence the person says for SAID_SECONDS at the bottom centre. The
+    its first CAPTION_SECONDS at the lower left, a sentence the person says for SAID_SECONDS, or until the next one, at the bottom centre. The
     texts go through files (`textfile`), so no character of a caption needs escaping."""
     font = font_file()
     parts = []
@@ -1874,10 +1874,10 @@ def caption_filter(spans, said, work, closing=(), length=None):
         a, b = s["start"], min(s["end"], s["start"] + CAPTION_SECONDS)
         on = f"enable='between(t,{a:.3f},{b:.3f})'"
         common = f"fontfile={font}:fontcolor=white:alpha='{fade(a, b)}':box=1:boxcolor=0x1a1b26@0.82:{on}"
-        parts.append(f"drawtext=textfile={text(f'title-{n}', s['title'])}:{common}:fontsize=34:boxborderw=14|18:x=48:y=h-196")
-        parts.append(f"drawtext=textfile={text(f'line-{n}', s['line'])}:{common}:fontsize=22:boxborderw=10|18:x=48:y=h-136")
+        parts.append(f"drawtext=textfile={text(f'title-{n}', s['title'])}:{common}:fontsize=34:boxborderw=14|18:x=48:y=h-206")
+        parts.append(f"drawtext=textfile={text(f'line-{n}', s['line'])}:{common}:fontsize=22:boxborderw=10|18:x=48:y=h-146")
     for n, s in enumerate(said):
-        a, b = s["start"], s["start"] + SAID_SECONDS
+        a, b = s["start"], min([s["start"] + SAID_SECONDS] + [later["start"] for later in said[n + 1 :]])
         parts.append(f"drawtext=textfile={text(f'said-{n}', chr(8220) + s['text'] + chr(8221))}:fontfile={font}:fontcolor=white:fontsize=30:box=1:boxcolor=0x000000@0.6:boxborderw=12|20:x=(w-text_w)/2:y=h-230:alpha='{fade(a, b)}':enable='between(t,{a:.3f},{b:.3f})'")
     for n, c in enumerate(closing):
         a, b = c["start"], length if length is not None else c["start"] + 4.0
