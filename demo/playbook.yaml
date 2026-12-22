@@ -128,7 +128,7 @@ beats:
     - {do: say, text: Put xp on a cube next to it., tool: construct__cube__open, args: {faces: 4}, heard: true}
     - {do: wait, until: still, seconds: 4.0}
     - {do: answer, button: yes}
-    - {do: wait, until: still, seconds: 8.0}
+    - {do: wait, until: still, for: {faces: 4}, seconds: 8.0}
     - {do: windows, faces: [3, 2, null, null]}
     - {do: key, keys: Alt+Escape}
     - {do: wait, until: still, seconds: 6.0}
@@ -141,11 +141,11 @@ beats:
     - {do: say, text: Open a terminal., tool: run_program, args: {argv: [foot]}, heard: true}
     - {do: wait, until: still, seconds: 4.0}
     - {do: answer, button: yes}
-    - {do: wait, until: still, seconds: 4.0}
+    - {do: wait, until: still, for: {window: foot}, seconds: 4.0}
     - {do: say, text: And a browser on the docs., tool: run_program, args: {argv: [browser]}, heard: true}
     - {do: wait, until: still, seconds: 4.0}
     - {do: answer, button: yes}
-    - {do: wait, until: still, seconds: 6.0}
+    - {do: wait, until: still, for: {window: chromium-browser}, seconds: 6.0}
     assert:
     - {owner: {window: foot, look: construct}}
     - {owner: {window: chromium-browser, look: construct}}

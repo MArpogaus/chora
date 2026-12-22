@@ -1387,15 +1387,33 @@ class Take:
                 off.append(nid)
         return off
 
-    def wait_until(self, what, limit):
+    def missing(self, wanted):
+        """What of the state `wanted` of a wait is not there yet, as words, or None: `faces: N` is a cube with its window
+        manager up on N faces, `window: APP` a window of the program that shows its picture."""
+        if "faces" in wanted:
+            faces = (self.S.call("construct", "cube.list") or {}).get("faces") or []
+            up = sum(1 for f in faces if f.get("health") == "up")
+            if up != wanted["faces"]:
+                return f"{up} of {wanted['faces']} faces are up"
+        if "window" in wanted:
+            shown = [n for n in self.S.query("kind:surface") if (n.get("surface") or {}).get("app_id") == wanted["window"]]
+            if not any(any((n["surface"].get("size")) or []) for n in shown):
+                return f"the window {wanted['window']} shows no picture"
+        return None
+
+    def wait_until(self, what, limit, wanted=None):
         """The take runs on in tenths of a second until the scene reaches the state `what`: `flying` is the first reading
-        that differs from the one before the motion, `still` two readings that hold. Red after `limit` seconds."""
+        that differs from the one before the motion, `still` two readings that hold once the state `wanted` (`missing`)
+        is there: a scene that has not begun to move is still too. Red after `limit` seconds."""
         t = self.t
-        walked, start, last, held = 0.0, None, None, 0
+        walked, start, last, held, lacks = 0.0, None, None, 0, None
         while walked < limit:
             t.wait(0.1)
             t.flush("wait")
             walked += 0.1
+            lacks = self.missing(wanted or {})
+            if lacks:
+                continue
             sig = self.scene_signature()
             if what == "flying":
                 if start is None:
@@ -1407,7 +1425,7 @@ class Take:
                 last = sig
                 if held >= 2:
                     return
-        raise RuntimeError(f"the scene never reached {what} within {limit:.1f} s of the take")
+        raise RuntimeError(f"the scene never reached {what} within {limit:.1f} s of the take" + (f": {lacks}" if lacks else ""))
 
     def scene_signature(self):
         """What the person sees of the construct and xp scene: the rect and the opacity of every pane and face node,
@@ -1585,7 +1603,7 @@ class Take:
         elif do == "type":
             t.type_quick(s["text"])
         elif do == "wait" and s.get("until"):
-            self.wait_until(s["until"], float(s.get("seconds", 8.0)))
+            self.wait_until(s["until"], float(s.get("seconds", 8.0)), s.get("for"))
         elif do == "wait":
             t.wait(float(s["seconds"]))
         elif do == "pause":
