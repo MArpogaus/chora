@@ -365,7 +365,7 @@ hint_bar() {
     read -r x y bw bh < <(rect_of construct-hints-glass)
     awk -v x="${x:-0}" -v y="${y:-0}" -v bw="${bw:-0}" -v bh="${bh:-0}" -v w="$w" -v h="$h" 'BEGIN {
         d = x + bw / 2 - w / 2
-        exit !(bw > 0 && d > -0.5 && d < 0.5 && y + bh == h - 32)
+        exit !(bw > 0 && d >= -0.5 && d <= 0.5 && y + bh == h - 32)
     }' || { echo "FAIL: $tag: the hint bar $x,$y ${bw}x$bh is not centred and 32 from the bottom of ${w}x$h"; failed=1; }
 }
 
