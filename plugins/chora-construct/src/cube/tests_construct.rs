@@ -1518,6 +1518,28 @@ fn a_window_that_opens_while_the_cube_stands_back_shows_beside_it() {
     assert_eq!(at_of(&construct, "foot"), put, "and the step in leaves it");
 }
 
+/// Owner 12-14, 1:05: a pane beside the stood-back cube is as clear as the
+/// cube. The haze of the distance made a dark terminal there a flat grey
+/// card and the page of mc illegible.
+#[test]
+fn a_pane_beside_the_stood_back_cube_has_no_haze() {
+    let mut construct = with_panes("aside-clear", &[]);
+    stepped_back(&mut construct);
+    for (surface, app) in [("s9", "foot"), ("s10", "browser"), ("s11", "mail")] {
+        construct
+            .adopt(surface, app, None, crate::Hold::Taken, true)
+            .unwrap();
+    }
+    let look = construct.pane_look(None);
+    let eye = construct.pose;
+    for pane in &construct.panes {
+        let away = (pane.at[0] - eye.x).hypot(pane.at[1] - eye.z);
+        let far = (away / construct.lens.focal - 1.0).max(0.0) * look.reach;
+        let haze = crate::panes::haze_at(far, look.clear);
+        assert!(haze < 0.01, "{}: {haze} of it is fog at {far}", pane.name);
+    }
+}
+
 /// The window of a program that nobody asked the construct to start, as
 /// the voice or a shell starts it: no token, no reservation.
 fn free_window(surface: &str, app: &str) -> chora_kit::wm::Created {

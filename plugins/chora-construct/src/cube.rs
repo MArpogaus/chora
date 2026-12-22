@@ -161,7 +161,7 @@ pub(crate) struct Host {
     step: Option<Turn>,
     /// The pose that shows the front face at 1:1, and the window that
     /// had the keyboard before the step back.
-    home: Pose,
+    pub(crate) home: Pose,
     /// When the cube opened, until it has faded in (co-96).
     opened: Option<Instant>,
     focus: Option<(String, usize)>,

@@ -152,7 +152,9 @@ rule 5. `plans/construct-hud.md` adds the section.
 16. **The focused pane.** The focused pane has full opacity and an accent
     hairline with a soft glow. It is the pane flown into, else the pane
     under the pointer or ahead, as the pane label picks it. The other
-    panes fade into the fog with their distance.
+    panes fade into the fog with their distance. While a cube is open
+    the fog starts behind the panes beside it, so that they are as clear
+    as its faces.
 17. **A pane bends as one thing.** With the effect `wobbly`, a dragged
     pane bends in 3D. Its hairline, its glow, its mirror image and its
     shadow follow the bend, so that no gap opens between the content

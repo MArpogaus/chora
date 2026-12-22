@@ -33,7 +33,7 @@ const LABEL_GUESS: f64 = 160.0;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Aside {
     home: ([f64; 2], f64),
-    pub(super) beside: ([f64; 2], f64),
+    pub(crate) beside: ([f64; 2], f64),
 }
 
 impl Aside {

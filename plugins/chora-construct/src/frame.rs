@@ -281,7 +281,27 @@ impl Construct {
             gloss: self.gloss_now(),
             reach: self.lens.focal / self.radius(),
             ground: self.lens.ground / self.lens.focal,
+            clear: self.clear_to(),
         }
+    }
+
+    /// Where the haze of the panes starts, in leash radii: at `HAZE[0]`;
+    /// while a cube is open behind the farthest pane from where the person
+    /// stands before it, so that the panes beside the cube are as clear as
+    /// its faces. A pane counts at the place it glides to, so that the haze
+    /// holds still through a step.
+    fn clear_to(&self) -> f64 {
+        let near = crate::panes::HAZE[0];
+        let Some(host) = self.cube.as_ref() else {
+            return near;
+        };
+        let eye = host.home;
+        let away = |pane: &Pane| {
+            let [x, z] = (self.asides.get(&pane.name)).map_or(pane.at, |a| a.beside.0);
+            (x - eye.x).hypot(z - eye.z)
+        };
+        let farthest = self.panes.iter().map(away).fold(0.0, f64::max);
+        near.max((farthest - self.lens.focal) / self.radius())
     }
 
     /// The pane in focus: the pane flown into, else the pane under the
