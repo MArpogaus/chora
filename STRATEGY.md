@@ -58,6 +58,13 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Beat subsets mislead: beat 9 alone toggles Super+y into a cylinder; use 1-9 for the ending.
 
 ## Done
+- 12-22 (local, ccr-972cd62a-5ol6rp at 4a208ec88, NOT on dev until the gates and the full take are green):
+  review of the 31 commits of the local agent and the fixes for it; 0:59 (item 3) the pull is one motion
+  (57da0413a) and the panes beside the cube glide when they make room (4a208ec88); 1:05 (item 4) no haze on
+  the panes beside the cube (d4c5b7fcf); item 6 the xp beat follows the spawn of xp, balloon tail, taskbar
+  icons; the paperclip greets once (5ea69f4b5); spoken captions do not overlap (6d30cddd7).
+- Practice: read the PASS/FAIL lines of merge-gate.sh, one unknown step name runs nothing; look at the film
+  frame by frame, the film checks do not see a neighbour pane that jumps.
 - 12-16 0:50 (item 2): dev 512e4e6f0, full take 9/9 green. A title drag in xp holds the
   pointer on the face it was last on, so a window dragged past the screen edge stops at the
   edge of its face (it left every output for 0.3 s, then jumped to the nearest face). Tests:
