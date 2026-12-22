@@ -782,10 +782,9 @@ fn a_pending_window_can_be_given_while_it_waits() {
     );
 }
 
-/// The row of the pills lies in the lens: a row whose first pill would
-/// stand left of the lens shifts as a whole, and a row whose last pill
-/// passes the lens drops it, so that no pill is clamped on its own and
-/// the gap stays on the unit of the guide (the cylinder of beat 7).
+/// The row of the pills lies in the lens: a pill of a pane that passes the
+/// edge of the screen ends there, under the part of its pane that shows,
+/// and the gap stays on the unit of the guide (the cylinder of beat 7).
 #[test]
 fn the_row_of_the_pills_lies_in_the_lens() {
     let mut construct = with_panes(
@@ -822,22 +821,6 @@ fn the_row_of_the_pills_lies_in_the_lens() {
         "the pills stand {gap} apart, no whole number of {unit}"
     );
     let lens_w = construct.lens.w;
-    let mut wide = with_panes(
-        "label-row-wide",
-        &[
-            ("a", [lens_w - 1200.0, 700.0], [400.0, 300.0]),
-            ("b", [lens_w - 800.0, 700.0], [400.0, 300.0]),
-            ("c", [lens_w - 400.0, 700.0], [400.0, 300.0]),
-        ],
-    );
-    let commands = wide.neighbour_labels(Some(0), false, false);
-    let placed: Vec<usize> = (0..2)
-        .filter(|k| {
-            commands.iter().any(|c| match c {
-                Command::Update { id, .. } => id.as_str() == crate::hud::neighbour_id(*k).as_str(),
-                _ => false,
-            })
-        })
-        .collect();
-    assert_eq!(placed, [1], "the pill past the lens does not draw");
+    let end = pills[1].0 + pills[1].1;
+    assert!(end <= lens_w - 8.0, "the row ends at {end} of {lens_w}");
 }

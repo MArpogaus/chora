@@ -30,6 +30,9 @@ pub(crate) fn neighbour_shows([left, _, right, _]: [f64; 4], width: f64) -> bool
     all > 0.0 && seen >= 0.4 * all
 }
 
+/// The room between the labels of the panes and the edge of the screen.
+const LENS_EDGE: f64 = 8.0;
+
 impl Construct {
     /// An event `voice.KIND` of the voice agent: an open question hides
     /// the hints.
@@ -106,14 +109,16 @@ impl Construct {
         let mut commands = Vec::new();
         let mut order: Vec<(f64, f64, usize)> = want
             .iter()
-            .map(|(k, b)| (b[0].round(), b[2].round(), *k))
+            .map(|(k, b)| {
+                let inside = |x: f64| x.round().clamp(LENS_EDGE, self.lens.w - LENS_EDGE);
+                (inside(b[0]), inside(b[2]), *k)
+            })
             .collect();
         order.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-        let mut pills = Self::row_pills(
+        let pills = Self::row_pills(
             &order.iter().map(|e| e.0).collect::<Vec<f64>>(),
             &order.iter().map(|e| e.1).collect::<Vec<f64>>(),
         );
-        Self::fit_row(&mut pills, &mut order, self.lens.w);
         let gone: Vec<usize> = self
             .neighbours
             .iter()
@@ -137,51 +142,21 @@ impl Construct {
         commands
     }
 
-    /// The row of the pills lies in the lens: a pill whose end passes the
-    /// lens does not draw, and the row shifts as a whole so that its first
-    /// pill stands at the lens and its last ends before it, which keeps the
-    /// gap of the row on the unit of the guide (D21).
-    fn fit_row(pills: &mut Vec<(f64, f64)>, order: &mut Vec<(f64, f64, usize)>, width: f64) {
-        while pills.len() > 1 {
-            let end = pills.len() - 1;
-            let (x, w) = pills[end];
-            if x + w <= width - 8.0 {
-                break;
-            }
-            pills.pop();
-            order.pop();
-        }
-        let Some((first, _)) = pills.first() else {
-            return;
-        };
-        let end = pills.len() - 1;
-        let last = pills[end].0 + pills[end].1;
-        let mut shift = ((width - 8.0) - last).min(0.0);
-        if first + shift < 8.0 {
-            shift = 8.0 - first;
-        }
-        for (left, _) in pills.iter_mut() {
-            *left += shift;
-        }
-    }
-
-    /// The pills of a laid row: as wide as their pane, and the next pill
-    /// starts one whole unit of the guide after the end of this one, so
-    /// that the rounding of the edges of a pane cannot move the gap off the
-    /// unit.
+    /// The pills of the panes from `lefts` to `rights`, in order: each
+    /// under its pane and as wide, but its start moves by half a unit of
+    /// the guide at most, so that the gap to the pill before it is whole
+    /// units and one at least, whatever the edges of the panes round to
+    /// (D21).
     #[must_use]
     pub fn row_pills(lefts: &[f64], rights: &[f64]) -> Vec<(f64, f64)> {
-        let mut out = Vec::with_capacity(lefts.len());
-        let mut end = 0.0;
-        for (i, &left) in lefts.iter().enumerate() {
-            let x = if i == 0 {
-                left
-            } else {
-                end + crate::hints::GAP
-            };
-            let w = (rights[i] - left).max(16.0);
-            out.push((x, w));
-            end = x + w;
+        let unit = crate::hints::GAP;
+        let mut out: Vec<(f64, f64)> = Vec::with_capacity(lefts.len());
+        for (&left, &right) in lefts.iter().zip(rights) {
+            let x = out.last().map_or(left, |(x, w)| {
+                let end = x + w;
+                end + ((left - end) / unit).round().max(1.0) * unit
+            });
+            out.push((x, (right - x).max(16.0)));
         }
         out
     }
@@ -317,6 +292,27 @@ impl Construct {
 #[cfg(test)]
 mod tests {
     use super::label_hidden;
+
+    /// The cube stands between the panes of the recording: the labels of
+    /// the panes at its right were chained to those at its left and lay
+    /// on the cube (0:56 of the take of 512e4e6f0).
+    #[test]
+    fn a_pill_stays_under_its_pane_across_a_gap() {
+        let (lefts, rights) = ([32.0, 215.0, 917.0, 1097.0], [207.0, 364.0, 1089.0, 1271.0]);
+        let pills = super::Construct::row_pills(&lefts, &rights);
+        for ((x, w), (left, right)) in pills.iter().zip(lefts.iter().zip(rights)) {
+            assert!((x - left).abs() <= 4.0, "a pill at {x} of a pane at {left}");
+            assert!(
+                (x + w - right).abs() <= 4.0,
+                "a pill to {} of {right}",
+                x + w
+            );
+        }
+        for pair in pills.windows(2) {
+            let gap = pair[1].0 - (pair[0].0 + pair[0].1);
+            assert!(gap >= 8.0 && gap % 8.0 == 0.0, "a gap of {gap}");
+        }
+    }
 
     #[test]
     fn a_pane_label_hides_while_a_cube_is_open_stood_back_or_stepped_in() {
