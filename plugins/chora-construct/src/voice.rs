@@ -62,6 +62,7 @@ impl Construct {
         let away = [
             self.flown.is_some(),
             self.moving.is_some(),
+            !self.lifts.is_empty(),
             self.effects.animating(),
             self.list.is_some(),
             self.help,

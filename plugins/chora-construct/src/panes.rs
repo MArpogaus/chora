@@ -284,7 +284,7 @@ impl Construct {
             commands.push(configure(surface, size));
         }
         self.rt.conn.apply(commands)?;
-        self.make_room(i, None)?;
+        self.make_room(i, Some(self.shows_at(i)))?;
         self.frame()
     }
 
@@ -489,8 +489,8 @@ impl Construct {
     /// The size and the transform of a pane, of its mirror image and of
     /// the shader node of its source, after a move or a resize.
     pub(crate) fn placed(&self, pane: &Pane) -> Vec<Command> {
-        let lifting = (self.lift.as_ref())
-            .is_some_and(|(name, until)| *name == pane.name && chora_kit::clock::now() < *until);
+        let lifting =
+            (self.lifts.get(&pane.name)).is_some_and(|lift| chora_kit::clock::now() < lift.until());
         self.placed_with(pane, lifting)
     }
 

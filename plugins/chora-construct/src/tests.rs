@@ -752,16 +752,20 @@ fn the_end_of_a_lift_does_not_place_a_dragged_pane_again() {
         placed: true,
     });
     let node = construct.panes[0].node();
+    let lift = |path| Lift {
+        start: chora_kit::clock::now(),
+        path,
+    };
     let moves_it = |commands: &[Command]| {
         commands.iter().any(|c| {
             matches!(c, Command::Update { id, props } if *id == node && props.transform.is_some())
         })
     };
     let over = chora_kit::clock::now() + std::time::Duration::from_secs(1);
-    construct.lift = Some(("probe".into(), chora_kit::clock::now()));
+    construct.lifts.insert("probe".into(), lift(Vec::new()));
     let rest = construct.lift_end(over);
     assert!(moves_it(&rest), "a lift without a drag ends in its place");
-    construct.lift = Some(("probe".into(), chora_kit::clock::now()));
+    construct.lifts.insert("probe".into(), lift(Vec::new()));
     construct.moving = Some(Moving {
         name: "probe".into(),
         from: [10.0, 10.0],
@@ -775,7 +779,7 @@ fn the_end_of_a_lift_does_not_place_a_dragged_pane_again() {
         !moves_it(&dragged),
         "the end of the lift places the dragged pane at the pointer again: {dragged:?}"
     );
-    assert!(construct.lift.is_none(), "the lift is over");
+    assert!(construct.lifts.is_empty(), "the lift is over");
 }
 
 /// dm-21: the lift is made of frames of the plugin, not of an animation of the core: the first
@@ -791,7 +795,8 @@ fn the_lift_moves_the_pane_frame_by_frame_to_its_place() {
         ..PropsUpdate::default()
     };
     let start = chora_kit::clock::now();
-    construct.lift_path = Some((start, vec![("n".into(), at(0.0), at(100.0))]));
+    let path = vec![("n".into(), at(0.0), at(100.0))];
+    construct.lifts.insert("n".into(), Lift { start, path });
     let ms = |t: f64| start + std::time::Duration::from_secs_f64(t / 1000.0);
     let x = |commands: Vec<Command>| match commands.as_slice() {
         [Command::Update { props, .. }] => (
@@ -812,7 +817,22 @@ fn the_lift_moves_the_pane_frame_by_frame_to_its_place() {
     }
     let (end, _) = x(construct.lift_frame(ms(LIFT_MS + 16.0)));
     assert!((end - 100.0).abs() < 1e-9, "in its place: {end}");
+    construct.lift_end(ms(2000.0));
     assert!(construct.lift_frame(ms(2000.0)).is_empty(), "then no more");
+}
+
+/// A pane that closes on its way takes its lift with it: a frame for a node that is gone fails.
+#[test]
+fn a_pane_that_is_gone_lifts_no_more() {
+    let (mut construct, _methods) = on_fake_core("lift-gone");
+    let props = PropsUpdate::default();
+    let lift = Lift {
+        start: chora_kit::clock::now(),
+        path: vec![("n".into(), props.clone(), props)],
+    };
+    construct.lifts.insert("gone".into(), lift);
+    construct.lifted().unwrap();
+    assert!(construct.lifts.is_empty(), "the lift went with its pane");
 }
 
 /// The steps of a lift from the commands `from` to the commands `to`, for each node in both.
@@ -861,9 +881,8 @@ fn the_pane_follows_the_pointer_during_the_lift() {
     construct.panes[0].at = [-150.0, 1200.0];
     let to = construct.placed_with(&construct.panes[0], false);
     let start = chora_kit::clock::now();
-    construct.lift_path = Some((start, lift_steps(&from, &to)));
-    let until = start + std::time::Duration::from_secs_f64(LIFT_MS / 1000.0);
-    construct.lift = Some(("p".into(), until));
+    let path = lift_steps(&from, &to);
+    construct.lifts.insert("p".into(), Lift { start, path });
     let mut last = left(&from).expect("the start");
     let mut at = last;
     for k in 1..=8_u32 {

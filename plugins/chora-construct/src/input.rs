@@ -664,9 +664,7 @@ impl Construct {
                 crate::log::log_warn!("chora-construct: {surface} stays: {err}");
             }
         } else if inside {
-            let from = self.placed_with(&self.panes[i], false);
-            let b = self.screen_box_of(&self.panes[i]);
-            self.make_room(i, Some((from, f64::midpoint(b[0], b[2]))))?;
+            self.make_room(i, Some(self.shows_at(i)))?;
         }
         self.frame()
     }

@@ -10,7 +10,7 @@
 use std::time::{Duration, Instant};
 
 use super::{
-    BTN_LEFT, ClientError, Construct, Event, FLY_MS, LIFT_MS, Moving, NAME, PressState, cube,
+    BTN_LEFT, ClientError, Construct, Event, FLY_MS, LIFT_MS, Lift, Moving, NAME, PressState, cube,
     float, give, space, space::Pose,
 };
 use chora_kit::effects::Target;
@@ -910,34 +910,29 @@ impl Construct {
             from.extend(self.unhold(&surface));
         }
         self.rt.conn.apply(from)?;
-        self.lift_path = Some((chora_kit::clock::now(), path));
-        let until = chora_kit::clock::now() + Duration::from_secs_f64(LIFT_MS / 1000.0);
-        self.lift = Some((self.panes[i].name.clone(), until));
+        let start = chora_kit::clock::now();
+        let name = self.panes[i].name.clone();
+        self.lifts.insert(name, Lift { start, path });
         Ok(())
     }
 
-    /// The pane `i` glides to `to` over `LIFT_MS`, its face to the eye,
+    /// The pane `i` glides over `LIFT_MS` to the centre and the yaw `to`,
     /// with a place in every frame (P3): from the place of the commands
     /// `from`, or where a lift of it has it on the way.
     pub(crate) fn glide_pane(
         &mut self,
         i: usize,
-        to: [f64; 2],
+        to: ([f64; 2], f64),
         from: Vec<Command>,
     ) -> Result<(), ClientError> {
-        let now = chora_kit::clock::now();
-        let lifting = (self.lift.as_ref()).is_some_and(|(name, _)| *name == self.panes[i].name);
-        let from = match lifting.then(|| self.lift_frame(now)) {
-            Some(frame) if !frame.is_empty() => frame,
-            _ => from,
-        };
-        self.panes[i].put(to, [self.pose.x, self.pose.z]);
-        self.asides.remove(&self.panes[i].name);
+        let start = chora_kit::clock::now();
+        let name = self.panes[i].name.clone();
+        let on_the_way = (self.lifts.get(&name)).map(|lift| self.lift_at(&name, lift, start));
+        let from = on_the_way.unwrap_or(from);
+        (self.panes[i].at, self.panes[i].yaw) = to;
         let path = lift_steps(&from, &self.placed_with(&self.panes[i], false));
         self.rt.conn.apply(from)?;
-        self.lift_path = Some((now, path));
-        let until = now + Duration::from_secs_f64(LIFT_MS / 1000.0);
-        self.lift = Some((self.panes[i].name.clone(), until));
+        self.lifts.insert(name, Lift { start, path });
         Ok(())
     }
 
@@ -1002,31 +997,42 @@ impl Construct {
         }
     }
 
-    /// The end of a lift: the pane is placed where the drag has it.
+    /// One frame of the lifts. After the last one the space is drawn
+    /// again: the labels, which stay away meanwhile, are back.
     pub(crate) fn lifted(&mut self) -> Result<(), ClientError> {
+        if self.lifts.is_empty() {
+            return Ok(());
+        }
+        let panes = &self.panes;
+        (self.lifts).retain(|name, _| panes.iter().any(|p| p.name == *name));
         let now = chora_kit::clock::now();
         let mut commands = self.lift_frame(now);
         commands.extend(self.lift_end(now));
-        if commands.is_empty() {
-            return Ok(());
+        self.rt.conn.apply(commands)?;
+        if self.lifts.is_empty() {
+            self.frame()?;
         }
-        self.rt.conn.apply(commands)
+        Ok(())
     }
 
-    /// One frame of the lift at `now`: the pane, its mirror image and
+    /// The panes that lift at `now`, each on its way ([`Self::lift_at`]).
+    pub(crate) fn lift_frame(&self, now: Instant) -> Vec<Command> {
+        (self.lifts.iter())
+            .flat_map(|(name, lift)| self.lift_at(name, lift, now))
+            .collect()
+    }
+
+    /// One frame of the `lift` of the pane `name` at `now`: the pane, its mirror image and
     /// what else lifts are on their way from the face to their place,
     /// slowing down (`EaseOut`), to where the drag has the pane at `now`,
     /// so that the pane follows the pointer and no jump is left for the
     /// end of the lift (P3). Updates of the nodes that the drag
     /// sends do not end it (dm-21).
-    pub(crate) fn lift_frame(&mut self, now: Instant) -> Vec<Command> {
-        let Some((start, path)) = &self.lift_path else {
-            return Vec::new();
-        };
-        let k = (now.saturating_duration_since(*start).as_secs_f64() * 1000.0 / LIFT_MS).min(1.0);
+    fn lift_at(&self, name: &str, lift: &Lift, now: Instant) -> Vec<Command> {
+        let ms = now.saturating_duration_since(lift.start).as_secs_f64() * 1000.0;
+        let k = (ms / LIFT_MS).min(1.0);
         let e = 1.0 - (1.0 - k) * (1.0 - k);
-        let here = (self.lift.as_ref())
-            .and_then(|(name, _)| self.panes.iter().find(|p| p.name == *name))
+        let here = (self.panes.iter().find(|p| p.name == name))
             .map(|pane| self.placed_with(pane, false))
             .unwrap_or_default();
         let at = |id: &str| {
@@ -1035,35 +1041,32 @@ impl Construct {
                 _ => None,
             })
         };
-        let commands = (path.iter())
+        (lift.path.iter())
             .map(|(id, from, to)| Command::Update {
                 id: id.clone(),
                 props: blend(from, at(id).unwrap_or(to), e),
             })
-            .collect();
-        if k >= 1.0 {
-            self.lift_path = None;
-        }
-        commands
+            .collect()
     }
 
-    /// The commands for the end of a lift at `now`, none while it runs.
+    /// The commands for the end of the lifts that are over at `now`.
     /// A drag that goes on keeps its pane where the frames of the lift
     /// left it, which is where the drag has it ([`Self::lift_frame`]
     /// blends to that place), so that no jump is left for the end.
     pub(crate) fn lift_end(&mut self, now: Instant) -> Vec<Command> {
-        let Some((name, until)) = self.lift.clone() else {
-            return Vec::new();
-        };
-        if now < until {
-            return Vec::new();
-        }
-        self.lift = None;
-        let dragged = self.moving.as_ref().is_some_and(|m| m.name == name);
-        match self.pane_named(&name) {
-            Ok(i) if !dragged => self.placed(&self.panes[i]),
-            _ => Vec::new(),
-        }
+        let mut over = Vec::new();
+        self.lifts.retain(|name, lift| {
+            let on_the_way = now < lift.until();
+            if !on_the_way {
+                over.push(name.clone());
+            }
+            on_the_way
+        });
+        let dragged = self.moving.as_ref().map(|m| &m.name);
+        (self.panes.iter())
+            .filter(|p| over.contains(&p.name) && Some(&p.name) != dragged)
+            .flat_map(|p| self.placed(p))
+            .collect()
     }
 
     /// The press of `move` that comes with a window and its drag, at a

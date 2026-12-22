@@ -77,7 +77,7 @@ impl Construct {
             let wait = if self.glide.is_some()
                 || self.stride.is_some()
                 || self.effects.animating()
-                || self.lift.is_some()
+                || !self.lifts.is_empty()
                 || self.cube_turns()
                 || self.theme_fade.is_some()
             {
@@ -88,8 +88,9 @@ impl Construct {
                 Duration::from_secs(3600)
             };
             let wait = (self.cube_deadline().into_iter())
-                .chain(self.lift.as_ref().map(|(_, until)| {
-                    Instant::now() + until.saturating_duration_since(chora_kit::clock::now())
+                .chain(self.lifts.values().map(|lift| {
+                    let left = lift.until();
+                    Instant::now() + left.saturating_duration_since(chora_kit::clock::now())
                 }))
                 .chain(self.hints.until)
                 .chain(self.rising().then(|| Instant::now() + FRAME))

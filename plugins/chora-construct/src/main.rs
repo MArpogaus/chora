@@ -467,6 +467,22 @@ enum Grab {
 /// A node of the lift of a pane: its id and its props at the start and at the end.
 type LiftStep = (String, PropsUpdate, PropsUpdate);
 
+/// A pane on its way to its place over `LIFT_MS`. The plugin moves it one
+/// frame at a time, as an animation of the core ends with the first update
+/// of its node, which the wobble of a drag sends at once (dm-21).
+struct Lift {
+    start: Instant,
+    /// Each node of the pane with its props at the start and at the end.
+    path: Vec<LiftStep>,
+}
+
+impl Lift {
+    /// When the pane is in its place.
+    fn until(&self) -> Instant {
+        self.start + Duration::from_secs_f64(LIFT_MS / 1000.0)
+    }
+}
+
 /// A drag with the modifier: the pane, the press, and its centre and
 /// yaw then, and when it started.
 struct Moving {
@@ -641,13 +657,9 @@ struct Construct {
     /// The theme that the space shows, and the fade to the theme of the settings.
     lit_theme: config::Theme,
     theme_fade: Option<ThemeFade>,
-    /// The pane that lifts out of a face and when it has lifted.
-    lift: Option<(String, Instant)>,
-    /// The way of the lift, from its start: the node, its props at the
-    /// start and at the end. The plugin moves the pane along it one frame
-    /// at a time, as an animation of the core ends with the first update
-    /// of its node, which the wobble of the drag sends at once (dm-21).
-    lift_path: Option<(Instant, Vec<LiftStep>)>,
+    /// The panes on their way, by name: the one that lifts out of a face
+    /// and those that make room for another.
+    lifts: BTreeMap<String, Lift>,
     /// The plane of a window that is being pulled from it, face and window: it holds the place of
     /// the window, whose pane is clear, until the pane takes it over in one frame (P3).
     held_plane: Option<(usize, chora_kit::float::Floating)>,
@@ -840,8 +852,7 @@ impl Construct {
             glide: None,
             lit_theme,
             theme_fade: None,
-            lift: None,
-            lift_path: None,
+            lifts: BTreeMap::new(),
             held_plane: None,
             stride: None,
             panes: Vec::new(),

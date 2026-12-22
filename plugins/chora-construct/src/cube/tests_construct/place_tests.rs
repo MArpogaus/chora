@@ -181,7 +181,7 @@ fn a_pane_moved_over_the_cube_glides_to_a_free_slot() {
     construct
         .method("pane.move", json!({"name": "p", "right": right}))
         .unwrap();
-    assert!(construct.lift.is_some(), "the pane glides");
+    assert!(construct.lifts.contains_key("p"), "the pane glides");
     read_glide(&mut construct, 0, from);
     let mine = labelled(&mut construct, "p");
     assert!(
@@ -507,6 +507,51 @@ fn a_third_pane_on_a_full_side_lays_the_row_again() {
             four[b]
         );
     }
+}
+
+/// 0:59 (P3): the row that is laid again for a window that comes out of the cube moves its panes there on
+/// a glide. The morning page left of the cube went to its narrower place in one frame.
+#[test]
+fn the_panes_of_a_row_laid_again_glide_to_their_places() {
+    let mut construct = with_panes(
+        "place-glide",
+        &[
+            ("mc", [-300.0, 1100.0], [1280.0, 720.0]),
+            ("foot", [500.0, 1100.0], [1280.0, 720.0]),
+            ("index", [700.0, 1100.0], [1280.0, 720.0]),
+        ],
+    );
+    plugin_panes(&mut construct);
+    stepped_back(&mut construct);
+    construct.make_rooms(true).unwrap();
+    let rest = chora_kit::clock::now() + std::time::Duration::from_secs(5);
+    let _ = (construct.lift_frame(rest), construct.lift_end(rest));
+    let shown: Vec<f64> = (0..3)
+        .map(|i| {
+            let place = construct.placed_with(&construct.panes[i], false);
+            left_of(&construct, i, &place).expect("placed")
+        })
+        .collect();
+    let wide = boxes(&mut construct, "mc").0;
+    let new = opened(&mut construct, "sunset", [-100.0, 1100.0]);
+    construct.make_room(new, None).unwrap();
+    let laid = boxes(&mut construct, "mc").0;
+    assert!(
+        laid[2] - laid[0] < wide[2] - wide[0] - 50.0,
+        "the row of mc is laid again: {wide:?} then {laid:?}"
+    );
+    let first = construct.lift_frame(chora_kit::clock::now());
+    let at = left_of(&construct, 0, &first).expect("mc is on its way");
+    assert!(
+        (at - shown[0]).abs() < 20.0,
+        "mc jumps from {} to {at}",
+        shown[0]
+    );
+    read_glide(&mut construct, 0, shown[0]);
+    assert!(
+        left_of(&construct, new, &first).is_none(),
+        "the pane that just opened is in its place at once"
+    );
 }
 
 /// Beat 3 stage 8 (rc 11, F7, sh-89): two panes beside the cube on the left and a wide Index on the right.

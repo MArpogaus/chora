@@ -106,10 +106,8 @@ impl Plugin for Construct {
                 let MovePane { name, right, ahead } = runtime::params(params)?;
                 let i = self.pane_named(&name)?;
                 let to = moved(self.panes[i].at, self.pose.forward(), right, ahead);
-                let from = self.placed_with(&self.panes[i], false);
-                let b = self.screen_box_of(&self.panes[i]);
+                let glide = Some(self.shows_at(i));
                 self.leash_pane(i, to, [self.pose.x, self.pose.z]);
-                let glide = Some((from, f64::midpoint(b[0], b[2])));
                 if !self.make_room(i, glide).map_err(rejected)? {
                     let placed = self.placed(&self.panes[i]);
                     self.rt.conn.apply(placed).map_err(rejected)?;

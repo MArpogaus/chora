@@ -265,12 +265,20 @@ impl Construct {
         self.free_slot(None, (size, LABEL_GUESS), middle)
     }
 
+    /// The commands of the place of the pane `i` now and the middle of its
+    /// box on the screen, across: where a glide of it starts.
+    pub(crate) fn shows_at(&self, i: usize) -> (Vec<Command>, f64) {
+        let pane = &self.panes[i];
+        let b = self.screen_box_of(pane);
+        (self.placed_with(pane, false), f64::midpoint(b[0], b[2]))
+    }
+
     /// While a cube stands back: the pane `i`, with its label, that covers
     /// the cube or another pane with its label goes to the nearest free
     /// slot, between where it is and the screen point `glide.1` where it
     /// showed before, gliding there over `LIFT_MS` from the place that the
     /// commands `glide.0` put it; else at once (a pane that just opened).
-    /// Whether it moved.
+    /// The panes that make room for it glide too. Whether it moved.
     pub(crate) fn make_room(
         &mut self,
         i: usize,
@@ -296,31 +304,41 @@ impl Construct {
         };
         let mut glide = glide;
         for (k, to) in moves {
-            match (k == i).then(|| glide.take()).flatten() {
-                Some((from, _)) => self.glide_pane(k, to, from)?,
-                None => self.relay(k, to)?,
+            let to = (to, space::facing([self.pose.x, self.pose.z], to));
+            if k != i {
+                self.relay(k, to)?;
+            } else if let Some((from, _)) = glide.take() {
+                self.asides.remove(&self.panes[k].name);
+                self.glide_pane(k, to, from)?;
+            } else {
+                (self.panes[k].at, self.panes[k].yaw) = to;
+                self.rt.conn.apply(self.placed(&self.panes[k]))?;
             }
         }
         Ok(true)
     }
 
-    /// Puts the pane `k` at `to` at once, facing the eye; a pane that gave way keeps its home and gets
-    /// the new place beside the cube.
-    fn relay(&mut self, k: usize, to: [f64; 2]) -> Result<(), ClientError> {
-        let eye = [self.pose.x, self.pose.z];
-        let beside = (to, space::facing(eye, to));
+    /// The pane `k` glides to `to` to make room for another. One that gave
+    /// way keeps its home and gets the new place beside the cube; while the
+    /// cube steps, the step takes it there (`step_asides`).
+    fn relay(&mut self, k: usize, to: ([f64; 2], f64)) -> Result<(), ClientError> {
+        let steps = self.cube.as_ref().is_some_and(|h| h.step.is_some());
         if let Some(aside) = self.asides.get_mut(&self.panes[k].name) {
-            aside.beside = beside;
+            aside.beside = to;
+            if steps {
+                (self.panes[k].at, self.panes[k].yaw) = to;
+                return Ok(());
+            }
         }
-        (self.panes[k].at, self.panes[k].yaw) = beside;
-        self.rt.conn.apply(self.placed(&self.panes[k]))
+        let (from, _) = self.shows_at(k);
+        self.glide_pane(k, to, from)
     }
 
     /// While a cube stands back and the pose has changed (a glide of the
     /// camera ended, as at the fly-out) or as it steps back: each pane
     /// that now lies over the cube, over another pane with its label, or
-    /// past the edge of the screen goes to its free slot by `make_room`,
-    /// the one rule, at once. A pane placed again leaves its aside, so it
+    /// past the edge of the screen glides to its free slot by `make_room`,
+    /// the one rule. A pane placed again leaves its aside, so it
     /// does not snap back; with `all` false the panes that gave way at
     /// this step back keep their asides and count at their slots.
     pub(crate) fn make_rooms(&mut self, all: bool) -> Result<(), ClientError> {
@@ -328,7 +346,7 @@ impl Construct {
         if !all {
             for (i, pane) in self.panes.iter_mut().enumerate() {
                 if let Some(aside) = self.asides.get(&pane.name) {
-                    held.push((i, pane.at, pane.yaw, aside.beside));
+                    held.push((i, pane.at, pane.yaw));
                     (pane.at, pane.yaw) = aside.beside;
                 }
             }
@@ -336,16 +354,11 @@ impl Construct {
         let placed = (0..self.panes.len())
             .filter(|&i| held.iter().all(|h| h.0 != i))
             .try_for_each(|i| {
-                if self.make_room(i, None)? {
-                    self.asides.remove(&self.panes[i].name);
-                }
-                Ok(())
+                let from = self.shows_at(i);
+                self.make_room(i, Some(from)).map(drop)
             });
-        for (i, at, yaw, beside) in held {
-            let laid = (self.asides.get(&self.panes[i].name)).is_none_or(|a| a.beside != beside);
-            if !laid {
-                (self.panes[i].at, self.panes[i].yaw) = (at, yaw);
-            }
+        for (i, at, yaw) in held {
+            (self.panes[i].at, self.panes[i].yaw) = (at, yaw);
         }
         placed
     }
