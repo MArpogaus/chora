@@ -1044,6 +1044,53 @@ class Steps(unittest.TestCase):
         self.assertNotIn("cut", take.t.names)
 
 
+class Waits(unittest.TestCase):
+    """A wait names the state it waits for: a scene that has not begun to move is still too."""
+
+    def take(self, readings):
+        """A take whose scene never moves and whose cube and windows are those of `readings`, one per tenth of a second."""
+        take = object.__new__(playbook.Take)
+        take.screen = "screen"
+        now = {"n": 0}
+
+        class Clock:
+            def wait(self, seconds):
+                now["n"] += 1
+
+            def flush(self, what):
+                pass
+
+        def reading():
+            return readings[min(now["n"], len(readings)) - 1]
+
+        take.t = Clock()
+        take.S = types.SimpleNamespace(
+            query=lambda selector: reading().get("nodes", []),
+            call=lambda client, method, params=None: {"faces": reading().get("faces", [])},
+        )
+        return take, now
+
+    def test_still_waits_for_the_faces_to_be_up(self):
+        up, starting = {"health": "up"}, {"health": "starting"}
+        readings = [{}] * 5 + [{"faces": [up, starting]}] * 5 + [{"faces": [up, up]}]
+        take, now = self.take(readings)
+        take.wait_until("still", 4.0, {"faces": 2})
+        self.assertGreaterEqual(now["n"], 11, "the wait passed before the manager was on every face")
+
+    def test_still_waits_for_the_window_with_its_picture(self):
+        def window(size):
+            return {"nodes": [{"id": "s4", "owner": "construct", "surface": {"app_id": "foot", "size": size}}]}
+
+        take, now = self.take([{}] * 5 + [window(None)] * 5 + [window([640, 480])])
+        take.wait_until("still", 4.0, {"window": "foot"})
+        self.assertGreaterEqual(now["n"], 11, "the wait passed before the window had a picture")
+
+    def test_a_state_that_never_comes_is_red_and_named(self):
+        take, _ = self.take([{}])
+        with self.assertRaisesRegex(RuntimeError, "faces"):
+            take.wait_until("still", 1.0, {"faces": 4})
+
+
 class Morning(unittest.TestCase):
     def test_beat_1_is_in_the_take_in_the_pane_of_mc(self):
         beat = next(b for b in playbook.load()["beats"] if b["id"] == 1)
