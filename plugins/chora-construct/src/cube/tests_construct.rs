@@ -1771,4 +1771,15 @@ fn a_cube_open_while_a_glide_runs_never_jumps_the_camera() {
         jump < 80.0,
         "the camera jumps by {jump} px in one frame at the open"
     );
+    let home = construct.cube.as_ref().unwrap().home;
+    let far = |a: f64, b: f64| (a - b).abs() > 0.01;
+    assert!(
+        !(far(prev.x, home.x) || far(prev.z, home.z) || far(prev.yaw, home.yaw)),
+        "the open ends at {prev:?}, not where the front face shows at 1:1 ({home:?})"
+    );
+    assert!(
+        !(far(home.x, to.x) || far(home.z, to.z)),
+        "the cube stands off the goal of the glide that ran: {home:?}, not {to:?}"
+    );
+    chora_kit::clock::set(None);
 }
