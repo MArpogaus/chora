@@ -167,11 +167,15 @@ impl Construct {
 
     /// The construct gives an own window to `to`: a proposal of the
     /// book that the core settles. False when the window is not its own.
+    /// An attached pane or a waiting window re-establishes a book entry
+    /// that a hand-off forgot.
     pub(crate) fn propose_give(&mut self, surface: &str, to: &str) -> bool {
-        if !self.book.has(surface)
-            && to != crate::NAME
-            && (self.pending.iter()).any(|p| p.surface == surface)
-        {
+        let attached = self
+            .panes
+            .iter()
+            .any(|pane| pane.attached && pane.window() == Some(surface));
+        let waiting = (self.pending.iter()).any(|p| p.surface == surface);
+        if !self.book.has(surface) && to != crate::NAME && (attached || waiting) {
             self.book.keep(surface);
         }
         self.book.give(surface, to)
