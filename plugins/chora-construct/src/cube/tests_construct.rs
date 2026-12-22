@@ -710,7 +710,8 @@ fn stepped_back(construct: &mut Construct) {
         .act(Act::StepBack, Instant::now());
     assert!(stepped, "the cube steps back");
     construct.make_way();
-    construct.cube.as_mut().unwrap().stand = 1.0;
+    let host = construct.cube.as_mut().unwrap();
+    (host.step, host.stand) = (None, 1.0);
     construct.step_asides();
 }
 
@@ -1761,6 +1762,22 @@ fn a_pane_held_over_the_face_comes_in_front_of_it_with_an_ease() {
         "held over the face the pane is in front of it: {} deep, face at {face}",
         depth(&construct)
     );
+}
+
+/// The film of 12-22 at 98.5 s: as the cube stepped back, the pills of the
+/// panes that it still covered lay on its face. The labels of the panes
+/// come once the cube stands.
+#[test]
+fn no_pane_label_lies_on_a_cube_that_steps() {
+    let mut construct = with_panes("label-step", &[("p", [2600.0, 5200.0], PANE)]);
+    let host = construct.cube.as_mut().unwrap();
+    assert!(host.act(Act::StepBack, chora_kit::clock::now()));
+    construct.label_commands();
+    assert!(construct.neighbours.is_empty(), "a label on the way");
+    let host = construct.cube.as_mut().unwrap();
+    (host.step, host.stand) = (None, 1.0);
+    construct.label_commands();
+    assert_eq!(construct.neighbours.len(), 1, "the cube stands");
 }
 
 /// The film of 12-22 at 34.2 s: a pane dragged from one side of the cube

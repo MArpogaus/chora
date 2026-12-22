@@ -1203,6 +1203,11 @@ impl Host {
         self.denied.insert(face);
     }
 
+    /// Whether the cube is on its way back from the eye, or to it.
+    pub(crate) fn steps(&self) -> bool {
+        self.step.is_some()
+    }
+
     /// Whether the cube waits for a time: the fill goes, the planes of
     /// landed windows go, or the construct asks the window manager again.
     fn waits(&self) -> bool {

@@ -63,6 +63,7 @@ impl Construct {
             self.flown.is_some(),
             self.moving.is_some(),
             !self.lifts.is_empty(),
+            self.cube.as_ref().is_some_and(crate::cube::Host::steps),
             self.effects.animating(),
             self.list.is_some(),
             self.help,
