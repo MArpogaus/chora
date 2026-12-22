@@ -214,80 +214,6 @@ beats:
     - {greycards: none}
 
 - id: 4
-  name: A tiling desktop by voice
-  caption: {title: Voice arranges, line: one sentence and a tiling desktop stands in the space}
-  look: tiling
-  uses: [voice, tiling]
-  stages:
-  - name: Say "open a tiling desktop", the tiling view comes
-    steps:
-    - {do: say, text: open a tiling desktop, tool: construct__pane__manager, args: {manager: tiling, size: [1280, 720]}, yes: true, output: true}
-    - {do: wait, until: still, seconds: 6.0}
-    assert:
-    - {space: {panes: [tiling]}}
-    - {windows: {same_as: take}}
-    - {greycards: none}
-  - name: Fly into the tiling view
-    mark: tiling.in
-    steps:
-    - {do: call, client: construct, method: pane.fly, params: {name: tiling, ms: 1400}}
-    - {do: wait, until: still, seconds: 6.0}
-    assert:
-    - {space: {entered: tiling}}
-    - {windows: {same_as: take}}
-  - name: The window tiles in
-    steps:
-    - {do: give, window: sunset, look: tiling}
-    - {do: wait, until: still, seconds: 4.0}
-    assert:
-    - {owner: {window: sunset, look: tiling}}
-    - {windows: {same_as: take}}
-    - {tiling: {windows: 1}}
-    - {capture: {name: tiling, colours: 40, differs_from: space, output: tiling}}
-  - name: A terminal tiles in beside it
-    steps:
-    - {do: give, window: chora, look: tiling}
-    - {do: wait, until: still, seconds: 4.0}
-    assert:
-    - {owner: {window: chora, look: tiling}}
-    - {windows: {same_as: take}}
-    - {tiling: {windows: 2}}
-  - name: An editor tiles in as the third window
-    steps:
-    - {do: give, window: wobbly.rs, look: tiling}
-    - {do: wait, until: still, seconds: 4.0}
-    assert:
-    - {owner: {window: wobbly.rs, look: tiling}}
-    - {windows: {same_as: take}}
-    - {tiling: {windows: 3, outer: 12, inner: 12, border: 2}}
-    - {capture: {name: rice-before, colours: 40, output: tiling}}
-  - name: The config is typed into the editor and saved
-    steps:
-    - {do: edit, look: tiling, window: wobbly.rs, set: {gap_outer: 32, gap_inner: 24, border: 6, palette: {accent: '#f59e0b', accent_2: '#ec4899', line: '#64748b'}}}
-    assert:
-    - {windows: {same_as: take}}
-    - {tiling: {windows: 3, outer: 12, inner: 12, border: 2}}
-    - {capture: {name: rice-typing, colours: 40, output: tiling, xheight: {window: wobbly.rs, min: 14, light: true}}}
-  - name: The look reloads the config, the gaps and the colours fade to the new ones
-    steps:
-    - {do: config, look: tiling}
-    - {do: wait, seconds: 0.4}
-    assert:
-    - {windows: {same_as: take}}
-    - {tiling: {windows: 3, outer: 32, inner: 24, border: 6, accent: '#f59e0b', fade: 0.3}}
-    - {capture: {name: rice-after, colours: 40, differs_from: rice-before, output: tiling}}
-  - name: Fly out, the tiling view stays whole in the space
-    mark: tiling.out
-    steps:
-    - {do: key, keys: Alt+Escape}
-    - {do: wait, seconds: 1.6}
-    assert:
-    - {cube: {faces: 4, mode: navigate}}
-    - {tiling: {windows: 3, filled: true}}
-    - {space: {panes: [tiling, mc]}}
-    - {windows: {same_as: take}}
-
-- id: 5
   name: Cube to xp
   caption: {title: Pixel-perfect xp, line: a replica of the old desktop; the terminal moves across into it}
   look: xp
@@ -363,6 +289,88 @@ beats:
     - {do: hover, node: 'xp-speaker-{face}', seconds: 2.0}
     assert:
     - {tooltip: Volume 40%}
+  - name: Fly out of xp, the person stands in the space
+    steps:
+    - {do: key, keys: Alt+Escape}
+    - {do: call, client: assistant, method: settings.set, params: {hud: mc}}
+    - {do: wait, until: still, seconds: 6.0}
+    assert:
+    - {cube: {faces: 4, mode: navigate}}
+    - {space: {panes: [mc]}}
+
+- id: 5
+  name: A tiling desktop by voice
+  caption: {title: Voice arranges, line: one sentence and a tiling desktop stands in the space}
+  look: tiling
+  uses: [voice, tiling]
+  stages:
+  - name: Say "open a tiling desktop", the tiling view comes
+    steps:
+    - {do: say, text: open a tiling desktop, tool: construct__pane__manager, args: {manager: tiling, size: [1280, 720]}, yes: true, output: true}
+    - {do: wait, until: still, seconds: 6.0}
+    assert:
+    - {space: {panes: [tiling]}}
+    - {windows: {same_as: take}}
+    - {greycards: none}
+  - name: Fly into the tiling view
+    mark: tiling.in
+    steps:
+    - {do: call, client: construct, method: pane.fly, params: {name: tiling, ms: 1400}}
+    - {do: wait, until: still, seconds: 6.0}
+    assert:
+    - {space: {entered: tiling}}
+    - {windows: {same_as: take}}
+  - name: The window tiles in
+    steps:
+    - {do: give, window: sunset, look: tiling}
+    - {do: wait, until: still, seconds: 4.0}
+    assert:
+    - {owner: {window: sunset, look: tiling}}
+    - {windows: {same_as: take}}
+    - {tiling: {windows: 1}}
+    - {capture: {name: tiling, colours: 40, differs_from: space, output: tiling}}
+  - name: A terminal tiles in beside it
+    steps:
+    - {do: give, window: chora, look: tiling}
+    - {do: wait, until: still, seconds: 4.0}
+    assert:
+    - {owner: {window: chora, look: tiling}}
+    - {windows: {same_as: take}}
+    - {tiling: {windows: 2}}
+  - name: An editor tiles in as the third window
+    steps:
+    - {do: give, window: wobbly.rs, look: tiling}
+    - {do: wait, until: still, seconds: 4.0}
+    assert:
+    - {owner: {window: wobbly.rs, look: tiling}}
+    - {windows: {same_as: take}}
+    - {tiling: {windows: 3, outer: 12, inner: 12, border: 2}}
+    - {capture: {name: rice-before, colours: 40, output: tiling}}
+  - name: The config is typed into the editor and saved
+    steps:
+    - {do: edit, look: tiling, window: wobbly.rs, set: {gap_outer: 32, gap_inner: 24, border: 6, palette: {accent: '#f59e0b', accent_2: '#ec4899', line: '#64748b'}}}
+    assert:
+    - {windows: {same_as: take}}
+    - {tiling: {windows: 3, outer: 12, inner: 12, border: 2}}
+    - {capture: {name: rice-typing, colours: 40, output: tiling, xheight: {window: wobbly.rs, min: 14, light: true}}}
+  - name: The look reloads the config, the gaps and the colours fade to the new ones
+    steps:
+    - {do: config, look: tiling}
+    - {do: wait, seconds: 0.4}
+    assert:
+    - {windows: {same_as: take}}
+    - {tiling: {windows: 3, outer: 32, inner: 24, border: 6, accent: '#f59e0b', fade: 0.3}}
+    - {capture: {name: rice-after, colours: 40, differs_from: rice-before, output: tiling}}
+  - name: Fly out, the tiling view stays whole in the space
+    mark: tiling.out
+    steps:
+    - {do: key, keys: Alt+Escape}
+    - {do: wait, seconds: 1.6}
+    assert:
+    - {cube: {faces: 4, mode: navigate}}
+    - {tiling: {windows: 3, filled: true}}
+    - {space: {panes: [tiling, mc]}}
+    - {windows: {same_as: take}}
 
 - id: 6
   name: Dark mode
@@ -370,11 +378,9 @@ beats:
   look: construct
   uses: [mc, tiling]
   stages:
-  - name: Back in construct, the person stands in the space
+  - name: The person stands in the space, every view is light
     steps:
-    - {do: key, keys: Alt+Escape}
-    - {do: call, client: assistant, method: settings.set, params: {hud: mc}}
-    - {do: wait, seconds: 2.0}
+    - {do: wait, until: still, seconds: 6.0}
     assert:
     - {cube: {faces: 4, mode: navigate}}
     - {space: {panes: [mc, tiling]}}

@@ -1513,7 +1513,7 @@ class Take:
 
     def forget(self, what):
         """b5-1: `forget: greeting` takes away `assistant-greeted` of the state home of the session, so that the paperclip has not
-        greeted: it greets once per state, at the first look of xp (do-5), and the cube of xp that beat 3 opens spends it before beat 5.
+        greeted: it greets once per state, at the first look of xp (do-5), and the cube of xp that beat 3 opens spends it before beat 4.
         The cues before the step run first."""
         if what != "greeting":
             raise RuntimeError(f"nothing to forget named {what}")
@@ -1898,7 +1898,7 @@ def font_file():
 
 
 POP_LIMIT = 50.0
-POP_LIMITS = {3: 30.0, 5: 30.0, 6: 30.0}
+POP_LIMITS = {3: 30.0, 4: 30.0, 6: 30.0}
 FLASH_SECONDS = 0.4
 FLASH_LIMIT = 40.0
 
@@ -1917,13 +1917,13 @@ def frame_steps(path):
 
 POP_ALLOWED = {"notepad.open": 0.1}
 """The one pop of the take that the check allows, from the mark of its step for those seconds (xp-65, PM decision 12-11, owner 12-08
-"xp strict"): the Notepad that beat 5 opens shows whole in one frame, as the real XP maps a window, so chora-xp has no fade-in. The pop
+"xp strict"): the Notepad that beat 4 opens shows whole in one frame, as the real XP maps a window, so chora-xp has no fade-in. The pop
 check is for camera motion (dm-2, dm-9), not for a window that maps."""
 
 
 def pop_red(steps, spans, beats=(3, 4, 5, 6), limit=POP_LIMIT, limits=POP_LIMITS, allowed=()):
     """Dm-2, dm-9: the pull out of a face and the fly out of a pane are motions, never a pop: no step from one frame to the next
-    of a beat in `beats` changes the picture by more than its limit: 30 in the beats of the construct (3, 5, 6; dj1-3: a fly out eases in and
+    of a beat in `beats` changes the picture by more than its limit: 30 in the beats of the construct (3, 4, 6; dj1-3: a fly out eases in and
     peaks at about 20 a frame, where the ease-out that stepped from the first frame was 46 to 53), `limit` (50) in the others."""
     red = []
     slack = 0.5 / FPS
@@ -1938,7 +1938,7 @@ def pop_red(steps, spans, beats=(3, 4, 5, 6), limit=POP_LIMIT, limits=POP_LIMITS
     return red
 
 
-def flash_red(steps, spans, beats=(4,), within=FLASH_SECONDS, limit=FLASH_LIMIT):
+def flash_red(steps, spans, beats=(5,), within=FLASH_SECONDS, limit=FLASH_LIMIT):
     """Dm-11: a flash is a picture that comes and goes again within `within` seconds: two changes above `limit` in a beat of
     `beats`, each of one run of frames, that start more than 0.1 s and at most `within` apart."""
     red = []
@@ -1974,7 +1974,7 @@ def flat_shares(path):
     return shares
 
 
-def flat_red(shares, spans, beats=(4,), share=FLAT_SHARE, quiet=FLAT_QUIET, frames=FLAT_FRAMES):
+def flat_red(shares, spans, beats=(5,), share=FLAT_SHARE, quiet=FLAT_QUIET, frames=FLAT_FRAMES):
     """Dj2-4: a tile-in never paints a flat colour: a run of at most `frames` frames of a beat in `beats` in which more than `share` of
     the picture is flat light colour, between frames in which less than `quiet` is, is the box of a tile that shows the glow or the
     shadow of its old frame (a buffer smaller than the box). Wallpaper that shows while the tiles move stays for more frames."""

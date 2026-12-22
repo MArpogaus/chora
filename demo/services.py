@@ -197,7 +197,7 @@ agent_projects: {{demo: {work}}}
             f.write("".join(f"{k}={shlex.quote(v)}\n" for k, v in env.items() if k.isidentifier()))
 
     def start_tiling(self):
-        """The voice spawns the tiling pane (beat 4); its output is known once the pane stands (`tiling_output`)."""
+        """The voice spawns the tiling pane (beat 5); its output is known once the pane stands (`tiling_output`)."""
         stub = os.path.join(os.path.dirname(self.dir), "stub")
         self.take_clock()
         self.look_env("tiling", dict(self.env, CHORA_FLAVOR_DIR=f"{REPO}/flavors/tiling", PATH=f"{stub}:{self.bin}:{os.environ['PATH']}"))

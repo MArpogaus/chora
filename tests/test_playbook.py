@@ -163,11 +163,11 @@ class File(unittest.TestCase):
         self.assertEqual(len(shows), 1, stage["steps"])
         self.assertGreaterEqual(min(shows[0]["shortest"], shows[0]["longest"]), 600, shows)
 
-    def test_beat_5_starts_from_a_state_that_has_not_greeted_b5_1(self):
+    def test_the_xp_beat_starts_from_a_state_that_has_not_greeted_b5_1(self):
         """b5-1: the paperclip greets once per state, at the first look of xp (do-5); the HUD wears the look of its face (do-4), so
-        beat 3, where the cube of xp opens, spends the greeting long before beat 5 asserts the balloon (`hud-line`) at the entry
-        into xp. The first stage of beat 5 forgets the greeting first, as a first morning in xp has not greeted."""
-        beat = next(b for b in playbook.load()["beats"] if b["id"] == 5)
+        beat 3, where the cube of xp opens, spends the greeting long before beat 4 asserts the balloon (`hud-line`) at the entry
+        into xp. The first stage of beat 4 forgets the greeting first, as a first morning in xp has not greeted."""
+        beat = next(b for b in playbook.load()["beats"] if b["id"] == 4)
         first = beat["stages"][0]
         asks = [c for c in first["assert"] if "node" in c and "hud-line" in c["node"].get("present", [])]
         self.assertEqual(len(asks), 1, "the stage still asserts the balloon of the greeting")
@@ -713,7 +713,7 @@ class Asserts(unittest.TestCase):
         self.assertEqual(reds[10:], [40] * 10)
 
     def test_a_pop_and_a_flash_in_a_beat_are_red(self):
-        spans = [{"beat": 3, "start": 0.0, "end": 20.0}, {"beat": 4, "start": 20.0, "end": 40.0}]
+        spans = [{"beat": 3, "start": 0.0, "end": 20.0}, {"beat": 5, "start": 20.0, "end": 40.0}]
         steps = [(7.0, 5.0), (7.6, 28.0), (12.6, 62.0), (26.9, 140.0), (27.17, 110.0), (31.0, 90.0)]
         pops = playbook.pop_red(steps, spans)
         self.assertEqual(len(pops), 4, pops)
@@ -728,7 +728,7 @@ class Asserts(unittest.TestCase):
     def test_a_tile_that_paints_a_flat_colour_for_a_frame_is_red(self):
         """Dj2-4: the box of a tile that was resized showed the glow or the shadow of the old frame, a flat light colour over a fifth of
         the picture, for one frame. Wallpaper that shows while the tiles move stays for many frames; a fade of the whole picture too."""
-        spans = [{"beat": 3, "start": 0.0, "end": 20.0}, {"beat": 4, "start": 20.0, "end": 40.0}]
+        spans = [{"beat": 3, "start": 0.0, "end": 20.0}, {"beat": 5, "start": 20.0, "end": 40.0}]
         fps = 30
         quiet = [(20.0 + k / fps, 0.002) for k in range(300)]
         shares = [(t, 0.19 if k == 150 else s) for k, (t, s) in enumerate(quiet)]
@@ -855,12 +855,12 @@ class OneTake(unittest.TestCase):
         self.assertTrue(any("not shown" in m for m in check(None)), check(None))
 
     def test_the_fly_in_to_the_tiling_pane_asserts_that_the_construct_entered_it(self):
-        stage = next(st for st in {b["id"]: b for b in playbook.load()["beats"]}[4]["stages"] if st.get("mark") == "tiling.in")
+        stage = next(st for st in {b["id"]: b for b in playbook.load()["beats"]}[5]["stages"] if st.get("mark") == "tiling.in")
         self.assertIn({"space": {"entered": "tiling"}}, stage["assert"])
 
 
 class Showcase(unittest.TestCase):
-    """dm-10, dm-12, dm-17: the rice showcase of beat 4, the dark crossfade of beat 6, the ending of beat 9."""
+    """dm-10, dm-12, dm-17: the rice showcase of beat 5, the dark crossfade of beat 6, the ending of beat 9."""
 
     def beats(self):
         return {b["id"]: b for b in playbook.load()["beats"]}
@@ -911,13 +911,20 @@ class Showcase(unittest.TestCase):
         self.assertEqual(Asserts.check(self, want, snap(nodes=tray("7:42 AM")), take), [])
         self.assertTrue(Asserts.check(self, want, snap(nodes=tray("4:07 PM")), take))
 
-    def test_beat_4_tiles_three_windows_in_one_by_one_and_edits_the_config(self):
-        steps = self.steps(4)
+    def test_the_xp_demo_follows_the_spawn_of_xp(self):
+        """Owner 12-14 (0:54, 1:42): xp came at 0:54 and was shown at 1:42, with the tiling desktop between the two."""
+        beats = playbook.load()["beats"]
+        spawn = next(i for i, b in enumerate(beats) if any(s.get("tool") == "construct__cube__open" for st in b["stages"] for s in st.get("steps") or []))
+        self.assertEqual(beats[spawn + 1]["look"], "xp")
+        self.assertEqual([b["id"] for b in beats], list(range(1, len(beats) + 1)))
+
+    def test_the_tiling_beat_tiles_three_windows_in_one_by_one_and_edits_the_config(self):
+        steps = self.steps(5)
         gives = [s for s in steps if s["do"] == "give"]
         self.assertGreaterEqual(len(gives), 2, "the voice gives the first window, two more tile in")
         edits = [s for s in steps if s["do"] == "config"]
         self.assertEqual(len(edits), 1, "one live edit of the plain-text config")
-        stages = self.beats()[4]["stages"]
+        stages = self.beats()[5]["stages"]
         counts = [c["tiling"]["windows"] for st in stages for c in st["assert"] if "tiling" in c and "windows" in c["tiling"]]
         self.assertEqual(sorted(set(counts)), [1, 2, 3])
         edited = [c["tiling"] for st in stages for c in st["assert"] if "tiling" in c and c["tiling"].get("border", 2) != 2]
@@ -935,7 +942,7 @@ class Showcase(unittest.TestCase):
         """Dm-22 under spec r2 P1 (dj2-1): the voice spawns the tiling view as a pane in the space, pane.fly flies in
         (take-metrics cause 1: a click on a manager pane goes into its output, D69, and never reaches the construct)
         and the fly-out key flies back out; both moves are marked in the take and neither dissolves."""
-        stages = self.beats()[4]["stages"]
+        stages = self.beats()[5]["stages"]
         said = [s for st in stages for s in st.get("steps") or [] if s["do"] == "say"]
         self.assertEqual([(s["tool"], s["args"]) for s in said][0], ("construct__pane__manager", {"manager": "tiling", "size": [1280, 720]}))
         marked = {st["mark"]: st for st in stages if st.get("mark")}
@@ -943,11 +950,11 @@ class Showcase(unittest.TestCase):
         self.assertEqual(marked["tiling.in"]["steps"][0], {"do": "call", "client": "construct", "method": "pane.fly", "params": {"name": "tiling", "ms": 1400}})
         self.assertIn({"do": "key", "keys": "Alt+Escape"}, marked["tiling.out"]["steps"])
 
-    def test_a_fly_out_that_steps_by_more_than_a_third_of_the_picture_is_a_pop_in_beats_3_5_6(self):
-        spans = [{"beat": 3, "start": 0.0, "end": 20.0}, {"beat": 5, "start": 20.0, "end": 40.0}, {"beat": 6, "start": 40.0, "end": 60.0}, {"beat": 4, "start": 60.0, "end": 80.0}]
+    def test_a_fly_out_that_steps_by_more_than_a_third_of_the_picture_is_a_pop_in_beats_3_4_6(self):
+        spans = [{"beat": 3, "start": 0.0, "end": 20.0}, {"beat": 4, "start": 20.0, "end": 40.0}, {"beat": 6, "start": 40.0, "end": 60.0}, {"beat": 5, "start": 60.0, "end": 80.0}]
         steps = [(5.0, 21.0), (6.0, 46.0), (25.0, 46.0), (45.0, 53.0), (65.0, 46.0)]
         pops = playbook.pop_red(steps, spans)
-        self.assertEqual([p.split(",")[0] for p in pops], ["beat 3", "beat 5", "beat 6"], pops)
+        self.assertEqual([p.split(",")[0] for p in pops], ["beat 3", "beat 4", "beat 6"], pops)
 
     def test_a_fade_names_every_jump_after_the_switch(self):
         steps = [(10.0 + k / 30, 40.0) for k in range(5)] + [(11.0, 2.0)]
@@ -956,14 +963,14 @@ class Showcase(unittest.TestCase):
 
     def test_the_one_pop_of_the_notepad_that_opens_whole_is_allowed_and_no_other(self):
         """Xp-65: the real XP maps a window whole, in one frame; the pop check is for camera motion (dm-2, dm-9). The step that opens
-        the Notepad in beat 5 marks `notepad.open`, which allows a pop for 0.1 s; a pop 0.2 s later is red."""
+        the Notepad in beat 4 marks `notepad.open`, which allows a pop for 0.1 s; a pop 0.2 s later is red."""
         spans = [{"beat": 5, "start": 100.0, "end": 140.0}]
         allowed = [(120.0, 120.0 + playbook.POP_ALLOWED["notepad.open"])]
         self.assertEqual(playbook.POP_ALLOWED, {"notepad.open": 0.1})
         self.assertEqual(playbook.pop_red([(120.0, 60.0)], spans, allowed=allowed), [])
         self.assertEqual(len(playbook.pop_red([(120.2, 60.0)], spans, allowed=allowed)), 1)
         self.assertEqual(len(playbook.pop_red([(120.0, 60.0)], spans)), 1)
-        notepad = next(st for b in playbook.load()["beats"] if b["id"] == 5 for st in b["stages"] if st["name"] == "Start the Notepad")
+        notepad = next(st for b in playbook.load()["beats"] if b["id"] == 4 for st in b["stages"] if st["name"] == "Start the Notepad")
         self.assertEqual([s.get("mark") for s in notepad["steps"] if s["do"] == "menu"], ["notepad.open"])
 
     def test_a_pop_in_beat_4_is_red_and_a_hard_cut_into_tiling_is_not_a_fade(self):
@@ -1333,7 +1340,7 @@ class CardWords(unittest.TestCase):
 
 
 class Notes(unittest.TestCase):
-    """dj1-4: the chora page of beat 4 grows with its tile: a tile that fills a column showed the page in its upper part and a dark void
+    """dj1-4: the chora page of beat 5 grows with its tile: a tile that fills a column showed the page in its upper part and a dark void
     below, which read as a grey tile."""
 
     def bars(self, lines):
@@ -1354,7 +1361,7 @@ class Notes(unittest.TestCase):
 
 
 class Editing(unittest.TestCase):
-    """dm-24: the editor of beat 4 is key-driven (demo/content.py edit): the config is typed, never shown as a still."""
+    """dm-24: the editor of beat 5 is key-driven (demo/content.py edit): the config is typed, never shown as a still."""
 
     CONFIG = "look:\n  gap_outer: 12\n  gap_inner: 12\n  # border: the width\n  border: 2\n  palette: {}\n"
 
@@ -1419,7 +1426,7 @@ class Editing(unittest.TestCase):
 
     def test_a_long_line_stays_inside_the_pane_and_the_view_never_scrolls_sideways(self):
         """dj2-5: the lines of the config run past the tile edge and the view scrolled sideways, so the live edit could not be read. A pane of
-        the width of the tile in beat 4 (a bit more than 30 columns of the large type) shows every line whole, wrapped: no bright pixel of text
+        the width of the tile in beat 5 (a bit more than 30 columns of the large type) shows every line whole, wrapped: no bright pixel of text
         on the last column of the picture, and the cursor at the end of the longest line leaves the line whole, in rows."""
         with tempfile.TemporaryDirectory() as d:
             for row, col in ((1, 0), (1, 150), (3, 60)):
@@ -1453,7 +1460,7 @@ class Editing(unittest.TestCase):
         self.assertFalse(playbook.faded(before, {**mid, "rings": before["rings"]}, late), "the ring did not change")
 
     def test_beat_4_types_the_config_before_the_reload(self):
-        beat = next(b for b in playbook.load()["beats"] if b["id"] == 4)
+        beat = next(b for b in playbook.load()["beats"] if b["id"] == 5)
         kinds = [s["do"] for st in beat["stages"] for s in st.get("steps", [])]
         self.assertIn("edit", kinds)
         self.assertLess(kinds.index("edit"), kinds.index("config"))
