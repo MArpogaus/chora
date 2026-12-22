@@ -167,18 +167,23 @@ impl Construct {
 
     /// The construct gives an own window to `to`: a proposal of the
     /// book that the core settles. False when the window is not its own.
-    /// An attached pane or a waiting window re-establishes a book entry
-    /// that a hand-off forgot.
+    /// A waiting window re-establishes a book entry that a hand-off forgot.
     pub(crate) fn propose_give(&mut self, surface: &str, to: &str) -> bool {
-        let attached = self
-            .panes
-            .iter()
-            .any(|pane| pane.attached && pane.window() == Some(surface));
-        let waiting = (self.pending.iter()).any(|p| p.surface == surface);
-        if !self.book.has(surface) && to != crate::NAME && (attached || waiting) {
+        if !self.book.has(surface)
+            && to != crate::NAME
+            && (self.pending.iter()).any(|p| p.surface == surface)
+        {
             self.book.keep(surface);
         }
         self.book.give(surface, to)
+    }
+
+    /// Re-establishes the book entry of an attached pane for an explicit
+    /// drop, when a hand-off forgot it.
+    pub(crate) fn recover_for_drop(&mut self, surface: &str, to: &str) {
+        if to != crate::NAME && !self.book.has(surface) {
+            self.book.keep(surface);
+        }
     }
 
     /// The core took the give: the phase `given`, and the pane goes.

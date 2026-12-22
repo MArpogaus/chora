@@ -334,6 +334,7 @@ impl Construct {
         let Some(to) = holder.map_err(ClientError::Rpc)? else {
             return Ok(false);
         };
+        self.recover_for_drop(&surface, &to);
         if let Err(err) = self.give(&surface, &to) {
             crate::log::log_warn!("chora-construct: {surface} stays a pane: {err}");
             return self.snap_back(&to, &err.to_string()).map(|()| true);
