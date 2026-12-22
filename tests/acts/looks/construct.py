@@ -17,7 +17,7 @@ import subprocess
 import time
 
 from common import door_acts, helper_acts, keysheet_acts, notice_acts, window_acts
-from harness import LOOKS, Expect, key, load_png_rows, program, wait
+from harness import LOOKS, Expect, HeldClock, key, load_png_rows, program, wait
 from invariants import boxes_on
 
 MANAGER = "xp"
@@ -29,7 +29,22 @@ GRACE = 15.0
 LIST = "construct-list"
 FACES = 4
 TURN_MS = 4000
-HELD = 2.0
+
+
+def held_turn(s):
+    """A cue: the cube starts a turn on a stopped clock, which then stands
+    in the middle of the turn until `turn_goes_on`."""
+    s.clock = HeldClock(s.socket_path, "construct")
+    method("cube.turn", {"by": 1, "ms": TURN_MS})(s)
+    s.clock.to(TURN_MS / 2)
+
+
+def turn_goes_on(s):
+    """The clock runs again, and the turn ends. It is no cue: an act waits
+    for a quiet session before its cues, and a held cube is not quiet."""
+    clock, s.clock = getattr(s, "clock", None), None
+    if clock:
+        clock.let_go()
 
 
 def method(name, params=None):
@@ -849,11 +864,13 @@ def cube_acts(s):
     s.act("the cube stands back", [method("view.step_back")], timeout=30)
     s.act(
         "the cube is held halfway through a turn",
-        [method("cube.turn", {"by": 1, "ms": TURN_MS})],
+        [held_turn],
+        expect=Expect(cube={"turning": True}),
         timeout=30,
-        held=HELD,
+        held=0,
     )
-    s.act("the cube comes to rest", [], timeout=30)
+    turn_goes_on(s)
+    s.act("the cube comes to rest", [], expect=Expect(cube={"turning": False}), timeout=30)
     notice_acts(s)
     s.act(
         "construct killed mid-turn leaves the windows with a flat xp within 3 s",

@@ -414,6 +414,39 @@ class Core:
         self.sock.close()
 
 
+class HeldClock:
+    """The clock of the animations of a client, stopped as `choractl record`
+    stops it: `to` moves it, and between the moves it is told the same time
+    again, as a plugin lets a clock run that hears nothing for 10 s. One
+    snapshot can take longer. `let_go` lets it run."""
+
+    def __init__(self, path, client, name="acts", every=2.0):
+        self.core, self.client, self.every = Core(path, name=name), client, every
+        self.ms, self.gone, self.lock = 0, threading.Event(), threading.Lock()
+        self.step(0)
+        self.thread = threading.Thread(target=self.keep, daemon=True)
+        self.thread.start()
+
+    def step(self, ms):
+        self.core.call("methods.call", {"client": self.client, "method": "clock.step", "params": {"ms": ms}})
+
+    def keep(self):
+        while not self.gone.wait(self.every):
+            with self.lock:
+                self.step(self.ms)
+
+    def to(self, ms):
+        with self.lock:
+            self.ms = ms
+            self.step(ms)
+
+    def let_go(self):
+        self.gone.set()
+        self.thread.join()
+        self.step(None)
+        self.core.close()
+
+
 LOOKS = {
     "xp": (["chora-xp", "--theme", str(REPO / "flavors/xp/theme")], {}),
     "mc": (["chora-mc", "--manage-windows"], {}),
@@ -526,6 +559,7 @@ class Session:
     def connect(self, socket_path, name):
         """Connect to the core as the client `name` (which holds the grants
         it needs) and wait until the looks and an output are there."""
+        self.socket_path = socket_path
         self.core = Core(socket_path, name=name)
         self.watch = Core(socket_path, name=f"{name}-events", events=EVENTS)
         self.until(lambda: set(self.looks) <= self.clients(), 30, "the looks connect")
@@ -759,9 +793,7 @@ class Session:
         at the minute tick would else show its new text on the old pixels. The boxes are read
         before and after the captures too: a sheet that still slides in has its boxes where
         it ends and its pixels where it began. A scene that still changes at the last try is
-        returned as read and says so on stderr (`did not settle`), never silently.
-        A look held in the middle of its motion never settles: it is read once
-        (`tries` 1), as more reads would run past the end of the motion."""
+        returned as read and says so on stderr (`did not settle`), never silently."""
         for attempt in range(tries):
             nodes = self.core.call("scene.query", {"selector": "*"}) or []
             boxes = self.core.call("scene.boxes")
@@ -776,7 +808,7 @@ class Session:
             boxes_again = self.core.call("scene.boxes")
             settled = scene_texts(nodes) == scene_texts(again) and boxes == boxes_again
             if settled or attempt == tries - 1:
-                if not settled and tries > 1:
+                if not settled:
                     print(f"harness: the scene did not settle in {tries} reads of {self.label}: the pixels and the boxes may be of two moments", file=sys.stderr, flush=True)
                 return nodes, boxes_again, shots
             sleep(0.3)
@@ -811,14 +843,12 @@ class Session:
                 out[path.stem] = f.read().decode(errors="replace")
         return out
 
-    def snapshot(self, states=None, events=(), held=False):
-        """Read the session; the states when the caller has them, and a
-        `held` look once. The boxes
+    def snapshot(self, states=None, events=()):
+        """Read the session; the states when the caller has them. The boxes
         are read last, after the answers of the clients: a held cube read
         straight after its nodes showed one face alone in 2 of 5 runs."""
         outputs = self.outputs()
-        tries = 1 if held else 5
-        nodes, settled, shots = self.settled_scene(outputs, tries)
+        nodes, settled, shots = self.settled_scene(outputs)
         wallpaper = self.wallpaper
         if wallpaper is None:
             wallpaper = {o["name"] for o in outputs} if self.looks[0] in WALLPAPER else set()
@@ -830,7 +860,7 @@ class Session:
         for _ in range(SNAPSHOT_TRIES):
             if box_nodes(boxes) == box_nodes(settled):
                 break
-            nodes, settled, shots = self.settled_scene(outputs, tries)
+            nodes, settled, shots = self.settled_scene(outputs)
             boxes = self.core.call("scene.boxes")
         if box_nodes(boxes) != box_nodes(settled):
             print(f"harness: the boxes of {self.label} changed while the snapshot was read: the nodes, the pixels and the boxes may be of two moments", file=sys.stderr, flush=True)
@@ -899,7 +929,7 @@ class Session:
                 cue(self)
             time.sleep(SETTLE if held is None else held)
             states = self.states() if held is not None else wait_quiet(self.states, timeout)
-            after = self.snapshot(states, self.watch.drain(), held is not None)
+            after = self.snapshot(states, self.watch.drain())
         except (NotQuiet, RuntimeError, OSError, queue.Empty) as err:
             self.record(look, f"act:{name}", [f"{type(err).__name__}: {err}"], name)
             for log in self.work.glob("*.log"):

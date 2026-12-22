@@ -203,19 +203,21 @@ class KnownRed(unittest.TestCase):
             s.settled_scene([], sleep=lambda _t: None)
         self.assertEqual(err.getvalue(), "")
 
-    def test_a_held_look_is_read_once(self):
-        """The cube held halfway through a turn of 4 s: five reads of the moving scene on a slow machine ended after the turn, and
-        the hint bar of the rest was judged as one that moved in the turn."""
-        s = object.__new__(harness.Session)
-        s.core = type("C", (), {"call": staticmethod(lambda _m, _p=None: {})})()
-        s.label, s.looks, s.wallpaper = "construct", ["construct"], set()
-        s.outputs, s.clients, s.cube = list, dict, dict
-        s.blocks, s.new_log_text = lambda clients: {}, dict
-        asked = []
-        s.settled_scene = lambda outputs, tries: asked.append(tries) or ([], {}, None)
-        s.snapshot(states={}, held=True)
-        s.snapshot(states={})
-        self.assertEqual(asked, [1, 5])
+    def test_a_held_clock_is_told_its_time_again_until_it_goes_on(self):
+        """A snapshot of a cube held in a turn of 4 s took 6 s on a busy machine and showed the cube at rest: the clock of the
+        plugin stands while it is told so, and runs when the act lets it go."""
+        import time
+        from unittest import mock
+
+        told = []
+        core = mock.Mock(call=lambda _method, params: told.append(params["params"]["ms"]))
+        with mock.patch.object(harness, "Core", return_value=core):
+            clock = harness.HeldClock("path", "construct", every=0.01)
+            clock.to(2000)
+            time.sleep(0.2)
+            clock.let_go()
+        self.assertEqual((told[0], told[-1]), (0, None))
+        self.assertGreater(told.count(2000), 2)
 
     def test_a_snapshot_reads_the_boxes_after_the_clients(self):
         s = object.__new__(harness.Session)
@@ -223,7 +225,7 @@ class KnownRed(unittest.TestCase):
         s.core = type("C", (), {"call": staticmethod(lambda m, _p=None: order.append(m) or {})})()
         s.label, s.looks, s.wallpaper = "construct", ["construct"], set()
         s.outputs = lambda: []
-        s.settled_scene = lambda outputs, tries: order.append("settled") or ([], {}, None)
+        s.settled_scene = lambda outputs: order.append("settled") or ([], {}, None)
         s.clients = lambda: order.append("clients") or {}
         s.blocks = lambda clients: order.append("blocks") or {}
         s.cube = lambda: order.append("cube") or {}
