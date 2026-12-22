@@ -514,16 +514,23 @@ fn rgb(c: [f64; 4]) -> [f64; 3] {
     [c[0], c[1], c[2]]
 }
 
+/// The width of the row of the dots of the face label.
+#[allow(clippy::cast_precision_loss, reason = "a few faces")]
+fn dots_width(faces: usize) -> f64 {
+    faces as f64 * 6.0 + faces.saturating_sub(1) as f64 * 4.0
+}
+
+/// The type of the name in the face label.
+pub const NAME_ROLE: crate::hud::Role = face(Type::Small, 500);
+
 /// The width of the face label of `faces` dots: a whole unit of the
 /// guide, so that a pixel of text metrics cannot move the capsule of a
 /// held turn.
 #[must_use]
 pub fn face_label_width(look: &Look, (manager, words): (&str, &str), faces: usize) -> f64 {
-    let name_w = look.size(face(Type::Small, 500), manager, None)[0].ceil();
+    let name_w = look.size(NAME_ROLE, manager, None)[0].ceil();
     let words_w = look.size(face(Type::Small, 400), words, None)[0].ceil();
-    #[allow(clippy::cast_precision_loss, reason = "a few faces")]
-    let dots_w = faces as f64 * 6.0 + faces.saturating_sub(1) as f64 * 4.0;
-    let w = 16.0 + name_w + GAP + words_w + GAP + 4.0 + dots_w + 16.0;
+    let w = 16.0 + name_w + GAP + words_w + GAP + 4.0 + dots_width(faces) + 16.0;
     (w / 8.0).round() * 8.0
 }
 
@@ -548,7 +555,7 @@ pub fn face_label_move([x, y]: [f64; 2]) -> Command {
 }
 
 /// The face label of a cube stood back (spec, section 5): a capsule 32
-/// high, 8 under the cube and centred on `centre`, with the name of its
+/// high, `w` wide, 8 under the cube and centred on `under`, with the name of its
 /// window manager, the face in words, muted, and a dot per face, the
 /// front one in the accent.
 #[must_use]
@@ -556,16 +563,14 @@ pub fn face_label(
     look: &Look,
     (manager, words): (&str, &str),
     (front, faces): (usize, usize),
-    [centre, bottom]: [f64; 2],
+    (under, w): ([f64; 2], f64),
     hollow: &[bool],
 ) -> Vec<Command> {
     let m = &look.glass.opaque();
-    let (name_role, words_role) = (face(Type::Small, 500), face(Type::Small, 400));
+    let (name_role, words_role) = (NAME_ROLE, face(Type::Small, 400));
     let name_w = look.size(name_role, manager, None)[0].ceil();
-    let words_w = look.size(words_role, words, None)[0].ceil();
-    let w = face_label_width(look, (manager, words), faces);
     let h = chora_kit::glass::LABEL_CAPSULE;
-    let [x, y] = face_label_place(w, [centre, bottom]);
+    let [x, y] = face_label_place(w, under);
     let mut commands = surface(
         look,
         m,
@@ -597,7 +602,7 @@ pub fn face_label(
         [words_x, top],
         m.muted,
     ));
-    let dots_x = words_x + words_w + GAP + 4.0;
+    let dots_x = w - 16.0 - dots_width(faces);
     commands.extend(dots(m, (front, faces), hollow, [dots_x, (h - 6.0) / 2.0]));
     commands
 }
@@ -843,7 +848,7 @@ mod tests {
             &look,
             ("xp", "face 1 of 4"),
             (0, 4),
-            [640.0, 592.0],
+            ([640.0, 592.0], 200.0),
             &[false; 4],
         );
         let created = |id: &str| {
@@ -902,7 +907,7 @@ mod tests {
             &look,
             ("Media center", "\u{b7} did not start"),
             (2, 4),
-            [640.0, 592.0],
+            ([640.0, 592.0], 200.0),
             &hollow,
         );
         let dot = |k: usize| {

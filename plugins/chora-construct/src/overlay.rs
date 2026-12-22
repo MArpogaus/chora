@@ -1237,7 +1237,9 @@ impl Construct {
     /// The face label under the front face of the cube stood back: the
     /// face `named`, which the draws keep while the cube turns, and it
     /// hangs under the middle of the projected bottom edge of that face.
-    fn face_label(
+    /// Its capsule has room for the name of every face, so that a turn that
+    /// names the next face leaves it on its pixel.
+    pub(crate) fn face_label(
         &mut self,
         [hx, hy]: [f64; 2],
         named: usize,
@@ -1268,9 +1270,17 @@ impl Construct {
                 .clone()
                 .unwrap_or_else(|| crate::names::face_title(&manager, named, faces));
             let said = (title.as_str(), format!("\u{b7} {words}"));
-            let width = crate::hints::face_label_width(&look, (said.0, &said.1), faces);
+            let own = crate::hints::face_label_width(&look, (said.0, &said.1), faces);
+            let width = (0..faces)
+                .filter(|_| pane.is_none())
+                .map(|i| {
+                    let title = crate::names::face_title(&manager, i, faces);
+                    crate::hints::face_label_width(&look, (&title, &said.1), faces)
+                })
+                .fold(own, f64::max);
+            let place = (at, width);
             let drawn =
-                crate::hints::face_label(&look, (said.0, &said.1), (named, faces), at, &hollow);
+                crate::hints::face_label(&look, (said.0, &said.1), (named, faces), place, &hollow);
             (drawn, width)
         })?;
         self.hints.label = Some(crate::hints::Label {

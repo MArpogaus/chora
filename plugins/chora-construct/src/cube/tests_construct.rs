@@ -1518,6 +1518,34 @@ fn a_window_that_opens_while_the_cube_stands_back_shows_beside_it() {
     assert_eq!(at_of(&construct, "foot"), put, "and the step in leaves it");
 }
 
+/// Invariant I2 of the acts: the label names the nearest face, so it
+/// changes its name in the middle of a turn, and its capsule stays on its
+/// pixel: `XP 2` is wider than `XP 1`.
+#[test]
+fn the_capsule_of_the_face_label_is_as_wide_for_every_face() {
+    let mut construct = with_panes("label-wide", &[]);
+    stepped_back(&mut construct);
+    let manager = construct.cube.as_ref().unwrap().manager_name().to_owned();
+    construct.metrics.insert(
+        crate::hud::Probe {
+            role: crate::hints::NAME_ROLE,
+            text: crate::names::face_title(&manager, 1, 4),
+            wrap: None,
+        },
+        [90.0, 20.0],
+    );
+    let widths: Vec<f64> = (0..4)
+        .map(|face| {
+            construct.face_label([0.0, 0.0], face).unwrap();
+            construct.hints.label.expect("a label").width
+        })
+        .collect();
+    assert!(
+        widths.iter().all(|w| (w - widths[0]).abs() < 0.1),
+        "{widths:?}"
+    );
+}
+
 /// Owner 12-14, 1:05: a pane beside the stood-back cube is as clear as the
 /// cube. The haze of the distance made a dark terminal there a flat grey
 /// card and the page of mc illegible.
