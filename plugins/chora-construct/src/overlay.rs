@@ -185,7 +185,7 @@ impl Construct {
     /// The glass of the elements over the space: the one of the theme of the
     /// settings, or the mix of it with the glass before while the space
     /// cross-fades, so that the pills fade with it (dj1-11).
-    fn glass_now(&self) -> chora_kit::glass::Material {
+    pub(crate) fn glass_now(&self) -> chora_kit::glass::Material {
         use chora_kit::glass::Material;
         let dark = |theme| theme == crate::config::Theme::Dark;
         let now = Material::of(dark(self.settings.value.theme()));

@@ -827,6 +827,49 @@ fn a_pending_window_can_be_given_while_it_waits() {
     );
 }
 
+/// The film of 12-22 at 131 s: the labels of the panes stayed white in the
+/// dark space, until something else drew them again. Each frame of the
+/// cross-fade draws them in the glass of that frame, and a frame without a
+/// change draws none of them.
+#[test]
+fn the_labels_of_the_panes_fade_with_the_theme() {
+    let mut construct = with_panes(
+        "label-theme",
+        &[
+            ("a", [-500.0, 700.0], [400.0, 300.0]),
+            ("b", [0.0, 700.0], [400.0, 300.0]),
+        ],
+    );
+    construct.cube = None;
+    let drawn = |construct: &mut Construct| {
+        let commands = construct.label_commands();
+        let names = [crate::hud::LABEL.into(), crate::hud::neighbour_id(0)];
+        names.map(|name: String| {
+            commands.iter().any(|c| {
+                matches!(c, Command::Create { id, .. } if id.as_str().starts_with(name.as_str()))
+            })
+        })
+    };
+    assert_eq!(drawn(&mut construct), [true, true], "the first labels");
+    assert_eq!(drawn(&mut construct), [false, false], "nothing changed");
+    let from = construct.settings.value.theme();
+    let other = match from {
+        crate::config::Theme::Dark => crate::config::Theme::Light,
+        crate::config::Theme::Light => crate::config::Theme::Dark,
+    };
+    construct.theme_fade = Some(crate::ThemeFade::new(other));
+    assert_eq!(drawn(&mut construct), [true, true], "the glass of before");
+    std::thread::sleep(std::time::Duration::from_millis(60));
+    assert_eq!(drawn(&mut construct), [true, true], "on the way");
+    construct.theme_fade = None;
+    assert_eq!(
+        drawn(&mut construct),
+        [true, true],
+        "the glass of the theme"
+    );
+    assert_eq!(drawn(&mut construct), [false, false], "nothing changed");
+}
+
 /// The row of the pills lies in the lens: a pill of a pane that passes the
 /// edge of the screen ends there, under the part of its pane that shows,
 /// and the gap stays on the unit of the guide (the cylinder of beat 7).

@@ -723,6 +723,9 @@ struct Construct {
     pull_hint: bool,
     /// The capsule of the pane label exists.
     label_drawn: bool,
+    /// The glass that the labels are drawn in. While the space cross-fades
+    /// to another theme it changes with each frame, and they with it.
+    label_glass: Option<chora_kit::glass::Material>,
     /// The text of the label that is drawn.
     label_text: String,
     /// The windows of the panes that have no buffer yet: their pane and
@@ -888,6 +891,7 @@ impl Construct {
             asked: false,
             hint_hover: None,
             label_drawn: false,
+            label_glass: None,
             label_text: String::new(),
             unfilled: Vec::new(),
             spawned: Vec::new(),

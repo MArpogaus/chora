@@ -57,7 +57,7 @@ impl Construct {
     /// The pane label: the name of the pane under the pointer, else of the
     /// pane ahead, 8 below its bottom edge; hidden while flown in, while
     /// the list is open, and when the pane does not show. The text and the
-    /// pill change only with the pane.
+    /// pill change only with the pane and with the glass of the theme.
     pub(crate) fn label_commands(&mut self) -> Vec<Command> {
         let away = [
             self.flown.is_some(),
@@ -77,6 +77,14 @@ impl Construct {
         } else {
             self.focus().filter(|k| !self.vanished_pane(*k))
         };
+        let glass = Some(self.glass_now());
+        if self.label_glass != glass {
+            self.label_glass = glass;
+            self.label_text.clear();
+            for (_, text, ..) in self.neighbours.values_mut() {
+                text.clear();
+            }
+        }
         let mut commands = self.focus_label(pick);
         let beside_hidden = away.iter().any(|a| *a) || (cube && !stood_back);
         commands.extend(self.neighbour_labels(pick, beside_hidden, stood_back));
