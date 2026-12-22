@@ -594,7 +594,7 @@ impl Agent {
     /// folder says, one on the badge turns it on, and one on a button of
     /// the question answers it.
     fn pressed(&mut self, node: &str, injected: bool) -> Result<Vec<Command>, ClientError> {
-        let gone = self.greeting_gone(clock::now());
+        let gone = self.greeting_gone();
         self.apply(gone)?;
         let (handled, commands) = self.press_card(node, injected)?;
         if handled {
@@ -1387,6 +1387,22 @@ mod tests {
             "the press leaves the greeting in the balloon"
         );
         assert!(agent.greeting.is_none(), "the greeting is over");
+    }
+
+    /// The time of the greeting is over and its balloon is gone: the chat that opens and closes
+    /// later does not bring the greeting back, for ever this time.
+    #[test]
+    fn a_chat_that_closes_does_not_greet_again() {
+        let (mut agent, _dirs) = xp_agent("greet-chat");
+        let now = Instant::now();
+        agent.greet_with(now, false).unwrap();
+        let later = now + Duration::from_secs(60);
+        agent.chat_toggled(true, later);
+        assert!(
+            agent.chat_toggled(false, later).is_empty(),
+            "the paperclip greets a second time"
+        );
+        assert!(agent.said.is_none(), "the greeting is spent");
     }
 
     /// rxm2-2: a press hushes the greeting only, not a later sentence of the

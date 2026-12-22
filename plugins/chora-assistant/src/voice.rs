@@ -176,13 +176,11 @@ impl Agent {
         window_meets(&nodes, area)
     }
 
-    /// Any press takes the greeting out of the balloon, and it does not
-    /// come back with a helper that connects later.
-    pub fn greeting_gone(&mut self, now: Instant) -> Vec<Command> {
-        let Some(until) = self.greeting.take() else {
-            return Vec::new();
-        };
-        if until <= now {
+    /// Any press and a chat that opens take the greeting out of the
+    /// balloon, also when its time is over: it does not come back with a
+    /// helper that connects later or with a chat that closes.
+    pub fn greeting_gone(&mut self) -> Vec<Command> {
+        if self.greeting.take().is_none() {
             return Vec::new();
         }
         let ours = |word: Word| {
@@ -203,7 +201,7 @@ impl Agent {
     /// A window that opens under the balloon of the greeting takes it away.
     pub fn greeting_under_a_window(&mut self, now: Instant) -> Vec<Command> {
         if self.greeting.is_some_and(|until| until > now) && self.window_under_the_balloon() {
-            return self.greeting_gone(now);
+            return self.greeting_gone();
         }
         Vec::new()
     }
@@ -439,6 +437,11 @@ impl Agent {
     /// speaks.
     pub fn chat_toggled(&mut self, open: bool, now: Instant) -> Vec<Command> {
         let balloon = self.balloon_chat();
+        let gone = if open {
+            self.greeting_gone()
+        } else {
+            Vec::new()
+        };
         let last = (self.said.as_ref())
             .filter(|(_, until)| balloon || *until > now)
             .map(|(text, _)| text.clone());
@@ -447,11 +450,7 @@ impl Agent {
             if let Some((text, _)) = current {
                 self.chat.agent_said(text);
             }
-            return self
-                .assistant
-                .as_mut()
-                .map(Assistant::hush)
-                .unwrap_or_default();
+            return self.assistant.as_mut().map_or(gone, Assistant::hush);
         }
         if !balloon {
             return self.say_again(now);
