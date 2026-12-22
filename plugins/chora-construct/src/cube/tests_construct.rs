@@ -1499,7 +1499,6 @@ fn a_window_that_opens_while_the_cube_stands_back_shows_beside_it() {
     construct
         .adopt("s9", "foot", None, crate::Hold::Taken, true)
         .unwrap();
-    construct.resize("s9", [640.0, 480.0]).unwrap();
     let (pane, cube) = boxes(&mut construct, "foot");
     let screen = [0.0, 0.0, construct.lens.w, construct.lens.h];
     assert!(
@@ -1542,10 +1541,7 @@ fn a_window_that_opened_by_itself_is_not_given_to_the_faces_at_the_step_in() {
     let (mut construct, core, lines) = on_core("aside-spawned", cube_core(json!([])));
     construct.cube = Some(host_of(2));
     stepped_back(&mut construct);
-    let info = chora_scene::SurfaceInfo {
-        size: Some([640, 480]),
-        ..Default::default()
-    };
+    let info = chora_scene::SurfaceInfo::default();
     core.model().lock().unwrap().scene.add_surface("s9", info);
     construct.created(&free_window("s9", "foot"), true).unwrap();
     construct.book.keep("s9");
@@ -1578,10 +1574,7 @@ fn a_third_window_that_opens_beside_the_cube_covers_no_pane() {
     stepped_back(&mut construct);
     for (n, app) in ["mc", "foot", "browser"].into_iter().enumerate() {
         let surface = format!("s{n}");
-        let info = chora_scene::SurfaceInfo {
-            size: Some([640, 480]),
-            ..Default::default()
-        };
+        let info = chora_scene::SurfaceInfo::default();
         core.model()
             .lock()
             .unwrap()
@@ -1695,21 +1688,58 @@ mod reach_tests;
 #[cfg(test)]
 mod view_tests;
 
-/// A pane shows only with its first buffer: a window that opened but has
-/// not drawn yet stays off the screen, instead of a grey placeholder card
-/// (owner 12-16, issue 2).
+/// A pane shows only with its first buffer (owner 12-14, 1:05): a window
+/// that has not drawn yet is a pane at once, with its place and its keys,
+/// but the pane and its mirror image stay clear until the buffer comes,
+/// and no card stands in for them.
 #[test]
-fn a_pane_stays_off_the_screen_until_its_first_buffer() {
-    let mut construct = with_panes("wait-buffer", &[]);
-    construct
-        .adopt("s9", "foot", None, crate::Hold::Taken, true)
-        .unwrap();
+fn a_pane_stays_clear_until_its_first_buffer() {
+    let (mut construct, core, _lines) = on_core("wait-buffer", cube_core(json!([])));
+    let info = chora_scene::SurfaceInfo::default();
+    core.model().lock().unwrap().scene.add_surface("s9", info);
+    construct.created(&free_window("s9", "foot"), true).unwrap();
+    let opacity = |id: &str| {
+        let model = core.model();
+        let guard = model.lock().unwrap();
+        guard
+            .scene
+            .node(id)
+            .expect("the node is there")
+            .props
+            .opacity
+    };
     assert!(
-        construct.panes.is_empty(),
-        "a pane shows before its first buffer"
+        construct.owns("s9"),
+        "the window is the construct's at once"
+    );
+    let mirror = construct.panes[0].mirror();
+    for id in ["construct-pane-s9", mirror.as_str()] {
+        assert_eq!(opacity(id), 0.0, "{id} shows before the first buffer");
+    }
+    assert!(
+        core.model()
+            .lock()
+            .unwrap()
+            .scene
+            .node("construct-wait-s9")
+            .is_none(),
+        "a card stands in for the window"
     );
     construct.resize("s9", [640.0, 480.0]).unwrap();
-    assert_eq!(construct.panes.len(), 1, "the first buffer brings the pane");
+    for id in ["construct-pane-s9", mirror.as_str()] {
+        assert_eq!(opacity(id), 1.0, "{id} shows with the first buffer");
+    }
+}
+
+/// The open of a cube levels the camera (the faces stand upright): a
+/// person who looked down when the cube opened looks straight at it.
+#[test]
+fn a_cube_open_levels_a_camera_that_looks_down() {
+    let (mut construct, _core, _lines) = on_core("open-level", cube_core(json!([])));
+    construct.settings.value.cube_manager = RUNS.into();
+    construct.pose.pitch = 0.3;
+    construct.open_cube(2).unwrap();
+    assert_eq!(construct.target().pitch, 0.0, "the camera stays tilted");
 }
 
 /// A cube open while a glide runs must not jump the camera: the picture

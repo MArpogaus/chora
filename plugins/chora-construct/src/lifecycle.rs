@@ -205,7 +205,7 @@ mod tests {
         settings,
         testing::{
             FakeCore, Script, Subject, created, created_child, focus_changed, output, owner,
-            sized_surface,
+            surface,
         },
     };
     use chora_scene::{Event, Node};
@@ -325,9 +325,9 @@ mod tests {
     fn the_state_tells_the_origin_of_a_window() {
         let core = FakeCore::start();
         let mut construct = flavor(&core, "origin");
-        sized_surface(&core.model(), "s1", [640, 480]);
+        surface(&core.model(), "s1");
         construct.event(created("s1", None)).unwrap();
-        sized_surface(&core.model(), "s2", [640, 480]);
+        surface(&core.model(), "s2");
         core.model().lock().unwrap().scene.reserve("s2", Some(NAME));
         construct.event(created("s2", Some(NAME))).unwrap();
         let state = construct.state().unwrap();
@@ -350,7 +350,7 @@ mod tests {
         let core = FakeCore::start();
         let mut construct = flavor(&core, "restart");
         for id in ["s1", "s2", "s3", "s4"] {
-            sized_surface(&core.model(), id, [640, 480]);
+            surface(&core.model(), id);
         }
         let node = |id: &str, owner: Option<&str>, to: Option<&str>| -> Node {
             let mut node = core.model().lock().unwrap().scene.node(id).unwrap().clone();
@@ -385,7 +385,7 @@ mod tests {
         let core = FakeCore::start();
         let mut construct = flavor(&core, "overlay");
         construct.overlay = true;
-        sized_surface(&core.model(), "s1", [640, 480]);
+        surface(&core.model(), "s1");
         construct.event(created("s1", None)).unwrap();
         assert!(!Driven(&mut construct).has("s1"));
         assert_eq!(owner(&core.model(), "s1"), None);
@@ -401,7 +401,7 @@ mod tests {
         let core = FakeCore::start();
         let mut construct = flavor(&core, "reserved");
         construct.launched = Some(std::time::Instant::now());
-        sized_surface(&core.model(), "s1", [640, 480]);
+        surface(&core.model(), "s1");
         construct.event(created("s1", Some("mc"))).unwrap();
         assert!(!Driven(&mut construct).has("s1"));
         assert_eq!(owner(&core.model(), "s1"), None);
@@ -431,7 +431,7 @@ mod tests {
         construct
             .waiting
             .push(crate::Waiting::new(Some("t1".into()), pane));
-        sized_surface(&core.model(), "s1", [640, 480]);
+        surface(&core.model(), "s1");
         core.model()
             .lock()
             .unwrap()
@@ -490,7 +490,7 @@ mod tests {
 
     /// A surface `id` that the core reserved for tiling.
     fn surface_of(core: &FakeCore, id: &str) {
-        sized_surface(&core.model(), id, [640, 480]);
+        surface(&core.model(), id);
         core.model()
             .lock()
             .unwrap()
@@ -507,7 +507,7 @@ mod tests {
     fn a_row_hovered_while_the_list_fades_in_leaves_it_fully_opaque() {
         let core = FakeCore::start();
         let mut construct = flavor(&core, "list-hover");
-        sized_surface(&core.model(), "s1", [640, 480]);
+        surface(&core.model(), "s1");
         construct.event(created("s1", None)).unwrap();
         construct.open_list().unwrap();
         let back = std::time::Duration::from_millis(60);
@@ -564,7 +564,7 @@ mod tests {
     fn a_row_hovered_after_the_fade_time_leaves_the_list_fully_opaque() {
         let core = FakeCore::start();
         let mut construct = flavor(&core, "list-hover-late");
-        sized_surface(&core.model(), "s1", [640, 480]);
+        surface(&core.model(), "s1");
         construct.event(created("s1", None)).unwrap();
         construct.open_list().unwrap();
         let back = std::time::Duration::from_millis(200);
@@ -597,7 +597,7 @@ mod tests {
     fn a_redraw_after_the_fade_time_leaves_a_late_list_fully_opaque() {
         let core = FakeCore::start();
         let mut construct = flavor(&core, "list-late");
-        sized_surface(&core.model(), "s1", [640, 480]);
+        surface(&core.model(), "s1");
         construct.event(created("s1", None)).unwrap();
         construct.open_list().unwrap();
         let back = std::time::Duration::from_millis(200);
@@ -630,7 +630,7 @@ mod tests {
     fn a_new_pane_takes_the_keyboard_back_to_the_walk_after_a_press() {
         let core = FakeCore::start();
         let mut construct = flavor(&core, "press-then-new");
-        sized_surface(&core.model(), "s1", [640, 480]);
+        surface(&core.model(), "s1");
         construct.event(created("s1", None)).unwrap();
         construct
             .event(Event::PointerPressed {
@@ -645,7 +645,7 @@ mod tests {
         let last = || core.model().lock().unwrap().focuses.last().cloned();
         assert_eq!(last(), Some(Some("s1".into())), "the press");
         construct.event(focus_changed(Some("s1"))).unwrap();
-        sized_surface(&core.model(), "s2", [640, 480]);
+        surface(&core.model(), "s2");
         construct.event(created("s2", None)).unwrap();
         assert!(Driven(&mut construct).has("s2"));
         assert_eq!(last(), Some(None), "the new pane gives no surface the keys");
@@ -661,7 +661,7 @@ mod tests {
     fn a_dialog_of_the_pressed_window_gets_the_keyboard_and_an_unrelated_window_does_not() {
         let core = FakeCore::start();
         let mut construct = flavor(&core, "press-then-dialog");
-        sized_surface(&core.model(), "s1", [640, 480]);
+        surface(&core.model(), "s1");
         construct.event(created("s1", None)).unwrap();
         construct
             .event(Event::PointerPressed {
@@ -675,12 +675,12 @@ mod tests {
             .unwrap();
         construct.event(focus_changed(Some("s1"))).unwrap();
         let last = || core.model().lock().unwrap().focuses.last().cloned();
-        sized_surface(&core.model(), "s2", [640, 480]);
+        surface(&core.model(), "s2");
         construct.event(created_child("s2", "s1")).unwrap();
         assert!(Driven(&mut construct).has("s2"));
         assert_eq!(last(), Some(Some("s2".into())), "the dialog gets the keys");
         construct.event(focus_changed(Some("s2"))).unwrap();
-        sized_surface(&core.model(), "s3", [640, 480]);
+        surface(&core.model(), "s3");
         construct.event(created("s3", None)).unwrap();
         assert_eq!(
             last(),
@@ -696,7 +696,7 @@ mod tests {
         let core = FakeCore::start();
         let mut construct = flavor(&core, "press-then-other-child");
         for id in ["s1", "s2"] {
-            sized_surface(&core.model(), id, [640, 480]);
+            surface(&core.model(), id);
             construct.event(created(id, None)).unwrap();
         }
         construct
@@ -710,7 +710,7 @@ mod tests {
             })
             .unwrap();
         construct.event(focus_changed(Some("s1"))).unwrap();
-        sized_surface(&core.model(), "s3", [640, 480]);
+        surface(&core.model(), "s3");
         construct.event(created_child("s3", "s2")).unwrap();
         let last = core.model().lock().unwrap().focuses.last().cloned();
         assert_eq!(last, Some(None));
@@ -724,7 +724,7 @@ mod tests {
         let mut construct = flavor(&core, "foreign-then-new");
         construct.event(focus_changed(Some("x1"))).unwrap();
         let before = core.model().lock().unwrap().focuses.len();
-        sized_surface(&core.model(), "s2", [640, 480]);
+        surface(&core.model(), "s2");
         construct.event(created("s2", None)).unwrap();
         assert_eq!(core.model().lock().unwrap().focuses.len(), before);
     }
@@ -736,7 +736,7 @@ mod tests {
         let core = FakeCore::start();
         let mut construct = flavor(&core, "faces");
         let before = construct.state().unwrap()["views"].clone();
-        sized_surface(&core.model(), "s1", [640, 480]);
+        surface(&core.model(), "s1");
         construct.event(created("s1", None)).unwrap();
         construct
             .event(Event::SurfaceDestroyed {
