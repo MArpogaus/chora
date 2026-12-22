@@ -116,24 +116,38 @@ impl Style {
         tail_x <= width - self.radius
     }
 
+    /// The right end of the base of a leaning tail, on the bottom edge.
+    fn lean_from(&self, width: i32) -> i32 {
+        width - 1 - self.radius / 2
+    }
+
+    /// How far below a box `width` wide the tip at `tail_x` stands: the
+    /// tail of the style, and for a tip right of the box at least as far
+    /// down as to the side, so that the tail keeps its shape and leans at
+    /// most 45 degrees.
+    #[must_use]
+    pub fn drop(&self, width: i32, tail_x: i32) -> i32 {
+        if self.tail <= 0 || self.tail_inside(width, tail_x) {
+            return self.tail;
+        }
+        self.tail.max(tail_x - self.lean_from(width))
+    }
+
     /// The tail of a tip right of the box, which leans out of the corner
     /// to reach it: a picture of its own, so that the box keeps its size.
+    /// The tip stands [`Style::drop`] below the box.
     #[must_use]
     pub fn lean(&self, [width, height]: [i32; 2], tail_x: i32) -> Option<Lean> {
         if self.tail <= 0 || self.tail_inside(width, tail_x) {
             return None;
         }
-        let base_right = width - 1 - self.radius / 2;
-        let reach = tail_x - base_right;
-        let base = self
-            .tail_base
-            .max(2 * reach)
-            .min(base_right - self.radius)
-            .max(1);
+        let base_right = self.lean_from(width);
+        let drop = self.drop(width, tail_x);
+        let base = self.tail_base.min(base_right - self.radius).max(1);
         let at = [base_right - base, height - 1];
-        let size = [tail_x - at[0] + 1, self.tail + 1];
+        let size = [tail_x - at[0] + 1, drop + 1];
         let (left, right) = (0.5, f64::from(base) + 0.5);
-        let (tip_x, tip_y) = (f64::from(tail_x - at[0]) - 0.5, f64::from(self.tail) + 0.5);
+        let (tip_x, tip_y) = (f64::from(tail_x - at[0]) - 0.5, f64::from(drop) + 0.5);
         let [fill_r, fill_g, fill_b] = self.fill;
         let [line_r, line_g, line_b] = self.border;
         let svg = format!(
@@ -255,8 +269,35 @@ mod tests {
                     lower - upper
                 })
                 .fold(0.0, f64::max);
-            assert!(widest >= 12.0, "tip {tip}: widest {widest} px");
+            assert!(widest >= 8.0, "tip {tip}: widest {widest} px");
         }
+    }
+
+    /// Owner 12-14, 1:42: the tail of the xp greeting was a wedge 104 px
+    /// wide and 18 px tall. A leaning tail keeps the base of an upright
+    /// one and leans at most 45 degrees, however far the tip is aside.
+    #[test]
+    fn a_leaning_tail_keeps_its_base_and_leans_at_most_45_degrees() {
+        let style = Style {
+            tail: 18,
+            ..Style::default()
+        };
+        for tip in [230, 250, 280] {
+            let lean = style.lean([230, 58], tip).expect("a leaning tail");
+            let path = lean.svg.split('"').nth(1).expect("the fill path");
+            let n: Vec<f64> = path
+                .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+                .filter_map(|t| t.parse().ok())
+                .collect();
+            let (base, aside, down) = (n[2] - n[0], n[3] - n[2], n[4]);
+            assert!(
+                base <= f64::from(style.tail_base),
+                "tip {tip}: the base is {base} px wide"
+            );
+            assert!(down >= aside, "tip {tip}: {aside} px aside, {down} px down");
+            assert_eq!(lean.size[1], style.drop(230, tip) + 1, "it ends at the tip");
+        }
+        assert_eq!(style.drop(230, 100), 18, "an upright tail has its length");
     }
 
     #[test]

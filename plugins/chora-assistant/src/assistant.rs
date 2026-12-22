@@ -356,7 +356,7 @@ fn place(
         (right - w).max(ax)
     };
     let tail = (tip_x - left).max(style.radius + style.tail_base);
-    let above = tip_y - style.tail - h;
+    let above = tip_y - style.drop(w, tail) - h;
     if above >= ay {
         ([left, above], tail, false)
     } else {
@@ -1994,13 +1994,11 @@ mod tests {
         let commands = a.say(&mut theme, "Hello there, I am here.", Duration::ZERO, now);
         let tail = props_of(&commands).expect("a tail");
         assert_eq!(tail.input, Some(InputMode::Pass), "input passes through");
-        let ly = tail.transform.expect("placed").translation_2d().1;
-        let [_, head_y] = a.values.figure.head();
-        assert_eq!(
-            f64::from(a.values.speech.tail + 1) + ly,
-            f64::from(head_y),
-            "the tip stands at the head"
-        );
+        let (lx, ly) = tail.transform.expect("placed").translation_2d();
+        let [head_x, head_y] = a.values.figure.head().map(f64::from);
+        let aside = head_x - lx - f64::from(a.values.speech.tail_base);
+        let down = aside.max(f64::from(a.values.speech.tail));
+        assert_eq!(down + 1.0 + ly, head_y, "the tip stands at the head");
         let hushed = a.hush();
         assert_eq!(
             props_of(&hushed).and_then(|p| p.visible),
