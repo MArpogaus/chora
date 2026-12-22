@@ -689,10 +689,9 @@ press_at 780
 previous=$rest_width
 for x in 680 580 480 380 280 180 80; do
     move_to "$x"
-    sleep 0.25
-    seen=$(width construct-cube-face-0)
-    [ "$seen" -lt "$previous" ] || fail "the cube did not follow the hand at x $x: face 0 is $seen px wide, was $previous"
-    previous=$seen
+    until_ok '[ "$(width construct-cube-face-0)" -lt "$previous" ]' 20 ||
+        fail "the cube did not follow the hand at x $x: face 0 is $(width construct-cube-face-0) px wide, was $previous"
+    previous=$(width construct-cube-face-0)
     case $x in
     380) prop construct-face-label-words text | grep -q "face 1 of 4" || fail "at 28 degrees the label names $(prop construct-face-label-words text)" ;;
     180)
