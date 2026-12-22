@@ -1044,6 +1044,25 @@ class Steps(unittest.TestCase):
         self.assertNotIn("cut", take.t.names)
 
 
+class Pulled(unittest.TestCase):
+    """The pull-out of a window from its face, as the readings of the take have it (owner 12-14, 0:59)."""
+
+    def red(self, *readings):
+        """The mismatches of readings of (left edge or None, plane opacity or None, pane opacity or None)."""
+        rows = [(k / 10, left and [left, 200, 300, 200], plane, pane) for k, (left, plane, pane) in enumerate(readings)]
+        check = playbook.a_pulled(types.SimpleNamespace(trace=rows), {"window": "sunset", "once": True, "step_px": 150})
+        return check(snap())
+
+    def test_a_window_that_goes_from_its_plane_to_its_pane_is_one_window(self):
+        self.assertEqual(self.red((None, 1.0, None), (None, 1.0, None), (400, None, 1.0), (380, None, 1.0)), [])
+
+    def test_a_ghost_on_the_face_is_red(self):
+        self.assertIn("its plane and its pane", " ".join(self.red((None, 1.0, None), (400, 1.0, 1.0), (380, None, 1.0))))
+
+    def test_a_window_that_shows_nowhere_is_red(self):
+        self.assertIn("nothing", " ".join(self.red((None, 1.0, None), (400, None, 0.0), (380, None, 1.0))))
+
+
 class Waits(unittest.TestCase):
     """A wait names the state it waits for: a scene that has not begun to move is still too."""
 

@@ -856,22 +856,22 @@ def a_notice(take, arg):
 
 
 def a_pulled(take, arg):
-    """`pulled: {window, frame_ms, step_px}` (dm-21): the pull-out of the window, read in the scene after each 0.1 s (`pull`): the XP
-    frame stays for at least `frame_ms` after the pane shows, or fades, and does not vanish in one frame; and the pane moves by at most
-    `step_px` (its left edge and its width) between two readings: one smooth motion, no jump. The pane lifts from the window and eases in
-    to its place, so it may go back by what the lift takes (dj1-2); a snap shows in the video (`pop`, one frame, limit per beat)."""
+    """`pulled: {window, once: true, step_px}` (owner 12-14, 0:59): the pull-out of the window, read in the scene after each
+    0.1 s (`pull`): the window shows once in every reading, on its plane before the face or as its pane, never on both and
+    never on none; and the pane moves by at most `step_px` (its left edge and its width) between two readings: one smooth
+    motion, no jump. The pane lifts from the window and eases in to its place, so it may go back by what the lift takes
+    (dj1-2); a snap shows in the video (`pop`, one frame, limit per beat)."""
 
     def check(after):
         rows = take.trace
-        shown = [k for k, row in enumerate(rows) if row[1]]
+        shown = [k for k, row in enumerate(rows) if row[1] and row[3]]
         if not shown:
             return ["the pane of the pulled window never showed"]
         red = []
-        first = shown[0]
-        gone = next((k for k in range(first, len(rows)) if rows[k][2] is None), None)
-        kept = None if gone is None else rows[gone][0] - rows[first][0]
-        if kept is not None and kept * 1000 < arg["frame_ms"]:
-            red.append(f"the XP frame is gone {kept * 1000:.0f} ms after the pane shows, expected it to stay or fade for {arg['frame_ms']} ms")
+        for at, rect, plane, pane in (row[:4] for row in rows if arg.get("once")):
+            copies = [name for name, on in (("its plane", bool(plane)), ("its pane", bool(rect and pane))) if on]
+            if len(copies) != 1:
+                red.append(f"at {at:.2f} s the window shows on {' and '.join(copies) or 'nothing'}, expected it once")
         for name, at in (("left edge", 0), ("width", 2)):
             values = [rows[k][1][at] for k in shown]
             for a, b, k in zip(values, values[1:], shown[1:]):
