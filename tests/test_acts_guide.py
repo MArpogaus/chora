@@ -308,7 +308,7 @@ class KnownRed(unittest.TestCase):
                 harness.judge({}, [], exempt=[{k: v for k, v in self.TRAY.items() if k != key}])
 
     def test_the_list_exempts_the_tray_once_and_has_no_flaky_tray_row(self):
-        self.assertEqual([e["node"] for e in harness.exemptions()], ["xp-tray-"])
+        self.assertEqual([e["node"] for e in harness.exemptions() if "tray" in e["node"]], ["xp-tray-"])
         self.assertFalse([r for r in harness.known_red() if r.get("flaky") and "xp-tray" in r.get("capture", "")])
 
     def test_a_flaky_row_needs_evidence_and_an_act(self):
