@@ -1050,19 +1050,18 @@ impl Construct {
     }
 
     /// The items and the named face of the cube hints: while the cube
-    /// turns the draws keep the pair the rest kept, so that a held turn
-    /// leaves the capsule and the label on their pixel; at the rest the
-    /// pair of now stands, and the draws keep it for the next turn.
+    /// turns the draws keep the items of the rest, so that a held turn
+    /// leaves the capsule on its pixel; the label names the face nearest
+    /// to the front, where a release of the hand ends.
     fn cube_draw_items(
         &mut self,
         items: Vec<crate::hints::Item>,
     ) -> (Vec<crate::hints::Item>, usize) {
         let turning = self.cube.as_ref().is_some_and(crate::cube::Host::turning);
         let face = self.cube.as_ref().map_or(0, crate::cube::Host::label_face);
-        let (items, face) =
-            crate::hints::cube_draw(self.hints.kept.as_ref(), (items, face), turning);
+        let items = crate::hints::cube_draw(self.hints.kept.as_ref(), items, turning);
         if !turning {
-            self.hints.kept = Some((items.clone(), face));
+            self.hints.kept = Some(items.clone());
         }
         (items, face)
     }

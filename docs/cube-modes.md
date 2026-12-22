@@ -217,8 +217,9 @@ pulls the window out, stood back (do-2, owner call 12-08); a drag anywhere else 
 While the cube turns in navigate mode the hints stay. The face label
 names the face nearest to the front, so it changes at 45 degrees; the
 dot of the face before the angle loses the accent that the dot of the
-next face gains; and the hint `Step in` dims to an opacity of 0.6. In
-use mode the hints stay hidden while the cube turns.
+next face gains; and the key row keeps its place and its strength, for
+the contrast of the guide. In use mode the hints stay hidden while the
+cube turns.
 
 ## The cube at rest
 

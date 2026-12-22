@@ -84,10 +84,10 @@ pub struct State {
     /// The face label as last drawn, and the shares of its dots last sent.
     pub label: Option<Label>,
     pub weights: Vec<f64>,
-    /// The items and the named face of the cube hints as the rest drew
-    /// them: while the cube turns, the draws keep the pair, so that a
-    /// held turn leaves every screen-fixed node on its pixel.
-    pub kept: Option<(Vec<Item>, usize)>,
+    /// The items of the cube hints as the rest drew them: while the cube
+    /// turns, the draws keep them, so that a held turn leaves the key row
+    /// on its pixel.
+    pub kept: Option<Vec<Item>>,
     /// The items of a set that is not the cube as the rest drew them: a
     /// turn or a step leaves the bar on its pixel, so the bar keeps its
     /// last words while the cube moves.
@@ -344,16 +344,11 @@ pub fn capsule_width(look: &Look, items: &[Item]) -> f64 {
     (2.0 * PAD + inner + gaps).ceil()
 }
 
-/// The items and the named face of a cube draw: while the cube turns,
-/// the pair the rest kept, so that a held turn leaves every screen-fixed
-/// node on its pixel; else the pair of now, which the draws keep for the
-/// next turn.
+/// The items of a cube draw: while the cube turns, those the rest kept,
+/// so that a held turn leaves the key row on its pixel; else those of
+/// now, which the draws keep for the next turn.
 #[must_use]
-pub fn cube_draw(
-    kept: Option<&(Vec<Item>, usize)>,
-    now: (Vec<Item>, usize),
-    turning: bool,
-) -> (Vec<Item>, usize) {
+pub fn cube_draw(kept: Option<&Vec<Item>>, now: Vec<Item>, turning: bool) -> Vec<Item> {
     if turning {
         kept.cloned().unwrap_or(now)
     } else {
@@ -928,10 +923,9 @@ mod tests {
     }
 
     /// Invariant I2 of the acts: a held turn leaves every screen-fixed
-    /// node on its pixel. The turn start names the next face and takes
-    /// the pull hint away, so a draw of the turn recomputes the items
-    /// and the capsule would move; the draws keep the pair of the rest
-    /// while the cube turns.
+    /// node on its pixel. The turn start takes the pull hint away, so a
+    /// draw of the turn recomputes the items and the capsule would move;
+    /// the draws keep the items of the rest while the cube turns.
     #[test]
     fn a_held_turn_draws_the_cube_hints_of_the_rest() {
         let item = |hit: &str, word: &str, chip| Item {
@@ -941,37 +935,21 @@ mod tests {
             hit: (*hit).into(),
             chip,
         };
-        let rest = (
-            vec![
-                item("construct-mode-turn-left", "Turn left", true),
-                item("construct-mode-step-in", "Step in", true),
-                item("construct-mode-turn-right", "Turn right", true),
-                item("construct-hint-pull-out", "Pull out", false),
-                item("construct-hint-keys", "All keys", false),
-            ],
-            1usize,
-        );
-        let turn = (
-            vec![
-                rest.0[0].clone(),
-                rest.0[1].clone(),
-                rest.0[2].clone(),
-                rest.0[4].clone(),
-            ],
-            2usize,
-        );
-        let (items, named) = cube_draw(Some(&rest), (turn.0.clone(), turn.1), true);
-        assert_eq!(items, rest.0, "a held turn keeps the items of the rest");
-        assert_eq!(named, rest.1, "and the face the rest named");
-        let (items, named) = cube_draw(Some(&rest), (turn.0.clone(), turn.1), false);
-        assert_eq!(items, turn.0, "at rest the pair of now stands");
-        assert_eq!(named, turn.1);
-        let (items, named) = cube_draw(None, (turn.0.clone(), turn.1), true);
-        assert_eq!(
-            items, turn.0,
-            "a turn without the pair of the rest draws now"
-        );
-        assert_eq!(named, turn.1);
+        let rest = vec![
+            item("construct-mode-turn-left", "Turn left", true),
+            item("construct-mode-step-in", "Step in", true),
+            item("construct-mode-turn-right", "Turn right", true),
+            item("construct-hint-pull-out", "Pull out", false),
+            item("construct-hint-keys", "All keys", false),
+        ];
+        let mut turn = rest.clone();
+        turn.remove(3);
+        let items = cube_draw(Some(&rest), turn.clone(), true);
+        assert_eq!(items, rest, "a held turn keeps the items of the rest");
+        let items = cube_draw(Some(&rest), turn.clone(), false);
+        assert_eq!(items, turn, "at rest the items of now stand");
+        let items = cube_draw(None, turn.clone(), true);
+        assert_eq!(items, turn, "a turn without those of the rest draws now");
     }
 
     #[test]
