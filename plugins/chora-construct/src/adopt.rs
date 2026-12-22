@@ -7,16 +7,6 @@ use super::{
 };
 use chora_kit::wm::focus;
 
-/// A window that waits for its first buffer: its adoption waits until the
-/// buffer arrives, so no pane and no placeholder card shows before it.
-pub(crate) struct Pending {
-    pub(crate) surface: String,
-    pub(crate) label: String,
-    pub(crate) hold: Hold,
-    pub(crate) force: bool,
-    pub(crate) file: Option<PaneFile>,
-}
-
 /// Whether a window with the token of the launcher is the launcher's own:
 /// a launcher without a window, such as fuzzel, may pass its token on to
 /// the program that it starts, another process. The launcher runs under
@@ -104,33 +94,6 @@ impl Construct {
         if !self.active || self.panes.iter().any(|p| p.window() == Some(surface)) {
             return Ok(());
         }
-        if self.pending.iter().any(|p| p.surface == surface) {
-            return Ok(());
-        }
-        if self.no_buffer(surface) {
-            self.pending.push(Pending {
-                surface: surface.into(),
-                label: label.into(),
-                hold,
-                force,
-                file: file.cloned(),
-            });
-            return Ok(());
-        }
-        self.admit(surface, label, file, hold, force)
-    }
-
-    /// The pane of a window whose first buffer has arrived: the place, the
-    /// nodes and the commands that put it on the screen.
-    #[allow(clippy::too_many_arguments, reason = "the window and how it comes")]
-    fn admit(
-        &mut self,
-        surface: &str,
-        label: &str,
-        file: Option<&PaneFile>,
-        hold: Hold,
-        force: bool,
-    ) -> Result<(), ClientError> {
         let size = (file.and_then(|f| f.size)).unwrap_or([self.lens.w, self.lens.h]);
         let Some(at) = self.place(file.and_then(|f| f.at), size, force) else {
             self.tell(NO_ROOM);
@@ -152,8 +115,8 @@ impl Construct {
             attached: hold == Hold::Own,
             placed: file.is_some_and(|f| f.placed),
         };
+        self.expect_buffer(surface);
         let mut commands = self.pane_nodes(&pane);
-        self.add_placeholder(&mut commands, &pane)?;
         if pane.attached {
             let fresh = !self.hidden.contains(&surface.to_string());
             self.hidden.retain(|s| s != surface);
@@ -183,10 +146,18 @@ impl Construct {
         }
         if let Some(err) = self.rt.conn.try_apply(commands)? {
             crate::log::log_warn!("chora-construct: {surface}: {err}");
+            self.unfilled.retain(|s| s != surface);
             return Ok(());
         }
         self.panes.push(pane);
         self.show_new_pane()
+    }
+
+    /// Notes a window without a buffer, whose pane is clear until it comes.
+    fn expect_buffer(&mut self, surface: &str) {
+        if self.no_buffer(surface) {
+            self.unfilled.push(surface.into());
+        }
     }
 
     /// Whether the window has no buffer yet: the core knows no size of it.
@@ -196,34 +167,21 @@ impl Construct {
         size.is_none_or(|[w, h]| w <= 0 || h <= 0)
     }
 
-    /// Puts the placeholder of the pane into its commands, right after
-    /// the node of the pane, so that it lies under the window, unless the
-    /// window has its first buffer.
-    fn add_placeholder(
-        &mut self,
-        commands: &mut Vec<Command>,
-        pane: &Pane,
-    ) -> Result<(), ClientError> {
-        if !self.no_buffer(&pane.source) {
+    /// The first buffer of a window came: its pane and the mirror image,
+    /// clear until now, show, unless another client hid them (D58). No
+    /// animation: the frames of the camera update both nodes, and an
+    /// update ends the animation of its node.
+    fn fill(&mut self, surface: &str) -> Result<(), ClientError> {
+        let pane = self.panes.iter().find(|p| p.window() == Some(surface));
+        let Some(pane) = pane.filter(|p| !self.vanished_at(p)) else {
             return Ok(());
-        }
-        self.unfilled.push(pane.source.clone());
-        let command = match &pane.content {
-            Content::Window { command } => command.clone(),
-            _ => None,
         };
-        let name = self.window_label(&pane.source, command.as_deref());
-        let node = pane.node();
-        let wait = self.fitted(|s| {
-            crate::placeholder::draw(&s.styled(), pane.size, &node, &pane.source, &name)
-        })?;
-        let after = (commands.iter())
-            .position(|c| matches!(c, Command::Create { id, .. } if *id == node))
-            .map_or(commands.len(), |at| at + 1);
-        for (k, command) in wait.into_iter().enumerate() {
-            commands.insert(after + k, command);
-        }
-        Ok(())
+        let shown = PropsUpdate {
+            opacity: Some(1.0),
+            ..PropsUpdate::default()
+        };
+        let nodes = [pane.node(), pane.mirror()].map(|id| update(&id, shown.clone()));
+        self.rt.conn.apply(nodes.into())
     }
 
     /// A new window: the launcher's own window, a pane of the construct,
@@ -456,21 +414,7 @@ impl Construct {
         }
         if size[0] > 0.0 && size[1] > 0.0 && self.unfilled.iter().any(|s| s == surface) {
             self.unfilled.retain(|s| s != surface);
-            let gone = Command::Remove {
-                id: crate::placeholder::id(surface),
-                to: None,
-            };
-            self.rt.conn.try_apply(vec![gone])?;
-        }
-        if let Some(pos) = (self.pending.iter()).position(|p| p.surface == surface) {
-            let entry = self.pending.remove(pos);
-            return self.admit(
-                &entry.surface,
-                &entry.label,
-                entry.file.as_ref(),
-                entry.hold,
-                entry.force,
-            );
+            self.fill(surface)?;
         }
         let Some(i) = (self.panes.iter()).position(|p| p.window() == Some(surface)) else {
             return Ok(());
@@ -504,7 +448,6 @@ impl Construct {
         };
         let pane = self.panes.remove(i);
         self.unfilled.retain(|s| s != surface);
-        self.pending.retain(|p| p.surface != surface);
         self.spawned.retain(|s| s != surface);
         self.rt.conn.apply(pane.remove().into())?;
         if let Some(flown) = self.flown.take_if(|f| f.surface == surface) {

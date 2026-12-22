@@ -55,10 +55,10 @@ mod names;
 mod notice;
 mod overlay;
 mod panes;
-mod placeholder;
 mod plugin;
 mod pull;
 mod put;
+mod ring;
 mod scene;
 mod space;
 mod stand;
@@ -77,7 +77,6 @@ use std::{
 };
 
 use crate::{
-    adopt::Pending,
     camera::{moved, takes_the_camera, window_flown_into},
     config::{Action, Config, Own},
     file::{Kind, PaneFile},
@@ -704,12 +703,9 @@ struct Construct {
     label_drawn: bool,
     /// The text of the label that is drawn.
     label_text: String,
-    /// The windows of the panes that have no buffer yet, which show the
-    /// placeholder.
+    /// The windows of the panes that have no buffer yet: their pane and
+    /// its mirror image are clear until the first buffer comes.
     unfilled: Vec<String>,
-    /// The windows that wait for their first buffer: no pane shows for
-    /// them until the buffer arrives.
-    pending: Vec<Pending>,
     /// The windows that opened by themselves (the voice or a shell
     /// started the program) and became panes: they stay panes when the
     /// cube steps in, and no manager of the faces adopts them (dj2-20).
@@ -873,7 +869,6 @@ impl Construct {
             label_drawn: false,
             label_text: String::new(),
             unfilled: Vec::new(),
-            pending: Vec::new(),
             spawned: Vec::new(),
             notice_id: None,
             glass: Glass::default(),

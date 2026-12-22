@@ -631,11 +631,18 @@ impl Construct {
         self.panes.get(k).is_some_and(|p| self.vanished_at(p))
     }
 
-    /// Whether another client hid the window of a pane, or the pane of a
-    /// window manager or of a plugin (D58).
+    /// Whether a pane does not show: another client hid its window, or the
+    /// pane of a window manager or of a plugin (D58), or its window has no
+    /// buffer yet.
     pub(crate) fn vanished_at(&self, pane: &Pane) -> bool {
-        pane.window().is_some_and(|w| self.vanished.contains(w))
+        pane.window()
+            .is_some_and(|w| self.vanished.contains(w) || self.waits(w))
             || self.burnt.contains(&pane.node())
+    }
+
+    /// Whether the window has a pane and no buffer yet.
+    fn waits(&self, surface: &str) -> bool {
+        self.unfilled.iter().any(|s| s == surface)
     }
 
     /// The nodes of a new pane: its mirror image, a shader node that reads
@@ -643,18 +650,20 @@ impl Construct {
     /// camera group of the 3D context. The group holds the window of the
     /// construct itself, which takes the input through the ray of the
     /// core, or else a shader node that shows the source through a node
-    /// texture.
+    /// texture. Both are clear while the window has no buffer.
     pub(crate) fn pane_nodes(&self, pane: &Pane) -> Vec<Command> {
         let look = self.current_look();
         let focused = look.focus.as_deref() == Some(pane.name.as_str());
         let mirror = mirror_size(pane.size);
         let k = pane.size[0] / mirror[0];
+        let clear = (pane.window().is_some_and(|w| self.waits(w))).then_some(0.0);
         let mut commands = vec![
             create(
                 &pane.mirror(),
                 NodeKind::Shader,
                 MIRRORS,
                 PropsUpdate {
+                    opacity: clear,
                     size: Some(mirror),
                     shader: Some(self.mirror_shader.clone()),
                     uniforms: Some(mirror_uniforms(
@@ -673,6 +682,7 @@ impl Construct {
                 NodeKind::Group,
                 PANES,
                 PropsUpdate {
+                    opacity: clear,
                     size: Some(pane.size),
                     effects: Some(vec![pane_effect(&self.pane_shader, &look, focused)]),
                     transform: Some(Transform::from_matrix(space::pane_model(

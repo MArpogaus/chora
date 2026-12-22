@@ -802,17 +802,18 @@ def a_cards(take, arg):
 
 
 def a_greycards(take, arg):
-    """`greycards: none`: no grey placeholder card (a node of the construct plugin
-    whose id starts with `construct-wait-`) is visible; a pane shows only with its
-    first buffer (owner 12-16, issue 2)."""
+    """`greycards: none`: no pane of a window shows without the first buffer of its window (owner 12-14, 1:05)."""
 
     def check(after):
-        seen = [
-            n.get("id")
-            for n in (after.nodes if after else [])
-            if str(n.get("id") or "").startswith("construct-wait-") and n.get("visible")
-        ]
-        return [] if not seen else [f"the grey placeholder card {i} is on the screen; a pane shows only with its first buffer" for i in seen]
+        nodes = {str(n.get("id")): n for n in (after.nodes if after else [])}
+        found = []
+        for nid, node in nodes.items():
+            window = nodes.get(nid.removeprefix("construct-pane-"))
+            if not nid.startswith("construct-pane-") or window is None or not node.get("visible") or not node.get("opacity", 1.0):
+                continue
+            if not any((window.get("surface") or {}).get("size") or []):
+                found.append(f"the pane {nid} shows without a buffer of its window")
+        return found
 
     return check
 

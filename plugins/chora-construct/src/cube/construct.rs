@@ -73,14 +73,7 @@ impl Construct {
                 return refuse(format!("cannot start {command:?}: {err}"));
             }
         };
-        let level = Pose {
-            pitch: 0.0,
-            ..self.pose
-        };
-        self.glide_to(level, FLY_OUT_MS, None);
-        if let Some(glide) = self.glide.as_mut() {
-            glide.smooth = true;
-        }
+        self.glide = None;
         let mut host = self.host(
             outputs.clone(),
             Some((child, tail)),
@@ -107,15 +100,16 @@ impl Construct {
     }
 
     /// The cube that opens comes into view: the camera glides smoothly
-    /// `reach` back from the face, so that the cube stands before it while
-    /// the cube fades in (co-96). The glide starts where the camera stands,
-    /// so that the open never cuts the picture.
+    /// `reach` back from the face and levels, so that the cube stands
+    /// before it while the cube fades in (co-96). The glide starts where
+    /// the camera stands, so that the open never cuts the picture.
     fn glide_in_from(&mut self, reach: f64) {
         let place = self.pose;
         let [fx, fz] = place.forward();
         let back = Pose {
             x: place.x - fx * reach,
             z: place.z - fz * reach,
+            pitch: 0.0,
             ..place
         };
         self.glide_to(back, FLY_OUT_MS, None);

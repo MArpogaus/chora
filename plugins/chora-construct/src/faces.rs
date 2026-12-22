@@ -183,12 +183,11 @@ fn head(look: &Look, words: &Words, ring: bool) -> (Vec<Command>, f64) {
         let node = text(look, &id, CARD, (role, &line), [PAD, PAD], m.text);
         return (vec![node], PAD + 24.0 + 16.0);
     }
-    let spot = crate::placeholder::SPOT;
+    let spot = crate::ring::SPOT;
     let middle = [WIDTH / 2.0, PAD + spot / 2.0];
-    let mut nodes: Vec<Command> =
-        crate::placeholder::ring(look, &format!("{CARD}-ring"), CARD, middle)
-            .into_iter()
-            .collect();
+    let mut nodes: Vec<Command> = crate::ring::ring(look, &format!("{CARD}-ring"), CARD, middle)
+        .into_iter()
+        .collect();
     let top = PAD + spot + 8.0;
     let x = ((WIDTH - look.size(role, &line, None)[0]) / 2.0).round();
     nodes.push(text(look, &id, CARD, (role, &line), [x, top], m.text));

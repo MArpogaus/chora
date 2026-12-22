@@ -749,7 +749,7 @@ fn the_neighbour_pills_keep_the_unit_whether_the_cube_stands_back() {
 
 /// A window that waits for its first buffer is a window of the space: the
 /// person or the voice gives it away like any other, and the give does not
-/// refuse it for having no pane yet (the Pending gate of 2049b0617).
+/// refuse it for having no buffer yet.
 #[test]
 fn a_pending_window_can_be_given_while_it_waits() {
     let (mut construct, core, _lines) = on_core("give-pending", cube_core(json!([])));
@@ -759,16 +759,9 @@ fn a_pending_window_can_be_given_while_it_waits() {
         scene
             .scene
             .add_surface("s1", chora_scene::SurfaceInfo::default());
-        scene.scene.reserve("s1", Some(crate::NAME));
     }
-    core.connect(crate::NAME)
-        .apply(vec![chora_scene::Command::Attach {
-            surface: "s1".into(),
-            parent: chora_scene::ROOT.into(),
-        }])
-        .unwrap();
     construct
-        .created(&super::free_window("s1", "foot"), true)
+        .event(chora_kit::testing::created("s1", None))
         .unwrap();
     let mut receiver = core.connect("xp");
     receiver

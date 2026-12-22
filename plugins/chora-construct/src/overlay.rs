@@ -1019,10 +1019,6 @@ impl Construct {
         self.turn_dots()
     }
 
-    /// The items and the named face of the cube hints: while the cube
-    /// turns the draws keep the pair the rest kept, so that a held turn
-    /// leaves the capsule and the label on their pixel; at the rest the
-    /// pair of now stands, and the draws keep it for the next turn.
     /// The set of the hint bar at this look: while the cube moves the
     /// set on the screen stays, so that a held turn or step leaves the
     /// bar on its pixel; at the rest the set of now stands.
@@ -1053,6 +1049,10 @@ impl Construct {
         (items, 0)
     }
 
+    /// The items and the named face of the cube hints: while the cube
+    /// turns the draws keep the pair the rest kept, so that a held turn
+    /// leaves the capsule and the label on their pixel; at the rest the
+    /// pair of now stands, and the draws keep it for the next turn.
     fn cube_draw_items(
         &mut self,
         items: Vec<crate::hints::Item>,

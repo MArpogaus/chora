@@ -36,8 +36,8 @@
 # audit finds every terminal as a pane.
 #
 # The new terminal never shows a grey slab: from the moment its pane
-# stands, each sample finds the placeholder with the ring or the first
-# buffer of the window. The label of its pane reads Terminal, not the app
+# stands, each sample finds the pane clear or the first buffer of the
+# window. The label of its pane reads Terminal, not the app
 # id, no label shows in use mode, and none is left 400 ms after the pane
 # closes. Flown into, the frame of the pane is the buffer of its window at
 # 1:1: the rect of the pane is the rect of the window, and as wide as its
@@ -132,7 +132,6 @@ notice_seen() {
     [ -z "$n" ] || case "$seen" in *"[$n]"*) ;; *) seen="$seen [$n]@$SECONDS" ;; esac
     [ "$n" = "$1" ]
 }
-has_node() { ctl query "id:$1" | jq -e 'length > 0' >/dev/null 2>&1; }
 frame_is_buffer() {
     local s=$1
     jq -en --argjson w "$(ctl query "id:$s")" --argjson p "$(ctl query "id:construct-pane-$s")" '
@@ -140,17 +139,18 @@ frame_is_buffer() {
         ([range(0; 4)] | all(. as $i | (($a[$i] - $b[$i]) | fabs) < 0.5)) and
         (($a[2] - $z[0]) | fabs) < 0.5 and (($a[3] - $z[1]) | fabs) < 0.5' >/dev/null 2>&1
 }
+is_clear() { ctl query "id:$1" | jq -e '.[0].opacity == 0' >/dev/null 2>&1; }
 has_buffer() { ctl query "id:$1" | jq -e '.[0].surface.size | (. != null) and .[0] > 0 and .[1] > 0' >/dev/null 2>&1; }
 frames_have_content() {
     local surface=$1 seen=0 n
     for n in $(seq 80); do
-        if has_node "construct-wait-$surface"; then
-            seen=1
-        elif has_buffer "$surface"; then
+        if has_buffer "$surface"; then
             echo "$seen"
             return 0
+        elif is_clear "construct-pane-$surface" || has_buffer "$surface"; then
+            seen=1
         else
-            echo "no placeholder and no buffer in sample $n"
+            echo "the pane shows without a buffer in sample $n"
             return 1
         fi
     done
@@ -278,7 +278,7 @@ use_mode() {
     key Super+t
     until_ok 'pane_named startcell' || { echo "FAIL: $tag: Super+T started no terminal"; failed=1; return; }
     if seen=$(frames_have_content "$(ctl call construct construct.list | jq -r '.panes[0].surface')"); then
-        ok "$tag: every sample of the new pane showed content (placeholder seen: $seen)"
+        ok "$tag: every sample of the new pane showed content (clear before: $seen)"
     else
         echo "FAIL: $tag: the new pane showed a slab: $seen"
         failed=1
@@ -319,7 +319,7 @@ use_mode() {
     first=$(ctl call construct construct.list | jq -r '.panes[0].surface')
     second=$(ctl call construct construct.list | jq -r '.panes[1].surface')
     if seen=$(frames_have_content "$second"); then
-        ok "$tag: every sample of the second pane showed content (placeholder seen: $seen)"
+        ok "$tag: every sample of the second pane showed content (clear before: $seen)"
     else
         echo "FAIL: $tag: the second pane showed a slab: $seen"
         failed=1

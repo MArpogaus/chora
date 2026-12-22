@@ -1369,9 +1369,8 @@ never the label. The label changes when the title does, fades out over
 120 ms with its pane or when another pane takes it, and does not show
 in use mode.
 
-A pane whose window has no first buffer yet shows a placeholder: a glass
-fill the size of the pane with the working ring and the name of the
-window, under the window. It goes with the first buffer, so that the
+A pane whose window has no first buffer yet is clear: it has its place
+and takes the keyboard, and it shows with the first buffer, so that the
 pane never shows a grey slab.
 
 ### The window list
