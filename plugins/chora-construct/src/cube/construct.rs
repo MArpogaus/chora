@@ -41,10 +41,12 @@ fn cube_group() -> Command {
 impl Construct {
     /// Opens the cube: `faces` virtual outputs of the size of the view at
     /// its scale, one window manager on all of them, and a face for each,
-    /// ahead of the camera. From inside a pane the camera first leaves it;
-    /// the camera then glides smoothly back by the reach of the cube, so
-    /// that the cube stands before it while it fades in, and the open never
-    /// cuts the picture. Refused while another client `xp` runs.
+    /// ahead of the camera, which levels, so that the front face shows its
+    /// output at 1:1. From inside a pane, or on the way into one, the
+    /// camera first leaves it, to where it stood before; the cube stands
+    /// ahead of the goal of a running glide. The camera starts where it is,
+    /// so that the open never cuts the picture. Refused while another
+    /// client `xp` runs.
     pub(crate) fn open_cube(&mut self, faces: usize) -> Result<Value, ClientError> {
         let refuse = |m: String| Err(ClientError::Rpc(RpcError::new(RpcError::REJECTED, m)));
         if self.cube.is_some() {
@@ -73,6 +75,11 @@ impl Construct {
                 return refuse(format!("cannot start {command:?}: {err}"));
             }
         };
+        let start = self.pose;
+        self.pose = Pose {
+            pitch: 0.0,
+            ..self.target()
+        };
         self.glide = None;
         let mut host = self.host(
             outputs.clone(),
@@ -86,6 +93,7 @@ impl Construct {
         commands.extend(self.edge_nodes());
         commands.extend(host.faces([self.pose.x, self.pose.z], self.lens.ground));
         if let Some(err) = self.rt.conn.try_apply(commands)? {
+            self.pose = start;
             host.end_manager();
             self.remove_outputs(&outputs);
             return Err(ClientError::Rpc(err));
@@ -94,27 +102,25 @@ impl Construct {
         self.cube = Some(host);
         self.covered_focus_to_nobody()?;
         self.open_modes()?;
-        self.glide_in_from(reach);
+        self.glide_in_from(start, reach);
         self.frame()?;
         Ok(json!({"outputs": outputs}))
     }
 
-    /// The cube that opens comes into view: the camera glides smoothly
-    /// `reach` back from the face and levels, so that the cube stands
-    /// before it while the cube fades in (co-96). The glide starts where
-    /// the camera stands, so that the open never cuts the picture.
-    fn glide_in_from(&mut self, reach: f64) {
-        let place = self.pose;
+    /// The cube that opens comes into view: the camera glides from `start`
+    /// on a curve to its place, `reach` further back half the way, so that
+    /// the cube stands before it while it fades in (co-96). The bend lies
+    /// twice as far back, as the curve passes it at half the distance.
+    fn glide_in_from(&mut self, start: Pose, reach: f64) {
+        let place = std::mem::replace(&mut self.pose, start);
         let [fx, fz] = place.forward();
-        let back = Pose {
-            x: place.x - fx * reach,
-            z: place.z - fz * reach,
-            pitch: 0.0,
-            ..place
-        };
-        self.glide_to(back, FLY_OUT_MS, None);
+        self.glide_to(place, FLY_OUT_MS, None);
         if let Some(glide) = self.glide.as_mut() {
             glide.smooth = true;
+            glide.via = Some([
+                f64::midpoint(start.x, place.x) - fx * 2.0 * reach,
+                f64::midpoint(start.z, place.z) - fz * 2.0 * reach,
+            ]);
         }
     }
 
