@@ -203,13 +203,27 @@ class KnownRed(unittest.TestCase):
             s.settled_scene([], sleep=lambda _t: None)
         self.assertEqual(err.getvalue(), "")
 
+    def test_a_held_look_is_read_once(self):
+        """The cube held halfway through a turn of 4 s: five reads of the moving scene on a slow machine ended after the turn, and
+        the hint bar of the rest was judged as one that moved in the turn."""
+        s = object.__new__(harness.Session)
+        s.core = type("C", (), {"call": staticmethod(lambda _m, _p=None: {})})()
+        s.label, s.looks, s.wallpaper = "construct", ["construct"], set()
+        s.outputs, s.clients, s.cube = list, dict, dict
+        s.blocks, s.new_log_text = lambda clients: {}, dict
+        asked = []
+        s.settled_scene = lambda outputs, tries: asked.append(tries) or ([], {}, None)
+        s.snapshot(states={}, held=True)
+        s.snapshot(states={})
+        self.assertEqual(asked, [1, 5])
+
     def test_a_snapshot_reads_the_boxes_after_the_clients(self):
         s = object.__new__(harness.Session)
         order = []
         s.core = type("C", (), {"call": staticmethod(lambda m, _p=None: order.append(m) or {})})()
         s.label, s.looks, s.wallpaper = "construct", ["construct"], set()
         s.outputs = lambda: []
-        s.settled_scene = lambda outputs: order.append("settled") or ([], {}, None)
+        s.settled_scene = lambda outputs, tries: order.append("settled") or ([], {}, None)
         s.clients = lambda: order.append("clients") or {}
         s.blocks = lambda clients: order.append("blocks") or {}
         s.cube = lambda: order.append("cube") or {}

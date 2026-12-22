@@ -759,7 +759,9 @@ class Session:
         at the minute tick would else show its new text on the old pixels. The boxes are read
         before and after the captures too: a sheet that still slides in has its boxes where
         it ends and its pixels where it began. A scene that still changes at the last try is
-        returned as read and says so on stderr (`did not settle`), never silently."""
+        returned as read and says so on stderr (`did not settle`), never silently.
+        A look held in the middle of its motion never settles: it is read once
+        (`tries` 1), as more reads would run past the end of the motion."""
         for attempt in range(tries):
             nodes = self.core.call("scene.query", {"selector": "*"}) or []
             boxes = self.core.call("scene.boxes")
@@ -774,7 +776,7 @@ class Session:
             boxes_again = self.core.call("scene.boxes")
             settled = scene_texts(nodes) == scene_texts(again) and boxes == boxes_again
             if settled or attempt == tries - 1:
-                if not settled:
+                if not settled and tries > 1:
                     print(f"harness: the scene did not settle in {tries} reads of {self.label}: the pixels and the boxes may be of two moments", file=sys.stderr, flush=True)
                 return nodes, boxes_again, shots
             sleep(0.3)
@@ -809,12 +811,14 @@ class Session:
                 out[path.stem] = f.read().decode(errors="replace")
         return out
 
-    def snapshot(self, states=None, events=()):
-        """Read the session; the states when the caller has them. The boxes
+    def snapshot(self, states=None, events=(), held=False):
+        """Read the session; the states when the caller has them, and a
+        `held` look once. The boxes
         are read last, after the answers of the clients: a held cube read
         straight after its nodes showed one face alone in 2 of 5 runs."""
         outputs = self.outputs()
-        nodes, settled, shots = self.settled_scene(outputs)
+        tries = 1 if held else 5
+        nodes, settled, shots = self.settled_scene(outputs, tries)
         wallpaper = self.wallpaper
         if wallpaper is None:
             wallpaper = {o["name"] for o in outputs} if self.looks[0] in WALLPAPER else set()
@@ -826,7 +830,7 @@ class Session:
         for _ in range(SNAPSHOT_TRIES):
             if box_nodes(boxes) == box_nodes(settled):
                 break
-            nodes, settled, shots = self.settled_scene(outputs)
+            nodes, settled, shots = self.settled_scene(outputs, tries)
             boxes = self.core.call("scene.boxes")
         if box_nodes(boxes) != box_nodes(settled):
             print(f"harness: the boxes of {self.label} changed while the snapshot was read: the nodes, the pixels and the boxes may be of two moments", file=sys.stderr, flush=True)
@@ -895,7 +899,7 @@ class Session:
                 cue(self)
             time.sleep(SETTLE if held is None else held)
             states = self.states() if held is not None else wait_quiet(self.states, timeout)
-            after = self.snapshot(states, self.watch.drain())
+            after = self.snapshot(states, self.watch.drain(), held is not None)
         except (NotQuiet, RuntimeError, OSError, queue.Empty) as err:
             self.record(look, f"act:{name}", [f"{type(err).__name__}: {err}"], name)
             for log in self.work.glob("*.log"):
