@@ -172,6 +172,19 @@ fn a_pane_with_a_lost_book_entry_is_given_back_on_a_drop() {
     );
 }
 
+/// An automatic hand-off does not turn a visible pane into an owned window
+/// when its book entry was lost; only an explicit drop recovers it.
+#[test]
+fn a_plain_give_does_not_recover_a_lost_book_entry() {
+    let (mut construct, _core, _lines) = dragging_stood_back("plain-give-book-lost");
+    construct.book.forget("s1");
+    assert!(
+        !construct.propose_give("s1", "xp"),
+        "a plain give keeps refusing an unknown window"
+    );
+    assert!(!construct.book.has("s1"), "the book stays forgotten");
+}
+
 /// rcr5-2 (another face): stood back, a drop onto a face that is not at
 /// the front gives the window to xp there, and the keyboard stays with
 /// the construct: the cube stands back, no window that the person does
