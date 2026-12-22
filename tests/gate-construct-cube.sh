@@ -699,19 +699,18 @@ for x in 680 580 480 380 280 180 80; do
         prop construct-face-label-words text | grep -q "face 1 of 4" || fail "at 42 degrees the label names $(prop construct-face-label-words text)"
         fill=$(alpha_of construct-face-label-dot-1)
         python3 -I -c 'import sys; sys.exit(not 0.45 < float(sys.argv[1]) < 0.9)' "$fill" || fail "the next dot is not partly filled at 42 degrees: alpha $fill"
-        [ "$(prop construct-mode-step-in-text opacity)" = 0.6 ] || fail "Step in is not dimmed while the cube turns: $(prop construct-mode-step-in-text opacity)"
+        [ "$(prop construct-mode-step-in-text opacity)" = 1.0 ] || fail "Step in is dimmed while the cube turns, under the contrast of the guide: $(prop construct-mode-step-in-text opacity)"
         ;;
     esac
 done
 until_ok 'prop construct-face-label-words text | grep -q "face 2 of 4"' 8 || fail "at 49 degrees the label does not name the next face: $(prop construct-face-label-words text)"
-ok "a slow drag turns the cube with the hand at every step, the label changes at 45 degrees and Step in dims"
+ok "a slow drag turns the cube with the hand at every step, the label changes at 45 degrees and the keys keep their strength"
 let_go
 released=$(now_ms)
 settle_poll "$released" 'test "$(( $(width construct-cube-face-1) - rest_width ))" -ge -3 && test "$(( $(width construct-cube-face-1) - rest_width ))" -le 3' || settle_min=hang
 [ "$settle_min" != hang ] && [ "$settle_min" -le 700 ] || fail "the cube was still turning $settle_min ms after a release at 49 degrees: face 0 is $(width construct-cube-face-0) px wide, face 1 $(width construct-cube-face-1), at rest $rest_width, the label says $(prop construct-face-label-words text)"
 front_is_next=$(prop construct-cube-face-1 visible)
 [ "$front_is_next" = True ] || fail "a release at 49 degrees did not go on to the next face"
-until_ok 'test "$(prop construct-mode-step-in-text opacity)" != 0.6' 8 || fail "Step in stays dim after the settle"
 ok "a release at 49 degrees goes on to the next face (not settled at $settle_min ms, settled by $settle_max ms with the calls)"
 press_at 780
 move_to 580
