@@ -918,6 +918,11 @@ class Showcase(unittest.TestCase):
         self.assertEqual(beats[spawn + 1]["look"], "xp")
         self.assertEqual([b["id"] for b in beats], list(range(1, len(beats) + 1)))
 
+    def test_the_tiling_beat_counts_the_windows_that_the_xp_beat_left(self):
+        """The Notepad of the xp beat stays open: the windows that no later beat may lose are taken down after it."""
+        last = self.beats()[4]["stages"][-1]
+        self.assertIn({"windows": {"remember": "take"}}, last["assert"])
+
     def test_the_tiling_beat_tiles_three_windows_in_one_by_one_and_edits_the_config(self):
         steps = self.steps(5)
         gives = [s for s in steps if s["do"] == "give"]

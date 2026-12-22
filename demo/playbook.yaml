@@ -272,7 +272,7 @@ beats:
     closes: [xp-menu]
     steps:
     - {do: menu, item: Notepad, mark: notepad.open}
-    - {do: wait, seconds: 1.8}
+    - {do: wait, until: still, for: {window: Notepad}, seconds: 6.0}
     assert:
     - {new_window: {owner: xp, focused: true}}
     - {title: {has: [Untitled - Notepad]}}
@@ -297,6 +297,7 @@ beats:
     assert:
     - {cube: {faces: 4, mode: navigate}}
     - {space: {panes: [mc]}}
+    - {windows: {remember: take}}
 
 - id: 5
   name: A tiling desktop by voice
