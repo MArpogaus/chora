@@ -1744,6 +1744,7 @@ fn a_pane_held_over_the_face_comes_in_front_of_it_with_an_ease() {
             at: pane.at,
             yaw: pane.yaw,
             since,
+            rests: pane.at,
         });
         construct.drag_pane(at).unwrap();
     };
@@ -1760,6 +1761,75 @@ fn a_pane_held_over_the_face_comes_in_front_of_it_with_an_ease() {
         "held over the face the pane is in front of it: {} deep, face at {face}",
         depth(&construct)
     );
+}
+
+/// The film of 12-22 at 34.2 s: a pane dragged from one side of the cube
+/// past it to the other grew to twice its size in one frame, the near
+/// corner of the turned cube cut it, and it shrank in one frame. It comes
+/// nearer on its way to the cube, passes before all of it, goes back on
+/// the way out, and dropped it stands as deep as the drag has it.
+#[test]
+fn a_pane_dragged_past_the_cube_neither_jumps_nor_is_cut() {
+    let mut construct = with_panes("drag-past", &[("p", [0.0, 0.0], PANE)]);
+    stepped_back(&mut construct);
+    construct.cube.as_mut().unwrap().stand = 1.0;
+    construct.cube.as_mut().unwrap().angle = 0.5;
+    let pose = construct.pose;
+    let [fx, fz] = pose.forward();
+    let far = 1.4 * construct.cube.as_ref().unwrap().front_depth(&pose);
+    let start = [
+        pose.x + fx * far - fz * 0.7 * far,
+        pose.z + fz * far + fx * 0.7 * far,
+    ];
+    construct.panes[0].at = start;
+    construct.panes[0].yaw = crate::space::facing([pose.x, pose.z], start);
+    let (_, cube) = construct.standing_cube().unwrap();
+    let host = construct.cube.as_ref().unwrap();
+    let corner = (0..4)
+        .flat_map(|i| {
+            let (m, w) = (host.world(i), host.size_of(i)[0]);
+            [0.0, w].map(|u| crate::space::depth(&pose, [m[0] * u + m[12], m[2] * u + m[14]]))
+        })
+        .fold(f64::MAX, f64::min);
+    let at = |x: f64| [x, construct.lens.h / 2.0];
+    let first = construct.screen_box_of(&construct.panes[0]);
+    let from = at(f64::midpoint(first[0], first[2]));
+    let since = chora_kit::clock::now()
+        .checked_sub(Duration::from_secs(2))
+        .unwrap();
+    construct.moving = Some(crate::Moving {
+        since,
+        ..crate::Moving::starting("p", from, start, construct.panes[0].yaw)
+    });
+    let (mut last, mut passed) = (first[2] - first[0], 0);
+    let mut x = from[0];
+    let end = construct.lens.w - 3.0 * from[0];
+    while x < end {
+        x += 5.0;
+        construct.drag_pane([x, from[1]]).unwrap();
+        let pane = &construct.panes[0];
+        let b = construct.screen_box_of(pane);
+        let width = b[2] - b[0];
+        assert!(
+            (width / last - 1.0).abs() < 0.1,
+            "at {x} the pane jumps from {last} to {width} px"
+        );
+        last = width;
+        if crate::frame::overlaps(cube, b) {
+            passed += 1;
+            let half = pane.size[0] / 2.0 * pane.yaw.sin();
+            let deep = crate::space::depth(&pose, pane.at) + half.abs();
+            assert!(
+                deep < corner,
+                "at {x} the cube cuts the pane: {deep} {corner}"
+            );
+        }
+    }
+    assert!(passed > 10, "the pane passes over the cube");
+    let moving = construct.moving.take().unwrap();
+    construct.drop_pane(&moving, [x, from[1]]).unwrap();
+    let deep = crate::space::depth(&pose, construct.panes[0].at);
+    assert!((deep - far).abs() < 1.0, "it stands {deep} deep, not {far}");
 }
 
 #[cfg(test)]

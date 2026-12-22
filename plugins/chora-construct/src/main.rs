@@ -183,6 +183,12 @@ const FLY_OUT_MS: f64 = 900.0;
 /// How long a window lifts out of its face into a pane, in milliseconds
 /// (dm-2).
 const LIFT_MS: f64 = 700.0;
+/// The share of the depth of the nearest corner of the cube within which
+/// a held pane passes before it.
+const PASSING: f64 = 0.97;
+/// How far from the cube a held pane starts to come nearer, as a share of
+/// the width of the view.
+const NEARING: f64 = 0.2;
 /// The frame time of a glide.
 const FRAME: Duration = Duration::from_millis(16);
 /// How often a plugin pane looks again for the node of its plugin.
@@ -491,6 +497,9 @@ struct Moving {
     at: [f64; 2],
     yaw: f64,
     since: Instant,
+    /// Where the drag has the pane at its own depth: it stands there once
+    /// it drops. In the hand it passes before the cube.
+    rests: [f64; 2],
 }
 
 impl Moving {
@@ -503,6 +512,7 @@ impl Moving {
             at,
             yaw,
             since: chora_kit::clock::now(),
+            rests: at,
         }
     }
 }

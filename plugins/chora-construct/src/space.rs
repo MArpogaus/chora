@@ -99,7 +99,7 @@ pub fn shows_back(eye: [f64; 2], at: [f64; 2], yaw: f64) -> bool {
 }
 
 /// The right direction (x, z) of a pane with `yaw`, seen from its front.
-fn right(yaw: f64) -> [f64; 2] {
+pub(crate) fn right(yaw: f64) -> [f64; 2] {
     [yaw.cos(), -yaw.sin()]
 }
 

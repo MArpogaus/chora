@@ -664,7 +664,13 @@ impl Construct {
                 crate::log::log_warn!("chora-construct: {surface} stays: {err}");
             }
         } else if inside {
-            self.make_room(i, Some(self.shows_at(i)))?;
+            let shows = self.shows_at(i);
+            let rests = (moving.rests, self.panes[i].yaw);
+            let held = std::mem::replace(&mut self.panes[i].at, moving.rests);
+            let nearer = (held[0] - rests.0[0]).hypot(held[1] - rests.0[1]) > 0.5;
+            if !self.make_room(i, Some(shows.clone()))? && nearer {
+                self.glide_pane(i, rests, shows.0)?;
+            }
         }
         self.frame()
     }
@@ -937,46 +943,77 @@ impl Construct {
         self.draw_help(false)
     }
 
-    /// A drag with the modifier moves a pane: sideways along its face,
-    /// and up the screen away from the camera, at the pace of the
-    /// pointer at the pane's depth, turned to where the camera stays at
-    /// the end of a glide.
-    /// `to` for a pane of `size` in the hand, brought in front of the
-    /// front face of the cube (do-3) while it is held over the box of the
-    /// cube that stands back, `cube`, or over the face that fills the view
-    /// (`None`): a pane that stands farther than a little before the face
-    /// comes nearer along its line of sight, with the ease of a lift from
-    /// the start of the drag, so that it never slides behind the cube and
-    /// never changes its size in one frame. A pane held beside the cube
-    /// keeps its depth and its size.
-    fn before_the_face(
+    /// The depth at which a pane of `size` at `to`, turned to the eye of
+    /// `pose`, passes before all of the cube: before its nearest corner,
+    /// also with the side of the pane that leans away, and no farther than
+    /// a pulled pane ([`Self::pull_depth`]).
+    pub(crate) fn passing_depth(&self, pose: &crate::Pose, to: [f64; 2], size: [f64; 2]) -> f64 {
+        let pulled = self.pull_depth(pose);
+        let Some(corner) = self.cube.as_ref().map(|c| c.nearest_corner(pose)) else {
+            return pulled;
+        };
+        let [rx, rz] = space::right(space::facing([pose.x, pose.z], to));
+        let [fx, fz] = pose.forward();
+        let leans = size[0] / 2.0 * (rx * fx + rz * fz).abs();
+        let before = corner * crate::PASSING - leans;
+        pulled.min(before).max(self.lens.focal * 0.25)
+    }
+
+    /// `to` moved along the line of sight to the depth `depth`.
+    fn at_depth(&self, to: [f64; 2], depth: f64) -> [f64; 2] {
+        let scale = depth / space::depth(&self.pose, to);
+        [
+            self.pose.x + (to[0] - self.pose.x) * scale,
+            self.pose.z + (to[1] - self.pose.z) * scale,
+        ]
+    }
+
+    /// How much of the way to its passing depth `limit` a pane of `size`
+    /// at `to` comes, 0 to 1: all of it once it would touch the box `cube`
+    /// there, none of it `NEARING` of the view away. `None` is the face
+    /// that fills the view.
+    fn nearing(&self, (to, size): ([f64; 2], [f64; 2]), cube: Option<[f64; 4]>, limit: f64) -> f64 {
+        let Some(cube) = cube else {
+            return if self.cube.is_some() { 1.0 } else { 0.0 };
+        };
+        let pose = self.pose;
+        let near = self.at_depth(to, limit);
+        let yaw = space::facing([pose.x, pose.z], near);
+        let Some(b) = space::screen_box(&self.lens, &pose, near, size, yaw) else {
+            return 0.0;
+        };
+        let apart = |k: usize| (cube[k] - b[k + 2]).max(b[k] - cube[k + 2]).max(0.0);
+        let gap = apart(0).hypot(apart(1));
+        crate::camera::ease((1.0 - gap / (crate::NEARING * self.lens.w)).max(0.0))
+    }
+
+    /// `to` for the pane `moving` of `size` in the hand, brought in front
+    /// of the cube (do-3) that stands back with the box `cube`, or of the
+    /// face that fills the view (`None`): a pane that stands farther than
+    /// its passing depth comes nearer along its line of sight on its way
+    /// to the cube, so that it never slides behind the cube, is never cut
+    /// by it and never changes its size in one frame. What a pane beside
+    /// or over the cube has to come when the drag starts, it comes with
+    /// the ease of a lift.
+    fn before_the_cube(
         &self,
         (to, size): ([f64; 2], [f64; 2]),
         cube: Option<[f64; 4]>,
-        since: Instant,
+        moving: &Moving,
     ) -> [f64; 2] {
-        let pose = self.pose;
-        let (limit, depth) = (self.pull_depth(&pose), space::depth(&pose, to));
-        let mine = space::screen_box(
-            &self.lens,
-            &pose,
-            to,
-            size,
-            space::facing([pose.x, pose.z], to),
-        );
-        let over = match cube {
-            Some(cube) => mine.is_some_and(|mine| crate::frame::overlaps(cube, mine)),
-            None => self.cube.is_some(),
+        let deep = |at: [f64; 2]| {
+            let depth = space::depth(&self.pose, at);
+            let limit = self.passing_depth(&self.pose, at, size);
+            (depth > limit).then_some((depth, limit))
         };
-        if !over || depth <= limit {
+        let Some((depth, limit)) = deep(to) else {
             return to;
-        }
-        let e = 1.0 - (1.0 - Self::rise(since)).powi(2);
-        let scale = (depth + (limit - depth) * e) / depth;
-        [
-            pose.x + (to[0] - pose.x) * scale,
-            pose.z + (to[1] - pose.z) * scale,
-        ]
+        };
+        let at_first =
+            deep(moving.at).map_or(0.0, |(_, l)| self.nearing((moving.at, size), cube, l));
+        let left = (1.0 - Self::rise(moving.since)).powi(2);
+        let k = (self.nearing((to, size), cube, limit) - at_first * left).max(0.0);
+        self.at_depth(to, depth + (limit - depth) * k)
     }
 
     /// How far the ease of the held pane has come, 0 to 1.
@@ -1004,6 +1041,10 @@ impl Construct {
         }
     }
 
+    /// A drag with the modifier moves a pane: sideways along its face,
+    /// and up the screen away from the camera, at the pace of the
+    /// pointer at the pane's depth, turned to where the camera stays at
+    /// the end of a glide.
     pub(crate) fn drag_pane(&mut self, position: [f64; 2]) -> Result<(), ClientError> {
         let Some(moving) = &self.moving else {
             return Ok(());
@@ -1020,10 +1061,15 @@ impl Construct {
             at[0] + fx * ahead + fz * right,
             at[1] + fz * ahead - fx * right,
         ];
-        let (from, yaw, since) = (moving.at, moving.yaw, moving.since);
+        let (from, yaw) = (moving.at, moving.yaw);
         let size = self.panes[i].size;
         let cube = self.standing_cube().map(|(_, b)| b);
-        let to = self.before_the_face((to, size), cube, since);
+        let Some(mut moving) = self.moving.take() else {
+            return Ok(());
+        };
+        moving.rests = to;
+        let to = self.before_the_cube((to, size), cube, &moving);
+        self.moving = Some(moving);
         let heads_to = self.target();
         self.move_pane_facing(i, to, [heads_to.x, heads_to.z])?;
         let pane = &self.panes[i];

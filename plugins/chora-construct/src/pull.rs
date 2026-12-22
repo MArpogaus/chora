@@ -1113,8 +1113,10 @@ impl Construct {
             let pane = &construct.panes[i];
             space::screen_box(&construct.lens, &stays, pane.at, pane.size, pane.yaw)
         };
-        let d = self.pull_depth(&stays);
-        let to = space::under_pointer(&self.lens, &stays, (at, grab.point), self.panes[i].size, d);
+        let size = self.panes[i].size;
+        let under = |d: f64| space::under_pointer(&self.lens, &stays, (at, grab.point), size, d);
+        let first = under(self.pull_depth(&stays));
+        let to = under(self.passing_depth(&stays, first, size));
         self.move_pane_facing(i, to, [stays.x, stays.z])?;
         self.lift_out(i, &stays, (at, grab.point))?;
         if boxed(self).is_none() {

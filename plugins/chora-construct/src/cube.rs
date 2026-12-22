@@ -497,6 +497,19 @@ impl Host {
         super::space::depth(pose, self.centre()) - self.shape.reach()
     }
 
+    /// How far the nearest corner of the ring is from the eye of `pose`,
+    /// along the view: a cube seen at an angle has one before the middle of
+    /// its front face.
+    pub(crate) fn nearest_corner(&self, pose: &Pose) -> f64 {
+        (0..self.slots)
+            .flat_map(|i| {
+                let (m, width) = (self.world(i), self.size_of(i)[0]);
+                [0.0, width].map(|u| [m[0] * u + m[12], m[2] * u + m[14]])
+            })
+            .map(|at| super::space::depth(pose, at))
+            .fold(f64::MAX, f64::min)
+    }
+
     /// The width of a face.
     pub(crate) fn width(&self) -> f64 {
         self.shape.size_of(0)[0]

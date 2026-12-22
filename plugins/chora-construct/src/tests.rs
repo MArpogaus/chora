@@ -772,6 +772,7 @@ fn the_end_of_a_lift_does_not_place_a_dragged_pane_again() {
         at: [0.0, 2000.0],
         yaw: 0.0,
         since: chora_kit::clock::now(),
+        rests: [0.0, 2000.0],
     });
     construct.panes[0].at = [120.0, 2000.0];
     let dragged = construct.lift_end(over);
