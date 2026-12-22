@@ -280,7 +280,7 @@ beats:
   - name: Type in the Notepad
     steps:
     - {do: type, text: "A morning with chora\n"}
-    - {do: wait, seconds: 1.0}
+    - {do: wait, until: still, seconds: 3.0}
     assert:
     - {file: {path: letter, text: A morning with chora}}
     - {capture: {name: notepad, differs_from: control-panel}}
