@@ -38,7 +38,8 @@ pub struct Flat {
     /// The size of the plane in its own coordinates.
     pub size: [f64; 2],
     /// Whether the plane draws as one unit, as a mesh does: it never
-    /// splits, and draws whole at the place of its back piece.
+    /// splits, and draws whole after what it hides and before what hides
+    /// it.
     pub unit: bool,
 }
 
@@ -189,7 +190,9 @@ fn order_flats(context: &Placed<'_>, list: &[Placed<'_>], flats: Vec<Option<Flat
         projected.extend(pieces.iter().filter_map(|p| project(&frame, p)));
         planes.push(Some((flat, polygon, clipped, placed.transform)));
     }
-    let sorted = sort(projected, planes.iter().flatten().count());
+    let unit = |index: usize| planes[index].as_ref().is_some_and(|(flat, ..)| flat.unit);
+    let sorted = sort(projected.clone(), planes.iter().flatten().count());
+    let sorted = place_units(sorted, &projected, unit);
     out.extend(pieces(&sorted, &planes, &unproject));
     out
 }
@@ -199,9 +202,9 @@ fn order_flats(context: &Placed<'_>, list: &[Placed<'_>], flats: Vec<Option<Flat
 /// transform in the list of the context.
 type Sorted = Option<(Flat, Polygon<usize>, bool, Transform)>;
 
-/// The pieces of sorted polygons: a plane that drew as one unit draws
-/// whole at the place of its back piece, a plane that the sort split or
-/// the near plane clipped draws in parts, and any other plane whole.
+/// The pieces of sorted polygons: a plane that draws as one unit draws
+/// whole, a plane that the sort split or the near plane clipped draws in
+/// parts, and any other plane whole.
 fn pieces(sorted: &[Polygon<usize>], planes: &[Sorted], unproject: &Transform) -> Vec<Piece> {
     let mut count = vec![0_usize; planes.len()];
     for piece in sorted {
@@ -346,6 +349,152 @@ fn sort(pieces: Vec<Polygon<usize>>, planes: usize) -> Vec<Polygon<usize>> {
         }
     }
     splitter.sort(view).to_vec()
+}
+
+/// The sorted pieces with each unit as a whole. The splitter cuts along
+/// the plane of a piece also far beyond that piece, so the back piece of
+/// a unit may lie behind a plane that the unit as a whole stands before.
+/// Here a unit comes after the pieces that it hides on the screen and
+/// before those that hide it. The other pieces keep the order of the
+/// splitter where they meet on the screen.
+fn place_units(
+    sorted: Vec<Polygon<usize>>,
+    whole: &[Polygon<usize>],
+    unit: impl Fn(usize) -> bool,
+) -> Vec<Polygon<usize>> {
+    if !sorted.iter().any(|piece| unit(piece.anchor)) {
+        return sorted;
+    }
+    in_order(&join_units(sorted, whole, &unit), &unit)
+}
+
+/// The sorted pieces with those of each unit at the place of its first
+/// one, in the parts that it had before the sort, `whole`.
+fn join_units(
+    sorted: Vec<Polygon<usize>>,
+    whole: &[Polygon<usize>],
+    unit: &impl Fn(usize) -> bool,
+) -> Vec<Polygon<usize>> {
+    let mut joined = std::collections::HashSet::new();
+    let mut out = Vec::with_capacity(sorted.len());
+    for piece in sorted {
+        if !unit(piece.anchor) {
+            out.push(piece);
+        } else if joined.insert(piece.anchor) {
+            out.extend(whole.iter().filter(|p| p.anchor == piece.anchor).cloned());
+        }
+    }
+    out
+}
+
+/// The pieces, each after all that it hides. Where pieces hide each other
+/// in a ring, the first of them goes first.
+fn in_order(pieces: &[Polygon<usize>], unit: &impl Fn(usize) -> bool) -> Vec<Polygon<usize>> {
+    let mut hidden_by: Vec<Vec<usize>> = vec![Vec::new(); pieces.len()];
+    let mut hides = vec![0_usize; pieces.len()];
+    for (later, b) in pieces.iter().enumerate() {
+        for (earlier, a) in pieces.iter().enumerate().take(later) {
+            let by_splitter = !unit(a.anchor) && !unit(b.anchor);
+            let (back, front) = match first_is_behind(a, b, by_splitter) {
+                Some(true) => (earlier, later),
+                Some(false) => (later, earlier),
+                None => continue,
+            };
+            hidden_by[back].push(front);
+            hides[front] += 1;
+        }
+    }
+    let mut open: Vec<usize> = (0..pieces.len()).collect();
+    let mut out = Vec::with_capacity(pieces.len());
+    while !open.is_empty() {
+        let next = open.iter().position(|i| hides[*i] == 0).unwrap_or(0);
+        let index = open.remove(next);
+        for front in &hidden_by[index] {
+            hides[*front] = hides[*front].saturating_sub(1);
+        }
+        out.push(pieces[index].clone());
+    }
+    out
+}
+
+/// The least part of the screen, in square pixels, that two pieces share
+/// before one of them hides the other.
+const SHARED: f64 = 0.5;
+/// The depth between two pieces on one plane.
+const SAME_DEPTH: f64 = 1e-6;
+
+/// Whether the piece `a`, the earlier one in the order of the splitter,
+/// lies behind `b` where both show; `None` when they do not meet on the
+/// screen. With `by_splitter` the order of the splitter holds. Pieces on
+/// one plane keep the order of the scene.
+fn first_is_behind(a: &Polygon<usize>, b: &Polygon<usize>, by_splitter: bool) -> Option<bool> {
+    let [x, y] = shared_centre(a, b)?;
+    if by_splitter {
+        return Some(true);
+    }
+    let depth = |piece: &Polygon<usize>| {
+        let (normal, offset) = (piece.plane.normal, piece.plane.offset);
+        -(offset + normal.x * x + normal.y * y) / normal.z
+    };
+    let nearer = depth(a) - depth(b);
+    if nearer.is_finite() && nearer.abs() > SAME_DEPTH {
+        return Some(nearer > 0.0);
+    }
+    Some(a.anchor <= b.anchor)
+}
+
+/// The centre of the part of the screen that two convex pieces share, if
+/// that part is larger than [`SHARED`].
+fn shared_centre(a: &Polygon<usize>, b: &Polygon<usize>) -> Option<[f64; 2]> {
+    let apart = |at: fn(&Point3D<f64>) -> f64| {
+        let ends = |p: &Polygon<usize>| {
+            (p.points.iter().map(at)).fold((f64::MAX, f64::MIN), |(low, high), v| {
+                (low.min(v), high.max(v))
+            })
+        };
+        let ((a_low, a_high), (b_low, b_high)) = (ends(a), ends(b));
+        a_high <= b_low || b_high <= a_low
+    };
+    if apart(|p| p.x) || apart(|p| p.y) {
+        return None;
+    }
+    let mut shared: Vec<[f64; 2]> = a.points.iter().map(|p| [p.x, p.y]).collect();
+    let clip = b.points.map(|p| [p.x, p.y]);
+    let winding = twice_area(&clip).0.signum();
+    for (index, from) in clip.iter().enumerate() {
+        let to = clip[(index + 1) % clip.len()];
+        let side = |p: [f64; 2]| {
+            let cross = (to[0] - from[0]) * (p[1] - from[1]) - (to[1] - from[1]) * (p[0] - from[0]);
+            cross * winding
+        };
+        let before = std::mem::take(&mut shared);
+        for (at, p) in before.iter().enumerate() {
+            let q = before[(at + 1) % before.len()];
+            let (sp, sq) = (side(*p), side(q));
+            if sp >= 0.0 {
+                shared.push(*p);
+            }
+            if (sp > 0.0 && sq < 0.0) || (sp < 0.0 && sq > 0.0) {
+                let t = sp / (sp - sq);
+                shared.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+            }
+        }
+    }
+    let (area, [x, y]) = twice_area(&shared);
+    (area.abs() > 2.0 * SHARED).then(|| [x / (3.0 * area), y / (3.0 * area)])
+}
+
+/// Twice the signed area of a polygon, and its first moments.
+fn twice_area(corners: &[[f64; 2]]) -> (f64, [f64; 2]) {
+    let mut sum = (0.0, [0.0; 2]);
+    for (index, [ax, ay]) in corners.iter().enumerate() {
+        let [bx, by] = corners[(index + 1) % corners.len()];
+        let cross = ax * by - bx * ay;
+        sum.0 += cross;
+        sum.1[0] += (ax + bx) * cross;
+        sum.1[1] += (ay + by) * cross;
+    }
+    sum
 }
 
 /// Pieces from back to front by the depth of their centres, without a

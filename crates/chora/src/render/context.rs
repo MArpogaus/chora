@@ -498,6 +498,63 @@ fn two_hundred_crossing_planes_stay_fast_and_draw_where_they_hit() {
     assert!(wrong.is_empty(), "draw and hit differ at {wrong:?}");
 }
 
+/// The colours at the places `at` of a cube of two sides, seen on its
+/// corner, with two wobbling panes that bend as a mesh: a near one before
+/// the corner and a far one behind the cube, created in the order `ids`.
+fn before_and_behind_a_corner(ids: &[&str], at: &[f64]) -> Vec<[u8; 4]> {
+    let mut core = Core::with_renderer();
+    core.add_output("test-1", (640, 480));
+    let mut wm = space(&mut core, [640.0, 480.0]);
+    let side = |degrees| {
+        chain(&[
+            translate(280.0, 240.0, 300.0),
+            turn_y(degrees),
+            translate(-150.0, -100.0, -150.0),
+        ])
+    };
+    let bent = |id: &str, color: [f64; 4], z: f64| {
+        let mut pane = rect(id, [300.0, 200.0], color, &translate(200.0, 140.0, z));
+        pane["create"]["props"]["mesh"] = json!({"cols": 1, "rows": 1,
+            "points": [[0, 0], [300, 0], [0, 200], [300, 200]]});
+        pane
+    };
+    let commands: Vec<Value> = (ids.iter())
+        .map(|id| match *id {
+            "front" => rect(id, [300.0, 200.0], [0.0, 1.0, 0.0, 1.0], &side(30.0)),
+            "side" => rect(id, [300.0, 200.0], [0.0, 0.0, 1.0, 1.0], &side(-60.0)),
+            "near" => bent(id, [1.0, 0.0, 0.0, 1.0], 20.0),
+            _ => bent("far", [1.0, 1.0, 1.0, 1.0], 700.0),
+        })
+        .collect();
+    wm.ok(&mut core, "scene.apply", json!({"commands": commands}));
+    let pixel = capture(&mut core, &mut wm);
+    at.iter().map(|x| pixel(*x, 240.0)).collect()
+}
+
+/// The film of 12-22 at 62 s: a pane that was dragged past a corner of the
+/// cube showed before the one side and behind the other. The splitter cuts
+/// along the whole plane of a side, also far beyond the side, and a mesh
+/// drew at the place of the part that lay behind that plane.
+#[test]
+fn a_bent_pane_shows_whole_before_the_corner_of_a_cube_and_none_of_it_behind() {
+    let places = [160.0, 230.0, 330.0, 400.0, 470.0];
+    let sides = before_and_behind_a_corner(&["front", "side"], &places);
+    let (green, blue) = ([0, 255, 0, 255], [0, 0, 255, 255]);
+    assert_eq!(sides, [green, green, green, blue, BLACK], "the bare corner");
+    for ids in [
+        ["front", "side", "near", "far"],
+        ["near", "front", "side", "far"],
+        ["far", "side", "front", "near"],
+        ["side", "near", "far", "front"],
+    ] {
+        let shown = before_and_behind_a_corner(&ids, &places);
+        assert_eq!(shown, [green, RED, RED, RED, RED], "{ids:?}");
+        let ids: Vec<&str> = ids.into_iter().filter(|id| *id != "near").collect();
+        let shown = before_and_behind_a_corner(&ids, &places);
+        assert_eq!(shown[..4], [green, green, green, blue], "{ids:?}");
+    }
+}
+
 /// A front plane, created first, and a back plane, created second, both
 /// over the centre of a context `parent`.
 fn front_and_back(parent: &str) -> Vec<Value> {
