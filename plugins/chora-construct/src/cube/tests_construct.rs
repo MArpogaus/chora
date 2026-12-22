@@ -4,7 +4,10 @@
 //! requests with their parameters.
 
 use std::{
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -412,6 +415,48 @@ fn a_connected_manager_brings_the_faces_up() {
         construct.cube_deadline().is_none(),
         "the construct waits for nothing once the manager is up"
     );
+    construct.close_cube().unwrap();
+}
+
+/// The film of 12-22 at 23.43 s: the manager of the faces had connected and not drawn yet, and the
+/// faces showed the black of their empty outputs for a frame. The fill stays over a face until
+/// something of the manager shows on it, and then fades out.
+#[test]
+fn the_fill_stays_until_the_manager_has_drawn() {
+    let drawn = Arc::new(AtomicBool::new(false));
+    let (shows, core) = (drawn.clone(), cube_core(json!([])));
+    let (mut construct, _core, _lines) = on_core("fill-drawn", move |method, params| {
+        if method == "scene.query" && params["selector"] == "owner:sh" {
+            let rects = if shows.load(Ordering::SeqCst) {
+                json!({"VIRTUAL-1": [0.0, 0.0, 1280.0, 800.0]})
+            } else {
+                json!({})
+            };
+            return Some(json!([{"id": "wall", "kind": "image", "rects": rects}]));
+        }
+        core(method, params)
+    });
+    construct.settings.value.cube_manager = RUNS.into();
+    construct.open_cube(2).unwrap();
+    let fill = |construct: &mut Construct| {
+        construct.step_cube().unwrap();
+        let commands = construct.cube_faces();
+        let props = commands.iter().find_map(|c| match c {
+            Command::Update { id, props } if *id == fill_id(0) => Some(props.clone()),
+            _ => None,
+        });
+        let props = props.expect("the fill of the front face");
+        (props.visible, props.opacity)
+    };
+    construct.cube_client(&focus_changed(None)).unwrap();
+    assert!(construct.cube_turns(), "the construct looks again soon");
+    assert_eq!(fill(&mut construct), (Some(true), Some(1.0)));
+    drawn.store(true, Ordering::SeqCst);
+    let (visible, opacity) = fill(&mut construct);
+    assert_eq!(visible, Some(true), "it does not go in one frame");
+    assert!(opacity.is_some_and(|o| o > 0.5), "{opacity:?}");
+    std::thread::sleep(Duration::from_secs_f64(super::construct::OPEN_MS / 1000.0));
+    assert_eq!(fill(&mut construct).0, Some(false), "then it is gone");
     construct.close_cube().unwrap();
 }
 

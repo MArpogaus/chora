@@ -185,6 +185,7 @@ impl Construct {
         let shape = Box::new(Cube { size, caps: false });
         let mut host = self.host(left.clone(), None, (&manager, &command), shape);
         host.health.fill(Health::Up);
+        host.fill = super::Fill::Gone;
         let mut commands = vec![create(CUBE, NodeKind::Group, PANES, PropsUpdate::default())];
         commands.extend(self.face_nodes(&left, &*host.shape));
         commands.extend(self.edge_nodes());

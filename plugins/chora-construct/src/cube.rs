@@ -18,7 +18,7 @@ mod start;
 
 use std::{
     collections::BTreeSet,
-    f64::consts::{FRAC_PI_2, PI},
+    f64::consts::{FRAC_PI_2, PI, TAU},
     process::Child,
     sync::LazyLock,
     time::{Duration, Instant},
@@ -164,6 +164,7 @@ pub(crate) struct Host {
     pub(crate) home: Pose,
     /// When the cube opened, until it has faded in (co-96).
     opened: Option<Instant>,
+    fill: Fill,
     focus: Option<(String, usize)>,
     /// A turn that a person asked for during a turn took the place of
     /// the end of the running one; one such turn at most.
@@ -214,8 +215,19 @@ fn fill_id(i: usize) -> String {
     format!("{FILL}{i}")
 }
 
+/// The plain fill over the faces: it stays until the window manager shows
+/// something on them, as a connected one has not drawn yet and its empty
+/// outputs are black, and then fades out over the pictures.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Fill {
+    Stays,
+    Fades(Instant),
+    Gone,
+}
+
 /// A press on a face in navigate mode: the face, where the pointer was at
-/// the press, and whether the pointer went farther than a click does.
+/// the press, whether the pointer went farther than a click does, and
+/// whether the cube turned then: a drag catches it, and a click is none.
 #[derive(Clone)]
 struct Press {
     face: usize,
@@ -223,6 +235,7 @@ struct Press {
     window: Option<String>,
     start: [f64; 2],
     dragged: bool,
+    catches: bool,
 }
 
 /// What a move of the pointer during a press on a face does.
@@ -254,11 +267,12 @@ fn drag_of(press: &mut Option<Press>, at: [f64; 2]) -> Dragged {
     }
 }
 
-/// The cube while the hand holds it: the angle at the press, the width
-/// of the view, and the last positions of the hand for its speed, each
+/// The cube while the hand holds it: the angle at which its front face
+/// rests, the angle where the hand took it, the width of the view, and the last positions of the hand for its speed, each
 /// with the time of its input.
 struct Live {
     base: f64,
+    from: f64,
     width: f64,
     samples: Vec<(Duration, f64)>,
 }
@@ -599,6 +613,19 @@ impl Host {
         Some(crate::camera::ease(k))
     }
 
+    /// The opacity of the fill over a face that works.
+    fn filled(&mut self) -> f64 {
+        let Fill::Fades(start) = self.fill else {
+            return if self.fill == Fill::Stays { 1.0 } else { 0.0 };
+        };
+        let k = chora_kit::clock::since(start).as_secs_f64() * 1000.0 / construct::OPEN_MS;
+        if k >= 1.0 {
+            self.fill = Fill::Gone;
+            return 0.0;
+        }
+        1.0 - crate::camera::ease(k)
+    }
+
     /// The centre of the cube on the ground and the reach of its faces: the
     /// circle that a flight round the cube keeps away from (co-95).
     pub(crate) fn round(&self) -> ([f64; 2], f64) {
@@ -705,6 +732,7 @@ impl Host {
         let eye = self.eye(eye);
         self.seen_from = eye;
         let opacity = self.opening();
+        let filled = self.filled();
         let mut commands = vec![update(
             CUBE,
             PropsUpdate {
@@ -720,6 +748,7 @@ impl Host {
                 *slot = shows;
             }
             let up = self.health.get(i) == Some(&Health::Up);
+            let fill = if up { filled } else { 1.0 };
             let mesh = self.mesh_of(i, eye, 1.0);
             commands.push(update(
                 &face_id(i),
@@ -740,7 +769,8 @@ impl Host {
                         [0.0, 0.0],
                         FILL_LIFT,
                     ))),
-                    visible: Some(shows && !up),
+                    visible: Some(shows && fill > 0.0),
+                    opacity: Some(fill),
                     mesh,
                     ..PropsUpdate::default()
                 },
@@ -885,6 +915,7 @@ impl Host {
         self.tail = tail;
         self.since = now;
         self.health.fill(Health::Starting);
+        self.fill = Fill::Stays;
         Ok(())
     }
 
@@ -906,15 +937,18 @@ impl Host {
     }
 
     /// A press on a face, or on the floating plane of a window on it, in
-    /// navigate mode at a point of the screen. A press while the cube
-    /// turns does nothing; a press during a step counts.
+    /// navigate mode at a point of the screen. A click while the cube
+    /// turns does nothing, and a drag then catches the cube, so that a
+    /// second flick right after the first counts; a press during a step
+    /// counts.
     pub(crate) fn press(&mut self, face: usize, window: Option<String>, at: [f64; 2]) {
-        let turns = self.turn.is_some() || self.live.is_some();
-        self.press = (!turns).then_some(Press {
+        let catches = self.turn.is_some();
+        self.press = self.live.is_none().then(|| Press {
             face,
-            window,
+            window: window.filter(|_| !catches),
             start: at,
             dragged: false,
+            catches,
         });
     }
 
@@ -925,8 +959,15 @@ impl Host {
     pub(crate) fn drag(&mut self, at: [f64; 2], width: f64, time: Duration) -> Dragged {
         let dragged = drag_of(&mut self.press, at);
         if let Dragged::Yaw(dx) = dragged {
+            let to_rest = if self.turn.take().is_some() {
+                self.queued = false;
+                self.rest_angle(self.front) - self.angle
+            } else {
+                0.0
+            };
             let live = self.live.get_or_insert_with(|| Live {
-                base: self.angle,
+                base: self.angle + (to_rest + PI).rem_euclid(TAU) - PI,
+                from: self.angle,
                 width,
                 samples: Vec::new(),
             });
@@ -934,7 +975,7 @@ impl Host {
                 .retain(|(t, _)| time.saturating_sub(*t) <= SAMPLED);
             live.samples.push((time, at[0]));
             let reach = 2.0 * width;
-            self.angle = live.base + yaw_of(dx.clamp(-reach, reach), width, self.shape.step());
+            self.angle = live.from + yaw_of(dx.clamp(-reach, reach), width, self.shape.step());
             self.view.act(Act::Turn(1));
         }
         dragged
@@ -967,7 +1008,7 @@ impl Host {
     pub(crate) fn release(&mut self, now: Instant, time: Duration) -> Option<usize> {
         let press = self.press.take()?;
         self.settle(now, Some(time));
-        (!press.dragged).then_some(press.face)
+        (!press.dragged && !press.catches).then_some(press.face)
     }
 
     /// The binding that steps back, while the construct holds it.
@@ -1149,10 +1190,11 @@ impl Host {
         self.denied.insert(face);
     }
 
-    /// Whether the cube waits for a time: the planes of landed windows
-    /// go, or the construct asks the window manager again.
+    /// Whether the cube waits for a time: the fill goes, the planes of
+    /// landed windows go, or the construct asks the window manager again.
     fn waits(&self) -> bool {
-        self.landing.is_some() || self.again.is_some()
+        let fills = self.fill != Fill::Gone && self.works();
+        fills || self.landing.is_some() || self.again.is_some()
     }
 
     /// The mode of the view.
@@ -1317,6 +1359,7 @@ mod tests {
         window: None,
         start: [600.0, 300.0],
         dragged: false,
+        catches: false,
     };
 
     #[test]
@@ -1478,6 +1521,7 @@ mod tests {
             step: None,
             home: Pose::default(),
             opened: None,
+            fill: Fill::Gone,
             focus: None,
             queued: false,
             after_morph: None,
@@ -1666,6 +1710,27 @@ mod tests {
             "a press that stays is a click"
         );
         assert!(host.turn.is_none() && host.angle == 0.0);
+    }
+
+    /// A person flicks twice in a row: the second press comes while the cube still settles from the
+    /// first, and the hand catches it where it is, with no jump.
+    #[test]
+    fn a_hand_catches_a_cube_that_still_settles() {
+        let at = Instant::now();
+        let ms = Duration::from_millis;
+        let mut host = host_of(4);
+        host.front = 1;
+        host.angle = -FRAC_PI_2 + 0.2;
+        host.turn = Some(Turn::new(host.angle, -FRAC_PI_2, at, SETTLE));
+        host.press(1, None, [740.0, 400.0]);
+        let caught = host.angle;
+        host.drag([730.0, 400.0], 1280.0, ms(5000));
+        assert!(host.turn.is_none(), "the hand holds the cube");
+        let follows = yaw_of(-10.0, 1280.0, FRAC_PI_2);
+        assert!((host.angle - caught - follows).abs() < 1e-9, "it jumps");
+        host.drag([440.0, 400.0], 1280.0, ms(5002));
+        host.release(at + ms(20), ms(5003));
+        assert_eq!(host.front, 2, "the second flick is lost");
     }
 
     #[test]
@@ -1963,6 +2028,7 @@ mod tests {
         host.turn = None;
         host.live = Some(Live {
             base: 0.0,
+            from: 0.0,
             width: 1280.0,
             samples: Vec::new(),
         });

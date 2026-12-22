@@ -8,8 +8,8 @@ use std::{
 };
 
 use super::{
-    CUBE, EDGE, EDGE_GLOW, EDGE_LIFT, EDGE_OUT, EDGE_WIDTH, Edge, FACES, Host, IDENTITY, LIT_GLOW,
-    STAND, TURN, Tail, face_id, fill_id, launch, mirror_id, mul4,
+    CUBE, EDGE, EDGE_GLOW, EDGE_LIFT, EDGE_OUT, EDGE_WIDTH, Edge, FACES, Fill, Host, IDENTITY,
+    LIT_GLOW, STAND, TURN, Tail, face_id, fill_id, launch, mirror_id, mul4,
 };
 use crate::{
     BTreeMap, ClientError, Command, Construct, FLY_OUT_MS, PANES, Pose, PropsUpdate, RpcError,
@@ -20,7 +20,7 @@ use chora_kit::{
     modes::View,
     words::Language,
 };
-use chora_scene::{Border, Event, InputMode, NodeKind, OutputInfo, OutputTexture};
+use chora_scene::{Border, Event, InputMode, NodeKind, OutputInfo, OutputTexture, ipc::Query};
 
 use serde_json::{Value, json};
 
@@ -187,6 +187,7 @@ impl Construct {
             put_later: None,
             drops_later: Vec::new(),
             opened: None,
+            fill: Fill::Stays,
         };
         host.seen_from = host.eye([self.pose.x, self.pose.z]);
         host
@@ -269,8 +270,27 @@ impl Construct {
         Ok(taken)
     }
 
+    /// The fill of the faces that work fades from now on, once a node of
+    /// their window manager shows on the face at the front, or when the
+    /// manager had the time of a start for it.
+    fn check_fill(&mut self) -> Result<(), ClientError> {
+        let Some(host) = (self.cube.as_ref()).filter(|h| h.fill == Fill::Stays && h.works()) else {
+            return Ok(());
+        };
+        let late = host.since.elapsed() >= crate::faces::LIMIT;
+        let query = Query::new(format!("owner:{}", host.client()));
+        let output = host.front_output();
+        let nodes: Vec<Value> = self.rt.conn.call("scene.query", query)?;
+        let shows = nodes.iter().any(|n| n["rects"].get(&output).is_some());
+        if let Some(host) = self.cube.as_mut().filter(|_| shows || late) {
+            host.fill = Fill::Fades(chora_kit::clock::now());
+        }
+        Ok(())
+    }
+
     /// One step of the turn of the cube, then the frame.
     pub(crate) fn step_cube(&mut self) -> Result<(), ClientError> {
+        self.check_fill()?;
         let Some(host) = &mut self.cube else {
             return Ok(());
         };
