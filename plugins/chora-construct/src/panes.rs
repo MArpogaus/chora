@@ -120,6 +120,17 @@ pub(crate) fn pane_effect(shader: &str, look: &PaneLook, focused: bool) -> Shade
 pub(crate) const HAZE: [f64; 3] = [0.5, 3.0, 0.9];
 
 /// How much of the fog covers a pane at `far` of the leash radius.
+/// The updates that show a pane that was clear, with its mirror image.
+pub(crate) fn shown(pane: &Pane) -> [Command; 2] {
+    [pane.node(), pane.mirror()].map(|id| {
+        let props = PropsUpdate {
+            opacity: Some(1.0),
+            ..PropsUpdate::default()
+        };
+        update(&id, props)
+    })
+}
+
 /// Whether a node is a pane of the scene whose opacity another client may
 /// ask for (D58, dm-3): a face of the cube, a window that floats on a
 /// face, a pane on a slot of a geometry, the pane of a window, of a
@@ -633,16 +644,18 @@ impl Construct {
 
     /// Whether a pane does not show: another client hid its window, or the
     /// pane of a window manager or of a plugin (D58), or its window has no
-    /// buffer yet.
+    /// buffer yet, or it still shows on the plane it is pulled from.
     pub(crate) fn vanished_at(&self, pane: &Pane) -> bool {
         pane.window()
             .is_some_and(|w| self.vanished.contains(w) || self.waits(w))
             || self.burnt.contains(&pane.node())
     }
 
-    /// Whether the window has a pane and no buffer yet.
+    /// Whether the pane of a window waits: for its first buffer, or for
+    /// the plane that holds the place of the window in a pull.
     fn waits(&self, surface: &str) -> bool {
         self.unfilled.iter().any(|s| s == surface)
+            || (self.held_plane.as_ref()).is_some_and(|(_, held)| held.surface == surface)
     }
 
     /// The nodes of a new pane: its mirror image, a shader node that reads

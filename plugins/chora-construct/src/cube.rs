@@ -1044,6 +1044,17 @@ impl Host {
         self.planes(face, self.shown.get(face) == Some(&true))
     }
 
+    /// The place of the plane of a floating window as it shows now, in the
+    /// space of the panes.
+    pub(crate) fn plane_world(&self, face: usize, surface: &str) -> Option<Matrix> {
+        let id = super::float::plane_id(face, surface);
+        let placed = self.plane_updates(face).into_iter().find_map(|c| match c {
+            Command::Update { id: of, props } if of == id => props.transform,
+            _ => None,
+        })?;
+        Some(mul4(&placement(self.centre(), self.yaw), placed.matrix()))
+    }
+
     /// The outputs in face order.
     pub(crate) fn outputs(&self) -> &[String] {
         &self.outputs

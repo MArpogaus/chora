@@ -462,3 +462,104 @@ fn a_drop_while_the_face_manager_starts_waits_and_lands_at_the_drop_point() {
         told(&lines)
     );
 }
+
+/// A stood-back cube with no pane, and the window `s7` of 560 by 375 on
+/// its plane before the front face, in the frame that xp draws round it.
+fn with_a_plane(tag: &str) -> (Construct, FakeCore, Log) {
+    let (mut construct, core, lines) = dragging_stood_back(tag);
+    construct.moving = None;
+    construct.panes.clear();
+    let group = Command::Create {
+        id: crate::cube::CUBE.into(),
+        kind: NodeKind::Group,
+        parent: PANES.into(),
+        props: PropsUpdate::default(),
+    };
+    construct.rt.conn.apply(vec![group]).unwrap();
+    let frame = [96.0, 64.0, 588.0, 424.0];
+    let window = chora_kit::float::Floating {
+        node: "xp-win-s7".into(),
+        surface: "s7".into(),
+        rect: frame,
+    };
+    let info = chora_scene::SurfaceInfo {
+        size: Some([560, 375]),
+        ..Default::default()
+    };
+    core.model().lock().unwrap().scene.add_surface("s7", info);
+    construct.set_planes(0, vec![window]).unwrap();
+    construct.output = Some(chora_kit::testing::output("test"));
+    construct.active = true;
+    construct.frame().unwrap();
+    (construct, core, lines)
+}
+
+/// The transactions of the scene that went to the core, in order.
+fn transactions(lines: &Log) -> Vec<Vec<Command>> {
+    (lines.lock().unwrap().iter())
+        .filter_map(|line| line.strip_prefix("scene.apply "))
+        .filter_map(|params| serde_json::from_str::<Value>(params).ok())
+        .filter_map(|params| serde_json::from_value(params["commands"].clone()).ok())
+        .collect()
+}
+
+/// Owner 12-14, 0:59: a window pulled off the face of a stood-back cube
+/// is one window in every frame. Its plane, drawn in the frame of xp,
+/// hands over to the pane in one transaction, and the pane starts where
+/// the window was in that frame, so that nothing tears, doubles or jumps.
+#[test]
+fn a_pull_hands_the_plane_over_to_the_pane_in_one_frame() {
+    let (mut construct, core, lines) = with_a_plane("pull-swap");
+    let plane = crate::float::plane_id(0, "s7");
+    let of_plane = construct.cube.as_ref().unwrap().plane_world(0, "s7");
+    let corner = |m: &crate::cube::Matrix, x: f64, y: f64| {
+        [0, 1, 2].map(|row| m[row] * x + m[4 + row] * y + m[12 + row])
+    };
+    let was = corner(&of_plane.unwrap(), 14.0, 35.0);
+    lines.lock().unwrap().clear();
+
+    construct.pull_plane("s7", [500.0, 400.0]).unwrap();
+
+    let sent = transactions(&lines);
+    let node = "construct-pane-s7";
+    let props_of = |commands: &[Command]| -> Vec<PropsUpdate> {
+        (commands.iter())
+            .filter_map(|c| match c {
+                Command::Create { id, props, .. } | Command::Update { id, props } if id == node => {
+                    Some(props.clone())
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    let shows = (sent.iter())
+        .position(|c| props_of(c).iter().any(|p| p.opacity == Some(1.0)))
+        .expect("the pane shows");
+    let created = (sent.iter())
+        .position(|c| !props_of(c).is_empty())
+        .expect("the pane is made");
+    assert_eq!(
+        props_of(&sent[created])[0].opacity,
+        Some(0.0),
+        "the pane shows before it is at its place"
+    );
+    let goes = |commands: &[Command]| {
+        (commands.iter()).any(|c| matches!(c, Command::Remove { id, .. } if *id == plane))
+    };
+    let removed = sent.iter().rposition(|c| goes(c));
+    assert_eq!(
+        removed,
+        Some(shows),
+        "the window shows twice, or not at all"
+    );
+    let start = props_of(&sent[shows])
+        .iter()
+        .find_map(|p| p.transform)
+        .expect("the pane has a place as it shows");
+    let is = corner(start.matrix(), 0.0, 0.0);
+    let off = (0..3).map(|k| (is[k] - was[k]).powi(2)).sum::<f64>().sqrt();
+    assert!(off < 2.0, "the pane starts {off} px off its window");
+    let model = core.model();
+    let model = model.lock().unwrap();
+    assert!(model.scene.node(&plane).is_none(), "the plane stays");
+}

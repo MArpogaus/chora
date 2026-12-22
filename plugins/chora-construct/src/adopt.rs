@@ -176,11 +176,7 @@ impl Construct {
         let Some(pane) = pane.filter(|p| !self.vanished_at(p)) else {
             return Ok(());
         };
-        let shown = PropsUpdate {
-            opacity: Some(1.0),
-            ..PropsUpdate::default()
-        };
-        let nodes = [pane.node(), pane.mirror()].map(|id| update(&id, shown.clone()));
+        let nodes = crate::panes::shown(pane);
         self.rt.conn.apply(nodes.into())
     }
 

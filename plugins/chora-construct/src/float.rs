@@ -231,7 +231,7 @@ impl Construct {
         };
         let client = self.face_manager();
         let mut windows = valid(floated.windows, size, &client);
-        if let Some((held, window, _)) = &self.held_plane
+        if let Some((held, window)) = &self.held_plane
             && *held == face
             && !windows.iter().any(|w| w.surface == window.surface)
         {
@@ -260,7 +260,7 @@ impl Construct {
     /// transaction: the old ones go, the new ones come at their places.
     /// Nothing happens when the windows are the same. Answers the error
     /// of the core.
-    fn set_planes(
+    pub(crate) fn set_planes(
         &mut self,
         face: usize,
         windows: Vec<Floating>,
