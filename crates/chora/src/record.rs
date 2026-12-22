@@ -40,6 +40,9 @@ pub struct Recording {
     conn: u64,
     fps: u32,
     frame: u64,
+    /// The time of the shaders before the first step, in seconds: where a
+    /// held clock stands, less that step, which moves nothing.
+    base: f64,
 }
 
 impl Recording {
@@ -226,15 +229,22 @@ impl State {
     }
 
     /// One step: the scene time moves by one frame of `fps`. The first
-    /// step starts the recording at the scene time 0.
+    /// step starts the recording: it stops the clock and moves no
+    /// animation, as `clock.step` of a plugin does, so that no frame of a
+    /// motion is lost between two recordings of a held clock.
     fn record_step(&mut self, conn: u64, step: &Step) -> Result<Value, RpcError> {
         if !(1..=MAX_FPS).contains(&step.fps) {
             return Err(rejected(format!("fps is 1 to {MAX_FPS}")));
         }
+        let frame_time = 1.0 / f64::from(step.fps);
+        let held = (self.assets.layers.clock)
+            .filter(|_| self.scene_clock == SceneClock::Held)
+            .map_or(0.0, |clock| f64::from(clock) - frame_time);
         let recording = self.recording.get_or_insert(Recording {
             conn,
             fps: step.fps,
             frame: 0,
+            base: held,
         });
         if recording.fps != step.fps {
             return Err(rejected(format!(
@@ -243,12 +253,14 @@ impl State {
             )));
         }
         recording.frame += 1;
-        let (frame, time_ms) = (recording.frame, recording.time_ms());
+        let (frame, time_ms, base) = (recording.frame, recording.time_ms(), recording.base);
         #[allow(clippy::cast_possible_truncation, reason = "seconds of a recording")]
         {
-            self.assets.layers.clock = Some((time_ms / 1000.0) as f32);
+            self.assets.layers.clock = Some((base + time_ms / 1000.0) as f32);
         }
-        self.animate_by(1000.0 / f64::from(step.fps));
+        if frame > 1 {
+            self.animate_by(1000.0 * frame_time);
+        }
         Ok(json!({"frame": frame, "time_ms": time_ms}))
     }
 
@@ -539,6 +551,34 @@ mod tests {
             opacity(&mut core, &mut wm) < stopped,
             "without the hold the clock runs again"
         );
+    }
+
+    /// The film of 12-22 at 104.67 s: a take records in stretches, and the first step of each, which
+    /// stops the clocks before the first cue, moved the animations by a frame that no picture showed.
+    /// A tile that opened over the border of two stretches jumped. The first step moves nothing, as the
+    /// clock of a plugin does (`chora_kit::clock`), and the time of the shaders goes on.
+    #[test]
+    fn no_frame_is_lost_between_two_held_recordings() {
+        let mut core = Core::with_renderer();
+        core.add_output("test-1", (64, 48));
+        let mut admin = core.admin();
+        admin.ok(&mut core, "record.hold", json!({"on": true}));
+        admin.ok(&mut core, "record.step", json!({"fps": 30}));
+        let mut wm = fading_rect(&mut core);
+        for _ in 0..3 {
+            admin.ok(&mut core, "record.step", json!({"fps": 30}));
+        }
+        let (left, time) = (opacity(&mut core, &mut wm), core.state.assets.layers.clock);
+        admin.ok(&mut core, "record.stop", json!({}));
+        admin.ok(&mut core, "record.step", json!({"fps": 30}));
+        let first = opacity(&mut core, &mut wm);
+        assert!((first - left).abs() < 1e-9, "{left} then {first}");
+        assert_eq!(core.state.assets.layers.clock, time);
+        admin.ok(&mut core, "record.step", json!({"fps": 30}));
+        let second = opacity(&mut core, &mut wm);
+        assert!((left - second - 1.0 / 30.0).abs() < 1e-6, "{left} {second}");
+        let on = core.state.assets.layers.clock.unwrap() - time.unwrap();
+        assert!((on - 1.0 / 30.0).abs() < 1e-5, "{on}");
     }
 
     #[test]
