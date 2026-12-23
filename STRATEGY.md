@@ -58,6 +58,12 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Beat subsets mislead: beat 9 alone toggles Super+y into a cylinder; use 1-9 for the ending.
 
 ## Done
+- 12-23 dev 586c0d901 (7 commits; full take 9/9, all 14 merge gates PASS over three runs, the last voice fix after most
+  of them): item 5, option A of the owner. The xp cube comes in beside mc (`cube.open` with `back`, also Super+C) and never
+  fills the screen first (fc2bbbd89); the walk keeps its keys while a window stands on a face (7d1bbc578, ca9c898fe); a
+  question of the helper lasts through the pauses of a take (3e8d46156, 597ee07c7, 586c0d901). Video: rec46.
+- Practice: each stretch of a take starts its step times at zero again; a timer that counts them must take a step back in
+  a held take as going on.
 - 12-23 dev history rewritten on the owner's word (12-23): the commit of tools/gufo-top.py is gone, 63 commits after
   2b426ce21 have new ids (this file has the new ones, older notes the old ones). dev is now 1b5dec3ef, the tree is that of the old
   tip without the tool. A clone with the old dev must rebase its own commits, never merge or push the old ones.
