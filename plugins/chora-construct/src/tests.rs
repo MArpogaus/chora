@@ -1102,3 +1102,34 @@ fn dark_mode_cross_fades_the_glass_of_the_hud_with_the_space() {
         "after the fade the glass is dark"
     );
 }
+
+/// The desktops of a new cube send hundreds of events as they start. Each one
+/// drew a frame of the running animation, so the calls behind them waited for
+/// 10 s: one frame in 16 ms is enough.
+#[test]
+fn a_burst_of_events_draws_no_frame_for_each_event() {
+    let (mut construct, methods) = on_fake_core("burst");
+    construct.output = Some(chora_kit::testing::output("test"));
+    let goal = Pose {
+        x: 900.0,
+        ..construct.pose
+    };
+    construct.glide_to(goal, 60_000.0, None);
+    let applied = |methods: &chora_kit::testing::Log| {
+        let seen = methods.lock().expect("the log");
+        seen.iter().filter(|m| *m == "scene.apply").count()
+    };
+    construct.after_event().expect("the first frame");
+    let (before, began) = (applied(&methods), Instant::now());
+    std::thread::sleep(FRAME);
+    for _ in 0..300 {
+        construct.after_event().expect("the steps after an event");
+    }
+    let frames = began.elapsed().as_millis() / 16 + 1;
+    let drawn = applied(&methods) - before;
+    assert!(drawn > 0, "the glide moves");
+    assert!(
+        u128::try_from(drawn).is_ok_and(|n| n <= 2 * frames),
+        "{drawn} transactions for {frames} frames of 300 events"
+    );
+}

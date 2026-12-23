@@ -790,6 +790,8 @@ struct Construct {
     glow_bend: wobble::GlowBend,
     /// The wobble of the panes of own windows that the modifier drags.
     effects: effects::Driver,
+    /// When the last frame of the animations was drawn.
+    framed: Option<Instant>,
     /// The cube of virtual outputs and their window manager.
     cube: Option<cube::Host>,
     /// The window managers of the panes (`wm.rs`).
@@ -930,6 +932,7 @@ impl Construct {
             card_glass: None,
             glow_bend: wobble::GlowBend::default(),
             effects: effects::Driver::default(),
+            framed: None,
             cube: None,
             managed: Vec::new(),
             clients: std::collections::BTreeSet::new(),

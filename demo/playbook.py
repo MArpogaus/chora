@@ -896,6 +896,7 @@ ASSERT_FUNCS = {"edge": a_edge, "space": a_space, "cylinder": a_cylinder, "text"
 
 CARD_WAIT = 20.0
 CARD_READS = 0.38
+CARD_AHEAD = 0.06
 
 
 class Take:
@@ -1449,9 +1450,9 @@ class Take:
     def walk_until(self, what, keys, limit):
         """The person holds the walk key until the screen shows `what`: the key goes down, the scene is read every tenth of
         a second of the take, the key comes up once nothing lacks. `all_panes`: every pane of the space whole; `shapes`: the
-        front face of the cube and the cards of the cylinder that face the person whole; `card`: the card ahead large enough
-        to read. Red after `limit` seconds of walking."""
-        lacks = {"all_panes": self.panes_off_screen, "shapes": self.shapes_off_screen, "card": self.card_too_small}[what]
+        front face of the cube and the cards of the cylinder that face the person whole; `ahead`: the card of the cylinder
+        that is turned to the front in the middle; `card`: that card large enough to read. Red after `limit` seconds of walking."""
+        lacks = {"all_panes": self.panes_off_screen, "shapes": self.shapes_off_screen, "card": self.card_too_small, "ahead": self.card_aside}[what]
         t = self.t
         t.inject([{"key": {"key": keys, "state": "pressed"}}])
         walked, off = 0.0, lacks()
@@ -1473,13 +1474,21 @@ class Take:
         want = {f"construct-cube-face-{self.front()}", *cards}
         return sorted(want & set(self.panes_off_screen()))
 
-    def card_too_small(self):
-        """The card ahead with its width while it is under `CARD_READS` of the width of the screen."""
+    def front_card(self):
+        """The card of the cylinder that is turned to the front, its place and the width of the screen."""
         ring = self.S.call("construct", "construct.list")["cylinders"][0]
         card = f"construct-cylinder-{ring['name']}-{ring['front']}"
-        rect = self.S.rect(f"id:{card}", self.screen)
-        width = float(os.environ.get("DEMO_SIZE", "1280x720").split("x")[0])
+        return card, self.S.rect(f"id:{card}", self.screen), float(os.environ.get("DEMO_SIZE", "1280x720").split("x")[0])
+
+    def card_too_small(self):
+        """The front card with its place while it is under `CARD_READS` of the width of the screen."""
+        card, rect, width = self.front_card()
         return [] if rect and rect[2] >= CARD_READS * width else [(card, rect)]
+
+    def card_aside(self):
+        """The front card with its place while its middle is further than `CARD_AHEAD` of the width from the middle of the screen."""
+        card, rect, width = self.front_card()
+        return [] if rect and abs(rect[0] + rect[2] / 2 - width / 2) <= CARD_AHEAD * width else [(card, rect)]
 
     def burn_began(self, ms):
         """The burn that the helper started after the yes: the frame of the take where its fires began, read from the

@@ -440,7 +440,8 @@ beats:
     - {capture: {name: seated, colours: 40, differs_from: cylinder}}
   - name: The person walks back until the cube and the cylinder show side by side
     steps:
-    - {do: walk, keys: Down, until: shapes, seconds: 6.0}
+    - {do: walk, keys: Down, seconds: 1.2}
+    - {do: walk, keys: Left, until: shapes, seconds: 6.0}
     - {do: wait, until: still, seconds: 4.0}
     assert:
     - {cube: {faces: 4, mode: navigate, turning: false}}
@@ -463,6 +464,7 @@ beats:
   stages:
   - name: The person walks up to the cylinder
     steps:
+    - {do: walk, keys: Right, until: ahead, seconds: 6.0}
     - {do: walk, keys: Up, until: card, seconds: 6.0}
     - {do: wait, until: still, seconds: 4.0}
     assert:

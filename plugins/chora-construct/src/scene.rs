@@ -86,7 +86,7 @@ impl Construct {
             || self.cylinders_move()
             || self.theme_fade.is_some()
         {
-            FRAME
+            self.next_frame_in()
         } else if self.waits_for_plugins() {
             RETRY
         } else {
@@ -105,6 +105,12 @@ impl Construct {
             })
     }
 
+    /// The time to the next frame of the animations.
+    fn next_frame_in(&self) -> Duration {
+        self.framed
+            .map_or(FRAME, |at| FRAME.saturating_sub(at.elapsed()))
+    }
+
     /// Handles events; during a glide, frames come every 16 ms.
     pub(crate) fn serve(&mut self) -> Result<(), ClientError> {
         loop {
@@ -115,13 +121,25 @@ impl Construct {
                 None if plugins => self.retry_plugins()?,
                 None => {}
             }
-            self.tick()?;
-            self.lifted()?;
-            self.hold_pane()?;
-            self.check_cube()?;
-            self.animation_frame()?;
-            self.draw_hints()?;
+            self.after_event()?;
         }
+    }
+
+    /// What follows each event, and each wait without one. An animation
+    /// draws one frame in 16 ms and no more, however many events come: the
+    /// desktops of a new cube send hundreds as they start, and with a
+    /// frame for each of them the construct answered nobody for 10 s.
+    pub(crate) fn after_event(&mut self) -> Result<(), ClientError> {
+        self.tick()?;
+        self.lifted()?;
+        self.hold_pane()?;
+        self.check_cube()?;
+        if self.framed.is_none_or(|at| at.elapsed() >= FRAME) {
+            self.animation_frame()?;
+            self.framed = Some(Instant::now());
+        }
+        self.recolour()?;
+        self.draw_hints()
     }
 
     /// One frame of the glide of the camera, of the wobbles and of the
