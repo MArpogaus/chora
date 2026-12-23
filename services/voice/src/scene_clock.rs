@@ -29,24 +29,26 @@ impl Step {
     }
 }
 
-/// The last step of a recording: its time in ms, when it came, and how long
-/// it stays the last one. After that the recording counts as gone and the
+/// The last step of a recording: its time in ms, when it came, and whether
+/// it holds the scene for the next stretch of a take (`--hold`). Once it is
+/// stale the recording counts as gone and the
 /// time between counts as the person's, as the clocks of the plugins run
 /// again then (`chora_kit::clock::stale`).
 #[derive(Default)]
 pub struct SceneClock {
-    last: Option<(f64, Instant, Duration)>,
+    last: Option<(f64, Instant, bool)>,
 }
 
 impl SceneClock {
     /// Takes a step at `ms` of the scene, or the end of a recording with
     /// `None`, at `now`. The time held is zero for a first step, a step
-    /// back (a new recording), and a step after the one before is stale;
-    /// at the end it is all the time since the step before.
+    /// back (a new recording) outside of a held take, and a step after the
+    /// one before is stale; at the end it is all the time since the step
+    /// before.
     pub fn step(&mut self, ms: Option<f64>, hold: bool, now: Instant) -> Step {
         let ms = ms.filter(|ms| ms.is_finite());
         let stale = chora_kit::clock::stale(hold);
-        let before = std::mem::replace(&mut self.last, ms.map(|ms| (ms, now, stale)));
+        let before = std::mem::replace(&mut self.last, ms.map(|ms| (ms, now, hold)));
         Step {
             held: before.map_or(Duration::ZERO, |before| held(before, ms, now)),
             stands: ms.map(|_| (now, now + stale)),
@@ -55,14 +57,18 @@ impl SceneClock {
 }
 
 /// The time that a recording held the scene from its step `last` to `now`,
-/// where the next one is at `ms`, or none as the recording ended.
-fn held((last, then, stale): (f64, Instant, Duration), ms: Option<f64>, now: Instant) -> Duration {
+/// where the next one is at `ms`, or none as the recording ended. The time
+/// of a recording starts at zero: in a held take a step back is the next
+/// stretch, which goes on where the scene stands.
+fn held((last, then, hold): (f64, Instant, bool), ms: Option<f64>, now: Instant) -> Duration {
     let wall = now.saturating_duration_since(then);
     let ms = ms.unwrap_or(last);
-    if ms < last || wall >= stale {
+    let back = ms < last;
+    if (back && !hold) || wall >= chora_kit::clock::stale(hold) {
         return Duration::ZERO;
     }
-    wall.saturating_sub(Duration::from_secs_f64((ms - last) / 1000.0))
+    let from = if back { 0.0 } else { last };
+    wall.saturating_sub(Duration::from_secs_f64((ms - from).max(0.0) / 1000.0))
 }
 
 #[cfg(test)]
@@ -112,6 +118,20 @@ mod tests {
         clock.step(Some(1000.0), true, start);
         let pause = Duration::from_secs(30);
         assert_eq!(clock.step(Some(1000.0), true, start + pause).held, pause);
+    }
+
+    /// The time of each recording starts at zero again, also for the next
+    /// stretch of a held take, where the scene goes on: the pause between
+    /// ended the question of the demo on 12-23.
+    #[test]
+    fn the_next_stretch_of_a_held_take_counts_the_pause_before_it() {
+        let mut clock = SceneClock::default();
+        let start = Instant::now();
+        clock.step(Some(5000.0), true, start);
+        let pause = Duration::from_secs(30);
+        let next = clock.step(Some(FRAME), true, start + pause);
+        let want = pause.saturating_sub(Duration::from_secs_f64(FRAME / 1000.0));
+        assert_eq!(next.held, want);
     }
 
     #[test]
