@@ -85,8 +85,8 @@ fn a_window_that_comes_to_a_face_takes_no_keys_from_the_walk() {
     let (mut construct, core, lines) = in_a_face_beside_a_pane("walk-keeps", false);
     super::stepped_back(&mut construct);
     construct.cube.as_mut().unwrap().program = "chora-xp".into();
-    construct.core_focus = None;
-    construct.walk_keys = true;
+    chora_kit::runtime::Plugin::event(&mut construct, node_focus(Some(crate::LOOK))).unwrap();
+    chora_kit::runtime::Plugin::event(&mut construct, node_focus(None)).unwrap();
     core.model().lock().unwrap().focuses.clear();
     core.model().lock().unwrap().scene.set_focused(Some("s2"));
     chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s2"))).unwrap();
@@ -99,17 +99,36 @@ fn a_window_that_comes_to_a_face_takes_no_keys_from_the_walk() {
 }
 
 /// A window of a face that has the keyboard while a method steps back
-/// keeps it (docs/cube-modes.md), and so does the next window there that
-/// takes it from the first: the walk had no keys to lose.
+/// keeps it (docs/cube-modes.md). The Start menu of xp takes it from that
+/// window with a node and gives it back as it closes: the walk had no keys
+/// to lose, so the window has them again (gate-construct-cube.sh, 12-23).
 #[test]
-fn a_window_that_follows_one_with_the_keyboard_keeps_it_stood_back() {
-    let (mut construct, core, _lines) = in_a_face_beside_a_pane("next-keeps", false);
+fn a_window_gets_the_keys_back_from_a_menu_stood_back() {
+    let (mut construct, core, _lines) = in_a_face_beside_a_pane("menu-back", false);
+    chora_kit::runtime::Plugin::event(&mut construct, node_focus(Some(crate::LOOK))).unwrap();
+    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s2"))).unwrap();
     super::stepped_back(&mut construct);
     construct.cube.as_mut().unwrap().program = "chora-xp".into();
-    construct.core_focus = Some("s7".into());
     core.model().lock().unwrap().focuses.clear();
     core.model().lock().unwrap().scene.set_focused(Some("s2"));
-    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s2"))).unwrap();
+    for event in [
+        focus_changed(None),
+        node_focus(Some("xp-menu")),
+        node_focus(None),
+        focus_changed(Some("s2")),
+    ] {
+        chora_kit::runtime::Plugin::event(&mut construct, event).unwrap();
+    }
     let model = core.model();
     assert_eq!(model.lock().unwrap().focuses, vec![]);
+}
+
+/// The `focus.node` of the core for a node of the construct or of xp, or
+/// for none.
+fn node_focus(node: Option<&str>) -> chora_scene::Event {
+    let owner = |n: &str| if n == crate::LOOK { crate::NAME } else { "xp" };
+    chora_scene::Event::FocusNode {
+        node: node.map(String::from),
+        owner: node.map(|n| owner(n).to_owned()),
+    }
 }

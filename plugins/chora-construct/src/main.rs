@@ -813,6 +813,9 @@ struct Construct {
     /// of a pane got it: the core keeps the focus of that surface then, but
     /// its keys go to the look (`keys_with_pane`).
     walk_keys: bool,
+    /// Whether a node of the construct had the keyboard last, as the core
+    /// told: no window and no node of another client since.
+    walk_had_keys: bool,
     /// The word of `state.get`; only reads.
     voiced: chora_kit::helper::Helper,
     /// Which windows are the construct's, and where each came from
@@ -941,6 +944,7 @@ impl Construct {
             core_focus: None,
             kit_focus: chora_kit::wm::focus::Focus::default(),
             walk_keys: true,
+            walk_had_keys: false,
             voiced: chora_kit::helper::Helper::default(),
             book: chora_kit::wm::Book::new(NAME, false),
         };

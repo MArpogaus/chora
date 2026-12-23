@@ -259,7 +259,7 @@ impl Construct {
     /// the open key sheet is the sheet's to take back (co-78).
     fn focus_heard(&mut self, surface: Option<&str>) -> Result<(), ClientError> {
         let before = self.core_focus.take();
-        let walked = before.is_none() || before.as_deref() == surface;
+        let walked = surface.is_some() && std::mem::take(&mut self.walk_had_keys);
         self.core_focus = surface.map(String::from);
         if let Some(back) = self.focus_stays(surface, before) {
             return self.rt.conn.apply(vec![chora_kit::wm::focus::give(&back)]);
@@ -281,7 +281,7 @@ impl Construct {
     fn walk_keeps_keys(&mut self, surface: Option<&str>) -> Result<(), ClientError> {
         let stood_back = (self.cube.as_ref())
             .is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Navigate);
-        let Some(surface) = surface.filter(|_| stood_back && self.walk_keys) else {
+        let Some(surface) = surface.filter(|_| stood_back) else {
             return Ok(());
         };
         let node = self.rt.conn.query(&format!("id:{surface}"))?.pop();
@@ -293,6 +293,7 @@ impl Construct {
             return Ok(());
         }
         self.core_focus = None;
+        self.walk_keys = true;
         self.rt.conn.apply(crate::modes::the_keyboard_to_the_look())
     }
 
@@ -313,6 +314,22 @@ impl Construct {
         Some(before)
     }
 
+    /// Takes in a `focus.changed` and answers whether the event was one. Of
+    /// a `focus.node` it notes whether the node that took the keyboard is
+    /// one of the construct; a node that lets go of it changes nothing.
+    fn hear_focus(&mut self, event: &Event) -> Result<bool, ClientError> {
+        if let Event::FocusNode {
+            owner: Some(owner), ..
+        } = event
+        {
+            self.walk_had_keys = owner == crate::NAME;
+        }
+        let Some(surface) = self.kit_focus.hear(event) else {
+            return Ok(false);
+        };
+        self.focus_heard(surface).map(|()| true)
+    }
+
     /// The events of the core and of the other clients.
     fn on_event(&mut self, event: Event) -> Result<(), ClientError> {
         if !chora_kit::runtime::hears_pointer(&event, self.rt.accepts_injected()) {
@@ -326,9 +343,8 @@ impl Construct {
         if let Some(created) = chora_kit::wm::Created::of(&event) {
             return self.window_created(&created);
         }
-        if let Some(surface) = self.kit_focus.hear(&event) {
-            let surface = surface.map(String::from);
-            return self.focus_heard(surface.as_deref());
+        if self.hear_focus(&event)? {
+            return Ok(());
         }
         if matches!(
             event,
