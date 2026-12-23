@@ -606,7 +606,7 @@ fn on_fake_core(tag: &str) -> (Construct, chora_kit::testing::Log) {
     let dir = chora_kit::testing::TempDir::new(&format!("chora-construct-{tag}")).keep();
     std::fs::create_dir_all(&dir).unwrap();
     let core = chora_kit::testing::FakeCore::start();
-    let methods = core.record(|method, _| Some(method.to_owned()));
+    let methods = core.record(|method, params| moves(params).then(|| method.to_owned()));
     let mut rt = core.runtime(NAME);
     rt.pin_accepts_injected(false);
     let settings =
@@ -1103,7 +1103,17 @@ fn dark_mode_cross_fades_the_glass_of_the_hud_with_the_space() {
     );
 }
 
-/// The commits to the scene that a fake core saw.
+/// Whether a call is no redraw of the top bar and no measure of its words: a
+/// reading of the volume draws the bar anew whenever it comes, on a busy
+/// machine late, and is no frame of an animation.
+fn moves(params: &serde_json::Value) -> bool {
+    let words = params.to_string();
+    !["construct-doors", "construct-probe"]
+        .iter()
+        .any(|id| words.contains(id))
+}
+
+/// The commits to the scene that a fake core saw, but for the top bar.
 fn applied(methods: &chora_kit::testing::Log) -> usize {
     let seen = methods.lock().expect("the log");
     seen.iter().filter(|m| *m == "scene.apply").count()
