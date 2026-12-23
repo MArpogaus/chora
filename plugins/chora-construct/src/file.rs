@@ -10,19 +10,58 @@ use crate::space::Pose;
 use serde::{Deserialize, Serialize};
 
 /// What a pane shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     /// The window of a shell command.
+    #[default]
     Program,
     /// A node tree of another plugin, such as an mc scene.
     Plugin,
     /// A window manager on a virtual output of the construct.
     Manager,
+    /// A title and a text of the construct itself (`pane.note`).
+    Note,
+}
+
+/// The seat of a pane in a file: the name of a cylinder of the file and
+/// the number of the seat, from 0.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeatFile {
+    pub cylinder: String,
+    pub seat: usize,
+}
+
+/// A cylinder as the file has it. Its seats have the size of the output
+/// that it stands on.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CylinderFile {
+    pub name: String,
+    /// The centre on the ground, (x, z).
+    pub at: [f64; 2],
+    /// The direction from the centre to seat 0, in radians.
+    #[serde(default)]
+    pub yaw: f64,
+    /// How many seats it has.
+    pub seats: usize,
+}
+
+impl CylinderFile {
+    fn check(&self) -> Result<(), String> {
+        check_name(&self.name)?;
+        finite("at", &self.at)?;
+        finite("yaw", &[self.yaw])?;
+        if !crate::cylinder::SLOTS.contains(&self.seats) {
+            return Err(format!("seats: {} is not 3 to 12", self.seats));
+        }
+        Ok(())
+    }
 }
 
 /// A pane as the file has it.
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PaneFile {
     pub kind: Kind,
@@ -38,6 +77,15 @@ pub struct PaneFile {
     /// of the setting `managers`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub manager: Option<String>,
+    /// The words of a note.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// The seat that the pane has; it says where the pane is, and `size`
+    /// is the size of the pane off the cylinder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seat: Option<SeatFile>,
     /// The centre on the ground, (x, z); without it, the pane goes ahead
     /// of the camera (C7).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -68,6 +116,8 @@ pub struct File {
     pub radius: Option<f64>,
     #[serde(default)]
     pub panes: Vec<PaneFile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cylinders: Vec<CylinderFile>,
 }
 
 /// The directory of the construct files.
@@ -132,6 +182,16 @@ impl PaneFile {
                     return Err("a manager pane has no command, plugin or scene".into());
                 }
             }
+            Kind::Note => {
+                let title = self.title.as_deref().ok_or("a note needs a title")?;
+                crate::note::check(title, self.text.as_deref().unwrap_or_default())?;
+                if self.command.is_some() || self.plugin.is_some() || self.scene.is_some() {
+                    return Err("a note has no command, plugin or scene".into());
+                }
+            }
+        }
+        if self.kind != Kind::Note && (self.title.is_some() || self.text.is_some()) {
+            return Err("only a note has a title and a text".into());
         }
         if self.kind != Kind::Manager && self.manager.is_some() {
             return Err("only a manager pane has a manager".into());
@@ -160,6 +220,35 @@ impl File {
         }
         for (i, pane) in self.panes.iter().enumerate() {
             pane.check().map_err(|e| format!("panes[{i}]: {e}"))?;
+        }
+        for (i, cylinder) in self.cylinders.iter().enumerate() {
+            cylinder
+                .check()
+                .map_err(|e| format!("cylinders[{i}]: {e}"))?;
+        }
+        self.check_seats()
+    }
+
+    /// Each cylinder has a name of its own, and each seat of a pane is one
+    /// of a cylinder of the file that no other pane has.
+    fn check_seats(&self) -> Result<(), String> {
+        let mut seats = std::collections::BTreeMap::new();
+        for c in &self.cylinders {
+            if seats
+                .insert(c.name.as_str(), vec![false; c.seats])
+                .is_some()
+            {
+                return Err(format!("two cylinders are named {:?}", c.name));
+            }
+        }
+        for seat in self.panes.iter().filter_map(|p| p.seat.as_ref()) {
+            let SeatFile { cylinder, seat } = seat;
+            let taken = (seats.get_mut(cylinder.as_str()))
+                .and_then(|all| all.get_mut(*seat))
+                .ok_or_else(|| format!("no seat {seat} on a cylinder {cylinder:?}"))?;
+            if std::mem::replace(taken, true) {
+                return Err(format!("two panes have the seat {seat} of {cylinder:?}"));
+            }
         }
         Ok(())
     }
@@ -233,28 +322,37 @@ mod tests {
             radius: Some(4000.0),
             panes: vec![
                 PaneFile {
-                    kind: Kind::Program,
                     command: Some("foot -e sh -c 'echo \"hi\"'".into()),
-                    plugin: None,
-                    scene: None,
-                    manager: None,
                     at: Some([1.0 / 3.0, 2000.0]),
                     yaw: Some(-2.5),
                     size: Some([1280.0, 800.0]),
                     placed: true,
+                    ..PaneFile::default()
                 },
                 PaneFile {
                     kind: Kind::Plugin,
-                    command: None,
                     plugin: Some("mc".into()),
                     scene: Some("mission".into()),
-                    manager: None,
                     at: Some([-1408.7, 1999.9]),
-                    yaw: None,
-                    size: None,
-                    placed: false,
+                    ..PaneFile::default()
+                },
+                PaneFile {
+                    kind: Kind::Note,
+                    title: Some("One scene".into()),
+                    text: Some("Every window is a node.".into()),
+                    seat: Some(SeatFile {
+                        cylinder: "cylinder".into(),
+                        seat: 2,
+                    }),
+                    ..PaneFile::default()
                 },
             ],
+            cylinders: vec![CylinderFile {
+                name: "cylinder".into(),
+                at: [2.0 / 3.0, 3000.0],
+                yaw: 0.7,
+                seats: 8,
+            }],
         };
         save(&dir, "desk", &file).unwrap();
         assert_eq!(load(&dir, "desk").unwrap(), file);
@@ -302,6 +400,17 @@ mod tests {
             "panes: [{kind: manager, manager: 'x p'}]",
             "panes: [{kind: manager, manager: xp, command: foot}]",
             "panes: [{kind: program, command: foot, manager: xp}]",
+            "panes: [{kind: note}]",
+            "panes: [{kind: note, title: a, command: foot}]",
+            "panes: [{kind: program, command: foot, title: a}]",
+            "panes: [{kind: note, title: a, seat: {cylinder: c, seat: 0}}]",
+            "cylinders: [{name: c, at: [0, 9], seats: 2}]",
+            "cylinders: [{name: c, at: [0, 9], seats: 3}, {name: c, at: [0, 9], seats: 3}]",
+            "{cylinders: [{name: c, at: [0, 9], seats: 3}], \
+              panes: [{kind: note, title: a, seat: {cylinder: c, seat: 3}}]}",
+            "{cylinders: [{name: c, at: [0, 9], seats: 3}], \
+              panes: [{kind: note, title: a, seat: {cylinder: c, seat: 1}}, \
+                      {kind: note, title: b, seat: {cylinder: c, seat: 1}}]}",
             "radius: 10",
             "camera: {x: .nan}",
             "camera: {roll: 1}",

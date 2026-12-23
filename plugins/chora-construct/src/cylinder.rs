@@ -16,6 +16,7 @@ use super::{
     ClientError, Command, Construct, Event, InputMode, MIRROR_SCALE, MIRRORS, NodeKind, PANES,
     Pose, PressState, PropsUpdate, RpcError, Transform, create, space, unique, update,
 };
+use crate::file::{CylinderFile, PaneFile, SeatFile};
 use chora_kit::geometry::Turn;
 use chora_scene::{Border, NodeTexture, Uniform};
 
@@ -27,6 +28,7 @@ pub(crate) const CARD: &str = "construct-cylinder-";
 /// The most seats of a cylinder, the fewest and the usual number.
 pub(crate) const MOST: usize = 12;
 const FEWEST: usize = 3;
+pub(crate) const SLOTS: std::ops::RangeInclusive<usize> = FEWEST..=MOST;
 const USUAL: usize = 8;
 /// The share of the view that a seat takes, each way.
 const SEAT: f64 = 0.75;
@@ -301,7 +303,7 @@ impl Construct {
     /// `geometry.spawn`.
     pub(crate) fn spawn_method(&mut self, spawn: &Spawn) -> Result<Value, ClientError> {
         let slots = spawn.slots.unwrap_or(USUAL);
-        if !(FEWEST..=MOST).contains(&slots) {
+        if !SLOTS.contains(&slots) {
             return Err(refuse(format!("slots: {slots} is not {FEWEST} to {MOST}")));
         }
         self.leave_for_the_space()?;
@@ -339,6 +341,53 @@ impl Construct {
         self.regrab()?;
         self.frame()?;
         Ok(json!({"name": name, "slots": slots}))
+    }
+
+    /// The cylinders of a construct file, where it has them.
+    pub(crate) fn load_cylinders(&mut self, files: Vec<CylinderFile>) -> Result<(), ClientError> {
+        for file in files {
+            let facing = (file.at, file.yaw);
+            let cylinder = Cylinder::new(&file.name, facing, self.seat_size(), file.seats);
+            let nodes = self.cylinder_nodes(&cylinder);
+            self.rt.conn.apply(nodes)?;
+            self.cylinders.push(cylinder);
+        }
+        if self.cylinders.is_empty() {
+            return Ok(());
+        }
+        self.regrab()
+    }
+
+    /// The cylinders as a construct file has them, but those that go.
+    pub(crate) fn cylinder_files(&self) -> Vec<CylinderFile> {
+        (self.cylinders.iter())
+            .filter(|c| c.goes.is_none())
+            .map(|c| CylinderFile {
+                name: c.name.clone(),
+                at: c.at,
+                yaw: c.aim,
+                seats: c.seats.len(),
+            })
+            .collect()
+    }
+
+    /// The seat of the pane `name` as a file has it, and the size that the
+    /// pane has off the cylinder.
+    pub(crate) fn seat_file(&self, name: &str) -> Option<(SeatFile, [f64; 2])> {
+        let mut seats = (self.cylinders.iter())
+            .flat_map(|c| (c.seats.iter().enumerate()).map(move |(i, sitter)| (c, i, sitter)));
+        seats.find_map(|(c, seat, sitter)| {
+            let sitter = sitter.as_ref().filter(|s| s.pane == name)?;
+            let cylinder = c.name.clone();
+            Some((SeatFile { cylinder, seat }, sitter.was))
+        })
+    }
+
+    /// The seat that a file names, while it is free.
+    pub(crate) fn seat_in_file(&self, file: &SeatFile) -> Option<Seat> {
+        let k = self.cylinder_named(Some(&file.cylinder)).ok()?;
+        let free = self.cylinders[k].seats.get(file.seat)?.is_none();
+        free.then_some((k, file.seat))
     }
 
     /// The size of a seat on this output.
@@ -621,13 +670,19 @@ impl Construct {
 
     /// The pane `i` that just opened takes the next free seat of the
     /// cylinder ahead, unless its file places it: it is there at once, and
-    /// the seat turns to the person. Whether it did.
-    pub(crate) fn seat_new(&mut self, i: usize) -> Result<bool, ClientError> {
+    /// the seat turns to the person. A pane whose `file` names a seat takes
+    /// that one, and the cylinder stands still. Whether it has a seat.
+    pub(crate) fn seat_new(
+        &mut self,
+        i: usize,
+        file: Option<&PaneFile>,
+    ) -> Result<bool, ClientError> {
         let (name, was) = (self.panes[i].name.clone(), self.panes[i].size);
-        if self.panes[i].placed || self.seated(&name) {
+        let kept = (file.and_then(|f| f.seat.as_ref())).and_then(|s| self.seat_in_file(s));
+        if kept.is_none() && (self.panes[i].placed || self.seated(&name)) {
             return Ok(self.seated(&name));
         }
-        let Some(seat) = self.seat_ahead() else {
+        let Some(seat) = kept.or_else(|| self.seat_ahead()) else {
             return Ok(false);
         };
         self.sit(&name, seat, was);
@@ -642,7 +697,9 @@ impl Construct {
         );
         commands.extend(self.note_words(Some(i))?);
         self.rt.conn.apply(commands)?;
-        self.show_seat(seat);
+        if kept.is_none() {
+            self.show_seat(seat);
+        }
         Ok(true)
     }
 

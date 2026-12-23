@@ -2,8 +2,8 @@
 //! choice, and giving a window to a manager.
 
 use super::{
-    ClientError, Construct, Entry, Filter, Hold, Kind, ListState, NAME, PaneFile, Query, Row,
-    RpcError, Value, give, handed_over, hud, space, takes_the_camera, unique,
+    ClientError, Construct, Entry, Filter, Hold, ListState, NAME, PaneFile, Query, Row, RpcError,
+    Value, give, handed_over, hud, space, takes_the_camera, unique,
 };
 
 impl give::Windows for Construct {
@@ -114,15 +114,8 @@ impl Construct {
     fn pane_of(&mut self, entry: &Entry) -> Result<usize, ClientError> {
         if entry.pane == "none" {
             let file = PaneFile {
-                kind: Kind::Program,
-                command: None,
-                plugin: None,
-                scene: None,
-                manager: None,
-                at: None,
-                yaw: None,
                 size: entry.size,
-                placed: false,
+                ..PaneFile::default()
             };
             let hold = match entry.owner.as_deref() {
                 None if !self.overlay => Hold::Own,

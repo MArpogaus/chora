@@ -4,7 +4,9 @@
 //! flies into it, and it burns. Its words are text nodes, which any client
 //! can read.
 
-use super::{ClientError, Command, Construct, InputMode, NodeKind, Pane, PropsUpdate, RpcError};
+use super::{
+    ClientError, Command, Construct, InputMode, NodeKind, Pane, PaneFile, PropsUpdate, RpcError,
+};
 use super::{Transform, create, update};
 use crate::hud::{FADE_IN, Look, Role, fade};
 
@@ -20,6 +22,16 @@ const EDGE: f64 = 8.0;
 const LINE: f64 = 1.3;
 /// The most characters of the title and of the text.
 const MOST: [usize; 2] = [120, 1200];
+
+/// Refuses words that are too long for a note.
+pub(crate) fn check(title: &str, text: &str) -> Result<(), String> {
+    for (what, words, most) in [("title", title, MOST[0]), ("text", text, MOST[1])] {
+        if words.chars().count() > most {
+            return Err(format!("{what}: over {most} characters"));
+        }
+    }
+    Ok(())
+}
 
 /// Parameters of `pane.note`.
 #[derive(Deserialize)]
@@ -166,14 +178,7 @@ impl Construct {
         if !self.active {
             return Err(refuse("no construct shows; construct.load first".into()));
         }
-        for (what, text, most) in [
-            ("title", &note.title, MOST[0]),
-            ("text", &note.text, MOST[1]),
-        ] {
-            if text.chars().count() > most {
-                return Err(refuse(format!("{what}: over {most} characters")));
-            }
-        }
+        check(&note.title, &note.text).map_err(refuse)?;
         let onto = (note.onto.as_deref()).map(|name| {
             self.cylinder_named(Some(name))
                 .and_then(|k| self.free_seat(k))
@@ -187,7 +192,7 @@ impl Construct {
                 (self.place(None, size, true)).ok_or_else(|| refuse(crate::NO_ROOM.to_owned()))?;
             (at, self.yaw_at(None, at))
         };
-        let pane = self.note_pane(note, size, spot);
+        let pane = self.note_pane([note.title, note.text], size, spot);
         let name = pane.name.clone();
         let nodes = self.fitted(|s| s.pane_nodes(&pane))?;
         self.rt.conn.apply(nodes)?;
@@ -196,19 +201,34 @@ impl Construct {
             self.sit(&name, seat, size);
             self.show_seat(seat);
         }
-        self.show_new_pane()?;
+        self.show_new_pane(None)?;
         Ok(json!({"name": name, "seat": onto.map(|(_, i)| i)}))
     }
 
-    fn note_pane(&self, note: AddNote, size: [f64; 2], (at, yaw): ([f64; 2], f64)) -> Pane {
-        let name = self.label(&handle(&note.title));
+    /// The note of a construct file.
+    pub(crate) fn show_note(&mut self, file: &PaneFile) -> Result<(), ClientError> {
+        let words = [&file.title, &file.text].map(|w| w.clone().unwrap_or_default());
+        let size = file.size.unwrap_or_else(|| self.seat_size());
+        let at = self.place(file.at, size, true).unwrap_or_default();
+        let mut pane = self.note_pane(words, size, (at, self.yaw_at(Some(file), at)));
+        pane.placed = file.placed;
+        let nodes = self.fitted(|s| s.pane_nodes(&pane))?;
+        self.rt.conn.apply(nodes)?;
+        self.panes.push(pane);
+        self.show_new_pane(Some(file))
+    }
+
+    fn note_pane(
+        &self,
+        [title, text]: [String; 2],
+        size: [f64; 2],
+        (at, yaw): ([f64; 2], f64),
+    ) -> Pane {
+        let name = self.label(&handle(&title));
         Pane {
             source: format!("construct-words-{name}"),
             name,
-            content: crate::Content::Note {
-                title: note.title,
-                text: note.text,
-            },
+            content: crate::Content::Note { title, text },
             at,
             yaw,
             size,

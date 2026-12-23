@@ -11,7 +11,7 @@
 //! moves meanwhile stays where they put it.
 
 use super::Host;
-use crate::{ClientError, Command, Construct, Pose, space};
+use crate::{ClientError, Command, Construct, PaneFile, Pose, space};
 
 /// The gap between two boxes in the row beside the cube, and between a
 /// box and the edge of the screen, in pixels.
@@ -461,9 +461,9 @@ impl Construct {
     /// (`make_room`), so that it shows where the person sees it. It has no
     /// home to go back to: it stays there after a step in, and the way to
     /// it stays open (co-67).
-    pub(crate) fn show_new_pane(&mut self) -> Result<(), ClientError> {
+    pub(crate) fn show_new_pane(&mut self, file: Option<&PaneFile>) -> Result<(), ClientError> {
         if let Some(i) = self.panes.len().checked_sub(1)
-            && !self.seat_new(i)?
+            && !self.seat_new(i, file)?
         {
             self.make_room(i, None)?;
         }

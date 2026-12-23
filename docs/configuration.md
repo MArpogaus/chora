@@ -1154,7 +1154,8 @@ name, and a `scene`. It shows the node that the plugin tags
 `meta:pane=SCENE` through its node texture, for example the page of an mc
 scene. A manager pane has a `manager`, a key of the setting `managers`:
 the construct starts that window manager on a virtual output of the
-`size` of the pane and shows the output in the pane. The pose is `at`, the centre on the ground as `[x, z]`, `yaw`,
+`size` of the pane and shows the output in the pane. A note pane has a
+`title` and a `text`, as `pane.note` takes them. The pose is `at`, the centre on the ground as `[x, z]`, `yaw`,
 the turn of its face in radians (0 faces along +z), and `size`, in
 logical pixels. Without `at`, the pane goes ahead of the camera; without
 `yaw`, it faces the camera where it comes; without `size`, a program
@@ -1178,6 +1179,24 @@ panes:
   size: [1024, 768]
 ```
 
+A cylinder of the list `cylinders` has a `name`, the centre `at`, the
+number of its `seats`, 3 to 12, and `yaw`, the direction from the centre
+to seat 0 in radians. A pane with a `seat` stands on it instead of at an
+`at`; its `size` is the size that it has off the cylinder:
+
+```yaml
+cylinders:
+- name: cylinder
+  at: [0, 2800]
+  yaw: 0
+  seats: 8
+panes:
+- kind: note
+  title: One scene
+  text: Every window and shape is a node of one scene.
+  seat: {cylinder: cylinder, seat: 2}
+```
+
 A file in this directory is the user's own, as an mc scene file is: its
 program panes start without a question. So `construct.load` and
 `construct.save` are privileged. The flavor starts into the construct of
@@ -1198,7 +1217,7 @@ windows of the other flavor.
 | Method | Parameters |
 |--------|------------|
 | `construct.load` | privileged. `name`: loads the file and starts its programs. An overlay takes the output; the flavor keeps its windows as panes. The panes of the construct before go. Answers as `construct.list` |
-| `construct.save` | privileged. `name`: writes the camera, R and the panes. A window that the construct did not start has no command and stays out |
+| `construct.save` | privileged. `name`: writes the camera, R, the panes and the cylinders with who sits on them; not the cube. A window that the construct did not start has no command and stays out |
 | `construct.list` | none; answers `constructs`, the `current` one, `overlay`, `shown`, the `camera` pose (`x`, `z`, `yaw`, `pitch`), the `panes` with `name`, `kind`, content, `at`, `yaw` and `size`, the `cylinders`, and the panes that still wait |
 | `construct.leave` | none; an overlay gives the output and the keyboard back. The flavor refuses it |
 | `pane.move` | `name`, and `right` and `ahead`: an offset in logical pixels as the camera looks, which adds to the place; inside the leash. The pane then faces the camera; answers the new `at` |

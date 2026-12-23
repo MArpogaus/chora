@@ -4,8 +4,8 @@
 use chora_scene::ShaderEffect;
 
 use super::{
-    BTreeMap, ClientError, Command, Construct, Content, FOCUS, FOG, FRONT, InputMode, Kind, LOOK,
-    Lens, MIRROR_SCALE, MIRRORS, NAME, NodeKind, PANE_MAX, PANE_MIN, PANES, POSE, Pane, PaneFile,
+    BTreeMap, ClientError, Command, Construct, Content, FOCUS, FOG, FRONT, InputMode, LOOK, Lens,
+    MIRROR_SCALE, MIRRORS, NAME, NodeKind, PANE_MAX, PANE_MIN, PANES, POSE, Pane, PaneFile,
     PropsUpdate, RpcError, SKY, SPACE, ToplevelState, Transform, Uniform, WINDOWS, overlay_id,
     space, unique,
 };
@@ -175,15 +175,8 @@ pub(crate) fn handed_over(size: Option<[f64; 2]>, lens: &space::Lens) -> PaneFil
         [0, 1].map(|i| s[i].clamp(PANE_MIN.min(view[i]), view[i]))
     });
     PaneFile {
-        kind: Kind::Program,
-        command: None,
-        plugin: None,
-        scene: None,
-        manager: None,
-        at: None,
-        yaw: None,
         size: Some(size),
-        placed: false,
+        ..PaneFile::default()
     }
 }
 

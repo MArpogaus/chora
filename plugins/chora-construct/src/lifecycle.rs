@@ -404,15 +404,8 @@ mod tests {
         let mut construct = flavor(&core, "overlay-own");
         construct.overlay = true;
         let pane = crate::PaneFile {
-            kind: crate::Kind::Program,
             command: Some("foot".into()),
-            plugin: None,
-            scene: None,
-            manager: None,
-            at: None,
-            yaw: None,
-            size: None,
-            placed: false,
+            ..crate::PaneFile::default()
         };
         construct
             .waiting
@@ -449,13 +442,7 @@ mod tests {
         let pane = |kind| crate::PaneFile {
             kind,
             command: Some("foot".into()),
-            plugin: None,
-            scene: None,
-            manager: None,
-            at: None,
-            yaw: None,
-            size: None,
-            placed: false,
+            ..crate::PaneFile::default()
         };
         let waiting = [
             crate::Waiting::new(Some("t1".into()), pane(crate::Kind::Program)),

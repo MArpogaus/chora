@@ -210,8 +210,12 @@ impl Construct {
         self.radius = file.radius;
         self.pose = file.camera;
         self.current = Some(name.into());
-        for pane in file.panes {
+        let ringed = !file.cylinders.is_empty();
+        self.load_cylinders(file.cylinders)?;
+        for mut pane in file.panes {
+            pane.placed |= ringed && pane.at.is_some();
             match pane.kind {
+                Kind::Note => self.show_note(&pane)?,
                 Kind::Program => {
                     let mint = self.rt.conn.activation_token();
                     let command = pane.command.as_deref().unwrap_or_default();
@@ -305,7 +309,10 @@ impl Construct {
         };
         self.rt.conn.apply(self.pane_nodes(&pane))?;
         self.panes.push(pane);
-        self.make_room(self.panes.len() - 1, None)?;
+        let i = self.panes.len() - 1;
+        if file.seat.is_none() || !self.seat_new(i, Some(&file))? {
+            self.make_room(i, None)?;
+        }
         Ok(None)
     }
 
@@ -355,21 +362,44 @@ impl Construct {
         if shown { self.frame() } else { Ok(()) }
     }
 
-    /// The construct as a file: the camera, the radius, the panes and the
-    /// plugin panes that wait.
+    /// The construct as a file: the camera, the radius, the cylinders, the
+    /// panes and the plugin panes that wait.
     pub(crate) fn snapshot(&self) -> file::File {
         let camera = self
             .flown
             .as_ref()
             .map_or_else(|| self.target(), |f| f.back);
-        let panes = (self.panes.iter().filter_map(Pane::file))
-            .chain(self.waiting.iter().filter_map(Waiting::file).cloned())
+        let waits = |file: &PaneFile| {
+            let mut file = file.clone();
+            file.seat.take_if(|seat| self.seat_in_file(seat).is_none());
+            file
+        };
+        let panes = (self.panes.iter().filter_map(|pane| self.pane_file(pane)))
+            .chain(self.waiting.iter().filter_map(Waiting::file).map(waits))
             .collect();
         file::File {
             camera,
             radius: self.radius,
             panes,
+            cylinders: self.cylinder_files(),
         }
+    }
+
+    /// The pane as a file has it: one on a seat names the seat, which says
+    /// where it stands, and has its size off the cylinder.
+    fn pane_file(&self, pane: &Pane) -> Option<PaneFile> {
+        let file = pane.file()?;
+        let Some((seat, was)) = self.seat_file(&pane.name) else {
+            return Some(file);
+        };
+        Some(PaneFile {
+            seat: Some(seat),
+            at: None,
+            yaw: None,
+            size: Some(was),
+            placed: true,
+            ..file
+        })
     }
 
     /// The answer of `construct.list`: the files, the loaded construct

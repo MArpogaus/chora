@@ -332,13 +332,7 @@ fn a_waiting_program_expires_and_is_not_saved() {
     let pane = |kind| PaneFile {
         kind,
         command: Some("xterm".into()),
-        plugin: None,
-        scene: None,
-        manager: None,
-        at: None,
-        yaw: None,
-        size: None,
-        placed: false,
+        ..PaneFile::default()
     };
     let old = |kind| Waiting {
         since: Instant::now().checked_sub(LAUNCHED).unwrap(),

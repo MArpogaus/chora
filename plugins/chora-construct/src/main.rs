@@ -394,31 +394,35 @@ impl Pane {
     /// The pane as a file has it; a window that the construct did not
     /// start has no command and stays out.
     fn file(&self) -> Option<PaneFile> {
-        let mut manager = None;
-        let (kind, command, plugin, scene) = match &self.content {
-            Content::Window { command } => (Kind::Program, Some(command.clone()?), None, None),
-            Content::Plugin { plugin, scene } => (
-                Kind::Plugin,
-                None,
-                Some(plugin.clone()),
-                Some(scene.clone()),
-            ),
-            Content::Manager { manager: name } => {
-                manager = Some(name.clone());
-                (Kind::Manager, None, None, None)
-            }
-            Content::Note { .. } => return None,
+        let content = match &self.content {
+            Content::Window { command } => PaneFile {
+                command: Some(command.clone()?),
+                ..PaneFile::default()
+            },
+            Content::Plugin { plugin, scene } => PaneFile {
+                kind: Kind::Plugin,
+                plugin: Some(plugin.clone()),
+                scene: Some(scene.clone()),
+                ..PaneFile::default()
+            },
+            Content::Manager { manager } => PaneFile {
+                kind: Kind::Manager,
+                manager: Some(manager.clone()),
+                ..PaneFile::default()
+            },
+            Content::Note { title, text } => PaneFile {
+                kind: Kind::Note,
+                title: Some(title.clone()),
+                text: Some(text.clone()),
+                ..PaneFile::default()
+            },
         };
         Some(PaneFile {
-            kind,
-            command,
-            plugin,
-            scene,
-            manager,
             at: Some(self.at),
             yaw: Some(self.yaw),
             size: Some(self.size),
             placed: self.placed,
+            ..content
         })
     }
 }

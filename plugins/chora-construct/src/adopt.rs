@@ -2,7 +2,7 @@
 //! found, resize and forget, and the launcher pid check.
 
 use super::{
-    ClientError, Command, Construct, Content, Hold, Instant, Kind, LAUNCHED, NAME, NO_ROOM, Pane,
+    ClientError, Command, Construct, Content, Hold, Instant, LAUNCHED, NAME, NO_ROOM, Pane,
     PaneFile, PropsUpdate, Transform, WINDOWS, Waiting, configure, update,
 };
 use chora_kit::wm::focus;
@@ -150,7 +150,7 @@ impl Construct {
             return Ok(());
         }
         self.panes.push(pane);
-        self.show_new_pane()
+        self.show_new_pane(file)
     }
 
     /// Notes a window without a buffer, whose pane is clear until it comes,
@@ -338,15 +338,10 @@ impl Construct {
         let mint = self.rt.conn.activation_token();
         let token = chora_kit::launch::start(&command, mint.as_deref()).map(|(t, _)| t);
         let pane = PaneFile {
-            kind: Kind::Program,
             command: Some(command),
-            plugin: None,
-            scene: None,
-            manager: None,
             at: spot.map(|(at, _)| at),
             yaw: spot.map(|(_, yaw)| yaw),
-            size: None,
-            placed: false,
+            ..PaneFile::default()
         };
         self.waiting.push(Waiting {
             key: true,

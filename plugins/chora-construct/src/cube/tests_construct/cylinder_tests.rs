@@ -192,6 +192,44 @@ fn the_next_pane_takes_the_next_seat_and_the_cylinder_turns() {
     );
 }
 
+/// A space with a cylinder comes back from its file as it was saved: the
+/// cylinder where it stood and turned, the window and the note on their
+/// seats, a note beside it, and the size that the window has off its seat.
+#[test]
+fn a_cylinder_and_its_panes_survive_a_save_and_a_load() {
+    let (mut construct, core, _lines) = with_a_window("cylinder-file");
+    construct.panes[0].content = crate::Content::Window {
+        command: Some("true".into()),
+    };
+    spawned(&mut construct);
+    call(&mut construct, "geometry.seat", json!({"pane": "foot"}));
+    rest(&mut construct, 10_000.0);
+    let note = json!({"title": "A fact", "text": "It is so.", "onto": "cylinder"});
+    call(&mut construct, "pane.note", note);
+    call(&mut construct, "pane.note", json!({"title": "Aside"}));
+    construct.stand_up("aside");
+    construct.panes[2].at = [-4000.0, 500.0];
+    rest(&mut construct, 20_000.0);
+    let (saved, ring) = (construct.snapshot(), listed(&mut construct, 0));
+    let text = serde_saphyr::to_string(&saved).unwrap();
+    let file = crate::file::parse(&text).unwrap();
+    assert_eq!(file, saved, "{text}");
+
+    (construct.panes[0].attached, construct.overlay) = (false, true);
+    construct.load("desk", file).unwrap();
+    assert_eq!(construct.waiting.len(), 1, "the program starts");
+    let waits = construct.waiting.remove(0).pane;
+    (core.model().lock().unwrap().scene).add_surface("s2", chora_scene::SurfaceInfo::default());
+    (construct.adopt("s2", "foot", Some(&waits), crate::Hold::Own, true)).unwrap();
+    rest(&mut construct, 30_000.0);
+    let now = listed(&mut construct, 0);
+    assert_eq!(now["seats"], ring["seats"], "{now}");
+    assert_eq!(now["front"], ring["front"], "{now}");
+    let mut again = construct.snapshot();
+    again.panes.sort_by_key(|p| p.kind == crate::Kind::Note);
+    assert_eq!(again, saved);
+}
+
 /// The words of a note are text nodes that a client reads, and the pane
 /// is listed as a note.
 #[test]
