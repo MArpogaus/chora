@@ -58,6 +58,16 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Beat subsets mislead: beat 9 alone toggles Super+y into a cylinder; use 1-9 for the ending.
 
 ## Done
+- 12-23 dev 434f9199f (10 commits; full take rec50 9/9, all 15 gate steps run PASS, three after a repeat): the rest of the
+  owner's list.
+  Demo steps: each one is a key, a click, a sentence through the voice agent or a documented call (434f9199f); the
+  collector of mc reads the pinned time (ae2250243). Item 8, flames: the glow goes in with the front, flames rise from the
+  burning edge, the paper chars (5f8239030, new gate-effects-fire.sh). Construct files keep cylinders, seats and notes
+  (e65c56887, 94409ea4c). The top bar stays while the cube opens (seen in rec47, no change needed).
+  Found on the way: a window given to a running xp was refused now and then, as a set of grabs failed on a chord that
+  the core had taken away since 5f7b990c4 (49caeac46). CI reds of e62a168c1: the quadratic remove (f4f14b645), the
+  column of gate-tiling-apps-click (6f1a41da4). CI on 434f9199f: see the run 51416736872.
+- Known: after a load in a running session the kept windows stay beside the ones that the file starts (documented).
 - 12-23 dev e62a168c1 (7 commits; 12 construct gates PASS, full take rec47 9/9): the two old fixes mc-chat-light
   (e97378760) and xp66-r2 (de667f746) on the new dev; the three causes of the red CI since 12-14 (font of the generic
   family 9ed5a1460, withdrawn crates 4354c9be3, burn gate read a frame of the fade e2cf3317a); the walk gets the keys
