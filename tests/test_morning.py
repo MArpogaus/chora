@@ -10,6 +10,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.dont_write_bytecode = True
 
@@ -44,6 +45,15 @@ class Org(unittest.TestCase):
             path = pathlib.Path(tmp) / "a.org"
             path.write_text(ORG.replace("2026-12-05", "2099-01-01").replace("2026-12-04", morning.time.strftime("%Y-%m-%d")))
             self.assertEqual(morning.org_day([path]), ["09:30-10:00\tStandup", "16:00\tCall Anna", "\tRecord a chora screencast"])
+
+    def test_the_page_has_the_time_that_the_clocks_of_the_looks_show(self):
+        """`CHORA_NOW` pins the clocks of the looks; the page of the same morning read the clock of the machine: "none left"."""
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.dict(morning.os.environ, CHORA_NOW="1796370120"):
+            path = pathlib.Path(tmp) / "a.org"
+            path.write_text(ORG)
+            lines = morning.org_day([path])
+        with unittest.mock.patch.dict(morning.os.environ, CHORA_NOW="1796370120"):
+            self.assertEqual(morning.lead(lines), ("Record a chora screencast", ["2 entries today, the next at 09:30: Standup."]))
 
     def test_a_file_that_is_not_there_is_no_agenda(self):
         self.assertIsNone(morning.org_day(["/nonexistent.org"]))

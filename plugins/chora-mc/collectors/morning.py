@@ -25,6 +25,8 @@ Environment:
   MC_READING  the reading list, one entry per line; markdown or org
               items, done ones ([x], DONE) left out
               (default: ~/Notes/reading.md)
+  CHORA_NOW   the time of the page as seconds since the epoch, read in UTC,
+              as the clocks of the looks take it (default: the time now)
 """
 
 import email.header
@@ -45,6 +47,12 @@ HERE = Path(__file__).resolve().parent
 CACHE_SECONDS = 3600
 RAIN_CHANCE = 50  # percent
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "chora-mc"
+
+
+def now():
+    """The time of the page: that of the machine, or the one that CHORA_NOW pins."""
+    pin = os.environ.get("CHORA_NOW", "").strip()
+    return time.gmtime(int(pin)) if pin.isdecimal() else time.localtime()
 
 
 def run(*args, timeout=30):
@@ -99,7 +107,7 @@ def org_entries(text, today):
 
 def org_day(org_files):
     """Lines TIME<tab>TEXT of today from org files that are read as plain text; None when none is."""
-    today = time.strftime("%Y-%m-%d")
+    today = time.strftime("%Y-%m-%d", now())
     entries, read = [], False
     for name in org_files:
         try:
@@ -141,8 +149,8 @@ def lead(lines):
     if lines is None:
         return "The day", ["No agenda: agenda.sh did not run."]
     timed, due = split(lines)
-    now = time.strftime("%H:%M")
-    coming = [(t, x) for t, x in timed if t >= now]
+    clock = time.strftime("%H:%M", now())
+    coming = [(t, x) for t, x in timed if t >= clock]
     text = []
     if timed:
         many = "entry" if len(timed) == 1 else "entries"
@@ -178,13 +186,13 @@ def weather():
             data = json.loads(cache.read_text()) if cache.exists() else None
     if data is None:
         return None
-    now = data["current_condition"][0]
+    current = data["current_condition"][0]
     today = data["weather"][0]
     lines = [
-        f"{now['weatherDesc'][0]['value'].strip()}, {now['temp_C']} °C, "
+        f"{current['weatherDesc'][0]['value'].strip()}, {current['temp_C']} °C, "
         f"from {today['mintempC']} to {today['maxtempC']} °C today."
     ]
-    hour = time.localtime().tm_hour * 100
+    hour = now().tm_hour * 100
     rain = [
         int(h["time"]) // 100
         for h in today["hourly"]
