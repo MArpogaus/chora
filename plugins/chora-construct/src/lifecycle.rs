@@ -165,23 +165,6 @@ impl Construct {
             crate::log::log_warn!("chora-construct: construct.window: {err}");
         }
     }
-
-    /// The construct gives an own window to `to`: a proposal of the
-    /// book that the core settles. False when the window is not its own.
-    pub(crate) fn propose_give(&mut self, surface: &str, to: &str) -> bool {
-        self.book.give(surface, to)
-    }
-
-    /// The core took the give: the phase `given`, and the pane goes.
-    pub(crate) fn gave(&mut self, surface: &str) -> Result<(), ClientError> {
-        let next = self.book.confirm(surface);
-        self.settle_plain(next)
-    }
-
-    /// The core refused the give: the window stays.
-    pub(crate) fn give_refused(&mut self, surface: &str) {
-        self.book.refused(surface);
-    }
 }
 
 #[cfg(test)]

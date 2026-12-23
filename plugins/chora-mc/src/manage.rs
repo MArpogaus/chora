@@ -225,15 +225,7 @@ impl Mc {
             .ok_or_else(|| {
                 RpcError::new(RpcError::REJECTED, format!("mc has no window {surface}"))
             })?;
-        self.book.give(surface, to);
-        let answer = match self.rt.conn.give_dragged(surface, to, grab) {
-            Ok(answer) => answer,
-            Err(err) => {
-                self.book.refused(surface);
-                return Err(err);
-            }
-        };
-        let given = self.book.confirm(surface);
+        let (answer, given) = (self.book).hand(&mut self.rt.conn, surface, to, grab)?;
         self.settle(given, &crate::windows::Named::Ask)
             .map_err(rejected)?;
         self.gave(&name, surface).map_err(rejected)?;

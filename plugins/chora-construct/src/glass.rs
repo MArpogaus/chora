@@ -21,7 +21,8 @@ use chora_scene::{Border, Command, InputMode, NodeKind, PropsUpdate, Transform, 
 /// How far the shadow reaches out of a surface.
 pub const REACH: f64 = 96.0;
 
-fn rgb(c: [f64; 4]) -> [f64; 3] {
+/// The color without its opacity.
+pub fn rgb(c: [f64; 4]) -> [f64; 3] {
     [c[0], c[1], c[2]]
 }
 

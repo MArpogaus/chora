@@ -4,9 +4,9 @@ use chora_scene::{Easing, PropsUpdate};
 
 use super::{
     Bar, Button, Command, DATETIME_TASK, DISPLAY_TASK, DOUBLE_CLICK, DesktopIcons, Drag, HELP_TASK,
-    Instant, LEAVE_MS, LEAVE_SAFETY, LEFT_BUTTON, Menu, NAME, Panel, Part, RIGHT_BUTTON, Rect,
-    RpcError, Value, Wm, apps, close, context, control, decoration, dialog, dropped_on, launch,
-    shared, speed, startmenu, taskbar, wallpaper,
+    Instant, LEAVE_MS, LEAVE_SAFETY, LEFT_BUTTON, Menu, Panel, Part, RIGHT_BUTTON, Rect, RpcError,
+    Value, Wm, apps, close, context, control, decoration, dialog, dropped_on, launch, shared,
+    speed, startmenu, taskbar, wallpaper,
 };
 
 impl Wm {
@@ -471,26 +471,8 @@ impl Wm {
             grab.wobble = grab.wobble.take().or(springs);
         }
         let dragged = grab.is_some();
-        if to == NAME {
-            return Err(RpcError::new(
-                RpcError::INVALID_PARAMS,
-                format!("{surface} is with {to} already"),
-            ));
-        }
-        if !self.book.give(surface, to) {
-            return Err(RpcError::new(
-                RpcError::REJECTED,
-                format!("xp has no window {surface}"),
-            ));
-        }
-        let answer = match self.rt.conn.give_dragged(surface, to, grab) {
-            Ok(answer) => answer,
-            Err(err) => {
-                self.book.refused(surface);
-                return Err(err);
-            }
-        };
-        for change in self.book.confirm(surface) {
+        let (answer, given) = (self.book).hand(&mut self.rt.conn, surface, to, grab)?;
+        for change in given {
             if let chora_kit::wm::Change::Phase { id, phase } = change {
                 self.tell_phase(&id, phase);
             }

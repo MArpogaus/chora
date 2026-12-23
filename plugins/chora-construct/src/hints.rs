@@ -13,7 +13,7 @@
 use std::time::{Duration, Instant};
 
 use crate::{
-    glass::{Surface, face, group, keycaps, keycaps_width, rect, surface, text},
+    glass::{Surface, face, group, keycaps, keycaps_width, rect, rgb, surface, text},
     hud::Look,
 };
 use chora_kit::glass::{CAPSULE, Material, Type, margin};
@@ -508,10 +508,6 @@ pub fn chip_word(look: &Look, item: &Item, [x, y]: [f64; 2]) -> Command {
             ..look.text_props(face(Type::Small, 400), &item.word, rgb(look.glass.text))
         },
     }
-}
-
-fn rgb(c: [f64; 4]) -> [f64; 3] {
-    [c[0], c[1], c[2]]
 }
 
 /// The width of the row of the dots of the face label.

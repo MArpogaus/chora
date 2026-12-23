@@ -58,10 +58,6 @@ pub const FADE_OUT: f64 = 120.0;
 const CHIP_HEIGHT: f64 = 32.0;
 const CHIP_ROLE: Role = Role::Face(chora_kit::glass::Type::Small, 500);
 
-fn rgb3(c: [f64; 4]) -> [f64; 3] {
-    [c[0], c[1], c[2]]
-}
-
 /// The opacity of the glass of the label of a pane that is not in focus.
 /// The glass is dimmed, not the words: the words keep the full colour of
 /// the theme, and this is high enough that they keep 4.5 to 1 over a
@@ -655,7 +651,7 @@ impl Look<'_> {
             &format!("{id}-text"),
             NodeKind::Text,
             parent,
-            self.text_props(CHIP_ROLE, text, rgb3(m.text)),
+            self.text_props(CHIP_ROLE, text, crate::glass::rgb(m.text)),
         );
         if let Command::Create { props, .. } = &mut label {
             props.input = Some(InputMode::Pass);
@@ -721,7 +717,7 @@ impl Look<'_> {
                 PropsUpdate {
                     transform: at(x + self.pad(), y + (CHIP_HEIGHT - 20.0) / 2.0),
                     visible: Some(show),
-                    ..self.text_props(CHIP_ROLE, text, rgb3(m.text))
+                    ..self.text_props(CHIP_ROLE, text, crate::glass::rgb(m.text))
                 },
             ),
         ]

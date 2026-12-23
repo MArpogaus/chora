@@ -83,19 +83,11 @@ impl Tiling {
                 .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
         }
         let dragged = grab.is_some();
-        self.book.give(surface, to);
-        let answer = match self.rt.conn.give_dragged(surface, to, grab) {
-            Ok(answer) => answer,
-            Err(err) => {
-                self.book.refused(surface);
-                return Err(err);
-            }
-        };
+        let (answer, given) = (self.book).hand(&mut self.rt.conn, surface, to, grab)?;
         if dragged {
             self.dragged.take_if(|(id, _)| id == surface);
         }
         self.focus.gave(surface);
-        let given = self.book.confirm(surface);
         let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
         self.settle(given).map_err(rejected)?;
         self.forget_window(surface, &Why::Given(to.into()));

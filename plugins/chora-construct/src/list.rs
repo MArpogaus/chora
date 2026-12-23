@@ -268,17 +268,10 @@ impl Construct {
                 pane.name
             ));
         }
-        if !self.propose_give(surface, to) {
-            return refuse(format!("{surface} is no window of the construct"));
-        }
-        let answer = match (self.rt.conn).give_dragged(surface, to, grab) {
-            Ok(answer) => answer,
-            Err(err) => {
-                self.give_refused(surface);
-                return Err(ClientError::Rpc(err));
-            }
-        };
-        self.gave(surface)?;
+        let (answer, given) = (self.book)
+            .hand(&mut self.rt.conn, surface, to, grab)
+            .map_err(ClientError::Rpc)?;
+        self.settle_plain(given)?;
         self.forget_with(surface, false)?;
         Ok(answer)
     }

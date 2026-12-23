@@ -10,7 +10,7 @@ use chora_kit::{
         give::{claims_over, pass_on},
     },
 };
-use chora_scene::{Command, Event, Node, NodeKind, Props, ROOT};
+use chora_scene::{Command, Event, Node, NodeKind, Props, ROOT, ipc::RpcError};
 
 const NAME: &str = "look";
 
@@ -50,6 +50,27 @@ fn a_given_window_is_forgotten_once_the_core_took_it() {
     );
     assert!(!book.has("s1"));
     assert_eq!(book.origin("s1"), None);
+}
+
+/// The hand of a window to another look: the core takes it and the look
+/// settles the changes, or the core refuses and the window stays; one to
+/// the look itself and one of a foreign window never reach the core.
+#[test]
+fn a_hand_asks_the_core_and_keeps_the_window_it_refuses() {
+    let core = FakeCore::start();
+    let mut conn = core.connect(NAME);
+    let mut book = owning("s1");
+    let mut hand = |book: &mut Book, id: &str, to: &str| book.hand(&mut conn, id, to, None);
+    let itself = hand(&mut book, "s1", NAME).unwrap_err();
+    assert_eq!(itself.code, RpcError::INVALID_PARAMS, "{}", itself.message);
+    let foreign = hand(&mut book, "s9", "other").unwrap_err();
+    assert_eq!(foreign.message, "look has no window s9");
+    core.refuse_next("scene.apply");
+    assert!(hand(&mut book, "s1", "other").is_err());
+    assert!(book.has("s1"), "the window stays");
+    let (answer, changes) = hand(&mut book, "s1", "other").unwrap();
+    assert_eq!((answer, changes.len()), ("s1".into(), 2));
+    assert!(!book.has("s1"));
 }
 
 /// A give that the core refuses keeps the window, and no change follows.

@@ -19,7 +19,7 @@ fn byte(channel: f64) -> u8 {
 }
 
 /// The color of a theme as the `RRGGBBAA` that fuzzel reads.
-fn hex(color: [f64; 4]) -> String {
+pub(crate) fn hex(color: [f64; 4]) -> String {
     let [r, g, b, a] = color.map(byte);
     format!("{r:02x}{g:02x}{b:02x}{a:02x}")
 }

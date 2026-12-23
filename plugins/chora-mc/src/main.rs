@@ -2889,6 +2889,7 @@ mod tests {
         };
         model.lock().unwrap().scene.apply("xp", &[claim]).unwrap();
         mc.windows.insert("agenda".into(), "s1".into());
+        mc.book.keep("s1");
         mc.focus.surface = Some("s1".into());
         let before = model.lock().unwrap().focuses.len();
         mc.give(Give {

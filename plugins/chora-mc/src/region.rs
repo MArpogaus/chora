@@ -330,23 +330,12 @@ pub fn put_check(content: &Content, region: Region) -> Result<(), String> {
     Ok(())
 }
 
-/// A color as RRGGBB.
-fn hex(rgba: [f64; 4]) -> String {
-    #[allow(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "0 to 255"
-    )]
-    let [r, g, b] = [0, 1, 2].map(|i| (rgba[i].clamp(0.0, 1.0) * 255.0).round() as u8);
-    format!("{r:02x}{g:02x}{b:02x}")
-}
-
 /// The command of an app with the colors of the theme in it: `{section}` fills with the name of the
 /// foot section the theme fills, `{name}` with the color of that name.
 pub fn command(command: &str, colors: &BTreeMap<String, [f64; 4]>, section: &str) -> String {
     let command = command.replace("{section}", section);
     colors.iter().fold(command, |text, (name, rgba)| {
-        text.replace(&format!("{{{name}}}"), &hex(*rgba))
+        text.replace(&format!("{{{name}}}"), &crate::menus::hex(*rgba)[..6])
     })
 }
 

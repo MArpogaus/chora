@@ -1887,6 +1887,7 @@ mod tests {
     #[test]
     fn a_give_with_the_drag_sends_the_springs_and_ends_the_drag() {
         let (mut tiling, methods) = with_a_floating_window("give-drag");
+        tiling.book.keep("s1");
         press_and_move(&mut tiling, None);
         let give = json!({"surface": "s1", "to": "xp", "grab": {"point": [5.0, 5.0]}});
         tiling.method(give::METHOD, give).unwrap();
@@ -2100,6 +2101,7 @@ mod tests {
         let (mut tiling, methods) = on_fake_core("handed");
         tiling.wm.set_output("A", [0, 0, 100, 60], [0, 0, 100, 80]);
         tiling.wm.add_window("s1");
+        tiling.book.keep("s1");
         tiling.relayout().unwrap();
         let before = methods.lock().unwrap().len();
         tiling.hand("s1", "xp").unwrap();

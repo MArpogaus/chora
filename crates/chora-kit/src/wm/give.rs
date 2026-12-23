@@ -4,9 +4,11 @@
 //! window was ([`claims_over`], D119). A window given in is
 //! [`super::Origin::Given`].
 
-use chora_scene::{Command, Node};
+use chora_scene::{Command, GivenGrab, Node, ipc::RpcError};
+use serde_json::Value;
 
-use super::book::{Book, Pending};
+use super::book::{Book, Change, Pending};
+use crate::conn::Conn;
 
 impl Book {
     /// Proposes to give an own window to the window manager `to`; false
@@ -19,6 +21,38 @@ impl Book {
         }
         self.pending.insert(id.into(), Pending::Give(to.into()));
         true
+    }
+
+    /// Hands an own window to the window manager `to` over `conn`, with
+    /// the drag `grab`: the answer of `window.give`, and the changes that
+    /// the look settles. A give that the core refuses keeps the window.
+    ///
+    /// # Errors
+    ///
+    /// `to` is the look itself, the window is not the look's, or the core
+    /// refuses.
+    pub fn hand(
+        &mut self,
+        conn: &mut Conn,
+        id: &str,
+        to: &str,
+        grab: Option<GivenGrab>,
+    ) -> Result<(Value, Vec<Change>), RpcError> {
+        if to == self.name {
+            let known = format!("{id} is with {to} already");
+            return Err(RpcError::new(RpcError::INVALID_PARAMS, known));
+        }
+        if !self.give(id, to) {
+            let unknown = format!("{} has no window {id}", self.name);
+            return Err(RpcError::new(RpcError::REJECTED, unknown));
+        }
+        match conn.give_dragged(id, to, grab) {
+            Ok(answer) => Ok((answer, self.confirm(id))),
+            Err(err) => {
+                self.refused(id);
+                Err(err)
+            }
+        }
     }
 }
 
