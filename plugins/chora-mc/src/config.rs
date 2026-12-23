@@ -694,7 +694,7 @@ mod tests {
     fn a_warn_of_mc_reaches_stderr_with_level_and_target() {
         if std::env::var_os("CHORA_MC_LOG_CHILD").is_some() {
             chora_kit::log::init();
-            tracing::warn!("a warn of mc");
+            crate::log::log_warn!("a warn of mc");
             return;
         }
         let out = std::process::Command::new(std::env::current_exe().unwrap())
@@ -713,7 +713,7 @@ mod tests {
             .find(|l| l.contains("a warn of mc"))
             .unwrap_or_else(|| panic!("no mc line on stderr: {err}"));
         assert!(line.contains("WARN"), "{line}");
-        assert!(line.contains("chora_mc::config"), "{line}");
+        assert!(line.contains("chora_mc: "), "{line}");
     }
 
     /// Super+a is the chat as in every look; the terminal has its own key.

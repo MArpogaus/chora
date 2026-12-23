@@ -106,7 +106,7 @@ impl Mc {
         if self.level.is_some() {
             self.level_close();
         } else if let Err(err) = self.level_open() {
-            tracing::warn!("level control: {err}");
+            crate::log::log_warn!("level control: {err}");
         }
     }
 
@@ -261,7 +261,7 @@ impl Mc {
             to: None,
         };
         if let Err(err) = self.apply(vec![remove]) {
-            tracing::warn!("level control: {err}");
+            crate::log::log_warn!("level control: {err}");
         }
     }
 
@@ -372,7 +372,7 @@ impl Mc {
         self.level_pending = Some(percent);
         self.volume.change(Change::Set(percent), false);
         if let Err(err) = self.level_refresh() {
-            tracing::warn!("level control: {err}");
+            crate::log::log_warn!("level control: {err}");
         }
     }
 }

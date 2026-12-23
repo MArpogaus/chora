@@ -222,12 +222,6 @@ impl Driver {
         self.lamps.remove(key);
     }
 
-    /// Ends every wobble and answers their keys.
-    pub fn take_wobbles(&mut self) -> Vec<String> {
-        self.origins.clear();
-        std::mem::take(&mut self.wobbles).into_keys().collect()
-    }
-
     /// Ends every lamp and answers their keys.
     pub fn take_lamps(&mut self) -> Vec<String> {
         std::mem::take(&mut self.lamps).into_keys().collect()

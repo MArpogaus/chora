@@ -299,22 +299,22 @@ mod tests {
 
     #[test]
     fn a_starting_face_says_which_manager_starts() {
-        let w = words(EN, "Media center", &Health::Starting);
-        assert_eq!(w.head, "Starting Media center");
+        let w = words(EN, "Desk one", &Health::Starting);
+        assert_eq!(w.head, "Starting Desk one");
         assert_eq!((w.reason, w.foot), (None, None));
-        let de = words(DE, "Media center", &Health::Starting);
-        assert_eq!(de.head, "Media center wird gestartet");
+        let de = words(DE, "Desk one", &Health::Starting);
+        assert_eq!(de.head, "Desk one wird gestartet");
     }
 
     #[test]
     fn a_failed_face_says_what_failed_why_and_what_to_do() {
-        let failed = Health::Failed("chora-mc stopped after 2 s: it needs foot.".into());
-        let w = words(EN, "Media center", &failed);
-        assert_eq!(w.head, "Media center did not start.");
+        let failed = Health::Failed("desk-one stopped after 2 s: it needs foot.".into());
+        let w = words(EN, "Desk one", &failed);
+        assert_eq!(w.head, "Desk one did not start.");
         assert_eq!(w.foot.as_deref(), Some("The other faces still work."));
         assert_eq!(
             w.reason.as_deref(),
-            Some("chora-mc stopped after 2 s: it needs foot.")
+            Some("desk-one stopped after 2 s: it needs foot.")
         );
         let de = words(DE, "XP", &failed);
         assert_eq!(de.head, "XP wurde nicht gestartet.");
@@ -351,20 +351,20 @@ mod tests {
     #[test]
     fn a_manager_that_stopped_names_its_program_its_time_and_its_last_line() {
         assert_eq!(
-            stopped(EN, "chora-mc", 2, "it needs foot 1.26 or later."),
-            "chora-mc stopped after 2 s: it needs foot 1.26 or later."
+            stopped(EN, "desk-one", 2, "it needs foot 1.26 or later."),
+            "desk-one stopped after 2 s: it needs foot 1.26 or later."
         );
         assert_eq!(
-            stopped(EN, "chora-mc", 2, "  "),
-            "chora-mc stopped after 2 s."
+            stopped(EN, "desk-one", 2, "  "),
+            "desk-one stopped after 2 s."
         );
         assert_eq!(
-            stopped(DE, "chora-mc", 2, "foot fehlt"),
-            "chora-mc endete nach 2 s: foot fehlt"
+            stopped(DE, "desk-one", 2, "foot fehlt"),
+            "desk-one endete nach 2 s: foot fehlt"
         );
         assert_eq!(
-            late(EN, "chora-mc", 5),
-            "chora-mc did not connect within 5 s."
+            late(EN, "desk-one", 5),
+            "desk-one did not connect within 5 s."
         );
     }
 
@@ -373,7 +373,7 @@ mod tests {
         let check = |secs: u64, exited: bool| {
             failure(
                 EN,
-                "chora-mc",
+                "desk-one",
                 Duration::from_secs(secs),
                 exited,
                 "it is gone",
@@ -382,11 +382,11 @@ mod tests {
         assert_eq!(check(1, false), None);
         assert_eq!(
             check(2, true).as_deref(),
-            Some("chora-mc stopped after 2 s: it is gone")
+            Some("desk-one stopped after 2 s: it is gone")
         );
         assert_eq!(
             check(LIMIT.as_secs(), false),
-            Some(late(EN, "chora-mc", LIMIT.as_secs()))
+            Some(late(EN, "desk-one", LIMIT.as_secs()))
         );
         assert_eq!(
             LIMIT,
@@ -422,8 +422,8 @@ mod tests {
 
     #[test]
     fn the_card_is_a_glass_card_centred_on_the_face_with_its_words_in_it() {
-        let failed = Health::Failed("chora-mc stopped after 2 s: it needs foot.".into());
-        let w = words(EN, "Media center", &failed);
+        let failed = Health::Failed("desk-one stopped after 2 s: it needs foot.".into());
+        let w = words(EN, "Desk one", &failed);
         let commands = look_drawn(&w, false);
         let nodes = created(&commands);
         let group = nodes.iter().find(|(id, _)| *id == CARD).expect("the card");

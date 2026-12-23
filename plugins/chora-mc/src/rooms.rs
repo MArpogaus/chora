@@ -160,7 +160,7 @@ impl Mc {
     /// never covers the last lines of the page until the next round.
     pub(crate) fn learn_card(&mut self) {
         if let Err(err) = self.learn_rooms() {
-            tracing::warn!("rooms after a notice: {err}");
+            crate::log::log_warn!("rooms after a notice: {err}");
         }
     }
 
@@ -317,6 +317,18 @@ mod tests {
         }
     }
 
+    /// Down scrolls the boil page to its last line, where its mark hides.
+    fn scroll_to_the_end(mc: &mut crate::Mc) {
+        for _ in 0..4 {
+            if !more_shows(mc, "boil") {
+                break;
+            }
+            crate::tests::press_key_from(mc, "Down", &[], false);
+        }
+        assert!(lines_shown(mc, "boil", "side") >= 3, "Down reaches the end");
+        assert!(!more_shows(mc, "boil"), "at its end the mark hides");
+    }
+
     /// While a card shows at the foot the page keeps its band free and says
     /// that it goes on; Down of a remote or a keyboard scrolls it to its
     /// last line, Up back; and once the card closed the page is whole
@@ -337,17 +349,7 @@ mod tests {
         assert!(lines_shown(&mc, "boil", "side") < 3, "the card takes lines");
         assert!(more_shows(&mc, "boil"), "the page says that it goes on");
         assert_eq!(cut_unseen(&mc, &want[1..2]), Vec::<String>::new());
-        for _ in 0..4 {
-            if !more_shows(&mc, "boil") {
-                break;
-            }
-            crate::tests::press_key_from(&mut mc, "Down", &[], false);
-        }
-        assert!(
-            lines_shown(&mc, "boil", "side") >= 3,
-            "Down reaches the end"
-        );
-        assert!(!more_shows(&mc, "boil"), "at its end the mark hides");
+        scroll_to_the_end(&mut mc);
         crate::tests::press_key_from(&mut mc, "Up", &[], false);
         assert!(more_shows(&mc, "boil"), "Up goes back");
         core.answer_with("state.get", json!({"shown": []}));

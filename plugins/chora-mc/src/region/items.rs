@@ -430,7 +430,7 @@ impl Mc {
     /// Whether a helper asks: the HUD host then draws its card over the
     /// chat section of the column.
     fn question_pending(&self) -> bool {
-        let named = self.voiced_word.named().map(|(_, raw, _)| raw);
+        let named = self.helper.named().map(|(_, raw, _)| raw);
         named.or_else(|| self.agents.first().map(|a| a.state.as_str())) == Some("question")
     }
 
@@ -438,7 +438,7 @@ impl Mc {
     /// helper machine of the kit names (KIT7), else of the first helper of
     /// `agent.set`, or that there is none; the label is costume (mc.yaml).
     fn helper_state_word(&self) -> String {
-        let machine = &self.voiced_word;
+        let machine = &self.helper;
         let named = machine
             .named()
             .filter(|_| machine.state() != chora_kit::helper::State::NoHelper)

@@ -86,13 +86,13 @@ impl Mc {
             match (self.rt.conn).call_method::<Value>(crate::VOICE, "mute", params) {
                 Ok(_) => Mic::Off,
                 Err(err) => {
-                    tracing::warn!("voice.mute: {err}");
+                    crate::log::log_warn!("voice.mute: {err}");
                     Mic::Failed
                 }
             }
         };
         if let Err(err) = self.render() {
-            tracing::warn!("mic: {err}");
+            crate::log::log_warn!("mic: {err}");
         }
         true
     }

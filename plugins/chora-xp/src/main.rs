@@ -22,6 +22,7 @@ mod dialog;
 mod display;
 mod help;
 mod launch;
+mod log;
 mod session;
 mod sheets;
 mod sound;
@@ -88,7 +89,7 @@ fn main() -> ExitCode {
     }
     let args = Args::try_parse().unwrap_or_else(|err| {
         if err.kind() == clap::error::ErrorKind::UnknownArgument {
-            tracing::warn!(
+            crate::log::log_warn!(
                 "--wallpaper, --clock, --terminal, --launcher, --program, \
                  --no-sounds and --file-manager moved into chora-xp.yaml (D62)"
             );
@@ -105,7 +106,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings::File::<Config>::path(args.config.clone(), "chora-xp")?;
     let settings = settings::File::<Config>::load(path, config::DEFAULT)?;
     if let Some(hint) = settings.broken().and_then(config::migration_hint) {
-        tracing::warn!("{hint}");
+        crate::log::log_warn!("{hint}");
     }
     let exe = std::env::current_exe().and_then(std::fs::canonicalize).ok();
     let dir = assets::resolve(

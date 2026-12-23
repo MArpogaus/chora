@@ -273,8 +273,8 @@ pub fn load(dir: &Path) -> BTreeMap<String, Scene> {
             Ok(scene) if check_name(name).is_ok() => {
                 scenes.insert(name.into(), scene);
             }
-            Ok(_) => tracing::warn!("{}: a wrong name", path.display()),
-            Err(err) => tracing::warn!("{}: {err}", path.display()),
+            Ok(_) => crate::log::log_warn!("{}: a wrong name", path.display()),
+            Err(err) => crate::log::log_warn!("{}: {err}", path.display()),
         }
     }
     scenes

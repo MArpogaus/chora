@@ -53,7 +53,7 @@ impl Mc {
         let own = |s: &str| windows.iter().any(|w| w["surface"] == s);
         let focus = serde_json::to_value(self.focus.state(NAME, own)).unwrap_or_default();
         json!({"windows": windows, "focus": focus, "open": self.open().state(),
-            "busy": busy, "helper": self.voiced_word.word()})
+            "busy": busy, "helper": self.helper.word()})
     }
 
     /// The open shell surfaces: the key list shows all bindings after the

@@ -296,7 +296,7 @@ impl Construct {
     /// space and could not walk any more (the burn of everything, 12-23).
     pub(crate) fn walk_gets_keys_after(&mut self, gone: &str) -> Result<(), ClientError> {
         let nobody = (self.core_focus.as_deref()).is_none_or(|s| s == gone)
-            && !self.kit_focus.taken_by_other(crate::NAME);
+            && !self.focus.taken_by_other(crate::NAME);
         let stands = self.active && !self.overlay && !self.in_pane() && !self.in_a_face();
         let Some(manager) = self.keys_manager.clone().filter(|_| nobody && stands) else {
             return Ok(());
@@ -358,7 +358,7 @@ impl Construct {
         {
             self.walk_had_keys = owner == crate::NAME;
         }
-        let Some(surface) = self.kit_focus.hear(event) else {
+        let Some(surface) = self.focus.hear(event) else {
             return Ok(false);
         };
         self.focus_heard(surface).map(|()| true)
@@ -369,7 +369,7 @@ impl Construct {
         if !chora_kit::runtime::hears_pointer(&event, self.rt.accepts_injected()) {
             return Ok(());
         }
-        self.voiced.hear_asking(&event, &mut self.rt.conn);
+        self.helper.hear_asking(&event, &mut self.rt.conn);
         let Some(event) = self.pulled(event)? else {
             return Ok(());
         };

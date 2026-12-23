@@ -44,7 +44,7 @@ impl Mc {
     /// a notice, not only in the log.
     fn screencast_run(&mut self, method: &str) {
         if let Err(err) = self.screencast_method(method) {
-            tracing::warn!("{method}: {}", err.message);
+            crate::log::log_warn!("{method}: {}", err.message);
             self.notice(
                 chora_kit::words::Word::ScreencastNotice
                     .text(chora_kit::words::Language::of_session()),

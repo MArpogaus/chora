@@ -65,7 +65,7 @@ impl Tiling {
             focus,
             open,
             busy: self.busy(),
-            more: [("helper".to_owned(), json!(self.voiced.word()))]
+            more: [("helper".to_owned(), json!(self.helper.word()))]
                 .into_iter()
                 .collect(),
             ..State::default()

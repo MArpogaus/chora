@@ -222,7 +222,7 @@ struct Tiling {
     /// keyboard.
     open: chora_kit::wm::open::Open,
     /// The word of `state.get`; only reads.
-    voiced: chora_kit::helper::Helper,
+    helper: chora_kit::helper::Helper,
     /// When the layout chip leaves.
     chip_until: Option<std::time::Instant>,
     /// When the hint of an unbound chord showed last.
@@ -568,7 +568,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         bar_check: None,
         still: true,
         open: chora_kit::wm::open::Open::default(),
-        voiced: chora_kit::helper::Helper::default(),
+        helper: chora_kit::helper::Helper::default(),
         chip_until: None,
         hinted: None,
         reload_notice: None,
@@ -836,7 +836,7 @@ impl Tiling {
     /// The relayout grabs when it sets the claim: with a claim, a
     /// pointer binding can be shared with another window manager (D55).
     fn start(&mut self) -> Result<(), ClientError> {
-        self.voiced.ask(&mut self.rt.conn);
+        self.helper.ask(&mut self.rt.conn);
         for output in self.rt.outputs()? {
             self.wm
                 .set_output(&output.name, output.layout_area(), full_area(&output));
@@ -959,7 +959,7 @@ impl Tiling {
     }
 
     fn handle(&mut self, event: Event) -> Result<(), ClientError> {
-        self.voiced.hear_asking(&event, &mut self.rt.conn);
+        self.helper.hear_asking(&event, &mut self.rt.conn);
         if matches!(&event, Event::Emitted { event, client, .. } if event == "assistant.ready" && client == "assistant")
         {
             self.clear_panel()?;
@@ -1543,7 +1543,7 @@ mod tests {
             bar_check: None,
             still: true,
             open: chora_kit::wm::open::Open::default(),
-            voiced: chora_kit::helper::Helper::default(),
+            helper: chora_kit::helper::Helper::default(),
             chip_until: None,
             hinted: None,
             reload_notice: None,

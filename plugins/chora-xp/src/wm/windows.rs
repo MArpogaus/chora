@@ -54,7 +54,7 @@ impl Wm {
             commands.extend(self.focus(Some(surface)));
         }
         if let Some(err) = self.try_apply(commands)? {
-            error_adopt(surface, &err);
+            crate::log::log_error!("{surface}: {err}");
             self.windows.retain(|w| w.surface != surface);
             self.opened.retain(|s| s != surface);
             self.focused = previous;
@@ -813,8 +813,4 @@ pub(super) fn cube_off_of(virtuals: impl IntoIterator<Item = bool>) -> bool {
         any = true;
     }
     any
-}
-
-fn error_adopt(surface: &str, err: &dyn std::fmt::Display) {
-    tracing::error!("{surface}: {err}");
 }

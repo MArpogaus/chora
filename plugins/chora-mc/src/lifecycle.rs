@@ -113,7 +113,7 @@ impl Mc {
     /// effect back, so the effects of the panels go once more.
     pub(crate) fn effects_dropped(&mut self) -> Result<(), ClientError> {
         if self.shaders == Shaders::On {
-            tracing::warn!(
+            crate::log::log_warn!(
                 "frames were slow, the core dropped the effects; the panels \
                  stay plain until the settings change"
             );
@@ -202,7 +202,7 @@ impl Mc {
     /// After the removal: it detaches the kept windows, and those
     /// events would adopt them a second time.
     pub(crate) fn start(&mut self, methods: Vec<ExportMethod>) -> Result<(), ClientError> {
-        self.voiced_word.ask(&mut self.rt.conn);
+        self.helper.ask(&mut self.rt.conn);
         self.output = self.rt.outputs()?.into_iter().next();
         let kept: Vec<Value> = self
             .rt
@@ -386,4 +386,4 @@ impl Mc {
 }
 
 #[cfg(test)]
-mod tests_moved;
+mod tests;

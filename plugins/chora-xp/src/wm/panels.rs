@@ -37,7 +37,7 @@ impl Wm {
     /// Dismisses a notice of chora-xp; a server that is gone is logged.
     pub(super) fn dismiss_notice(&mut self, id: u32) {
         if let Err(err) = notice::dismiss(&mut self.rt.conn, id) {
-            tracing::debug!("notice {id}: {err}");
+            crate::log::log_info!("notice {id}: {err}");
         }
     }
 
@@ -352,7 +352,7 @@ impl Wm {
     fn tell_setting(&mut self, value: &Value) {
         let emit = chora_kit::system::changed_event("appearance.dark", value);
         if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", emit) {
-            tracing::warn!("xp.dark: {err}");
+            crate::log::log_warn!("xp.dark: {err}");
         }
     }
 
@@ -384,7 +384,7 @@ impl Wm {
         }
         let commands = self.configure();
         if let Err(err) = self.settings.save() {
-            tracing::error!("the change applies but is not saved: {err}");
+            crate::log::log_error!("the change applies but is not saved: {err}");
         }
         commands
     }
@@ -713,4 +713,4 @@ impl Wm {
 }
 
 #[cfg(test)]
-mod tests_moved;
+mod tests;

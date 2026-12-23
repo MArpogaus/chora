@@ -229,11 +229,11 @@ impl Mc {
             .conn
             .call::<_, serde_json::Value>("events.emit", emit)
         {
-            tracing::warn!("mc.row.chosen: {err}");
+            crate::log::log_warn!("mc.row.chosen: {err}");
         }
         true
     }
 }
 
 #[cfg(test)]
-mod tests_moved;
+mod tests;

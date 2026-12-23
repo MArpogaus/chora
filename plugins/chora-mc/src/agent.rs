@@ -246,7 +246,7 @@ impl Mc {
             self.agent_focus = None;
         }
         if let Err(err) = self.show_agents() {
-            tracing::warn!("voice gone: {}", err.message);
+            crate::log::log_warn!("voice gone: {}", err.message);
         }
     }
 
@@ -409,7 +409,7 @@ impl Mc {
             params["token"] = json!(token);
         }
         if let Err(err) = (self.rt.conn).call_method::<Value>("assistant", "chat.show", params) {
-            tracing::warn!("chat.show {}: {err}", chat_who(name));
+            crate::log::log_warn!("chat.show {}: {err}", chat_who(name));
             self.notice(
                 "Chat",
                 "The chat does not open. The chat host does not answer.",
@@ -420,7 +420,7 @@ impl Mc {
     /// Asks the HUD host to close the chat.
     pub fn chat_close(&mut self) {
         if let Err(err) = (self.rt.conn).call_method::<Value>("assistant", "chat.hide", json!({})) {
-            tracing::warn!("chat.hide: {err}");
+            crate::log::log_warn!("chat.hide: {err}");
         }
     }
 

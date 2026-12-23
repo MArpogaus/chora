@@ -107,7 +107,7 @@ impl Wm {
     /// [`chora_kit::wm::focus::Focus::takes_given`]). Another node, as the
     /// walk of the construct, holds it only for a moment.
     fn takes_keys(&self, origin: &Origin) -> bool {
-        *origin != Origin::Given || self.heard.takes_given(NAME, |s| self.index(s).is_some())
+        *origin != Origin::Given || self.focus.takes_given(NAME, |s| self.index(s).is_some())
     }
 
     /// `window.give`: with `stay` and without a drag, a give of the person
@@ -184,7 +184,7 @@ impl Wm {
             .map(|i| self.windows[i].rect().map(f64::from));
         let emit = self.book.phase_event(surface, phase, rect);
         if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", emit) {
-            tracing::warn!("xp.window: {err}");
+            crate::log::log_warn!("xp.window: {err}");
         }
     }
 }

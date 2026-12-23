@@ -439,7 +439,7 @@ impl Wm {
             Ok((_, commands)) => return commands,
             Err(err) => err,
         };
-        info_stays(surface, &err.message);
+        crate::log::log_info!("{surface} stays: {}", err.message);
         let area = self.bars.first().map_or([0, 0, 1280, 770], Bar::usable);
         match self.index(surface) {
             Some(i) => self.keep_inside(&[i], area),
@@ -637,9 +637,5 @@ impl Wm {
     }
 }
 
-fn info_stays(surface: &str, why: &str) {
-    tracing::info!("{surface} stays: {why}");
-}
-
 #[cfg(test)]
-mod tests_moved;
+mod tests;

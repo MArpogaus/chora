@@ -409,19 +409,11 @@ pub fn run(command: String) {
             .args(["-c", &command])
             .status()
         {
-            Ok(status) if !status.success() => warn_status(&command, &status),
+            Ok(status) if !status.success() => crate::log::log_warn!("{command}: {status}"),
             Ok(_) => {}
-            Err(err) => error_start(&command, &err),
+            Err(err) => crate::log::log_error!("{command}: {err}"),
         },
     ));
-}
-
-fn warn_status(command: &str, status: &dyn std::fmt::Display) {
-    tracing::warn!("{command}: {status}");
-}
-
-fn error_start(command: &str, err: &dyn std::fmt::Display) {
-    tracing::error!("{command}: {err}");
 }
 
 /// The title of the dialog of a mode.

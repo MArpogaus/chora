@@ -67,7 +67,7 @@ impl Wm {
             front: 0,
             core_focus: None,
             key_node: None,
-            heard: chora_kit::wm::focus::Focus::default(),
+            focus: chora_kit::wm::focus::Focus::default(),
             arrival: super::Arrival::Settled,
             bars: Vec::new(),
             menu,
@@ -110,12 +110,12 @@ impl Wm {
             launches: Launches::new(),
             notepad,
             volume: None,
-            voiced: chora_kit::helper::Helper::default(),
+            helper: chora_kit::helper::Helper::default(),
             mixer: Mixer::new(NAME),
             volume_read: Instant::now(),
         };
         wm.clock = wm.now();
-        wm.voiced.ask(&mut wm.rt.conn);
+        wm.helper.ask(&mut wm.rt.conn);
         let old_root = wm.take_kept()?;
         wm.mixer.refresh();
         wm.rt.announce(&EVENTS, methods)?;

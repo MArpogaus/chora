@@ -453,4 +453,4 @@ pub(super) fn bar_retry(want: bool, reserved: bool, due: bool, panel: Option<u32
 }
 
 #[cfg(test)]
-mod tests_moved;
+mod tests;

@@ -47,7 +47,7 @@ pub fn play(sound: Sound) {
         .arg(&file)
         .status();
     if let Err(err) = spawned {
-        tracing::warn!("cannot play {}: {err}", file.display());
+        crate::log::log_warn!("cannot play {}: {err}", file.display());
     }
 }
 

@@ -99,7 +99,7 @@ impl Mc {
     pub(crate) fn tell_phase(&mut self, surface: &str, phase: Phase) {
         let emit = self.book.phase_event(surface, phase, None);
         if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", emit) {
-            tracing::warn!("mc.window: {err}");
+            crate::log::log_warn!("mc.window: {err}");
         }
     }
 
@@ -195,7 +195,7 @@ impl Mc {
         let new = !commands.is_empty();
         commands.extend(self.place_window(&name, surface, true));
         if let Some(err) = self.try_apply(&commands)? {
-            tracing::warn!("{surface}: {err}");
+            crate::log::log_warn!("{surface}: {err}");
             if new {
                 self.scenes.remove(&name);
                 self.transient.remove(&name);

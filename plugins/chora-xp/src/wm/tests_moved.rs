@@ -1385,7 +1385,7 @@ fn a_failed_clients_list_warns_once() {
     let log = chora_kit::testing::stderr_of("wm::tests_moved::a_failed_clients_list_warns_once");
     let lines: Vec<&str> = log.lines().filter(|l| l.contains("clients.list")).collect();
     assert_eq!(lines.len(), 1, "one warn line: {log:?}");
-    assert!(lines[0].contains(" WARN chora_xp::wm"), "{lines:?}");
+    assert!(lines[0].contains(" WARN chora_xp: "), "{lines:?}");
     assert!(lines[0].contains(": clients.list"), "{lines:?}");
 }
 

@@ -68,11 +68,11 @@ impl Mc {
         let Some(err) = self.try_apply(&all)? else {
             return Ok(());
         };
-        tracing::warn!("{err}; the scenes go one by one");
+        crate::log::log_warn!("{err}; the scenes go one by one");
         self.apply(base)?;
         for (name, commands) in scenes {
             if let Some(err) = self.try_apply(&commands)? {
-                tracing::warn!("scene {name}: {err}; left out");
+                crate::log::log_warn!("scene {name}: {err}; left out");
                 self.scenes.remove(&name);
                 self.windows.remove(&name);
             }
@@ -248,7 +248,7 @@ impl Mc {
         self.fade = FADE;
         fades.extend(regions?);
         if let Some(err) = self.try_apply(&fades)? {
-            tracing::warn!("{err}; the theme builds anew");
+            crate::log::log_warn!("{err}; the theme builds anew");
             return Ok(false);
         }
         Ok(true)
@@ -354,7 +354,7 @@ impl Mc {
         config
             .resolve(name, local)
             .or_else(|err| {
-                tracing::warn!("{err}");
+                crate::log::log_warn!("{err}");
                 config.resolve(name, None)
             })
             .expect("the settings check their styles")

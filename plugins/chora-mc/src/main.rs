@@ -8,10 +8,6 @@
 //! itself.
 
 #![allow(
-    clippy::cognitive_complexity,
-    reason = "the tracing macros count as branches; the handlers are flat lists of arms"
-)]
-#![allow(
     clippy::print_stderr,
     reason = "the usage line of --launch is no log: the log starts in the runtime"
 )]
@@ -29,6 +25,7 @@ mod keys;
 mod layout;
 mod level;
 mod lifecycle;
+mod log;
 mod manage;
 mod menus;
 mod methods;
@@ -398,7 +395,7 @@ struct Mc {
     /// `focus.changed`.
     core_focus: Option<String>,
     /// The word of `state.get`; only reads.
-    voiced_word: chora_kit::helper::Helper,
+    helper: chora_kit::helper::Helper,
     /// The window that a `drag` binding holds since its press.
     dragged: Option<String>,
     /// The activation tokens of the apps of `app.open`: voice and agents
@@ -608,7 +605,7 @@ impl Mc {
             rendered: None,
             focus: Focus::default(),
             core_focus: None,
-            voiced_word: chora_kit::helper::Helper::default(),
+            helper: chora_kit::helper::Helper::default(),
             dragged: None,
             quiet: BTreeSet::new(),
             dock_focus: None,
@@ -723,23 +720,10 @@ impl Plugin for Mc {
         Some(self.state_value())
     }
 
-    /// The next output that stays takes the scenes (W11).
     #[allow(clippy::too_many_lines, reason = "one arm per event")]
     fn event(&mut self, event: Event) -> Result<(), ClientError> {
-        if !chora_kit::runtime::hears_pointer(&event, self.rt.accepts_injected()) {
+        if self.taken(&event)? {
             return Ok(());
-        }
-        if chora_kit::system::changed(&event) {
-            self.system_changed();
-            return Ok(());
-        }
-        self.voiced_word.hear_asking(&event, &mut self.rt.conn);
-        if chora_kit::wm::Book::hears(&event) {
-            self.lifecycle(&event)?;
-        }
-        if let Some(surface) = self.focus.hear(&event) {
-            self.core_focus = surface.map(String::from);
-            return self.sync_keys();
         }
         match event {
             Event::NodeRequested { node, action, .. }
@@ -761,11 +745,7 @@ impl Plugin for Mc {
             Event::OutputRemoved { name }
                 if self.output.as_ref().is_some_and(|o| o.name == name) =>
             {
-                self.output = (self.rt.outputs()?.into_iter()).find(|o| o.name != name);
-                if self.output.is_some() {
-                    self.build()?;
-                }
-                Ok(())
+                self.output_left(&name)
             }
             Event::AnimationDone {
                 node: Some(node), ..
@@ -830,10 +810,8 @@ impl Plugin for Mc {
                 local,
                 injected,
                 ..
-            } => {
-                if self.by_person(injected) {
-                    self.level_moved(&node, local);
-                }
+            } if self.by_person(injected) => {
+                self.level_moved(&node, local);
                 Ok(())
             }
             Event::PointerEntered { node, .. } => self.mark(&node, true), // injected: Plugin::event drops an injected pointer event first

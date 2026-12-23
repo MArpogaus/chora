@@ -52,7 +52,7 @@ impl Construct {
         }
         json!({"windows": windows, "views": views, "focus": self.focus_value(),
             "open": self.open_value(), "busy": self.busy_value(),
-            "helper": self.voiced.word()})
+            "helper": self.helper.word()})
     }
 
     /// The construct holds the focus on a window it owns, or with its own
@@ -63,10 +63,10 @@ impl Construct {
             self.hidden.iter().any(|h| h == s)
                 || (self.panes.iter()).any(|p| p.attached && p.window() == Some(s))
         };
-        if self.kit_focus.taken_by_other(NAME) {
+        if self.focus.taken_by_other(NAME) {
             return json!({"holder": null});
         }
-        let own_node = self.kit_focus.on_node_of(NAME);
+        let own_node = self.focus.on_node_of(NAME);
         match self.core_focus.as_deref().filter(|_| !own_node) {
             Some(surface) if owned(surface) => json!({"holder": NAME, "surface": surface}),
             None if self.active && !self.overlay => json!({"holder": NAME}),
@@ -219,7 +219,7 @@ pub(crate) mod tests {
         c.active = true;
         c.core_focus = Some("s7".into());
         assert_eq!(c.state().unwrap()["focus"], json!({"holder": null}));
-        let _ = c.kit_focus.hear(&chora_scene::Event::FocusNode {
+        let _ = c.focus.hear(&chora_scene::Event::FocusNode {
             node: Some(crate::LOOK.into()),
             owner: Some(NAME.into()),
         });

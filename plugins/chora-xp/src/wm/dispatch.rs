@@ -23,8 +23,8 @@ impl Wm {
         reason = "one match over every event kind, in dispatch order"
     )]
     pub(super) fn handle(&mut self, event: Event) -> Result<(), ClientError> {
-        let heard = self.voiced.hear_asking(&event, &mut self.rt.conn);
-        self.heard.hear(&event);
+        let heard = self.helper.hear_asking(&event, &mut self.rt.conn);
+        self.focus.hear(&event);
         if let Some(created) = Created::of(&event) {
             return self.window_created(&created);
         }
@@ -254,14 +254,14 @@ impl Wm {
     pub(super) fn icons(&self) -> taskbar::Icons {
         taskbar::Icons {
             speaker: self.speaker(),
-            mic_off: self.voiced.mic_off(),
+            mic_off: self.helper.mic_off(),
         }
     }
 
     /// The tooltip of the helper: its state word, or "Voice off" while the
     /// microphone is off.
     pub(super) fn helper_tip(&self) -> String {
-        super::helper_tip(&self.voiced, Language::of_session())
+        super::helper_tip(&self.helper, Language::of_session())
     }
 
     /// The helper machine changed: the tray icon shows the microphone and

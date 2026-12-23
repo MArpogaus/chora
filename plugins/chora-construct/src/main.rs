@@ -812,7 +812,7 @@ struct Construct {
     /// `state.get`, and by `regrab` for a pane whose window has it.
     core_focus: Option<String>,
     /// The node of another client with the keyboard, as `focus.node` told.
-    kit_focus: chora_kit::wm::focus::Focus,
+    focus: chora_kit::wm::focus::Focus,
     /// Whether the walk took the keyboard with `focus_node` since a window
     /// of a pane got it: the core keeps the focus of that surface then, but
     /// its keys go to the look (`keys_with_pane`).
@@ -824,7 +824,7 @@ struct Construct {
     /// is another client.
     keys_manager: Option<String>,
     /// The word of `state.get`; only reads.
-    voiced: chora_kit::helper::Helper,
+    helper: chora_kit::helper::Helper,
     /// Which windows are the construct's, and where each came from
     /// (`kit::wm::book`).
     book: chora_kit::wm::Book,
@@ -949,11 +949,11 @@ impl Construct {
             clients: std::collections::BTreeSet::new(),
             socket: std::env::var_os(chora_scene::ipc::SOCKET_ENV).map(Into::into),
             core_focus: None,
-            kit_focus: chora_kit::wm::focus::Focus::default(),
+            focus: chora_kit::wm::focus::Focus::default(),
             walk_keys: true,
             walk_had_keys: false,
             keys_manager: None,
-            voiced: chora_kit::helper::Helper::default(),
+            helper: chora_kit::helper::Helper::default(),
             book: chora_kit::wm::Book::new(NAME, false),
         };
         construct.effects.set(&construct.settings.value.effects);

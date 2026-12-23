@@ -104,7 +104,7 @@ impl Mc {
             _ => Ok(()),
         };
         if let Err(e) = done {
-            tracing::warn!("{event}: {e}");
+            crate::log::log_warn!("{event}: {e}");
         }
         Ok(())
     }
@@ -155,7 +155,7 @@ impl Mc {
             self.level_close();
         }
         if person && let Err(err) = self.keys_to_page_over_chat(node) {
-            tracing::warn!("keys to the page: {err}");
+            crate::log::log_warn!("keys to the page: {err}");
         }
         if (person && self.click_agent(node, at))
             || self.click_mic(node, injected)
@@ -292,7 +292,7 @@ impl Mc {
             _ => -room,
         };
         if let Err(err) = self.scroll_current(dy) {
-            tracing::warn!("scroll by key: {err}");
+            crate::log::log_warn!("scroll by key: {err}");
         }
     }
 
@@ -329,7 +329,7 @@ impl Mc {
         {
             let focus = self.focus.to(Some(window));
             if let Err(err) = self.apply(vec![focus]).and_then(|()| self.sync_keys()) {
-                tracing::warn!("enter window: {err}");
+                crate::log::log_warn!("enter window: {err}");
             }
         }
     }
@@ -349,7 +349,7 @@ impl Mc {
             Some(name) if holds => {
                 let commands = self.keyboard_to(&name, window);
                 if let Err(err) = self.apply(commands).and_then(|()| self.sync_keys()) {
-                    tracing::warn!("leave window: {err}");
+                    crate::log::log_warn!("leave window: {err}");
                 }
             }
             _ => self.back(),
@@ -363,7 +363,7 @@ impl Mc {
         if self.keys == keys::List::All {
             self.keys = keys::List::Six;
             if let Err(err) = self.render() {
-                tracing::warn!("keys: {err}");
+                crate::log::log_warn!("keys: {err}");
             }
             return;
         }
@@ -381,6 +381,38 @@ impl Mc {
         self.trail = trail;
     }
 
+    /// The output of the scenes is gone: the next one that stays takes them
+    /// (W11).
+    pub(crate) fn output_left(&mut self, gone: &str) -> Result<(), ClientError> {
+        self.output = (self.rt.outputs()?.into_iter()).find(|o| o.name != gone);
+        if self.output.is_some() {
+            self.build()?;
+        }
+        Ok(())
+    }
+
+    /// Hears what every event brings before its own arm: the helper, the
+    /// windows and the focus. Whether nothing is left to do for the event:
+    /// a pointer that mc does not hear, a change of the system, the focus.
+    pub(crate) fn taken(&mut self, event: &chora_scene::Event) -> Result<bool, ClientError> {
+        if !chora_kit::runtime::hears_pointer(event, self.rt.accepts_injected()) {
+            return Ok(true);
+        }
+        if chora_kit::system::changed(event) {
+            self.system_changed();
+            return Ok(true);
+        }
+        self.helper.hear_asking(event, &mut self.rt.conn);
+        if chora_kit::wm::Book::hears(event) {
+            self.lifecycle(event)?;
+        }
+        let Some(surface) = self.focus.hear(event) else {
+            return Ok(false);
+        };
+        self.core_focus = surface.map(String::from);
+        self.sync_keys().map(|()| true)
+    }
+
     /// Applies a change of the settings of the system (backlog N2) at
     /// once, by the path of a change of the own settings: the colors fade
     /// to the other theme.
@@ -390,7 +422,7 @@ impl Mc {
             return;
         }
         if let Err(err) = self.settings_changed() {
-            tracing::warn!("dark mode of the system: {}", err.message);
+            crate::log::log_warn!("dark mode of the system: {}", err.message);
         }
     }
 

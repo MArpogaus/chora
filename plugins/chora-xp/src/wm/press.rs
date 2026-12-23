@@ -161,7 +161,7 @@ impl Wm {
             }
             Err(err) => {
                 if !self.looks_failed {
-                    tracing::warn!("clients.list: {err}");
+                    crate::log::log_warn!("clients.list: {err}");
                 }
                 self.looks_failed = true;
                 Vec::new()

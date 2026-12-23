@@ -41,7 +41,7 @@ impl Mc {
             Err(err) => Err(err),
         };
         if let Err(err) = given {
-            tracing::warn!("{surface} stays: {}", err.message);
+            crate::log::log_warn!("{surface} stays: {}", err.message);
         }
     }
 
@@ -76,19 +76,19 @@ impl Mc {
             Look::Scene(name) => name,
             Look::Toggle(region) => {
                 if let Err(err) = self.toggle(region, None, true) {
-                    tracing::warn!("toggle {}: {err}", region.name());
+                    crate::log::log_warn!("toggle {}: {err}", region.name());
                 }
                 return;
             }
             Look::Solo { content, region } => {
                 if let Err(err) = self.solo(&content, region, None, true) {
-                    tracing::warn!("solo {content}: {err}");
+                    crate::log::log_warn!("solo {content}: {err}");
                 }
                 return;
             }
         };
         if let Err(err) = self.show(&next, true) {
-            tracing::warn!("{next}: {}", err.message);
+            crate::log::log_warn!("{next}: {}", err.message);
         }
     }
 }
@@ -159,7 +159,7 @@ impl Mc {
             })
             .collect();
         if let Err(err) = self.apply(commands) {
-            tracing::warn!("door marks: {err}");
+            crate::log::log_warn!("door marks: {err}");
         }
     }
 
@@ -316,7 +316,7 @@ impl Host for Mc {
     fn keys(&mut self) -> Result<(), Infallible> {
         self.keys = self.keys.flip();
         if let Err(err) = self.render() {
-            tracing::warn!("keys: {err}");
+            crate::log::log_warn!("keys: {err}");
         }
         Ok(())
     }
@@ -332,11 +332,11 @@ impl Host for Mc {
                 self.notice(&script, "The shared script is not installed.");
             }
             Failure::NotStarted(_) => {}
-            Failure::NotGiven { to, why } => tracing::warn!("give to {to}: {why}"),
+            Failure::NotGiven { to, why } => crate::log::log_warn!("give to {to}: {why}"),
         }
         Ok(())
     }
 }
 
 #[cfg(test)]
-mod tests_moved;
+mod tests;
