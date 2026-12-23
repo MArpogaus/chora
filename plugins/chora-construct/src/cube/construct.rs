@@ -138,6 +138,7 @@ impl Construct {
         let (child, tail) = started.unzip();
         let mut host = Host {
             shown: vec![false; faces],
+            bared: vec![1.0; faces],
             seen_from: [0.0; 3],
             floats: vec![None; faces],
             outputs,

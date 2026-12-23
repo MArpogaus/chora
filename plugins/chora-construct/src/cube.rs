@@ -146,6 +146,8 @@ pub(crate) struct Host {
     /// Whether each face shows, as last sent, and the eye in the space of
     /// the cube then.
     shown: Vec<bool>,
+    /// The opacity that each face has below its fill.
+    bared: Vec<f64>,
     seen_from: [f64; 3],
     /// The mode of the view (K4), how far the cube stands back in
     /// navigate mode, the part of that way it stands at now, 0 to 1, and
@@ -223,6 +225,18 @@ enum Fill {
     Stays,
     Fades(Instant),
     Gone,
+}
+
+/// The opacity of a picture below its fill of opacity `fill`, both in a
+/// cube of opacity `cube`: together they cover as much as the cube does
+/// and the fill gives way to the picture evenly. The core multiplies the
+/// opacity of a group into each node, so a whole picture would show
+/// through the fill, black before the manager draws, and jump with it.
+fn under_fill(cube: f64, fill: f64) -> f64 {
+    if fill >= 1.0 {
+        return 0.0;
+    }
+    (1.0 - fill) / (1.0 - cube * fill)
 }
 
 /// A press on a face in navigate mode: the face, where the pointer was at
@@ -577,8 +591,9 @@ impl Host {
         let lift = (ground - self.size_of(0)[1] / 2.0).max(0.0);
         let face = self.world(0);
         let yaw = face[8].atan2(face[10]);
+        let half = super::shadow_z(self.shape.reach(), self.faded_in());
         [yaw, yaw + FRAC_PI_2]
-            .map(|yaw| [x, z, self.shape.reach(), super::shadow_w(lift, yaw)])
+            .map(|yaw| [x, z, half, super::shadow_w(lift, yaw)])
             .to_vec()
     }
 
@@ -615,15 +630,19 @@ impl Host {
         mul4(&flip, &mul4(&self.world(i), &scale))
     }
 
-    /// The centre now: the place, stepped back along the view of the open.
-    /// The opacity of the cube while it fades in, as it opens, else none.
+    /// The opacity of the cube now: it fades in as it opens.
+    fn faded_in(&self) -> f64 {
+        self.opened.map_or(1.0, |at| {
+            let ms = chora_kit::clock::since(at).as_secs_f64() * 1000.0;
+            crate::camera::ease((ms / construct::OPEN_MS).min(1.0))
+        })
+    }
+
+    /// The opacity of the cube while it fades in, else none.
     fn opening(&mut self) -> Option<f64> {
-        let k = (chora_kit::clock::since(self.opened?).as_secs_f64() * 1000.0 / construct::OPEN_MS)
-            .min(1.0);
-        if k >= 1.0 {
-            self.opened = None;
-        }
-        Some(crate::camera::ease(k))
+        let opacity = self.opened.map(|_| self.faded_in());
+        self.opened = self.opened.filter(|_| self.faded_in() < 1.0);
+        opacity
     }
 
     /// The opacity of the fill over a face that works.
@@ -746,6 +765,7 @@ impl Host {
         self.seen_from = eye;
         let opacity = self.opening();
         let filled = self.filled();
+        let cube = opacity.unwrap_or(1.0);
         let mut commands = vec![update(
             CUBE,
             PropsUpdate {
@@ -762,6 +782,11 @@ impl Host {
             }
             let up = self.health.get(i) == Some(&Health::Up);
             let fill = if up { filled } else { 1.0 };
+            let under = under_fill(cube, fill);
+            let bared = self.bared.get(i) != Some(&under);
+            if let Some(slot) = self.bared.get_mut(i) {
+                *slot = under;
+            }
             let mesh = self.mesh_of(i, eye, 1.0);
             commands.push(update(
                 &face_id(i),
@@ -769,6 +794,7 @@ impl Host {
                     transform: Some(Transform::from_matrix(self.face_at(i, self.drawn_angle()))),
                     visible: changed.then_some(shows),
                     forward: Some(up && self.view.forwards() && self.stand <= 0.0),
+                    opacity: bared.then_some(under),
                     mesh: mesh.clone(),
                     ..PropsUpdate::default()
                 },
@@ -1539,6 +1565,7 @@ mod tests {
             angle: 0.0,
             turn: None,
             shown: vec![true; faces],
+            bared: vec![1.0; faces],
             seen_from: [0.0; 3],
             view: View::default(),
             far: STAND * 832.0,
@@ -1935,6 +1962,26 @@ mod tests {
         for (got, want) in [(x0, 0.0), (y0, 0.0), (x1, lens.w), (y1, lens.h)] {
             assert!((got - want).abs() < 1e-6, "{got} is not {want}");
         }
+    }
+
+    /// The film of 12-23: the whole shadow of a cube lay on the floor in
+    /// the frame before the cube showed at all.
+    #[test]
+    fn the_shadow_of_a_cube_fades_in_with_it() {
+        let mut host = host_of(4);
+        chora_kit::clock::set(Some(0.0));
+        host.opened = Some(chora_kit::clock::now());
+        let mut strength = |ms: f64| {
+            chora_kit::clock::set(Some(ms));
+            let cube = host.opening().unwrap_or(1.0);
+            let shadow = 1.0 - host.shadows(560.0)[0][2].fract() / 0.99;
+            assert!((shadow - cube).abs() < 1e-9, "{ms}: {shadow} of {cube}");
+            shadow
+        };
+        assert!(strength(0.0) < 1e-9, "no shadow before the cube");
+        assert!((0.1..0.9).contains(&strength(200.0)));
+        assert!(strength(500.0) > 1.0 - 1e-9);
+        chora_kit::clock::set(None);
     }
 
     #[test]

@@ -6,7 +6,7 @@
 
 use super::{
     BTreeMap, ClientError, Command, Construct, FOCUS, FOCUS_SCALE, FOG, POSE, Pane, PropsUpdate,
-    SHADOWS, SKY, Transform, Uniform, shadow_w, space, update, vec3,
+    SHADOWS, SKY, Transform, Uniform, shadow_w, shadow_z, space, update, vec3,
 };
 use crate::panes::PaneLook;
 
@@ -22,6 +22,24 @@ impl Construct {
         (self.cube.as_ref())
             .filter(|_| !burnt)
             .map_or(Vec::new(), |c| c.shadows(self.lens.ground))
+    }
+
+    /// The shadows on the floor as the uniforms of fog.frag: those of the
+    /// cube, then those of the panes that are near.
+    fn shadow_uniforms(&self, near: &[&Pane]) -> BTreeMap<String, Uniform> {
+        let of_panes = near.iter().map(|p| {
+            let lift = (self.lens.ground - p.size[1] / 2.0).max(0.0);
+            let at = self.shadow_at(p);
+            let half = shadow_z(p.size[0] / 2.0, 1.0);
+            [at[0], at[1], half, shadow_w(lift, p.yaw)]
+        });
+        let mut shadows = self.cube_shadows().into_iter().chain(of_panes);
+        (0..SHADOWS)
+            .map(|k| {
+                let shadow = shadows.next().map_or(vec![0.0; 4], |s| s.to_vec());
+                (format!("s{k}"), Uniform::Vector(shadow))
+            })
+            .collect()
     }
 
     /// The palette that shows now: the theme of the settings, or the mix of it with the theme
@@ -118,17 +136,7 @@ impl Construct {
             ("sheen".into(), vec3(palette.sheen)),
             ("marble".into(), Uniform::Vector(palette.marble.to_vec())),
         ]);
-        let of_cube = self.cube_shadows();
-        let of_panes = near.iter().map(|p| {
-            let lift = (self.lens.ground - p.size[1] / 2.0).max(0.0);
-            let at = self.shadow_at(p);
-            [at[0], at[1], p.size[0] / 2.0, shadow_w(lift, p.yaw)]
-        });
-        let mut shadows = of_cube.into_iter().chain(of_panes);
-        for k in 0..SHADOWS {
-            let shadow = shadows.next().map_or(vec![0.0; 4], |s| s.to_vec());
-            uniforms.insert(format!("s{k}"), Uniform::Vector(shadow));
-        }
+        uniforms.extend(self.shadow_uniforms(near));
         let color = Some([palette.sky[0], palette.sky[1], palette.sky[2], 1.0]);
         vec![
             update(

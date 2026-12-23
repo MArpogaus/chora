@@ -89,6 +89,12 @@ pub(crate) fn space_nodes(fog_shader: &str, root: &str) -> Vec<Command> {
     ]
 }
 
+/// The third value of a shadow uniform of fog.frag: the half width in
+/// whole pixels, and what lacks of the opacity in the fraction.
+pub(crate) fn shadow_z(half: f64, opacity: f64) -> f64 {
+    half.floor() + (1.0 - opacity) * 0.99
+}
+
 /// The last value of a shadow uniform of fog.frag: the lift in whole
 /// pixels, and the yaw in the fraction.
 /// ponytail: two values in one float, as the core passes at most 16

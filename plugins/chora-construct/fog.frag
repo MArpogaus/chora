@@ -24,7 +24,8 @@ uniform vec3 sheen;   // the light that glints in the floor
 uniform vec4 marble;  // the strength of the veins, the bumps and the
                       // scratches, from 0 to 1, and the size of the
                       // pattern of the veins in logical pixels
-// The panes' shadows: centre x and z, half width, and the lift above the
+// The panes' shadows: centre x and z, half width in whole pixels plus what
+// lacks of the opacity as the fraction (times 0.99), and the lift above the
 // ground in whole pixels plus the yaw of the pane as the fraction
 // (yaw / 2pi + 0.5) * 0.99; a half width of 0 is no pane. The core
 // passes at most 16 uniforms.
@@ -42,13 +43,14 @@ varying vec2 v_uv;
 // the higher the pane floats.
 float shadow(vec4 s, vec2 g, float height) {
     if (s.z <= 0.0) return 0.0;
+    float width = floor(s.z);
     float yaw = (fract(s.w) / 0.99 - 0.5) * 6.2831853;
     vec2 f = vec2(sin(yaw), cos(yaw));
     vec2 d = g - s.xy;
     float lift = floor(s.w) / height;
-    float a = dot(d, vec2(f.y, -f.x)) / (s.z * (0.8 + 0.3 * lift));
-    float b = dot(d, f) / (s.z * (0.2 + 0.2 * lift));
-    return exp(-(a * a + b * b) * 2.0) / (1.0 + 1.5 * lift);
+    float a = dot(d, vec2(f.y, -f.x)) / (width * (0.8 + 0.3 * lift));
+    float b = dot(d, f) / (width * (0.2 + 0.2 * lift));
+    return (1.0 - fract(s.z) / 0.99) * exp(-(a * a + b * b) * 2.0) / (1.0 + 1.5 * lift);
 }
 
 float hash(vec2 p) {

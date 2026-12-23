@@ -418,14 +418,11 @@ fn a_connected_manager_brings_the_faces_up() {
     construct.close_cube().unwrap();
 }
 
-/// The film of 12-22 at 23.43 s: the manager of the faces had connected and not drawn yet, and the
-/// faces showed the black of their empty outputs for a frame. The fill stays over a face until
-/// something of the manager shows on it, and then fades out.
-#[test]
-fn the_fill_stays_until_the_manager_has_drawn() {
-    let drawn = Arc::new(AtomicBool::new(false));
+/// A cube of two faces that just opened, whose manager shows a node on the
+/// front face once `drawn` says so.
+fn open_undrawn(name: &str, drawn: &Arc<AtomicBool>) -> Construct {
     let (shows, core) = (drawn.clone(), cube_core(json!([])));
-    let (mut construct, _core, _lines) = on_core("fill-drawn", move |method, params| {
+    let (mut construct, _core, _lines) = on_core(name, move |method, params| {
         if method == "scene.query" && params["selector"] == "owner:sh" {
             let rects = if shows.load(Ordering::SeqCst) {
                 json!({"VIRTUAL-1": [0.0, 0.0, 1280.0, 800.0]})
@@ -438,6 +435,16 @@ fn the_fill_stays_until_the_manager_has_drawn() {
     });
     construct.settings.value.cube_manager = RUNS.into();
     construct.open_cube(2).unwrap();
+    construct
+}
+
+/// The film of 12-22 at 23.43 s: the manager of the faces had connected and not drawn yet, and the
+/// faces showed the black of their empty outputs for a frame. The fill stays over a face until
+/// something of the manager shows on it, and then fades out.
+#[test]
+fn the_fill_stays_until_the_manager_has_drawn() {
+    let drawn = Arc::new(AtomicBool::new(false));
+    let mut construct = open_undrawn("fill-drawn", &drawn);
     let fill = |construct: &mut Construct| {
         construct.step_cube().unwrap();
         let commands = construct.cube_faces();
@@ -457,6 +464,47 @@ fn the_fill_stays_until_the_manager_has_drawn() {
     assert!(opacity.is_some_and(|o| o > 0.5), "{opacity:?}");
     std::thread::sleep(Duration::from_secs_f64(super::construct::OPEN_MS / 1000.0));
     assert_eq!(fill(&mut construct).0, Some(false), "then it is gone");
+    construct.close_cube().unwrap();
+}
+
+/// The film at 23.43 s: a cube fades in with the fill over faces that are
+/// black until their manager draws. No picture shows through a whole fill,
+/// and a picture that comes gives nothing away in one frame: the picture
+/// and the fill cover together what the cube covers.
+#[test]
+fn a_face_shows_no_picture_through_its_fill() {
+    chora_kit::clock::set(Some(0.0));
+    let drawn = Arc::new(AtomicBool::new(false));
+    let mut construct = open_undrawn("cube-under", &drawn);
+    construct.cube_client(&focus_changed(None)).unwrap();
+    let mut face = construct.cube.as_ref().unwrap().bared[0];
+    let mut at = |construct: &mut Construct, ms: f64| {
+        chora_kit::clock::set(Some(ms));
+        construct.step_cube().unwrap();
+        let commands = construct.cube_faces();
+        let opacity = |id: &str| {
+            commands.iter().find_map(|c| match c {
+                Command::Update { id: of, props } if of == id => props.opacity,
+                _ => None,
+            })
+        };
+        face = opacity(&face_id(0)).unwrap_or(face);
+        let cube = opacity(CUBE).unwrap_or(1.0);
+        let fill = opacity(&fill_id(0)).unwrap();
+        (cube, face, fill)
+    };
+    let (cube, face, fill) = at(&mut construct, 100.0);
+    assert!(cube > 0.0 && cube < 1.0, "it fades in: {cube}");
+    assert!(face < 1e-9 && fill > 0.99, "no black below: {face} {fill}");
+    drawn.store(true, Ordering::SeqCst);
+    for ms in [133.0, 200.0, 266.0, 333.0, 400.0, 466.0] {
+        let (cube, face, fill) = at(&mut construct, ms);
+        let covers = 1.0 - (1.0 - cube * face) * (1.0 - cube * fill);
+        assert!((covers - cube).abs() < 1e-9, "{ms}: {covers} of {cube}");
+    }
+    let (_, face, fill) = at(&mut construct, 900.0);
+    assert!(face > 0.99 && fill < 1e-9, "the picture: {face} {fill}");
+    chora_kit::clock::set(None);
     construct.close_cube().unwrap();
 }
 
