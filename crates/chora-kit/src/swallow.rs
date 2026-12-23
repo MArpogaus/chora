@@ -350,20 +350,34 @@ impl<A: Clone> Runtime<A> {
 
     /// Grabs a binding that the core refused, now that another client let
     /// it go; a swallow only while no window manager joined, and not over
-    /// a binding that the plugin holds by now.
+    /// a binding that the plugin holds by now. A chord of the swallow is
+    /// asked for as well: the core may have taken it for the binding of
+    /// that client, and refuses the plugin what it still holds.
     fn ask_again(&mut self, binding: &str) -> Result<(), ClientError> {
         let Ok(binding) = binding.parse::<Binding>() else {
             return Ok(());
         };
         let text = binding.to_string();
         let Some(i) = self.waiting.iter().position(|(waits, ..)| *waits == text) else {
-            return Ok(());
+            return self.swallow_again(&text);
         };
         let (_, action, swallows) = self.waiting.swap_remove(i);
         if swallows && (!self.joined.is_empty() || self.action(&text).is_some()) {
             return Ok(());
         }
         self.grab_as(binding, action, swallows).map(drop)
+    }
+
+    /// Asks the core for a chord of the swallow that it may have taken.
+    fn swallow_again(&mut self, text: &str) -> Result<(), ClientError> {
+        if !self.swallowed.contains(text) {
+            return Ok(());
+        }
+        let grab = json!({"binding": text, "swallow": true});
+        match self.conn.call::<_, Value>("input.grab", grab) {
+            Err(ClientError::Rpc(_)) => Ok(()),
+            answer => answer.map(drop),
+        }
     }
 }
 
@@ -582,6 +596,46 @@ mod tests {
             Some(&"tag 1"),
             "rss-1: Super+1 of tiling stays dead after the swallow of mc let it go"
         );
+    }
+
+    /// The gate of the cube on 12-23: xp bound `Super+d`, which the core took
+    /// from the swallow of the construct; the next set of grabs of the
+    /// construct let the lost chord go, the core refused that, and the give
+    /// of a window failed with it.
+    #[test]
+    fn a_chord_that_the_core_took_away_does_not_fail_the_next_set_of_grabs() {
+        let core = FakeCore::start();
+        let mut rt = core.runtime::<&str>("construct");
+        rt.grab_swallowed("Super", &"swallow").unwrap();
+        core.refuse_next("input.ungrab");
+        rt.start_grabs();
+        rt.end_grabs().unwrap();
+        assert_eq!(rt.action("Super+d"), None);
+    }
+
+    /// A chord that the binding of another client took from the swallow is
+    /// swallowed again once that client lets it go.
+    #[test]
+    fn a_chord_that_the_core_took_away_is_swallowed_again_when_it_is_free() {
+        let core = FakeCore::start();
+        let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = std::sync::Arc::clone(&asked);
+        core.respond(move |method, params| {
+            if method == "input.grab" && params["swallow"] == true {
+                let binding = params["binding"].as_str().unwrap_or_default();
+                seen.lock().unwrap().push(binding.to_owned());
+            }
+            None
+        });
+        let mut look = Look {
+            rt: core.runtime("construct"),
+        };
+        look.rt.grab_swallowed("Super", &"swallow").unwrap();
+        asked.lock().unwrap().clear();
+        let binding = "Super+d".to_owned();
+        dispatch(&mut look, Event::InputUngrabbed { binding }).unwrap();
+        assert_eq!(*asked.lock().unwrap(), ["Super+d"]);
+        assert_eq!(look.rt.action("Super+d"), Some(&"swallow"));
     }
 
     /// The core refuses more than 32 emits per second per client: a lost

@@ -513,8 +513,7 @@ impl<A> Runtime<A> {
         let binding = text
             .parse()
             .map_err(|err| RpcError::new(RpcError::INVALID_PARAMS, format!("{text}: {err}")))?;
-        self.conn
-            .call::<_, Value>("input.ungrab", Grab::new(binding))?;
+        self.release(binding)?;
         self.grabs.retain(|(b, _)| b != text);
         self.old_grabs.retain(|b| b != text);
         self.anywhere.remove(text);
@@ -577,10 +576,20 @@ impl<A> Runtime<A> {
                 RpcError::new(RpcError::INVALID_PARAMS, format!("{normal}: {err}"))
             })?;
             self.anywhere.remove(&normal);
-            self.conn
-                .call::<_, Value>("input.ungrab", Grab::new(binding))?;
+            self.release(binding)?;
         }
         Ok(())
+    }
+
+    /// Lets a binding go at the core. The core refuses that for one that
+    /// it gave to another client meanwhile, as a swallowed chord that the
+    /// client binds: it is gone, as asked.
+    fn release(&mut self, binding: Binding) -> Result<(), ClientError> {
+        let answer = (self.conn).call::<_, Value>("input.ungrab", Grab::new(binding));
+        match answer {
+            Err(ClientError::Rpc(err)) if err.code == RpcError::REJECTED => Ok(()),
+            answer => answer.map(drop),
+        }
     }
 
     /// Logs the first refusal of a binding: at once outside a set of
