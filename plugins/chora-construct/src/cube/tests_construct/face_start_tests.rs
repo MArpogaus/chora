@@ -84,7 +84,7 @@ fn the_launcher_over_the_key_sheet_in_a_face_keeps_the_keyboard() {
 fn a_window_that_comes_to_a_face_takes_no_keys_from_the_walk() {
     let (mut construct, core, lines) = in_a_face_beside_a_pane("walk-keeps", false);
     super::stepped_back(&mut construct);
-    construct.cube.as_mut().unwrap().program = "chora-xp".into();
+    runs_the_default_manager(&mut construct);
     chora_kit::runtime::Plugin::event(&mut construct, node_focus(Some(crate::LOOK))).unwrap();
     chora_kit::runtime::Plugin::event(&mut construct, node_focus(None)).unwrap();
     core.model().lock().unwrap().focuses.clear();
@@ -98,6 +98,13 @@ fn a_window_that_comes_to_a_face_takes_no_keys_from_the_walk() {
     assert!(said.contains(&walk), "the walk has them: {said}");
 }
 
+/// The faces of the cube run the manager that the settings name without a
+/// file.
+fn runs_the_default_manager(construct: &mut crate::Construct) {
+    let program = crate::config::cube_manager();
+    construct.cube.as_mut().unwrap().program = program;
+}
+
 /// A window of a face that has the keyboard while a method steps back
 /// keeps it (docs/cube-modes.md). The Start menu of xp takes it from that
 /// window with a node and gives it back as it closes: the walk had no keys
@@ -108,7 +115,7 @@ fn a_window_gets_the_keys_back_from_a_menu_stood_back() {
     chora_kit::runtime::Plugin::event(&mut construct, node_focus(Some(crate::LOOK))).unwrap();
     chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s2"))).unwrap();
     super::stepped_back(&mut construct);
-    construct.cube.as_mut().unwrap().program = "chora-xp".into();
+    runs_the_default_manager(&mut construct);
     core.model().lock().unwrap().focuses.clear();
     core.model().lock().unwrap().scene.set_focused(Some("s2"));
     for event in [
