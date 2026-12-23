@@ -702,9 +702,10 @@ impl Menu {
 
     /// Opens the cascade of All Programs or of the Control Panel, unless
     /// it is open, and closes the other one. All Programs grows up from its
-    /// button; the Control Panel opens beside the menu, level with its
-    /// row.
-    /// As if the menu had the shadow of a cascade.
+    /// button, beside the whole menu and not over its right column, whose
+    /// rows a click must reach (xp-66); the Control Panel opens beside the
+    /// menu, level with its row, as if the menu had the shadow of a
+    /// cascade.
     fn open_root(&mut self, theme: &mut Theme, icons: &mut Icons, index: usize) -> Vec<Command> {
         if self.root == index && !self.cascades.is_empty() {
             return Vec::new();
@@ -712,8 +713,10 @@ impl Menu {
         let mut commands = self.close_from(theme, 0);
         self.root = index;
         let [x, y, w, h] = self.entries[index].rect;
+        let all_programs = self.entries[index].kind == Kind::AllPrograms;
+        let w = if all_programs { WIDTH - x - FRAME } else { w };
         let row = [self.origin[0] + x, self.origin[1] + y, w, h];
-        let parent = (self.entries[index].kind != Kind::AllPrograms).then(|| {
+        let parent = (!all_programs).then(|| {
             let shadow = self.margins.shadow();
             [self.origin[0], self.origin[1], WIDTH + shadow, self.height]
         });
@@ -1823,6 +1826,67 @@ mod tests {
         menu.key(&mut theme, &mut icons, "Escape");
         assert!(menu.cascades.is_empty());
         menu.rest(&mut theme, &mut icons, due);
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// xp-66 / sh-125: the Start menu with `groups` groups in All Programs,
+    /// opened above a start button on a 1280x770 work area.
+    fn menu_with_programs(theme: &mut Theme, icons: &mut Icons, groups: usize) -> Menu {
+        let run = |title: &str| Node {
+            title: title.into(),
+            icon: String::new(),
+            kind: apps::Kind::Run(title.into()),
+        };
+        let apps = (0..groups)
+            .map(|i| Node {
+                title: format!("Group {i}"),
+                icon: String::new(),
+                kind: apps::Kind::Group(vec![run("calc")]),
+            })
+            .collect();
+        let mut menu = Menu::new(&config(), apps, theme, icons);
+        menu.control = vec![run("Display")];
+        menu.open("VIRTUAL-5", [0, 740], [0, 0, 1280, 740], Vec::new());
+        menu
+    }
+
+    fn overlap([ax, ay, aw, ah]: Rect, [bx, by, bw, bh]: Rect) -> bool {
+        ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah
+    }
+
+    /// xp-66 / sh-125: a click on a row of the menu must reach the row, with
+    /// the cascade of All Programs open (the pointer rested on its button on
+    /// the way, or it is still opening or closing): no row of the cascade
+    /// lies over a row of the menu, on either side of the menu.
+    #[test]
+    fn the_cascade_of_all_programs_lies_beside_the_menu_not_over_its_rows() {
+        let (mut theme, cache) = crate::dialog::tests::theme("beside66");
+        let mut icons = Icons::new(crate::icons::THEMES);
+        for (groups, at) in [(4, 0), (10, 0), (20, 0), (10, 900), (20, 900)] {
+            let mut menu = menu_with_programs(&mut theme, &mut icons, groups);
+            menu.open("VIRTUAL-5", [at, 740], [0, 0, 1280, 740], Vec::new());
+            let all = menu
+                .entries
+                .iter()
+                .position(|e| e.kind == Kind::AllPrograms)
+                .unwrap();
+            menu.hover(&mut theme, &item_id(all), true);
+            let due = menu.due().expect("a cascade waits");
+            menu.rest(&mut theme, &mut icons, due);
+            assert_eq!(menu.cascades.len(), 1, "{groups} groups at {at}");
+            for i in 0..menu.cascades[0].count {
+                let row = menu.cascades[0].row(i);
+                for e in &menu.entries {
+                    let [x, y, w, h] = e.rect;
+                    let entry = [menu.origin[0] + x, menu.origin[1] + y, w, h];
+                    assert!(
+                        !overlap(row, entry),
+                        "{groups} groups at {at}: row {i} of the cascade {row:?} over '{}' {entry:?}",
+                        e.title
+                    );
+                }
+            }
+        }
         let _ = std::fs::remove_dir_all(cache);
     }
 
