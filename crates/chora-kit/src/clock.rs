@@ -33,6 +33,19 @@ const MAX_MS: f64 = 86_400_000.0;
 /// (dm-27).
 const STALE: Duration = Duration::from_secs(10);
 
+/// As `STALE` for a step that holds the clock (`hold`): a take of several
+/// recordings, one after the other. The core keeps its scene clock still
+/// for such a take until it is told otherwise, so the clock of a plugin
+/// stands as well while the desktops of a new cube start on a busy
+/// machine; only a take that is long gone lets it run.
+const HELD_STALE: Duration = Duration::from_secs(600);
+
+/// How long a clock stands after a step, for a step that holds it or not.
+#[must_use]
+pub fn stale(hold: bool) -> Duration {
+    if hold { HELD_STALE } else { STALE }
+}
+
 /// A stopped clock: its time, when it was stopped on the monotonic
 /// clock, and where the recording started, as the time of the plugin
 /// then and the time of the recording.
@@ -43,6 +56,7 @@ struct Stepped {
     start: Instant,
     first: f64,
     last: f64,
+    stale: Duration,
 }
 
 thread_local! {
@@ -58,10 +72,12 @@ pub fn now() -> Instant {
 }
 
 /// The time of the animations at a time of the monotonic clock. A step
-/// older than `STALE` ends the stepped time.
+/// older than `STALE`, or `HELD_STALE` if it holds, ends the stepped time.
 fn at(real: Instant) -> Instant {
     match STEPPED.get() {
-        Some(stepped) if real.saturating_duration_since(stepped.since) < STALE => stepped.time,
+        Some(stepped) if real.saturating_duration_since(stepped.since) < stepped.stale => {
+            stepped.time
+        }
         Some(_) => {
             STEPPED.set(None);
             real
@@ -89,6 +105,11 @@ pub fn since(earlier: Instant) -> Duration {
 /// `ms` below the one before starts a new recording, which goes on from the
 /// time where the stopped clock stands.
 pub fn set(ms: Option<f64>) {
+    stand(ms, STALE);
+}
+
+/// As [`set`]; the clock stands for `stale` without a further step.
+fn stand(ms: Option<f64>, stale: Duration) {
     let Some(ms) = ms else {
         STEPPED.set(None);
         return;
@@ -103,6 +124,7 @@ pub fn set(ms: Option<f64>) {
         start,
         first,
         last: ms,
+        stale,
     }));
 }
 
@@ -111,6 +133,8 @@ pub fn set(ms: Option<f64>) {
 #[serde(deny_unknown_fields)]
 struct Step {
     ms: Option<f64>,
+    #[serde(default)]
+    hold: bool,
 }
 
 /// The export of `clock.step`. It is privileged: it stops the animations
@@ -121,8 +145,9 @@ pub fn method() -> ExportMethod {
         METHOD,
         "Stops the clock of the animations at MS milliseconds of a recording, so \
          that the next frame shows that time; null lets the clock run again. \
-         choractl record calls it for each frame.",
-        json!({"ms": {"type": ["number", "null"]}}),
+         choractl record calls it for each frame. With `hold` the clock also \
+         stands between the recordings of one take.",
+        json!({"ms": {"type": ["number", "null"]}, "hold": {"type": "boolean"}}),
         &["ms"],
     ))
 }
@@ -134,11 +159,11 @@ pub fn method() -> ExportMethod {
 ///
 /// The parameters are wrong.
 pub fn step(params: Value) -> Result<Value, RpcError> {
-    let Step { ms } = runtime::params(params)?;
+    let Step { ms, hold } = runtime::params(params)?;
     if ms.is_some_and(|ms| !ms.is_finite()) {
         return Err(RpcError::new(RpcError::INVALID_PARAMS, "ms is a number"));
     }
-    set(ms);
+    stand(ms, stale(hold));
     Ok(Value::Null)
 }
 
@@ -179,6 +204,19 @@ mod tests {
             at(late + Duration::from_secs(1)),
             late + Duration::from_secs(1)
         );
+        set(None);
+    }
+
+    /// The four desktops of a new cube started for 11 s on a busy machine: the clock ran on
+    /// and the cube stood in place in one frame, half way through its flight.
+    #[test]
+    fn a_held_clock_stands_while_the_desktops_of_a_cube_start() {
+        step(json!({"ms": 0.0, "hold": true})).unwrap();
+        let stopped = now();
+        let busy = Instant::now() + Duration::from_secs(60);
+        assert_eq!(at(busy), stopped, "the take goes on after a minute");
+        let gone = Instant::now() + Duration::from_secs(601);
+        assert_eq!(at(gone), gone, "the take is gone: the clock runs");
         set(None);
     }
 

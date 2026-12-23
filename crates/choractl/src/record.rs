@@ -102,12 +102,17 @@ fn clocks(client: &mut Client) -> Result<Vec<String>, String> {
         .collect())
 }
 
-fn step_clocks(client: &mut Client, clocks: &[String], ms: Option<f64>) -> Result<(), String> {
+fn step_clocks(
+    client: &mut Client,
+    clocks: &[String],
+    ms: Option<f64>,
+    hold: bool,
+) -> Result<(), String> {
     for name in clocks {
         let call = MethodCall {
             client: name.clone(),
             method: CLOCK.into(),
-            params: json!({"ms": ms}),
+            params: json!({"ms": ms, "hold": hold}),
         };
         client
             .call::<_, Value>("methods.call", call)
@@ -117,11 +122,11 @@ fn step_clocks(client: &mut Client, clocks: &[String], ms: Option<f64>) -> Resul
 }
 
 /// One step of the scene time of the core and of the plugins.
-fn step(client: &mut Client, fps: u32, clocks: &[String]) -> Result<(), String> {
+fn step(client: &mut Client, recording: &Recording, clocks: &[String]) -> Result<(), String> {
     let step: Value = client
-        .call("record.step", json!({"fps": fps}))
+        .call("record.step", json!({"fps": recording.fps}))
         .map_err(|e| e.to_string())?;
-    step_clocks(client, clocks, step["time_ms"].as_f64())
+    step_clocks(client, clocks, step["time_ms"].as_f64(), recording.hold)
 }
 
 /// The frames of a recording. A first step stops the clocks before the
@@ -135,14 +140,14 @@ fn frames(client: &mut Client, recording: &Recording, clocks: &[String]) -> Resu
         None => Vec::new(),
     };
     let mut cues = script.into_iter().peekable();
-    step(client, recording.fps, clocks)?;
+    step(client, recording, clocks)?;
     for frame in 1..=recording.frames {
         while let Some(cue) = cues.next_if(|c| c.frame <= frame) {
             client
                 .call::<_, Value>(&cue.method, cue.params)
                 .map_err(|e| format!("frame {frame}: {}: {e}", cue.method))?;
         }
-        step(client, recording.fps, clocks)?;
+        step(client, recording, clocks)?;
         let picture: Picture = client
             .call(
                 "record.frame",
@@ -177,7 +182,7 @@ pub fn record(client: &mut Client, recording: &Recording) -> Result<(), String> 
     let clocks = clocks(client)?;
     let recorded = frames(client, recording, &clocks);
     let released = if lets_clocks_run(recording) {
-        step_clocks(client, &clocks, None)
+        step_clocks(client, &clocks, None, false)
     } else {
         Ok(())
     };
