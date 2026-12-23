@@ -58,11 +58,16 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Beat subsets mislead: beat 9 alone toggles Super+y into a cylinder; use 1-9 for the ending.
 
 ## Done
-- 12-22 (local, ccr-972cd62a-5ol6rp at 4a208ec88, NOT on dev until the gates and the full take are green):
-  review of the 31 commits of the local agent and the fixes for it; 0:59 (item 3) the pull is one motion
-  (57da0413a) and the panes beside the cube glide when they make room (4a208ec88); 1:05 (item 4) no haze on
-  the panes beside the cube (d4c5b7fcf); item 6 the xp beat follows the spawn of xp, balloon tail, taskbar
-  icons; the paperclip greets once (5ea69f4b5); spoken captions do not overlap (6d30cddd7).
+- 12-23 dev 6d0ced3af (34 commits; 14 gates PASS, full take 9/9, no film check red): review of the 31 commits
+  of the local agent and its fixes; items 3, 4 and 6. 0:59 the pull is one motion, panes make room with a glide
+  (57da0413a, 4a208ec88), a dragged pane passes before the cube (42975c2e1) and shows whole before its corner
+  (529bb37ad); 1:05 no haze (d4c5b7fcf); xp beat follows the spawn, balloon tail, taskbar icons; a cube held while
+  the hints end hears the hand (c6dd4f879); the recorder loses no frame between segments (f93461f10); pane labels
+  fade with dark mode (6d0ced3af).
+- Known open after it: (a) 62.9 s a window dropped on a face is gone for one frame and jumps to its size; (b) beats
+  7+8 alone are red (gate-cylinder.sh, since 12-13: beat 7 moves a pane of beat 5, panes stand before the cylinder);
+  (c) "No window to give." at 147 s and the blurred ground gone in one frame at 155.0 s. (b), (c) go with the morph
+  (item 7).
 - Practice: read the PASS/FAIL lines of merge-gate.sh, one unknown step name runs nothing; look at the film
   frame by frame, the film checks do not see a neighbour pane that jumps.
 - 12-16 0:50 (item 2): dev 512e4e6f0, full take 9/9 green. A title drag in xp holds the
