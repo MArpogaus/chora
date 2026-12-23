@@ -2,7 +2,7 @@
 //! user and fails while the session is locked, so that no client types into
 //! the lock screen. Injected keys never reach the safety layer (D23); the
 //! grabs of plugins see them. Keys and buttons that a request leaves down
-//! go up at its end, so that no key sticks. A button press with `hold`
+//! go up at its end, so that no key sticks. A press with `hold`
 //! stays down until a later event releases it.
 //!
 //! Every executed request shows a small yellow mark of the core next to
@@ -56,7 +56,7 @@ enum Step {
     /// The button, its state, and whether a press stays down at the end.
     Button(u32, ButtonState, bool),
     Scroll(f64, f64),
-    Key(Keycode, KeyState),
+    Key(Keycode, KeyState, bool),
     /// A text that goes as one commit to the text input of the focus.
     Commit(String),
 }
@@ -178,12 +178,12 @@ impl State {
                 Step::Button(*button, ButtonState::Released, false),
             ],
             InjectEvent::Scroll { dx, dy } => vec![Step::Scroll(*dx, *dy)],
-            InjectEvent::Key { key, state } => {
+            InjectEvent::Key { key, state, hold } => {
                 let code = match key {
                     Key::Code(code) => linux_key(*code)?,
                     Key::Name(name) => keys()?.named(name)?,
                 };
-                vec![Step::Key(code, key_state(*state))]
+                vec![Step::Key(code, key_state(*state), *hold)]
             }
             InjectEvent::Shortcut { keys: binding } => keys()?.shortcut(binding)?,
             InjectEvent::Text { text } => {
@@ -367,8 +367,9 @@ impl State {
                     input::press_button(self, *button, *state, now, true);
                 }
                 Step::Scroll(dx, dy) => input::scroll(self, *dx, *dy, now),
-                Step::Key(code, state) => {
-                    note(&mut keys_down, *code, *state == KeyState::Pressed);
+                Step::Key(code, state, hold) => {
+                    let pressed = *state == KeyState::Pressed && !hold;
+                    note(&mut keys_down, *code, pressed);
                     input::key(self, *code, *state, now, true);
                 }
                 Step::Commit(text) => {
@@ -583,11 +584,15 @@ fn modifier_keys(
 fn press(mods: &[Keycode], code: Keycode) -> Vec<Step> {
     let mut steps: Vec<Step> = mods
         .iter()
-        .map(|m| Step::Key(*m, KeyState::Pressed))
+        .map(|m| Step::Key(*m, KeyState::Pressed, false))
         .collect();
-    steps.push(Step::Key(code, KeyState::Pressed));
-    steps.push(Step::Key(code, KeyState::Released));
-    steps.extend(mods.iter().rev().map(|m| Step::Key(*m, KeyState::Released)));
+    steps.push(Step::Key(code, KeyState::Pressed, false));
+    steps.push(Step::Key(code, KeyState::Released, false));
+    steps.extend(
+        mods.iter()
+            .rev()
+            .map(|m| Step::Key(*m, KeyState::Released, false)),
+    );
     steps
 }
 
@@ -943,6 +948,25 @@ mod tests {
         assert!(names.iter().any(|e| e == "pointer.pressed"), "{names:?}");
     }
 
+    /// A recording sends each stretch of a walk as a request of its own: the
+    /// key of the person stays down from one to the next.
+    #[test]
+    fn a_held_key_stays_down_until_a_later_request_releases_it() {
+        let mut core = Core::new();
+        let grant = json!({"client": "agent", "capabilities": ["input.inject"]});
+        core.admin().ok(&mut core, "grants.set", grant);
+        let mut agent = core.named("agent");
+        let mut down = |state: &str, hold: bool| {
+            let key = json!({"key": {"key": "w", "state": state, "hold": hold}});
+            agent.ok(&mut core, "input.inject", json!({"events": [key]}));
+            let keyboard = core.state.seat.get_keyboard().expect("a keyboard");
+            keyboard.pressed_keys().len()
+        };
+        assert_eq!(down("pressed", false), 0, "up at the end of the request");
+        assert_eq!(down("pressed", true), 1, "held");
+        assert_eq!(down("released", false), 0, "a later request releases it");
+    }
+
     /// The watcher reports the button events of its rect at the origin.
     /// A second request releases it.
     /// Without hold the core releases the button at the end.
@@ -1187,7 +1211,7 @@ mod tests {
     }
 
     fn key(code: u32, state: KeyState) -> Step {
-        Step::Key(Keycode::new(code + XKB_OFFSET), state)
+        Step::Key(Keycode::new(code + XKB_OFFSET), state, false)
     }
 
     /// A client with a US keymap and an enabled text input.

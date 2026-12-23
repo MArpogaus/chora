@@ -890,7 +890,7 @@ pub struct Picture {
 #[serde(deny_unknown_fields)]
 pub struct Inject {
     /// The events, in order. Keys and buttons that they leave down go up
-    /// at the end, unless a button press holds.
+    /// at the end, unless a press holds.
     pub events: Vec<InjectEvent>,
     /// Check every event and answer ok or the error, without sending input.
     #[serde(default)]
@@ -952,6 +952,10 @@ pub enum InjectEvent {
         key: Key,
         /// Pressed or released.
         state: PressState,
+        /// A press that stays down after the request ends; a later event
+        /// releases it.
+        #[serde(default)]
+        hold: bool,
     },
     /// Presses a key with modifiers, then releases them all, for example
     /// `Ctrl+Shift+t`.

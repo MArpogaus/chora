@@ -1573,7 +1573,7 @@ scale the scene shows:
 | `button` | `button`, a Linux code, 272 (left) by default; `state`: `pressed` or `released`; `hold`: a press stays down when the request ends |
 | `click` | `button`; presses and releases it |
 | `scroll` | `dx` and `dy` in logical pixels; a positive `dy` scrolls down |
-| `key` | `key`: a keysym name such as `Return`, or a Linux key code such as 28; `state` |
+| `key` | `key`: a keysym name such as `Return`, or a Linux key code such as 28; `state`; `hold`, as for `button` |
 | `shortcut` | `keys`, a binding such as `Ctrl+Shift+t`: the modifiers go down, the key goes down and up, the modifiers go up |
 | `text` | `text`; with an enabled text input at the focus the core commits the whole string, else a newline presses Return, a tab presses Tab |
 
@@ -1592,8 +1592,8 @@ scale the scene shows:
   example German umlauts on a US layout.
 - Keys and buttons that the events leave down go up at the end of the
   request, so that no key sticks.
-- A button press with `hold` stays down. A later button event releases
-  it, in the same request or in a later one.
+- A press with `hold` stays down. A later event of the key or the button
+  releases it, in the same request or in a later one.
 - Injected keys never reach the safety layer: Ctrl+Alt+BackSpace,
   Ctrl+Alt+Escape, Ctrl+Alt+i and the VT switch do nothing. The grabs of
   plugins see them, and the focused surface gets the rest.
