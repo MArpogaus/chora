@@ -46,6 +46,7 @@ foot=$(command -v foot)
 
 shot() { ctl capture "$@" >/dev/null || fail "capture $*"; }
 call() { ctl call construct "$@"; }
+camera() { call construct.list | jq -c .camera; }
 key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject || fail "inject $1"; }
 # shellcheck disable=SC2028 # \n is the JSON escape, for the core
 type_text() { echo "[{\"text\": {\"text\": \"$1\\n\"}}]" | ctl inject || fail "inject text"; }
@@ -353,7 +354,7 @@ sleep 1.5
 type_text "hello f1"
 until_ok 'test "$(cat "$work/f1.typed" 2>/dev/null)" = "hello f1"' || fail "f1 got: $(cat "$work/f1.typed" 2>/dev/null)"
 key Alt+Escape
-sleep 1
+settled camera
 no_lost "flavor show"
 ok "flavor: f1 far behind the camera is in the list; Return and window.show flew to it, and text arrived"
 
