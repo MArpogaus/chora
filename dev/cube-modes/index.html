@@ -924,10 +924,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#other-geometries" class="md-nav__link">
+  <a href="#cylinders" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Other geometries
+        Cylinders
       
     </span>
   </a>
@@ -1437,10 +1437,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#other-geometries" class="md-nav__link">
+  <a href="#cylinders" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Other geometries
+        Cylinders
       
     </span>
   </a>
@@ -1865,23 +1865,33 @@ with the step, over 380 ms, so that in use mode the face is square and
 at 1:1: a 1 px line of the face is 1 px on the screen. The cube has the
 floor shadow and the mirror image in the floor that every pane has; a
 face that looks away has no mirror image, and none shows in use mode.</p>
-<h2 id="other-geometries">Other geometries<a class="headerlink" href="#other-geometries" title="Permanent link">&para;</a></h2>
-<p><code>geometry.spawn</code> with <code>shape: cylinder</code> lays the faces of the open cube on
-a cylinder (D76, beat 7 of the demo playbook): a ring of flat slots, 8 by
-default, a small gap apart. The front slot stands where the front face
-stood, so a step in shows it at 1:1 as before. The turn keys, the chips,
-the drag and <code>cube.turn</code> go round the slots as they go round the faces,
-the label counts the slots, and the slots without a face show the plain
-fill or, with <code>panes</code>, a pane of a file of titles and texts (beat 8): text
-nodes over the fill, which takes the click, so a click turns the cylinder to
-the slot. The key <code>Super+y</code> lays the cube on a cylinder and back, and the
-voice agent has the words "show me a cylinder" and "back to the cube". The
-space behind the cylinder shows blurred: a backdrop of the core faces the
-eye behind the farthest slot; it has a mesh so that the core draws it
-whole and not in pieces with a seam between them.
-<code>geometry.despawn</code> gives the faces back to the cube; no window leaves its
-face either way. The kit holds the shapes behind one trait,
-<code>chora_kit::geometry::Geometry</code>, which the construct uses.</p>
+<h2 id="cylinders">Cylinders<a class="headerlink" href="#cylinders" title="Permanent link">&para;</a></h2>
+<p>A cylinder is a geometry of its own (D76): a ring of 3 to 12 seats, 8 by
+default, that stands anywhere in the space, beside the cube, the panes and
+other cylinders. The key <code>Super+Shift+c</code>, the words "add a cylinder" to
+the voice agent and the method <code>geometry.spawn</code> each put a new one two
+steps ahead of the person. When something stands there, it takes the
+nearest free place around them, and the camera turns to it.</p>
+<ul>
+<li><strong>A seat takes any pane.</strong> Drag a pane or a window from the space or
+  from a face onto a card, or say "put the terminal on the cylinder"
+  (<code>geometry.seat</code>). A pane dropped on a taken seat goes to the free seat
+  nearest the front. A window fills its seat; it gets its size back when a
+  drag puts it down somewhere else.</li>
+<li><strong>A new window takes a seat.</strong> A program that starts while the person
+  looks at a cylinder opens on its next free seat, and the person stays
+  where they are.</li>
+<li><strong>A fact is a pane too.</strong> <code>pane.note</code> adds a pane with a title and a
+  text, with <code>onto</code> on the next free seat of a cylinder.</li>
+<li><strong>It turns.</strong> <code>Ctrl+Alt+Left</code> and <code>Ctrl+Alt+Right</code> turn the shape that
+  the person looks at, the cube or a cylinder, by one step; a click on a
+  card turns that seat to the front.</li>
+<li><strong>A seated pane stays a pane.</strong> It takes the pointer and the keyboard
+  where it stands, the camera flies into it, and it burns as any other.</li>
+<li><strong>It goes</strong> with <code>geometry.despawn</code> ("take the cylinder away"), and its
+  panes stay in the space.</li>
+</ul>
+<p>A saved construct does not hold its cylinders and notes yet.</p>
 <h2 id="starting-and-failed-faces">Starting and failed faces<a class="headerlink" href="#starting-and-failed-faces" title="Permanent link">&para;</a></h2>
 <p>A face whose window manager is starting shows its plain fill, never a
 black frame, and a flat glass card over it: the working ring and

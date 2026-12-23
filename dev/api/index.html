@@ -3533,14 +3533,15 @@ the renderer. It is for demo media and tests of a headless session.</p>
 backend, because a recording stops the animations of the whole session
 and shows every output. One connection records at a time.</p>
 <p>A plugin with animations of its own takes their time from
-<code>chora_kit::clock</code> and exports the method <code>clock.step(ms)</code>: it stops the
+<code>chora_kit::clock</code> and exports the method <code>clock.step(ms, hold)</code>: it stops the
 clock of the plugin at <code>ms</code> of the recording and draws one frame;
 <code>null</code> lets the clock run again. The first step stops the clock where
 it is, and the later steps move it on by the difference of their <code>ms</code>;
 an <code>ms</code> below the one before starts anew. A clock that gets no step
-for two seconds runs again, so a recording that ends without <code>null</code>,
+for ten seconds runs again, so a recording that ends without <code>null</code>,
 or a call on a session that nobody records, stops no animation for
-long. The method is privileged.
+long. With <code>hold</code>, which <code>choractl record --hold</code> sends, it waits ten
+minutes, so that a pause of a take on a busy machine moves nothing. The method is privileged.
 <code>chora-construct</code> exports it for the glide of the camera and the wobble
 of the panes.</p>
 <p><code>choractl record --hold</code> calls <code>record.hold</code> first, so that the stretches
@@ -3603,7 +3604,7 @@ scale the scene shows:</p>
 </tr>
 <tr>
 <td><code>key</code></td>
-<td><code>key</code>: a keysym name such as <code>Return</code>, or a Linux key code such as 28; <code>state</code></td>
+<td><code>key</code>: a keysym name such as <code>Return</code>, or a Linux key code such as 28; <code>state</code>; <code>hold</code>, as for <code>button</code></td>
 </tr>
 <tr>
 <td><code>shortcut</code></td>
@@ -3631,8 +3632,8 @@ scale the scene shows:</p>
   example German umlauts on a US layout.</li>
 <li>Keys and buttons that the events leave down go up at the end of the
   request, so that no key sticks.</li>
-<li>A button press with <code>hold</code> stays down. A later button event releases
-  it, in the same request or in a later one.</li>
+<li>A press with <code>hold</code> stays down. A later event of the key or the button
+  releases it, in the same request or in a later one.</li>
 <li>Injected keys never reach the safety layer: Ctrl+Alt+BackSpace,
   Ctrl+Alt+Escape, Ctrl+Alt+i and the VT switch do nothing. The grabs of
   plugins see them, and the focused surface gets the rest.</li>

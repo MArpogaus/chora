@@ -3263,8 +3263,8 @@ closes. The pane goes when the window closes.
 </tr>
 <tr>
 <td><code>bindings</code></td>
-<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+c</code>, <code>Super+y</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code></td>
-<td>keysym name to <code>forward</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>turn_left</code>, <code>turn_right</code>, <code>look_up</code>, <code>look_down</code>, <code>home</code>, <code>fly_in</code>, <code>windows</code>, <code>cube</code> (opens the cube of <code>cube_manager</code>), <code>cylinder</code> (lays the cube on a cylinder, and back; opens the cube first when none is open) or one of the actions that every look has: <code>terminal</code>, <code>launcher</code>, <code>close</code>, <code>keys</code> (the key list), <code>chat</code> (runs <code>chora-chat</code>), <code>lock</code>, <code>power</code> (the power menu), <code>screenshot</code>, <code>volume: up</code>, <code>volume: down</code>, or <code>volume: mute</code>, spelled as in mc; the construct does not act on <code>run</code>, <code>give</code>, <code>desk</code>, <code>cube</code> as a turn, or <code>drag</code>: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names <code>keys</code> (of the whole setting), <code>help</code>, <code>volume_up</code>, <code>volume_down</code> and <code>mute</code> of earlier versions still load for one release. <code>F1</code> is bound to <code>keys</code> too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant <code>input.grab-any</code>, else F1 reaches the program there, and <code>Super+F1</code> or the hint <code>All keys</code> (which names the key that works) opens the list by a click. The walk keys <code>forward</code>, <code>back</code>, <code>left</code> and <code>right</code> walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in <code>Super+t</code>; with Shift, <code>Super+Shift+e</code> is tried first and then the key as the keymap shifts it, as in <code>Super+E</code>. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning</td>
+<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+c</code>, <code>Super+Shift+c</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code></td>
+<td>keysym name to <code>forward</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>turn_left</code>, <code>turn_right</code>, <code>look_up</code>, <code>look_down</code>, <code>home</code>, <code>fly_in</code>, <code>windows</code>, <code>cube</code> (opens the cube of <code>cube_manager</code>), <code>cylinder</code> (puts a new cylinder two steps ahead, see <a href="../cube-modes/#cylinders">cube modes</a>) or one of the actions that every look has: <code>terminal</code>, <code>launcher</code>, <code>close</code>, <code>keys</code> (the key list), <code>chat</code> (runs <code>chora-chat</code>), <code>lock</code>, <code>power</code> (the power menu), <code>screenshot</code>, <code>volume: up</code>, <code>volume: down</code>, or <code>volume: mute</code>, spelled as in mc; the construct does not act on <code>run</code>, <code>give</code>, <code>desk</code>, <code>cube</code> as a turn, or <code>drag</code>: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names <code>keys</code> (of the whole setting), <code>help</code>, <code>volume_up</code>, <code>volume_down</code> and <code>mute</code> of earlier versions still load for one release. <code>F1</code> is bound to <code>keys</code> too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant <code>input.grab-any</code>, else F1 reaches the program there, and <code>Super+F1</code> or the hint <code>All keys</code> (which names the key that works) opens the list by a click. The walk keys <code>forward</code>, <code>back</code>, <code>left</code> and <code>right</code> walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in <code>Super+t</code>; with Shift, <code>Super+Shift+e</code> is tried first and then the key as the keymap shifts it, as in <code>Super+E</code>. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning</td>
 </tr>
 <tr>
 <td><code>terminal</code></td>
@@ -3445,7 +3445,7 @@ windows of the other flavor.</p>
 </tr>
 <tr>
 <td><code>construct.list</code></td>
-<td>none; answers <code>constructs</code>, the <code>current</code> one, <code>overlay</code>, <code>shown</code>, the <code>camera</code> pose (<code>x</code>, <code>z</code>, <code>yaw</code>, <code>pitch</code>), the <code>panes</code> with <code>name</code>, <code>kind</code>, content, <code>at</code>, <code>yaw</code> and <code>size</code>, and the panes that still wait</td>
+<td>none; answers <code>constructs</code>, the <code>current</code> one, <code>overlay</code>, <code>shown</code>, the <code>camera</code> pose (<code>x</code>, <code>z</code>, <code>yaw</code>, <code>pitch</code>), the <code>panes</code> with <code>name</code>, <code>kind</code>, content, <code>at</code>, <code>yaw</code> and <code>size</code>, the <code>cylinders</code>, and the panes that still wait</td>
 </tr>
 <tr>
 <td><code>construct.leave</code></td>
@@ -3497,11 +3497,23 @@ windows of the other flavor.</p>
 </tr>
 <tr>
 <td><code>geometry.spawn</code></td>
-<td><code>shape</code>: <code>cylinder</code> or <code>cube</code>; for a cylinder <code>slots</code>, 3 to 12 and at least one per face, 8 by default, <code>blur</code>, 2 to 128 logical pixels or 0 for none, 24 by default, and <code>panes</code>, the path of a YAML file of <code>title</code> and <code>text</code> entries (up to 64 KiB, as <code>demo/facts.yaml</code>). Lays the faces of the open cube on the slots of that geometry (D76): a cylinder is a ring of flat slots a small gap apart, its front slot where the front face was, and the space behind it shows blurred through a backdrop. The faces, their window manager and their windows stay; the turn keys, <code>cube.turn</code> and the drag go round the slots, and the slots without a face show the plain fill, or a pane: the first entry of <code>panes</code> on the first slot after the faces, as a group <code>construct-cube-pane-N</code> with the text nodes <code>construct-cube-pane-N-title</code> and <code>construct-cube-pane-N-text</code> over the fill <code>construct-cube-fill-N</code>, which takes the click: a click on a slot without a face turns the cylinder to it, and the label names the slot by the title of its pane. It rests on the front face, or on slot 0 when that face has no slot; a running turn ends. Refused without an open cube. Answers <code>shape</code>, <code>slots</code> and <code>panes</code>, the number of panes shown</td>
+<td><code>shape</code>: <code>cylinder</code>, and <code>slots</code>, 3 to 12, 8 by default: puts a new cylinder of that many seats two steps ahead of the person (D76), or at the nearest free place around them, and the camera turns to it. Each seat is a card, <code>construct-cylinder-NAME-N</code>; a click on it turns the seat to the front. The person steps out of a pane or back from a face first. Refused when there is no room. Answers <code>name</code> and <code>slots</code>. <code>construct.list</code> lists the <code>cylinders</code> with <code>name</code>, <code>at</code>, <code>seats</code> (the name of the pane on each, or null), the <code>front</code> seat and whether it is <code>turning</code></td>
+</tr>
+<tr>
+<td><code>geometry.seat</code></td>
+<td><code>pane</code>, and optionally <code>name</code>, a cylinder, by default the one that the person looks at: the pane glides to the free seat nearest the front, which turns to the person. A window is asked for the size of the seat; any other pane fits whole on it. Answers <code>name</code> and <code>seat</code></td>
+</tr>
+<tr>
+<td><code>geometry.turn</code></td>
+<td><code>by</code>: turns a cylinder by that many seats, positive to the right; optionally its <code>name</code></td>
 </tr>
 <tr>
 <td><code>geometry.despawn</code></td>
-<td>none; gives the faces back to the cube, as <code>geometry.spawn</code> with <code>shape: cube</code>: the backdrop and the slots without a face go</td>
+<td>optionally <code>name</code>: the cylinder fades out, and its panes stay in the space</td>
+</tr>
+<tr>
+<td><code>pane.note</code></td>
+<td><code>title</code>, up to 120 characters, and optionally <code>text</code>, up to 1200, and <code>onto</code>, the name of a cylinder: adds a pane of the construct with that title and text, in view or on the next free seat of that cylinder. The words are the text nodes <code>construct-words-NAME-title</code> and <code>construct-words-NAME-text</code>. Answers <code>name</code>, and <code>seat</code></td>
 </tr>
 <tr>
 <td><code>cube.close</code></td>
@@ -3517,7 +3529,7 @@ windows of the other flavor.</p>
 </tr>
 <tr>
 <td><code>clock.step</code></td>
-<td><code>ms</code>: stops the clock of the glide and the wobble at that time of a recording, and draws one frame; <code>null</code> lets it run again; privileged; <code>choractl record</code> calls it (see <a href="../api/#recording">Recording</a>)</td>
+<td><code>ms</code>, and optionally <code>hold</code> for a take of several recordings: stops the clock of the glide and the wobble at that time of a recording, and draws one frame; <code>null</code> lets it run again; privileged; <code>choractl record</code> calls it (see <a href="../api/#recording">Recording</a>)</td>
 </tr>
 <tr>
 <td><code>window.list</code></td>
@@ -3942,8 +3954,8 @@ with an animated <code>progress</code>, and at the end removes the snapshot. The
 <li><code>keep</code>, the dry run: the windows show again with the opacity they had.</li>
 </ul>
 <p>In construct, <code>all</code> burns every pane of the space where it stands: the
-faces of the cube and the windows on them, the panes on the slots of a
-geometry, and the panes of windows, of window managers and of plugins.
+faces of the cube and the windows on them, the cards of a cylinder, the
+notes, and the panes of windows, of window managers and of plugins.
 With <code>close</code> the apps behind them close: a window on its pane, and the
 windows on the output that a face or a manager's pane shows.</p>
 <p>A burn closes or deletes no window unless <code>close</code> says so. The plugin
