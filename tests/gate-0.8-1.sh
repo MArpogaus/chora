@@ -30,11 +30,28 @@ for _ in $(seq 50); do
     sleep 0.2
 done
 mcp_out=$(mcp_py "$out" <<'PY' 2>&1
-import os, sys, time
+import os, subprocess, sys, time
 from gate_mcp import Mcp
 
 out = sys.argv[1]
 mcp = Mcp()
+pixel_of = os.path.join(os.environ["PYTHONPATH"], "png-pixel.py")
+
+
+def capture_until(name, wanted):
+    """Captures the output until the pixels are `wanted` ({x: colour} at y 400), as a window fades in and moves to its tile;
+    the last capture stays for the checks below."""
+    path = f"{out}/{name}.png"
+    for _ in range(50):
+        mcp.capture_png("capture", {"output": "HEADLESS-1"}, path)
+        got = {x: subprocess.run([sys.executable, "-I", pixel_of, path, str(x), "400"], capture_output=True, text=True).stdout.strip()
+               for x in wanted}
+        if got == wanted:
+            return
+        time.sleep(0.2)
+
+
+RED, BLUE = "255 0 0 255", "0 0 255 255"
 first, second = sorted(n["id"] for n in mcp.json(
     "query_scene", {"selector": "app_id:chora-probe kind:surface"}))
 # The tool of the export itself, not call_method: `client.method` is a
@@ -50,7 +67,7 @@ for _ in range(50):
     time.sleep(0.2)
 else:
     sys.exit(f"tiling.focus left the second window {second} unfocused")
-mcp.capture_png("capture", {"output": "HEADLESS-1"}, f"{out}/before.png")
+capture_until("before", {100: BLUE, 1000: RED})
 # The move request of D31: the agent owns no window, so the core asks
 # tiling, and tiling moves the window into the group on the right.
 mcp.tool("apply_commands", {"commands": [{"create": {
@@ -66,8 +83,7 @@ for _ in range(50):
     time.sleep(0.2)
 else:
     sys.exit(f"tiling never moved the requested window {second}")
-time.sleep(0.5)
-mcp.capture_png("capture", {"output": "HEADLESS-1"}, f"{out}/after.png")
+capture_until("after", {100: RED, 800: BLUE})
 print(f"the MCP client focused {second} and moved it to the right")
 PY
 ) || fail "the MCP client: $mcp_out"

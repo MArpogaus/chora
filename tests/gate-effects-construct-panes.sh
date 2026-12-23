@@ -14,13 +14,7 @@ work=$XDG_CONFIG_HOME
 export PATH=$bin:$PATH
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
+camera() { ctl call construct construct.list | jq -c .camera; }
 inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 opacity() { ctl query "id:$1" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(float(n[0].get("opacity", 1)) if n else "gone")'; }
 rect() { ctl query "id:construct-manager-tiling-source" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(*[round(v) for v in n[0]["rects"]["HEADLESS-1"]] if n and n[0]["rects"] else [0, 0, 0, 0])'; }
@@ -55,10 +49,11 @@ ok "the burn closed the window on the output of the pane"
 for id in "$pane" "$pane-mirror"; do
     [ "$(opacity "$id")" = 0.0 ] || fail "$id shows after the burn: opacity $(opacity "$id"): $reply"
 done
+before=$(camera)
 inject '[{"key": {"key": "w", "state": "pressed"}}]'
-sleep 0.5
+until_ok 'test "$(camera)" != "$before"' 40 || fail "the person does not walk: $before"
 inject '[{"key": {"key": "w", "state": "released"}}]'
-sleep 0.3
+settled camera
 for id in "$pane" "$pane-mirror"; do
     [ "$(opacity "$id")" = 0.0 ] || fail "$id shows again after a walk: opacity $(opacity "$id")"
 done
