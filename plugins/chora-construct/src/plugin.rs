@@ -61,7 +61,7 @@ impl Plugin for Construct {
             m if m.starts_with("screencast.") => chora_kit::screencast::answer(m),
             chora_kit::clock::METHOD => {
                 chora_kit::clock::step(params)?;
-                self.animation_frame().map_err(rejected)?;
+                self.moving_frame().map_err(rejected)?;
                 Ok(Value::Null)
             }
             "cube.open" => {

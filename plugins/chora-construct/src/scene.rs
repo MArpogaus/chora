@@ -95,20 +95,27 @@ impl Construct {
         (self.cube_deadline().into_iter())
             .chain(self.lifts.values().filter(|l| !l.lands).map(|lift| {
                 let left = lift.until();
-                Instant::now() + left.saturating_duration_since(chora_kit::clock::now())
+                let left = left.saturating_duration_since(chora_kit::clock::now());
+                Instant::now() + left.max(self.next_frame_in())
             }))
             .chain(self.hint_deadline())
-            .chain(self.rising().then(|| Instant::now() + FRAME))
+            .chain((self.rising()).then(|| Instant::now() + self.next_frame_in()))
             .chain(self.doors.deadline())
             .fold(wait, |wait, t| {
                 wait.min(t.saturating_duration_since(Instant::now()))
             })
     }
 
-    /// The time to the next frame of the animations.
+    /// The time to the next frame of the animations. A frame shows
+    /// nothing new while a recording holds the clock: the next step draws.
     fn next_frame_in(&self) -> Duration {
-        self.framed
-            .map_or(FRAME, |at| FRAME.saturating_sub(at.elapsed()))
+        let Some((real, clock)) = self.framed else {
+            return Duration::ZERO;
+        };
+        if chora_kit::clock::held() && chora_kit::clock::now() == clock {
+            return FRAME;
+        }
+        FRAME.saturating_sub(real.elapsed())
     }
 
     /// Handles events; during a glide, frames come every 16 ms.
@@ -131,15 +138,23 @@ impl Construct {
     /// frame for each of them the construct answered nobody for 10 s.
     pub(crate) fn after_event(&mut self) -> Result<(), ClientError> {
         self.tick()?;
-        self.lifted()?;
-        self.hold_pane()?;
         self.check_cube()?;
-        if self.framed.is_none_or(|at| at.elapsed() >= FRAME) {
-            self.animation_frame()?;
-            self.framed = Some(Instant::now());
+        if self.next_frame_in().is_zero() {
+            self.moving_frame()?;
         }
         self.recolour()?;
         self.draw_hints()
+    }
+
+    /// One frame of all that moves: the lifts, a pane that the pointer
+    /// holds and the animations. A step of a recording draws it too, before
+    /// it answers, so that the picture of the step shows it.
+    pub(crate) fn moving_frame(&mut self) -> Result<(), ClientError> {
+        self.lifted()?;
+        self.hold_pane()?;
+        self.animation_frame()?;
+        self.framed = Some((Instant::now(), chora_kit::clock::now()));
+        Ok(())
     }
 
     /// One frame of the glide of the camera, of the wobbles and of the

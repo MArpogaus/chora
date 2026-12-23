@@ -790,8 +790,9 @@ struct Construct {
     glow_bend: wobble::GlowBend,
     /// The wobble of the panes of own windows that the modifier drags.
     effects: effects::Driver,
-    /// When the last frame of the animations was drawn.
-    framed: Option<Instant>,
+    /// When the last frame of all that moves was drawn, on the wall clock,
+    /// and which time of the animations it shows.
+    framed: Option<(Instant, Instant)>,
     /// The cube of virtual outputs and their window manager.
     cube: Option<cube::Host>,
     /// The window managers of the panes (`wm.rs`).

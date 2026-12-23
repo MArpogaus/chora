@@ -1103,23 +1103,37 @@ fn dark_mode_cross_fades_the_glass_of_the_hud_with_the_space() {
     );
 }
 
-/// The desktops of a new cube send hundreds of events as they start. Each one
-/// drew a frame of the running animation, so the calls behind them waited for
-/// 10 s: one frame in 16 ms is enough.
-#[test]
-fn a_burst_of_events_draws_no_frame_for_each_event() {
-    let (mut construct, methods) = on_fake_core("burst");
+/// The commits to the scene that a fake core saw.
+fn applied(methods: &chora_kit::testing::Log) -> usize {
+    let seen = methods.lock().expect("the log");
+    seen.iter().filter(|m| *m == "scene.apply").count()
+}
+
+/// A construct whose camera glides and whose pane, a note, lifts to its place.
+fn on_the_move(tag: &str) -> (Construct, chora_kit::testing::Log) {
+    let (mut construct, methods) = on_fake_core(tag);
     construct.output = Some(chora_kit::testing::output("test"));
+    let note = json!({"title": "one", "text": "moves"});
+    runtime::Plugin::method(&mut construct, "pane.note", note).expect("a note");
     let goal = Pose {
         x: 900.0,
         ..construct.pose
     };
     construct.glide_to(goal, 60_000.0, None);
-    let applied = |methods: &chora_kit::testing::Log| {
-        let seen = methods.lock().expect("the log");
-        seen.iter().filter(|m| *m == "scene.apply").count()
-    };
+    let from = construct.placed_with(&construct.panes[0], false);
+    construct
+        .glide_pane(0, ([300.0, 900.0], 0.0), from)
+        .expect("a lift");
     construct.after_event().expect("the first frame");
+    (construct, methods)
+}
+
+/// The desktops of a new cube send hundreds of events as they start. Each one
+/// drew a frame of the running animation and of the lifts, so the calls behind
+/// them waited for 10 s: one frame in 16 ms is enough.
+#[test]
+fn a_burst_of_events_draws_no_frame_for_each_event() {
+    let (mut construct, methods) = on_the_move("burst");
     let (before, began) = (applied(&methods), Instant::now());
     std::thread::sleep(FRAME);
     for _ in 0..300 {
@@ -1129,7 +1143,29 @@ fn a_burst_of_events_draws_no_frame_for_each_event() {
     let drawn = applied(&methods) - before;
     assert!(drawn > 0, "the glide moves");
     assert!(
-        u128::try_from(drawn).is_ok_and(|n| n <= 2 * frames),
+        u128::try_from(drawn).is_ok_and(|n| n <= 3 * frames),
         "{drawn} transactions for {frames} frames of 300 events"
     );
+}
+
+/// A tiling desktop opened during a recording: the clock stood, and each event
+/// still drew the same picture again, until the step of the next frame got no
+/// answer in time. The step draws the frame, the lifts too, and nothing else does.
+#[test]
+fn a_held_clock_draws_only_with_its_steps() {
+    let step = |construct: &mut Construct, ms: f64| {
+        let params = json!({"ms": ms, "hold": true});
+        runtime::Plugin::method(construct, chora_kit::clock::METHOD, params).expect("a step");
+    };
+    let (mut construct, methods) = on_the_move("held-clock");
+    step(&mut construct, 0.0);
+    let before = applied(&methods);
+    for _ in 0..5 {
+        std::thread::sleep(FRAME);
+        construct.after_event().expect("the steps after an event");
+    }
+    assert_eq!(applied(&methods), before, "the clock stands");
+    step(&mut construct, 33.0);
+    assert_eq!(applied(&methods), before + 2, "the lift and the glide");
+    chora_kit::clock::set(None);
 }
