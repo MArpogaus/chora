@@ -428,6 +428,7 @@ impl Construct {
             })
             .filter_map(|p| p.window().map(str::to_owned))
             .filter(|surface| !self.spawned.contains(surface))
+            .filter(|surface| !host.drops_later.iter().any(|d| d.surface == *surface))
             .collect();
         let to = self.face_manager();
         for surface in covered {

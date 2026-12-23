@@ -755,6 +755,7 @@ fn the_end_of_a_lift_does_not_place_a_dragged_pane_again() {
     let lift = |path| Lift {
         start: chora_kit::clock::now(),
         path,
+        lands: false,
     };
     let moves_it = |commands: &[Command]| {
         commands.iter().any(|c| {
@@ -797,7 +798,14 @@ fn the_lift_moves_the_pane_frame_by_frame_to_its_place() {
     };
     let start = chora_kit::clock::now();
     let path = vec![("n".into(), at(0.0), at(100.0))];
-    construct.lifts.insert("n".into(), Lift { start, path });
+    construct.lifts.insert(
+        "n".into(),
+        Lift {
+            start,
+            path,
+            lands: false,
+        },
+    );
     let ms = |t: f64| start + std::time::Duration::from_secs_f64(t / 1000.0);
     let x = |commands: Vec<Command>| match commands.as_slice() {
         [Command::Update { props, .. }] => (
@@ -830,6 +838,7 @@ fn a_pane_that_is_gone_lifts_no_more() {
     let lift = Lift {
         start: chora_kit::clock::now(),
         path: vec![("n".into(), props.clone(), props)],
+        lands: false,
     };
     construct.lifts.insert("gone".into(), lift);
     construct.lifted().unwrap();
@@ -883,7 +892,14 @@ fn the_pane_follows_the_pointer_during_the_lift() {
     let to = construct.placed_with(&construct.panes[0], false);
     let start = chora_kit::clock::now();
     let path = lift_steps(&from, &to);
-    construct.lifts.insert("p".into(), Lift { start, path });
+    construct.lifts.insert(
+        "p".into(),
+        Lift {
+            start,
+            path,
+            lands: false,
+        },
+    );
     let mut last = left(&from).expect("the start");
     let mut at = last;
     for k in 1..=8_u32 {

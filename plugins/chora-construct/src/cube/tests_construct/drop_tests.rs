@@ -92,6 +92,33 @@ fn lists_window_move(core: &FakeCore) {
     });
 }
 
+/// Drops the pane in the hand at `point` of `output` and lets its window
+/// land on the face; answers whether the face took the drop.
+fn dropped(construct: &mut Construct, output: &str, point: [f64; 2]) -> bool {
+    chora_kit::clock::set(Some(0.0));
+    let went = construct.drop_on_a_face(output, point).unwrap();
+    chora_kit::clock::set(Some(crate::LIFT_MS + 1.0));
+    land(construct);
+    chora_kit::clock::set(None);
+    went
+}
+
+/// One turn of the loop of the construct for the drops that land.
+fn land(construct: &mut Construct) {
+    construct.lifted().unwrap();
+    land_dropped(construct);
+}
+
+/// The look of the loop at the drops, without the frame of the lifts.
+fn land_dropped(construct: &mut Construct) {
+    if let Some(host) = construct.cube.as_mut() {
+        for late in &mut host.drops_later {
+            late.wait.at = std::time::Instant::now();
+        }
+    }
+    construct.check_cube().unwrap();
+}
+
 /// The methods that the construct called on other clients, by
 /// `methods.call`, with their parameters.
 fn called(lines: &Log) -> Vec<(String, Value)> {
@@ -130,9 +157,7 @@ fn keys_with_the_construct(core: &FakeCore) -> bool {
 fn a_drop_onto_the_front_face_stood_back_steps_in_with_the_window() {
     let (mut construct, _core, lines) = dragging_stood_back("drop-front");
     assert_eq!(mode(&construct), Mode::Navigate, "the cube stands back");
-    let went = construct
-        .drop_on_a_face("VIRTUAL-1", [640.0, 400.0])
-        .unwrap();
+    let went = dropped(&mut construct, "VIRTUAL-1", [640.0, 400.0]);
     assert!(went, "the window goes to xp");
     let moved = called(&lines);
     assert!(
@@ -160,9 +185,7 @@ fn a_drop_onto_the_front_face_stood_back_steps_in_with_the_window() {
 #[test]
 fn a_drop_onto_another_face_stood_back_keeps_the_keyboard() {
     let (mut construct, core, lines) = dragging_stood_back("drop-side");
-    let went = construct
-        .drop_on_a_face("VIRTUAL-2", [640.0, 400.0])
-        .unwrap();
+    let went = dropped(&mut construct, "VIRTUAL-2", [640.0, 400.0]);
     assert!(went, "the window goes to xp");
     assert_eq!(
         mode(&construct),
@@ -197,9 +220,7 @@ fn told(lines: &Log) -> Vec<String> {
 fn a_drop_that_xp_cannot_place_is_told_and_stays_stood_back() {
     let (mut construct, core, lines) = dragging_stood_back("drop-unplaced");
     core.refuse_next("methods.call");
-    let went = construct
-        .drop_on_a_face("VIRTUAL-1", [640.0, 400.0])
-        .unwrap();
+    let went = dropped(&mut construct, "VIRTUAL-1", [640.0, 400.0]);
     assert!(went, "the window went to xp all the same");
     assert_eq!(
         called(&lines).first().map(|(m, _)| m.clone()).as_deref(),
@@ -290,9 +311,7 @@ fn a_drop_on_a_third_face_leaves_no_key_for_the_step_in_after_a_turn_back() {
     construct.turn_cube(1, Some(0), false).unwrap();
     construct.step_cube().unwrap();
     assert_eq!(construct.cube.as_ref().unwrap().front_face(), (1, 3));
-    let went = construct
-        .drop_on_a_face("VIRTUAL-3", [640.0, 400.0])
-        .unwrap();
+    let went = dropped(&mut construct, "VIRTUAL-3", [640.0, 400.0]);
     assert!(went, "the window goes to xp");
     construct.turn_cube(-1, Some(0), false).unwrap();
     construct.step_cube().unwrap();
@@ -334,7 +353,7 @@ fn a_drop_near_an_edge_lands_whole_on_the_face() {
         ("drop-left", [5.0, 10.0]),
     ] {
         let (mut construct, _core, lines) = dragging_stood_back(tag);
-        assert!(construct.drop_on_a_face("VIRTUAL-1", point).unwrap());
+        assert!(dropped(&mut construct, "VIRTUAL-1", point));
         let [x, y] = placed_at(&lines, "s1");
         let (title, bar) = (32.0, 40.0);
         assert!(
@@ -354,11 +373,7 @@ fn a_drop_near_an_edge_lands_whole_on_the_face() {
 #[test]
 fn after_a_drop_into_the_front_face_the_bar_tells_put_back() {
     let (mut construct, core, _lines) = dragging_stood_back("drop-back");
-    assert!(
-        construct
-            .drop_on_a_face("VIRTUAL-1", [640.0, 400.0])
-            .unwrap()
-    );
+    assert!(dropped(&mut construct, "VIRTUAL-1", [640.0, 400.0]));
     construct.book.forget("s1");
     construct.panes.retain(|p| p.window() != Some("s1"));
     construct.core_focus = Some("s1".into());
@@ -393,10 +408,15 @@ fn a_refused_drop_snaps_the_pane_back() {
     let (mut construct, core, lines) = dragging_stood_back("drop-refused");
     let home = construct.moving.as_ref().unwrap().at;
     construct.panes[0].at = [300.0, 900.0];
-    core.refuse_next("scene.apply");
+    chora_kit::clock::set(Some(0.0));
     let handled = construct
         .drop_on_a_face("VIRTUAL-1", [640.0, 400.0])
         .unwrap();
+    chora_kit::clock::set(Some(crate::LIFT_MS + 1.0));
+    construct.lifted().unwrap();
+    core.refuse_next("scene.apply");
+    land_dropped(&mut construct);
+    chora_kit::clock::set(None);
     assert!(
         handled,
         "the drop over the face is taken, not left to the space"
@@ -406,6 +426,205 @@ fn a_refused_drop_snaps_the_pane_back() {
     assert!(
         !told(&lines).is_empty(),
         "the refusal is told: {:?}",
+        called(&lines)
+    );
+}
+
+/// Draws the nodes of the one pane, which the fixture leaves out.
+fn draw_the_pane(construct: &mut Construct) {
+    let pane = &construct.panes[0];
+    let group = |id| Command::Create {
+        id,
+        kind: NodeKind::Group,
+        parent: PANES.into(),
+        props: PropsUpdate::default(),
+    };
+    let mut nodes = [pane.node(), pane.mirror()].map(group).to_vec();
+    nodes.extend(construct.placed(pane));
+    construct.rt.conn.apply(nodes).unwrap();
+}
+
+/// The corners of the pane `node` in the world, if it shows.
+fn corners_of(core: &FakeCore, node: &str) -> Option<[[f64; 3]; 4]> {
+    let model = core.model();
+    let model = model.lock().unwrap();
+    let m = *model.scene.node(node)?.props.transform.matrix();
+    let [w, h] = super::PANE;
+    let at = |[u, v]: [f64; 2]| [0, 1, 2].map(|r| m[r] * u + m[4 + r] * v + m[12 + r]);
+    Some([[0.0, 0.0], [w, 0.0], [0.0, h], [w, h]].map(at))
+}
+
+/// The film of 12-22 at 62.9 s: a window dropped on a face left its pane at
+/// once, was nowhere until xp had answered, and stood on the face smaller
+/// than it was in the hand. The pane goes from the hand to the place of the
+/// window on the face, with no jump, and it is a pane until it lies there
+/// and xp answers.
+#[test]
+fn a_dropped_window_goes_to_its_place_on_the_face_before_xp_gets_it() {
+    let (mut construct, core, lines) = dragging_stood_back("drop-lands");
+    draw_the_pane(&mut construct);
+    let node = construct.panes[0].node();
+    let corners = |core: &FakeCore| corners_of(core, &node);
+    let mut last = corners(&core).expect("the pane in the hand");
+    chora_kit::clock::set(Some(0.0));
+    let point = [640.0, 300.0];
+    assert!(construct.drop_on_a_face("VIRTUAL-1", point).unwrap());
+    let [w, h] = super::PANE;
+    let [x, y] = crate::pull::whole_on_face(point, [w, h], [1280.0, 800.0]);
+    let top = f64::from(y) + crate::stand::MIDDLE_ABOVE_CLIENT;
+    let corner = [f64::from(x) - w / 2.0, top];
+    let mut place = [0.0; 16];
+    let (mut ms, mut steps) = (0.0, Vec::new());
+    while !called(&lines).iter().any(|(m, _)| m == "window.move") {
+        place = construct.cube.as_ref().unwrap().landing_place(0, corner);
+        let now = corners(&core).unwrap_or_else(|| panic!("no window at {ms} ms"));
+        let far = |a: &[f64; 3], b: &[f64; 3]| a.iter().zip(b).map(|(a, b)| (a - b).abs()).sum();
+        let step: f64 = (last.iter().zip(&now))
+            .map(|(a, b)| far(a, b))
+            .fold(0.0, f64::max);
+        steps.push(step);
+        last = now;
+        land_dropped(&mut construct);
+        assert!(ms < 2.0 * crate::LIFT_MS, "xp never got the window");
+        ms += 1000.0 / 30.0;
+        chora_kit::clock::set(Some(ms));
+        construct.lifted().unwrap();
+    }
+    chora_kit::clock::set(None);
+    assert!(steps.len() > 5, "the window went at once: {steps:?}");
+    let whole: f64 = steps.iter().sum();
+    let most = steps.iter().copied().fold(0.0, f64::max);
+    assert!(whole > 50.0 && most < 0.25 * whole, "a jump: {steps:?}");
+    for (corner, shown) in [[0.0, 0.0], [w, 0.0], [0.0, h], [w, h]].iter().zip(&last) {
+        for r in 0..3 {
+            let on_face = place[r] * corner[0] + place[4 + r] * corner[1] + place[12 + r];
+            assert!(
+                (on_face - shown[r]).abs() < 1.0,
+                "{shown:?} is not on {place:?}"
+            );
+        }
+    }
+}
+
+/// Where the lower right corner of a pane of `size` at `node` is.
+fn far_corner(core: &FakeCore, node: &str) -> ([f64; 2], [f64; 3]) {
+    let model = core.model();
+    let model = model.lock().unwrap();
+    let props = &model.scene.node(node).unwrap().props;
+    let (m, size) = (*props.transform.matrix(), props.size.unwrap());
+    let corner = [0, 1, 2].map(|r| m[r] * size[0] + m[4 + r] * size[1] + m[12 + r]);
+    (size, corner)
+}
+
+/// The sizes that the construct asked of the window `s1` as no maximized
+/// one, and whether a pane got its size in the same transaction.
+fn asked_sizes(lines: &Log) -> Vec<(Value, bool)> {
+    let mut asked = Vec::new();
+    for line in lines.lock().unwrap().iter() {
+        let params = line.strip_prefix("scene.apply ").unwrap_or_default();
+        let Ok(value) = serde_json::from_str::<Value>(params) else {
+            continue;
+        };
+        let commands = value["commands"].as_array().cloned();
+        let commands = commands.unwrap_or_default();
+        let sizes = |c: &&Value| c["update"]["props"]["size"].is_array();
+        let with_pane = commands.iter().any(|c| sizes(&c));
+        let own = (commands.iter()).filter(|c| c["configure"]["surface"] == "s1");
+        let own = own.filter(|c| !c["configure"]["states"].to_string().contains("maximized"));
+        asked.extend(own.map(|c| (c["configure"]["size"].clone(), with_pane)));
+    }
+    asked
+}
+
+/// The film of 12-23: a terminal fills its pane while it is one and takes
+/// its own size on the way to the face. The core showed the small window in
+/// the frame of the large one until the construct had heard of it. The drop
+/// asks for the size that the window had before it was a pane, in the
+/// transaction that gives the pane that size, so both change in one frame;
+/// the frame of the pane stays where it is in that moment.
+#[test]
+fn a_dropped_window_takes_its_own_size_in_the_frame_of_its_pane() {
+    let (mut construct, core, lines) = dragging_stood_back("drop-own-size");
+    draw_the_pane(&mut construct);
+    let node = construct.panes[0].node();
+    construct.own_sizes.insert("s1".into(), [240.0, 160.0]);
+    chora_kit::clock::set(Some(0.0));
+    let before = far_corner(&core, &node).1;
+    let point = [640.0, 300.0];
+    assert!(construct.drop_on_a_face("VIRTUAL-1", point).unwrap());
+    assert_eq!(asked_sizes(&lines), [(json!([240, 160]), true)]);
+    let (size, after) = far_corner(&core, &node);
+    assert!((size[0] - 240.0).abs() < 0.5 && (size[1] - 160.0).abs() < 0.5);
+    let jump = before.iter().zip(after).map(|(a, b)| (a - b).abs());
+    let jump = jump.fold(0.0, f64::max);
+    assert!(jump < 1.0, "the frame of the pane jumps by {jump}");
+    chora_kit::clock::set(Some(crate::LIFT_MS + 1.0));
+    land(&mut construct);
+    chora_kit::clock::set(None);
+    let want = crate::pull::whole_on_face(point, [240.0, 160.0], [1280.0, 800.0]);
+    let got = crate::pull::point_on_face(placed_at(&lines, "s1"));
+    assert_eq!(got, want, "at the place of a window of its own size");
+}
+
+/// A window that never had a size of its own leaves most of the face free.
+#[test]
+fn a_dropped_window_without_a_size_of_its_own_leaves_room_on_the_face() {
+    let (mut construct, _core, lines) = dragging_stood_back("drop-no-size");
+    construct.panes[0].size = [1280.0, 720.0];
+    draw_the_pane(&mut construct);
+    let point = [640.0, 300.0];
+    assert!(construct.drop_on_a_face("VIRTUAL-1", point).unwrap());
+    assert_eq!(asked_sizes(&lines), [(json!([768, 432]), true)]);
+}
+
+/// A window may take another size than the one it was asked for: the pane
+/// keeps its frame in that moment and lands at the size that shows.
+#[test]
+fn a_window_that_resizes_on_its_way_lands_at_the_size_it_has() {
+    let (mut construct, core, lines) = dragging_stood_back("drop-shrinks");
+    draw_the_pane(&mut construct);
+    let node = construct.panes[0].node();
+    chora_kit::clock::set(Some(0.0));
+    let point = [640.0, 300.0];
+    assert!(construct.drop_on_a_face("VIRTUAL-1", point).unwrap());
+    chora_kit::clock::set(Some(50.0));
+    construct.lifted().unwrap();
+    let before = far_corner(&core, &node).1;
+    let own = [220.0, 150.0];
+    construct.resize("s1", own).unwrap();
+    let (size, after) = far_corner(&core, &node);
+    assert!((size[0] - own[0]).abs() < 0.5 && (size[1] - own[1]).abs() < 0.5);
+    let jump = before.iter().zip(after).map(|(a, b)| (a - b).abs());
+    let jump = jump.fold(0.0, f64::max);
+    assert!(jump < 1.0, "the frame of the pane jumps by {jump}");
+    chora_kit::clock::set(Some(crate::LIFT_MS + 51.0));
+    land(&mut construct);
+    chora_kit::clock::set(None);
+    let want = crate::pull::whole_on_face(point, own, [1280.0, 800.0]);
+    let got = crate::pull::point_on_face(placed_at(&lines, "s1"));
+    assert_eq!(got, want, "at the place of a window of its own size");
+}
+
+/// A person who steps in while the dropped window still lands has it with
+/// the keyboard once it is on the face, as after a drop that landed first.
+#[test]
+fn a_step_in_during_the_landing_still_ends_with_the_window() {
+    let (mut construct, _core, lines) = dragging_stood_back("drop-step-in");
+    chora_kit::clock::set(Some(0.0));
+    let point = [640.0, 400.0];
+    assert!(construct.drop_on_a_face("VIRTUAL-1", point).unwrap());
+    let step_in = chora_kit::modes::Act::StepIn;
+    construct
+        .mode_act(step_in, crate::modes::By::Person)
+        .unwrap();
+    assert_eq!(mode(&construct), Mode::Use);
+    assert!(!activated(&lines, "s1"), "the window still lands");
+    chora_kit::clock::set(Some(crate::LIFT_MS + 1.0));
+    land(&mut construct);
+    chora_kit::clock::set(None);
+    assert!(
+        activated(&lines, "s1"),
+        "it has the keyboard: {:?}",
         called(&lines)
     );
 }
@@ -428,9 +647,7 @@ fn a_drop_while_the_face_manager_starts_waits_and_lands_at_the_drop_point() {
         None
     });
     let began = std::time::Instant::now();
-    let went = construct
-        .drop_on_a_face("VIRTUAL-1", [640.0, 400.0])
-        .unwrap();
+    let went = dropped(&mut construct, "VIRTUAL-1", [640.0, 400.0]);
     let took = began.elapsed();
     assert!(went, "the window goes to xp");
     assert!(
@@ -442,6 +659,7 @@ fn a_drop_while_the_face_manager_starts_waits_and_lands_at_the_drop_point() {
         && !called(&lines).iter().any(|(m, _)| m == "window.move")
     {
         std::thread::sleep(std::time::Duration::from_millis(50));
+        construct.lifted().unwrap();
         construct.check_cube().unwrap();
     }
     let ok = called(&lines)

@@ -228,6 +228,7 @@ enum Content {
 }
 
 /// A pane in the space.
+#[derive(Clone)]
 struct Pane {
     /// The short label for voice, unique in the space.
     name: String,
@@ -480,6 +481,9 @@ struct Lift {
     start: Instant,
     /// Each node of the pane with its props at the start and at the end.
     path: Vec<LiftStep>,
+    /// The pane lands on a face of the cube, at the end of the path, and
+    /// stays there until its window went to the window manager of the face.
+    lands: bool,
 }
 
 impl Lift {
@@ -731,6 +735,9 @@ struct Construct {
     /// The windows of the panes that have no buffer yet: their pane and
     /// its mirror image are clear until the first buffer comes.
     unfilled: Vec<String>,
+    /// The size that a window had before it filled its pane, by surface: a
+    /// drop on a face asks for it.
+    own_sizes: BTreeMap<String, [f64; 2]>,
     /// The windows that opened by themselves (the voice or a shell
     /// started the program) and became panes: they stay panes when the
     /// cube steps in, and no manager of the faces adopts them (dj2-20).
@@ -894,6 +901,7 @@ impl Construct {
             label_glass: None,
             label_text: String::new(),
             unfilled: Vec::new(),
+            own_sizes: BTreeMap::new(),
             spawned: Vec::new(),
             notice_id: None,
             glass: Glass::default(),

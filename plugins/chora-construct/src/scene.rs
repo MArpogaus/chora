@@ -92,7 +92,7 @@ impl Construct {
             Duration::from_secs(3600)
         };
         (self.cube_deadline().into_iter())
-            .chain(self.lifts.values().map(|lift| {
+            .chain(self.lifts.values().filter(|l| !l.lands).map(|lift| {
                 let left = lift.until();
                 Instant::now() + left.saturating_duration_since(chora_kit::clock::now())
             }))

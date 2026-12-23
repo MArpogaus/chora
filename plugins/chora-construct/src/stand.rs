@@ -90,10 +90,17 @@ pub(crate) struct LateDrop {
     pub(crate) output: String,
     /// The drop point in the face, the size of the pane the window came
     /// from and the size of the face: the window goes where it fits whole
-    /// (`whole_on_face`) once the manager shows its size.
+    /// (`whole_on_face`) at the size that it takes on the way.
     pub(crate) point: [f64; 2],
     pub(crate) pane: [f64; 2],
     pub(crate) face: [f64; 2],
+    /// Where the drag took the pane, its centre and its yaw: it goes back
+    /// there when the manager does not take the window.
+    pub(crate) home: ([f64; 2], f64),
+    /// The cube stood back at the drop, so the window comes with a step in.
+    pub(crate) stood_back: bool,
+    /// The manager answered: it places the window once that has landed.
+    pub(crate) ready: bool,
     pub(crate) wait: Put,
 }
 
@@ -101,6 +108,7 @@ impl LateDrop {
     pub(crate) fn new(
         (surface, to, output): (&str, &str, &str),
         (point, pane, face): ([f64; 2], [f64; 2], [f64; 2]),
+        (home, stood_back): (([f64; 2], f64), bool),
         limit: std::time::Duration,
     ) -> Self {
         Self {
@@ -110,6 +118,9 @@ impl LateDrop {
             point,
             pane,
             face,
+            home,
+            stood_back,
+            ready: false,
             wait: Put::new(surface, Instant::now(), limit),
         }
     }

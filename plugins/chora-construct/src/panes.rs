@@ -219,13 +219,19 @@ pub(crate) fn mirror_size(size: [f64; 2]) -> [f64; 2] {
     size.map(|s| (s / MIRROR_SCALE).ceil())
 }
 
+/// Asks the window to fill a pane of `size`.
 pub(crate) fn configure(surface: &str, size: [f64; 2]) -> Command {
+    sized(surface, size, vec![ToplevelState::Maximized])
+}
+
+/// Asks the window for a size and its `states`.
+pub(crate) fn sized(surface: &str, size: [f64; 2], states: Vec<ToplevelState>) -> Command {
     #[allow(clippy::cast_possible_truncation, reason = "clamped to PANE_MAX")]
     let size = size.map(|s| s.round().clamp(1.0, PANE_MAX) as i32);
     Command::Configure {
         surface: surface.into(),
         size: Some(size),
-        states: vec![ToplevelState::Maximized],
+        states,
     }
 }
 
@@ -489,8 +495,8 @@ impl Construct {
     /// The size and the transform of a pane, of its mirror image and of
     /// the shader node of its source, after a move or a resize.
     pub(crate) fn placed(&self, pane: &Pane) -> Vec<Command> {
-        let lifting =
-            (self.lifts.get(&pane.name)).is_some_and(|lift| chora_kit::clock::now() < lift.until());
+        let lifting = (self.lifts.get(&pane.name))
+            .is_some_and(|lift| lift.lands || chora_kit::clock::now() < lift.until());
         self.placed_with(pane, lifting)
     }
 

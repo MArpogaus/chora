@@ -113,6 +113,9 @@ pub(crate) fn face_under(
     })
 }
 
+/// The centre and the yaw of a pane.
+type Seat = ([f64; 2], f64);
+
 /// Whether an output is a face of the cube: a virtual output that the
 /// construct added. The release of a drag over a face names that output
 /// and the point in it, since a face forwards the pointer (D69).
@@ -172,6 +175,10 @@ fn pull_depth(face: Option<f64>, focal: f64) -> f64 {
 
 /// The ids of the title bars of the windows of xp start with this.
 const TITLE: &str = "xp-title-";
+
+/// The share of a face, each way, that a window without a size of its own
+/// takes at most when it is dropped there.
+const ON_FACE: f64 = 0.6;
 
 /// The props between `from` at 0 and `to` at 1: the transform and the size.
 fn blend(from: &PropsUpdate, to: &PropsUpdate, e: f64) -> PropsUpdate {
@@ -290,8 +297,10 @@ impl Construct {
     /// holds its whole quad only face on.
     /// The window goes to the window manager whose claim holds that point
     /// of the output of the face, as a drop on a screen does (D55), and
-    /// that manager is asked to put it at the drop point. Returns whether
-    /// the window went; else the drop of the space takes the pane.
+    /// that manager is asked to put it at the drop point, once the pane
+    /// has gone from the hand to that place ([`Self::land_on`]): the window
+    /// shows in every frame. Returns whether
+    /// the window goes; else the drop of the space takes the pane.
     pub(crate) fn drop_on_a_face(
         &mut self,
         output: &str,
@@ -331,16 +340,17 @@ impl Construct {
         let Some(to) = holder.map_err(ClientError::Rpc)? else {
             return Ok(false);
         };
-        if let Err(err) = self.give(&surface, &to) {
-            crate::log::log_warn!("chora-construct: {surface} stays a pane: {err}");
-            return self.snap_back(&to, &err.to_string()).map(|()| true);
-        }
-        if let Some(moving) = self.moving.take() {
-            self.effects.release(&moving.name);
-        }
-        let face = corner.size.map(f64::from);
-        let late =
-            crate::stand::LateDrop::new((&surface, &to, &output), (point, size, face), PUT_LIMIT);
+        let Some(moving) = self.moving.take() else {
+            return Ok(false);
+        };
+        self.effects.release(&moving.name);
+        let late = crate::stand::LateDrop::new(
+            (&surface, &to, &output),
+            (point, size, corner.size.map(f64::from)),
+            ((moving.at, moving.yaw), self.stands_back()),
+            PUT_LIMIT,
+        );
+        self.land_on(&late)?;
         if let Some(host) = self.cube.as_mut() {
             host.drops_later.push(late);
         }
@@ -348,13 +358,133 @@ impl Construct {
         Ok(true)
     }
 
+    /// The cube stands back, or is on its way there.
+    fn stands_back(&self) -> bool {
+        (self.cube.as_ref()).is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Navigate)
+    }
+
+    /// The pane of a dropped window goes over `LIFT_MS` from the hand to
+    /// the place that the window gets on its face, the way of a pull out
+    /// ([`Self::lift_out`]) backwards, and stays there until the window
+    /// went. A face that moves takes the pane along ([`Self::lift_at`]).
+    /// A window of the construct fills its pane no more: it is asked for
+    /// the size that it lands with in the transaction that gives the pane
+    /// that size, so that the core shows both in one frame.
+    fn land_on(&mut self, late: &crate::stand::LateDrop) -> Result<(), ClientError> {
+        let of_drop = |p: &crate::Pane| p.window() == Some(&late.surface);
+        let Some(i) = self.panes.iter().position(of_drop) else {
+            return Ok(());
+        };
+        let start = chora_kit::clock::now();
+        let name = self.panes[i].name.clone();
+        let on_the_way = (self.lifts.get(&name)).map(|lift| self.lift_at(&name, lift, start));
+        let mut from = on_the_way.unwrap_or_else(|| self.placed_with(&self.panes[i], false));
+        let mut commands = Vec::new();
+        if self.panes[i].attached {
+            let size = self.landing_size(&self.panes[i], late.face);
+            self.panes[i].size = size;
+            commands.push(crate::panes::sized(&late.surface, size, Vec::new()));
+        }
+        let Some((_, (at, yaw), to)) = self.on_its_face(late) else {
+            return Ok(());
+        };
+        (self.panes[i].at, self.panes[i].yaw) = (at, yaw);
+        refit(&mut from, &to);
+        commands.extend(from.clone());
+        let path = lift_steps(&from, &to);
+        let lands = true;
+        self.lifts.insert(name, Lift { start, path, lands });
+        self.rt.conn.apply(commands)?;
+        self.frame()
+    }
+
+    /// The size that the window of `pane` lands with on a face of the size
+    /// `face`: the one it had before it filled its pane, else the one of
+    /// the pane within `ON_FACE` of the face, so that the face shows.
+    fn landing_size(&self, pane: &crate::Pane, face: [f64; 2]) -> [f64; 2] {
+        let own = pane.window().and_then(|w| self.own_sizes.get(w));
+        own.copied().unwrap_or_else(|| {
+            let share = |axis: usize| face[axis] * ON_FACE / pane.size[axis].max(1.0);
+            let scale = share(0).min(share(1)).min(1.0);
+            pane.size.map(|side| (side * scale).round())
+        })
+    }
+
+    /// The pane `i` as it shows now on its way to its face, if it lands.
+    pub(crate) fn lands_now(&self, i: usize) -> Option<Vec<Command>> {
+        let name = &self.panes[i].name;
+        let lift = self.lifts.get(name).filter(|lift| lift.lands)?;
+        Some(self.lift_at(name, lift, chora_kit::clock::now()))
+    }
+
+    /// A window that lands has the size of its own again, which no pane
+    /// asks of it any more, and shows it now: the pane `i` keeps the frame
+    /// of `shows`, where it was on the way, and goes on from there to the
+    /// place of the new size, so that it lands as the window that the face
+    /// shows.
+    pub(crate) fn refit_landing(&mut self, i: usize, mut shows: Vec<Command>) -> Vec<Command> {
+        let name = self.panes[i].name.clone();
+        let start = chora_kit::clock::now();
+        let to = self.landing_of(&name).unwrap_or_default();
+        refit(&mut shows, &to);
+        let path = lift_steps(&shows, &to);
+        let lands = true;
+        self.lifts.insert(name, Lift { start, path, lands });
+        shows
+    }
+
+    /// Where the window of a drop goes on its face as that stands now: the
+    /// pane, its centre and yaw there, and the commands that place it.
+    fn on_its_face(&self, late: &crate::stand::LateDrop) -> Option<(usize, Seat, Vec<Command>)> {
+        let i = (self.panes.iter()).position(|p| p.window() == Some(&late.surface))?;
+        let host = self.cube.as_ref()?;
+        let face = host.outputs().iter().position(|o| *o == late.output)?;
+        let size = self.panes[i].size;
+        let half = size.map(|side| side / 2.0);
+        let title = whole_on_face(late.point, size, late.face).map(f64::from);
+        let top = title[1] + crate::stand::MIDDLE_ABOVE_CLIENT;
+        let place = host.landing_place(face, [title[0] - half[0], top]);
+        let middle = |r: usize| place[r] * half[0] + place[4 + r] * half[1] + place[12 + r];
+        let mut pane = self.panes[i].clone();
+        pane.at = [middle(0), middle(2)];
+        pane.yaw = (-place[2]).atan2(place[0]);
+        let mut to = self.placed_with(&pane, false);
+        self.raise(&mut to, i, middle(1));
+        for command in &mut to {
+            if let Command::Update { id, props } = command
+                && *id == pane.node()
+            {
+                props.transform = Some(chora_scene::Transform::from_matrix(place));
+            }
+        }
+        Some((i, (pane.at, pane.yaw), to))
+    }
+
+    /// Where the pane `name` that lands goes now, while its drop waits.
+    fn landing_of(&self, name: &str) -> Option<Vec<Command>> {
+        let pane = self.panes.iter().find(|p| p.name == name)?;
+        let drops = &self.cube.as_ref()?.drops_later;
+        let late = drops.iter().find(|d| pane.window() == Some(&d.surface))?;
+        self.on_its_face(late).map(|(.., to)| to)
+    }
+
+    /// Whether the pane of a dropped window lies on its face: its way is
+    /// over.
+    fn has_landed(&self, surface: &str) -> bool {
+        let pane = self.panes.iter().find(|p| p.window() == Some(surface));
+        let lift = pane.and_then(|p| self.lifts.get(&p.name));
+        lift.is_none_or(|lift| lift.until() <= chora_kit::clock::now())
+    }
+
     /// The drops that wait (`drop_on_a_face`, rcrr11-1): a face manager
     /// that just started lists `window.move` before it adopts windows and
     /// answers no call until then, so the drop waits like the put of the
     /// give key (`put_when_ready`): once the manager lists `window.move`
-    /// and answered a question that a thread asked, it puts the window at
-    /// the drop point, and the keyboard goes where a drop sends it
-    /// (`given_from_a_pane`). Only a wait that runs out is told.
+    /// and answered a question that a thread asked, and the pane lies on
+    /// the face, it gets the window and puts it at the drop point, and the
+    /// keyboard goes where a drop sends it (`given_from_a_pane`). A wait
+    /// that runs out is told, and the pane goes back. A pane that a hand
+    /// took again, or whose window closed, lands no more.
     pub(crate) fn drops_when_ready(&mut self) -> Result<(), ClientError> {
         let waiting = match self.cube.as_mut() {
             Some(host) if !host.drops_later.is_empty() => std::mem::take(&mut host.drops_later),
@@ -363,39 +493,33 @@ impl Construct {
         let now = std::time::Instant::now();
         let mut kept = Vec::new();
         for mut late in waiting {
+            let Some(name) = self.lands_still(&late.surface) else {
+                continue;
+            };
             if late.wait.at > now {
                 kept.push(late);
                 continue;
             }
-            let ready =
-                self.exports_move(&late.to) && late.wait.answered(self.socket.as_deref(), &late.to);
-            let over = late.wait.until <= now;
-            if !ready && !over {
-                late.wait.at = now + PUT_POLL;
+            late.ready = late.ready
+                || (self.exports_move(&late.to)
+                    && late.wait.answered(self.socket.as_deref(), &late.to));
+            if !late.ready && late.wait.until <= now {
+                let why = format!("it did not answer within {} s", PUT_LIMIT.as_secs());
+                self.snap_back(&name, &late, &why)?;
+                continue;
+            }
+            if !late.ready || !self.has_landed(&late.surface) {
+                late.wait.at = now + if late.ready { crate::FRAME } else { PUT_POLL };
                 kept.push(late);
                 continue;
             }
-            let unplaced = if ready {
-                let shown = self.shown_on(&late.surface, &late.output);
-                let size = shown.map_or(late.pane, |[.., w, h]| [w, h]);
-                let at = whole_on_face(late.point, size, late.face);
-                self.place_on(&late.surface, &late.to, &late.output, Some(at))
-            } else {
-                let why = format!("it did not answer within {} s", PUT_LIMIT.as_secs());
-                crate::log::log_warn!(
-                    "chora-construct: {} is a window of {}, not on {}: {why}",
-                    late.surface,
-                    late.to,
-                    late.output
-                );
-                Err(why)
-            };
-            self.given_from_a_pane(
-                &late.surface,
-                &late.to,
-                &late.output,
-                unplaced.err().as_deref(),
-            )?;
+            let size = (self.pane_named(&name)).map_or(late.pane, |i| self.panes[i].size);
+            if let Err(err) = self.give(&late.surface, &late.to) {
+                self.snap_back(&name, &late, &err.to_string())?;
+                continue;
+            }
+            self.lifts.remove(&name);
+            self.landed(&late, size)?;
         }
         if let Some(host) = self.cube.as_mut() {
             host.drops_later.extend(kept);
@@ -403,22 +527,67 @@ impl Construct {
         Ok(())
     }
 
-    /// A drop over a face that the face manager `to` refused, for
+    /// The name of the pane of a window that lands, unless a hand took it
+    /// again or it is no pane any more.
+    fn lands_still(&mut self, surface: &str) -> Option<String> {
+        let pane = self.panes.iter().find(|p| p.window() == Some(surface))?;
+        let name = pane.name.clone();
+        if self.moving.as_ref().is_some_and(|m| m.name == name) {
+            self.lifts.remove(&name);
+            return None;
+        }
+        Some(name)
+    }
+
+    /// The window of a drop is one of the face manager, where its pane
+    /// landed: that manager places it there, and the keyboard goes where a
+    /// drop sends it. A person who stepped in meanwhile has it with the
+    /// keyboard too.
+    fn landed(&mut self, late: &crate::stand::LateDrop, size: [f64; 2]) -> Result<(), ClientError> {
+        let at = whole_on_face(late.point, size, late.face);
+        let placed = self.place_on(&late.surface, &late.to, &late.output, Some(at));
+        let stepped_in = late.stood_back && !self.stands_back();
+        let ahead = self.cube.as_ref().map(cube::Host::front_output) == Some(late.output.clone());
+        let takes_keys = placed.is_ok() && stepped_in && ahead;
+        self.given_from_a_pane(
+            &late.surface,
+            &late.to,
+            &late.output,
+            placed.err().as_deref(),
+        )?;
+        if takes_keys {
+            self.activate_in_face(&late.surface);
+        }
+        Ok(())
+    }
+
+    /// A drop over a face whose manager did not take the window, for
     /// `reason` (co-80a): the pane goes back to where the drag took it,
     /// so the window is never left loose in front of the cube, and the
     /// refusal is told.
-    fn snap_back(&mut self, to: &str, reason: &str) -> Result<(), ClientError> {
-        let Some(moving) = self.moving.take() else {
-            return Ok(());
-        };
-        self.effects.release(&moving.name);
-        if let Some(i) = self.panes.iter().position(|p| p.name == moving.name) {
-            let pane = &mut self.panes[i];
-            (pane.at, pane.yaw) = (moving.at, moving.yaw);
-            self.rt.conn.apply(self.placed(&self.panes[i]))?;
+    fn snap_back(
+        &mut self,
+        name: &str,
+        late: &crate::stand::LateDrop,
+        reason: &str,
+    ) -> Result<(), ClientError> {
+        crate::log::log_warn!("chora-construct: {} stays a pane: {reason}", late.surface);
+        if let Ok(i) = self.pane_named(name) {
+            if self.panes[i].attached {
+                let filled = crate::panes::configure(&late.surface, late.pane);
+                let mut shows = self.lands_now(i).unwrap_or_default();
+                self.panes[i].size = late.pane;
+                refit(&mut shows, &self.placed_with(&self.panes[i], false));
+                self.lifts.remove(name);
+                let filled = [vec![filled], shows.clone()].concat();
+                self.rt.conn.apply(filled)?;
+                self.glide_pane(i, late.home, shows)?;
+            } else {
+                self.glide_pane(i, late.home, Vec::new())?;
+            }
         }
         let language = chora_kit::words::Language::of_session();
-        self.tell(&crate::input::refusal(language, to, reason));
+        self.tell(&crate::input::refusal(language, &late.to, reason));
         self.frame()
     }
 
@@ -912,7 +1081,8 @@ impl Construct {
         self.rt.conn.apply(from)?;
         let start = chora_kit::clock::now();
         let name = self.panes[i].name.clone();
-        self.lifts.insert(name, Lift { start, path });
+        let lands = false;
+        self.lifts.insert(name, Lift { start, path, lands });
         Ok(())
     }
 
@@ -932,7 +1102,8 @@ impl Construct {
         (self.panes[i].at, self.panes[i].yaw) = to;
         let path = lift_steps(&from, &self.placed_with(&self.panes[i], false));
         self.rt.conn.apply(from)?;
-        self.lifts.insert(name, Lift { start, path });
+        let lands = false;
+        self.lifts.insert(name, Lift { start, path, lands });
         Ok(())
     }
 
@@ -1032,9 +1203,13 @@ impl Construct {
         let ms = now.saturating_duration_since(lift.start).as_secs_f64() * 1000.0;
         let k = (ms / LIFT_MS).min(1.0);
         let e = 1.0 - (1.0 - k) * (1.0 - k);
-        let here = (self.panes.iter().find(|p| p.name == name))
-            .map(|pane| self.placed_with(pane, false))
-            .unwrap_or_default();
+        let here = if lift.lands {
+            self.landing_of(name)
+        } else {
+            let pane = self.panes.iter().find(|p| p.name == name);
+            pane.map(|pane| self.placed_with(pane, false))
+        };
+        let here = here.unwrap_or_default();
         let at = |id: &str| {
             here.iter().find_map(|command| match command {
                 Command::Update { id: of, props } if of == id => Some(props),
@@ -1056,7 +1231,7 @@ impl Construct {
     pub(crate) fn lift_end(&mut self, now: Instant) -> Vec<Command> {
         let mut over = Vec::new();
         self.lifts.retain(|name, lift| {
-            let on_the_way = now < lift.until();
+            let on_the_way = lift.lands || now < lift.until();
             if !on_the_way {
                 over.push(name.clone());
             }
@@ -1139,6 +1314,32 @@ impl Construct {
             }
         }
         self.moved(at)
+    }
+}
+
+/// The nodes that `shows` places get the sizes that they have in `to` and
+/// keep the frame on the screen that they have now.
+fn refit(shows: &mut [Command], to: &[Command]) {
+    for command in shows {
+        let Command::Update { id, props } = command else {
+            continue;
+        };
+        let size = to.iter().find_map(|command| match command {
+            Command::Update { id: of, props } if of == id => props.size,
+            _ => None,
+        });
+        let (Some(was), Some(size), Some(at)) = (props.size, size, &props.transform) else {
+            continue;
+        };
+        let mut matrix = *at.matrix();
+        for axis in 0..2 {
+            let scale = was[axis] / size[axis].max(1.0);
+            matrix[axis * 4..axis * 4 + 3]
+                .iter_mut()
+                .for_each(|v| *v *= scale);
+        }
+        props.transform = Some(chora_scene::Transform::from_matrix(matrix));
+        props.size = Some(size);
     }
 }
 

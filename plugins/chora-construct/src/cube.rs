@@ -1109,6 +1109,15 @@ impl Host {
         Some(mul4(&placement(self.centre(), self.yaw), placed.matrix()))
     }
 
+    /// Where a window at `at` of the face `face` floats as the top one,
+    /// in the world: the transform of its plane.
+    pub(crate) fn landing_place(&self, face: usize, at: [f64; 2]) -> Matrix {
+        let below = self.floats_of(face).map_or(0, <[_]>::len);
+        let lift = float::lift(self.float_share(face, self.seen_from), below, below + 1);
+        let placed = self.lifted_at(face, self.drawn_angle(), at, lift);
+        mul4(&placement(self.centre(), self.yaw), &placed)
+    }
+
     /// The outputs in face order.
     pub(crate) fn outputs(&self) -> &[String] {
         &self.outputs

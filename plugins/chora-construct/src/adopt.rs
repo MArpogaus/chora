@@ -153,18 +153,21 @@ impl Construct {
         self.show_new_pane()
     }
 
-    /// Notes a window without a buffer, whose pane is clear until it comes.
+    /// Notes a window without a buffer, whose pane is clear until it comes,
+    /// and else the size that the window has of its own: its pane is about
+    /// to be filled by it.
     fn expect_buffer(&mut self, surface: &str) {
-        if self.no_buffer(surface) {
-            self.unfilled.push(surface.into());
+        match self.buffer_size(surface) {
+            Some(own) => _ = self.own_sizes.insert(surface.into(), own),
+            None => self.unfilled.push(surface.into()),
         }
     }
 
-    /// Whether the window has no buffer yet: the core knows no size of it.
-    fn no_buffer(&mut self, surface: &str) -> bool {
-        let size = (self.rt.conn.query(&format!("id:{surface}")).ok())
-            .and_then(|nodes| nodes.into_iter().next()?.surface?.size);
-        size.is_none_or(|[w, h]| w <= 0 || h <= 0)
+    /// The size of the buffer of the window; none while it has no buffer.
+    fn buffer_size(&mut self, surface: &str) -> Option<[f64; 2]> {
+        let nodes = self.rt.conn.query(&format!("id:{surface}")).ok()?;
+        let size = nodes.into_iter().next()?.surface?.size?;
+        (size[0] > 0 && size[1] > 0).then(|| size.map(f64::from))
     }
 
     /// The first buffer of a window came: its pane and the mirror image,
@@ -415,13 +418,15 @@ impl Construct {
         let Some(i) = (self.panes.iter()).position(|p| p.window() == Some(surface)) else {
             return Ok(());
         };
-        let pane = &mut self.panes[i];
-        let Some(size) = follows_buffer(pane.size, size) else {
+        let Some(size) = follows_buffer(self.panes[i].size, size) else {
             return Ok(());
         };
-        pane.size = size;
-        let pane = &self.panes[i];
-        let mut commands = self.placed(pane);
+        let lands = self.lands_now(i);
+        self.panes[i].size = size;
+        let mut commands = self.placed(&self.panes[i]);
+        if let Some(shows) = lands {
+            commands.extend(self.refit_landing(i, shows));
+        }
         if (self.flown.as_ref()).is_some_and(|f| f.surface == surface && f.attached) {
             commands.push(self.snap_place(size, surface));
         }
@@ -445,6 +450,7 @@ impl Construct {
         let pane = self.panes.remove(i);
         self.unfilled.retain(|s| s != surface);
         self.spawned.retain(|s| s != surface);
+        self.own_sizes.remove(surface);
         self.rt.conn.apply(pane.remove().into())?;
         if let Some(flown) = self.flown.take_if(|f| f.surface == surface) {
             self.unsnap(None, walk)?;
