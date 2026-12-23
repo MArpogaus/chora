@@ -2,7 +2,7 @@
 //! button that answer it.
 
 use super::{
-    BUTTON_DELAY, Control, Core, Duration, Earcon, Effect, KEY_DELAY, Ordering, Sender, State,
+    BUTTON_DELAY, Control, Core, Duration, Earcon, Effect, KEY_DELAY, Ordering, Sender, State, Step,
 };
 
 impl Core {
@@ -37,8 +37,10 @@ impl Core {
     }
 
     /// The time that a recording held the scene moves the end of the
-    /// open questions on.
-    pub(super) fn held(&mut self, held: Duration) -> Vec<Effect> {
+    /// open questions on, and they do not end while it stands.
+    pub(super) fn step(&mut self, step: Step) -> Vec<Effect> {
+        let held = step.held;
+        self.scene = step;
         if self.confirm.is_some() {
             self.confirm_until += held;
         }

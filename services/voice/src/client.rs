@@ -671,15 +671,13 @@ fn binding(key: &str) -> Result<Binding, ClientError> {
 impl Client {
     /// A step of a recording (`clock.step`): the time that the recording
     /// held the scene since the step before goes to the core, which moves
-    /// the end of an open question on by it.
+    /// the end of an open question on by it, and where the scene stands now.
     fn step(&mut self, params: Value) -> Result<Value, RpcError> {
         let ms = params.get("ms").and_then(Value::as_f64);
         let of_a_take = params.get("hold").and_then(Value::as_bool) == Some(true);
         let answer = chora_kit::clock::step(params)?;
-        let held = self.scene.step(ms, of_a_take, Instant::now());
-        if !held.is_zero() {
-            let _ = self.tx.send(Input::Held(held));
-        }
+        let step = self.scene.step(ms, of_a_take, Instant::now());
+        let _ = self.tx.send(Input::Step(step));
         Ok(answer)
     }
 

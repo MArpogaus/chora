@@ -19,6 +19,7 @@ use crate::{
     config::{Config, Listen},
     earcon::Earcon,
     gate::{self, BargeIn, ECHO_WINDOW, FRAME_MS, Frame, Gate},
+    scene_clock::Step,
     speech::Control,
     words::{self, Word},
 };
@@ -134,9 +135,9 @@ pub enum Input {
     AgentCall(String, Value, Sender<Value>),
     /// Whether a plugin that shows the state claimed the indicator.
     Claimed(bool),
-    /// A recording held the scene for this long: an open question waits
-    /// as much longer (`scene_clock`).
-    Held(Duration),
+    /// A step of a recording: an open question waits as much longer as it
+    /// held the scene, and while the scene stands (`scene_clock`).
+    Step(Step),
     /// A key of `confirm_keys`: yes or no.
     ConfirmKey(bool),
     /// A button of a HUD that claimed the indicator (`confirm.answer`):
@@ -321,6 +322,8 @@ pub struct Core {
     /// The prompt of a question that ended: its speech stops.
     cancel_prompt: Option<String>,
     confirm_until: Instant,
+    /// The last step of a recording.
+    scene: Step,
     /// When the question of the confirmation that waits started to play:
     /// only speech from then on answers it.
     confirm_from: Option<Instant>,
@@ -431,6 +434,7 @@ impl Core {
             confirm_prompt: String::new(),
             cancel_prompt: None,
             confirm_until: now,
+            scene: Step::default(),
             confirm_from: None,
             onset: now,
             pending: Vec::new(),
@@ -548,8 +552,10 @@ impl Core {
     /// answers while it records or waits for its text.
     /// It also started after the question did: an older text, still
     /// in the ASR, answers nothing and keeps nothing open.
+    /// No time goes by for a question while a recording holds the scene.
     fn expire(&mut self) {
-        let late = Instant::now() >= self.sub_until;
+        let now = self.scene.scene(Instant::now());
+        let late = now >= self.sub_until;
         if (self.sub_confirm.as_ref()).is_some_and(|(_, a)| late || a.is_closed()) {
             self.sub_confirm = None;
         }
@@ -558,7 +564,7 @@ impl Core {
         let in_time = |onset: Instant| from.is_some_and(|f| onset >= f) && onset <= until;
         let in_time = (self.gate.pcm().is_some() && in_time(self.onset))
             || self.pending.iter().any(|p| in_time(p.onset));
-        if self.confirm.is_some() && Instant::now() >= until && !in_time {
+        if self.confirm.is_some() && now >= until && !in_time {
             crate::log::info("confirm: no answer in time");
             self.confirm = None;
             self.cancel_prompt = Some(self.confirm_prompt.clone());
@@ -618,7 +624,7 @@ impl Core {
             Input::Code(event) => self.code(event),
             Input::Agent(event) => self.sub(event),
             Input::Ready => self.ready(),
-            Input::Held(held) => self.held(held),
+            Input::Step(step) => self.step(step),
             Input::Quit | Input::AgentCall(..) | Input::Claimed(_) => Vec::new(),
         };
         if self.paused && self.gate.pcm().is_none() && self.pending.is_empty() {
@@ -2092,15 +2098,40 @@ mod tests {
         let mut rx = confirm(&mut core, "Wirklich?");
         let until = core.confirm_until;
         let held = Duration::from_secs(30);
-        core.handle(Input::Held(held));
+        let stepped = Step { held, stands: None };
+        core.handle(Input::Step(stepped));
         assert_eq!(core.confirm_until, until + held);
         core.handle(frame(0.0));
         assert!(rx.try_recv().is_err(), "the question still waits");
         assert_eq!(core.state(), State::Confirming);
         core.answer(Some(true));
         let before = core.confirm_until;
-        core.handle(Input::Held(held));
+        core.handle(Input::Step(stepped));
         assert_eq!(core.confirm_until, before, "no question, nothing moves");
+    }
+
+    /// The end of the demo on 12-23: a take pauses between two stretches for
+    /// longer than the question waits. No step comes in the pause, so the
+    /// question ended before the next one could move its end on.
+    #[test]
+    fn a_question_waits_while_a_recording_pauses() {
+        let mut core = asking();
+        let mut rx = confirm(&mut core, "Wirklich?");
+        let now = Instant::now();
+        let step = now.checked_sub(Duration::from_secs(20)).expect("a time");
+        let stands = Some((step, now + Duration::from_secs(60)));
+        let held = Duration::ZERO;
+        core.handle(Input::Step(Step { held, stands }));
+        core.confirm_until = step + Duration::from_secs(5);
+        core.handle(frame(0.0));
+        assert!(
+            rx.try_recv()
+                .is_err_and(|e| e == oneshot::error::TryRecvError::Empty)
+        );
+        assert_eq!(core.state(), State::Confirming, "the scene stands");
+        core.handle(Input::Step(Step::default()));
+        core.handle(frame(0.0));
+        assert_eq!(core.state(), State::Thinking, "the scene runs again");
     }
 
     /// A short yes (224 ms) right after the sound of the question ends

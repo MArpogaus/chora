@@ -10,6 +10,25 @@
 
 use std::time::{Duration, Instant};
 
+/// What a step of a recording tells the agent.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Step {
+    /// The time that the wall clock ran ahead of the scene since the step
+    /// before.
+    pub held: Duration,
+    /// When the step came and until when the scene stands there without a
+    /// further one; `None` after the end of the recording.
+    pub stands: Option<(Instant, Instant)>,
+}
+
+impl Step {
+    /// The time of the scene at the wall time `now`: the step while the
+    /// scene stands at it, else `now`.
+    pub fn scene(&self, now: Instant) -> Instant {
+        (self.stands.filter(|(_, until)| now < *until)).map_or(now, |(at, _)| at)
+    }
+}
+
 /// The last step of a recording: its time in ms, when it came, and how long
 /// it stays the last one. After that the recording counts as gone and the
 /// time between counts as the person's, as the clocks of the plugins run
@@ -21,24 +40,29 @@ pub struct SceneClock {
 
 impl SceneClock {
     /// Takes a step at `ms` of the scene, or the end of a recording with
-    /// `None`, at `now`. Answers the time that the wall clock ran ahead of
-    /// the scene since the step before: zero for a first step, a step
-    /// back (a new recording), and a step after the one before is stale.
-    pub fn step(&mut self, ms: Option<f64>, hold: bool, now: Instant) -> Duration {
-        let Some(ms) = ms.filter(|ms| ms.is_finite()) else {
-            self.last = None;
-            return Duration::ZERO;
-        };
-        let before = self.last.replace((ms, now, chora_kit::clock::stale(hold)));
-        let Some((last, then, stale)) = before else {
-            return Duration::ZERO;
-        };
-        let wall = now.saturating_duration_since(then);
-        if ms < last || wall >= stale {
-            return Duration::ZERO;
+    /// `None`, at `now`. The time held is zero for a first step, a step
+    /// back (a new recording), and a step after the one before is stale;
+    /// at the end it is all the time since the step before.
+    pub fn step(&mut self, ms: Option<f64>, hold: bool, now: Instant) -> Step {
+        let ms = ms.filter(|ms| ms.is_finite());
+        let stale = chora_kit::clock::stale(hold);
+        let before = std::mem::replace(&mut self.last, ms.map(|ms| (ms, now, stale)));
+        Step {
+            held: before.map_or(Duration::ZERO, |before| held(before, ms, now)),
+            stands: ms.map(|_| (now, now + stale)),
         }
-        wall.saturating_sub(Duration::from_secs_f64((ms - last) / 1000.0))
     }
+}
+
+/// The time that a recording held the scene from its step `last` to `now`,
+/// where the next one is at `ms`, or none as the recording ended.
+fn held((last, then, stale): (f64, Instant, Duration), ms: Option<f64>, now: Instant) -> Duration {
+    let wall = now.saturating_duration_since(then);
+    let ms = ms.unwrap_or(last);
+    if ms < last || wall >= stale {
+        return Duration::ZERO;
+    }
+    wall.saturating_sub(Duration::from_secs_f64((ms - last) / 1000.0))
 }
 
 #[cfg(test)]
@@ -51,14 +75,17 @@ mod tests {
     fn a_slow_frame_holds_the_scene_by_what_it_took_over_its_time() {
         let mut clock = SceneClock::default();
         let start = Instant::now();
-        assert_eq!(clock.step(Some(0.0), false, start), Duration::ZERO);
+        assert_eq!(clock.step(Some(0.0), false, start).held, Duration::ZERO);
         let late = start + Duration::from_millis(500);
-        let held = clock.step(Some(FRAME), false, late);
+        let held = clock.step(Some(FRAME), false, late).held;
         let want =
             Duration::from_millis(500).saturating_sub(Duration::from_secs_f64(FRAME / 1000.0));
         assert!(held.abs_diff(want) < Duration::from_micros(1), "{held:?}");
         let fast = late + Duration::from_millis(10);
-        assert_eq!(clock.step(Some(2.0 * FRAME), false, fast), Duration::ZERO);
+        assert_eq!(
+            clock.step(Some(2.0 * FRAME), false, fast).held,
+            Duration::ZERO
+        );
     }
 
     #[test]
@@ -68,12 +95,12 @@ mod tests {
         clock.step(Some(1000.0), false, start);
         let between = start + Duration::from_secs(4);
         assert_eq!(
-            clock.step(Some(1000.0), false, between),
+            clock.step(Some(1000.0), false, between).held,
             Duration::from_secs(4)
         );
         let gone = between + chora_kit::clock::stale(false);
         assert_eq!(
-            clock.step(Some(1000.0 + FRAME), false, gone),
+            clock.step(Some(1000.0 + FRAME), false, gone).held,
             Duration::ZERO
         );
     }
@@ -84,7 +111,7 @@ mod tests {
         let start = Instant::now();
         clock.step(Some(1000.0), true, start);
         let pause = Duration::from_secs(30);
-        assert_eq!(clock.step(Some(1000.0), true, start + pause), pause);
+        assert_eq!(clock.step(Some(1000.0), true, start + pause).held, pause);
     }
 
     #[test]
@@ -93,14 +120,34 @@ mod tests {
         let start = Instant::now();
         clock.step(Some(5000.0), false, start);
         let later = start + Duration::from_secs(1);
-        assert_eq!(clock.step(Some(0.0), false, later), Duration::ZERO, "back");
-        assert_eq!(clock.step(None, false, later), Duration::ZERO);
+        assert_eq!(
+            clock.step(Some(0.0), false, later).held,
+            Duration::ZERO,
+            "back"
+        );
+        let end = later + Duration::from_millis(500);
+        let ended = clock.step(None, false, end);
+        assert_eq!(ended.held, Duration::from_millis(500), "until the end");
+        assert_eq!(ended.stands, None, "the scene runs again");
         let next = later + Duration::from_secs(1);
         assert_eq!(
-            clock.step(Some(FRAME), false, next),
+            clock.step(Some(FRAME), false, next).held,
             Duration::ZERO,
             "first"
         );
-        assert_eq!(clock.step(Some(f64::NAN), false, next), Duration::ZERO);
+        assert_eq!(clock.step(Some(f64::NAN), false, next).held, Duration::ZERO);
+    }
+
+    /// Between two steps the scene stands at the first of them, until it
+    /// is stale.
+    #[test]
+    fn the_scene_stands_between_two_steps() {
+        let start = Instant::now();
+        let step = SceneClock::default().step(Some(0.0), true, start);
+        let pause = start + Duration::from_secs(30);
+        assert_eq!(step.scene(pause), start);
+        let gone = start + chora_kit::clock::stale(true);
+        assert_eq!(step.scene(gone), gone);
+        assert_eq!(Step::default().scene(pause), pause);
     }
 }
