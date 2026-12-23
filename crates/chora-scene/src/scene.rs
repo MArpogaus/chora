@@ -453,10 +453,15 @@ impl Scene {
     fn run(&mut self, owner: &str, commands: &[Command]) -> Result<Vec<Effect>, TransactionError> {
         let mut effects = Vec::new();
         let had = self.holds_claim(owner);
+        let mut thinned = BTreeSet::new();
         for (index, command) in commands.iter().enumerate() {
-            self.apply_one(owner, command, &mut effects)
+            if !matches!(command, Command::Remove { to: None, .. }) {
+                self.thin(&mut thinned);
+            }
+            self.apply_one(owner, command, &mut effects, &mut thinned)
                 .map_err(|error| TransactionError { index, error })?;
         }
+        self.thin(&mut thinned);
         if had && !self.holds_claim(owner) {
             effects.extend(self.unreserve(owner));
         }
@@ -936,6 +941,47 @@ impl Scene {
     /// lose their owner. Returns the detached surfaces.
     fn remove_subtree(&mut self, id: &str) -> Vec<String> {
         self.unlink(id);
+        self.drop_subtree(id)
+    }
+
+    /// One remove of a run of removes: the node goes at once, its parent
+    /// goes into `thinned` and keeps the id among its children until
+    /// [`Scene::thin`]. To take each id out of the children by itself was
+    /// quadratic for many siblings (sl-3).
+    fn remove_of_run(
+        &mut self,
+        owner: &str,
+        id: &str,
+        thinned: &mut BTreeSet<String>,
+    ) -> Result<Vec<String>, SceneError> {
+        let node = self.owned_mut(owner, id)?;
+        thinned.extend(node.parent.take());
+        Ok(self.drop_subtree(id))
+    }
+
+    /// Takes the children that a run of removes took out of the parents in
+    /// `thinned`, in one walk for each parent.
+    fn thin(&mut self, thinned: &mut BTreeSet<String>) {
+        for parent in std::mem::take(thinned) {
+            let Some(node) = self.nodes.get_mut(&parent) else {
+                continue;
+            };
+            let mut children = std::mem::take(&mut node.children);
+            children.retain(|child| self.is_child(child, &parent));
+            if let Some(node) = self.nodes.get_mut(&parent) {
+                node.children = children;
+            }
+        }
+    }
+
+    /// Whether the node `id` exists and names `parent` as its parent.
+    fn is_child(&self, id: &str, parent: &str) -> bool {
+        (self.nodes.get(id)).is_some_and(|node| node.parent.as_deref() == Some(parent))
+    }
+
+    /// Removes a node that is out of the children of its parent, and its
+    /// descendants; answers the detached surfaces.
+    fn drop_subtree(&mut self, id: &str) -> Vec<String> {
         let mut detached = Vec::new();
         let mut stack = vec![id.to_owned()];
         while let Some(current) = stack.pop() {
@@ -946,15 +992,16 @@ impl Scene {
             let Some(node) = self.nodes.get_mut(&current) else {
                 continue;
             };
-            stack.append(&mut node.children);
+            let children = std::mem::take(&mut node.children);
             if node.kind == NodeKind::Surface {
                 node.parent = None;
                 node.owner = None;
                 node.props = Props::default();
-                detached.push(current);
+                detached.push(current.clone());
             } else {
                 self.nodes.remove(&current);
             }
+            stack.extend(children.into_iter().filter(|c| self.is_child(c, &current)));
         }
         detached
     }

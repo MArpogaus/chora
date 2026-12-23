@@ -1,18 +1,21 @@
 //! The commands of a batch and the camera rules of the scene.
 
 use super::{
-    BTreeMap, CameraMove, Command, Easing, Effect, MAX_CAMERAS, MAX_DURATION, MAX_PAN, MAX_ZOOM,
-    NodeKind, Scene, SceneError, Transform, check_meta, check_props, configure, flat, owned_node,
-    request, valid_camera,
+    BTreeMap, BTreeSet, CameraMove, Command, Easing, Effect, MAX_CAMERAS, MAX_DURATION, MAX_PAN,
+    MAX_ZOOM, NodeKind, Scene, SceneError, Transform, check_meta, check_props, configure, flat,
+    owned_node, request, valid_camera,
 };
 
 impl Scene {
-    /// Only window managers receive windows (D55).
+    /// Only window managers receive windows (D55). A remove leaves its
+    /// parent in `thinned`, which [`Scene::thin`] empties before any other
+    /// command.
     pub(super) fn apply_one(
         &mut self,
         owner: &str,
         command: &Command,
         effects: &mut Vec<Effect>,
+        thinned: &mut BTreeSet<String>,
     ) -> Result<(), SceneError> {
         match command {
             Command::Create {
@@ -42,8 +45,8 @@ impl Scene {
             }
             Command::Move { .. } => self.move_command(owner, command, effects),
             Command::Remove { id, to: None } => {
-                self.owned_mut(owner, id)?;
-                effects.extend(self.remove_subtree(id).into_iter().map(Effect::Detached));
+                let detached = self.remove_of_run(owner, id, thinned)?;
+                effects.extend(detached.into_iter().map(Effect::Detached));
                 Ok(())
             }
             Command::Remove { id, to: Some(to) } => {

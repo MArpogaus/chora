@@ -2080,6 +2080,33 @@ fn ten_thousand_creates_under_the_root_take_linear_time() {
     assert!(big < 10 * floor, "2500 in {small:?}, 10000 in {big:?}");
 }
 
+/// A run of removes cleans the children of its parents once at its end: a
+/// surface detaches once, although its group goes in the same run, the
+/// place of a node after the run counts only the siblings that are left,
+/// and a node goes once.
+#[test]
+fn a_run_of_removes_leaves_the_children_that_are_left_in_order() {
+    let remove = |id: &str| Command::Remove {
+        id: id.into(),
+        to: None,
+    };
+    let mut scene = scene_with_surface();
+    let mut setup = vec![group("g", ROOT), group("in", "g"), attach("s1", "in")];
+    setup.extend(rects("c", "g", 4));
+    scene.apply("wm", &setup).unwrap();
+    let last = Command::Move {
+        id: "c3".into(),
+        parent: None,
+        index: Some(1),
+    };
+    let run = [remove("s1"), remove("in"), remove("c1"), last];
+    let effects = scene.apply("wm", &run).unwrap();
+    assert_eq!(effects, vec![Effect::Detached("s1".into())]);
+    assert_eq!(scene.node("g").unwrap().children, ["c0", "c3", "c2"]);
+    assert!(scene.apply("wm", &[remove("c0"), remove("c0")]).is_err());
+    assert_eq!(scene.node("g").unwrap().children, ["c0", "c3", "c2"]);
+}
+
 /// sl-3: a remove finds its place among the siblings and stops there
 /// (was 3.4 s for 10000 in the core).
 #[test]
