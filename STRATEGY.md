@@ -58,6 +58,18 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Beat subsets mislead: beat 9 alone toggles Super+y into a cylinder; use 1-9 for the ending.
 
 ## Done
+- 12-23 dev 461f0b256 (15 commits; all 14 merge gates PASS after one fix and a partial rerun, full take 9/9 without red):
+  item 7. Cylinders of their own (key or voice, two steps ahead; desktops, windows and facts by voice or drag), the
+  morph is gone, demo beats 7-9 show it, the burn takes the cards and the facts. Also: a dropped window lands in one
+  motion (cf98e0ff2), an opening cube fades in (c8017180e), the clocks stand in a held take (94556ae41), the
+  construct draws once in 16 ms and answers under load (c5f35cbe4, 1a3234148), a killed take ends its session
+  (ab2267af0), a dragged window does not turn the cylinder (c853e7001), a fact shows its words (7b3775524), a tick of
+  the clock moves nothing in the top bar (461f0b256).
+- Known: the full take ran on 974a19a85, before the clock fix; chora-mc
+  the_terminal_command_leaves_foot_without_a_config_error fails in the container (its foot does not know
+  colors-light), also on dev before; cylinders and facts are not saved in construct files; the capsules of the top
+  bar vanish in one frame as the cube opens.
+- Practice: an update of a node ends its animation in the core; fade a group that nothing else updates.
 - 12-23 dev 6d0ced3af (34 commits; 14 gates PASS, full take 9/9, no film check red): review of the 31 commits
   of the local agent and its fixes; items 3, 4 and 6. 0:59 the pull is one motion, panes make room with a glide
   (57da0413a, 4a208ec88), a dragged pane passes before the cube (42975c2e1) and shows whole before its corner
