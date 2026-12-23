@@ -165,6 +165,7 @@ impl Driver {
     /// not wobble.
     pub fn motion_3d(&mut self, key: &str, target: &Target, origin: [f64; 3]) -> Option<Command> {
         let wobble = self.wobbles.get_mut(key)?;
+        wobble.fit(target.size);
         wobble.advance_3d(origin, crate::clock::now());
         self.origins.insert(key.into(), origin);
         Some(mesh(target, wobble.mesh([origin[0], origin[1]])))
@@ -249,6 +250,7 @@ impl Driver {
     /// advanced to now. `None` when it does not wobble.
     pub fn motion(&mut self, key: &str, target: &Target) -> Option<Command> {
         let wobble = self.wobbles.get_mut(key)?;
+        wobble.fit(target.size);
         wobble.advance(target.origin, crate::clock::now());
         Some(mesh(target, wobble.mesh(target.origin)))
     }
@@ -304,6 +306,7 @@ impl Driver {
                 settled.push(key.clone());
                 continue;
             };
+            wobble.fit(target.size);
             let origin = if let Some(&origin) = self.origins.get(key) {
                 wobble.advance_3d(origin, now);
                 [origin[0], origin[1]]
@@ -433,6 +436,40 @@ mod tests {
                 "it settles"
             );
             drop(frame);
+        }
+    }
+
+    /// A terminal of 1280 by 720 took its own size of 700 by 500 while it
+    /// wobbled: its mesh kept the size of the grab and stretched it over
+    /// 1.8 times its place until the wobble settled.
+    #[test]
+    fn a_window_that_resizes_while_it_wobbles_bends_at_its_new_size() {
+        let mut driver = Driver::new(&[Kind::Wobbly]);
+        let sized = |size| Target { size, ..target() };
+        let spans = |command: Option<Command>| {
+            let Some(Command::Update { props, .. }) = command else {
+                panic!("no mesh");
+            };
+            let points = props.mesh.expect("a mesh").points;
+            [0, 1].map(|axis| {
+                let along = points.iter().map(|p| p[axis]);
+                let last = along.clone().fold(f64::MIN, f64::max);
+                last - along.fold(f64::MAX, f64::min)
+            })
+        };
+        driver.grab("w", &sized([1280.0, 720.0]), [200.0, 110.0]);
+        driver.motion("w", &sized([1280.0, 720.0]));
+        let own = sized([700.0, 500.0]);
+        let moved = spans(driver.motion("w", &own));
+        let ticked = spans(
+            driver
+                .tick(Instant::now(), |_| Some(own.clone()))
+                .commands
+                .pop(),
+        );
+        for [w, h] in [moved, ticked] {
+            assert!((w - 700.0).abs() < 5.0, "{w} wide");
+            assert!((h - 500.0).abs() < 5.0, "{h} high");
         }
     }
 

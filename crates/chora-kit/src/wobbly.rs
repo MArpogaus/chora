@@ -210,6 +210,23 @@ impl Wobble {
         self.moving = true;
     }
 
+    /// Takes the grid along to a window of a new `size`: each point keeps
+    /// its share of the width and of the height, so that the surface bends
+    /// over the window that shows and not over the one that was grabbed.
+    pub fn fit(&mut self, size: [f64; 2]) {
+        let scale = [size[0] / self.size[0], size[1] / self.size[1]];
+        if !scale.iter().all(|s| s.is_finite() && *s > 0.0) {
+            return;
+        }
+        for (at, velocity) in self.at.iter_mut().zip(&mut self.velocity) {
+            for axis in [0, 1] {
+                at[axis] = self.origin[axis] + (at[axis] - self.origin[axis]) * scale[axis];
+                velocity[axis] *= scale[axis];
+            }
+        }
+        self.size = size;
+    }
+
     /// Lets go of the window; it shakes until it settles.
     pub fn release(&mut self) {
         self.held = false;
