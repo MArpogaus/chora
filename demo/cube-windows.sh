@@ -2,6 +2,8 @@
 # The windows of the cube of the demo: on each of four xp faces, two foot
 # terminals that run demo/content.py (a generated picture, a Rust file
 # with syntax colours, a page or a chart), moved to their place by xp.
+# A new window goes to the look with the keyboard, which is not xp while
+# the cube stands back: `choractl give xp` hands it over then.
 # demo/scene-cube.sh runs it once its cube stands; the take of
 # demo/playbook.yaml runs it once the voice has spawned the cube, with
 # `-` for a face that stays empty.
@@ -31,7 +33,8 @@ die() {
 surface_of() {
     ctl query kind:surface | python3 -I -c '
 import json, sys
-print(next((n["id"] for n in json.load(sys.stdin) if n["surface"].get("app_id") == sys.argv[1] and n.get("owner") == "xp"), ""))' "$1"
+of, owner = sys.argv[1:]
+print(next((n["id"] for n in json.load(sys.stdin) if n["surface"].get("app_id") == of and n.get("owner") and owner in ("", n["owner"])), ""))' "$1" "${2:-}"
 }
 window() {
     local name=$1 face=$2 x=$3 y=$4 width=$5 height=$6 pad=14x12 font=13 surface
@@ -50,6 +53,10 @@ window() {
         >/dev/null 2>&1 &
     until_ok "test -n \"\$(surface_of $name)\"" || die "the window $name did not open"
     surface=$(surface_of "$name")
+    if [[ -z $(surface_of "$name" xp) ]]; then
+        ctl give xp --surface "$surface" --stay >/dev/null || die "give xp $name"
+        until_ok "test -n \"\$(surface_of $name xp)\"" || die "xp did not take the window $name"
+    fi
     ctl call xp window.move \
         "{\"surface\": \"$surface\", \"output\": \"$face\", \"at\": [$((x + width / 2)), $((y - 15))]}" \
         >/dev/null || die "window.move $name"

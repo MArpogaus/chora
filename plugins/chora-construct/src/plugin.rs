@@ -259,6 +259,7 @@ impl Construct {
     /// the open key sheet is the sheet's to take back (co-78).
     fn focus_heard(&mut self, surface: Option<&str>) -> Result<(), ClientError> {
         let before = self.core_focus.take();
+        let walked = before.is_none() || before.as_deref() == surface;
         self.core_focus = surface.map(String::from);
         if let Some(back) = self.focus_stays(surface, before) {
             return self.rt.conn.apply(vec![chora_kit::wm::focus::give(&back)]);
@@ -268,8 +269,31 @@ impl Construct {
         }
         match surface.filter(|s| self.help && self.in_a_face() && !self.owns(s)) {
             Some(window) => self.help_retakes_keyboard(window),
-            None => Ok(()),
+            None => self.walk_keeps_keys(surface.filter(|_| walked)),
         }
+    }
+
+    /// The window `surface` of a face took the keyboard from the walk while
+    /// the cube stands back, as one does that a helper or a program opens
+    /// there: the walk takes it back, so no key reaches a face that the
+    /// person did not step into. The person steps in before a window of
+    /// theirs gets the keyboard there.
+    fn walk_keeps_keys(&mut self, surface: Option<&str>) -> Result<(), ClientError> {
+        let stood_back = (self.cube.as_ref())
+            .is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Navigate);
+        let Some(surface) = surface.filter(|_| stood_back && self.walk_keys) else {
+            return Ok(());
+        };
+        let node = self.rt.conn.query(&format!("id:{surface}"))?.pop();
+        let manager = self.face_manager();
+        if node
+            .and_then(|n| n.owner)
+            .is_none_or(|owner| owner != manager)
+        {
+            return Ok(());
+        }
+        self.core_focus = None;
+        self.rt.conn.apply(crate::modes::the_keyboard_to_the_look())
     }
 
     /// The window that keeps the keyboard when the core focuses `surface`,

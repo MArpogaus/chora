@@ -125,12 +125,11 @@ beats:
     - {capture: {name: space-mc, colours: 40}}
   - name: Say put xp on a cube, the xp cube stands beside mc, its desktops come
     steps:
-    - {do: say, text: Put xp on a cube next to it., tool: construct__cube__open, args: {faces: 4}, heard: true}
+    - {do: say, text: Put xp on a cube next to it., tool: construct__cube__open, args: {faces: 4, back: true}, heard: true}
     - {do: wait, until: still, seconds: 4.0}
     - {do: answer, button: yes}
     - {do: wait, until: still, for: {faces: 4}, seconds: 8.0}
     - {do: windows, faces: [3, 2, null, null]}
-    - {do: key, keys: Alt+Escape}
     - {do: wait, until: still, seconds: 6.0}
     assert:
     - {cube: {faces: 4, mode: navigate}}

@@ -264,6 +264,13 @@ impl Focus {
         self.away.as_deref().is_some_and(|owner| owner != name)
     }
 
+    /// Whether a node of the client `name` itself has the keyboard, as
+    /// `focus.node` told, whatever surface the core focuses under it.
+    #[must_use]
+    pub fn on_node_of(&self, name: &str) -> bool {
+        self.away.as_deref() == Some(name)
+    }
+
     /// Whether the look `name` has lost the keyboard that it sent: another
     /// client took it ([`Focus::lost`]), a node of another client has it, or
     /// the core focuses another surface than the sent one, or none.

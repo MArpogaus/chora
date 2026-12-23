@@ -75,3 +75,41 @@ fn the_launcher_over_the_key_sheet_in_a_face_keeps_the_keyboard() {
         "the launcher is no window of the face for Escape to give the keys to"
     );
 }
+
+/// The demo at 0:31 (12-23): the helper puts a window on a face while the
+/// person stands before the cube. It took the keyboard of the walk, so the
+/// keys went into a terminal on a face that nobody stepped into, and the
+/// walk key moved nothing. The cube that stands back keeps the keyboard.
+#[test]
+fn a_window_that_comes_to_a_face_takes_no_keys_from_the_walk() {
+    let (mut construct, core, lines) = in_a_face_beside_a_pane("walk-keeps", false);
+    super::stepped_back(&mut construct);
+    construct.cube.as_mut().unwrap().program = "chora-xp".into();
+    construct.core_focus = None;
+    construct.walk_keys = true;
+    core.model().lock().unwrap().focuses.clear();
+    core.model().lock().unwrap().scene.set_focused(Some("s2"));
+    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s2"))).unwrap();
+    let model = core.model();
+    let focuses = model.lock().unwrap().focuses.clone();
+    assert_eq!(focuses, vec![None], "the window lets go of the keys");
+    let said = lines.lock().unwrap().join("\n");
+    let walk = format!(r#""focus_node":{{"node":"{}"}}"#, crate::LOOK);
+    assert!(said.contains(&walk), "the walk has them: {said}");
+}
+
+/// A window of a face that has the keyboard while a method steps back
+/// keeps it (docs/cube-modes.md), and so does the next window there that
+/// takes it from the first: the walk had no keys to lose.
+#[test]
+fn a_window_that_follows_one_with_the_keyboard_keeps_it_stood_back() {
+    let (mut construct, core, _lines) = in_a_face_beside_a_pane("next-keeps", false);
+    super::stepped_back(&mut construct);
+    construct.cube.as_mut().unwrap().program = "chora-xp".into();
+    construct.core_focus = Some("s7".into());
+    core.model().lock().unwrap().focuses.clear();
+    core.model().lock().unwrap().scene.set_focused(Some("s2"));
+    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s2"))).unwrap();
+    let model = core.model();
+    assert_eq!(model.lock().unwrap().focuses, vec![]);
+}

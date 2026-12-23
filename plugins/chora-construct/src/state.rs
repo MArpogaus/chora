@@ -56,7 +56,8 @@ impl Construct {
     }
 
     /// The construct holds the focus on a window it owns, or with its own
-    /// space while that shows as the flavor and no surface has the focus.
+    /// space while that shows as the flavor and no surface has the focus
+    /// or its own node has the keys.
     fn focus_value(&self) -> Value {
         let owned = |s: &str| {
             self.hidden.iter().any(|h| h == s)
@@ -65,7 +66,8 @@ impl Construct {
         if self.kit_focus.taken_by_other(NAME) {
             return json!({"holder": null});
         }
-        match self.core_focus.as_deref() {
+        let own_node = self.kit_focus.on_node_of(NAME);
+        match self.core_focus.as_deref().filter(|_| !own_node) {
             Some(surface) if owned(surface) => json!({"holder": NAME, "surface": surface}),
             None if self.active && !self.overlay => json!({"holder": NAME}),
             _ => json!({"holder": null}),
@@ -205,6 +207,22 @@ pub(crate) mod tests {
             {"surface": "VIRTUAL-1", "owner": "xp", "pane": "xp"},
         ]);
         assert_eq!(state["views"], views);
+    }
+
+    /// With the keys on its look node the construct holds the focus, also
+    /// while the core still names the window of a face as the surface that
+    /// had it: a node takes the keys and leaves the surface as it is.
+    #[test]
+    fn the_focus_is_held_on_the_own_node() {
+        let (mut c, _core) = construct("state-own-node", false);
+        c.active = true;
+        c.core_focus = Some("s7".into());
+        assert_eq!(c.state().unwrap()["focus"], json!({"holder": null}));
+        let _ = c.kit_focus.hear(&chora_scene::Event::FocusNode {
+            node: Some(crate::LOOK.into()),
+            owner: Some(NAME.into()),
+        });
+        assert_eq!(c.state().unwrap()["focus"], json!({"holder": NAME}));
     }
 
     /// The construct holds the focus on a window that it owns, not on a

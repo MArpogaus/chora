@@ -119,7 +119,9 @@ into it. A chip never takes the keyboard (principle 11): a click on
 `STEP BACK` moves the keyboard to the construct because the person
 clicked, and a click on a face moves it into the face. The methods
 `view.step_back` and `view.step_in` and the voice leave the keyboard
-where it is. A step in of the person, by `Return`, a click or a chip,
+where it is. While the cube stands back and the walk has the keyboard, a
+window that comes to a face, from a helper or a program, does not take
+it: no key reaches a face that the person did not step into. A step in of the person, by `Return`, a click or a chip,
 gives the keyboard back to the window of before only when its face is
 at the front again; after a turn to another face, the person chooses a
 window there. While the camera is in a pane no chip shows: the keys
