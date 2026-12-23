@@ -230,6 +230,32 @@ fn a_cylinder_and_its_panes_survive_a_save_and_a_load() {
     assert_eq!(again, saved);
 }
 
+/// The live check of 12-23: a load keeps the windows of the flavor, and the
+/// one that had a seat stood in the same place as the window that came for
+/// that seat. It goes to a free place beside the cylinder.
+#[test]
+fn a_window_that_a_load_keeps_leaves_the_seats_free() {
+    let (mut construct, _core, _lines) = with_a_window("cylinder-kept");
+    spawned(&mut construct);
+    call(&mut construct, "geometry.seat", json!({"pane": "foot"}));
+    rest(&mut construct, 10_000.0);
+    let file = construct.snapshot();
+    construct.load("desk", file).unwrap();
+    rest(&mut construct, 20_000.0);
+    assert!(
+        !construct.seated("foot"),
+        "its window is no pane of the file"
+    );
+    let at = construct.panes[0].at;
+    for (seat, ..) in construct.free_seats() {
+        let far = (at[0] - seat[0]).hypot(at[1] - seat[1]);
+        assert!(
+            far > construct.panes[0].size[0] / 2.0,
+            "{at:?} is on {seat:?}"
+        );
+    }
+}
+
 /// The words of a note are text nodes that a client reads, and the pane
 /// is listed as a note.
 #[test]

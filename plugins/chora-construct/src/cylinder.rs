@@ -390,6 +390,26 @@ impl Construct {
         free.then_some((k, file.seat))
     }
 
+    /// The first `windows` panes, which a load kept, go to a free place when
+    /// a cylinder of the file stands where they are: its seats are for the
+    /// panes of the file.
+    pub(crate) fn leave_the_seats(&mut self, windows: usize) -> Result<(), ClientError> {
+        for i in 0..windows {
+            let (at, size) = (self.panes[i].at, self.panes[i].size);
+            let within = |c: &Cylinder| {
+                let outer = Cylinder::reach(c.size, c.seats.len()).1;
+                (at[0] - c.at[0]).hypot(at[1] - c.at[1]) < outer + GAP
+            };
+            if !self.cylinders.iter().any(within) {
+                continue;
+            }
+            if let Some(to) = self.in_view(size, true) {
+                self.glide_sized(i, (to, self.yaw_at(None, to)), size)?;
+            }
+        }
+        Ok(())
+    }
+
     /// The size of a seat on this output.
     pub(crate) fn seat_size(&self) -> [f64; 2] {
         [self.lens.w * SEAT, self.lens.h * SEAT].map(f64::round)

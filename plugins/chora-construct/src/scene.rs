@@ -199,6 +199,7 @@ impl Construct {
         let (kept, gone): (Vec<Pane>, Vec<Pane>) = std::mem::take(&mut self.panes)
             .into_iter()
             .partition(|p| p.window().is_some() && (p.attached || !overlay));
+        let windows = kept.len();
         self.panes = kept;
         let mut commands: Vec<Command> = gone.iter().flat_map(Pane::remove).collect();
         commands.extend(self.drop_cylinders());
@@ -234,6 +235,7 @@ impl Construct {
                 }
             }
         }
+        self.leave_the_seats(windows)?;
         self.frame()
     }
 

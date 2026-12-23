@@ -454,15 +454,20 @@ impl Construct {
         if let Some(slot) = self.new_slot(size) {
             return Some(slot);
         }
+        self.in_view(size, force)
+    }
+
+    /// A free place for a pane of `size` in the view, with `force` ahead
+    /// also when the view is full: clear of the panes and the free seats.
+    pub(crate) fn in_view(&self, size: [f64; 2], force: bool) -> Option<[f64; 2]> {
         let distance = self.settings.value.pane_distance;
         let mut others: Vec<_> = self.panes.iter().map(|p| (p.at, p.size, p.yaw)).collect();
         others.extend(self.free_seats());
         let stand = self.stand();
-        at.or_else(|| space::place(&self.lens, &stand, distance, size, &others))
-            .or_else(|| {
-                let widths: Vec<_> = others.iter().map(|(at, size, _)| (*at, size[0])).collect();
-                force.then(|| space::beside(&self.lens, &stand, distance, size[0], &widths))
-            })
+        space::place(&self.lens, &stand, distance, size, &others).or_else(|| {
+            let widths: Vec<_> = others.iter().map(|(at, size, _)| (*at, size[0])).collect();
+            force.then(|| space::beside(&self.lens, &stand, distance, size[0], &widths))
+        })
     }
 
     /// The yaw of a new pane at `at`: its file's, else facing the camera.
