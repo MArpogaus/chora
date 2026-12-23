@@ -232,13 +232,22 @@ fn to_next_minute() -> Duration {
     Duration::from_millis(ms + 50)
 }
 
+/// The width that the clock keeps: of the widest time, so that a tick
+/// moves neither the capsule nor its words. The digits of the font differ
+/// in width.
+fn clock_width(look: &Look, clock: &str) -> f64 {
+    let wide = |text: &str| look.size(face(Type::Small, 500), text, None)[0].ceil();
+    (0..10)
+        .map(|digit| wide(&format!("{digit}{digit}:{digit}{digit}")))
+        .fold(wide(clock), f64::max)
+}
+
 /// The width of the capsule with `clock` and the `words`: a whole unit
-/// of the guide, so that a tick of the clock cannot move the capsule of
-/// a held act.
+/// of the guide.
 #[must_use]
 pub fn capsule_width(look: &Look, clock: &str, words: &[String]) -> f64 {
     let small = |role, line: &str| look.size(role, line, None)[0].ceil();
-    let clock_w = small(face(Type::Small, 500), clock);
+    let clock_w = clock_width(look, clock);
     let doors: f64 = (words.iter())
         .map(|w| small(face(Type::Small, 400), w) + 2.0 * INSET)
         .sum();
@@ -269,7 +278,7 @@ pub fn draw(look: &Look, shown: &Shown) -> Vec<Command> {
         },
     );
     commands.push(group(HITS, NAME, [0.0, 0.0], InputMode::Accept));
-    let clock_w = look.size(face(Type::Small, 500), &shown.clock, None)[0].ceil();
+    let clock_w = clock_width(look, &shown.clock);
     let mut left = PAD + INSET;
     commands.push(rect(
         CLOCK,
@@ -470,5 +479,47 @@ mod tests {
     fn the_time_to_the_next_minute_is_within_a_minute() {
         let wait = to_next_minute();
         assert!(wait > Duration::from_millis(50) && wait <= Duration::from_millis(60_050));
+    }
+    /// The gate of 12-23: the clock ticked in a held act, from 7:19 to 7:20,
+    /// and the capsule and all its words moved by a unit.
+    #[test]
+    fn a_tick_of_the_clock_moves_nothing_of_the_capsule() {
+        let config: crate::config::Config = serde_saphyr::from_str(crate::config::DEFAULT).unwrap();
+        let metrics = crate::hud::Metrics::default();
+        let look = Look {
+            style: &config.style,
+            colors: &config.style.themes.light,
+            plain: false,
+            shader: "/glass.frag",
+            shadow: "/shadow.frag",
+            glass: Material::of(false),
+            metrics: &metrics,
+        };
+        let wide = |text: &str| -> f64 {
+            let digit = |c| if matches!(c, '1' | ':') { 4.0 } else { 9.0 };
+            text.chars().map(digit).sum()
+        };
+        let boxes = |clock: &str| {
+            let shown = Shown {
+                out: [1280.0, 800.0],
+                dark: false,
+                plain: false,
+                clock: clock.into(),
+                words: vec!["Programs".into(), "Keys".into()],
+                hover: None,
+            };
+            let mut commands = draw(&look, &shown);
+            for probe in metrics.take_misses() {
+                let size = [wide(&probe.text), 20.0];
+                metrics.insert(probe, size);
+                commands = draw(&look, &shown);
+            }
+            let placed = commands.into_iter().filter_map(|c| match c {
+                Command::Create { id, props, .. } => Some((id, props.size, props.transform)),
+                _ => None,
+            });
+            placed.collect::<Vec<_>>()
+        };
+        assert_eq!(boxes("11:11"), boxes("20:08"));
     }
 }
