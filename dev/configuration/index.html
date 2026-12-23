@@ -3391,7 +3391,8 @@ name, and a <code>scene</code>. It shows the node that the plugin tags
 <code>meta:pane=SCENE</code> through its node texture, for example the page of an mc
 scene. A manager pane has a <code>manager</code>, a key of the setting <code>managers</code>:
 the construct starts that window manager on a virtual output of the
-<code>size</code> of the pane and shows the output in the pane. The pose is <code>at</code>, the centre on the ground as <code>[x, z]</code>, <code>yaw</code>,
+<code>size</code> of the pane and shows the output in the pane. A note pane has a
+<code>title</code> and a <code>text</code>, as <code>pane.note</code> takes them. The pose is <code>at</code>, the centre on the ground as <code>[x, z]</code>, <code>yaw</code>,
 the turn of its face in radians (0 faces along +z), and <code>size</code>, in
 logical pixels. Without <code>at</code>, the pane goes ahead of the camera; without
 <code>yaw</code>, it faces the camera where it comes; without <code>size</code>, a program
@@ -3411,6 +3412,21 @@ pane has the size of the output and a plugin pane the size of the node.</p>
 <span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">manager</span>
 <span class="w">  </span><span class="nt">manager</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tiling</span>
 <span class="w">  </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1024</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">768</span><span class="p p-Indicator">]</span>
+</code></pre></div>
+<p>A cylinder of the list <code>cylinders</code> has a <code>name</code>, the centre <code>at</code>, the
+number of its <code>seats</code>, 3 to 12, and <code>yaw</code>, the direction from the centre
+to seat 0 in radians. A pane with a <code>seat</code> stands on it instead of at an
+<code>at</code>; its <code>size</code> is the size that it has off the cylinder:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">cylinders</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cylinder</span>
+<span class="w">  </span><span class="nt">at</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2800</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">yaw</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<span class="w">  </span><span class="nt">seats</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8</span>
+<span class="nt">panes</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">note</span>
+<span class="w">  </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">One scene</span>
+<span class="w">  </span><span class="nt">text</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Every window and shape is a node of one scene.</span>
+<span class="w">  </span><span class="nt">seat</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">cylinder</span><span class="p">:</span><span class="w"> </span><span class="nv">cylinder</span><span class="p p-Indicator">,</span><span class="nt"> seat</span><span class="p">:</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">}</span>
 </code></pre></div>
 <p>A file in this directory is the user's own, as an mc scene file is: its
 program panes start without a question. So <code>construct.load</code> and
@@ -3441,7 +3457,7 @@ windows of the other flavor.</p>
 </tr>
 <tr>
 <td><code>construct.save</code></td>
-<td>privileged. <code>name</code>: writes the camera, R and the panes. A window that the construct did not start has no command and stays out</td>
+<td>privileged. <code>name</code>: writes the camera, R, the panes and the cylinders with who sits on them; not the cube. A window that the construct did not start has no command and stays out</td>
 </tr>
 <tr>
 <td><code>construct.list</code></td>
