@@ -123,6 +123,57 @@ fn a_window_gets_the_keys_back_from_a_menu_stood_back() {
     assert_eq!(model.lock().unwrap().focuses, vec![]);
 }
 
+/// The surfaces that lose the focus as `gone` closes, the window that had
+/// the keyboard, with the person before the cube; `s3` is a second window of
+/// the same manager when `sibling`.
+fn walk_keys_after_a_close(tag: &str, sibling: bool) -> (Vec<Option<String>>, bool) {
+    let (mut construct, core, lines) = in_a_face_beside_a_pane(tag, false);
+    super::stepped_back(&mut construct);
+    core.model().lock().unwrap().selects = true;
+    if sibling {
+        let model = core.model();
+        (model.lock().unwrap().scene).add_surface("s3", chora_scene::SurfaceInfo::default());
+        let attach = chora_scene::Command::Attach {
+            surface: "s3".into(),
+            parent: "xp-desk-0".into(),
+        };
+        core.connect("xp").apply(vec![attach]).unwrap();
+    }
+    core.model().lock().unwrap().scene.set_focused(Some("s2"));
+    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s2"))).unwrap();
+    core.model().lock().unwrap().focuses.clear();
+    lines.lock().unwrap().clear();
+    core.model().lock().unwrap().scene.remove_surface("s2");
+    for event in [
+        focus_changed(None),
+        chora_scene::Event::SurfaceDestroyed {
+            surface: "s2".into(),
+        },
+    ] {
+        chora_kit::runtime::Plugin::event(&mut construct, event).unwrap();
+    }
+    let walk = format!(r#""focus_node":{{"node":"{}"}}"#, crate::LOOK);
+    let walks = lines.lock().unwrap().join("\n").contains(&walk);
+    let focuses = core.model().lock().unwrap().focuses.clone();
+    (focuses, walks)
+}
+
+/// The burn of everything (12-23, gate-effects-construct-panes.sh): the
+/// last window of tiling, which had the keyboard, closed in its pane. The
+/// keyboard was nobody's then and no key walked any more.
+#[test]
+fn the_walk_gets_the_keys_of_the_last_window_of_a_manager() {
+    let (focuses, walks) = walk_keys_after_a_close("last-window", false);
+    assert_eq!((focuses, walks), (vec![None], true));
+}
+
+/// With another window left, the manager picks who gets the keyboard.
+#[test]
+fn a_manager_with_a_window_left_keeps_the_keys() {
+    let (focuses, walks) = walk_keys_after_a_close("window-left", true);
+    assert_eq!((focuses, walks), (vec![], false));
+}
+
 /// The `focus.node` of the core for a node of the construct or of xp, or
 /// for none.
 fn node_focus(node: Option<&str>) -> chora_scene::Event {

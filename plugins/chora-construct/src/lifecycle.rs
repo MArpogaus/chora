@@ -92,7 +92,8 @@ impl Construct {
         if owned {
             Ok(())
         } else {
-            self.forget_window(surface)
+            self.forget_window(surface)?;
+            self.walk_gets_keys_after(surface)
         }
     }
 

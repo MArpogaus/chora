@@ -264,13 +264,51 @@ impl Construct {
         if let Some(back) = self.focus_stays(surface, before) {
             return self.rt.conn.apply(vec![chora_kit::wm::focus::give(&back)]);
         }
-        if surface.is_some_and(|s| self.own_window(s)) {
-            self.walk_keys = false;
+        if let Some(surface) = surface {
+            self.window_has_keys(surface)?;
         }
         match surface.filter(|s| self.help && self.in_a_face() && !self.owns(s)) {
             Some(window) => self.help_retakes_keyboard(window),
             None => self.walk_keeps_keys(surface.filter(|_| walked)),
         }
+    }
+
+    /// A window has the keyboard: the walk lets go of the keys for one of a
+    /// pane, and the manager of any other one is noted.
+    fn window_has_keys(&mut self, surface: &str) -> Result<(), ClientError> {
+        let own = self.own_window(surface);
+        if own {
+            self.walk_keys = false;
+        }
+        self.keys_manager = if own { None } else { self.manager_of(surface)? };
+        Ok(())
+    }
+
+    /// The other client that owns the window `surface`.
+    fn manager_of(&mut self, surface: &str) -> Result<Option<String>, ClientError> {
+        let node = self.rt.conn.query(&format!("id:{surface}"))?.pop();
+        Ok(node.and_then(|n| n.owner).filter(|o| o != crate::NAME))
+    }
+
+    /// The window `gone` of another manager closed. If the keyboard was
+    /// with that manager, nobody has it now and no window is left that the
+    /// manager could give it to, the walk gets it: the person stands in the
+    /// space and could not walk any more (the burn of everything, 12-23).
+    pub(crate) fn walk_gets_keys_after(&mut self, gone: &str) -> Result<(), ClientError> {
+        let nobody = (self.core_focus.as_deref()).is_none_or(|s| s == gone)
+            && !self.kit_focus.taken_by_other(crate::NAME);
+        let stands = self.active && !self.overlay && !self.in_pane() && !self.in_a_face();
+        let Some(manager) = self.keys_manager.clone().filter(|_| nobody && stands) else {
+            return Ok(());
+        };
+        let windows = (self.rt.conn).query(&format!("kind:surface owner:{manager}"))?;
+        if windows.iter().any(|w| w.id != gone) {
+            return Ok(());
+        }
+        self.keys_manager = None;
+        self.core_focus = None;
+        self.walk_keys = true;
+        self.rt.conn.apply(crate::modes::the_keyboard_to_the_look())
     }
 
     /// The window `surface` of a face took the keyboard from the walk while
@@ -284,12 +322,8 @@ impl Construct {
         let Some(surface) = surface.filter(|_| stood_back) else {
             return Ok(());
         };
-        let node = self.rt.conn.query(&format!("id:{surface}"))?.pop();
-        let manager = self.face_manager();
-        if node
-            .and_then(|n| n.owner)
-            .is_none_or(|owner| owner != manager)
-        {
+        let manager = self.manager_of(surface)?;
+        if manager.is_none_or(|owner| owner != self.face_manager()) {
             return Ok(());
         }
         self.core_focus = None;

@@ -816,6 +816,9 @@ struct Construct {
     /// Whether a node of the construct had the keyboard last, as the core
     /// told: no window and no node of another client since.
     walk_had_keys: bool,
+    /// The window manager of the window that had the keyboard last, if that
+    /// is another client.
+    keys_manager: Option<String>,
     /// The word of `state.get`; only reads.
     voiced: chora_kit::helper::Helper,
     /// Which windows are the construct's, and where each came from
@@ -945,6 +948,7 @@ impl Construct {
             kit_focus: chora_kit::wm::focus::Focus::default(),
             walk_keys: true,
             walk_had_keys: false,
+            keys_manager: None,
             voiced: chora_kit::helper::Helper::default(),
             book: chora_kit::wm::Book::new(NAME, false),
         };
