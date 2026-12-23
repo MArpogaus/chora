@@ -385,3 +385,30 @@ fn a_pane_behind_a_cylinder_has_no_label() {
     rest(&mut construct, 10_000.0);
     assert!(!construct.foot_covered(0), "on it");
 }
+
+/// The take of 12-23: a window that the person pulled off a face was no new
+/// window, but the cylinder ahead turned a free seat to the front for it, and
+/// the drop met another card than the one under the pointer.
+#[test]
+fn a_window_that_comes_with_a_drag_waits_for_the_drop() {
+    let (mut construct, core, _lines) = with_a_window("cylinder-pulled");
+    let _ = spawned(&mut construct);
+    call(&mut construct, "geometry.seat", json!({"pane": "foot"}));
+    rest(&mut construct, 10_000.0);
+    let before = listed(&mut construct, 0);
+    let model = core.model();
+    (model.lock().unwrap().scene).add_surface("s2", chora_scene::SurfaceInfo::default());
+    (model.lock().unwrap().scene).reserve("s2", Some(crate::NAME));
+    let grab = chora_scene::GivenGrab {
+        point: [100.0, 20.0],
+        velocity: [0.0; 2],
+        wobble: None,
+    };
+    construct.take_pulled("s2", [200.0, 300.0], &grab).unwrap();
+    assert!(
+        construct.panes.iter().any(|p| p.window() == Some("s2")),
+        "the window has its pane"
+    );
+    rest(&mut construct, 15_000.0);
+    assert_eq!(listed(&mut construct, 0), before, "the cylinder stands");
+}
