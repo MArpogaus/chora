@@ -902,9 +902,7 @@ class Take:
     """The live part: the one session, the tour harness on it, and what the steps and asserts need to look at."""
 
     def __init__(self, out):
-        from launch import BIN, SceneScript, notepad_app
-        from human import Quick
-        from tour import Session, checker_for
+        from launch import SceneScript, notepad_app
 
         self.out = out
         self.last_sig = None
@@ -929,6 +927,19 @@ class Take:
             self.L = SceneScript("playbook", "scene-cube.sh", "light", writers=False, home=True, notepad=notepad_app)
         finally:
             os.environ.pop("DEMO_SPACE", None)
+        self.services = None
+        try:
+            self.attach(out)
+        except BaseException:
+            self.stop()
+            raise
+
+    def attach(self, out):
+        """The harness on the session that stands: the clients, the screens and the services of the take."""
+        from launch import BIN
+        from human import Quick
+        from tour import Session, checker_for
+
         self.S = Session(self.L.env, [self.L.proc.pid], BIN)
         os.makedirs(os.path.dirname(FILES["letter"]), exist_ok=True)
         open(FILES["letter"], "w").close()
@@ -947,7 +958,8 @@ class Take:
         self.t.jump(900, 330)
 
     def stop(self):
-        self.services.stop()
+        if self.services:
+            self.services.stop()
         for pid in self.started:
             try:
                 os.kill(pid, signal.SIGTERM)
@@ -2198,6 +2210,13 @@ def film_gates(video, spans, said, closing, marks):
     return found
 
 
+def end_on_signals():
+    """A take that is told to end (a timeout, a closed terminal) ends as by an error, so that `finally` stops its session and
+    its services: a signal alone leaves them running."""
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, lambda n, _: sys.exit(128 + n))
+
+
 def main(argv):
     check = "--check" in argv
     gates = "--gates-only" in argv
@@ -2241,6 +2260,7 @@ def main(argv):
     said = []
     closing = []
     marks = {}
+    end_on_signals()
     try:
         wants_session = any(not b.get("pending") and "cell" not in b["stages"][0] and (not only or b["id"] in only) for b in doc["beats"])
         if wants_session:

@@ -16,6 +16,7 @@ import pty
 import select
 import signal
 import struct
+import subprocess
 import sys
 import tempfile
 import termios
@@ -1100,6 +1101,26 @@ class Waits(unittest.TestCase):
         take, _ = self.take([{}])
         with self.assertRaisesRegex(RuntimeError, "faces"):
             take.wait_until("still", 1.0, {"faces": 4})
+
+
+class Killed(unittest.TestCase):
+    """A take that is told to end takes its session with it."""
+
+    def test_a_take_that_gets_a_signal_stops_its_session(self):
+        code = f"""if True:
+            import sys, time
+            sys.path[:0] = [{str(ROOT / "demo")!r}, {str(ROOT / "demo" / "tour")!r}]
+            import playbook
+            playbook.Take = lambda out: type("T", (), {{"stop": lambda self: print("stopped", flush=True)}})()
+            playbook.run_beats = lambda *_: (print("runs", flush=True), time.sleep(30))
+            playbook.main(["--check"])
+        """
+        for number in (signal.SIGTERM, signal.SIGHUP):
+            take = subprocess.Popen([sys.executable, "-I", "-c", code], stdout=subprocess.PIPE, text=True)
+            self.assertEqual(take.stdout.readline(), "runs\n")
+            take.send_signal(number)
+            out, _ = take.communicate(timeout=20)
+            self.assertEqual((out, take.returncode), ("stopped\n", 128 + number))
 
 
 class Morning(unittest.TestCase):

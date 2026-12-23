@@ -412,16 +412,22 @@ class SceneScript:
         out = open(self.log, "w")
         self.proc = subprocess.Popen([f"{REPO}/demo/{script}", theme], env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
         self.pids = [self.proc.pid]
-        for _ in range(480):
-            if "DEMO_READY=1" in open(self.log).read():
-                break
-            time.sleep(0.5)
-        else:
-            raise RuntimeError("scene did not stand: " + open(self.log).read()[-600:])
+        try:
+            self.await_scene()
+        except BaseException:
+            self.stop()
+            raise
         kv = dict(line.split("=", 1) for line in open(self.log).read().splitlines() if "=" in line)
         self.env = dict(os.environ, PATH=f"{BIN}:{os.environ['PATH']}", CHORA_SOCKET=kv["CHORA_SOCKET"], XDG_RUNTIME_DIR=kv["XDG_RUNTIME_DIR"], WAYLAND_DISPLAY=kv["WAYLAND_DISPLAY"])
         if kv.get("XDG_CONFIG_HOME"):
             self.env["XDG_CONFIG_HOME"] = kv["XDG_CONFIG_HOME"]
+
+    def await_scene(self):
+        for _ in range(480):
+            if "DEMO_READY=1" in open(self.log).read():
+                return
+            time.sleep(0.5)
+        raise RuntimeError("scene did not stand: " + open(self.log).read()[-600:])
 
     def stop(self):
         try:
