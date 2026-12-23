@@ -58,24 +58,27 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Beat subsets mislead: beat 9 alone toggles Super+y into a cylinder; use 1-9 for the ending.
 
 ## Done
-- 12-23 dev 461f0b256 (15 commits; all 14 merge gates PASS after one fix and a partial rerun, full take 9/9 without red):
+- 12-23 dev history rewritten on the owner's word (12-23): the commit of tools/gufo-top.py is gone, 63 commits after
+  2b426ce21 have new ids (this file has the new ones, older notes the old ones). dev is now 1b5dec3ef, the tree is that of the old
+  tip without the tool. A clone with the old dev must rebase its own commits, never merge or push the old ones.
+- 12-23 dev 1b5dec3ef (15 commits; all 14 merge gates PASS after one fix and a partial rerun, full take 9/9 without red):
   item 7. Cylinders of their own (key or voice, two steps ahead; desktops, windows and facts by voice or drag), the
   morph is gone, demo beats 7-9 show it, the burn takes the cards and the facts. Also: a dropped window lands in one
-  motion (cf98e0ff2), an opening cube fades in (c8017180e), the clocks stand in a held take (94556ae41), the
-  construct draws once in 16 ms and answers under load (c5f35cbe4, 1a3234148), a killed take ends its session
-  (ab2267af0), a dragged window does not turn the cylinder (c853e7001), a fact shows its words (7b3775524), a tick of
-  the clock moves nothing in the top bar (461f0b256).
-- Known: the full take ran on 974a19a85, before the clock fix; chora-mc
+  motion (114794067), an opening cube fades in (2adda05e9), the clocks stand in a held take (dc1184f4f), the
+  construct draws once in 16 ms and answers under load (7b9d2c6cd, e205d2533), a killed take ends its session
+  (e065886a2), a dragged window does not turn the cylinder (24785f4c3), a fact shows its words (6c4c002be), a tick of
+  the clock moves nothing in the top bar (1b5dec3ef).
+- Known: the full take ran on 38f05c7b6, before the clock fix; chora-mc
   the_terminal_command_leaves_foot_without_a_config_error fails in the container (its foot does not know
   colors-light), also on dev before; cylinders and facts are not saved in construct files; the capsules of the top
   bar vanish in one frame as the cube opens.
 - Practice: an update of a node ends its animation in the core; fade a group that nothing else updates.
-- 12-23 dev 6d0ced3af (34 commits; 14 gates PASS, full take 9/9, no film check red): review of the 31 commits
+- 12-23 dev 4c0f0d96c (34 commits; 14 gates PASS, full take 9/9, no film check red): review of the 31 commits
   of the local agent and its fixes; items 3, 4 and 6. 0:59 the pull is one motion, panes make room with a glide
-  (57da0413a, 4a208ec88), a dragged pane passes before the cube (42975c2e1) and shows whole before its corner
-  (529bb37ad); 1:05 no haze (d4c5b7fcf); xp beat follows the spawn, balloon tail, taskbar icons; a cube held while
-  the hints end hears the hand (c6dd4f879); the recorder loses no frame between segments (f93461f10); pane labels
-  fade with dark mode (6d0ced3af).
+  (241a985a8, ddb989d78), a dragged pane passes before the cube (4ea77bb59) and shows whole before its corner
+  (c06f6c239); 1:05 no haze (c58f0c46e); xp beat follows the spawn, balloon tail, taskbar icons; a cube held while
+  the hints end hears the hand (2dc2ddc98); the recorder loses no frame between segments (8c21a4c2c); pane labels
+  fade with dark mode (4c0f0d96c).
 - Known open after it: (a) 62.9 s a window dropped on a face is gone for one frame and jumps to its size; (b) beats
   7+8 alone are red (gate-cylinder.sh, since 12-13: beat 7 moves a pane of beat 5, panes stand before the cylinder);
   (c) "No window to give." at 147 s and the blurred ground gone in one frame at 155.0 s. (b), (c) go with the morph
