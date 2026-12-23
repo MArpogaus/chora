@@ -876,8 +876,8 @@ def a_cylinder(take, arg):
             return [f"{len(rings)} cylinders in the space, expected {arg.get('count', 1)}"]
         if not rings:
             return []
-        names = {p.get("surface"): p["name"] for p in space.get("panes") or []}
-        name = lambda pane: names.get(take.surface(pane) if pane else None, pane)  # noqa: E731
+        names = {p["surface"]: p["name"] for p in space.get("panes") or [] if p.get("surface")}
+        name = lambda pane: names.get(pane and take.surface(pane), pane)  # noqa: E731
         seats, ring = rings[0]["seats"], rings[0]
         out = ["the cylinder still turns"] if ring.get("turning") else []
         if "seats" in arg and len(seats) != arg["seats"]:

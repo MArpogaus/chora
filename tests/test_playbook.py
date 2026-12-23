@@ -1471,6 +1471,16 @@ class Editing(unittest.TestCase):
         self.assertGreaterEqual(playbook.x_height(image, [0, 0, 1, 1], light=True), 14)
         self.assertLess(playbook.x_height(image, [0, 0, 1, 1], light=True), 20)
 
+    def test_the_seat_ahead_holds_the_note_that_is_asked_for(self):
+        panes = [{"name": "foot", "surface": "s1"}, {"name": "one-scene"}, {"name": "looks", "surface": None}]
+        ring = {"seats": ["foot", "one-scene", "looks"], "front": 1}
+        session = types.SimpleNamespace(call=lambda *_: {"cylinders": [ring], "panes": panes})
+        take = types.SimpleNamespace(S=session, surface=lambda app: {"foot-app": "s1"}.get(app))
+        red = lambda **arg: playbook.a_cylinder(take, arg)(None)  # noqa: E731
+        self.assertEqual(red(front="one-scene", taken=["foot-app", "one-scene", "looks"]), [], "a note has no window")
+        self.assertEqual(len(red(front="looks")), 1)
+        self.assertEqual(len(red(front="foot-app")), 1)
+
     def test_a_fade_is_on_its_way_in_the_gaps_and_in_the_ring(self):
         before = {"sizes": {"tc-a": (100, 80)}, "rings": {"tb-a": "#334155"}}
         late = {"sizes": {"tc-a": (140, 100)}, "rings": {"tb-a": "#64748b"}}
