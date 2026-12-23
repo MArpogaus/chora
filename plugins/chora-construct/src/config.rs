@@ -667,6 +667,7 @@ pub fn log_warnings(config: &Config) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chora_kit::testing::look;
 
     /// The theme is the one setting of the system, light without it, and
     /// the file never holds it (backlog N2).
@@ -699,43 +700,22 @@ mod tests {
 
     /// The shipped config of head 29e2cd77 loads to the same table of keys
     /// as before kit took the shared actions: the table
-    /// `tests/configs/29e2cd77/construct.table` was recorded on that
+    /// `testdata/29e2cd77/construct.table` was recorded on that
     /// head, one key and its action as it spelled it then.
     #[test]
     fn the_config_of_29e2cd77_loads_to_the_same_table() {
-        use std::fmt::Write;
-        let dir =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/configs/29e2cd77");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/29e2cd77");
         let file =
             chora_kit::settings::File::<Config>::load(dir.join("construct.yaml"), DEFAULT).unwrap();
         assert_eq!(file.broken(), None, "the old file loads");
-        let config = file.value;
-        let mut table = String::new();
-        for (key, action) in &config.common.bindings {
-            writeln!(table, "{key}\t\"{}\"", old_spelling(action)).unwrap();
-        }
-        let golden = dir.join("construct.table");
-        if std::env::var_os("CHORA_BLESS").is_some() {
-            std::fs::write(&golden, &table).unwrap();
-        }
-        assert_eq!(table, std::fs::read_to_string(&golden).unwrap());
+        let bindings = file.value.common.bindings.iter();
+        let table = look::table(bindings.map(|(k, a)| (k, format!("\"{}\"", old_spelling(a)))));
+        look::matches_golden(&table, &dir.join("construct.table"));
     }
 
-    /// One YAML binding gives one `System` action in every look: the file
-    /// `tests/configs/system-bindings.yaml` loads to its `.table` here and
-    /// in mc.
     #[test]
     fn one_binding_gives_the_same_system_action_in_every_look() {
-        use std::fmt::Write;
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/configs");
-        let text = std::fs::read_to_string(dir.join("system-bindings.yaml")).unwrap();
-        let common: Common<Own> = serde_saphyr::from_str(&text).unwrap();
-        let mut table = String::new();
-        for (key, action) in &common.bindings {
-            writeln!(table, "{key}\t{}", serde_json::to_string(action).unwrap()).unwrap();
-        }
-        let golden = std::fs::read_to_string(dir.join("system-bindings.table")).unwrap();
-        assert_eq!(table, golden);
+        look::one_binding_gives_the_same_system_action::<Own>();
     }
 
     /// A binding that the construct has no action for is dropped with one

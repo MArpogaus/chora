@@ -21,6 +21,7 @@ use chora_scene::{Command, ipc::RpcError};
 
 use serde_json::{Value, json};
 
+pub mod look;
 mod script;
 
 pub use chora_scene::testing::TempDir;

@@ -439,6 +439,7 @@ impl Config {
 
 #[cfg(test)]
 mod tests {
+    use chora_kit::testing::look;
     use chora_kit::{settings::parse, volume::Change};
 
     use super::*;
@@ -605,65 +606,43 @@ mod tests {
         assert!(parse::<Config>(&modifier).is_err());
     }
 
-    /// The bindings of a loaded config as the head 29e2cd77 spelled them:
-    /// one key and its action as JSON, per line.
-    fn old_table(config: &Config) -> String {
-        use std::fmt::Write;
+    /// The bindings of a config as `settings.get` shows them: one key and
+    /// its action as JSON, per line.
+    fn table_of(config: &Config) -> String {
         let bindings = serde_json::to_value(config).unwrap()["bindings"].clone();
-        let mut table = String::new();
-        for (key, action) in bindings.as_object().unwrap() {
-            let action = if action == "keys" {
-                "\"show_keys\"".into()
-            } else {
-                action.to_string()
-            };
-            writeln!(table, "{key}\t{action}").unwrap();
-        }
-        table
+        look::table(bindings.as_object().unwrap())
     }
 
     /// The shipped config of head 29e2cd77 and a user file that has only
     /// bindings load to the same table of keys as before kit took the
-    /// shared actions (KIT2c): `tests/configs/29e2cd77/tiling*.table` were
+    /// shared actions (KIT2c): `testdata/29e2cd77/tiling*.table` were
     /// recorded on that head, one key and its action as it spelled it
     /// then.
     #[test]
     fn the_configs_of_29e2cd77_load_to_the_same_table() {
-        let dir =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/configs/29e2cd77");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/29e2cd77");
         for name in ["tiling", "tiling-user"] {
-            let file = chora_kit::settings::File::<Config>::load(
-                dir.join(format!("{name}.yaml")),
-                DEFAULT,
-            )
-            .unwrap();
+            let path = dir.join(format!("{name}.yaml"));
+            let file = chora_kit::settings::File::<Config>::load(path, DEFAULT).unwrap();
             assert_eq!(file.broken(), None, "{name} loads");
-            let table = old_table(&file.value);
-            let golden = dir.join(format!("{name}.table"));
-            if std::env::var_os("CHORA_BLESS").is_some() {
-                std::fs::write(&golden, &table).unwrap();
-            }
-            assert_eq!(table, std::fs::read_to_string(&golden).unwrap(), "{name}");
+            let table = table_of(&file.value).replace("\t\"keys\"\n", "\t\"show_keys\"\n");
+            look::matches_golden(&table, &dir.join(format!("{name}.table")));
         }
     }
 
     /// One YAML binding gives one `System` action in every look: the file
-    /// `tests/configs/system-bindings.yaml` loads to its `.table` here as
+    /// `look::SYSTEM_BINDINGS` loads to its table here as
     /// it does in mc and the construct. What tiling has no action for,
     /// the terminal, the launcher, the chat, the locker, the power menu,
     /// the screenshot, a step through the desks and a turn of the cube,
     /// is dropped; the rest is the line of the table.
     #[test]
     fn one_binding_gives_the_same_system_action_in_every_look() {
-        use std::fmt::Write;
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/configs");
         let temp = chora_kit::testing::TempDir::new("chora-tiling-system");
         let path = temp.join("system.yaml");
-        std::fs::copy(dir.join("system-bindings.yaml"), &path).unwrap();
-        let file = chora_kit::settings::File::<Config>::load(path.clone(), DEFAULT).unwrap();
-        std::fs::remove_file(path).unwrap();
+        std::fs::write(&path, look::SYSTEM_BINDINGS).unwrap();
+        let file = chora_kit::settings::File::<Config>::load(path, DEFAULT).unwrap();
         assert_eq!(file.broken(), None);
-        let golden = std::fs::read_to_string(dir.join("system-bindings.table")).unwrap();
         let kept = [
             "Super+BTN_LEFT",
             "Super+F1",
@@ -678,18 +657,10 @@ mod tests {
             "XF86AudioMute",
             "XF86AudioRaiseVolume",
         ];
-        let mut expected = String::new();
-        for line in golden.lines() {
-            if kept.contains(&line.split('\t').next().unwrap()) {
-                writeln!(expected, "{line}").unwrap();
-            }
-        }
-        let bindings = serde_json::to_value(&file.value).unwrap()["bindings"].clone();
-        let mut table = String::new();
-        for (key, action) in bindings.as_object().unwrap() {
-            writeln!(table, "{key}\t{action}").unwrap();
-        }
-        assert_eq!(table, expected);
+        let expected: String = (look::SYSTEM_TABLE.split_inclusive('\n'))
+            .filter(|line| kept.contains(&line.split('\t').next().unwrap()))
+            .collect();
+        assert_eq!(table_of(&file.value), expected);
     }
 
     /// A binding that tiling has no action for is dropped with one warning

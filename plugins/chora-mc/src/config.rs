@@ -582,6 +582,7 @@ impl Settings for Config {
 #[cfg(test)]
 mod tests {
     use chora_kit::settings::parse;
+    use chora_kit::testing::look;
 
     use super::*;
 
@@ -757,42 +758,21 @@ mod tests {
 
     /// The configs of head 29e2cd77 (the shipped default and the bindings
     /// that the docs list) load to the same table of bindings as before
-    /// kit took the shared actions (KIT2): `tests/configs/29e2cd77`.
+    /// kit took the shared actions (KIT2): `testdata/29e2cd77`.
     #[test]
     fn the_configs_of_29e2cd77_load_to_the_same_table() {
-        use std::fmt::Write;
-        let dir =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/configs/29e2cd77");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/29e2cd77");
         for name in ["mc", "mc-docs-bindings"] {
             let text = std::fs::read_to_string(dir.join(format!("{name}.yaml"))).unwrap();
             let config = parse::<Config>(&text).unwrap();
-            let mut table = String::new();
-            for (key, action) in &config.common.bindings {
-                writeln!(table, "{key}\t{}", serde_json::to_string(action).unwrap()).unwrap();
-            }
             let golden = dir.join(format!("{name}.table"));
-            if std::env::var_os("CHORA_BLESS").is_some() {
-                std::fs::write(&golden, &table).unwrap();
-            }
-            assert_eq!(table, std::fs::read_to_string(&golden).unwrap(), "{name}");
+            look::matches_golden(&look::table_of(&config.common), &golden);
         }
     }
 
-    /// One YAML binding gives one `System` action in every look: the file
-    /// `tests/configs/system-bindings.yaml` loads to its `.table` here and
-    /// in construct .
     #[test]
     fn one_binding_gives_the_same_system_action_in_every_look() {
-        use std::fmt::Write;
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/configs");
-        let text = std::fs::read_to_string(dir.join("system-bindings.yaml")).unwrap();
-        let common: Common<Look> = serde_saphyr::from_str(&text).unwrap();
-        let mut table = String::new();
-        for (key, action) in &common.bindings {
-            writeln!(table, "{key}\t{}", serde_json::to_string(action).unwrap()).unwrap();
-        }
-        let golden = std::fs::read_to_string(dir.join("system-bindings.table")).unwrap();
-        assert_eq!(table, golden);
+        look::one_binding_gives_the_same_system_action::<Look>();
     }
 
     /// A `settings.set` of a binding merges into the common settings that

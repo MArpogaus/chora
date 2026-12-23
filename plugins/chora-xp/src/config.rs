@@ -298,6 +298,7 @@ pub fn defaults() -> Config {
 #[cfg(test)]
 mod tests {
     use chora_kit::settings::{File, Store, parse};
+    use chora_kit::testing::look;
     use serde_json::json;
 
     use super::*;
@@ -450,21 +451,9 @@ mod tests {
         assert_eq!(table, want);
     }
 
-    /// One YAML binding gives one `System` action in every look: the file
-    /// `tests/configs/system-bindings.yaml` loads to its `.table` here, as
-    /// in mc and construct.
     #[test]
     fn one_binding_gives_the_same_system_action_in_every_look() {
-        use std::fmt::Write;
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/configs");
-        let text = std::fs::read_to_string(dir.join("system-bindings.yaml")).unwrap();
-        let common: Common<Look> = serde_saphyr::from_str(&text).unwrap();
-        let mut table = String::new();
-        for (key, action) in &common.bindings {
-            writeln!(table, "{key}\t{}", serde_json::to_string(action).unwrap()).unwrap();
-        }
-        let golden = std::fs::read_to_string(dir.join("system-bindings.table")).unwrap();
-        assert_eq!(table, golden);
+        look::one_binding_gives_the_same_system_action::<Look>();
     }
 
     /// The default loads, and xp has an action for each of its bindings.
