@@ -24,6 +24,7 @@ tract-onnx = "0.22"
 
 [dev-dependencies]
 chora-kit = { workspace = true, features = ["testing"] }
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true

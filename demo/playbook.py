@@ -1505,7 +1505,16 @@ class Take:
                 self.burn = {"frame": self.recorded + t.frame - back, "ms": ms}
                 return
             time.sleep(0.25)
-        raise RuntimeError("the helper started no burn after the yes")
+        raise RuntimeError(f"the helper started no burn after the yes: {self.last_words('voice', 'effects')}")
+
+    def last_words(self, *names):
+        """The last lines of the logs of services of the take, for the message of a step that waited for them in vain."""
+        said = []
+        for name in names:
+            path = pathlib.Path(self.L.dir, "services", f"{name}.log")
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()[-12:] if path.exists() else ["no log"]
+            said.append(f"{name}: " + " | ".join(lines))
+        return "\n".join(said)
 
     def effects_state(self):
         """What chora-effects holds (`state.get`), or None while it does not run."""

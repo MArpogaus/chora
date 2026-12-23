@@ -319,8 +319,7 @@ impl Chat {
     /// an always word. A spoken yes answers: the client asks the
     /// questions that take a key, and their mark (`Tools::physical`)
     /// stays as it is. The core times the answer from the end of the
-    /// spoken question and drops it then, so the wait here is only a
-    /// backstop. The agent itself asks: the LLM must not look for a dialog.
+    /// spoken question and drops it then. The agent itself asks: the LLM must not look for a dialog.
     async fn ask(
         &self,
         prompt: String,
@@ -337,16 +336,7 @@ impl Chat {
             answer,
         });
         let wait = Duration::from_millis(self.config.confirm_timeout_ms.into());
-        let backstop = wait + Duration::from_secs(60);
-        let result = match tokio::time::timeout(backstop, rx).await {
-            Ok(Ok(Some(true))) => Ok(()),
-            Ok(Ok(Some(false))) => Err("The user declined the spoken confirmation".to_owned()),
-            Ok(Ok(None)) => Err("The answer to the spoken confirmation was not understood".into()),
-            Ok(Err(_)) | Err(_) => Err(format!(
-                "The user did not answer the spoken confirmation in time ({} s)",
-                wait.as_secs()
-            )),
-        };
+        let result = answered(rx, wait).await;
         (result, always.load(Ordering::Relaxed))
     }
 
@@ -398,9 +388,38 @@ impl Chat {
     }
 }
 
+/// The answer of the user to a question, or why there is none. The core owns
+/// the question and drops it once the window of `wait` is over, so nothing
+/// is timed here: a clock of its own ended the question of a slow recording
+/// while it still showed, and the yes of the person went nowhere.
+async fn answered(rx: oneshot::Receiver<Option<bool>>, wait: Duration) -> Result<(), String> {
+    match rx.await {
+        Ok(Some(true)) => Ok(()),
+        Ok(Some(false)) => Err("The user declined the spoken confirmation".to_owned()),
+        Ok(None) => Err("The answer to the spoken confirmation was not understood".into()),
+        Err(_) => Err(format!(
+            "The user did not answer the spoken confirmation in time ({} s)",
+            wait.as_secs()
+        )),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The end of the demo on 12-23: the question showed for minutes, as
+    /// the recording held the scene, and the click on Yes burned nothing.
+    #[tokio::test(start_paused = true)]
+    async fn a_question_that_still_shows_takes_a_late_yes() {
+        let (answer, rx) = oneshot::channel();
+        let late = async {
+            tokio::time::sleep(Duration::from_secs(300)).await;
+            answer.send(Some(true))
+        };
+        let (result, sent) = tokio::join!(answered(rx, Duration::from_secs(15)), late);
+        assert_eq!((result, sent), (Ok(()), Ok(())));
+    }
 
     /// Review rc3 round 2, 1.4 and 4.1: "always" covers the same full
     /// argv or the same method with the same parameters; settings
