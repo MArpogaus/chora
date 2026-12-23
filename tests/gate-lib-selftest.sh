@@ -23,6 +23,9 @@
 # (sh-34): with fuzzel 1.9.2 it ends in SKIP naming the version, not after 30 s
 # in "the Foot row of Programs started no foot".
 #
+# Its until_ok tries a check at least five times (sh-99, sh-101): the 20 s of the
+# mc-remote chat cell were one or two tries when a try took 11 s on a busy host.
+#
 # Usage: tests/gate-lib-selftest.sh
 # shellcheck disable=SC2016 # the inner gate expands its own arguments
 set -u
@@ -435,5 +438,16 @@ for body in "$in_new_pane_body" "$manager_give_body"; do
         ;;
     esac
 done
+tries=$(bash -c '
+. "$1/tests/gate-lib.sh"
+n=0
+slow_check() { n=$((n + 1)); SECONDS=$((SECONDS + 11)); [ "$n" -ge 3 ]; }
+until_ok slow_check 40 >/dev/null 2>&1
+echo "$n"
+' _ "$repo")
+[ "$tries" = 3 ] || {
+    echo "FAIL: until_ok gave $tries tries for a check of 11 s that is good at the third, want 3 (sh-99, sh-101)"
+    failures=$((failures + 1))
+}
 [ "$failures" = 0 ] || exit 1
 echo "ok: gate-lib-selftest"

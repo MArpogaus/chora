@@ -234,9 +234,11 @@ pace() { sleep "$1"; }
 until_ok() {
     local rounds=${2:-40}
     local end=$((SECONDS + rounds / 2))
+    local tries_left=5
     while :; do
         eval "$1" && return 0
-        [ "$SECONDS" -lt "$end" ] || return 1
+        tries_left=$((tries_left - 1))
+        [ "$SECONDS" -lt "$end" ] || [ "$tries_left" -gt 0 ] || return 1
         sleep 0.25
     done
 }
