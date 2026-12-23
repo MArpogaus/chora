@@ -36,6 +36,7 @@ crate() {
 }
 
 printf '[workspace]\nmembers = ["plugins/*", "crates/*"]\nresolver = "2"\n' >"$work/Cargo.toml"
+cp "$repo/rust-toolchain.toml" "$work/"
 mkdir -p "$work/tools"
 crate crates/chora-kit chora-kit
 crate plugins/alpha alpha
