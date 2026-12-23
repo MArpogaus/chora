@@ -1533,8 +1533,11 @@ input, and the mode after the turn is the mode before it. A click on a
 face during a turn does nothing. A cube that the person opens, by
 <code>Super+C</code>, the row <code>A cube of desktops</code> of the start card or the hint
 <code>Cube</code>, starts in navigate mode: the person sees the cube of desktops
-and steps into a face. A cube that <code>cube.open</code> opens starts in use
-mode, as a fly-in ends today. A lock
+and steps into a face. It opens where it stands: the cube fades in
+beside the panes, the panes before it glide aside, and the camera stays,
+so that no face fills the screen that the person did not fly into. A
+cube that <code>cube.open</code> opens with <code>back</code> does the same; without it the
+cube starts in use mode, as a fly-in ends. A lock
 ends neither mode; an unlocked session shows the mode of before.</p>
 <h2 id="flows">Flows<a class="headerlink" href="#flows" title="Permanent link">&para;</a></h2>
 <p>Each act has every path (principle 2). The same act has the same key as
@@ -1662,7 +1665,9 @@ into it. A chip never takes the keyboard (principle 11): a click on
 <code>STEP BACK</code> moves the keyboard to the construct because the person
 clicked, and a click on a face moves it into the face. The methods
 <code>view.step_back</code> and <code>view.step_in</code> and the voice leave the keyboard
-where it is. A step in of the person, by <code>Return</code>, a click or a chip,
+where it is. While the cube stands back and the walk has the keyboard, a
+window that comes to a face, from a helper or a program, does not take
+it: no key reaches a face that the person did not step into. A step in of the person, by <code>Return</code>, a click or a chip,
 gives the keyboard back to the window of before only when its face is
 at the front again; after a turn to another face, the person chooses a
 window there. While the camera is in a pane no chip shows: the keys

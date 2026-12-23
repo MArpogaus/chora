@@ -2739,7 +2739,7 @@ both a key variable and a key file for one server.</p>
 <tr>
 <td><code>clock.step</code> (privileged)</td>
 <td><code>ms: number\|null</code>, <code>hold?: boolean</code></td>
-<td><code>null</code>; <code>choractl record</code> calls it for each frame. The agent hears and speaks on the wall clock, but an open question waits as much longer as the recording held the scene, so the person of a slow recording has the whole <code>confirm_timeout_ms</code> to answer; a step after 10 s (10 min with <code>hold</code>) or a step back counts nothing</td>
+<td><code>null</code>; <code>choractl record</code> calls it for each frame. The agent hears and speaks on the wall clock, but an open question waits as much longer as the recording held the scene, and does not end while the scene stands between two steps, so the person of a slow recording has the whole <code>confirm_timeout_ms</code> to answer; a step after 10 s (10 min with <code>hold</code>) or a step back counts nothing</td>
 </tr>
 <tr>
 <td><code>agent</code> (privileged)</td>
