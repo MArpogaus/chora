@@ -1678,7 +1678,9 @@ fails below a threshold.</p>
 <li><strong>The focused pane.</strong> The focused pane has full opacity and an accent
     hairline with a soft glow. It is the pane flown into, else the pane
     under the pointer or ahead, as the pane label picks it. The other
-    panes fade into the fog with their distance.</li>
+    panes fade into the fog with their distance. While a cube is open
+    the fog starts behind the panes beside it, so that they are as clear
+    as its faces.</li>
 <li><strong>A pane bends as one thing.</strong> With the effect <code>wobbly</code>, a dragged
     pane bends in 3D. Its hairline, its glow, its mirror image and its
     shadow follow the bend, so that no gap opens between the content
@@ -1771,9 +1773,8 @@ mockups rendered over real captures.</p>
     out over 120 ms when the first pane appears, and also while the
     window list, the help, a question, the launcher or a cube shows.</li>
 <li><strong>A pane is never a slab, and a label is never an id.</strong> A pane whose
-    window has no first buffer shows a glass placeholder the size of the
-    pane with the working ring and the name of the window, until the
-    buffer comes. The pane label is the window title; while the title is
+    window has no first buffer is clear, with its mirror image and its
+    label, and shows when the buffer comes. The pane label is the window title; while the title is
     empty or only names the program it reads <code>Terminal</code> for the terminal
     that the construct started, else the app id as a name, never the id.
     A label fades out over 120 ms with its pane, and no label shows in
