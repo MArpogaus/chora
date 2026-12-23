@@ -206,18 +206,23 @@ class KnownRed(unittest.TestCase):
     def test_a_held_clock_is_told_its_time_again_until_it_goes_on(self):
         """A snapshot of a cube held in a turn of 4 s took 6 s on a busy machine and showed the cube at rest: the clock of the
         plugin stands while it is told so, and runs when the act lets it go."""
-        import time
+        import threading
         from unittest import mock
 
-        told = []
-        core = mock.Mock(call=lambda _method, params: told.append(params["params"]["ms"]))
+        told, again = [], threading.Event()
+
+        def call(_method, params):
+            told.append(params["params"]["ms"])
+            if told.count(2000) > 2:
+                again.set()
+
+        core = mock.Mock(call=call)
         with mock.patch.object(harness, "Core", return_value=core):
             clock = harness.HeldClock("path", "construct", every=0.01)
             clock.to(2000)
-            time.sleep(0.2)
+            self.assertTrue(again.wait(10), told)
             clock.let_go()
         self.assertEqual((told[0], told[-1]), (0, None))
-        self.assertGreater(told.count(2000), 2)
 
     def test_a_snapshot_reads_the_boxes_after_the_clients(self):
         s = object.__new__(harness.Session)
