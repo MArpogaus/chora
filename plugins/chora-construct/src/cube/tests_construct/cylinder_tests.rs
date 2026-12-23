@@ -1,0 +1,387 @@
+//! Unit tests of the cylinders in the space (D76) on the fake core of
+//! `tests_construct`: they come two steps ahead, take panes on their
+//! seats, turn with them, and leave them in the space when they go.
+
+use super::{host_of, on_core};
+use crate::{Construct, Moving, PANES, space, stride::PANE_STEP};
+use chora_kit::{
+    runtime::Plugin,
+    testing::{FakeCore, Log},
+};
+use chora_scene::{Command, Event};
+
+use serde_json::{Value, json};
+
+/// A construct with a window pane `foot` left of the way ahead.
+fn with_a_window(tag: &str) -> (Construct, FakeCore, Log) {
+    chora_kit::clock::set(Some(0.0));
+    let (mut construct, core, lines) = on_core(tag, |_, _| None);
+    (core.model().lock().unwrap().scene).add_surface("s1", chora_scene::SurfaceInfo::default());
+    let attach = Command::Attach {
+        surface: "s1".into(),
+        parent: PANES.into(),
+    };
+    construct.rt.conn.apply(vec![attach]).unwrap();
+    construct.book.keep("s1");
+    construct.panes.push(crate::Pane {
+        name: "foot".into(),
+        source: "s1".into(),
+        content: crate::Content::Window { command: None },
+        at: [-700.0, 1000.0],
+        yaw: 0.0,
+        size: [640.0, 400.0],
+        taken: false,
+        attached: true,
+        placed: true,
+    });
+    let nodes = construct.pane_nodes(&construct.panes[0]);
+    construct.rt.conn.apply(nodes).unwrap();
+    construct.regrab().unwrap();
+    lines.lock().unwrap().clear();
+    (construct, core, lines)
+}
+
+fn call(construct: &mut Construct, method: &str, params: Value) -> Value {
+    (construct.method(method, params)).unwrap_or_else(|e| panic!("{method}: {e:?}"))
+}
+
+fn spawned(construct: &mut Construct) -> Value {
+    call(construct, "geometry.spawn", json!({"shape": "cylinder"}));
+    rest(construct, 5000.0);
+    listed(construct, 0)
+}
+
+fn listed(construct: &mut Construct, k: usize) -> Value {
+    call(construct, "construct.list", json!({}))["cylinders"][k].clone()
+}
+
+/// Lets everything that moves come to rest at `ms` of the clock.
+fn rest(construct: &mut Construct, ms: f64) {
+    chora_kit::clock::set(Some(ms));
+    construct.animation_frame().unwrap();
+}
+
+/// How far a pane lies from the seat `(k, i)`.
+fn off_seat(construct: &Construct, pane: usize, seat: (usize, usize)) -> f64 {
+    let (at, yaw) = construct.seat_place(seat);
+    let pane = &construct.panes[pane];
+    (pane.at[0] - at[0]).hypot(pane.at[1] - at[1]) + (pane.yaw - yaw).abs()
+}
+
+/// The transactions that the construct sent, one list of commands each.
+fn sent(lines: &Log) -> Vec<Value> {
+    (lines.lock().unwrap().iter())
+        .filter_map(|line| line.strip_prefix("scene.apply "))
+        .filter_map(|params| serde_json::from_str(params).ok())
+        .collect()
+}
+
+/// The key adds a cylinder two steps ahead of the person, its front seat
+/// square to them, and beside the cube: the cube stays as it is.
+#[test]
+fn the_key_adds_a_cylinder_two_steps_ahead() {
+    let (mut construct, _core, _lines) = with_a_window("cylinder-key");
+    let key = Event::InputKey {
+        binding: "Shift+Super+c".into(),
+        state: crate::PressState::Pressed,
+        injected: false,
+    };
+    construct.event(key).unwrap();
+    rest(&mut construct, 5000.0);
+    let cylinder = listed(&mut construct, 0);
+    assert_eq!(cylinder["name"], "cylinder");
+    assert_eq!(
+        cylinder["seats"],
+        json!([null, null, null, null, null, null, null, null])
+    );
+    let front = usize::try_from(cylinder["front"].as_u64().unwrap()).unwrap();
+    let (at, yaw) = construct.seat_place((0, front));
+    let pose = construct.pose;
+    let far = (at[0] - pose.x).hypot(at[1] - pose.z);
+    assert!((far - 2.0 * PANE_STEP).abs() < 1.0, "{far}");
+    let faces = space::facing([pose.x, pose.z], at);
+    assert!((yaw - faces).abs() < 1e-6, "{yaw} {faces}");
+    assert!(construct.cube.is_none(), "no cube comes with it");
+    assert!(!construct.cylinders_move(), "it stands");
+}
+
+/// A second cylinder never stands in the first: it takes the nearest free
+/// place, and the person turns to it.
+#[test]
+fn a_second_cylinder_stands_beside_the_first() {
+    let (mut construct, _core, _lines) = with_a_window("cylinder-two");
+    let small = json!({"shape": "cylinder", "slots": 3});
+    call(&mut construct, "geometry.spawn", small.clone());
+    call(&mut construct, "geometry.spawn", small);
+    let (a, b) = (listed(&mut construct, 0), listed(&mut construct, 1));
+    assert_eq!(
+        (&a["name"], &b["name"]),
+        (&json!("cylinder"), &json!("cylinder-2"))
+    );
+    let gap = |k: usize| a["at"][k].as_f64().unwrap() - b["at"][k].as_f64().unwrap();
+    let apart = gap(0).hypot(gap(1));
+    assert!(apart > construct.lens.w, "{apart}");
+    let to = construct.target();
+    let at = [b["at"][0].as_f64().unwrap(), b["at"][1].as_f64().unwrap()];
+    let ahead = space::facing([to.x, to.z], at);
+    assert!((ahead - to.yaw).sin().abs() < 1e-6, "{ahead} {}", to.yaw);
+}
+
+/// Seats that no ring can have are refused in words.
+#[test]
+fn a_cylinder_has_three_to_twelve_seats() {
+    let (mut construct, _core, _lines) = with_a_window("cylinder-slots");
+    for slots in [2, 13] {
+        let spawn = json!({"shape": "cylinder", "slots": slots});
+        let refused = construct.method("geometry.spawn", spawn).unwrap_err();
+        assert!(refused.message.contains("3 to 12"), "{}", refused.message);
+    }
+    assert!(construct.cylinders.is_empty());
+}
+
+/// A window goes to the front seat in one motion: it is asked for the size
+/// of the seat in the transaction that starts the glide, and it ends on
+/// the seat.
+#[test]
+fn a_window_takes_a_seat_in_one_motion() {
+    let (mut construct, _core, lines) = with_a_window("cylinder-seat");
+    let front = spawned(&mut construct)["front"].clone();
+    lines.lock().unwrap().clear();
+    let seated = call(&mut construct, "geometry.seat", json!({"pane": "foot"}));
+    assert_eq!(seated, json!({"name": "cylinder", "seat": front}));
+    let with_size: Vec<Value> = (sent(&lines).into_iter())
+        .filter(|t| t.to_string().contains("\"configure\""))
+        .collect();
+    assert_eq!(with_size.len(), 1, "{with_size:?}");
+    let text = with_size[0].to_string();
+    assert!(
+        text.contains("construct-pane-s1"),
+        "the pane goes with it: {text}"
+    );
+    rest(&mut construct, 10_000.0);
+    let seat = usize::try_from(front.as_u64().unwrap()).unwrap();
+    assert!(off_seat(&construct, 0, (0, seat)) < 1e-6);
+    let size = construct.seat_size();
+    assert_eq!(construct.panes[0].size.map(f64::round), size);
+    assert_eq!(listed(&mut construct, 0)["seats"][seat], "foot");
+}
+
+/// The next pane goes to the next seat, which turns to the person.
+#[test]
+fn the_next_pane_takes_the_next_seat_and_the_cylinder_turns() {
+    let (mut construct, _core, _lines) = with_a_window("cylinder-next");
+    spawned(&mut construct);
+    call(&mut construct, "geometry.seat", json!({"pane": "foot"}));
+    rest(&mut construct, 10_000.0);
+    let note = json!({"title": "A fact", "text": "It is so.", "onto": "cylinder"});
+    let seated = call(&mut construct, "pane.note", note);
+    assert!(construct.cylinders_move(), "it turns");
+    rest(&mut construct, 20_000.0);
+    let now = listed(&mut construct, 0);
+    assert_eq!(now["front"], seated["seat"], "{now}");
+    let taken = now["seats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| !s.is_null());
+    assert_eq!(taken.count(), 2, "{now}");
+    let seat = usize::try_from(seated["seat"].as_u64().unwrap()).unwrap();
+    assert!(
+        off_seat(&construct, 1, (0, seat)) < 1e-6,
+        "the note rides along"
+    );
+}
+
+/// The words of a note are text nodes that a client reads, and the pane
+/// is listed as a note.
+#[test]
+fn a_note_shows_its_words() {
+    let (mut construct, core, _lines) = with_a_window("note-words");
+    let note = json!({"title": "Olympus Mons", "text": "22 km high."});
+    let name = call(&mut construct, "pane.note", note)["name"].clone();
+    assert_eq!(name, "olympus-mons", "a selector takes no space");
+    let model = core.model();
+    let texts = |role: &str| {
+        let id = format!("construct-words-{}-{role}", name.as_str().unwrap());
+        model
+            .lock()
+            .unwrap()
+            .scene
+            .node(&id)
+            .and_then(|n| n.props.text.clone())
+    };
+    assert_eq!(texts("title").as_deref(), Some("Olympus Mons"));
+    assert_eq!(texts("text").as_deref(), Some("22 km high."));
+    let list = call(&mut construct, "construct.list", json!({}));
+    assert_eq!(list["panes"][1]["kind"], "note", "{list}");
+}
+
+/// The turn keys turn the cylinder ahead by one seat, its panes with it,
+/// also without a cube.
+#[test]
+fn the_turn_keys_turn_the_cylinder_ahead() {
+    let (mut construct, _core, _lines) = with_a_window("cylinder-turn");
+    let front = spawned(&mut construct)["front"].clone();
+    call(&mut construct, "geometry.seat", json!({"pane": "foot"}));
+    rest(&mut construct, 10_000.0);
+    let before = construct.panes[0].at;
+    let key = Event::InputKey {
+        binding: "Ctrl+Alt+Right".into(),
+        state: crate::PressState::Pressed,
+        injected: false,
+    };
+    construct.event(key).unwrap();
+    rest(&mut construct, 20_000.0);
+    assert_ne!(listed(&mut construct, 0)["front"], front);
+    let seat = usize::try_from(front.as_u64().unwrap()).unwrap();
+    assert!(off_seat(&construct, 0, (0, seat)) < 1e-6);
+    assert_ne!(construct.panes[0].at, before);
+}
+
+/// A person drops a window on a seat and drags it off again: it takes the
+/// size of the seat there, and gets its own back.
+#[test]
+fn a_window_sits_down_and_stands_up_by_hand() {
+    let (mut construct, _core, _lines) = with_a_window("cylinder-hand");
+    spawned(&mut construct);
+    let middle = [construct.lens.w / 2.0, construct.lens.h / 2.0];
+    let pane = &construct.panes[0];
+    let moving = Moving::starting("foot", middle, pane.at, pane.yaw);
+    construct.drop_pane(&moving, middle).unwrap();
+    rest(&mut construct, 10_000.0);
+    assert!(construct.seated("foot"));
+    assert_eq!(
+        construct.panes[0].size.map(f64::round),
+        construct.seat_size()
+    );
+    let pane = &construct.panes[0];
+    let mut moving = Moving::starting("foot", middle, pane.at, pane.yaw);
+    moving.rests = [-1500.0, 900.0];
+    let edge = [2.0, construct.lens.h - 2.0];
+    construct.drop_pane(&moving, edge).unwrap();
+    rest(&mut construct, 20_000.0);
+    assert!(!construct.seated("foot"));
+    assert_eq!(construct.panes[0].size, [640.0, 400.0]);
+    assert_eq!(construct.panes[0].at, [-1500.0, 900.0]);
+}
+
+/// A pane let go off the output goes back to its seat, wherever that has
+/// turned in the meantime.
+#[test]
+fn a_pane_let_go_off_the_screen_goes_back_to_its_seat() {
+    let (mut construct, _core, _lines) = with_a_window("cylinder-back");
+    spawned(&mut construct);
+    call(&mut construct, "geometry.seat", json!({"pane": "foot"}));
+    rest(&mut construct, 10_000.0);
+    let pane = &construct.panes[0];
+    let moving = Moving::starting("foot", [0.0; 2], pane.at, pane.yaw);
+    call(&mut construct, "geometry.turn", json!({"by": 1}));
+    rest(&mut construct, 20_000.0);
+    let (at, _) = construct.seat_of("foot").expect("it sits");
+    construct.drop_pane(&moving, [-50.0, 100.0]).unwrap();
+    assert_eq!(construct.panes[0].at, at);
+    assert!(construct.seated("foot"), "it sits on");
+}
+
+/// A cylinder that goes fades out and leaves its panes where they are.
+#[test]
+fn a_cylinder_that_goes_leaves_its_panes() {
+    let (mut construct, core, _lines) = with_a_window("cylinder-goes");
+    spawned(&mut construct);
+    call(&mut construct, "geometry.seat", json!({"pane": "foot"}));
+    rest(&mut construct, 10_000.0);
+    let at = construct.panes[0].at;
+    call(&mut construct, "geometry.despawn", json!({}));
+    rest(&mut construct, 20_000.0);
+    assert!(construct.cylinders.is_empty());
+    assert_eq!((construct.panes.len(), construct.panes[0].at), (1, at));
+    let model = core.model();
+    let left = model
+        .lock()
+        .unwrap()
+        .scene
+        .node("construct-cylinder-cylinder-0")
+        .is_some();
+    assert!(!left, "its cards go");
+}
+
+/// The cube that stands back does not send a seated pane to its side.
+#[test]
+fn a_seated_pane_does_not_give_way_to_the_cube() {
+    let (mut construct, _core, _lines) = with_a_window("cylinder-cube");
+    spawned(&mut construct);
+    call(&mut construct, "geometry.seat", json!({"pane": "foot"}));
+    rest(&mut construct, 10_000.0);
+    let at = construct.panes[0].at;
+    let mut host = host_of(4);
+    host.stand = 1.0;
+    construct.cube = Some(host);
+    construct.make_rooms(true).unwrap();
+    assert!(!construct.make_room(0, None).unwrap());
+    assert_eq!(construct.panes[0].at, at);
+}
+
+/// The label of the cube names the face that the turn keys turn, so it
+/// goes while they turn the cylinder that the person looks at.
+#[test]
+fn the_face_label_goes_while_a_cylinder_is_ahead() {
+    chora_kit::clock::set(Some(0.0));
+    let (mut construct, core, _lines) = super::with_hint_bar("cylinder-label");
+    let model = core.model();
+    construct.draw_hints().unwrap();
+    assert!(super::has(&model, crate::hints::FACE_LABEL));
+    spawned(&mut construct);
+    assert!(construct.cylinder_ahead().is_some());
+    construct.draw_hints().unwrap();
+    assert!(!super::has(&model, crate::hints::FACE_LABEL));
+    call(&mut construct, "geometry.despawn", json!({}));
+    rest(&mut construct, 10_000.0);
+    construct.draw_hints().unwrap();
+    assert!(super::has(&model, crate::hints::FACE_LABEL));
+}
+
+/// The take of 12-23: a terminal started before a cylinder opened far
+/// behind the space, as the view had no free place, and the camera flew
+/// after it. A window opens on the next free seat, which turns to the
+/// person, who stays; with every seat taken it opens beside.
+#[test]
+fn a_window_that_opens_takes_a_seat_of_the_cylinder_ahead() {
+    let (mut construct, core, _lines) = with_a_window("cylinder-opens");
+    let params = json!({"shape": "cylinder", "slots": 3});
+    call(&mut construct, "geometry.spawn", params);
+    rest(&mut construct, 5000.0);
+    let stands = construct.pose;
+    let mut now = 5000.0;
+    for (n, name) in ["s2", "s3", "s4", "s5"].into_iter().enumerate() {
+        (core.model().lock().unwrap().scene).add_surface(name, chora_scene::SurfaceInfo::default());
+        (construct.adopt(name, name, None, crate::Hold::Own, true)).unwrap();
+        now += 5000.0;
+        rest(&mut construct, now);
+        let ring = listed(&mut construct, 0);
+        let front = usize::try_from(ring["front"].as_u64().unwrap()).unwrap();
+        let sits = ring["seats"].as_array().unwrap().contains(&json!(name));
+        assert_eq!(sits, n < 3, "{name}: {ring}");
+        assert!(n == 3 || ring["seats"][front] == name, "{name}: {ring}");
+    }
+    assert!((construct.pose.x - stands.x).abs() < 1e-9);
+    let seats = (0..3).map(|i| off_seat(&construct, 1, (0, i)));
+    assert!(seats.fold(f64::MAX, f64::min) < 1e-6);
+}
+
+/// The take of 12-23: the labels of the panes behind the cylinder hung
+/// over its cards and over the cube.
+#[test]
+fn a_pane_behind_a_cylinder_has_no_label() {
+    let (mut construct, _core, _lines) = with_a_window("cylinder-covers");
+    let ring = spawned(&mut construct);
+    let [x, z] = [0, 1].map(|k| ring["at"][k].as_f64().unwrap());
+    let stands = construct.pose;
+    let far = |k: f64| [stands.x + (x - stands.x) * k, stands.z + (z - stands.z) * k];
+    construct.panes[0].at = far(2.0);
+    assert!(construct.foot_covered(0), "behind it");
+    construct.panes[0].at = far(0.2);
+    assert!(!construct.foot_covered(0), "before it");
+    call(&mut construct, "geometry.seat", json!({"pane": "foot"}));
+    rest(&mut construct, 10_000.0);
+    assert!(!construct.foot_covered(0), "on it");
+}

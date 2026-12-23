@@ -309,6 +309,20 @@ impl Construct {
         }
     }
 
+    /// The turn keys while a cylinder stands and no cube has them.
+    pub(crate) fn grab_cylinder_keys(&mut self) {
+        if self.cube.is_some() || self.cylinders.is_empty() {
+            return;
+        }
+        for (binding, by) in TURN_KEYS {
+            let grabbed = (binding.parse().map_err(|e| format!("{e}")))
+                .and_then(|b| self.rt.grab(b, Grab::Turn(by)).map_err(|e| e.to_string()));
+            if let Err(err) = grabbed {
+                crate::log::log_warn!("chora-construct: the turn key {binding}: {err}");
+            }
+        }
+    }
+
     /// The step of the person out of a pane, by the fly-out key or the
     /// hint `Step back`: the camera leaves the pane, and with a cube open
     /// the person stands back from it in every case, also when the pane
@@ -753,9 +767,6 @@ impl Construct {
         let by = self.cube.as_ref().map_or(0, |c| c.turns_to(face));
         if by != 0 {
             self.turn_cube(by, None, false)?;
-        }
-        if self.cube.as_ref().is_some_and(|c| !c.has_face(face)) {
-            return Ok(());
         }
         self.mode_act(Act::StepIn, By::Person)
     }

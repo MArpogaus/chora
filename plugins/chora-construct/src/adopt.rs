@@ -213,7 +213,7 @@ impl Construct {
                 if self.stood_back_at_a_cube() {
                     return self.launch_onto_the_face(surface);
                 }
-                return self.fly_into_window(surface);
+                return self.enter_new(surface);
             }
             if free && !self.overlay {
                 return self.show_launcher(surface);
@@ -246,7 +246,7 @@ impl Construct {
                 return self.launch_onto_the_face(surface);
             }
             if by_key || launched {
-                return self.fly_into_window(surface);
+                return self.enter_new(surface);
             }
             if self.flown.is_some() || self.in_a_face() {
                 self.opened_aside = Some((surface.to_owned(), Instant::now()));
@@ -255,10 +255,25 @@ impl Construct {
         Ok(())
     }
 
-    /// Whether a cube stands back with its face manager up: a program
-    /// started there goes onto the desktop ahead (co-80c).
+    /// The person flies into the window that they started, but stays when it
+    /// opened on a seat of the cylinder ahead, where they see it.
+    fn enter_new(&mut self, surface: &str) -> Result<(), ClientError> {
+        let pane = self.panes.iter().find(|p| p.window() == Some(surface));
+        if pane.is_some_and(|p| self.seated(&p.name)) {
+            return Ok(());
+        }
+        self.fly_into_window(surface)
+    }
+
+    /// Whether the person looks at a cube that stands back with its face
+    /// manager up: a program started there goes onto the desktop ahead
+    /// (co-80c).
     fn stood_back_at_a_cube(&self) -> bool {
-        (self.cube.as_ref()).is_some_and(|host| {
+        let ahead = self
+            .cube
+            .as_ref()
+            .filter(|_| self.cylinder_ahead().is_none());
+        ahead.is_some_and(|host| {
             host.view().mode() == chora_kit::modes::Mode::Navigate && host.works()
         })
     }

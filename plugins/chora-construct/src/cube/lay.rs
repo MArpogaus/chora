@@ -40,6 +40,7 @@ impl Construct {
     ) -> (Members, Members, Vec<[f64; 4]>) {
         let (mut left, mut right, mut boxes) = (Vec::new(), Vec::new(), Vec::new());
         for k in (0..self.panes.len()).filter(|k| !skip.contains(k)) {
+            let seated = self.seated(&self.panes[k].name);
             let (at, yaw) = self.resting(k);
             let size = self.panes[k].size;
             if space::depth(&self.pose, at) <= 0.0 {
@@ -51,6 +52,9 @@ impl Construct {
             let label = self.label_of(k);
             boxes.push(self.with_label(b, label));
             let x = f64::midpoint(b[0], b[2]);
+            if seated {
+                continue;
+            }
             if x < cube[0] {
                 left.push((x, k));
             } else if x > cube[2] {
@@ -65,7 +69,7 @@ impl Construct {
     /// `near_x` the screen point that `i` lies nearest to. None without a cube that stands back, or for
     /// no place at all.
     pub(crate) fn lay(&mut self, i: usize, skip: &[usize], near_x: f64) -> Option<Moves> {
-        let (centre, cube) = self.standing_cube()?;
+        let (centre, cube) = self.cube_to_clear()?;
         let depth = space::depth(&self.pose, centre);
         let skipped: Vec<usize> = skip.iter().copied().chain([i]).collect();
         let (mut left, mut right, boxes) = self.side_members(cube, &skipped);

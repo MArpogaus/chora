@@ -483,7 +483,7 @@ fn a_bad_binding_does_not_kill_the_other_keys() {
         .insert("Super+".into(), config::Action::Look(config::Own::Cylinder));
     construct.regrab().unwrap();
     assert!(
-        construct.rt.action("Super+y").is_some(),
+        construct.rt.action("Shift+Super+c").is_some(),
         "the cylinder key lives on past a bad binding"
     );
 }

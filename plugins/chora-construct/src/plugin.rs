@@ -81,12 +81,24 @@ impl Plugin for Construct {
             "view.step_back" => self.mode_method(chora_kit::modes::Act::StepBack),
             "view.step_in" => self.mode_method(chora_kit::modes::Act::StepIn),
             "geometry.spawn" => {
-                let spawn: crate::cube::Spawn = runtime::params(params)?;
-                self.spawn_geometry(&spawn).map_err(rejected)
+                let spawn = runtime::params(params)?;
+                self.spawn_method(&spawn).map_err(rejected)
+            }
+            "geometry.seat" => {
+                let seat = runtime::params(params)?;
+                self.seat_method(&seat).map_err(rejected)
+            }
+            "geometry.turn" => {
+                let turn = runtime::params(params)?;
+                self.turn_method_of(&turn).map_err(rejected)
             }
             "geometry.despawn" => {
-                let cube = crate::cube::Spawn::cube();
-                self.spawn_geometry(&cube).map_err(rejected)
+                let which = runtime::params(params)?;
+                self.despawn_method(&which).map_err(rejected)
+            }
+            "pane.note" => {
+                let note = runtime::params(params)?;
+                self.note_method(note).map_err(rejected)
             }
             "cube.close" => {
                 self.close_cube().map_err(rejected)?;

@@ -87,6 +87,9 @@ pub(crate) fn look_pointer(event: &Event, accepts_injected: bool) -> bool {
     chora_kit::runtime::from_person(event, accepts_injected)
 }
 
+/// The depth at which a pane at a place passes before a shape.
+type Limit<'a> = &'a dyn Fn([f64; 2]) -> f64;
+
 impl Construct {
     /// Whether a node is the look or a pane that shows a node texture.
     fn on_look(&self, node: &str) -> bool {
@@ -346,6 +349,7 @@ impl Construct {
             || self.hint_input(&event)?
             || self.help_input(&event)?
             || self.list_input(&event)?
+            || self.cylinder_input(&event)
             || self.modes_input(&event)?
         {
             return Ok(());
@@ -645,8 +649,8 @@ impl Construct {
                 _ => None,
             }
         } else {
-            self.panes[i].at = moving.at;
-            self.panes[i].yaw = moving.yaw;
+            (self.panes[i].at, self.panes[i].yaw) =
+                (self.seat_of(&moving.name)).unwrap_or((moving.at, moving.yaw));
             self.rt.conn.apply(self.placed(&self.panes[i]))?;
             let [ox, oy] = self.origin();
             (self.rt.conn)
@@ -663,6 +667,11 @@ impl Construct {
             if let Err(err) = given {
                 crate::log::log_warn!("chora-construct: {surface} stays: {err}");
             }
+        } else if let Some(seat) = self.seat_under(&moving.name, at).filter(|_| inside) {
+            return self.take_seat(i, seat);
+        } else if inside && let Some(was) = self.stand_up(&moving.name) {
+            let rests = (moving.rests, self.panes[i].yaw);
+            self.glide_sized(i, rests, was)?;
         } else if inside {
             let shows = self.shows_at(i);
             let rests = (moving.rests, self.panes[i].yaw);
@@ -789,26 +798,6 @@ impl Construct {
         }
         if let Err(err) = self.draw_hints() {
             crate::log::log_warn!("chora-construct: the hints after the cube opened: {err}");
-        }
-    }
-
-    /// The key of the cylinder lays the faces of the cube on a cylinder, and
-    /// the faces of a cylinder back on the cube; with no cube open it opens
-    /// one first, as the key of the cube does. A refusal is a notice.
-    pub(crate) fn cylinder_key(&mut self) {
-        if self.cube.is_none() {
-            self.cube_key();
-        }
-        let Some(host) = &self.cube else {
-            return;
-        };
-        let spawn = if host.is_cube() {
-            cube::Spawn::cylinder()
-        } else {
-            cube::Spawn::cube()
-        };
-        if let Err(err) = self.spawn_geometry(&spawn) {
-            self.tell(&err.to_string());
         }
     }
 
@@ -949,14 +938,25 @@ impl Construct {
     /// a pulled pane ([`Self::pull_depth`]).
     pub(crate) fn passing_depth(&self, pose: &crate::Pose, to: [f64; 2], size: [f64; 2]) -> f64 {
         let pulled = self.pull_depth(pose);
-        let Some(corner) = self.cube.as_ref().map(|c| c.nearest_corner(pose)) else {
-            return pulled;
-        };
+        let corner = self.cube.as_ref().map(|c| c.nearest_corner(pose));
+        corner.map_or(pulled, |c| {
+            pulled.min(self.before_corner(pose, c, (to, size)))
+        })
+    }
+
+    /// The depth at which a pane of `size` at `to`, turned to the eye of
+    /// `pose`, passes before a `corner` that deep, also with the side of the
+    /// pane that leans away.
+    fn before_corner(
+        &self,
+        pose: &crate::Pose,
+        corner: f64,
+        (to, size): ([f64; 2], [f64; 2]),
+    ) -> f64 {
         let [rx, rz] = space::right(space::facing([pose.x, pose.z], to));
         let [fx, fz] = pose.forward();
         let leans = size[0] / 2.0 * (rx * fx + rz * fz).abs();
-        let before = corner * crate::PASSING - leans;
-        pulled.min(before).max(self.lens.focal * 0.25)
+        (corner * crate::PASSING - leans).max(self.lens.focal * 0.25)
     }
 
     /// `to` moved along the line of sight to the depth `depth`.
@@ -1001,9 +1001,21 @@ impl Construct {
         cube: Option<[f64; 4]>,
         moving: &Moving,
     ) -> [f64; 2] {
+        let limit = |at| self.passing_depth(&self.pose, at, size);
+        self.brought_before((to, size), (cube, &limit), moving)
+    }
+
+    /// As [`Self::before_the_cube`], for a shape that shows in the box
+    /// `cube` and that a pane passes at the depth `limit` of its place.
+    fn brought_before(
+        &self,
+        (to, size): ([f64; 2], [f64; 2]),
+        (cube, limit): (Option<[f64; 4]>, Limit<'_>),
+        moving: &Moving,
+    ) -> [f64; 2] {
         let deep = |at: [f64; 2]| {
             let depth = space::depth(&self.pose, at);
-            let limit = self.passing_depth(&self.pose, at, size);
+            let limit = limit(at);
             (depth > limit).then_some((depth, limit))
         };
         let Some((depth, limit)) = deep(to) else {
@@ -1064,11 +1076,16 @@ impl Construct {
         let (from, yaw) = (moving.at, moving.yaw);
         let size = self.panes[i].size;
         let cube = self.standing_cube().map(|(_, b)| b);
+        let bounds = self.cylinder_bounds();
         let Some(mut moving) = self.moving.take() else {
             return Ok(());
         };
         moving.rests = to;
         let to = self.before_the_cube((to, size), cube, &moving);
+        let to = bounds.into_iter().fold(to, |to, (b, corner)| {
+            let limit = |at| self.before_corner(&self.pose, corner, (at, size));
+            self.brought_before((to, size), (Some(b), &limit), &moving)
+        });
         self.moving = Some(moving);
         let heads_to = self.target();
         self.move_pane_facing(i, to, [heads_to.x, heads_to.z])?;

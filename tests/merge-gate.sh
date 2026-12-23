@@ -17,8 +17,8 @@
 # four virtual outputs; `one-cube` shows that the cube of the construct is the one cube (DB12): the
 # turn keys and a Super+drag turn it from inside an xp face, the turn keys from inside a tiling face, 20
 # turns lose no window, beat 5 of the playbook steps out, turns and steps into an xp face that answers,
-# and xp on a screen switches its desktops flat with no cube of its own; `playbook-tiling` runs beats 1 to 5 of the playbook and needs beats 3 and 5 green (the panes lie beside the cube clear of each other, sh-89); `cylinder` spawns the
-# cylinder geometry of 8 slots on that cube (beat 7: turn keys, blurred space, 20 turns, despawn); `cube` shows that xp on the faces of a cube in the
+# and xp on a screen switches its desktops flat with no cube of its own; `playbook-tiling` runs beats 1 to 5 of the playbook and needs beats 3 and 5 green (the panes lie beside the cube clear of each other, sh-89); `cylinder` adds a
+# cylinder of 8 seats beside a cube by key and fills it with a window and a fact (beats 7 and 8: drag, voice words, turn keys, despawn); `cube` shows that xp on the faces of a cube in the
 # construct; `pull` drags a window out of a face of that cube and back; `out` turns the stood-back cube by a drag on a window, shows its keys and closes it.
 # `winit` runs a virtual output with xp in a chora nested on the winit
 # backend; `wm-pane` runs xp and tiling each in a pane of the construct; `pane-keys` gives the keys to the pane that a click chose; `walk` taps the walk keys of the

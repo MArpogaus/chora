@@ -83,6 +83,7 @@ impl Construct {
             || self.effects.animating()
             || !self.lifts.is_empty()
             || self.cube_turns()
+            || self.cylinders_move()
             || self.theme_fade.is_some()
         {
             FRAME
@@ -138,10 +139,13 @@ impl Construct {
         if self.cube_turns() {
             self.step_cube()?;
         }
+        if self.cylinders_move() {
+            self.step_cylinders()?;
+        }
         if self.theme_fade.is_some() {
             self.fade_frame()?;
         }
-        Ok(())
+        self.recolour()
     }
 
     /// Loads a construct (F18). An overlay takes the output now; a
@@ -163,7 +167,8 @@ impl Construct {
             .into_iter()
             .partition(|p| p.window().is_some() && (p.attached || !overlay));
         self.panes = kept;
-        let commands: Vec<Command> = gone.iter().flat_map(Pane::remove).collect();
+        let mut commands: Vec<Command> = gone.iter().flat_map(Pane::remove).collect();
+        commands.extend(self.drop_cylinders());
         self.rt.conn.apply(commands)?;
         self.end_managers();
         self.active = true;
@@ -227,6 +232,7 @@ impl Construct {
         self.current = None;
         self.radius = None;
         self.panes.clear();
+        self.cylinders.clear();
         self.waiting.clear();
         self.sent = None;
         self.glow = None;
@@ -353,6 +359,11 @@ impl Construct {
                         v["plugin"] = json!(plugin);
                         v["scene"] = json!(scene);
                     }
+                    Content::Note { title, text } => {
+                        v["kind"] = json!("note");
+                        v["title"] = json!(title);
+                        v["text"] = json!(text);
+                    }
                     Content::Manager { manager } => {
                         v["kind"] = json!("manager");
                         v["manager"] = json!(manager);
@@ -370,6 +381,7 @@ impl Construct {
             "shown": self.active,
             "camera": self.pose,
             "panes": panes,
+            "cylinders": self.cylinder_list(),
             "waiting": waiting,
         })
     }

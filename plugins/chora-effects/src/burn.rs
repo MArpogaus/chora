@@ -272,15 +272,16 @@ pub fn close(windows: &[Window]) -> Vec<Command> {
 }
 
 /// The id prefixes of the panes of a look in 3D (construct, dm-3): the
-/// faces of its cube, the windows that float on them, the panes on the
-/// slots of a geometry, the panes of windows in the space, the panes
+/// faces of its cube, the windows that float on them, the cards of a
+/// cylinder, the notes, the panes of windows in the space, the panes
 /// of window managers (their output) and of plugins (their scene). A burn of
 /// everything burns them where they stand, in the plane of each, with a
 /// glow around them; their owner hides them on request (D58).
-pub const PANES: [&str; 6] = [
+pub const PANES: [&str; 7] = [
     "construct-cube-face-",
     "construct-cube-float-",
-    "construct-cube-pane-",
+    "construct-cylinder-",
+    "construct-note-",
     "construct-pane-",
     "construct-manager-",
     "construct-plugin-",

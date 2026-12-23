@@ -377,6 +377,7 @@ impl Construct {
         };
         let start = chora_kit::clock::now();
         let name = self.panes[i].name.clone();
+        self.stand_up(&name);
         let on_the_way = (self.lifts.get(&name)).map(|lift| self.lift_at(&name, lift, start));
         let mut from = on_the_way.unwrap_or_else(|| self.placed_with(&self.panes[i], false));
         let mut commands = Vec::new();
@@ -1084,6 +1085,36 @@ impl Construct {
         let lands = false;
         self.lifts.insert(name, Lift { start, path, lands });
         Ok(())
+    }
+
+    /// The pane `i` glides from where it shows now to the centre and the yaw
+    /// `to` and has `size` from the first frame on, its frame staying where
+    /// it is in that moment. A window of the construct is asked for the size
+    /// in the same transaction, so that the core shows both in one frame.
+    pub(crate) fn glide_sized(
+        &mut self,
+        i: usize,
+        to: ([f64; 2], f64),
+        size: [f64; 2],
+    ) -> Result<(), ClientError> {
+        let start = chora_kit::clock::now();
+        let name = self.panes[i].name.clone();
+        let on_the_way = (self.lifts.get(&name)).map(|lift| self.lift_at(&name, lift, start));
+        let mut from = on_the_way.unwrap_or_else(|| self.placed_with(&self.panes[i], false));
+        let mut commands = Vec::new();
+        if let Some(surface) = self.panes[i].window().filter(|_| self.panes[i].attached) {
+            commands.push(crate::panes::configure(surface, size));
+        }
+        self.panes[i].size = size;
+        commands.extend(self.note_words(Some(i))?);
+        (self.panes[i].at, self.panes[i].yaw) = to;
+        let places = self.placed_with(&self.panes[i], false);
+        refit(&mut from, &places);
+        commands.extend(from.clone());
+        let path = lift_steps(&from, &places);
+        let lands = false;
+        self.lifts.insert(name, Lift { start, path, lands });
+        self.rt.conn.apply(commands)
     }
 
     /// The pane `i` glides over `LIFT_MS` to the centre and the yaw `to`,

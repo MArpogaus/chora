@@ -100,27 +100,48 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
         )),
         runtime::method(
             "geometry.spawn",
-            "Lays the faces of the open cube on another geometry (D76): SHAPE cylinder, \
-             a ring of SLOTS flat slots, 8 by default and at least one per face, with the \
-             space behind it blurred by BLUR logical pixels, 24 by default, 0 for none; or \
-             cube. PANES names a YAML file of titles and texts for the slots without a face, \
-             one pane for each. The faces keep their windows; the turn keys and cube.turn go \
-             round the slots, and a click on a pane turns to it. Answers the shape, its slots \
-             and the panes.",
+            "Puts a new SHAPE, a cylinder, into the space two steps ahead of the person, beside \
+             the cube and the panes (D76): a ring of SLOTS seats, 8 by default. A pane takes a \
+             seat with geometry.seat, a fact with pane.note, and a person drops one there. \
+             Answers its name.",
             json!({
-                "shape": {"type": "string", "enum": ["cube", "cylinder"]},
+                "shape": {"type": "string", "enum": ["cylinder"]},
                 "slots": {"type": "integer", "minimum": 3, "maximum": 12},
-                "blur": {"type": "number", "minimum": 0, "maximum": 128},
-                "panes": {"type": "string"},
             }),
             &["shape"],
         ),
         runtime::method(
+            "geometry.seat",
+            "Puts the pane PANE, a window or any other, onto the free seat nearest the front of \
+             the cylinder NAME, by default the one that the person looks at, and turns that seat \
+             to the person. Answers the cylinder and the seat.",
+            json!({"pane": {"type": "string"}, "name": {"type": "string"}}),
+            &["pane"],
+        ),
+        runtime::method(
+            "geometry.turn",
+            "Turns the cylinder NAME, by default the one that the person looks at, by BY seats, \
+             to the right for more than 0.",
+            json!({"by": {"type": "integer"}, "name": {"type": "string"}}),
+            &["by"],
+        ),
+        runtime::method(
             "geometry.despawn",
-            "Gives the faces of a spawned geometry back to the cube, without its blur; \
-             answers the shape and its slots.",
-            json!({}),
+            "Takes the cylinder NAME, by default the one that the person looks at, out of the \
+             space; its panes stay where they are.",
+            name(),
             &[],
+        ),
+        runtime::method(
+            "pane.note",
+            "Adds a pane with a TITLE and a TEXT, such as a fact, to the space; with ONTO, the \
+             name of a cylinder, onto its next free seat. Answers the name of the pane.",
+            json!({
+                "title": {"type": "string"},
+                "text": {"type": "string"},
+                "onto": {"type": "string"},
+            }),
+            &["title"],
         ),
         runtime::method(
             "cube.close",

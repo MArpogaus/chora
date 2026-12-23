@@ -1925,15 +1925,13 @@ mod bar_tests;
 #[cfg(test)]
 mod close_tests;
 #[cfg(test)]
+mod cylinder_tests;
+#[cfg(test)]
 mod drop_tests;
 #[cfg(test)]
 mod face_start_tests;
 #[cfg(test)]
 mod help_tests;
-#[cfg(test)]
-mod morph_turn_tests;
-#[cfg(test)]
-mod pane_click_tests;
 #[cfg(test)]
 mod place_tests;
 #[cfg(test)]

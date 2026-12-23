@@ -63,9 +63,7 @@ pub struct Turned {
 }
 
 /// The parameters of `cube.turn`: either `by` quarter turns, positive to
-/// the right, or `to` a face the short way; in `ms` milliseconds. On
-/// another geometry of the faces, such as a cylinder, a turn goes by
-/// slots and `front` names a slot.
+/// the right, or `to` a face the short way; in `ms` milliseconds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Turn {

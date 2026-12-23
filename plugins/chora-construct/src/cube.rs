@@ -12,8 +12,6 @@ mod construct;
 mod hand;
 mod lay;
 mod role;
-mod shape;
-mod slots;
 mod start;
 
 use std::{
@@ -33,7 +31,6 @@ use chora_kit::{
 use chora_scene::NodeKind;
 
 pub(crate) use self::aside::Aside;
-pub(crate) use self::shape::Spawn;
 use super::{
     ClientError, Command, Construct, FLY_MS, FLY_OUT_MS, PANES, Pose, PropsUpdate, RpcError,
     Transform, create, faces::Health, update,
@@ -113,26 +110,8 @@ pub(crate) struct Host {
     since: Instant,
     tail: Tail,
     health: Vec<Health>,
-    /// The geometry of the faces (D76): the cube, or another shape of
-    /// `geometry.spawn`; and the number of places a turn goes round, one
-    /// per face of the cube, one per slot of another shape.
+    /// The geometry of the faces (D76).
     shape: Box<dyn Geometry>,
-    slots: usize,
-    /// The blur of the space behind the geometry, in logical pixels: the
-    /// backdrop of a cylinder.
-    blur: Option<f64>,
-    /// The panes on the slots after the faces, from `geometry.spawn`.
-    panes: Vec<slots::SlotPane>,
-    /// How far the faces bend from the cube toward a cylinder (dm-13),
-    /// 0 to 1, the running morph, whether the nodes of the slots have a
-    /// mesh now, and the fade of the panes as they come.
-    bend: f64,
-    morph: Option<shape::Morph>,
-    curved: bool,
-    fade: Option<shape::Morph>,
-    /// The fade-in of the backdrop and the wallpaper of a cylinder, made
-    /// anew with each spawn (dj1-16).
-    backdrop: Option<shape::Morph>,
     /// How long the last turn by a key or a method took (`cube.list`).
     turn_ms: Option<u64>,
     /// The centre on the ground, (x, z), and the yaw of the cube: face 0
@@ -171,9 +150,6 @@ pub(crate) struct Host {
     /// A turn that a person asked for during a turn took the place of
     /// the end of the running one; one such turn at most.
     queued: bool,
-    /// A turn that a person asked for while a morph runs waits for its
-    /// end (sh-78); one such turn at most.
-    after_morph: Option<i32>,
     /// The window switcher of the faces shows, and has the binding of
     /// the step back.
     pub(crate) switching: bool,
@@ -399,7 +375,6 @@ pub(crate) fn face_of(node: &str) -> Option<usize> {
     face_index(node)
         .or_else(|| super::float::plane_face(node))
         .or_else(|| node.strip_prefix(FILL)?.parse().ok())
-        .or_else(|| slots::slot_of_pane(node))
 }
 
 /// The transform of the cube group in the camera group: the space of the
@@ -515,7 +490,7 @@ impl Host {
     /// along the view: a cube seen at an angle has one before the middle of
     /// its front face.
     pub(crate) fn nearest_corner(&self, pose: &Pose) -> f64 {
-        (0..self.slots)
+        (0..self.outputs.len())
             .flat_map(|i| {
                 let (m, width) = (self.world(i), self.size_of(i)[0]);
                 [0.0, width].map(|u| [m[0] * u + m[12], m[2] * u + m[14]])
@@ -573,7 +548,7 @@ impl Host {
             .faces_eye(mirrored(i, self.shape.ring()), -angle, eye)
     }
 
-    /// The angle at which face or slot `i` rests at the front.
+    /// The angle at which face `i` rests at the front.
     pub(crate) fn rest_angle(&self, i: usize) -> f64 {
         -self.shape.turn_of(mirrored(i, self.shape.ring()))
     }
@@ -677,7 +652,7 @@ impl Host {
     /// while a corner is behind the eye.
     fn corners(&self, lens: &super::space::Lens, pose: &Pose) -> Option<Vec<[f64; 2]>> {
         let mut corners = Vec::new();
-        for i in 0..self.slots {
+        for i in 0..self.outputs.len() {
             let m = super::space::screen_matrix(lens, pose, &self.world(i));
             let [w, h] = self.size_of(i);
             for (u, v) in [(0.0, 0.0), (w, 0.0), (0.0, h), (w, h)] {
@@ -787,7 +762,6 @@ impl Host {
             if let Some(slot) = self.bared.get_mut(i) {
                 *slot = under;
             }
-            let mesh = self.mesh_of(i, eye, 1.0);
             commands.push(update(
                 &face_id(i),
                 PropsUpdate {
@@ -795,7 +769,6 @@ impl Host {
                     visible: changed.then_some(shows),
                     forward: Some(up && self.view.forwards() && self.stand <= 0.0),
                     opacity: bared.then_some(under),
-                    mesh: mesh.clone(),
                     ..PropsUpdate::default()
                 },
             ));
@@ -810,15 +783,12 @@ impl Host {
                     ))),
                     visible: Some(shows && fill > 0.0),
                     opacity: Some(fill),
-                    mesh,
                     ..PropsUpdate::default()
                 },
             ));
             commands.push(self.mirror(i, shows && self.stand > 0.0, ground));
             commands.extend(self.planes(i, shows));
         }
-        commands.extend(self.slot_updates(eye));
-        self.curved = self.bend > 0.0;
         commands
     }
 
@@ -826,14 +796,11 @@ impl Host {
     /// shows, which it does for a face that shows while the cube stands
     /// back.
     fn mirror(&self, i: usize, shows: bool, ground: f64) -> Command {
-        let size = self.size_of(i);
-        let k = size[0] / super::panes::mirror_size(size)[0];
         update(
             &mirror_id(i),
             PropsUpdate {
                 transform: shows.then(|| Transform::from_matrix(self.mirror_world(i, ground))),
                 visible: Some(shows),
-                mesh: self.mesh_of(i, self.seen_from, k),
                 ..PropsUpdate::default()
             },
         )
@@ -859,7 +826,7 @@ impl Host {
     /// The face whose edge the pointer lights: the face under it while
     /// the cube rests in navigate mode.
     fn lights(&self) -> Option<usize> {
-        let rests = self.rests() && !self.view.forwards() && self.bend <= 0.0;
+        let rests = self.rests() && !self.view.forwards();
         (self.hover).filter(|i| rests && self.shown.get(*i) == Some(&true))
     }
 
@@ -960,7 +927,7 @@ impl Host {
 
     /// Whether the cube rests: no turn and no step runs.
     pub(crate) fn rests(&self) -> bool {
-        self.turn.is_none() && self.step.is_none() && self.live.is_none() && self.morph.is_none()
+        self.turn.is_none() && self.step.is_none() && self.live.is_none()
     }
 
     /// The pointer is over a face, or over none.
@@ -1029,7 +996,7 @@ impl Host {
         };
         let velocity = released.map_or(0.0, |time| live.velocity(time));
         let by = settle_by(self.angle - live.base, velocity, self.step());
-        self.front = next_front(self.front, by, self.slots);
+        self.front = next_front(self.front, by, self.outputs.len());
         let to = self.rest_angle(self.front);
         self.turn = Some(Turn::new(self.angle, to, now, SETTLE));
     }
@@ -1324,13 +1291,13 @@ impl Host {
 
     /// The face at the front and the number of faces.
     pub(crate) fn front_face(&self) -> (usize, usize) {
-        (self.front, self.slots)
+        (self.front, self.outputs.len())
     }
 
     /// The face that the label names: the nearest one while the cube
     /// turns, else the one at the front.
     pub(crate) fn label_face(&self) -> usize {
-        nearest_face(self.angle, self.slots, self.step())
+        nearest_face(self.angle, self.outputs.len(), self.step())
     }
 
     /// Whether the cube turns, by a key or by the hand.
@@ -1340,7 +1307,7 @@ impl Host {
 
     /// How much of the accent each dot of the label has now.
     pub(crate) fn dot_weights(&self) -> Vec<f64> {
-        dot_weights(self.angle, self.slots, self.step())
+        dot_weights(self.angle, self.outputs.len(), self.step())
     }
 
     /// Whether the hints stay hidden: while the cube steps, while a
@@ -1357,25 +1324,16 @@ impl Host {
 
     /// Starts a turn by `by` faces. During a turn, a turn that a person
     /// asked for takes the place of the end of the running one, once
-    /// (`queue`); any other is ignored. During a morph, a turn that a
-    /// person asked for waits for its end, once (sh-78): a key is never
-    /// lost. Answers whether the cube turns to a new face, or will when
-    /// the morph ends.
+    /// (`queue`); any other is ignored. Answers whether the cube turns to
+    /// a new face.
     fn start_turn(&mut self, by: i32, duration: Duration, queue: bool, now: Instant) -> bool {
-        if self.morph.is_some() {
-            let waits = queue && by != 0 && self.after_morph.is_none();
-            if waits {
-                self.after_morph = Some(by);
-            }
-            return waits;
-        }
         let fresh = self.view.act(Act::Turn(by));
         let queues = queue && by != 0 && self.turn.is_some() && !self.queued;
         if !fresh && !queues {
             return false;
         }
         self.queued = !fresh;
-        self.front = next_front(self.front, by, self.slots);
+        self.front = next_front(self.front, by, self.outputs.len());
         let to = self.rest_angle(self.front);
         self.turn_ms = u64::try_from(duration.as_millis()).ok();
         self.turn = Some(if duration >= SLIDE {
@@ -1388,7 +1346,7 @@ impl Host {
 
     /// The quarter turns from the front face to `face`, the short way.
     pub(crate) fn turns_to(&self, face: usize) -> i32 {
-        chora_kit::cube::quarters_to(self.front, face, self.slots)
+        chora_kit::cube::quarters_to(self.front, face, self.outputs.len())
     }
 }
 
@@ -1550,14 +1508,6 @@ mod tests {
             tail: Tail::default(),
             health: vec![Health::Up; faces],
             shape: Box::new(cube),
-            slots: faces,
-            blur: None,
-            panes: Vec::new(),
-            bend: 0.0,
-            morph: None,
-            curved: false,
-            fade: None,
-            backdrop: None,
             turn_ms: None,
             at: [0.0, 832.0 + 640.0],
             yaw: 0.0,
@@ -1578,7 +1528,6 @@ mod tests {
             fill: Fill::Gone,
             focus: None,
             queued: false,
-            after_morph: None,
             switching: false,
             floats: vec![None; faces],
             landing: None,

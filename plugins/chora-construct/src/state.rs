@@ -37,6 +37,7 @@ impl Construct {
                     continue;
                 }
                 Content::Window { .. } => None,
+                Content::Note { .. } => Some(NAME),
                 Content::Plugin { plugin, .. } => Some(plugin.as_str()),
                 Content::Manager { manager } => Some(manager.as_str()),
             };
@@ -101,6 +102,7 @@ impl Construct {
             (self.moving.is_some(), "move"),
             (self.effects.animating(), "effects"),
             (self.cube_turns(), "cube"),
+            (self.cylinders_move(), "cylinder"),
             (!self.waiting.is_empty(), "waiting"),
         ];
         (running.into_iter().filter(|(on, _)| *on))

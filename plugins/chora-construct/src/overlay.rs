@@ -986,6 +986,7 @@ impl Construct {
             self.follow_label()?;
             return self.turn_dots();
         }
+        self.hints.label = None;
         let had = self.hints.shown.take();
         let mut commands = if had.is_some() {
             crate::hints::remove()
@@ -1117,11 +1118,17 @@ impl Construct {
         crate::hints::hovered(self.hint_hover.as_deref(), lit, &step_in)
     }
 
+    /// The cube, unless the person looks at a cylinder.
+    fn cube_ahead(&self) -> Option<&crate::cube::Host> {
+        (self.cube.as_ref()).filter(|_| self.cylinder_ahead().is_none())
+    }
+
     /// What the hints of the cube show of its face: the face that the
-    /// label names, whether it failed, and whether the cube turns.
+    /// label names, whether it failed, and whether the cube turns; nothing
+    /// while the turn keys go to a cylinder.
     fn cube_stamp(&self) -> usize {
-        let Some(host) = self.cube.as_ref() else {
-            return 0;
+        let Some(host) = self.cube_ahead() else {
+            return 1 << 16;
         };
         let face = host.label_face();
         let failed = matches!(host.health_of(face), crate::faces::Health::Failed(_));
@@ -1132,7 +1139,7 @@ impl Construct {
     /// the dot of the face before the angle loses what the next one gains.
     fn turn_dots(&mut self) -> Result<(), ClientError> {
         let shown = matches!(self.hints.shown, Some((crate::hints::Set::Cube, ..)));
-        let weights = (self.cube.as_ref())
+        let weights = (self.cube_ahead())
             .filter(|c| shown && c.turning() && c.works())
             .map(crate::cube::Host::dot_weights);
         let Some(weights) = weights else {
@@ -1251,7 +1258,7 @@ impl Construct {
         named: usize,
     ) -> Result<Vec<Command>, ClientError> {
         use chora_kit::words::{Language, Word, say};
-        let Some(host) = self.cube.as_ref() else {
+        let Some(host) = self.cube_ahead() else {
             return Ok(Vec::new());
         };
         let Some(anchor) = host.label_anchor(&self.lens, &self.pose) else {
@@ -1260,7 +1267,6 @@ impl Construct {
         let faces = host.front_face().1;
         let language = Language::of_session();
         let manager = host.manager_name().to_owned();
-        let pane = host.slot_title(named).map(str::to_owned);
         let failed = |i: usize| matches!(host.health_of(i), crate::faces::Health::Failed(_));
         let hollow: Vec<bool> = (0..faces).map(failed).collect();
         let (face, count) = ((named + 1).to_string(), faces.to_string());
@@ -1272,13 +1278,10 @@ impl Construct {
         let at = [anchor[0] - hx, anchor[1] - hy];
         let (commands, width) = self.fitted(|s| {
             let look = s.styled();
-            let title = pane
-                .clone()
-                .unwrap_or_else(|| crate::names::face_title(&manager, named, faces));
+            let title = crate::names::face_title(&manager, named, faces);
             let said = (title.as_str(), format!("\u{b7} {words}"));
             let own = crate::hints::face_label_width(&look, (said.0, &said.1), faces);
             let width = (0..faces)
-                .filter(|_| pane.is_none())
                 .map(|i| {
                     let title = crate::names::face_title(&manager, i, faces);
                     crate::hints::face_label_width(&look, (&title, &said.1), faces)

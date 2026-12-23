@@ -753,21 +753,13 @@ def keys_acts(s):
     )
 
 
-def faces_curved(laid):
-    """A check: with `laid` the faces of the cube lie on a curved surface
-    (a face carries a depth in its mesh and the blur of the cylinder is
-    up); without it they lie flat on the cube."""
+def cylinders(n):
+    """A check: `n` cylinders stand in the space, each of 8 seats with a
+    card, and the cube has its four faces beside them."""
 
     def verify(after):
-        out = []
-        nodes = after.by_id()
-        for i in (0, 1):
-            mesh = (nodes.get(f"construct-cube-face-{i}") or {}).get("mesh") or {}
-            if ("depth" in mesh) != laid:
-                out.append(f"face {i} is {'curved' if laid else 'flat'}, as asked {laid}")
-        if ("construct-cube-blur" in nodes) != laid:
-            out.append("the blur of the cylinder is up although it should not be")
-        return out
+        cards = [i for i in after.by_id() if i.startswith("construct-cylinder-") and not i.endswith("-mirror")]
+        return [] if len(cards) == 8 * n else [f"{len(cards)} cards for {n} cylinders of 8 seats"]
 
     return verify
 
@@ -784,14 +776,14 @@ def cube_acts(s):
         timeout=60,
     )
     s.act(
-        "the cylinder key lays the faces on a cylinder",
-        [key("Super+y")],
-        expect=Expect(verify=faces_curved(True)),
+        "the cylinder key steps back and adds a cylinder beside the cube",
+        [key("Super+Shift+c")],
+        expect=Expect(cube={"faces": 4, "turning": False, "mode": "navigate"}, verify=cylinders(1)),
     )
     s.act(
-        "the cylinder key lays the faces back on the cube",
-        [key("Super+y")],
-        expect=Expect(cube={"faces": 4, "turning": False}, verify=faces_curved(False)),
+        "the cylinder goes again and the person steps into the cube",
+        [method("geometry.despawn"), method("view.step_in")],
+        expect=Expect(cube={"faces": 4, "turning": False, "mode": "use"}, verify=cylinders(0)),
     )
     s.act(
         "a window opens on the front face",

@@ -33,7 +33,7 @@ pub enum Own {
     Windows,
     /// Opens the cube of the setting `cube_manager`.
     Cube,
-    /// Lays the faces of the cube on a cylinder, and back on the cube.
+    /// Puts a new cylinder into the space, two steps ahead.
     Cylinder,
 }
 
@@ -54,7 +54,7 @@ impl Own {
             Self::FlyIn => "Fly into the pane ahead",
             Self::Windows => "Show the windows",
             Self::Cube => "Open the cube",
-            Self::Cylinder => "Show the cylinder",
+            Self::Cylinder => "Add a cylinder",
         }
     }
 }
@@ -971,19 +971,19 @@ mod tests {
         assert!(cube.check().unwrap_err().contains("cube_manager"));
     }
 
-    /// Super+Y lays the cube on a cylinder: a key of the list.
+    /// Super+Shift+C adds a cylinder: a key of the list.
     #[test]
-    fn super_y_shows_the_cylinder() {
+    fn super_shift_c_adds_a_cylinder() {
         let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
         assert_eq!(
-            config.common.bindings.get("Super+y"),
+            config.common.bindings.get("Super+Shift+c"),
             Some(&Action::Look(Own::Cylinder))
         );
         let shows = (config.help_groups(false, false).into_iter())
             .flat_map(|g| g.rows)
-            .find(|r| r.what == "Show the cylinder")
+            .find(|r| r.what == "Add a cylinder")
             .map(|r| r.keys);
-        assert_eq!(shows.unwrap(), ["Super", "Y"]);
+        assert_eq!(shows.unwrap(), ["Super", "Shift", "C"]);
     }
 
     /// Super+C opens the cube: a key, not a button.

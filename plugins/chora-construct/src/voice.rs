@@ -108,6 +108,7 @@ impl Construct {
                     Some(*k) != focus
                         && !self.backs.contains(&self.panes[*k].name)
                         && !self.vanished_pane(*k)
+                        && !self.foot_covered(*k)
                 })
                 .filter_map(|k| {
                     let p = &self.panes[k];
@@ -269,10 +270,13 @@ impl Construct {
     }
 
     /// The label text of a pane: the title of its window, or what
-    /// `names::pane_label` makes of a window without one; the name of a
-    /// pane without a window.
+    /// `names::pane_label` makes of a window without one; the title of a
+    /// note, and the name of any other pane.
     pub(crate) fn pane_title(&mut self, k: usize) -> String {
         let pane = &self.panes[k];
+        if let crate::Content::Note { title, .. } = &pane.content {
+            return title.clone();
+        }
         let fallback = pane.name.clone();
         let Some(surface) = pane.window().map(str::to_owned) else {
             return fallback;

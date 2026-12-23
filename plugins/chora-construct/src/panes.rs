@@ -144,13 +144,14 @@ pub(crate) fn shown(pane: &Pane) -> [Command; 2] {
 
 /// Whether a node is a pane of the scene whose opacity another client may
 /// ask for (D58, dm-3): a face of the cube, a window that floats on a
-/// face, a pane on a slot of a geometry, the pane of a window, of a
-/// window manager or of a plugin.
+/// face, a card of a cylinder, a note, the pane of a window, of a window
+/// manager or of a plugin.
 pub(crate) fn burnable(node: &str) -> bool {
     [
         "construct-cube-face-",
         "construct-cube-float-",
-        "construct-cube-pane-",
+        "construct-cylinder-",
+        "construct-note-",
         "construct-pane-",
         "construct-manager-",
         "construct-plugin-",
@@ -277,7 +278,11 @@ impl Construct {
             to
         };
         self.panes[i].put(to, eye);
-        self.asides.remove(&self.panes[i].name);
+        let name = self.panes[i].name.clone();
+        self.asides.remove(&name);
+        if self.moving.as_ref().is_none_or(|m| m.name != name) {
+            self.stand_up(&name);
+        }
     }
 
     /// Scales a pane. A window of the flavor gets the new size, so that
@@ -295,6 +300,7 @@ impl Construct {
         if let Some(surface) = pane.window().filter(|_| pane.attached) {
             commands.push(configure(surface, size));
         }
+        commands.extend(self.note_words(Some(i))?);
         self.rt.conn.apply(commands)?;
         self.make_room(i, Some(self.shows_at(i)))?;
         self.frame()
@@ -316,10 +322,11 @@ impl Construct {
             if let Content::Manager { manager } = &pane.content {
                 self.end_manager(manager);
             }
+            let note = matches!(pane.content, Content::Note { .. });
             if self
                 .flown
                 .as_ref()
-                .is_some_and(|f| f.plugin.is_some() && f.surface == pane.source)
+                .is_some_and(|f| (f.plugin.is_some() || note) && f.surface == pane.source)
             {
                 return self.fly_out();
             }
@@ -435,9 +442,10 @@ impl Construct {
         unique(base, |n| self.panes.iter().any(|p| p.name == n))
     }
 
-    /// The place of its file, or of a new pane of `size`: while a cube
-    /// stands back, the nearest free slot beside it (`free_slot`); else in
-    /// the view (C7), with `force` ahead also when the view is full.
+    /// The place of its file, or of a new pane of `size`: a free seat of the
+    /// cylinder ahead; while a cube stands back, the nearest free slot beside
+    /// it (`free_slot`); else in the view (C7), with `force` ahead also when
+    /// the view is full.
     pub(crate) fn place(
         &mut self,
         at: Option<[f64; 2]>,
@@ -447,11 +455,15 @@ impl Construct {
         if let Some(at) = at {
             return Some(at);
         }
+        if let Some(seat) = self.seat_ahead() {
+            return Some(self.seat_place(seat).0);
+        }
         if let Some(slot) = self.new_slot(size) {
             return Some(slot);
         }
         let distance = self.settings.value.pane_distance;
-        let others: Vec<_> = self.panes.iter().map(|p| (p.at, p.size, p.yaw)).collect();
+        let mut others: Vec<_> = self.panes.iter().map(|p| (p.at, p.size, p.yaw)).collect();
+        others.extend(self.free_seats());
         let stand = self.stand();
         at.or_else(|| space::place(&self.lens, &stand, distance, size, &others))
             .or_else(|| {
@@ -532,7 +544,8 @@ impl Construct {
                 },
             ),
         ];
-        if let Some(node) = pane.texture() {
+        let words = matches!(pane.content, Content::Note { .. }).then(|| pane.source.clone());
+        for node in words.into_iter().chain(pane.texture()) {
             commands.push(update(
                 &node,
                 PropsUpdate {
@@ -609,7 +622,7 @@ impl Construct {
     /// Answers a request of another client for the opacity of a pane of
     /// the scene (D58, dm-3: a burn of an effects plugin): a face of the
     /// cube with its mirror image and, for the first face, the edges; a
-    /// window that floats on a face; a pane on a slot; a pane of a window
+    /// window that floats on a face; a card of a cylinder; a pane of a window
     /// in the space as its window would; the pane of a window manager or
     /// of a plugin with its mirror image. 0 hides, any other value shows.
     pub(crate) fn pane_requested(
@@ -639,6 +652,8 @@ impl Construct {
             }
         } else if let Some(pane) = self.panes.iter().find(|p| p.node() == node) {
             ids.push(pane.mirror());
+        } else if node.starts_with(crate::cylinder::CARD) {
+            ids.push(crate::cylinder::mirror(node));
         }
         let commands: Vec<Command> = ids
             .iter()
@@ -682,13 +697,15 @@ impl Construct {
     /// camera group of the 3D context. The group holds the window of the
     /// construct itself, which takes the input through the ray of the
     /// core, or else a shader node that shows the source through a node
-    /// texture. Both are clear while the window has no buffer.
+    /// texture, or the card of a note. Both are clear while the window has
+    /// no buffer, and a note fades in.
     pub(crate) fn pane_nodes(&self, pane: &Pane) -> Vec<Command> {
         let look = self.current_look();
         let focused = look.focus.as_deref() == Some(pane.name.as_str());
         let mirror = mirror_size(pane.size);
         let k = pane.size[0] / mirror[0];
-        let clear = (pane.window().is_some_and(|w| self.waits(w))).then_some(0.0);
+        let note = matches!(pane.content, Content::Note { .. });
+        let clear = (note || pane.window().is_some_and(|w| self.waits(w))).then_some(0.0);
         let mut commands = vec![
             create(
                 &pane.mirror(),
@@ -724,7 +741,9 @@ impl Construct {
                 },
             ),
         ];
-        if let Some(node) = pane.texture() {
+        if let Content::Note { title, text } = &pane.content {
+            commands.extend(crate::note::nodes(&self.styled(), pane, [title, text]));
+        } else if let Some(node) = pane.texture() {
             commands.push(create(
                 &node,
                 NodeKind::Shader,

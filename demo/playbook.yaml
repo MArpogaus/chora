@@ -24,7 +24,7 @@
 # quiet     the most seconds the page of the beat stands still, pointer and waits aside (a lint of the steps)
 # before    steps that set the screen up for the first frame of the stage: they run, their frames are dropped but the last
 # start     asserts on the screen at the first frame of the stage (the take opens on the state the beat starts from)
-# assert    what the gate demands of the scene afterwards: cube, windows, owner, node (present, absent, curved, shown on a screen), open, capture,
+# assert    what the gate demands of the scene afterwards: cube, windows, owner, node (present, absent, shown on a screen), cylinder (seats, who sits there), open, capture,
 #           file, look, new_window, tiling (gaps, border, accent of the windows of the tiling desktop), capture with
 #           `luma` (vocabulary: ASSERTS in demo/playbook.py)
 
@@ -408,73 +408,86 @@ beats:
 
 - id: 7
   name: A cylinder
-  caption: {title: Programmable scene, line: 'the scene is data: a cylinder over a blurred background'}
+  caption: {title: Room for more, line: a key puts a cylinder into the space; desktops and windows take its seats}
   look: construct
+  uses: [voice, tiling]
   stages:
   - name: Stand back from the cube
     steps:
-    - {do: call, client: construct, method: pane.move, params: {name: tiling, right: 2500, ahead: 0}}
     - {do: key, keys: Alt+Escape}
-    - {do: wait, seconds: 1.5}
+    - {do: wait, until: still, seconds: 6.0}
     assert:
     - {cube: {faces: 4, mode: navigate, turning: false}}
-    - {node: {absent: [construct-cube-blur]}}
-  - name: Lay the faces on a cylinder
-    mark: geometry.in
+    - {cylinder: {count: 0}}
+    - {windows: {remember: before-cylinder}}
+  - name: A key puts a cylinder into the space, two steps ahead
     steps:
-    - {do: click, node: construct-cube-face-0}
-    - {do: wait, seconds: 2.0}
-    - {do: key, keys: Alt+Escape}
-    - {do: wait, seconds: 2.0}
-    - {do: key, keys: Super+Alt+4}
-    - {do: wait, seconds: 2.5}
-    - {do: key, keys: Super+y}
-    - {do: wait, seconds: 4.0}
+    - {do: key, keys: Super+Shift+c}
+    - {do: wait, until: still, seconds: 6.0}
     assert:
     - {cube: {faces: 4, mode: navigate, turning: false}}
-    - {node: {present: [construct-cube-blur, construct-cube-ambient], curved: [construct-cube-face-0, construct-cube-face-1]}}
-    - {capture: {name: cylinder, colours: 40, smooth: {rows: [0.2, 0.28], x: [0.05, 0.98], max_step: 4}}}
+    - {cylinder: {seats: 8, taken: []}}
+    - {windows: {same_as: before-cylinder}}
+    - {capture: {name: cylinder, colours: 20}}
+  - name: Say "put the tiling desktop on the cylinder", it takes the seat ahead
+    steps:
+    - {do: say, text: Put the tiling desktop on the cylinder., tool: construct__geometry__seat, args: {pane: tiling}}
+    - {do: wait, until: still, seconds: 6.0}
+    assert:
+    - {cylinder: {seats: 8, taken: [tiling], front: tiling}}
+    - {tiling: {windows: 3}}
+    - {windows: {same_as: before-cylinder}}
+    - {capture: {name: seated, colours: 40, differs_from: cylinder}}
+  - name: The person walks back until the cube and the cylinder show side by side
+    steps:
+    - {do: walk, keys: Down, until: shapes, seconds: 6.0}
+    - {do: wait, until: still, seconds: 4.0}
+    assert:
+    - {cube: {faces: 4, mode: navigate, turning: false}}
+    - {capture: {name: side-by-side, colours: 40, differs_from: seated}}
+  - name: Drag the terminal from the xp desktop on the cube onto a card
+    steps:
+    - {do: pull, window: foot, onto: cylinder}
+    - {do: wait, until: still, seconds: 6.0}
+    assert:
+    - {owner: {window: foot, look: construct}}
+    - {cylinder: {seats: 8, taken: [tiling, foot]}}
+    - {windows: {same_as: before-cylinder}}
+    - {greycards: none}
 
 - id: 8
   name: Facts on panes
-  caption: {title: Panes as content, line: panes slide over the cylinder with facts about chora}
+  caption: {title: Panes as content, line: the voice pins facts about chora to the free seats}
   look: construct
+  uses: [voice]
   stages:
-  - name: Lay the facts on the free slots
-    mark: facts.in
+  - name: The person walks up to the cylinder
     steps:
-    - {do: call, client: construct, method: geometry.spawn, params: {shape: cylinder, slots: 8, panes: '{repo}/demo/facts.yaml'}}
-    - {do: wait, seconds: 1.5}
+    - {do: walk, keys: Up, until: card, seconds: 6.0}
+    - {do: wait, until: still, seconds: 4.0}
     assert:
-    - {node: {present: [construct-cube-blur, construct-cube-ambient], curved: [construct-cube-face-0, construct-cube-pane-7]}}
-    - {capture: {name: panes, colours: 40, smooth: {rows: [0.2, 0.28], x: [0.05, 0.98], max_step: 4}}}
-  - name: The first pane slides in
+    - {cylinder: {seats: 8, taken: [tiling, foot]}}
+  - name: Say a fact about the scene, it takes the next seat
     steps:
-    - {do: call, client: construct, method: cube.turn, params: {to: 7, ms: 2600}}
-    - {do: wait, seconds: 3.0}
+    - {do: say, text: Put a fact about the scene on the cylinder., tool: construct__pane__note, args: {title: One scene, text: Every window and shape is a node of one scene a program can change., onto: cylinder}}
+    - {do: wait, until: still, seconds: 6.0}
     assert:
-    - {slid: 2.0}
-    - {cube: {front: 7, turning: false}}
-    - {node: {present: [construct-cube-pane-7], curved: [construct-cube-pane-7]}}
-    - {capture: {name: first-pane, colours: 40, differs_from: panes, xheight: {box: [0.3, 0.38, 0.55, 0.64], min: 14, light: true}}}
-  - name: The second pane slides in
+    - {cylinder: {seats: 8, front: one-scene}}
+    - {capture: {name: first-fact, colours: 20, xheight: {box: [0.3, 0.38, 0.55, 0.64], min: 14, light: true}}}
+  - name: Say a fact about the looks, the cylinder turns to it
     steps:
-    - {do: call, client: construct, method: cube.turn, params: {to: 6, ms: 2600}}
-    - {do: wait, seconds: 3.0}
+    - {do: say, text: And one about the looks., tool: construct__pane__note, args: {title: Looks are plugins, text: 'Tiling, XP, mc and the construct are programs that place windows.', onto: cylinder}}
+    - {do: wait, until: still, seconds: 6.0}
     assert:
-    - {slid: 2.0}
-    - {cube: {front: 6, turning: false}}
-    - {node: {present: [construct-cube-pane-6], curved: [construct-cube-pane-6]}}
-    - {capture: {name: second-pane, colours: 40, differs_from: first-pane, xheight: {box: [0.3, 0.38, 0.55, 0.64], min: 14, light: true}}}
-  - name: The third pane slides in
+    - {cylinder: {seats: 8, front: looks-are-plugins}}
+    - {capture: {name: second-fact, colours: 20, differs_from: first-fact, xheight: {box: [0.3, 0.38, 0.55, 0.64], min: 14, light: true}}}
+  - name: Turn the cylinder by key, back to the first fact
     steps:
-    - {do: call, client: construct, method: cube.turn, params: {to: 5, ms: 2600}}
-    - {do: wait, seconds: 3.0}
+    - {do: key, keys: Ctrl+Alt+Left}
+    - {do: wait, until: still, seconds: 6.0}
     assert:
-    - {slid: 2.0}
-    - {cube: {front: 5, turning: false}}
-    - {node: {present: [construct-cube-pane-5], curved: [construct-cube-pane-5]}}
-    - {capture: {name: third-pane, colours: 40, differs_from: second-pane, xheight: {box: [0.3, 0.38, 0.55, 0.64], min: 14, light: true}}}
+    - {cylinder: {seats: 8, front: one-scene}}
+    - {cube: {turning: false}}
 
 - id: 9
   name: Ashes
@@ -482,14 +495,6 @@ beats:
   look: construct
   uses: [screencast]
   stages:
-  - name: The cylinder goes, the cube comes back
-    mark: geometry.out
-    steps:
-    - {do: key, keys: Super+y}
-    - {do: wait, seconds: 2.4}
-    assert:
-    - {cube: {faces: 4, mode: navigate}}
-    - {node: {absent: [construct-cube-blur]}}
   - name: The person walks back until every view of the space shows
     steps:
     - {do: start, client: effects}

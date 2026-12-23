@@ -540,7 +540,7 @@ impl Construct {
                 attached: false,
                 plugin: Some((plugin.clone(), scene.clone())),
             }),
-            Content::Manager { .. } => Some(Flown {
+            Content::Manager { .. } | Content::Note { .. } => Some(Flown {
                 surface: pane.source.clone(),
                 back,
                 attached: false,
@@ -601,8 +601,8 @@ impl Construct {
         )
     }
 
-    /// The end of a fly-in: a pane of a window manager only notes where to
-    /// fly back to; the window leaves its pane and shows over the
+    /// The end of a fly-in: a pane of a window manager and a note only note
+    /// where to fly back to; the window leaves its pane and shows over the
     /// space at whole pixels, takes the pointer and the keyboard, and the
     /// fly-out key is grabbed. While the key sheet shows, opened during
     /// the flight, the sheet keeps the keyboard and its close gives it to
@@ -622,9 +622,7 @@ impl Construct {
         }
         let surface = flown.surface.clone();
         self.seen_aside(&surface);
-        if (self.panes.iter())
-            .any(|p| matches!(p.content, Content::Manager { .. }) && p.source == surface)
-        {
+        if (self.panes.iter()).any(|p| p.window().is_none() && p.source == surface) {
             self.flown = Some(flown);
             self.frame()?;
             return self.regrab();
@@ -719,6 +717,7 @@ impl Construct {
             self.grab_pane_keys(claimed);
         }
         self.grab_cube_keys();
+        self.grab_cylinder_keys();
         if self.keys_with_pane() && self.cube.is_none() {
             self.swallow_for_window()?;
         }

@@ -235,24 +235,31 @@ at 1:1: a 1 px line of the face is 1 px on the screen. The cube has the
 floor shadow and the mirror image in the floor that every pane has; a
 face that looks away has no mirror image, and none shows in use mode.
 
-## Other geometries
+## Cylinders
 
-`geometry.spawn` with `shape: cylinder` lays the faces of the open cube on
-a cylinder (D76, beat 7 of the demo playbook): a ring of flat slots, 8 by
-default, a small gap apart. The front slot stands where the front face
-stood, so a step in shows it at 1:1 as before. The turn keys, the chips,
-the drag and `cube.turn` go round the slots as they go round the faces,
-the label counts the slots, and the slots without a face show the plain
-fill or, with `panes`, a pane of a file of titles and texts (beat 8): text
-nodes over the fill, which takes the click, so a click turns the cylinder to
-the slot. The key `Super+y` lays the cube on a cylinder and back, and the
-voice agent has the words "show me a cylinder" and "back to the cube". The
-space behind the cylinder shows blurred: a backdrop of the core faces the
-eye behind the farthest slot; it has a mesh so that the core draws it
-whole and not in pieces with a seam between them.
-`geometry.despawn` gives the faces back to the cube; no window leaves its
-face either way. The kit holds the shapes behind one trait,
-`chora_kit::geometry::Geometry`, which the construct uses.
+A cylinder is a geometry of its own (D76): a ring of 3 to 12 seats, 8 by
+default, that stands anywhere in the space, beside the cube, the panes and
+other cylinders. The key `Super+Shift+c`, the words "add a cylinder" to
+the voice agent and the method `geometry.spawn` each put a new one two
+steps ahead of the person. When something stands there, it takes the
+nearest free place around them, and the camera turns to it.
+
+- **A seat takes any pane.** Drag a pane or a window from the space or
+  from a face onto a card, or say "put the terminal on the cylinder"
+  (`geometry.seat`). A pane dropped on a taken seat goes to the free seat
+  nearest the front. A window fills its seat; it gets its size back when a
+  drag puts it down somewhere else.
+- **A fact is a pane too.** `pane.note` adds a pane with a title and a
+  text, with `onto` on the next free seat of a cylinder.
+- **It turns.** `Ctrl+Alt+Left` and `Ctrl+Alt+Right` turn the shape that
+  the person looks at, the cube or a cylinder, by one step; a click on a
+  card turns that seat to the front.
+- **A seated pane stays a pane.** It takes the pointer and the keyboard
+  where it stands, the camera flies into it, and it burns as any other.
+- **It goes** with `geometry.despawn` ("take the cylinder away"), and its
+  panes stay in the space.
+
+A saved construct does not hold its cylinders and notes yet.
 
 ## Starting and failed faces
 

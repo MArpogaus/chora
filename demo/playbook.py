@@ -41,7 +41,7 @@ BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
 STEPS = {"burning", "walk", "scroll", "windows", "drag", "move", "key", "call", "click", "hover", "menu", "pull", "drag_edge", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show", "pause", "forget"}
-ASSERTS = {"edge", "space", "panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "slid", "burn", "pulled", "tray", "title", "cards", "greycards"}
+ASSERTS = {"edge", "space", "panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "cylinder", "burn", "pulled", "tray", "title", "cards", "greycards"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 BEFORE_SECONDS = 0.8
@@ -391,23 +391,14 @@ def a_owner(take, arg):
 
 
 def a_node(take, arg):
-    """`node: {present: [IDS], absent: [IDS], curved: [IDS], shown: {LOOK: [IDS]}}` (each id of `shown` has a box on the screen of the look: mc or tiling); `{face}` in an id is the output of the front face.
-    `curved` (dm-14): each node lies on a bent surface, a mesh whose points have a depth that is not all 0, never a flat
-    plane."""
+    """`node: {present: [IDS], absent: [IDS], shown: {LOOK: [IDS]}}` (each id of `shown` has a box on the screen of the look: mc or tiling); `{face}` in an id is the output of the front face."""
 
     def check(after):
         have = {n.get("id") for n in after.nodes if n.get("visible", True)}
         out = [f"no node {i}" for i in map(take.fill, arg.get("present") or []) if i not in have]
-        by_id = after.by_id()
-
-        def bent(node):
-            mesh = node.get("mesh") or (node.get("props") or {}).get("mesh") or {}
-            return any(abs(z) > 0.5 for z in mesh.get("depth") or [])
-
         by_rects = {n.get("id"): n.get("rects") or {} for n in after.nodes if n.get("visible", True)}
         for name, ids in (arg.get("shown") or {}).items():
             out += [f"node {i} does not show on the screen of {name} ({sorted(by_rects.get(i) or {})})" for i in ids if take.output_of(name) not in (by_rects.get(i) or {})]
-        out += [f"node {i} is flat, not on a curved surface" for i in map(take.fill, arg.get("curved") or []) if not bent(by_id.get(i) or {})]
         return out + [f"node {i} is still there" for i in map(take.fill, arg.get("absent") or []) if i in have]
 
     return check
@@ -472,35 +463,17 @@ def a_tooltip(take, arg):
 
 
 def a_capture(take, arg):
-    """`capture: {name, colours: N, differs_from: NAME, output: tiling, luma: {min, max}, smooth: {rows, x, max_step}}`: a PNG
+    """`capture: {name, colours: N, differs_from: NAME, output: tiling, luma: {min, max}}`: a PNG
     of the screen (of the output of the tiling look with `output: tiling`, of mc with `output: mc`) is taken and kept as
     NAME; it has at least N colours (not a flat screen), differs from the capture NAME in at least 1 percent of its pixels,
-    its mean luma (0 to 255) is within `luma`: a dark look is dark, xp keeps Luna; and the rows of `smooth` (fractions of
-    the height, clear of panes) have no step of more than `max_step` luma over 3 px between the fractions `x` of the width:
-    a blurred wallpaper has no hard edge (dm-14). `ink: {node, at, rgb, tol}`: the pixel at the fractions `at` of the box of the node
+    its mean luma (0 to 255) is within `luma`: a dark look is dark, xp keeps Luna. `ink: {node, at, rgb, tol}`: the pixel at the fractions `at` of the box of the node
     (a card, a toast) has the colour `rgb` of its look (do-4). `xheight: {box, min}`: the x-height of the last line of text in the `box`
     (fractions of the screen, left, top, right, bottom) is at least `min` px: a body text that reads on a 720p take (dm-16)."""
 
     def check(after):
-        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"), arg.get("output"), arg.get("luma"), arg.get("smooth"), arg.get("xheight"), arg.get("ink"))
+        return take.capture(arg["name"], arg.get("colours", 0), arg.get("differs_from"), arg.get("output"), arg.get("luma"), arg.get("xheight"), arg.get("ink"))
 
     return check
-
-
-def row_steps(image, rows, x, max_step, gap=3):
-    """The steps of luma over `gap` px along the rows (fractions of the height) of `image`, between the fractions `x` of its
-    width, that are more than `max_step`: `(row, x px, step)`, the largest first; a smooth blur has none."""
-    grey = image.convert("L")
-    width, height = grey.size
-    steps = []
-    for row in rows:
-        y = min(height - 1, int(row * height))
-        left = int(x[0] * width)
-        line = [grey.getpixel((px, y)) for px in range(left, min(width, int(x[1] * width) + gap))]
-        worst = max(range(len(line) - gap), key=lambda i: abs(line[i + gap] - line[i]), default=None)
-        if worst is not None and abs(line[worst + gap] - line[worst]) > max_step:
-            steps.append((row, left + worst, abs(line[worst + gap] - line[worst])))
-    return sorted(steps, key=lambda s: -s[2])
 
 
 def ink_red(image, rect, spec, name):
@@ -651,7 +624,7 @@ def a_faded(take, arg):
     return check
 
 
-PANES = ("construct-cube-face-", "construct-cube-float-", "construct-cube-pane-", "construct-pane-", "construct-manager-", "construct-plugin-")
+PANES = ("construct-cube-face-", "construct-cube-float-", "construct-cylinder-", "construct-note-", "construct-pane-", "construct-manager-", "construct-plugin-")
 
 
 def a_panes(take, arg):
@@ -891,26 +864,38 @@ def a_video(take, arg):
     return check
 
 
-def a_slid(take, arg):
-    """`slid: SECONDS` (dm-16): the last turn of the cube by a key or a method took at least SECONDS (`turn_ms` of
-    `cube.list`, in the time of the scene), a slide and no whip turn."""
+def a_cylinder(take, arg):
+    """`cylinder`: the cylinder of the space. `count: N` as many stand there (1 if not said); `seats: N` seats; `taken: [PANES]` exactly
+    these sit on it; `front: PANE` the pane of the seat ahead of the person, `null` an empty one. A pane is its name in the
+    construct (a view, a note by its title in small letters with dashes) or the app id or title of its window."""
 
     def check(after):
-        try:
-            ms = (take.S.call("construct", "cube.list") or {}).get("turn_ms")
-        except Exception as err:  # noqa: BLE001
-            return [f"cube.list: {err}"]
-        if ms is None:
-            return ["cube.list tells no turn"]
-        return [] if ms >= arg * 1000 else [f"the last turn of the cube took {ms} ms, expected at least {arg} s"]
+        space = take.S.call("construct", "construct.list") or {}
+        rings = space.get("cylinders") or []
+        if len(rings) != arg.get("count", 1):
+            return [f"{len(rings)} cylinders in the space, expected {arg.get('count', 1)}"]
+        if not rings:
+            return []
+        names = {p.get("surface"): p["name"] for p in space.get("panes") or []}
+        name = lambda pane: names.get(take.surface(pane) if pane else None, pane)  # noqa: E731
+        seats, ring = rings[0]["seats"], rings[0]
+        out = ["the cylinder still turns"] if ring.get("turning") else []
+        if "seats" in arg and len(seats) != arg["seats"]:
+            out.append(f"{len(seats)} seats, expected {arg['seats']}")
+        if "taken" in arg and sorted(p for p in seats if p) != sorted(map(name, arg["taken"])):
+            out.append(f"on the seats {[p for p in seats if p]}, expected {arg['taken']}")
+        if "front" in arg and seats[ring["front"]] != name(arg["front"]):
+            out.append(f"the seat ahead holds {seats[ring['front']]}, expected {arg['front']}")
+        return out
 
     return check
 
 
-ASSERT_FUNCS = {"edge": a_edge, "space": a_space, "slid": a_slid, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray, "title": a_title, "cards": a_cards, "greycards": a_greycards}
+ASSERT_FUNCS = {"edge": a_edge, "space": a_space, "cylinder": a_cylinder, "text": a_text, "faded": a_faded, "panes": a_panes, "answered": a_answered, "burn": a_burn, "setting": a_setting, "recording": a_recording, "notice": a_notice, "video": a_video, "windows": a_windows, "owner": a_owner, "node": a_node, "menu": a_menu, "tooltip": a_tooltip, "capture": a_capture, "file": a_file, "tiling": a_tiling, "pulled": a_pulled, "tray": a_tray, "title": a_title, "cards": a_cards, "greycards": a_greycards}
 
 
 CARD_WAIT = 20.0
+CARD_READS = 0.38
 
 
 class Take:
@@ -1066,6 +1051,17 @@ class Take:
             raise RuntimeError(f"no pane {name} on the screen")
         return rect
 
+    def free_seat(self):
+        """The middle of the free card of the cylinder that shows widest on the screen, where the person drops a pane."""
+        ring = self.S.call("construct", "construct.list")["cylinders"][0]
+        cards = [self.S.rect(f"id:construct-cylinder-{ring['name']}-{i}", self.screen) for i, pane in enumerate(ring["seats"]) if pane is None]
+        width = float(os.environ.get("DEMO_SIZE", "1280x720").split("x")[0])
+        shown = [r for r in cards if r and 0 < r[0] + r[2] / 2 < width]
+        if not shown:
+            raise RuntimeError(f"no free card of the cylinder on the screen: {ring}")
+        x, y, w, h = max(shown, key=lambda r: r[2])
+        return x + w / 2, y + h / 2
+
     def fill(self, text):
         return text.replace("{face}", self.face_output())
 
@@ -1088,7 +1084,7 @@ class Take:
                 return rect
             time.sleep(0.1)
 
-    def capture(self, name, colours, differs_from, output=None, luma=None, smooth=None, xheight=None, ink=None):
+    def capture(self, name, colours, differs_from, output=None, luma=None, xheight=None, ink=None):
         from PIL import Image, ImageChops, ImageStat
 
         path = os.path.join(self.out, f"playbook-{name}.png")
@@ -1104,9 +1100,6 @@ class Take:
                 red.append(f"capture {name} has a mean luma of {mean:.0f}, expected at least {luma['min']}: too dark")
             if "max" in luma and mean > luma["max"]:
                 red.append(f"capture {name} has a mean luma of {mean:.0f}, expected at most {luma['max']}: not dark")
-        if smooth:
-            for row, at, step in row_steps(image, smooth["rows"], smooth["x"], smooth["max_step"])[:1]:
-                red.append(f"capture {name} has a hard edge at x {at} on the row {row:.2f} of its height: {step} luma over 3 px, expected at most {smooth['max_step']}: the blurred wallpaper is not smooth")
         if xheight:
             box = xheight.get("box") or self.window_box(xheight["window"], image.size, output)
             px = x_height(image, box, light=xheight.get("light", False))
@@ -1321,21 +1314,23 @@ class Take:
             print("bare", best, boxes, file=sys.stderr)
         return (best[1], best[2]) if best else near
 
-    def pull_standing_back(self, window):
+    def pull_standing_back(self, window, onto=None):
         """Stood back from the cube (do-2, owner call 12-08): the person flew out to the cube, then drags the window from its
-        face to the construct; the plane of the window takes the drag with the modifier held, a plain drag turns the cube."""
+        face to the construct; the plane of the window takes the drag. It goes to a bare point of the space, or `onto` a free card of the
+        cylinder."""
         t = self.t
         sid = self.surface(window)
         plane = f"construct-cube-float-{self.front()}-{sid}"
         x, y = self.uncovered(plane)
-        drop = self.bare_point((260, 340))
+        drop = self.free_seat() if onto == "cylinder" else self.bare_point((260, 340))
         t.reach(x, y, hesitate=False)
         self.frame_node = plane
         self.press()
         self.trace = []
         self.scene_t = 0.0
-        self.sampled_move(sid, 640, 420, 0.8)
-        self.sampled_wait(sid, 0.3)
+        if onto is None:
+            self.sampled_move(sid, 640, 420, 0.8)
+            self.sampled_wait(sid, 0.3)
         self.sampled_move(sid, drop[0], drop[1], 1.2)
         self.release()
         self.frame_node = None
@@ -1439,22 +1434,40 @@ class Take:
             sig.append((nid, tuple(round(v) for v in rect), n.get("opacity")))
         return tuple(sig)
 
-    def walk_until_all_panes(self, keys, limit):
-        """The person holds the walk key until every pane of the space shows whole on the screen: the key goes down, the
-        scene is read every tenth of a second of the take, the key comes up once nothing is off the screen. Red after
-        `limit` seconds of walking."""
+    def walk_until(self, what, keys, limit):
+        """The person holds the walk key until the screen shows `what`: the key goes down, the scene is read every tenth of
+        a second of the take, the key comes up once nothing lacks. `all_panes`: every pane of the space whole; `shapes`: the
+        front face of the cube and the cards of the cylinder that face the person whole; `card`: the card ahead large enough
+        to read. Red after `limit` seconds of walking."""
+        lacks = {"all_panes": self.panes_off_screen, "shapes": self.shapes_off_screen, "card": self.card_too_small}[what]
         t = self.t
         t.inject([{"key": {"key": keys, "state": "pressed"}}])
-        walked, off = 0.0, self.panes_off_screen()
+        walked, off = 0.0, lacks()
         while off and walked < limit:
             t.wait(0.1)
             t.flush("walk")
             walked += 0.1
-            off = self.panes_off_screen()
+            off = lacks()
         t.inject([{"key": {"key": keys, "state": "released"}}])
         t.frame += 1
         if off:
-            raise RuntimeError(f"walked back {walked:.1f} s and still off the screen: {off}")
+            raise RuntimeError(f"walked {keys} for {walked:.1f} s and still not {what}: {off}")
+
+    def shapes_off_screen(self):
+        """The front face of the cube and the three cards of the cylinder ahead that do not show whole on the screen."""
+        ring = self.S.call("construct", "construct.list")["cylinders"][0]
+        seats = len(ring["seats"])
+        cards = [f"construct-cylinder-{ring['name']}-{(ring['front'] + k) % seats}" for k in (-1, 0, 1)]
+        want = {f"construct-cube-face-{self.front()}", *cards}
+        return sorted(want & set(self.panes_off_screen()))
+
+    def card_too_small(self):
+        """The card ahead with its width while it is under `CARD_READS` of the width of the screen."""
+        ring = self.S.call("construct", "construct.list")["cylinders"][0]
+        card = f"construct-cylinder-{ring['name']}-{ring['front']}"
+        rect = self.S.rect(f"id:{card}", self.screen)
+        width = float(os.environ.get("DEMO_SIZE", "1280x720").split("x")[0])
+        return [] if rect and rect[2] >= CARD_READS * width else [(card, rect)]
 
     def burn_began(self, ms):
         """The burn that the helper started after the yes: the frame of the take where its fires began, read from the
@@ -1572,7 +1585,7 @@ class Take:
         elif do == "drag_edge":
             self.drag_edge(s["window"])
         elif do == "pull":
-            self.pull_standing_back(s["window"])
+            self.pull_standing_back(s["window"], s.get("onto"))
         elif do == "drag_pull_back":
             sid = self.surface(s["window"])
             pane = self.S.rect(f"id:construct-pane-{sid}", self.screen)
@@ -1589,8 +1602,8 @@ class Take:
             self.release()
         elif do == "move":
             t.move(float(s["x"]), float(s["y"]), float(s.get("seconds", 1.0)))
-        elif do == "walk" and s.get("until") == "all_panes":
-            self.walk_until_all_panes(s["keys"], float(s.get("seconds", 8.0)))
+        elif do == "walk" and s.get("until"):
+            self.walk_until(s["until"], s["keys"], float(s.get("seconds", 8.0)))
         elif do == "walk":
             t.hold(s["keys"], float(s.get("seconds", 1.0)))
         elif do == "burning":
@@ -2057,10 +2070,8 @@ BLEND_LOOKS = 12.0
 BLEND_DARK = 30.0
 BLEND_FIT = 0.15
 BLEND_SIZE = (160, 90)
-BLEND_ALLOWED = {"appearance.dark": 2.0, "geometry.in": 12.0, "facts.in": 4.0, "geometry.out": 3.0}
-"""The crossfades of one look that P1 allows: the dark switch (beat 6) and the blur of the background that fades in and out
-with the cylinder (beats 7 and 9), from the mark of each for those seconds. The geometry marks open at the start of their
-stage, and the stage curves the cylinder several seconds later, so the window of geometry.in runs to the end of the stage."""
+BLEND_ALLOWED = {"appearance.dark": 2.0}
+"""The crossfade of one look that P1 allows: the dark switch (beat 6), from its mark for those seconds."""
 
 
 def film_frames(path, size=BLEND_SIZE):

@@ -150,14 +150,6 @@ impl Construct {
             tail: tail.unwrap_or_default(),
             health: vec![Health::Starting; faces],
             shape,
-            slots: faces,
-            blur: None,
-            panes: Vec::new(),
-            bend: 0.0,
-            morph: None,
-            curved: false,
-            fade: None,
-            backdrop: None,
             turn_ms: None,
             at: [self.pose.x + fx * reach, self.pose.z + fz * reach],
             yaw: self.pose.yaw,
@@ -173,7 +165,6 @@ impl Construct {
             home: self.pose,
             focus: None,
             queued: false,
-            after_morph: None,
             switching: false,
             landing: None,
             hover: None,
@@ -311,9 +302,6 @@ impl Construct {
                 host.step = None;
             }
         }
-        if self.step_morph(now)? {
-            self.draw_modes()?;
-        }
         self.move_asides()?;
         self.frame()?;
         self.sync_float()
@@ -368,13 +356,7 @@ impl Construct {
 
     /// Whether the cube turns or steps and needs frames.
     pub(crate) fn cube_turns(&self) -> bool {
-        (self.cube.as_ref()).is_some_and(|c| {
-            c.turn.is_some()
-                || c.step.is_some()
-                || c.morph.is_some()
-                || c.fade.is_some()
-                || c.waits()
-        })
+        (self.cube.as_ref()).is_some_and(|c| c.turn.is_some() || c.step.is_some() || c.waits())
     }
 
     /// Closes the cube: its window manager ends, and its outputs and the

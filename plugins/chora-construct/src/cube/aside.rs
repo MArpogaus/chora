@@ -111,11 +111,19 @@ type Slot = ([f64; 2], [f64; 4]);
 
 impl Construct {
     /// The cube while it stands back or steps back: its centre once it
-    /// stands back, and the box that it covers on the screen then.
+    /// stands back, and the box that it covers on the screen then; none
+    /// while the person looks past it.
     pub(crate) fn standing_cube(&mut self) -> Option<([f64; 2], [f64; 4])> {
         let (lens, pose) = (self.lens, self.pose);
         let host = (self.cube.as_mut()).filter(|h| !h.view().forwards())?;
-        host.stood_clear(&lens, &pose)
+        (host.stood_clear(&lens, &pose))
+            .filter(|(_, b)| (0.0..=lens.w).contains(&f64::midpoint(b[0], b[2])))
+    }
+
+    /// The cube that stands back, for the panes that find their places
+    /// beside it: none while the person looks at a cylinder.
+    pub(super) fn cube_to_clear(&mut self) -> Option<([f64; 2], [f64; 4])> {
+        (self.standing_cube()).filter(|_| self.cylinder_ahead().is_none())
     }
 
     /// The box of a pane whose box on the screen is `b` together with its
@@ -251,7 +259,7 @@ impl Construct {
         pane: ([f64; 2], f64),
         near_x: f64,
     ) -> Option<[f64; 2]> {
-        let (centre, cube) = self.standing_cube()?;
+        let (centre, cube) = self.cube_to_clear()?;
         let depth = space::depth(&self.pose, centre);
         let others = self.labelled_boxes(skip);
         self.free_slot_among(pane, (cube, depth), &others, (near_x, None))
@@ -284,7 +292,10 @@ impl Construct {
         i: usize,
         glide: Option<(Vec<Command>, f64)>,
     ) -> Result<bool, ClientError> {
-        let Some((_, cube)) = self.standing_cube() else {
+        if self.seated(&self.panes[i].name) {
+            return Ok(false);
+        }
+        let Some((_, cube)) = self.cube_to_clear() else {
             return Ok(false);
         };
         let label = self.label_of(i);
@@ -379,7 +390,7 @@ impl Construct {
             return;
         };
         let mut covering: Vec<(usize, f64)> = (self.panes.iter().enumerate())
-            .filter(|(_, p)| !self.asides.contains_key(&p.name))
+            .filter(|(_, p)| !self.asides.contains_key(&p.name) && !self.seated(&p.name))
             .filter(|(_, p)| space::depth(&pose, p.at) < depth)
             .filter(|(_, p)| crate::frame::overlaps(cube, self.screen_box_of(p)))
             .map(|(i, p)| (i, host.across(centre, p.at)))
@@ -420,6 +431,7 @@ impl Construct {
         let (home, focal, output) = (host.home(), self.lens.focal, host.front_output());
         let screen = [0.0, 0.0, self.lens.w, self.lens.h];
         let covered: Vec<String> = (self.panes.iter())
+            .filter(|p| !self.seated(&p.name))
             .filter(|p| {
                 let (at, yaw) = (self.asides.get(&p.name)).map_or((p.at, p.yaw), |a| a.home);
                 space::depth(&home, at) > focal
@@ -442,14 +454,17 @@ impl Construct {
         }
     }
 
-    /// Shows the pane that just opened, the last one. While the cube
+    /// Shows the pane that just opened, the last one. It takes a free seat
+    /// of the cylinder ahead (`seat_new`). While the cube
     /// stands back, a pane that lands where the cube covers it, or where
     /// it covers another pane, goes to the nearest free slot first
     /// (`make_room`), so that it shows where the person sees it. It has no
     /// home to go back to: it stays there after a step in, and the way to
     /// it stays open (co-67).
     pub(crate) fn show_new_pane(&mut self) -> Result<(), ClientError> {
-        if let Some(i) = self.panes.len().checked_sub(1) {
+        if let Some(i) = self.panes.len().checked_sub(1)
+            && !self.seat_new(i)?
+        {
             self.make_room(i, None)?;
         }
         self.frame()

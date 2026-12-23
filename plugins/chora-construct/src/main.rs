@@ -36,6 +36,7 @@ mod camera;
 mod command;
 mod config;
 mod cube;
+mod cylinder;
 mod doors;
 mod faces;
 mod file;
@@ -52,6 +53,7 @@ mod log;
 mod methods;
 mod modes;
 mod names;
+mod note;
 mod notice;
 mod overlay;
 mod panes;
@@ -145,7 +147,6 @@ const LIST_ROW: &str = "construct-list-row-";
 const FOG_SHADER: &str = include_str!("../fog.frag");
 const PANE_SHADER: &str = include_str!("../pane.frag");
 const SOURCE_SHADER: &str = include_str!("../source.frag");
-const AMBIENT_SHADER: &str = include_str!("../ambient.frag");
 const MIRROR_SHADER: &str = include_str!("../mirror.frag");
 const GLASS_SHADER: &str = include_str!("../glass.frag");
 /// The focus glow: the glow of `glass.frag` alone, without time.
@@ -227,6 +228,9 @@ enum Content {
     /// A virtual output with the window manager of that client name on
     /// it (`wm.rs`); the source of the pane is the output.
     Manager { manager: String },
+    /// A title and a text of the construct itself (`note.rs`); the source
+    /// of the pane is the group that holds its card and its texts.
+    Note { title: String, text: String },
 }
 
 /// A pane in the space.
@@ -331,6 +335,7 @@ impl Pane {
             Content::Window { .. } => format!("construct-pane-{}", self.source),
             Content::Plugin { .. } => format!("construct-plugin-{}", self.name),
             Content::Manager { manager } => format!("construct-manager-{manager}"),
+            Content::Note { .. } => format!("construct-note-{}", self.name),
         }
     }
 
@@ -357,11 +362,12 @@ impl Pane {
         format!("{}-mirror", self.node())
     }
 
-    /// The shader node that shows the source of a pane through a node
-    /// texture: every pane but one of a window of the construct, which
-    /// holds its window itself.
+    /// The node in the pane that shows its content: the shader node that
+    /// shows the source through a node texture, or the card of a note; none
+    /// for a window of the construct, which the pane holds itself.
     fn texture(&self) -> Option<String> {
-        (!self.attached).then(|| format!("{}-source", self.node()))
+        let note = matches!(self.content, Content::Note { .. });
+        (note || !self.attached).then(|| format!("{}-source", self.node()))
     }
 
     /// The commands that remove the nodes of the pane.
@@ -401,6 +407,7 @@ impl Pane {
                 manager = Some(name.clone());
                 (Kind::Manager, None, None, None)
             }
+            Content::Note { .. } => return None,
         };
         Some(PaneFile {
             kind,
@@ -633,7 +640,6 @@ struct Construct {
     fog_shader: String,
     pane_shader: String,
     source_shader: String,
-    ambient_shader: String,
     mirror_shader: String,
     glass_shader: String,
     glow_shader: String,
@@ -776,6 +782,10 @@ struct Construct {
     drifts: HashMap<String, [f64; 2]>,
     /// The panes that gave way to the cube that stands back, by name.
     asides: BTreeMap<String, cube::Aside>,
+    /// The cylinders in the space, and the glass that their cards and the
+    /// notes were drawn with last.
+    cylinders: Vec<cylinder::Cylinder>,
+    card_glass: Option<chora_kit::glass::Material>,
     /// The pane whose mesh the focus glow has.
     glow_bend: wobble::GlowBend,
     /// The wobble of the panes of own windows that the modifier drags.
@@ -853,7 +863,6 @@ impl Construct {
             fog_shader: shaders("fog.frag", FOG_SHADER)?,
             pane_shader: shaders("pane.frag", PANE_SHADER)?,
             source_shader: shaders("source.frag", SOURCE_SHADER)?,
-            ambient_shader: shaders("ambient.frag", AMBIENT_SHADER)?,
             mirror_shader: shaders("mirror.frag", MIRROR_SHADER)?,
             glass_shader: shaders("glass.frag", GLASS_SHADER)?,
             glow_shader: shaders("glow.frag", GLOW_SHADER)?,
@@ -917,6 +926,8 @@ impl Construct {
             glow: None,
             drifts: HashMap::new(),
             asides: BTreeMap::new(),
+            cylinders: Vec::new(),
+            card_glass: None,
             glow_bend: wobble::GlowBend::default(),
             effects: effects::Driver::default(),
             cube: None,

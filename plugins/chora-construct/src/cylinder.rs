@@ -1,0 +1,865 @@
+//! A cylinder: a ring of seats that stands anywhere in the space, beside
+//! the cube and other cylinders (D76). A person spawns one two steps ahead
+//! with a key, or a helper with `geometry.spawn`. Each seat is a card; a
+//! pane of any kind takes a seat when a person drops it there or a helper
+//! puts it there with `geometry.seat`. A seated pane stays an ordinary
+//! pane: it takes the input, the camera flies into it, a drag takes it off
+//! its seat again, and it burns as any other. The turn keys and a click on
+//! a card turn the cylinder that the person looks at.
+
+use std::{
+    f64::consts::{PI, TAU},
+    time::{Duration, Instant},
+};
+
+use super::{
+    ClientError, Command, Construct, Event, InputMode, MIRROR_SCALE, MIRRORS, NodeKind, PANES,
+    Pose, PressState, PropsUpdate, RpcError, Transform, create, space, unique, update,
+};
+use chora_kit::geometry::Turn;
+use chora_scene::{Border, NodeTexture, Uniform};
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+/// The start of the ids of the cards of the cylinders.
+pub(crate) const CARD: &str = "construct-cylinder-";
+/// The most seats of a cylinder, the fewest and the usual number.
+pub(crate) const MOST: usize = 12;
+const FEWEST: usize = 3;
+const USUAL: usize = 8;
+/// The share of the view that a seat takes, each way.
+const SEAT: f64 = 0.75;
+/// The gap between two seats, in logical pixels.
+const GAP: f64 = 40.0;
+/// How far a card lies behind the pane on it.
+const BEHIND: f64 = 4.0;
+/// How far ahead of the person the front seat of a new cylinder stands:
+/// two steps.
+const AHEAD: f64 = 2.0 * crate::stride::PANE_STEP;
+/// The angle between two places that a new cylinder tries.
+const TRY: f64 = PI / 12.0;
+/// How long a turn by one seat takes, and the fade of a cylinder that
+/// comes or goes.
+const TURN_MS: u64 = 700;
+const FADE: Duration = Duration::from_millis(600);
+/// A cylinder whose middle lies further than this from the line of sight
+/// is not the one that the person looks at.
+const AIMED: f64 = 0.45;
+
+/// The shapes of `geometry.spawn`.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Shape {
+    Cylinder,
+}
+
+/// Parameters of `geometry.spawn`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Spawn {
+    #[serde(rename = "shape")]
+    _shape: Shape,
+    #[serde(default)]
+    slots: Option<usize>,
+}
+
+/// Parameters of `geometry.turn`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TurnBy {
+    #[serde(default)]
+    name: Option<String>,
+    by: i32,
+}
+
+/// Parameters of `geometry.seat`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SeatPane {
+    pane: String,
+    #[serde(default)]
+    name: Option<String>,
+}
+
+/// Parameters of `geometry.despawn`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Despawn {
+    #[serde(default)]
+    name: Option<String>,
+}
+
+/// A pane on a seat: its name, and the size it had before it sat down.
+#[derive(Clone, Debug)]
+struct Sitter {
+    pane: String,
+    was: [f64; 2],
+}
+
+/// A seat: the cylinder and the number of the seat on it.
+pub(crate) type Seat = (usize, usize);
+
+/// A cylinder in the space.
+#[derive(Debug)]
+pub(crate) struct Cylinder {
+    name: String,
+    /// The centre on the ground.
+    at: [f64; 2],
+    /// The size of a seat.
+    size: [f64; 2],
+    /// The direction from the centre to seat 0, as a yaw, now and at the
+    /// end of a turn.
+    angle: f64,
+    aim: f64,
+    turn: Option<Turn>,
+    /// The pane on each seat.
+    seats: Vec<Option<Sitter>>,
+    /// Whether each card shows its front to the person, as last sent.
+    fronts: Vec<bool>,
+    /// When it came, until it stands there, and when it started to go.
+    came: Option<Instant>,
+    goes: Option<Instant>,
+}
+
+impl Cylinder {
+    fn new(name: &str, (at, facing): ([f64; 2], f64), size: [f64; 2], slots: usize) -> Self {
+        Self {
+            name: name.to_owned(),
+            at,
+            size,
+            angle: facing,
+            aim: facing,
+            turn: None,
+            seats: vec![None; slots],
+            fronts: vec![true; slots],
+            came: Some(chora_kit::clock::now()),
+            goes: None,
+        }
+    }
+
+    /// The angle between two neighbour seats.
+    fn step(&self) -> f64 {
+        TAU / count(self.seats.len())
+    }
+
+    /// How far a seat stands from the centre, and how far its edges do.
+    fn reach(size: [f64; 2], slots: usize) -> (f64, f64) {
+        let half = f64::midpoint(size[0], GAP);
+        let reach = half / (PI / count(slots)).tan();
+        (reach, reach.hypot(half))
+    }
+
+    /// The way out from the centre through seat `i` with seat 0 at `angle`.
+    fn out(&self, i: usize, angle: f64) -> [f64; 2] {
+        let (sin, cos) = (angle + count(i) * self.step()).sin_cos();
+        [sin, cos]
+    }
+
+    /// The centre and the yaw of a pane on seat `i` now, `behind` it.
+    fn place(&self, i: usize, behind: f64) -> ([f64; 2], f64) {
+        let [x, z] = self.out(i, self.angle);
+        let reach = Self::reach(self.size, self.seats.len()).0 - behind;
+        let at = [self.at[0] + x * reach, self.at[1] + z * reach];
+        (at, space::facing([at[0] + x, at[1] + z], at))
+    }
+
+    /// How far seat `i` is turned from an eye at `eye` once a turn ended,
+    /// from -PI to PI: positive on the left of the person.
+    fn aside(&self, i: usize, eye: [f64; 2]) -> f64 {
+        let to_eye = (eye[0] - self.at[0]).atan2(eye[1] - self.at[1]);
+        turned(self.aim + count(i) * self.step() - to_eye)
+    }
+
+    /// The free seat nearest the front for an eye at `eye`; of two alike
+    /// the one on the right, where a reader goes next.
+    fn free(&self, eye: [f64; 2]) -> Option<usize> {
+        let far = |i: usize| {
+            let aside = self.aside(i, eye);
+            (aside.abs() * 1e3).round() * 2.0 + f64::from(u8::from(aside > 0.0))
+        };
+        (0..self.seats.len())
+            .filter(|&i| self.seats[i].is_none())
+            .min_by(|&a, &b| far(a).total_cmp(&far(b)))
+    }
+
+    /// Turns until seat 0 looks along `aim`, from where it is now.
+    fn turn_to(&mut self, aim: f64, seats: f64) {
+        let ms = Duration::from_millis(TURN_MS).mul_f64(seats.max(1.0).sqrt());
+        let now = chora_kit::clock::now();
+        self.aim = aim;
+        self.turn = Some(Turn::slide(self.angle, aim, now, ms));
+    }
+
+    /// Turns seat `i` to the front for an eye at `eye`.
+    fn show(&mut self, i: usize, eye: [f64; 2]) {
+        let aside = self.aside(i, eye);
+        if aside.abs() > 1e-3 {
+            self.turn_to(self.aim - aside, aside.abs() / self.step());
+        }
+    }
+
+    /// How much of the cylinder shows at `now`.
+    fn opacity(&self, now: Instant) -> f64 {
+        let share = |since: Instant| {
+            crate::camera::ease(
+                now.saturating_duration_since(since).as_secs_f64() / FADE.as_secs_f64(),
+            )
+        };
+        self.came.map_or(1.0, share) * (1.0 - self.goes.map_or(0.0, share))
+    }
+
+    fn moves(&self) -> bool {
+        self.turn.is_some() || self.came.is_some() || self.goes.is_some()
+    }
+
+    fn card(&self, i: usize) -> String {
+        format!("{CARD}{}-{i}", self.name)
+    }
+
+    /// Moves on to `now`: the turn, and the end of the fade in.
+    fn step_to(&mut self, now: Instant) {
+        if let Some(turn) = self.turn {
+            self.angle = turn.at(now);
+            if turn.done(now) {
+                self.turn = None;
+                self.angle = turned(self.aim);
+                self.aim = self.angle;
+            }
+        }
+        self.came.take_if(|came| now >= *came + FADE);
+    }
+
+    /// The seat that looks at the person at `pose` once a turn ended.
+    fn front(&self, pose: &Pose) -> usize {
+        let eye = [pose.x, pose.z];
+        let aside = |i: &usize| self.aside(*i, eye).abs();
+        (0..self.seats.len())
+            .min_by(|a, b| aside(a).total_cmp(&aside(b)))
+            .unwrap_or(0)
+    }
+
+    fn gone(&self, now: Instant) -> bool {
+        self.goes.is_some_and(|goes| now >= goes + FADE)
+    }
+}
+
+/// A small number of seats, for the math.
+fn count(n: usize) -> f64 {
+    f64::from(u32::try_from(n).unwrap_or(u32::MAX))
+}
+
+/// An angle, from -PI to PI.
+fn turned(angle: f64) -> f64 {
+    (angle + PI).rem_euclid(TAU) - PI
+}
+
+fn refuse(message: impl Into<String>) -> ClientError {
+    ClientError::Rpc(RpcError::new(RpcError::REJECTED, message))
+}
+
+/// The id of the mirror image of the card `node`.
+pub(crate) fn mirror(node: &str) -> String {
+    format!("{node}-mirror")
+}
+
+/// The cylinder and the seat of the card `node`.
+fn card_of(cylinders: &[Cylinder], node: &str) -> Option<Seat> {
+    let of = |(k, c): (usize, &Cylinder)| {
+        (0..c.seats.len())
+            .find(|&i| c.card(i) == node)
+            .map(|i| (k, i))
+    };
+    cylinders.iter().enumerate().find_map(of)
+}
+
+impl Construct {
+    /// The key of the cylinder: a new one stands two steps ahead of the
+    /// person, who leaves a pane or a face first. A refusal is a notice.
+    pub(crate) fn cylinder_key(&mut self) {
+        let spawned = self
+            .leave_for_the_space()
+            .and_then(|()| self.spawn_cylinder(USUAL));
+        if let Err(err) = spawned {
+            self.tell(&err.to_string());
+        }
+    }
+
+    /// The person stands in the space: out of a pane and back from a face.
+    fn leave_for_the_space(&mut self) -> Result<(), ClientError> {
+        if self.in_pane() {
+            self.step_out()?;
+        }
+        let in_face =
+            (self.cube.as_ref()).is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Use);
+        if in_face {
+            self.mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)?;
+        }
+        Ok(())
+    }
+
+    /// `geometry.spawn`.
+    pub(crate) fn spawn_method(&mut self, spawn: &Spawn) -> Result<Value, ClientError> {
+        let slots = spawn.slots.unwrap_or(USUAL);
+        if !(FEWEST..=MOST).contains(&slots) {
+            return Err(refuse(format!("slots: {slots} is not {FEWEST} to {MOST}")));
+        }
+        self.leave_for_the_space()?;
+        self.spawn_cylinder(slots)
+    }
+
+    /// A new cylinder of `slots` seats, two steps ahead of the person; when
+    /// something stands there, at the nearest free place around them, and
+    /// the person turns to it.
+    fn spawn_cylinder(&mut self, slots: usize) -> Result<Value, ClientError> {
+        if !self.active {
+            return Err(refuse("no construct shows; construct.load first"));
+        }
+        let size = self.seat_size();
+        let stands = self.target();
+        let (reach, outer) = Cylinder::reach(size, slots);
+        let place = |yaw: f64| {
+            let (sin, cos) = yaw.sin_cos();
+            let far = AHEAD + reach;
+            [stands.x + sin * far, stands.z + cos * far]
+        };
+        let around = (0..=12).flat_map(|k| [f64::from(k), -f64::from(k)]);
+        let yaw = (around.map(|k| stands.yaw + k * TRY))
+            .find(|yaw| self.is_free(place(*yaw), outer))
+            .ok_or_else(|| refuse("No room for a cylinder here. Walk to a free place."))?;
+        let taken = |n: &str| self.cylinders.iter().any(|c| c.name == n);
+        let name = unique("cylinder", taken);
+        let cylinder = Cylinder::new(&name, (place(yaw), yaw + PI), size, slots);
+        let nodes = self.cylinder_nodes(&cylinder);
+        self.rt.conn.apply(nodes)?;
+        self.cylinders.push(cylinder);
+        if turned(yaw - stands.yaw).abs() > 1e-9 {
+            self.glide_to(Pose { yaw, ..stands }, crate::FLY_MS, None);
+        }
+        self.regrab()?;
+        self.frame()?;
+        Ok(json!({"name": name, "slots": slots}))
+    }
+
+    /// The size of a seat on this output.
+    pub(crate) fn seat_size(&self) -> [f64; 2] {
+        [self.lens.w * SEAT, self.lens.h * SEAT].map(f64::round)
+    }
+
+    /// Whether nothing stands within `outer` of `at`, and the walk reaches
+    /// it: the cube, another cylinder or a pane.
+    fn is_free(&self, at: [f64; 2], outer: f64) -> bool {
+        let clear =
+            |to: [f64; 2], reach: f64| (to[0] - at[0]).hypot(to[1] - at[1]) > outer + reach + GAP;
+        let of_panes = self.panes.iter().filter(|p| !self.seated(&p.name));
+        let mut spots = of_panes.flat_map(|p| {
+            let [x, z] = space::right(p.yaw).map(|v| v * p.size[0] / 2.0);
+            [-1.0, 0.0, 1.0].map(|k| [p.at[0] + k * x, p.at[1] + k * z])
+        });
+        let cube = self.cube.as_ref().map(crate::cube::Host::round);
+        at[0].hypot(at[1]) <= self.radius()
+            && cube.is_none_or(|(centre, reach)| clear(centre, reach * std::f64::consts::SQRT_2))
+            && (self.cylinders.iter())
+                .all(|c| clear(c.at, Cylinder::reach(c.size, c.seats.len()).1))
+            && spots.all(|spot| clear(spot, 0.0))
+    }
+
+    /// The cards of `cylinder` and their mirror images, clear until the
+    /// first frame of its fade.
+    fn cylinder_nodes(&self, cylinder: &Cylinder) -> Vec<Command> {
+        let look = self.current_look();
+        let nodes = (0..cylinder.seats.len()).flat_map(|i| {
+            let id = cylinder.card(i);
+            let reads = Uniform::Texture(NodeTexture { node: id.clone() });
+            let fall = (crate::panes::PANE_FEATHER, crate::panes::PANE_FALL);
+            [
+                create(
+                    &id,
+                    NodeKind::Rect,
+                    PANES,
+                    PropsUpdate {
+                        size: Some(cylinder.size),
+                        radius: Some(self.settings.value.style.radius),
+                        input: Some(InputMode::Accept),
+                        ..PropsUpdate::default()
+                    },
+                ),
+                create(
+                    &mirror(&id),
+                    NodeKind::Shader,
+                    MIRRORS,
+                    PropsUpdate {
+                        size: Some(crate::panes::mirror_size(cylinder.size)),
+                        shader: Some(self.mirror_shader.clone()),
+                        uniforms: Some(crate::panes::mirror_uniforms(reads, &look, fall)),
+                        ..PropsUpdate::default()
+                    },
+                ),
+            ]
+        });
+        let mut commands: Vec<Command> = nodes.collect();
+        commands.extend(self.card_colours(cylinder));
+        commands.extend(self.card_places(cylinder));
+        commands
+    }
+
+    /// The colours of the cards in the glass of now.
+    fn card_colours(&self, cylinder: &Cylinder) -> Vec<Command> {
+        let glass = self.glass_now().opaque();
+        let border = Border {
+            width: 1.0,
+            color: glass.edge_out,
+        };
+        let props = PropsUpdate {
+            color: Some(glass.strong),
+            border: Some(Some(border)),
+            ..PropsUpdate::default()
+        };
+        (0..cylinder.seats.len())
+            .map(|i| update(&cylinder.card(i), props.clone()))
+            .collect()
+    }
+
+    /// The places of the cards now, and how much of them shows.
+    fn card_places(&self, cylinder: &Cylinder) -> Vec<Command> {
+        let opacity = cylinder.opacity(chora_kit::clock::now());
+        let size = cylinder.size;
+        let small = size[0] / crate::panes::mirror_size(size)[0];
+        debug_assert!(small <= MIRROR_SCALE);
+        let place = |i: usize| {
+            let (at, yaw) = cylinder.place(i, BEHIND);
+            let id = cylinder.card(i);
+            let burnt = self.burnt.contains(&id);
+            let props = |matrix| PropsUpdate {
+                transform: Some(Transform::from_matrix(matrix)),
+                opacity: Some(if burnt { 0.0 } else { opacity }),
+                ..PropsUpdate::default()
+            };
+            [
+                update(&id, props(space::pane_model(at, size, yaw))),
+                update(
+                    &mirror(&id),
+                    props(space::mirror_model(&self.lens, at, size, yaw, small)),
+                ),
+            ]
+        };
+        (0..cylinder.seats.len()).flat_map(place).collect()
+    }
+
+    /// Whether a cylinder turns, comes or goes and needs frames.
+    pub(crate) fn cylinders_move(&self) -> bool {
+        self.cylinders.iter().any(Cylinder::moves)
+    }
+
+    /// One frame of the cylinders that move: their cards, and the panes on
+    /// their seats. One that faded out goes; its panes stay where they are.
+    pub(crate) fn step_cylinders(&mut self) -> Result<(), ClientError> {
+        let now = chora_kit::clock::now();
+        let mut commands = Vec::new();
+        for mut cylinder in std::mem::take(&mut self.cylinders) {
+            if !cylinder.moves() {
+                self.cylinders.push(cylinder);
+                continue;
+            }
+            cylinder.step_to(now);
+            if cylinder.gone(now) {
+                commands.extend(removed(&cylinder));
+                continue;
+            }
+            commands.extend(self.card_places(&cylinder));
+            commands.extend(self.carry(&cylinder));
+            self.cylinders.push(cylinder);
+        }
+        self.rt.conn.apply(commands)?;
+        self.frame()
+    }
+
+    /// Takes the panes of `cylinder` along with their seats, but for one in
+    /// the hand. One that is on its way to its seat goes on to where the
+    /// seat is now.
+    fn carry(&mut self, cylinder: &Cylinder) -> Vec<Command> {
+        let mut commands = Vec::new();
+        let held = self.moving.as_ref().map(|m| m.name.clone());
+        for (i, seat) in cylinder.seats.iter().enumerate() {
+            let name = seat
+                .as_ref()
+                .map(|s| &s.pane)
+                .filter(|n| held.as_ref() != Some(n));
+            let pane = name.and_then(|n| self.panes.iter().position(|p| p.name == *n));
+            if let Some(k) = pane {
+                (self.panes[k].at, self.panes[k].yaw) = cylinder.place(i, 0.0);
+                commands.extend(self.placed(&self.panes[k]));
+            }
+        }
+        commands
+    }
+
+    /// What changes on the cylinders with the frame: the cards whose back
+    /// the camera sees hide, the seats of the panes that went are free, and
+    /// the cards take the glass of now.
+    pub(crate) fn cylinder_frame(&mut self) -> Vec<Command> {
+        let eye = [self.pose.x, self.pose.z];
+        let panes = &self.panes;
+        let mut commands = Vec::new();
+        for cylinder in &mut self.cylinders {
+            for seat in &mut cylinder.seats {
+                seat.take_if(|s| !panes.iter().any(|p| p.name == s.pane));
+            }
+            for i in 0..cylinder.seats.len() {
+                let (at, yaw) = cylinder.place(i, BEHIND);
+                let front = !space::shows_back(eye, at, yaw);
+                if front == cylinder.fronts[i] {
+                    continue;
+                }
+                cylinder.fronts[i] = front;
+                let id = cylinder.card(i);
+                commands.extend([mirror(&id), id].map(|id| {
+                    let visible = Some(front);
+                    let props = PropsUpdate {
+                        visible,
+                        ..PropsUpdate::default()
+                    };
+                    update(&id, props)
+                }));
+            }
+        }
+        commands
+    }
+
+    /// The cards and the notes take the glass of now once it changed, as
+    /// with dark mode.
+    pub(crate) fn recolour(&mut self) -> Result<(), ClientError> {
+        let glass = Some(self.glass_now());
+        if self.card_glass == glass {
+            return Ok(());
+        }
+        self.card_glass = glass;
+        let mut commands: Vec<Command> = (self.cylinders.iter())
+            .flat_map(|c| self.card_colours(c))
+            .collect();
+        commands.extend(self.note_words(None)?);
+        self.rt.conn.apply(commands)
+    }
+
+    /// Whether the pane `name` has a seat.
+    pub(crate) fn seated(&self, name: &str) -> bool {
+        let holds = |seat: &Option<Sitter>| seat.as_ref().is_some_and(|s| s.pane == name);
+        self.cylinders.iter().any(|c| c.seats.iter().any(holds))
+    }
+
+    /// The pane `name` leaves its seat, if it has one: it goes elsewhere.
+    /// Answers the size that it had before.
+    pub(crate) fn stand_up(&mut self, name: &str) -> Option<[f64; 2]> {
+        let mut seats = self.cylinders.iter_mut().flat_map(|c| &mut c.seats);
+        seats
+            .find_map(|seat| seat.take_if(|s| s.pane == name))
+            .map(|s| s.was)
+    }
+
+    /// The pane `name` has the seat `at` from now on, and had the size
+    /// `was` before.
+    pub(crate) fn sit(&mut self, name: &str, (k, i): Seat, was: [f64; 2]) {
+        let was = self.stand_up(name).unwrap_or(was);
+        self.asides.remove(name);
+        let pane = name.to_owned();
+        self.cylinders[k].seats[i] = Some(Sitter { pane, was });
+    }
+
+    /// The places of the free seats, their sizes and yaws: a new pane keeps
+    /// clear of them.
+    pub(crate) fn free_seats(&self) -> Vec<([f64; 2], [f64; 2], f64)> {
+        let of = |c: &Cylinder| {
+            let free = (0..c.seats.len()).filter(|&i| c.seats[i].is_none());
+            free.map(|i| {
+                let (at, yaw) = c.place(i, 0.0);
+                (at, c.size, yaw)
+            })
+            .collect::<Vec<_>>()
+        };
+        self.cylinders.iter().flat_map(of).collect()
+    }
+
+    /// The seat for the pane `name` dropped at the point `at` of the
+    /// output: the one under the pointer when it is free or its own, else
+    /// the free one nearest the front of that cylinder.
+    pub(crate) fn seat_under(&self, name: &str, at: [f64; 2]) -> Option<Seat> {
+        let hit = |c: &Cylinder, i: usize| {
+            let (place, yaw) = c.place(i, 0.0);
+            let size = [c.size[0] + GAP, c.size[1]];
+            let front = !space::shows_back([self.pose.x, self.pose.z], place, yaw);
+            (space::hit(&self.lens, &self.pose, at, place, size, yaw))
+                .filter(|_| front && c.goes.is_none())
+                .map(|(far, _)| far)
+        };
+        let (k, i, _) = (self.cylinders.iter().enumerate())
+            .flat_map(|(k, c)| (0..c.seats.len()).map(move |i| (k, i, hit(c, i))))
+            .filter_map(|(k, i, far)| Some((k, i, far?)))
+            .min_by(|a, b| a.2.total_cmp(&b.2))?;
+        let cylinder = &self.cylinders[k];
+        if cylinder.seats[i].as_ref().is_none_or(|s| s.pane == name) {
+            return Some((k, i));
+        }
+        let free = cylinder.free([self.pose.x, self.pose.z])?;
+        Some((k, free))
+    }
+
+    /// The pane `i` takes `seat`, gliding there from where it shows now.
+    pub(crate) fn take_seat(&mut self, i: usize, seat: Seat) -> Result<(), ClientError> {
+        let name = self.panes[i].name.clone();
+        self.sit(&name, seat, self.panes[i].size);
+        self.panes[i].placed = true;
+        let size = self.seated_size(i, seat);
+        self.glide_sized(i, self.seat_place(seat), size)?;
+        self.frame()
+    }
+
+    /// The free seat that a pane which opens now takes: the next one of the
+    /// cylinder that the person looks at.
+    pub(crate) fn seat_ahead(&self) -> Option<Seat> {
+        self.free_seat(self.cylinder_ahead()?).ok()
+    }
+
+    /// The pane `i` that just opened takes the next free seat of the
+    /// cylinder ahead, unless its file places it: it is there at once, and
+    /// the seat turns to the person. Whether it did.
+    pub(crate) fn seat_new(&mut self, i: usize) -> Result<bool, ClientError> {
+        let (name, was) = (self.panes[i].name.clone(), self.panes[i].size);
+        if self.panes[i].placed || self.seated(&name) {
+            return Ok(self.seated(&name));
+        }
+        let Some(seat) = self.seat_ahead() else {
+            return Ok(false);
+        };
+        self.sit(&name, seat, was);
+        let size = self.seated_size(i, seat);
+        let (at, yaw) = self.seat_place(seat);
+        let pane = &mut self.panes[i];
+        (pane.at, pane.yaw, pane.size, pane.placed) = (at, yaw, size, true);
+        let pane = &self.panes[i];
+        let mut commands = self.placed(pane);
+        commands.extend(
+            (pane.window().filter(|_| pane.attached)).map(|s| crate::panes::configure(s, size)),
+        );
+        commands.extend(self.note_words(Some(i))?);
+        self.rt.conn.apply(commands)?;
+        self.show_seat(seat);
+        Ok(true)
+    }
+
+    /// The size of the pane `i` on `seat`: a window of the construct fills
+    /// it, any other pane keeps its form.
+    fn seated_size(&self, i: usize, (k, _): Seat) -> [f64; 2] {
+        let (pane, fits) = (&self.panes[i], self.cylinders[k].size);
+        if pane.window().is_some() && pane.attached {
+            fits
+        } else {
+            fitted(pane.size, fits)
+        }
+    }
+
+    /// The centre and the yaw of the seat of the pane `name` now.
+    pub(crate) fn seat_of(&self, name: &str) -> Option<([f64; 2], f64)> {
+        let of = |c: &Cylinder| {
+            let mut seats = c.seats.iter();
+            let i = seats.position(|s| s.as_ref().is_some_and(|s| s.pane == name))?;
+            Some(c.place(i, 0.0))
+        };
+        self.cylinders.iter().find_map(of)
+    }
+
+    /// The centre and the yaw of a pane on `seat` now.
+    pub(crate) fn seat_place(&self, (k, i): Seat) -> ([f64; 2], f64) {
+        self.cylinders[k].place(i, 0.0)
+    }
+
+    /// The next free seat of the cylinder `k` for the person.
+    pub(crate) fn free_seat(&self, k: usize) -> Result<Seat, ClientError> {
+        let stands = self.target();
+        (self.cylinders[k].free([stands.x, stands.z]))
+            .map(|i| (k, i))
+            .ok_or_else(|| refuse("every seat of the cylinder is taken"))
+    }
+
+    /// The cylinder `name`, or without a name the one that the person looks
+    /// at, else the last one.
+    pub(crate) fn cylinder_named(&self, name: Option<&str>) -> Result<usize, ClientError> {
+        let stands = |c: &Cylinder| c.goes.is_none();
+        let found = match name {
+            Some(name) => (self.cylinders.iter()).position(|c| c.name == name && stands(c)),
+            None => (self.cylinder_ahead()).or_else(|| self.cylinders.iter().rposition(stands)),
+        };
+        found.ok_or_else(|| match name {
+            Some(name) => refuse(format!("no cylinder {name:?}")),
+            None => refuse("no cylinder stands in the space; geometry.spawn makes one"),
+        })
+    }
+
+    /// `geometry.seat`: the pane goes to the free seat nearest the front of
+    /// a cylinder, which turns that seat to the person.
+    pub(crate) fn seat_method(&mut self, params: &SeatPane) -> Result<Value, ClientError> {
+        let i = self.pane_named(&params.pane).map_err(ClientError::Rpc)?;
+        let k = self.cylinder_named(params.name.as_deref())?;
+        self.leave_for_the_space()?;
+        let seat = self.free_seat(k)?;
+        self.take_seat(i, seat)?;
+        self.show_seat(seat);
+        Ok(json!({"name": self.cylinders[k].name, "seat": seat.1}))
+    }
+
+    /// `seat` turns to the person.
+    pub(crate) fn show_seat(&mut self, (k, i): Seat) {
+        let stands = self.target();
+        self.cylinders[k].show(i, [stands.x, stands.z]);
+    }
+
+    /// `geometry.turn`.
+    pub(crate) fn turn_method_of(&mut self, params: &TurnBy) -> Result<Value, ClientError> {
+        let k = self.cylinder_named(params.name.as_deref())?;
+        self.turn_cylinder(k, params.by);
+        Ok(json!({"name": self.cylinders[k].name}))
+    }
+
+    /// Turns the cylinder `k` on by `by` seats, to the right for more than
+    /// none, as a turn of the cube goes.
+    pub(crate) fn turn_cylinder(&mut self, k: usize, by: i32) {
+        let cylinder = &mut self.cylinders[k];
+        let most = i32::try_from(cylinder.seats.len() / 2).unwrap_or(1);
+        let by = f64::from(by.clamp(-most, most));
+        if by != 0.0 {
+            cylinder.turn_to(cylinder.aim + by * cylinder.step(), by.abs());
+        }
+    }
+
+    /// `geometry.despawn`: the cylinder fades out, and its panes stay in
+    /// the space.
+    pub(crate) fn despawn_method(&mut self, params: &Despawn) -> Result<Value, ClientError> {
+        let k = self.cylinder_named(params.name.as_deref())?;
+        self.cylinders[k].goes = Some(chora_kit::clock::now());
+        self.cylinders[k].seats.fill_with(|| None);
+        self.regrab()?;
+        Ok(json!({"name": self.cylinders[k].name}))
+    }
+
+    /// Removes every cylinder at once: another space comes.
+    pub(crate) fn drop_cylinders(&mut self) -> Vec<Command> {
+        let gone = std::mem::take(&mut self.cylinders);
+        gone.iter().flat_map(removed).collect()
+    }
+
+    /// The cylinder that the person looks at: the one whose middle lies
+    /// nearest the line of sight, unless the cube lies nearer to it.
+    pub(crate) fn cylinder_ahead(&self) -> Option<usize> {
+        let pose = self.target();
+        let aside = |at: [f64; 2]| turned(space::facing([pose.x, pose.z], at) - pose.yaw).abs();
+        let (k, off) = (self.cylinders.iter().enumerate())
+            .filter(|(_, c)| c.goes.is_none())
+            .map(|(k, c)| (k, aside(c.at)))
+            .min_by(|a, b| a.1.total_cmp(&b.1))?;
+        let cube = self.cube.as_ref().map(|c| aside(c.round().0));
+        (off < AIMED && cube.is_none_or(|cube| off < cube)).then_some(k)
+    }
+
+    /// What a pane in the hand passes before, for each cylinder that shows:
+    /// its box on the screen, and the depth of its nearest corner.
+    pub(crate) fn cylinder_bounds(&self) -> Vec<([f64; 4], f64)> {
+        let bounds = |c| self.bounds_of(c);
+        self.cylinders.iter().filter_map(bounds).collect()
+    }
+
+    /// The box of a cylinder on the screen and the depth of its nearest
+    /// corner; none when it goes or does not show.
+    fn bounds_of(&self, c: &Cylinder) -> Option<([f64; 4], f64)> {
+        let seats = (0..c.seats.len()).map(|i| c.place(i, 0.0));
+        let all = (seats.clone())
+            .filter_map(|(at, yaw)| space::screen_box(&self.lens, &self.pose, at, c.size, yaw))
+            .reduce(|a, b| {
+                [
+                    a[0].min(b[0]),
+                    a[1].min(b[1]),
+                    a[2].max(b[2]),
+                    a[3].max(b[3]),
+                ]
+            })?;
+        let corners = seats.flat_map(|(at, yaw)| {
+            let [x, z] = space::right(yaw).map(|v| v * c.size[0] / 2.0);
+            [-1.0, 1.0].map(|k| space::depth(&self.pose, [at[0] + k * x, at[1] + k * z]))
+        });
+        let nearest = corners.fold(f64::MAX, f64::min);
+        let shows = all[0] < self.lens.w && all[2] > 0.0 && nearest > 0.0;
+        (shows && c.goes.is_none()).then_some((all, nearest))
+    }
+
+    /// Whether the cube or a cylinder stands before the foot of the pane
+    /// `k`, where its label hangs: the label would float over that shape.
+    pub(crate) fn foot_covered(&self, k: usize) -> bool {
+        let pane = &self.panes[k];
+        let [left, _, right, foot] = self.screen_box_of(pane);
+        let middle = f64::midpoint(left.max(0.0), right.min(self.lens.w));
+        let deep = space::depth(&self.pose, pane.at);
+        let sits_on = |c: &Cylinder| c.seats.iter().flatten().any(|s| s.pane == pane.name);
+        let cube = self.cube.as_ref().and_then(|host| {
+            let (centre, reach) = host.round();
+            let shows = host.screen_box(&self.lens, &self.pose)?;
+            Some((shows, space::depth(&self.pose, centre) - reach))
+        });
+        (self.cylinders.iter())
+            .filter(|c| !sits_on(c))
+            .filter_map(|c| self.bounds_of(c))
+            .chain(cube)
+            .any(|(b, nearest)| {
+                nearest < deep && (b[0]..b[2]).contains(&middle) && (b[1]..b[3]).contains(&foot)
+            })
+    }
+
+    /// A press on a card turns its seat to the person, and a turn key the
+    /// cylinder that the person looks at; whether the event was for one.
+    pub(crate) fn cylinder_input(&mut self, event: &Event) -> bool {
+        if let Event::InputKey {
+            binding,
+            state: PressState::Pressed,
+            .. // injected: the runtime drops an injected binding key unless it accepts them
+        } = event
+            && let Some(&crate::Grab::Turn(by)) = self.rt.action(binding)
+            && let Some(k) = self.cylinder_ahead()
+        {
+            self.turn_cylinder(k, by);
+            return true;
+        }
+        let Event::PointerPressed { node, injected, .. } = event else {
+            return false;
+        };
+        let Some(seat) = card_of(&self.cylinders, node) else {
+            return false;
+        };
+        if !*injected || self.rt.accepts_injected() {
+            self.show_seat(seat);
+        }
+        true
+    }
+
+    /// The cylinders for `construct.list`.
+    pub(crate) fn cylinder_list(&self) -> Vec<Value> {
+        (self.cylinders.iter())
+            .map(|c| {
+                let name = |seat: &Option<Sitter>| seat.as_ref().map(|s| s.pane.clone());
+                let seats: Vec<_> = c.seats.iter().map(name).collect();
+                json!({"name": c.name, "shape": "cylinder", "at": c.at, "seats": seats,
+                    "front": c.front(&self.target()), "turning": c.turn.is_some()})
+            })
+            .collect()
+    }
+}
+
+/// The commands that remove the cards of a cylinder.
+fn removed(cylinder: &Cylinder) -> Vec<Command> {
+    let ids = (0..cylinder.seats.len()).map(|i| cylinder.card(i));
+    ids.flat_map(|id| [mirror(&id), id])
+        .map(|id| Command::Remove { id, to: None })
+        .collect()
+}
+
+/// The size of a pane of `size` that fits whole on a seat of `seat`.
+fn fitted(size: [f64; 2], seat: [f64; 2]) -> [f64; 2] {
+    let scale = (seat[0] / size[0]).min(seat[1] / size[1]);
+    size.map(|side| (side * scale).round())
+}
