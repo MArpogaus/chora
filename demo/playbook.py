@@ -1454,7 +1454,7 @@ class Take:
         that is turned to the front in the middle; `card`: that card large enough to read. Red after `limit` seconds of walking."""
         lacks = {"all_panes": self.panes_off_screen, "shapes": self.shapes_off_screen, "card": self.card_too_small, "ahead": self.card_aside}[what]
         t = self.t
-        t.inject([{"key": {"key": keys, "state": "pressed"}}])
+        t.inject([{"key": {"key": keys, "state": "pressed", "hold": True}}])
         walked, off = 0.0, lacks()
         while off and walked < limit:
             t.wait(0.1)

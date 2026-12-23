@@ -441,18 +441,18 @@ beats:
   - name: The person walks back until the cube and the cylinder show side by side
     steps:
     - {do: walk, keys: Down, seconds: 1.2}
-    - {do: walk, keys: Left, until: shapes, seconds: 6.0}
+    - {do: walk, keys: a, until: shapes, seconds: 6.0}
     - {do: wait, until: still, seconds: 4.0}
     assert:
     - {cube: {faces: 4, mode: navigate, turning: false}}
     - {capture: {name: side-by-side, colours: 40, differs_from: seated}}
-  - name: Drag the terminal from the xp desktop on the cube onto a card
+  - name: Drag the Notepad from the xp desktop on the cube onto a card
     steps:
-    - {do: pull, window: foot, onto: cylinder}
+    - {do: pull, window: Notepad, onto: cylinder}
     - {do: wait, until: still, seconds: 6.0}
     assert:
-    - {owner: {window: foot, look: construct}}
-    - {cylinder: {seats: 8, taken: [tiling, foot]}}
+    - {owner: {window: Notepad, look: construct}}
+    - {cylinder: {seats: 8, taken: [tiling, Notepad], front: tiling}}
     - {windows: {same_as: before-cylinder}}
     - {greycards: none}
 
@@ -464,11 +464,11 @@ beats:
   stages:
   - name: The person walks up to the cylinder
     steps:
-    - {do: walk, keys: Right, until: ahead, seconds: 6.0}
+    - {do: walk, keys: d, until: ahead, seconds: 6.0}
     - {do: walk, keys: Up, until: card, seconds: 6.0}
     - {do: wait, until: still, seconds: 4.0}
     assert:
-    - {cylinder: {seats: 8, taken: [tiling, foot]}}
+    - {cylinder: {seats: 8, taken: [tiling, Notepad]}}
   - name: Say a fact about the scene, it takes the next seat
     steps:
     - {do: say, text: Put a fact about the scene on the cylinder., tool: construct__pane__note, args: {title: One scene, text: Every window and shape is a node of one scene a program can change., onto: cylinder}}
