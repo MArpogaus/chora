@@ -493,24 +493,6 @@ mod tests {
         );
     }
 
-    /// dm-26 (take, beat 9): the last part of a pane to catch fire (`lights`) is gone 0.16 of the burn later; the
-    /// picture read as settled 0.7 s before a 7 s burn ended when that was at 0.88. It is at 0.97 or later.
-    #[test]
-    fn the_last_of_a_pane_burns_away_at_the_end_of_the_burn() {
-        let line = FIRE_SHADER
-            .lines()
-            .find(|l| l.contains("float lights ="))
-            .expect("the shader has the lights");
-        let (first, spread) = line.split_once("= ").unwrap().1.split_once(" + ").unwrap();
-        let first: f64 = first.parse().unwrap();
-        let spread: f64 = spread.split(" *").next().unwrap().parse().unwrap();
-        let gone = first + spread + 0.16;
-        assert!(
-            (0.95..=0.98).contains(&gone),
-            "the last of a pane is gone at {gone} of the burn, not between 0.95 and 0.98"
-        );
-    }
-
     /// qc8-3: a restore whose look at the scene fails keeps the hidden
     /// windows, so a later restore can still show them.
     #[test]

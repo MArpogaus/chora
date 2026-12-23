@@ -59,94 +59,144 @@ float sparks(vec2 p, float cell, float speed, float t) {
     return step(0.86, r) * smoothstep(0.09, 0.0, d);
 }
 
+// How far the front has passed a point of the pane, in progress: less
+// than 0 while it is paper, more while it burns and after. The edges
+// light first, the lower ones a little before the upper.
+float passed(vec2 p, float rough) {
+    float side = min(size.x, size.y);
+    float edge = min(min(p.x, size.x - p.x), min(p.y, size.y - p.y));
+    float reach = clamp(edge / (0.5 * side), 0.0, 1.0);
+    float climb = 0.18 * (1.0 - p.y / size.y);
+    return progress - 0.06 - 0.77 * max(reach + rough * 0.42 + climb, 0.0);
+}
+
+// How far a point lies from the paper that is left, with the front taken
+// as a smooth rectangle that shrinks: the light of the fire falls from it.
+float from_paper(vec2 p) {
+    float side = min(size.x, size.y);
+    float gone = clamp((progress - 0.12) / 0.77, 0.0, 1.0) * 0.5 * side;
+    vec2 d = abs(p - 0.5 * size) - (0.5 * size - gone);
+    return length(max(d, 0.0));
+}
+
+// How far the front has passed a point, for the flames: the noise of the
+// front in one octave. It grows on beyond an edge of the pane that burns,
+// so that the edge is a front like any other.
+float burnt(vec2 p) {
+    vec2 on = clamp(p, vec2(0.0), size);
+    float rough = noise(on / size * vec2(5.0, 4.0) + seed) * 0.62 - 0.32;
+    float s = passed(on, rough);
+    return s + 3.0 * length(p - on) / min(size.x, size.y) * smoothstep(0.0, 0.01, s);
+}
+
+// The flames that stand on the front. A look down from the point finds the
+// burning edge below it, between two steps where they lie on both sides of
+// it, so that a flame has no layers; it shows while the edge is nearer
+// than the flame is high there, which changes along the edge and in time,
+// grows from nothing where the edge of the pane has just caught, and sinks
+// as the last of the paper goes.
+float tongues(vec2 p, float t) {
+    float side = min(size.x, size.y);
+    float height = side * 0.26;
+    vec2 at = p / side;
+    float sway = (noise(vec2(at.x * 6.0, at.y * 7.0 + t * 1.6)) - 0.5) * 0.1 * side;
+    float lit = 0.0;
+    float before = burnt(p);
+    for (int i = 1; i <= 6; i++) {
+        float up = float(i) / 6.0;
+        float now = burnt(p + vec2(sway * up, up * height));
+        float k = before == now ? 0.0 : clamp((0.012 - before) / (now - before), 0.0, 1.0);
+        float off = mix(before, now, k) - 0.012;
+        before = now;
+        if (off < -0.003 || off > 0.03) {
+            continue;
+        }
+        float root = up - (1.0 - k) / 6.0;
+        vec2 foot = p + vec2(sway, height) * root;
+        float beside = length(foot - clamp(foot, vec2(0.0), size)) / side;
+        float burns = 1.0 - smoothstep(0.0, off < 0.0 ? 0.003 : 0.03, abs(off));
+        burns *= 1.0 - smoothstep(0.004, 0.02, beside);
+        float x = foot.x / side;
+        float tall = noise(vec2(x * 11.0, t * 1.1 + seed)) * 0.65
+            + noise(vec2(x * 27.0, t * 2.1 - seed)) * 0.45;
+        float caught = burnt(vec2(foot.x, foot.y < 0.5 * size.y ? 0.0 : size.y));
+        tall *= smoothstep(0.0, 0.07, caught) * (1.0 - smoothstep(0.7, 0.86, progress));
+        lit = max(lit, burns * smoothstep(0.0, 0.4, tall * tall * 1.06 - root));
+    }
+    if (lit == 0.0) {
+        return 0.0;
+    }
+    float body = fbm(vec2(at.x * 22.0, at.y * 8.0 + t * 2.4) + seed);
+    return lit * smoothstep(0.1, 0.75, body * (0.55 + 0.75 * lit));
+}
+
 void main() {
     vec2 outer = size + 2.0 * margin;
     vec2 p = v_uv * outer - margin;
     vec2 q = p / size;
     float side = min(size.x, size.y);
-    float edge = min(min(p.x, size.x - p.x), min(p.y, size.y - p.y));
-    bool inside = edge >= 0.0;
+    bool inside = q.x >= 0.0 && q.x <= 1.0 && q.y >= 0.0 && q.y <= 1.0;
     float t = progress * 9.0;
 
-    float heat = smoothstep(0.0, 0.12, progress) * (1.0 - smoothstep(0.7, 1.0, progress));
+    float heat = smoothstep(0.0, 0.12, progress) * (1.0 - smoothstep(0.9, 1.0, progress));
     float flicker = 0.82 + 0.18 * noise(vec2(t * 2.3, seed));
 
     vec3 rgb = vec3(0.0);
     float a = 0.0;
 
     if (inside) {
-        float reach = clamp(edge / (0.5 * side), 0.0, 1.0);
-        float rough = fbm(q * vec2(5.0, 4.0) + seed) - 0.5;
-        float climb = 0.18 * (1.0 - q.y);
-        float lights = 0.06 + 0.74 * clamp(reach + rough * 0.42 + climb, 0.0, 1.0);
-        float s = progress - lights;
+        float s = passed(p, fbm(q * vec2(5.0, 4.0) + seed) - 0.5);
+        float fray = (noise(p / side * 70.0) - 0.5) * 0.012;
+        s += fray;
 
         vec4 c = texture2D(win, q);
         vec3 base = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);
-        float scorch = smoothstep(-0.14, -0.01, s);
-        vec3 burnt = base * vec3(0.42, 0.26, 0.14) + vec3(0.06, 0.02, 0.0);
-        rgb = mix(base, burnt, scorch * 0.85);
-        float warm = heat * flicker * exp(-max(-s, 0.0) * 9.0) * 0.55;
-        rgb += vec3(1.0, 0.45, 0.12) * warm;
-        a = c.a;
+        float brown = smoothstep(-0.13, -0.03, s);
+        float black = smoothstep(-0.035, -0.006, s);
+        rgb = mix(base, base * vec3(0.62, 0.4, 0.2), brown);
+        rgb = mix(rgb, vec3(0.06, 0.035, 0.025), black);
+        rgb += base * vec3(0.5, 0.2, 0.04) * heat * flicker * exp(-max(-s, 0.0) * 14.0) * 0.5;
 
-        float ember = 1.0 - smoothstep(0.0, 0.022, abs(s - 0.004));
-        float line = ember * (0.75 + 0.25 * noise(q * 60.0 + t));
-        rgb = mix(rgb, flame(0.75 + 0.25 * line), line);
-        a = max(a, line);
+        float ember = 1.0 - smoothstep(0.0, 0.009, abs(s));
+        ember *= 0.55 + 0.45 * noise(p / side * 34.0 + vec2(0.0, t));
+        rgb = mix(rgb, flame(0.45 + 0.5 * ember), ember);
+        a = c.a * (1.0 - smoothstep(0.004, 0.012, s));
 
-        if (s > 0.01) {
-            float gone = smoothstep(0.06, 0.16, s);
-            float rise = s * 0.9;
-            vec2 fq = q * vec2(7.0, 5.0) + vec2(0.0, rise * 6.0 + t * 0.4);
-            float tongue = fbm(fq) * (1.0 - smoothstep(0.0, 0.16, s));
-            float fire = smoothstep(0.32, 0.75, tongue) * flicker;
-            float drift = fbm(q * vec2(34.0, 27.0) + vec2(sin(t * 0.7) * 0.6, rise * 22.0));
-            float ash = smoothstep(0.58, 0.72, drift) * (1.0 - smoothstep(0.08, 0.42, s));
-            vec3 grey = mix(vec3(0.22, 0.21, 0.2), vec3(0.52, 0.5, 0.48), noise(q * 90.0));
-            float char_ = smoothstep(0.0, 0.05, s);
-            vec3 charred = mix(rgb, vec3(0.07, 0.04, 0.03), char_);
-            float body = 1.0 - gone;
-            rgb = charred * body + grey * ash * gone;
-            a = a * body + ash * gone * 0.9;
-            rgb = mix(rgb, flame(fire), fire);
-            a = max(a, fire);
-            float glowing = smoothstep(0.66, 0.8, drift) * (1.0 - smoothstep(0.02, 0.2, s));
-            rgb += vec3(1.0, 0.35, 0.05) * glowing;
-            a = max(a, glowing * 0.8);
-        }
+        float rise = max(s, 0.0);
+        float drift = fbm(p / side * 30.0 + vec2(sin(t * 0.7) * 0.6, rise * 22.0));
+        float ash = smoothstep(0.62, 0.74, drift) * smoothstep(0.0, 0.02, s);
+        ash *= 1.0 - smoothstep(0.05, 0.3, s);
+        vec3 grey = mix(vec3(0.16, 0.15, 0.15), vec3(0.46, 0.44, 0.42), noise(p / side * 90.0));
+        float glowing = smoothstep(0.7, 0.8, drift) * (1.0 - smoothstep(0.02, 0.14, s));
+        grey = mix(grey, vec3(1.0, 0.4, 0.08), glowing);
+        rgb = mix(rgb, grey, ash * (1.0 - a));
+        a = max(a, ash * 0.85);
     }
 
-    vec3 add = vec3(0.0);
-    float add_a = 0.0;
-    float out_d = inside ? 0.0 : -edge;
+    float out_d = from_paper(p);
+    float fire = heat > 0.0 && out_d < 0.45 * side ? tongues(p, t) : 0.0;
+    float shows = smoothstep(0.04, 0.5, fire) * heat;
+    rgb = mix(rgb, flame(fire * flicker * 1.15 * heat), shows);
+    a = max(a, shows);
+
     float fall = clamp(1.0 - out_d / margin, 0.0, 1.0);
     float sway = 0.65 + 0.35 * fbm(p / side * 3.0 + vec2(0.0, t * 0.35));
-    float ring = inside ? 0.0 : heat * flicker * pow(fall, 2.4) * sway;
-    add += vec3(1.0, 0.5, 0.15) * ring * 0.6;
-    add_a += ring * 0.5;
+    float ring = heat * flicker * fall * fall * sway;
+    ring *= smoothstep(0.0, 0.1, out_d / side + 0.04);
+    vec3 add = vec3(1.0, 0.5, 0.15) * ring * 0.75;
+    float add_a = ring * 0.55;
 
-    if (!inside) {
-        float lick = clamp(1.0 - out_d / (0.22 * margin), 0.0, 1.0);
-        float ignite = heat * (1.0 - smoothstep(0.35, 0.65, progress));
-        float tongue = fbm(vec2(p.x / side * 9.0, p.y / side * 5.0 + t * 1.3) + seed);
-        float lit = smoothstep(0.45, 0.8, tongue * lick + lick * 0.25) * ignite * lick;
-        rgb = flame(0.35 + 0.65 * lit * flicker);
-        a = lit * 0.95;
-    }
+    vec2 e = min(p + margin, size + margin - p);
+    float rim = smoothstep(0.0, 0.5 * margin, min(e.x, e.y));
+    float up = sparks(p, side * 0.07, 2.2, t) + sparks(p + 31.0, side * 0.045, 3.1, t);
+    float fade = heat * smoothstep(1.3 * margin, 0.0, out_d) * rim;
+    add += flame(0.8) * up * fade;
+    add_a += up * fade * 0.6;
 
-    if (!inside || progress > 0.2) {
-        float up = sparks(p, side * 0.07, 2.2, t) + sparks(p + 31.0, side * 0.045, 3.1, t);
-        float fade = heat * (inside ? 0.6 : smoothstep(margin, 0.0, out_d));
-        add += flame(0.8) * up * fade;
-        add_a += up * fade * 0.6;
-    }
-
-    float late = smoothstep(0.35, 0.6, progress) * (1.0 - smoothstep(0.9, 1.0, progress));
-    vec2 ap = p + vec2(sin(p.y * 0.02 + t) * 12.0, progress * side * 0.5);
-    float flake = smoothstep(0.8, 0.9, fbm(ap / (side * 0.012)));
-    float near = smoothstep(margin, 0.0, out_d);
-    float ash_up = flake * late * near * (inside ? 0.35 : 0.8);
+    float late = smoothstep(0.25, 0.5, progress) * (1.0 - smoothstep(0.93, 1.0, progress));
+    vec2 ap = p + vec2(sin(p.y / side * 5.0 + t) * 0.03 * side, progress * side * 0.5);
+    float flake = late > 0.0 ? smoothstep(0.8, 0.9, fbm(ap / (side * 0.012))) : 0.0;
+    float ash_up = flake * late * smoothstep(1.4 * margin, 0.0, out_d) * rim * 0.7;
     rgb = mix(rgb, vec3(0.45, 0.43, 0.41), ash_up * (1.0 - a));
     a = max(a, ash_up * 0.75);
 
