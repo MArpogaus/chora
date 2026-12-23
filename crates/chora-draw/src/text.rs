@@ -51,8 +51,48 @@ fn host_database() -> Database {
         db.load_fonts_dir(data.join("fonts/WindowsXP"));
     }
     db.load_system_fonts();
+    installed_sans_serif(db)
+}
+
+/// The database with a sans-serif family that is installed. The font
+/// settings of the system can name one that is not (Fedora names Noto
+/// Sans, also where only Inter and `DejaVu` are): text of the generic
+/// family then has no font and draws nothing.
+fn installed_sans_serif(mut db: Database) -> Database {
+    let installed = |name: Family| {
+        let families = &[name];
+        let query = Query {
+            families,
+            ..Query::default()
+        };
+        db.query(&query).is_some()
+    };
+    if installed(Family::SansSerif) {
+        return db;
+    }
+    let known = (SANS_FAMILIES.iter())
+        .find(|name| installed(Family::Name(name)))
+        .map(|name| (*name).to_owned());
+    let any = || {
+        (db.faces())
+            .filter(|face| !face.monospaced && face.style == Style::Normal)
+            .find_map(|face| face.families.first().map(|(name, _)| name.clone()))
+    };
+    if let Some(name) = known.or_else(any) {
+        db.set_sans_serif_family(name);
+    }
     db
 }
+
+/// Sans-serif families that stand in for one that is not installed.
+const SANS_FAMILIES: [&str; 6] = [
+    "Noto Sans",
+    "Inter",
+    "Adwaita Sans",
+    "DejaVu Sans",
+    "Liberation Sans",
+    "Cantarell",
+];
 
 /// The fonts of the theme.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -611,6 +651,27 @@ mod tests {
 
     /// `wrap_most` gives the first lines of `wrap`, also where it stops
     /// inside a word or between paragraphs.
+    /// CI on Fedora: the text of the generic family drew nothing, as the
+    /// font settings named families that are not installed, also for the
+    /// serif one, which `usvg` falls back to.
+    #[test]
+    fn the_generic_family_is_one_that_is_installed() {
+        let mut db = host_database();
+        db.set_sans_serif_family("Not Installed Sans");
+        db.set_serif_family("Not Installed Serif");
+        let fonts = Fonts::with(installed_sans_serif(db), SANS_SERIF);
+        let label = Text::new("Recycle Bin", Font::Body, [255; 4], [4, 2, 120, 20]);
+        assert!(fonts.run(&label).is_some(), "the text has a font");
+    }
+
+    #[test]
+    fn an_installed_generic_family_stays() {
+        let mut db = host_database();
+        db.set_sans_serif_family("DejaVu Serif");
+        let db = installed_sans_serif(db);
+        assert_eq!(db.family_name(&Family::SansSerif), "DejaVu Serif");
+    }
+
     #[test]
     fn wrap_most_gives_the_first_lines_of_wrap() {
         let width = |line: &str| 7.0 * f64::from(u32::try_from(line.len()).unwrap_or(u32::MAX));
