@@ -7,7 +7,8 @@
 # computed from the rows that the launcher gives a stand-in (the helper row
 # stands first, so Zebra is third) and from its index in that list (the first
 # row is the selected band of the capture, which gives its place and its
-# height: no row is a fixed y), and clicks, and the window of zebra must appear while the
+# height: no row is a fixed y; the column stands right of the words of the rows,
+# which a letter in it would cut in two, as fuzzel 1.14 sets them), and clicks, and the window of zebra must appear while the
 # window of alpha, the first row, must not. fuzzel 1.11.1 takes the first
 # motion of the pointer as its start (wayland.c wl_pointer_motion) and
 # selects the row under the pointer from the second motion on, and a
@@ -55,7 +56,7 @@ export PATH=$work/lag:$bin:$PATH
 session_start 1280x800 -- "$bin/chora-tiling"
 grant screen.capture input.inject
 
-row_x=600
+row_x=700
 mkdir -p "$work/fake"
 cat >"$work/fake/fuzzel" <<FAKE
 #!/bin/sh
