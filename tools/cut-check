@@ -17,6 +17,10 @@ packageable and movable to another repository alone:
              folder other than neutral (a look ships its own costume in
              its own hud folder). The include breaches that a crate has
              today are counted in tools/cut-known.toml.
+  reads      BLOCKS beyond the known count. A path of a string in the
+             sources that leaves the crate, as a test reads a look folder
+             (../../flavors/xp); of the crates under crates/ only a path
+             into plugins/, services/ or flavors/.
   names      BLOCKS beyond the known count. The name of another plugin or
              service (chora-xp, chora_xp) in a crate's sources. The count
              per crate and name is in tools/cut-known.toml.
@@ -43,6 +47,8 @@ from pathlib import Path
 
 SHARED = {"chora-kit", "chora-scene", "chora-draw"}
 CUT_DIRS = ("plugins/", "services/")
+LEAVES = re.compile(r'"/?((?:\.\./){2,}[^"]*|\.\./\.\.)"')
+LOOKS = re.compile(r"(?:\.\./)+(?:plugins|services|flavors)/")
 INCLUDE = re.compile(r'include_(?:str|bytes)!\(\s*"([^"]+)"')
 
 
@@ -105,6 +111,31 @@ def include_breaches(root, crates):
                     lines.append(f"assets: {name} {rel(root, f)} includes {target}")
         found[name] = lines
     return found
+
+
+def reads(root, files, wanted):
+    """The lines of files with a path that leaves their crate; an include
+    has its own check."""
+    for f in files:
+        for number, line in enumerate(f.read_text(errors="replace").splitlines(), 1):
+            for target in LEAVES.findall(line):
+                if not INCLUDE.search(line) and wanted.match(target):
+                    yield f"{rel(root, f)}:{number} {target}"
+
+
+def check_reads(root, crates, meta):
+    found = {}
+    for name in crates:
+        files, own = own_files(root, crates, name)
+        found[name] = list(reads(root, files, re.compile("")))
+    for pkg in meta["packages"]:
+        if pkg["name"] not in crates:
+            own = Path(pkg["manifest_path"]).parent
+            found[pkg["name"]] = list(reads(root, rust_files(own), LOOKS))
+    counts = {(name,): len(hits) for name, hits in found.items() if hits}
+    lines = {(name,): [f"reads: {name} leaves its crate on {len(hits)} lines, first {hits[0]}"] for name, hits in found.items() if hits}
+    known = {(row["crate"],): row["max"] for row in known_rows(root, "reads")}
+    return ratchet(lambda key: f"{key[0]} reads", counts, known, lines)
 
 
 def crate_entries(root, crates, name):
@@ -276,9 +307,10 @@ def main(argv):
         print(__doc__)
         return 2
     root, base = parsed
-    crates = cut_crates(root, workspace(root))
+    meta = workspace(root)
+    crates = cut_crates(root, meta)
     blocks, reports = check_deps(crates), []
-    for found in (check_assets(root, crates), check_names(root, crates), check_copies(root)):
+    for found in (check_assets(root, crates), check_reads(root, crates, meta), check_names(root, crates), check_copies(root)):
         blocks += found[0]
         reports += found[1]
     if base:

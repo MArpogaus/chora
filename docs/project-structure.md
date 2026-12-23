@@ -2,8 +2,8 @@
 
 The layout of this repository: one Cargo workspace with as few crates as
 possible. A module moves into its own crate only when a second consumer
-can use it. The plugins move into repositories of their own with 1.0
-(D36).
+can use it. All of it stays in one repository until 1.0 ([The
+cut](#the-cut), D95).
 
 ```text
 chora/
@@ -48,6 +48,40 @@ chora/
   `crates/choractl/src/schema.rs`. The repository does not contain them.
   The MCP tools and the test of the documentation examples then see the
   same contract.
+
+## The cut
+
+D95 is the plan of the repositories and the packages; where D36, D77, the
+roadmap or the split of chora-xp say something else, D95 counts. Until 1.0
+there is one repository and every plugin needs the exact version of the
+core. A split before the API is stable would turn each change of the API
+into two pull requests and a release in between.
+
+The first cut after 1.0 has two sides:
+
+| Repository | Holds |
+|------------|-------|
+| core | `crates/` (the core, `chora-scene`, `chora-kit`, `chora-draw`, `choractl`), `dist/`, the reference docs, the tests of the core and the shared test library |
+| plugins | `plugins/`, `services/`, `flavors/`, `demo/`, the docs of the looks, the acts and the gates of the looks |
+
+A later cut takes one look out of the second repository when it gets
+owners of its own.
+
+`tools/cut-check` keeps the cut possible. No plugin depends on another, and
+the breaches that are left are counted in `tools/cut-known.toml`, where a
+count only falls. What the cut still needs:
+
+- **One directory per look.** A look lies in three trees today: its crate
+  in `plugins/`, its files in `flavors/` and its session files in
+  `dist/session/`. Most paths that leave a crate are tests that read their
+  own folder in `flavors/`.
+- **One package list per plugin.** The RPM list is one block in
+  `crates/chora/Cargo.toml`, and `dist/arch/PKGBUILD` has its own.
+- **A registry of the looks.** `chora-kit` names the four looks in the
+  give keys, the desktop names and the launcher (`give.rs`, `xdg.rs`,
+  `launcher.rs`); the looks should tell their names.
+- **The shader of the marble.** The core tests it from the folder of
+  `chora-construct` (`crates/chora/src/render/marble.rs`).
 
 ## Related repositories
 

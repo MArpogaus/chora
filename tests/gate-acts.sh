@@ -27,6 +27,7 @@ for arg in "$@"; do
 done
 if [ -n "$unit" ]; then
     python3 -I "$repo/tests/test_acts.py" || fail "the selftest of the harness"
+    python3 -I "$repo/tests/test_acts_guide.py" || fail "the selftest of the guide of the acts"
     python3 -I "$repo/tests/test_tour.py" || fail "the selftest of the tour rows (demo/tour)"
     python3 -I "$repo/tests/test_tour_diff.py" || fail "the selftest of the tour comparison and video checker"
     "$repo/tests/persona-selftest.sh" || fail "the selftest of the persona session"

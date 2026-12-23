@@ -582,8 +582,9 @@ Gate 1 stays tiling only.
 ## After 1.0
 
 - The organization `chora-desktop` (D36). The core repository moves
-  there, and `main` accepts pull requests only (D47). The plugins, the XP
-  showroom and the voice pipeline move into repositories of their own.
+  there, and `main` accepts pull requests only (D47). The plugins, the
+  flavors and the voice pipeline move into one repository beside it
+  ([The cut](project-structure.md#the-cut), D95).
 - A launcher as a small plugin that window managers share (D51). The
   panel and the notifications come from the XP split. Until then, shared
   code lives in `chora-kit`.

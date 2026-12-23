@@ -1,5 +1,10 @@
 # Split of chora-xp
 
+!!! note
+
+    The target design. Only the blocks `chora-notify` and
+    `chora-assistant` exist; the others come after 1.0.
+
 The design of the XP split (D73). `chora-xp` is one process of 18,258
 lines in 33 files. It splits into neutral blocks and the XP
 gimmick. Each block is a plugin that any flavor can use. The gimmick is
@@ -21,7 +26,8 @@ only and keeps `tests/xp.sh` green.
   system and no API for looks (D73).
 - No crate stays unused. A crate appears with the step that moves the
   first code into it.
-- The blocks go to the repository `chora-plugins` with `chora-xp` (D77).
+- The blocks live beside `chora-xp` and go where it goes ([The
+  cut](project-structure.md#the-cut), D95).
 
 ## Blocks
 

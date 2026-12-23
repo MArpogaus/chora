@@ -1,5 +1,5 @@
 # The breaches of the cut that the crates still have (tools/cut-check, checks
-# "assets" and "names"). A count above its max blocks; a count below it is
+# "assets", "reads" and "names"). A count above its max blocks; a count below it is
 # reported as "lower max". A count only falls: lower the max in the merge that
 # fixes a breach, and add no row for a new one.
 
@@ -17,6 +17,46 @@ max = 3
 check = "assets"
 crate = "chora-xp"
 max = 1
+
+[[known]]
+check = "reads"
+crate = "chora"
+max = 1
+
+[[known]]
+check = "reads"
+crate = "chora-assistant"
+max = 12
+
+[[known]]
+check = "reads"
+crate = "chora-construct"
+max = 1
+
+[[known]]
+check = "reads"
+crate = "chora-draw"
+max = 6
+
+[[known]]
+check = "reads"
+crate = "chora-kit"
+max = 3
+
+[[known]]
+check = "reads"
+crate = "chora-notify"
+max = 1
+
+[[known]]
+check = "reads"
+crate = "chora-tiling"
+max = 11
+
+[[known]]
+check = "reads"
+crate = "chora-xp"
+max = 6
 
 [[known]]
 check = "names"
