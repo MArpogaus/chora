@@ -58,6 +58,11 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Beat subsets mislead: beat 9 alone toggles Super+y into a cylinder; use 1-9 for the ending.
 
 ## Done
+- 12-23 dev e62a168c1 (7 commits; 12 construct gates PASS, full take rec47 9/9): the two old fixes mc-chat-light
+  (e97378760) and xp66-r2 (de667f746) on the new dev; the three causes of the red CI since 12-14 (font of the generic
+  family 9ed5a1460, withdrawn crates 4354c9be3, burn gate read a frame of the fade e2cf3317a); the walk gets the keys
+  back when the last window of a manager closes in its pane (e62a168c1). Whether CI is green: see the run on e62a168c1.
+- Known: mc-remote was red once in four runs ("no launcher after a click on Programs"), cause unknown.
 - 12-23 dev 586c0d901 (7 commits; full take 9/9, all 14 merge gates PASS over three runs, the last voice fix after most
   of them): item 5, option A of the owner. The xp cube comes in beside mc (`cube.open` with `back`, also Super+C) and never
   fills the screen first (fc2bbbd89); the walk keeps its keys while a window stands on a face (7d1bbc578, ca9c898fe); a
