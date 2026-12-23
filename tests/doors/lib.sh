@@ -110,7 +110,6 @@ marked() {
     until_ok "grep -Eq -- \"$1\" \"$marks\"" 20
 }
 unmark() { : >"$marks"; }
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject - >/dev/null; }
 click() {
     echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {\"button\": 272}}]" | ctl inject - >/dev/null
 }

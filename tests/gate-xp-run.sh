@@ -40,7 +40,6 @@ chmod +x "$work/fake/fuzzel"
 export PATH=$work/fake:$bin:$PATH
 session_start 1280x800 -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
 grant screen.capture input.inject
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject >/dev/null || fail "inject $1"; }
 
 key Super+space
 for _ in $(seq 40); do

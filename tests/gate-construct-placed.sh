@@ -13,13 +13,6 @@ work=$XDG_CONFIG_HOME
 export PATH=$bin:$PATH
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 call() { ctl call construct "$@"; }
 surface_of_pane() {
     ctl query "kind:surface owner:construct" | python3 -I -c '

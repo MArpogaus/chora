@@ -79,7 +79,6 @@ export PATH=$bin:$PATH
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 
 call() { ctl call construct "$@"; }
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject >/dev/null || fail "inject $1"; }
 virtuals() { ctl outputs | jq -r '[.[] | select(.virtual) | .name] | sort | join(" ")'; }
 windows() { ctl query kind:surface | jq -r '[.[] | select(.surface.app_id == "term") | .owner] | group_by(.) | map("\(.[0]):\(length)") | join(" ")'; }
 count_of() { windows | tr ' ' '\n' | sed -n "s/^$1://p" | head -n 1 | grep . || echo 0; }

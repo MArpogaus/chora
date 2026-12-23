@@ -37,7 +37,6 @@ file=$XDG_CONFIG_HOME/chora/chora-tiling.yaml
 session_start 1280x800 -- "$bin/chora-tiling" --no-companions
 grant input.inject
 edited() { cat "$XDG_CONFIG_HOME/edited" 2>/dev/null; }
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject - >/dev/null || fail "the key $1"; }
 
 key Super+s
 until_ok "grep -q '^vi ' '$XDG_CONFIG_HOME/edited' 2>/dev/null" 60 || fail "Super+s started no vi: $(edited)"

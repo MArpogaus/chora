@@ -17,13 +17,6 @@ need_bins chora choractl chora-tiling chora-probe
 temp_config
 export PATH=$bin:$PATH
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 cpu_ticks() { awk '{ print $14 + $15 }' "/proc/$1/stat" 2>/dev/null; }
 
 session_start 1280x720 -- "$bin/chora-tiling"

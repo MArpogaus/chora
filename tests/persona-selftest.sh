@@ -30,14 +30,6 @@ stop_session() {
 }
 trap 'status=$?; stop_session; gate_cleanup $status' EXIT
 
-until_ok() {
-    local _
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 start() {
     PERSONA_DIR=$dir CHORA_BIN=$bin "$repo/tests/persona/session.sh" "$@" >"$dir.out" 2>"$dir.err" &
     spid=$!

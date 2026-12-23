@@ -155,7 +155,6 @@ launcher() {
     done
     fail "the launcher does not show"
 }
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject >/dev/null || fail "inject $1"; }
 
 launcher
 sleep 1

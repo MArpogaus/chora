@@ -76,21 +76,11 @@ export PATH=$bin:$PATH
 export CHORA_BIN=$bin
 failed=0
 
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject >/dev/null; }
 typed() { echo "[{\"text\": {\"text\": \"$1\"}}]" | ctl inject >/dev/null; }
 emit() { echo "$1 $2" >&3; }
 rect_of() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | @tsv' 2>/dev/null; }
 card_shows() { ctl query id:construct-start | jq -e 'length > 0 and (.[0].visible != false) and (.[0].opacity // 1) > 0.9' >/dev/null 2>&1; }
 card_gone() { ! ctl query id:construct-start | jq -e '.[0] | (.visible != false) and (.opacity // 1) > 0.05' >/dev/null 2>&1; }
-until_ok() {
-    local rounds=${2:-40}
-    local end=$((SECONDS + rounds / 2))
-    while :; do
-        eval "$1" && return 0
-        [ "$SECONDS" -lt "$end" ] || return 1
-        sleep 0.25
-    done
-}
 pane_named() { ctl call construct construct.list | jq -e --arg n "$1" '.panes | any(.name | test($n; "i"))' >/dev/null 2>&1; }
 shows() { ctl query "id:$1" | jq -e '.[0].rects | length > 0' >/dev/null 2>&1; }
 hint_ids() { ctl query '*' | jq -r '[.[] | select(.kind == "rect" and (.id | test("^construct-hint-[a-z-]+$")) and (.rects | length > 0)) | .id | sub("construct-hint-"; "")] | sort | join(" ")'; }

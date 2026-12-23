@@ -127,16 +127,8 @@ temp_config
 work=$XDG_CONFIG_HOME
 mkdir -p "$work/chora"
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 move_to() { echo "[{\"pointer_move\": {\"position\": [$1, $2]}}]" | ctl inject >/dev/null || fail "inject move"; }
 emit() { echo "$1 $2" >&3; }
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject >/dev/null || fail "inject $1"; }
 shown='select(.visible and (.rects | length) > 0)'
 texts() { ctl query "owner:mc kind:text" | jq -r ".[] | $shown | .text"; }
 has_text() { texts | grep -qxF "$1"; }

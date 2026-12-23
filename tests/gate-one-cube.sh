@@ -52,8 +52,6 @@ export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 export CHORA_TEST_FLAGS=--test-injected-press-is-real
 
 call() { ctl call construct "$@"; }
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
-key() { inject "[{\"shortcut\": {\"keys\": \"$1\"}}]"; }
 plain() { inject "[{\"key\": {\"key\": \"$1\", \"state\": \"pressed\"}}, {\"key\": {\"key\": \"$1\", \"state\": \"released\"}}]"; }
 listing() { call cube.list 2>/dev/null; }
 cube_field() { listing | python3 -I -c "import json, sys; print(json.load(sys.stdin).get('$1'))" 2>/dev/null; }

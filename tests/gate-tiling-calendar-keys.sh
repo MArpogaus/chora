@@ -34,7 +34,6 @@ until_ok 'ctl capture --output HEADLESS-1 "$shot" >/dev/null 2>&1 && [ -n "$(pyt
 calendar() { ctl capture --output HEADLESS-1 "$shot" >/dev/null 2>&1 && [ "$(pixel "$shot" 560 120)" != "200 100 50 255" ]; }
 no_calendar() { ! calendar; }
 keys() { grep -c '^key' "$log"; }
-inject() { echo "$1" | ctl inject - >/dev/null || fail "inject $1"; }
 
 show_calendar() {
     inject '[{"pointer_move": {"position": [600, 300]}}]'

@@ -28,13 +28,6 @@ need fuzzel
 need_bins chora choractl chora-tiling
 temp_config
 work=$XDG_CONFIG_HOME
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 export HOME=$work/home
 export XDG_DATA_HOME=$work/data
 export XDG_DATA_DIRS=$work/none

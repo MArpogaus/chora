@@ -60,7 +60,6 @@ export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 session_start 1280x800 -- "$bin/chora-construct"
 grant input.inject
 notify_start
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject || fail "inject $1"; }
 panes() {
     ctl call construct construct.list |
         python3 -I -c 'import json, sys; print(" ".join(sorted(p["name"] for p in json.load(sys.stdin)["panes"])))'
@@ -74,13 +73,6 @@ print(any(n.get("focused") and (n.get("surface") or {}).get("app_id") == sys.arg
 flown_in() { ctl query id:construct-look | python3 -I -c 'import json, sys; print(json.load(sys.stdin)[0]["visible"])' | grep -qx False; }
 say() { notices; }
 # until_ok CODE: waits up to 10 s for the shell code to succeed.
-until_ok() {
-    for _ in $(seq 40); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 
 ctl wait id:construct-look >/dev/null || fail "no space: $(tail -n 5 "$GATE_ENV")"
 echo '[{"text": {"text": "text x "}}]' | ctl inject || fail "inject text"

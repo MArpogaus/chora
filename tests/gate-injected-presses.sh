@@ -27,18 +27,9 @@ export PATH=$bin:$PATH
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 printf 'panes: []\n' >"$work/chora/constructs/empty.yaml"
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 call() { ctl call "$@"; }
 barrier() { call "$1" settings.reload >/dev/null || fail "$1 does not answer"; }
 click_on() { inject "[{\"pointer_move\": {\"position\": [$(center "$1")]}}, {\"click\": {}}]"; }
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
-key() { inject "[{\"shortcut\": {\"keys\": \"$1\"}}]"; }
 end_session() {
     kill "${pids[@]}" 2>/dev/null
     wait 2>/dev/null

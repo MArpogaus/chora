@@ -21,7 +21,6 @@ for n in 1 2; do
     done
 done
 sleep 2
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject - >/dev/null || fail "the key $1"; }
 type_text() { echo "[{\"text\": {\"text\": \"$1\"}}]" | ctl inject - >/dev/null || fail "the text $1"; }
 typed() { cat "$XDG_CONFIG_HOME/typed$1" 2>/dev/null; }
 

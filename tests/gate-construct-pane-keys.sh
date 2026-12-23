@@ -19,15 +19,7 @@ need foot
 temp_config
 export PATH=$bin:$PATH
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 call() { ctl call construct "$@"; }
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 rect() { ctl query "id:construct-manager-$1-source" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(*[round(v) for v in n[0]["rects"]["HEADLESS-1"]] if n and n[0]["rects"] else [0, 0, 0, 0])'; }
 menu_open() { ctl query id:xp-item-0 | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print("yes" if n and n[0]["rects"] else "no")'; }
 windows_of() { ctl query "kind:surface owner:$1" | python3 -I -c 'import json, sys; print(len(json.load(sys.stdin)))'; }

@@ -449,5 +449,16 @@ echo "$n"
     echo "FAIL: until_ok gave $tries tries for a check of 11 s that is good at the third, want 3 (sh-99, sh-101)"
     failures=$((failures + 1))
 }
+typed=$(CHORA_GATE_LOCK_HELD=1 bash -c '. "$1/tests/gate-lib.sh"; ctl() { cat; }; inject() { echo "sent $1"; }; key Super+a' gate "$repo" 2>&1)
+[ "$typed" = 'sent [{"shortcut": {"keys": "Super+a"}}]' ] || {
+    echo "FAIL: key of gate-lib.sh sends '$typed'"
+    failures=$((failures + 1))
+}
+copies=$(python3 -I "$repo/tests/gate-copies.py" "$repo")
+[ -z "$copies" ] || {
+    echo "FAIL: a gate has its own copy of a helper of gate-lib.sh:"
+    echo "$copies"
+    failures=$((failures + 1))
+}
 [ "$failures" = 0 ] || exit 1
 echo "ok: gate-lib-selftest"

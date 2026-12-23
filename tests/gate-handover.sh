@@ -63,7 +63,6 @@ for c in tiling xp mc; do
 done
 
 # The pointer on the xp output, so that the new window goes to xp.
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 inject "[{\"pointer_move\": {\"position\": [640, 300], \"output\": \"$xp_out\"}}]"
 foot -f "DejaVu Sans Mono:size=10" sh -c 'echo handover; sleep 600' >"$shots/foot.log" 2>&1 &
 run_pid $!

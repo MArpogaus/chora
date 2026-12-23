@@ -31,14 +31,6 @@ act() { PERSONA_ENV=$dir/session.env python3 -I "$repo/tests/persona/act.py" "$@
 env_of() { sed -n "s/^$1=//p" "$dir/session.env"; }
 admin() { CHORA_SOCKET=$(env_of CHORA_SOCKET) XDG_RUNTIME_DIR=$(env_of XDG_RUNTIME_DIR) "$bin/choractl" "$@"; }
 shown() { admin query "app_id:$1 kind:surface" | jq length; }
-until_ok() {
-    local _
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 
 spid=
 probe_pid=

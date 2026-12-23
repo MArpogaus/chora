@@ -30,13 +30,6 @@ foot=$(command -v foot)
 
 call() { ctl call construct "$@"; }
 panes() { call construct.list | python3 -I -c 'import json, sys; print("\n".join(sorted(p["name"] for p in json.load(sys.stdin)["panes"])))'; }
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 
 session_start 1280x800 -- "$bin/chora-construct"
 grant screen.capture input.inject

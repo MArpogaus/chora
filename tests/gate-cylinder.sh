@@ -31,8 +31,6 @@ export PATH=$bin:$PATH
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 
 call() { ctl call construct "$@"; }
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
-key() { inject "[{\"shortcut\": {\"keys\": \"$1\"}}]"; }
 nodes() { ctl query "id:$1" | jq length; }
 box() { ctl query "id:$1" | jq -c '.[0].rects["HEADLESS-1"] // empty | map(round)'; }
 centre_of() { box "$1" | jq -r '"\(.[0] + .[2] / 2 | round) \(.[1] + .[3] / 2 | round)"'; }

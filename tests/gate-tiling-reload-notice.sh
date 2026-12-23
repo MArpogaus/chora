@@ -22,7 +22,6 @@ grant screen.capture methods.call input.inject
 HOME=$home LC_ALL=C setsid dbus-run-session -- sh -c 'chora-notify' >"$XDG_CONFIG_HOME/notify.log" 2>&1 &
 run_pid $!
 until_ok 'ctl call notify state.get >/dev/null 2>&1' 40 || fail "chora-notify does not answer: $(tail -n 3 "$XDG_CONFIG_HOME/notify.log")"
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject - >/dev/null; }
 gap_inner() { ctl call tiling get_layout 2>/dev/null | jq -r .gap_inner; }
 shot=$XDG_CONFIG_HOME/notice.png
 base=$XDG_CONFIG_HOME/before.png

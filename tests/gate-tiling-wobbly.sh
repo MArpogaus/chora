@@ -18,7 +18,6 @@ run_pid "$pid"
 ctl wait --timeout 10 'app_id:chora-probe kind:surface' >/dev/null || fail "no window"
 sleep 2
 
-inject() { echo "$1" | ctl inject - >/dev/null || fail "inject $1"; }
 bent() {
     ctl query 'app_id:chora-probe kind:surface' | python3 -I -c '
 import json, sys

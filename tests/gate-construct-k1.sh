@@ -35,7 +35,6 @@ export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 session_start 1280x800 -- "$bin/chora-construct"
 grant screen.capture input.inject
 shot() { ctl capture "$@" >/dev/null || fail "capture $*"; }
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject || fail "inject $1"; }
 # The JSON of the first node of a selector, as python sees it.
 node() { ctl query "$1" | python3 -I -c "import json, sys; n = json.load(sys.stdin); print($2 if n else '')"; }
 

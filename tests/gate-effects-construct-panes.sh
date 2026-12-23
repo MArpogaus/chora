@@ -15,7 +15,6 @@ export PATH=$bin:$PATH
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 
 camera() { ctl call construct construct.list | jq -c .camera; }
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 opacity() { ctl query "id:$1" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(float(n[0].get("opacity", 1)) if n else "gone")'; }
 rect() { ctl query "id:construct-manager-tiling-source" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(*[round(v) for v in n[0]["rects"]["HEADLESS-1"]] if n and n[0]["rects"] else [0, 0, 0, 0])'; }
 windows() { ctl query 'kind:surface owner:tiling' | python3 -I -c 'import json, sys; print(len([n for n in json.load(sys.stdin) if n["surface"].get("app_id") == "chora-probe"]))'; }

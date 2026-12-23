@@ -85,14 +85,6 @@ temp_config
 work=$XDG_CONFIG_HOME
 mkdir -p "$work/chora"
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject >/dev/null || fail "inject $1"; }
 emit() { echo "$1 $2" >&3; }
 shown='select(.visible and (.rects | length) > 0)'
 texts() { ctl query "owner:mc kind:text" | jq -r ".[] | $shown | .text"; }

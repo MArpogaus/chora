@@ -85,15 +85,7 @@ check() {
         failed=1
     fi
 }
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 call() { ctl call construct "$@"; }
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 pane_count() { call construct.list | python3 -I -c 'import json, sys; print(len(json.load(sys.stdin)["panes"]))'; }
 screen() {
     python3 -I - "$panes_spec" "$@" <<'EOF'

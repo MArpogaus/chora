@@ -38,17 +38,9 @@ export PATH=$bin:$PATH
 font='DejaVu Sans Mono:size=11'
 
 shot() { ctl capture "$@" >/dev/null || fail "capture $*"; }
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject || fail "inject $1"; }
 call() { ctl call construct "$@" >/dev/null || fail "construct $*"; }
 # node SELECTOR EXPR: EXPR of the first node n[0], as python sees it.
 node() { ctl query "$1" | python3 -I -c "import json, sys; n = json.load(sys.stdin); print($2 if n else '')"; }
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 # fits TEXT GLASS: the rect of the text node lies inside the rect of the
 # glass node, on the output.
 fits() {

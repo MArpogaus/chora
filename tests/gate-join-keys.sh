@@ -50,13 +50,6 @@ shots=${SHOTS:-$XDG_CONFIG_HOME}
 mkdir -p "$shots"
 export PATH=$bin:$PATH
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 start_look() {
     case $1 in
     tiling) "$bin/chora-tiling" >"$shots/$2-tiling.log" 2>&1 & ;;
@@ -145,7 +138,6 @@ click_stray() {
         ctl inject >/dev/null || fail "inject the click on the typing foot"
     until_ok stray_focused 40 || fail "a click on the typing foot does not give it the keyboard"
 }
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject >/dev/null || fail "inject $1"; }
 typed_text() { echo "[{\"text\": {\"text\": \"$1\"}}]" | ctl inject >/dev/null || fail "inject the text $1"; }
 no_stray() {
     local typed

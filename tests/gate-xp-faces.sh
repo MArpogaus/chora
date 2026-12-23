@@ -114,7 +114,6 @@ for face in "${faces[@]}"; do managed+=(--output "$face"); done
 pids+=($!)
 ctl wait "id:xp-bar-${faces[3]}" --timeout 20 >/dev/null || fail "xp does not start: $(tail -n 3 "$shots/xp.log")"
 
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 motion_late=0
 late_pid=
 motion() {

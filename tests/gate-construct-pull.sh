@@ -82,17 +82,7 @@ work=$XDG_CONFIG_HOME
 export PATH=$bin:$PATH
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 
-until_ok() {
-    local rounds=${2:-40}
-    local end=$((SECONDS + rounds / 2))
-    while :; do
-        eval "$1" && return 0
-        [ "$SECONDS" -lt "$end" ] || return 1
-        sleep 0.25
-    done
-}
 call() { ctl call construct "$@"; }
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 probe() {
     ctl query kind:surface | python3 -I -c '
 import json, sys

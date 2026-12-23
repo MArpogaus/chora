@@ -132,13 +132,6 @@ work=$XDG_CONFIG_HOME
 export PATH=$bin:$PATH
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 quick() {
     for _ in $(seq 100); do
         eval "$1" && return 0
@@ -296,7 +289,6 @@ still() {
     done
     return 1
 }
-key() { inject "[{\"shortcut\": {\"keys\": \"$1\"}}]"; }
 plain() { inject "[{\"key\": {\"key\": \"$1\", \"state\": \"pressed\"}}, {\"key\": {\"key\": \"$1\", \"state\": \"released\"}}]"; }
 keys_got() { grep -c "^key $1\$" "$work/probe.log"; }
 front_face0_label() { prop construct-face-label-words text | grep -q "face 1 of 4"; }

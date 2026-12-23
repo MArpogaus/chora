@@ -214,8 +214,6 @@ watch_for() {
 node_exists() { ctl query "id:$1" | jq -e 'length > 0' >/dev/null; }
 node_has() { ctl query "id:$1" | jq -r '.[0] // {} | tostring' | grep -qiF -- "$2"; }
 node_rect() { ctl query "id:$1" | jq -c '.[0].rects // null'; }
-inject() { echo "$1" | ctl inject >/dev/null; }
-key() { inject "[{\"shortcut\": {\"keys\": \"$1\"}}]"; }
 click() {
     inject "[{\"pointer_move\": {\"node\": \"$1\", \"point\": [${2:-10}, ${3:-10}]}},
       {\"button\": {\"state\": \"pressed\"}}, {\"button\": {\"state\": \"released\"}}]"

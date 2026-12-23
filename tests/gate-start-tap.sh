@@ -52,7 +52,6 @@ pids+=($!)
 ctl wait owner:tiling --timeout 20 >/dev/null || fail "tiling does not start: $(tail -n 3 "$shots/tiling.log")"
 sleep 1
 
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 super() { inject "[{\"key\": {\"key\": \"Super_L\", \"state\": \"$1\"}}]"; }
 menu_open() { [ "$(ctl query id:xp-menu | jq -r ".[0].visible")" = true ]; }
 menu_after() {

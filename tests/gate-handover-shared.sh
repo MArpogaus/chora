@@ -57,14 +57,6 @@ pids+=($!)
 ctl wait id:xp-icons --timeout 20 >/dev/null || fail "xp does not start: $(tail -n 3 "$shots/xp.log")"
 sleep 1
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject >/dev/null || fail "inject $1"; }
 focused() {
     for _ in $(seq $(($1 * 5))); do
         [ "$(ctl query "id:$w" | jq -r '.[0].focused')" = true ] && return 0

@@ -23,7 +23,6 @@ temp_config
 export PATH=$bin:$PATH
 session_start 1280x800 -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
 grant screen.capture input.inject
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 box() {
     ctl query "id:$1" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); r = n[0]["rects"].get("HEADLESS-1") if n else None; print(" ".join(str(round(v)) for v in r) if r else "")'
 }

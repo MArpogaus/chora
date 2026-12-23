@@ -23,13 +23,6 @@ work=$XDG_CONFIG_HOME
 export PATH=$bin:$PATH
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 
 session_start 1280x800 -- "$bin/chora-tiling"
 XDG_RUNTIME_DIR=$(sed -n 's/^XDG_RUNTIME_DIR=//p' "$GATE_ENV")
@@ -62,7 +55,6 @@ pids+=($!)
 ctl wait "id:xp-bar-$face" --timeout 20 >/dev/null || fail "xp does not start on $face: $(tail -n 3 "$work/xp.log")"
 ok "on winit, output.add gave the virtual output $face, and xp has its taskbar on it"
 
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 probe() {
     ctl query kind:surface | python3 -I -c '
 import json, sys

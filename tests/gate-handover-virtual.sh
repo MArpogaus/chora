@@ -118,8 +118,6 @@ plugin mc --manage-windows --output "${out_of[mc]}"
 plugin xp --theme "$theme" --output "${out_of[xp]}"
 plugin tiling --output "${out_of[tiling]}"
 
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
-key() { inject "[{\"shortcut\": {\"keys\": \"$1\"}}]"; }
 inject "[{\"pointer_move\": {\"position\": [${middle[xp]}]}}]"
 foot -f "DejaVu Sans Mono:size=10" -a probe sh -c 'sleep 900' >"$shots/foot.log" 2>&1 &
 run_pid $!

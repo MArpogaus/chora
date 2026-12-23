@@ -32,13 +32,6 @@ CONFIG
 export PATH=$bin:$PATH
 export CHORA_TEST_FLAGS=--test-injected-press-is-real
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 surface_held() { ctl call construct state.get '{}' | python3 -I -c 'import json, sys; sys.exit(0 if json.load(sys.stdin)["focus"].get("surface") else 1)'; }
 holder() { ctl call "$1" state.get '{}' | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["focus"].get("holder") or "-")'; }
 
@@ -78,8 +71,6 @@ done
 ok "one focus holder after a click in the xp face with a window in a pane (construct: $construct, xp: $xp)"
 
 call() { ctl call construct "$@"; }
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
-key() { inject "[{\"shortcut\": {\"keys\": \"$1\"}}]"; }
 plain() { inject "[{\"key\": {\"key\": \"$1\", \"state\": \"pressed\"}}, {\"key\": {\"key\": \"$1\", \"state\": \"released\"}}]"; }
 keys_in() { grep -c '^key' "$1" 2>/dev/null || true; }
 probe() {

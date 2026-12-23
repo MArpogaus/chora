@@ -55,8 +55,6 @@ for c in tiling xp mc; do
     ctl wait "owner:$c" --timeout 20 >/dev/null || fail "$c does not start: $(tail -n 3 "$shots/$c.log")"
 done
 
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject >/dev/null || fail "inject $1"; }
 now_ms() { date +%s%3N; }
 owner_of() { ctl query "id:$w" | jq -r '.[0].owner // "none"'; }
 surface_count() { ctl query kind:surface | jq 'length'; }

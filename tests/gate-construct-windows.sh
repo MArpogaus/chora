@@ -47,18 +47,10 @@ foot=$(command -v foot)
 shot() { ctl capture "$@" >/dev/null || fail "capture $*"; }
 call() { ctl call construct "$@"; }
 camera() { call construct.list | jq -c .camera; }
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject || fail "inject $1"; }
 # shellcheck disable=SC2028 # \n is the JSON escape, for the core
 type_text() { echo "[{\"text\": {\"text\": \"$1\\n\"}}]" | ctl inject || fail "inject text"; }
 # until_ok CODE [N]: waits up to N/4 s, 10 s by default, for the shell
 # code to succeed.
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 # sh $work/foot.sh NAME: a foot with the app id NAME that writes its pid
 # to $work/NAME.pid and a typed line to $work/NAME.typed.
 foot_delay=${FLAV_FOOT_DELAY:-0}

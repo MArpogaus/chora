@@ -239,8 +239,6 @@ else
     start_construct
 fi
 
-inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject >/dev/null || fail "inject $1"; }
 inject "[{\"pointer_move\": {\"position\": [640, 300], \"output\": \"${out_of[xp]}\"}}]"
 foot -f "DejaVu Sans Mono:size=10" -a probe sh -c 'sleep 900' >"$shots/foot.log" 2>&1 &
 run_pid $!

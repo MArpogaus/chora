@@ -28,13 +28,6 @@ export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 step=800
 
 help_shown() { ctl query id:construct-help | jq -e 'length > 0 and (.[0].visible != false) and (.[0].opacity // 1) > 0.9' >/dev/null 2>&1; }
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 press() { echo "[{\"key\": {\"key\": \"$1\", \"state\": \"pressed\"}}]" | ctl inject >/dev/null || fail "press $1"; }
 release() { echo "[{\"key\": {\"key\": \"$1\", \"state\": \"released\"}}]" | ctl inject >/dev/null || fail "release $1"; }
 clock() { "$bin/choractl" call construct clock.step "{\"ms\": $1}" >/dev/null || fail "clock.step $1"; }

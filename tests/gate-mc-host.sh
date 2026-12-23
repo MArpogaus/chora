@@ -29,14 +29,6 @@ temp_config
 work=$XDG_CONFIG_HOME
 mkdir -p "$work/chora"
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject >/dev/null || fail "inject $1"; }
 type_text() {
     local i
     for ((i = 0; i < ${#1}; i++)); do

@@ -53,14 +53,6 @@ launcher_up() {
     XDG_RUNTIME_DIR=$(sed -n 's/^XDG_RUNTIME_DIR=//p' "$dir/session.env") session_pids -x fuzzel >/dev/null
 }
 shown() { admin query "app_id:$1 kind:surface" | jq length; }
-until_ok() {
-    local _
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 
 spid=
 dir=

@@ -37,14 +37,6 @@ done
 ctl call notify state.get '{}' >/dev/null || fail "chora-notify does not start: $(tail -n 3 "$XDG_CONFIG_HOME/notify.log")"
 shown_notices() { ctl call notify state.get '{}' | jq -r '.shown[].summary'; }
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject >/dev/null || fail "inject $1"; }
 shown='select(.visible and (.rects | length) > 0)'
 texts() { ctl query "owner:mc kind:text" | jq -r ".[] | $shown | .text"; }
 has_text() { texts | grep -qxF "$1"; }

@@ -18,13 +18,6 @@ need_bins chora choractl chora-mc chora-tiling chora-probe
 temp_config
 work=$XDG_CONFIG_HOME
 
-until_ok() {
-    for _ in $(seq "${2:-40}"); do
-        eval "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 windows() {
     ctl query "app_id:chora-probe kind:surface" | python3 -I -c '
 import json, sys
