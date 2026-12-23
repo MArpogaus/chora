@@ -30,7 +30,7 @@ jobs:
     # The pixel tests render on the software driver of Mesa. The text tests
     # measure Inter and the DejaVu fallbacks; the image has no fonts.
     # chora-mc finds the face files with fc-list, fc-scan and fc-match.
-    - run: xargs dnf install -y rustup mesa-dri-drivers git bubblewrap python3 fontconfig rsms-inter-fonts dejavu-sans-fonts dejavu-serif-fonts dejavu-sans-mono-fonts < dist/fedora-build-requires.txt
+    - run: xargs dnf install -y rustup mesa-dri-drivers git diffutils bubblewrap python3 fontconfig rsms-inter-fonts dejavu-sans-fonts dejavu-serif-fonts dejavu-sans-mono-fonts < dist/fedora-build-requires.txt
     # rustup takes the toolchain of rust-toolchain.toml.
     - run: rustup-init -y --profile minimal --default-toolchain none
     - run: echo "$HOME/.cargo/bin" >>"$GITHUB_PATH"
