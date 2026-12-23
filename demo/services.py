@@ -6,7 +6,7 @@ as a look), and puts the fakes of the gates where the real thing needs hardware:
 an ACP stand-in that asks before it records), the recorder (tests/fake-wf-recorder.py, via `recorder_stub`) and the
 voice backends (tests/battle/w16-fakes.py: ASR, TTS and an LLM that answers by a script).
 
-    screencast  chora-notify, chora-voice with the stand-in helper (started), chora-assistant (the card of the question)
+    screencast  chora-notify, chora-voice with the stand-in helper (started), chora-assistant (the card of the question), chora-effects (turned on)
     voice       the fakes, chora-voice with the LLM of the fakes (the typed question `chora-voice ask`)
     tiling      the environment of chora-tiling, for the pane that the voice spawns (`pane.manager tiling` of the construct)
     mc          chora-mc as a pane of the construct (`pane.manager mc`, a live view in the space) with the morning page
@@ -20,7 +20,6 @@ import glob
 import json
 import os
 import shlex
-import shutil
 import subprocess
 import time
 import urllib.request
@@ -177,9 +176,8 @@ agent_projects: {{demo: {work}}}
         self.until(lambda: not self.answers("voice", "state"), 15, "chora-voice does not go")
 
     def start_screencast(self):
-        shutil.copytree(f"{REPO}/plugins/chora-mc/hud", os.path.join(self.dir, "data", "chora", "huds", "mc"), symlinks=False, dirs_exist_ok=True)
         with open(os.path.join(self.dir, "chora", "chora-assistant.yaml"), "w") as f:
-            f.write("enabled: true\nposition: null\nhud: mc\n")
+            f.write("enabled: true\nposition: null\n")
         looks = [f"{name}={REPO}/plugins/chora-notify/looks/{name}" for name in ("construct", "construct-dark", "mc", "mc-dark", "tiling", "tiling-dark")]
         looks.append(f"xp={REPO}/flavors/xp/assets/notify")
         notify = [f"{self.bin}/chora-notify", "--assets", f"{REPO}/plugins/chora-notify/assets"]
@@ -189,6 +187,10 @@ agent_projects: {{demo: {work}}}
         self.spawn([f"{self.bin}/chora-assistant"], "assistant.log")
         self.until(lambda: bool(self.s.query("owner:assistant")), 20, "the HUD host does not start")
         self.s.call("voice", "agent", {"tool": "agent_start", "project": "demo", "name": "coder"})
+        with open(os.path.join(self.dir, "chora", "chora-effects.yaml"), "w") as f:
+            f.write("enabled: true\n")
+        self.spawn([f"{self.bin}/chora-effects"], "effects.log")
+        self.until(lambda: self.answers("effects", "state.get"), 20, "chora-effects does not answer")
 
     def look_env(self, look, env):
         """The environment of the pane of `look` for demo/manager.sh, in the config folder of the scene."""
@@ -214,13 +216,13 @@ agent_projects: {{demo: {work}}}
 
     def start_mc(self):
         sources = os.path.join(self.dir, "morning")
-        subprocess.run(["sh", f"{REPO}/demo/morning/seed.sh", sources], check=True)
         home = self.home or os.path.join(self.dir, "home")
         os.makedirs(home, exist_ok=True)
         cache = os.path.join(self.dir, "cache")
         self.seed_weather(os.path.join(cache, "chora-mc"))
         stub = os.path.join(os.path.dirname(self.dir), "stub")
         env = dict(self.env, HOME=home, XDG_VIDEOS_DIR=os.path.join(home, "Videos"), XDG_CACHE_HOME=cache, MC_WEATHER="Konstanz", MC_MAIL=f"{sources}/Maildir", MC_READING=f"{sources}/reading.md", PATH=f"{stub}:{self.bin}:{os.environ.get('PATH', '')}")
+        subprocess.run(["sh", f"{REPO}/demo/morning/seed.sh", sources], env=env, check=True)
         with open(os.path.join(self.dir, "chora", "chora-mc.yaml"), "w") as f:
             f.write("theme: light\n")
         self.look_env("mc", env)
@@ -228,6 +230,7 @@ agent_projects: {{demo: {work}}}
         self.until(lambda: self.answers("mc", "scene.list"), 40, "chora-mc does not answer")
         subprocess.run(["python3", "-I", f"{REPO}/plugins/chora-mc/collectors/morning.py", f"{sources}/agenda.org"], env=env, check=True, capture_output=True, timeout=60)
         self.s.call("mc", "panel.set", {"scene": "morning", "panel": "overnight", "title": "Overnight", "lines": ["Coder: tidied the notes for Friday.", "Coder: nothing needs you before the standup."]})
+        self.s.call("mc", "region.put", {"content": "screencast", "region": "right", "slot": -3})
         self.s.call("mc", "scene.show", {"name": "morning"})
 
     def seed_weather(self, folder):

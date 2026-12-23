@@ -97,6 +97,13 @@ class File(unittest.TestCase):
         self.assertEqual(sorted(pending), [])
         self.assertTrue(set(pending.values()) <= playbook.BACKLOG)
 
+    def test_the_answer_of_the_voice_counts_the_entries_of_the_agenda(self):
+        """The rec50 take opened on "2 entries today" of the collector and went on with "3 entries today" of the voice."""
+        agenda = (ROOT / "demo" / "morning" / "agenda.org").read_text()
+        entries = len(re.findall(r"^  <@TODAY@ ", agenda, re.MULTILINE))
+        said = re.findall(r"(\d+) entries today", (ROOT / "demo" / "playbook.yaml").read_text())
+        self.assertEqual(said, [str(entries)] * 2)
+
     def test_the_file_matches_the_design_table(self):
         names = [b["name"] for b in self.doc["beats"]]
         self.assertEqual(len(names), 9)
@@ -165,33 +172,34 @@ class File(unittest.TestCase):
         self.assertEqual(len(shows), 1, stage["steps"])
         self.assertGreaterEqual(min(shows[0]["shortest"], shows[0]["longest"]), 600, shows)
 
-    def test_the_xp_beat_starts_from_a_state_that_has_not_greeted_b5_1(self):
-        """b5-1: the paperclip greets once per state, at the first look of xp (do-5); the HUD wears the look of its face (do-4), so
-        beat 3, where the cube of xp opens, spends the greeting long before beat 4 asserts the balloon (`hud-line`) at the entry
-        into xp. The first stage of beat 4 forgets the greeting first, as a first morning in xp has not greeted."""
-        beat = next(b for b in playbook.load()["beats"] if b["id"] == 4)
-        first = beat["stages"][0]
-        asks = [c for c in first["assert"] if "node" in c and "hud-line" in c["node"].get("present", [])]
-        self.assertEqual(len(asks), 1, "the stage still asserts the balloon of the greeting")
-        self.assertEqual(first["steps"][0], {"do": "forget", "what": "greeting"}, first["steps"])
-        self.assertIn("forget", playbook.STEPS)
+    def test_the_take_does_only_what_a_person_or_the_helper_can(self):
+        """The demo bar of the owner (12-14): no step reaches into the files of the session, starts a program behind the back
+        of the person or sets the look of the HUD, which follows the look by itself; each sentence of the captions is heard
+        by the real voice agent, whose helper calls the tool."""
+        steps = [s for b in playbook.load()["beats"] for st in b["stages"] for key in ("before", "steps") for s in st.get(key) or []]
+        self.assertEqual({"forget", "start"} & playbook.STEPS, set())
+        self.assertEqual([s for s in steps if s["do"] in ("forget", "start") or "said" in s], [])
+        calls = {(s["client"], s["method"]) for s in steps if s["do"] == "call"}
+        self.assertEqual(calls, {("construct", "pane.fly")})
+        spoken = [s["tool"] for s in steps if s["do"] == "say"]
+        self.assertEqual(spoken[:2], ["mc__panel__set", "mc__panel__set"])
 
-    def test_forget_greeting_removes_the_file_that_keeps_it_once_b5_1(self):
-        """b5-1: the step takes away `assistant-greeted` of the state home of the session, after the cues before it ran, and does
-        not fail when the paperclip has not greeted yet."""
-        flushed = []
-        state = pathlib.Path(tempfile.mkdtemp()) / "state"
-        (state / "chora").mkdir(parents=True)
-        greeted = state / "chora" / "assistant-greeted"
-        greeted.write_text("1\n")
+    def test_the_paperclip_greets_at_the_first_step_into_xp(self):
+        """The paperclip greets once per state, as the person first steps into xp (do-5): beat 3 steps in and sees the balloon."""
+        beat = next(b for b in playbook.load()["beats"] if b["id"] == 3)
+        asks = [st["name"] for st in beat["stages"] for c in st["assert"] if "hud-line" in (c.get("node") or {}).get("present", [])]
+        self.assertEqual(asks, ["The step in ends, the windows lie flat at 1:1"])
+
+    def test_a_wait_lasts_until_the_node_or_the_text_shows(self):
+        nodes = [{"id": "hud-line", "text": "Good morning", "visible": False, "rects": {"H": [0, 0, 1, 1]}}]
         t = object.__new__(playbook.Take)
-        t.t = types.SimpleNamespace(flush=flushed.append)
-        t.services = types.SimpleNamespace(env={"XDG_STATE_HOME": str(state)})
-        t.said, t.closing = [], []
-        t.step({"do": "forget", "what": "greeting"})
-        self.assertFalse(greeted.exists())
-        self.assertEqual(len(flushed), 1, "the cues before it have run")
-        t.step({"do": "forget", "what": "greeting"})
+        t.S = types.SimpleNamespace(query=lambda selector: nodes)
+        node, text = {"node": "hud-line"}, {"text": {"owner": "mc", "has": "morning"}}
+        self.assertIn("hud-line", t.missing(node))
+        self.assertIn("morning", t.missing(text))
+        nodes[0]["visible"] = True
+        self.assertEqual([t.missing(node), t.missing(text)], [None, None])
+        self.assertIn("evening", t.missing({"text": {"owner": "mc", "has": "evening"}}))
 
     def test_the_burn_card_is_the_one_of_the_helper_dj2_18(self):
         """dj2-18: the card of the burn is the question of the real helper about its tool, so the take writes no words of
@@ -1148,15 +1156,15 @@ class Morning(unittest.TestCase):
         self.assertEqual(playbook.validate(playbook.load()), [])
         start = stage.get("start") or []
         text = next((c["text"] for c in start if "text" in c), {})
-        self.assertIn("Good morning", text.get("has") or [])
+        self.assertIn("Record a chora screencast", text.get("has") or [], "the lead that the collector of mc writes")
         self.assertIn("none left", text.get("lacks") or [])
 
         def line(text):
             return {"id": text, "kind": "text", "owner": "mc", "text": text, "rects": {"HEADLESS-3": [0, 0, 10, 10]}}
 
         stale = snap(nodes=[line("Record a chora screencast"), line("2 entries today, none left."), line("Also due: Water the plants.")])
-        fresh = snap(nodes=[line("Good morning"), line("3 entries today, the next at 09:30: Standup with the team."), line("The day")])
-        self.assertTrue(playbook.expect_of(start, Take()).verify(snap(nodes=[line("Good morning"), line("No briefing yet.")])), "dj2-7: the first frame shows the brief")
+        fresh = snap(nodes=[line("Record a chora screencast"), line("3 entries today, the next at 09:30: Standup with the team."), line("Also due: Water the plants.")])
+        self.assertTrue(playbook.expect_of(start, Take()).verify(snap(nodes=[line("Record a chora screencast"), line("No briefing yet.")])), "dj2-7: the first frame shows the brief")
         expect = playbook.with_start(playbook.expect_of(stage["assert"][:0] + [{"node": {"absent": ["nothing"]}}], Take()), playbook.expect_of(start, Take()).verify(stale))
         red = expect.verify(fresh)
         self.assertTrue(any("at the first frame" in m and "none left" in m for m in red), red)

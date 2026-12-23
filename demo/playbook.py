@@ -40,7 +40,7 @@ CELL_SECONDS = 900
 BEATS = 9
 PASS, FAIL, PENDING, KNOWN = "PASS", "FAIL", "PENDING", "KNOWN"
 BACKLOG = {"C0", "N2", "A14", "S3", "DB12", "X10", "X11", "X12"}
-STEPS = {"burning", "walk", "scroll", "windows", "drag", "move", "key", "call", "click", "hover", "menu", "pull", "drag_edge", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "start", "give", "config", "edit", "focus", "show", "pause", "forget"}
+STEPS = {"burning", "walk", "scroll", "windows", "drag", "move", "key", "call", "click", "hover", "menu", "pull", "drag_edge", "drag_pull_back", "type", "wait", "voice", "answer", "say", "setting", "give", "config", "edit", "focus", "show", "pause"}
 ASSERTS = {"edge", "space", "panes", "text", "cube", "windows", "owner", "node", "open", "menu", "tooltip", "capture", "file", "new_window", "focus", "recording", "notice", "video", "setting", "faded", "answered", "tiling", "cylinder", "burn", "pulled", "tray", "title", "cards", "greycards"}
 SERVICES = {"screencast", "voice", "tiling", "mc"}
 OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
@@ -132,7 +132,10 @@ STILL_STEPS = {"wait", "move", "hover", "show"}
 
 
 def step_seconds(step):
-    """The seconds that a step takes on the clock of the take: a wait, a move and a hover their own, any other step a frame."""
+    """The seconds that a step takes on the clock of the take: a wait, a move and a hover their own, any other step a frame, also a
+    wait `for` a state: it lasts as long as the scene needs, which only the film shows (`static_red`)."""
+    if step.get("for"):
+        return 1 / FPS
     if step["do"] in STILL_STEPS or step["do"] in ("scroll", "walk"):
         return float(step.get("seconds", 1.4 if step["do"] == "hover" else 1.0))
     return 1 / FPS
@@ -153,7 +156,7 @@ def quiet_errors(doc):
             clock += STAGE_LEAD
             for step in stage.get("steps") or []:
                 clock += step_seconds(step)
-                if step["do"] not in STILL_STEPS:
+                if step["do"] not in STILL_STEPS or step.get("for"):
                     if clock - last > limit + 1e-6:
                         errors.append(f"{where} stage {n}: the page stands still for {clock - last:.1f} s before the {step['do']} step, the beat wants at most {limit}")
                     last = clock
@@ -1182,26 +1185,6 @@ class Take:
             self.t.wait(1.0)
         os.write(self.fifo, f"{event} {json.dumps(data)}\n".encode())
 
-    def start(self, client):
-        """Starts a client of the scene that no flavor starts (`effects`: the burn effect, turned on)."""
-        from launch import BIN
-
-        os.makedirs(os.path.join(self.L.dir, "services"), exist_ok=True)
-        with open(os.path.join(self.L.dir, "services", f"{client}.log"), "ab") as log:
-            proc = subprocess.Popen([f"{BIN}/chora-{client}"], env=self.L.env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
-        self.started.append(proc.pid)
-        for _ in range(80):
-            try:
-                self.S.call(client, "state.get", {})
-                break
-            except Exception:  # noqa: BLE001
-                time.sleep(0.25)
-        else:
-            raise RuntimeError(f"chora-{client} did not start")
-        if client == "effects":
-            self.S.call("effects", "settings.set", {"enabled": True})
-
-
     def sample(self, sid, frames):
         """One reading of the pull-out of the window `sid` after a chunk of `frames` frames (a chunk records one more): (seconds of
         the scene since the press, the pane rect on the screen, the opacity of the XP frame or None when it is gone, the opacity of the
@@ -1397,7 +1380,8 @@ class Take:
 
     def missing(self, wanted):
         """What of the state `wanted` of a wait is not there yet, as words, or None: `faces: N` is a cube with its window
-        manager up on N faces, `window: APP` a window of the program that shows its picture."""
+        manager up on N faces, `window: APP` a window of the program that shows its picture, `node: ID` a node on the screen,
+        `text: {owner: LOOK, has: TEXT}` a text of the look on the screen."""
         if "faces" in wanted:
             faces = (self.S.call("construct", "cube.list") or {}).get("faces") or []
             up = sum(1 for f in faces if f.get("health") == "up")
@@ -1407,6 +1391,12 @@ class Take:
             shown = [n for n in self.S.query("kind:surface") if (n.get("surface") or {}).get("app_id") == wanted["window"]]
             if not any(any((n["surface"].get("size")) or []) for n in shown):
                 return f"the window {wanted['window']} shows no picture"
+        if "node" in wanted and not any(n.get("visible", True) and n.get("rects") for n in self.S.query(f"id:{wanted['node']}")):
+            return f"no node {wanted['node']} on the screen"
+        if "text" in wanted:
+            nodes = self.S.query(f"owner:{wanted['text']['owner']}")
+            if not any(wanted["text"]["has"] in str(n.get("text") or "") and n.get("visible", True) and n.get("rects") for n in nodes):
+                return f"no text of {wanted['text']['owner']} says {wanted['text']['has']!r}"
         return None
 
     def wait_until(self, what, limit, wanted=None):
@@ -1554,21 +1544,10 @@ class Take:
         if stage.get("mark"):
             self.marks[stage["mark"]] = self.t.chapter_frames + self.t.frame
 
-    def forget(self, what):
-        """b5-1: `forget: greeting` takes away `assistant-greeted` of the state home of the session, so that the paperclip has not
-        greeted: it greets once per state, at the first look of xp (do-5), and the cube of xp that beat 3 opens spends it before beat 4.
-        The cues before the step run first."""
-        if what != "greeting":
-            raise RuntimeError(f"nothing to forget named {what}")
-        self.t.flush("forget")
-        pathlib.Path(self.services.env["XDG_STATE_HOME"], "chora", "assistant-greeted").unlink(missing_ok=True)
-
     def step(self, s):
         """One step of a stage, as cues of the tour. `answer` takes a bare yes of the YAML file (it reads true) for yes; `say`
         flushes the cues before it (a window.show) so that the voice hears the person after they acted."""
         t, do = self.t, s["do"]
-        if s.get("said"):
-            self.said_now(s["said"])
         if s.get("closing"):
             self.closing.append({"text": s["closing"], "frame": t.chapter_frames + t.frame, "at": self.recorded + t.frame})
         if do == "key":
@@ -1578,9 +1557,6 @@ class Take:
                 self.marks["burn"] = t.chapter_frames + t.frame
                 self.burn = {"frame": self.recorded + t.frame, "ms": (s.get("params") or {}).get("duration_ms", 1800)}
             t.call(s["client"], s["method"], in_repo(s.get("params") or {}))
-            if s["method"] == "screencast.stop":
-                t.flush("stop")
-                self.await_notice("Screencast saved")
             if s["method"] == "notify.show":
                 self.await_notice(s["params"]["summary"])
         elif do == "click" and s.get("pane"):
@@ -1604,6 +1580,9 @@ class Take:
         elif do == "click":
             t.reach(*self.centre(s["node"], self.output_of(s.get("at"))))
             t.click()
+            if s.get("notice"):
+                t.flush("notice")
+                self.await_notice(s["notice"])
         elif do == "hover":
             t.reach(*self.centre(s["node"], self.face_output()))
             t.wait(float(s.get("seconds", 1.4)))
@@ -1652,8 +1631,6 @@ class Take:
         elif do == "pause":
             t.flush("pause")
             time.sleep(float(s["seconds"]))
-        elif do == "forget":
-            self.forget(s["what"])
         elif do == "answer":
             self.t.flush("answer")
             s = {**s, "button": {True: "yes", False: "no"}.get(s["button"], s["button"])}
@@ -1717,8 +1694,6 @@ class Take:
         elif do == "config":
             t.flush("config")
             self.edit_config(s)
-        elif do == "start":
-            self.start(s["client"])
         elif do == "windows":
             t.flush("windows")
             faces = [f["output"] for f in (self.S.call("construct", "cube.list") or {}).get("faces") or []]
@@ -1774,7 +1749,7 @@ class Take:
 
     def edit_config(self, s):
         """A plain-text config of a look, saved by hand: the file of the look gets the lines of `set` (a key and its text, or `palette:` with a mapping
-        of colours; without `set` the file is as it is) and the look reloads it (`settings.reload`, the method of MOD+Ctrl+r)."""
+        of colours; without `set` the file is as it is) and the person presses the reload key of the look (MOD+Ctrl+r)."""
         import re
 
         look = s["look"]
@@ -1791,7 +1766,7 @@ class Take:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
         before = self.reshape_state()
-        self.t.call(look, "settings.reload", {})
+        self.t.key("Super+Ctrl+r")
         self.border_fade = self.watch_reshape(before)
 
     def reshape_state(self):

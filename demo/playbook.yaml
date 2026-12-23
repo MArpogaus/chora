@@ -13,13 +13,13 @@
 # are written; a beat that is pending and has stages is an error of the file.
 #
 # caption   what the recorder overlays: a title of two or three words and one line on the specific; it shows
-#           for the first seconds of the beat, and a sentence the person says (`say`, or `said:` on a step) shows
+#           for the first seconds of the beat, and a sentence the person says (`say`) shows
 #           while it is said
 # (no stage films another screen: spec r2 P1, one camera; a look is reached by a flight through the space)
 # cell      instead of steps, a gate script that starts a session of its own, for a beat in a look that the
 #           take is not in (beat 1, mc): its `assert` lists the names of the `ok: NAME:` lines it must print
 # steps     what the person (or the voice) does: key, call, click, menu, pull, drag_pull, wait, voice; `give` hands a window to
-#           a look (window.give), `config` edits the plain-text config of a look and reloads it (a saved file),
+#           a look (window.give), `config` presses the reload key of a look after its config was saved,
 #           `closing:` on a wait is the closing caption in the middle, until the take fades to black
 # quiet     the most seconds the page of the beat stands still, pointer and waits aside (a lint of the steps)
 # before    steps that set the screen up for the first frame of the stage: they run, their frames are dropped but the last
@@ -45,27 +45,24 @@ beats:
   - name: The page of the morning shows the day, the mail and the brief, flown into the pane of mc
     before:
     - {do: call, client: construct, method: pane.fly, params: {name: mc}}
-    - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: lead, title: Good morning, lines: ['3 entries today, the next at 09:30: Standup with the team.']}}
-    - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: day, title: The day, lines: [09:30  Standup with the team, 14:00  Review the release notes with Anna, '', 'Due today: Record a chora screencast; Water the plants.']}}
     - {do: wait, seconds: 2.0}
     start:
-    - {text: {owner: mc, has: [Good morning, Standup with the team], lacks: [none left, Also due, No briefing yet, 'Next: 09:30']}}
+    - {text: {owner: mc, has: [Record a chora screencast, Standup with the team, Also due], lacks: [none left, Good morning, No briefing yet]}}
     steps:
-    - {do: wait, seconds: 0.4, said: Good morning. What is on my day.}
-    - {do: move, x: 360, y: 220, seconds: 1.2}
-    - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: day, title: The day, lines: [09:30  Standup with the team, 14:00  Review the release notes with Anna, '', 'Due today: Record a chora screencast; Water the plants.', '', 'Next: 09:30, Standup with the team.']}}
+    - {do: say, text: Good morning. What is on my day., tool: mc__panel__set, args: {scene: morning, panel: lead, title: Good morning, lines: ['2 entries today, the next at 09:30: Standup with the team.']}, heard: true}
+    - {do: move, x: 360, y: 220, seconds: 0.8}
+    - {do: wait, until: still, for: {text: {owner: mc, has: Good morning}}, seconds: 6.0}
     - {do: move, x: 420, y: 470, seconds: 0.6}
     - {do: scroll, notches: 16, seconds: 1.4}
     assert:
-    - {text: {owner: mc, has: [Standup with the team, 09:30, Notes for the demo, 3 new, 07:42, Sunny intervals, 'Next: 09:30'], lacks: [No weather yet, Sound unavailable, No helper, Nothing overnight, Nothing to read yet, No briefing yet]}}
+    - {text: {owner: mc, has: [Standup with the team, 09:30, Notes for the demo, 3 new, 07:42, Sunny intervals], lacks: [No weather yet, Sound unavailable, No helper, Nothing overnight, Nothing to read yet, No briefing yet]}}
     - {capture: {name: mc-morning, output: mc, colours: 20}}
   - name: The lead is the task of today, and its card stands beside it
     steps:
-    - {do: scroll, notches: -16, seconds: 0.9, said: Record a chora screencast.}
-    - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: lead, title: Record a chora screencast, lines: ['3 entries today, the next at 09:30: Standup with the team.', '', 'Also due: Water the plants.']}}
-    - {do: call, client: mc, method: region.put, params: {content: screencast, region: right, slot: -3}}
+    - {do: scroll, notches: -16, seconds: 0.9}
+    - {do: say, text: Record a chora screencast., tool: mc__panel__set, args: {scene: morning, panel: lead, title: Record a chora screencast, lines: ['2 entries today, the next at 09:30: Standup with the team.', '', 'Also due: Water the plants.']}, heard: true}
     - {do: move, x: 1000, y: 220, seconds: 1.2}
-    - {do: call, client: mc, method: panel.set, params: {scene: morning, panel: day, title: The day, lines: [09:30  Standup with the team, 14:00  Review the release notes with Anna, '', 'Due today: Record a chora screencast; Water the plants.', '', 'Now: Record a chora screencast.']}}
+    - {do: wait, until: still, for: {text: {owner: mc, has: Also due}}, seconds: 6.0}
     assert:
     - {text: {owner: mc, has: [Record a chora screencast, RECORD A CHORA SCREENCAST, Start, Not recording]}}
     - {capture: {name: mc-light, output: mc, colours: 20, luma: {min: 120}}}
@@ -102,7 +99,7 @@ beats:
     - {node: {absent: [hud-card]}}
   - name: Stop the recording
     steps:
-    - {do: call, client: construct, method: screencast.stop}
+    - {do: click, node: mc-r1-right-screencast-door-hit, at: mc, notice: Screencast saved}
     - {do: wait, seconds: 0.5}
     assert:
     - {recording: false}
@@ -176,9 +173,10 @@ beats:
     - {capture: {name: stepped, colours: 40}}
   - name: The step in ends, the windows lie flat at 1:1
     steps:
-    - {do: wait, until: still, seconds: 6.0}
+    - {do: wait, until: still, for: {node: hud-line}, seconds: 8.0}
     assert:
     - {cube: {front: 3, mode: use}}
+    - {node: {present: [hud-figure, hud-line]}}
     - {windows: {same_as: take}}
   - name: A drag in xp in use stays in xp
     steps:
@@ -219,15 +217,13 @@ beats:
   stages:
   - name: Drag the terminal onto the xp face and step into it
     steps:
-    - {do: forget, what: greeting}
     - {do: drag_pull_back, window: foot}
     - {do: key, keys: Return}
-    - {do: call, client: assistant, method: settings.set, params: {hud: xp}}
-    - {do: wait, seconds: 2.5}
+    - {do: wait, until: still, for: {node: hud-figure}, seconds: 8.0}
     assert:
     - {owner: {window: foot, look: xp}}
     - {cube: {mode: use, turning: false}}
-    - {node: {present: ['xp-start-{face}', 'xp-tray-{face}', hud-figure, hud-line]}}
+    - {node: {present: ['xp-start-{face}', 'xp-tray-{face}', hud-figure]}}
     - {title: {has: [top], lacks: [load]}}
     - {tray: [7:42 AM]}
     - {windows: {same_as: take}}
@@ -291,7 +287,6 @@ beats:
   - name: Fly out of xp, the person stands in the space
     steps:
     - {do: key, keys: Alt+Escape}
-    - {do: call, client: assistant, method: settings.set, params: {hud: mc}}
     - {do: wait, until: still, seconds: 6.0}
     assert:
     - {cube: {faces: 4, mode: navigate}}
@@ -498,7 +493,6 @@ beats:
   stages:
   - name: The person walks back until every view of the space shows
     steps:
-    - {do: start, client: effects}
     - {do: walk, keys: Down, until: all_panes, seconds: 8.0}
     - {do: wait, seconds: 0.6}
     assert:
