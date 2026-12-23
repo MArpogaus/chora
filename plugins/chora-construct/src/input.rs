@@ -785,8 +785,10 @@ impl Construct {
             return;
         }
         let had = self.cube_window();
-        let opened = (self.open_cube(cube::FACES))
-            .and_then(|_| self.mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person));
+        let opened = (self.open_cube(cube::FACES, true))
+            .and_then(|_| self.take_the_keyboard())
+            .and_then(|()| self.regrab())
+            .and_then(|()| self.draw_modes());
         if let Err(err) = opened {
             self.tell(&err.to_string());
             return;

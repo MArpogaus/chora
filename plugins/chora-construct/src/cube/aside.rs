@@ -333,7 +333,7 @@ impl Construct {
     /// way keeps its home and gets the new place beside the cube; while the
     /// cube steps, the step takes it there (`step_asides`).
     fn relay(&mut self, k: usize, to: ([f64; 2], f64)) -> Result<(), ClientError> {
-        let steps = self.cube.as_ref().is_some_and(|h| h.step.is_some());
+        let steps = self.cube.as_ref().is_some_and(super::Host::steps);
         if let Some(aside) = self.asides.get_mut(&self.panes[k].name) {
             aside.beside = to;
             if steps {
@@ -502,7 +502,8 @@ impl Construct {
     /// the end of a step in, or without a cube, they are home and no
     /// longer aside.
     pub(crate) fn step_asides(&mut self) -> Vec<Command> {
-        let stand = self.cube.as_ref().map_or(0.0, |h| h.stand);
+        let now = chora_kit::clock::now();
+        let stand = self.cube.as_ref().map_or(0.0, |h| h.gave_way(now));
         let home = self
             .cube
             .as_ref()

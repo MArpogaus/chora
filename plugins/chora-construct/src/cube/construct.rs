@@ -47,17 +47,13 @@ impl Construct {
     /// ahead of the goal of a running glide. The camera starts where it is,
     /// so that the open never cuts the picture. Refused while another
     /// client `xp` runs.
-    pub(crate) fn open_cube(&mut self, faces: usize) -> Result<Value, ClientError> {
+    /// With `back` it opens standing back, at its place beside the panes,
+    /// which give way: no face comes before the eye, as the person did not
+    /// fly into one.
+    pub(crate) fn open_cube(&mut self, faces: usize, back: bool) -> Result<Value, ClientError> {
         let refuse = |m: String| Err(ClientError::Rpc(RpcError::new(RpcError::REJECTED, m)));
-        if self.cube.is_some() {
-            return refuse("a cube is open; cube.close first".into());
-        }
-        if !(1..=FACES).contains(&faces) {
-            return refuse(format!("faces: {faces} is not 1 to {FACES}"));
-        }
-        let client = self.face_manager();
-        if self.has_manager(&client) || self.manager_runs()? {
-            return refuse(format!("a client {client} runs already"));
+        if let Some(why) = self.no_cube_now(faces)? {
+            return refuse(why);
         }
         if self.inside().is_some() {
             self.leave_window()?;
@@ -88,6 +84,10 @@ impl Construct {
             Box::new(Cube { size, caps: false }),
         );
         host.opened = Some(chora_kit::clock::now());
+        if back {
+            host.open_back(chora_kit::clock::now());
+            host.aim(&self.lens, &self.pose);
+        }
         let mut commands = vec![cube_group()];
         commands.extend(self.face_nodes(&outputs, &*host.shape));
         commands.extend(self.edge_nodes());
@@ -98,13 +98,40 @@ impl Construct {
             self.remove_outputs(&outputs);
             return Err(ClientError::Rpc(err));
         }
-        let reach = host.shape.reach();
-        self.cube = Some(host);
-        self.covered_focus_to_nobody()?;
-        self.open_modes()?;
-        self.glide_in_from(start, reach);
+        self.come_in(host, start, back)?;
         self.frame()?;
         Ok(json!({"outputs": outputs}))
+    }
+
+    /// Why no cube of `faces` opens now, if so.
+    fn no_cube_now(&mut self, faces: usize) -> Result<Option<String>, ClientError> {
+        if self.cube.is_some() {
+            return Ok(Some("a cube is open; cube.close first".into()));
+        }
+        if !(1..=FACES).contains(&faces) {
+            return Ok(Some(format!("faces: {faces} is not 1 to {FACES}")));
+        }
+        let client = self.face_manager();
+        let runs = self.has_manager(&client) || self.manager_runs()?;
+        Ok(runs.then(|| format!("a client {client} runs already")))
+    }
+
+    /// The new cube `host` comes in, with the camera from `start`: standing
+    /// `back` the panes before it give way, and the camera moves only to
+    /// level or out of a pane.
+    fn come_in(&mut self, host: Host, start: Pose, back: bool) -> Result<(), ClientError> {
+        let reach = if back { 0.0 } else { host.shape.reach() };
+        self.cube = Some(host);
+        if back {
+            self.make_way();
+            self.make_rooms(false)?;
+        }
+        self.covered_focus_to_nobody()?;
+        self.open_modes()?;
+        if !back || start != self.pose {
+            self.glide_in_from(start, reach);
+        }
+        Ok(())
     }
 
     /// The cube that opens comes into view: the camera glides from `start`
@@ -179,6 +206,7 @@ impl Construct {
             put_later: None,
             drops_later: Vec::new(),
             opened: None,
+            comes: None,
             fill: Fill::Stays,
         };
         host.seen_from = host.eye([self.pose.x, self.pose.z]);
@@ -295,6 +323,7 @@ impl Construct {
                 host.view.turn_ended();
             }
         }
+        host.comes = host.comes.filter(|way| !way.done(now));
         if let Some(step) = host.step {
             host.stand = step.at(now);
             if step.done(now) {
@@ -314,7 +343,9 @@ impl Construct {
         let eye = [self.pose.x, self.pose.z];
         let ground = self.lens.ground;
         let (lens, pose) = (self.lens, self.pose);
+        let opens = (self.cube.as_ref()).filter(|host| host.comes.is_some());
         let stood = match (&self.glide, &self.flown) {
+            _ if opens.is_some() => opens.map_or(pose, Host::home),
             (Some(g), _) if g.zoom.is_some() => g.into.as_ref().map_or(g.to, |f| f.back),
             (_, Some(f)) => f.back,
             _ => pose,
@@ -356,7 +387,7 @@ impl Construct {
 
     /// Whether the cube turns or steps and needs frames.
     pub(crate) fn cube_turns(&self) -> bool {
-        (self.cube.as_ref()).is_some_and(|c| c.turn.is_some() || c.step.is_some() || c.waits())
+        (self.cube.as_ref()).is_some_and(|c| c.turn.is_some() || c.steps() || c.waits())
     }
 
     /// Closes the cube: its window manager ends, and its outputs and the

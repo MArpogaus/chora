@@ -145,6 +145,9 @@ pub(crate) struct Host {
     pub(crate) home: Pose,
     /// When the cube opened, until it has faded in (co-96).
     opened: Option<Instant>,
+    /// The way of the panes to their places beside a cube that opens
+    /// standing back, while it runs.
+    comes: Option<Turn>,
     fill: Fill,
     focus: Option<(String, usize)>,
     /// A turn that a person asked for during a turn took the place of
@@ -927,7 +930,7 @@ impl Host {
 
     /// Whether the cube rests: no turn and no step runs.
     pub(crate) fn rests(&self) -> bool {
-        self.turn.is_none() && self.step.is_none() && self.live.is_none()
+        self.turn.is_none() && !self.steps() && self.live.is_none()
     }
 
     /// The pointer is over a face, or over none.
@@ -1205,9 +1208,26 @@ impl Host {
         self.denied.insert(face);
     }
 
-    /// Whether the cube is on its way back from the eye, or to it.
+    /// Whether the cube is on its way back from the eye, or to it,
+    /// or the panes beside it to their places as it opens.
     pub(crate) fn steps(&self) -> bool {
-        self.step.is_some()
+        self.step.is_some() || self.comes.is_some()
+    }
+
+    /// The part of the way, 0 to 1, that the panes which gave way are at
+    /// `now`: with the stand of the cube, and on their own way while a cube
+    /// opens standing back.
+    fn gave_way(&self, now: Instant) -> f64 {
+        self.comes.map_or(1.0, |way| way.at(now)).min(self.stand)
+    }
+
+    /// The cube that opens stands back from its first frame on: it does not
+    /// come from the eye, and the panes before it start on their way.
+    fn open_back(&mut self, now: Instant) {
+        self.view.act(Act::StepBack);
+        self.stand = 1.0;
+        let time = Duration::from_secs_f64(FLY_OUT_MS / 1000.0);
+        self.comes = Some(Turn::slide(0.0, 1.0, now, time));
     }
 
     /// Whether the cube waits for a time: the fill goes, the planes of
@@ -1314,7 +1334,7 @@ impl Host {
     /// turn of use mode runs, and while the planes of windows land.
     pub(crate) fn hides_hints(&self) -> bool {
         let turns_in_use = self.turn.is_some() && self.view.mode() == chora_kit::modes::Mode::Use;
-        self.step.is_some() || self.waits() || turns_in_use
+        self.steps() || self.waits() || turns_in_use
     }
 
     /// The output of the face at the front.
@@ -1525,6 +1545,7 @@ mod tests {
             step: None,
             home: Pose::default(),
             opened: None,
+            comes: None,
             fill: Fill::Gone,
             focus: None,
             queued: false,

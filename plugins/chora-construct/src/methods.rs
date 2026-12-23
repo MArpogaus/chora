@@ -44,6 +44,9 @@ pub(crate) struct ManagerPane {
 pub(crate) struct OpenCube {
     #[serde(default = "four")]
     pub(crate) faces: usize,
+    /// Whether it opens standing back, beside the panes.
+    #[serde(default)]
+    pub(crate) back: bool,
 }
 
 fn four() -> usize {
@@ -94,8 +97,13 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             "cube.open",
             "Opens a cube of FACES virtual outputs, 4 by default, with one xp on them: each \
              output shows on a face, whose windows take the pointer. It goes when xp ends \
-             or does not connect within 10 s.",
-            json!({"faces": {"type": "integer", "minimum": 1, "maximum": 4}}),
+             or does not connect within 10 s. With BACK it stands beside the panes, as the \
+             key of the cube opens it: say it for a cube next to something; without it the \
+             front face fills the view.",
+            json!({
+                "faces": {"type": "integer", "minimum": 1, "maximum": 4},
+                "back": {"type": "boolean"}
+            }),
             &[],
         )),
         runtime::method(

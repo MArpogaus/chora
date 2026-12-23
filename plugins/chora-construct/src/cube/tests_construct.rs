@@ -166,7 +166,7 @@ fn settled(construct: &mut Construct) {
 pub(super) fn open_two(tag: &str) -> (Construct, FakeCore, Log) {
     let (mut construct, core, lines) = on_core(tag, cube_core(json!([])));
     construct.settings.value.cube_manager = RUNS.into();
-    construct.open_cube(2).unwrap();
+    construct.open_cube(2, false).unwrap();
     (construct, core, lines)
 }
 
@@ -186,7 +186,7 @@ fn open_refuses_a_face_count_out_of_range() {
     let (mut construct, _core, lines) = on_core("open-faces", cube_core(json!([])));
     construct.settings.value.cube_manager = RUNS.into();
     for faces in [0, FACES + 1] {
-        let err = construct.open_cube(faces).unwrap_err().to_string();
+        let err = construct.open_cube(faces, false).unwrap_err().to_string();
         assert!(
             err.contains(&format!("faces: {faces} is not 1 to {FACES}")),
             "{err}"
@@ -202,13 +202,13 @@ fn open_refuses_a_face_count_out_of_range() {
 fn open_refuses_while_a_cube_or_its_manager_runs() {
     let (mut open, _core, lines) = on_core("open-twice", cube_core(json!([])));
     open.cube = Some(host_of(2));
-    let err = open.open_cube(2).unwrap_err().to_string();
+    let err = open.open_cube(2, false).unwrap_err().to_string();
     assert!(err.contains("a cube is open"), "{err}");
     assert_eq!(sees(&lines, "output.add"), 0);
 
     let (mut running, _core, lines) = on_core("open-running", cube_core(json!([{"name": "sh"}])));
     running.settings.value.cube_manager = RUNS.into();
-    let err = running.open_cube(2).unwrap_err().to_string();
+    let err = running.open_cube(2, false).unwrap_err().to_string();
     assert!(err.contains("a client sh runs already"), "{err}");
     assert!(running.cube.is_none());
     assert_eq!(sees(&lines, "output.add"), 0);
@@ -262,7 +262,7 @@ fn opening_a_cube_is_a_motion() {
     construct.rt.conn.apply(vec![group]).unwrap();
     let mut ms = 0.0;
     chora_kit::clock::set(Some(ms));
-    construct.open_cube(2).unwrap();
+    construct.open_cube(2, false).unwrap();
     assert!(construct.glide.is_some(), "the camera glides to its place");
     while construct.glide.is_some() {
         ms += 33.3;
@@ -325,7 +325,7 @@ fn open_undoes_the_outputs_when_the_core_refuses_the_nodes() {
     let (mut construct, core, lines) = on_core("open-refused", cube_core(json!([])));
     construct.settings.value.cube_manager = RUNS.into();
     core.refuse_next("scene.apply");
-    assert!(construct.open_cube(2).is_err());
+    assert!(construct.open_cube(2, false).is_err());
     assert!(construct.cube.is_none());
     assert_eq!(sees(&lines, "output.add"), 2);
     assert_eq!(sees(&lines, "output.remove"), 2, "both outputs go");
@@ -336,7 +336,7 @@ fn open_undoes_the_outputs_when_the_core_refuses_the_nodes() {
 fn a_manager_that_exits_fails_its_faces_and_the_cube_stays() {
     let (mut construct, _core, _lines) = on_core("check-exit", cube_core(json!([])));
     construct.settings.value.cube_manager = EXITS.into();
-    construct.open_cube(2).unwrap();
+    construct.open_cube(2, false).unwrap();
     settled(&mut construct);
 
     let host = construct.cube.as_ref().expect("the cube stays open");
@@ -355,7 +355,7 @@ fn a_manager_that_exits_fails_its_faces_and_the_cube_stays() {
 fn a_retry_starts_the_manager_of_the_failed_faces_again() {
     let (mut construct, _core, _lines) = on_core("retry", cube_core(json!([])));
     construct.settings.value.cube_manager = EXITS.into();
-    construct.open_cube(2).unwrap();
+    construct.open_cube(2, false).unwrap();
     settled(&mut construct);
     let command = construct.cube.as_ref().unwrap().command.clone();
 
@@ -434,7 +434,7 @@ fn open_undrawn(name: &str, drawn: &Arc<AtomicBool>) -> Construct {
         core(method, params)
     });
     construct.settings.value.cube_manager = RUNS.into();
-    construct.open_cube(2).unwrap();
+    construct.open_cube(2, false).unwrap();
     construct
 }
 
@@ -1232,7 +1232,7 @@ fn a_cube_that_covers_the_focused_window_takes_the_keyboard_from_it() {
     });
     construct.core_focus = Some("s1".into());
     construct.walk_keys = false;
-    construct.open_cube(1).unwrap();
+    construct.open_cube(1, false).unwrap();
     let state = chora_kit::runtime::Plugin::state(&construct).unwrap();
     let window = state["windows"][0].clone();
     assert_eq!(window["shown"], json!(false), "the cube covers it: {state}");
@@ -1262,6 +1262,49 @@ fn the_cube_the_person_opens_stands_back() {
     );
 }
 
+/// The owner's call of 12-23 on the demo at 0:23: the construct is the place
+/// that holds every view, so a cube that opens beside a pane shows there
+/// from its first frame on. No face fills the screen before, the camera
+/// stands still, and the pane glides aside.
+#[test]
+fn a_cube_that_opens_standing_back_never_fills_the_screen() {
+    let (mut construct, _core, _lines) = on_core("key-in-place", cube_core(json!([])));
+    construct.settings.value.cube_manager = RUNS.into();
+    let lens = construct.lens;
+    construct.panes.push(crate::Pane {
+        name: "mc".into(),
+        source: "s1".into(),
+        content: crate::Content::Window { command: None },
+        at: [0.0, lens.focal + lens.w * 0.8],
+        yaw: 0.0,
+        size: [lens.w, lens.h],
+        taken: false,
+        attached: true,
+        placed: false,
+    });
+    let (stands, home) = (construct.pose, construct.panes[0].at);
+    chora_kit::clock::set(Some(0.0));
+    construct.cube_key();
+    assert!(construct.cube.is_some(), "the key opens a cube");
+    let (mut at, mut longest) = (home, 0.0_f64);
+    for frame in 0..40 {
+        chora_kit::clock::set(Some(33.0 * f64::from(frame)));
+        construct.step_glide().unwrap();
+        construct.step_cube().unwrap();
+        let host = construct.cube.as_ref().unwrap();
+        let shows = host.screen_box(&lens, &construct.pose).expect("it shows");
+        assert!(shows[2] - shows[0] < 0.7 * lens.w, "{frame}: {shows:?}");
+        assert!((construct.pose.z - stands.z).abs() < 1e-9, "{frame}: still");
+        let now = construct.panes[0].at;
+        longest = longest.max((now[0] - at[0]).hypot(now[1] - at[1]));
+        at = now;
+    }
+    let way = (at[0] - home[0]).hypot(at[1] - home[1]);
+    assert!(way > 100.0, "the pane gives way: {way}");
+    assert!(longest < 0.35 * way, "it glides: {longest} of {way}");
+    assert!(!construct.cube_turns() || !construct.cube.as_ref().unwrap().steps());
+}
+
 /// The window of a pane that the person did not place, ahead of the
 /// camera as a terminal opens, shows beside the cube that the person
 /// opens over it, and is not lost behind a face (co-54).
@@ -1284,9 +1327,7 @@ fn a_window_ahead_shows_beside_the_cube_the_person_opens() {
     });
     construct.cube_key();
     let host = construct.cube.as_mut().expect("the key opens a cube");
-    if host.step.take().is_some() {
-        host.stand = 1.0;
-    }
+    host.comes = None;
     construct.step_asides();
     let pane = &construct.panes[0];
     assert!(
@@ -1989,7 +2030,7 @@ fn a_cube_open_levels_a_camera_that_looks_down() {
     let (mut construct, _core, _lines) = on_core("open-level", cube_core(json!([])));
     construct.settings.value.cube_manager = RUNS.into();
     construct.pose.pitch = 0.3;
-    construct.open_cube(2).unwrap();
+    construct.open_cube(2, false).unwrap();
     assert_eq!(construct.target().pitch, 0.0, "the camera stays tilted");
 }
 
@@ -2007,7 +2048,7 @@ fn a_cube_open_while_a_glide_runs_never_jumps_the_camera() {
     };
     construct.glide_to(to, 4000.0, None);
     chora_kit::clock::set(Some(0.0));
-    construct.open_cube(2).unwrap();
+    construct.open_cube(2, false).unwrap();
     let mut prev = construct.pose;
     let mut jump = 0.0_f64;
     for ms in (16..=2000).step_by(16) {

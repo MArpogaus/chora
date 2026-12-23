@@ -65,8 +65,8 @@ impl Plugin for Construct {
                 Ok(Value::Null)
             }
             "cube.open" => {
-                let OpenCube { faces } = runtime::params(params)?;
-                self.open_cube(faces).map_err(rejected)
+                let OpenCube { faces, back } = runtime::params(params)?;
+                self.open_cube(faces, back).map_err(rejected)
             }
             cube::LIST => Ok(json!(self.cube_listing())),
             cube::TURN => {

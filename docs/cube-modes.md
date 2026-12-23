@@ -33,8 +33,11 @@ input, and the mode after the turn is the mode before it. A click on a
 face during a turn does nothing. A cube that the person opens, by
 `Super+C`, the row `A cube of desktops` of the start card or the hint
 `Cube`, starts in navigate mode: the person sees the cube of desktops
-and steps into a face. A cube that `cube.open` opens starts in use
-mode, as a fly-in ends today. A lock
+and steps into a face. It opens where it stands: the cube fades in
+beside the panes, the panes before it glide aside, and the camera stays,
+so that no face fills the screen that the person did not fly into. A
+cube that `cube.open` opens with `back` does the same; without it the
+cube starts in use mode, as a fly-in ends. A lock
 ends neither mode; an unlocked session shows the mode of before.
 
 ## Flows
