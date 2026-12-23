@@ -85,7 +85,10 @@ fn rows(look: &Look<'_>, (text, weight): (&str, u16), size: f64, inner: f64) -> 
     (high / one.max(1.0)).round().max(1.0)
 }
 
-/// The fill of a note and its words, for a pane of `size`.
+/// The fill of a note and its words, for a pane of `size`. They fade in
+/// with a group of their own: the frames of the camera and of a turning
+/// cylinder update the pane, its mirror image and the source, and an update
+/// ends the animation of its node.
 pub(crate) fn nodes(look: &Look<'_>, pane: &Pane, words: [&str; 2]) -> Vec<Command> {
     let Some(card) = pane.texture() else {
         return Vec::new();
@@ -101,9 +104,15 @@ pub(crate) fn nodes(look: &Look<'_>, pane: &Pane, words: [&str; 2]) -> Vec<Comma
         size: Some(pane.size),
         ..PropsUpdate::default()
     };
+    let clear = PropsUpdate {
+        opacity: Some(0.0),
+        ..PropsUpdate::default()
+    };
+    let comes = format!("{}-comes", pane.source);
     let mut commands = vec![
         create(&pane.source, NodeKind::Group, &pane.node(), whole),
-        create(&card, NodeKind::Rect, &pane.source, fill),
+        create(&comes, NodeKind::Group, &pane.source, clear),
+        create(&card, NodeKind::Rect, &comes, fill),
     ];
     commands.extend(lines(look, pane.size, words).map(|line| {
         let props = PropsUpdate {
@@ -117,10 +126,11 @@ pub(crate) fn nodes(look: &Look<'_>, pane: &Pane, words: [&str; 2]) -> Vec<Comma
         create(
             &format!("{}-{}", pane.source, line.role),
             NodeKind::Text,
-            &pane.source,
+            &comes,
             props,
         )
     }));
+    commands.push(fade(&comes, 1.0, FADE_IN));
     commands
 }
 
@@ -179,8 +189,7 @@ impl Construct {
         };
         let pane = self.note_pane(note, size, spot);
         let name = pane.name.clone();
-        let mut nodes = self.fitted(|s| s.pane_nodes(&pane))?;
-        nodes.extend([pane.node(), pane.mirror()].map(|id| fade(&id, 1.0, FADE_IN)));
+        let nodes = self.fitted(|s| s.pane_nodes(&pane))?;
         self.rt.conn.apply(nodes)?;
         self.panes.push(pane);
         if let Some(seat) = onto {

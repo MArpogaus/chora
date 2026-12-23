@@ -698,14 +698,13 @@ impl Construct {
     /// construct itself, which takes the input through the ray of the
     /// core, or else a shader node that shows the source through a node
     /// texture, or the card of a note. Both are clear while the window has
-    /// no buffer, and a note fades in.
+    /// no buffer.
     pub(crate) fn pane_nodes(&self, pane: &Pane) -> Vec<Command> {
         let look = self.current_look();
         let focused = look.focus.as_deref() == Some(pane.name.as_str());
         let mirror = mirror_size(pane.size);
         let k = pane.size[0] / mirror[0];
-        let note = matches!(pane.content, Content::Note { .. });
-        let clear = (note || pane.window().is_some_and(|w| self.waits(w))).then_some(0.0);
+        let clear = (pane.window().is_some_and(|w| self.waits(w))).then_some(0.0);
         let mut commands = vec![
             create(
                 &pane.mirror(),

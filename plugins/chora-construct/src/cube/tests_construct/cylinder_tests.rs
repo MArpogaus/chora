@@ -216,6 +216,38 @@ fn a_note_shows_its_words() {
     assert_eq!(list["panes"][1]["kind"], "note", "{list}");
 }
 
+/// The take of 12-23: a frame of the turn updates the nodes of the note,
+/// which ended its fade in the core, so the note stayed clear, no fire took
+/// it and only its label showed.
+#[test]
+fn a_note_fades_in_while_the_cylinder_turns_to_it() {
+    let (mut construct, core, _lines) = with_a_window("note-fades");
+    spawned(&mut construct);
+    call(&mut construct, "geometry.seat", json!({"pane": "foot"}));
+    rest(&mut construct, 10_000.0);
+    let note = json!({"title": "A fact", "text": "It is so.", "onto": "cylinder"});
+    call(&mut construct, "pane.note", note);
+    let shows = |id: &str| {
+        let model = core.model();
+        let scene = &model.lock().unwrap().scene;
+        let mut at = scene.node(id).map(|n| n.id.clone());
+        let mut opacity = 1.0;
+        while let Some(node) = at.as_deref().and_then(|id| scene.node(id)) {
+            opacity *= node.props.opacity;
+            at.clone_from(&node.parent);
+        }
+        opacity
+    };
+    let title = "construct-words-a-fact-title";
+    assert!(shows(title) < 0.1, "it starts clear");
+    for step in 1..=60 {
+        rest(&mut construct, 10_000.0 + 33.0 * f64::from(step));
+        core.model().lock().unwrap().scene.advance(33.0);
+    }
+    assert!(shows(title) > 0.99, "the words show: {}", shows(title));
+    assert!(shows("construct-note-a-fact") > 0.99, "the pane shows");
+}
+
 /// The turn keys turn the cylinder ahead by one seat, its panes with it,
 /// also without a cube.
 #[test]
