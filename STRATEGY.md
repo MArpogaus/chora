@@ -58,6 +58,11 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Beat subsets mislead: beat 9 alone toggles Super+y into a cylinder; use 1-9 for the ending.
 
 ## Done
+- 12-23 dev 7ad64aee2 (5 commits; full take rec51 9/9 on the code of 434f9199f, the rest is CI and tests): the check job of
+  CI had stopped early for weeks, so its last steps never ran. Four of them were red: the clock selftest without Pillow and
+  a rule of cut-check that took a scene node for an open entry (617673ae4), two tests that named chora-xp (bb7e80a7c), no
+  cmp and diff in the image (0a0f81765), no toolchain in the scratch workspace (7ad64aee2). The e2e job is green.
+- Practice: when a CI job gets past an old red, run all its later steps here first, also without the tools of this container.
 - 12-23 dev 434f9199f (10 commits; full take rec50 9/9, all 15 gate steps run PASS, three after a repeat): the rest of the
   owner's list.
   Demo steps: each one is a key, a click, a sentence through the voice agent or a documented call (434f9199f); the
@@ -66,7 +71,7 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   (e65c56887, 94409ea4c). The top bar stays while the cube opens (seen in rec47, no change needed).
   Found on the way: a window given to a running xp was refused now and then, as a set of grabs failed on a chord that
   the core had taken away since 5f7b990c4 (49caeac46). CI reds of e62a168c1: the quadratic remove (f4f14b645), the
-  column of gate-tiling-apps-click (6f1a41da4). CI on 434f9199f: see the run 51416736872.
+  column of gate-tiling-apps-click (6f1a41da4). CI on 434f9199f: see the run 51416737037.
 - Known: after a load in a running session the kept windows stay beside the ones that the file starts (documented).
 - 12-23 dev e62a168c1 (7 commits; 12 construct gates PASS, full take rec47 9/9): the two old fixes mc-chat-light
   (e97378760) and xp66-r2 (de667f746) on the new dev; the three causes of the red CI since 12-14 (font of the generic
