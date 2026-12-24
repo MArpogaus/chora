@@ -1,5 +1,5 @@
 font: Inter
-margin: [32, 56]
+margin: [32, 104]
 card:
   fill: [248, 249, 251]
   border: [60, 70, 90]
