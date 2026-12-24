@@ -5,11 +5,11 @@
 //! without privileges, so OK closes the dialog without a change and
 //! Apply stays gray. The sizes follow XP's dialog of 404 by 348 pixels.
 
-use std::{fmt::Write as _, path::Path};
+use std::{convert::Infallible, fmt::Write as _, path::Path};
 
 use crate::{
     context::{Act, Entry},
-    dialog::{self, BLUE, Control, Dialog, Hit, Page, Stroke, WHITE},
+    dialog::{self, BLUE, Click, Control, Dialog, Hit, Page, Stroke, WHITE},
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
@@ -102,17 +102,6 @@ fn zone_of(link: &Path) -> Option<String> {
     let link = link.to_string_lossy();
     let (_, name) = link.split_once("zoneinfo/")?;
     Some(name.to_string())
-}
-
-/// What a click asks the window manager to do.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Click {
-    /// Show the page again.
-    Redraw,
-    /// Close the dialog.
-    Close,
-    /// Open the month list below a rectangle of the client area.
-    Months(Rect, Vec<Entry>),
 }
 
 /// The open dialog, with the month that it shows and the chosen day.
@@ -260,7 +249,7 @@ impl DateDialog {
     }
 
     /// A click on a control.
-    pub fn click(&mut self, hit: &Hit) -> Click {
+    pub fn click(&mut self, hit: &Hit) -> Click<Infallible> {
         let (name, point) = match hit {
             Hit::Close => return Click::Close,
             Hit::Key(name, key) => return self.key(name, *key),
@@ -275,7 +264,7 @@ impl DateDialog {
                     .zip(1..)
                     .map(|(m, i)| Entry::item(m, Act::Month(i)).checked(i == self.month))
                     .collect();
-                return Click::Months(MONTH, entries);
+                return Click::List(MONTH, entries);
             }
             "year" => {
                 let up = point[1] < YEAR_SPIN[3] / 2;
@@ -293,7 +282,7 @@ impl DateDialog {
     }
 
     /// A key on the month, the year or the calendar.
-    fn key(&mut self, name: &str, key: Stroke) -> Click {
+    fn key(&mut self, name: &str, key: Stroke) -> Click<Infallible> {
         match (name, key) {
             ("month", _) => return self.click(&Hit::Control(name.into(), [0, 0])),
             ("year", _) => {

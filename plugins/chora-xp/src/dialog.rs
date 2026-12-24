@@ -19,6 +19,7 @@ pub use slider::along;
 use std::fmt::Write as _;
 
 use crate::{
+    context::Entry,
     decoration::{self, BORDER, Button, SHADOW, TITLE},
     sheets,
     text::{Font, Text},
@@ -740,6 +741,20 @@ fn gradient(id: &str, stops: &str, diagonal: bool) -> String {
         let _ = write!(svg, r#"<stop offset="{offset}" stop-color="{color}"/>"#);
     }
     svg + "</linearGradient></defs>"
+}
+
+/// What a click on a dialog asks the window manager to do; `T` is what only
+/// this dialog asks.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Click<T> {
+    /// Show the page again.
+    Redraw,
+    /// Close without a change.
+    Close,
+    /// Open a drop-down list below a rectangle of the client area.
+    List(Rect, Vec<Entry>),
+    /// The dialog's own.
+    Own(T),
 }
 
 /// What a click in a dialog did.

@@ -14,7 +14,7 @@ use std::fmt::Write as _;
 
 use crate::{
     config::{KeyAction, Look},
-    dialog::{Control, Dialog, Hit, Page, SCROLL, Stroke, bar_click, scroll_bar, thumb},
+    dialog::{Click, Control, Dialog, Hit, Page, SCROLL, Stroke, bar_click, scroll_bar, thumb},
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
     wm::fallback,
@@ -387,7 +387,7 @@ impl HelpDialog {
     }
 
     /// A click: a topic of the pane opens, the close button closes.
-    pub fn click(&mut self, hit: &Hit) -> Click {
+    pub fn click(&mut self, hit: &Hit) -> Click<()> {
         let (name, at) = match hit {
             Hit::Close => return Click::Close,
             Hit::Key(name, key) => return self.key(name, *key),
@@ -405,13 +405,13 @@ impl HelpDialog {
             return Click::Redraw;
         }
         match name.as_str() {
-            "helper" => Click::Helper,
+            "helper" => Click::Own(()),
             _ => Click::Redraw,
         }
     }
 
     /// A key on a topic, on the helper or on the scroll bar.
-    fn key(&mut self, name: &str, key: Stroke) -> Click {
+    fn key(&mut self, name: &str, key: Stroke) -> Click<()> {
         match key {
             Stroke::Press if name != "scroll" => self.click(&Hit::Control(name.into(), [0, 0])),
             _ => {
@@ -581,17 +581,6 @@ fn group(svg: &mut String, [x, y, w, h]: Rect) {
         w - 8,
         y + 28
     );
-}
-
-/// What a click in the help did.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Click {
-    /// Show the page again.
-    Redraw,
-    /// Close the window.
-    Close,
-    /// Open the chat.
-    Helper,
 }
 
 #[cfg(test)]

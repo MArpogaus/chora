@@ -8,7 +8,7 @@
 use std::{collections::BTreeSet, path::PathBuf};
 
 use crate::{
-    dialog::{self, Control, Dialog, Hit, Page, Stroke},
+    dialog::{self, Click, Control, Dialog, Hit, Page, Stroke},
     theme::{Picture, Rect, Theme},
 };
 
@@ -102,17 +102,6 @@ pub struct Settings {
     pub open_on_hover: bool,
     /// The places that the right column does not show.
     pub hidden: BTreeSet<Place>,
-}
-
-/// What a click asks the window manager to do.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Outcome {
-    /// Show the page again.
-    Redraw,
-    /// Close without a change.
-    Close,
-    /// Take the settings, and close.
-    Take(Settings),
 }
 
 /// The client area.
@@ -257,23 +246,23 @@ impl StartDialog {
     }
 
     /// A click on a control, by the pointer or the keyboard.
-    pub fn click(&mut self, hit: &Hit) -> Outcome {
+    pub fn click(&mut self, hit: &Hit) -> Click<Settings> {
         let name = match hit {
-            Hit::Close => return Outcome::Close,
+            Hit::Close => return Click::Close,
             Hit::Key(name, key) if name == "count" => {
                 self.step(match key {
                     Stroke::Up | Stroke::Right => 1,
                     Stroke::Down | Stroke::Left => -1,
                     Stroke::Press => 0,
                 });
-                return Outcome::Redraw;
+                return Click::Redraw;
             }
             Hit::Control(name, [_, y]) if name == "count" => {
                 self.step(if *y < COUNT_SPIN[3] / 2 { 1 } else { -1 });
-                return Outcome::Redraw;
+                return Click::Redraw;
             }
             Hit::Control(name, _) => name.as_str(),
-            Hit::Key(..) => return Outcome::Redraw,
+            Hit::Key(..) => return Click::Redraw,
         };
         match name {
             "tab-0" => self.tab = 0,
@@ -281,11 +270,11 @@ impl StartDialog {
             "large" => self.shown.icons = Icons::Large,
             "small" => self.shown.icons = Icons::Small,
             "hover" => self.shown.open_on_hover = !self.shown.open_on_hover,
-            "ok" => return Outcome::Take(self.shown.clone()),
-            "cancel" => return Outcome::Close,
+            "ok" => return Click::Own(self.shown.clone()),
+            "cancel" => return Click::Close,
             _ => self.toggle(name),
         }
-        Outcome::Redraw
+        Click::Redraw
     }
 
     /// Shows or hides the place of a check box.
@@ -317,7 +306,7 @@ mod tests {
         )
     }
 
-    fn click(panel: &mut StartDialog, name: &str) -> Outcome {
+    fn click(panel: &mut StartDialog, name: &str) -> Click<Settings> {
         panel.click(&Hit::Control(name.into(), [1, 1]))
     }
 
@@ -329,7 +318,7 @@ mod tests {
         for name in [
             "small", "count", "tab-1", "hover", "Search", "Run...", "Run...",
         ] {
-            assert_eq!(click(&mut panel, name), Outcome::Redraw, "{name}");
+            assert_eq!(click(&mut panel, name), Click::Redraw, "{name}");
         }
         let want = Settings {
             icons: Icons::Small,
@@ -337,9 +326,9 @@ mod tests {
             open_on_hover: !old.open_on_hover,
             hidden: [Place::Search].into(),
         };
-        assert_eq!(click(&mut panel, "ok"), Outcome::Take(want));
-        assert_eq!(click(&mut panel, "cancel"), Outcome::Close);
-        assert_eq!(panel.click(&Hit::Close), Outcome::Close);
+        assert_eq!(click(&mut panel, "ok"), Click::Own(want));
+        assert_eq!(click(&mut panel, "cancel"), Click::Close);
+        assert_eq!(panel.click(&Hit::Close), Click::Close);
     }
 
     /// The number stays between 0 and 30, by the arrows of the field and by

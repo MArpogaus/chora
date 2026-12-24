@@ -17,7 +17,7 @@ fn open(reading: Reading) -> SoundDialog {
     SoundDialog::new(choice, reading, sources, [0, 0, 1280, 770])
 }
 
-fn click(panel: &mut SoundDialog, name: &str) -> Outcome {
+fn click(panel: &mut SoundDialog, name: &str) -> Click<Ask> {
     panel.click(&Hit::Control(name.into(), [1, 1]))
 }
 
@@ -27,18 +27,21 @@ fn click(panel: &mut SoundDialog, name: &str) -> Outcome {
 fn the_volume_changes_while_the_dialog_is_open() {
     let mut panel = open(LEVEL);
     let end = Hit::Control("volume".into(), [SLIDER[2], 5]);
-    assert_eq!(panel.click(&end), Outcome::Volume(Change::Set(100)));
-    assert_eq!(panel.click(&end), Outcome::Redraw, "the same place");
+    assert_eq!(panel.click(&end), Click::Own(Ask::Volume(Change::Set(100))));
+    assert_eq!(panel.click(&end), Click::Redraw, "the same place");
     let key = |stroke| Hit::Key("volume".into(), stroke);
-    let less = Outcome::Volume(Change::Set(100 - STEP));
+    let less = Click::Own(Ask::Volume(Change::Set(100 - STEP)));
     assert_eq!(panel.click(&key(Stroke::Down)), less);
     assert_eq!(
         panel.click(&key(Stroke::Up)),
-        Outcome::Volume(Change::Set(100))
+        Click::Own(Ask::Volume(Change::Set(100)))
     );
-    assert_eq!(click(&mut panel, "mute"), Outcome::Volume(Change::Mute));
+    assert_eq!(
+        click(&mut panel, "mute"),
+        Click::Own(Ask::Volume(Change::Mute))
+    );
     let same = panel.applied;
-    assert_eq!(click(&mut panel, "ok"), Outcome::Apply(same, true));
+    assert_eq!(click(&mut panel, "ok"), Click::Own(Ask::Apply(same, true)));
 }
 
 /// Without a level the slider and Mute are gray, and they come back with
@@ -55,7 +58,7 @@ fn a_mixer_without_a_level_grays_the_volume() {
     };
     let mut panel = open(Reading::NoOutput);
     assert_eq!(grays(&panel), [false, false]);
-    assert_eq!(click(&mut panel, "mute"), Outcome::Redraw);
+    assert_eq!(click(&mut panel, "mute"), Click::Redraw);
     assert!(panel.told(LEVEL));
     assert!(!panel.told(LEVEL), "nothing new");
     assert_eq!(grays(&panel), [true, true]);
@@ -69,16 +72,19 @@ fn a_mixer_without_a_level_grays_the_volume() {
 #[test]
 fn an_event_of_the_list_plays() {
     let mut panel = open(LEVEL);
-    assert_eq!(click(&mut panel, "play"), Outcome::Redraw, "none is chosen");
+    assert_eq!(click(&mut panel, "play"), Click::Redraw, "none is chosen");
     let row = |row: i32| Hit::Control("events".into(), [40, 4 + row * ROW]);
     panel.click(&row(2));
-    assert_eq!(click(&mut panel, "play"), Outcome::Play(Sound::Logon));
+    assert_eq!(
+        click(&mut panel, "play"),
+        Click::Own(Ask::Play(Sound::Logon))
+    );
     panel.click(&Hit::Key("events".into(), Stroke::Up));
     assert_eq!(panel.event, Some(1));
-    assert_eq!(click(&mut panel, "play"), Outcome::Redraw, "no such file");
+    assert_eq!(click(&mut panel, "play"), Click::Redraw, "no such file");
     panel.click(&row(2));
     panel.set_scheme(false);
-    assert_eq!(click(&mut panel, "play"), Outcome::Redraw, "no sounds");
+    assert_eq!(click(&mut panel, "play"), Click::Redraw, "no sounds");
     panel.click(&row(4));
     assert_eq!(panel.event, Some(2), "a place below the rows chooses none");
 }
@@ -93,7 +99,7 @@ fn apply_takes_the_scheme_and_the_speaker() {
     };
     let mut panel = open(LEVEL);
     assert!(!ready(&panel));
-    let Outcome::List(_, rows) = click(&mut panel, "scheme") else {
+    let Click::List(_, rows) = click(&mut panel, "scheme") else {
         panic!("the schemes open");
     };
     let row = |name, sounds| Entry::item(name, Act::Scheme(sounds));
@@ -109,11 +115,14 @@ fn apply_takes_the_scheme_and_the_speaker() {
         sounds: false,
         speaker: false,
     };
-    assert_eq!(click(&mut panel, "apply"), Outcome::Apply(want, false));
+    assert_eq!(
+        click(&mut panel, "apply"),
+        Click::Own(Ask::Apply(want, false))
+    );
     panel.applied();
     assert!(!ready(&panel));
-    assert_eq!(click(&mut panel, "cancel"), Outcome::Close);
-    assert_eq!(panel.click(&Hit::Close), Outcome::Close);
+    assert_eq!(click(&mut panel, "cancel"), Click::Close);
+    assert_eq!(panel.click(&Hit::Close), Click::Close);
     let _ = std::fs::remove_dir_all(cache);
 }
 

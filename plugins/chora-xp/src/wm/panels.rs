@@ -2,17 +2,20 @@
 
 use super::dialogs::Tasked;
 use super::{
-    Action, BARS, Bar, Change, Click, Command, DIALOGS, DateDialog, DisplayDialog, EffectsDialog,
-    HIDE_DELAY, HelpDialog, Hit, Instant, Mode, NAME, Outcome, Panel, Path, Rect, Setting, Store,
+    Action, BARS, Bar, Change, Command, DIALOGS, DateDialog, DisplayDialog, EffectsDialog,
+    HIDE_DELAY, HelpDialog, Hit, Instant, Mode, NAME, Panel, Path, Rect, Setting, Store,
     TaskbarDialog, Value, Wm, apps, context, desktop_icons, display, help, json, taskbar, volume,
     wallpaper,
 };
+use crate::control::Toggles;
+use crate::dialog::Click;
+use crate::taskbar_dialog;
 use crate::window::pixel;
 
 use crate::popup::Volume;
 use crate::sound::{self, Sound};
 use crate::sound_dialog::{self, SoundDialog};
-use crate::start_dialog::{self, StartDialog};
+use crate::start_dialog::StartDialog;
 use crate::startmenu::{self, Menu};
 
 use chora_kit::{
@@ -192,24 +195,18 @@ impl Wm {
             })
     }
 
-    /// A click on Sounds and Audio Devices Properties.
-    fn click_sound(&mut self, i: usize, hit: &Hit) -> Vec<Command> {
-        let Some(outcome) = self.panels[i].sound().map(|panel| panel.click(hit)) else {
-            return Vec::new();
-        };
-        match outcome {
-            sound_dialog::Outcome::Redraw => self.redraw_panel(i),
-            sound_dialog::Outcome::Close => self.close_panel(i),
-            sound_dialog::Outcome::Volume(change) => {
+    /// What Sounds and Audio Devices Properties asks for.
+    fn sound_asks(&mut self, i: usize, ask: sound_dialog::Ask) -> Vec<Command> {
+        match ask {
+            sound_dialog::Ask::Volume(change) => {
                 self.change_volume(change, false);
                 self.redraw_panel(i)
             }
-            sound_dialog::Outcome::Play(event) => {
+            sound_dialog::Ask::Play(event) => {
                 sound::play(event);
                 Vec::new()
             }
-            sound_dialog::Outcome::List(rect, entries) => self.open_list(i, rect, entries),
-            sound_dialog::Outcome::Apply(choice, close) => {
+            sound_dialog::Ask::Apply(choice, close) => {
                 let mut commands = if close {
                     self.close_panel(i)
                 } else {
@@ -295,59 +292,55 @@ impl Wm {
         self.redraw_panel(i)
     }
 
-    /// A click on Display Properties or its Effects.
-    pub(super) fn click_display(&mut self, i: usize, hit: &Hit) -> Vec<Command> {
-        let click = match &mut self.panels[i] {
-            Panel::Effects(panel) => {
-                match panel.click(hit) {
-                    display::Effects::Redraw => return self.redraw_panel(i),
-                    display::Effects::Take(mut toggles, dark) => {
-                        toggles.sounds = self.effects.toggles.sounds;
-                        let mut commands = self.close_panel(i);
-                        commands.extend(self.change(json!({ "effects": toggles })));
-                        self.take_dark(dark);
-                        return commands;
-                    }
-                    display::Effects::Close => {}
-                }
-                return self.close_panel(i);
-            }
-            Panel::Display(panel) => panel.click(hit),
-            _ => return Vec::new(),
+    /// What Display Properties asks for: its Effects, or the background and
+    /// the scale of its output.
+    fn display_asks(&mut self, i: usize, ask: display::Ask) -> Vec<Command> {
+        let display::Ask::Apply {
+            output,
+            style,
+            scale,
+            close,
+        } = ask
+        else {
+            return self.open_effects();
         };
-        match click {
-            display::Click::Redraw => self.redraw_panel(i),
-            display::Click::Close => self.close_panel(i),
-            display::Click::Apply {
-                style,
-                scale,
-                close,
-            } => {
-                let output = match &self.panels[i] {
-                    Panel::Display(panel) => panel.output().to_string(),
-                    _ => String::new(),
-                };
-                let mut commands = if close {
-                    self.close_panel(i)
-                } else {
-                    self.redraw_panel(i)
-                };
-                if style != self.settings.value.wallpaper.resolved(&self.theme) {
-                    commands.extend(self.change(json!({ "wallpaper": style })));
-                }
-                let current = self
-                    .outputs()
-                    .into_iter()
-                    .find(|o| o.name == output)
-                    .map(|o| o.scale);
-                if current.is_some_and(|c| (c * 100.0 - f64::from(scale)).abs() >= 0.5) {
-                    commands.extend(self.set(&Setting::Scale(scale), Some(&output)));
-                }
-                commands
-            }
-            display::Click::List(rect, entries) => self.open_list(i, rect, entries),
-            display::Click::Effects => self.open_effects(),
+        let mut commands = if close {
+            self.close_panel(i)
+        } else {
+            self.redraw_panel(i)
+        };
+        if style != self.settings.value.wallpaper.resolved(&self.theme) {
+            commands.extend(self.change(json!({ "wallpaper": style })));
         }
+        let current = (self.outputs().into_iter())
+            .find(|o| o.name == output)
+            .map(|o| o.scale);
+        if current.is_some_and(|c| (c * 100.0 - f64::from(scale)).abs() >= 0.5) {
+            commands.extend(self.set(&Setting::Scale(scale), Some(&output)));
+        }
+        commands
+    }
+
+    /// Takes the effects and dark mode from Effects, and closes it.
+    fn take_effects(&mut self, i: usize, mut toggles: Toggles, dark: bool) -> Vec<Command> {
+        toggles.sounds = self.effects.toggles.sounds;
+        let mut commands = self.close_panel(i);
+        commands.extend(self.change(json!({ "effects": toggles })));
+        self.take_dark(dark);
+        commands
+    }
+
+    /// What Taskbar and Start Menu Properties asks for.
+    fn taskbar_asks(&mut self, i: usize, ask: taskbar_dialog::Ask) -> Vec<Command> {
+        let taskbar_dialog::Ask::Apply(settings, close) = ask else {
+            return self.open_customize();
+        };
+        let mut commands = Vec::new();
+        if close {
+            commands.extend(self.close_panel(i));
+        }
+        commands.extend(self.change(json!({ "taskbar": settings })));
+        commands
     }
 
     /// A drop-down list of a dialog below a rectangle of its client area.
@@ -528,60 +521,60 @@ impl Wm {
 
     /// A click on a control of a dialog, by the pointer or the keyboard.
     pub(super) fn click_panel(&mut self, i: usize, hit: &Hit) -> Vec<Command> {
-        let mut commands = Vec::new();
-        if matches!(self.panels[i], Panel::Display(_) | Panel::Effects(_)) {
-            return self.click_display(i, hit);
-        }
-        if matches!(self.panels[i], Panel::Sound(_)) {
-            return self.click_sound(i, hit);
-        }
-        if let Panel::Help(panel) = &mut self.panels[i] {
-            match panel.click(hit) {
-                help::Click::Redraw => commands.extend(self.redraw_panel(i)),
-                help::Click::Close => commands.extend(self.close_panel(i)),
-                help::Click::Helper => {
-                    commands.extend(self.close_panel(i));
-                    self.start_program(HELPER_PROGRAM);
-                }
+        match &mut self.panels[i] {
+            Panel::Taskbar(panel) => {
+                let click = panel.click(hit);
+                self.clicked(i, click, |wm, ask| wm.taskbar_asks(i, ask))
             }
-            return commands;
-        }
-        let outcome = match (&mut self.panels[i], hit) {
-            (Panel::Start(panel), hit) => match panel.click(hit) {
-                start_dialog::Outcome::Redraw => Outcome::Redraw,
-                start_dialog::Outcome::Close => Outcome::Close,
-                start_dialog::Outcome::Take(settings) => {
-                    commands.extend(self.close_panel(i));
-                    commands.extend(self.change(json!({ "start_menu": settings })));
-                    return commands;
-                }
-            },
-            (_, Hit::Close)
-            | (Panel::Display(_) | Panel::Effects(_) | Panel::Sound(_) | Panel::Help(_), _) => {
-                Outcome::Close
+            Panel::Clock(panel) => {
+                let click = panel.click(hit);
+                self.clicked(i, click, |_, never| match never {})
             }
-            (Panel::Taskbar(panel), hit) => panel.click(hit),
-            (Panel::Clock(panel), hit) => match panel.click(hit) {
-                Click::Redraw => Outcome::Redraw,
-                Click::Close => Outcome::Close,
-                Click::Months(rect, entries) => {
-                    commands.extend(self.open_list(i, rect, entries));
-                    return commands;
-                }
-            },
-        };
-        match outcome {
-            Outcome::Redraw => commands.extend(self.redraw_panel(i)),
-            Outcome::Close => commands.extend(self.close_panel(i)),
-            Outcome::Customize => commands.extend(self.open_customize()),
-            Outcome::Apply(settings, close) => {
-                if close {
-                    commands.extend(self.close_panel(i));
-                }
-                commands.extend(self.change(json!({ "taskbar": settings })));
+            Panel::Display(panel) => {
+                let click = panel.click(hit);
+                self.clicked(i, click, |wm, ask| wm.display_asks(i, ask))
+            }
+            Panel::Effects(panel) => {
+                let click = panel.click(hit);
+                self.clicked(i, click, |wm, (to, dark)| wm.take_effects(i, to, dark))
+            }
+            Panel::Start(panel) => {
+                let click = panel.click(hit);
+                self.clicked(i, click, |wm, settings| {
+                    let mut commands = wm.close_panel(i);
+                    commands.extend(wm.change(json!({ "start_menu": settings })));
+                    commands
+                })
+            }
+            Panel::Sound(panel) => {
+                let click = panel.click(hit);
+                self.clicked(i, click, |wm, ask| wm.sound_asks(i, ask))
+            }
+            Panel::Help(panel) => {
+                let click = panel.click(hit);
+                self.clicked(i, click, |wm, ()| {
+                    let commands = wm.close_panel(i);
+                    wm.start_program(HELPER_PROGRAM);
+                    commands
+                })
             }
         }
-        commands
+    }
+
+    /// Does what a click on a dialog asks: the same in every dialog, but
+    /// for its `own`.
+    fn clicked<T>(
+        &mut self,
+        i: usize,
+        click: Click<T>,
+        own: impl FnOnce(&mut Self, T) -> Vec<Command>,
+    ) -> Vec<Command> {
+        match click {
+            Click::Redraw => self.redraw_panel(i),
+            Click::Close => self.close_panel(i),
+            Click::List(rect, entries) => self.open_list(i, rect, entries),
+            Click::Own(ask) => own(self, ask),
+        }
     }
 
     /// The wheel over a node: the table of keys of Help and Support

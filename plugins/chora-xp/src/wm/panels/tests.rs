@@ -587,8 +587,8 @@ mod display {
         wm.open_display_dialog(area);
         let i = index_of(&wm, |p| matches!(p, Panel::Display(_)));
         let before = methods.lock().unwrap().len();
-        let _ = wm.click_display(i, &Hit::Control("slider".into(), [0, 0]));
-        let _ = wm.click_display(i, &Hit::Control("apply".into(), [0, 0]));
+        let _ = wm.click_panel(i, &Hit::Control("slider".into(), [0, 0]));
+        let _ = wm.click_panel(i, &Hit::Control("apply".into(), [0, 0]));
         assert!(
             sent(&methods, before)
                 .iter()
@@ -605,8 +605,8 @@ mod display {
         let area = area_of(&wm);
         wm.open_display_dialog(area);
         let i = index_of(&wm, |p| matches!(p, Panel::Display(_)));
-        let _ = wm.click_display(i, &Hit::Control("list".into(), [10, 1]));
-        let _ = wm.click_display(i, &Hit::Control("apply".into(), [0, 0]));
+        let _ = wm.click_panel(i, &Hit::Control("list".into(), [10, 1]));
+        let _ = wm.click_panel(i, &Hit::Control("apply".into(), [0, 0]));
         assert!(
             wm.panels.iter().any(|p| matches!(p, Panel::Display(_))),
             "Apply keeps the dialog"
@@ -621,27 +621,13 @@ mod display {
         let area = area_of(&wm);
         wm.open_display_dialog(area);
         let i = index_of(&wm, |p| matches!(p, Panel::Display(_)));
-        let _ = wm.click_display(i, &Hit::Control("unknown".into(), [0, 0]));
+        let _ = wm.click_panel(i, &Hit::Control("unknown".into(), [0, 0]));
         assert!(
             wm.panels.iter().any(|p| matches!(p, Panel::Display(_))),
             "an unknown control keeps the dialog"
         );
         click(&mut wm, i, "ok");
         assert!(!wm.panels.iter().any(|p| matches!(p, Panel::Display(_))));
-    }
-
-    /// A hit on a dialog that is not Display Properties changes nothing
-    /// of the Display Properties, and there is none to change.
-    #[test]
-    fn a_hit_on_another_dialog_changes_no_display() {
-        let (mut wm, _methods) = wm_on_fake_core("display-other");
-        let area = area_of(&wm);
-        wm.open_date_dialog(area);
-        let i = index_of(&wm, |p| matches!(p, Panel::Clock(_)));
-        assert_eq!(
-            wm.click_display(i, &Hit::Close),
-            [] as [chora_scene::Command; 0]
-        );
     }
 }
 
@@ -690,9 +676,9 @@ mod effects {
         let (mut wm, _methods) = wm_on_fake_core("effects-keep");
         wm.open_effects();
         let i = index_of(&wm, |p| matches!(p, Panel::Effects(_)));
-        let _ = wm.click_display(i, &Hit::Control("none".into(), [0, 0]));
+        let _ = wm.click_panel(i, &Hit::Control("none".into(), [0, 0]));
         assert!(wm.panels.iter().any(|p| matches!(p, Panel::Effects(_))));
-        let _ = wm.click_display(i, &Hit::Close);
+        let _ = wm.click_panel(i, &Hit::Close);
         assert!(!wm.panels.iter().any(|p| matches!(p, Panel::Effects(_))));
     }
 }

@@ -19,7 +19,7 @@ use chora_kit::{
 
 use crate::{
     context::{Act, Entry},
-    dialog::{self, BLACK, BLUE, Control, Dialog, Hit, Page, Stroke},
+    dialog::{self, BLACK, BLUE, Click, Control, Dialog, Hit, Page, Stroke},
     level::{Shown, percent_at},
     sound::Sound,
     text::{Font, Text},
@@ -56,18 +56,12 @@ pub struct Choice {
 }
 
 /// What a click asks the window manager to do.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Outcome {
-    /// Show the page again.
-    Redraw,
-    /// Close without a change.
-    Close,
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Ask {
     /// Change the volume, and show the page again.
     Volume(Change),
     /// Play the sound of an event.
     Play(Sound),
-    /// Open a drop-down list below a rectangle of the client area.
-    List(Rect, Vec<Entry>),
     /// Take the choice, and close the dialog or not.
     Apply(Choice, bool),
 }
@@ -273,15 +267,15 @@ impl SoundDialog {
     }
 
     /// A click on a control, by the pointer or the keyboard.
-    pub fn click(&mut self, hit: &Hit) -> Outcome {
+    pub fn click(&mut self, hit: &Hit) -> Click<Ask> {
         match hit {
-            Hit::Close => Outcome::Close,
+            Hit::Close => Click::Close,
             Hit::Key(name, key) => self.key(name, *key),
             Hit::Control(name, point) => self.control(name, *point),
         }
     }
 
-    fn control(&mut self, name: &str, [x, y]: [i32; 2]) -> Outcome {
+    fn control(&mut self, name: &str, [x, y]: [i32; 2]) -> Click<Ask> {
         match name {
             "tab-0" => self.tab = 0,
             "tab-1" => self.tab = 1,
@@ -290,7 +284,7 @@ impl SoundDialog {
             }
             "mute" => {
                 let change = self.level.as_mut().map(Shown::mute);
-                return change.map_or(Outcome::Redraw, Outcome::Volume);
+                return change.map_or(Click::Redraw, |to| Click::Own(Ask::Volume(to)));
             }
             "speaker" => self.shown.speaker = !self.shown.speaker,
             "scheme" => return self.schemes(),
@@ -300,18 +294,22 @@ impl SoundDialog {
                     self.event = Some(row);
                 }
             }
-            "play" => return self.playing().map_or(Outcome::Redraw, Outcome::Play),
-            "ok" => return Outcome::Apply(self.shown, true),
-            "apply" => return Outcome::Apply(self.shown, false),
-            "cancel" => return Outcome::Close,
+            "play" => {
+                return self
+                    .playing()
+                    .map_or(Click::Redraw, |event| Click::Own(Ask::Play(event)));
+            }
+            "ok" => return Click::Own(Ask::Apply(self.shown, true)),
+            "apply" => return Click::Own(Ask::Apply(self.shown, false)),
+            "cancel" => return Click::Close,
             _ => {}
         }
-        Outcome::Redraw
+        Click::Redraw
     }
 
     /// A key on a control that the dialog draws. The slider goes up to the
     /// right and with Up, as on XP.
-    fn key(&mut self, name: &str, key: Stroke) -> Outcome {
+    fn key(&mut self, name: &str, key: Stroke) -> Click<Ask> {
         match (name, key) {
             ("volume", Stroke::Right | Stroke::Up) => self.step(true),
             ("volume", Stroke::Left | Stroke::Down) => self.step(false),
@@ -322,15 +320,15 @@ impl SoundDialog {
                     (Some(row), -1) => row.saturating_sub(1),
                     (row, _) => row.unwrap_or(0),
                 });
-                Outcome::Redraw
+                Click::Redraw
             }
             ("scheme", _) => self.schemes(),
             ("play", Stroke::Press) => self.control(name, [0, 0]),
-            _ => Outcome::Redraw,
+            _ => Click::Redraw,
         }
     }
 
-    fn step(&mut self, up: bool) -> Outcome {
+    fn step(&mut self, up: bool) -> Click<Ask> {
         let percent = self.level.map_or(0, |level| level.percent());
         self.set(if up {
             percent + STEP
@@ -339,16 +337,16 @@ impl SoundDialog {
         })
     }
 
-    fn set(&mut self, percent: u32) -> Outcome {
+    fn set(&mut self, percent: u32) -> Click<Ask> {
         let change = (self.level.as_mut()).and_then(|level| level.set(percent));
-        change.map_or(Outcome::Redraw, Outcome::Volume)
+        change.map_or(Click::Redraw, |to| Click::Own(Ask::Volume(to)))
     }
 
-    fn schemes(&self) -> Outcome {
+    fn schemes(&self) -> Click<Ask> {
         let row = |(name, sounds)| {
             Entry::item(name, Act::Scheme(sounds)).checked(sounds == self.shown.sounds)
         };
-        Outcome::List(SCHEME, SCHEMES.map(row).into())
+        Click::List(SCHEME, SCHEMES.map(row).into())
     }
 }
 

@@ -8,7 +8,7 @@
 use std::fmt::Write as _;
 
 use crate::{
-    dialog::{self, Control, Dialog, Hit, Page},
+    dialog::{self, Click, Control, Dialog, Hit, Page},
     sheets,
     taskbar::{self, Settings},
     theme::{Picture, Rect, Theme},
@@ -29,13 +29,9 @@ const CHECK: i32 = 17;
 
 /// What a click asks the window manager to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Outcome {
-    /// Show the page again.
-    Redraw,
+pub enum Ask {
     /// Take the settings, and close the dialog or not.
     Apply(Settings, bool),
-    /// Close without a change.
-    Close,
     /// Open Customize Start Menu.
     Customize,
 }
@@ -143,12 +139,12 @@ impl TaskbarDialog {
 
     /// A click on a control: a tab shows its page, a check box flips,
     /// OK, Cancel and Apply do what they say.
-    pub fn click(&mut self, hit: &Hit) -> Outcome {
+    pub fn click(&mut self, hit: &Hit) -> Click<Ask> {
         let Hit::Control(name, _) = hit else {
             return if *hit == Hit::Close {
-                Outcome::Close
+                Click::Close
             } else {
-                Outcome::Redraw
+                Click::Redraw
             };
         };
         let s = &mut self.shown;
@@ -158,16 +154,16 @@ impl TaskbarDialog {
             "auto_hide" => s.auto_hide = !s.auto_hide,
             "on_top" => s.on_top = !s.on_top,
             "clock" => s.clock = !s.clock,
-            "ok" => return Outcome::Apply(self.shown, true),
-            "cancel" => return Outcome::Close,
-            "customize-start" => return Outcome::Customize,
+            "ok" => return Click::Own(Ask::Apply(self.shown, true)),
+            "cancel" => return Click::Close,
+            "customize-start" => return Click::Own(Ask::Customize),
             "apply" => {
                 self.applied = self.shown;
-                return Outcome::Apply(self.shown, false);
+                return Click::Own(Ask::Apply(self.shown, false));
             }
             _ => {}
         }
-        Outcome::Redraw
+        Click::Redraw
     }
 
     /// The settings changed elsewhere, as by Lock the Taskbar of the
@@ -278,16 +274,22 @@ mod tests {
             [0, 0, 1280, 770],
         );
         let click = |p: &mut TaskbarDialog, name: &str| p.click(&Hit::Control(name.into(), [1, 1]));
-        assert_eq!(click(&mut panel, "auto_hide"), Outcome::Redraw);
-        assert_eq!(click(&mut panel, "clock"), Outcome::Redraw);
+        assert_eq!(click(&mut panel, "auto_hide"), Click::Redraw);
+        assert_eq!(click(&mut panel, "clock"), Click::Redraw);
         let changed = Settings {
             auto_hide: true,
             clock: false,
             ..crate::config::defaults().taskbar
         };
-        assert_eq!(click(&mut panel, "apply"), Outcome::Apply(changed, false));
-        assert_eq!(click(&mut panel, "ok"), Outcome::Apply(changed, true));
-        assert_eq!(panel.click(&Hit::Close), Outcome::Close);
+        assert_eq!(
+            click(&mut panel, "apply"),
+            Click::Own(Ask::Apply(changed, false))
+        );
+        assert_eq!(
+            click(&mut panel, "ok"),
+            Click::Own(Ask::Apply(changed, true))
+        );
+        assert_eq!(panel.click(&Hit::Close), Click::Close);
     }
 
     #[test]

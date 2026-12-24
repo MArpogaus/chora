@@ -22,7 +22,7 @@ use crate::{
     control::Toggles,
     decoration::{self, BORDER, TITLE},
     dialog::{
-        self, BLACK, BLUE, Control, Dialog, Hit, Page, SCROLL, Stroke, WHITE, bar_click,
+        self, BLACK, BLUE, Click, Control, Dialog, Hit, Page, SCROLL, Stroke, WHITE, bar_click,
         scroll_bar, thumb,
     },
     text::{Font, Text},
@@ -91,14 +91,12 @@ pub struct Screen {
 
 /// What a click asks the window manager to do.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Click {
-    /// Show the page again.
-    Redraw,
-    /// Close without a change.
-    Close,
+pub enum Ask {
     /// Take the background and the scale of the output, and close the
     /// dialog or not.
     Apply {
+        /// The output whose settings the dialog shows.
+        output: String,
         /// The background of the desktop.
         style: Wallpaper,
         /// The scale in percent.
@@ -106,8 +104,6 @@ pub enum Click {
         /// OK closes the dialog, Apply keeps it.
         close: bool,
     },
-    /// Open a drop-down list below a rectangle of the client area.
-    List(Rect, Vec<Entry>),
     /// Open the effects.
     Effects,
 }
@@ -500,7 +496,7 @@ impl DisplayDialog {
     }
 
     /// A click on a control.
-    pub fn click(&mut self, hit: &Hit) -> Click {
+    pub fn click(&mut self, hit: &Hit) -> Click<Ask> {
         let (name, point) = match hit {
             Hit::Close => return Click::Close,
             Hit::Key(name, key) => return self.key(name, *key),
@@ -537,18 +533,19 @@ impl DisplayDialog {
                 let tick = nearest_tick(point[0]);
                 self.scale = SCALES[SCALES.len() - 1 - tick];
             }
-            "effects" => return Click::Effects,
+            "effects" => return Click::Own(Ask::Effects),
             "ok" | "apply" => {
                 let close = name == "ok";
                 if !close {
                     self.applied = self.shown.clone();
                     self.screen.scale = self.scale;
                 }
-                return Click::Apply {
+                return Click::Own(Ask::Apply {
+                    output: self.screen.output.clone(),
                     style: self.shown.clone(),
                     scale: self.scale,
                     close,
-                };
+                });
             }
             "cancel" => return Click::Close,
             _ => {}
@@ -557,7 +554,7 @@ impl DisplayDialog {
     }
 
     /// A key on the list, on the slider or on one of the drop-down lists.
-    fn key(&mut self, name: &str, key: Stroke) -> Click {
+    fn key(&mut self, name: &str, key: Stroke) -> Click<Ask> {
         match name {
             "position" | "color" => return self.click(&Hit::Control(name.into(), [0, 0])),
             "list" => self.step_list(key.step()),
@@ -629,11 +626,6 @@ impl DisplayDialog {
     /// A color of the palette.
     pub fn set_color(&mut self, color: [u8; 3]) {
         self.shown.color = color;
-    }
-
-    /// The output of the dialog.
-    pub fn output(&self) -> &str {
-        &self.screen.output
     }
 }
 
@@ -800,17 +792,6 @@ fn screen_saver_tab(theme: &mut Theme, body: Picture, controls: &mut Vec<Control
     body
 }
 
-/// What a click on Effects does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Effects {
-    /// Show the page again.
-    Redraw,
-    /// Close without a change.
-    Close,
-    /// Take the effects and dark mode, and close.
-    Take(Toggles, bool),
-}
-
 /// XP's Effects of Appearance, with the effects of chora-xp: wobbly
 /// windows and the magic lamp, and dark mode of the shared parts (the helper, the notices and the apps; Luna stays,
 /// XP had no dark theme).
@@ -868,12 +849,12 @@ impl EffectsDialog {
 
     /// A click: a check box flips; OK takes the effects, Cancel and the
     /// close button close without them.
-    pub fn click(&mut self, hit: &Hit) -> Effects {
+    pub fn click(&mut self, hit: &Hit) -> Click<(Toggles, bool)> {
         let Hit::Control(name, _) = hit else {
             return if *hit == Hit::Close {
-                Effects::Close
+                Click::Close
             } else {
-                Effects::Redraw
+                Click::Redraw
             };
         };
         let t = &mut self.toggles;
@@ -881,11 +862,11 @@ impl EffectsDialog {
             "wobbly" => t.wobbly = !t.wobbly,
             "lamp" => t.lamp = !t.lamp,
             "dark" => self.dark = !self.dark,
-            "ok" => return Effects::Take(self.toggles, self.dark),
-            "cancel" => return Effects::Close,
+            "ok" => return Click::Own((self.toggles, self.dark)),
+            "cancel" => return Click::Close,
             _ => {}
         }
-        Effects::Redraw
+        Click::Redraw
     }
 }
 
@@ -911,7 +892,7 @@ mod tests {
         DisplayDialog::new(style, screen, tab, [0, 0, 1280, 770], art)
     }
 
-    fn click(p: &mut DisplayDialog, name: &str, at: [i32; 2]) -> Click {
+    fn click(p: &mut DisplayDialog, name: &str, at: [i32; 2]) -> Click<Ask> {
         p.click(&Hit::Control(name.into(), at))
     }
 
@@ -937,14 +918,16 @@ mod tests {
         assert_eq!(file(&p.shown), Some(&"/w/wall0.png".into()));
         p.set_position(0);
         p.set_color([0, 0, 0]);
-        let Click::Apply {
+        let Click::Own(Ask::Apply {
+            output,
             style,
             scale,
             close,
-        } = click(&mut p, "apply", [1, 1])
+        }) = click(&mut p, "apply", [1, 1])
         else {
             panic!("apply");
         };
+        assert_eq!(output, "WL-1");
         assert_eq!(style.position, Position::Center);
         assert_eq!((style.color, scale, close), ([0, 0, 0], 125, false));
         assert_eq!(click(&mut p, "cancel", [1, 1]), Click::Close);
@@ -976,7 +959,7 @@ mod tests {
         assert_eq!(p.logical(p.scale), [800, 500]);
         click(&mut p, "slider", [SLIDER[2], 10]);
         assert_eq!(p.scale, 100);
-        let Click::Apply { scale, close, .. } = click(&mut p, "ok", [1, 1]) else {
+        let Click::Own(Ask::Apply { scale, close, .. }) = click(&mut p, "ok", [1, 1]) else {
             panic!("ok");
         };
         assert_eq!((scale, close), (100, true));
@@ -986,13 +969,13 @@ mod tests {
     fn the_effects_change_on_ok() {
         let mut e = EffectsDialog::new(crate::config::defaults().effects, false, [0, 0, 800, 600]);
         let hit = |n: &str| Hit::Control(n.into(), [1, 1]);
-        assert_eq!(e.click(&hit("lamp")), Effects::Redraw);
-        assert_eq!(e.click(&hit("dark")), Effects::Redraw);
-        let Effects::Take(t, dark) = e.click(&hit("ok")) else {
+        assert_eq!(e.click(&hit("lamp")), Click::Redraw);
+        assert_eq!(e.click(&hit("dark")), Click::Redraw);
+        let Click::Own((t, dark)) = e.click(&hit("ok")) else {
             panic!("ok");
         };
         assert!(!t.lamp && t.wobbly && dark);
-        assert_eq!(e.click(&Hit::Close), Effects::Close);
+        assert_eq!(e.click(&Hit::Close), Click::Close);
     }
 
     #[test]

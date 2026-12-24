@@ -38,7 +38,7 @@ use crate::{
     config::{Config, KeyAction, Look},
     context::{self, Act},
     control::{self, Setting},
-    datetime::{Click, DateDialog},
+    datetime::DateDialog,
     decoration::{self, Button, Part},
     desktop_icons::{self, DesktopIcons},
     dialog::{self, Hit},
@@ -51,7 +51,7 @@ use crate::{
     startmenu::{self, Action, Menu},
     switcher::{self, Switcher},
     taskbar::{self, Bar, DESKTOPS, Task},
-    taskbar_dialog::{Outcome, TaskbarDialog},
+    taskbar_dialog::TaskbarDialog,
     theme::{Rect, Theme},
     tooltip::Tooltip,
     wallpaper,
@@ -511,8 +511,6 @@ impl give::Windows for Wm {
         Ok(answer)
     }
 }
-
-impl Wm {}
 
 /// A settings dialog.
 enum Panel {
