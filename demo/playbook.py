@@ -14,6 +14,7 @@ recorded as one MP4 in PLAYBOOK_OUT (default /tmp/claude-0/playbook); the record
 The captions come from the file: `captions.json` in the output folder lists them per beat with the frames.
 """
 
+import fnmatch
 import glob
 import json
 import os
@@ -1151,10 +1152,17 @@ class Take:
     def centre(self, selector, output=None):
         self.t.flush("aim")
         selector = self.fill(selector)
+        if "*" in selector:
+            selector = self.named(selector, output) or selector
         c = self.S.centre(selector if ":" in selector else f"id:{selector}", output)
         if c is None:
             raise RuntimeError(f"no node {selector} on {output}")
         return c
+
+    def named(self, pattern, output=None):
+        """The id of the node on the output that the pattern names: mc draws a margin column anew under another number."""
+        shows = (n for n in self.S.query("*") if n.get("visible", True) and (n.get("rects") or {}).get(output or self.screen))
+        return next((n["id"] for n in shows if fnmatch.fnmatchcase(str(n["id"]), pattern)), None)
 
     def item(self, text):
         """The centre of the menu row with the text, on the output of the front face."""

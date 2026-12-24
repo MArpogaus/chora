@@ -567,6 +567,16 @@ class Asserts(unittest.TestCase):
         self.assertNotIn("Super+Shift+Print", str([s["steps"] for s in beat["stages"]]))
         self.assertIsNone(beats[3]["stages"][0].get("output"), "beat 3 stays on the screen of the person")
 
+    def test_a_door_of_mc_is_found_whatever_number_its_column_has(self):
+        """The column came back under another number after the question, and the click on Stop found no node (12-24)."""
+        take = playbook.Take.__new__(playbook.Take)
+        take.screen = "HEADLESS-1"
+        node = {"id": "mc-r0-right-screencast-door-hit", "rects": {"HEADLESS-3": [0, 0, 9, 9]}}
+        old = {"id": "mc-r1-right-screencast-door-hit", "rects": {}}
+        take.S = types.SimpleNamespace(query=lambda selector: [old, node])
+        self.assertEqual(take.named("mc-*-right-screencast-door-hit", "HEADLESS-3"), node["id"])
+        self.assertIsNone(take.named("mc-*-right-screencast-door-hit"))
+
     def test_a_node_assert_reads_the_screen_that_shows_it(self):
         node = {"id": "hud-card", "visible": True, "rects": {"HEADLESS-1": [0, 0, 9, 9]}}
         on_mc = {"node": {"shown": {"mc": ["hud-card"]}}}

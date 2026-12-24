@@ -75,7 +75,7 @@ beats:
   stages:
   - name: The person presses Start on the task card
     steps:
-    - {do: click, node: mc-r1-right-screencast-door-hit, at: mc}
+    - {do: click, node: mc-*-right-screencast-door-hit, at: mc}
     - {do: wait, seconds: 0.8}
     assert:
     - {recording: false}
@@ -99,7 +99,7 @@ beats:
     - {node: {absent: [hud-card]}}
   - name: Stop the recording
     steps:
-    - {do: click, node: mc-r1-right-screencast-door-hit, at: mc, notice: Screencast saved}
+    - {do: click, node: mc-*-right-screencast-door-hit, at: mc, notice: Screencast saved}
     - {do: wait, seconds: 0.5}
     assert:
     - {recording: false}
