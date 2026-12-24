@@ -2211,7 +2211,8 @@ snapshot of a window that burns over its place is one shader node with
 </code></pre></div>
 <p>The duration is in milliseconds, at
 most one minute. A later <code>animate</code> or <code>update</code> of the node ends the
-animation where it is. The end sends <code>animation.done</code>.</p>
+animation where it is; an <code>update</code> of nothing but <code>meta</code>, which shows
+nothing, lets it go on. The end sends <code>animation.done</code>.</p>
 <p>A camera moves the same way, with <code>duration</code> and <code>easing</code>. It starts
 where the camera is now, also in the middle of another move, and the end
 sends <code>animation.done</code> with the output and then <code>output.changed</code>:</p>
@@ -3664,13 +3665,16 @@ plugin answers with <code>methods.return</code>: the same <code>call</code> and 
 <code>error</code> with a <code>code</code> and a <code>message</code>. The core passes the answer to the
 caller. The <code>Client</code> of <code>chora-scene</code> answers with <code>Client::answer</code>.</p>
 <p>Each entry of <code>methods.export</code> is a plain name, or an object with <code>name</code>,
-<code>description</code>, <code>input_schema</code> and <code>privileged</code>. A method that runs a
+<code>description</code>, <code>input_schema</code>, <code>privileged</code> and <code>ask</code>. A method that runs a
 command or writes a file sets <code>"privileged": true</code>: a caller on a client
 socket then needs the capability <code>methods.privileged</code> besides
 <code>methods.call</code>. <code>settings.set</code> and <code>settings.reload</code> are always
 privileged. <code>methods.list</code> answers every exported
-method as <code>{"client", "name", "description", "input_schema", "privileged"}</code>,
-with <code>null</code> for description and schema of a plain export. <code>privileged</code> is
+method as <code>{"client", "name", "description", "input_schema", "privileged", "ask"}</code>,
+with <code>null</code> for description, schema and question of a plain export. <code>ask</code> is
+the question that a helper puts to the person before the call, one plain
+sentence without internal words, such as <code>Shall I open the cube?</code>; <code>{NAME}</code>
+in it is the parameter <code>NAME</code>. <code>privileged</code> is
 <code>true</code> for a privileged method, so a caller can ask its user first. The
 core passes description and schema through unchanged, and <code>chora-tiling</code>
 gives one to each of its methods.</p>
@@ -3862,13 +3866,23 @@ there is no session bus) the two methods still serve the plugins.</p>
 <tbody>
 <tr>
 <td><code>notify.show</code></td>
-<td><code>summary</code>, the bold title (required); <code>body</code>, the text under it; <code>app</code>, the caller; <code>icon</code>, a name of the icon theme or a path; <code>replaces</code>, the id of an earlier notice to replace in place, or null; <code>expire_ms</code>, how long it shows: <code>-1</code> (the default) for the shortest time of the settings, another time held between the shortest and the longest, <code>0</code> until a click; <code>urgency</code>, <code>normal</code> or <code>critical</code> (a critical one stays until a click, whatever <code>expire_ms</code> says)</td>
-<td><code>{id}</code>, the id of the notice; it shows after the cards before it</td>
+<td><code>summary</code>, the bold title (required); <code>body</code>, the text under it; <code>app</code>, the caller; <code>icon</code>, a name of the icon theme or a path; <code>replaces</code>, the id of an earlier notice to replace in place, or null; <code>expire_ms</code>, how long it shows: <code>-1</code> (the default) for the shortest time of the settings, another time is kept as it is, and such a notice shows at once, before the one on screen, which comes back after it; <code>0</code> until a click; <code>urgency</code>, <code>normal</code> or <code>critical</code> (a critical one stays until a click, whatever <code>expire_ms</code> says)</td>
+<td><code>{id}</code>, the id of the notice; it shows after the cards before it, but one that ends by itself never waits for one that does not</td>
 </tr>
 <tr>
 <td><code>notify.close</code></td>
 <td><code>id</code></td>
 <td>null; the notice goes, from the screen or from the queue</td>
+</tr>
+<tr>
+<td><code>notify.press</code></td>
+<td><code>id</code></td>
+<td>null; what a click on the card does: the default action of the notice, then it goes</td>
+</tr>
+<tr>
+<td><code>notify.print</code></td>
+<td><code>view</code>, the client name and look of a view, and <code>on</code></td>
+<td>null; while <code>on</code>, no card shows as long as the look of the view is on the screen, and the view hears <code>notify.changed</code> with <code>view</code> and <code>notices</code>, each with <code>id</code>, <code>summary</code>, <code>body</code> and <code>stays</code> (until a click). It ends when the view goes</td>
 </tr>
 <tr>
 <td><code>clock.step</code></td>
@@ -4024,8 +4038,8 @@ the reason, so that the model can correct its call. An unknown tool is a
 JSON-RPC error.</p>
 <p>Every method that a plugin exports is a tool of its own, named
 <code>client.method</code>, with the description and the input schema of the
-export. Its <code>_meta</code> has <code>"privileged": true</code> for a privileged method, so
-that a client of the server can ask its user first. <code>call_method</code> stays
+export. Its <code>_meta</code> has <code>"privileged": true</code> for a privileged method, and
+its question as <code>ask</code>, so that a client of the server can ask its user first. <code>call_method</code> stays
 for the general case. The tool list answers
 fresh on every <code>tools/list</code>, so a later <code>methods.export</code> needs no
 restart. A call of such a tool passes its whole arguments object as the

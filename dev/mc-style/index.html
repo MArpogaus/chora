@@ -1445,7 +1445,7 @@ pixels on a baseline grid of 28.
    an agent or an error; do not use them for decoration. A critical
    notice of mc begins with the word <code>Urgent</code>, as in
    <code>Urgent: Backup failed</code>, because the card of the notice server has no
-   colour of its own for it; a title that begins with <code>Urgent</code> keeps its
+   colour of its own for it (the margin column prints it in <code>red</code>); a title that begins with <code>Urgent</code> keeps its
    own mark, and the critical notice of another app has none.</li>
 </ol>
 <h2 id="space">Space<a class="headerlink" href="#space" title="Permanent link">&para;</a></h2>
@@ -1505,7 +1505,8 @@ pixels on a baseline grid of 28.
     words under a hairline and the head <code>Keys</code>: the key in <code>text</code> with
     weight 500, the words in <code>muted</code>, both in the style <code>margin</code>, on the
     baseline grid. It shows until the user hides the column with
-    <code>Super+n</code>; <code>Super+F1</code> shows all keys in its place. The list is on
+    <code>Super+n</code>; then <code>Show column</code> stands in the footer and a click brings
+    it back. <code>Super+F1</code> shows all keys in its place. The list is on
     <code>Super+F1</code>, not on <code>F1</code>, because a plain F1 belongs to a program in a
     scene and needs the grant <code>input.grab-any</code>.
     The full list goes by task, in the words of the six rows. It names
@@ -1522,11 +1523,12 @@ pixels on a baseline grid of 28.
     They stay while the chat is open. A wheel over the volume door
     raises or lowers the level by one step per notch; a touchpad swipe
     adds up to one step per 40 pixels. A click on the volume door opens
-    a level control over the end of the column, in the same styles: the
-    level in <code>margin</code> at the left, the word <code>Mute</code> (<code>Unmute</code> while muted)
-    at the right, and under them a hairline track in <code>faint</code> with a fill
+    a level control over the last three rows above the doors, without a
+    box: a hairline as over the key list, the level in <code>margin</code> at the
+    left, the word <code>Mute</code> (<code>Unmute</code> while muted) flush right, and under
+    them a hairline track in <code>faint</code> with a fill
     in <code>text</code> that ends in a bar of 2 by 14 pixels. A click or a drag on
-    the track sets the level in steps of 5 percent, a wheel over the box
+    the track sets the level in steps of 5 percent, a wheel over the rows
     steps as over the door, and a click on <code>Mute</code> mutes and unmutes.
     A second click on the door, a click elsewhere and <code>Esc</code> close it; the
     volume keys keep working while it shows.

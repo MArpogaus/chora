@@ -2410,14 +2410,15 @@ the edge. A click of the left button closes the window; under the pointer
 the cross turns <code>urgent</code>. It fades in with the focus, shows on no other
 window. In fullscreen it sits inside the top right corner of the screen, 8 px
 down, since half of it would be off the screen. It is the group <code>tx-ID</code> after <code>tc-ID</code>, with
-the disc <code>txd-ID</code> that takes the click and the two strokes <code>txa-ID</code> and
-<code>txb-ID</code> of the cross. <code>tests/gate-tiling-close.sh</code> and
+the clear square <code>txd-ID</code> of 24 px that takes the click, the disc <code>txc-ID</code>
+and the two strokes <code>txa-ID</code> and <code>txb-ID</code> of the cross. <code>tests/gate-tiling-close.sh</code> and
 <code>tests/gate-tiling-close-full.sh</code> check it.</p>
 <p>Left of the close button the focused window wears a grip, a pill of 36 by 20
 px in the same colours with two bars in it, so that the mouse moves a tile
 as the keys that swap a window do: press on the grip, move over another
 tile and let go, and the two swap their places. A drag in the window itself
-is the client's (a terminal selects text). The grip is <code>txg-ID</code> with the
+is the client's (a terminal selects text). The grip is the
+clear <code>txg-ID</code>, 24 px high, over the pill <code>txp-ID</code> with the
 bars <code>txh-ID</code> and <code>txi-ID</code>; <code>tests/gate-tiling-drag.sh</code> checks it.</p>
 <p>With <code>look.animations</code> (on by default) a new window opens in 300 ms from
 60 %, opaque so that it is never see-through over a neighbour, about its
@@ -2565,11 +2566,15 @@ time on the first output, and quiet regions around it show the context:
 the running head and the clock, what the voice agent does, notes and a
 docked terminal. The voice agent and small collector scripts fill the
 scenes through methods; the plugin reads no sources itself.</p>
-<p><code>chora-mc</code> draws no notices of its own: <code>chora-notify</code> shows them in the
-mc slot (see <a href="#chora-notify">chora-notify</a>). mc has no flavor target, so
-its start runs both:</p>
-<div class="highlight"><pre><span></span><code>chora<span class="w"> </span>--<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'chora-notify --assets /usr/share/chora/mc/notify \</span>
-<span class="s1">    --config /usr/share/chora/mc/notify/notify.yaml &amp; exec chora-mc'</span>
+<p><code>chora-notify</code> is the server of the notices, and <code>chora-mc</code> prints them in
+its margin column, between the chat and the keys: those that stay until a
+click first, then the newest, three at most, with the count in the head and
+<code>Clear</code> beside it. A click on a notice does its action and takes it away.
+While the chat is open, one line under its head counts them; while the
+column hides, <code>chora-notify</code> shows its card (see
+<a href="#chora-notify">chora-notify</a>). mc has no flavor target, so its start runs
+both:</p>
+<div class="highlight"><pre><span></span><code>chora<span class="w"> </span>--<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'chora-notify &amp; exec chora-mc'</span>
 </code></pre></div>
 <p>By default mc claims no windows: it shows its scenes, for example as the
 source of a plugin pane beside chora-construct or chora-tiling. With
@@ -2635,8 +2640,11 @@ clients use <code>agent.set</code> and <code>hud.say</code>.</p>
 <code>plugins/chora-mc/hud</code> (<a href="../hud/">HUD folders</a>): the state, the sentences
 and the questions of the voice agent, and it claims the indicator of the
 agent. mc takes no state of the agent itself but the state of its
-microphone, no <code>voice.say</code> and no <code>voice.confirm</code>, and claims no
-indicator; it still shows the helpers that <code>voice.state</code> names. A click
+microphone and no <code>voice.say</code>, and claims no indicator. A question of
+<code>voice.confirm</code> keeps a place in the margin column for the card of the
+host: the chat, the notices and the keys make room for it, the task card
+of the screencast stays, a hidden column shows until the answer, and <code>mc.chat.slot</code> names its box, or
+<code>null</code> where no column fits; it still shows the helpers that <code>voice.state</code> names. A click
 on the column of a helper in the scene <code>agents</code>, or on its row in a
 region, calls <code>assistant chat.show {name}</code>. While the event <code>assistant.chat</code> of the client
 <code>assistant</code> says that the chat is open on the output of mc, the content
@@ -2644,7 +2652,11 @@ region, calls <code>assistant chat.show {name}</code>. While the event <code>ass
 with <code>Show</code> flush right, the key list goes, and mc emits the box under the
 head <code>Chat</code> as <code>mc.chat.slot {output, rect}</code> (<code>rect</code> is
 <code>[x, y, width, height]</code> on the output, <code>null</code> when the chat closes). The
-page keeps its place. While the chat is closed the content <code>chat</code> is the
+page keeps its place. <code>mc.line.slot {output, rect}</code> names the text block
+of the page down to the links of the footer, for the spoken words of the
+host, which stand on the lines of the page there. The host tells with
+<code>assistant.word {word, muted}</code> that its word or the badge of a muted mic
+in the header changed, and mc ends the date before it at once. While the chat is closed the content <code>chat</code> is the
 door <code>Chat with a helper ...</code> with the key of the chat flush right; a
 click on it asks the host to open the chat. mc names its theme to the host
 with <code>look.theme {theme}</code> at its start, when its settings change and on
@@ -2738,7 +2750,7 @@ gets or loses the keyboard, each change in its order, also a loss and a return t
 </tr>
 <tr>
 <td><code>notify.push</code></td>
-<td>privileged. <code>title</code>, an optional <code>body</code> and an optional <code>urgency</code> (<code>low</code>, <code>normal</code> or <code>critical</code>): shows a notice through <code>chora-notify</code>, the only notification server beside mc, as <code>notify.show</code> does (<code>critical</code> stays until a click, the others show for its times; a <code>critical</code> title begins with <code>Urgent:</code>, once); mc draws no notice, no column of notifications and no urgent line of its own. An error when <code>chora-notify</code> does not run</td>
+<td>privileged. <code>title</code>, an optional <code>body</code> and an optional <code>urgency</code> (<code>low</code>, <code>normal</code> or <code>critical</code>): shows a notice through <code>chora-notify</code>, the only notification server beside mc, as <code>notify.show</code> does (<code>critical</code> stays until a click, the others show for its times; a <code>critical</code> title begins with <code>Urgent:</code>, once); the column prints it, else the card shows. An error when <code>chora-notify</code> does not run</td>
 </tr>
 <tr>
 <td><code>notify.clear</code></td>
@@ -2972,7 +2984,7 @@ row of a page makes mc emit <code>mc.row.chosen {scene, panel, index}</code>.</p
 </tr>
 <tr>
 <td><code>chat</code></td>
-<td>the chat of the HUD host in a side: a door while it is closed, the head <code>Chat</code> with the state word of the first helper (<code>No helper</code> without one), <code>Esc  Close</code> and the box of the chat while it is open; the header of the host says <code>No helper is set up.</code> when there is none. When the host does not answer, a red notice says so. The helpers of voice go when voice ends</td>
+<td>the chat of the HUD host in a side: a door while it is closed, the head <code>Chat</code> with the state word of the first helper (<code>No helper</code> without one), <code>Esc  Close</code> and the box of the chat while it is open, and the place of the question card while a helper asks; the header of the host says <code>No helper is set up.</code> when there is none. When the host does not answer, a red notice says so. The helpers of voice go when voice ends</td>
 </tr>
 <tr>
 <td><code>keys</code></td>
@@ -2981,6 +2993,10 @@ row of a page makes mc emit <code>mc.row.chosen {scene, panel, index}</code>.</p
 <tr>
 <td><code>doors</code></td>
 <td>the doors of the actions that have a key, in two lines at the foot of a side under the key list: <code>Programs</code> (the launcher), <code>Lock</code>, <code>Power</code> (the power menu), <code>Screenshot</code> and the volume (<code>Volume 40%</code>, or <code>Muted</code> or the words of a failure). A click acts as the key; a click on the volume mutes or unmutes. The volume is read every 5 s and after each change</td>
+</tr>
+<tr>
+<td><code>notices</code></td>
+<td>the notices of <code>chora-notify</code> in a side: a head with their count and <code>Clear</code>, then the title, the time and at most two lines of text of each. Nothing shows while there are none</td>
 </tr>
 <tr>
 <td><code>screencast</code></td>
@@ -3154,7 +3170,7 @@ are open. The packages install it, but its settings and files change without not
 flavor: <code>chora -- chora-construct</code> starts into it, and the directory
 <code>flavors/construct/</code> holds its target and its services: <code>chora-construct</code>,
 <code>chora-notify</code>, which shows the notices of the construct (a refusal, a
-dead key, no room) as the neutral card, and <code>chora-assistant</code>, the voice
+dead key, no room) as a card of the look, and <code>chora-assistant</code>, the voice
 HUD and the chat in the construct folder, in the theme that
 <code>look.theme</code> names. The first output shows
 a space without a grid and without lines. In the light theme, a pale sky
@@ -3276,7 +3292,7 @@ closes. The pane goes when the window closes.
 <tr>
 <td><code>launcher</code></td>
 <td><code>fuzzel</code></td>
-<td>the shell command of the key <code>launcher</code>; the first window that it starts becomes a pane</td>
+<td>the shell command of the key <code>launcher</code>; the first window that it starts becomes a pane. <code>fuzzel</code> alone is the Apps list in the glass of the theme, and the power menu is drawn the same; another command runs as it is</td>
 </tr>
 <tr>
 <td><code>fly_out</code></td>
@@ -3785,7 +3801,12 @@ settings and no other.</p>
 <tr>
 <td><code>--assets DIR</code></td>
 <td><code>CHORA_NOTIFY_ASSETS</code>, else <code>/usr/share/chora/notify/assets</code>, else <code>plugins/chora-notify/assets</code> of the source tree when the binary runs from <code>target/&lt;profile&gt;/</code></td>
-<td>the asset folder</td>
+<td>the asset folder until the HUD host names a look</td>
+</tr>
+<tr>
+<td><code>--look NAME=DIR</code></td>
+<td><code>/usr/share/chora/notify/looks/NAME</code> or <code>/usr/share/chora/flavors/NAME/assets/notify</code>, else the same in the source tree</td>
+<td>the asset folder of a look, <code>NAME-dark</code> for its dark theme; repeatable</td>
 </tr>
 <tr>
 <td><code>--config FILE</code></td>
@@ -3794,6 +3815,9 @@ settings and no other.</p>
 </tr>
 </tbody>
 </table>
+<p>The cards wear the look on the screen: the HUD host names it in the event
+<code>assistant.look {folder, dark}</code>, when it changes and when <code>chora-notify</code>
+starts. A look without a folder leaves the cards as they are.</p>
 <p><code>chora-notify</code> reads <code>chora/chora-notify.yaml</code> in <code>$XDG_CONFIG_HOME</code>, by
 default <code>~/.config</code>, or the file of <code>--config</code>. Without a file, it uses its
 default, <code>plugins/chora-notify/notify.yaml</code> of the source tree, which lists
@@ -3811,8 +3835,8 @@ file again, without its comments. Edits by hand apply with
 <tbody>
 <tr>
 <td><code>position</code></td>
-<td><code>bottom_right</code></td>
-<td>the corner of the first output where the card shows: <code>top_left</code>, <code>top_right</code>, <code>bottom_left</code> or <code>bottom_right</code></td>
+<td><code>null</code></td>
+<td>the corner of the first output where the card shows: <code>top_left</code>, <code>top_right</code>, <code>bottom_left</code> or <code>bottom_right</code>; <code>null</code>: the corner of the look, the top right in the construct and the bottom right in the others</td>
 </tr>
 <tr>
 <td><code>shortest</code></td>
@@ -3834,7 +3858,11 @@ a HUD folder, and an SVG icon links no file; else the place of the icon
 stays empty. One card shows at a time, and the others wait their turn. A
 card closes after its time: the shortest time by default, a time of the
 client between the shortest and the longest time, and never for a time
-of 0, until a click. A click on the close button dismisses the card; a
+of 0, until a click. The time that a plugin names in <code>notify.show</code> is
+kept as it is, and that card shows at once: it answers what you just
+did, such as a key for the volume. A card that ends by itself shows
+before one that stays until a click, which comes back after it. A click
+on the close button dismisses the card; a
 click on the card invokes the action <code>default</code> of the notification, if
 it has one, and dismisses it too. If another server, such as GNOME
 Shell or mako, owns the name on the bus, <code>chora-notify</code> logs the owner
@@ -3852,7 +3880,10 @@ would cover it, the card moves along the edge of its corner to the side
 of the chat toward the middle of the output, <code>margin</code> away from it; when
 the chat closes, the card goes back to its corner. <code>chora-notify</code> emits
 <code>notify.ready</code> once it listens, and the host then says <code>assistant.chat</code>
-of an open chat again, so a server that starts later steps aside too.
+of an open chat again, so a server that starts later steps aside too. The
+card keeps clear of the card of a question in the same way, whose box the
+host names in <code>assistant.question {open, output, rect}</code> each time it comes,
+moves or goes.
 <code>state.get</code> of <code>notify</code> lists the box of the card on its output as <code>rect</code>
 in <code>shown</code>, and the box of the chat that it keeps clear as <code>chat</code>.</p>
 <p>The look of the card comes from the asset folder. A folder replaces the
@@ -3868,7 +3899,7 @@ start with an error that names it. The folder holds:</p>
 <tbody>
 <tr>
 <td><code>values.yaml</code></td>
-<td><code>font</code>, the base font family (<code>sans-serif</code> is the family of the system); <code>margin</code>, the distance of the card from its corner; <code>least</code>, the least width of the card in hundredths of the output, 0 for none; <code>card</code>, with <code>fill</code>, <code>border</code> and <code>text</code> as red, green and blue, <code>radius</code>, <code>size</code>, the text size in pixels, 14 to 48 (a value outside is set to the nearest end and logged; left out, the small text of the host), and <code>tail</code>, <code>tail_base</code> and <code>tail_inset</code> for a tail below the card, which <code>tail: 0</code> leaves out; a key that the file leaves out takes the neutral value</td>
+<td><code>font</code>, the base font family (<code>sans-serif</code> is the family of the system); <code>corner</code>, where the card shows while <code>position</code> is <code>null</code>; <code>margin</code>, the distance of the card from its corner; <code>pad</code>, the space at the sides of the text and above it; <code>glass</code>, <code>light</code> or <code>dark</code> for a card in the glass of the construct, of whose <code>card</code> only <code>text</code>, <code>radius</code> and <code>size</code> count; <code>least</code>, the least width of the card in hundredths of the output, 0 for none; <code>card</code>, with <code>fill</code>, <code>border</code> and <code>text</code> as red, green and blue, <code>radius</code>, <code>size</code>, the text size in pixels, 14 to 48 (a value outside is set to the nearest end and logged; left out, the small text of the host), and <code>tail</code>, <code>tail_base</code> and <code>tail_inset</code> for a tail below the card, which <code>tail: 0</code> leaves out; a key that the file leaves out takes the neutral value</td>
 </tr>
 <tr>
 <td><code>close.svg</code>, <code>close-hover.svg</code></td>
@@ -3881,13 +3912,11 @@ start with an error that names it. The folder holds:</p>
 </tbody>
 </table>
 <p><code>plugins/chora-notify/assets</code> is the neutral folder, a flat card without a
-tail. <code>flavors/xp/assets/notify</code> is the balloon of XP.
-<code>plugins/chora-mc/notify</code> is the slot of <code>chora-mc</code>, which has no notices of
-its own: assets and <code>notify.yaml</code> put the card at the bottom left, 160 pixels
-from the edge and 56 above the bottom, in the margin between the page and its
-footer line, where it covers neither the page nor the margin column with the
-chat. Start it with <code>chora-notify --assets /usr/share/chora/mc/notify --config
-/usr/share/chora/mc/notify/notify.yaml</code>.</p>
+tail. <code>flavors/xp/assets/notify</code> is the balloon of XP.</p>
+<p>A view that has a place for the notices in its own page prints them there:
+it calls <code>notify.print</code> and hears them as <code>notify.changed</code>, and no card shows
+while its look is on the screen. <code>chora-mc</code> does so with its margin column.
+<code>plugins/chora-mc/notify</code> is an older slot of mc, a card at the bottom left.</p>
 <h2 id="chora-effects">chora-effects<a class="headerlink" href="#chora-effects" title="Permanent link">&para;</a></h2>
 <p><code>chora-effects</code> runs effects on the windows of the scene. It connects with
 the client name <code>effects</code> and is off by default: no flavor starts it, and
@@ -4211,7 +4240,7 @@ all others, so <code>chora-tiling</code> tiles them.</p>
 ├── chora-tiling.service              # chora-tiling
 ├── chora-tiling-assistant.service    # chora-assistant: the voice HUD and the chat
 ├── chora-tiling-xwayland.service     # xwayland-satellite
-├── chora-tiling-notify.service       # chora-notify: the notifications, in the neutral card
+├── chora-tiling-notify.service       # chora-notify: the notifications
 ├── chora-tiling-waybar.service       # the panel
 ├── chora-tiling-swaybg.service       # the wallpaper
 ├── wallpaper.png                     # Ink with two glows
@@ -4640,9 +4669,12 @@ and the Menu key open the menu of the selected icon, or of the desktop.</p>
 <li><strong>The taskbar</strong>: Cascade Windows and Tile Windows Horizontally (one
   above the other) or Vertically (side by side) arrange the windows of
   the current desktop on the output of the menu; Show the Desktop
-  minimizes them. Lock the Taskbar shows a check mark and changes
-  nothing else, because <code>chora-xp</code> neither moves nor sizes the taskbar.
-  Toolbars and Task Manager are gray: <code>chora-xp</code> has neither.</li>
+  minimizes them. Lock the Taskbar, Toolbars and Task Manager are gray:
+  <code>chora-xp</code> neither moves nor sizes the taskbar, and has neither of the
+  others.</li>
+<li><strong>The start button</strong>: Properties opens the tab Start Menu of Taskbar
+  and Start Menu Properties. The other rows are gray, since the start
+  menu is no folder here.</li>
 <li><strong>The clock</strong>: Adjust Date/Time, then the rows of the taskbar.
   Customize Notifications is gray.</li>
 <li><strong>The desktop</strong>: Arrange Icons By Name or Type puts the icons back
@@ -4678,10 +4710,8 @@ settings, as <code>settings.set</code> does:</p>
   opens the chat. A key that another client holds is not on the menu,
   and its refusal logs one line. A click on an entry does what its key
   does;</li>
-<li><strong>Sound</strong>: Mute and the volumes 25%, 50%, 75% and 100% of the default
-  sound output, through <code>wpctl</code>; without a volume, "Sound unavailable"
-  and an entry that says why, "wpctl not found" or "No output device",
-  or "Change failed";</li>
+<li><strong>Sounds and Audio Devices</strong>: opens Sounds and Audio Devices
+  Properties;</li>
 <li><strong>Taskbar and Start Menu</strong>: opens Taskbar and Start Menu Properties.</li>
 </ul>
 <p>Properties of the taskbar menu, and Control Panel &gt; Taskbar and Start
@@ -4705,7 +4735,8 @@ without a change. A click on a window gives the keyboard back to it.</p>
 <p>Taskbar and Start Menu Properties has two tabs:</p>
 <ul>
 <li><strong>Taskbar</strong> shows a preview of the taskbar above its check boxes. Lock
-  the taskbar only changes the check mark, as in the context menu.
+  the taskbar is gray, as in the context menu: the taskbar neither moves
+  nor changes its size.
   Auto-hide the taskbar lets the taskbars slide away half a second after
   the pointer left them, down to a strip of 2 pixels at the bottom
   edge; the pointer on the strip brings a taskbar back. The work area
@@ -4721,21 +4752,32 @@ without a change. A click on a window gives the keyboard back to it.</p>
   sound is muted or unavailable. Its width never changes; the tooltip
   that shows after half a second says <code>Volume 40%</code>, <code>Muted</code>, <code>Sound
   unavailable</code> or <code>Change failed</code>, in the language of the session. The
-  desktop buttons 1 to 4 are 24 by 24 pixels with the tooltip <code>Desktop 2
+  desktop buttons 1 to 4 are 22 by 22 pixels with the tooltip <code>Desktop 2
   of 4</code>, and the clock has the date. <code>wpctl</code> runs on a thread of its own,
-  at most 2 seconds a call, after each change and every 5 seconds; a click
-  on the speaker mutes or unmutes. The tooltip of the paperclip names the
-  first helper and its state, as in <code>coder · idle</code>, says <code>Voice off</code> while
-  the microphone is off, and says <code>No helper</code> while no helper runs. The nodes
-  of the clock and of the tooltips carry their text in <code>meta.text</code>. Group
-  similar taskbar buttons, Show Quick Launch, Hide inactive icons and
-  Customize are gray: <code>chora-xp</code> has neither grouping, Quick Launch nor
-  hidden icons.</li>
+  at most 2 seconds a call, after each change and every 5 seconds. A click
+  on the speaker opens XP's volume control, 81 by 136 pixels on the
+  taskbar: a slider that the sound follows while the button holds it, and
+  the check box Mute. The arrows move the thumb by 5 %, Page Up and Page
+  Down by 20 %, Home and End to the ends; Tab goes to the check box and
+  the space bar checks it. Escape and a click outside close it. The
+  right button on the speaker opens a menu: Adjust Audio Properties opens
+  Sounds and Audio Devices Properties. The
+  tooltip of the paperclip names the first helper and its state, as in
+  <code>coder · idle</code>, says <code>Voice off</code> while the microphone is off, and says
+  <code>No helper</code> while no helper runs. The nodes of the clock and of the
+  tooltips carry their text in <code>meta.text</code>. Group similar taskbar buttons,
+  Show Quick Launch, Hide inactive icons and Customize are gray:
+  <code>chora-xp</code> has neither grouping, Quick Launch nor hidden icons.</li>
 <li><strong>Start Menu</strong> shows a preview of the start menu. The Classic Start
-  menu and the Customize buttons are gray: <code>chora-xp</code> has only XP's
-  start menu.</li>
+  menu is gray: <code>chora-xp</code> has only XP's start menu. Customize opens
+  Customize Start Menu, whose OK changes the setting <code>start_menu</code> at
+  once: large or small icons for the programs, how many of them the left
+  column lists, 0 to 30 and no more than fit above the taskbar, whether
+  All Programs and the Control Panel open when the pointer rests on them,
+  and which places the right column shows. A browser and a mail program
+  at the top, marks of new programs and recent documents are gray.</li>
 </ul>
-<p>A double click on the clock, Adjust Date/Time of the clock menu and
+<p>A click on the clock, Adjust Date/Time of the clock menu and
 Control Panel &gt; Date and Time open XP's Date and Time Properties, drawn
 in the same way:</p>
 <ul>
@@ -4751,6 +4793,21 @@ in the same way:</p>
 <p>chora cannot set the clock of the system without privileges, so the
 dialog changes nothing: OK, Cancel and the close button close it, and
 Apply stays gray. Internet Time is left out.</p>
+<p>Adjust Audio Properties of the speaker's menu and Control Panel &gt; Sounds
+and Audio Devices open XP's Sounds and Audio Devices Properties, 404 by
+455 pixels, with a button on the taskbar and two tabs:</p>
+<ul>
+<li><strong>Volume</strong> has a slider and Mute for the default sound output. The sound
+  follows the slider at once; the arrow keys move it by 5 %. Without a
+  sound output both are gray and a line says why. Place volume icon in the
+  taskbar shows or hides the speaker, as <code>taskbar.speaker</code>.</li>
+<li><strong>Sounds</strong> has the scheme, Windows Default or No Sounds, as
+  <code>effects.sounds</code>, and the events with a sound: Exit, Log off and Log
+  on. The button with the arrow plays the sound of the chosen event; it is
+  gray when the sound theme or a player is not installed.</li>
+</ul>
+<p>OK and Apply take the scheme and the speaker. The volume of single
+speakers, other schemes and Browse are gray.</p>
 <p>Properties of the desktop menu and Control Panel &gt; Display open XP's
 Display Properties, 404 by 455 pixels, drawn in the same way. It opens on
 the tab that was open when it last closed, Themes the first time. Apply
@@ -4759,7 +4816,7 @@ the scale of the output of the dialog with <code>output.configure</code> of the
 core. Cancel and the close button close it without a change:</p>
 <ul>
 <li><strong>Themes</strong> shows the sample of the theme: the wallpaper with an active
-  window and the Recycle Bin. Windows XP is the only theme, so the list,
+  window and the Recycle Bin. Luna is the only theme, so the list,
   Save As and Delete are gray.</li>
 <li><strong>Desktop</strong> shows XP's monitor with the chosen background, and the
   list Background: (None) and the wallpapers of Control Panel &gt; Desktop,
@@ -5121,7 +5178,12 @@ that the file leaves out takes its default:</p>
 <tr>
 <td><code>taskbar</code></td>
 <td>locked, on top, with the clock, with the pager</td>
-<td><code>locked</code>, <code>auto_hide</code>, <code>on_top</code> and <code>clock</code>, as Taskbar and Start Menu Properties; <code>pager: false</code> leaves out the buttons of the desktops next to the tray, which XP has not</td>
+<td><code>locked</code>, <code>auto_hide</code>, <code>on_top</code> and <code>clock</code>, as Taskbar and Start Menu Properties; <code>speaker</code>, on without it, as Place volume icon in the taskbar of Sounds and Audio Devices; <code>pager: false</code> leaves out the buttons of the desktops next to the tray, which XP has not</td>
+</tr>
+<tr>
+<td><code>start_menu</code></td>
+<td>large icons, 6 programs, with a pause, no place hidden</td>
+<td><code>icons</code>: <code>large</code> or <code>small</code>; <code>count</code>: 0 to 30; <code>open_on_hover</code>; <code>hidden</code>: a list of <code>documents</code>, <code>pictures</code>, <code>music</code>, <code>computer</code>, <code>control_panel</code>, <code>help</code>, <code>search</code> and <code>run</code>, as Customize Start Menu</td>
 </tr>
 <tr>
 <td><code>effects</code></td>

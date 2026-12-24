@@ -1877,11 +1877,11 @@ the key, for example <code>hud.yaml: chat.size: 11 is not from 14 to 48</code>.<
 </tr>
 <tr>
 <td><code>size</code></td>
-<td>The text size in pixels of a <code>plain</code> sentence, 14 to 48, set in the font of the chat. Left out, the sentence is the small text of the host. A <code>bubble</code> sentence ignores it.</td>
+<td>The text size in pixels of a sentence, 14 to 48, set in the font of the chat. Left out, the sentence is the small text of the host. A <code>bubble</code> sentence with a size also ends at the margin of the figure, not at the edge of the output.</td>
 </tr>
 <tr>
 <td><code>width</code></td>
-<td>The widest line of a <code>plain</code> sentence in pixels, 1 to 1600. Left out, 420 pixels, or 640 with a <code>size</code>.</td>
+<td>The widest line of a <code>plain</code> sentence in pixels, 1 to 1600. Left out, 420 pixels, or 640 with a <code>size</code>. The client of the chat's <code>slot</code> can name a box for the sentence with its event <code>NAME.line.slot {output, rect}</code>: the words then start at the left edge of the box and end at its foot, on a backing as wide as the box, and <code>anchor</code> and <code>margin</code> wait for a client that names none.</td>
 </tr>
 <tr>
 <td><code>rows</code></td>
@@ -1942,7 +1942,8 @@ waits, and an arc turns while it thinks (1.2 s a turn) or works (2.4 s
 a turn). In every other state the picture of the folder stands still,
 so a still screen draws nothing.
 While the camera of the construct is in a pane, which it tells with its
-event <code>construct.view {pane: true}</code>, the island dims to 0.6 over 160 ms.
+event <code>construct.view {pane: true}</code>, the island has the strong tint of the
+glass, since the window below may have any colour.
 The event also names the window manager whose face or pane fills the
 screen, <code>face</code>: the HUD then wears the look of that manager.</p>
 <p>A picture of a figure may hold an element <code>ID-shut</code> beside an element
@@ -2065,7 +2066,11 @@ light|dark}</code>, at its start, when its settings change and on the event
 <code>assistant.ready</code>, which the host emits once it listens. Any client emits
 <code>look.theme</code> and <code>look.view {pane}</code>; the core adds the name of the emitter
 as <code>look</code>. The host listens to <code>look.*</code> and, for the view of the
-construct, to <code>construct.view</code>. It listens to <code>setting.changed</code> too: a set
+construct, to <code>construct.view {pane, face, output}</code>: whether the camera is
+in a pane, and the manager and the virtual output of the pane or the face
+that fills the screen. A box that a look names on that output, with
+<code>NAME.chat.slot</code> or <code>NAME.line.slot</code>, is a place of the screen while the
+two have one size. The host listens to <code>setting.changed</code> too: a set
 <code>appearance.dark</code> of the <a href="../configuration/#system-settings">system settings</a>
 is the theme of every look, whatever the looks named. The context field
 <code>theme</code> is that dark mode, else the theme of the client of <code>space</code>, else
@@ -2152,7 +2157,7 @@ values only. A folder without the block gets the neutral chat.</p>
 </tr>
 <tr>
 <td><code>slot</code></td>
-<td>The name of a client, for example <code>mc</code>. The window manager with that name announces a box with its event <code>NAME.chat.slot {output, rect}</code>, and the host draws the view inside the box, <code>[x, y, width, height]</code> in pixels of the output, four numbers, exactly as announced: the view never steps aside in it, and it does not move or grow while a question shows. The host clips the box to the work area and to the widest chat, 1600 pixels; a box outside the work area is no box. Only the client of that name fills the slot; the core gives a name to one client. Without a box, and after <code>rect: null</code> or when the client leaves, the view stands at <code>anchor</code>. The client also gives the theme of the look where no window manager claims the screen. A folder with a slot draws no "Chat ..." row and no row of a helper, and its question card takes the page of the look, see below.</td>
+<td>The name of a client, for example <code>mc</code>. The window manager with that name announces a box with its event <code>NAME.chat.slot {output, rect}</code>, and the host draws the view inside the box, <code>[x, y, width, height]</code> in pixels of the output, four numbers, exactly as announced: the view never steps aside in it, and it does not move or grow while a question shows. The host clips the box to the work area and to the widest chat, 1600 pixels; a box outside the work area is no box. Only the client of that name fills the slot; the core gives a name to one client. Without a box, and after <code>rect: null</code> or when the client leaves, the view stands at <code>anchor</code>. After each <code>voice.confirm</code> that asks with the chat closed the client announces the box of the question card, or <code>null</code>: the card waits for that event, 500 ms at most, or 3 seconds for a client that has announced a box of the spoken line and still runs, and stands at the top of the box, as wide as it. A question that does not fit into the box shows above the figure, like one without a box. The client also gives the theme of the look where no window manager claims the screen. A folder with a slot draws no "Chat ..." row and no row of a helper, and its question card takes the page of the look, see below.</td>
 </tr>
 </tbody>
 </table>
