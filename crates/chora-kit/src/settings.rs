@@ -234,12 +234,18 @@ impl<S: Settings> File<S> {
         }
         vec![
             runtime::method("settings.get", "Answers the settings.", json!({}), &[]),
-            runtime::privileged(runtime::method(
-                "settings.reload",
-                "Reads the settings file again, after an edit by hand, and applies it.",
-                json!({}),
-                &[],
-            )),
+            runtime::privileged(
+                [
+                    "Shall I read the settings again?",
+                    "Soll ich die Einstellungen neu lesen?",
+                ],
+                runtime::method(
+                    "settings.reload",
+                    "Reads the settings file again, after an edit by hand, and applies it.",
+                    json!({}),
+                    &[],
+                ),
+            ),
             ExportMethod::Described(DescribedMethod {
                 name: "settings.set".into(),
                 description: Some(
@@ -250,6 +256,7 @@ impl<S: Settings> File<S> {
                 ),
                 input_schema: Some(schema),
                 privileged: true,
+                ask: None,
             }),
         ]
     }

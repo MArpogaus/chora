@@ -148,15 +148,21 @@ struct Step {
 /// of the plugin.
 #[must_use]
 pub fn method() -> ExportMethod {
-    runtime::privileged(runtime::method(
-        METHOD,
-        "Stops the clock of the animations at MS milliseconds of a recording, so \
+    runtime::privileged(
+        [
+            "Shall I stop the animations for a recording?",
+            "Soll ich die Animationen für eine Aufnahme anhalten?",
+        ],
+        runtime::method(
+            METHOD,
+            "Stops the clock of the animations at MS milliseconds of a recording, so \
          that the next frame shows that time; null lets the clock run again. \
          choractl record calls it for each frame. With `hold` the clock also \
          stands between the recordings of one take.",
-        json!({"ms": {"type": ["number", "null"]}, "hold": {"type": "boolean"}}),
-        &["ms"],
-    ))
+            json!({"ms": {"type": ["number", "null"]}, "hold": {"type": "boolean"}}),
+            &["ms"],
+        ),
+    )
 }
 
 /// Takes a call of `clock.step`. The plugin then draws one frame of its

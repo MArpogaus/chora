@@ -3,7 +3,7 @@
 //! confirmation (docs/voice.md sections 5 and 6).
 
 use std::{
-    collections::{BTreeMap, HashMap, HashSet},
+    collections::{BTreeMap, HashMap},
     io::Read,
     os::{fd::AsRawFd, unix::fs::OpenOptionsExt},
     path::{Path, PathBuf},
@@ -73,7 +73,7 @@ pub struct Tools {
     pub own: String,
     /// The MCP names of the tools that their export marks privileged,
     /// also of the skipped ones (`call_method` reaches them).
-    privileged: HashSet<String>,
+    privileged: HashMap<String, Option<String>>,
     /// A question about a security setting waits for a key press:
     /// `inject_input` could press the key.
     pub physical: Arc<AtomicBool>,
@@ -98,6 +98,32 @@ pub fn child(cmd: Vec<String>, keys: Vec<String>, name: String) -> Connect {
     })
 }
 
+/// The privileged methods of a tool list, each with the question of its
+/// export.
+fn asks_of(tools: &[rmcp::model::Tool]) -> HashMap<String, Option<String>> {
+    (tools.iter())
+        .filter_map(|tool| tool.meta.as_ref().map(|meta| (&tool.name, &meta.0)))
+        .filter(|(_, meta)| meta.get("privileged") == Some(&Value::Bool(true)))
+        .map(|(name, meta)| {
+            let ask = meta.get("ask").and_then(Value::as_str);
+            (name.to_string(), ask.map(str::to_owned))
+        })
+        .collect()
+}
+
+/// Whether the params have a text, a number or a boolean for each `{NAME}`
+/// in a question.
+fn names_given(ask: &str, params: &Value) -> bool {
+    (ask.split('{').skip(1))
+        .filter_map(|part| part.split_once('}'))
+        .all(|(name, _)| {
+            matches!(
+                params[name],
+                Value::String(_) | Value::Number(_) | Value::Bool(_)
+            )
+        })
+}
+
 impl Tools {
     /// The tools of `choractl mcp` under the client name `name`.
     pub fn chora(config: &crate::config::Config, name: &str) -> Self {
@@ -114,7 +140,7 @@ impl Tools {
             service: None,
             specs: Vec::new(),
             names: HashMap::new(),
-            privileged: HashSet::new(),
+            privileged: HashMap::new(),
             skipped,
             timeout,
             vision: false,
@@ -129,22 +155,25 @@ impl Tools {
 
     /// The rule that asks before `tool` (its MCP name) with `args`, when
     /// its export is privileged: by `call_method` or as a plugin tool
-    /// `CLIENT.METHOD`. The question is `prompt`. A method of the agent
-    /// itself is no case: the call refuses it.
+    /// `CLIENT.METHOD`. The question is the one of the export, whose words
+    /// name a parameter only when the call has it, else `prompt`. A method
+    /// of the agent itself is no case: the call refuses it.
     pub fn privileged_rule(&self, tool: &str, args: &Value, prompt: &str) -> Option<Confirm> {
-        let (full, method) = if tool == "call_method" {
+        let (full, method, params) = if tool == "call_method" {
             let (client, method) = (args["client"].as_str()?, args["method"].as_str()?);
-            (format!("{client}.{method}"), method)
+            (format!("{client}.{method}"), method, &args["params"])
         } else {
-            (tool.to_owned(), tool.split_once('.')?.1)
+            (tool.to_owned(), tool.split_once('.')?.1, args)
         };
+        let ask = self.privileged.get(&full)?;
         let own = args.as_object().is_some_and(|a| self.own_client(tool, a));
-        (self.privileged.contains(&full) && !own).then(|| Confirm {
+        let filled = ask.as_deref().filter(|ask| names_given(ask, params));
+        (!own).then(|| Confirm {
             tool: format!("*.{method}"),
             commands: Vec::new(),
             argv0: Vec::new(),
             method: None,
-            prompt: prompt.into(),
+            prompt: filled.unwrap_or(prompt).into(),
         })
     }
 
@@ -276,10 +305,7 @@ impl Tools {
         };
         match service.list_all_tools().await {
             Ok(tools) => {
-                self.privileged = (tools.iter())
-                    .filter(|t| t.meta.as_ref().is_some_and(|m| m.0["privileged"] == true))
-                    .map(|t| t.name.to_string())
-                    .collect();
+                self.privileged = asks_of(&tools);
                 let tools: Vec<_> = tools
                     .into_iter()
                     .filter(|t| {
@@ -782,12 +808,11 @@ pub mod tests {
             .map(|name| {
                 let mut tool = Tool::new(name, format!("the tool {name}"), schema.clone());
                 let privileged = matches!(name, "voice.settings.reload" | "mc.app.open");
-                tool.meta = Some(MetaObject(
-                    json!({ "privileged": privileged })
-                        .as_object()
-                        .unwrap()
-                        .clone(),
-                ));
+                let mut meta = json!({ "privileged": privileged });
+                if name == "mc.app.open" {
+                    meta["ask"] = json!("Shall I start {app}?");
+                }
+                tool.meta = Some(MetaObject(meta.as_object().unwrap().clone()));
                 tool
             });
             std::future::ready(Ok(ListToolsResult::with_all_items(tools.to_vec())))
@@ -1176,12 +1201,17 @@ pub mod tests {
         };
         assert_eq!(
             ask("mc.app.open", json!({"app": "foot"})).as_deref(),
-            Some("Shall I run app open of the plugin mc: app foot?")
+            Some("Shall I start foot?")
         );
         let call = json!({"client": "mc", "method": "app.open", "params": {"app": "sh"}});
         assert_eq!(
             ask("call_method", call).as_deref(),
-            Some("Shall I run app open of the plugin mc: app sh?")
+            Some("Shall I start sh?")
+        );
+        assert_eq!(
+            ask("mc.app.open", json!({"command": "sh"})).as_deref(),
+            Some("Shall I run app open of the plugin mc: command sh?"),
+            "a question with a gap is no question"
         );
         let call = json!({"client": "mc", "method": "scene.show"});
         assert_eq!(ask("call_method", call), None, "not privileged");

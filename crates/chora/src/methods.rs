@@ -291,7 +291,7 @@ impl State {
     }
 
     /// `methods.list`: every exported method with its description and
-    /// input schema and whether it is privileged, by connection and sorted
+    /// input schema, whether it is privileged and its question, by connection and sorted
     /// by name. Plain exports answer with `null` for description and
     /// schema.
     pub fn list_methods(&self) -> Value {
@@ -310,6 +310,7 @@ impl State {
                     "description": method.description(),
                     "input_schema": method.input_schema(),
                     "privileged": method.privileged(),
+                    "ask": method.ask(),
                 }));
             }
         }
@@ -575,7 +576,7 @@ mod tests {
             "restart",
             "settings.set",
             {"name": "set_layout", "description": "Sets the layout.", "input_schema": schema},
-            {"name": "run", "privileged": true},
+            {"name": "run", "privileged": true, "ask": "Run it?"},
         ]});
         wm.ok(&mut core, "methods.export", export);
         let mut other = core.named("agent");
@@ -584,18 +585,19 @@ mod tests {
             listed,
             json!([
                 {"client": "wm", "name": "restart", "description": null,
-                 "input_schema": null, "privileged": false},
+                 "input_schema": null, "privileged": false, "ask": null},
                 {"client": "wm", "name": "run", "description": null,
-                 "input_schema": null, "privileged": true},
+                 "input_schema": null, "privileged": true, "ask": "Run it?"},
                 {
                     "client": "wm",
                     "name": "set_layout",
                     "description": "Sets the layout.",
                     "input_schema": schema,
                     "privileged": false,
+                    "ask": null,
                 },
                 {"client": "wm", "name": "settings.set", "description": null,
-                 "input_schema": null, "privileged": true},
+                 "input_schema": null, "privileged": true, "ask": null},
             ])
         );
         let id = other.send("methods.call", json!({"client": "wm", "method": "restart"}));

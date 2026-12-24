@@ -1631,13 +1631,16 @@ plugin answers with `methods.return`: the same `call` and a `result`, or an
 caller. The `Client` of `chora-scene` answers with `Client::answer`.
 
 Each entry of `methods.export` is a plain name, or an object with `name`,
-`description`, `input_schema` and `privileged`. A method that runs a
+`description`, `input_schema`, `privileged` and `ask`. A method that runs a
 command or writes a file sets `"privileged": true`: a caller on a client
 socket then needs the capability `methods.privileged` besides
 `methods.call`. `settings.set` and `settings.reload` are always
 privileged. `methods.list` answers every exported
-method as `{"client", "name", "description", "input_schema", "privileged"}`,
-with `null` for description and schema of a plain export. `privileged` is
+method as `{"client", "name", "description", "input_schema", "privileged", "ask"}`,
+with `null` for description, schema and question of a plain export. `ask` is
+the question that a helper puts to the person before the call, one plain
+sentence without internal words, such as `Shall I open the cube?`; `{NAME}`
+in it is the parameter `NAME`. `privileged` is
 `true` for a privileged method, so a caller can ask its user first. The
 core passes description and schema through unchanged, and `chora-tiling`
 gives one to each of its methods.
@@ -1924,8 +1927,8 @@ JSON-RPC error.
 
 Every method that a plugin exports is a tool of its own, named
 `client.method`, with the description and the input schema of the
-export. Its `_meta` has `"privileged": true` for a privileged method, so
-that a client of the server can ask its user first. `call_method` stays
+export. Its `_meta` has `"privileged": true` for a privileged method, and
+its question as `ask`, so that a client of the server can ask its user first. `call_method` stays
 for the general case. The tool list answers
 fresh on every `tools/list`, so a later `methods.export` needs no
 restart. A call of such a tool passes its whole arguments object as the

@@ -571,35 +571,59 @@ fn exported_methods() -> Vec<ExportMethod> {
             &[],
         ),
         runtime::method("wake", "Wakes the agent up.", none.clone(), &[]),
-        runtime::privileged(runtime::method(
-            "mute",
-            "Mutes or unmutes the mic and the speaker, each on its own; a muted mic still \
+        runtime::privileged(
+            [
+                "Shall I mute or unmute the sound?",
+                "Soll ich den Ton stumm schalten oder wieder an?",
+            ],
+            runtime::method(
+                "mute",
+                "Mutes or unmutes the mic and the speaker, each on its own; a muted mic still \
              records with the push-to-talk key.",
-            json!({"mic": {"type": "boolean"}, "speaker": {"type": "boolean"}}),
-            &[],
-        )),
-        runtime::privileged(runtime::method(
-            "confirm",
-            "Answers the question of the agent before a tool call: yes runs the call, no \
+                json!({"mic": {"type": "boolean"}, "speaker": {"type": "boolean"}}),
+                &[],
+            ),
+        ),
+        runtime::privileged(
+            [
+                "Shall I answer the open question?",
+                "Soll ich die offene Frage beantworten?",
+            ],
+            runtime::method(
+                "confirm",
+                "Answers the question of the agent before a tool call: yes runs the call, no \
              declines it.",
-            json!({"answer": {"type": "string", "enum": ["yes", "no"]}}),
-            &["answer"],
-        )),
-        runtime::privileged(runtime::method(
-            chora_kit::ask::ANSWER_METHOD,
-            "The Yes or No button of a HUD of indicator_clients that claimed the indicator on \
+                json!({"answer": {"type": "string", "enum": ["yes", "no"]}}),
+                &["answer"],
+            ),
+        ),
+        runtime::privileged(
+            [
+                "Shall I answer the open question?",
+                "Soll ich die offene Frage beantworten?",
+            ],
+            runtime::method(
+                chora_kit::ask::ANSWER_METHOD,
+                "The Yes or No button of a HUD of indicator_clients that claimed the indicator on \
              this connection: answers the question of voice.confirm with this id, also one \
              that waits for a key.",
-            json!({"id": {"type": "string"}, "yes": {"type": "boolean"}}),
-            &["id", "yes"],
-        )),
-        runtime::privileged(runtime::method(
-            "talk",
-            "The push-to-talk key of another client: down stops a reply and records, up \
+                json!({"id": {"type": "string"}, "yes": {"type": "boolean"}}),
+                &["id", "yes"],
+            ),
+        ),
+        runtime::privileged(
+            [
+                "Shall I use the microphone?",
+                "Soll ich das Mikrofon benutzen?",
+            ],
+            runtime::method(
+                "talk",
+                "The push-to-talk key of another client: down stops a reply and records, up \
              ends the utterance.",
-            json!({"down": {"type": "boolean"}}),
-            &["down"],
-        )),
+                json!({"down": {"type": "boolean"}}),
+                &["down"],
+            ),
+        ),
         runtime::method(
             "health",
             "Answers the health of the servers asr, tts, llm, mcp and chora: status ok, down \
@@ -607,51 +631,87 @@ fn exported_methods() -> Vec<ExportMethod> {
             none.clone(),
             &[],
         ),
-        runtime::privileged(runtime::method(
-            "agent",
-            "Runs a tool of the ACP agents without the LLM: tool is agent_list, agent_start \
+        runtime::privileged(
+            [
+                "Shall I give the helpers an order?",
+                "Soll ich den Helfern einen Auftrag geben?",
+            ],
+            runtime::method(
+                "agent",
+                "Runs a tool of the ACP agents without the LLM: tool is agent_list, agent_start \
              (project, name, voice), agent_say (name, text), agent_stop (name) or \
              agent_status (name); answers its text.",
-            json!({"tool": {"type": "string"}, "project": {"type": "string"},
+                json!({"tool": {"type": "string"}, "project": {"type": "string"},
                 "name": {"type": "string"}, "voice": {"type": "string"},
                 "text": {"type": "string"}}),
-            &["tool"],
-        )),
-        runtime::privileged(runtime::method(
-            "agent.read",
-            "Answers the entries of the transcript of an ACP agent after the number after: \
+                &["tool"],
+            ),
+        ),
+        runtime::privileged(
+            [
+                "Shall I read the chat with a helper?",
+                "Soll ich den Chat mit einem Helfer lesen?",
+            ],
+            runtime::method(
+                "agent.read",
+                "Answers the entries of the transcript of an ACP agent after the number after: \
              entries with seq, role and text, and the last seq; at most 64 KiB of text.",
-            json!({"name": {"type": "string"}, "after": {"type": "integer"}}),
-            &["name"],
-        )),
-        runtime::privileged(runtime::method(
-            "agent.cancel",
-            "Cancels the running prompt of an ACP agent and the prompts that wait.",
-            json!({"name": {"type": "string"}}),
-            &["name"],
-        )),
-        runtime::privileged(runtime::method(
-            "chat.open",
-            "Marks a chat of the caller with an ACP agent as open: the agent speaks its \
+                json!({"name": {"type": "string"}, "after": {"type": "integer"}}),
+                &["name"],
+            ),
+        ),
+        runtime::privileged(
+            [
+                "Shall I stop what a helper does?",
+                "Soll ich anhalten, was ein Helfer tut?",
+            ],
+            runtime::method(
+                "agent.cancel",
+                "Cancels the running prompt of an ACP agent and the prompts that wait.",
+                json!({"name": {"type": "string"}}),
+                &["name"],
+            ),
+        ),
+        runtime::privileged(
+            [
+                "Shall I open the chat with a helper?",
+                "Soll ich den Chat mit einem Helfer öffnen?",
+            ],
+            runtime::method(
+                "chat.open",
+                "Marks a chat of the caller with an ACP agent as open: the agent speaks its \
              questions but not its results. The mark ends with chat.close or when the \
              caller disconnects. A chat answers no question.",
-            json!({"name": {"type": "string"}}),
-            &["name"],
-        )),
-        runtime::privileged(runtime::method(
-            "chat.close",
-            "Ends the chat that the caller opened with an ACP agent.",
-            json!({"name": {"type": "string"}}),
-            &["name"],
-        )),
-        runtime::privileged(runtime::method(
-            "indicator.claim",
-            "Hides the state dot of the agent while the calling client is connected: the \
+                json!({"name": {"type": "string"}}),
+                &["name"],
+            ),
+        ),
+        runtime::privileged(
+            [
+                "Shall I close the chat with a helper?",
+                "Soll ich den Chat mit einem Helfer schließen?",
+            ],
+            runtime::method(
+                "chat.close",
+                "Ends the chat that the caller opened with an ACP agent.",
+                json!({"name": {"type": "string"}}),
+                &["name"],
+            ),
+        ),
+        runtime::privileged(
+            [
+                "Shall I hide the sign of the voice?",
+                "Soll ich das Zeichen der Stimme verbergen?",
+            ],
+            runtime::method(
+                "indicator.claim",
+                "Hides the state dot of the agent while the calling client is connected: the \
              caller shows the state itself, and lets it answer with confirm.answer. Only for a \
              client of indicator_clients. Call it again after the voice client connects.",
-            none,
-            &[],
-        )),
+                none,
+                &[],
+            ),
+        ),
         chora_kit::clock::method(),
     ]
 }

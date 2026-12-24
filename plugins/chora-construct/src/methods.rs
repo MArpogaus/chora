@@ -80,32 +80,47 @@ pub(crate) struct ResizePane {
 pub(crate) fn exported_methods() -> Vec<ExportMethod> {
     let name = || json!({"name": {"type": "string"}});
     let mut methods = vec![
-        runtime::privileged(runtime::method(
-            "construct.load",
-            "Loads the construct NAME from ~/.config/chora/constructs/NAME.yaml and starts \
+        runtime::privileged(
+            [
+                "Shall I open the space {name} and start its programs?",
+                "Soll ich den Raum {name} öffnen und seine Programme starten?",
+            ],
+            runtime::method(
+                "construct.load",
+                "Loads the construct NAME from ~/.config/chora/constructs/NAME.yaml and starts \
              its programs; beside another flavor, the construct takes the output.",
-            name(),
-            &["name"],
-        )),
-        runtime::privileged(runtime::method(
-            "construct.save",
-            "Saves the space as the construct NAME: the camera, the radius and the panes.",
-            name(),
-            &["name"],
-        )),
-        runtime::privileged(runtime::method(
-            "cube.open",
-            "Opens a cube of FACES virtual outputs, 4 by default, with one xp on them: each \
+                name(),
+                &["name"],
+            ),
+        ),
+        runtime::privileged(
+            [
+                "Shall I save the space as {name}?",
+                "Soll ich den Raum {name} speichern?",
+            ],
+            runtime::method(
+                "construct.save",
+                "Saves the space as the construct NAME: the camera, the radius and the panes.",
+                name(),
+                &["name"],
+            ),
+        ),
+        runtime::privileged(
+            ["Shall I open the cube?", "Soll ich den Würfel öffnen?"],
+            runtime::method(
+                "cube.open",
+                "Opens a cube of FACES virtual outputs, 4 by default, with one xp on them: each \
              output shows on a face, whose windows take the pointer. It goes when xp ends \
              or does not connect within 10 s. With BACK it stands beside the panes, as the \
              key of the cube opens it: say it for a cube next to something; without it the \
              front face fills the view.",
-            json!({
-                "faces": {"type": "integer", "minimum": 1, "maximum": 4},
-                "back": {"type": "boolean"}
-            }),
-            &[],
-        )),
+                json!({
+                    "faces": {"type": "integer", "minimum": 1, "maximum": 4},
+                    "back": {"type": "boolean"}
+                }),
+                &[],
+            ),
+        ),
         runtime::method(
             "geometry.spawn",
             "Puts a new SHAPE, a cylinder, into the space two steps ahead of the person, beside \
@@ -203,18 +218,24 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             json!({"name": {"type": "string"}, "scale": {"type": "number"}}),
             &["name", "scale"],
         ),
-        runtime::privileged(runtime::method(
-            "pane.manager",
-            "Adds a pane with a window manager: a virtual output of SIZE, 1024x768 by \
+        runtime::privileged(
+            [
+                "Shall I add a pane with the {manager} desktop?",
+                "Soll ich eine Tafel mit dem Desktop {manager} hinzufügen?",
+            ],
+            runtime::method(
+                "pane.manager",
+                "Adds a pane with a window manager: a virtual output of SIZE, 1024x768 by \
              default, with the MANAGER of the setting managers on it, such as xp or \
              tiling. Its windows take clicks through the pane. One pane per manager.",
-            json!({
-                "manager": {"type": "string"},
-                "size": {"type": "array", "items": {"type": "number"},
-                    "minItems": 2, "maxItems": 2},
-            }),
-            &["manager"],
-        )),
+                json!({
+                    "manager": {"type": "string"},
+                    "size": {"type": "array", "items": {"type": "number"},
+                        "minItems": 2, "maxItems": 2},
+                }),
+                &["manager"],
+            ),
+        ),
         runtime::method(
             "pane.remove",
             "Removes a pane by its name; its window gets a close request.",

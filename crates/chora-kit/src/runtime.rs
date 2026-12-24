@@ -805,25 +805,36 @@ pub fn method(name: &str, description: &str, properties: Value, required: &[&str
         description: Some(description.into()),
         input_schema: Some(schema),
         privileged: false,
+        ask: None,
     })
 }
 
 /// A [`method`] that a caller on a client socket may call only with the
-/// capability `methods.privileged`: one that runs a command.
+/// capability `methods.privileged`: one that runs a command. `ask` is the
+/// question that a helper puts to the person before the call, in English
+/// and in German: one plain sentence, in which `{NAME}` is the parameter
+/// `NAME`. The one of the language of the session goes with the export.
 #[must_use]
-pub fn privileged(method: ExportMethod) -> ExportMethod {
-    match method {
-        ExportMethod::Described(d) => ExportMethod::Described(DescribedMethod {
-            privileged: true,
-            ..d
-        }),
-        ExportMethod::Plain(name) => ExportMethod::Described(DescribedMethod {
+pub fn privileged([en, de]: [&str; 2], method: ExportMethod) -> ExportMethod {
+    let ask = match crate::words::Language::of_session() {
+        crate::words::Language::En => en,
+        crate::words::Language::De => de,
+    };
+    let described = match method {
+        ExportMethod::Described(d) => d,
+        ExportMethod::Plain(name) => DescribedMethod {
             name,
             description: None,
             input_schema: None,
             privileged: true,
-        }),
-    }
+            ask: None,
+        },
+    };
+    ExportMethod::Described(DescribedMethod {
+        privileged: true,
+        ask: Some(ask.into()),
+        ..described
+    })
 }
 
 /// Parses the parameters of an exported method. No parameters (`null`)
@@ -1638,11 +1649,14 @@ mod tests {
         };
         assert_eq!(d.input_schema.as_ref().unwrap()["required"], json!(["n"]));
         assert!(!d.privileged);
-        let ExportMethod::Described(p) = privileged(described) else {
+        let ExportMethod::Described(p) = privileged(["Run it?", "Starten?"], described) else {
             panic!("a described method");
         };
-        assert!(p.privileged && p.description.is_some());
-        let ExportMethod::Described(q) = privileged(ExportMethod::Plain("run.it".into())) else {
+        assert!(p.privileged && p.description.is_some() && p.ask.is_some());
+        let ExportMethod::Described(q) = privileged(
+            ["Run it?", "Starten?"],
+            ExportMethod::Plain("run.it".into()),
+        ) else {
             panic!("a described method");
         };
         assert!(q.privileged && q.name == "run.it" && q.description.is_none());

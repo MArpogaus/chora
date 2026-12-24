@@ -59,16 +59,22 @@ pub struct Floated {
 /// privileged: it hides windows in the output that a person may look at.
 #[must_use]
 pub fn method() -> ExportMethod {
-    runtime::privileged(runtime::method(
-        METHOD,
-        "Lets the windows of a virtual output float: while ON, their groups have opacity 0 \
+    runtime::privileged(
+        [
+            "Shall I take the windows out of their screen?",
+            "Soll ich die Fenster aus ihrem Bildschirm lösen?",
+        ],
+        runtime::method(
+            METHOD,
+            "Lets the windows of a virtual output float: while ON, their groups have opacity 0 \
          in the output and the answer names them, the lowest first, for node textures.",
-        json!({
-            "output": {"type": "string", "description": "The name of the virtual output."},
-            "on": {"type": "boolean", "description": "Whether its windows float."},
-        }),
-        &["output", "on"],
-    ))
+            json!({
+                "output": {"type": "string", "description": "The name of the virtual output."},
+                "on": {"type": "boolean", "description": "Whether its windows float."},
+            }),
+            &["output", "on"],
+        ),
+    )
 }
 
 /// The name of the event of a window manager with the client name

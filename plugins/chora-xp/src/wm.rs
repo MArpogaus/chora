@@ -180,19 +180,25 @@ const METHODS: [&str; 6] = [
 /// The export of `window.move`. It is privileged, as `window.give` is: it
 /// takes a window out of the view of the person.
 fn move_method() -> ExportMethod {
-    chora_kit::runtime::privileged(chora_kit::runtime::method(
-        "window.move",
-        "Moves a window to another output that chora-xp manages.",
-        serde_json::json!({
-            "surface": {"type": "string", "description": "The surface id of the window."},
-            "output": {"type": "string", "description": "The name of the output."},
-            "at": {
-                "type": "array",
-                "description": "A point of the output for the middle of the title bar.",
-            },
-        }),
-        &["surface", "output"],
-    ))
+    chora_kit::runtime::privileged(
+        [
+            "Shall I move the window to another screen?",
+            "Soll ich das Fenster auf einen anderen Bildschirm setzen?",
+        ],
+        chora_kit::runtime::method(
+            "window.move",
+            "Moves a window to another output that chora-xp manages.",
+            serde_json::json!({
+                "surface": {"type": "string", "description": "The surface id of the window."},
+                "output": {"type": "string", "description": "The name of the output."},
+                "at": {
+                    "type": "array",
+                    "description": "A point of the output for the middle of the title bar.",
+                },
+            }),
+            &["surface", "output"],
+        ),
+    )
 }
 
 /// The key that stands in when another client holds a binding of the

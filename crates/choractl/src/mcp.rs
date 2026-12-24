@@ -414,8 +414,8 @@ fn object(schema: &Value) -> JsonObject {
 
 /// One tool per exported plugin method: the name `client.method`, the
 /// description and the input schema of the export, and in its `_meta`
-/// whether the method is privileged. A plain export gets a
-/// schema that accepts any object.
+/// whether the method is privileged and the question before a call. A
+/// plain export gets a schema that accepts any object.
 fn plugin_tools(methods: &[Value]) -> Vec<Tool> {
     methods
         .iter()
@@ -431,7 +431,11 @@ fn plugin_tools(methods: &[Value]) -> Vec<Tool> {
                 .map_or_else(|| format!("Call {client}.{name}."), str::to_owned);
             let mut tool = Tool::new(format!("{client}.{name}"), description, schema);
             let privileged = method["privileged"].as_bool().unwrap_or(false);
-            tool.meta = Some(MetaObject(object(&json!({"privileged": privileged}))));
+            let mut meta = json!({"privileged": privileged});
+            if let Some(ask) = method["ask"].as_str() {
+                meta["ask"] = json!(ask);
+            }
+            tool.meta = Some(MetaObject(object(&meta)));
             Some(tool)
         })
         .collect()
@@ -1083,6 +1087,18 @@ mod tests {
         let exported = plugin_tools(&methods);
         assert_eq!(flag(&exported[0]), Some(json!(true)));
         assert_eq!(flag(&exported[1]), Some(json!(false)));
+    }
+
+    /// The question of an export goes with its tool, so that the agent
+    /// asks in the words of the plugin.
+    #[test]
+    fn a_tool_carries_the_question_of_its_export() {
+        let ask = "Shall I open the cube?";
+        let methods = vec![json!({"client": "construct", "name": "cube.open",
+                                  "privileged": true, "ask": ask})];
+        let exported = plugin_tools(&methods);
+        let meta = exported[0].meta.as_ref().map(|m| m.0["ask"].clone());
+        assert_eq!(meta, Some(json!(ask)));
     }
 
     /// `configure_output` and `reserve_space` call methods that need

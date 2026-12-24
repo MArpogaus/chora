@@ -63,13 +63,19 @@ impl State {
 #[must_use]
 pub fn methods() -> Vec<ExportMethod> {
     vec![
-        runtime::privileged(runtime::method(
-            START,
-            "Starts a screencast of the screen into a video file, with a sign on the screen \
+        runtime::privileged(
+            [
+                "Shall I record the screen?",
+                "Soll ich den Bildschirm aufnehmen?",
+            ],
+            runtime::method(
+                START,
+                "Starts a screencast of the screen into a video file, with a sign on the screen \
              while it records. The person is asked first.",
-            json!({}),
-            &[],
-        )),
+                json!({}),
+                &[],
+            ),
+        ),
         runtime::method(
             STOP,
             "Ends the screencast; answers the file.",

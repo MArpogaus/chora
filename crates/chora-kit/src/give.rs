@@ -41,22 +41,28 @@ pub struct Give {
 /// client, which may then focus, close or configure it.
 #[must_use]
 pub fn method() -> ExportMethod {
-    runtime::privileged(runtime::method(
-        METHOD,
-        "Hands a window to another window manager (D55), and answers with its surface id.",
-        json!({
-            "surface": {"type": "string", "description": "The surface id of the window."},
-            "to": {"type": "string", "description": "The client name of the window manager."},
-            "grab": {"type": "object", "description":
-                "Gives the drag too, while the user holds its button: point [x, y] of the \
-                 window under the pointer, velocity [x, y] and wobble, the state of the effect."},
-            "stay": {"type": "boolean", "description":
-                "The person gave the window with a give key or a menu row of the giver: a \
-                 receiver on another output gets it without the keyboard, which stays with \
-                 the giver (D119)."},
-        }),
-        &["surface", "to"],
-    ))
+    runtime::privileged(
+        [
+            "Shall I move the window to {to}?",
+            "Soll ich das Fenster nach {to} geben?",
+        ],
+        runtime::method(
+            METHOD,
+            "Hands a window to another window manager (D55), and answers with its surface id.",
+            json!({
+                "surface": {"type": "string", "description": "The surface id of the window."},
+                "to": {"type": "string", "description": "The client name of the window manager."},
+                "grab": {"type": "object", "description":
+                    "Gives the drag too, while the user holds its button: point [x, y] of the \
+                     window under the pointer, velocity [x, y] and wobble, the state of the effect."},
+                "stay": {"type": "boolean", "description":
+                    "The person gave the window with a give key or a menu row of the giver: a \
+                     receiver on another output gets it without the keyboard, which stays with \
+                     the giver (D119)."},
+            }),
+            &["surface", "to"],
+        ),
+    )
 }
 
 /// The windows of a window manager, for the key action `give` (D55).

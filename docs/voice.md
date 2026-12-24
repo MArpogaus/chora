@@ -666,9 +666,11 @@ confirm:
 The grant `methods.privileged` opens every privileged method of every
 plugin. `methods.list` sends the flag `privileged` of each export, and
 `choractl mcp` puts it in the `_meta` of the tool. So the agent asks
-before each tool that is privileged, also by `call_method`, with
+before each tool that is privileged, also by `call_method`, with the
+question of the export ("Shall I open the cube?"), and with
 `phrases.privileged` ("Shall I run app open of the plugin mc: app
-foot?"). No list of methods is kept in the agent. The methods
+foot?") when the export has none or the call lacks a parameter that it
+names. The detail of the card shows the whole call. No list of methods is kept in the agent. The methods
 `window.give`, `agent.set` and `notify.push` are privileged too. In a
 prompt, `{client}`, `{method}` and `{params}` name the plugin, the
 method and its params. The method is said with spaces ("app open").

@@ -25,7 +25,7 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             json!({}),
             &[],
         ),
-        runtime::privileged(runtime::method(
+        runtime::privileged(["Shall I save the page {name}? A page can start a program.", "Soll ich die Seite {name} speichern? Eine Seite kann ein Programm starten."], runtime::method(
             "scene.save",
             "Saves a scene in its file and shows the change: a grid of panels, or an app.",
             json!({
@@ -36,13 +36,13 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             }),
             &["name"],
         )),
-        runtime::privileged(runtime::method(
+        runtime::privileged(["Shall I rename the page {name} to {to}?", "Soll ich die Seite {name} in {to} umbenennen?"], runtime::method(
             "scene.rename",
             "Renames a scene: its file, its entry in the order and the scene.",
             json!({"name": {"type": "string"}, "to": {"type": "string"}}),
             &["name", "to"],
         )),
-        runtime::privileged(runtime::method(
+        runtime::privileged(["Shall I move the page {name} to place {to}?", "Soll ich die Seite {name} an Stelle {to} setzen?"], runtime::method(
             "scene.move",
             "Moves a scene to the number to, from 1, and saves the order; the scenes \
              between move by one.",
@@ -60,14 +60,14 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             }),
             &["scene", "panel", "lines"],
         ),
-        runtime::privileged(runtime::method(
+        runtime::privileged(["Shall I change the state line?", "Soll ich die Statuszeile ändern?"], runtime::method(
             "hud.set",
             "Sets the HUD line: the state of the agent, such as listening, thinking or \
              working, and a short message; both empty hide it.",
             json!({"state": {"type": "string"}, "text": {"type": "string"}}),
             &[],
         )),
-        runtime::privileged(runtime::method(
+        runtime::privileged(["Shall I show the sentence “{text}”?", "Soll ich den Satz „{text}“ zeigen?"], runtime::method(
             "hud.say",
             "Shows the text in the HUD word by word over duration_ms, the time that the \
              voice takes to speak it; a state as in hud.set shows before it.",
@@ -85,7 +85,7 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             json!({"name": {"type": "string"}}),
             &["name"],
         ),
-        runtime::privileged(runtime::method(
+        runtime::privileged(["Shall I run the command {command}?", "Soll ich den Befehl {command} ausführen?"], runtime::method(
             "app.open",
             "Starts a shell command as an app in a full-screen scene of its own.",
             json!({"command": {"type": "string"}}),
@@ -97,14 +97,14 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             json!({}),
             &[],
         ),
-        runtime::privileged(runtime::method(
+        runtime::privileged(["Shall I show or hide the {region} part of the page?", "Soll ich den Teil {region} der Seite zeigen oder verbergen?"], runtime::method(
             "region.toggle",
             "Shows or hides a region: header, footer, left, right or drawer; without shown \
              it flips. A docked app in it starts and takes the keyboard.",
             json!({"region": {"type": "string"}, "shown": {"type": "boolean"}}),
             &["region"],
         )),
-        runtime::privileged(runtime::method(
+        runtime::privileged(["Shall I put {content} on the page?", "Soll ich {content} auf die Seite setzen?"], runtime::method(
             "region.put",
             "Puts a content into a region and slot over the rules, until the next start; \
              without a region the content follows the rules again.",
@@ -127,7 +127,7 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             json!({"content": {"type": "string"}, "line": {"type": "string"}}),
             &["content", "line"],
         ),
-        runtime::privileged(runtime::method(
+        runtime::privileged(["Shall I show {content} alone?", "Soll ich {content} allein zeigen?"], runtime::method(
             "region.solo",
             "Shows a content alone in a region over any scene, such as the test overlay in \
              the drawer; without shown it flips. Answers shown.",
@@ -138,7 +138,7 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             }),
             &["content", "region"],
         )),
-        runtime::privileged(runtime::method(
+        runtime::privileged(["Shall I change what the page says about {name}?", "Soll ich ändern, was die Seite über {name} sagt?"], runtime::method(
             "agent.set",
             "Adds or changes an agent: its state (idle, listening, thinking, working, \
              speaking, question, blocked, done or asleep), its task, its last words, its \
@@ -170,7 +170,7 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             &["name"],
         ),
         runtime::method("agent.list", "Answers the agents.", json!({}), &[]),
-        runtime::privileged(runtime::method(
+        runtime::privileged(["Shall I show the notice “{title}”?", "Soll ich die Mitteilung „{title}“ zeigen?"], runtime::method(
             "notify.push",
             "Shows a notice through the notification server; a critical one stays until the person \
              closes it.",
@@ -181,7 +181,7 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             }),
             &["title"],
         )),
-        runtime::privileged(runtime::method(
+        runtime::privileged(["Shall I clear the notices?", "Soll ich die Mitteilungen entfernen?"], runtime::method(
             "notify.clear",
             "Closes the notices that mc showed.",
             json!({}),

@@ -774,6 +774,11 @@ pub struct DescribedMethod {
     /// `methods.privileged`, for example for a method that runs a command.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub privileged: bool,
+    /// The question that a helper puts to the person before it calls a
+    /// privileged method, in plain words; `{NAME}` in it is the parameter
+    /// `NAME`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ask: Option<String>,
 }
 
 impl ExportMethod {
@@ -791,6 +796,15 @@ impl ExportMethod {
         match self {
             Self::Plain(_) => None,
             Self::Described(d) => d.description.as_deref(),
+        }
+    }
+
+    /// The question before a call, unless the exporter left it out.
+    #[must_use]
+    pub fn ask(&self) -> Option<&str> {
+        match self {
+            Self::Plain(_) => None,
+            Self::Described(d) => d.ask.as_deref(),
         }
     }
 

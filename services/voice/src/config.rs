@@ -602,7 +602,8 @@ impl Config {
 impl Confirm {
     /// The question for a call with `args`: `{program}` is the program of
     /// `run_program` (its whole command line when it has arguments or a
-    /// path), `{NAME}` the argument `NAME` and `{args}` all arguments
+    /// path), `{NAME}` the argument `NAME`, or the one of the method that
+    /// `call_method` calls, and `{args}` all arguments
     /// that are a text, a number or a boolean. `{client}` and `{method}`
     /// also name the plugin tool `tool` of a rule `*.METHOD`. `{input}`
     /// is what `inject_input` types or presses, and `{params}` the
@@ -620,6 +621,10 @@ impl Confirm {
             text = text
                 .replace("{client}", client)
                 .replace("{method}", &method.replace(['.', '_'], " "));
+        }
+        let params = args["params"].as_object().filter(|_| tool == "call_method");
+        for (name, value) in params.into_iter().flatten() {
+            text = text.replace(&format!("{{{name}}}"), &spoken(value));
         }
         let scalars = args
             .as_object()
