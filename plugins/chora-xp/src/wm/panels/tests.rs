@@ -247,7 +247,9 @@ mod dialogs {
     fn a_dialog_takes_the_keyboard_and_escape_closes_it() {
         type Open = fn(&mut Wm, Rect) -> Vec<Command>;
         let all: [(&str, Open); 4] = [
-            ("xp-dlg-taskbar", Wm::open_taskbar_dialog),
+            ("xp-dlg-taskbar", |wm: &mut Wm, area| {
+                wm.open_taskbar_dialog(area, crate::taskbar_dialog::TASKBAR)
+            }),
             ("xp-dlg-display", Wm::open_display_dialog),
             ("xp-dlg-effects", |wm, _| wm.open_effects()),
             ("xp-dlg-datetime", Wm::open_date_dialog),
@@ -283,19 +285,19 @@ mod dialogs {
         assert!(wm.panels.is_empty(), "Enter presses OK");
     }
 
-    /// The keyboard works Taskbar Properties: Tab and the space bar unlock
-    /// the taskbar, an arrow opens the other tab.
+    /// The keyboard works Taskbar Properties: Tab and the space bar turn a
+    /// check box, Enter presses OK. Lock is gray and gets no frame.
     #[test]
     fn the_keyboard_works_taskbar_properties() {
         let (mut wm, _methods) = wm_on_fake_core("keys-taskbar");
         let area = area_of(&wm);
-        let locked = wm.taskbar.locked;
-        wm.open_taskbar_dialog(area);
+        let hides = wm.taskbar.auto_hide;
+        wm.open_taskbar_dialog(area, crate::taskbar_dialog::TASKBAR);
         for key in ["Tab", "space", "Return"] {
             wm.node_key(key);
         }
         assert!(wm.panels.is_empty(), "Enter presses OK");
-        assert_ne!(wm.taskbar.locked, locked, "OK takes the change");
+        assert_ne!(wm.taskbar.auto_hide, hides, "OK takes the change");
     }
 
     /// Turn Off: Enter alone ends nothing; Tab chooses a button.
@@ -706,13 +708,13 @@ mod taskbar_settings {
     #[test]
     fn ok_takes_the_taskbar_settings_and_cancel_keeps_them() {
         let (mut wm, _methods) = wm_on_fake_core("taskbar-ok");
-        wm.open_taskbar_dialog(area_of(&wm));
+        wm.open_taskbar_dialog(area_of(&wm), crate::taskbar_dialog::TASKBAR);
         let i = index_of(&wm, |p| matches!(p, Panel::Taskbar(_)));
         let auto = wm.taskbar.auto_hide;
         click(&mut wm, i, "auto_hide");
         click(&mut wm, i, "ok");
         assert_ne!(wm.taskbar.auto_hide, auto, "OK takes auto-hide");
-        wm.open_taskbar_dialog(area_of(&wm));
+        wm.open_taskbar_dialog(area_of(&wm), crate::taskbar_dialog::TASKBAR);
         let j = index_of(&wm, |p| matches!(p, Panel::Taskbar(_)));
         let on_top = wm.taskbar.on_top;
         click(&mut wm, j, "on_top");
@@ -720,14 +722,36 @@ mod taskbar_settings {
         assert_eq!(wm.taskbar.on_top, on_top, "Cancel keeps the taskbar");
     }
 
+    /// Properties of the start button opens the tab Start Menu, also in a
+    /// dialog that shows the other one.
+    #[test]
+    fn the_start_button_opens_its_properties() {
+        let (mut wm, _methods) = wm_on_fake_core("start-properties");
+        let area = area_of(&wm);
+        for act in [
+            Act::StartProperties,
+            Act::TaskbarProperties,
+            Act::StartProperties,
+        ] {
+            wm.act(act, area);
+            assert_eq!(wm.panels.len(), 1);
+            let Panel::Taskbar(panel) = &wm.panels[0] else {
+                panic!("the dialog is open");
+            };
+            let page = panel.page(&mut wm.theme, "");
+            let start = page.controls.iter().any(|c| c.name == "xp");
+            assert_eq!(start, act == Act::StartProperties, "{act:?}");
+        }
+    }
+
     /// Apply keeps the Taskbar dialog open, and the page that shows the
     /// settings follows the change.
     #[test]
     fn apply_keeps_the_taskbar_dialog_open() {
         let (mut wm, _methods) = wm_on_fake_core("taskbar-apply");
-        wm.open_taskbar_dialog(area_of(&wm));
+        wm.open_taskbar_dialog(area_of(&wm), crate::taskbar_dialog::TASKBAR);
         let i = index_of(&wm, |p| matches!(p, Panel::Taskbar(_)));
-        click(&mut wm, i, "locked");
+        click(&mut wm, i, "clock");
         click(&mut wm, i, "apply");
         assert!(wm.panels.iter().any(|p| matches!(p, Panel::Taskbar(_))));
     }
@@ -737,7 +761,7 @@ mod taskbar_settings {
     #[test]
     fn a_change_of_the_taskbar_moves_the_bars_and_redraws_its_dialog() {
         let (mut wm, _methods) = wm_on_fake_core("taskbar-set");
-        wm.open_taskbar_dialog(area_of(&wm));
+        wm.open_taskbar_dialog(area_of(&wm), crate::taskbar_dialog::TASKBAR);
         let mut next = wm.taskbar;
         next.on_top = !next.on_top;
         let commands = wm.set_taskbar(next);

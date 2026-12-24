@@ -110,12 +110,16 @@ impl Wm {
 
     /// Taskbar and Start Menu Properties in the middle of a work area, or
     /// the open one on top.
-    pub(super) fn open_taskbar_dialog(&mut self, area: Rect) -> Vec<Command> {
+    pub(super) fn open_taskbar_dialog(&mut self, area: Rect, tab: usize) -> Vec<Command> {
         if let Some(mut commands) = self.raise_panel(|p| matches!(p, Panel::Taskbar(_))) {
+            if let Some(Panel::Taskbar(panel)) = self.panels.last_mut() {
+                panel.show_tab(tab);
+                commands.extend(self.redraw_panel(self.panels.len() - 1));
+            }
             commands.extend(self.keys_to_panel());
             return commands;
         }
-        let mut panel = TaskbarDialog::new(self.taskbar, area);
+        let mut panel = TaskbarDialog::new(self.taskbar, tab, area);
         let page = panel.page(&mut self.theme, &self.clock);
         let mut commands = panel.dialog.create(&mut self.theme, DIALOGS, page);
         self.push_panel(Panel::Taskbar(panel));

@@ -1040,6 +1040,9 @@ mod press {
         wm.press_right(&wallpaper::id("X"), [600.0, 400.0]);
         assert!(wm.context.is_some(), "the desktop menu");
         wm.node_key("Escape");
+        wm.press_right("xp-start-X", [40.0, 790.0]);
+        assert!(wm.context.is_some(), "the menu of the start button");
+        wm.node_key("Escape");
         assert_eq!(wm.press_right("nothing-here", [1.0, 1.0]).len(), 0);
         assert!(wm.context.is_none());
     }
@@ -1057,8 +1060,7 @@ mod press {
     }
 
     /// The rows of the desktop and window menus act on their output: cascade
-    /// and tile the windows of the desktop, lock the taskbar, and open the
-    /// properties dialogs.
+    /// and tile the windows of the desktop, and open the properties dialogs.
     #[test]
     fn the_rows_of_the_menus_act() {
         let (mut wm, _methods) = wm_on_fake_core("rows");
@@ -1068,9 +1070,6 @@ mod press {
         assert!(!wm.act(Act::Cascade, area).is_empty(), "cascade");
         assert!(!wm.act(Act::TileRows, area).is_empty(), "tile rows");
         assert!(!wm.act(Act::TileColumns, area).is_empty(), "tile columns");
-        let locked = wm.taskbar.locked;
-        wm.act(Act::Lock, area);
-        assert_ne!(wm.taskbar.locked, locked, "the taskbar locks");
         wm.act(Act::DesktopProperties, area);
         assert!(
             wm.panels.iter().any(|p| matches!(p, Panel::Display(_))),

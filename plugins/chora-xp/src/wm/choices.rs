@@ -89,7 +89,9 @@ impl Wm {
             Setting::Taskbar | Setting::DateTime | Setting::Display => {
                 let area = self.bar_on(output).map_or([0, 0, 1280, 770], Bar::usable);
                 match setting {
-                    Setting::Taskbar => self.open_taskbar_dialog(area),
+                    Setting::Taskbar => {
+                        self.open_taskbar_dialog(area, crate::taskbar_dialog::TASKBAR)
+                    }
                     Setting::DateTime => self.open_date_dialog(area),
                     _ => self.open_display_dialog(area),
                 }

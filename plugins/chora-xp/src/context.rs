@@ -48,10 +48,10 @@ pub enum Act {
     TileColumns,
     /// Show the Desktop: minimizes every window.
     ShowDesktop,
-    /// Lock the Taskbar.
-    Lock,
     /// Properties of the taskbar.
     TaskbarProperties,
+    /// Properties of the start menu.
+    StartProperties,
     /// Adjust Date/Time.
     DateTime,
     /// Arrange Icons By Name.
@@ -281,7 +281,7 @@ pub fn taskbar(locked: bool) -> Vec<Entry> {
         Entry::separator(),
         Entry::gray("Task Manager"),
         Entry::separator(),
-        Entry::item("Lock the Taskbar", Act::Lock).checked(locked),
+        Entry::gray("Lock the Taskbar").checked(locked),
         Entry::item("Properties", Act::TaskbarProperties),
     ]
 }
@@ -306,6 +306,18 @@ pub fn clock(locked: bool) -> Vec<Entry> {
     ];
     entries.extend(taskbar(locked));
     entries
+}
+
+/// The rows of the start button. The start menu is no folder here, so
+/// that only its properties open.
+pub fn start() -> Vec<Entry> {
+    vec![
+        Entry::gray("Open"),
+        Entry::gray("Explore"),
+        Entry::gray("Search..."),
+        Entry::separator(),
+        Entry::item("Properties", Act::StartProperties),
+    ]
 }
 
 /// The rows of the desktop menu.

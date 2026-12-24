@@ -4,7 +4,7 @@ use super::surfaces::Escape;
 use super::{
     Act, Action, Command, DesktopIcons, LEFT_BUTTON, MENU_KEY, MENUS, Menu, NodeKind, POPUPS,
     Panel, Part, Plan, PropsUpdate, RIGHT_BUTTON, Rect, Transform, Wm, close, context,
-    desktop_icons, desktop_plan, json, taskbar, wallpaper, window,
+    desktop_icons, desktop_plan, taskbar, wallpaper, window,
 };
 
 use crate::popup::{Done, Popup};
@@ -96,6 +96,8 @@ impl Wm {
         }
         let entries = if node.starts_with("xp-tray-") || node.starts_with("xp-speaker-") {
             context::clock(self.taskbar.locked)
+        } else if node.starts_with("xp-start-") {
+            context::start()
         } else if node.starts_with("xp-panel-") || node.starts_with("xp-pager-") {
             context::taskbar(self.taskbar.locked)
         } else if wallpaper::owns(node) || DesktopIcons::owns(node) {
@@ -410,20 +412,18 @@ impl Wm {
             Act::TileRows => self.arrange_windows(area, Some(false)),
             Act::TileColumns => self.arrange_windows(area, Some(true)),
             Act::ShowDesktop => self.toggle_desktop(),
-            Act::Lock => {
-                let taskbar = taskbar::Settings {
-                    locked: !self.taskbar.locked,
-                    ..self.taskbar
-                };
-                self.change(json!({ "taskbar": taskbar }))
-            }
             Act::ArrangeByName | Act::ArrangeByType => {
                 self.desk
                     .arrange(&mut self.theme, &mut self.icons, act == Act::ArrangeByType)
             }
             Act::Refresh => self.desk.reload(&mut self.theme, &mut self.icons),
             Act::DesktopProperties => self.open_display_dialog(area),
-            Act::TaskbarProperties => self.open_taskbar_dialog(area),
+            Act::TaskbarProperties => {
+                self.open_taskbar_dialog(area, crate::taskbar_dialog::TASKBAR)
+            }
+            Act::StartProperties => {
+                self.open_taskbar_dialog(area, crate::taskbar_dialog::START_MENU)
+            }
             Act::DateTime => self.open_date_dialog(area),
             Act::Window(sys) => self.act_window(sys),
             Act::Give(to) => self.act_give(to),

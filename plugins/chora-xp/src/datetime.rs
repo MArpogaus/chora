@@ -39,7 +39,7 @@ const MONTHS: [&str; 12] = [
 ];
 const MONTH: Rect = [27, 57, 98, 21];
 const YEAR: Rect = [135, 57, 54, 21];
-const YEAR_SPIN: Rect = [190, 57, 16, 21];
+const YEAR_SPIN: Rect = [172, 58, 16, 19];
 const CALENDAR: Rect = [27, 89, 162, 128];
 const CLOCK: Rect = [222, 51, 140, 140];
 const TIME: Rect = [245, 200, 108, dialog::FIELD_HEIGHT];

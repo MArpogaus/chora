@@ -18,6 +18,10 @@ use crate::{
 const SIZE: [i32; 2] = [398, 423];
 /// The white page below the tabs.
 const PAGE: Rect = [6, 27, 384, 358];
+/// The place of the tab Taskbar.
+pub const TASKBAR: usize = 0;
+/// The place of the tab Start Menu.
+pub const START_MENU: usize = 1;
 const TABS: [&str; 2] = ["Taskbar", "Start Menu"];
 /// The previews, 337 pixels wide as on XP.
 const PREVIEW_WIDTH: i32 = 337;
@@ -45,15 +49,20 @@ pub struct TaskbarDialog {
 }
 
 impl TaskbarDialog {
-    /// The dialog for the settings of the session, in the middle of a
-    /// work area.
-    pub fn new(settings: Settings, area: Rect) -> Self {
+    /// The dialog for the settings of the session on a tab, in the middle
+    /// of a work area.
+    pub fn new(settings: Settings, tab: usize, area: Rect) -> Self {
         Self {
             dialog: Dialog::new("taskbar", "Taskbar and Start Menu Properties", SIZE, area),
-            tab: 0,
+            tab,
             applied: settings,
             shown: settings,
         }
+    }
+
+    /// The tab that shows.
+    pub fn show_tab(&mut self, tab: usize) {
+        self.tab = tab;
     }
 
     /// The page of the current tab.
@@ -97,7 +106,7 @@ impl TaskbarDialog {
         picture = framed(theme, picture, &bar, [25, 56]);
         let row = |i: i32| [25, 108 + i * 19, 340, CHECK];
         controls.extend([
-            Control::check("locked", "Lock the taskbar", row(0), s.locked),
+            Control::check("locked", "Lock the taskbar", row(0), s.locked).enabled(false),
             Control::check("auto_hide", "Auto-hide the taskbar", row(1), s.auto_hide),
             Control::check(
                 "on_top",
@@ -146,7 +155,6 @@ impl TaskbarDialog {
         match name.as_str() {
             "tab-0" => self.tab = 0,
             "tab-1" => self.tab = 1,
-            "locked" => s.locked = !s.locked,
             "auto_hide" => s.auto_hide = !s.auto_hide,
             "on_top" => s.on_top = !s.on_top,
             "clock" => s.clock = !s.clock,
@@ -263,7 +271,11 @@ mod tests {
 
     #[test]
     fn check_boxes_change_the_settings_on_apply() {
-        let mut panel = TaskbarDialog::new(crate::config::defaults().taskbar, [0, 0, 1280, 770]);
+        let mut panel = TaskbarDialog::new(
+            crate::config::defaults().taskbar,
+            TASKBAR,
+            [0, 0, 1280, 770],
+        );
         let click = |p: &mut TaskbarDialog, name: &str| p.click(&Hit::Control(name.into(), [1, 1]));
         assert_eq!(click(&mut panel, "auto_hide"), Outcome::Redraw);
         assert_eq!(click(&mut panel, "clock"), Outcome::Redraw);
@@ -280,7 +292,11 @@ mod tests {
     #[test]
     fn the_tabs_look_like_xp() {
         let (mut theme, cache) = theme("taskbar-dialog");
-        let mut panel = TaskbarDialog::new(crate::config::defaults().taskbar, [0, 0, 1280, 770]);
+        let mut panel = TaskbarDialog::new(
+            crate::config::defaults().taskbar,
+            TASKBAR,
+            [0, 0, 1280, 770],
+        );
         for (tab, name) in [(0, "taskbar"), (1, "startmenu")] {
             panel.tab = tab;
             let page = panel.page(&mut theme, "4:09 PM");

@@ -2250,9 +2250,12 @@ and the Menu key open the menu of the selected icon, or of the desktop.
 - **The taskbar**: Cascade Windows and Tile Windows Horizontally (one
   above the other) or Vertically (side by side) arrange the windows of
   the current desktop on the output of the menu; Show the Desktop
-  minimizes them. Lock the Taskbar shows a check mark and changes
-  nothing else, because `chora-xp` neither moves nor sizes the taskbar.
-  Toolbars and Task Manager are gray: `chora-xp` has neither.
+  minimizes them. Lock the Taskbar, Toolbars and Task Manager are gray:
+  `chora-xp` neither moves nor sizes the taskbar, and has neither of the
+  others.
+- **The start button**: Properties opens the tab Start Menu of Taskbar
+  and Start Menu Properties. The other rows are gray, since the start
+  menu is no folder here.
 - **The clock**: Adjust Date/Time, then the rows of the taskbar.
   Customize Notifications is gray.
 - **The desktop**: Arrange Icons By Name or Type puts the icons back
@@ -2317,7 +2320,8 @@ without a change. A click on a window gives the keyboard back to it.
 Taskbar and Start Menu Properties has two tabs:
 
 - **Taskbar** shows a preview of the taskbar above its check boxes. Lock
-  the taskbar only changes the check mark, as in the context menu.
+  the taskbar is gray, as in the context menu: the taskbar neither moves
+  nor changes its size.
   Auto-hide the taskbar lets the taskbars slide away half a second after
   the pointer left them, down to a strip of 2 pixels at the bottom
   edge; the pointer on the strip brings a taskbar back. The work area
@@ -2351,7 +2355,7 @@ Taskbar and Start Menu Properties has two tabs:
   menu and the Customize buttons are gray: `chora-xp` has only XP's
   start menu.
 
-A double click on the clock, Adjust Date/Time of the clock menu and
+A click on the clock, Adjust Date/Time of the clock menu and
 Control Panel > Date and Time open XP's Date and Time Properties, drawn
 in the same way:
 
