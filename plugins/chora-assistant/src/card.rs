@@ -458,14 +458,23 @@ fn page_content(
     (rows, true)
 }
 
-/// The grey strip behind a line of the detail in XP's card, the path or
-/// the command: the face `#ECE9D8` with a 1 px rule of `#ACA899`, as wide
-/// as the card inside its padding.
-fn detail_box(width: i32, pad: i32, y: i32, line: i32) -> String {
+/// The strip behind a line of the detail in XP's card, the path or the
+/// command, as wide as the card inside its padding: the face `#ECE9D8` with
+/// a 1 px rule of `#ACA899`, in the dark theme the fill of its buttons,
+/// which its light text needs.
+fn detail_box(ink: Ink, (width, pad): (i32, i32), y: i32, line: i32) -> String {
+    let [fill, rule] = if ink.dark {
+        [ink.button, ink.border]
+    } else {
+        [[0xEC, 0xE9, 0xD8], [0xAC, 0xA8, 0x99]]
+    };
+    let hex = |[r, g, b]: [u8; 3]| format!("#{r:02X}{g:02X}{b:02X}");
     format!(
-        r##"<rect x="{pad}.5" y="{y}.5" width="{}" height="{}" fill="#ECE9D8" stroke="#ACA899"/>"##,
+        r#"<rect x="{pad}.5" y="{y}.5" width="{}" height="{}" fill="{}" stroke="{}"/>"#,
         width - 2 * pad - 1,
-        line - 1
+        line - 1,
+        hex(fill),
+        hex(rule)
     )
 }
 
@@ -474,15 +483,15 @@ fn detail_box(width: i32, pad: i32, y: i32, line: i32) -> String {
 fn page_body(
     face: &Face,
     (rows, notice): (&[(Set, String)], &[String]),
-    (ink, muted): ([u8; 3], [u8; 3]),
+    (ink, muted): (Ink, [u8; 3]),
     (width, pad, note_at): (i32, i32, i32),
 ) -> String {
     let mut body = String::new();
     let mut y = pad;
     for (set, line) in rows {
-        let rgb = if *set == Set::Note { muted } else { ink };
+        let rgb = if *set == Set::Note { muted } else { ink.text };
         if face.is_xp() && *set == Set::Detail {
-            body += &detail_box(width, pad, y, face.line());
+            body += &detail_box(ink, (width, pad), y, face.line());
         }
         let inset = if face.is_xp() && *set == Set::Detail {
             XP_DETAIL_INSET
@@ -550,7 +559,7 @@ fn page_layout(
     let body = page_body(
         &face,
         (&rows, &under),
-        (shown.ink.text, muted),
+        (shown.ink, muted),
         (width, pad, top + button[1]),
     );
     let picture = Picture::new(width, height)
@@ -1146,9 +1155,24 @@ mod tests {
 
     #[test]
     fn the_strip_of_the_detail_is_grey_in_the_palette_of_the_face() {
-        let strip = detail_box(300, 8, 40, 20);
+        let strip = detail_box(Ink::XP, (300, 8), 40, 20);
         assert!(strip.contains(r##"fill="#ECE9D8""##), "{strip}");
         assert!(strip.contains(r##"stroke="#ACA899""##), "{strip}");
+    }
+
+    /// The path in the question stood in light letters on the light strip
+    /// in the dark theme of xp (12-24).
+    #[test]
+    fn the_path_reads_on_its_strip_in_the_dark_theme() {
+        let ink = Ink::XP_DARK;
+        let [r, g, b] = ink.button;
+        let strip = detail_box(ink, (300, 8), 40, 20);
+        assert!(
+            strip.contains(&format!(r##"fill="#{r:02X}{g:02X}{b:02X}""##)),
+            "{strip}"
+        );
+        let ratio = chora_kit::hud::contrast(ink.text, ink.button);
+        assert!(ratio >= 4.5, "{ratio}");
     }
 
     fn cache(test: &str) -> chora_kit::testing::TempDir {
