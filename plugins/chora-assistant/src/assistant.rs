@@ -337,6 +337,9 @@ pub struct Assistant {
 /// The leaning tail of a balloon and its top-left corner, if it has one.
 type Leaning = Option<(Picture, [i32; 2])>;
 
+/// The least space between a balloon and the right edge of its area.
+const SCREEN_EDGE: i32 = 2;
+
 /// Where a balloon goes: its top-left corner, the x of its tail tip in it
 /// and whether it hangs below the figure without a tail. A balloon sits
 /// above the tip, with its tail pointing down at it, inside an area of
@@ -352,7 +355,7 @@ fn place(
     let left = if tail_left {
         (tip_x - style.tail_inset).max(ax).min(ax + aw - w)
     } else {
-        let right = (tip_x + style.tail_inset).min(ax + aw - 2);
+        let right = (tip_x + style.tail_inset).min(ax + aw - SCREEN_EDGE);
         (right - w).max(ax)
     };
     let tail = (tip_x - left).max(style.radius + style.tail_base);
@@ -365,32 +368,43 @@ fn place(
 }
 
 /// A balloon with text only, as the assistant speaks: its picture and its
-/// top-left corner, for a tail tip at a point of an area of the output.
+/// top-left corner, for a tail tip at a point of an area of the output. The
+/// text is the small one of the host without a face.
 fn speech(
     theme: &mut Theme,
-    (style, tail_left): (&Style, bool),
+    (style, tail_left, face): (&Style, bool, Option<&Face>),
     text: &str,
     (tip, anchor): ([i32; 2], ([i32; 4], i32)),
 ) -> (Picture, [i32; 2], i32, Leaning) {
-    let width = |s: &str| theme.text_width(s, Font::Ui);
+    let width = |s: &str| match face {
+        Some(face) => theme.svg_width(&face.element(s, [0, 0], [0, 0, 0])),
+        None => theme.text_width(s, Font::Ui),
+    };
+    let row = face.map_or(LINE, Face::line);
     let lines = wrap(text, MAX_SPEECH, width);
     let text_width = lines.iter().map(|l| width(l)).fold(0.0, f64::max);
     #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
     let w = (PAD + (text_width.ceil() as i32) + PAD).max(MIN_WIDTH);
-    let h = PAD + i32::try_from(lines.len()).unwrap_or(0) * LINE + PAD;
+    let h = PAD + i32::try_from(lines.len()).unwrap_or(0) * row + PAD;
     let (origin, tail, below) = place((style, tail_left), [w, h], tip, anchor);
     let style = Style {
         tail: if below { 0 } else { style.tail },
         ..style.clone()
     };
     let mut picture = Picture::new(w, h + style.tail).svg(style.shape([w, h], tail));
-    for (line, y) in lines.iter().zip((PAD..).step_by(LINE as usize)) {
-        picture = picture.text(Text::new(
-            line,
-            Font::Ui,
-            style.text_rgba(),
-            [PAD, y, w - 2 * PAD, LINE],
-        ));
+    let colour = style.text_rgba();
+    let ink = [colour[0], colour[1], colour[2]];
+    for (n, line) in (0..).zip(&lines) {
+        let y = PAD + n * row;
+        picture = match face {
+            Some(face) => picture.svg(face.element(line, [PAD, y], ink)),
+            None => picture.text(Text::new(
+                line,
+                Font::Ui,
+                colour,
+                [PAD, y, w - 2 * PAD, row],
+            )),
+        };
     }
     let lean = style.lean([w, h], tail).map(|lean| {
         let tail = Picture::new(lean.size[0], lean.size[1]).svg(lean.svg);
@@ -1156,11 +1170,19 @@ impl Assistant {
         let chat = self.values.chat();
         let area = if chat.style == chora_kit::hud::ChatStyle::Bubble {
             crate::chat::narrowed(self.area, chat.margin)
+        } else if self.values.line.size.is_some() {
+            let inset = u32::try_from(self.values.margin[0] - SCREEN_EDGE).unwrap_or(0);
+            crate::chat::narrowed(self.area, inset)
         } else {
             self.area
         };
         let anchor = (area, y + self.values.figure.size()[1]);
-        let style = (&self.values.speech, self.values.line.tail_left);
+        let face = self.values.line.size.map(|size| self.sentence_face(size));
+        let style = (
+            &self.values.speech,
+            self.values.line.tail_left,
+            face.as_ref(),
+        );
         let (picture, [bx, by], _, lean) = speech(theme, style, text, (tip, anchor));
         let lean = lean.map(|(picture, [lx, ly])| (picture, [lx - x, ly - y]));
         self.speech_node(theme, (&picture, &lean), text, [bx - x, by - y])
@@ -1935,7 +1957,7 @@ mod tests {
             .expect("the sentence is drawn");
         let [hx, hy] = values.figure.head();
         let tip = [a.origin[0] + hx, a.origin[1] + hy];
-        let style = (&values.speech, values.line.tail_left);
+        let style = (&values.speech, values.line.tail_left, None);
         let anchor = (a.area, a.origin[1] + values.figure.size()[1]);
         let (_, [wide, _], ..) =
             speech(&mut theme, style, "Hello there, I am here.", (tip, anchor));
@@ -1957,6 +1979,33 @@ mod tests {
             x < wide,
             "xp: the balloon leaves the column free: {x} {wide}"
         );
+    }
+
+    /// The words of tiling had 11 pixels and ended 2 pixels before the edge
+    /// of the output (12-24): they have the size of its chat and end where
+    /// the figure does.
+    #[test]
+    fn the_balloon_of_tiling_has_the_text_size_of_its_chat_and_a_margin() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let folder = root.join("../chora-tiling/hud");
+        let cache = crate::tests::cache("balloon-tiling");
+        let context = chora_kit::hud::Context::default();
+        let (mut theme, values) = crate::load_folder(&folder, &context, &cache).unwrap();
+        let _ = std::fs::remove_dir_all(cache);
+        assert_eq!(values.line.size, Some(14));
+        let mut a = assistant(&values, "speaking", Instant::now());
+        a.area = [0, 0, 1280, 720];
+        a.origin = origin_of(&values, a.area);
+        a.home = a.origin;
+        let text = "Your next appointment is at ten, and the build has finished.";
+        let _ = a.say(&mut theme, text, Duration::ZERO, Instant::now());
+        let face = a.sentence_face(14);
+        let style = (&values.speech, values.line.tail_left, Some(&face));
+        let [hx, hy] = values.figure.head();
+        let tip = [a.origin[0] + hx, a.origin[1] + hy];
+        let area = crate::chat::narrowed(a.area, 22);
+        let (picture, at, ..) = speech(&mut theme, style, text, (tip, (area, 720)));
+        assert_eq!(at[0] + picture.size[0], a.origin[0] + 24);
     }
 
     #[test]

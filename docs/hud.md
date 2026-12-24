@@ -198,7 +198,7 @@ chat:
 | `style` | `bubble` or `plain`; `island` on a panel with `source: voice`. |
 | `text` | A template for the text. |
 | `max_chars` | The most characters of the text, 1 to 2000. |
-| `size` | The text size in pixels of a `plain` sentence, 14 to 48, set in the font of the chat. Left out, the sentence is the small text of the host. A `bubble` sentence ignores it. |
+| `size` | The text size in pixels of a sentence, 14 to 48, set in the font of the chat. Left out, the sentence is the small text of the host. A `bubble` sentence with a size also ends at the margin of the figure, not at the edge of the output. |
 | `width` | The widest line of a `plain` sentence in pixels, 1 to 1600. Left out, 420 pixels, or 640 with a `size`. The client of the chat's `slot` can name a box for the sentence with its event `NAME.line.slot {output, rect}`: the words then start at the left edge of the box and end at its foot, on a backing as wide as the box, and `anchor` and `margin` wait for a client that names none. |
 | `rows` | A template for one row of a list. |
 | `max_rows` | The most rows of a list, 1 to 200. |
