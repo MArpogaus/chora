@@ -4,6 +4,7 @@
 #![allow(clippy::unwrap_used, reason = "a failure is a failed test")]
 
 use chora_kit::{
+    conn::Conn,
     testing::{FakeCore, created, has, owner, surface},
     wm::{
         Book, Change, Origin, Phase, Why,
@@ -25,6 +26,23 @@ fn owning(id: &str) -> Book {
     book.confirm(id);
     assert!(book.has(id));
     book
+}
+
+/// The connection of a look with its group on the core, which holds the
+/// claim.
+fn on_the_core(core: &FakeCore, name: &str, claim: Option<[f64; 4]>) -> Conn {
+    let mut conn = core.connect(name);
+    conn.apply(vec![Command::Create {
+        id: name.into(),
+        kind: chora_scene::NodeKind::Group,
+        parent: ROOT.into(),
+        props: chora_scene::PropsUpdate {
+            claim: Some(claim),
+            ..chora_scene::PropsUpdate::default()
+        },
+    }])
+    .unwrap();
+    conn
 }
 
 /// The look gives an own window: the give waits for the core, and the
@@ -58,16 +76,23 @@ fn a_given_window_is_forgotten_once_the_core_took_it() {
 #[test]
 fn a_hand_asks_the_core_and_keeps_the_window_it_refuses() {
     let core = FakeCore::start();
-    let mut conn = core.connect(NAME);
+    let mut conn = on_the_core(&core, NAME, None);
+    surface(&core.model(), "s1");
+    conn.apply(vec![Command::Attach {
+        surface: "s1".into(),
+        parent: NAME.into(),
+    }])
+    .unwrap();
     let mut book = owning("s1");
     let mut hand = |book: &mut Book, id: &str, to: &str| book.hand(&mut conn, id, to, None);
     let itself = hand(&mut book, "s1", NAME).unwrap_err();
     assert_eq!(itself.code, RpcError::INVALID_PARAMS, "{}", itself.message);
     let foreign = hand(&mut book, "s9", "other").unwrap_err();
     assert_eq!(foreign.message, "look has no window s9");
-    core.refuse_next("scene.apply");
-    assert!(hand(&mut book, "s1", "other").is_err());
+    let refused = hand(&mut book, "s1", "other").unwrap_err();
+    assert!(refused.message.contains("holds no claim"), "{refused:?}");
     assert!(book.has("s1"), "the window stays");
+    let _other = on_the_core(&core, "other", Some([0.0, 0.0, 800.0, 600.0]));
     let (answer, changes) = hand(&mut book, "s1", "other").unwrap();
     assert_eq!((answer, changes.len()), ("s1".into(), 2));
     assert!(!book.has("s1"));
@@ -116,14 +141,7 @@ fn a_window_that_was_given_cannot_be_given_again() {
 #[test]
 fn a_pass_on_leaves_the_surface_free_for_any_manager() {
     let core = FakeCore::start();
-    let mut conn = core.connect(NAME);
-    conn.apply(vec![Command::Create {
-        id: NAME.into(),
-        kind: chora_scene::NodeKind::Group,
-        parent: ROOT.into(),
-        props: chora_scene::PropsUpdate::default(),
-    }])
-    .unwrap();
+    let mut conn = on_the_core(&core, NAME, None);
     surface(&core.model(), "s1");
     assert_eq!(owner(&core.model(), "s1"), None, "free before the pass-on");
 
