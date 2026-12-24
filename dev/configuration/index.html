@@ -4488,7 +4488,7 @@ uses them instead of the free files of the theme:</p>
   fonts go before the system fonts, so XP's Tahoma wins over the Tahoma
   of newer Windows.</li>
 <li><code>wallpapers/WindowsXP/*.jpg</code>: Bliss (<code>bliss.jpg</code>) is the wallpaper
-  instead of Bløff, and Control Panel &gt; Desktop lists all of them.</li>
+  instead of Bløff, and Display Properties &gt; Desktop lists all of them.</li>
 <li><code>sounds/WindowsXP/stereo/</code>: XP's sounds. <code>login.wav</code> plays when
   <code>chora-xp</code> starts, <code>logout.wav</code> on Log Off, <code>shutdown.wav</code> on Turn Off
   and nothing for a notification. The first of <code>pw-play</code>, <code>paplay</code>
@@ -4691,29 +4691,15 @@ and the Menu key open the menu of the selected icon, or of the desktop.</p>
   of the left column except Terminal, which removes the program from the setting
   <code>programs</code>. Run as, Pin to Start menu, Send To and Rename are gray.</li>
 </ul>
-<p>The Control Panel opens as a menu, as with XP's "Display as a menu". A
-check mark shows the current choice of each entry, and a click on an
-entry applies it and closes the menu. Desktop and Effects change the
-settings, as <code>settings.set</code> does:</p>
-<ul>
-<li><strong>Date and Time</strong>: opens Date and Time Properties;</li>
-<li><strong>Desktop</strong>: the wallpaper of every output, from the PNG, JPEG and SVG
-  files in <code>wallpapers/WindowsXP</code> of the XDG data directories,
-  <code>theme/wallpaper/</code> and <code>/usr/share/backgrounds</code>, without their
-  subdirectories and at most 20 of each directory;</li>
-<li><strong>Display</strong>: opens Display Properties;</li>
-<li><strong>Effects</strong>: wobbly windows, the magic lamp and XP's sounds, on or
-  off (<code>effects.cube</code> of an older settings file is read and ignored);</li>
-<li><strong>Keyboard Shortcuts</strong>: the keys that every window manager shares and
-  that <code>chora-xp</code> holds: <code>Super+Alt+1</code> to <code>Super+Alt+4</code>, which give the
-  focused window to tiling, xp, mc or construct, and <code>Super+a</code>, which
-  opens the chat. A key that another client holds is not on the menu,
-  and its refusal logs one line. A click on an entry does what its key
-  does;</li>
-<li><strong>Sounds and Audio Devices</strong>: opens Sounds and Audio Devices
-  Properties;</li>
-<li><strong>Taskbar and Start Menu</strong>: opens Taskbar and Start Menu Properties.</li>
-</ul>
+<p>The Control Panel opens as a menu, as with XP's "Display as a menu". Each
+row opens its dialog, as described below: <strong>Date and Time</strong>, <strong>Display</strong>,
+with the wallpapers, the effects and the scale, <strong>Sounds and Audio
+Devices</strong> and <strong>Taskbar and Start Menu</strong>.</p>
+<p><strong>Keyboard Shortcuts</strong> lists the keys that every window manager shares and
+that <code>chora-xp</code> holds: <code>Super+Alt+1</code> to <code>Super+Alt+4</code>, which give the
+focused window to tiling, xp, mc or construct, and <code>Super+a</code>, which opens
+the chat. A key that another client holds is not on the menu, and its
+refusal logs one line. A click on an entry does what its key does.</p>
 <p>Properties of the taskbar menu, and Control Panel &gt; Taskbar and Start
 Menu, open XP's Taskbar and Start Menu Properties. <code>chora-xp</code> draws this
 dialog itself, in XP's Luna style: the frame of the theme with the
@@ -4819,7 +4805,9 @@ core. Cancel and the close button close it without a change:</p>
   window and the Recycle Bin. Luna is the only theme, so the list,
   Save As and Delete are gray.</li>
 <li><strong>Desktop</strong> shows XP's monitor with the chosen background, and the
-  list Background: (None) and the wallpapers of Control Panel &gt; Desktop,
+  list Background: (None) and the PNG, JPEG and SVG files in <code>wallpapers/WindowsXP</code> of
+  the XDG data directories, <code>theme/wallpaper/</code> and
+  <code>/usr/share/backgrounds</code>, at most 20 of each directory,
   with arrows and a track that scroll it. A click on a row chooses it.
   Position places the picture: Center at its own size in the middle,
   Tile repeated from the top-left corner, Stretch over the screen out of
@@ -4835,9 +4823,8 @@ core. Cancel and the close button close it without a change:</p>
 <li><strong>Appearance</strong> shows a sample with an inactive window, an active
   window and a message box on the color of the desktop. The style, the
   color scheme and the font size are gray, as is Advanced. Effects opens
-  a small dialog with check boxes for the wobbly windows, the magic lamp
-  and the sounds, as Control Panel &gt; Effects; OK changes
-  the setting <code>effects</code>.</li>
+  a small dialog with check boxes for the wobbly windows and the magic lamp,
+  which are the setting <code>effects</code>, and for dark mode.</li>
 <li><strong>Settings</strong> shows the monitor with the desktop and a taskbar, and the
   name of the output. The slider of Screen resolution chooses the scale
   of the output, 200 %, 150 %, 125 % or 100 % from Less to More, and
@@ -5188,7 +5175,7 @@ that the file leaves out takes its default:</p>
 <tr>
 <td><code>effects</code></td>
 <td>all on</td>
-<td><code>wobbly</code>, <code>lamp</code>, <code>cube</code> and <code>sounds</code>, as Control Panel &gt; Effects</td>
+<td><code>wobbly</code> and <code>lamp</code>, as Display Properties &gt; Appearance &gt; Effects, and <code>sounds</code>, as Sounds and Audio Devices; <code>cube</code> of an older file is read and ignored</td>
 </tr>
 <tr>
 <td><code>bindings</code></td>
