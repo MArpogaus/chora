@@ -811,3 +811,22 @@ fn the_row_of_the_pills_lies_in_the_lens() {
     let end = pills[1].0 + pills[1].1;
     assert!(end <= lens_w - 8.0, "the row ends at {end} of {lens_w}");
 }
+
+/// co-80c, the merge gate of 12-24: a program that the person started stood back while xp still came up
+/// opened in a pane of its own and the camera flew into it. It waits for the desktop ahead as every other
+/// put does; only a face that failed takes no program.
+#[test]
+fn a_program_started_stood_back_waits_for_a_face_that_starts() {
+    use crate::cube::Health;
+    let mut construct = with_panes("place-starting", &[]);
+    stepped_back(&mut construct);
+    for (health, ahead) in [
+        (Health::Up, true),
+        (Health::Starting, true),
+        (Health::Failed("gone".into()), false),
+    ] {
+        let host = construct.cube.as_mut().unwrap();
+        host.health = vec![health.clone(); 4];
+        assert_eq!(construct.stood_back_at_a_cube(), ahead, "{health:?}");
+    }
+}

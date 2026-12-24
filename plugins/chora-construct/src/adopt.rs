@@ -265,16 +265,17 @@ impl Construct {
         self.fly_into_window(surface)
     }
 
-    /// Whether the person looks at a cube that stands back with its face
-    /// manager up: a program started there goes onto the desktop ahead
-    /// (co-80c).
-    fn stood_back_at_a_cube(&self) -> bool {
+    /// Whether the person looks at a cube that stands back: a program
+    /// started there goes onto the desktop ahead (co-80c), when the face
+    /// manager still starts as soon as it is up (`put_when_ready`), but not
+    /// onto a face that failed.
+    pub(crate) fn stood_back_at_a_cube(&self) -> bool {
         let ahead = self
             .cube
             .as_ref()
             .filter(|_| self.cylinder_ahead().is_none());
         ahead.is_some_and(|host| {
-            host.view().mode() == chora_kit::modes::Mode::Navigate && host.works()
+            host.view().mode() == chora_kit::modes::Mode::Navigate && !host.front_failed()
         })
     }
 
