@@ -156,3 +156,19 @@ fn the_helper_of_a_face_goes_while_the_key_list_shows() {
     construct.toggle_help().unwrap();
     assert_eq!(face(&mut construct), own);
 }
+
+/// A window has one name: the list said `foot` where the label of the pane
+/// said `Terminal`, and `mc` for the media center (12-24).
+#[test]
+fn the_window_list_names_a_window_as_its_label_does() {
+    let (mut construct, _core, _lines) = in_a_face_beside_a_pane("list-names", true);
+    let terminal = construct.settings.value.terminal.clone();
+    construct.panes[0].name = "foot".into();
+    construct.panes[0].content = crate::Content::Window {
+        command: Some(terminal),
+    };
+    assert_eq!(construct.pane_title(0), "Terminal");
+    let rows = construct.rows().unwrap();
+    let of_the_pane = rows.iter().find(|row| row.target == "s1").unwrap();
+    assert_eq!(of_the_pane.label, "Terminal");
+}

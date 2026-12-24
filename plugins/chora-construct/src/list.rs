@@ -165,31 +165,34 @@ impl Construct {
         if self.list.as_ref().is_some_and(|l| l.give.is_some()) {
             return Ok((self.managers()?.into_iter())
                 .map(|m| Row {
-                    label: m.clone(),
+                    label: crate::names::manager_name(&m),
                     note: String::new(),
                     target: m,
                 })
                 .collect());
         }
         let query = (self.list.as_ref()).map_or_else(String::new, |l| l.query.to_lowercase());
-        let titles: Vec<(String, String)> = (self.rt.conn.query("kind:surface")?.into_iter())
-            .filter_map(|n| Some((n.id, n.surface?.title?.to_lowercase())))
-            .collect();
-        let found = |e: &Entry| {
-            let title = titles
-                .iter()
-                .find(|(id, _)| *id == e.surface)
-                .map(|(_, t)| t.as_str());
-            query.is_empty()
-                || e.name.to_lowercase().contains(&query)
-                || title.is_some_and(|t| t.contains(&query))
-        };
-        Ok(self
-            .windows()?
-            .into_iter()
-            .filter(found)
-            .map(row_of)
-            .collect())
+        let mut rows = Vec::new();
+        for entry in self.windows()? {
+            let label = self.list_label(&entry.surface);
+            let found = |name: &str| name.to_lowercase().contains(&query);
+            if found(&entry.name) || found(&label) {
+                rows.push(Row {
+                    label,
+                    ..row_of(entry)
+                });
+            }
+        }
+        Ok(rows)
+    }
+
+    /// The name of a window in the list: the one on the label of its pane,
+    /// so that a window has one name everywhere.
+    fn list_label(&mut self, surface: &str) -> String {
+        match (self.panes.iter()).position(|p| p.window() == Some(surface)) {
+            Some(pane) => self.pane_title(pane),
+            None => self.window_label(surface, None),
+        }
     }
 
     pub(crate) fn close_list(&mut self) -> Result<(), ClientError> {

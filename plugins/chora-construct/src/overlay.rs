@@ -117,15 +117,10 @@ impl Construct {
     fn window_rows(&mut self) -> Result<Vec<crate::command::WindowRow>, ClientError> {
         let rows = self.rows()?;
         let entries = self.windows()?;
-        let titles = self.titles()?;
         Ok(rows
             .into_iter()
             .map(|row| {
                 let entry = entries.iter().find(|e| e.surface == row.target);
-                let title = titles
-                    .iter()
-                    .find(|(id, _)| *id == row.target)
-                    .map(|(_, t)| t.clone());
                 let shown = entry.is_some_and(|e| e.pane == "shown");
                 let thumb = (shown && !self.glass.plain)
                     .then(|| {
@@ -134,20 +129,11 @@ impl Construct {
                     })
                     .flatten();
                 crate::command::WindowRow {
-                    name: title.filter(|t| !t.trim().is_empty()).unwrap_or(row.label),
+                    name: row.label,
                     note: entry.map_or_else(|| row.note.clone(), |e| self.bearing(e)),
                     thumb,
                 }
             })
-            .collect())
-    }
-
-    /// The titles of the windows by surface.
-    fn titles(&mut self) -> Result<Vec<(String, String)>, ClientError> {
-        let nodes = self.rt.conn.query("kind:surface")?;
-        Ok(nodes
-            .into_iter()
-            .filter_map(|n| Some((n.id, n.surface?.title?)))
             .collect())
     }
 
