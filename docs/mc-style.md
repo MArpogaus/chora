@@ -120,7 +120,8 @@ change it there, not here.
     words under a hairline and the head `Keys`: the key in `text` with
     weight 500, the words in `muted`, both in the style `margin`, on the
     baseline grid. It shows until the user hides the column with
-    `Super+n`; `Super+F1` shows all keys in its place. The list is on
+    `Super+n`; then `Show column` stands in the footer and a click brings
+    it back. `Super+F1` shows all keys in its place. The list is on
     `Super+F1`, not on `F1`, because a plain F1 belongs to a program in a
     scene and needs the grant `input.grab-any`.
     The full list goes by task, in the words of the six rows. It names

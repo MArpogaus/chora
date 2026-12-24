@@ -22,6 +22,9 @@ const NEXT: &str = "next";
 /// The content that names the previous page in the footer.
 const PREV: &str = "prev";
 
+/// The content that brings the hidden margin column back, in the footer.
+const COLUMN: &str = "column";
+
 /// One text node of a region.
 pub struct Item {
     pub id: String,
@@ -217,6 +220,11 @@ impl Mc {
             })
     }
 
+    /// Whether a person hid the margin column of a scene.
+    fn column_is_hidden(&self, name: &str) -> bool {
+        self.toggled.get(&Region::Right) == Some(&false) && !self.shown(Region::Right, name)
+    }
+
     /// Whether a side holds the chat, and so the card of a question.
     fn holds_chat(&self, region: Region, name: &str) -> bool {
         let contents = &self.settings.value.contents;
@@ -320,6 +328,10 @@ impl Mc {
         if name == PREV && region.is_line() {
             let line = self.previous_page_line(scene).unwrap_or_default();
             return (line, self.key_of(&Look::PreviousScene.into()));
+        }
+        if name == COLUMN && region.is_line() && self.column_is_hidden(scene) {
+            let key = self.key_of(&Look::Toggle(Region::Right).into());
+            return ("Show column".to_owned(), key);
         }
         (String::new(), None)
     }

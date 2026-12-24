@@ -1385,7 +1385,10 @@ mod tests {
         let page = layout(&config.rules, &config.contents, "agenda", false);
         let app = layout(&config.rules, &config.contents, "foot", true);
         assert_eq!(names(&page, Region::Header), ["head", "clock"]);
-        assert_eq!(names(&page, Region::Footer), ["prev", "hud", "next"]);
+        assert_eq!(
+            names(&page, Region::Footer),
+            ["prev", "hud", "next", "column"]
+        );
         assert_eq!(
             names(&page, Region::Right),
             [
@@ -1399,7 +1402,7 @@ mod tests {
         );
         assert_eq!(
             names(&app, Region::Footer),
-            ["prev"],
+            ["prev", "column"],
             "the Back of a page stands under a window too (mc-74)"
         );
         assert_eq!(names(&app, Region::Right)[..2], ["state", "notes"]);
@@ -1419,7 +1422,7 @@ mod tests {
         let moved = layout(&rules, &config.contents, "agenda", false);
         assert_eq!(
             names(&moved, Region::Left),
-            ["next", "notes", "outline", "overlay", "prev"]
+            ["column", "next", "notes", "outline", "overlay", "prev"]
         );
         assert_eq!(
             names(&moved, Region::Right),

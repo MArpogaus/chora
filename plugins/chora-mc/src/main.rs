@@ -2164,6 +2164,25 @@ mod tests {
         assert_eq!(model.lock().unwrap().emits.last(), Some(&last(Value::Null)));
     }
 
+    /// Without the column no word on the page said how to bring it back,
+    /// and its doors were gone for the mouse (12-24).
+    #[test]
+    fn the_footer_brings_the_hidden_column_back() {
+        let (mut mc, _) = crate::testing::mc("column-back", [1280, 720]);
+        mc.show("agenda", false).unwrap();
+        let door = |mc: &crate::Mc| {
+            let (items, _) = &mc.items("agenda")[&crate::region::Region::Footer];
+            (items.iter())
+                .find(|i| i.id.ends_with("-column"))
+                .map(|i| (i.props.text.clone().unwrap(), i.hit.clone().unwrap()))
+        };
+        assert_eq!(door(&mc), None, "the column shows");
+        mc.toggle(crate::region::Region::Right, None, false)
+            .unwrap();
+        let want = ("Show column".to_owned(), "key:Super+n".to_owned());
+        assert_eq!(door(&mc), Some(want));
+    }
+
     /// Two helpers at work showed one of them at 1280, over 300 empty
     /// pixels (12-24). They stand side by side, each over its band.
     #[test]
