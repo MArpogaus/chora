@@ -22,7 +22,7 @@ use crate::{
     control::{self, SCALES, Toggles},
     decoration::{self, BORDER, TITLE},
     dialog::{
-        self, BLACK, BUTTON, Control, Dialog, Hit, Page, SCROLL, bar_click, scroll_bar, thumb,
+        self, BLACK, BUTTON, Control, Dialog, Hit, Key, Page, SCROLL, bar_click, scroll_bar, thumb,
     },
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
@@ -506,8 +506,10 @@ impl DisplayDialog {
 
     /// A click on a control.
     pub fn click(&mut self, hit: &Hit) -> Click {
-        let Hit::Control(name, point) = hit else {
-            return Click::Close;
+        let (name, point) = match hit {
+            Hit::Close => return Click::Close,
+            Hit::Key(name, key) => return self.key(name, *key),
+            Hit::Control(name, point) => (name, point),
         };
         if let Some(tab) = name.strip_prefix("tab-").and_then(|t| t.parse().ok()) {
             self.tab = tab;
@@ -557,6 +559,41 @@ impl DisplayDialog {
             _ => {}
         }
         Click::Redraw
+    }
+
+    /// A key on the list, on the slider or on one of the drop-down lists.
+    fn key(&mut self, name: &str, key: Key) -> Click {
+        match name {
+            "position" | "color" => return self.click(&Hit::Control(name.into(), [0, 0])),
+            "list" => self.step_list(key.step()),
+            "slider" => {
+                let last = i64::try_from(SCALES.len() - 1).unwrap_or(0);
+                let tick = i64::try_from(tick_of(self.scale)).unwrap_or(0) + key.step();
+                let tick = usize::try_from(tick.clamp(0, last)).unwrap_or(0);
+                self.scale = SCALES[SCALES.len() - 1 - tick];
+            }
+            _ => {}
+        }
+        Click::Redraw
+    }
+
+    /// Chooses the background some rows below the one that shows, and scrolls it into view.
+    fn step_list(&mut self, step: i64) {
+        let row = match &self.shown.picture {
+            config::Picture::File(file) => {
+                (self.walls.iter().position(|w| w == file)).map_or(0, |i| i + 1)
+            }
+            _ => 0,
+        };
+        let last = i64::try_from(self.walls.len()).unwrap_or(0);
+        let row = i64::try_from(row).unwrap_or(0) + step;
+        let row = usize::try_from(row.clamp(0, last)).unwrap_or(0);
+        self.shown.picture = (row.checked_sub(1))
+            .and_then(|i| self.walls.get(i))
+            .map_or(config::Picture::None, |w| config::Picture::File(w.clone()));
+        self.top = self
+            .top
+            .clamp((row + 1).saturating_sub(Self::visible()), row);
     }
 
     /// A click in the list: a row chooses its background, the scroll bar
@@ -868,7 +905,11 @@ impl EffectsDialog {
     /// close button close without them.
     pub fn click(&mut self, hit: &Hit) -> Effects {
         let Hit::Control(name, _) = hit else {
-            return Effects::Close;
+            return if *hit == Hit::Close {
+                Effects::Close
+            } else {
+                Effects::Redraw
+            };
         };
         let t = &mut self.toggles;
         match name.as_str() {

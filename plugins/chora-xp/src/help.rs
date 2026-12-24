@@ -14,7 +14,7 @@ use std::fmt::Write as _;
 
 use crate::{
     config::{KeyAction, Look},
-    dialog::{Control, Dialog, Hit, Page, SCROLL, bar_click, scroll_bar, thumb},
+    dialog::{Control, Dialog, Hit, Key, Page, SCROLL, bar_click, scroll_bar, thumb},
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
     wm::fallback,
@@ -388,8 +388,10 @@ impl HelpDialog {
 
     /// A click: a topic of the pane opens, the close button closes.
     pub fn click(&mut self, hit: &Hit) -> Click {
-        let Hit::Control(name, at) = hit else {
-            return Click::Close;
+        let (name, at) = match hit {
+            Hit::Close => return Click::Close,
+            Hit::Key(name, key) => return self.key(name, *key),
+            Hit::Control(name, at) => (name, at),
         };
         if name == "scroll" {
             self.click_bar(at[1]);
@@ -405,6 +407,17 @@ impl HelpDialog {
         match name.as_str() {
             "helper" => Click::Helper,
             _ => Click::Redraw,
+        }
+    }
+
+    /// A key on a topic, on the helper or on the scroll bar.
+    fn key(&mut self, name: &str, key: Key) -> Click {
+        match key {
+            Key::Press if name != "scroll" => self.click(&Hit::Control(name.into(), [0, 0])),
+            _ => {
+                self.scroll(key.step());
+                Click::Redraw
+            }
         }
     }
 

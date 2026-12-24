@@ -87,15 +87,9 @@ impl Wm {
         self.open.ids().into_iter().rev().find_map(|id| match id {
             SESSION if self.dialog.is_some() => Some(Escape::Dialog),
             CONTEXT | MENU => Some(Escape::Menu),
-            group => {
-                let shuts = |p: &&Panel| {
-                    matches!(p, Panel::Help(_) | Panel::Clock(_)) && p.window_ref().group() == group
-                };
-                self.panels
-                    .iter()
-                    .position(|p| shuts(&p))
-                    .map(Escape::Panel)
-            }
+            group => (self.panels.iter())
+                .position(|p| p.window_ref().group() == group)
+                .map(Escape::Panel),
         })
     }
 

@@ -136,7 +136,11 @@ impl TaskbarDialog {
     /// OK, Cancel and Apply do what they say.
     pub fn click(&mut self, hit: &Hit) -> Outcome {
         let Hit::Control(name, _) = hit else {
-            return Outcome::Close;
+            return if *hit == Hit::Close {
+                Outcome::Close
+            } else {
+                Outcome::Redraw
+            };
         };
         let s = &mut self.shown;
         match name.as_str() {

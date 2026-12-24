@@ -89,19 +89,36 @@ impl Wm {
         let mut commands = self.raise_panel(|p| kind.is(p)).unwrap_or_default();
         let over = self.raise_panel(|p| kind.covers(p) && !kind.is(p));
         commands.extend(over.unwrap_or_default());
-        commands.extend(self.keys_to_dialog(kind));
+        commands.extend(self.keys_to_panel());
         commands
     }
 
-    /// Gives the keyboard to a dialog that is on top.
-    pub(super) fn keys_to_dialog(&mut self, kind: Tasked) -> Vec<Command> {
+    /// Gives the keyboard to the dialog on top, so that no window behind it hears what a person types.
+    pub(super) fn keys_to_panel(&mut self) -> Vec<Command> {
         let mut commands = self.focus(None);
-        if let Some(panel) = self.panels.last().filter(|p| kind.covers(p)) {
+        if let Some(panel) = self.panels.last() {
             commands.push(Command::FocusNode {
                 node: Some(panel.window_ref().group()),
             });
         }
         commands.extend(self.sync_tasks());
+        commands
+    }
+
+    /// Whether the dialog on top has the keyboard: no window has the focus.
+    pub(super) fn panel_active(&self) -> bool {
+        self.focused.is_none() && self.dialog.is_none() && !self.panels.is_empty()
+    }
+
+    /// A key for the dialog on top.
+    pub(super) fn panel_key(&mut self, key: &str) -> Vec<Command> {
+        let Some(i) = self.panels.len().checked_sub(1) else {
+            return Vec::new();
+        };
+        let (mut commands, hit) = self.panels[i].window().key(&mut self.theme, key);
+        if let Some(hit) = hit {
+            commands.extend(self.click_panel(i, &hit));
+        }
         commands
     }
 }

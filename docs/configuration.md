@@ -2283,8 +2283,17 @@ Properties and the other dialogs that XP lets move; the Log Off and
 Turn Off dialogs stay fixed in the middle. The close button and Cancel close it without a
 change, OK takes the changes and closes it, and Apply takes them and
 keeps it open. OK and Apply change the setting `taskbar`, as
-`settings.set` does. The dialog stays above the windows, and the
-keyboard does not work it (D45):
+`settings.set` does. The dialog stays above the windows.
+
+This dialog and the others take the keyboard when they open and on a
+click, so that no window behind them hears what a person types. Tab and
+Shift+Tab go from control to control, and a dotted frame shows where the
+keyboard is. The space bar presses the control with the frame, Enter
+presses OK or the framed button, the arrows choose a tab, a radio button,
+a day, a background or a step of the slider, and Escape closes the dialog
+without a change. A click on a window gives the keyboard back to it.
+
+Taskbar and Start Menu Properties has two tabs:
 
 - **Taskbar** shows a preview of the taskbar above its check boxes. Lock
   the taskbar only changes the check mark, as in the context menu.
@@ -2394,8 +2403,9 @@ Stand By is also disabled when the first word of its command is not on
 the `PATH`. A command such as `loginctl terminate-session
 $XDG_SESSION_ID` ends a login session. Switch User is always disabled,
 because chora has no second session to switch to. Cancel or a click
-outside the dialog closes it. The buttons light up under the pointer; the
-keyboard does not work the dialogs (D45).
+outside the dialog closes it, as does Escape. The buttons light up under
+the pointer. Tab and the arrows light them up too, and Enter presses the
+lit one; until then none is lit, so that Enter alone ends no session.
 
 The method `restart` runs `chora-xp` again in the same process, with the
 same arguments, and so reads the settings file again. The core keeps

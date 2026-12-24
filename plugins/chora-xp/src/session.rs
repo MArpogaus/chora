@@ -8,6 +8,7 @@ use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
 
 use crate::{
     decoration::TITLE_SHADOW,
+    dialog::around,
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
@@ -168,6 +169,8 @@ pub struct Dialog {
     buttons: Vec<Button>,
     hovered: Option<usize>,
     pressed: Option<usize>,
+    /// The button that the keyboard chose.
+    focus: Option<usize>,
 }
 
 impl Dialog {
@@ -185,6 +188,7 @@ impl Dialog {
             buttons: buttons(mode, suspend),
             hovered: None,
             pressed: None,
+            focus: None,
         }
     }
 
@@ -313,6 +317,32 @@ impl Dialog {
         )
     }
 
+    /// A key: Tab and the arrows light the next button up, Enter and the
+    /// space bar choose the lit one. No button is lit at first, so that
+    /// Enter alone ends no session.
+    pub fn key(&mut self, theme: &mut Theme, key: &str) -> (Vec<Command>, Option<Choice>) {
+        let step = match key {
+            "Tab" | "Right" | "Down" => 1,
+            "ISO_Left_Tab" | "Left" | "Up" => -1,
+            "Return" | "KP_Enter" | "space" => {
+                return (Vec::new(), self.focus.map(|i| self.buttons[i].choice));
+            }
+            _ => return (Vec::new(), None),
+        };
+        let stops: Vec<usize> = (0..self.buttons.len())
+            .filter(|i| self.buttons[*i].enabled)
+            .collect();
+        let at = self.focus.and_then(|f| stops.iter().position(|i| *i == f));
+        let next = match at {
+            Some(at) => around(at, step, stops.len()),
+            None if step < 0 => stops.len() - 1,
+            None => 0,
+        };
+        let old = self.focus.replace(stops[next]);
+        let looks = [old, self.focus].into_iter().flatten();
+        (looks.map(|i| self.look(theme, i)).collect(), None)
+    }
+
     fn button_of(&self, node: &str) -> Option<usize> {
         let i: usize = node.strip_prefix("xp-session-button-")?.parse().ok()?;
         (i < self.buttons.len() && self.buttons[i].enabled).then_some(i)
@@ -333,8 +363,9 @@ impl Dialog {
     fn render(&self, theme: &mut Theme, i: usize) -> String {
         let button = &self.buttons[i];
         let [_, _, w, h] = button.rect;
-        let hovered = self.hovered == Some(i);
-        let down = self.pressed == Some(i) && hovered;
+        let under = self.hovered == Some(i);
+        let down = self.pressed == Some(i) && under;
+        let hovered = under || self.focus == Some(i);
         let shift = i32::from(down);
         let file = |name: &str| theme.path(name);
         let picture = match button.icon {

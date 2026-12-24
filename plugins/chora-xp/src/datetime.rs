@@ -9,7 +9,7 @@ use std::{fmt::Write as _, path::Path};
 
 use crate::{
     context::{Act, Entry},
-    dialog::{self, Control, Dialog, Hit, Page},
+    dialog::{self, Control, Dialog, Hit, Key, Page},
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
@@ -275,8 +275,10 @@ impl DateDialog {
 
     /// A click on a control.
     pub fn click(&mut self, hit: &Hit) -> Click {
-        let Hit::Control(name, point) = hit else {
-            return Click::Close;
+        let (name, point) = match hit {
+            Hit::Close => return Click::Close,
+            Hit::Key(name, key) => return self.key(name, *key),
+            Hit::Control(name, point) => (name, point),
         };
         match name.as_str() {
             "tab-0" => self.tab = 0,
@@ -291,8 +293,7 @@ impl DateDialog {
             }
             "year" => {
                 let up = point[1] < YEAR_SPIN[3] / 2;
-                self.year = (self.year + if up { 1 } else { -1 }).clamp(1980, 2099);
-                self.clamp_day();
+                self.step_year(if up { 1 } else { -1 });
             }
             "calendar" => {
                 if let Some(day) = self.day_at(*point) {
@@ -303,6 +304,35 @@ impl DateDialog {
             _ => {}
         }
         Click::Redraw
+    }
+
+    /// A key on the month, the year or the calendar.
+    fn key(&mut self, name: &str, key: Key) -> Click {
+        match (name, key) {
+            ("month", _) => return self.click(&Hit::Control(name.into(), [0, 0])),
+            ("year", _) => {
+                let up = matches!(key, Key::Up | Key::Right);
+                self.step_year(i32::from(up) - i32::from(!up && key != Key::Press));
+            }
+            ("calendar", Key::Up | Key::Down) => self.step_day(key.step() * 7),
+            ("calendar", _) => self.step_day(key.step()),
+            _ => {}
+        }
+        Click::Redraw
+    }
+
+    fn step_year(&mut self, step: i32) {
+        self.year = (self.year + step).clamp(1980, 2099);
+        self.clamp_day();
+    }
+
+    /// The day some days on, in the month that shows.
+    fn step_day(&mut self, step: i64) {
+        let last = i64::from(days_in_month(self.year, self.month));
+        let day = i64::from(self.day) + step;
+        if (1..=last).contains(&day) {
+            self.day = u32::try_from(day).unwrap_or(self.day);
+        }
     }
 
     /// Shows a month of the month list.

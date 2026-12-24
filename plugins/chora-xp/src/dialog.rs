@@ -10,6 +10,10 @@
 //! one under the pointer changes alone. Its owner builds the page from
 //! its state and shows it again after each click.
 
+mod focus;
+
+pub use focus::{Key, around};
+
 use std::fmt::Write as _;
 
 use crate::{
@@ -131,6 +135,18 @@ impl Control {
             && self.label == other.label
             && self.enabled == other.enabled
             && self.rect[2..] == other.rect[2..]
+    }
+
+    /// The rectangle of the dotted frame of the focus in the control, for a label of a width: inside a button, around the label
+    /// of a check box, a radio button and a tab, along the edge of a picture.
+    fn focus_frame(&self, label: i32) -> Rect {
+        let [_, _, w, h] = self.rect;
+        match self.kind {
+            Kind::Push { .. } => [3, 3, w - 6, h - 6],
+            Kind::Check(_) | Kind::Radio(_) => [BOX + 3, 1, (label + 4).min(w - BOX - 3), h - 2],
+            Kind::Tab(_) => [3, 4, w - 6, TAB_HEIGHT - 5],
+            Kind::Area(_) => [1, 1, w - 2, h - 2],
+        }
     }
 
     /// The control under the pointer, down or not.
@@ -506,6 +522,17 @@ pub fn sunken([x, y, w, h]: Rect) -> String {
     )
 }
 
+/// The dotted frame of the focus: every second pixel of a rectangle.
+fn dotted([x, y, w, h]: Rect) -> String {
+    format!(
+        r##"<rect x="{}" y="{}" width="{}" height="{}" fill="none" stroke="#000" stroke-dasharray="1 1" stroke-dashoffset="0.5" shape-rendering="crispEdges"/>"##,
+        f64::from(x) + 0.5,
+        f64::from(y) + 0.5,
+        w - 1,
+        h - 1
+    )
+}
+
 /// A Luna push button: a dark blue rounded border and a white face that
 /// grows gray to the bottom; a blue rim for the default button, an
 /// orange one under the pointer, a darker face when down and pale colors
@@ -670,6 +697,8 @@ pub enum Hit {
     Close,
     /// A control, by name, and the point in it.
     Control(String, [i32; 2]),
+    /// A key on a control that its owner draws, by name.
+    Key(String, Key),
 }
 
 /// The nodes of a page in a group of their own: the body and one image
@@ -686,6 +715,10 @@ pub struct Content {
     hovered: Option<String>,
     /// The control that is down, by name.
     down: Option<String>,
+    /// The control that the keyboard works, by name.
+    focus: Option<String>,
+    /// Whether the frame of the focus shows.
+    cues: bool,
 }
 
 impl Content {
@@ -698,6 +731,8 @@ impl Content {
             page: Page::default(),
             hovered: None,
             down: None,
+            focus: None,
+            cues: false,
         }
     }
 
@@ -823,7 +858,12 @@ impl Content {
         let control = &self.page.controls[i];
         let hovered = self.hovered.as_deref() == Some(control.name.as_str());
         let down = self.down.as_deref() == Some(control.name.as_str());
-        let picture = control.picture(hovered, down);
+        let mut picture = self.as_default(control).picture(hovered, down);
+        if self.cues && self.focus.as_ref() == Some(&control.name) {
+            #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
+            let label = theme.text_width(&control.label, Font::Ui).ceil() as i32;
+            picture = picture.svg(dotted(control.focus_frame(label)));
+        }
         update(self.node(control), theme.render(&picture))
     }
 
@@ -861,7 +901,7 @@ impl Content {
     pub fn press(&mut self, theme: &mut Theme, node: &str) -> Option<Vec<Command>> {
         let name = self.name_of(node)?;
         self.down = Some(name.clone());
-        Some(self.relook(theme, &name))
+        Some(self.focus_on(theme, &name, false))
     }
 
     /// The release of the button at a point of the group: what was

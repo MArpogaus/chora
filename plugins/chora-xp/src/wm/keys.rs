@@ -101,7 +101,7 @@ impl Host for Acting<'_> {
     }
 
     fn close(&mut self) -> Result<(), Infallible> {
-        if self.wm.dialog_active(Tasked::Help) || self.wm.dialog_active(Tasked::Clock) {
+        if self.wm.panel_active() {
             let last = self.wm.panels.len() - 1;
             let closing = self.wm.close_panel(last);
             self.commands.extend(closing);
@@ -134,7 +134,11 @@ impl Wm {
             } => {
                 let shift = modifiers.iter().any(|m| m == "Shift");
                 let menu = key == "Menu" || (key == "F10" && shift);
-                self.node_key(if menu { MENU_KEY } else { &key })
+                self.node_key(match key.as_str() {
+                    _ if menu => MENU_KEY,
+                    "Tab" if shift => "ISO_Left_Tab",
+                    key => key,
+                })
             }
             Event::InputKey {
                 binding,

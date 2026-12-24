@@ -72,6 +72,7 @@ impl Wm {
         if let Some(group) = dragging {
             self.start_wobble(&group, position);
         }
+        commands.extend(self.keys_to_panel());
         commands
     }
 
@@ -252,6 +253,13 @@ impl Wm {
                 Some(Escape::Menu) | None => {}
             }
         }
+        if let Some(dialog) = &mut self.dialog {
+            let (mut commands, choice) = dialog.key(&mut self.theme, key);
+            if let Some(choice) = choice {
+                commands.extend(self.choose(choice));
+            }
+            return commands;
+        }
         let parent = self.context.as_ref().map(|(_, area)| self.popups_of(*area));
         if let Some((menu, area)) = &mut self.context {
             let area = *area;
@@ -262,7 +270,9 @@ impl Wm {
             };
         }
         if !self.menu.is_open() {
-            return if key == MENU_KEY {
+            return if self.panel_active() {
+                self.panel_key(key)
+            } else if key == MENU_KEY {
                 self.desktop_menu_key()
             } else {
                 Vec::new()
@@ -294,7 +304,8 @@ impl Wm {
         commands
     }
 
-    /// The keyboard of the plugin's nodes: the desktop's while no window
+    /// The keyboard of the plugin's nodes: that of the dialog on top, or
+    /// the desktop's, while no window
     /// has the focus, for Shift+F10 and the Menu key; else none, so that
     /// the focused window gets it. A window of another window manager
     /// with the focus keeps it, so that one look holds the keys (I3), and
@@ -303,7 +314,12 @@ impl Wm {
     pub(super) fn desktop_keys(&self) -> Command {
         let desktop = self.focused.is_none() && !self.focus_away() && !self.node_away();
         Command::FocusNode {
-            node: desktop.then(|| desktop_icons::GROUP.into()),
+            node: desktop.then(|| {
+                (self.panels.last()).map_or_else(
+                    || desktop_icons::GROUP.into(),
+                    |panel| panel.window_ref().group(),
+                )
+            }),
         }
     }
 

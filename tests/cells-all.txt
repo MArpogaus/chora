@@ -176,6 +176,7 @@ tests/gate-watchdog-starved.sh
 tests/gate-xp-border.sh
 tests/gate-xp-chat-idle.sh
 tests/gate-xp-dialog-drag.sh
+tests/gate-xp-dialog-keys.sh
 tests/gate-xp-drop.sh
 tests/gate-xp-faces.sh
 tests/gate-xp-fields.sh

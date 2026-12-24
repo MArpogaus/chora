@@ -109,13 +109,15 @@ impl Wm {
     /// Taskbar and Start Menu Properties in the middle of a work area, or
     /// the open one on top.
     pub(super) fn open_taskbar_dialog(&mut self, area: Rect) -> Vec<Command> {
-        if let Some(commands) = self.raise_panel(|p| matches!(p, Panel::Taskbar(_))) {
+        if let Some(mut commands) = self.raise_panel(|p| matches!(p, Panel::Taskbar(_))) {
+            commands.extend(self.keys_to_panel());
             return commands;
         }
         let mut panel = TaskbarDialog::new(self.taskbar, area);
         let page = panel.page(&mut self.theme, &self.clock);
-        let commands = panel.dialog.create(&mut self.theme, DIALOGS, page);
+        let mut commands = panel.dialog.create(&mut self.theme, DIALOGS, page);
         self.push_panel(Panel::Taskbar(panel));
+        commands.extend(self.keys_to_panel());
         commands
     }
 
@@ -143,7 +145,7 @@ impl Wm {
             commands.extend(panel.dialog.create(&mut self.theme, DIALOGS, page));
             self.push_panel(Panel::Help(panel));
         }
-        commands.extend(self.keys_to_dialog(Tasked::Help));
+        commands.extend(self.keys_to_panel());
         commands
     }
 
@@ -159,15 +161,15 @@ impl Wm {
             self.push_panel(Panel::Clock(panel));
         }
         let mut commands = commands.unwrap_or_default();
-        commands.extend(self.keys_to_dialog(Tasked::Clock));
+        commands.extend(self.keys_to_panel());
         commands
     }
 
     /// Display Properties for the output of a work area, or the open one
     /// on top.
     pub(super) fn open_display_dialog(&mut self, area: Rect) -> Vec<Command> {
-        if let Some(commands) = self.raise_panel(|p| matches!(p, Panel::Display(_))) {
-            return commands;
+        if self.has_dialog(Tasked::Display) {
+            return self.focus_dialog(Tasked::Display);
         }
         let center = [area[0] + area[2] / 2, area[1] + area[3] / 2];
         let name = self
@@ -213,7 +215,7 @@ impl Wm {
         let page = panel.page(&mut self.theme);
         let mut commands = panel.dialog.create(&mut self.theme, DIALOGS, page);
         self.push_panel(Panel::Display(panel));
-        commands.extend(self.sync_tasks());
+        commands.extend(self.keys_to_panel());
         commands
     }
 
@@ -310,7 +312,8 @@ impl Wm {
 
     /// Effects of Appearance, or the open one on top.
     pub(super) fn open_effects(&mut self) -> Vec<Command> {
-        if let Some(commands) = self.raise_panel(|p| matches!(p, Panel::Effects(_))) {
+        if let Some(mut commands) = self.raise_panel(|p| matches!(p, Panel::Effects(_))) {
+            commands.extend(self.keys_to_panel());
             return commands;
         }
         let area = self.bars.first().map_or([0, 0, 1280, 770], Bar::usable);
@@ -318,8 +321,9 @@ impl Wm {
         let panel = EffectsDialog::new(self.effects.toggles, dark, area);
         let page = panel.page();
         let mut panel = Panel::Effects(panel);
-        let commands = panel.window().create(&mut self.theme, DIALOGS, page);
+        let mut commands = panel.window().create(&mut self.theme, DIALOGS, page);
         self.push_panel(panel);
+        commands.extend(self.keys_to_panel());
         commands
     }
 
@@ -347,18 +351,19 @@ impl Wm {
     }
 
     /// Closes a dialog. Display Properties keeps its tab for the next
-    /// time. If no window has the focus, the topmost window of the
-    /// desktop gets it, as in XP.
+    /// time. If it had the keyboard, the next dialog gets it, or else the
+    /// topmost window of the desktop, as in XP.
     pub(super) fn close_panel(&mut self, i: usize) -> Vec<Command> {
         let panel = self.take_panel(i);
         if let Panel::Display(display) = &panel {
             self.display_tab = display.tab;
         }
         let mut commands = vec![panel.window_ref().remove()];
-        if self.focused.is_none()
-            && let Some(top) = self.topmost_except("")
-        {
-            commands.extend(self.focus(Some(&top)));
+        if self.panel_active() {
+            commands.extend(self.keys_to_panel());
+        } else if self.focused.is_none() {
+            let top = self.topmost_except("");
+            commands.extend(self.focus(top.as_deref()));
         }
         commands.extend(self.sync_tasks());
         commands
@@ -441,15 +446,20 @@ impl Wm {
                 hit = Some((i, h));
             }
         }
-        let Some((i, hit)) = hit else {
-            return commands;
-        };
+        if let Some((i, hit)) = hit {
+            commands.extend(self.click_panel(i, &hit));
+        }
+        commands
+    }
+
+    /// A click on a control of a dialog, by the pointer or the keyboard.
+    pub(super) fn click_panel(&mut self, i: usize, hit: &Hit) -> Vec<Command> {
+        let mut commands = Vec::new();
         if matches!(self.panels[i], Panel::Display(_) | Panel::Effects(_)) {
-            commands.extend(self.click_display(i, &hit));
-            return commands;
+            return self.click_display(i, hit);
         }
         if let Panel::Help(panel) = &mut self.panels[i] {
-            match panel.click(&hit) {
+            match panel.click(hit) {
                 help::Click::Redraw => commands.extend(self.redraw_panel(i)),
                 help::Click::Close => commands.extend(self.close_panel(i)),
                 help::Click::Helper => {
@@ -459,7 +469,7 @@ impl Wm {
             }
             return commands;
         }
-        let outcome = match (&mut self.panels[i], &hit) {
+        let outcome = match (&mut self.panels[i], hit) {
             (_, Hit::Close) | (Panel::Display(_) | Panel::Effects(_) | Panel::Help(_), _) => {
                 Outcome::Close
             }

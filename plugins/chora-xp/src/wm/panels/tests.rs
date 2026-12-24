@@ -210,9 +210,8 @@ mod dialogs {
     use super::*;
 
     /// A second Date and Time, Display Properties or Effects raises the
-    /// open one: the dialog is moved to the top, and no dialog opens. Date
-    /// and Time also takes the keys and syncs the tasks (rxm2-4), so its
-    /// commands start with the move.
+    /// open one: the dialog is moved to the top with the keys, and no dialog
+    /// opens (rxm2-4).
     #[test]
     fn a_second_open_raises_the_dialog() {
         let (mut wm, _methods) = wm_on_fake_core("raise-twice");
@@ -225,16 +224,91 @@ mod dialogs {
         let displays = wm.open_display_dialog(area);
         let effects = wm.open_effects();
         assert_eq!(wm.panels.len(), open, "no dialog opens twice");
-        assert!(
-            matches!(dates.first(), Some(Command::Move { .. })),
-            "Date and Time is moved to the top: {dates:?}"
-        );
-        for raised in [displays, effects] {
+        for raised in [dates, displays, effects] {
             assert!(
-                matches!(raised.as_slice(), [Command::Move { .. }]),
+                matches!(raised.first(), Some(Command::Move { .. })),
                 "the open dialog is moved to the top: {raised:?}"
             );
         }
+    }
+
+    /// The node that the last `FocusNode` of some commands names.
+    fn keys_of(commands: &[Command]) -> Option<String> {
+        commands.iter().rev().find_map(|c| match c {
+            Command::FocusNode { node } => node.clone(),
+            _ => None,
+        })
+    }
+
+    /// Every dialog takes the keyboard from the window behind it, when it
+    /// opens and on a press, and Escape closes it: what a person typed over
+    /// Taskbar Properties went into the terminal behind it.
+    #[test]
+    fn a_dialog_takes_the_keyboard_and_escape_closes_it() {
+        type Open = fn(&mut Wm, Rect) -> Vec<Command>;
+        let all: [(&str, Open); 4] = [
+            ("xp-dlg-taskbar", Wm::open_taskbar_dialog),
+            ("xp-dlg-display", Wm::open_display_dialog),
+            ("xp-dlg-effects", |wm, _| wm.open_effects()),
+            ("xp-dlg-datetime", Wm::open_date_dialog),
+        ];
+        for (group, open) in all {
+            let (mut wm, _methods) = wm_on_fake_core(group);
+            let area = area_of(&wm);
+            wm.focused = Some("s0".into());
+            let commands = open(&mut wm, area);
+            assert_eq!(wm.focused, None, "{group}: the window keeps the focus");
+            assert_eq!(keys_of(&commands).as_deref(), Some(group), "it opens");
+            wm.focused = Some("s0".into());
+            let title = format!("{group}-title");
+            let commands = wm.pressed(&title, LEFT_BUTTON, [0.0, 0.0]);
+            assert_eq!(keys_of(&commands).as_deref(), Some(group), "a press");
+            wm.node_key("Escape");
+            assert!(wm.panels.is_empty(), "{group}: Escape does not close it");
+        }
+    }
+
+    /// Effects over Display Properties: Escape gives the keyboard back to
+    /// Display Properties, and Enter there presses OK.
+    #[test]
+    fn the_keyboard_goes_back_to_the_dialog_below() {
+        let (mut wm, _methods) = wm_on_fake_core("keys-below");
+        let area = area_of(&wm);
+        wm.open_display_dialog(area);
+        wm.open_effects();
+        let commands = wm.node_key("Escape");
+        assert_eq!(keys_of(&commands).as_deref(), Some("xp-dlg-display"));
+        assert_eq!(wm.panels.len(), 1);
+        wm.node_key("Return");
+        assert!(wm.panels.is_empty(), "Enter presses OK");
+    }
+
+    /// The keyboard works Taskbar Properties: Tab and the space bar unlock
+    /// the taskbar, an arrow opens the other tab.
+    #[test]
+    fn the_keyboard_works_taskbar_properties() {
+        let (mut wm, _methods) = wm_on_fake_core("keys-taskbar");
+        let area = area_of(&wm);
+        let locked = wm.taskbar.locked;
+        wm.open_taskbar_dialog(area);
+        for key in ["Tab", "space", "Return"] {
+            wm.node_key(key);
+        }
+        assert!(wm.panels.is_empty(), "Enter presses OK");
+        assert_ne!(wm.taskbar.locked, locked, "OK takes the change");
+    }
+
+    /// Turn Off: Enter alone ends nothing; Tab chooses a button.
+    #[test]
+    fn the_keyboard_works_turn_off() {
+        let (mut wm, _methods) = wm_on_fake_core("keys-session");
+        wm.run(&Action::TurnOff, None);
+        wm.node_key("Return");
+        assert!(wm.dialog.is_some(), "no button is chosen yet");
+        for key in ["ISO_Left_Tab", "Return"] {
+            wm.node_key(key);
+        }
+        assert!(wm.dialog.is_none(), "Shift+Tab and Enter press Cancel");
     }
 
     /// The help window: a topic opens its page in place, and the close
