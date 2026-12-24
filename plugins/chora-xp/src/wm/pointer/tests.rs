@@ -233,13 +233,14 @@ mod parts {
         wm.press_node("xp-title-s1", LEFT_BUTTON, [150.0, 110.0]);
         assert!(wm.drag.is_some(), "the drag began");
         let before = methods.lock().unwrap().len();
+        let [x, _, w, _] = wm.bars[0].usable();
+        wm.dragged([f64::from(x + w - 1), 110.0]);
         wm.dragged([1500.0, 110.0]);
         assert!(wm.index("s1").is_some(), "s1 is still a window of xp");
         assert!(
             wm.drag.as_ref().is_some_and(|d| d.surface == "s1"),
             "the drag goes on in xp"
         );
-        let [x, _, w, _] = wm.bars[0].usable();
         assert_eq!(
             wm.windows[0].pos,
             [100 + (x + w - 1 - 150), 100],

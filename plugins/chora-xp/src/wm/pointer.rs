@@ -246,6 +246,9 @@ impl Wm {
     /// face that shows xp, onto another screen, so leaves the window at
     /// the edge of that face (0:50 of the take: it vanished from the face
     /// and came back, then jumped onto the face nearest the pointer).
+    /// A face lies elsewhere in the layout than where its client shows it,
+    /// so a point off it says nothing about a place on it: the window
+    /// stays where the pointer left the face.
     fn on_a_screen(&self, [px, py]: [f64; 2]) -> [f64; 2] {
         let inside = |[x, y, w, h]: Rect| {
             px >= f64::from(x)
@@ -272,7 +275,10 @@ impl Wm {
             })
         };
         if let Some(bar) = self.bars.iter().find(|b| held(b.area())) {
-            return nearest(bar.usable());
+            return match last {
+                Some(last) if bar.is_virtual() => last,
+                _ => nearest(bar.usable()),
+            };
         }
         let away = |[qx, qy]: [f64; 2]| (qx - px).hypot(qy - py);
         (self.bars.iter())
