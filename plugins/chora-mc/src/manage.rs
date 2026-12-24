@@ -266,7 +266,8 @@ impl Mc {
     }
 
     /// A click of the user: on a window or a docked app it gives that the
-    /// keyboard, on a line of the overview it shows that scene. A press of
+    /// keyboard, on a line of the overview it shows that scene, on the mark
+    /// of a page that goes on it scrolls to the next screen. A press of
     /// `input.inject` does neither, unless the plugin accepts injected
     /// input.
     pub fn click(&mut self, node: &str, at: [f64; 2], injected: bool) -> Result<(), ClientError> {
@@ -281,6 +282,11 @@ impl Mc {
             if self.focus.sends(Some(node)) {
                 self.focus(Some(node.into()))?;
             }
+            return Ok(());
+        }
+        let current = self.current.as_deref();
+        if current.is_some_and(|name| format!("{}-hit", crate::layout::more_id(name)) == node) {
+            self.scroll_key("Page_Down");
             return Ok(());
         }
         self.click_overview(node, at);

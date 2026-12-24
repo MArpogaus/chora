@@ -318,7 +318,7 @@ impl Mc {
     /// Scrolls a page that is longer than its room with the keys of a
     /// remote and of a keyboard, as the wheel does (rv9ka-1): Down and Up
     /// by a line, Page Down and Page Up by the room less a line.
-    fn scroll_key(&mut self, key: &str) {
+    pub(crate) fn scroll_key(&mut self, key: &str) {
         let b = self.settings.value.scale.baseline;
         let line = self.ty("body", None).line.max(b);
         let room = (self.current.as_deref())

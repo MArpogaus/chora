@@ -187,17 +187,17 @@ impl Mc {
         }
     }
 
-    /// The running head of a scene: the one of its chapter, or its number
-    /// and title.
+    /// The running head of a scene: its number, and the one of its chapter
+    /// or its title.
     pub(super) fn head(&self, name: &str) -> String {
         let Some(scene) = self.scenes.get(name) else {
             return String::new();
         };
         let chapter = &scene.chapter;
-        chapter.running_head.clone().unwrap_or_else(|| {
-            let title = chapter.title.clone().unwrap_or_else(|| title_of(name));
-            format!("{}  {title}", self.number(name))
-        })
+        let words = (chapter.running_head.clone())
+            .or_else(|| chapter.title.clone())
+            .unwrap_or_else(|| title_of(name));
+        format!("{}  {words}", self.number(name))
     }
 
     /// Whether a region shows in a scene: as the toggle says, else as the

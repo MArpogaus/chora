@@ -672,13 +672,16 @@ fn transcript(log: &[String], columns: usize) -> Vec<Vec<String>> {
         .collect()
 }
 
-/// The band under the column of an agent: its voice and its start.
+/// The band under the column of an agent: its voice, and its start while
+/// it has work.
 fn band(agent: &Agent) -> Vec<String> {
     let mut lines = Vec::new();
     if !agent.voice.is_empty() {
         lines.push(format!("voice  {}", agent.voice));
     }
-    lines.push(format!("since  {}", agent.since));
+    if agent.runs() {
+        lines.push(format!("since  {}", agent.since));
+    }
     lines
 }
 

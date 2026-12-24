@@ -5,10 +5,13 @@ use super::{
     title_of, translate, wheel_id,
 };
 
-/// The mark at the foot of a page that more follows.
-fn more_id(name: &str) -> String {
+/// The mark at the foot of a page that more follows; its hit scrolls on.
+pub(crate) fn more_id(name: &str) -> String {
     format!("{}-more", super::scene_id(name))
 }
+
+/// The room beside the mark that a click on it may miss by.
+const MORE_ROOM: f64 = 8.0;
 
 /// The room under a baseline for the descenders of a line.
 const DESCENT: f64 = 8.0;
@@ -747,6 +750,7 @@ impl Mc {
     /// How far the page of a scene can scroll: from its top to the end of
     /// the lines of its last panel at the foot of the text block; none when
     /// its lines fit, so a page that fits again shows whole (rv9ka-1).
+    /// Whole steps of the grid, so that the header cuts no line in half.
     pub(crate) fn scroll_most(&self, name: &str) -> f64 {
         let (Some(scene), Some(geo)) = (self.scenes.get(name), self.geometry(name)) else {
             return 0.0;
@@ -757,30 +761,35 @@ impl Mc {
                 Some(y + self.extent(name, p)?)
             })
             .fold(0.0, f64::max);
-        (bottom - geo.text[1] - geo.text[3]).max(0.0)
+        let b = self.settings.value.scale.baseline;
+        ((bottom - geo.text[1] - geo.text[3]) / b).ceil().max(0.0) * b
     }
 
     /// The mark at the foot of the page, beside its text block, that says
     /// that more follows below (rmm1-4); it stays hidden until `align` or
-    /// a scroll finds text under the edge of the page.
-    pub(crate) fn more_mark(&self, name: &str) -> Option<Command> {
-        let geo = self.geometry(name)?;
+    /// a scroll finds text under the edge of the page. A click on it scrolls
+    /// to the next screen.
+    pub(crate) fn more_mark(&self, name: &str) -> Vec<Command> {
+        let Some(geo) = self.geometry(name) else {
+            return Vec::new();
+        };
         let b = self.settings.value.scale.baseline;
         let mut ty = self.ty("data", None);
         ty.color = (self.settings.value.colors().get("muted").copied()).unwrap_or(ty.color);
         let x = geo.text[0] + geo.text[2] + 4.0;
         let y = geo.text[1] + geo.text[3] - ty.line - 2.0 * b;
-        let props = PropsUpdate {
+        let id = more_id(name);
+        let place = PropsUpdate {
             transform: Some(translate(x, y)),
             visible: Some(false),
-            ..ty.props("↓")
+            ..PropsUpdate::default()
         };
-        Some(create(
-            &more_id(name),
-            NodeKind::Text,
-            &page_id(name),
-            props,
-        ))
+        let area = [-MORE_ROOM, 0.0, 2.0 * MORE_ROOM + ty.size, ty.line];
+        vec![
+            create(&id, NodeKind::Group, &page_id(name), place),
+            create(&format!("{id}-text"), NodeKind::Text, &id, ty.props("↓")),
+            region::rect(&format!("{id}-hit"), &id, area, [0.0; 4]),
+        ]
     }
 
     /// Shows the mark of the page when a text of its panels reaches under

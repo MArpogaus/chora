@@ -11,15 +11,15 @@ panels:
   rule: faint
   title_style: {base: heading, color: red}
   style: {base: data}
-- {id: units, cell: [0, 2, 2, 1], title: Units, style: {base: data}}
-- {id: host, cell: [2, 2, 1, 1], title: Host, rule: faint, style: {base: data}}
+  empty: No errors to show.
+- {id: units, cell: [0, 2, 2, 1], title: Units, style: {base: data}, empty: No data yet.}
+- {id: host, cell: [2, 2, 1, 1], title: Host, rule: faint, style: {base: data}, empty: No data yet.}
 - id: read
   cell: [3, 2, 1, 1]
   title: Read from
   rule: faint
   style: {base: mono, color: muted}
   lines:
-  - /proc/stat, /proc/meminfo, /proc/net/dev
-  - ps -eo comm,%cpu,rss --sort=-%cpu
-  - journalctl -p err -b --since today -o json
-  - systemctl --failed, systemctl --user --failed
+  - /proc, ps
+  - journalctl -p err
+  - systemctl --failed

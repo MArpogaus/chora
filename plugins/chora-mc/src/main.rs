@@ -2237,6 +2237,18 @@ mod tests {
             assert_eq!((place("band-1")[0], place("band-2")[0]), (one[0], two[0]));
             let head = mc.scenes["agents"].chapter.running_head.clone();
             assert_eq!(head.as_deref(), Some("Helpers  ·  1 running"));
+            let (line, _) = &mc.items("agents")[&crate::region::Region::Header];
+            let words = line[0].props.text.as_deref();
+            assert_eq!(words, Some("3  HELPERS  ·  1 RUNNING"), "with its number");
+            let starts = |id: &str| {
+                let panels = mc.scenes["agents"].panels.iter();
+                let mut lines = panels.filter(|p| p.id == id).flat_map(|p| &p.lines);
+                lines.any(|l| l.starts_with("since"))
+            };
+            assert!(
+                starts("band-1") && !starts("band-2"),
+                "one works, one is done"
+            );
         }
     }
 

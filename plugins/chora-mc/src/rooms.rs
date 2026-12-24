@@ -338,6 +338,17 @@ mod tests {
         assert!(!more_shows(mc, "boil"), "at its end the mark hides");
     }
 
+    /// Round 1 of the simulated users (12-24): the mark of a page that
+    /// goes on did nothing on a click, and at its end the header cut a
+    /// title in half.
+    fn click_the_mark(mc: &mut crate::Mc) {
+        let hit = format!("{}-hit", crate::layout::more_id("boil"));
+        mc.click(&hit, [0.0; 2], false).unwrap();
+        assert!(!more_shows(mc, "boil"), "a click on the mark goes on");
+        let steps = mc.scroll["boil"] / mc.settings.value.scale.baseline;
+        assert!(steps > 0.0 && steps.fract() == 0.0, "whole lines: {steps}");
+    }
+
     /// While a card shows at the foot the page keeps its band free and says
     /// that it goes on; Down of a remote or a keyboard scrolls it to its
     /// last line, Up back; and once the card closed the page is whole
@@ -361,6 +372,7 @@ mod tests {
         scroll_to_the_end(&mut mc);
         crate::tests::press_key_from(&mut mc, "Up", &[], false);
         assert!(more_shows(&mc, "boil"), "Up goes back");
+        click_the_mark(&mut mc);
         core.answer_with("state.get", json!({"shown": []}));
         mc.learn_rooms().unwrap();
         assert_eq!(mc.card_room(), mc.foot_room(), "the band comes back");
