@@ -1346,7 +1346,8 @@ for 3 seconds from the start of the fly-in, then as the resting chip
 in the lifted glass, so a click always finds the way out and the key
 list (co-42, co-76);
 stood back from a cube, `Ctrl Alt ← Turn left`, `Return Step in` and
-`Turn right Ctrl Alt →`, whose hints are the chips of the cube. The
+`Turn right Ctrl Alt →`, whose hints are the chips of the cube, and
+`Esc Close`. The
 keys of the hints are those of the settings. A click on a hint
 does its act: the capsule lets a click through, and the node of each
 hint takes it. The hints hide while the window list or the help shows, a

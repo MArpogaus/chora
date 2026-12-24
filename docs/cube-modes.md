@@ -134,7 +134,8 @@ walk hints name it, `Super C  Cube`, while the window of a pane has the
 keyboard and there is room (with `Tab Windows` it gives way to
 `Super Alt 2 Into face`), and a click on that hint does the same. Stood back, the
 hints at the bottom centre are the chips of the cube: `Ctrl Alt ← Turn
-left`, `Return Step in` and `Turn right Ctrl Alt →`; while a pane shows
+left`, `Return Step in` and `Turn right Ctrl Alt →`, then `Esc
+Close`; while a pane shows
 beside the cube, also `Click Fly in`, the click on the pane, and, only
 where it acts, with a pane beside the cube or without one,
 `Super Alt 4 Pull out`, the key that pulls the window of

@@ -161,6 +161,7 @@ impl Construct {
             }
             Set::Cube => {
                 let mut hints = self.cube_hints(language);
+                hints.push(item(chord("Escape"), Word::Close, "close-cube"));
                 hints.extend(self.pane_hints(language));
                 hints.push(item(self.hint_keys_chord(), Word::AllKeys, "keys"));
                 hints
@@ -870,6 +871,7 @@ impl Construct {
                 }
             }
             "close" => self.close_focused()?,
+            "close-cube" => self.close_cube()?,
             "turn-left" => self.turn_ahead(-1),
             "turn-right" => self.turn_ahead(1),
             "terminal" => self.start_terminal(),

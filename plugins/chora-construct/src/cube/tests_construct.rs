@@ -1539,6 +1539,18 @@ fn a_pane_beside_the_cube_names_its_click() {
     );
 }
 
+/// Stood back, the bar names the key that closes the cube, and a click on
+/// that hint closes it: a person looked for the way to close it in vain
+/// (round 1 of the simulated users, 12-24).
+#[test]
+fn the_bar_of_the_cube_names_how_to_close_it() {
+    let (mut construct, core, _lines) = with_hint_bar("close-hint");
+    construct.draw_hints().unwrap();
+    assert!(has(&core.model(), "construct-hint-close-cube"));
+    assert!(construct.hint_press("construct-hint-close-cube").unwrap());
+    assert!(construct.cube.is_none(), "the cube closed");
+}
+
 /// The box of a node of the model: where it sits and how big it is.
 fn box_of(core: &FakeCore, id: &str) -> Option<(chora_scene::Transform, Option<[f64; 2]>)> {
     let model = core.model();
