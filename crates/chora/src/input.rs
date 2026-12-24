@@ -201,8 +201,7 @@ fn take_grab(
     key_state: KeyState,
 ) {
     state.note_act(vec![conn]);
-    let real = !injected || state.injected_press_is_real;
-    if real && key_state == KeyState::Pressed {
+    if state.is_real(injected) && key_state == KeyState::Pressed {
         state.choose_manager_of(conn);
     }
     end_lone_taps_of_others(state, conn);
@@ -736,7 +735,8 @@ pub fn press_button(
     if button_state == ButtonState::Pressed {
         state.pressed = None;
     }
-    let left_a_pane = !injected
+    let real = state.is_real(injected);
+    let left_a_pane = real
         && match button_state {
             ButtonState::Pressed => {
                 state.hold_press(code);
@@ -747,7 +747,6 @@ pub fn press_button(
     let serial = SERIAL_COUNTER.next_serial();
     if button_state == ButtonState::Pressed {
         state.track_press(serial, injected);
-        let real = !injected || state.injected_press_is_real;
         state.last_real_button = real.then_some((serial, code));
         if real {
             state.choose_manager();
@@ -1139,11 +1138,10 @@ fn press_node(state: &mut State, button: u32, injected: bool) {
         position,
         local,
         modifiers: modifiers(state),
-        injected: injected && !state.injected_press_is_real,
+        injected: !state.is_real(injected),
     });
     if area {
-        let real =
-            real_press_of(state, button).filter(|_| !injected || state.injected_press_is_real);
+        let real = real_press_of(state, button).filter(|_| state.is_real(injected));
         state.node_grab = Some(NodeGrab {
             node,
             button,

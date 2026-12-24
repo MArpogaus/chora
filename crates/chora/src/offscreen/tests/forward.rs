@@ -371,6 +371,22 @@ fn an_injected_hold_pins_no_real_click() {
     assert_eq!(spot_output(&faced), "screen", "after a real click");
 }
 
+/// The film of 12-24, 151.3 s: the Notepad on its way from the cube to the
+/// cylinder crossed the pane of mc, the recorded drag went on behind that
+/// pane, and the window flew out of the space. Where an injected press counts
+/// as one of the person, it stays on the screen as theirs does.
+#[test]
+fn an_injected_drag_that_counts_as_real_does_not_enter_a_pane() {
+    let mut faced = paned(true);
+    faced.core.state.injected_press_is_real = true;
+    off_the_pane(&mut faced);
+    button(&mut faced, ButtonState::Pressed, true);
+    point_at(&mut faced, 10, 20);
+    assert_eq!(spot_output(&faced), "screen", "while the button is down");
+    button(&mut faced, ButtonState::Released, true);
+    assert_eq!(spot_output(&faced), "VIRTUAL-1", "after the release");
+}
+
 #[test]
 fn an_injected_release_ends_no_real_drag() {
     let mut faced = held(true);

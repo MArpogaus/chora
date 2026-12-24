@@ -1063,14 +1063,19 @@ impl State {
         }
     }
 
+    /// Whether a press counts as one of the person: every one that was not
+    /// injected, and in the test mode of `injected_press_is_real` each.
+    pub const fn is_real(&self, injected: bool) -> bool {
+        !injected || self.injected_press_is_real
+    }
+
     /// Notes a key or button press. A real one is the newest real press;
     /// an injected one ends the real press and the act before it, so that
-    /// no token carries an act that an injection hides. In the test mode
-    /// of `injected_press_is_real` every press is real.
+    /// no token carries an act that an injection hides.
     pub fn track_press(&mut self, serial: Serial, injected: bool) {
-        let injected = injected && !self.injected_press_is_real;
-        self.last_real_press = (!injected).then_some(serial);
-        if injected {
+        let real = self.is_real(injected);
+        self.last_real_press = real.then_some(serial);
+        if !real {
             self.last_act = None;
             self.forget_real_button();
         }
