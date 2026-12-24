@@ -94,6 +94,10 @@ G. Last mile before the live system (owner 12-24, verbatim): "for quality measur
      of 12-08 (answers.md): 60 fps at p99 in motion, idle under 5 % processor per look; then 10 working days of daily use
      without a crash or an unplanned reset. tests/battle/frame-p99.sh and tests/3d-bench.sh stay for this.
 
+H. UX reviews of 12-24 are in: reports/ux-12-24/OVERVIEW.md is the one list, in the order of work (A broken rules, B xp
+   panels and polish, C questions for the owner). The common cause: D110 joined notice server and drawing. Plan: one server
+   stays, each view gives the place and the style; mc prints notices and questions in its margin, without a box.
+
 ## Closed list (owner 12-14 12:50)
 1. Ending: burn panes and windows; walk back until all are visible first.
 2. 0:50 a window unmaps and remaps mid-arrange.
@@ -117,6 +121,9 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Beat subsets mislead: beat 9 alone toggles Super+y into a cylinder; use 1-9 for the ending.
 
 ## Done
+- 12-24 session branch, not on dev yet: old picture of a resized tile fades out (da439c06f); the check for frozen pictures
+  sees typing and the pointer (af321b1d6); one rule for the xp dialogs with a task button and their lists (e8cce7ab3,
+  f1d5add04); the keyboard works the xp dialogs, not the window behind them (f81df2af6, gate-xp-dialog-keys.sh).
 - 12-24 reds of the full gate: a pane hidden behind the cube goes beside it (a2e346d86, regression of 11443a1f0); a title
   drag of xp goes onto the screen of another look, only a face holds it (0544167dc, broken since 12-16); a step in gives no
   pane to the faces any more, both terminals stay beside the cube (cdc9532cc; before, it took the right one only: the
