@@ -372,9 +372,7 @@ impl Construct {
                 self.glow = None;
                 self.backs.clear();
                 commands.extend(self.styled().groups(NAME));
-                self.labelled = None;
-                self.neighbours.clear();
-                self.label_drawn = false;
+                self.labels.clear();
                 self.start_card = crate::start::State::default();
             }
             Some(node) if node.parent.as_deref() != Some(root.as_str()) => {

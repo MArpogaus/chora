@@ -48,6 +48,7 @@ mod hints;
 mod hud;
 mod input;
 mod keys;
+mod labels;
 mod lifecycle;
 mod list;
 mod log;
@@ -741,13 +742,12 @@ struct Construct {
     /// A title bar of a face is held on a single screen: the drag cannot
     /// leave the face, so the hint names the path that works.
     pull_hint: bool,
-    /// The capsule of the pane label exists.
-    label_drawn: bool,
-    /// The glass that the labels are drawn in. While the space cross-fades
-    /// to another theme it changes with each frame, and they with it.
-    label_glass: Option<chora_kit::glass::Material>,
-    /// The text of the label that is drawn.
-    label_text: String,
+    /// The names of the panes, by pane index.
+    labels: BTreeMap<usize, labels::Label>,
+    /// The colour that the names are drawn in.
+    label_ink: Option<[f64; 4]>,
+    /// The pane under the pointer while the names are hidden.
+    label_rest: Option<labels::Rest>,
     /// The windows of the panes that have no buffer yet: their pane and
     /// its mirror image are clear until the first buffer comes.
     unfilled: Vec<String>,
@@ -764,12 +764,6 @@ struct Construct {
     /// The last point of the pointer over the space that the core told:
     /// it tells the place only from a press to its release.
     pointer: Option<[f64; 2]>,
-    /// The pane that the label names, if it shows.
-    labelled: Option<String>,
-    /// The labels of the panes beside it, by pane index: the pane's name,
-    /// the text drawn, the width of the capsule and the width of the pane
-    /// that it was cut to (sh-89).
-    neighbours: std::collections::BTreeMap<usize, (String, String, f64, f64)>,
     /// The window of a pane under the pointer, from `pointer.entered`:
     /// the focus and the label follow it.
     hovered: Option<String>,
@@ -920,17 +914,15 @@ impl Construct {
             asked: false,
             chat: None,
             hint_hover: None,
-            label_drawn: false,
-            label_glass: None,
-            label_text: String::new(),
+            labels: BTreeMap::new(),
+            label_ink: None,
+            label_rest: None,
             unfilled: Vec::new(),
             comes: BTreeMap::new(),
             own_sizes: BTreeMap::new(),
             notice_id: None,
             glass: Glass::default(),
             pointer: None,
-            labelled: None,
-            neighbours: std::collections::BTreeMap::new(),
             hovered: None,
             backs: std::collections::BTreeSet::new(),
             vanished: std::collections::BTreeSet::new(),

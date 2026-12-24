@@ -301,7 +301,7 @@ impl Construct {
                 self.stride = None;
                 return self.glide_to(home, FLY_MS, None);
             }
-            Own::Windows | Own::Cube | Own::Cylinder => return,
+            Own::Windows | Own::Cube | Own::Cylinder | Own::Labels => return,
             Own::FlyIn => {
                 if let Some(i) = self.pane_ahead()
                     && let Err(err) = self.fly_in(i)
@@ -861,7 +861,7 @@ impl Construct {
                 {
                     Some((key.clone(), Grab::Key(system.clone())))
                 }
-                Action::Look(own @ (Own::Cube | Own::Cylinder | Own::Windows)) => {
+                Action::Look(own @ (Own::Cube | Own::Cylinder | Own::Labels | Own::Windows)) => {
                     Some((key.clone(), Grab::Own(*own)))
                 }
                 Action::System(_) | Action::Look(_) => None,

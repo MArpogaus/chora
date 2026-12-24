@@ -10,8 +10,10 @@
 # counts as a drag of the person:
 # 1. Tab opens the window list over a pane, and Escape closes it.
 # 2. The label names the pane ahead, then the pane under the pointer.
-# 3. Long German words stay inside their panels: the rows of the window
-#    list and the pane label.
+# 3. Super+Shift+n hides the names but the one under the pointer and saves
+#    the choice; a click on the row of the key list brings them back.
+# 4. Long German words stay inside their panels: the rows of the window
+#    list; a long name ends with an ellipsis.
 # Then, with CHORA_FRAME_BUDGET_US=1, the watchdog takes the shaders and
 # the space stays plain. The focused pane has its edge and glow.
 # Last, with a pane that fills the view, a new window waits in the window
@@ -28,6 +30,7 @@
 # shellcheck disable=SC2016 # until_ok evaluates its code later
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/construct-lib.sh"
 need_bins chora choractl chora-construct
 need foot
 temp_config
@@ -106,8 +109,8 @@ round() {
     call pane.resize '{"name": "black", "scale": 0.5}'
     call pane.resize '{"name": "white", "scale": 0.5}'
     call pane.move '{"name": "white", "right": -2150}'
-    until_ok 'test "$(node id:construct-label-body-text "n[0][\"text\"]")" = "a black pane"' ||
-        fail "$tag: the pane ahead has no label: $(node id:construct-label-body-text 'n[0]["text"]')"
+    until_ok 'test "$(strong_name)" = "a black pane"' ||
+        fail "$tag: the pane ahead has no label: $(strong_name)"
     shot "$shots/construct-hud-$tag-label-ahead.png"
     # The core tells the pointer only from a press on: a short drag that
     # turns there and back ends over the white pane.
@@ -116,11 +119,24 @@ round() {
     echo "[{\"pointer_move\": {\"position\": [$px, $py]}}, {\"button\": {\"state\": \"pressed\"}},
       {\"pointer_move\": {\"position\": [$((px + 20)), $py]}}, {\"pointer_move\": {\"position\": [$px, $py]}},
       {\"button\": {\"state\": \"released\"}}]" | ctl inject || fail "inject drag"
-    until_ok 'test "$(node id:construct-label-body-text "n[0][\"text\"]")" = "a white pane"' ||
-        fail "$tag: the pane under the pointer has no label: $(node id:construct-label-body-text 'n[0]["text"]')"
+    until_ok '[[ $(strong_name) == "a white"* ]]' ||
+        fail "$tag: the pane under the pointer has no label: $(strong_name)"
     settle
     shot "$shots/construct-hud-$tag-label-pointer.png"
     ok "$tag: the label names the pane ahead, then the pane under the pointer"
+
+    until_ok '[[ $(names_shown) == "a black pane,a white"* ]]' || fail "$tag: the names are $(names_shown)"
+    key Super+Shift+n
+    until_ok '[[ $(names_shown) == "a white"* ]]' || fail "$tag: hidden, the names are $(names_shown)"
+    until_ok 'grep -q "^labels: false" "$work/chora/chora-construct.yaml"' || fail "$tag: the choice is not saved"
+    shot "$shots/construct-hud-$tag-names-hidden.png"
+    key Super+F1
+    until_ok 'test "$(node id:construct-help "n[0][\"opacity\"]")" = 1.0' || fail "$tag: Super+F1 shows no help"
+    read -r px py <<<"$(center construct-help-body-names-hit)"
+    echo "[{\"pointer_move\": {\"position\": [$px, $py]}}, {\"click\": {}}]" | ctl inject || fail "inject click"
+    until_ok '[[ $(names_shown) == "a black pane,a white"* ]]' || fail "$tag: after the click the names are $(names_shown)"
+    until_ok 'test "$(node id:construct-help "n[0][\"visible\"]")" = False' || fail "$tag: the key list stays after the click"
+    ok "$tag: a key hides the names and a click on its row shows them again"
 
     call pane.fly '{"name": "black"}'
     until_ok 'ctl call construct construct.list | python3 -I -c "import json, sys; c = json.load(sys.stdin)[\"camera\"]; sys.exit(c[\"z\"] == 0.0 and c[\"x\"] == 0.0)"' ||
@@ -131,11 +147,11 @@ round() {
         fail "$tag: no flight back out of the black pane"
     ok "$tag: a flight in and out, which Tab needs after the press and a new window"
 
-    foot -a "$long-$long" -f "$font" sh -c 'sleep 600' &
+    foot -a "$long-$long" -T "$long-$long" -f "$font" sh -c 'sleep 600' &
     pids+=($!)
     until_ok "ctl call construct window.list | grep -q Donaudampf" || fail "$tag: no long window"
     settle
-    fits construct-label-body-text construct-label-body-glass || fail "$tag: the label runs out of its pill"
+    until_ok 'names_shown | grep -q "Donau[^,]*…"' || fail "$tag: the long name is not cut: $(names_shown)"
     shot "$shots/construct-hud-overflow-$tag-label.png"
     # Behind the camera, its pane is a row of the list.
     long_pane=$(ctl call construct construct.list | python3 -I -c 'import json, sys; print(next(p["name"] for p in json.load(sys.stdin)["panes"] if p["name"].startswith("Donau")))')

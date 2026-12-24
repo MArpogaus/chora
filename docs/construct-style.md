@@ -83,7 +83,7 @@ rule 5. `plans/construct-hud.md` adds the section.
    hairline as core props. A shader node above it draws only the glow,
    the state ring and the waveform. When the watchdog removes the
    shaders, the rect and the text stay readable. A pane label has no
-   glow.
+   surface, so it has no glow.
 
 ## Space and place
 
@@ -95,15 +95,22 @@ rule 5. `plans/construct-hud.md` adds the section.
    and the questions are flat nodes under the group of the space on the
    screen root. They never turn or scale with the camera. The stack from
    the back is: panes, pane labels, voice HUD, window list, question.
-10. **Labels sit in the space, drawn flat.** A pane label sits 8 below
-    the projected bottom edge of its pane, its middle within half a pixel
-    of the middle of that edge, also for a turned pane. It is a flat node
-    at that point, not a projected one, so it stays sharp. The face label
-    of a cube hangs the same way under its front face and follows it while
-    the cube turns. Only the pane
-    ahead and the pane under the pointer show a label.
+10. **Labels sit in the space, drawn flat.** A pane label is one line of
+    bare text in `small` 500: no fill, no border, no shadow. It stands
+    under the middle of the part of the pane that shows, 8 below the
+    lowest point of the bottom edge over it, also for a turned pane. It is
+    a flat node, not a projected one, so it stays sharp. The pane ahead,
+    or under the pointer, has its name at full opacity, the others at 0.75
+    in the light theme and 0.85 in the dark. A name keeps 8 px clear of
+    every nearer pane, of the cube, of a cylinder and of the other names:
+    the one in focus is placed first, then from near to far, and a name
+    without room hides until it has 16 px. The face label of a cube is the
+    same bare text over the hints. The person can hide the names: then
+    only a pane that the pointer rests on shows its name, and all of them
+    while a question is open.
 11. **Text only on glass.** Text never sits on the bare space or on a
-    pane. Every text stays inside its panel, within the padding, as
+    pane; the names of rule 10, which stand on the floor alone, are the
+    one exception. Every text stays inside its panel, within the padding, as
     the core measures it. A spoken sentence wraps at 480, or narrower on
     a small output, and shows at most two lines. Longer text keeps its
     end and starts with an ellipsis. A question wraps, and its panel
@@ -136,7 +143,7 @@ rule 5. `plans/construct-hud.md` adds the section.
     | voice HUD | the state ring; the state as a label; while speaking, the sentence; while thinking or working, the task in `muted` |
     | question | the label `QUESTION`; the prompt in `text`; the whole detail in `data`; the label `ANSWER YES OR NO` |
     | window list | the label `WINDOWS` or `GIVE TO`; per row, the name in `text` and a `muted` note in `data`; an `accent` mark left of the selected row |
-    | pane label | the name of the pane as a label, in `text`, on a glass pill without glow |
+    | pane label | the name of the pane, bare, in `text` (rule 10) |
 
 14. **The state never depends on colour or motion alone.** The label
     always names the state. Then the HUD stays clear without shaders and
@@ -185,7 +192,7 @@ mockups rendered over real captures.
     cards have a radius of 24, rows and fields 16, keycaps 6, and
     capsules are fully round. A capsule up to 40 high takes a short
     shadow, 0 1 2 at 0.06 and 0 4 12 at 0.08, since the long shadow of a
-    panel shows under a label as a grey smudge three times its height.
+    panel shows under a capsule as a grey smudge three times its height.
 19. **The tint adapts.** Where the space behind a surface is too dark
     for the light theme, or too bright for the dark, the tint rises to
     0.82 or 0.84 over 240 ms, so the contrast of rule 5 holds over any
@@ -203,7 +210,7 @@ mockups rendered over real captures.
     draws this ring; it shows the hover fill. A chosen row in a list
     has an accent fill at 0.16 in the light theme and 0.30 in the dark.
 22. **Three families of places.** Ambient capsules sit at the edges
-    and on the pane: the voice island at the top right, the pane label,
+    and on the pane: the voice island at the top right,
     the hints at the bottom centre; the notices are cards of `chora-notify`
     in the same glass, under the voice island.
     One more capsule in the top left corner holds the clock and the

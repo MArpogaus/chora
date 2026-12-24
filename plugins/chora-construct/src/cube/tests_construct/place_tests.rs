@@ -9,23 +9,12 @@ use chora_kit::runtime::Plugin;
 
 use serde_json::json;
 
-/// The box of the pane `name` on the screen together with its label: the pill that hangs a unit below
-/// the middle of its bottom edge, inside the output (`voice.rs`, `place_neighbour`).
+/// The box of the pane `name` on the screen together with the room for its label.
 fn labelled(construct: &mut Construct, name: &str) -> [f64; 4] {
     let (b, _) = boxes(construct, name);
-    let wide = construct
-        .styled()
-        .neighbour_label(0, name, (b[2] - b[0]).floor())
-        .1;
-    let unit = construct.settings.value.style.unit;
-    let x = (f64::midpoint(b[0], b[2]) - wide / 2.0)
-        .clamp(8.0, (construct.lens.w - wide - 8.0).max(8.0));
-    [
-        b[0].min(x),
-        b[1],
-        b[2].max(x + wide),
-        b[3] + unit + chora_kit::glass::LABEL_CAPSULE,
-    ]
+    let k = construct.pane_named(name).unwrap();
+    let wide = construct.label_width(k);
+    construct.with_label(b, wide)
 }
 
 /// The cube box once it stands back.
@@ -560,49 +549,26 @@ fn a_pane_scaled_beside_the_cube_that_stands_back_lays_clear_of_the_others() {
     assert_all_clear(&mut construct, &names);
 }
 
-/// The drawn neighbour labels of `construct` as the construct draws them while the cube stands back: for
-/// each pane `k` that has one, the rect `[x, y, w, h]` of its glass on the screen.
-fn drawn_labels(construct: &mut Construct) -> Vec<(usize, [f64; 4])> {
+/// The names that `construct` shows: for each pane `k` that has one, its box on the screen.
+fn named(construct: &mut Construct) -> Vec<(usize, [f64; 4])> {
     let commands = construct.label_commands();
-    let mut size = std::collections::BTreeMap::new();
-    let mut place = std::collections::BTreeMap::new();
-    for command in &commands {
-        match command {
-            Command::Create { id, props, .. } => {
-                if let Some(k) = id
-                    .strip_prefix("construct-label-n-")
-                    .and_then(|r| r.strip_suffix("-glass"))
-                    .and_then(|k| k.parse::<usize>().ok())
-                {
-                    size.insert(k, props.size.expect("a size"));
-                }
-            }
+    (commands.iter())
+        .filter_map(|c| match c {
             Command::Update { id, props } => {
-                if let Some(k) = id
-                    .strip_prefix("construct-label-n-")
-                    .and_then(|k| k.parse::<usize>().ok())
-                    && let Some(transform) = &props.transform
-                {
-                    let m = *transform.matrix();
-                    place.insert(k, [m[12], m[13]]);
-                }
+                let k = id.strip_prefix("construct-label-")?.parse().ok()?;
+                let (x, y) = props.transform?.translation_2d();
+                let w = construct.labels[&k].width;
+                Some((k, [x, y, x + w, y + crate::labels::HEIGHT]))
             }
-            _ => {}
-        }
-    }
-    size.into_iter()
-        .map(|(k, [w, h])| {
-            let [x, y] = place[&k];
-            (k, [x, y, w, h])
+            _ => None,
         })
         .collect()
 }
 
-/// Beat 6 stage 2 (rc 11, F7; act 34, I2): the labels of a laid row take the width of their pane, so the
-/// pills of two neighbours stand a whole number of units (8) apart, as their panes do, whatever their
-/// titles are. A short title no longer makes a short pill that leaves a gap of 35.
+/// The owner, 12-24: the pills under the panes were too loud, as wide as their pane and brighter than it.
+/// A name is as wide as its text and stands in the middle under its pane, clear of every other name.
 #[test]
-fn the_labels_of_a_laid_row_take_the_width_of_their_panes() {
+fn the_names_of_a_laid_row_stand_under_their_panes_and_clear_of_each_other() {
     let mut construct = with_panes(
         "place-label-gap",
         &[
@@ -615,79 +581,71 @@ fn the_labels_of_a_laid_row_take_the_width_of_their_panes() {
     plugin_panes(&mut construct);
     stepped_back(&mut construct);
     laid(&mut construct);
-    let labels = drawn_labels(&mut construct);
-    assert_eq!(labels.len(), 4, "every pane has a label: {labels:?}");
-    let across = middle(&mut construct);
-    let mut sorted: Vec<&[f64; 4]> = labels.iter().map(|(_, a)| a).collect();
-    sorted.sort_unstable_by(|a, b| a[0].total_cmp(&b[0]));
-    let mut facing = 0;
-    for pair in sorted.windows(2) {
-        let (a, b) = (pair[0], pair[1]);
-        if (a[0] < across) != (b[0] < across) {
-            continue;
-        }
-        let gap = b[0] - (a[0] + a[2]);
-        if gap <= 0.5 {
-            continue;
-        }
-        facing += 1;
-        assert!(
-            (gap / 8.0 - (gap / 8.0).round()).abs() * 8.0 <= 0.5,
-            "the pills {a:?} and {b:?} are {gap} apart, no whole number of 8"
-        );
+    let names = named(&mut construct);
+    assert_eq!(names.len(), 4, "every pane has a name: {names:?}");
+    for (k, b) in &names {
+        let title = construct.panes[*k].name.clone();
+        let (pane, _) = boxes(&mut construct, &title);
+        let off = f64::midpoint(b[0], b[2]) - f64::midpoint(pane[0], pane[2]);
+        assert!(off.abs() <= 1.0, "{title} stands {off} off the middle");
+        assert!(b[2] - b[0] <= pane[2] - pane[0] - 16.0, "{title}: {b:?}");
+        assert!(b[1] >= pane[1] + 8.0, "{title} lies on its pane");
     }
-    assert!(facing >= 2, "a row of two on each side faces: {labels:?}");
-    for (k, rect) in &labels {
-        let name = construct.panes[*k].name.clone();
-        let (pane, _) = boxes(&mut construct, &name);
-        assert!(
-            (rect[2] - (pane[2] - pane[0])).abs() <= 4.0,
-            "the pill {rect:?} of pane {k} is as wide as its pane {pane:?}, to half a unit"
-        );
+    for (i, (_, a)) in names.iter().enumerate() {
+        assert!(names[i + 1..].iter().all(|(_, b)| clear(*a, *b)));
     }
 }
 
-/// The pills of the neighbour panes keep the unit of the guide between
-/// them, whether the cube stands back or not: a row cut at two pixels is
-/// no row of the guide (hud-audit, the gaps).
+/// The pane ahead has its name in full strength, the others a quieter one, in one style.
 #[test]
-fn the_neighbour_pills_keep_the_unit_whether_the_cube_stands_back() {
+fn the_pane_ahead_has_the_strong_name() {
     let mut construct = with_panes(
-        "label-gap",
+        "label-strength",
         &[
-            ("a", [-500.0, 700.0], [400.0, 300.0]),
-            ("b", [0.0, 700.0], [400.0, 300.0]),
-            ("c", [500.0, 700.0], [400.0, 300.0]),
+            ("a", [-600.0, 1400.0], [400.0, 300.0]),
+            ("b", [0.0, 1400.0], [400.0, 300.0]),
         ],
     );
-    construct.pose = crate::Pose::default();
-    let unit = construct.settings.value.style.unit;
-    for stood in [false, true] {
-        let commands = construct.neighbour_labels(Some(2), false, stood);
-        let pills: Vec<(f64, f64)> = (0..2)
-            .map(|k| {
-                let x = commands
-                    .iter()
-                    .find_map(|c| match c {
-                        Command::Update { id, props }
-                            if id.as_str() == crate::hud::neighbour_id(k).as_str() =>
-                        {
-                            props.transform.map(|t| t.translation_2d().0)
-                        }
-                        _ => None,
-                    })
-                    .expect("the pill is placed");
-                (x, construct.neighbours[&k].2)
-            })
-            .collect();
-        let gap = pills[1].0 - (pills[0].0 + pills[0].1);
-        let share = gap / unit;
-        assert!(
-            (share - share.round()).abs() * unit <= 0.5,
-            "the pills stand {gap} apart, no whole number of {unit} with the cube {} back",
-            if stood { "stands" } else { "does not stand" }
-        );
-    }
+    (construct.pose, construct.cube) = (crate::Pose::default(), None);
+    construct.label_commands();
+    let levels = [0, 1].map(|k: usize| construct.labels[&k].level);
+    let quiet = crate::labels::quiet(construct.glass_now().text);
+    assert_eq!(levels, [quiet, 1.0]);
+}
+
+/// The owner, 12-24: it shall be possible to hide the names. Hidden, the pane under the pointer has its name
+/// once the pointer rests on it, and every pane while a question is open.
+#[test]
+fn hidden_names_show_under_a_resting_pointer_and_while_a_question_is_open() {
+    let mut construct = with_panes(
+        "label-hidden",
+        &[
+            ("a", [-600.0, 1400.0], [400.0, 300.0]),
+            ("b", [0.0, 1400.0], [400.0, 300.0]),
+        ],
+    );
+    (construct.pose, construct.cube) = (crate::Pose::default(), None);
+    construct.settings.value.labels = false;
+    let shown = |construct: &mut Construct| {
+        construct.label_commands();
+        let shows = |k: &usize| construct.labels.get(k).is_some_and(|l| l.level > 0.0);
+        [0, 1].map(|k: usize| shows(&k))
+    };
+    assert_eq!(shown(&mut construct), [false, false]);
+    let b = construct.screen_box_of(&construct.panes[0]);
+    construct.pointer = Some([f64::midpoint(b[0], b[2]), f64::midpoint(b[1], b[3])]);
+    assert_eq!(shown(&mut construct), [false, false], "it only passes");
+    assert!(
+        construct.label_deadline().is_some(),
+        "the loop wakes for it"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(450));
+    construct.name_the_rested().unwrap();
+    assert_eq!(shown(&mut construct), [true, false], "it rests");
+    construct.pointer = None;
+    assert_eq!(shown(&mut construct), [false, false], "it left");
+    construct.asked = true;
+    assert_eq!(shown(&mut construct), [true, true], "a question is open");
 }
 
 /// A window that waits for its first buffer is a window of the space: the
@@ -742,10 +700,13 @@ fn the_labels_of_the_panes_fade_with_the_theme() {
     construct.cube = None;
     let drawn = |construct: &mut Construct| {
         let commands = construct.label_commands();
-        let names = [crate::hud::LABEL.into(), crate::hud::neighbour_id(0)];
-        names.map(|name: String| {
-            commands.iter().any(|c| {
-                matches!(c, Command::Create { id, .. } if id.as_str().starts_with(name.as_str()))
+        [0, 1].map(|k: usize| {
+            let text = format!("{}-text", crate::labels::id(k));
+            commands.iter().any(|c| match c {
+                Command::Create { id, props, .. } | Command::Update { id, props } => {
+                    *id == text && props.color.is_some()
+                }
+                _ => false,
             })
         })
     };
@@ -769,48 +730,23 @@ fn the_labels_of_the_panes_fade_with_the_theme() {
     assert_eq!(drawn(&mut construct), [false, false], "nothing changed");
 }
 
-/// The row of the pills lies in the lens: a pill of a pane that passes the
-/// edge of the screen ends there, under the part of its pane that shows,
-/// and the gap stays on the unit of the guide (the cylinder of beat 7).
+/// The name of a pane that passes the edge of the screen stands under the part of the pane that shows (the
+/// cylinder of beat 7).
 #[test]
-fn the_row_of_the_pills_lies_in_the_lens() {
+fn a_name_at_the_edge_stands_in_the_lens() {
     let mut construct = with_panes(
         "label-row",
         &[
-            ("a", [-100.0, 700.0], [400.0, 300.0]),
-            ("b", [300.0, 700.0], [400.0, 300.0]),
-            ("c", [700.0, 700.0], [400.0, 300.0]),
+            ("a", [-500.0, 700.0], [400.0, 300.0]),
+            ("b", [300.0, 1400.0], [400.0, 300.0]),
         ],
     );
-    construct.pose = crate::Pose::default();
-    let unit = construct.settings.value.style.unit;
-    let commands = construct.neighbour_labels(Some(2), false, false);
-    let pills: Vec<(f64, f64)> = (0..2)
-        .map(|k| {
-            let x = commands
-                .iter()
-                .find_map(|c| match c {
-                    Command::Update { id, props }
-                        if id.as_str() == crate::hud::neighbour_id(k).as_str() =>
-                    {
-                        props.transform.map(|t| t.translation_2d().0)
-                    }
-                    _ => None,
-                })
-                .expect("the pill is placed");
-            (x, construct.neighbours[&k].2)
-        })
-        .collect();
-    assert!(pills[0].0 >= 8.0, "the row stands left of the lens");
-    let gap = pills[1].0 - (pills[0].0 + pills[0].1);
-    let share = gap / unit;
-    assert!(
-        (share - share.round()).abs() * unit <= 0.5,
-        "the pills stand {gap} apart, no whole number of {unit}"
-    );
-    let lens_w = construct.lens.w;
-    let end = pills[1].0 + pills[1].1;
-    assert!(end <= lens_w - 8.0, "the row ends at {end} of {lens_w}");
+    (construct.pose, construct.cube) = (crate::Pose::default(), None);
+    let pane = construct.screen_box_of(&construct.panes[0]);
+    assert!(pane[0] < 0.0, "the edge cuts the pane: {pane:?}");
+    let names = named(&mut construct);
+    let (_, at) = names.iter().find(|(k, _)| *k == 0).expect("a name");
+    assert!(at[0] >= 8.0 && at[2] <= pane[2], "{at:?} of {pane:?}");
 }
 
 /// co-80c, the merge gate of 12-24: a program that the person started stood back while xp still came up

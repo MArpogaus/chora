@@ -101,26 +101,18 @@ impl Construct {
     }
 
     /// The box of a pane whose box on the screen is `b` together with its
-    /// label `label` wide, cut to the width of the pane (sh-89): the pill
-    /// hangs a unit below the middle of its bottom edge, inside the output
-    /// (`place_neighbour`).
+    /// label `label` wide, cut to the width of the pane (sh-89): the name
+    /// stands below its bottom edge, inside the output (`labels`).
     pub(crate) fn with_label(&self, b: [f64; 4], label: f64) -> [f64; 4] {
         let label = label.min(b[2] - b[0]);
-        let unit = self.settings.value.style.unit;
         let x = (f64::midpoint(b[0], b[2]) - label / 2.0)
             .clamp(ROW_GAP, (self.lens.w - label - ROW_GAP).max(ROW_GAP));
         [
             b[0].min(x),
             b[1],
             b[2].max(x + label),
-            b[3] + unit + chora_kit::glass::LABEL_CAPSULE,
+            b[3] + crate::labels::CLEAR + crate::labels::HEIGHT,
         ]
-    }
-
-    /// The width of the label of the pane `i`.
-    pub(super) fn label_of(&mut self, i: usize) -> f64 {
-        let title = self.pane_title(i);
-        self.styled().label_width(&title)
     }
 
     /// The boxes with their labels of the panes in front of the eye other
@@ -132,7 +124,7 @@ impl Construct {
             .collect();
         let mut boxes = Vec::new();
         for k in shown {
-            let (b, label) = (self.laid_box(k), self.label_of(k));
+            let (b, label) = (self.laid_box(k), self.label_width(k));
             boxes.push(self.with_label(b, label));
         }
         boxes
@@ -272,7 +264,7 @@ impl Construct {
         let Some((_, cube)) = self.cube_to_clear() else {
             return Ok(false);
         };
-        let label = self.label_of(i);
+        let label = self.label_width(i);
         let mine = self.with_label(self.laid_box(i), label);
         let others = self.labelled_boxes(Some(i));
         let from = self.viewpoint();

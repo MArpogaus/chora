@@ -271,21 +271,13 @@ impl Construct {
         if !self.active || self.output.is_none() {
             return Ok(());
         }
-        let mut commands: Vec<Command> = [hud::LABEL, LIST]
-            .map(|id| Command::Remove {
-                id: id.into(),
-                to: None,
-            })
-            .into();
-        commands.extend(self.styled().groups(NAME));
-        commands.extend(self.neighbours.keys().map(|k| Command::Remove {
-            id: hud::neighbour_id(*k),
+        let mut commands = vec![Command::Remove {
+            id: LIST.into(),
             to: None,
-        }));
+        }];
+        commands.extend(self.styled().groups(NAME));
+        commands.extend(self.drop_labels());
         self.rt.conn.try_apply(commands)?;
-        self.neighbours.clear();
-        self.labelled = None;
-        self.label_drawn = false;
         self.start_card.up = false;
         self.face_card = None;
         self.face_place = None;

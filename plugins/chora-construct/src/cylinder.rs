@@ -940,14 +940,11 @@ impl Construct {
         (shows && c.goes.is_none()).then_some((all, nearest))
     }
 
-    /// Whether the cube or a cylinder stands before the foot of the pane
-    /// `k`, where its label hangs: the label would float over that shape.
-    pub(crate) fn foot_covered(&self, k: usize) -> bool {
-        let pane = &self.panes[k];
-        let [left, _, right, foot] = self.screen_box_of(pane);
-        let middle = f64::midpoint(left.max(0.0), right.min(self.lens.w));
-        let deep = space::depth(&self.pose, pane.at);
-        let sits_on = |c: &Cylinder| c.seats.iter().flatten().any(|s| s.pane == pane.name);
+    /// The cube and the cylinders that show, without the one that the pane
+    /// `name` sits on: the box of each on the screen and the depth of its
+    /// nearest point.
+    pub(crate) fn solids(&self, name: &str) -> Vec<([f64; 4], f64)> {
+        let sits_on = |c: &Cylinder| c.seats.iter().flatten().any(|s| s.pane == name);
         let cube = self.cube.as_ref().and_then(|host| {
             let (centre, reach) = host.round();
             let shows = host.screen_box(&self.lens, &self.pose)?;
@@ -957,9 +954,7 @@ impl Construct {
             .filter(|c| !sits_on(c))
             .filter_map(|c| self.bounds_of(c))
             .chain(cube)
-            .any(|(b, nearest)| {
-                nearest < deep && (b[0]..b[2]).contains(&middle) && (b[1]..b[3]).contains(&foot)
-            })
+            .collect()
     }
 
     /// A press on a card turns its seat to the person, and a turn key the

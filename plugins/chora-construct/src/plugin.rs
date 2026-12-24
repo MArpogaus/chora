@@ -183,6 +183,7 @@ impl Plugin for Construct {
                 self.toggle_help().map_err(rejected)?;
                 Ok(json!({"shown": self.help}))
             }
+            "labels.toggle" => self.toggle_labels(),
             "camera.glide" => {
                 let GlideTo {
                     x,

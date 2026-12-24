@@ -63,6 +63,7 @@
 #           as layout-CELL-THEME-SIZE.png and .json
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/construct-lib.sh"
 need_bins chora choractl chora-construct chora-assistant
 need foot
 need jq
@@ -113,8 +114,8 @@ press_at() {
     [ -n "${x:-}" ] || return 1
     echo "[{\"pointer_move\": {\"position\": [$((${x%.*} + ${w%.*} / 2)), $((${y%.*} + ${h%.*} / 2))]}}, {\"click\": {}}]" | ctl inject >/dev/null
 }
-label_is() { [ "$(ctl query id:construct-label-body-text | jq -r '.[0].text // empty')" = "$1" ]; }
-label_gone() { ctl query id:construct-label-body | jq -e 'length == 0 or .[0].visible == false or (.[0].opacity // 1) < 0.05' >/dev/null 2>&1; }
+label_is() { [ "$(strong_name)" = "$1" ]; }
+label_gone() { [ -z "$(names_shown)" ]; }
 notice_is() { [ "$(notices)" = "$1" ]; }
 notice_seen() {
     local n
@@ -275,7 +276,7 @@ use_mode() {
     fi
     key Alt+Escape
     sleep 2
-    until_ok 'label_is Terminal' || { echo "FAIL: $tag: the label of the terminal pane is '$(ctl query id:construct-label-body-text | jq -r '.[0].text')', not Terminal"; failed=1; }
+    until_ok 'label_is Terminal' || { echo "FAIL: $tag: the label of the terminal pane is '$(strong_name)', not Terminal"; failed=1; }
     if front_is 0; then
         ok "$tag: Alt+Escape during the fly-in stepped back"
     else

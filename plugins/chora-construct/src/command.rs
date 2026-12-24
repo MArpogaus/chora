@@ -235,17 +235,12 @@ fn footer(
         ));
         if k == last && button {
             let [left, width] = [x - 8.0, used + gap + word_w.ceil() + 16.0];
-            let mut hit = rect(
+            commands.push(click_target(
                 &format!("{parent}-foot-{k}-hit"),
                 parent,
-                [left, top - 4.0, width, 32.0],
-                8.0,
+                ([left, top - 4.0, width, 32.0], 8.0),
                 [0.0; 4],
-            );
-            if let Command::Create { props, .. } = &mut hit {
-                props.input = Some(InputMode::Accept);
-            }
-            commands.push(hit);
+            ));
         }
         x += used + gap + word_w.ceil() + 16.0;
     }
@@ -449,6 +444,9 @@ pub struct KeyRow {
     pub alt: Vec<String>,
     /// A pointer gesture after the keys, such as `drag`.
     pub gesture: Option<String>,
+    /// The name of the act of a click on the row; without one it takes no
+    /// click.
+    pub click: Option<&'static str>,
 }
 
 /// A group of rows: its head and whether every look shares it.
@@ -833,6 +831,15 @@ fn head(
     commands
 }
 
+/// A box of a radius that takes a click, filled with `color`.
+fn click_target(id: &str, parent: &str, (at, radius): ([f64; 4], f64), color: [f64; 4]) -> Command {
+    let mut target = rect(id, parent, at, radius, color);
+    if let Command::Create { props, .. } = &mut target {
+        props.input = Some(InputMode::Accept);
+    }
+    target
+}
+
 /// One row of the help at `[x, y]` in a column `w` wide.
 fn key_row(
     look: &Look,
@@ -851,6 +858,14 @@ fn key_row(
             [x, y, w, row_height(look, row, &model.or, w)],
             12.0,
             m.select,
+        ));
+    }
+    if let Some(act) = row.click {
+        commands.push(click_target(
+            &format!("{body}-{act}-hit"),
+            body,
+            ([x, y, w, row_height(look, row, &model.or, w)], 12.0),
+            m.well,
         ));
     }
     let what = face(Type::Text, 400);
@@ -961,6 +976,7 @@ mod tests {
             keys: keys.iter().map(|k| (*k).to_owned()).collect(),
             alt: Vec::new(),
             gesture: None,
+            click: None,
         }
     }
 

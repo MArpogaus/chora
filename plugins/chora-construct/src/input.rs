@@ -109,6 +109,7 @@ impl Construct {
             Some(Action::Look(Own::Windows)) => return self.open_list(),
             Some(Action::Look(Own::Cube)) => self.cube_key(),
             Some(Action::Look(Own::Cylinder)) => self.cylinder_key(),
+            Some(Action::Look(Own::Labels)) => self.labels_key(),
             Some(Action::Look(own @ (Own::Forward | Own::Back | Own::Left | Own::Right))) => {
                 self.stride_press(key, own);
             }
@@ -377,6 +378,10 @@ impl Construct {
                     Some(Grab::Own(Own::Windows)) => self.open_list(),
                     Some(Grab::Own(Own::Cylinder)) => {
                         self.cylinder_key();
+                        Ok(())
+                    }
+                    Some(Grab::Own(Own::Labels)) => {
+                        self.labels_key();
                         Ok(())
                     }
                     Some(Grab::Own(_)) => {
@@ -898,6 +903,9 @@ impl Construct {
             && (node.ends_with("-hit") || node.ends_with("-scrim"))
             && (!injected || self.rt.accepts_injected())
         {
+            if node.ends_with(&format!("-{}-hit", crate::config::LABELS_ROW)) {
+                self.labels_key();
+            }
             return self.toggle_help().map(|()| true);
         }
         let Some((key, modifiers, text)) = walk_key(event, self.rt.accepts_injected()) else {

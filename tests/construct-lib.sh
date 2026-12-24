@@ -4,6 +4,8 @@
 # probe_windows prints "ID OWNER OUTPUT X Y W H" per window of chora-probe,
 # with the output "-" for one that shows nowhere; pid_of NAME prints the
 # first process of this session with that name.
+# strong_name prints the name of the pane ahead or under the pointer, which
+# alone has the full opacity; names_shown prints the names of all panes.
 # A gate that needs another form of one defines its own after the source.
 #
 # Usage: . tests/construct-lib.sh
@@ -14,6 +16,8 @@ prop() { ctl query "id:$1" | python3 -I -c "import json, sys; n = json.load(sys.
 box() { ctl query "id:$1" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); r = n[0]["rects"].get("HEADLESS-1") if n else None; print(" ".join(str(round(v)) for v in r) if r else "")'; }
 center() { ctl query "id:$1" | python3 -I -c 'import json, sys; r = next(iter(json.load(sys.stdin)[0]["rects"].values())); print(round(r[0] + r[2] / 2), round(r[1] + r[3] / 2))'; }
 plain() { inject "[{\"key\": {\"key\": \"$1\", \"state\": \"pressed\"}}, {\"key\": {\"key\": \"$1\", \"state\": \"released\"}}]"; }
+strong_name() { ctl query owner:construct | jq -r '[.[] | select((.id | test("^construct-label-[0-9]+-text$")) and .visible and .opacity == 1)][0].text // empty'; }
+names_shown() { ctl query owner:construct | jq -r '[.[] | select((.id | test("^construct-label-[0-9]+-text$")) and .visible and .opacity > 0) | .text] | sort | join(",")'; }
 quiet() { call state.get '{}' | python3 -I -c 'import json, sys; sys.exit(1 if json.load(sys.stdin)["busy"] else 0)'; }
 mode() { call cube.list 2>/dev/null | jq -r .mode; }
 core_focus() { ctl query '*' | python3 -I -c 'import json, sys; print("\n".join(n["id"] for n in json.load(sys.stdin) if n.get("focused")))'; }

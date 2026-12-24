@@ -46,6 +46,7 @@
 # shellcheck disable=SC2016,SC2034 # check and until_ok evaluate their code later
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/construct-lib.sh"
 need_bins chora choractl chora-construct chora-probe
 temp_config
 work=$XDG_CONFIG_HOME
@@ -138,18 +139,17 @@ camera() {
 }
 pane_at() { call construct.list | python3 -I -c "import json, sys; print(next(p['at'] for p in json.load(sys.stdin)['panes'] if p['name'] == '$1'))"; }
 index_of() { call construct.list | python3 -I -c "import json, sys; print(next(i for i, p in enumerate(json.load(sys.stdin)['panes']) if [round(x) for x in p['at']] == [$1]))"; }
-labelled() { ctl query "id:construct-label-n-$1" | python3 -I -c 'import json, sys; sys.exit(not json.load(sys.stdin))'; }
-title_of() { ctl query "id:construct-label-n-$1-text" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(n[0]["text"] if n else "")'; }
+labelled() { ctl query "id:construct-label-$1-text" | jq -e '.[0] | .visible and .opacity > 0 and .opacity < 1' >/dev/null; }
+title_of() { ctl query "id:construct-label-$1-text" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(n[0]["text"] if n else "")'; }
 name_of() { call construct.list | python3 -I -c "import json, sys; print(next(p['name'] for p in json.load(sys.stdin)['panes'] if [round(x) for x in p['at']] == [$1]))"; }
 
 focused() { ctl query "$1" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(n[0].get("focused") if n else "")'; }
 label_is() {
     local shown want=${1,,}
-    shown=$(label)
+    shown=$(strong_name)
     shown=${shown,,}
     if [[ $want == *… ]]; then [[ $shown == "${want%…}"* ]]; else [[ $shown == "$want" ]]; fi
 }
-label() { ctl query id:construct-label-body-text | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(n[0]["text"] if n and n[0]["visible"] else "")'; }
 visible() { ctl query "id:$1" | python3 -I -c 'import json, sys; print(json.load(sys.stdin)[0]["visible"])'; }
 surface_of() { call construct.list | python3 -I -c "import json, sys; print(next(p['surface'] for p in json.load(sys.stdin)['panes'] if [round(x) for x in p['at']] == [round(float(x)) for x in '$1'.split(',')]))"; }
 box() { ctl query "id:$1" | python3 -I -c 'import json, sys; print(json.load(sys.stdin)[0].get("rects"))'; }

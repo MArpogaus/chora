@@ -12,7 +12,9 @@ of a running session and prints one `FAIL:` line per finding:
             scale of the output, so it stretches or resamples, or it starts
             between two pixels of the output
   text      a text leaves the surface that it stands on, or comes closer
-            than 2 pixels to its edge, or stands on no surface at all
+            than 2 pixels to its edge, or stands on no surface at all; a text
+            with the meta `on: floor`, a name in the space, is the other way
+            round: it touches no surface
 
 A surface is a rect or an image of the owners with the meta `surface`, and
 any other rect or image of them that no such surface holds. The meta
@@ -250,6 +252,12 @@ def text_findings(node, rect, output, area, surfaces):
     label = f"{node['id']} {text[:40]!r} {fmt(rect)}"
     if not inside(rect, area):
         return [f"outside: {output}: {label} leaves the work area {fmt(area)}"]
+    if (node.get("meta") or {}).get("on") == "floor":
+        return [
+            f"text: {output}: {label} is a name on the floor and lies on {sid} {fmt(srect)}"
+            for sid, srect, _ in surfaces
+            if overlap(rect, srect)
+        ]
     centre = [rect[0] + rect[2] / 2, rect[1] + rect[3] / 2]
     under = [
         s

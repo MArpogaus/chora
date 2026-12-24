@@ -283,6 +283,13 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             &[],
         ),
         runtime::method(
+            "labels.toggle",
+            "Hides the names under the panes, or shows them again, and saves the \
+             choice; answers whether they show.",
+            json!({}),
+            &[],
+        ),
+        runtime::method(
             "pane.fly",
             "Flies into a pane by its name, until it covers the output at 1:1, \
              in `ms` milliseconds (the time of every fly-in when none).",

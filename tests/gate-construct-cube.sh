@@ -429,7 +429,7 @@ until_ok 'test "$(prop construct-cube-mirror-0 visible)" = True && test "$(prop 
 shadow_width=$(prop construct-fog uniforms | python3 -I -c 'import ast, sys; print(ast.literal_eval(sys.stdin.read())["s0"][2])')
 python3 -I -c 'import sys; sys.exit(not float(sys.argv[1]) > 0)' "$shadow_width" || fail "the cube has no shadow on the floor: s0 $shadow_width"
 ok "stood back, the cube rests turned toward the next face, with its shadow and its mirror image in the floor"
-label_at() { ctl query id:construct-face-label-glass | python3 -I -c 'import json, sys; r = json.load(sys.stdin)[0]["rects"]["HEADLESS-1"]; print("%.2f %.2f" % (r[0] + r[2] / 2, r[1]))'; }
+label_at() { ctl query owner:construct | jq -r '[.[] | select(.id | test("^construct-face-label-(name|dot)")) | .rects["HEADLESS-1"]] | "\((map(.[0]) + map(.[0] + .[2])) | (min + max) / 2) \((map(.[1]) | min) - 6)"'; }
 lowest() { ctl query "owner:construct" | python3 -I -c 'import json, sys; print("%.2f" % max(r[1] + r[3] for n in json.load(sys.stdin) if n["id"].startswith("construct-cube-face-") and n.get("visible") for r in [n["rects"]["HEADLESS-1"]]))'; }
 sleep 1
 read -r label_x label_y <<<"$(label_at)"
@@ -450,12 +450,7 @@ key Ctrl+Alt+Left
 until_ok 'front_face0_label' 20 || fail "Ctrl+Alt+Left did not turn back after the label check"
 sleep 1
 ok "the face label stays on the bottom edge while the cube turns and ends on the axis over the hints (dm-1)"
-shadow_layers=$(prop construct-face-label-shadow uniforms | python3 -I -c '
-import ast, sys
-u = ast.literal_eval(sys.stdin.read())
-print([u[k] for k in ("near", "mid", "far")])')
-[ "$shadow_layers" = "[[1.0, 1.0, 0.06, 0.0], [4.0, 6.0, 0.08, 0.0], [0.0, 1.0, 0.0, 0.0]]" ] || fail "the face label capsule has no short shadow: $shadow_layers"
-ok "the face label capsule takes the short shadow, 0 1 2 at 0.06 and 0 4 12 at 0.08, no grey smudge under it"
+[ "$(prop construct-face-label-glass visible)" = gone ] || fail "the face label stands on a surface, not bare as the names of the panes"
 [ "$(edge construct-mode-step-in 1)" -gt 400 ] || fail "the chips are in the upper half, over the title band: y $(edge construct-mode-step-in 1)"
 [ "$(edge construct-mode-step-in 3)" -ge 24 ] || fail "a chip is $(edge construct-mode-step-in 3) px high, less than 24"
 [ $(($(edge construct-mode-step-in 1) + $(edge construct-mode-step-in 3))) -le $((800 - 32)) ] || fail "the chips leave the margin of 32 at the bottom"
@@ -1045,9 +1040,9 @@ call view.step_back >/dev/null || fail "view.step_back with a pane open"
 until_ok '[ "$(prop construct-cube-face-0 forward)" = False ]' 20 || fail "no step back with a pane open"
 beside() { [ "$(prop "$pane_node" visible)" = True ] && [ "$(call state.get '{}' | jq -r '.windows[0].shown')" = true ]; }
 until_ok beside 20 || fail "the pane in front of the cube stood back does not show beside it (co-54): visible $(prop "$pane_node" visible), $(call state.get '{}' | jq -c .windows)"
-until_ok '[ "$(prop construct-label visible)" != True ] || [ "$(prop construct-label-body opacity)" = 0.0 ]' 20 || fail "the pane label shows over the cube stood back"
-until_ok '[ "$(edge construct-face-label-glass 1)" -gt 0 ]' 20 || fail "no face label with a pane open"
-ok "stood back with a pane open, the pane goes beside the cube and shows, its label hides, the face label stays under the cube"
+until_ok '[ -z "$(strong_name)" ]' 20 || fail "a pane has the strong name over the cube stood back: $(strong_name)"
+until_ok '[ "$(edge construct-face-label-name 1)" -gt 0 ]' 20 || fail "no face label with a pane open"
+ok "stood back with a pane open, the pane goes beside the cube and shows, its name is a quiet one, the face label stays under the cube"
 call view.step_in >/dev/null || fail "view.step_in with a pane open"
 
 call cube.close >/dev/null || fail "cube.close before step 8"

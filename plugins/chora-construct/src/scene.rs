@@ -102,6 +102,7 @@ impl Construct {
             .chain(self.hints.goes.map(chora_kit::clock::real))
             .chain((self.rising()).then(|| Instant::now() + self.next_frame_in()))
             .chain(self.doors.deadline())
+            .chain(self.label_deadline().map(chora_kit::clock::real))
             .fold(wait, |wait, t| {
                 wait.min(t.saturating_duration_since(Instant::now()))
             })
@@ -263,9 +264,7 @@ impl Construct {
             self.rt.conn.try_apply(vec![focus::give(surface)])?;
         }
         self.list = None;
-        self.labelled = None;
-        self.neighbours.clear();
-        self.label_drawn = false;
+        self.labels.clear();
         #[allow(
             clippy::disallowed_methods,
             reason = "leaving lets every binding go and grabs none after it"

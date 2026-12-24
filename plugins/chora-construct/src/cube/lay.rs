@@ -44,7 +44,7 @@ impl Construct {
             let Some(b) = space::screen_box(&self.lens, &from, at, size, yaw) else {
                 continue;
             };
-            let label = self.label_of(k);
+            let label = self.label_width(k);
             boxes.push(self.with_label(b, label));
             let x = f64::midpoint(b[0], b[2]);
             if seated {
@@ -74,7 +74,7 @@ impl Construct {
             Ordering::Greater => false,
             Ordering::Equal => near_x < middle,
         };
-        let pane = (self.panes[i].size, self.label_of(i));
+        let pane = (self.panes[i].size, self.label_width(i));
         let free = self
             .free_slot_among(pane, (cube, depth), &boxes, (near_x, Some(on_left)))
             .filter(|(_, b)| overlap_area(*b, cube, &boxes) < CLEAR_AREA);

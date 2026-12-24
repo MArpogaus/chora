@@ -19,13 +19,6 @@ use std::{
 use crate::config::{Colors, Style};
 use chora_scene::{Border, Command, Easing, InputMode, NodeKind, PropsUpdate, Transform, Uniform};
 
-pub const LABEL: &str = "construct-label";
-const LABEL_GLASS: &str = "construct-label-glass";
-const LABEL_TEXT: &str = "construct-label-text";
-/// The glass capsule of the pane label and its text, made anew for each
-/// pane.
-pub const LABEL_BODY: &str = "construct-label-body";
-const LABEL_TEXT_BODY: &str = "construct-label-body-text";
 pub const LIST: &str = "construct-list";
 pub const LIST_GLASS: &str = "construct-list-glass";
 pub const LIST_GLOW: &str = "construct-list-glow";
@@ -58,23 +51,6 @@ pub const FADE_OUT: f64 = 120.0;
 const CHIP_HEIGHT: f64 = 32.0;
 const CHIP_ROLE: Role = Role::Face(chora_kit::glass::Type::Small, 500);
 
-/// The opacity of the glass of the label of a pane that is not in focus.
-/// The glass is dimmed, not the words: the words keep the full colour of
-/// the theme, and this is high enough that they keep 4.5 to 1 over a
-/// black ground too, where the glass is least under them (the guide).
-pub const NEIGHBOUR_OPACITY: f64 = 0.85;
-
-/// The id of the label of pane `k` that is not in focus.
-#[must_use]
-pub fn neighbour_id(k: usize) -> String {
-    format!("construct-label-n-{k}")
-}
-
-/// The width of the pill of a pane label at most.
-const LABEL_MAX: f64 = 320.0;
-
-/// The narrowest a pane label is cut to, in pixels: the glass of two paddings and an ellipsis.
-pub(crate) const LABEL_MIN: f64 = 48.0;
 /// The most characters of a single line that the fit tries: more never
 /// fits a panel of the guide.
 const LINE_CHARS: usize = 120;
@@ -245,7 +221,7 @@ fn at(x: f64, y: f64) -> Option<Transform> {
     Some(Transform::translate(x, y, 0.0))
 }
 
-fn create(id: &str, kind: NodeKind, parent: &str, props: PropsUpdate) -> Command {
+pub(crate) fn create(id: &str, kind: NodeKind, parent: &str, props: PropsUpdate) -> Command {
     Command::Create {
         id: id.into(),
         kind,
@@ -279,7 +255,7 @@ pub fn fade(id: &str, to: f64, ms: f64) -> Command {
 
 /// Whether `shown`, the start of `name` before an ellipsis, still tells the
 /// name: more than half of it, or as much as a person reads at a glance.
-fn names(name: &str, shown: &str) -> bool {
+pub(crate) fn names(name: &str, shown: &str) -> bool {
     const GLANCE: usize = 8;
     let kept = shown.trim_end_matches(ELLIPSIS).chars().count();
     shown == name || kept >= GLANCE || kept * 2 > name.chars().count()
@@ -456,7 +432,7 @@ impl Look<'_> {
     }
 
     /// The groups of the elements over the space, hidden, in the stack of
-    /// rule 9 from the back: the pane label and the window list.
+    /// rule 9 from the back: the window list.
     #[must_use]
     pub fn groups(&self, parent: &str) -> Vec<Command> {
         let group = |id: &str, input| {
@@ -472,171 +448,10 @@ impl Look<'_> {
                 },
             )
         };
-        let mut commands = vec![
-            group(LABEL, Some(InputMode::Pass)),
-            self.glass(LABEL_GLASS, LABEL, None),
-            self.text(LABEL_TEXT, LABEL, Role::Label, " ", self.colors.text),
-            update(
-                LABEL,
-                PropsUpdate {
-                    visible: Some(true),
-                    opacity: Some(1.0),
-                    ..PropsUpdate::default()
-                },
-            ),
-            update(
-                LABEL_GLASS,
-                PropsUpdate {
-                    visible: Some(false),
-                    ..PropsUpdate::default()
-                },
-            ),
-            update(
-                LABEL_TEXT,
-                PropsUpdate {
-                    visible: Some(false),
-                    ..PropsUpdate::default()
-                },
-            ),
-            group(LIST, None),
-            self.glass(LIST_GLASS, LIST, None),
-        ];
+        let mut commands = vec![group(LIST, None), self.glass(LIST_GLASS, LIST, None)];
         commands.extend(self.glow(LIST_GLOW, LIST));
         commands.push(self.text(LIST_LABEL, LIST, Role::Label, " ", self.colors.muted));
         commands
-    }
-
-    /// The pane label of `name` (construct HUD spec, section 5): a glass
-    /// capsule 32 high with the title in `small` 500, at most 320 wide,
-    /// made anew in the group of the label, which moves with each frame.
-    /// `drawn` takes the old one away first; `fresh` fades it in. Answers
-    /// the width of the capsule.
-    #[must_use]
-    pub fn label(&self, name: &str, fresh: bool, drawn: bool) -> (Vec<Command>, f64) {
-        use chora_kit::glass::{LABEL_CAPSULE, Type};
-        let role = Role::Face(Type::Small, 500);
-        let pad = 2.0 * self.style.unit;
-        let text = self.one_line(role, name, LABEL_MAX - pad * 2.0);
-        let w = self.label_width(name);
-        let mut commands = Vec::new();
-        if drawn {
-            commands.push(Command::Remove {
-                id: LABEL_BODY.into(),
-                to: None,
-            });
-        }
-        commands.extend(crate::glass::surface(
-            self,
-            &self.glass.opaque(),
-            &crate::glass::Surface {
-                id: LABEL_BODY,
-                parent: LABEL,
-                rect: [0.0, 0.0, w, LABEL_CAPSULE],
-                radius: LABEL_CAPSULE / 2.0,
-                strong: false,
-                name: "pane-label",
-                input: InputMode::Pass,
-            },
-        ));
-        commands.push(crate::glass::text(
-            self,
-            LABEL_TEXT_BODY,
-            LABEL_BODY,
-            (role, &text),
-            [pad, (LABEL_CAPSULE - 20.0) / 2.0],
-            self.glass.text,
-        ));
-        commands.push(update(
-            LABEL_BODY,
-            PropsUpdate {
-                opacity: Some(if fresh { 0.0 } else { 1.0 }),
-                ..PropsUpdate::default()
-            },
-        ));
-        commands.push(fade(LABEL_BODY, 1.0, FADE_IN));
-        (commands, w)
-    }
-
-    /// The width of the pill of the label `name` of a pane, the focused one or another.
-    #[must_use]
-    pub fn label_width(&self, name: &str) -> f64 {
-        self.label_width_in(name, LABEL_MAX)
-    }
-
-    /// The width of the pill of the label `name` of a pane, cut with an ellipsis to at most `cap`
-    /// wide, between `LABEL_MIN` and `LABEL_MAX`: a label is never wider than its pane (sh-89).
-    #[must_use]
-    pub fn label_width_in(&self, name: &str, cap: f64) -> f64 {
-        let role = Role::Face(chora_kit::glass::Type::Small, 500);
-        let pad = 2.0 * self.style.unit;
-        let text = self.one_line(role, name, cap.clamp(LABEL_MIN, LABEL_MAX) - pad * 2.0);
-        (self.size(role, &text, None)[0] + pad * 2.0).ceil()
-    }
-
-    /// The label of a pane that is not the focus (the brief: every pane
-    /// has a label): the capsule of [`Self::label`] with a dimmer glass in a group of
-    /// its own, `construct-label-n-{k}`, which the walk moves with each
-    /// frame, at most `cap` wide, as wide as its pane. Without shaders the surface has no shadow
-    /// node to dim. Answers the commands and the width.
-    #[must_use]
-    pub fn neighbour_label(&self, k: usize, name: &str, cap: f64) -> (Vec<Command>, f64) {
-        self.neighbour_label_of(k, name, self.label_width_in(name, cap))
-    }
-
-    /// The label of pane `k` exactly `w` wide, its words cut with an ellipsis to fit: the pill of a laid
-    /// row, as wide as its pane, so that the pills of neighbours stand as far apart as their panes do.
-    /// One with room for a stump of the name only stays hidden.
-    #[must_use]
-    pub fn neighbour_label_of(&self, k: usize, name: &str, w: f64) -> (Vec<Command>, f64) {
-        use chora_kit::glass::{LABEL_CAPSULE, Type};
-        let role = Role::Face(Type::Small, 500);
-        let pad = 2.0 * self.style.unit;
-        let text = self.one_line(role, name, w - pad * 2.0);
-        let across = ((w - self.size(role, &text, None)[0]) / 2.0)
-            .floor()
-            .max(pad);
-        let id = neighbour_id(k);
-        let mut commands = crate::glass::surface(
-            self,
-            &self.glass.opaque(),
-            &crate::glass::Surface {
-                id: &id,
-                parent: crate::NAME,
-                rect: [0.0, 0.0, w, LABEL_CAPSULE],
-                radius: LABEL_CAPSULE / 2.0,
-                strong: false,
-                name: "pane-label",
-                input: InputMode::Pass,
-            },
-        );
-        commands.push(crate::glass::text(
-            self,
-            &format!("{id}-text"),
-            &id,
-            (role, &text),
-            [across, (LABEL_CAPSULE - 20.0) / 2.0],
-            self.glass.text,
-        ));
-        for part in ["shadow", "edge", "glass", "hi"] {
-            if self.plain && part == "shadow" {
-                continue;
-            }
-            commands.push(update(
-                &format!("{id}-{part}"),
-                PropsUpdate {
-                    opacity: Some(NEIGHBOUR_OPACITY),
-                    ..PropsUpdate::default()
-                },
-            ));
-        }
-        commands.push(update(
-            &id,
-            PropsUpdate {
-                visible: Some(names(name, &text)),
-                ..PropsUpdate::default()
-            },
-        ));
-        (commands, w)
     }
 
     /// A chip of the modes of a cube (K4): a glass capsule, which takes
@@ -738,12 +553,6 @@ impl Look<'_> {
             ),
         ]
     }
-
-    /// Fades the pane label out.
-    #[must_use]
-    pub fn label_hide() -> Vec<Command> {
-        vec![fade(LABEL_BODY, 0.0, FADE_OUT)]
-    }
 }
 
 /// The meta `state` of the list: `open`, or empty, which removes it. The
@@ -811,119 +620,10 @@ mod tests {
         panic!("the misses do not end");
     }
 
-    fn text_of<'a>(commands: &'a [Command], node: &str) -> Option<&'a str> {
-        commands.iter().rev().find_map(|c| match c {
-            Command::Create { id, props, .. } | Command::Update { id, props } if id == node => {
-                props.text.as_deref()
-            }
-            _ => None,
-        })
-    }
-
-    /// A pane label keeps its text inside its panel, by the sizes that
-    /// the core measures: it ends with an ellipsis.
+    /// The film of 12-23, 164 to 173 s: from afar the labels said `til...` and `Lo...`. A name that has no
+    /// room for a part that a person knows hides, and shows once its pane is wide enough.
     #[test]
-    fn every_text_fits_its_panel() {
-        let config = config();
-        let metrics = Metrics::default();
-        let look = look(&config, &metrics);
-        let long = "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichen";
-        let (label, w) = measured(&metrics, || look.label(long, true, false));
-        assert!(w <= LABEL_MAX, "{w}");
-        assert!(
-            text_of(&label, LABEL_TEXT_BODY)
-                .unwrap()
-                .ends_with(ELLIPSIS)
-        );
-    }
-
-    /// The effective opacity and colour of a node of `commands`: its own
-    /// opacity times that of the nodes above it up to the group `root`.
-    fn shown(commands: &[Command], node: &str, root: &str) -> ([f64; 4], f64) {
-        let last = |id: &str, pick: &dyn Fn(&PropsUpdate) -> Option<f64>| {
-            commands
-                .iter()
-                .filter_map(|c| match c {
-                    Command::Create { id: i, props, .. } | Command::Update { id: i, props }
-                        if i == id =>
-                    {
-                        pick(props)
-                    }
-                    _ => None,
-                })
-                .next_back()
-                .unwrap_or(1.0)
-        };
-        let color = commands
-            .iter()
-            .filter_map(|c| match c {
-                Command::Create { id, props, .. } | Command::Update { id, props } if id == node => {
-                    props.color
-                }
-                _ => None,
-            })
-            .next_back()
-            .unwrap();
-        let own = last(node, &|p| p.opacity);
-        let group = last(root, &|p| p.opacity);
-        (color, own * group)
-    }
-
-    /// A pane label of a pane that is not the focus reads at the contrast
-    /// of the guide, 4.5 to 1, over any wallpaper (RC 11, F7): the text
-    /// over its glass over a white, a bright green and a black ground.
-    /// The dim of the label belongs to the glass, not to the words.
-    #[test]
-    fn a_neighbour_label_reads_over_any_ground() {
-        use chora_kit::wcag::contrast;
-        let config = config();
-        let metrics = Metrics::default();
-        let look = look(&config, &metrics);
-        let (label, _) = measured(&metrics, || {
-            look.neighbour_label(0, "Chora probe", LABEL_MAX)
-        });
-        let id = neighbour_id(0);
-        let (glass, glass_opacity) = shown(&label, &format!("{id}-glass"), &id);
-        let (text, text_opacity) = shown(&label, &format!("{id}-text"), &id);
-        let over = |top: [f64; 4], opacity: f64, ground: [f64; 3]| -> [f64; 3] {
-            let a = top[3] * opacity;
-            std::array::from_fn(|i| top[i] * a + ground[i] * (1.0 - a))
-        };
-        for (name, ground) in [
-            ("white", [1.0; 3]),
-            (
-                "bright green",
-                [179.0 / 255.0, 222.0 / 255.0, 134.0 / 255.0],
-            ),
-            ("black", [0.0; 3]),
-        ] {
-            let under = over(glass, glass_opacity, ground);
-            let words = over(text, text_opacity, under);
-            let ratio = contrast(words, under);
-            assert!(
-                ratio >= 4.5,
-                "the label of a neighbour over {name} has the contrast {ratio:.2}:1, the guide wants 4.5:1"
-            );
-        }
-    }
-
-    /// The film of 12-23, 164 to 173 s: from afar the pills said `til...` and `Lo...`. A pill that has no
-    /// room for a name that a person knows hides, and shows once its pane is wide enough.
-    #[test]
-    fn a_pill_with_a_stump_of_a_name_hides() {
-        let (config, metrics) = (config(), Metrics::default());
-        let look = look(&config, &metrics);
-        let shows = |name: &str, w: f64| {
-            let (label, _) = measured(&metrics, || look.neighbour_label_of(0, name, w));
-            label.iter().rev().find_map(|command| match command {
-                Command::Update { id, props } if *id == neighbour_id(0) => props.visible,
-                _ => None,
-            })
-        };
-        for name in ["tiling", "Looks are plugins"] {
-            assert_eq!(shows(name, LABEL_MAX), Some(true), "{name}");
-            assert_eq!(shows(name, 41.0), Some(false), "{name}");
-        }
+    fn a_stump_of_a_name_tells_nothing() {
         for (name, start, tells) in [
             ("tiling", "til", false),
             ("Looks are plugins", "Lo", false),
@@ -1016,6 +716,7 @@ mod tests {
                 keys: vec!["Return".into()],
                 alt: Vec::new(),
                 gesture: None,
+                click: None,
             }],
         }];
         let model = HelpModel {

@@ -2063,8 +2063,10 @@ mod tests {
     fn bottom_of(host: &Host, face: usize) -> [f64; 2] {
         let lens = lens_of(host);
         let to = host.overlook(&lens);
-        let m = super::super::space::screen_matrix(&lens, &to, &host.world(face));
-        super::super::space::bottom_middle(&m, host.size_of(face))
+        let matrix = super::super::space::screen_matrix(&lens, &to, &host.world(face));
+        let [wide, high] = host.size_of(face);
+        let [left, right] = [0.0, wide].map(|u| super::super::space::project(&matrix, u, high));
+        [left[0].midpoint(right[0]), left[1].midpoint(right[1])]
     }
 
     #[test]

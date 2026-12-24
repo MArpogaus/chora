@@ -341,7 +341,8 @@ def a_space(take, arg):
         labels = []
         for node in (after.nodes if after else []):
             nid = str(node.get("id") or "")
-            if node.get("visible", True) and (nid == "construct-label" or nid.startswith("construct-label-n-")) and nid.count("-") <= 3:
+            shows = node.get("visible", True) and (node.get("opacity") or 0) > 0
+            if shows and re.fullmatch(r"construct-label-\d+-text", nid):
                 box = take.S.rect(f"id:{nid}", take.screen)
                 if box and box[2] > 0 and box[3] > 0:
                     labels.append((nid, box))

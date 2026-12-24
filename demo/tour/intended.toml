@@ -1337,7 +1337,7 @@ nodes = ["xp-desktop"]
 act = "c2"
 cause = "d9b2c4f1 the cube stands back, the pane beside it (co-52, co-54) (r1 take, captures/c2.Q.png)"
 kind = "rect"
-nodes = ["construct-focus", "construct-label-n-0-edge", "construct-label-n-0-glass", "construct-label-n-0-hi", "construct-label-n-0-shadow", "construct-label-n-0-text", "construct-pane-s1", "construct-pane-s1-mirror"]
+nodes = ["construct-focus", "construct-label-0-text", "construct-pane-s1", "construct-pane-s1-mirror"]
 
 [[change]]
 act = "c2"

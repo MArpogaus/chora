@@ -35,6 +35,8 @@ pub enum Own {
     Cube,
     /// Puts a new cylinder into the space, two steps ahead.
     Cylinder,
+    /// Hides the names of the panes, or shows them again.
+    Labels,
 }
 
 impl Own {
@@ -55,9 +57,13 @@ impl Own {
             Self::Windows => "Show the windows",
             Self::Cube => "Open the cube",
             Self::Cylinder => "Add a cylinder",
+            Self::Labels => "Hide or show the names",
         }
     }
 }
+
+/// The click target of the row of the key list that hides the names.
+pub const LABELS_ROW: &str = "names";
 
 /// The action of a key: one of every look, or one of the construct.
 pub type Action = chora_kit::actions::Action<Own>;
@@ -275,6 +281,10 @@ pub struct Config {
     /// 3D while the modifier drags it.
     #[serde(default)]
     pub effects: Vec<chora_kit::effects::Kind>,
+    /// Whether the names of the panes and of the cube show. Hidden, a name
+    /// shows only under the pointer and while a question is open.
+    #[serde(default = "yes")]
+    pub labels: bool,
     /// The command of the window manager of the cube; `cube.open` adds
     /// `--output NAME` for each face. It runs as the client of its
     /// program without the prefix `chora-`, such as `xp`.
@@ -296,6 +306,10 @@ pub enum VoiceHud {
     /// nothing.
     #[default]
     Host,
+}
+
+const fn yes() -> bool {
+    true
 }
 
 pub(crate) fn cube_manager() -> String {
@@ -453,6 +467,7 @@ impl Config {
             keys,
             alt,
             gesture: None,
+            click: None,
         };
         let say = |system: &System| {
             keysheet::words(system, chora_kit::words::Language::En).unwrap_or_default()
@@ -536,6 +551,19 @@ impl Config {
                     keys: chord(&settings.modifier),
                     alt: Vec::new(),
                     gesture: Some("drag".into()),
+                    click: None,
+                },
+                KeyRow {
+                    click: Some(LABELS_ROW),
+                    ..row(
+                        if settings.labels {
+                            "Hide the names"
+                        } else {
+                            "Show the names"
+                        },
+                        one(Action::Look(Own::Labels)),
+                        Vec::new(),
+                    )
                 },
                 row(
                     "Step back out of a pane",

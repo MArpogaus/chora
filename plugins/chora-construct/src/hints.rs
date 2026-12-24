@@ -115,6 +115,15 @@ pub struct Label {
     pub at: [f64; 2],
 }
 
+impl Label {
+    /// The box of the label on the screen.
+    #[must_use]
+    pub fn rect(self) -> [f64; 4] {
+        let [x, y] = self.at;
+        [x, y, x + self.width, y + chora_kit::glass::LABEL_CAPSULE]
+    }
+}
+
 /// The hints of the walk, in the order they show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Walking {
@@ -598,10 +607,10 @@ pub fn face_label_move([x, y]: [f64; 2]) -> Command {
     }
 }
 
-/// The face label of a cube stood back (spec, section 5): a capsule 32
-/// high, `w` wide, 8 under the cube and centred on `under`, with the name of its
-/// window manager, the face in words, muted, and a dot per face, the
-/// front one in the accent.
+/// The face label of a cube stood back (spec, section 5): a line of bare
+/// text in a box 32 high and `w` wide, 8 under the cube and centred on
+/// `under`, as the names of the panes: the name of its window manager, the
+/// face in quieter words, and a dot per face, the front one in the accent.
 #[must_use]
 pub fn face_label(
     look: &Look,
@@ -610,42 +619,34 @@ pub fn face_label(
     (under, w): ([f64; 2], f64),
     hollow: &[bool],
 ) -> Vec<Command> {
-    let m = &look.glass.opaque();
+    let m = &look.glass;
     let (name_role, words_role) = (NAME_ROLE, face(Type::Small, 400));
     let name_w = look.size(name_role, manager, None)[0].ceil();
     let h = chora_kit::glass::LABEL_CAPSULE;
-    let [x, y] = face_label_place(w, under);
-    let mut commands = surface(
-        look,
-        m,
-        &Surface {
-            id: FACE_LABEL,
-            parent: HINTS,
-            rect: [x, y, w, h],
-            radius: h / 2.0,
-            strong: false,
-            name: "face-label",
-            input: InputMode::Pass,
-        },
-    );
+    let group = PropsUpdate {
+        input: Some(InputMode::Pass),
+        ..PropsUpdate::at(face_label_place(w, under))
+    };
     let top = (h - 20.0) / 2.0;
-    commands.push(text(
-        look,
-        &format!("{FACE_LABEL}-name"),
-        FACE_LABEL,
-        (name_role, manager),
-        [16.0, top],
-        m.text,
-    ));
-    let words_x = 16.0 + name_w + GAP;
-    commands.push(text(
-        look,
-        &format!("{FACE_LABEL}-words"),
-        FACE_LABEL,
-        (words_role, words),
-        [words_x, top],
-        m.muted,
-    ));
+    let bare = |part: &str, said: (crate::hud::Role, &str), x: f64, level: f64| {
+        let id = format!("{FACE_LABEL}-{part}");
+        let mut line = text(look, &id, FACE_LABEL, said, [x, top], m.text);
+        if let Command::Create { props, .. } = &mut line {
+            props.opacity = Some(level);
+            props.meta = Some(crate::labels::on_floor());
+        }
+        line
+    };
+    let mut commands = vec![
+        crate::hud::create(FACE_LABEL, NodeKind::Group, HINTS, group),
+        bare("name", (name_role, manager), 16.0, 1.0),
+        bare(
+            "words",
+            (words_role, words),
+            16.0 + name_w + GAP,
+            crate::labels::quiet(m.text),
+        ),
+    ];
     let dots_x = w - 16.0 - dots_width(faces);
     commands.extend(dots(m, (front, faces), hollow, [dots_x, (h - 6.0) / 2.0]));
     commands
@@ -940,15 +941,12 @@ mod tests {
                 _ => None,
             })
         };
-        let glass = created(&format!("{FACE_LABEL}-glass")).expect("a glass capsule");
-        assert_eq!(glass.size.unwrap()[1], 32.0);
+        let glass = created(&format!("{FACE_LABEL}-glass"));
+        assert!(glass.is_none(), "bare text, as the names of the panes");
         let group = created(FACE_LABEL).unwrap();
         let (x, y) = group.transform.unwrap().translation_2d();
         assert_eq!(y, 600.0, "8 under the cube");
-        assert!(
-            (x + glass.size.unwrap()[0] / 2.0 - 640.0).abs() <= 0.5,
-            "centred"
-        );
+        assert!((x + 100.0 - 640.0).abs() <= 0.5, "centred");
         assert_eq!(
             created(&format!("{FACE_LABEL}-name"))
                 .unwrap()

@@ -474,12 +474,12 @@ fn a_pane_behind_a_cylinder_has_no_label() {
     let stands = construct.pose;
     let far = |k: f64| [stands.x + (x - stands.x) * k, stands.z + (z - stands.z) * k];
     construct.panes[0].at = far(2.0);
-    assert!(construct.foot_covered(0), "behind it");
+    assert!(!construct.shapes_before(0).is_empty(), "behind it");
     construct.panes[0].at = far(0.2);
-    assert!(!construct.foot_covered(0), "before it");
+    assert!(construct.shapes_before(0).is_empty(), "before it");
     call(&mut construct, "geometry.seat", json!({"pane": "foot"}));
     rest(&mut construct, 10_000.0);
-    assert!(!construct.foot_covered(0), "on it");
+    assert!(construct.shapes_before(0).is_empty(), "on it");
 }
 
 /// The take of 12-23: a window that the person pulled off a face was no new
