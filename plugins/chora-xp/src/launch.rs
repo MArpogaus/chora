@@ -16,20 +16,19 @@ pub fn themed(command: &str, file: &std::path::Path, exe: &str, terminal: &str) 
         return command.to_owned();
     }
     let rest = command.trim_start().trim_start_matches("fuzzel");
-    let file = quoted(&file.to_string_lossy());
+    let file = chora_kit::shared::quote(&file.to_string_lossy());
     if rest.trim().is_empty() {
-        return format!("{} {RUN_BOX} {file} {}", quoted(exe), quoted(terminal));
+        return format!(
+            "{} {RUN_BOX} {file} {}",
+            chora_kit::shared::quote(exe),
+            chora_kit::shared::quote(terminal)
+        );
     }
     format!("fuzzel --config {file}{rest}")
 }
 
 /// The argument of chora-xp that shows the Run box.
 pub const RUN_BOX: &str = "--run-box";
-
-/// A word in single quotes for the shell.
-fn quoted(word: &str) -> String {
-    format!("'{}'", word.replace('\'', "'\\''"))
-}
 
 /// The Run box, `chora-xp --run-box FILE TERMINAL`: fuzzel with the
 /// config file of the flavor lists the installed programs, sorted, and

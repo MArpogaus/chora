@@ -14,13 +14,13 @@ use crate::{
     cascade::{self, Cascade, Margins, Row},
     config::Config,
     context::{Key, wrap},
-    control::{self, Setting},
+    control::Setting,
     desktop_icons, sheets,
     start_dialog::{self, Place},
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
-use chora_kit::{clock, icons::Icons};
+use chora_kit::{clock, icons::Icons, launcher::HELPER_PROGRAM};
 use chora_scene::{Command, NodeKind, PropsUpdate};
 
 const WIDTH: i32 = 380;
@@ -921,7 +921,7 @@ fn programs(config: &Config, icons: &mut Icons, extra: &[&Node], count: usize) -
         (
             "Chat with a helper",
             "Ask in your words",
-            control::CHAT.to_string(),
+            HELPER_PROGRAM.to_owned(),
             icons
                 .first_sized(&["chora-chat", "user-available", "dialog-information"], 32)
                 .or_else(|| icons.program("")),

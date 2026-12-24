@@ -426,12 +426,10 @@ impl Config {
             .map(|(key, action)| (key.clone(), action))
             .collect();
         held.sort_by_key(|(key, _)| (key.chars().count() != 1, key.clone()));
-        let gives = ["tiling", "xp", "mc", "construct"]
-            .map(|to| System::Give(crate::names::manager_name(to).clone()));
-        let give_actions = gives.clone().map(Action::System);
-        let give_keys: Vec<(String, &Action)> = (give_actions.iter().enumerate())
-            .map(|(i, action)| (format!("Super+Alt+{}", i + 1), action))
-            .collect();
+        let gives = chora_kit::give::KEYS
+            .map(|(key, to)| (key, System::Give(crate::names::manager_name(to))));
+        let give_actions = gives.clone().map(|(key, give)| (key, Action::System(give)));
+        let give_keys = (give_actions.iter()).map(|(key, action)| ((*key).to_owned(), action));
         let all: Vec<(String, &Action)> = held.iter().cloned().chain(give_keys).collect();
         let sheet = keysheet::rows(
             all.iter().cloned(),
@@ -576,7 +574,7 @@ impl Config {
             KeyGroup {
                 head: "Give a window".into(),
                 shared: true,
-                rows: gives.into_iter().map(system).collect(),
+                rows: gives.into_iter().map(|(_, give)| system(give)).collect(),
             },
             KeyGroup {
                 head: "Everywhere".into(),

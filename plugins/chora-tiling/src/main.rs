@@ -372,11 +372,10 @@ fn launch(argv: &[String]) -> ExitCode {
             .env("CHORA_LOCKER", "chora-tiling --launch swaylock -f")
             .env("CHORA_SCREENSHOT", "chora-tiling --launch screenshot");
     }
-    if program == "fuzzel" {
-        let current = std::env::var("XDG_DATA_DIRS").ok();
-        if let Some(data) = theme::data_dirs(&dirs, current.as_deref()) {
-            command.env("XDG_DATA_DIRS", data);
-        }
+    if program == "fuzzel"
+        && let Some(data) = chora_kit::shared::data_dirs(&dirs)
+    {
+        command.env("XDG_DATA_DIRS", data);
     }
     cannot_start(program, &command.exec())
 }
@@ -783,10 +782,6 @@ impl Host for Tiling {
 
     fn keys(&mut self) -> Result<(), ClientError> {
         self.toggle_keys()
-    }
-
-    fn chat(&mut self) -> Result<(), ClientError> {
-        Ok(())
     }
 
     fn run(&mut self, command: &str) -> Result<(), ClientError> {

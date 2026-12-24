@@ -955,12 +955,10 @@ pub fn xdg_open(path: &Path) -> String {
 
 /// The shell command that runs a command on a path.
 pub fn open_with(command: &str, path: &Path) -> String {
-    format!("{command} {}", quote(&path.to_string_lossy()))
-}
-
-/// Quotes a word for the shell.
-fn quote(word: &str) -> String {
-    format!("'{}'", word.replace('\'', r"'\''"))
+    format!(
+        "{command} {}",
+        chora_kit::shared::quote(&path.to_string_lossy())
+    )
 }
 
 #[cfg(test)]

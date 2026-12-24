@@ -1,6 +1,6 @@
 //! Pointer work: pressing on parts, dragging, releasing, handing windows over and launching.
 
-use chora_kit::clock;
+use chora_kit::{clock, launcher::HELPER_PROGRAM};
 use chora_scene::{Easing, PropsUpdate};
 
 use super::{
@@ -155,7 +155,7 @@ impl Wm {
             taskbar::Part::Pager(desktop) => self.go_to_desk(desktop),
             taskbar::Part::Speaker(_) => Vec::new(),
             taskbar::Part::Helper(_) => {
-                self.start_program(control::CHAT);
+                self.start_program(HELPER_PROGRAM);
                 Vec::new()
             }
             taskbar::Part::Task(surface) => {

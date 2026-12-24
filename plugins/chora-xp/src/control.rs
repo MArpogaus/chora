@@ -106,7 +106,7 @@ fn shortcuts(held: &[&str]) -> Vec<Node> {
         rows.push(Node {
             title: format!("{CHAT_KEY}: chat"),
             icon: KEYS_ICON.into(),
-            kind: Kind::Run(CHAT.into()),
+            kind: Kind::Run(chora_kit::launcher::HELPER_PROGRAM.into()),
         });
     }
     rows
@@ -116,8 +116,6 @@ fn shortcuts(held: &[&str]) -> Vec<Node> {
 const KEYS_ICON: &str = "preferences-desktop-keyboard";
 /// The key that opens the chat, on every window manager.
 pub const CHAT_KEY: &str = "Super+a";
-/// The command that opens the chat.
-pub const CHAT: &str = "chora-chat";
 
 #[cfg(test)]
 mod tests {

@@ -620,28 +620,6 @@ pub fn flavor_dirs() -> Vec<std::path::PathBuf> {
     dirs
 }
 
-/// The value of `XDG_DATA_DIRS` that lets the launcher list the
-/// `applications` folders of the flavor (the looks) and of the shared
-/// folder (Chat with a helper, Screenshot and Screenshot of an area):
-/// every directory that has one, in front of what `current` says, or of
-/// the default of the specification.
-#[must_use]
-pub fn data_dirs(dirs: &[std::path::PathBuf], current: Option<&str>) -> Option<String> {
-    let mut found: Vec<String> = dirs
-        .iter()
-        .filter(|d| d.join("applications").is_dir())
-        .map(|d| d.display().to_string())
-        .collect();
-    found.dedup();
-    if found.is_empty() {
-        return None;
-    }
-    let rest = current
-        .filter(|c| !c.is_empty())
-        .unwrap_or("/usr/local/share:/usr/share");
-    Some(format!("{}:{rest}", found.join(":")))
-}
-
 /// The directory of the flavor in an installed system.
 pub const INSTALLED: &str = "/usr/share/chora/flavors/tiling";
 
@@ -1049,24 +1027,7 @@ mod tests {
 
     #[test]
     fn the_launcher_lists_the_applications_of_the_flavor() {
-        let temp = chora_kit::testing::TempDir::unmade("tiling-data");
-        let (bare_dir, flavor) = (temp.join("b"), temp.join("f"));
-        std::fs::create_dir_all(flavor.join("applications")).unwrap();
-        std::fs::create_dir_all(&bare_dir).unwrap();
-        let dirs = [bare_dir, flavor.clone()];
-        let want = format!("{}:/a:/b", flavor.display());
-        assert_eq!(data_dirs(&dirs, Some("/a:/b")), Some(want));
-        assert!(
-            data_dirs(&dirs, None)
-                .unwrap()
-                .ends_with(":/usr/local/share:/usr/share")
-        );
-        assert_eq!(data_dirs(&dirs[..1], None), None);
-        std::fs::remove_dir_all(temp).unwrap();
         let flavors = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors");
-        let both = [flavors.join("tiling"), flavors.join("shared")];
-        let listed = data_dirs(&both, Some("/a")).unwrap();
-        assert_eq!(listed.split(':').count(), 3, "{listed}");
         let apps = flavors.join("shared/applications");
         let shot = std::fs::read_to_string(apps.join("chora-screenshot.desktop")).unwrap();
         assert!(shot.contains("\nName=Screenshot\n"));

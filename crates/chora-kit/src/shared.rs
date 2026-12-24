@@ -67,7 +67,9 @@ pub fn command(name: &str, args: &[&str]) -> Option<String> {
     Some(line)
 }
 
-fn quote(word: &str) -> String {
+/// A word in single quotes for the shell.
+#[must_use]
+pub fn quote(word: &str) -> String {
     format!("'{}'", word.replace('\'', "'\\''"))
 }
 
@@ -78,11 +80,9 @@ fn quote(word: &str) -> String {
 /// is.
 #[must_use]
 pub fn launcher(command: &str) -> String {
-    let current = std::env::var("XDG_DATA_DIRS").ok();
-    launcher_with(
-        command,
-        data_dirs_in(&dirs(), current.as_deref()).as_deref(),
-    )
+    let dirs = dirs();
+    let shared = entries_in(&dirs).map_or(&[][..], std::slice::from_ref);
+    launcher_with(command, data_dirs(shared).as_deref())
 }
 
 fn launcher_with(command: &str, data: Option<&str>) -> String {
@@ -101,16 +101,29 @@ pub(crate) fn entries_in(dirs: &[PathBuf]) -> Option<&PathBuf> {
     dirs.iter().find(|d| d.join("applications").is_dir())
 }
 
-/// The value of `XDG_DATA_DIRS` that lets a launcher list the shared
-/// entries: the first folder with `applications` in front of what
-/// `current` says, or of the default of the specification. None when no
-/// folder has entries.
+/// The value of `XDG_DATA_DIRS` that lets a launcher list the entries of
+/// the folders of chora too: each of `dirs` that has `applications`, in
+/// front of what the variable says, or of the default of the
+/// specification. None when no folder has entries.
+#[must_use]
+pub fn data_dirs(dirs: &[PathBuf]) -> Option<String> {
+    data_dirs_in(dirs, std::env::var("XDG_DATA_DIRS").ok().as_deref())
+}
+
 fn data_dirs_in(dirs: &[PathBuf], current: Option<&str>) -> Option<String> {
-    let shared = entries_in(dirs)?;
+    let mut found: Vec<String> = dirs
+        .iter()
+        .filter(|d| d.join("applications").is_dir())
+        .map(|d| d.display().to_string())
+        .collect();
+    found.dedup();
+    if found.is_empty() {
+        return None;
+    }
     let rest = current
         .filter(|c| !c.is_empty())
         .unwrap_or("/usr/local/share:/usr/share");
-    Some(format!("{}:{rest}", shared.display()))
+    Some(format!("{}:{rest}", found.join(":")))
 }
 
 #[cfg(test)]
@@ -164,10 +177,15 @@ mod tests {
     }
 
     #[test]
-    fn the_launcher_lists_the_shared_entries_first() {
-        let dirs = [PathBuf::from("/none"), checkout()];
-        let want = format!("{}:/usr/share", checkout().display());
+    fn the_launcher_lists_the_entries_of_chora_first() {
+        let tiling = checkout().with_file_name("tiling");
+        let dirs = [PathBuf::from("/none"), tiling.clone(), checkout()];
+        let (first, second) = (tiling.display(), checkout().display().to_string());
+        let want = format!("{first}:{second}:/usr/share");
         assert_eq!(data_dirs_in(&dirs, Some("/usr/share")), Some(want));
+        let usual = format!("{second}:/usr/local/share:/usr/share");
+        assert_eq!(data_dirs_in(&dirs[2..], Some("")), Some(usual.clone()));
+        assert_eq!(data_dirs_in(&dirs[2..], None), Some(usual));
         assert_eq!(data_dirs_in(&dirs[..1], None), None);
     }
 

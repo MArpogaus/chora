@@ -77,15 +77,6 @@ impl Host for Construct {
         self.toggle_help()
     }
 
-    fn chat(&mut self) -> Result<(), ClientError> {
-        let mint = self.rt.conn.activation_token();
-        if chora_kit::launch::start("chora-chat", mint.as_deref()).is_some() {
-            return Ok(());
-        }
-        self.say_failed(Failure::NotStarted("chora-chat".into()));
-        Ok(())
-    }
-
     fn failed(&mut self, failure: Failure) -> Result<(), ClientError> {
         self.say_failed(failure);
         Ok(())

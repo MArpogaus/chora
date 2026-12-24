@@ -4,8 +4,8 @@ use super::dialogs::Tasked;
 use super::{
     Action, BARS, Bar, Change, Click, Command, DIALOGS, DateDialog, DisplayDialog, EffectsDialog,
     HIDE_DELAY, HelpDialog, Hit, Instant, Mode, NAME, Outcome, Panel, Path, Rect, Setting, Store,
-    TaskbarDialog, Value, Wm, apps, context, control, desktop_icons, display, help, json, taskbar,
-    volume, wallpaper,
+    TaskbarDialog, Value, Wm, apps, context, desktop_icons, display, help, json, taskbar, volume,
+    wallpaper,
 };
 use crate::window::pixel;
 
@@ -17,6 +17,7 @@ use crate::startmenu::{self, Menu};
 
 use chora_kit::{
     clock,
+    launcher::HELPER_PROGRAM,
     notice::{self, Notice, Urgency},
 };
 
@@ -540,7 +541,7 @@ impl Wm {
                 help::Click::Close => commands.extend(self.close_panel(i)),
                 help::Click::Helper => {
                     commands.extend(self.close_panel(i));
-                    self.start_program(control::CHAT);
+                    self.start_program(HELPER_PROGRAM);
                 }
             }
             return commands;

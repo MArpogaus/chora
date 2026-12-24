@@ -35,7 +35,7 @@ pub const HAND_OVER: Duration = Duration::from_secs(30);
 
 /// Programs that show no toplevel window, a layer-shell launcher or a
 /// toggle that hands over to a running instance: their start is no wait.
-const DETACHED: [&str; 2] = ["fuzzel", "chora-chat"];
+const DETACHED: [&str; 2] = ["fuzzel", crate::launcher::HELPER_PROGRAM];
 
 /// How many tokens of opened windows are kept.
 const OPENED: usize = 32;
@@ -223,7 +223,7 @@ impl StatusFile {
     /// `exec` that fails ends the subshell and leaves its status to the
     /// shell around it.
     fn wrap(&self, command: &str) -> String {
-        let file = quoted(&self.0.to_string_lossy());
+        let file = crate::shared::quote(&self.0.to_string_lossy());
         format!(
             "( {command}\n); status=$?; [ $status -eq 0 ] || ! [ -e {file} ] || echo $status >{file}; exit $status"
         )
@@ -821,11 +821,6 @@ pub fn alive(pid: u32) -> bool {
     stat.ok()
         .and_then(|s| Some(s[s.rfind(')')? + 1..].trim_start().starts_with('Z')))
         .is_some_and(|zombie| !zombie)
-}
-
-/// A word in single quotes for the shell.
-fn quoted(word: &str) -> String {
-    format!("'{}'", word.replace('\'', "'\\''"))
 }
 
 /// Words that the shell runs without a program on `PATH`.

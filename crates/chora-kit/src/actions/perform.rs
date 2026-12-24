@@ -4,6 +4,7 @@
 
 use crate::actions::{Step, System, Turn};
 use crate::give::{self, Windows};
+use crate::launcher::HELPER_PROGRAM;
 use crate::volume::Change;
 use crate::{launch, shared};
 
@@ -23,8 +24,8 @@ pub enum Failure {
     },
 }
 
-/// A look that does system actions. The hooks with a body do nothing by
-/// default: an action that has no meaning in the look.
+/// A look that does system actions. A hook with a body does what every look
+/// does, or nothing for an action that has no meaning in the look.
 pub trait Host: Windows {
     /// What a hook answers with: the error of the look's connection.
     type Error;
@@ -48,7 +49,12 @@ pub trait Host: Windows {
     /// # Errors
     ///
     /// The look's own.
-    fn chat(&mut self) -> Result<(), Self::Error>;
+    fn chat(&mut self) -> Result<(), Self::Error>
+    where
+        Self: Sized,
+    {
+        start(self, Some(HELPER_PROGRAM.to_owned()), HELPER_PROGRAM)
+    }
 
     /// Says that an action did not happen.
     ///

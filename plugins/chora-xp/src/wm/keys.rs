@@ -6,10 +6,11 @@ use super::dialogs::Tasked;
 use super::{
     Binding, ClientError, Command, Event, Grab, HELP_TASK, KeyAction, Look, MENU_KEY, MENUS, Mode,
     NodeKind, PressState, PropsUpdate, RpcError, SWITCHER, Switcher, Transform, Value, Window, Wm,
-    add_help, close, control, give, help, switcher, taskbar,
+    add_help, close, give, help, switcher, taskbar,
 };
 use chora_kit::actions::perform::{Failure, Host, perform};
 use chora_kit::actions::{Step, Turn};
+use chora_kit::launcher::HELPER_PROGRAM;
 
 /// The key that cancels the switch, in the normal form of `input.key`.
 const ALT_ESCAPE: &str = "Alt+Escape";
@@ -70,7 +71,7 @@ impl Host for Acting<'_> {
     }
 
     fn chat(&mut self) -> Result<(), Infallible> {
-        self.wm.start_program(control::CHAT);
+        self.wm.start_program(HELPER_PROGRAM);
         Ok(())
     }
 
