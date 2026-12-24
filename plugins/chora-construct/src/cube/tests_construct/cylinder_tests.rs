@@ -547,3 +547,44 @@ fn a_pane_goes_to_its_seat_before_the_card() {
     rest(&mut construct, 10_000.0);
     assert!(off_seat(&construct, 0, (0, front)) < 1e-6);
 }
+
+/// The review of 12-24: before a cylinder the bar named the acts of the
+/// cube behind it, and `Alt+Escape` flew into its face.
+#[test]
+fn before_a_cylinder_the_bar_and_the_keys_are_those_of_the_cylinder() {
+    chora_kit::clock::set(Some(0.0));
+    let (mut construct, _core, _lines) = super::with_hint_bar("cylinder-hints");
+    let shown = |construct: &mut Construct| {
+        construct.draw_hints().unwrap();
+        construct.hints.shown.as_ref().map(|(set, ..)| *set)
+    };
+    assert_eq!(shown(&mut construct), Some(crate::hints::Set::Cube));
+    spawned(&mut construct);
+    assert_eq!(shown(&mut construct), Some(crate::hints::Set::Cylinder));
+    let front = listed(&mut construct, 0)["front"].clone();
+    assert!(construct.hint_press("construct-hint-turn-right").unwrap());
+    rest(&mut construct, 20_000.0);
+    assert_ne!(
+        listed(&mut construct, 0)["front"],
+        front,
+        "a click turns it"
+    );
+    let stands = |construct: &Construct| construct.cube.as_ref().unwrap().view().mode();
+    for (key, held) in [("Escape", Some("Alt")), ("Escape", None), ("Return", None)] {
+        let press = Event::NodeKey {
+            node: crate::LOOK.into(),
+            key: key.into(),
+            state: crate::PressState::Pressed,
+            modifiers: held.into_iter().map(String::from).collect(),
+            text: None,
+            code: 0,
+            injected: false,
+        };
+        construct.event(press).unwrap();
+        assert_eq!(
+            stands(&construct),
+            chora_kit::modes::Mode::Navigate,
+            "{key}"
+        );
+    }
+}

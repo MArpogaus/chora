@@ -49,6 +49,8 @@ pub enum Set {
     /// back` and `All keys` (co-42, co-61, co-76).
     Rest,
     Cube,
+    /// The keys that turn the cylinder that the person looks at.
+    Cylinder,
 }
 
 /// What the hints show and until when.

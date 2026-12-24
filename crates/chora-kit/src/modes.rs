@@ -92,13 +92,12 @@ impl View {
     }
 
     /// The act of a key that the plugin has without a modifier: only in
-    /// navigate mode, where the plugin has the keyboard. `Return` steps in,
-    /// and `Escape` does too unless the plugin takes it for another way
-    /// out first.
+    /// navigate mode, where the plugin has the keyboard. `Return` steps in;
+    /// `Escape`, the way out, never does.
     #[must_use]
     pub fn key(&self, key: &str) -> Option<Act> {
         let stood_back = self.mode == Mode::Navigate;
-        (stood_back && matches!(key, "Escape" | "Return")).then_some(Act::StepIn)
+        (stood_back && key == "Return").then_some(Act::StepIn)
     }
 }
 
@@ -152,7 +151,7 @@ mod tests {
         assert_eq!(view.key("Escape"), None);
         assert_eq!(view.key("Return"), None);
         view.act(Act::StepBack);
-        assert_eq!(view.key("Escape"), Some(Act::StepIn));
+        assert_eq!(view.key("Escape"), None);
         assert_eq!(view.key("Return"), Some(Act::StepIn));
         assert_eq!(view.key("a"), None);
     }

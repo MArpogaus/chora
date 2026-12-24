@@ -874,6 +874,13 @@ impl Construct {
         }
     }
 
+    /// Turns the cylinder that the person looks at by `by` seats.
+    pub(crate) fn turn_ahead(&mut self, by: i32) {
+        if let Some(k) = self.cylinder_ahead() {
+            self.turn_cylinder(k, by);
+        }
+    }
+
     /// `geometry.despawn`: the cylinder fades out, and its panes stay in
     /// the space.
     pub(crate) fn despawn_method(&mut self, params: &Despawn) -> Result<Value, ClientError> {

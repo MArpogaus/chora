@@ -262,6 +262,10 @@ nearest free place around them, and the camera turns to it.
 - **It turns.** `Ctrl+Alt+Left` and `Ctrl+Alt+Right` turn the shape that
   the person looks at, the cube or a cylinder, by one step; a click on a
   card turns that seat to the front.
+- **The bar names its keys.** Before a cylinder the hints are `Turn left`,
+  `Return Fly in` while a pane is ahead, `Turn right` and `All keys`. The
+  keys of the cube wait: `Return` steps into no face, and `Escape` closes
+  no cube that the person does not look at.
 - **A seated pane stays a pane.** It takes the pointer and the keyboard
   where it stands, the camera flies into it, and it burns as any other.
 - **It goes** with `geometry.despawn` ("take the cylinder away"), and its

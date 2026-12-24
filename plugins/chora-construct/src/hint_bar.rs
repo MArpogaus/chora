@@ -78,6 +78,9 @@ impl Construct {
         if busy || !self.active {
             return None;
         }
+        if !engaged && self.cylinder_ahead().is_some() {
+            return Some(Set::Cylinder);
+        }
         if stood_back && !flown {
             return Some(Set::Cube);
         }
@@ -145,6 +148,19 @@ impl Construct {
             Set::Cube => {
                 let mut hints = self.cube_hints(language);
                 hints.extend(self.pane_hints(language));
+                hints.push(item(self.hint_keys_chord(), Word::AllKeys, "keys"));
+                hints
+            }
+            Set::Cylinder => {
+                let mut hints = vec![item(chord("Ctrl+Alt+Left"), Word::TurnLeft, "turn-left")];
+                if self.pane_ahead().is_some() {
+                    let key = self.keys_of(crate::config::Own::FlyIn);
+                    hints.push(item(key, Word::FlyIn, "fly-in"));
+                }
+                hints.push(Item {
+                    keys_last: true,
+                    ..item(chord("Ctrl+Alt+Right"), Word::TurnRight, "turn-right")
+                });
                 hints.push(item(self.hint_keys_chord(), Word::AllKeys, "keys"));
                 hints
             }
@@ -412,6 +428,7 @@ impl Construct {
     /// anew when it changes.
     fn hint_stamp(&self, set: Option<crate::hints::Set>) -> usize {
         match set {
+            Some(crate::hints::Set::Cylinder) => usize::from(self.pane_ahead().is_some()),
             Some(crate::hints::Set::Walk) => {
                 ((self.panes.len().min(2) * 2 + usize::from(self.pane_ahead().is_some())) * 2
                     + usize::from(self.cube_window().is_some()))
@@ -787,6 +804,8 @@ impl Construct {
         };
         match name {
             "fly-in" => self.act(crate::config::Own::FlyIn),
+            "turn-left" => self.turn_ahead(-1),
+            "turn-right" => self.turn_ahead(1),
             "terminal" => self.start_terminal(),
             "windows" => self.open_list()?,
             "keys" => self.toggle_help()?,

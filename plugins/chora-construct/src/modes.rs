@@ -462,6 +462,9 @@ impl Construct {
     /// mode the keys of the walk do nothing, so that the face stays at
     /// 1:1; the keys that open something go on.
     fn key_act(&self, view: View, key: &str, modifiers: &[String]) -> Option<Pressed> {
+        if view.mode() == Mode::Navigate && self.cylinder_ahead().is_some() {
+            return None;
+        }
         let front_failed = self.cube.as_ref().is_some_and(cube::Host::front_failed);
         if front_failed && key == "Return" {
             return Some(Pressed::Retry);
@@ -473,7 +476,7 @@ impl Construct {
                 _ => {}
             }
         }
-        if let Some(act) = view.key(key) {
+        if let Some(act) = view.key(key).filter(|_| modifiers.is_empty()) {
             return Some(Pressed::Act(act));
         }
         let opens = self
