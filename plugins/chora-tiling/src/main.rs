@@ -206,6 +206,8 @@ struct Tiling {
     /// The path of the shader of the shadows; none without a runtime
     /// directory.
     shadow: Option<String>,
+    /// The watchdog of the core took the shaders of the windows.
+    dropped: bool,
     /// The first tag of the current output when the windows were last
     /// placed, to know the direction of a tag switch.
     last_tag: usize,
@@ -556,6 +558,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         snapshots: snapshots::Snapshots::new(runtime_shader("snapshot.frag", snapshots::SHADER)),
         border: runtime_shader("border.frag", include_str!("../border.frag")),
         shadow: runtime_shader("shadow.frag", dress::SHADOW_SHADER),
+        dropped: false,
         last_tag: 0,
         bar: None,
         bar_hidden: None,
@@ -924,6 +927,7 @@ impl Tiling {
     fn reconfigure(&mut self) -> Result<(), ClientError> {
         self.settings.follow_system();
         self.check_shaders()?;
+        self.restore_shaders()?;
         self.rt.start_grabs();
         let before = self.colors.clone();
         self.apply_theme(true);
@@ -1301,6 +1305,7 @@ impl Tiling {
     #[allow(clippy::unnecessary_wraps, reason = "an event handler")]
     fn effects_dropped(&mut self) -> Result<(), ClientError> {
         self.effects.dropped();
+        self.dropped = true;
         self.bent.clear();
         Ok(())
     }
@@ -1527,6 +1532,7 @@ mod tests {
             snapshots: snapshots::Snapshots::default(),
             border: None,
             shadow: None,
+            dropped: false,
             last_tag: 0,
             bar: None,
             bar_hidden: None,
@@ -3403,6 +3409,27 @@ mod hold {
                 if id == "tc-s1" && props.size.is_some())),
             "the clip of s1 does not jump to the new size: {asked:?}"
         );
+    }
+
+    /// Without its shaders a window keeps a plain border that marks the
+    /// focus; a change of the settings brings the shaders back.
+    #[test]
+    fn a_reload_gives_the_borders_their_shaders_back() {
+        let (mut tiling, methods) = on_fake_core("reload-shaders");
+        tiling.border = Some("border.frag".into());
+        tiling.groups.insert("s1".into());
+        let shaders = |tiling: &mut super::Tiling| {
+            let before = since(&methods, 0).len();
+            tiling.reconfigure().unwrap();
+            let asked = since(&methods, before).into_iter();
+            asked
+                .filter(|c| matches!(c, Command::Update { props, .. } if props.shader.is_some()))
+                .count()
+        };
+        assert_eq!(shaders(&mut tiling), 0, "nothing was dropped");
+        tiling.effects_dropped().unwrap();
+        assert_eq!(shaders(&mut tiling), 2, "the ring and the focus");
+        assert_eq!(shaders(&mut tiling), 0, "once");
     }
 
     /// A reload with new colours and the same gaps fades the borders to

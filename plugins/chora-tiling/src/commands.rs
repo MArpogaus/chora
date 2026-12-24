@@ -8,7 +8,8 @@ use crate::{
     wm::{Mark, Placement, States, Wm},
 };
 use chora_scene::{
-    Clip, Command, Easing, InputMode, NodeKind, PropsUpdate, ToplevelState, Transform, Uniform,
+    Border, Clip, Command, Easing, InputMode, NodeKind, PropsUpdate, ToplevelState, Transform,
+    Uniform,
 };
 
 use serde_json::Value;
@@ -370,7 +371,8 @@ pub(super) fn border_updates(placement: &Placement, colors: &[[f64; 3]; 4]) -> V
 }
 
 /// The update of a border node: its size and place around the window, its
-/// colours and whether it shows.
+/// colours and whether it shows. The plain border in the first colour shows
+/// when the watchdog of the core took the shader.
 pub(super) fn ring_update(
     node: String,
     placement: &Placement,
@@ -385,6 +387,11 @@ pub(super) fn ring_update(
             visible: Some(placement.border > 0),
             size: Some([w + 2.0 * width, h + 2.0 * width]),
             transform: Some(Transform::translate(-width, -width, 0.0)),
+            radius: Some(f64::from(placement.radius) + width),
+            border: Some(Some(Border {
+                width,
+                color: [from[0], from[1], from[2], 1.0],
+            })),
             uniforms: Some(BTreeMap::from([
                 ("from".to_owned(), color(from)),
                 ("to".to_owned(), color(to)),

@@ -27,9 +27,13 @@
 #   ROUND_DIR  the folder of the round (default /tmp/persona-round)
 #   ROUND_KEEP the folder for the captures and actions of each NAME
 #              (default $ROUND_DIR/keep)
+#   CHORA_FRAME_BUDGET_US  the frame budget of the watchdog (default 500000: a
+#              machine without a GPU draws slowly, and the persona shall see
+#              the effects as on a machine with one)
 #   ROUND_STOP_WAIT  seconds that stop waits for the folder of NAME (default 30);
 #              stop fails and names the folder when it stays empty
 set -u
+export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 dir=${ROUND_DIR:-/tmp/persona-round}
 keep=${ROUND_KEEP:-$dir/keep}

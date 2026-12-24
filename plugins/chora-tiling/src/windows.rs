@@ -4,8 +4,11 @@ use std::collections::{BTreeMap, HashMap};
 
 use crate::{
     NAME, Tiling, closer,
-    commands::{changes, clip_of, configure, fit_of, frame_nodes, group_of, meta_change, styled},
-    dress::Dress,
+    commands::{
+        border_of, changes, clip_of, configure, fit_of, frame_nodes, group_of, meta_change, styled,
+        update,
+    },
+    dress::{self, Dress},
     theme,
     wm::{Placement, WINDOW_KEY},
 };
@@ -554,6 +557,32 @@ impl Tiling {
                 to: None,
             },
         ])
+    }
+
+    /// Gives the borders and the shadows the shaders back that the watchdog
+    /// of the core took; until then they show their plain form.
+    pub(super) fn restore_shaders(&mut self) -> Result<(), ClientError> {
+        if !std::mem::take(&mut self.dropped) {
+            return Ok(());
+        }
+        let commands = (self.groups.iter())
+            .flat_map(|w| {
+                [
+                    (border_of(w), &self.border),
+                    (dress::focus_of(w), &self.border),
+                    (dress::shadow_of(w), &self.shadow),
+                    (dress::glow_of(w), &self.shadow),
+                ]
+            })
+            .filter_map(|(id, shader)| {
+                let props = PropsUpdate {
+                    shader: Some(shader.clone()?),
+                    ..PropsUpdate::default()
+                };
+                Some(update(id, props))
+            })
+            .collect();
+        self.apply(commands)
     }
 
     pub(super) fn call_apply(&mut self, commands: Vec<Command>) -> Result<(), ClientError> {
