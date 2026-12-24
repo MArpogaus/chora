@@ -58,6 +58,22 @@ fn committed(tiling: &mut crate::Tiling, commands: &[Command]) {
     }
 }
 
+fn faded(commands: &[Command], node: &str) -> Option<f64> {
+    commands.iter().find_map(|c| match c {
+        Command::Animate {
+            id,
+            props,
+            duration,
+            ..
+        } if id == node && props.opacity == Some(0.0) => Some(*duration),
+        _ => None,
+    })
+}
+
+fn removed(commands: &[Command], node: &str) -> bool {
+    (commands.iter()).any(|c| matches!(c, Command::Remove { id, .. } if id == node))
+}
+
 fn with_one_window(tag: &str) -> (crate::Tiling, chora_kit::testing::Log) {
     let (mut tiling, methods) = on_fake_core(tag);
     tiling.still = false;
@@ -98,8 +114,7 @@ fn the_loop_wakes_for_the_snapshot_that_waits_to_be_drawn() {
 /// dj2-4: the client commits the new size before the core has drawn it over the old box, and the box then showed the new buffer in
 /// the old frame: a bare lower half (the glow and the shadow of the old frame) for one frame. A tile that is resized is covered by a
 /// snapshot of its old picture first (a node over its surface, which the core draws once), then the client is asked, and the
-/// snapshot stands, cropped by the box, when the tile is released and goes after the box has its new size (dj3a-6: it faded out over
-/// the new picture, a double image of two layouts).
+/// snapshot stands, cropped by the box, when the tile is released, and fades out and goes after the box has its new size.
 #[test]
 fn a_tile_that_resizes_is_covered_by_its_old_picture_before_the_client_is_asked() {
     let (mut tiling, methods) = with_one_window("snapshot-cover");
@@ -136,8 +151,9 @@ fn a_tile_that_resizes_is_covered_by_its_old_picture_before_the_client_is_asked(
         ),
         "the snapshot stands while the box takes its new size, dj3a-6: {shown:?}"
     );
-    let before = since(&methods, 0).len();
     tiling.release(start + Duration::from_secs(2)).unwrap();
+    let before = since(&methods, 0).len();
+    tiling.release(start + Duration::from_secs(4)).unwrap();
     let gone = since(&methods, before);
     assert!(
         gone.iter()
@@ -247,10 +263,10 @@ fn the_old_picture_of_a_tile_is_never_scaled_by_the_fit_of_its_surface() {
 }
 
 /// dj3a-6 (dj2-15): the old picture faded out over the new one in 200 ms while the box took 600 ms to its new size: a double image of
-/// two layouts, then the box with a strip. The old picture stands, cropped by the box, until the box has its new size, and goes
-/// at once: the new picture is the one that comes, never a blend.
+/// two layouts, then the box with a strip. The old picture stands, cropped by the box, until the box has its new size. It then went
+/// in one frame and the text jumped (owner 12-24): it fades out over the new picture in the box that rests, and goes.
 #[test]
-fn the_old_picture_stands_until_the_box_has_its_new_size_and_goes_without_a_blend() {
+fn the_old_picture_stands_until_the_box_has_its_new_size_and_then_fades_out() {
     let (mut tiling, methods) = with_one_window("snapshot-cut");
     let start = Instant::now();
     let before = since(&methods, 0).len();
@@ -285,17 +301,25 @@ fn the_old_picture_stands_until_the_box_has_its_new_size_and_goes_without_a_blen
     assert!(
         !all.iter()
             .any(|c| matches!(c, Command::Animate { id, .. } if *id == node)),
-        "the old picture does not fade over the new one, a double image: {all:?}"
+        "the old picture does not fade while the box moves, a double image: {all:?}"
     );
     let end = at + Duration::from_secs_f64(crate::dress::RESHAPE / 1000.0 + 0.06);
-    let before = since(&methods, 0).len();
-    tiling.release(end).unwrap();
-    let gone = since(&methods, before);
-    assert!(
-        gone.iter()
-            .any(|c| matches!(c, Command::Remove { id, .. } if *id == node)),
-        "the old picture goes when the box has its new size: {gone:?}"
+    let step = |tiling: &mut crate::Tiling, at: Instant| {
+        let before = since(&methods, 0).len();
+        tiling.release(at).unwrap();
+        since(&methods, before)
+    };
+    let fading = step(&mut tiling, end);
+    assert_eq!(
+        faded(&fading, &node),
+        Some(150.0),
+        "the old picture fades out when the box rests: {fading:?}"
     );
+    assert!(!removed(&fading, &node), "it goes after the fade");
+    let half = step(&mut tiling, end + Duration::from_millis(75));
+    assert!(!removed(&half, &node), "it fades still: {half:?}");
+    let gone = step(&mut tiling, end + Duration::from_millis(200));
+    assert!(removed(&gone, &node), "the faded picture goes: {gone:?}");
 }
 
 /// Owner 12-23: at a reload with a new palette the bar starts again, so the
@@ -329,15 +353,43 @@ fn a_second_resize_while_the_old_picture_stands_takes_no_other() {
         "the client is asked at once: {again:?}"
     );
     step(&mut tiling, ms(300));
-    let removed = |commands: &[Command]| {
-        (commands.iter()).any(|c| matches!(c, Command::Remove { id, .. } if *id == node))
+    assert_eq!(
+        faded(&step(&mut tiling, ms(800)), &node),
+        None,
+        "faded with the first change"
+    );
+    assert!(
+        faded(&step(&mut tiling, ms(1200)), &node).is_some(),
+        "fades after the second"
+    );
+}
+
+/// A third resize that comes while the old picture fades: the box rests with the new picture, so a new snapshot shows that one, and
+/// the one that fades stays on top of it, else the fade is cut in one frame.
+#[test]
+fn a_resize_during_the_fade_keeps_the_fade_on_top_of_the_new_snapshot() {
+    let (mut tiling, methods) = with_one_window("snapshot-fading");
+    let start = Instant::now();
+    let ms = Duration::from_millis;
+    let step = |tiling: &mut crate::Tiling, at: u64| {
+        let before = since(&methods, 0).len();
+        tiling.relayout_at(start + ms(at)).unwrap();
+        let asked = since(&methods, before);
+        committed(tiling, &asked);
+        asked
     };
-    assert!(
-        !removed(&step(&mut tiling, ms(800))),
-        "gone with the first change"
-    );
-    assert!(
-        removed(&step(&mut tiling, ms(1200))),
-        "gone after the second"
-    );
+    let node = snapshot_node(&step(&mut tiling, 0), "s1").expect("a snapshot of s1");
+    step(&mut tiling, 80);
+    step(&mut tiling, 100);
+    assert!(faded(&step(&mut tiling, 1000), &node).is_some(), "it fades");
+    tiling
+        .wm
+        .set_output("X", [0, 40, 400, 260], [0, 0, 400, 300]);
+    let again = step(&mut tiling, 1050);
+    let made = snapshot_node(&again, "s1").expect("a snapshot of the new picture");
+    let place = |wanted: &dyn Fn(&Command) -> bool| again.iter().position(wanted);
+    let created = place(&|c| matches!(c, Command::Create { id, .. } if *id == made));
+    let raised = place(&|c| matches!(c, Command::Move { id, index: None, .. } if *id == node));
+    assert!(created < raised, "the fade stays on top: {again:?}");
+    assert!(removed(&step(&mut tiling, 1200), &node), "and it goes");
 }

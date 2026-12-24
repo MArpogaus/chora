@@ -4,8 +4,8 @@
 //! the commit: a bare lower half, a stretched picture. So before the client is asked the tile gets a snapshot of its surface, a
 //! shader node that the core draws once with the old picture. It hangs under the clip of the tile, not the fit of the surface, which
 //! scales the live picture: the old picture stays at its old size and the moving box crops it or reveals the live picture beside
-//! it. It covers the surface until the tile is released, stands until the box has its new size, and goes at once: the new picture
-//! comes, never a blend of two layouts (a double image).
+//! it. It covers the surface until the tile is released and stands until the box has its new size, so that no blend of two layouts
+//! moves (a double image). Then it fades out over the new picture in the box that rests.
 
 use std::{
     collections::HashMap,
@@ -13,7 +13,7 @@ use std::{
 };
 
 use crate::{commands::clip_of, dress::RESHAPE, wm::Placement};
-use chora_scene::{Command, InputMode, NodeKind, NodeTexture, PropsUpdate, Uniform};
+use chora_scene::{Command, Easing, InputMode, NodeKind, NodeTexture, PropsUpdate, Uniform};
 
 /// The text of the shader of the snapshots.
 pub const SHADER: &str = include_str!("../snapshot.frag");
@@ -21,9 +21,12 @@ pub const SHADER: &str = include_str!("../snapshot.frag");
 /// How long the snapshot stands over the surface before the client is asked for the new size: the core draws it in that time.
 const SETTLE: Duration = Duration::from_millis(60);
 
-/// How long a released snapshot stands before it goes: as long as the box takes to its new size, and a frame more.
-fn gone_after() -> Duration {
-    Duration::from_secs_f64(RESHAPE / 1000.0) + Duration::from_millis(40)
+/// How long the old picture takes to fade out over the new one, in milliseconds.
+const FADE: f64 = 150.0;
+
+/// The time of an animation of `ms`, and a frame more.
+fn after(ms: f64) -> Duration {
+    Duration::from_secs_f64(ms / 1000.0) + Duration::from_millis(40)
 }
 
 /// The snapshot of a window: its node, when the core has drawn it and whether the client has been asked since.
@@ -38,8 +41,10 @@ struct Snap {
 pub struct Snapshots {
     shader: Option<String>,
     windows: HashMap<String, Snap>,
-    /// The released snapshots by window: the node and when it goes.
+    /// The released snapshots by window: the node and when its box rests.
     standing: HashMap<String, (String, Instant)>,
+    /// The snapshots that fade out, by window: the node and when it goes.
+    fading: HashMap<String, (String, Instant)>,
     made: u64,
 }
 
@@ -69,13 +74,19 @@ impl Snapshots {
             .collect()
     }
 
-    /// Whether a snapshot that the core has drawn waits to have its client asked, or a released one goes, at or before `now`.
+    /// The times at which a released snapshot starts to fade or goes.
+    fn ends(&self) -> impl Iterator<Item = Instant> + '_ {
+        (self.standing.values().chain(self.fading.values())).map(|(_, until)| *until)
+    }
+
+    /// Whether a snapshot that the core has drawn waits to have its client asked, or a released one fades or goes, at or before
+    /// `now`.
     #[must_use]
     pub fn due(&self, now: Instant) -> bool {
         self.windows
             .values()
             .any(|snap| !snap.asked && snap.ready <= now)
-            || self.standing.values().any(|(_, until)| *until <= now)
+            || self.ends().any(|until| until <= now)
     }
 
     /// When the next snapshot is due, drawn by the core or at its end: the time that the loop wakes for.
@@ -84,7 +95,7 @@ impl Snapshots {
         (self.windows.values())
             .filter(|snap| !snap.asked)
             .map(|snap| snap.ready)
-            .chain(self.standing.values().map(|(_, until)| *until))
+            .chain(self.ends())
             .min()
     }
 
@@ -96,7 +107,8 @@ impl Snapshots {
     }
 
     /// The node over the surface of `window` that shows its old picture at `frame`, which the core draws once. A window whose
-    /// old picture still stands while its box moves keeps that one: a second one would show the new picture in the old box.
+    /// old picture still stands while its box moves keeps that one: a second one would show the new picture in the old box. One that
+    /// fades already stays on top of the new node.
     pub fn take(&mut self, window: &str, frame: [i32; 2], now: Instant) -> Vec<Command> {
         let Some(shader) = self.shader.clone() else {
             return Vec::new();
@@ -120,7 +132,7 @@ impl Snapshots {
                 asked: false,
             },
         );
-        vec![Command::Create {
+        let create = Command::Create {
             id: node,
             kind: NodeKind::Shader,
             parent: clip_of(window),
@@ -140,33 +152,48 @@ impl Snapshots {
                 ),
                 ..PropsUpdate::default()
             },
-        }]
+        };
+        let raise = self.fading.get(window).map(|(node, _)| Command::Move {
+            id: node.clone(),
+            parent: None,
+            index: None,
+        });
+        std::iter::once(create).chain(raise).collect()
     }
 
     /// Releases the snapshot of `window`, whose new picture fits `placement`: it stands, unscaled and cropped by the box, until
-    /// the box has its new size, and then goes (`gone`).
+    /// the box has its new size, and then fades out (`rest`).
     pub fn release(&mut self, placement: &Placement, now: Instant) -> Vec<Command> {
         if let Some(snap) = self.windows.remove(&placement.id) {
-            (self.standing).insert(placement.id.clone(), (snap.node, now + gone_after()));
+            (self.standing).insert(placement.id.clone(), (snap.node, now + after(RESHAPE)));
         }
         Vec::new()
     }
 
-    /// The commands that remove the released snapshots whose box has its new size.
-    pub fn gone(&mut self, now: Instant) -> Vec<Command> {
-        let (done, stands) = std::mem::take(&mut self.standing)
-            .into_iter()
-            .partition(|(_, (_, until))| *until <= now);
-        self.standing = stands;
-        let done: HashMap<_, _> = done;
-        (done.into_values())
-            .map(|(id, _)| Command::Remove { id, to: None })
-            .collect()
+    /// The commands that fade the released snapshots whose box rests with its new size, and remove the ones that have faded.
+    pub fn rest(&mut self, now: Instant) -> Vec<Command> {
+        let mut commands: Vec<Command> = (self.fading.extract_if(|_, (_, until)| *until <= now))
+            .map(|(_, (id, _))| Command::Remove { id, to: None })
+            .collect();
+        for (window, (node, _)) in self.standing.extract_if(|_, (_, until)| *until <= now) {
+            commands.push(Command::Animate {
+                id: node.clone(),
+                props: PropsUpdate {
+                    opacity: Some(0.0),
+                    ..PropsUpdate::default()
+                },
+                duration: FADE,
+                easing: Easing::EaseInOut,
+            });
+            self.fading.insert(window, (node, now + after(FADE)));
+        }
+        commands
     }
 
     /// Forgets the snapshot of a window that went with its group.
     pub fn forget(&mut self, window: &str) {
         self.windows.remove(window);
         self.standing.remove(window);
+        self.fading.remove(window);
     }
 }

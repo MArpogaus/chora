@@ -156,7 +156,7 @@ impl Tiling {
         }
         commands.append(&mut self.meshes);
         commands.extend(self.leave(now));
-        commands.extend(self.snapshots.gone(now));
+        commands.extend(self.snapshots.rest(now));
         if commands.is_empty() {
             return Ok(());
         }

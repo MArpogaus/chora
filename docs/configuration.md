@@ -400,8 +400,9 @@ bars `txh-ID` and `txi-ID`; `tests/gate-tiling-drag.sh` checks it.
 With `look.animations` (on by default) a new window opens in 300 ms from
 60 %, opaque so that it is never see-through over a neighbour, about its
 centre; a window that a layout change, a swap or a change of the master
-width moves slides to its tile in 300 ms while its size snaps when the
-client commits; a change of the gaps, of the border width or of the corners
+width moves slides to its tile in 300 ms; a window that gets a new size
+keeps its old picture while its box takes the new size, and that picture
+fades out in 150 ms once the box rests; a change of the gaps, of the border width or of the corners
 moves and sizes the frame, the borders and the shadows over 600 ms; the
 windows that a tag switch brings in slide in from the side, by one output
 width, in the direction of the tag, in 300 ms; the focus mark cross-fades in
