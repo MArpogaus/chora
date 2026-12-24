@@ -66,9 +66,16 @@ F. Owner 12-24, verbatim: "yes, build the cross-fade after the push to dev. then
    work. espessially the xp spit and dedup. agree?" Order after dev:
    1. Tiling: when a tiled window has its picture of the new size, the old picture fades out over it in about 150 ms; not while
       a person resizes by hand. Seen at 109.5 s of film 70 (the sunset, the terminal). Red test, film.
-   2. Dedup, then the split of xp (docs/xp-split.md, D73: it said after 1.0, the owner asks for it now; D95 stays: one
+   2. Owner 12-24, later: working dialogs for the Start menu etc. and a working tray popup with sliders as in XP come first; a
+      Control Panel window is for later; polish look and function of what is there; find XP reference images ourselves; after
+      that settings dialogs like a control panel for all views. Mc: notices were in the side column and are a popup now
+      (since 675ebd550, D110, 11-19): the concept of the views is not intact, five reviewers (Opus, high, read only) judge
+      mc, construct, xp, tiling and the whole; reports in the scratchpad, review/VIEW/REPORT.md. Broken rules first.
+   3. Dedup, then the split of xp (docs/xp-split.md, D73: it said after 1.0, the owner asks for it now; D95 stays: one
       repository until 1.0). First the borders inside chora-xp (desk, panel, stack), then one block out at a time: desk (X3),
-      panel (X4), stack (X5). Each step: no visible change, xp gates and a film green.
+      panel (X4), stack (X5). Each step: no visible change, xp gates and a film green. The dialogs stay in chora-xp (D63).
+   Open with the owner: shared settings for all views = one content from the schema (D62, D93), each view draws it in its own
+   style (proposal), since D73 says no theme system.
 
 ## Closed list (owner 12-14 12:50)
 1. Ending: burn panes and windows; walk back until all are visible first.
