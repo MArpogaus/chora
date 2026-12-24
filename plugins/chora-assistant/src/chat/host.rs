@@ -275,7 +275,7 @@ impl Agent {
 
     /// The box of the slot on an output, while the folder on the screen
     /// names a slot.
-    fn slot_for(&self, output: &str) -> Option<[i32; 4]> {
+    pub fn slot_for(&self, output: &str) -> Option<[i32; 4]> {
         let slot = chat_look(&self.values).slot;
         held_box(self.slot.as_ref(), slot.as_deref(), output)
     }
@@ -460,13 +460,14 @@ impl Agent {
     /// The notification server came (`notify.ready`) after the host: it
     /// hears the look again, which its cards wear, and `assistant.chat`
     /// with the box of an open chat, so that its card steps aside. A
-    /// closed chat is not said again: a look gives the keyboard back on it.
+    /// closed chat is not said again, nor is a question that is none: a look gives the keyboard back on it.
     pub fn notify_came(&mut self, event: &str, client: &str) -> Result<(), ClientError> {
         if event != NOTIFY_READY || client != "notify" {
             return Ok(());
         }
         self.switcher.forget_told();
         self.tell_look()?;
+        self.card_told = None;
         if !self.chat.is_open() {
             return Ok(());
         }
@@ -585,9 +586,30 @@ impl Agent {
         }
     }
 
+    /// Tells with `assistant.question {open, output, rect}` where the card of
+    /// a question stands, each time it comes, moves or goes, so that no
+    /// other surface covers it.
+    pub fn announce_card(&mut self) -> Result<(), ClientError> {
+        let key = |card: &crate::card::Shown| (card.output.clone(), card.id.clone(), card.origin);
+        let now = self.card.as_ref().map(key);
+        if now == self.card_told {
+            return Ok(());
+        }
+        let size = self.output()?.map(|(output, _)| output.size);
+        let rect = (self.card.as_ref().zip(size))
+            .map(|(card, size)| crate::card::rect(&self.card_theme, card, self.language, size));
+        let output = now.as_ref().or(self.card_told.as_ref()).map(|(on, ..)| on);
+        let data = json!({"open": now.is_some(), "output": output, "rect": rect});
+        let emit = json!({"event": "assistant.question", "data": data});
+        self.rt.conn.call::<_, Value>("events.emit", emit)?;
+        self.card_told = now;
+        Ok(())
+    }
+
     /// Takes what the field told and keeps the chat alive.
     pub fn chat_step(&mut self, now: Instant) -> Result<(), ClientError> {
         self.announce_door()?;
+        self.announce_card()?;
         self.announce_keyboard()?;
         if !self.chat.is_open() && !self.chat.keyboard() {
             return Ok(());
@@ -771,8 +793,9 @@ impl Agent {
         Ok(())
     }
 
-    /// The event `chat.slot` of the client of the slot: the view moves
-    /// into its box, or back when the client takes the box away.
+    /// The event `chat.slot` of the client of the slot: the view, or the
+    /// card of a question while the chat is closed, moves into its box, or
+    /// back when the client takes the box away.
     pub fn slot_event(
         &mut self,
         event: &str,
@@ -786,11 +809,13 @@ impl Agent {
 
         let next = rect.map(|rect| (client.to_owned(), output.clone(), rect));
         let held = self.slot.as_ref().is_some_and(|(_, on, _)| *on == output);
-        if next == self.slot || (next.is_none() && !held) {
-            return Ok(());
+        if next != self.slot && (next.is_some() || held) {
+            self.slot = next;
+            self.chat_restyle()?;
+            let commands = self.card_takes_slot()?;
+            self.apply(commands)?;
         }
-        self.slot = next;
-        self.chat_restyle()
+        self.placed()
     }
 
     /// The client of the slot left: its box no longer holds the view.

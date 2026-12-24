@@ -201,6 +201,9 @@ impl Mc {
     pub(super) fn shown(&self, region: Region, name: &str) -> bool {
         let scene = self.scenes.get(name);
         let side = matches!(region, Region::Left | Region::Right);
+        if side && self.asked.is_some() && self.holds_chat(region, name) {
+            return true;
+        }
         self.toggled
             .get(&region)
             .or_else(|| scene.and_then(|s: &Scene| s.regions.get(&region)))
@@ -214,6 +217,13 @@ impl Mc {
             })
     }
 
+    /// Whether a side holds the chat, and so the card of a question.
+    fn holds_chat(&self, region: Region, name: &str) -> bool {
+        let contents = &self.settings.value.contents;
+        (self.placed(name).get(&region))
+            .is_some_and(|slots| slots.iter().any(|(_, c)| contents[c].kind == Kind::Chat))
+    }
+
     /// The binding of an action, as the key list names it.
     fn key_of(&self, action: &crate::config::Action) -> Option<String> {
         (self.settings.value.common.bindings.iter())
@@ -224,7 +234,8 @@ impl Mc {
     /// The items of the regions of a scene, and the docked app of each.
     /// The list of all keys has its side to itself under the state line,
     /// so that it fits a small screen; the other sides keep their content.
-    /// The sides show only where they fit.
+    /// The card of a question takes the place of the chat, the notices and
+    /// the keys. The sides show only where they fit.
     pub fn items(&self, name: &str) -> Plan {
         let contents = &self.settings.value.contents;
         let mut out = Plan::new();
@@ -234,8 +245,14 @@ impl Mc {
                 .cloned();
             let keys = |c: &String| contents[c].kind == Kind::Keys;
             let whole = self.keys == crate::keys::List::All && slots.iter().any(|(_, c)| keys(c));
+            let asked = self.asked.is_some()
+                && self.chat == crate::Chat::Closed
+                && self.holds_chat(region, name);
             let stays = |c: &String| {
                 let kind = contents[c].kind;
+                if asked {
+                    return !matches!(kind, Kind::Notices | Kind::Keys | Kind::Screencast);
+                }
                 !whole || matches!(kind, Kind::State | Kind::Keys | Kind::Doors)
             };
             let items: Vec<Item> = (slots.iter())
@@ -400,17 +417,21 @@ impl Mc {
     /// and the key of the chat flush right, under a head with the state
     /// word of the helper; while it is open the head with `Esc  Close` and
     /// the place of the box of the host, whose header says so when no
-    /// helper is set up. While a helper asks, its card stands over the head
-    /// and the door, so that the column has none.
+    /// helper is set up. While a helper asks, its card has the place of the
+    /// head and the door.
     fn chat_items(&self, slot: i32, name: &str, content: &Content, region: Region) -> Vec<Item> {
-        if self.question_pending() && self.chat == crate::Chat::Closed {
-            return Vec::new();
-        }
         let id = format!("{}-{name}", self.region_id(region));
-        let head = self.content_type(content, true).props("Chat");
-        let mut items = vec![Item::text(format!("{id}-title"), slot, head, true)];
         let margin = self.ty("margin", None);
         let open = self.chat == crate::Chat::Open;
+        let place = Item {
+            put: Put::Slot,
+            ..Item::text(format!("{id}-slot"), slot, margin.props(" "), !open)
+        };
+        if self.asked.is_some() && !open {
+            return vec![place];
+        }
+        let head = self.content_type(content, true).props("Chat");
+        let mut items = vec![Item::text(format!("{id}-title"), slot, head, true)];
         let end = |part: &str, text: &str, hit: Option<&str>| Item {
             put: Put::End,
             hit: hit.map(str::to_owned),
@@ -422,11 +443,7 @@ impl Mc {
                 ..end("close", "Esc  Close", Some("chat:close"))
             });
             items.extend(self.notices_line(slot, &id));
-            let blank = Item::text(format!("{id}-slot"), slot, margin.props(" "), false);
-            items.push(Item {
-                put: Put::Slot,
-                ..blank
-            });
+            items.push(place);
             return items;
         }
         items.push(end("state", &self.helper_state_word(), None));
@@ -442,13 +459,6 @@ impl Mc {
             .map(|(k, _)| chora_kit::keysheet::chord(k));
         items.extend(key.map(|key| end("key", &key, None)));
         items
-    }
-
-    /// Whether a helper asks: the HUD host then draws its card over the
-    /// chat section of the column.
-    fn question_pending(&self) -> bool {
-        let named = self.helper.named().map(|(_, raw, _)| raw);
-        named.or_else(|| self.agents.first().map(|a| a.state.as_str())) == Some("question")
     }
 
     /// The state word of the helper door: the state of the helper that the

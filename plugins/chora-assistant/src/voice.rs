@@ -28,6 +28,10 @@ const VOICE: &str = "voice";
 /// The most helpers that the context counts.
 const MAX_HELPERS: usize = 64;
 
+/// How long the card of a question waits at most for the client of the
+/// slot to name its place.
+const PLACE_WAIT: Duration = Duration::from_millis(500);
+
 /// The time between two tries to ask the voice agent for its state.
 const ASK_EVERY: Duration = Duration::from_millis(250);
 
@@ -514,10 +518,51 @@ impl Agent {
         }
     }
 
-    /// The question of `voice.confirm` as a card, once and in one place
-    /// until it ends; its end takes the card away. A question whose whole
-    /// text does not fit has no buttons and is refused at once.
+    /// The question of `voice.confirm`. In a look whose page keeps a place
+    /// for the card, a closed chat has none yet: the card waits for the
+    /// event `chat.slot` that follows the question, so that it appears once
+    /// and in its place.
     pub(crate) fn confirm(&mut self, data: &Value) -> Result<Vec<Command>, ClientError> {
+        let asks = Question::from_event(data, None).is_some();
+        let slot = self.values.chat().slot.is_some();
+        if asks && slot && self.card.is_none() && !self.chat.is_open() {
+            self.placing = Some((data.clone(), Instant::now() + PLACE_WAIT));
+            return Ok(Vec::new());
+        }
+        let id = chora_kit::ask::event_id(data);
+        if !asks && (self.placing.as_ref()).is_some_and(|(q, _)| chora_kit::ask::event_id(q) == id)
+        {
+            self.placing = None;
+        }
+        self.ask(data)
+    }
+
+    /// When the card of a question waits no longer for its place.
+    pub fn placing_due(&self) -> Option<Instant> {
+        self.placing.as_ref().map(|(_, until)| *until)
+    }
+
+    /// The client of the slot said nothing: the card shows without it.
+    pub fn placing_step(&mut self, now: Instant) -> Result<(), ClientError> {
+        if self.placing_due().is_some_and(|until| until <= now) {
+            return self.placed();
+        }
+        Ok(())
+    }
+
+    /// The place of a waiting question is known: its card shows.
+    pub fn placed(&mut self) -> Result<(), ClientError> {
+        let Some((data, _)) = self.placing.take() else {
+            return Ok(());
+        };
+        let commands = self.ask(&data)?;
+        self.apply(commands)
+    }
+
+    /// A question as a card, once and in one place until it ends; its end
+    /// takes the card away. A question whose whole text does not fit has no
+    /// buttons and is refused at once.
+    fn ask(&mut self, data: &Value) -> Result<Vec<Command>, ClientError> {
         let Some(mut question) = Question::from_event(data, None) else {
             return Ok(self.end_card(data));
         };
@@ -688,6 +733,12 @@ impl Agent {
             Some(_) => None,
             None => self.card_view()?,
         };
+        if kept.is_none()
+            && let Some(origin) = self.slot_origin(shown, output)
+        {
+            shown.origin = origin;
+            return Ok(());
+        }
         shown.max_width = kept.map_or(view.as_ref().map(|(_, width)| *width), |(_, w)| w);
         let (theme, language) = (&self.card_theme, self.language);
         shown.too_long = !card::fits(theme, shown, language, output.size);
@@ -708,6 +759,54 @@ impl Agent {
             (None, None) => card::place(figure, size, assistant::work_area(output)),
         };
         Ok(())
+    }
+
+    /// The corner of a card in the box that the client of the slot keeps
+    /// for it while the chat is closed, as wide as the box. None where it
+    /// has no box, or the whole question does not fit into it.
+    fn slot_origin(&self, shown: &mut Shown, output: &OutputInfo) -> Option<[i32; 2]> {
+        let slot = self
+            .slot_for(&output.name)
+            .filter(|_| !self.chat.is_open())?;
+        let mut card = Shown {
+            max_width: Some(slot[2]),
+            ..shown.clone()
+        };
+        card.too_long = !card::fits(&self.card_theme, &card, self.language, output.size);
+        let size = card::size(&self.card_theme, &card, self.language, output.size);
+        if card.too_long || size[1] > slot[3] {
+            return None;
+        }
+        *shown = card;
+        Some([slot[0], slot[1]])
+    }
+
+    /// The card stands in the box of the slot when the client moves it, or
+    /// when the chat that held the card closed.
+    pub fn card_takes_slot(&mut self) -> Result<Vec<Command>, ClientError> {
+        let Some((output, _)) = self.output()? else {
+            return Ok(Vec::new());
+        };
+        let Some(mut shown) = self.card.take() else {
+            return Ok(Vec::new());
+        };
+        let origin = self.slot_origin(&mut shown, &output);
+        let moved = origin.is_some_and(|origin| card::follow(&mut shown, origin));
+        let commands = if moved {
+            self.show_again(&shown, output.size)
+        } else {
+            Vec::new()
+        };
+        self.card = Some(shown);
+        Ok(commands)
+    }
+
+    /// The commands that draw a card at another place.
+    fn show_again(&mut self, shown: &Shown, screen: [i32; 2]) -> Vec<Command> {
+        let mut commands = card::hide(shown);
+        let theme = &mut self.card_theme;
+        commands.extend(card::show(theme, shown, self.language, screen, true));
+        commands
     }
 
     /// Where a card that appears now goes, and where it stays: the frame
@@ -821,6 +920,7 @@ impl Agent {
         if name == VOICE {
             self.claim_due = true;
             self.state_ask = None;
+            self.placing = None;
         }
         if self.voice.as_ref().is_none_or(|(client, _)| client != name) {
             return Ok(Vec::new());
@@ -971,8 +1071,16 @@ impl Agent {
     /// The card in the view of the chat follows the view when the field
     /// changes its height, so that it stands above the hint. A re-layout is
     /// no new question: the guard of its buttons does not start again.
+    /// A card in the box of the slot is in the view once the chat opens in
+    /// that box.
     pub fn card_follows(&mut self) -> Result<Vec<Command>, ClientError> {
-        if self.chat.card_top().is_none() {
+        let in_slot = (self.card.as_ref()).is_some_and(|card| card.max_width.is_some())
+            && self.chat.card_place() == Some(Where::Figure);
+        let joins = in_slot && self.chat.is_open();
+        if joins {
+            self.chat.question_asked();
+        }
+        if !joins && self.chat.card_top().is_none() {
             return Ok(Vec::new());
         }
         let (Some(frame), Some((output, _))) = (self.chat_frame()?, self.output()?) else {
@@ -984,14 +1092,12 @@ impl Agent {
         let size = card::size(&self.card_theme, &shown, self.language, output.size);
         let hint = self.chat.hint_room(&self.card_theme, &frame, self.language);
         let origin = chat::card_origin(&frame, size, hint);
-        if !card::follow(&mut shown, origin) {
+        if !card::follow(&mut shown, origin) && !joins {
             self.card = Some(shown);
             return Ok(Vec::new());
         }
         self.chat.card_shown(origin[1], size[1]);
-        let mut commands = card::hide(&shown);
-        let (theme, language) = (&mut self.card_theme, self.language);
-        commands.extend(card::show(theme, &shown, language, output.size, true));
+        let commands = self.show_again(&shown, output.size);
         self.card = Some(shown);
         Ok(commands)
     }
@@ -1014,9 +1120,7 @@ impl Agent {
             self.card = Some(shown);
             return Ok(Vec::new());
         }
-        let mut commands = card::hide(&shown);
-        let (theme, language) = (&mut self.card_theme, self.language);
-        commands.extend(card::show(theme, &shown, language, output.size, true));
+        let commands = self.show_again(&shown, output.size);
         self.card = Some(shown);
         Ok(commands)
     }

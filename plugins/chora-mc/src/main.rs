@@ -106,6 +106,13 @@ const HEAD: f64 = 3.0;
 /// The space on each side of the bar of a head, in em of its title.
 const BAR_SPACE: f64 = 0.4;
 
+/// A question of the voice agent.
+struct Asked {
+    id: String,
+    /// The host knows the place of its card, or that there is none.
+    told: bool,
+}
+
 /// One scene at a time on the whole screen, driven by voice.
 #[derive(Parser)]
 #[command(version)]
@@ -449,6 +456,9 @@ struct Mc {
     slot: Option<[f64; 4]>,
     /// The output and the box that the host was told last.
     slot_sent: Option<(String, Option<[f64; 4]>)>,
+    /// The question that the voice agent asks now: the column shows and
+    /// keeps the place of its card.
+    asked: Option<Asked>,
     /// The notices that the column prints.
     printed: notices::Printed,
     /// How far the page of a scene scrolled down, by scene.
@@ -632,6 +642,7 @@ impl Mc {
             chat: Chat::Closed,
             slot: None,
             slot_sent: None,
+            asked: None,
             printed: notices::Printed::default(),
             scroll: BTreeMap::new(),
             wheel_acc: 0.0,
@@ -2160,6 +2171,48 @@ mod tests {
             rect[1] + rect[3] + 2.0 * baseline <= column[1] + column[3],
             "the chat {rect:?} ends above the doors of {column:?}"
         );
+    }
+
+    /// The card of a question covered the page and the column (12-24): a
+    /// question keeps the place of the chat, the notices and the keys, and
+    /// a hidden column shows until the answer.
+    #[test]
+    fn a_question_keeps_a_place_in_the_column_until_its_answer() {
+        let (mut mc, model) = crate::testing::mc("question-place", [1280, 720]);
+        mc.show("agenda", false).unwrap();
+        mc.toggled.insert(crate::region::Region::Right, false);
+        mc.render().unwrap();
+        assert_eq!(mc.column_box(), None);
+        let ask = json!({"id": "1", "prompt": "Write notes.txt?", "buttons": true});
+        mc.follow("voice.confirm", "voice", ask).unwrap();
+        let column = mc.column_box().expect("the column shows");
+        let rect = mc.chat_slot().expect("the card has a place");
+        assert_eq!((rect[0], rect[2]), (column[0], column[2]), "the column");
+        assert!(rect[3] > 300.0, "the card has room: {rect:?}");
+        assert_eq!(key_items(&mc, "agenda"), 0, "no key list below the card");
+        assert!(door_items(&mc, "agenda") > 0, "the doors stay");
+        let last = |rect: Value| json!({"event": "mc.chat.slot", "data": {"output": "test", "rect": rect}});
+        assert_eq!(model.lock().unwrap().emits.last(), Some(&last(json!(rect))));
+        let other = json!({"id": "0", "done": true});
+        mc.follow("voice.confirm", "voice", other).unwrap();
+        assert!(mc.chat_slot().is_some(), "another question ended");
+        let done = json!({"id": "1", "done": true});
+        mc.follow("voice.confirm", "voice", done).unwrap();
+        assert_eq!((mc.chat_slot(), mc.column_box()), (None, None));
+        assert_eq!(model.lock().unwrap().emits.last(), Some(&last(Value::Null)));
+    }
+
+    /// The host waits for an answer: mc tells it too when no column fits.
+    #[test]
+    fn a_question_without_a_column_is_answered_with_no_place() {
+        let (mut mc, model) = crate::testing::mc("question-narrow", [640, 480]);
+        mc.show("agenda", false).unwrap();
+        let before = model.lock().unwrap().emits.len();
+        let ask = json!({"id": "1", "prompt": "Write notes.txt?"});
+        mc.follow("voice.confirm", "voice", ask).unwrap();
+        let emits = model.lock().unwrap().emits.clone();
+        assert_eq!(emits.len(), before + 1);
+        assert_eq!(emits[before]["data"]["rect"], Value::Null);
     }
 
     /// Another output or another client than the host changes nothing.

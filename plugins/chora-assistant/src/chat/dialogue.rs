@@ -135,7 +135,6 @@ impl Session {
     }
 
     /// Where the card of the question that waits stays.
-    #[cfg(test)]
     #[must_use]
     pub fn card_place(&self) -> Option<Where> {
         self.card

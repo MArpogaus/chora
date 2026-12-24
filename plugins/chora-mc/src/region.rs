@@ -626,10 +626,11 @@ impl Mc {
             .then(|| boxes.regions.get(&Region::Right).copied())?
     }
 
-    /// The box of the chat in the margin column, while it is open and the
-    /// column shows.
+    /// The box of the chat in the margin column, while it is open, or of
+    /// the card of a question, and the column shows.
     pub fn chat_slot(&self) -> Option<[f64; 4]> {
-        self.slot.filter(|_| self.chat == crate::Chat::Open)
+        self.slot
+            .filter(|_| self.chat == crate::Chat::Open || self.asked.is_some())
     }
 
     /// Tells the HUD host where the chat goes, when the box or the output
@@ -645,7 +646,7 @@ impl Mc {
             Some((sent, sent_rect)) => *sent == output && *sent_rect == rect,
             None => rect.is_none(),
         };
-        if unchanged {
+        if unchanged && self.asked.as_ref().is_none_or(|asked| asked.told) {
             return Ok(());
         }
         let emit =
@@ -654,6 +655,9 @@ impl Mc {
             .conn
             .call::<_, serde_json::Value>("events.emit", emit)?;
         self.slot_sent = Some((output, rect));
+        if let Some(asked) = self.asked.as_mut() {
+            asked.told = true;
+        }
         Ok(())
     }
 

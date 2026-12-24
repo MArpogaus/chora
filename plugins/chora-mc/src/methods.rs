@@ -102,12 +102,27 @@ impl Mc {
                 runtime::params(data).and_then(|set| self.set_agent(set))
             }
             Some("remove") => runtime::params(data).and_then(|r| self.remove_agent(&r)),
+            Some("confirm") => return self.question_changed(&data),
             _ => Ok(()),
         };
         if let Err(e) = done {
             crate::log::log_warn!("{event}: {e}");
         }
         Ok(())
+    }
+
+    /// `voice.confirm`: a question keeps a place in the margin column for
+    /// the card of the HUD host until it ends, and a hidden column shows
+    /// for it. The host waits for the place, so mc tells it also when the
+    /// column has none.
+    fn question_changed(&mut self, data: &Value) -> Result<(), ClientError> {
+        let asked = chora_kit::ask::Question::from_event(data, None).map(|q| q.answer_id);
+        let ended = chora_kit::ask::event_id(data);
+        if asked.is_none() && self.asked.as_ref().map(|a| &a.id) != ended.as_ref() {
+            return Ok(());
+        }
+        self.asked = asked.map(|id| crate::Asked { id, told: false });
+        self.render()
     }
 
     /// An event of a client (D65): of the voice agent, or `assistant.chat`
@@ -140,7 +155,11 @@ impl Mc {
         match name {
             VOICE => {
                 self.voice_gone();
-                self.voice_changed()
+                self.voice_changed()?;
+                match self.asked.take() {
+                    Some(_) => self.render(),
+                    None => Ok(()),
+                }
             }
             SERVER => self.server_gone(),
             _ => Ok(()),

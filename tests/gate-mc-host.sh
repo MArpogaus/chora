@@ -9,6 +9,8 @@
 #     a text of mc,
 #   - the chat fills the box that mc announces, all four numbers, and the
 #     box does not move or grow when a question comes,
+#   - a question with the chat closed shows a hidden column and stands in it,
+#     in place of the chat, the notices and the keys, until the answer,
 #   - the card of the question is as wide as the column, in the fill of the
 #     page, with 88 by 32 buttons 8 apart,
 #   - a click on Yes answers and takes the card away, and Esc then closes
@@ -101,6 +103,39 @@ ask() {
     emit voice.confirm "{\"id\": \"$1\", \"prompt\": \"Atlas wants to write the file notes.txt.\", \"detail\": \"~/projects/notes/notes.txt (412 bytes)\", \"physical\": true, \"keys\": {\"yes\": \"Alt+y\", \"no\": \"Alt+n\"}, \"buttons\": true}"
 }
 
+has_line() {
+    q "owner:mc kind:text"
+    jq -e --arg t "$1" '[.[] | select(.text == $t and .visible and (.rects | length) > 0)] | length > 0' <<<"$QOUT" >/dev/null
+}
+last_slot() { jq -c .data.rect "$work/slots.jsonl" | tail -n 1; }
+card_in() {
+    local slot
+    slot=$(last_slot)
+    [ "$slot" != null ] && node_exists hud-card &&
+        jq -ne --argjson s "$slot" --argjson c "$(node_rect hud-card)" '$c[0] == $s[0] and $c[2] == $s[2] and $c[1] >= $s[1] and $c[1] + $c[3] <= $s[1] + $s[3]' >/dev/null
+}
+closed_question() {
+    key Super+n
+    until_ok '! has_line KEYS' 20 || fail "$theme: Super+n does not hide the column"
+    ask 70
+    until_ok card_in 40 || fail "$theme: the card $(node_rect hud-card) does not stand in the box $(last_slot) of the column"
+    settle hud-card
+    ctl capture "$work/question-$theme.png" >/dev/null || fail "capture of the question"
+    [ -z "${SHOTS:-}" ] || cp "$work/question-$theme.png" "$SHOTS/mc-question-$theme.png"
+    has_line KEYS && fail "$theme: the keys stand under the card"
+    ok "$theme: a hidden column shows for a question and holds its card, $(node_rect hud-card)"
+    key Super+a
+    until_ok 'node_exists hud-chat && card_in' 40 || fail "$theme: the card $(node_rect hud-card) leaves the box $(last_slot) as the chat opens"
+    key Escape
+    until_ok '! node_exists hud-chat && card_in' 40 || fail "$theme: the card $(node_rect hud-card) leaves the box $(last_slot) as the chat closes"
+    ok "$theme: the card stays in the column as the chat opens and closes"
+    key Alt+n
+    until_ok '! node_exists hud-card && ! has_line HELPERS' 20 || fail "$theme: the card or the column stays after the answer"
+    key Super+n
+    until_ok 'has_line KEYS' 20 || fail "$theme: the column does not come back"
+    ok "$theme: after the answer the column hides again"
+}
+
 cat >"$work/entries.json" <<'JSON'
 [{"seq": 1, "role": "user", "text": "Tidy my notes."},
  {"seq": 2, "role": "agent", "text": "I read 14 notes and made 5 days. Moving them needs your yes."}]
@@ -173,6 +208,8 @@ run_theme() {
          "\($a.id) over \($b.text)"] | join(", ")')
     [ -z "$over" ] || fail "$theme: the host covers a text of mc: $over"
     ok "$theme: nothing of the host stands over a text of mc"
+
+    closed_question
 
     key Super+a
     until_ok 'node_exists hud-chat' 40 || fail "$theme: Super+a does not show the chat"

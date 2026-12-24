@@ -189,6 +189,9 @@ struct Agent {
     /// The box of the slot of the chat: the client that announced it, the
     /// output and the box.
     slot: Option<chat::Held>,
+    /// A question that waits for the place of its card in the page of the
+    /// client of the slot, and how long at most.
+    placing: Option<(Value, Instant)>,
     /// The client whose event `chat.slot` the host subscribed to.
     slot_client: Option<String>,
     /// The cache directory of the look on the screen.
@@ -253,6 +256,9 @@ struct Agent {
     keyboard_told: bool,
     /// The door word that `assistant.door` last told.
     door_told: Option<String>,
+    /// The output, the id and the corner of the card that `assistant.question`
+    /// told last.
+    card_told: Option<(String, String, [i32; 2])>,
     /// The button of the card that shows its pressed state, and when it
     /// goes back.
     flash: Option<(String, Instant)>,
@@ -319,6 +325,7 @@ impl Plugin for Agent {
         };
         let applied = self.apply(commands);
         self.announce_door()?;
+        self.announce_card()?;
         applied
     }
 
@@ -450,6 +457,7 @@ impl Agent {
             helpers: BTreeMap::new(),
             machine: chora_kit::helper::Helper::default(),
             slot: None,
+            placing: None,
             slot_client: None,
             look_cache,
             card_theme,
@@ -480,6 +488,7 @@ impl Agent {
             flash: None,
             keyboard_told: false,
             door_told: None,
+            card_told: None,
         };
         agent.follow_system();
         agent.ready().map_err(|e| e.to_string())?;
@@ -710,6 +719,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
             runtime::dispatch(&mut agent, event)?;
         }
         agent.ask_step(Instant::now())?;
+        agent.placing_step(Instant::now())?;
         agent.greet_step(clock::now())?;
         agent.flash_step(clock::now())?;
         agent.chat_step(Instant::now())?;
@@ -737,7 +747,7 @@ fn serve_wait(agent: &mut Agent) -> Duration {
             agent.leaving_due(),
         ]
     };
-    let timers = [agent.chat_due(real), agent.ask_due()];
+    let timers = [agent.chat_due(real), agent.ask_due(), agent.placing_due()];
     let wait = [animations, timers.to_vec()]
         .concat()
         .into_iter()
@@ -1128,6 +1138,7 @@ mod tests {
             helpers: BTreeMap::new(),
             machine: chora_kit::helper::Helper::default(),
             slot: None,
+            placing: None,
             slot_client: None,
             look_cache: cache.to_path_buf(),
             card_theme,
@@ -1158,6 +1169,7 @@ mod tests {
             flash: None,
             keyboard_told: false,
             door_told: None,
+            card_told: None,
         };
         (agent, [dir, cache], core)
     }
@@ -1232,18 +1244,23 @@ mod tests {
         assert_eq!(agent.hovered.as_deref(), Some("hud-chat-close"));
     }
 
+    /// Puts a folder of the repository on the screen of the host.
+    fn wear(agent: &mut Agent, folder: &str) {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        agent.source.assets = Some(root.join(folder));
+        let (theme, values, _) = agent
+            .source
+            .load(NEUTRAL, &Context::default())
+            .expect("the folder loads");
+        agent.theme = theme;
+        agent.values = values;
+    }
+
     /// An agent whose look is the XP folder: the paperclip, with its balloon
     /// chat, as the greeting needs it.
     fn xp_agent(tag: &str) -> (Agent, [chora_kit::testing::TempDir; 2]) {
         let (mut agent, dirs) = on_fake_core(tag, true);
-        let xp = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/assets/assistant");
-        agent.source.assets = Some(xp);
-        let (theme, values, _) = agent
-            .source
-            .load(NEUTRAL, &Context::default())
-            .expect("the XP folder loads");
-        agent.theme = theme;
-        agent.values = values;
+        wear(&mut agent, "flavors/xp/assets/assistant");
         agent.sync_assistant(Instant::now()).unwrap();
         assert!(agent.assistant.is_some(), "the paperclip shows");
         assert!(agent.balloon_chat(), "the chat of xp is the balloon");
@@ -1277,6 +1294,60 @@ mod tests {
         agent.press_card(card::YES, false).unwrap();
         clock::set(None);
         assert!(agent.flash.is_none(), "the guard of the card ran out");
+    }
+
+    /// Atlas asks in the look of mc with the chat closed: the card came
+    /// over the page and the margin column (12-24). It waits for the box
+    /// that mc names after the question, stands there as wide as the
+    /// column, and follows the box.
+    #[test]
+    fn the_card_of_a_question_stands_in_the_box_that_mc_names() {
+        let (mut agent, _dirs, core) = on_core("slot-card", true);
+        wear(&mut agent, "plugins/chora-mc/hud");
+        agent.voice_connected("voice");
+        let data = serde_json::json!({"id": "1", "prompt": "Write notes.txt?", "buttons": true});
+        let slot = |agent: &mut Agent, rect: serde_json::Value| {
+            let data = serde_json::json!({"output": "DP-1", "rect": rect});
+            agent.slot_event("mc.chat.slot", "mc", &data).unwrap();
+        };
+        let origin = |agent: &Agent| agent.card.as_ref().map(|card| card.origin);
+        agent.confirm(&data).unwrap();
+        assert_eq!(origin(&agent), None, "the card waits for its place");
+        slot(&mut agent, serde_json::json!([888, 200, 336, 420]));
+        assert_eq!(origin(&agent), Some([888, 200]));
+        assert_eq!(agent.card.as_ref().unwrap().max_width, Some(336));
+        slot(&mut agent, serde_json::json!([888, 228, 336, 392]));
+        assert_eq!(origin(&agent), Some([888, 228]), "the box moved");
+        agent.announce_card().unwrap();
+        let told = core.model().lock().unwrap().emits.last().cloned().unwrap();
+        assert_eq!(told["event"], "assistant.question");
+        assert_eq!(told["data"]["rect"][1], 228, "a notice steps aside of it");
+    }
+
+    /// A box that is too low for the question, none at all, or a client
+    /// that says nothing leave the card above the figure.
+    #[test]
+    fn a_question_without_a_box_of_its_size_shows_above_the_figure() {
+        for (tag, rect) in [
+            ("slot-low", Some(serde_json::json!([888, 200, 336, 40]))),
+            ("slot-none", Some(serde_json::Value::Null)),
+            ("slot-silent", None),
+        ] {
+            let (mut agent, _dirs) = on_fake_core(tag, true);
+            wear(&mut agent, "plugins/chora-mc/hud");
+            agent.voice_connected("voice");
+            let data = serde_json::json!({"id": "1", "prompt": "Write notes.txt?"});
+            agent.confirm(&data).unwrap();
+            if let Some(rect) = rect {
+                let data = serde_json::json!({"output": "DP-1", "rect": rect});
+                agent.slot_event("mc.chat.slot", "mc", &data).unwrap();
+            }
+            if let Some(due) = agent.placing_due() {
+                agent.placing_step(due).unwrap();
+            }
+            let card = agent.card.as_ref().expect("the card shows");
+            assert_eq!(card.max_width, None, "{tag}");
+        }
     }
 
     /// sh-55 (flake-hunt r1): a question that waits on the figure when the
