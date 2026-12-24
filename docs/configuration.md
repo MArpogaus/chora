@@ -578,8 +578,8 @@ and the questions of the voice agent, and it claims the indicator of the
 agent. mc takes no state of the agent itself but the state of its
 microphone and no `voice.say`, and claims no indicator. A question of
 `voice.confirm` keeps a place in the margin column for the card of the
-host: the chat, the notices and the keys make room for it, a hidden
-column shows until the answer, and `mc.chat.slot` names its box, or
+host: the chat, the notices and the keys make room for it, the task card
+of the screencast stays, a hidden column shows until the answer, and `mc.chat.slot` names its box, or
 `null` where no column fits; it still shows the helpers that `voice.state` names. A click
 on the column of a helper in the scene `agents`, or on its row in a
 region, calls `assistant chat.show {name}`. While the event `assistant.chat` of the client

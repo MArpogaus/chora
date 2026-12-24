@@ -2237,6 +2237,33 @@ mod tests {
         }
     }
 
+    /// The door of the task card asks before it records (12-24): the card
+    /// that says `Not recording` went from under the click.
+    #[test]
+    fn the_task_card_stays_beside_its_question() {
+        let (mut mc, _model) = crate::testing::mc("question-task", [1280, 720]);
+        let rule = crate::region::Rule {
+            content: Some("screencast".into()),
+            kind: None,
+            scenes: Vec::new(),
+            region: crate::region::Region::Right,
+            slot: -3,
+        };
+        mc.settings.value.rules.insert(0, rule);
+        mc.show("morning", false).unwrap();
+        let task = |mc: &crate::Mc| {
+            let plan = mc.items("morning");
+            let side = &plan[&crate::region::Region::Right].0;
+            side.iter().any(|i| i.id.contains("screencast"))
+        };
+        assert!(task(&mc));
+        let ask = json!({"id": "1", "prompt": "Record?", "buttons": true});
+        mc.follow("voice.confirm", "voice", ask).unwrap();
+        assert!(task(&mc));
+        let room = mc.chat_slot().expect("the card has a place")[3];
+        assert!(room > 300.0, "{room}");
+    }
+
     /// The host waits for an answer: mc tells it too when no column fits.
     #[test]
     fn a_question_without_a_column_is_answered_with_no_place() {

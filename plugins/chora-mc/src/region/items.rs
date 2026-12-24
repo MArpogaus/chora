@@ -243,7 +243,8 @@ impl Mc {
     /// The list of all keys has its side to itself under the state line,
     /// so that it fits a small screen; the other sides keep their content.
     /// The card of a question takes the place of the chat, the notices and
-    /// the keys. The sides show only where they fit.
+    /// the keys; the task card stays, since its door may have led to the
+    /// question. The sides show only where they fit.
     pub fn items(&self, name: &str) -> Plan {
         let contents = &self.settings.value.contents;
         let mut out = Plan::new();
@@ -259,7 +260,7 @@ impl Mc {
             let stays = |c: &String| {
                 let kind = contents[c].kind;
                 if asked {
-                    return !matches!(kind, Kind::Notices | Kind::Keys | Kind::Screencast);
+                    return !matches!(kind, Kind::Notices | Kind::Keys);
                 }
                 !whole || matches!(kind, Kind::State | Kind::Keys | Kind::Doors)
             };

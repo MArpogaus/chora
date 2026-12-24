@@ -1,8 +1,8 @@
-//! The notices in the margin column. chora-notify is the only server of
-//! the session: mc asks it with `notify.print` for its notices while the
+//! The notices in the margin column. The session has one server of
+//! notices: mc asks it with `notify.print` for its notices while the
 //! column shows them, gets them as `notify.changed`, and prints them
 //! between the chat and the keys, so that no notice covers the page or a
-//! door. While the column hides, chora-notify shows its card.
+//! door. While the column hides, the server shows its card.
 
 use serde::Deserialize;
 use serde_json::{Value, json};
