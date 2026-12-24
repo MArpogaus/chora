@@ -1089,8 +1089,6 @@ mod tests {
         assert_eq!(empty["accepted"], serde_json::json!([]));
     }
 
-    /// `assistant.chat` of the HUD host names the box of its open chat;
-    /// a closed chat or one without a box leaves the card where it is.
     #[test]
     fn the_look_of_the_host_picks_the_folder_of_its_cards() {
         let specs = ["xp=/a/xp", "mc=/a/mc", "mc-dark=/a/mc-dark"].map(String::from);
@@ -1114,9 +1112,14 @@ mod tests {
     /// the neutral card.
     #[test]
     fn the_folders_of_every_look_are_found_without_a_flag() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let mut found = look_dirs(&root.join("flavors"), "assets/notify");
-        found.extend(look_dirs(&root.join("plugins/chora-notify/looks"), ""));
+        let flavors = cache("flavors");
+        let xp = flavors.join("xp/assets/notify");
+        std::fs::create_dir_all(&xp).unwrap();
+        std::fs::write(xp.join("values.yaml"), "").unwrap();
+        std::fs::create_dir_all(flavors.join("shared")).unwrap();
+        let mut found = look_dirs(&flavors, "assets/notify");
+        let own = Path::new(env!("CARGO_MANIFEST_DIR")).join("looks");
+        found.extend(look_dirs(&own, ""));
         let dirs: BTreeMap<_, _> = found.into_iter().collect();
         let names: Vec<_> = dirs.keys().map(String::as_str).collect();
         assert_eq!(
@@ -1137,6 +1140,8 @@ mod tests {
         assert!(looks.dirs.contains_key("tiling"));
     }
 
+    /// `assistant.chat` of the HUD host names the box of its open chat;
+    /// a closed chat or one without a box leaves the card where it is.
     #[test]
     fn the_chat_of_the_host_names_its_box() {
         let open = json!({"open": true, "name": "coder", "output": "HEADLESS-1",
