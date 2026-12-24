@@ -5,11 +5,13 @@
 //! and shows in fullscreen too, inside the corner of the screen (ti-64).
 //!
 //! The nodes of a window, in its group above the clip: the group `tx-ID`,
-//! which shows, hides and fades the button, and in it the disc `txd-ID`,
-//! which takes the click, and the strokes `txa-ID` and `txb-ID` of the
-//! cross, which let input through to the disc. Left of the button sits the
-//! grip `txg-ID`, a pill with two bars `txh-ID` and `txi-ID`: a drag from it
-//! onto another tile swaps the two (ti-60, the mouse's way to move a tile).
+//! which shows, hides and fades the button, and in it the clear square
+//! `txd-ID`, which takes the click, over the disc `txc-ID` and the strokes
+//! `txa-ID` and `txb-ID` of the cross. Left of the button sits the grip: the
+//! clear `txg-ID` over a pill `txp-ID` with two bars `txh-ID` and `txi-ID`.
+//! A drag from it onto another tile swaps the two (ti-60, the mouse's way to
+//! move a tile). The clear parts are 24 pixels high, the least size of a
+//! target of the pointer, and what is drawn stays smaller.
 
 use chora_scene::{Border, Command, Easing, InputMode, NodeKind, PropsUpdate, Transform};
 
@@ -18,10 +20,10 @@ use crate::{
     wm::{Mark, Placement},
 };
 
-/// The id prefix of the disc of the button of a window.
+/// The id prefix of the target of the button of a window.
 const DISC: &str = "txd-";
 
-/// The id prefix of the grip of a window.
+/// The id prefix of the target of the grip of a window.
 const GRIP: &str = "txg-";
 
 /// The size of the grip, and the gap between it and the button.
@@ -34,6 +36,9 @@ const BARS: [f64; 2] = [14.0, 2.0];
 
 /// The diameter of the button, on the grid of 4.
 const SIZE: f64 = 20.0;
+
+/// How far the targets reach over the button and the grip on each side.
+const REACH: f64 = 2.0;
 
 /// How far the button sits from the right edge of the frame, and how far
 /// it reaches over the top edge: half its height, so that it straddles the
@@ -59,14 +64,33 @@ fn button_of(surface: &str) -> String {
 }
 
 fn disc_of(surface: &str) -> String {
-    format!("{DISC}{surface}")
+    format!("txc-{surface}")
+}
+
+fn pill_of(surface: &str) -> String {
+    format!("txp-{surface}")
+}
+
+/// The clear node over a part of the button that takes the pointer.
+fn target(id: String, parent: &str, [x, y]: [f64; 2], [w, h]: [f64; 2]) -> Command {
+    Command::Create {
+        id,
+        kind: NodeKind::Rect,
+        parent: parent.into(),
+        props: PropsUpdate {
+            size: Some([w + 2.0 * REACH, h + 2.0 * REACH]),
+            color: Some([0.0; 4]),
+            transform: Some(Transform::translate(x - REACH, y - REACH, 0.0)),
+            ..PropsUpdate::default()
+        },
+    }
 }
 
 fn stroke_of(surface: &str, second: bool) -> String {
     format!("tx{}-{surface}", if second { 'b' } else { 'a' })
 }
 
-/// The window that the disc `node` closes.
+/// The window that a click on `node` closes.
 #[must_use]
 pub fn window_of(node: &str) -> Option<&str> {
     node.strip_prefix(DISC)
@@ -76,10 +100,6 @@ pub fn window_of(node: &str) -> Option<&str> {
 #[must_use]
 pub fn grip_window_of(node: &str) -> Option<&str> {
     node.strip_prefix(GRIP)
-}
-
-fn grip_of(surface: &str) -> String {
-    format!("{GRIP}{surface}")
 }
 
 fn bar_of(surface: &str, second: bool) -> String {
@@ -141,6 +161,7 @@ pub fn nodes(surface: &str, parent: &str) -> Vec<Command> {
             PropsUpdate {
                 size: Some([SIZE, SIZE]),
                 radius: Some(SIZE / 2.0),
+                input: Some(InputMode::Pass),
                 ..PropsUpdate::default()
             },
         ),
@@ -160,11 +181,16 @@ pub fn nodes(surface: &str, parent: &str) -> Vec<Command> {
         ));
     }
     commands.extend(grip_nodes(surface, &button));
+    let left = -GRIP_SIZE[0] - GRIP_GAP;
+    commands.extend([
+        target(format!("{GRIP}{surface}"), &button, [left, 0.0], GRIP_SIZE),
+        target(format!("{DISC}{surface}"), &button, [0.0; 2], [SIZE; 2]),
+    ]);
     commands
 }
 
-/// The nodes of the grip in the group of the button: the pill and its two
-/// bars.
+/// The drawn nodes of the grip in the group of the button: the pill and its
+/// two bars.
 fn grip_nodes(surface: &str, button: &str) -> Vec<Command> {
     let create = |id: String, props: PropsUpdate| Command::Create {
         id,
@@ -173,10 +199,11 @@ fn grip_nodes(surface: &str, button: &str) -> Vec<Command> {
         props,
     };
     let mut commands = vec![create(
-        grip_of(surface),
+        pill_of(surface),
         PropsUpdate {
             size: Some(GRIP_SIZE),
             radius: Some(GRIP_SIZE[1] / 2.0),
+            input: Some(InputMode::Pass),
             transform: Some(Transform::translate(-GRIP_SIZE[0] - GRIP_GAP, 0.0, 0.0)),
             ..PropsUpdate::default()
         },
@@ -292,7 +319,7 @@ fn colours(surface: &str, look: &Look) -> Vec<Command> {
             ..PropsUpdate::default()
         },
     });
-    let mut commands = vec![pill(disc_of(surface)), pill(grip_of(surface))];
+    let mut commands = vec![pill(disc_of(surface)), pill(pill_of(surface))];
     commands.extend(strokes(surface, look.cross));
     commands.extend(bars);
     commands
@@ -388,6 +415,27 @@ mod tests {
         assert_eq!(grip_window_of("txd-s1"), None);
     }
 
+    /// The button was 20 pixels wide and high for the pointer, the grip 20
+    /// high (12-24); a target has 24 at least and keeps to itself.
+    #[test]
+    fn the_targets_of_the_pointer_have_24_pixels() {
+        let boxes: Vec<_> = nodes("s1", "g")
+            .into_iter()
+            .filter_map(|c| match c {
+                Command::Create { id, props, .. } if props.input != Some(InputMode::Pass) => {
+                    let (x, y) = props.transform?.translation_2d();
+                    Some((id, [x, y], props.size?))
+                }
+                _ => None,
+            })
+            .collect();
+        let ids: Vec<_> = boxes.iter().map(|(id, ..)| id.as_str()).collect();
+        assert_eq!(ids, ["txg-s1", "txd-s1"]);
+        assert!(boxes.iter().all(|(.., [w, h])| *w >= 24.0 && *h >= 24.0));
+        let [grip, close] = [&boxes[0], &boxes[1]];
+        assert!(grip.1[0] + grip.2[0] <= close.1[0], "{boxes:?}");
+    }
+
     #[test]
     fn a_tile_without_a_border_has_the_button_inside_its_corner_ti_64() {
         let mut full = placed(Mark::Focus);
@@ -442,8 +490,8 @@ mod tests {
 
     #[test]
     fn the_button_is_found_by_its_id() {
-        assert_eq!(window_of(&disc_of("s7")), Some("s7"));
+        assert_eq!(window_of("txd-s7"), Some("s7"));
         assert_eq!(window_of(&button_of("s7")), None);
-        assert_eq!(window_of("txa-s7"), None);
+        assert_eq!(window_of(&disc_of("s7")), None);
     }
 }
