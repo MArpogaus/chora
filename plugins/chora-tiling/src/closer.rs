@@ -101,6 +101,12 @@ fn shows(placement: &Placement) -> bool {
     placement.at.is_some() && placement.mark == Mark::Focus
 }
 
+/// Whether a window fills its output or the work area, with no border and
+/// no gap: over its top edge is the bar or the end of the output.
+fn fills(placement: &Placement) -> bool {
+    placement.border == 0 && placement.radius == 0
+}
+
 fn rgba(rgb: [f64; 3]) -> [f64; 4] {
     [rgb[0], rgb[1], rgb[2], 1.0]
 }
@@ -203,7 +209,7 @@ fn cross(second: bool) -> Transform {
 /// over the top edge, or 8 px down in fullscreen, where the edge is the
 /// screen's.
 fn place(placement: &Placement) -> Transform {
-    let top = if placement.states.fullscreen {
+    let top = if fills(placement) {
         INSET / 2.0
     } else {
         -SIZE / 2.0
@@ -237,9 +243,7 @@ pub fn updates(
             },
         }];
     }
-    let reshaped = sent.is_none_or(|s| {
-        s.frame != placement.frame || s.states.fullscreen != placement.states.fullscreen
-    });
+    let reshaped = sent.is_none_or(|s| s.frame != placement.frame || fills(s) != fills(placement));
     if was && !reshaped {
         return Vec::new();
     }
@@ -385,9 +389,9 @@ mod tests {
     }
 
     #[test]
-    fn a_fullscreen_tile_has_the_button_inside_its_corner_ti_64() {
+    fn a_tile_without_a_border_has_the_button_inside_its_corner_ti_64() {
         let mut full = placed(Mark::Focus);
-        full.states.fullscreen = true;
+        (full.border, full.radius) = (0, 0);
         let commands = updates(None, &full, &LOOK, true);
         let Command::Update { props, .. } = &commands[0] else {
             panic!("{commands:?}")

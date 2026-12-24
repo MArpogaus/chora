@@ -1199,10 +1199,10 @@ fn float(
         };
         return (rank, placement(window, [x, y], Some([w, h]), states));
     }
-    let radius = if window.maximized == (true, true) {
-        0
+    let (radius, border) = if window.maximized == (true, true) {
+        (0, 0)
     } else {
-        radius
+        (radius, border)
     };
     let [ax, ay, aw, ah] = output.area;
     let [sw, sh] = window.size.unwrap_or([aw / 2, ah / 2]);
@@ -1728,6 +1728,15 @@ mod tests {
         wm.act(&Own::ViewBack);
         wm.act(&Own::ToggleWindowTag(1));
         assert_eq!(wm.windows[0].tags, 1, "the last tag stays");
+    }
+
+    #[test]
+    fn a_maximized_window_has_no_border_and_square_corners() {
+        let mut wm = wm(&["a", "b"]);
+        wm.act(&Own::ToggleMaximized);
+        let top = wm.arrange().pop().unwrap();
+        assert!(top.states.maximized);
+        assert_eq!((top.border, top.radius), (0, 0));
     }
 
     #[test]
