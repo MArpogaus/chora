@@ -4,6 +4,8 @@
 //! `--door` it prints the word of a helper door instead, for a panel
 //! that cannot read the word table.
 
+use std::time::Duration;
+
 use chora_kit::{
     conn::Conn,
     words::{Language, Word},
@@ -62,12 +64,15 @@ pub fn door_of(language: Language, presented: Option<&Value>) -> String {
         )
 }
 
+/// How long the reader waits: a second more than the core waits for a peer.
+const BUSY: Duration = Duration::from_secs(11);
+
 /// The state of the presenter. The reader has nothing else to do, so it
 /// waits as long as the core does for a presenter that is busy; without one
 /// the core answers at once.
 fn presented(conn: &mut Conn) -> Result<Value, ClientError> {
     let call = json!({"client": HOST, "method": "state.get", "params": {}});
-    conn.call("methods.call", call)
+    conn.call_within("methods.call", call, BUSY)
 }
 
 /// The word of a helper door: asks the presenter for it.
