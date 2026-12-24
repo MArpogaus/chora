@@ -712,18 +712,19 @@ impl Wm {
     }
 
     /// The placements of the windows of one output, with their rank in the
-    /// stacking order.
+    /// stacking order. A fullscreen window that covers the others keeps its
+    /// tile, so that none moves under it.
     fn arrange_output(&self, index: usize) -> Vec<(u8, Placement)> {
         let output = &self.outputs[index];
         let tag = output.tags[first_tag(output.selected)];
         let focused = self.focused();
         let top = self.last_on(index, &self.raised);
-        let windows: Vec<&Window> = self
-            .shown_on(index)
-            .into_iter()
-            .map(|i| &self.windows[i])
+        let shown = self.shown_on(index).into_iter();
+        let windows: Vec<&Window> = shown.map(|i| &self.windows[i]).collect();
+        let covers = |w: &Window| w.fullscreen && Some(&*w.id) == top;
+        let tiled: Vec<&Window> = (windows.iter().copied())
+            .filter(|w| self.fits_tiles(w) && (!w.fullscreen || covers(w)))
             .collect();
-        let tiled: Vec<&Window> = windows.iter().copied().filter(|w| self.tiles(w)).collect();
         let top_at = self.raised_among(&tiled);
         let stacks = matches!(
             tag.layout,
@@ -746,7 +747,8 @@ impl Wm {
             tag.params,
         );
         let mut placed = Vec::new();
-        for (i, (window, cell)) in tiled.iter().zip(cells).enumerate() {
+        let placed_in = tiled.iter().zip(cells).enumerate();
+        for (i, (window, cell)) in placed_in.filter(|(_, (w, _))| !w.fullscreen) {
             let [x, y, w, h] = layout::inset_by(cell, half);
             let states = States {
                 tiled: true,
@@ -790,6 +792,11 @@ impl Wm {
     }
 
     fn tiles(&self, window: &Window) -> bool {
+        !window.fullscreen && self.fits_tiles(window)
+    }
+
+    /// Whether a window tiles as soon as it is no longer fullscreen.
+    fn fits_tiles(&self, window: &Window) -> bool {
         let layout = self
             .outputs
             .iter()
@@ -797,7 +804,6 @@ impl Wm {
             .map(|o| o.tags[first_tag(o.selected)].layout);
         layout.is_some_and(|l| l != Layout::Floating)
             && !window.floating
-            && !window.fullscreen
             && window.maximized == (false, false)
     }
 
@@ -1587,6 +1593,7 @@ mod tests {
     #[test]
     fn states_take_a_window_out_of_the_tiles() {
         let mut wm = wm(&["a", "b"]);
+        let tile = wm.arrange()[0].size;
         wm.act(&Own::ToggleFullscreen);
         let top = wm.arrange().pop().unwrap();
         assert_eq!(
@@ -1594,7 +1601,11 @@ mod tests {
             ("b", Some([0, 0]), Some([100, 80]))
         );
         assert!(top.states.fullscreen);
-        assert_eq!(wm.arrange()[0].size, Some([100, 60]), "a tiles alone");
+        assert_eq!(wm.arrange()[0].size, tile, "a stays still under b");
+        wm.act(&Own::FocusNext);
+        let front = wm.arrange().pop().unwrap();
+        assert_eq!(front.size, Some([100, 60]), "in front of b, a tiles alone");
+        wm.act(&Own::FocusNext);
         wm.act(&Own::ToggleFullscreen);
         wm.act(&Own::Minimize);
         assert_eq!(wm.focused(), Some("a"));
