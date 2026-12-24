@@ -87,6 +87,9 @@ pub struct Values {
     pub font: String,
     /// The distance of the card from the corner of the output.
     pub margin: [i32; 2],
+    /// The least width of the card, in hundredths of the output: a look
+    /// with a column at the edge covers whole lines of it, not half ones.
+    pub least: i32,
     /// The look of the card.
     pub card: Style,
 }
@@ -96,6 +99,7 @@ impl Default for Values {
         Self {
             font: chora_draw::text::SANS_SERIF.into(),
             margin: [16, 16],
+            least: 0,
             card: Style {
                 size: Some(14),
                 ..Style::default()
@@ -113,6 +117,8 @@ pub struct Metrics {
     line: i32,
     /// The widest line of the text.
     most: f64,
+    /// The narrowest card.
+    least: i32,
 }
 
 impl Metrics {
@@ -122,12 +128,22 @@ impl Metrics {
             Self {
                 line: LINE,
                 most: MAX_TEXT,
+                least: MIN_WIDTH,
             },
             |size| Self {
                 line: i32::try_from(size.saturating_mul(LEADING).div_ceil(100)).unwrap_or(LINE),
                 most: MAX_TEXT * f64::from(size) / f64::from(SMALL),
+                least: MIN_WIDTH,
             },
         )
+    }
+
+    /// The metrics of the cards of `values` on an output `width` wide.
+    fn on(values: &Values, size: Option<u32>, width: i32) -> Self {
+        Self {
+            least: MIN_WIDTH.max(width * values.least / 100),
+            ..Self::of(size)
+        }
     }
 
     fn title(self, sized: bool) -> i32 {
@@ -315,7 +331,7 @@ pub fn layout(icon: bool, title: f64, lines: &[f64], (metrics, sized): (Metrics,
     let text = lines.iter().copied().fold(0.0, f64::max);
     let width = (title_x + ceil(title) + 6 + CLOSE + 6)
         .max(PAD + ceil(text) + PAD)
-        .max(MIN_WIDTH);
+        .max(metrics.least);
     let lines = i32::try_from(lines.len()).unwrap_or(0);
     let title_height = metrics.title(sized);
     let text_top = TOP + title_height + GAP;
@@ -447,7 +463,7 @@ impl Card {
     ) -> Self {
         let style = &values.card;
         let size = kept_size(style.size);
-        let metrics = Metrics::of(size);
+        let metrics = Metrics::on(values, size, output.size[0]);
         let sized = size.map(|size| (family_of(&values.font), size, metrics.line));
         let width = |s: &str| match sized {
             Some(face) => theme.svg_width(&element(face, s, [0, 0], style.text, false)),
@@ -766,6 +782,30 @@ mod tests {
         assert_eq!(long.size, [320, 29 + 26 + 10]);
         assert_eq!(long.close, [320 - 20, 6, 14, 14]);
         assert!(long.icon.is_none());
+    }
+
+    /// The film of 12-24, 19 s: the card of mc cut through the doors at
+    /// the foot of the margin column, "Volume 40%" half under it. It
+    /// covers both lines of the doors whole. The column of mc is 12 to 16
+    /// lines of 28 pixels wide, 56 from the edge, and its last line ends
+    /// 27 pixels over the lower edge.
+    #[test]
+    fn the_card_of_mc_covers_whole_lines_of_the_column() {
+        let looks = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("looks");
+        for name in ["mc", "mc-dark"] {
+            let values: Values = chora_draw::assets::values(&looks.join(name)).unwrap();
+            assert!(values.margin[0] <= 56 && values.margin[1] <= 27, "{name}");
+            for (output, column) in [(1280, 336), (1440, 364), (1920, 448)] {
+                let metrics = Metrics::on(&values, values.card.size, output);
+                let card = layout(false, 40.0, &[100.0], (metrics, true));
+                assert!(
+                    card.size[0] > column,
+                    "{name}: {} at {output}",
+                    card.size[0]
+                );
+                assert!(card.size[1] >= 2 * 28, "both lines of the doors");
+            }
+        }
     }
 
     #[test]

@@ -1,5 +1,6 @@
 font: TeX Gyre Pagella
-margin: [56, 34]
+margin: [56, 26]
+least: 28
 card:
   fill: [28, 28, 28]
   border: [66, 66, 64]
