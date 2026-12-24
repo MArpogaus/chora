@@ -11,7 +11,11 @@ use serde_json::{Value, json};
 
 /// A client whose group claims an area.
 fn manager(core: &mut Core, name: &str, claim: [i32; 4]) -> Client {
-    let mut client = core.named(name);
+    let client = core.named(name);
+    claims(client, core, name, claim)
+}
+
+fn claims(mut client: Client, core: &mut Core, name: &str, claim: [i32; 4]) -> Client {
     let group = json!({"commands": [{"create": {"id": name, "kind": "group",
         "parent": "root", "props": {"claim": claim}}}]});
     client.ok(core, "scene.apply", group);
@@ -34,13 +38,21 @@ struct Session {
 }
 
 fn session() -> Session {
+    session_with(false)
+}
+
+/// The session, whose xp keeps its nodes over a restart with `resume`, as
+/// the window managers of chora do.
+fn session_with(resume: bool) -> Session {
     let mut core = Core::new();
     core.add_output("screen", (128, 96));
     let mut construct = manager(&mut core, "construct", [0, 0, 64, 96]);
     let desk = manager(&mut core, "desk", [64, 0, 64, 96]);
     let add = json!({"spec": "32x32", "virtual": true});
     construct.ok(&mut core, "output.add", add);
-    let mut xp = manager(&mut core, "xp", [SLOT_1, SLOT_1, SIDE, SIDE]);
+    let mut xp = core.connect();
+    xp.ok(&mut core, "hello", json!({"name": "xp", "resume": resume}));
+    let mut xp = claims(xp, &mut core, "xp", [SLOT_1, SLOT_1, SIDE, SIDE]);
     let mut wayland = Wayland::connect(&mut core);
     let window = wayland.toplevel(&mut core, "window");
     wayland.attach(&mut core, &window, (20, 20));
@@ -106,6 +118,30 @@ fn a_stranded_window_lands_on_a_screen_after_5_s() {
     );
     session.core.advance(RESERVATION * 2);
     assert!(session.on_the_screen(), "the core shows it at last");
+}
+
+/// A construct closes its cube: it ends xp and removes the outputs, in
+/// either order for the core. xp cannot move its window any more, so the
+/// giver has it at once and not after five seconds, as a person looked for
+/// it in vain (round 1 of the simulated users, 12-24).
+#[test]
+fn a_window_whose_manager_ended_goes_back_at_once() {
+    for ends_first in [true, false] {
+        let mut session = session_with(true);
+        if ends_first {
+            session.xp = None;
+            session.core.dispatch();
+            assert_eq!(session.owner().as_deref(), Some("xp"), "it may resume");
+            session.remove_the_output();
+        } else {
+            session.remove_the_output();
+            assert_eq!(session.owner().as_deref(), Some("xp"), "xp has time");
+            session.xp = None;
+            session.core.dispatch();
+        }
+        assert_eq!(session.owner(), None, "ends first: {ends_first}");
+        assert_eq!(session.reserved_for().as_deref(), Some("construct"));
+    }
 }
 
 /// The owner of a virtual output aims its camera at a window that another

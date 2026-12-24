@@ -318,7 +318,7 @@ impl State {
     /// part of the scene that its default camera showed. Where its camera
     /// looked does not count, so that no client takes the windows of
     /// another one with a camera. Their window managers get the time of a
-    /// reservation to move them.
+    /// reservation to move them, while they are connected.
     fn note_stranded(&mut self, gone: &Output) {
         let slot = output_area(gone).to_f64();
         let until = self.time.now() + RESERVATION;
@@ -334,15 +334,16 @@ impl State {
         let _ = self.expire_at(until);
     }
 
-    /// Takes each stranded window whose time is over from its owner, when
-    /// that one still has it in the slot and neither a new virtual output
-    /// nor a screen shows it. A hidden window stays with its owner.
-    /// Then: the core tells the owner, removes the window in its
-    /// name and hands it to the client that gave it to the owner, else to
-    /// another window manager, else it shows the window itself.
+    /// Takes each stranded window whose time is over from its owner, or at
+    /// once when the owner is not connected and cannot move it: when that
+    /// one still has it in the slot and neither a new virtual output nor a
+    /// screen shows it. A hidden window stays with its owner. Then: the
+    /// core tells the owner, removes the window in its name and hands it to
+    /// the client that gave it to the owner, else to another window
+    /// manager, else it shows the window itself.
     pub fn expire_stranded(&mut self, now: std::time::Instant) {
         let (due, later) = (std::mem::take(&mut self.stranded).into_iter())
-            .partition(|stranded| stranded.until <= now);
+            .partition(|s| s.until <= now || !self.ipc.has_client(&s.owner));
         self.stranded = later;
         for stranded in due {
             self.take_stranded(&stranded);
@@ -407,6 +408,7 @@ impl State {
         let _ = self.scene.release_camera(&name);
         self.scene.set_output_owner(&name, None);
         self.output_changed();
+        self.expire_stranded(self.time.now());
         self.update_focus();
     }
 

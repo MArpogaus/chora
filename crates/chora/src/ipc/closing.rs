@@ -87,6 +87,7 @@ impl State {
             let end = self.time.now() + GRACE;
             let _ = self.expire_at(end);
             self.ipc.graces.insert(name.clone(), end);
+            self.expire_stranded(self.time.now());
         } else if !closed.keep_nodes {
             self.drop_nodes(&name);
         } else {
