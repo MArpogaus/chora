@@ -161,7 +161,7 @@ impl Construct {
             let size = self.panes[k].size;
             let natural = size[0] * lens.focal / depth.max(lens.focal * 0.1);
             let wide = natural.min(share * scale);
-            if wide < NARROWEST {
+            if wide < NARROWEST.min(natural) {
                 return None;
             }
             let (at, b) = self.pinned(size, (edge, wide), left)?;

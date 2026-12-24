@@ -363,7 +363,8 @@ the camera moves on a step back and a step in: the cube stays where it
 opened, and the panes stay where they are. The camera goes back and round
 until the cube shows whole, 22 degrees off square, with the next face at
 its right. A pane in front of the cube, placed or not, such as a terminal
-that stood where the cube opened, makes way once: at the step back it
+that stood where the cube opened, and one whose middle the cube would hide,
+makes way once: at the step back it
 glides beside the cube, so that the cube shows whole and no window is lost
 behind it, and there it stays. A pane that the front face covers once the
 camera is home, farther from the eye than the face and on the screen, gives
@@ -397,7 +398,7 @@ still start, opens beside the cube, clear of
 it and where the person sees it; it has no home inside the cube, so it
 stays there after `Alt+Escape` and after a step in, and `Tab` lists it. One rule places every pane while the cube stands
 back: a new window, a manager pane, a pane of a construct file, a drop or a `pane.move` that would cover the cube or another
-pane, and every pane in front of the cube at the step back gets the nearest free slot beside the cube, a box that holds the
+pane, and every pane in front of the cube or hidden behind it at the step back gets the nearest free slot beside the cube, a box that holds the
 pane and its label, clear of the cube in every turn and of the other panes with their labels. A pane that has to move there
 glides over 0.7 s, and no pane hides to make way. A saved construct file keeps `placed: true` of a pane, so it stays in view after a restart.
 

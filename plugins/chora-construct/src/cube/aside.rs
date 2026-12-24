@@ -20,8 +20,8 @@ pub(super) const ROW_GAP: f64 = 8.0;
 /// the screen.
 const CLEAR: f64 = 0.1;
 
-/// The narrowest a pane in a slot shows, in pixels: a side with less room
-/// has no slot.
+/// The narrowest a pane in a slot shows, in pixels, or as wide as it is
+/// there: a side with less room has no slot.
 pub(super) const NARROWEST: f64 = 64.0;
 
 /// The width of the label of a pane whose title is not known yet, in
@@ -160,7 +160,7 @@ impl Construct {
         let mut slots = Vec::new();
         let on_screen = |mine: [f64; 4]| mine[0] >= 0.0 && mine[2] <= lens.w;
         for _ in 0..4 {
-            if wide < NARROWEST {
+            if wide < NARROWEST.min(natural) {
                 break;
             }
             let edge = if left {
@@ -305,10 +305,10 @@ impl Construct {
     }
 
     /// As a cube opens before the person, or as the person steps back from
-    /// one: each pane in front of the cube, placed by the person or not,
-    /// that would cover it from the overlook, glides once to the nearest
-    /// free slot beside it and stays there, so that no window is lost
-    /// behind the cube (co-54). The panes nearest the cube take the slots
+    /// one: each pane, placed by the person or not, that would cover it from
+    /// the overlook, or whose middle it would hide, glides once to the
+    /// nearest free slot beside it and stays there, so that no window is
+    /// lost behind the cube (co-54). The panes nearest the cube take the slots
     /// nearest it, and no slot crowds another pane or its label.
     pub(crate) fn make_way(&mut self) -> Result<(), ClientError> {
         let Some((centre, cube)) = self.standing_cube() else {
@@ -317,9 +317,14 @@ impl Construct {
         let from = self.viewpoint();
         let depth = space::depth(&from, centre);
         let middle = f64::midpoint(cube[0], cube[2]);
+        let in_the_way = |i: usize, p: &crate::Pane| {
+            let b = self.laid_box(i);
+            let (x, y) = (f64::midpoint(b[0], b[2]), f64::midpoint(b[1], b[3]));
+            let before = space::depth(&from, p.at) < depth;
+            crate::frame::overlaps(cube, if before { b } else { [x, y, x, y] })
+        };
         let mut covering: Vec<(usize, f64)> = (self.panes.iter().enumerate())
-            .filter(|(_, p)| !self.seated(&p.name) && space::depth(&from, p.at) < depth)
-            .filter(|(i, _)| crate::frame::overlaps(cube, self.laid_box(*i)))
+            .filter(|(i, p)| !self.seated(&p.name) && in_the_way(*i, p))
             .map(|(i, _)| (i, self.shows_at(i).1))
             .collect();
         covering.sort_by(|a, b| (a.1 - middle).abs().total_cmp(&(b.1 - middle).abs()));

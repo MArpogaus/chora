@@ -828,25 +828,44 @@ fn a_placed_pane_in_front_of_the_cube_goes_beside_it_on_its_side() {
     }
 }
 
-/// A pane behind the cube and one that clears it stay where they are; a
-/// pane that nobody placed in front of it goes beside it as a placed one
-/// does (co-54).
+/// A pane that shows from behind the cube and one that clears it stay
+/// where they are; a pane that nobody placed in front of it goes beside it
+/// as a placed one does (co-54).
 #[test]
 fn a_pane_that_does_not_cover_the_cube_stays() {
     let mut construct = with_panes(
         "aside-stays",
         &[
             ("loose", [0.0, 700.0], PANE),
-            ("behind", [0.0, 5000.0], PANE),
+            ("behind", [2200.0, 5000.0], PANE),
             ("clear", [-2500.0, 3000.0], PANE),
         ],
     );
     construct.panes[0].placed = false;
     stepped_back(&mut construct);
     assert_ne!(at_of(&construct, "loose").0, [0.0, 700.0], "it gives way");
-    for (name, at) in [("behind", [0.0, 5000.0]), ("clear", [-2500.0, 3000.0])] {
+    for (name, at) in [("behind", [2200.0, 5000.0]), ("clear", [-2500.0, 3000.0])] {
         assert_eq!(at_of(&construct, name), (at, 0.0), "{name}");
     }
+}
+
+/// tests/gate-construct-drop.sh: the terminal stood behind the cube, where
+/// the person could neither see nor take it. The cube stands still since
+/// the film of 12-23, so a pane that it hides makes way as well.
+#[test]
+fn a_pane_hidden_behind_the_cube_goes_beside_it() {
+    let hidden = [("p", [300.0, 5000.0], [200.0, 200.0])];
+    let mut construct = with_panes("aside-hidden", &hidden);
+    construct.pose = construct.viewpoint();
+    let (pane, cube) = boxes(&mut construct, "p");
+    assert!(cube[0] < pane[0] && pane[2] < cube[2], "the cube hides it");
+    stepped_in(&mut construct);
+    stepped_back(&mut construct);
+    let (pane, cube) = boxes(&mut construct, "p");
+    assert!(
+        !crate::frame::overlaps(cube, pane),
+        "{pane:?} beside {cube:?}"
+    );
 }
 
 /// Two panes on one side of the cube take places that overlap neither each other nor the cube (rv-1). Since

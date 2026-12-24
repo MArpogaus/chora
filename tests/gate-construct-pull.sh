@@ -460,8 +460,13 @@ print(bool(nodes and nodes[0].get("visible") and nodes[0]["rects"].get("HEADLESS
     call view.step_in '{}' >/dev/null || fail "view.step_in"
     until_ok 'test "$(prop construct-cube-face-0 forward)" = True' 40 || fail "view.step_in did not step in: $(prop construct-cube-face-0 forward)"
     settle
-    until_ok 'probe | grep -q " xp VIRTUAL-1 "' 40 ||
-        fail "do-2: stepped in, the pane that the face covers did not go into the face (co-83): $(probe), pane $(pane_of "$surface")"
+    [ "$(owner)" = construct ] || fail "do-2: the pane beside the cube left the space at the step in: $(probe)"
+    call view.step_back '{}' >/dev/null || fail "view.step_back"
+    until_ok "$stood_back" 40 || fail "the step back after the step in did not stand back"
+    settle
+    [ "$(pane_of "$surface")" = shown ] || fail "do-2: stood back again, the pane does not show beside the cube: $(pane_of "$surface")"
+    key Super+Alt+2
+    until_ok 'probe | grep -q " xp VIRTUAL-1 "' 40 || fail "do-2: Super+Alt+2 did not put the window into the face: $(probe), pane $(pane_of "$surface")"
     [ "$(pane_of "$surface")" = none ] || fail "do-2: the window is in the face and still a pane: $(pane_of "$surface")"
     call view.step_back '{}' >/dev/null || fail "view.step_back"
     until_ok "$stood_back" 40 || fail "the second step back did not stand back"
@@ -473,7 +478,7 @@ print(bool(nodes and nodes[0].get("visible") and nodes[0]["rects"].get("HEADLESS
         {\"button\": {\"state\": \"released\"}}]"
     settle
     [ "$(pane_of "$surface")" != none ] || fail "the pane went with the second pull: $(pane_of "$surface")"
-    ok "stepped in the pane that the face covers goes into the face (co-83), and stood back it comes out again by a plain drag on its plane"
+    ok "the pane beside the cube stays there through a step in, and put into the face it comes out again by a plain drag on its plane"
     if [ "$how" = turned ]; then
         call cube.turn '{"by": 1}' >/dev/null || fail "cube.turn to face 1"
         settle
