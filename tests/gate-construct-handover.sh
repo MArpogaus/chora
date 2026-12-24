@@ -5,12 +5,9 @@
 # 1. co-83: two terminals that Super+T started in the empty space are
 #    panes, each as large as the screen. Super+C stands the cube back with
 #    both beside it; a step in with Return brings the camera to the front
-#    face, where the panes would stand behind the face and show nowhere.
-#    After the step in each of the two windows is a window of xp on a face
-#    (the count per face is two in all) and has its entry in the taskbar of
-#    xp (`open` of its state); no pane of the construct stays covered by
-#    the face. The cell counts the windows before and after: two panes
-#    before, two windows on faces after.
+#    face, which fills the screen. Only the camera moves: both windows stay
+#    panes of the construct, and after the step back both show beside the
+#    cube.
 # 2. co-84: a terminal that fills the screen has the keyboard (Super+T
 #    flew the camera into its pane, as the swarm did it). Super+C three
 #    times is one toggle: stood back, into the face ahead, stood back
@@ -19,7 +16,7 @@
 #    its keys to a file and holds no Super+C and no Super+T).
 #
 # 3. co-82: terminals started with Super+T while the cube stands back (the
-#    overview) are on faces and in the taskbar after the step in (cell co82).
+#    overview) stand beside the cube after a step in and back (cell co82).
 # 4. co-85: a step out of a pane and a step in again bring the keyboard back
 #    to the window used before the step out: Super+T starts A, Super+T
 #    starts B beside it, Alt+Escape and Return, and typed text lands in B.
@@ -82,8 +79,6 @@ call() { ctl call construct "$@"; }
 virtuals() { ctl outputs | jq -r '[.[] | select(.virtual) | .name] | sort | join(" ")'; }
 windows() { ctl query kind:surface | jq -r '[.[] | select(.surface.app_id == "term") | .owner] | group_by(.) | map("\(.[0]):\(length)") | join(" ")'; }
 count_of() { windows | tr ' ' '\n' | sed -n "s/^$1://p" | head -n 1 | grep . || echo 0; }
-on_faces() { ctl query kind:surface | jq -r '.[] | select(.surface.app_id == "term" and .owner == "xp") | (.rects | keys | join(","))'; }
-taskbar() { ctl query owner:xp | jq -r '[.[].id | capture("^xp-task-(?<s>s[0-9]+)") | .s] | unique | length'; }
 
 mkdir -p "$work/chora"
 cat >"$work/chora/chora-construct.yaml" <<CONFIG
@@ -114,6 +109,14 @@ end_cube_xp() {
     [ -z "$xp" ] || kill "$xp" 2>/dev/null
 }
 start
+shown_beside() { call window.list '{}' | jq -e '[.windows[] | select(.pane == "shown")] | length == 2' >/dev/null; }
+stay_beside() {
+    [ "$(count_of construct)" = 2 ] || fail "$1: a terminal beside the cube left the space at the step in (before: $before): $(windows)"
+    key Alt+Escape
+    until_ok 'test "$(mode)" = navigate' 40 || fail "$1: Alt+Escape did not step back: $(mode)"
+    settle
+    shown_beside || fail "$1: after the step back not both terminals show beside the cube: $(call window.list '{}' | jq -c '[.windows[] | {name, pane}]')"
+}
 want_two() {
     until_ok 'test "$(count_of construct)" = 2' 80 || fail "$1: two Super+T started no two panes: $(windows)"
 }
@@ -291,10 +294,8 @@ if [ "$HANDOVER_CELL" = co82 ]; then
     before=$(windows)
     key Return
     until_ok 'test "$(mode)" = use' 40 || fail "co-82: Return did not step in: $(mode)"
-    until_ok 'test "$(on_faces | wc -l)" = 2 && test "$(taskbar)" = 2' 120 ||
-        fail "co-82: two terminals in the overview ($before), after the step in $(windows) on faces [$(on_faces | tr '\n' ' ')] and $(taskbar) in the taskbar of xp"
-    [ "$(count_of construct)" = 0 ] || fail "co-82: a pane stays behind the face: $(windows)"
-    ok "co-82: two terminals of the overview are on faces and in the taskbar after the step in (before: $before)"
+    stay_beside co-82
+    ok "co-82: two terminals of the overview stand beside the cube after a step in and back"
     exit 0
 fi
 
@@ -313,8 +314,6 @@ settle
 before=$(windows)
 key Return
 until_ok 'test "$(call cube.list 2>/dev/null | jq -r .mode)" = use' 40 || fail "co-83: Return did not step in"
-until_ok 'test "$(on_faces | wc -l)" = 2 && test "$(taskbar)" = 2' 120 ||
-    fail "co-83: two windows before the step in ($before), after it $(windows) on faces [$(on_faces | tr '\n' ' ')] and $(taskbar) in the taskbar of xp (a window is lost behind the face)"
-[ "$(count_of construct)" = 0 ] || fail "co-83: a pane of the construct stays behind the face: $(windows)"
+stay_beside co-83
 [ -z "$(typed)" ] || fail "co-83: a key reached a terminal: '$(typed)'"
-ok "co-83: two windows before the step in, two on faces and two in the taskbar after (before: $before)"
+ok "co-83: two windows before the step in, and both beside the cube after the step back"

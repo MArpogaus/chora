@@ -366,11 +366,9 @@ its right. A pane in front of the cube, placed or not, such as a terminal
 that stood where the cube opened, and one whose middle the cube would hide,
 makes way once: at the step back it
 glides beside the cube, so that the cube shows whole and no window is lost
-behind it, and there it stays. A pane that the front face covers once the
-camera is home, farther from the eye than the face and on the screen, gives
-its window to the face manager at the step in (co-83): it shows on the
-face at the front and has its entry in the taskbar, so none is lost behind
-the face. The key of the cube, `Super+C`, with a cube open steps back to
+behind it, and there it stays, also through a step in: the face fills the
+screen then, and the pane shows beside the cube again after the step back.
+The key of the cube, `Super+C`, with a cube open steps back to
 its overview from a pane and from a face (co-84), and stood back it steps
 in as `Return` does: one key toggles the cube (co-84 r2). `Alt+Escape` out
 of a pane in the space glides back to where the person stood before the

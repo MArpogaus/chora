@@ -743,19 +743,24 @@ fn with_panes(tag: &str, panes: &[(&str, [f64; 2], [f64; 2])]) -> Construct {
     let (mut construct, _core, _lines) = on_core(tag, cube_core(json!([])));
     with_cube(&mut construct);
     for (name, at, size) in panes {
-        construct.panes.push(crate::Pane {
-            name: (*name).into(),
-            source: format!("s-{name}"),
-            content: crate::Content::Window { command: None },
-            at: *at,
-            yaw: 0.0,
-            size: *size,
-            taken: true,
-            attached: false,
-            placed: true,
-        });
+        construct.panes.push(terminal(name, *at, *size));
     }
     construct
+}
+
+/// The placed pane `name` of a window `s-NAME`.
+fn terminal(name: &str, at: [f64; 2], size: [f64; 2]) -> crate::Pane {
+    crate::Pane {
+        name: name.into(),
+        source: format!("s-{name}"),
+        content: crate::Content::Window { command: None },
+        at,
+        yaw: 0.0,
+        size,
+        taken: true,
+        attached: false,
+        placed: true,
+    }
 }
 
 /// Steps the cube of `construct` back as the person does, and lets the
@@ -1814,29 +1819,37 @@ fn free_window(surface: &str, app: &str) -> chora_kit::wm::Created {
     }
 }
 
-/// dj2-20: a program that the voice spawned while the cube stands back
-/// is a pane of the construct, and it stays one when the person steps
-/// in: the manager of the faces adopts none of them, so that the pane
-/// that covers the face keeps its place in the space (spec beat 3).
+/// tests/gate-construct-handover.sh: of two terminals beside the cube, a
+/// step in took the right one onto the face and left the left one in the
+/// space, as the camera looks round the cube. Only the camera moves: each
+/// pane stays where it stands, and none goes to the manager of the faces.
 #[test]
-fn a_window_that_opened_by_itself_is_not_given_to_the_faces_at_the_step_in() {
-    let (mut construct, core, lines) = on_core("aside-spawned", cube_core(json!([])));
-    construct.cube = Some(host_of(2));
+fn a_step_in_takes_no_pane_out_of_the_space() {
+    let (mut construct, core, lines) = on_core("step-in-stays", cube_core(json!([])));
+    with_cube(&mut construct);
+    for (name, x) in [("l", -200.0), ("r", 200.0)] {
+        let info = chora_scene::SurfaceInfo::default();
+        let mut pane = terminal(name, [x, 700.0], [1280.0, 800.0]);
+        pane.attached = true;
+        core.model()
+            .lock()
+            .unwrap()
+            .scene
+            .add_surface(&pane.source, info);
+        construct.book.keep(&pane.source);
+        construct.panes.push(pane);
+    }
     stepped_back(&mut construct);
-    let info = chora_scene::SurfaceInfo::default();
-    core.model().lock().unwrap().scene.add_surface("s9", info);
-    construct.created(&free_window("s9", "foot"), true).unwrap();
-    construct.book.keep("s9");
-    assert_eq!(construct.panes.len(), 1, "the new window is a pane");
-    stepped_in(&mut construct);
+    let beside = ["l", "r"].map(|name| at_of(&construct, name));
     lines.lock().unwrap().clear();
-    construct.give_covered_panes();
+    let by = crate::modes::By::Person;
+    construct.mode_act(Act::StepIn, by).unwrap();
+    assert_eq!(["l", "r"].map(|name| at_of(&construct, name)), beside);
     let said = lines.lock().unwrap().join("\n");
     assert!(
-        !said.contains(r#""remove":{"id":"s9""#),
-        "the step in gives the spawned window to no manager: {said}"
+        !said.contains(r#""remove":{"id":"s-"#),
+        "given away: {said}"
     );
-    assert_eq!(construct.panes.len(), 1, "and it stays a pane");
 }
 
 /// dj2-21: windows that open one after the other while the cube stands

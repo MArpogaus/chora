@@ -363,7 +363,6 @@ impl Construct {
             self.go_to_the_overlook();
         }
         if act == Act::StepIn {
-            self.give_covered_panes();
             if by == By::Person {
                 self.give_the_keyboard_back();
             }

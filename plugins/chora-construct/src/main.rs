@@ -751,10 +751,6 @@ struct Construct {
     /// The size that a window had before it filled its pane, by surface: a
     /// drop on a face asks for it.
     own_sizes: BTreeMap<String, [f64; 2]>,
-    /// The windows that opened by themselves (the voice or a shell
-    /// started the program) and became panes: they stay panes when the
-    /// cube steps in, and no manager of the faces adopts them (dj2-20).
-    spawned: Vec<String>,
     /// The id that the notification server gave the last notice of the construct,
     /// which the next one replaces.
     notice_id: Option<u32>,
@@ -925,7 +921,6 @@ impl Construct {
             label_text: String::new(),
             unfilled: Vec::new(),
             own_sizes: BTreeMap::new(),
-            spawned: Vec::new(),
             notice_id: None,
             glass: Glass::default(),
             pointer: None,

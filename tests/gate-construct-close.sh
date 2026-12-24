@@ -4,9 +4,7 @@
 # window that the person sees focused.
 # 0. Flown into a pane in the walk, no hint bar shows over it (dm-1), the
 #    key list names the way out, and Alt+Escape steps out (co-76).
-# 1. That window is a pane in the walk, moved far to the right so that the
-#    front face would not cover it (a pane that it covers goes to the faces
-#    at the step in, co-83); the cube opens (Super+c, it stands back) and
+# 1. That window is a pane in the walk, moved far to the right; the cube opens (Super+c, it stands back) and
 #    Return steps into face 0, so the pane waits at home, out of view.
 # 2. A window of the xp of face 0 has the keys; Super+x closes it, and the
 #    pane, its window and its process stay.
