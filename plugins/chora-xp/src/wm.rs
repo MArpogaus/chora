@@ -845,8 +845,7 @@ fn window_icon(icons: &mut Icons, app_id: Option<&str>) -> Option<std::path::Pat
     icons
         .find_sized(id, 16)
         .filter(|file| !crate::startmenu::is_fragment(file))
-        .or_else(|| icons.find_sized("applications-other", 16))
-        .or_else(|| icons.program_sized(id, 16))
+        .or_else(|| icons.find_sized("application-x-executable", 16))
 }
 
 /// Whether an action is one of the cube: a turn, a carry or the pointer.

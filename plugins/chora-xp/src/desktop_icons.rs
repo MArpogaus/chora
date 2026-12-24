@@ -1057,7 +1057,7 @@ mod tests {
     #[test]
     fn a_band_selects_and_a_drag_moves_the_selected_icons_together() {
         let (mut theme, cache) = crate::dialog::tests::theme("band");
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = crate::sheets::tests::icons();
         let mut desk = DesktopIcons::new("foot");
         let item = |key: &str| Item {
             key: key.into(),
@@ -1147,7 +1147,7 @@ mod tests {
             "[Desktop Entry]\nType=Application\nName=NoEditor\nExec=nope\n",
         )
         .unwrap();
-        let items = scan(&dir, "foot", &mut Icons::new(crate::icons::THEMES));
+        let items = scan(&dir, "foot", &mut crate::sheets::tests::icons());
         let titles: Vec<&str> = items.iter().map(|i| i.title.as_str()).collect();
         assert_eq!(titles, ["zeta", "Alpha.txt", "Editor", "noexec.desktop"]);
         assert_eq!(items[0].open, Open::Folder(dir.join("zeta")));

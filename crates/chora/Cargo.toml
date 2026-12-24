@@ -105,6 +105,7 @@ assets = [
   { source = "../../flavors/xp/theme/*", dest = "/usr/share/chora/flavors/xp/theme/", mode = "644" },
   { source = "../../flavors/xp/theme/expose/*", dest = "/usr/share/chora/flavors/xp/theme/expose/", mode = "644" },
   { source = "../../flavors/xp/theme/fonts/*", dest = "/usr/share/chora/flavors/xp/theme/fonts/", mode = "644" },
+  { source = "../../flavors/xp/theme/icons/*", dest = "/usr/share/chora/flavors/xp/theme/icons/", mode = "644" },
   { source = "../../flavors/xp/theme/wallpaper/*", dest = "/usr/share/chora/flavors/xp/theme/wallpaper/", mode = "644" },
   { source = "../../flavors/xp/theme/winxp/*", dest = "/usr/share/chora/flavors/xp/theme/winxp/", mode = "644" },
   # The XP folders of the blocks. cargo-generate-rpm has no entry for a

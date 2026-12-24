@@ -5,8 +5,8 @@ use chora_kit::wm::Created;
 use super::windows::cube_off_of;
 use super::{
     BARS, Bar, ClientError, Command, Config, DESKTOP, DESKTOPS, DIALOGS, DesktopIcons, EVENTS,
-    Effects, ExportMethod, HashMap, Icons, Instant, KeyAction, Launches, MENUS, METHODS, Menu,
-    Mixer, NAME, NodeKind, OutputInfo, PropsUpdate, ROOT, RpcError, Runtime, Sound, Theme, Tooltip,
+    Effects, ExportMethod, HashMap, Instant, KeyAction, Launches, MENUS, METHODS, Menu, Mixer,
+    NAME, NodeKind, OutputInfo, PropsUpdate, ROOT, RpcError, Runtime, Sound, Theme, Tooltip,
     WALLPAPERS, WINDOWS, Wm, apps, decoration, desk_id, desktop_icons, float, give, grab_keys,
     grab_keys_of, hosted::CubeKeys, max_scale, move_method, settings, wallpaper, window,
     without_reserve,
@@ -41,7 +41,7 @@ impl Wm {
         methods.extend(chora_kit::screencast::methods());
         methods.extend(settings::File::<Config>::methods());
         let config = &settings.value;
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = crate::sheets::icons(&theme);
         let notepad = apps::system_editors(config.editor.as_deref());
         let menu = Menu::new(
             config,

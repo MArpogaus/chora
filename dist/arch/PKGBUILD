@@ -116,7 +116,7 @@ package() {
   find flavors/xp/assets/notify -maxdepth 1 -type f \
     -exec install -Dm644 -t "$pkgdir/usr/share/chora/flavors/xp/assets/notify/" {} +
   ln -s ../../theme/fonts "$pkgdir/usr/share/chora/flavors/xp/assets/notify/fonts"
-  for dir in . expose fonts wallpaper winxp; do
+  for dir in . expose fonts icons wallpaper winxp; do
     find "flavors/xp/theme/$dir" -maxdepth 1 -type f \
       -exec install -Dm644 -t "$pkgdir/usr/share/chora/flavors/xp/theme/$dir/" {} +
   done

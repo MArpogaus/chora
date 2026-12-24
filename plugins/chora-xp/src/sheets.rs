@@ -1,6 +1,7 @@
 //! The SVG files of the XP theme that the pictures of the plugin name.
 
-use chora_draw::theme::Sheet;
+use chora_draw::theme::{Sheet, Theme};
+use chora_kit::icons::Icons;
 
 /// The window frame of Exposé.
 pub const DECORATION: Sheet = Sheet("expose/decoration.svg");
@@ -23,11 +24,24 @@ pub const ALL: [Sheet; 7] = [DECORATION, CLOSE, MAXIMIZE, MINIMIZE, RESTORE, WIN
 /// The family of the text of the theme.
 pub const FAMILY: &str = "Tahoma";
 
+/// The icons of the look: those of an installed icon theme of XP first,
+/// then the ones that the `theme` draws, then any other installed.
+pub fn icons(theme: &Theme) -> Icons {
+    icons_in(&theme.path("icons"))
+}
+
+fn icons_in(drawn: &std::path::Path) -> Icons {
+    let drawn = std::path::absolute(drawn).unwrap_or_else(|_| drawn.into());
+    let mut order = crate::icons::THEMES.map(String::from).to_vec();
+    order.insert(2, drawn.display().to_string());
+    Icons::new(order)
+}
+
 #[cfg(test)]
 pub mod tests {
     use std::path::{Path, PathBuf};
 
-    use chora_draw::theme::{Picture, Theme};
+    use chora_draw::theme::Picture;
     use resvg::tiny_skia::Pixmap;
 
     use super::*;
@@ -40,6 +54,12 @@ pub mod tests {
         let cache = chora_kit::testing::TempDir::unmade(&format!("chora-xp-{test}")).keep();
         let theme = Theme::load(&dir, &cache, &ALL, FAMILY);
         (theme.expect("the theme loads"), cache)
+    }
+
+    /// The icons of the look, with those that the theme of the source tree
+    /// draws.
+    pub fn icons() -> Icons {
+        icons_in(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/theme/icons"))
     }
 
     /// The sides of the icon slots of the look.

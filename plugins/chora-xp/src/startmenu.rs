@@ -29,12 +29,14 @@ const FOOTER: i32 = 38;
 const FRAME: i32 = 2;
 const LEFT: i32 = 190;
 const TILE: i32 = 48;
-const TILE_X: i32 = 6;
-const TILE_Y: i32 = 3;
+const TILE_X: i32 = 7;
+const TILE_Y: i32 = (HEADER - TILE) / 2;
 const PROGRAM_ROW: i32 = 34;
 const PINNED_ROW: i32 = 42;
 const PLACE_ROW: i32 = 26;
-const SEPARATOR: i32 = 6;
+const SEPARATOR: i32 = 8;
+/// XP lists this many programs below the pinned ones.
+const RECENT: usize = 6;
 const ALL_PROGRAMS: i32 = 26;
 /// XP opens and closes cascades after the pointer rests this long: 400
 /// milliseconds, on the label of a row as well as on its arrow.
@@ -148,14 +150,9 @@ impl Menu {
     /// Without desktop files, All Programs runs the launcher.
     pub fn new(config: &Config, apps: Vec<Node>, theme: &Theme, icons: &mut Icons) -> Self {
         let places = places(config, icons);
-        let pool = fill_pool(config, &apps, &apps::terminal_emulators());
-        let right = right_height(&places);
-        let mut extra = 0;
-        let mut entries = programs(config, icons, &pool[..extra]);
-        while left_height(&entries) < right && extra < pool.len() {
-            extra += 1;
-            entries = programs(config, icons, &pool[..extra]);
-        }
+        let mut pool = fill_pool(config, &apps, &apps::terminal_emulators());
+        pool.truncate(RECENT.saturating_sub(config.programs.len()));
+        let mut entries = programs(config, icons, &pool);
         let body = body_height(&entries, &places);
         let height = HEADER + 1 + body + 1 + FOOTER;
         let top = HEADER + 1;
@@ -279,14 +276,8 @@ impl Menu {
                 [0, self.height - footer[1], WIDTH, footer[1]],
             )
             .text(name);
-        for rect in &self.separators {
-            let id = if rect[0] < LEFT {
-                "startmenu-separator"
-            } else {
-                "startmenu-places-separator"
-            };
-            let [x, y, w, h] = *rect;
-            picture = picture.element(sheets::WINXP, id, [x, y + h / 2, w, 1]);
+        for (i, rect) in self.separators.iter().enumerate() {
+            picture = picture.svg(separator(i, *rect));
         }
         picture
     }
@@ -869,10 +860,7 @@ pub fn program_art(icons: &mut Icons, name: &str) -> Option<PathBuf> {
     if !found.as_deref().is_some_and(is_fragment) {
         return found;
     }
-    icons
-        .find("applications-other")
-        .or_else(|| icons.find("application-x-executable"))
-        .or(found)
+    icons.find("application-x-executable").or(found)
 }
 
 /// Whether a file is a PNG that is a fragment of an icon.
@@ -1112,6 +1100,16 @@ fn place_separators(places: &[Entry], top: i32) -> Vec<Rect> {
     out
 }
 
+/// The line of XP in the middle of the separator `rect`: over the whole
+/// width of its column, fading out to both ends.
+fn separator(index: usize, [x, y, w, h]: Rect) -> String {
+    let color = if x < LEFT { "#c8c5bd" } else { "#87b3e2" };
+    let y = y + h / 2;
+    format!(
+        r#"<linearGradient id="line{index}"><stop offset="0" stop-color="{color}" stop-opacity="0"/><stop offset="0.25" stop-color="{color}"/><stop offset="0.75" stop-color="{color}"/><stop offset="1" stop-color="{color}" stop-opacity="0"/></linearGradient><rect x="{x}" y="{y}" width="{w}" height="1" fill="url(#line{index})"/>"#
+    )
+}
+
 /// The height of the columns: the higher of both.
 fn body_height(programs: &[Entry], places: &[Entry]) -> i32 {
     left_height(programs).max(right_height(places))
@@ -1138,33 +1136,30 @@ fn right_height(places: &[Entry]) -> i32 {
 
 /// Log Off and Turn Off Computer at the right of the footer, as XP SP2 has them.
 fn footer(theme: &Theme, height: i32) -> Vec<Entry> {
-    let y = height - FOOTER + 7;
-    let button = |title: &str, icon: &str, action, x, w| Entry {
-        title: title.into(),
-        subtitle: None,
-        icon: Some(theme.path(icon)),
-        bold: false,
-        kind: Kind::Footer,
-        action,
-        cascade: false,
-        rect: [x, y, w, 30],
+    let y = height - FOOTER + 4;
+    let mut right = WIDTH - 5;
+    let mut button = |title: &str, icon: &str, action| {
+        let (pad, side) = icon_box(Kind::Footer);
+        #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
+        let text = theme.text_width(title, Font::Ui).ceil() as i32;
+        let w = pad + side + 6 + text + 6;
+        right -= w;
+        let rect = [right, y, w, 30];
+        right -= 4;
+        Entry {
+            title: title.into(),
+            subtitle: None,
+            icon: Some(theme.path(icon)),
+            bold: false,
+            kind: Kind::Footer,
+            action,
+            cascade: false,
+            rect,
+        }
     };
-    vec![
-        button(
-            "Log Off",
-            "winxp/log-off.svg",
-            Action::LogOff,
-            WIDTH - 5 - 176 - 8 - 96,
-            96,
-        ),
-        button(
-            "Turn Off Computer",
-            "winxp/turn-off.svg",
-            Action::TurnOff,
-            WIDTH - 5 - 176,
-            176,
-        ),
-    ]
+    let turn_off = button("Turn Off Computer", "winxp/turn-off.svg", Action::TurnOff);
+    let log_off = button("Log Off", "winxp/log-off.svg", Action::LogOff);
+    vec![log_off, turn_off]
 }
 
 /// The header of the menu: XP's blue band with the picture of the user in
@@ -1319,7 +1314,7 @@ mod tests {
 
     #[test]
     fn the_columns_have_the_height_of_xp() {
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         let programs = programs(&config(), &mut icons, &[]);
         assert_eq!(programs[0].action, Action::Run("kitty".into()));
         let places = places(&config(), &mut icons);
@@ -1404,7 +1399,7 @@ mod tests {
 
     #[test]
     fn the_pinned_rows_have_plain_subtitles_and_the_recent_rows_none() {
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         let config = with_programs(3);
         let programs = programs(&config, &mut icons, &[]);
         assert_eq!(programs[0].title, "Terminal");
@@ -1433,7 +1428,7 @@ mod tests {
 
     #[test]
     fn the_menu_has_no_filler_when_the_left_column_is_the_taller() {
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         let config = with_programs(4);
         let programs = programs(&config, &mut icons, &[]);
         let places = places(&config, &mut icons);
@@ -1459,7 +1454,7 @@ mod tests {
     #[test]
     fn notepad_is_the_first_program_below_the_pinned_rows() {
         let (theme, cache) = crate::dialog::tests::theme("startmenu-notepad");
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         let apps: Vec<Node> = vec![
             Node {
                 title: "Accessories".into(),
@@ -1534,7 +1529,7 @@ mod tests {
     #[test]
     fn few_programs_are_filled_from_the_desktop_files_so_the_left_column_has_no_gap() {
         let (theme, cache) = crate::dialog::tests::theme("startmenu-fill");
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         let apps: Vec<Node> = vec![
             Node {
                 title: "Accessories".into(),
@@ -1572,7 +1567,7 @@ mod tests {
     #[test]
     fn the_first_rows_of_both_columns_stand_a_gap_under_the_header() {
         let (theme, cache) = crate::dialog::tests::theme("startmenu-gap");
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         let menu = Menu::new(&with_programs(3), Vec::new(), &theme, &mut icons);
         let header = theme.size(sheets::WINXP, "startmenu-header").unwrap()[1];
         for kind in [Kind::Program, Kind::Place] {
@@ -1594,7 +1589,7 @@ mod tests {
     #[test]
     fn no_entry_of_the_menu_has_a_clipped_text_or_an_icon_of_another_size() {
         let (theme, cache) = crate::dialog::tests::theme("startmenu-audit");
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         let menu = Menu::new(&with_programs(6), Vec::new(), &theme, &mut icons);
         let mut found = Vec::new();
         for entry in &menu.entries {
@@ -1617,7 +1612,7 @@ mod tests {
     #[test]
     fn a_long_title_ends_inside_its_row_with_an_ellipsis() {
         let (mut theme, cache) = crate::dialog::tests::theme("startmenu-long");
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         let mut config = with_programs(3);
         config.programs[0].title = "ImageMagick (color depth and other settings)".into();
         let menu = Menu::new(&config, Vec::new(), &theme, &mut icons);
@@ -1642,7 +1637,7 @@ mod tests {
     #[test]
     fn a_cut_title_has_its_full_name_for_a_tooltip() {
         let (theme, cache) = crate::dialog::tests::theme("startmenu-cut");
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         let mut config = with_programs(3);
         config.programs[0].title = "ImageMagick (color depth=q16) and other settings".into();
         let menu = Menu::new(&config, Vec::new(), &theme, &mut icons);
@@ -1677,11 +1672,43 @@ mod tests {
         let _ = std::fs::remove_dir_all(cache);
     }
 
+    /// The film of 12-23: the buttons of the footer stood in the middle of
+    /// it, in boxes far wider than their texts. XP has them at the right.
+    #[test]
+    fn the_footer_buttons_end_at_the_right_and_are_as_wide_as_their_texts() {
+        let (theme, cache) = crate::dialog::tests::theme("startfooter-right");
+        let buttons = footer(&theme, 400);
+        let [log_off, turn_off] = [&buttons[0].rect, &buttons[1].rect];
+        assert_eq!(turn_off[0] + turn_off[2], WIDTH - 5);
+        assert_eq!(turn_off[0] - (log_off[0] + log_off[2]), 4);
+        for button in &buttons {
+            let (_, width) = text_box(button);
+            let text = theme.text_width(&button.title, Font::Ui);
+            let spare = f64::from(width) - text;
+            assert!((0.0..4.0).contains(&spare), "{}: {spare}", button.title);
+        }
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// The film of 12-23: Search had no icon, and the others were those of a
+    /// flat theme. Every row of the menu and the desktop has an icon that
+    /// the look draws, where no icon theme of XP is installed.
+    #[test]
+    fn every_place_has_an_icon_that_the_look_draws() {
+        let mut icons = sheets::tests::icons();
+        for place in places(&config(), &mut icons) {
+            assert!(place.icon.is_some_and(|i| i.is_file()), "{}", place.title);
+        }
+        for name in ["user-trash", "user-trash-full", "application-x-executable"] {
+            assert!(icons.find(name).is_some(), "{name}");
+        }
+    }
+
     /// dj2-10: the right column of XP SP2 as far as the plugin has the function: the places, Control
     /// Panel, Help and Support, Search, Run. No Screenshot (Print Screen is a key), no invented entry.
     #[test]
     fn the_right_column_lists_the_entries_of_xp_in_its_order() {
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         let titles: Vec<String> = places(&config(), &mut icons)
             .into_iter()
             .map(|e| e.title)
@@ -1703,7 +1730,7 @@ mod tests {
 
     #[test]
     fn the_right_column_has_help_and_support_above_run() {
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         let places = places(&config(), &mut icons);
         let titles: Vec<&str> = places.iter().map(|e| e.title.as_str()).collect();
         let help = titles
@@ -1725,7 +1752,7 @@ mod tests {
     #[test]
     fn resting_on_the_label_of_the_control_panel_opens_its_cascade_after_400_ms() {
         let (mut theme, cache) = crate::dialog::tests::theme("rest");
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         let mut menu = Menu::new(&config(), Vec::new(), &theme, &mut icons);
         menu.control = vec![Node {
             title: "Display".into(),
@@ -1769,7 +1796,7 @@ mod tests {
     #[test]
     fn the_keys_walk_the_columns_and_the_cascades() {
         let (mut theme, cache) = crate::dialog::tests::theme("startkeys");
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         let run = |title: &str| Node {
             title: title.into(),
             icon: String::new(),
@@ -1805,7 +1832,7 @@ mod tests {
     #[test]
     fn a_hover_that_is_pending_when_its_cascade_closes_does_not_panic() {
         let (mut theme, cache) = crate::dialog::tests::theme("pendingrow");
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         let run = |title: &str| Node {
             title: title.into(),
             icon: String::new(),
@@ -1861,7 +1888,7 @@ mod tests {
     #[test]
     fn the_cascade_of_all_programs_lies_beside_the_menu_not_over_its_rows() {
         let (mut theme, cache) = crate::dialog::tests::theme("beside66");
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         for (groups, at) in [(4, 0), (10, 0), (20, 0), (10, 900), (20, 900)] {
             let mut menu = menu_with_programs(&mut theme, &mut icons, groups);
             menu.open("VIRTUAL-5", [at, 740], [0, 0, 1280, 740], Vec::new());
@@ -1893,7 +1920,7 @@ mod tests {
     #[test]
     fn the_keys_leave_out_log_off_and_turn_off() {
         let (mut theme, cache) = crate::dialog::tests::theme("startfooter");
-        let mut icons = Icons::new(crate::icons::THEMES);
+        let mut icons = sheets::tests::icons();
         let mut menu = Menu::new(&config(), Vec::new(), &theme, &mut icons);
         for key in [
             "Down", "Down", "Down", "Right", "Down", "Down", "Left", "Up",

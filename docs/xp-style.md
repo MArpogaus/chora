@@ -56,12 +56,14 @@ honest state words.
    commands", Chat with a helper "Ask in your words". The
    rows below a rule are 34 px high, in regular weight, with no subtitle:
    a raw command is never a subtitle. The right column has Help and
-   Support above Run. The height of the menu follows its rows; when the
-   settings list too few programs for the left column to reach the right
-   one, the first programs of All Programs fill it, so that no white band
-   stands over All Programs. The menu is 380 px wide, the left column 190.
+   Support above Run. Below the pinned rows stand
+   the programs of the settings, then the first programs of All Programs,
+   six rows in all as in XP; the height of the menu follows its rows. The
+   menu is 380 px wide, the left column 190. The separators reach over
+   their whole column and fade out to both ends. Log Off and Turn Off
+   Computer stand at the right end of the footer, each as wide as its text.
 7. **The header names the person**: the full name of the account, else
-   its login name.
+   its login name. The picture is 48 px high, in the middle of the header.
 
 ## Keys XP users expect
 
