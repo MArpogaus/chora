@@ -110,67 +110,64 @@ impl Wm {
         }])
     }
 
-    /// Taskbar and Start Menu Properties in the middle of a work area, or
-    /// the open one on top.
-    pub(super) fn open_taskbar_dialog(&mut self, area: Rect, tab: usize) -> Vec<Command> {
-        if let Some(mut commands) = self.raise_panel(|p| matches!(p, Panel::Taskbar(_))) {
-            if let Some(Panel::Taskbar(panel)) = self.panels.last_mut() {
-                panel.show_tab(tab);
-                commands.extend(self.redraw_panel(self.panels.len() - 1));
-            }
-            commands.extend(self.keys_to_panel());
-            return commands;
-        }
-        let mut panel = TaskbarDialog::new(self.taskbar, tab, area);
+    /// The open dialog of a kind on top, as it is now and with the keyboard;
+    /// `None` if none is open.
+    fn reopen(&mut self, kind: impl Fn(&Panel) -> bool) -> Option<Vec<Command>> {
+        let mut commands = self.raise_panel(kind)?;
+        commands.extend(self.redraw_panel(self.panels.len() - 1));
+        commands.extend(self.keys_to_panel());
+        Some(commands)
+    }
+
+    /// Opens a new dialog, which gets the keyboard, so that Escape closes
+    /// it.
+    fn open_panel(&mut self, mut panel: Panel) -> Vec<Command> {
         let page = panel.page(&mut self.theme, &self.clock);
-        let mut commands = panel.dialog.create(&mut self.theme, DIALOGS, page);
-        self.push_panel(Panel::Taskbar(panel));
+        let mut commands = panel.window().create(&mut self.theme, DIALOGS, page);
+        self.push_panel(panel);
         commands.extend(self.keys_to_panel());
         commands
     }
 
+    /// Taskbar and Start Menu Properties in the middle of a work area, or
+    /// the open one on top.
+    pub(super) fn open_taskbar_dialog(&mut self, area: Rect, tab: usize) -> Vec<Command> {
+        for panel in self.panels.iter_mut().filter_map(Panel::taskbar) {
+            panel.show_tab(tab);
+        }
+        self.reopen(|p| matches!(p, Panel::Taskbar(_)))
+            .unwrap_or_else(|| {
+                let panel = TaskbarDialog::new(self.taskbar, tab, area);
+                self.open_panel(Panel::Taskbar(panel))
+            })
+    }
+
     /// Help and Support on a topic, in the middle of the work area, or the
-    /// open one on top, showing that topic. The window takes the keyboard,
-    /// so that Escape closes it.
+    /// open one on top, showing that topic.
     pub(super) fn open_help(&mut self, topic: usize) -> Vec<Command> {
-        let mut commands = Vec::new();
-        if let Some(i) = self.panels.iter().position(|p| matches!(p, Panel::Help(_))) {
-            if let Panel::Help(panel) = &mut self.panels[i] {
+        for panel in &mut self.panels {
+            if let Panel::Help(panel) = panel {
                 panel.show_topic(topic);
             }
-            commands.extend(self.redraw_panel(i));
-            commands.extend(
-                self.raise_panel(|p| matches!(p, Panel::Help(_)))
-                    .unwrap_or_default(),
-            );
-        } else {
-            let area = self.work_area();
-            let rows = help::rows(&self.settings.value.common.bindings, |binding| {
-                self.rt.holds(binding)
-            });
-            let mut panel = HelpDialog::new(topic, rows, area);
-            let page = panel.page(&self.theme);
-            commands.extend(panel.dialog.create(&mut self.theme, DIALOGS, page));
-            self.push_panel(Panel::Help(panel));
         }
-        commands.extend(self.keys_to_panel());
-        commands
+        self.reopen(|p| matches!(p, Panel::Help(_)))
+            .unwrap_or_else(|| {
+                let rows = help::rows(&self.settings.value.common.bindings, |binding| {
+                    self.rt.holds(binding)
+                });
+                let panel = HelpDialog::new(topic, rows, self.work_area());
+                self.open_panel(Panel::Help(panel))
+            })
     }
 
     /// Date and Time Properties in the middle of a work area, or the open
     /// one on top.
     pub(super) fn open_date_dialog(&mut self, area: Rect) -> Vec<Command> {
-        let mut commands = self.raise_panel(|p| matches!(p, Panel::Clock(_)));
-        if commands.is_none() {
-            let now = crate::datetime::now().naive_local();
-            let mut panel = DateDialog::new(now, area);
-            let page = panel.page(&self.theme, now);
-            commands = Some(panel.dialog.create(&mut self.theme, DIALOGS, page));
-            self.push_panel(Panel::Clock(panel));
-        }
-        let mut commands = commands.unwrap_or_default();
-        commands.extend(self.keys_to_panel());
-        commands
+        self.reopen(|p| matches!(p, Panel::Clock(_)))
+            .unwrap_or_else(|| {
+                let now = crate::datetime::now().naive_local();
+                self.open_panel(Panel::Clock(DateDialog::new(now, area)))
+            })
     }
 
     /// Display Properties for the output of a work area, or the open one
@@ -216,12 +213,8 @@ impl Wm {
             walls,
         };
         let style = self.settings.value.wallpaper.resolved(&self.theme);
-        let mut panel = DisplayDialog::new(style, screen, self.display_tab, area, art);
-        let page = panel.page(&mut self.theme);
-        let mut commands = panel.dialog.create(&mut self.theme, DIALOGS, page);
-        self.push_panel(Panel::Display(panel));
-        commands.extend(self.keys_to_panel());
-        commands
+        let panel = DisplayDialog::new(style, screen, self.display_tab, area, art);
+        self.open_panel(Panel::Display(panel))
     }
 
     /// Changes the open Display Properties and shows it again.
@@ -244,10 +237,7 @@ impl Wm {
         let click = match &mut self.panels[i] {
             Panel::Effects(panel) => {
                 match panel.click(hit) {
-                    display::Effects::Redraw => {
-                        let page = panel.page();
-                        return panel.dialog.show(&mut self.theme, page);
-                    }
+                    display::Effects::Redraw => return self.redraw_panel(i),
                     display::Effects::Take(toggles, dark) => {
                         let mut commands = self.close_panel(i);
                         commands.extend(self.change(json!({ "effects": toggles })));
@@ -312,35 +302,23 @@ impl Wm {
 
     /// Effects of Appearance, or the open one on top.
     pub(super) fn open_effects(&mut self) -> Vec<Command> {
-        if let Some(mut commands) = self.raise_panel(|p| matches!(p, Panel::Effects(_))) {
-            commands.extend(self.keys_to_panel());
-            return commands;
-        }
-        let area = self.work_area();
-        let dark = chora_kit::system::load().appearance.dark.unwrap_or(false);
-        let panel = EffectsDialog::new(self.effects.toggles, dark, area);
-        let page = panel.page();
-        let mut panel = Panel::Effects(panel);
-        let mut commands = panel.window().create(&mut self.theme, DIALOGS, page);
-        self.push_panel(panel);
-        commands.extend(self.keys_to_panel());
-        commands
+        self.reopen(|p| matches!(p, Panel::Effects(_)))
+            .unwrap_or_else(|| {
+                let dark = chora_kit::system::load().appearance.dark.unwrap_or(false);
+                let panel = EffectsDialog::new(self.effects.toggles, dark, self.work_area());
+                self.open_panel(Panel::Effects(panel))
+            })
     }
 
     /// Customize Start Menu, or the open one on top.
     fn open_customize(&mut self) -> Vec<Command> {
-        if let Some(mut commands) = self.raise_panel(|p| matches!(p, Panel::Start(_))) {
-            commands.extend(self.keys_to_panel());
-            return commands;
-        }
-        let settings = self.settings.value.start_menu.clone();
-        let sample = self.icons.program("utilities-terminal");
-        let mut panel = StartDialog::new(settings, sample, self.work_area());
-        let page = panel.page(&self.theme);
-        let mut commands = panel.dialog.create(&mut self.theme, DIALOGS, page);
-        self.push_panel(Panel::Start(panel));
-        commands.extend(self.keys_to_panel());
-        commands
+        self.reopen(|p| matches!(p, Panel::Start(_)))
+            .unwrap_or_else(|| {
+                let settings = self.settings.value.start_menu.clone();
+                let sample = self.icons.program("utilities-terminal");
+                let panel = StartDialog::new(settings, sample, self.work_area());
+                self.open_panel(Panel::Start(panel))
+            })
     }
 
     /// Takes dark mode from Effects: the one setting of the system that
@@ -560,29 +538,8 @@ impl Wm {
 
     /// Shows the page of a dialog again.
     pub(super) fn redraw_panel(&mut self, i: usize) -> Vec<Command> {
-        match &mut self.panels[i] {
-            Panel::Taskbar(panel) => {
-                let page = panel.page(&mut self.theme, &self.clock);
-                panel.dialog.show(&mut self.theme, page)
-            }
-            Panel::Clock(panel) => {
-                let page = panel.page(&self.theme, crate::datetime::now().naive_local());
-                panel.dialog.show(&mut self.theme, page)
-            }
-            Panel::Display(panel) => {
-                let page = panel.page(&mut self.theme);
-                panel.dialog.show(&mut self.theme, page)
-            }
-            Panel::Effects(_) => Vec::new(),
-            Panel::Start(panel) => {
-                let page = panel.page(&self.theme);
-                panel.dialog.show(&mut self.theme, page)
-            }
-            Panel::Help(panel) => {
-                let page = panel.page(&self.theme);
-                panel.dialog.show(&mut self.theme, page)
-            }
-        }
+        let page = self.panels[i].page(&mut self.theme, &self.clock);
+        self.panels[i].window().show(&mut self.theme, page)
     }
 
     /// Takes the settings of the taskbar: every taskbar shows or hides

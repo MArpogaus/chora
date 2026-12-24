@@ -31,15 +31,7 @@ fn sent(methods: &Arc<Mutex<Vec<String>>>, from: usize) -> Vec<String> {
 
 /// The page that a dialog of the panel at `i` shows now.
 fn page_of(wm: &mut Wm, i: usize) -> dialog::Page {
-    let now = chrono::Local::now().naive_local();
-    match &wm.panels[i] {
-        Panel::Taskbar(panel) => panel.page(&mut wm.theme, &wm.clock),
-        Panel::Clock(panel) => panel.page(&wm.theme, now),
-        Panel::Display(panel) => panel.page(&mut wm.theme),
-        Panel::Effects(panel) => panel.page(),
-        Panel::Start(panel) => panel.page(&wm.theme),
-        Panel::Help(panel) => panel.page(&wm.theme),
-    }
+    wm.panels[i].page(&mut wm.theme, &wm.clock)
 }
 
 /// The point of the scene in the middle of a control of the dialog at `i`.

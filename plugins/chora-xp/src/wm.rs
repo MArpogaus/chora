@@ -554,6 +554,18 @@ impl Panel {
         }
     }
 
+    /// The page that the dialog shows now, with the clock of the taskbar.
+    fn page(&self, theme: &mut Theme, clock: &str) -> dialog::Page {
+        match self {
+            Self::Taskbar(panel) => panel.page(theme, clock),
+            Self::Clock(panel) => panel.page(theme, crate::datetime::now().naive_local()),
+            Self::Display(panel) => panel.page(theme),
+            Self::Effects(panel) => panel.page(),
+            Self::Start(panel) => panel.page(theme),
+            Self::Help(panel) => panel.page(theme),
+        }
+    }
+
     fn window_ref(&self) -> &dialog::Dialog {
         match self {
             Self::Taskbar(panel) => &panel.dialog,
