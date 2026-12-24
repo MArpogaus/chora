@@ -412,8 +412,9 @@ impl Agent {
         let view = event == "look.view" || event == "construct.view";
         if look == "construct" && view {
             self.in_pane = data["pane"] == true;
-            let dim = (self.assistant.as_ref()).and_then(|a| a.island_dimmed(self.in_pane));
-            self.apply(dim.into_iter().collect())?;
+            let over =
+                (self.assistant.as_mut()).map(|a| a.set_over_window(&mut self.theme, self.in_pane));
+            self.apply(over.unwrap_or_default())?;
             self.switcher
                 .set_face(data["face"].as_str().unwrap_or_default(), clock::now());
         }

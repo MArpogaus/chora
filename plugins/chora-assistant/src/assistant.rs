@@ -37,9 +37,6 @@ const STATE: &str = "hud-state";
 const WORD: &str = "hud-word";
 /// The shadow and the hairline of the island.
 const SHADOW: &str = "hud-island-shadow";
-/// The opacity of the island while the camera of the construct is in a
-/// pane.
-const IN_PANE: f64 = 0.6;
 /// The turning or pulsing ring of the island in a busy state.
 const RING: &str = "hud-island-ring";
 /// The shader of that ring.
@@ -530,14 +527,14 @@ impl Assistant {
     /// The rect that holds the tint of the island over the blur of the
     /// core; none for a figure or without the blur.
     fn island_backdrop(&self, fresh: bool) -> Option<Command> {
-        self.island.as_ref()?;
+        let strong = self.island.as_ref()?.over_window;
         let [w, h] = self.island_size.map(f64::from);
         let m = self.glass();
         let radius = h.min(chora_kit::glass::CAPSULE) / 2.0;
         crate::glass::backdrop(
             (ISLAND_GLASS, GROUP),
             [0.0, 0.0, w, h],
-            (radius, false),
+            (radius, strong),
             (&m, fresh),
         )
     }
@@ -757,18 +754,14 @@ impl Assistant {
         })
     }
 
-    /// The island dimmed inside a pane of the construct.
-    pub fn island_dimmed(&self, in_pane: bool) -> Option<Command> {
-        self.island.as_ref()?;
-        Some(Command::Animate {
-            id: GROUP.into(),
-            props: PropsUpdate {
-                opacity: Some(if in_pane { IN_PANE } else { 1.0 }),
-                ..PropsUpdate::default()
-            },
-            duration: chora_kit::glass::APPEAR_MS,
-            easing: Easing::EaseOut,
-        })
+    /// The island over a window while the camera is in a pane of the
+    /// construct, or over the space.
+    pub fn set_over_window(&mut self, theme: &mut Theme, over: bool) -> Vec<Command> {
+        match &mut self.island {
+            Some(content) if content.over_window != over => content.over_window = over,
+            _ => return Vec::new(),
+        }
+        self.relayout(theme)
     }
 
     /// The task of the helper that the island shows after the state word.
@@ -1499,24 +1492,6 @@ mod tests {
         );
     }
 
-    /// Inside a pane of the construct the island dims to 0.6 (HUD spec,
-    /// section 6), and back to 1 outside it; a figure stays as it is.
-    #[test]
-    fn the_island_dims_inside_a_pane() {
-        let values = Values::neutral("sans-serif");
-        let now = Instant::now();
-        let mut island = assistant(&values, "listening", now);
-        island.island = Some(Content::default());
-        let opacity = |command: Option<Command>| match command {
-            Some(Command::Animate { id, props, .. }) if id == GROUP => props.opacity,
-            _ => None,
-        };
-        assert_eq!(opacity(island.island_dimmed(true)), Some(0.6));
-        assert_eq!(opacity(island.island_dimmed(false)), Some(1.0));
-        let figure = assistant(&values, "listening", now);
-        assert!(figure.island_dimmed(true).is_none());
-    }
-
     /// A tail points at the middle of the top edge of the box that the
     /// figure or the island fills, never at a point inside or beside it.
     #[test]
@@ -1530,6 +1505,29 @@ mod tests {
         shown.island_size = [200, 48];
         let [x, y, w, _] = shown.rect();
         assert_eq!(shown.tip(), [x + w / 2, y]);
+    }
+
+    /// In a pane of the construct the island was dimmed to 0.6 over any
+    /// window, so its word had a contrast of 2.4 (12-24). It has the
+    /// strong tint there, and no opacity.
+    #[test]
+    fn the_island_over_a_window_has_the_strong_tint_and_no_opacity() {
+        let (mut theme, values, _) = crate::tests::loaded("over-window");
+        let mut shown = assistant(&values, "idle", Instant::now());
+        shown.island = Some(Content::default());
+        let strong = shown.glass().fill(true);
+        let commands = shown.set_over_window(&mut theme, true);
+        let tints: Vec<_> = (commands.iter())
+            .filter_map(|c| match c {
+                Command::Update { id, props } => Some((id, props)),
+                _ => None,
+            })
+            .inspect(|(_, props)| assert!(props.opacity.is_none_or(|o| o >= 1.0)))
+            .filter(|(id, _)| *id == ISLAND_GLASS)
+            .map(|(_, props)| props.color)
+            .collect();
+        assert_eq!(tints, [Some(strong)]);
+        assert_eq!(shown.set_over_window(&mut theme, true), []);
     }
 
     /// While the agent sleeps, the figure stays, dimmed, so that the mic

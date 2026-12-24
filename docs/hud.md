@@ -246,7 +246,8 @@ waits, and an arc turns while it thinks (1.2 s a turn) or works (2.4 s
 a turn). In every other state the picture of the folder stands still,
 so a still screen draws nothing.
 While the camera of the construct is in a pane, which it tells with its
-event `construct.view {pane: true}`, the island dims to 0.6 over 160 ms.
+event `construct.view {pane: true}`, the island has the strong tint of the
+glass, since the window below may have any colour.
 The event also names the window manager whose face or pane fills the
 screen, `face`: the HUD then wears the look of that manager.
 

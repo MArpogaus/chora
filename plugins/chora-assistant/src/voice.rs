@@ -994,16 +994,13 @@ impl Agent {
                     .value
                     .position
                     .map_or(self.values.anchor, anchor_of);
-                let (a, commands) = Assistant::new(
+                let (mut a, mut commands) = Assistant::new(
                     &mut self.theme,
                     &self.values,
                     (&output, anchor),
                     (state, &label, now),
                 );
-                let mut commands = commands;
-                if self.in_pane {
-                    commands.extend(a.island_dimmed(true));
-                }
+                commands.extend(a.set_over_window(&mut self.theme, self.in_pane));
                 self.assistant = Some(a);
                 commands.extend(self.sync_task());
                 Ok(commands)

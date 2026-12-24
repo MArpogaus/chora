@@ -30,6 +30,9 @@ pub struct Content {
     pub task: String,
     /// The sentence that the agent speaks, if it speaks.
     pub sentence: Option<String>,
+    /// Whether it stands over a window, which may have any colour: its
+    /// glass has the strong tint there.
+    pub over_window: bool,
 }
 
 /// The lines of a sentence wrapped at [`SENTENCE_WIDTH`]: the last two,
@@ -85,7 +88,7 @@ pub fn picture(theme: &Theme, content: &Content, m: &Material) -> Picture {
         }
         ((end + END).ceil(), CAPSULE)
     };
-    let glass = surface([w, h], h.min(CAPSULE) / 2.0, m, false);
+    let glass = surface([w, h], h.min(CAPSULE) / 2.0, m, content.over_window);
     #[allow(clippy::cast_possible_truncation, reason = "a capsule fits a screen")]
     Picture::new(w as i32, h as i32).svg(glass + &body)
 }
@@ -131,7 +134,7 @@ mod tests {
         let busy = Content {
             word: "Working".into(),
             task: "Tidy notes · 1 of 2".into(),
-            sentence: None,
+            ..Content::default()
         };
         let [w, h] = picture(&theme, &idle, &Material::of(false)).size;
         let [wide, high] = picture(&theme, &busy, &Material::of(false)).size;
@@ -160,6 +163,7 @@ mod tests {
             word: "Speaking".into(),
             task: String::new(),
             sentence: Some(long),
+            ..Content::default()
         };
         let [w, h] = picture(&theme, &spoken, &Material::of(true)).size;
         assert_eq!(h, 64, "two lines of 24 and a unit above and below");
