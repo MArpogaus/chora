@@ -1429,16 +1429,17 @@ mod tests {
             ]
         );
         assert!(!page.contains_key(&Region::Drawer), "no drawer by default");
-        assert_eq!(
-            names(&app, Region::Header),
-            ["head", "hud", "agents", "clock"]
-        );
+        assert_eq!(names(&app, Region::Header), ["head", "hud", "clock"]);
         assert_eq!(
             names(&app, Region::Footer),
             ["prev", "close", "next", "column"],
             "the way back and on stand under a window too (mc-74)"
         );
-        assert_eq!(names(&app, Region::Right)[..2], ["state", "notes"]);
+        assert_eq!(
+            names(&app, Region::Right)[..3],
+            ["state", "agents", "notes"],
+            "the helpers keep their place beside a window (12-24)"
+        );
     }
 
     #[test]

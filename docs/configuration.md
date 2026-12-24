@@ -885,11 +885,11 @@ the words of the agent left and the next entry of the agenda right (the collecto
 content `next`; with no entry left it names the next page, `→ 2  The Morning`, and a click on it turns the page; the content `prev` at the left names the previous page, `← 1  Agenda`, and a click on it turns back; a click on the head of a page opens the page list, the overview); the right side shows the notes, which an agent fills
 with `content.add`, and
 the key list and the doors at its foot. The state of the voice agent and the helpers
-stand at the top of that column, in the header only over an app. The first line of the column stays free for the state word of the host, and the helper rows are mc's own. Over an app the header ends where the column begins, also while the column is hidden, so that no word of the header lies under the column or the state word. The drawer holds nothing in `desk`; the
+stand at the top of that column, beside an app too. The first line of the column stays free for the state word of the host, and the helper rows are mc's own. Over an app the header ends where the column begins, also while the column is hidden, so that no word of the header lies under the column or the state word. The drawer holds nothing in `desk`; the
 terminal is the scene `terminal`, `foot` in the colors of the theme, and
 the preset `studio` keeps it in the drawer.
 Over an app, the words of the agent move into the middle of the header.
-On a narrow page the header has no room for many agents and the long
+On a narrow page the header has no room for a long word and the long
 clock: the end of the line is cut. Set the rule of `time` instead of
 `clock` there.
 

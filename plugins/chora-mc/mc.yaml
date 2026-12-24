@@ -285,7 +285,6 @@ contents:
 rules:
 - {content: head, region: header, slot: -1}
 - {content: hud, scenes: ['@app'], region: header, slot: 0}
-- {content: agents, scenes: ['@app'], region: header, slot: 1}
 - {content: clock, region: header, slot: 3}
 - {content: hud, region: footer, slot: -1}
 - {content: prev, scenes: ['@page', '@app'], region: footer, slot: -2}
