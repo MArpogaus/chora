@@ -47,7 +47,7 @@ class Base(unittest.TestCase):
         bin_dir = self.dir / "bin"
         bin_dir.mkdir()
         choractl = bin_dir / "choractl"
-        choractl.write_text('#!/bin/sh\necho x >"$4"\necho \'{"scale":1,"origin":[0,0],"width":1,"height":1}\'\n')
+        choractl.write_text('#!/bin/sh\n[ "$4" = - ] || echo x >"$4"\necho \'{"scale":1,"origin":[0,0],"width":1,"height":1}\'\n')
         choractl.chmod(0o755)
         (self.dir / "shots").mkdir()
         env = self.dir / "session.env"
