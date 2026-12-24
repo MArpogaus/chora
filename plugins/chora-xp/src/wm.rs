@@ -521,6 +521,8 @@ enum Panel {
     Display(DisplayDialog),
     /// Effects of Display Properties.
     Effects(EffectsDialog),
+    /// Customize Start Menu of Taskbar and Start Menu Properties.
+    Start(crate::start_dialog::StartDialog),
     /// Help and Support.
     Help(HelpDialog),
 }
@@ -540,6 +542,7 @@ impl Panel {
             Self::Clock(panel) => &mut panel.dialog,
             Self::Display(panel) => &mut panel.dialog,
             Self::Effects(panel) => &mut panel.dialog,
+            Self::Start(panel) => &mut panel.dialog,
             Self::Help(panel) => &mut panel.dialog,
         }
     }
@@ -557,6 +560,7 @@ impl Panel {
             Self::Clock(panel) => &panel.dialog,
             Self::Display(panel) => &panel.dialog,
             Self::Effects(panel) => &panel.dialog,
+            Self::Start(panel) => &panel.dialog,
             Self::Help(panel) => &panel.dialog,
         }
     }

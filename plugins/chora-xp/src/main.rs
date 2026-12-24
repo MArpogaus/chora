@@ -27,6 +27,7 @@ mod popup;
 mod session;
 mod sheets;
 mod sound;
+mod start_dialog;
 mod startmenu;
 mod switcher;
 mod taskbar;

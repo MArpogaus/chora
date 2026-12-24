@@ -49,6 +49,7 @@ impl Wm {
             apps::load(&config.terminal, config.editor.as_deref()),
             &theme,
             &mut icons,
+            i32::MAX,
         );
         let mut wm = Self {
             rt,

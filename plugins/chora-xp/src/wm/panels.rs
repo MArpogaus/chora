@@ -9,6 +9,8 @@ use super::{
 };
 
 use crate::popup::Volume;
+use crate::start_dialog::{self, StartDialog};
+use crate::startmenu::{self, Menu};
 
 use chora_kit::{
     clock,
@@ -325,6 +327,22 @@ impl Wm {
         commands
     }
 
+    /// Customize Start Menu, or the open one on top.
+    fn open_customize(&mut self) -> Vec<Command> {
+        if let Some(mut commands) = self.raise_panel(|p| matches!(p, Panel::Start(_))) {
+            commands.extend(self.keys_to_panel());
+            return commands;
+        }
+        let settings = self.settings.value.start_menu.clone();
+        let sample = self.icons.program("utilities-terminal");
+        let mut panel = StartDialog::new(settings, sample, self.work_area());
+        let page = panel.page(&self.theme);
+        let mut commands = panel.dialog.create(&mut self.theme, DIALOGS, page);
+        self.push_panel(Panel::Start(panel));
+        commands.extend(self.keys_to_panel());
+        commands
+    }
+
     /// Takes dark mode from Effects: the one setting of the system that
     /// every look follows (the helper, the notices and the apps; Luna
     /// stays). Nothing happens when it is the value already.
@@ -396,13 +414,27 @@ impl Wm {
         self.desk.terminal.clone_from(&config.terminal);
         self.notepad = apps::system_editors(config.editor.as_deref());
         commands.extend(self.close_menu());
-        commands.extend(self.menu.rebuild(
-            &config,
-            apps::load(&config.terminal, config.editor.as_deref()),
-            &mut self.theme,
-            &mut self.icons,
-        ));
+        commands.extend(self.build_menu(self.work_area()));
         commands
+    }
+
+    /// Makes the start menu again with the programs that fit above the
+    /// taskbar of a work area.
+    fn build_menu(&mut self, area: Rect) -> Vec<Command> {
+        let config = self.settings.value.clone();
+        let apps = apps::load(&config.terminal, config.editor.as_deref());
+        let menu = Menu::new(&config, apps, &self.theme, &mut self.icons, area[3]);
+        self.menu.replace(menu, &mut self.theme)
+    }
+
+    /// Makes the start menu again when a work area has room for another
+    /// number of programs.
+    pub(super) fn fit_menu(&mut self, area: Rect) -> Vec<Command> {
+        let count = startmenu::room(&self.settings.value.start_menu, area[3]);
+        if count == self.menu.count() {
+            return Vec::new();
+        }
+        self.build_menu(area)
     }
 
     /// A click on the speaker of a taskbar opens the volume popup above
@@ -473,6 +505,15 @@ impl Wm {
             return commands;
         }
         let outcome = match (&mut self.panels[i], hit) {
+            (Panel::Start(panel), hit) => match panel.click(hit) {
+                start_dialog::Outcome::Redraw => Outcome::Redraw,
+                start_dialog::Outcome::Close => Outcome::Close,
+                start_dialog::Outcome::Take(settings) => {
+                    commands.extend(self.close_panel(i));
+                    commands.extend(self.change(json!({ "start_menu": settings })));
+                    return commands;
+                }
+            },
             (_, Hit::Close) | (Panel::Display(_) | Panel::Effects(_) | Panel::Help(_), _) => {
                 Outcome::Close
             }
@@ -489,6 +530,7 @@ impl Wm {
         match outcome {
             Outcome::Redraw => commands.extend(self.redraw_panel(i)),
             Outcome::Close => commands.extend(self.close_panel(i)),
+            Outcome::Customize => commands.extend(self.open_customize()),
             Outcome::Apply(settings, close) => {
                 if close {
                     commands.extend(self.close_panel(i));
@@ -532,6 +574,10 @@ impl Wm {
                 panel.dialog.show(&mut self.theme, page)
             }
             Panel::Effects(_) => Vec::new(),
+            Panel::Start(panel) => {
+                let page = panel.page(&self.theme);
+                panel.dialog.show(&mut self.theme, page)
+            }
             Panel::Help(panel) => {
                 let page = panel.page(&self.theme);
                 panel.dialog.show(&mut self.theme, page)

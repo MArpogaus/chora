@@ -2352,8 +2352,13 @@ Taskbar and Start Menu Properties has two tabs:
   Show Quick Launch, Hide inactive icons and Customize are gray:
   `chora-xp` has neither grouping, Quick Launch nor hidden icons.
 - **Start Menu** shows a preview of the start menu. The Classic Start
-  menu and the Customize buttons are gray: `chora-xp` has only XP's
-  start menu.
+  menu is gray: `chora-xp` has only XP's start menu. Customize opens
+  Customize Start Menu, whose OK changes the setting `start_menu` at
+  once: large or small icons for the programs, how many of them the left
+  column lists, 0 to 30 and no more than fit above the taskbar, whether
+  All Programs and the Control Panel open when the pointer rests on them,
+  and which places the right column shows. A browser and a mail program
+  at the top, marks of new programs and recent documents are gray.
 
 A click on the clock, Adjust Date/Time of the clock menu and
 Control Panel > Date and Time open XP's Date and Time Properties, drawn
@@ -2550,6 +2555,7 @@ that the file leaves out takes its default:
 | `wallpaper` | Bliss if installed, else Bløff | `picture`: `default`, `none` or `{file: PATH}` with an absolute path of a PNG, JPEG or SVG file; `position`: `center`, `tile`, `stretch` or `fill`; `color`: red, green and blue of the desktop |
 | `tasks_per_output` | `false` | each taskbar lists only the windows of its own output; off, every taskbar of a screen lists all windows. The taskbar of a virtual output, such as a face of the cube of the construct, always lists only its own windows |
 | `taskbar` | locked, on top, with the clock, with the pager | `locked`, `auto_hide`, `on_top` and `clock`, as Taskbar and Start Menu Properties; `pager: false` leaves out the buttons of the desktops next to the tray, which XP has not |
+| `start_menu` | large icons, 6 programs, with a pause, no place hidden | `icons`: `large` or `small`; `count`: 0 to 30; `open_on_hover`; `hidden`: a list of `documents`, `pictures`, `music`, `computer`, `control_panel`, `help`, `search` and `run`, as Customize Start Menu |
 | `effects` | all on | `wobbly`, `lamp`, `cube` and `sounds`, as Control Panel > Effects |
 | `bindings` | the keys of xp, see below | a key and its action, as in the other looks: `terminal` is not one for xp, but `launcher`, `keys`, `chat`, `lock`, `power`, `screenshot`, `close`, `{volume: up\|down\|mute}`, `{volume: {set: N}}` and `{cube: left\|right}` are, and so are the actions of xp itself: `files`, `desktop`, `tap`, `start`, `{switch: next\|previous}`, `{carry: left\|right}` and `cube` (with a pointer button). A binding to `terminal`, `run`, `give`, `drag` or `desk` is dropped with a warning, and so is `cube` on a key that is no pointer button, or a pointer button with another action. `settings.set` merges the map and `null` removes a key; `settings.reload` and `settings.set` grab the new keys at once |
 | `test_accept_injected_keys` | `false` | for tests only: the bindings take the keys of `input.inject` as keys of the user (see [Injected keys](#injected-keys)) |

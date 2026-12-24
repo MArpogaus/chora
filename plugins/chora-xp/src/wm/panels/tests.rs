@@ -37,6 +37,7 @@ fn page_of(wm: &mut Wm, i: usize) -> dialog::Page {
         Panel::Clock(panel) => panel.page(&wm.theme, now),
         Panel::Display(panel) => panel.page(&mut wm.theme),
         Panel::Effects(panel) => panel.page(),
+        Panel::Start(panel) => panel.page(&wm.theme),
         Panel::Help(panel) => panel.page(&wm.theme),
     }
 }
@@ -742,6 +743,38 @@ mod taskbar_settings {
             let start = page.controls.iter().any(|c| c.name == "xp");
             assert_eq!(start, act == Act::StartProperties, "{act:?}");
         }
+    }
+
+    /// Customize of the tab Start Menu opens its dialog, and OK changes the
+    /// start menu.
+    #[test]
+    fn customize_changes_the_start_menu() {
+        let (mut wm, _methods) = wm_on_fake_core("customize");
+        wm.act(Act::StartProperties, area_of(&wm));
+        for _ in 0..2 {
+            let i = index_of(&wm, |p| matches!(p, Panel::Taskbar(_)));
+            click(&mut wm, i, "customize-start");
+        }
+        assert_eq!(wm.panels.len(), 2, "one, on top of the properties");
+        let i = index_of(&wm, |p| matches!(p, Panel::Start(_)));
+        click(&mut wm, i, "tab-1");
+        click(&mut wm, i, "Search");
+        click(&mut wm, i, "ok");
+        assert_eq!(wm.panels.len(), 1, "OK closes it");
+        let hidden = &wm.settings.value.start_menu.hidden;
+        assert!(hidden.contains(&crate::start_dialog::Place::Search));
+    }
+
+    /// A start button on a low output opens a menu that fits there.
+    #[test]
+    fn the_start_menu_fits_the_output_that_opens_it() {
+        let (mut wm, _methods) = wm_on_fake_core("fit-menu");
+        wm.settings.value.start_menu.count = 30;
+        assert_ne!(wm.fit_menu([0, 0, 1280, 770]).len(), 0);
+        let high = wm.menu.count();
+        assert!(wm.fit_menu([0, 0, 1280, 770]).is_empty(), "it fits already");
+        assert_ne!(wm.fit_menu([0, 0, 800, 450]).len(), 0);
+        assert!(wm.menu.count() < high);
     }
 
     /// Apply keeps the Taskbar dialog open, and the page that shows the

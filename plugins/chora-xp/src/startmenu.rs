@@ -16,6 +16,7 @@ use crate::{
     context::{Key, wrap},
     control::{self, Setting},
     desktop_icons, sheets,
+    start_dialog::{self, Place},
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
@@ -31,12 +32,8 @@ const LEFT: i32 = 190;
 const TILE: i32 = 48;
 const TILE_X: i32 = 7;
 const TILE_Y: i32 = (HEADER - TILE) / 2;
-const PROGRAM_ROW: i32 = 34;
-const PINNED_ROW: i32 = 42;
 const PLACE_ROW: i32 = 26;
 const SEPARATOR: i32 = 8;
-/// XP lists this many programs below the pinned ones.
-const RECENT: usize = 6;
 const ALL_PROGRAMS: i32 = 26;
 /// XP opens and closes cascades after the pointer rests this long: 400
 /// milliseconds, on the label of a row as well as on its arrow.
@@ -45,7 +42,8 @@ const GROUP: &str = "xp-menu";
 /// The node that takes the keyboard while the menu is open.
 pub const FOCUS: &str = GROUP;
 const FRAME_ID: &str = "xp-menu-frame";
-const CONTROL_PANEL: &str = "Control Panel";
+/// The side of the icons of the places and of the footer.
+const LARGE_PLACE: i32 = 24;
 
 /// What an entry does.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,6 +79,8 @@ struct Entry {
     action: Action,
     /// All Programs and the Control Panel open a cascade.
     cascade: bool,
+    /// The side of the icon.
+    side: i32,
     /// The rectangle in the menu.
     rect: Rect,
 }
@@ -142,17 +142,30 @@ pub struct Menu {
     pending: Option<(Instant, Press)>,
     /// The entry or the row whose context menu is open: it stays lit.
     held: Option<Press>,
+    /// The programs that it has room for, up to the number of the settings.
+    count: usize,
+    /// The cascades open when the pointer rests on their entry.
+    open_on_hover: bool,
 }
 
 impl Menu {
     /// Lays out the menu.
     /// XP: 4 pixels from the column, 6 from its right and bottom.
     /// Without desktop files, All Programs runs the launcher.
-    pub fn new(config: &Config, apps: Vec<Node>, theme: &Theme, icons: &mut Icons) -> Self {
+    /// Above a taskbar, the menu is at most `height` pixels high.
+    pub fn new(
+        config: &Config,
+        apps: Vec<Node>,
+        theme: &Theme,
+        icons: &mut Icons,
+        height: i32,
+    ) -> Self {
+        let count = room(&config.start_menu, height);
+        let pinned = rows_of(config.start_menu.icons).pinned;
         let places = places(config, icons);
         let mut pool = fill_pool(config, &apps, &apps::terminal_emulators());
-        pool.truncate(RECENT.saturating_sub(config.programs.len()));
-        let mut entries = programs(config, icons, &pool);
+        pool.truncate(count.saturating_sub(config.programs.len()));
+        let mut entries = programs(config, icons, &pool, count);
         let body = body_height(&entries, &places);
         let height = HEADER + 1 + body + 1 + FOOTER;
         let top = HEADER + 1;
@@ -164,7 +177,7 @@ impl Menu {
         ];
         let mut separators = vec![[FRAME + 2, all[1] - 2 - SEPARATOR, LEFT - 8, SEPARATOR]];
         if entries.len() > 2 {
-            separators.push([FRAME + 2, top + 2 * PINNED_ROW, LEFT - 8, SEPARATOR]);
+            separators.push([FRAME + 2, top + 2 * pinned, LEFT - 8, SEPARATOR]);
         }
         separators.extend(place_separators(&places, top));
         entries.push(Entry {
@@ -175,6 +188,7 @@ impl Menu {
             kind: Kind::AllPrograms,
             action: Action::Run(config.launcher.clone()),
             cascade: !apps.is_empty(),
+            side: LARGE_PLACE,
             rect: all,
         });
         entries.extend(places);
@@ -201,7 +215,14 @@ impl Menu {
             margins: Margins::of(theme),
             pending: None,
             held: None,
+            count,
+            open_on_hover: config.start_menu.open_on_hover,
         }
+    }
+
+    /// How many programs the left column has room for.
+    pub const fn count(&self) -> usize {
+        self.count
     }
 
     /// Creates the hidden menu under a node: the frame, the header and
@@ -406,16 +427,10 @@ impl Menu {
         }
     }
 
-    /// The menu of other programs and places, made again under its node.
-    pub fn rebuild(
-        &mut self,
-        config: &Config,
-        apps: Vec<Node>,
-        theme: &mut Theme,
-        icons: &mut Icons,
-    ) -> Vec<Command> {
-        let parent = self.parent.clone();
-        *self = Self::new(config, apps, theme, icons);
+    /// Another menu takes the place of this one, under its node.
+    pub fn replace(&mut self, menu: Self, theme: &mut Theme) -> Vec<Command> {
+        let parent = std::mem::take(&mut self.parent);
+        *self = menu;
         let mut commands = vec![Command::Remove {
             id: GROUP.into(),
             to: None,
@@ -435,7 +450,7 @@ impl Menu {
         if !on && self.held == Some(part) {
             return Vec::new();
         }
-        if on {
+        if on && self.open_on_hover {
             self.pending = Some((clock::now() + HOVER_DELAY, part));
         }
         match part {
@@ -896,8 +911,9 @@ fn ink_of(path: &Path) -> Option<(f64, f64)> {
 
 /// The programs of the left column, below each other: the terminal of
 /// the settings first.
-fn programs(config: &Config, icons: &mut Icons, extra: &[&Node]) -> Vec<Entry> {
+fn programs(config: &Config, icons: &mut Icons, extra: &[&Node], count: usize) -> Vec<Entry> {
     let top = HEADER + 1 + 5;
+    let rows = rows_of(config.start_menu.icons);
     let pinned = [
         (
             "Terminal",
@@ -925,33 +941,32 @@ fn programs(config: &Config, icons: &mut Icons, extra: &[&Node]) -> Vec<Entry> {
             kind: Kind::Program,
             action: Action::Run(command),
             cascade: false,
-            rect: [FRAME + 2, top + i * PINNED_ROW, LEFT - 4, PINNED_ROW],
+            side: rows.side,
+            rect: [FRAME + 2, top + i * rows.pinned, LEFT - 4, rows.pinned],
         })
         .collect();
-    let recent = top + 2 * PINNED_ROW + SEPARATOR;
-    entries.extend(config.programs.iter().zip(0..).map(|(program, i)| Entry {
-        title: program.title.clone(),
-        subtitle: None,
-        icon: program_art(icons, &program.icon),
-        bold: false,
-        kind: Kind::Program,
-        action: Action::Run(program.command.clone()),
-        cascade: false,
-        rect: [FRAME + 2, recent + i * PROGRAM_ROW, LEFT - 4, PROGRAM_ROW],
-    }));
-    let first = i32::try_from(config.programs.len()).unwrap_or(0);
-    entries.extend(extra.iter().zip(first..).map(|(node, i)| Entry {
-        title: node.title.clone(),
-        subtitle: None,
-        icon: program_art(icons, &node.icon),
-        bold: false,
-        kind: Kind::Program,
-        action: Action::Run(match &node.kind {
+    let recent = top + 2 * rows.pinned + SEPARATOR;
+    let listed = (config.programs.iter())
+        .map(|p| (&p.title, &p.icon, p.command.clone()))
+        .take(count);
+    let filled = extra.iter().map(|node| {
+        let command = match &node.kind {
             apps::Kind::Run(command) => command.clone(),
             _ => String::new(),
-        }),
+        };
+        (&node.title, &node.icon, command)
+    });
+    let all = listed.chain(filled).zip(0..);
+    entries.extend(all.map(|((title, icon, command), i)| Entry {
+        title: title.clone(),
+        subtitle: None,
+        icon: program_art(icons, icon),
+        bold: false,
+        kind: Kind::Program,
+        action: Action::Run(command),
         cascade: false,
-        rect: [FRAME + 2, recent + i * PROGRAM_ROW, LEFT - 4, PROGRAM_ROW],
+        side: rows.side,
+        rect: [FRAME + 2, recent + i * rows.program, LEFT - 4, rows.program],
     }));
     entries
 }
@@ -1016,7 +1031,8 @@ fn full_name(passwd: &str, login: &str) -> Option<String> {
     (!name.is_empty()).then(|| name.to_string())
 }
 
-/// The places of the right column; an empty title is a separator.
+/// The places of the right column that the settings show; `None` is a
+/// separator, drawn between two places only.
 ///
 /// The user directories, else the folders of XP's names in the home
 /// directory.
@@ -1030,42 +1046,48 @@ fn places(config: &Config, icons: &mut Icons) -> Vec<Entry> {
     };
     let run = |command: &str| Action::Run(command.into());
     let list = [
-        (
-            "My Documents",
+        Some((
+            Place::Documents,
             folder("DOCUMENTS", ""),
             "folder-documents",
             true,
-        ),
-        (
-            "My Pictures",
+        )),
+        Some((
+            Place::Pictures,
             folder("PICTURES", "Pictures"),
             "folder-pictures",
             true,
-        ),
-        ("My Music", folder("MUSIC", "Music"), "folder-music", true),
-        ("My Computer", open(Path::new("/")), "computer", true),
-        ("", run(""), "", false),
-        (CONTROL_PANEL, run(""), "preferences-system", false),
-        ("", run(""), "", false),
-        ("Help and Support", Action::Help, "help-browser", false),
-        ("Search", open(&home), "system-search", false),
-        ("Run...", run(&config.launcher), "system-run", false),
+        )),
+        Some((Place::Music, folder("MUSIC", "Music"), "folder-music", true)),
+        Some((Place::Computer, open(Path::new("/")), "computer", true)),
+        None,
+        Some((Place::ControlPanel, run(""), "preferences-system", false)),
+        None,
+        Some((Place::Help, Action::Help, "help-browser", false)),
+        Some((Place::Search, open(&home), "system-search", false)),
+        Some((Place::Run, run(&config.launcher), "system-run", false)),
     ];
     let mut y = HEADER + 1 + 5;
     let mut entries = Vec::new();
-    for (title, action, icon, bold) in list {
-        if title.is_empty() {
-            y += SEPARATOR;
+    let mut gap = 0;
+    for item in list {
+        let Some((place, action, icon, bold)) = item else {
+            gap = if entries.is_empty() { 0 } else { SEPARATOR };
+            continue;
+        };
+        if config.start_menu.hidden.contains(&place) {
             continue;
         }
+        y += std::mem::take(&mut gap);
         entries.push(Entry {
-            title: title.into(),
+            title: place.title().into(),
             subtitle: None,
             icon: icons.find(icon),
             bold,
             kind: Kind::Place,
             action,
-            cascade: title == CONTROL_PANEL,
+            cascade: place == Place::ControlPanel,
+            side: LARGE_PLACE,
             rect: [
                 FRAME + LEFT + 1 + 2,
                 y,
@@ -1136,7 +1158,7 @@ fn footer(theme: &Theme, height: i32) -> Vec<Entry> {
     let y = height - FOOTER + 4;
     let mut right = WIDTH - 5;
     let mut button = |title: &str, icon: &str, action| {
-        let (pad, side) = icon_box(Kind::Footer);
+        let (pad, side) = (icon_pad(Kind::Footer), LARGE_PLACE);
         let text = theme.text_pixels(title, Font::Ui);
         let w = pad + side + 6 + text + 6;
         right -= w;
@@ -1150,6 +1172,7 @@ fn footer(theme: &Theme, height: i32) -> Vec<Entry> {
             kind: Kind::Footer,
             action,
             cascade: false,
+            side,
             rect,
         }
     };
@@ -1187,7 +1210,7 @@ fn picture(theme: &Theme, entry: &Entry, down: bool) -> Picture {
     if entry.kind == Kind::AllPrograms {
         return all_programs(theme, picture, entry, down);
     }
-    let (pad, icon_size) = icon_box(entry.kind);
+    let (pad, icon_size) = (icon_pad(entry.kind), entry.side);
     if let Some(icon) = &entry.icon {
         picture = picture.file(icon, [pad, (h - icon_size) / 2, icon_size, icon_size]);
     }
@@ -1210,17 +1233,52 @@ fn picture(theme: &Theme, entry: &Entry, down: bool) -> Picture {
     }
 }
 
-/// The left pad and the side of the icon of an entry.
-fn icon_box(kind: Kind) -> (i32, i32) {
+/// The left pad of the icon of an entry.
+const fn icon_pad(kind: Kind) -> i32 {
     match kind {
-        Kind::Program => (3, 32),
-        Kind::Place | Kind::AllPrograms | Kind::Footer => (5, 24),
+        Kind::Program => 3,
+        Kind::Place | Kind::AllPrograms | Kind::Footer => 5,
     }
+}
+
+/// The rows of the left column for a size of the icons.
+struct Rows {
+    /// The height of a program.
+    program: i32,
+    /// The height of the terminal and of the chat, with two lines.
+    pinned: i32,
+    /// The side of an icon.
+    side: i32,
+}
+
+const fn rows_of(icons: start_dialog::Icons) -> Rows {
+    match icons {
+        start_dialog::Icons::Large => Rows {
+            program: 34,
+            pinned: 42,
+            side: 32,
+        },
+        start_dialog::Icons::Small => Rows {
+            program: 22,
+            pinned: 30,
+            side: 16,
+        },
+    }
+}
+
+/// How many programs a menu of a height has room for, up to the number of
+/// the settings.
+pub fn room(settings: &start_dialog::Settings, height: i32) -> usize {
+    let rows = rows_of(settings.icons);
+    let pinned = 5 + 2 * rows.pinned + SEPARATOR;
+    let rest = HEADER + 1 + pinned + SEPARATOR + 2 + ALL_PROGRAMS + 6 + 1 + FOOTER;
+    let fit = (height - rest).max(0) / rows.program;
+    usize::try_from(settings.count.min(fit.unsigned_abs())).unwrap_or(0)
 }
 
 /// Where the text of an entry starts and how wide the row leaves it.
 fn text_box(entry: &Entry) -> (i32, i32) {
-    let (pad, icon_size) = icon_box(entry.kind);
+    let (pad, icon_size) = (icon_pad(entry.kind), entry.side);
     let x = pad + icon_size + if entry.kind == Kind::Footer { 6 } else { 3 };
     let arrow = if entry.cascade { 12 } else { 0 };
     (x, entry.rect[2] - x - 4 - arrow)
@@ -1310,7 +1368,7 @@ mod tests {
     #[test]
     fn the_columns_have_the_height_of_xp() {
         let mut icons = sheets::tests::icons();
-        let programs = programs(&config(), &mut icons, &[]);
+        let programs = programs(&config(), &mut icons, &[], 6);
         assert_eq!(programs[0].action, Action::Run("kitty".into()));
         let places = places(&config(), &mut icons);
         assert!(body_height(&programs, &places) < 330);
@@ -1320,7 +1378,7 @@ mod tests {
             .filter(|e| e.cascade)
             .map(|e| e.title.as_str())
             .collect();
-        assert_eq!(cascades, [CONTROL_PANEL]);
+        assert_eq!(cascades, ["Control Panel"]);
     }
 
     const WHITE: [u8; 3] = [255, 255, 255];
@@ -1396,7 +1454,7 @@ mod tests {
     fn the_pinned_rows_have_plain_subtitles_and_the_recent_rows_none() {
         let mut icons = sheets::tests::icons();
         let config = with_programs(3);
-        let programs = programs(&config, &mut icons, &[]);
+        let programs = programs(&config, &mut icons, &[], 6);
         assert_eq!(programs[0].title, "Terminal");
         assert_eq!(programs[1].title, "Chat with a helper");
         assert_eq!(programs[1].action, Action::Run("chora-chat".into()));
@@ -1410,7 +1468,7 @@ mod tests {
         for entry in &programs {
             if let Some(sub) = &entry.subtitle {
                 assert!(!commands.contains(sub), "{sub} is a command");
-                assert_eq!(entry.rect[3], PINNED_ROW);
+                assert_eq!(entry.rect[3], 42);
             }
         }
         assert!(
@@ -1418,14 +1476,14 @@ mod tests {
                 .iter()
                 .all(|e| e.subtitle.is_none() && !e.bold)
         );
-        assert!(programs[2..].iter().all(|e| e.rect[3] == PROGRAM_ROW));
+        assert!(programs[2..].iter().all(|e| e.rect[3] == 34));
     }
 
     #[test]
     fn the_menu_has_no_filler_when_the_left_column_is_the_taller() {
         let mut icons = sheets::tests::icons();
         let config = with_programs(4);
-        let programs = programs(&config, &mut icons, &[]);
+        let programs = programs(&config, &mut icons, &[], 6);
         let places = places(&config, &mut icons);
         let top = HEADER + 1;
         let body = body_height(&programs, &places);
@@ -1458,7 +1516,7 @@ mod tests {
             },
             app("Loose"),
         ];
-        let menu = Menu::new(&config(), apps, &theme, &mut icons);
+        let menu = Menu::new(&config(), apps, &theme, &mut icons, 770);
         assert_eq!(menu.entries[2].title, "Notepad");
         assert_eq!(menu.entries[2].kind, Kind::Program);
         assert_eq!(menu.entries[2].action, Action::Run("run-Notepad".into()));
@@ -1533,7 +1591,7 @@ mod tests {
             },
             app("Loose"),
         ];
-        let menu = Menu::new(&config(), apps, &theme, &mut icons);
+        let menu = Menu::new(&config(), apps, &theme, &mut icons, 770);
         let programs: Vec<&Entry> = menu
             .entries
             .iter()
@@ -1563,7 +1621,7 @@ mod tests {
     fn the_first_rows_of_both_columns_stand_a_gap_under_the_header() {
         let (theme, cache) = crate::dialog::tests::theme("startmenu-gap");
         let mut icons = sheets::tests::icons();
-        let menu = Menu::new(&with_programs(3), Vec::new(), &theme, &mut icons);
+        let menu = Menu::new(&with_programs(3), Vec::new(), &theme, &mut icons, 770);
         let header = theme.size(sheets::WINXP, "startmenu-header").unwrap()[1];
         for kind in [Kind::Program, Kind::Place] {
             let first = menu
@@ -1585,7 +1643,7 @@ mod tests {
     fn no_entry_of_the_menu_has_a_clipped_text_or_an_icon_of_another_size() {
         let (theme, cache) = crate::dialog::tests::theme("startmenu-audit");
         let mut icons = sheets::tests::icons();
-        let menu = Menu::new(&with_programs(6), Vec::new(), &theme, &mut icons);
+        let menu = Menu::new(&with_programs(6), Vec::new(), &theme, &mut icons, 770);
         let mut found = Vec::new();
         for entry in &menu.entries {
             for down in [false, true] {
@@ -1610,7 +1668,7 @@ mod tests {
         let mut icons = sheets::tests::icons();
         let mut config = with_programs(3);
         config.programs[0].title = "ImageMagick (color depth and other settings)".into();
-        let menu = Menu::new(&config, Vec::new(), &theme, &mut icons);
+        let menu = Menu::new(&config, Vec::new(), &theme, &mut icons, 770);
         let entry = menu
             .entries
             .iter()
@@ -1635,7 +1693,7 @@ mod tests {
         let mut icons = sheets::tests::icons();
         let mut config = with_programs(3);
         config.programs[0].title = "ImageMagick (color depth=q16) and other settings".into();
-        let menu = Menu::new(&config, Vec::new(), &theme, &mut icons);
+        let menu = Menu::new(&config, Vec::new(), &theme, &mut icons, 770);
         let node = |prefix: &str| {
             let i = menu
                 .entries
@@ -1748,7 +1806,7 @@ mod tests {
     fn resting_on_the_label_of_the_control_panel_opens_its_cascade_after_400_ms() {
         let (mut theme, cache) = crate::dialog::tests::theme("rest");
         let mut icons = sheets::tests::icons();
-        let mut menu = Menu::new(&config(), Vec::new(), &theme, &mut icons);
+        let mut menu = Menu::new(&config(), Vec::new(), &theme, &mut icons, 770);
         menu.control = vec![Node {
             title: "Display".into(),
             icon: String::new(),
@@ -1757,7 +1815,7 @@ mod tests {
         let index = menu
             .entries
             .iter()
-            .position(|e| e.title == CONTROL_PANEL)
+            .position(|e| e.title == "Control Panel")
             .unwrap();
         let start = Instant::now();
         menu.hover(&mut theme, &item_id(index), true);
@@ -1802,7 +1860,7 @@ mod tests {
             icon: String::new(),
             kind: apps::Kind::Group(vec![run("calc")]),
         }];
-        let mut menu = Menu::new(&config(), apps, &theme, &mut icons);
+        let mut menu = Menu::new(&config(), apps, &theme, &mut icons, 770);
         let mut key = |menu: &mut Menu, k: &str| menu.key(&mut theme, &mut icons, k);
         key(&mut menu, "Down");
         assert_eq!(menu.entries[menu.hovered.unwrap()].title, "Terminal");
@@ -1838,7 +1896,7 @@ mod tests {
             icon: String::new(),
             kind: apps::Kind::Group(vec![run("calc")]),
         }];
-        let mut menu = Menu::new(&config(), apps, &theme, &mut icons);
+        let mut menu = Menu::new(&config(), apps, &theme, &mut icons, 770);
         menu.key(&mut theme, &mut icons, "Down");
         down_to_all_programs(&mut menu, &mut theme, &mut icons);
         menu.key(&mut theme, &mut icons, "Right");
@@ -1862,7 +1920,7 @@ mod tests {
             icon: String::new(),
             kind: apps::Kind::Run("calc".into()),
         };
-        let mut menu = Menu::new(&config(), vec![program], &theme, &mut icons);
+        let mut menu = Menu::new(&config(), vec![program], &theme, &mut icons, 770);
         menu.open("VIRTUAL-5", [0, 740], [0, 0, 1280, 740], Vec::new());
         let all = (menu.entries.iter())
             .position(|e| e.kind == Kind::AllPrograms)
@@ -1882,7 +1940,7 @@ mod tests {
     fn the_keys_leave_out_log_off_and_turn_off() {
         let (mut theme, cache) = crate::dialog::tests::theme("startfooter");
         let mut icons = sheets::tests::icons();
-        let mut menu = Menu::new(&config(), Vec::new(), &theme, &mut icons);
+        let mut menu = Menu::new(&config(), Vec::new(), &theme, &mut icons, 770);
         for key in [
             "Down", "Down", "Down", "Right", "Down", "Down", "Left", "Up",
         ] {
@@ -1935,5 +1993,67 @@ mod tests {
         assert!(is_fragment(&draw("dots.png", 8)), "dots on white");
         assert!(!is_fragment(&draw("solid.png", 1)), "a filled square");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Customize Start Menu: small icons, the number of the programs and
+    /// the places that show. No separator stands beside nothing.
+    #[test]
+    fn the_menu_follows_its_settings() {
+        let (theme, cache) = crate::dialog::tests::theme("customized");
+        let mut icons = crate::sheets::icons(&theme);
+        let mut config = with_programs(6);
+        config.start_menu.icons = start_dialog::Icons::Small;
+        config.start_menu.count = 4;
+        config.start_menu.hidden = [
+            Place::Documents,
+            Place::Pictures,
+            Place::Music,
+            Place::Computer,
+            Place::Run,
+        ]
+        .into();
+        let menu = Menu::new(&config, Vec::new(), &theme, &mut icons, 770);
+        let of = |kind| menu.entries.iter().filter(move |e| e.kind == kind);
+        assert_eq!(of(Kind::Program).count(), 2 + 4);
+        assert!(of(Kind::Program).all(|e| e.side == 16 && e.rect[3] <= 30));
+        let places: Vec<&str> = of(Kind::Place).map(|e| e.title.as_str()).collect();
+        assert_eq!(places, ["Control Panel", "Help and Support", "Search"]);
+        let right = menu.separators.iter().filter(|r| r[0] > LEFT).count();
+        assert_eq!(right, 1, "one between the Control Panel and Help");
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// The programs that do not fit above the taskbar stay in All Programs:
+    /// the header of a menu of 30 would lie above the screen.
+    #[test]
+    fn the_menu_never_grows_past_the_work_area() {
+        let (theme, cache) = crate::dialog::tests::theme("room");
+        let mut icons = crate::sheets::icons(&theme);
+        for size in [start_dialog::Icons::Large, start_dialog::Icons::Small] {
+            for height in [480, 690, 770] {
+                let mut config = with_programs(30);
+                config.start_menu.icons = size;
+                config.start_menu.count = 30;
+                let menu = Menu::new(&config, Vec::new(), &theme, &mut icons, height);
+                assert!(menu.height <= height, "{} in {height}", menu.height);
+                assert!(menu.height + rows_of(size).program > height || menu.count == 30);
+            }
+        }
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// Without "Open submenus when I pause on them" only a click opens one.
+    #[test]
+    fn a_pause_opens_nothing_when_the_setting_is_off() {
+        let (mut theme, cache) = crate::dialog::tests::theme("no-pause");
+        let mut icons = crate::sheets::icons(&theme);
+        let mut config = config();
+        for on in [true, false] {
+            config.start_menu.open_on_hover = on;
+            let mut menu = Menu::new(&config, Vec::new(), &theme, &mut icons, 770);
+            menu.hover(&mut theme, "xp-item-0", true);
+            assert_eq!(menu.due().is_some(), on);
+        }
+        let _ = std::fs::remove_dir_all(cache);
     }
 }

@@ -350,6 +350,11 @@ pub fn field([x, y, w, h]: Rect) -> String {
     )
 }
 
+/// The two arrow buttons of a spin box of a size.
+pub fn spin([_, _, w, h]: Rect) -> Picture {
+    Picture::new(w, h).svg(arrow_button([0, 0, w, h], true))
+}
+
 /// The blue button of a drop-down list or of a spin box, in a
 /// rectangle: a down arrow, or arrows up and down.
 #[allow(clippy::many_single_char_names, reason = "coordinates")]

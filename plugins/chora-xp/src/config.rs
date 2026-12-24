@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use crate::{control::Toggles, taskbar, theme::Theme, wallpaper};
+use crate::{control::Toggles, start_dialog, taskbar, theme::Theme, wallpaper};
 use chora_kit::actions::{Step, System, Turn};
 use chora_kit::settings::{Common, Settings};
 
@@ -47,6 +47,25 @@ pub struct Wallpaper {
 }
 
 impl Wallpaper {
+    /// A missing file may come back, for example with a disk; a device
+    /// or a FIFO never is a picture.
+    fn check(&self) -> Result<(), String> {
+        if let Picture::File(file) = &self.picture
+            && !file.is_absolute()
+        {
+            return Err(format!(
+                "wallpaper.picture: {} is no absolute path",
+                file.display()
+            ));
+        }
+        if let Picture::File(file) = &self.picture
+            && file.exists()
+        {
+            chora_kit::check_file(file).map_err(|e| format!("wallpaper.picture: {e}"))?;
+        }
+        Ok(())
+    }
+
     /// The file of the picture, with XP's Bliss when it is installed, else
     /// Bløff of the theme, as the default.
     pub fn file(&self, theme: &Theme) -> Option<PathBuf> {
@@ -187,6 +206,7 @@ pub struct Config {
     pub clock_format: String,
     pub wallpaper: Wallpaper,
     pub taskbar: taskbar::Settings,
+    pub start_menu: start_dialog::Settings,
     pub effects: Toggles,
     pub session: Session,
 }
@@ -216,8 +236,6 @@ impl Settings for Config {
     /// fail the settings, as a binding that is no key does.
     /// The clock fits the tray of the taskbar; a long format such as
     /// 600 times %A made a text of kilobytes each minute (W10).
-    /// A missing file may come back, for example with a disk; a device
-    /// or a FIFO never is a picture.
     fn check(&self) -> Result<(), String> {
         let mut keys = std::collections::BTreeMap::new();
         for binding in self.common.bindings.keys() {
@@ -252,6 +270,9 @@ impl Settings for Config {
         {
             return Err("programs: a program without a title or a command".into());
         }
+        if self.start_menu.count > start_dialog::MOST {
+            return Err(format!("start_menu.count: at most {}", start_dialog::MOST));
+        }
         if self.clock_format.chars().count() > 64 {
             return Err("clock_format: at most 64 characters".into());
         }
@@ -263,20 +284,7 @@ impl Settings for Config {
                 self.clock_format
             ));
         }
-        if let Picture::File(file) = &self.wallpaper.picture
-            && !file.is_absolute()
-        {
-            return Err(format!(
-                "wallpaper.picture: {} is no absolute path",
-                file.display()
-            ));
-        }
-        if let Picture::File(file) = &self.wallpaper.picture
-            && file.exists()
-        {
-            chora_kit::check_file(file).map_err(|e| format!("wallpaper.picture: {e}"))?;
-        }
-        Ok(())
+        self.wallpaper.check()
     }
 }
 

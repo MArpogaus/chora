@@ -146,7 +146,8 @@ impl Wm {
                 };
                 let (origin, area) = (bar.origin(), bar.usable());
                 let control = self.control_panel();
-                let mut commands = self.menu.open(&output, origin, area, control);
+                let mut commands = self.fit_menu(area);
+                commands.extend(self.menu.open(&output, origin, area, control));
                 self.menu_opened();
                 commands.extend(self.start_look(&output));
                 commands.push(Command::FocusNode {

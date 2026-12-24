@@ -161,7 +161,7 @@ impl DateDialog {
             );
             controls.extend([
                 Control::area("month", MONTH, self.month_box()),
-                Control::area("year", YEAR_SPIN, spin(YEAR_SPIN)),
+                Control::area("year", YEAR_SPIN, dialog::spin(YEAR_SPIN)),
                 Control::area("calendar", CALENDAR, self.calendar()),
                 Control::area("clock", CLOCK, clock_face(now)).enabled(false),
                 Control::area("time", TIME, time_box(now)).enabled(false),
@@ -353,11 +353,6 @@ fn cell(col: usize, row: usize, width: i32, top: i32) -> Rect {
     let x = 2 + c * width / 7;
     let next = 2 + (c + 1) * width / 7;
     [x, 2 + HEADER + top + r * CELL_HEIGHT, next - x, CELL_HEIGHT]
-}
-
-/// The two arrow buttons of a spin box of a size.
-fn spin([_, _, w, h]: Rect) -> Picture {
-    Picture::new(w, h).svg(dialog::arrow_button([0, 0, w, h], true))
 }
 
 /// The digital time in its field, with the spin box at the right.

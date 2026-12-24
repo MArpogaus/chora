@@ -3,7 +3,7 @@
 //! preview of the taskbar, and the tab Start Menu with the two styles of
 //! the start menu. What chora-xp lacks is gray: grouping of similar task
 //! buttons, Quick Launch, hiding inactive icons, the classic start menu
-//! and the Customize buttons.
+//! and the other Customize buttons.
 
 use std::fmt::Write as _;
 
@@ -36,6 +36,8 @@ pub enum Outcome {
     Apply(Settings, bool),
     /// Close without a change.
     Close,
+    /// Open Customize Start Menu.
+    Customize,
 }
 
 /// The open dialog: the settings of the session and the ones that the
@@ -160,6 +162,7 @@ impl TaskbarDialog {
             "clock" => s.clock = !s.clock,
             "ok" => return Outcome::Apply(self.shown, true),
             "cancel" => return Outcome::Close,
+            "customize-start" => return Outcome::Customize,
             "apply" => {
                 self.applied = self.shown;
                 return Outcome::Apply(self.shown, false);
@@ -204,7 +207,7 @@ fn start_menu_tab(theme: &mut Theme, body: &mut Picture, controls: &mut Vec<Cont
     picture = gray(picture, "earlier versions.", 313);
     controls.extend([
         Control::radio("xp", "Start menu", [25, 226, 200, CHECK], true),
-        Control::push("customize", "Customize...", [292, 226]).enabled(false),
+        Control::push("customize-start", "Customize...", [292, 226]),
         Control::radio(
             "classic",
             "Classic Start menu",
