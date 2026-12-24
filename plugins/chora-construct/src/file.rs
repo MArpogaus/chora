@@ -104,6 +104,15 @@ pub struct PaneFile {
     pub placed: bool,
 }
 
+impl PaneFile {
+    /// The window comes in the hand of the person: placed, but with no
+    /// place yet. It gets one where the hand drops it.
+    #[must_use]
+    pub const fn in_the_hand(&self) -> bool {
+        self.placed && self.at.is_none() && self.seat.is_none()
+    }
+}
+
 /// A construct as its file has it.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

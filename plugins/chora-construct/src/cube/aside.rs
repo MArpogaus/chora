@@ -382,10 +382,13 @@ impl Construct {
     /// stands back, a pane that lands where the cube covers it, or where
     /// it covers another pane, goes to the nearest free slot first
     /// (`make_room`), so that it shows where the person sees it. It stays
-    /// there after a step in, and the way to it stays open (co-67).
+    /// there after a step in, and the way to it stays open (co-67). A
+    /// window in the hand of the person moves nothing: its drop finds room.
     pub(crate) fn show_new_pane(&mut self, file: Option<&PaneFile>) -> Result<(), ClientError> {
+        let held = file.is_some_and(PaneFile::in_the_hand);
         if let Some(i) = self.panes.len().checked_sub(1)
             && !self.seat_new(i, file)?
+            && !held
         {
             self.make_room(i, None)?;
         }

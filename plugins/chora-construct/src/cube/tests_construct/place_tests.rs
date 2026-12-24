@@ -449,6 +449,41 @@ fn the_panes_of_a_row_laid_again_glide_to_their_places() {
     );
 }
 
+/// Owner 12-23 (56.9 s of rec60): mc shrank and went aside by itself as the person took a window of the
+/// cube in the hand. A window in the hand needs no place yet: the panes stand still until the drop.
+#[test]
+fn a_window_in_the_hand_moves_no_pane() {
+    let mut construct = with_panes(
+        "place-hand",
+        &[
+            ("mc", [-300.0, 1100.0], [1280.0, 720.0]),
+            ("foot", [500.0, 1100.0], [1280.0, 720.0]),
+            ("index", [700.0, 1100.0], [1280.0, 720.0]),
+        ],
+    );
+    plugin_panes(&mut construct);
+    stepped_back(&mut construct);
+    laid(&mut construct);
+    let stands = |construct: &Construct| {
+        let of_three = |p: &Pane| (p.at, p.yaw);
+        construct.panes[..3]
+            .iter()
+            .map(of_three)
+            .collect::<Vec<_>>()
+    };
+    let before = stands(&construct);
+    let new = opened(&mut construct, "sunset", [-100.0, 1100.0]);
+    let in_hand = crate::file::PaneFile {
+        size: Some([1280.0, 720.0]),
+        placed: true,
+        ..Default::default()
+    };
+    construct.show_new_pane(Some(&in_hand)).unwrap();
+    assert_eq!(stands(&construct), before, "a pane moved for the hand");
+    construct.make_room(new, None).unwrap();
+    assert_ne!(stands(&construct), before, "the drop finds room");
+}
+
 /// Beat 3 stage 8 (rc 11, F7, sh-89): two panes beside the cube on the left and a wide Index on the right.
 /// A pane that opens over the cube joins the side with fewer panes, the right, though it opened nearer the
 /// left.
