@@ -184,6 +184,40 @@ pub struct Material {
     pub saturation: f64,
 }
 
+/// The shadow of a capsule, 0 1 2 at 0.06 and 0 4 12 at 0.08, with no
+/// third layer: the tall shadow of a panel shows under a label as a grey
+/// smudge three times its height.
+const CAPSULE_SHADOWS: [Shadow; 3] = [
+    Shadow {
+        y: 1.0,
+        blur: 2.0,
+        alpha: 0.06,
+    },
+    Shadow {
+        y: 4.0,
+        blur: 12.0,
+        alpha: 0.08,
+    },
+    Shadow {
+        y: 0.0,
+        blur: 2.0,
+        alpha: 0.0,
+    },
+];
+
+impl Material {
+    /// The layers of the shadow of a surface of `height`: up to
+    /// [`CAPSULE`] high those of a capsule.
+    #[must_use]
+    pub fn shadows_of(&self, height: f64) -> [Shadow; 3] {
+        if height <= CAPSULE {
+            CAPSULE_SHADOWS
+        } else {
+            self.shadows
+        }
+    }
+}
+
 /// The accent, the one hue: rings, focus, selection, caret, lit edges.
 pub const ACCENT: [f64; 3] = [rgb(0x26), rgb(0x80), rgb(0xB4)];
 
@@ -443,6 +477,17 @@ pub fn caps(chord: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     /// The mix of the two themes runs from the light glass to the dark one (dj1-11).
+    /// The voice island had the shadow of a panel, a grey smudge 70 px
+    /// high on the light ground (12-24).
+    #[test]
+    fn a_capsule_has_the_short_shadow_in_every_glass() {
+        for material in [Material::of(false), Material::of(true)] {
+            let low = material.shadows_of(CAPSULE);
+            assert!(low.iter().all(|l| l.y + l.blur <= 16.0), "{low:?}");
+            assert_eq!(material.shadows_of(CAPSULE + 1.0), material.shadows);
+        }
+    }
+
     #[test]
     fn a_mix_of_the_two_materials_runs_from_one_to_the_other() {
         let (light, dark) = (Material::of(false), Material::of(true));

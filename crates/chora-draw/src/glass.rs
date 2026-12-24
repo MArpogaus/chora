@@ -117,12 +117,13 @@ pub fn backdrop(
 #[must_use]
 pub fn shadow(theme: &mut Theme, [w, h]: [f64; 2], radius: f64, m: &Material, ask: bool) -> String {
     let reach = f64::from(REACH);
+    let shadows = m.shadows_of(h);
     let (pw, ph) = (w + 2.0 * reach, h + 2.0 * reach);
     let shape = rounded(reach, reach, w, h, radius);
     let mut body = format!(
         r#"<defs><mask id="out" maskUnits="userSpaceOnUse" x="0" y="0" width="{pw}" height="{ph}"><rect width="{pw}" height="{ph}" fill="white"/><path d="{shape}" fill="black"/></mask>"#
     );
-    for (k, layer) in m.shadows.iter().enumerate() {
+    for (k, layer) in shadows.iter().enumerate() {
         let _ = write!(
             body,
             r#"<filter id="s{k}" filterUnits="userSpaceOnUse" x="0" y="0" width="{pw}" height="{ph}"><feGaussianBlur stdDeviation="{}"/></filter>"#,
@@ -134,7 +135,7 @@ pub fn shadow(theme: &mut Theme, [w, h]: [f64; 2], radius: f64, m: &Material, as
         r#"<filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="{pw}" height="{ph}"><feGaussianBlur stdDeviation="12"/></filter></defs><g mask="url(#out)">"#
     );
     let [r, g, b] = m.shadow_rgb;
-    for (k, layer) in m.shadows.iter().enumerate() {
+    for (k, layer) in shadows.iter().enumerate() {
         let moved = rounded(reach, reach + layer.y, w, h, radius);
         let _ = write!(
             body,
