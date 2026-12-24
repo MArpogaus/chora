@@ -108,6 +108,7 @@ tests/gate-launcher-click.sh
 tests/gate-launcher-mc.sh
 tests/gate-leak-selftest.sh
 tests/gate-leak.sh
+tests/gate-live-check.sh
 tests/gate-looks-move.sh
 tests/gate-mc-column.sh
 tests/gate-mc-handover.sh

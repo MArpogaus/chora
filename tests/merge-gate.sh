@@ -20,6 +20,7 @@
 # and xp on a screen switches its desktops flat with no cube of its own; `playbook-tiling` runs beats 1 to 5 of the playbook and needs beats 3 and 5 green (the panes lie beside the cube clear of each other, sh-89); `cylinder` adds a
 # cylinder of 8 seats beside a cube by key and fills it with a window and a fact (beats 7 and 8: drag, voice words, turn keys, despawn); `cube` shows that xp on the faces of a cube in the
 # construct; `pull` drags a window out of a face of that cube and back; `out` turns the stood-back cube by a drag on a window, shows its keys and closes it.
+# `live-check` runs the measuring script for the real machine in every look.
 # `winit` runs a virtual output with xp in a chora nested on the winit
 # backend; `wm-pane` runs xp and tiling each in a pane of the construct; `pane-keys` gives the keys to the pane that a click chose; `walk` taps the walk keys of the
 # construct and reads the pose of the camera at exact times; `keys` types text
@@ -416,6 +417,7 @@ tiling-bar|BIN=$repo/target/debug tests/gate-tiling-bar.sh && BIN=$repo/target/d
 tiling-theme|BIN=$repo/target/debug tests/gate-tiling-theme.sh
 settings-dark|BIN=$repo/target/debug tests/gate-settings-dark.sh
 settings-dark-paths|BIN=$repo/target/debug tests/gate-settings-dark-paths.sh && BIN=$repo/target/debug tests/gate-settings-dark-paths-selftest.sh
+live-check|BIN=$repo/target/debug tests/gate-live-check.sh
 tiling-disc|BIN=$repo/target/debug tests/gate-tiling-focus-key.sh && BIN=$repo/target/debug tests/gate-tiling-settings.sh && BIN=$repo/target/debug tests/gate-persona-keep.sh
 mc-host|BIN=$repo/target/debug tests/gate-mc-host.sh
 persona-selftest|BIN=$repo/target/debug tests/persona-selftest.sh
