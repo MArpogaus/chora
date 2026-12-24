@@ -37,7 +37,7 @@ pub struct Style {
     pub radius: u32,
     /// Where the words of the rows begin, in pixels from the left edge of
     /// the screen; the box stands in the middle of the screen without it.
-    pub words_at: Option<u32>,
+    pub words_at: Option<f64>,
 }
 
 /// The byte of a channel from 0 to 1, rounded.
@@ -69,7 +69,8 @@ impl Style {
         .map(hex);
         let [selection, chosen] = self.selection.map(hex);
         let place = self.words_at.map_or_else(String::new, |x| {
-            format!("anchor=left\nx-margin={}\n", x.saturating_sub(PAD + 1))
+            let margin = (x - f64::from(PAD) - 1.0).max(0.0);
+            format!("anchor=left\nx-margin={margin:.0}\n")
         });
         format!(
             "# {writer}\n\
@@ -210,7 +211,7 @@ mod tests {
     fn the_words_of_the_box_stand_where_the_look_says() {
         assert!(!STYLE.config("a test").contains("anchor"), "in the middle");
         let placed = Style {
-            words_at: Some(160),
+            words_at: Some(160.0),
             ..STYLE
         };
         let text = placed.config("a test");
