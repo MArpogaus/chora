@@ -376,8 +376,9 @@ impl Construct {
         (self.cube.as_ref()).is_some_and(|c| c.turn.is_some() || c.steps() || c.waits())
     }
 
-    /// Closes the cube: its window manager ends, and its outputs and the
-    /// cube go.
+    /// Closes the cube: its window manager ends, its outputs and the cube
+    /// go, and the floor loses its shadow. The windows on it come back as
+    /// panes, while the camera stays.
     pub(crate) fn close_cube(&mut self) -> Result<(), ClientError> {
         let Some(mut host) = self.cube.take() else {
             return Ok(());
@@ -390,6 +391,7 @@ impl Construct {
             self.tell(&told);
         }
         self.clients.remove(host.client());
+        self.note_returning(host.client());
         host.end_manager();
         self.tell_end(&host);
         self.remove_outputs(&host.outputs);
@@ -399,7 +401,8 @@ impl Construct {
             .map(|id| Command::Remove { id, to: None })
             .collect();
         self.rt.conn.try_apply(removed)?;
-        self.close_modes()
+        self.close_modes()?;
+        self.frame()
     }
 
     /// The shader nodes of the faces, hidden until the first frame: each

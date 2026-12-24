@@ -164,3 +164,39 @@ fn super_x_on_the_way_into_a_pane_closes_that_pane() {
     chora_kit::actions::perform::Host::close(&mut construct).unwrap();
     assert_eq!(closed(&lines), vec!["s1".to_owned()]);
 }
+
+/// Round 1 of the simulated users (12-24): the cube closed, its shadow
+/// stayed on the floor, and the camera flew into the window that came back
+/// from it, which then took the next key of the walk.
+#[test]
+fn a_window_of_a_closed_cube_comes_back_while_the_camera_stays() {
+    let (mut construct, core, lines) = in_a_face_beside_a_pane("close-returns", true);
+    construct.cube.as_mut().unwrap().program = "xp".into();
+    core.model().lock().unwrap().selects = true;
+    construct.close_cube().unwrap();
+    let floor = |line: &&String| line.contains("\"s1\":[");
+    let lines = lines.lock().unwrap().clone();
+    let last = lines.iter().rfind(floor).expect("a new floor");
+    let no_shadow = "\"s1\":[0.0,0.0,0.0,0.0]";
+    assert!(last.contains(no_shadow), "only the pane has one: {last}");
+
+    let claim = crate::update(
+        crate::NAME,
+        PropsUpdate {
+            claim: Some(Some([0.0, 0.0, 1280.0, 800.0])),
+            ..PropsUpdate::default()
+        },
+    );
+    construct.rt.conn.apply(vec![claim]).unwrap();
+    let mut xp = core.connect("xp");
+    xp.apply(vec![Command::Remove {
+        id: "s2".into(),
+        to: Some(crate::NAME.into()),
+    }])
+    .unwrap();
+    construct.window_detached("s2").unwrap();
+    let pane = |p: &crate::Pane| p.window() == Some("s2");
+    assert!(construct.panes.iter().any(pane), "it is a pane");
+    assert!(!construct.flying_into() && !construct.in_pane());
+    assert!(construct.returning.is_empty());
+}

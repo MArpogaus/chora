@@ -291,7 +291,8 @@ impl Construct {
     /// to it, so that it has the keyboard, unless the user is in a window
     /// already (`fly`; off, the camera stays, for a window that comes with
     /// a drag, which places it, so that it takes no seat of a cylinder on
-    /// its own). It owns such a window, and its leave frees it again.
+    /// its own; and for one that comes back as its window manager ended,
+    /// `returning`). It owns such a window, and its leave frees it again.
     pub(crate) fn take_detached(&mut self, surface: &str, fly: bool) -> Result<(), ClientError> {
         let node = self.rt.conn.query(&format!("id:{surface}"))?.pop();
         let Some(node) = node else {
@@ -315,7 +316,8 @@ impl Construct {
         let label = info.app_id.or(info.title).unwrap_or_default();
         self.forget(surface)?;
         self.adopt(surface, &label, file.as_ref(), Hold::Own, handed)?;
-        if fly && handed && takes_the_camera(inside.as_deref()) {
+        let returns = self.returning.remove(surface);
+        if fly && !returns && handed && takes_the_camera(inside.as_deref()) {
             self.fly_to_window(surface)?;
         }
         Ok(())

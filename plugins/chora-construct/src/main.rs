@@ -75,7 +75,7 @@ mod wm;
 mod wobble;
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     path::PathBuf,
     process::ExitCode,
     time::{Duration, Instant},
@@ -757,6 +757,9 @@ struct Construct {
     /// The size that a window had before it filled its pane, by surface: a
     /// drop on a face asks for it.
     own_sizes: BTreeMap<String, [f64; 2]>,
+    /// The windows of a window manager that ended: they come back on their
+    /// own, so the camera stays where the person is.
+    returning: BTreeSet<String>,
     /// The id that the notification server gave the last notice of the construct,
     /// which the next one replaces.
     notice_id: Option<u32>,
@@ -920,6 +923,7 @@ impl Construct {
             unfilled: Vec::new(),
             comes: BTreeMap::new(),
             own_sizes: BTreeMap::new(),
+            returning: BTreeSet::new(),
             notice_id: None,
             glass: Glass::default(),
             pointer: None,

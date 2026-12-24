@@ -155,6 +155,7 @@ impl Construct {
             return self.rt.conn.apply(vec![walk]);
         }
         self.hidden.retain(|s| s != surface);
+        self.returning.remove(surface);
         self.forget(surface)
     }
 

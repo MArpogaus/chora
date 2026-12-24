@@ -194,6 +194,14 @@ impl Construct {
         Ok(())
     }
 
+    /// Notes the windows of a window manager that ends: the core gives
+    /// them back.
+    pub(crate) fn note_returning(&mut self, client: &str) {
+        let selector = format!("kind:surface owner:{client}");
+        let windows = self.rt.conn.query(&selector).unwrap_or_default();
+        self.returning.extend(windows.into_iter().map(|n| n.id));
+    }
+
     /// Ends the child of a window manager and removes its output, after
     /// its pane went.
     pub(crate) fn end_manager(&mut self, manager: &str) {
@@ -201,6 +209,9 @@ impl Construct {
             .into_iter()
             .partition(|m| m.manager == manager);
         self.managed = kept;
+        if !gone.is_empty() {
+            self.note_returning(manager);
+        }
         for mut managed in gone {
             cube::end(&mut managed.child);
             self.remove_outputs(std::slice::from_ref(&managed.output));
