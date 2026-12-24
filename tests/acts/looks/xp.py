@@ -230,9 +230,9 @@ def speaker_middle(s):
 
 def volume_acts(s):
     """The volume by the mouse (xp-26, xp-32): a click on the speaker opens
-    the volume popup, whose rows set the level and mute (rows 0 to 3: 100,
-    75, 50, 25 percent, row 5: Mute); a level that a key set shows in the
-    tooltip of the speaker."""
+    the volume control, whose slider sets the level, here by Page Up, and
+    whose check box mutes; both leave it open. A level that a key set shows
+    in the tooltip of the speaker."""
     ready(s)
     after_session[0] = s
     s.act(
@@ -252,48 +252,27 @@ def volume_acts(s):
         expect=Expect(open=[CONTEXT]),
     )
     s.act(
-        "a click on 75 percent sets the level and shuts the popup",
-        [click_node("xp-ctx-0-1"), mixer_settles(75, False)],
-        closes=[CONTEXT],
-        expect=Expect(open=[], verify=mixer_is(75, False)),
+        "Page Up raises the slider and the sound by 20 percent",
+        [key("Page_Up"), mixer_settles(75, False)],
+        expect=Expect(open=[CONTEXT], verify=mixer_is(75, False)),
+    )
+    s.act(
+        "Mute of the popup mutes",
+        [click_node("xp-ctx-0-mute"), mixer_settles(75, True)],
+        expect=Expect(open=[CONTEXT], verify=mixer_is(75, True)),
+    )
+    s.act(
+        "Mute of the popup unmutes",
+        [click_node("xp-ctx-0-mute"), mixer_settles(75, False)],
+        expect=Expect(open=[CONTEXT], verify=mixer_is(75, False)),
+    )
+    s.act(
+        "Escape shuts the volume popup", [key("Escape")], closes=[CONTEXT], expect=Expect(open=[])
     )
     s.act(
         "the tooltip of the speaker says the level that the popup set",
         [hover("Volume 75%")],
         expect=Expect(verify=tooltip_says("Volume 75%")),
-    )
-    s.act(
-        "the speaker opens the volume popup again",
-        [click_node(SPEAKER)],
-        opens=[CONTEXT],
-        expect=Expect(open=[CONTEXT]),
-    )
-    s.act(
-        "Mute of the popup mutes",
-        [click_node("xp-ctx-0-5"), mixer_settles(75, True)],
-        closes=[CONTEXT],
-        expect=Expect(open=[], verify=mixer_is(75, True)),
-    )
-    s.act(
-        "the speaker opens the volume popup for Mute",
-        [click_node(SPEAKER)],
-        opens=[CONTEXT],
-        expect=Expect(open=[CONTEXT]),
-    )
-    s.act(
-        "Mute of the popup unmutes",
-        [click_node("xp-ctx-0-5"), mixer_settles(75, False)],
-        closes=[CONTEXT],
-        expect=Expect(open=[], verify=mixer_is(75, False)),
-    )
-    s.act(
-        "the speaker opens the volume popup to shut it",
-        [click_node(SPEAKER)],
-        opens=[CONTEXT],
-        expect=Expect(open=[CONTEXT]),
-    )
-    s.act(
-        "Escape shuts the volume popup", [key("Escape")], closes=[CONTEXT], expect=Expect(open=[])
     )
     s.act(
         "the speaker opens the volume popup for an outside click",
