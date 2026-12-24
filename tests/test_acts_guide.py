@@ -265,6 +265,8 @@ class KnownRed(unittest.TestCase):
         self.assertFalse(cover(box(220, 25)), "its lower half shows")
         self.assertFalse(cover(box(220, 25), box(246, 400)), "a line of it shows")
         self.assertFalse(cover(box(220, 25), box(245, 400, opaque=False)))
+        bar = box(220, 25, opaque=False) | {"kind": "image", "node": "xp-title-s4"}
+        self.assertTrue(cover(bar, box(245, 400)), "the round corners of a title bar let no text through")
 
     def test_a_cell_keeps_the_breaches_of_every_act(self):
         s = object.__new__(harness.Session)

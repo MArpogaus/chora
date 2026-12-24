@@ -481,13 +481,20 @@ def dialog_picture(box, dialogs):
     return box.get("kind") == "image" and any(node in (d, d + "-frame") for d in dialogs)
 
 
+def title_bar(box):
+    """Whether a box is the picture of the title bar of a window, which is
+    opaque but for its round corners."""
+    return box.get("kind") == "image" and (box.get("node") or "").startswith("xp-title-")
+
+
 def hides(box, size, shown, dialogs=()):
-    """Whether a box is opaque, a dialog or the wallpaper of the look shown:
+    """Whether a box is opaque, a title bar, a dialog or the wallpaper of the look shown:
     a picture of the whole output that belongs to that look. The boxes
     report no opacity, so a picture of another look (mc drawn over xp while
     xp is shown) is no cover and an overlap under it stays a breach."""
     return (
         bool(box.get("opaque"))
+        or title_bar(box)
         or dialog_picture(box, dialogs)
         or (is_whole(box, size) and box.get("owner") == shown)
     )
