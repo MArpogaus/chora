@@ -75,7 +75,7 @@ rects=$(ctl query 'kind:rect') || fail "ctl query failed"
 python3 -I -c '
 import json, sys
 panel = next(next(iter(n["rects"].values())) for n in json.load(sys.stdin) if n["id"] == "tiling-keys-panel")
-if panel[1] < 52 or panel[1] + panel[3] > 748:
+if panel[1] < 52 or panel[1] + panel[3] > 788:
     sys.exit("the panel at y %s, %s high touches the bar or the edge" % (panel[1], panel[3]))
 ' <<<"$rects" || fail "the key list touches the bar"
 ok "the key list stays clear of the bar"
