@@ -53,8 +53,9 @@ fn core(focus: bool) -> FakeCore {
     core
 }
 
-/// What the picker asked fuzzel: its arguments and the rows on stdin.
-fn picked(tag: &str, focus: bool) -> (String, Vec<String>) {
+/// What the picker asked fuzzel: its arguments and the rows on stdin;
+/// none when it started no fuzzel.
+fn picked(tag: &str, focus: bool) -> Option<(String, Vec<String>)> {
     let core = core(focus);
     let bin = stand_ins(
         tag,
@@ -72,21 +73,21 @@ fn picked(tag: &str, focus: bool) -> (String, Vec<String>) {
         .status()
         .unwrap();
     assert!(status.success());
-    let args = std::fs::read_to_string(bin.join("args")).unwrap();
+    let args = std::fs::read_to_string(bin.join("args")).ok()?;
     let rows = std::fs::read_to_string(bin.join("rows")).unwrap();
-    (args, rows.lines().map(str::to_owned).collect())
+    Some((args, rows.lines().map(str::to_owned).collect()))
 }
 
-/// rpt2-2: without a focused window no row moves anything.
+/// rpt2-2: without a focused window there is nothing to choose, so no menu
+/// opens.
 #[test]
 fn the_picker_offers_no_move_without_a_window_rpt2_2() {
-    let (_, rows) = picked("no-window", false);
-    assert_eq!(rows, ["No window to move"]);
+    assert_eq!(picked("no-window", false), None);
 }
 
 #[test]
 fn the_picker_offers_the_moves_with_a_window() {
-    let (_, rows) = picked("window", true);
+    let (_, rows) = picked("window", true).unwrap();
     assert_eq!(
         rows,
         [
@@ -105,8 +106,6 @@ fn the_picker_box_fits_its_rows_rpt3_4() {
         let at = words.iter().position(|w| *w == "--lines")?;
         words.get(at + 1)?.parse().ok()
     };
-    let (args, _) = picked("lines-two", true);
+    let (args, _) = picked("lines-two", true).unwrap();
     assert_eq!(lines(&args), Some(2), "{args}");
-    let (args, _) = picked("lines-one", false);
-    assert_eq!(lines(&args), Some(1), "{args}");
 }

@@ -1,6 +1,6 @@
 //! The Looks door of the bar: `chora-tiling --launch looks` lists the other
 //! looks that run as the rows that move the focused window there, in the
-//! words of the key list and the Apps rows, or says that none runs.
+//! words of the key list and the Apps rows.
 
 use std::fmt::Write as _;
 
@@ -26,34 +26,40 @@ pub fn running(clients: &Value) -> Vec<&'static str> {
         .collect()
 }
 
-/// The rows of the menu: one that moves the window to each running look,
-/// or the one row that says that no other look runs, or that no window has
-/// the focus (`window` false), where a row that moves one would fail.
-pub fn rows(running: &[&str], window: bool, language: Language) -> Vec<String> {
-    if running.is_empty() {
-        return vec![Word::NoOtherLook.text(language).to_owned()];
-    }
-    if !window {
-        return vec![Word::NoWindowToMove.text(language).to_owned()];
-    }
+/// The words that say why there is no menu: no other look runs, or no
+/// window has the focus (`window` false), where a row that moves one would
+/// fail. A menu of one row that does nothing looked like a choice.
+pub fn nothing_to_move(
+    running: &[&str],
+    window: bool,
+    language: Language,
+) -> Option<(&'static str, &'static str)> {
+    let word = match (running.is_empty(), window) {
+        (true, _) => Word::NoOtherLook,
+        (false, false) => Word::NoWindowToMove,
+        (false, true) => return None,
+    };
+    let help = match language {
+        Language::De => "Looks verschiebt ein Fenster zu einem anderen Look, der läuft.",
+        Language::En => "Looks moves a window to another look that runs.",
+    };
+    Some((word.text(language), help))
+}
+
+/// The rows of the menu: one that moves the window to each running look.
+pub fn rows(running: &[&str], language: Language) -> Vec<String> {
     (running.iter())
         .map(|look| give::move_words(look, language))
         .collect()
 }
 
-/// The look that the row `line` moves the window to; none for the rows
-/// that say that no look runs or no window has the focus, and for text
-/// that is no row.
+/// The look that the row `line` moves the window to; none for text that is
+/// no row.
 pub fn chosen<'a>(running: &[&'a str], language: Language, line: &str) -> Option<&'a str> {
     let line = line.trim();
     (running.iter())
         .copied()
         .find(|look| give::move_words(look, language) == line)
-}
-
-/// Whether the rows of the menu move the window (the prompt says so).
-pub fn chosen_rows(running: &[&str], window: bool) -> bool {
-    !running.is_empty() && window
 }
 
 /// The word of the bar: "Looks" when no other look runs, else "Looks: " and
@@ -84,16 +90,6 @@ pub fn view(tags: &Value) -> String {
         seen.push(';');
     }
     seen
-}
-
-/// The prompt of the menu: "Move this window to " only over rows that move
-/// the window; over the one row that says that there is nothing to move to
-/// it is the name of the door (ti-59).
-pub fn prompt(rows_move: bool, language: Language) -> &'static str {
-    if rows_move {
-        return Word::MoveThisWindowTo.text(language);
-    }
-    "Looks "
 }
 
 /// The title and the text of the notice for a click on the Looks door
@@ -153,13 +149,6 @@ mod tests {
     }
 
     #[test]
-    fn the_prompt_promises_a_move_only_over_rows_that_move_ti_59() {
-        assert_eq!(prompt(true, Language::En), "Move this window to ");
-        assert_eq!(prompt(false, Language::En), "Looks ");
-        assert_eq!(prompt(false, Language::De), "Looks ");
-    }
-
-    #[test]
     fn the_bar_word_names_the_looks_it_leads_to_ti_55() {
         assert_eq!(word(&[]), "Looks");
         assert_eq!(word(&["xp"]), "Looks: xp");
@@ -168,7 +157,7 @@ mod tests {
 
     #[test]
     fn a_row_moves_the_window_in_the_words_of_the_key_list() {
-        let rows_en = rows(&["xp", "mc", "construct"], true, Language::En);
+        let rows_en = rows(&["xp", "mc", "construct"], Language::En);
         assert_eq!(
             rows_en,
             [
@@ -194,19 +183,28 @@ mod tests {
             None
         );
         assert_eq!(
-            rows(&["xp"], true, Language::De),
+            rows(&["xp"], Language::De),
             ["Fenster auf den xp-Desktop verschieben"]
         );
     }
 
     #[test]
-    fn no_other_look_is_one_row_that_chooses_nothing() {
-        assert_eq!(rows(&[], true, Language::En), ["No other look is running"]);
-        assert_eq!(rows(&[], true, Language::De), ["Kein anderer Look läuft"]);
-        assert_eq!(chosen(&[], Language::En, "No other look is running"), None);
+    fn without_a_look_or_a_window_the_words_say_so() {
+        let says = |running: &[&str], window, language| {
+            nothing_to_move(running, window, language).map(|(title, _)| title)
+        };
         assert_eq!(
-            prompt(true, Language::De),
-            "Dieses Fenster verschieben nach "
+            says(&[], true, Language::En),
+            Some("No other look is running")
         );
+        assert_eq!(
+            says(&[], false, Language::De),
+            Some("Kein anderer Look läuft")
+        );
+        assert_eq!(
+            says(&["xp"], false, Language::En),
+            Some("No window to move")
+        );
+        assert_eq!(says(&["xp"], true, Language::En), None);
     }
 }

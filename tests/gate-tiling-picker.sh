@@ -3,7 +3,7 @@
 # menu of the bar word Looks ("chora-tiling --launch looks", a fuzzel) leaves
 # with a click outside it and with a switch to another workspace, and Escape
 # closes it as before. Real fuzzel in a headless session, one window tiled,
-# no other look running (the one row says so).
+# a client named xp stands in for another look that runs.
 #
 # Usage: tests/gate-tiling-picker.sh   BIN: directory with the binaries
 # shellcheck disable=SC2016
@@ -35,6 +35,10 @@ open_launch() {
 }
 gone() { ! picker; }
 scrim_gone() { [ "$(ctl query id:picker-scrim-HEADLESS-1 | jq length)" = 0 ]; }
+
+"$bin/choractl" --name xp wait id:never --timeout 300 >/dev/null 2>&1 &
+pids+=("$!")
+until_ok '"$bin/chora-tiling" --launch looks-word | grep -q xp' 20 || fail "the stand-in for a look that runs did not connect"
 
 open_picker
 echo '[{"shortcut": {"keys": "Escape"}}]' | ctl inject - >/dev/null

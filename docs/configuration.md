@@ -1903,9 +1903,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   and one row for each other look that runs (a client of the core: xp, mc or
   construct), in the words of the key list: `Move window to the xp desktop`.
   A row hands the focused window over with `give.sh`, as `Super+Alt+2` to `4`
-  do. While no other look runs the menu has the one row `No other look is
-  running` under the prompt `Looks `, not `Move this window to `, and Enter or
-  Escape closes it. The menu also closes by itself on a click outside it and on
+  do. While no other look runs no menu opens, and a notice says `No other look
+  is running`. Escape closes the menu, and so does a click outside it and
   a switch to another workspace (`chora-tiling --launch looks`).
   Digits are tabular, so a number sits in the middle of its pill.
   `waybar.sh` copies the style, the colours and the icons into the runtime

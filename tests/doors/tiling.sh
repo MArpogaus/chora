@@ -297,10 +297,8 @@ check_looks_none() {
     unmark
     ink_at "$looks_x" || why "no word in the bar at $looks_x (the word Looks)" || return 1
     click "$looks_x" "$bar_y"
-    marked '^row No other look is running$' || why "Looks has no row \"No other look is running\": $(rows_of | tr '\n' '|')" || return 1
-    [ "$(rows_of | wc -l)" = 1 ] || why "Looks has more than the one row: $(rows_of | tr '\n' '|')" || return 1
-    ! grep -q -- '--prompt Move this window to' "$marks" ||
-        why "Looks with no other look says \"Move this window to\" over no row (ti-59): $(grep '^fuzzel' "$marks" | tr '\n' '|')" || return 1
+    ! marked '^fuzzel' ||
+        why "Looks with no other look opens a menu with nothing to choose (ti-59): $(rows_of | tr '\n' '|')" || return 1
     [ "$(window_owners)" = tiling ] || why "a window left tiling: $(window_owners)" || return 1
 }
 bar_word() { PATH=$bin:$PATH sh "$flavor/waybar/looks.sh" 2>/dev/null | jq -r .text; }

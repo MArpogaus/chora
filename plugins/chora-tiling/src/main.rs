@@ -280,13 +280,22 @@ fn tell_launch_error(err: &theme::LaunchError) {
 
 /// Shows a critical notice of a launch that could not start.
 fn tell_launch(title: &str, text: &str) {
+    tell(title, text, notice::Urgency::Critical);
+}
+
+/// Shows a notice of a launch.
+fn tell(title: &str, text: &str, urgency: notice::Urgency) {
     let notice = notice::Notice {
         app: "chora-tiling",
         icon: "",
         summary: title,
         body: text,
-        expire_ms: 0,
-        urgency: notice::Urgency::Critical,
+        expire_ms: if urgency == notice::Urgency::Critical {
+            0
+        } else {
+            -1
+        },
+        urgency,
     };
     match launch_conn() {
         Ok(mut conn) => {
@@ -447,8 +456,9 @@ fn looks_seen(language: chora_kit::words::Language) -> Result<(Vec<&'static str>
 
 /// `--launch looks`: the menu of the Looks word of the bar. It lists the
 /// other looks that run (the clients of the core) as the rows that move the
-/// focused window there, under the prompt "Move this window to ", or says
-/// that no other look runs; the row that the person chooses runs `give.sh`.
+/// focused window there, under the prompt "Move this window to "; the row
+/// that the person chooses runs `give.sh`. With nothing to move a notice
+/// says so.
 fn launch_looks(dirs: &[std::path::PathBuf]) -> ExitCode {
     use std::io::Write as _;
     use std::os::unix::process::CommandExt as _;
@@ -457,6 +467,10 @@ fn launch_looks(dirs: &[std::path::PathBuf]) -> ExitCode {
         Ok(seen) => seen,
         Err(code) => return code,
     };
+    if let Some((title, text)) = looks::nothing_to_move(&running, window, language) {
+        tell(title, text, notice::Urgency::Normal);
+        return ExitCode::SUCCESS;
+    }
     let scheme = theme::written_scheme(dirs);
     let fuzzel = match theme::launch_line("fuzzel", &[], dirs, scheme) {
         Ok(line) => line,
@@ -465,13 +479,13 @@ fn launch_looks(dirs: &[std::path::PathBuf]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let rows = looks::rows(&running, window, language);
+    let rows = looks::rows(&running, language);
     let spawned = std::process::Command::new(&fuzzel[0])
         .args(&fuzzel[1..])
         .args([
             "--dmenu",
             "--prompt",
-            looks::prompt(looks::chosen_rows(&running, window), language),
+            chora_kit::words::Word::MoveThisWindowTo.text(language),
         ])
         .args(["--lines", &rows.len().to_string()])
         .stdin(std::process::Stdio::piped())
