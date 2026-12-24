@@ -138,9 +138,7 @@ impl Wm {
     /// The taskbar of the face at the front of the cube of the host; the
     /// first one without a host.
     pub(super) fn front_bar(&self) -> Option<&Bar> {
-        (self.front_face())
-            .and_then(|output| self.bars.iter().find(|b| b.output == output))
-            .or(self.bars.first())
+        self.bar_on(self.front_face())
     }
 
     /// Whether the window `surface` lies on the face at the front of the

@@ -87,10 +87,7 @@ impl Wm {
             }
             Setting::Note => Vec::new(),
             Setting::Taskbar | Setting::DateTime | Setting::Display => {
-                let area = output
-                    .and_then(|o| self.bars.iter().find(|b| b.output == o))
-                    .or(self.bars.first())
-                    .map_or([0, 0, 1280, 770], Bar::usable);
+                let area = self.bar_on(output).map_or([0, 0, 1280, 770], Bar::usable);
                 match setting {
                     Setting::Taskbar => self.open_taskbar_dialog(area),
                     Setting::DateTime => self.open_date_dialog(area),
@@ -103,9 +100,7 @@ impl Wm {
     /// Shows a dialog in the middle of the output of the start menu, and
     /// lets the desktop behind it fade to gray.
     pub(super) fn open_dialog(&mut self, mode: Mode, output: Option<&str>) -> Vec<Command> {
-        let bar = output
-            .and_then(|o| self.bars.iter().find(|b| b.output == o))
-            .or(self.bars.first());
+        let bar = self.bar_on(output);
         let Some(bar) = bar else {
             return Vec::new();
         };

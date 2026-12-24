@@ -103,12 +103,7 @@ impl Wm {
         } else {
             return Vec::new();
         };
-        let Some(bar) = self
-            .bars
-            .iter()
-            .find(|b| b.contains(point))
-            .or(self.bars.first())
-        else {
+        let Some(bar) = self.bar_near(point) else {
             return Vec::new();
         };
         let (area, usable) = (bar.area(), bar.usable());
@@ -127,12 +122,7 @@ impl Wm {
             self.refresh_looks();
         }
         let entries = context::system(maximized, minimized, &self.looks);
-        let Some(bar) = self
-            .bars
-            .iter()
-            .find(|b| b.contains(point))
-            .or(self.bars.first())
-        else {
+        let Some(bar) = self.bar_near(point) else {
             return Vec::new();
         };
         let (area, usable) = (bar.area(), bar.usable());
@@ -213,7 +203,7 @@ impl Wm {
     /// (xp-52); the menus on the face of a cube stay in the menu group.
     pub(super) fn popups_of(&self, area: Rect) -> String {
         let center = [area[0] + area[2] / 2, area[1] + area[3] / 2];
-        let bar = (self.bars.iter().find(|b| b.contains(center))).or(self.bars.first());
+        let bar = self.bar_near(center);
         match bar {
             Some(bar) if !bar.is_virtual() => format!("{POPUPS}{}", bar.output),
             _ => MENUS.into(),

@@ -3,6 +3,23 @@
 use super::{Bar, Command, OutputInfo, Rect, Wm, moved, wallpaper, window};
 
 impl Wm {
+    /// The taskbar of the output at a point, else the first.
+    pub(super) fn bar_near(&self, point: [i32; 2]) -> Option<&Bar> {
+        let at = |bar: &&Bar| bar.contains(point);
+        self.bars.iter().find(at).or(self.bars.first())
+    }
+
+    /// The taskbar of an output, else the first.
+    pub(super) fn bar_on(&self, output: Option<&str>) -> Option<&Bar> {
+        let on = |bar: &&Bar| Some(bar.output.as_str()) == output;
+        self.bars.iter().find(on).or(self.bars.first())
+    }
+
+    /// The work area of the first output.
+    pub(super) fn work_area(&self) -> Rect {
+        self.bars.first().map_or([0, 0, 1280, 770], Bar::usable)
+    }
+
     pub(super) fn output_changed(&mut self, output: &OutputInfo) -> Vec<Command> {
         let Some(i) = self.bars.iter().position(|b| b.output == output.name) else {
             let mut commands = self.add_output(output);

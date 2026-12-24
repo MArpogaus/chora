@@ -416,7 +416,7 @@ impl Wm {
             Err(err) => err,
         };
         crate::log::log_info!("{surface} stays: {}", err.message);
-        let area = self.bars.first().map_or([0, 0, 1280, 770], Bar::usable);
+        let area = self.work_area();
         match self.index(surface) {
             Some(i) => self.keep_inside(&[i], area),
             None => Vec::new(),

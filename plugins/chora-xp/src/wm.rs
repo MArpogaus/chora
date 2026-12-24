@@ -758,8 +758,6 @@ fn max_scale(outputs: &[OutputInfo]) -> f64 {
     outputs.iter().map(|o| o.scale).fold(1.0, f64::max)
 }
 
-/// A position in one area at the same place in another, so that at least
-/// the title bar stays inside it.
 /// The taskbar of the output for a new window: the virtual output that
 /// the pointer entered last, else the first output. Screens keep the
 /// first one, as before virtual outputs.
@@ -823,6 +821,8 @@ fn speed(before: [f64; 2], from: [f64; 2], to: [f64; 2], took: Duration) -> [f64
     })
 }
 
+/// A position in one area at the same place in another, so that at least
+/// the title bar stays inside it.
 fn moved([px, py]: [i32; 2], [fx, fy, ..]: Rect, [tx, ty, tw, th]: Rect) -> [i32; 2] {
     let keep = 64;
     [

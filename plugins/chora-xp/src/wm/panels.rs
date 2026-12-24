@@ -138,7 +138,7 @@ impl Wm {
                     .unwrap_or_default(),
             );
         } else {
-            let area = self.bars.first().map_or([0, 0, 1280, 770], Bar::usable);
+            let area = self.work_area();
             let rows = help::rows(&self.settings.value.common.bindings, |binding| {
                 self.rt.holds(binding)
             });
@@ -175,10 +175,7 @@ impl Wm {
         }
         let center = [area[0] + area[2] / 2, area[1] + area[3] / 2];
         let name = self
-            .bars
-            .iter()
-            .find(|b| b.contains(center))
-            .or(self.bars.first())
+            .bar_near(center)
             .map(|b| b.output.clone())
             .unwrap_or_default();
         let screen = self
@@ -302,12 +299,7 @@ impl Wm {
     ) -> Vec<Command> {
         let [left, top] = self.panels[i].window_ref().client();
         let point = [left + x, top + y + height];
-        let area = self
-            .bars
-            .iter()
-            .find(|b| b.contains(point))
-            .or(self.bars.first())
-            .map_or([0, 0, 1280, 800], Bar::area);
+        let area = self.bar_near(point).map_or([0, 0, 1280, 800], Bar::area);
         let menu = context::Menu::list(&self.theme, entries, point, area, width);
         self.show_context(menu, area)
     }
@@ -318,7 +310,7 @@ impl Wm {
             commands.extend(self.keys_to_panel());
             return commands;
         }
-        let area = self.bars.first().map_or([0, 0, 1280, 770], Bar::usable);
+        let area = self.work_area();
         let dark = chora_kit::system::load().appearance.dark.unwrap_or(false);
         let panel = EffectsDialog::new(self.effects.toggles, dark, area);
         let page = panel.page();
