@@ -603,6 +603,16 @@ impl Host {
         })
     }
 
+    /// Whether the cube still fades in.
+    pub(crate) fn opens(&self) -> bool {
+        self.opened.is_some()
+    }
+
+    /// The cube starts to fade in now.
+    pub(crate) fn open_now(&mut self) {
+        self.opened = Some(chora_kit::clock::now());
+    }
+
     /// The opacity of the cube while it fades in, else none.
     fn opening(&mut self) -> Option<f64> {
         let opacity = self.opened.map(|_| self.faded_in());
@@ -1230,7 +1240,7 @@ impl Host {
     /// landed windows go, or the construct asks the window manager again.
     fn waits(&self) -> bool {
         let fills = self.fill != Fill::Gone && self.works();
-        fills || self.landing.is_some() || self.again.is_some()
+        fills || self.opens() || self.landing.is_some() || self.again.is_some()
     }
 
     /// The mode of the view.

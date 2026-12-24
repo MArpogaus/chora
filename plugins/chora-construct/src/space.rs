@@ -181,12 +181,20 @@ pub fn mirror_model(lens: &Lens, at: [f64; 2], size: [f64; 2], yaw: f64, k: f64)
     column_major(&mul(&flip, &mul(&model(at, size, yaw), &scale(k, 0.0))))
 }
 
-/// The transform of the glow node behind a pane: a node of the pane's
+/// The transform of the glow node behind a pane at `pane`: a node of the pane's
 /// size plus `reach` on each side, divided by `k`, so that its point
 /// (0, 0) lies at (-reach, -reach) of the pane.
 #[must_use]
-pub fn glow_model(at: [f64; 2], size: [f64; 2], yaw: f64, reach: f64, k: f64) -> [f64; 16] {
-    column_major(&mul(&model(at, size, yaw), &scale(k, -reach)))
+pub fn glow_model(pane: &[f64; 16], reach: f64, k: f64) -> [f64; 16] {
+    column_major(&mul(&rows(pane), &scale(k, -reach)))
+}
+
+/// The centre on the ground and the turn of a pane of `size` whose place
+/// in the camera group is the column-major `pane`.
+#[must_use]
+pub fn stands_at(pane: &[f64; 16], [w, h]: [f64; 2]) -> ([f64; 2], f64) {
+    let middle = |k: usize| pane[k] * w / 2.0 + pane[4 + k] * h / 2.0 + pane[12 + k];
+    ([middle(0), middle(2)], (-pane[2]).atan2(pane[0]))
 }
 
 /// A scale by `k` in the plane of a node, then a shift by `by` on both
@@ -212,13 +220,18 @@ pub fn pane_matrix(lens: &Lens, pose: &Pose, at: [f64; 2], size: [f64; 2], yaw: 
 /// pane: it takes the point (u, v) of the node to the output.
 #[must_use]
 pub fn screen_matrix(lens: &Lens, pose: &Pose, world: &[f64; 16]) -> [f64; 16] {
+    to_screen(lens, pose, &rows(world))
+}
+
+/// A matrix in the column-major order of the core, row by row.
+fn rows(m: &[f64; 16]) -> Mat {
     let mut rows = [[0.0; 4]; 4];
-    for (c, column) in world.as_chunks::<4>().0.iter().enumerate() {
+    for (c, column) in m.as_chunks::<4>().0.iter().enumerate() {
         for (r, cell) in column.iter().enumerate() {
             rows[r][c] = *cell;
         }
     }
-    to_screen(lens, pose, &rows)
+    rows
 }
 
 /// The projection of a model to the output, column-major.

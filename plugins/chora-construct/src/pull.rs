@@ -1199,8 +1199,9 @@ impl Construct {
         }
     }
 
-    /// One frame of the lifts. After the last one the space is drawn
-    /// again: the labels, which stay away meanwhile, are back.
+    /// One frame of the lifts, with the glow and the shadows that go with
+    /// the panes. After the last one the labels, which stay away meanwhile,
+    /// are back.
     pub(crate) fn lifted(&mut self) -> Result<(), ClientError> {
         if self.lifts.is_empty() {
             return Ok(());
@@ -1210,11 +1211,7 @@ impl Construct {
         let now = chora_kit::clock::now();
         let mut commands = self.lift_frame(now);
         commands.extend(self.lift_end(now));
-        self.rt.conn.apply(commands)?;
-        if self.lifts.is_empty() {
-            self.frame()?;
-        }
-        Ok(())
+        self.frame_with(commands)
     }
 
     /// The panes that lift at `now`, each on its way ([`Self::lift_at`]).
@@ -1230,7 +1227,7 @@ impl Construct {
     /// so that the pane follows the pointer and no jump is left for the
     /// end of the lift (P3). Updates of the nodes that the drag
     /// sends do not end it (dm-21).
-    fn lift_at(&self, name: &str, lift: &Lift, now: Instant) -> Vec<Command> {
+    pub(crate) fn lift_at(&self, name: &str, lift: &Lift, now: Instant) -> Vec<Command> {
         let ms = now.saturating_duration_since(lift.start).as_secs_f64() * 1000.0;
         let k = (ms / LIFT_MS).min(1.0);
         let e = 1.0 - (1.0 - k) * (1.0 - k);

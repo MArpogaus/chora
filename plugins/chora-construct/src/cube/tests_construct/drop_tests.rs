@@ -430,16 +430,35 @@ fn a_refused_drop_snaps_the_pane_back() {
     );
 }
 
-/// Draws the nodes of the one pane, which the fixture leaves out.
+/// Draws the nodes of the space, of the cube and of the one pane, which
+/// the fixture leaves out.
 fn draw_the_pane(construct: &mut Construct) {
     let pane = &construct.panes[0];
-    let group = |id| Command::Create {
+    let node = |id: String, kind| Command::Create {
         id,
-        kind: NodeKind::Group,
+        kind,
         parent: PANES.into(),
-        props: PropsUpdate::default(),
+        props: PropsUpdate {
+            shader: (kind == NodeKind::Shader).then(|| "/s".into()),
+            ..PropsUpdate::default()
+        },
     };
-    let mut nodes = [pane.node(), pane.mirror()].map(group).to_vec();
+    let cube = construct.cube.as_ref().unwrap();
+    let mut nodes = vec![crate::cube::construct::cube_group()];
+    nodes.extend(construct.face_nodes(&cube.outputs, &*cube.shape));
+    nodes.extend(construct.edge_nodes());
+    let drawn = [crate::SKY, crate::FOG];
+    nodes.extend(
+        (crate::panes::space_nodes("/fog", "root").into_iter()).filter(
+            |node| matches!(node, Command::Create { id, .. } if drawn.contains(&id.as_str())),
+        ),
+    );
+    nodes.extend([
+        node(crate::POSE.into(), NodeKind::Group),
+        node(crate::FOCUS.into(), NodeKind::Shader),
+        node(pane.node(), NodeKind::Group),
+        node(pane.mirror(), NodeKind::Shader),
+    ]);
     nodes.extend(construct.placed(pane));
     construct.rt.conn.apply(nodes).unwrap();
 }

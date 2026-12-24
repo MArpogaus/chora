@@ -131,14 +131,19 @@ impl Construct {
     /// How far the glow of a pane reaches past its edges, in the pixels
     /// of the pane.
     pub(crate) fn glow_reach(&self, pane: &Pane) -> f64 {
-        let px = space::depth(&self.pose, pane.at).max(self.lens.focal * 0.1) / self.lens.focal;
+        let (size, world) = self.drawn(pane);
+        let (at, _) = space::stands_at(&world, size);
+        let px = space::depth(&self.pose, at).max(self.lens.focal * 0.1) / self.lens.focal;
         self.settings.value.style.glow * px
     }
 
-    /// The place of the shadow of a pane: under the pane as it bends.
-    pub(crate) fn shadow_at(&self, pane: &Pane) -> [f64; 2] {
+    /// The place and the turn of the shadow of a pane: under the pane as
+    /// it goes its way and bends.
+    pub(crate) fn shadow_at(&self, pane: &Pane) -> ([f64; 2], f64) {
         let by = self.drifts.get(&pane.name).copied().unwrap_or_default();
-        drifted(pane.at, pane.yaw, by)
+        let (size, world) = self.drawn(pane);
+        let (at, yaw) = space::stands_at(&world, size);
+        (drifted(at, yaw, by), yaw)
     }
 
     /// The mesh updates of the panes from the driver, with the updates of

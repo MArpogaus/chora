@@ -540,6 +540,7 @@ fn without_a_cube_there_is_no_turn_and_no_face_update() {
 #[test]
 fn a_turn_ends_on_its_face_when_the_cube_steps() {
     let (mut construct, _core, _lines) = open_two("turn-ends");
+    construct.cube.as_mut().unwrap().opened = None;
     assert!(construct.turn_cube(1, Some(0), false).unwrap());
     assert!(construct.cube_turns(), "the turn is running");
     construct.step_cube().unwrap();

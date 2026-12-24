@@ -29,9 +29,9 @@ impl Construct {
     fn shadow_uniforms(&self, near: &[&Pane]) -> BTreeMap<String, Uniform> {
         let of_panes = near.iter().map(|p| {
             let lift = (self.lens.ground - p.size[1] / 2.0).max(0.0);
-            let at = self.shadow_at(p);
+            let (at, yaw) = self.shadow_at(p);
             let half = shadow_z(p.size[0] / 2.0, 1.0);
-            [at[0], at[1], half, shadow_w(lift, p.yaw)]
+            [at[0], at[1], half, shadow_w(lift, yaw)]
         });
         let mut shadows = self.cube_shadows().into_iter().chain(of_panes);
         (0..SHADOWS)
@@ -160,10 +160,22 @@ impl Construct {
     /// of the fog; and on a change the focus glow, the look of the panes
     /// and which panes show their back.
     pub(crate) fn frame(&mut self) -> Result<(), ClientError> {
+        self.frame_with(Vec::new())
+    }
+
+    /// As [`Self::frame`], in one transaction after the `commands` of the
+    /// panes on their way, so that the glow and the shadow of a pane never
+    /// show without it.
+    pub(crate) fn frame_with(&mut self, mut commands: Vec<Command>) -> Result<(), ClientError> {
         self.tell_cube();
         if self.output.is_none() || !self.active {
-            return Ok(());
+            return if commands.is_empty() {
+                Ok(())
+            } else {
+                self.rt.conn.apply(commands)
+            };
         }
+        self.wait_for_the_way();
         let mut near: Vec<(&Pane, f64)> = (self.panes.iter())
             .filter(|p| !self.vanished_at(p))
             .map(|p| (p, space::depth(&self.pose, p.at)))
@@ -175,7 +187,7 @@ impl Construct {
         }
         near.sort_by(|a, b| a.1.total_cmp(&b.1));
         let near: Vec<&Pane> = near.into_iter().map(|(p, _)| p).collect();
-        let mut commands = self.space_frame(&near);
+        commands.extend(self.space_frame(&near));
         commands.push(update(
             POSE,
             PropsUpdate {
@@ -247,14 +259,66 @@ impl Construct {
 
     /// The box that a pane covers on the screen for a camera at `pose`.
     pub(crate) fn box_from(&self, pose: &crate::Pose, pane: &Pane) -> [f64; 4] {
-        let m = space::pane_matrix(&self.lens, pose, pane.at, pane.size, pane.yaw);
-        let [w, h] = pane.size;
+        let world = space::pane_model(pane.at, pane.size, pane.yaw);
+        self.box_of(pose, pane.size, &world)
+    }
+
+    /// The box that a pane of the size `[w, h]` whose place is the matrix
+    /// `world` covers on the screen for a camera at `pose`.
+    fn box_of(&self, pose: &crate::Pose, [w, h]: [f64; 2], world: &[f64; 16]) -> [f64; 4] {
+        let m = space::screen_matrix(&self.lens, pose, world);
         [(0.0, 0.0), (w, 0.0), (0.0, h), (w, h)]
             .map(|(u, v)| space::project(&m, u, v))
             .into_iter()
             .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, [x, y]| {
                 [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)]
             })
+    }
+
+    /// The size and the transform of a pane as it shows now: on its way
+    /// while it lifts, else in its place.
+    pub(crate) fn drawn(&self, pane: &Pane) -> ([f64; 2], [f64; 16]) {
+        let node = pane.node();
+        let way = (self.lifts.get(&pane.name)).map_or(Vec::new(), |lift| {
+            self.lift_at(&pane.name, lift, chora_kit::clock::now())
+        });
+        let on_the_way = way.iter().find_map(|command| match command {
+            Command::Update { id, props } if *id == node => {
+                let world = *props.transform.as_ref()?.matrix();
+                Some((props.size.unwrap_or(pane.size), world))
+            }
+            _ => None,
+        });
+        on_the_way.unwrap_or_else(|| {
+            let world = space::pane_model(pane.at, pane.size, pane.yaw);
+            (pane.size, world)
+        })
+    }
+
+    /// Whether a pane that glides away still shows where the cube stands.
+    pub(crate) fn in_the_way(&self) -> bool {
+        let cube = (self.cube.as_ref()).and_then(|c| c.screen_box(&self.lens, &self.pose));
+        let Some(cube) = cube else {
+            return false;
+        };
+        (self.panes.iter())
+            .filter(|p| self.lifts.get(&p.name).is_some_and(|lift| !lift.lands))
+            .any(|p| {
+                let (size, world) = self.drawn(p);
+                overlaps(cube, self.box_of(&self.pose, size, &world))
+            })
+    }
+
+    /// A cube that opens comes in once the panes that give way are clear of
+    /// it: until then its fade starts again.
+    fn wait_for_the_way(&mut self) {
+        let opens = self.cube.as_ref().is_some_and(crate::cube::Host::opens);
+        if opens
+            && self.in_the_way()
+            && let Some(host) = self.cube.as_mut()
+        {
+            host.open_now();
+        }
     }
 
     /// Hides a pane and its mirror image while the camera stands behind
@@ -338,13 +402,12 @@ impl Construct {
     /// glow reaches 16 pixels of the output, behind the pane in the
     /// context.
     pub(crate) fn focus_glow(&self, pane: &Pane) -> PropsUpdate {
-        let px = space::depth(&self.pose, pane.at).max(self.lens.focal * 0.1) / self.lens.focal;
-        let reach = self.settings.value.style.glow * px;
-        let [w, h] = pane.size;
+        let reach = self.glow_reach(pane);
+        let ([w, h], world) = self.drawn(pane);
         let size = [w / FOCUS_SCALE, h / FOCUS_SCALE];
         let r = reach / FOCUS_SCALE;
         let uniforms = self.styled().glow_uniforms(size, 0.0, r, [0.0; 4], 0.0);
-        let model = space::glow_model(pane.at, pane.size, pane.yaw, reach, FOCUS_SCALE);
+        let model = space::glow_model(&world, reach, FOCUS_SCALE);
         PropsUpdate {
             size: Some([size[0] + 2.0 * r, size[1] + 2.0 * r]),
             transform: Some(Transform::from_matrix(model)),

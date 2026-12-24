@@ -30,7 +30,7 @@ use serde_json::{Value, json};
 pub(super) const OPEN_MS: f64 = 400.0;
 
 /// The group of the cube, clear: it fades in as the cube opens (co-96).
-fn cube_group() -> Command {
+pub(super) fn cube_group() -> Command {
     let clear = PropsUpdate {
         opacity: Some(0.0),
         ..PropsUpdate::default()
@@ -83,7 +83,7 @@ impl Construct {
             (&manager, &command),
             Box::new(Cube { size, caps: false }),
         );
-        host.opened = Some(chora_kit::clock::now());
+        host.open_now();
         if back {
             host.open_back(&self.lens, &self.pose);
         }

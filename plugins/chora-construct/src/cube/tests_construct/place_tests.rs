@@ -876,3 +876,86 @@ fn the_capsule_of_the_doors_fades_with_the_step() {
     assert!(doors().is_none(), "it stays after its fade");
     chora_kit::clock::set(None);
 }
+
+/// A pane `p` that covers the place of the cube of `construct`, which opens, and glides away from it.
+fn giving_way(tag: &str) -> Construct {
+    let mut construct = with_panes(tag, &[("p", [0.0, 700.0], [400.0, 300.0])]);
+    construct.output = Some(chora_kit::testing::output("test"));
+    chora_kit::clock::set(Some(0.0));
+    stepped_back(&mut construct);
+    let to = (construct.panes[0].at, construct.panes[0].yaw);
+    construct.panes[0].at = ahead_at(&construct, to.0);
+    let from = construct.placed_with(&construct.panes[0], false);
+    construct.glide_pane(0, to, from).expect("a glide");
+    construct
+}
+
+/// The film of 12-24, 26.8 s: as a pane gave way to a new cube, its glow and its shadow stood at the end of
+/// its way at once, a pale frame that the pane then flew into. They go with the pane.
+#[test]
+fn the_glow_and_the_shadow_of_a_pane_go_with_it() {
+    let mut construct = giving_way("way-glow");
+    let node = construct.panes[0].node();
+    for ms in [0.0, 200.0, 400.0, 800.0] {
+        chora_kit::clock::set(Some(ms));
+        let pane = &construct.panes[0];
+        let commands = construct.lift_frame(chora_kit::clock::now());
+        let drawn = (commands.iter())
+            .find_map(|c| match c {
+                Command::Update { id, props } if *id == node => props.transform,
+                _ => None,
+            })
+            .map(|t| *t.matrix())
+            .expect("the pane is on its way");
+        let glow = construct.focus_glow(pane);
+        let (size, glow) = (glow.size.unwrap(), *glow.transform.unwrap().matrix());
+        let middle = |m: &[f64; 16], [w, h]: [f64; 2]| {
+            [0, 2].map(|k| m[k] * w / 2.0 + m[4 + k] * h / 2.0 + m[12 + k])
+        };
+        let (pane_at, glow_at) = (middle(&drawn, pane.size), middle(&glow, size));
+        let (shadow, _) = construct.shadow_at(pane);
+        for k in 0..2 {
+            assert!(
+                (pane_at[k] - glow_at[k]).abs() < 1e-6,
+                "the glow at {ms} ms: {glow_at:?}, the pane {pane_at:?}"
+            );
+            assert!(
+                (pane_at[k] - shadow[k]).abs() < 1e-6,
+                "the shadow at {ms} ms: {shadow:?}, the pane {pane_at:?}"
+            );
+        }
+    }
+    construct.moving_frame().unwrap();
+    chora_kit::clock::set(None);
+}
+
+/// The film of 12-24, 26.8 to 27.2 s: a new cube faded in where a pane still stood, and the two went through
+/// each other. The cube comes in once the way is free, and is whole soon after.
+#[test]
+fn a_new_cube_fades_in_once_the_way_is_free() {
+    let mut construct = giving_way("way-free");
+    construct.cube.as_mut().unwrap().opened = Some(chora_kit::clock::now());
+    let mut free = None;
+    for step in 0..100_u32 {
+        let ms = f64::from(step) * 16.0;
+        chora_kit::clock::set(Some(ms));
+        construct.moving_frame().unwrap();
+        let left = construct
+            .lift_frame(chora_kit::clock::now())
+            .iter()
+            .find_map(|c| left_of(&construct, 0, std::slice::from_ref(c)));
+        let cube = cube_box(&mut construct);
+        let right = left.map(|x| x + 100.0);
+        let shown = construct.cube.as_ref().unwrap().faded_in();
+        if construct.in_the_way() {
+            assert!(shown < 1e-9, "at {ms} ms: {right:?} in {cube:?}, {shown}");
+        } else {
+            free.get_or_insert(ms);
+        }
+    }
+    let free = free.expect("the way gets free");
+    assert!(free > 0.0, "the pane stood in the way");
+    let shown = construct.cube.as_ref().unwrap().faded_in();
+    assert!((shown - 1.0).abs() < 1e-9, "the cube is whole");
+    chora_kit::clock::set(None);
+}
