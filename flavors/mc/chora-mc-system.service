@@ -1,0 +1,9 @@
+[Unit]
+Description=The state of the machine for the page Mission Control of mc
+PartOf=graphical-session.target
+After=graphical-session.target chora-mc.service
+
+[Service]
+ExecStart=/usr/share/chora/mc/collectors/system.py
+Restart=on-failure
+RestartSec=2

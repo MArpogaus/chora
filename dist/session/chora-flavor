@@ -41,7 +41,7 @@ if command -v xwayland-satellite >/dev/null; then
 fi
 
 # The units of the flavor, linked until the next boot.
-for unit in "$dir"/*.service "$dir"/*.target; do
+for unit in "$dir"/*.service "$dir"/*.timer "$dir"/*.target; do
     if [ -e "$unit" ]; then
         systemctl --user link --runtime --force "$unit" >/dev/null
     fi

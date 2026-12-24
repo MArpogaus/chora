@@ -1,0 +1,8 @@
+[Unit]
+Description=The pages Agenda and Morning of mc, every quarter of an hour
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Timer]
+OnActiveSec=1
+OnUnitInactiveSec=15min

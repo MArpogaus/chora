@@ -1,0 +1,15 @@
+# Fills the pages Agenda and Morning of mc. No weather, as its server
+# would learn the place of the person: MC_WEATHER in ~/.config/chora/mc.env
+# names a place and turns it on.
+[Unit]
+Description=The agenda and the morning for the pages of mc
+PartOf=graphical-session.target
+After=graphical-session.target chora-mc.service
+
+[Service]
+Type=oneshot
+Environment=MC_WEATHER=off
+EnvironmentFile=-%E/chora/mc.env
+ExecStart=/usr/share/chora/mc/collectors/morning.py --agenda
+Restart=on-failure
+RestartSec=2

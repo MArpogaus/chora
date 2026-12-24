@@ -23,6 +23,7 @@ import time
 
 BARS = "▁▂▃▄▅▆▇█"
 TOP = 6  # processes
+MARGIN = 11
 
 
 def run(*args):
@@ -99,7 +100,7 @@ def load(history, net, every):
 
 
 def top():
-    """Answer the busiest processes."""
+    """Answer the busiest processes, their names no longer than the margin of the page."""
     out = run("ps", "-eo", "stat,comm,%cpu,rss", "--sort=-%cpu", "--no-headers")
     if out is None:
         return ["\tps did not run"]
@@ -111,14 +112,15 @@ def top():
             continue  # a zombie
         rss = int(rss)
         size = f"{rss / 1024**2:.1f} GB" if rss >= 1024**2 else f"{rss // 1024} MB"
-        lines.append(f"{comm[:14]}\t{float(pcpu):.0f} %   {size}")
+        name = comm if len(comm) <= MARGIN else comm[: MARGIN - 1] + "…"
+        lines.append(f"{name}\t{float(pcpu):.0f} %   {size}")
         if len(lines) == TOP:
             break
     return lines
 
 
 def errors():
-    """Answer the errors of the journal today."""
+    """Answer the errors of the journal today, none for a quiet day: the page has the words for it."""
     out = run("journalctl", "-p", "err", "-b", "--since", "today", "-o", "json", "-n", "6", "-q")
     if out is None:
         return ["\tjournalctl is not here"]
@@ -131,7 +133,7 @@ def errors():
         when = time.strftime("%H:%M", time.localtime(int(entry["__REALTIME_TIMESTAMP"]) / 1e6))
         who = entry.get("SYSLOG_IDENTIFIER") or entry.get("_COMM", "?")
         lines.append(f"{when}\t{who}: {message[:120]}")
-    return lines or ["\tnone today"]
+    return lines
 
 
 def units():
@@ -153,10 +155,9 @@ def host():
     days, hours, minutes = up // 86400, up % 86400 // 3600, up % 3600 // 60
     uptime = f"{days} d {hours} h" if days else f"{hours} h {minutes} min"
     return [
-        f"name\t{platform.node()}",
+        f"name\t{platform.node()}  ·  {os.cpu_count()} cores",
         f"kernel\t{platform.release().split('-')[0]}",
         f"uptime\t{uptime}",
-        f"cores\t{os.cpu_count()}",
     ]
 
 

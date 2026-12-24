@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=chora (mc)
+Comment=A programmable Wayland compositor, with the experimental mc flavor
+Exec=chora-session mc
+Type=Application

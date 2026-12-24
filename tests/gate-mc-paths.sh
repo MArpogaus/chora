@@ -367,8 +367,8 @@ cell_mouse_back() {
 cell_mute() {
     local rect
     emit voice.state '{"state": "listening", "task": "", "said": "", "muted": {"mic": false, "speaker": false}}'
-    until_ok 'has_text "Mute"' 20 || fail "the state line has no word Mute: $(texts | tr '\n' '|')"
-    rect=$(text_rect "Mute")
+    until_ok 'has_text "Mute microphone"' 20 || fail "the state line has no word Mute: $(texts | tr '\n' '|')"
+    rect=$(text_rect "Mute microphone")
     jq -ne --argjson r "$rect" '$r[0] >= 888 and $r[0] + $r[2] <= 1224 and $r[1] < 84' >/dev/null ||
         fail "Mute is not on the first line of the column: $rect"
     [ "$(jq -n --argjson s "$(text_size Mute)" '$s >= 14')" = true ] || fail "Mute is under 14 px"
@@ -377,7 +377,7 @@ cell_mute() {
     shot mute
     click_rect "$rect"
     until_ok 'grep -q "\"mic\": true" "$work/claims.mute" 2>/dev/null' 20 || fail "a press on Mute does not mute the microphone"
-    until_ok '! has_text "Mute"' 20 || fail "Mute stays beside a muted microphone"
+    until_ok '! has_text "Mute microphone"' 20 || fail "Mute stays beside a muted microphone"
     until_ok 'node_exists hud-badge' 20 || fail "the host shows no badge of the muted microphone"
     shot muted
     key Right
@@ -386,7 +386,7 @@ cell_mute() {
     until_ok '[ "$(current)" = agenda ]' 20 || fail "Left does not turn back"
     click_rect "$(node_rect hud-badge)"
     until_ok 'grep -q "\"mic\": false" "$work/claims.mute"' 20 || fail "a press on the badge does not turn the microphone on"
-    until_ok 'has_text "Mute"' 20 || fail "Mute does not come back"
+    until_ok 'has_text "Mute microphone"' 20 || fail "Mute does not come back"
 }
 
 chat_has_sent() { ctl query "id:hud-chat" | jq -e --arg t "$1" '.[0].meta.text | endswith("You\n" + $t)' >/dev/null; }

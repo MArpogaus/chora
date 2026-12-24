@@ -14,7 +14,7 @@
 #               chat, also while a helper works and its row has moved the
 #               door down (mc-33)
 #
-#   status      the word Mute of mc stands beside its state word and never
+#   status      the words Mute microphone of mc stand beside its state word and never
 #               under the state word of the host (mc-36)
 #
 #   empty-head  the column that came back after Super+n twice draws no head
@@ -263,11 +263,11 @@ cell_status() {
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
     emit voice.state '{"state": "listening", "task": "", "said": "", "muted": {"mic": false, "speaker": false}}'
     ctl call mc hud.set '{"state": "speaking", "text": ""}' >/dev/null || fail "hud.set"
-    until_ok 'has_text "Mute" && has_text "speaking"' 20 || fail "no state word or no Mute: $(texts | tr '\n' '|')"
+    until_ok 'has_text "Mute microphone" && has_text "speaking"' 20 || fail "no state word or no Mute: $(texts | tr '\n' '|')"
     until_ok 'ctl query id:hud-word | jq -e "length > 0" >/dev/null' 20 || fail "the host draws no state word"
     sleep 1
     word=$(node_rect hud-word)
-    mute=$(text_rect Mute)
+    mute=$(text_rect "Mute microphone")
     shot status
     jq -ne --argjson w "$word" --argjson m "$mute" '$m[0] + $m[2] <= $w[0]' >/dev/null ||
         fail "Mute $mute stands under the state word of the host $word"
@@ -500,7 +500,7 @@ cell_keylist() {
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
     emit voice.state '{"state": "listening", "task": "", "said": "", "muted": {"mic": false, "speaker": false}}'
     ctl call mc hud.set '{"state": "listening", "text": ""}' >/dev/null || fail "hud.set"
-    until_ok 'has_text "Mute"' 20 || fail "no Mute: $(texts | tr '\n' '|')"
+    until_ok 'has_text "Mute microphone"' 20 || fail "no Mute: $(texts | tr '\n' '|')"
     key Super+F1
     until_ok 'has_text "Show overview"' 20 || fail "Super+F1 does not open the full list"
     until_ok 'jq -e ".[1] > 500" <<<"$(text_rect "Back one step")" >/dev/null' 20 || fail "the full list places no last row"

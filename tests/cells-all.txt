@@ -59,7 +59,7 @@ tests/agent.sh "./target/debug" "$out"
 tests/cells-for-selftest.sh
 tests/clippy-ratchet-selftest.sh
 tests/cut-check-selftest.sh
-tests/flavor-notify.py
+tests/flavor-units.py
 tests/gate-0.7-9.sh
 tests/gate-0.8-5.sh
 tests/gate-0.8-8.sh

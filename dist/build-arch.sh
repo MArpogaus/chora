@@ -34,6 +34,7 @@ for path in usr/bin/chora usr/libexec/chora/chora-xwayland \
     usr/share/chora/flavors/tiling/chora-tiling-notify.service \
     usr/share/chora/flavors/construct/chora-construct-assistant.service \
     usr/share/chora/flavors/construct/chora-construct-notify.service \
+    usr/share/chora/flavors/mc/chora-mc.target usr/share/chora/flavors/mc/chora-mc-morning.timer \
     usr/share/chora/flavors/xp/assets/notify/values.yaml \
     usr/share/chora/flavors/xp/assets/notify/fonts \
     usr/share/chora/huds/xp/hud.yaml usr/share/chora/huds/xp/paperclip.svg \
@@ -42,6 +43,7 @@ for path in usr/bin/chora usr/libexec/chora/chora-xwayland \
     usr/share/chora/huds/mc/hud.yaml usr/share/chora/huds/construct/hud.yaml \
     usr/share/wayland-sessions/chora.desktop usr/share/wayland-sessions/chora-uwsm.desktop \
     usr/share/wayland-sessions/chora-construct.desktop \
+    usr/share/wayland-sessions/chora-mc.desktop \
     etc/xdg/uwsm/env-chora usr/share/chora/flavors/tiling/waybar/config.jsonc \
     usr/share/chora/flavors/shared/power.sh usr/share/chora/flavors/shared/screenshot.sh usr/share/chora/flavors/shared/runtime.sh \
     usr/share/chora/flavors/shared/applications/chora-chat.desktop \

@@ -1,0 +1,9 @@
+[Unit]
+Description=chora-mc, the pages of the mc flavor
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/chora-mc --manage-windows
+Restart=on-failure
+RestartSec=1

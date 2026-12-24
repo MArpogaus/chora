@@ -293,7 +293,14 @@ for f in "${flavors[@]}"; do
             "xp chora-assistant"
         )
         ;;
-    mc | construct) companions+=("$f chora-assistant") ;;
+    mc)
+        companions+=(
+            "mc chora-assistant"
+            "mc $repo/plugins/chora-mc/collectors/system.py"
+            "mc $repo/plugins/chora-mc/collectors/morning.py --agenda"
+        )
+        ;;
+    construct) companions+=("construct chora-assistant") ;;
     esac
 done
 [[ " ${flavors[*]} " == *" xp "* ]] || companions+=("$flavor chora-notify")

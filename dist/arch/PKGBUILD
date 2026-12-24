@@ -100,6 +100,7 @@ package() {
   # that fill the scenes run from here.
   install -Dm755 plugins/chora-mc/collectors/* -t "$pkgdir/usr/share/chora/mc/collectors/"
   install -Dm644 flavors/construct/* -t "$pkgdir/usr/share/chora/flavors/construct/"
+  install -Dm644 flavors/mc/* -t "$pkgdir/usr/share/chora/flavors/mc/"
   install -Dm644 flavors/xp/chora-xp* -t "$pkgdir/usr/share/chora/flavors/xp/"
   install -Dm644 plugins/chora-notify/assets/* -t "$pkgdir/usr/share/chora/notify/assets/"
   install -d "$pkgdir/usr/share/chora/notify/"

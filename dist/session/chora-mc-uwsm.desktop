@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=chora (mc, uwsm)
+Comment=A programmable Wayland compositor, with the experimental mc flavor, managed by uwsm
+Exec=uwsm start -e -D chora -N chora -- chora -- chora-flavor mc
+TryExec=uwsm
+Type=Application

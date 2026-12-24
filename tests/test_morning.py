@@ -55,6 +55,15 @@ class Org(unittest.TestCase):
         with unittest.mock.patch.dict(morning.os.environ, CHORA_NOW="1796370120"):
             self.assertEqual(morning.lead(lines), ("Record a chora screencast", ["2 entries today, the next at 09:30: Standup."]))
 
+    def test_the_agenda_page_gets_the_entries_and_its_footer_the_next_one(self):
+        """Without Emacs agenda.sh fills nothing: the Agenda page said "Nothing planned today" beside a full morning."""
+        lines = ["09:30-10:00\tStandup", "15:00\tReview", "\tTax"]
+        noon = morning.time.struct_time((2026, 12, 24, 12, 0, 0, 3, 358, 0))
+        with unittest.mock.patch.object(morning, "now", return_value=noon):
+            calls = morning.agenda(lines)
+        self.assertEqual(calls[0], ("panel.set", {"scene": "agenda", "panel": "today", "lines": lines}))
+        self.assertEqual(calls[1], ("content.set", {"content": "next", "lines": ["15:00  Review"]}))
+
     def test_a_file_that_is_not_there_is_no_agenda(self):
         self.assertIsNone(morning.org_day(["/nonexistent.org"]))
 

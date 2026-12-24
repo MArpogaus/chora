@@ -13,7 +13,9 @@ gives them, but a repeating entry shows on its own date only and a range
 of dates is not expanded. A Maildir or an mbox file that MC_MAIL names
 takes the place of notmuch, and without notmuch ~/Maildir does.
 
-Usage: morning.py [--print] [ORG_FILE...]   (agenda.sh takes the files)
+Usage: morning.py [--print] [--agenda] [ORG_FILE...]   (agenda.sh takes the files)
+  --agenda  also the entries of today for the scene `agenda`, and the next
+            one for the footer, so that agenda.sh need not run beside it
 
 Environment:
   MC_WEATHER  a place for wttr.in, for example Konstanz (default: by IP);
@@ -136,7 +138,7 @@ def day_lines(lines):
     A page without a margin has no room for a tab.
     """
     if lines is None:
-        return []
+        return ["mc reads the org file ~/Notes/agenda/gtd.org."]
     timed, due = split(lines)
     out = [f"{t}  {x}" for t, x in timed]
     if due:
@@ -147,7 +149,7 @@ def day_lines(lines):
 def lead(lines):
     """Pick the one thing that matters: a task due today, else the next entry."""
     if lines is None:
-        return "The day", ["No agenda: agenda.sh did not run."]
+        return "The day", ["No agenda yet."]
     timed, due = split(lines)
     clock = time.strftime("%H:%M", now())
     coming = [(t, x) for t, x in timed if t >= clock]
@@ -286,13 +288,22 @@ def reading():
     return items[:5] or ["The list is empty."]
 
 
+def agenda(lines):
+    """Answer the calls that fill the scene `agenda`: its entries, and the next one for the footer."""
+    clock = time.strftime("%H:%M", now())
+    coming = [f"{t}  {x}" for t, x in split(lines)[0] if t >= clock]
+    return [
+        ("panel.set", {"scene": "agenda", "panel": "today", "lines": lines}),
+        ("content.set", {"content": "next", "lines": coming[:1]}),
+    ]
+
+
 def main():
     """Fill the panels, or print their parameters."""
     args = sys.argv[1:]
-    show = args[:1] == ["--print"]
-    if show:
-        args = args[1:]
-    lines = day(args)
+    options = [a for a in args if a in ("--print", "--agenda")]
+    show = "--print" in options
+    lines = day([a for a in args if a not in options])
     title, text = lead(lines)
     w = weather()
     mail_title, mail_lines = mail()
@@ -305,15 +316,15 @@ def main():
         ("overnight", "Overnight" if done else "", done or []),
         ("reading", "To read", reading()),
     ]
-    for panel, title, lines in panels:
-        params = json.dumps(
-            {"scene": "morning", "panel": panel, "title": title, "lines": lines},
-            ensure_ascii=False,
-        )
+    calls = agenda(lines or []) if "--agenda" in options else []
+    for panel, title, words in panels:
+        calls.append(("panel.set", {"scene": "morning", "panel": panel, "title": title, "lines": words}))
+    for method, params in calls:
+        text = json.dumps(params, ensure_ascii=False)
         if show:
-            print(params)
-        elif run("choractl", "call", "mc", "panel.set", params, timeout=5) is None:
-            sys.exit(f"morning.py: panel.set {panel} failed")
+            print(text)
+        elif run("choractl", "call", "mc", method, text, timeout=5) is None:
+            sys.exit(f"morning.py: {method} {params.get('panel', '')} failed")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Check that the session of every look starts what the look needs.
+
+Usage: tests/flavor-units.py   (from any directory; exits 1 on a gap)
+
+Each look has a target in flavors/*/ and two sessions of the login screen,
+with and without uwsm. The target wants units of its own flavor only, and
+among them the look, chora-notify, the one server of notices, the assistant
+and X11 programs: chora-flavor gives every session a DISPLAY, which nothing
+serves without the last one. The collectors of chora-mc run in its session,
+as its pages stay empty without them. The start of mc in README.md, which is
+no session, runs chora-notify too.
+"""
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LOOKS = ("construct", "mc", "tiling", "xp")
+NEEDS = ("/usr/bin/chora-notify", "/usr/bin/chora-assistant", "/usr/libexec/chora/chora-xwayland")
+COLLECTORS = ("morning.py", "system.py")
+
+
+def wants(target):
+    """Answer the units that a target wants, a timer with its service."""
+    lines = target.read_text().splitlines()
+    units = [target.parent / w for line in lines if line.startswith("Wants=") for w in line[6:].split()]
+    return units + [u.with_suffix(".service") for u in units if u.suffix == ".timer"]
+
+
+def programs(unit):
+    """Answer the programs that a unit runs."""
+    return re.findall(r"^ExecStart=-?(\S+)", unit.read_text(), re.M)
+
+
+def gaps(look):
+    """Answer what the session of a look lacks."""
+    target = ROOT / f"flavors/{look}/chora-{look}.target"
+    if not target.is_file():
+        return [f"{look} has no target"]
+    units = wants(target)
+    bad = [f"{look}: no unit {unit.name}" for unit in units if not unit.is_file()]
+    runs = {program for unit in units if unit.is_file() for program in programs(unit)}
+    needs = [f"/usr/bin/chora-{look}", *NEEDS]
+    if look == "mc":
+        needs += [f"/usr/share/chora/mc/collectors/{name}" for name in COLLECTORS]
+    bad += [f"{look}: no unit runs {program}" for program in needs if program not in runs]
+    session = "chora" if look == "tiling" else f"chora-{look}"
+    files = [ROOT / f"dist/session/{session}{kind}.desktop" for kind in ("", "-uwsm")]
+    return bad + [f"{look}: no {file.name}" for file in files if not file.is_file()]
+
+
+def main():
+    """Print the gaps of all looks."""
+    bad = [gap for look in LOOKS for gap in gaps(look)]
+    readme = (ROOT / "README.md").read_text()
+    row = re.search(r"^\| mc \|.*$", readme, re.M)
+    if not row or "chora-notify & exec chora-mc" not in row.group(0):
+        bad.append("README.md: the start of mc runs no chora-notify")
+    print("\n".join(bad))
+    print(f"{len(LOOKS)} looks, {len(bad)} gaps")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

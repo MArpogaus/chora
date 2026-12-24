@@ -829,7 +829,7 @@ The `contents` are named. Their `kind` is one of:
 
 | Kind | Shows |
 |------|-------|
-| `head` | the running head of the scene: `chapter.running_head`, else its number and title; the name of an app |
+| `head` | the running head of the scene: its number, and `chapter.running_head` or its title; the name of an app |
 | `clock` | the time as `date` formats it with `format`, each minute anew |
 | `state` | the `state` of `hud.set` and `hud.say`, in the accent color |
 | `hud` | the `text` of `hud.set` and `hud.say` |
@@ -875,7 +875,7 @@ down) and `Super+Print` takes a screenshot; these three run the scripts that
 every look shares. `XF86AudioRaiseVolume`, `XF86AudioLowerVolume` and
 `XF86AudioMute` change the volume of the default sound output by 5 percent
 and show it in a notice; the key list calls them `Vol+`, `Vol-` and `Mute`, with
-the words "Volume up", "Volume down" and "Mute". `F1` is no binding: it reaches the program. A binding
+the words "Volume up", "Volume down" and "Mute sound". `F1` is no binding: it reaches the program. A binding
 of one key without Ctrl, Alt or Super needs the grant `input.grab-any`, so the
 key list is on `Super+F1`.
 
@@ -941,7 +941,7 @@ show the JSON without chora:
 
 | Collector | Fills | Sources |
 |-----------|-------|---------|
-| `morning.py [ORG_FILE...]` | the scene `morning`: the lead (the first task due today, else the next entry), the weather, the day, the mail, overnight and the reading list | `agenda.sh`, and without emacs a plain reader of the org files (see below); [wttr.in](https://wttr.in) for the place `MC_WEATHER` (by IP without it; `off` asks nobody), cached for an hour in `$XDG_CACHE_HOME/chora-mc`, nothing when offline; `notmuch` (unread mail in the inbox), or the Maildir or mbox file of `MC_MAIL` instead of it (without notmuch `~/Maildir`), a hint without any of them; the agents of `agent.list` that are `done`, nothing without them; the reading list `MC_READING` (default `~/Notes/reading.md`): items of markdown or org, the done ones left out |
+| `morning.py [--agenda] [ORG_FILE...]` | the scene `morning`, and with `--agenda` the scene `agenda` as well, also without Emacs: the lead (the first task due today, else the next entry), the weather, the day, the mail, overnight and the reading list | `agenda.sh`, and without emacs a plain reader of the org files (see below); [wttr.in](https://wttr.in) for the place `MC_WEATHER` (by IP without it; `off` asks nobody), cached for an hour in `$XDG_CACHE_HOME/chora-mc`, nothing when offline; `notmuch` (unread mail in the inbox), or the Maildir or mbox file of `MC_MAIL` instead of it (without notmuch `~/Maildir`), a hint without any of them; the agents of `agent.list` that are `done`, nothing without them; the reading list `MC_READING` (default `~/Notes/reading.md`): items of markdown or org, the done ones left out |
 | `system.py [--every S] [--once]` | the scene `mission`, every 5 seconds: load with a cpu sparkline of the last 24 rounds, the busy processes, the errors of the journal today, the failed units, host facts | `/proc/stat`, `/proc/meminfo`, `/proc/net/dev`, `/sys/class/thermal`, `ps`; once a minute `journalctl -p err -b --since today -o json`, `systemctl --failed` and `systemctl --user --failed` |
 | `tests.py [--every S]` | the text `overlay`, the test sheet of `Super+F12` | `gh run list` in `MC_REPO` (the repository of the script by default); gate results in `MC_GATES` (default `MC_REPO/target/gates`), one file per gate whose last `ok:`, `SKIP:` or `FAIL:` line counts; `choractl query '*'` for the nodes by owner; the memory of the chora processes |
 
@@ -957,8 +957,13 @@ by the flags of the mailbox (`S` in a Maildir, `R` in an mbox file). The
 folder `demo/morning` holds such files for a demo, and `demo/morning/seed.sh DIR`
 copies them with the date of today.
 
-Run `morning.py` from a timer in the morning, and `system.py` while the
-session runs, for example as a user unit. The agents scene needs no
+The session "chora (mc)" of the login screen runs them: `system.py` as
+`chora-mc-system.service`, and `morning.py --agenda` at the start and
+every 15 minutes by `chora-mc-morning.timer`. The file
+`~/.config/chora/mc.env` gives them their variables, one `NAME=value` per
+line. The session asks for no weather until `MC_WEATHER` names a place
+there. The directory `flavors/mc/` holds these units, the notices, the
+assistant and X11 programs. The agents scene needs no
 collector: `agent.set` and the event `voice.state` fill the panel
 `agent-N` with the N-th agent (its
 title in the color of its state, the sign and the state, its task and
@@ -981,7 +986,7 @@ choractl call mc region.solo '{"content": "overlay", "region": "drawer"}'
 `chora-construct` connects with the client name `construct`. It is a
 flavor: `chora -- chora-construct` starts into it, and the directory
 `flavors/construct/` holds its target and its services: `chora-construct`,
-`chora-notify`, which shows the notices of the construct (a refusal, a
+`xwayland-satellite` for X11 programs, `chora-notify`, which shows the notices of the construct (a refusal, a
 dead key, no room) as a card of the look, and `chora-assistant`, the voice
 HUD and the chat in the construct folder, in the theme that
 `look.theme` names. The first output shows
@@ -1380,7 +1385,7 @@ Restart, Shut down, Screenshot), `Super+Print` takes a screenshot and
 `XF86AudioRaiseVolume`, `XF86AudioLowerVolume` and `XF86AudioMute`
 change the volume. The key list of every look shows these three keys as
 the caps `Vol+`, `Vol-` and `Mute` (the rule of `chora_kit::glass::cap`)
-with the words "Volume up", "Volume down" and "Mute". `F1` is no binding: it reaches the program of a pane.
+with the words "Volume up", "Volume down" and "Mute sound". `F1` is no binding: it reaches the program of a pane.
 The power menu, the lock and the screenshot are the scripts of
 `flavors/shared`, and the launcher lists the entries of that folder,
 among them Chat with a helper. These keys work in the walk and while the
@@ -1750,8 +1755,8 @@ The login screen shows a session per flavor, twice:
 
 | Session | Starts |
 |---------|--------|
-| chora (uwsm), chora (Windows XP, uwsm), chora (construct, uwsm) | `uwsm start -e -D chora -N chora -- chora -- chora-flavor <name>` (D50) |
-| chora, chora (Windows XP), chora (construct) | `chora-session <name>`, without uwsm |
+| chora (uwsm), chora (Windows XP, uwsm), chora (construct, uwsm), chora (mc, uwsm) | `uwsm start -e -D chora -N chora -- chora -- chora-flavor <name>` (D50) |
+| chora, chora (Windows XP), chora (construct), chora (mc) | `chora-session <name>`, without uwsm |
 
 The uwsm sessions show only when uwsm is installed. uwsm is not in
 Fedora 44, so there the sessions without uwsm are the fallback (D50).

@@ -1,0 +1,8 @@
+# The mc flavor (experimental): chora-mc, one page at a time with a margin
+# column, its notices, the assistant, the collectors that fill its pages,
+# and X11 programs.
+[Unit]
+Description=The mc flavor of chora
+BindsTo=graphical-session.target
+After=graphical-session.target
+Wants=chora-mc.service chora-mc-notify.service chora-mc-assistant.service chora-mc-xwayland.service chora-mc-system.service chora-mc-morning.timer
