@@ -97,7 +97,7 @@ honest state words.
 
 11. **A grid of 80 by 88 pixel cells from 8, 8.** The Recycle Bin stands
     at the right edge, 8 px from it. The paperclip stands 8 px from the
-    right edge and 8 px above the taskbar, the bin 8 px above the
+    right edge and 8 px above the taskbar, the bin 16 px above the
     paperclip on the same centre line. The balloon of the paperclip (the
     greeting and the chat) and the notices stand left of that column, 96 px
     from the right edge, so none covers the bin; the tail of a balloon

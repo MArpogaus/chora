@@ -60,11 +60,19 @@ red() {
 inj() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 key() { inj "[{\"shortcut\": {\"keys\": \"$1\"}}]"; }
 rect() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | map(floor) | join(" ")'; }
+tail_beside() {
+    local x=$1 y=$2 w=$3 h=$4 bx=$5 tail_base=16 lean top
+    lean=$((w - 1 - tail_base))
+    top=$((y + h - ((x + w - bx) * h + lean - 1) / lean))
+    [ "$top" -gt "$y" ] || top=$y
+    echo "$top $((y + h - top))"
+}
 bin_clear() {
     local label=$1 icon bx by bw bh id x y w h seen=0
     while read -r icon bx by bw bh; do
         seen=$((seen + 1))
         while read -r id x y w h; do
+            [[ $id != *-tail ]] || read -r y h < <(tail_beside "$x" "$y" "$w" "$h" "$bx")
             if [ "$w" -gt 0 ] && [ "$h" -gt 0 ] && [ "$bx" -lt $((x + w)) ] && [ "$x" -lt $((bx + bw)) ] &&
                 [ "$by" -lt $((y + h)) ] && [ "$y" -lt $((by + bh)) ]; then
                 red "bin-clear: $label: $id $x,$y ${w}x$h lies on the desktop icon $icon $bx,$by ${bw}x$bh"
