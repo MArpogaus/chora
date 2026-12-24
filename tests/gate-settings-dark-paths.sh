@@ -79,11 +79,8 @@ click_node() {
     click_at "${c% *}" "${c#* }"
 }
 xp_item() {
-    local n t
-    for n in $(seq 0 40); do
-        t=$(ctl query "id:xp-item-$n" | jq -r '.[0].meta.text // empty')
-        [ "$t" = "$1" ] && { echo "xp-item-$n"; return; }
-    done
+    until_ok "ctl query kind:image | jq -e --arg t '$1' 'any(.[]; .meta.text == \$t)' >/dev/null" 40
+    ctl query kind:image | jq -r --arg t "$1" 'first(.[] | select((.id | test("^xp-(item|menu-row)-")) and .meta.text == $t)).id'
 }
 
 cell_voice() {
@@ -145,7 +142,7 @@ EOF
 
 xp_check_dark() {
     click_node "$(xp_item 'Control Panel')"
-    click_node xp-menu-row-0-2
+    click_node "$(xp_item Display)"
     click_node xp-dlg-display-content-c-tab-3
     click_node xp-dlg-display-content-c-effects
     click_node xp-dlg-effects-content-c-dark
@@ -172,7 +169,7 @@ cell_mouse_xp() {
 }
 
 launcher_cell() {
-    local look=$1 door_x=$2 door_y=$3 fixed_dark=$4 fixed_light=$5 row_x=${6:-470} dir spid _ row_y before
+    local look=$1 door_x=$2 door_y=$3 row_x=470 dir spid _ row_y before
     dir=$(mktemp -d /tmp/settings-dark-paths.XXXXXX)
     tmp_dirs+=("$dir")
     (
@@ -206,10 +203,6 @@ launcher_cell() {
             row_why="the capture shows no change from the one before the click on the door"
             return 1
         }
-        [ -z "$2" ] || {
-            row_y=$2
-            return 0
-        }
         at=$(launcher_rows | grep -nxF -m 1 "$1" | cut -d: -f1)
         [ -n "$at" ] || {
             row_why="the rows of the launcher are: $(launcher_rows | tr '\n' '|')"
@@ -226,15 +219,13 @@ launcher_cell() {
         before=$(act look 2>/dev/null | cut -d' ' -f1)
         [ -n "$before" ] && [ "$(pixel "$before" "$door_x" "$door_y")" != "0 0 0 255" ]
     }
-    local want name fixed
-    for want in "Dark theme:true:$fixed_dark" "Light theme:false:$fixed_light"; do
+    local want name
+    for want in "Dark theme:true" "Light theme:false"; do
         name=${want%%:*}
-        fixed=${want##*:}
-        want=${want%:*}
         until_ok door_probe 120 || fail "$look: the door at $door_x $door_y is not drawn after 60 s: the capture is black there"
         act click "$door_x" "$door_y" >/dev/null || fail "$look: click on the door"
         until_ok launcher_up 120 || fail "$look: the launcher did not start after a click on its door"
-        until_ok "row_probe '$name' '$fixed'" 80 || fail "$look: the launcher row $name is not drawn after 40 s: $row_why"
+        until_ok "row_probe '$name'" 80 || fail "$look: the launcher row $name is not drawn after 40 s: $row_why"
         act click "$row_x" "$row_y" >/dev/null || fail "$look: click on the row"
         until_ok "[ \"\$(admin get appearance.dark 2>/dev/null)\" = '${want#*:}' ]" 60 ||
             fail "$look: a click on the launcher row $name at y $row_y left appearance.dark $(admin get appearance.dark 2>&1), want ${want#*:}"
@@ -244,9 +235,9 @@ launcher_cell() {
     "$repo/tests/persona/session.sh" --stop "$dir/session.env" >/dev/null 2>&1
     wait "$spid" 2>/dev/null
 }
-cell_mouse_construct() { launcher_cell construct 96 32 184 196; }
-cell_mouse_mc() { launcher_cell mc 575 464 "" ""; }
-cell_mouse_tiling() { launcher_cell tiling 35 15 "" ""; }
+cell_mouse_construct() { launcher_cell construct 96 32; }
+cell_mouse_mc() { launcher_cell mc 575 464; }
+cell_mouse_tiling() { launcher_cell tiling 35 15; }
 
 cell_xp_hud() {
     temp_config

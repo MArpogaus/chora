@@ -156,6 +156,7 @@ impl Cascade {
                 parent: group_id(self.level),
                 props: PropsUpdate {
                     image: Some(theme.render(&self.picture(theme, row, self.lit(i)))),
+                    meta: Some([("text".into(), row.title.into())].into()),
                     ..at(rx - x, ry - y)
                 },
             });

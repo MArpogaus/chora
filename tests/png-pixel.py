@@ -6,8 +6,8 @@ Usage: tests/png-pixel.py FILE X Y
 
 --band prints "top height" of the first band down the column X that is
 8 to 60 pixels tall, of a color other than the runs above and below it,
-which are alike (the edges of a band are blended): the selected row of a
-launcher. Exit status 1 and no output when the column has none.
+which are alike: the selected row of a launcher. A blended edge of the
+band, a run of 1 or 2 pixels, does not count. Exit status 1 and no output when the column has none.
 """
 
 import struct
@@ -61,7 +61,7 @@ def apart(a, b):
 
 
 def band(path, x):
-    """The first run of 8 to 60 pixels in column x that stands between two alike runs of another color."""
+    """The first run of 8 to 60 pixels in column x that stands between two alike runs of another color; the runs of its blended edges do not count."""
     with open(path, "rb") as f:
         column = [bytes(line[x * 4:x * 4 + 4]) for line in rows(f.read())]
     runs = []
@@ -70,6 +70,7 @@ def band(path, x):
             runs[-1][2] += 1
         else:
             runs.append([color, y, 1])
+    runs = [run for run in runs if run[2] > 2]
     for i in range(1, len(runs) - 1):
         color, top, height = runs[i]
         before, after = runs[i - 1][0], runs[i + 1][0]

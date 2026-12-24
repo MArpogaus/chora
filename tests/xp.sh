@@ -392,9 +392,11 @@ wait_for menu_visible true
 read -r cx cy cw ch < <(query kind:image | jq -r '[.[] | select(.meta.text == "Control Panel" and (.id | startswith("xp-item-")))] | .[0].rects | to_entries[0].value | map(floor) | join(" ")')
 timeout 20 "$bin/chora-probe" point $((cx + 60)) $((cy + ch / 2)) 2500 >>"$out/probe.log" 2>&1 &
 job=$!
-wait_for has_node id:xp-menu-row-0-2
+display_row() { query kind:image | jq -r '.[] | select(.meta.text == "Display" and (.id | startswith("xp-menu-row-"))) | .id'; }
+has_display_row() { [ -n "$(display_row)" ]; }
+wait_for has_display_row
 wait "$job" || fail "the pointer failed: $out/probe.log"
-read -r rx ry <<<"$(node_centre xp-menu-row-0-2)"
+read -r rx ry <<<"$(node_centre "$(display_row)")"
 click "$rx" "$ry" || fail "the click on Display failed"
 wait_for has_node id:xp-dlg-display
 wait_for has_node id:xp-task-displaypanel-winit
