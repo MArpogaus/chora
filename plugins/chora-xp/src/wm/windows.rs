@@ -139,9 +139,24 @@ impl Wm {
                 commands.extend(self.restyle(surface));
             }
         }
+        commands.extend(self.light_panels());
         commands.push(target.map_or_else(focus::release, focus::give));
         commands.push(self.desktop_keys());
         commands
+    }
+
+    /// Only the dialog on top looks active, and only while no window has
+    /// the focus.
+    fn light_panels(&mut self) -> Vec<Command> {
+        let top = self
+            .panels
+            .len()
+            .checked_sub(1)
+            .filter(|_| self.focused.is_none());
+        let theme = &mut self.theme;
+        (self.panels.iter_mut().enumerate())
+            .flat_map(|(i, panel)| panel.window().set_active(theme, Some(i) == top))
+            .collect()
     }
 
     /// The configure and the decoration of a window in its current state.

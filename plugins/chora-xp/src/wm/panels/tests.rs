@@ -203,6 +203,29 @@ mod run {
 mod dialogs {
     use super::*;
 
+    /// Only the dialog with the keyboard has the bright title: the one
+    /// behind it kept it too (round 1 of the simulated users, 12-24).
+    #[test]
+    fn only_the_dialog_on_top_looks_active() {
+        let (mut wm, _methods) = wm_on_fake_core("active-title");
+        let area = area_of(&wm);
+        let active = |wm: &mut Wm| -> Vec<bool> {
+            (wm.panels.iter_mut())
+                .map(|p| p.window().active())
+                .collect()
+        };
+        wm.open_date_dialog(area);
+        let commands = wm.open_sound_dialog(area);
+        assert_eq!(active(&mut wm), [false, true]);
+        let title =
+            |c: &Command| matches!(c, Command::Update { id, .. } if id == "xp-dlg-datetime-title");
+        assert!(commands.iter().any(title), "its title shows it");
+        wm.open_date_dialog(area);
+        assert_eq!(active(&mut wm), [false, true], "raised");
+        wm.close_panel(1);
+        assert_eq!(active(&mut wm), [true]);
+    }
+
     /// A second Date and Time, Display Properties or Effects raises the
     /// open one: the dialog is moved to the top with the keys, and no dialog
     /// opens (rxm2-4).

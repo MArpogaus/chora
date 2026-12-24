@@ -357,16 +357,21 @@ fn frame(theme: &mut Theme, surface: &str, look: &Look<'_>) -> Command {
     }
 }
 
+/// The color of the title of a window, by whether it has the keyboard.
+pub fn title_color(active: bool) -> [u8; 4] {
+    if active {
+        [255, 255, 255, 255]
+    } else {
+        [216, 228, 248, 255]
+    }
+}
+
 /// The title bar left of the buttons: the text, and the handle to drag
 /// the window.
 fn title_picture(look: &Look<'_>) -> Picture {
     let [w, _] = look.outer();
     let width = (Button::Minimize.x(w) - 2 * EDGE).max(1);
-    let color = if look.active {
-        [255, 255, 255, 255]
-    } else {
-        [216, 228, 248, 255]
-    };
+    let color = title_color(look.active);
     let mut picture = Picture::new(width, TITLE);
     let mut left = 2;
     if let Some(icon) = look.icon {
@@ -432,11 +437,7 @@ pub fn sample(title: &str, [w, h]: [i32; 2], active: bool) -> Picture {
         &format!("decoration{inactive}"),
         [-SHADOW, -SHADOW, w + 2 * SHADOW, h + 2 * SHADOW],
     );
-    let color = if active {
-        [255, 255, 255, 255]
-    } else {
-        [216, 228, 248, 255]
-    };
+    let color = title_color(active);
     let text = Text::new(title, Font::Title, color, [EDGE + 2, 0, w, TITLE]).shadow(TITLE_SHADOW);
     picture = picture.text(text);
     let state = if active { "active" } else { "inactive" };
@@ -448,7 +449,7 @@ pub fn sample(title: &str, [w, h]: [i32; 2], active: bool) -> Picture {
 }
 
 /// The picture of a caption button of a state.
-fn button_picture(sheet: Sheet, state: &str) -> Picture {
+pub fn button_picture(sheet: Sheet, state: &str) -> Picture {
     Picture::new(BUTTON, BUTTON).frame(sheet, state, button_art([0, 0, BUTTON, BUTTON], state))
 }
 

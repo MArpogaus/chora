@@ -1035,6 +1035,8 @@ pub struct Dialog {
     /// The top-left corner of the frame in scene coordinates.
     origin: [i32; 2],
     content: Content,
+    /// It has the keyboard: it is on top, and no window is active.
+    active: bool,
     /// The pointer is on the close button.
     close_hot: bool,
     down: Option<Down>,
@@ -1056,6 +1058,7 @@ impl Dialog {
             title: title.into(),
             size,
             origin: [x + (w - ow) / 2, (y + (h - oh) / 2).max(y)],
+            active: true,
             close_hot: false,
             down: None,
         }
@@ -1097,23 +1100,12 @@ impl Dialog {
     /// Creates the frame, the title and the close button, and shows a
     /// page.
     pub fn create(&mut self, theme: &mut Theme, parent: &str, page: Page) -> Vec<Command> {
-        let [ow, oh] = outer(self.size);
-        let frame = theme.frame(sheets::DECORATION, "decoration");
-        let image = |id: String, props: PropsUpdate| Command::Create {
-            id,
+        let image = |part: &str, props: PropsUpdate| Command::Create {
+            id: self.id(part),
             kind: NodeKind::Image,
             parent: self.prefix.clone(),
             props,
         };
-        let title = Picture::new(ow - 2 * EDGE - 30, TITLE).text(
-            Text::new(
-                &self.title,
-                Font::BodyBold,
-                [255, 255, 255, 255],
-                [2, 0, ow, TITLE],
-            )
-            .shadow(decoration::TITLE_SHADOW),
-        );
         let mut commands = vec![
             Command::Create {
                 id: self.prefix.clone(),
@@ -1121,26 +1113,17 @@ impl Dialog {
                 parent: parent.into(),
                 props: PropsUpdate::at(shadowed(self.origin, -1)),
             },
+            image("frame", PropsUpdate::default()),
             image(
-                self.id("frame"),
+                "title",
                 PropsUpdate {
-                    image: Some(frame.image),
-                    size: Some(decoration::area([ow, oh])),
-                    slice: Some(frame.slice),
-                    ..PropsUpdate::default()
-                },
-            ),
-            image(
-                self.id("title"),
-                PropsUpdate {
-                    image: Some(theme.render(&title)),
                     input: Some(InputMode::Accept),
                     ..PropsUpdate::at(shadowed([EDGE, 0], 1))
                 },
             ),
-            image(self.id("close"), PropsUpdate::default()),
+            image("close", PropsUpdate::default()),
         ];
-        commands.push(self.close_look(theme));
+        commands.extend(self.frame_look(theme));
         commands.extend(self.content.create(theme, page));
         commands
     }
@@ -1151,14 +1134,53 @@ impl Dialog {
         self.content.show(theme, page)
     }
 
+    /// Whether it looks active.
+    #[cfg(test)]
+    pub fn active(&self) -> bool {
+        self.active
+    }
+
+    /// Takes the keyboard or loses it: the frame shows which one.
+    pub fn set_active(&mut self, theme: &mut Theme, active: bool) -> Vec<Command> {
+        if std::mem::replace(&mut self.active, active) == active {
+            return Vec::new();
+        }
+        self.frame_look(theme).into()
+    }
+
+    /// The frame, the title and the close button as they look now.
+    fn frame_look(&self, theme: &mut Theme) -> [Command; 3] {
+        let [ow, oh] = outer(self.size);
+        let inactive = if self.active { "" } else { "-inactive" };
+        let frame = theme.frame(sheets::DECORATION, &format!("decoration{inactive}"));
+        let color = decoration::title_color(self.active);
+        let title = Text::new(&self.title, Font::BodyBold, color, [2, 0, ow, TITLE])
+            .shadow(decoration::TITLE_SHADOW);
+        let title = Picture::new(ow - 2 * EDGE - 30, TITLE).text(title);
+        [
+            Command::Update {
+                id: self.id("frame"),
+                props: PropsUpdate {
+                    image: Some(frame.image),
+                    size: Some(decoration::area([ow, oh])),
+                    slice: Some(frame.slice),
+                    ..PropsUpdate::default()
+                },
+            },
+            update(self.id("title"), theme.render(&title)),
+            self.close_look(theme),
+        ]
+    }
+
     fn close_look(&self, theme: &mut Theme) -> Command {
-        let state = match (&self.down, self.close_hot) {
-            (Some(Down::Close), true) => "pressed",
-            (_, true) => "hover",
-            _ => "active",
+        let state = match (&self.down, self.close_hot, self.active) {
+            (Some(Down::Close), true, _) => "pressed",
+            (_, true, _) => "hover",
+            (_, _, true) => "active",
+            _ => "inactive",
         };
-        let [x, y, w, h] = decoration::button_rect(outer(self.size)[0], Button::Close);
-        let picture = Picture::new(w, h).frame(sheets::CLOSE, state, [0, 0, w, h]);
+        let [x, y, ..] = decoration::button_rect(outer(self.size)[0], Button::Close);
+        let picture = decoration::button_picture(sheets::CLOSE, state);
         Command::Update {
             id: self.id("close"),
             props: PropsUpdate {
