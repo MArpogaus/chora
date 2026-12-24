@@ -320,7 +320,10 @@ fn color_belongs_to_rects() {
         props: sized.clone(),
     };
     let err = scene.apply("wm", &[create(NodeKind::Group)]).unwrap_err();
-    assert_eq!(err.error, SceneError::WrongKind("n".into(), "rect or text"));
+    assert_eq!(
+        err.error,
+        SceneError::WrongKind("n".into(), "rect, shader or text")
+    );
     scene.apply("wm", &[create(NodeKind::Rect)]).unwrap();
 }
 

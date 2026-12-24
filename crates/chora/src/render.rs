@@ -852,7 +852,7 @@ pub fn root_elements<R: MeshRenderer>(
 /// scale applies afterwards, around the node position.
 ///
 /// A shader node draws as a layer; outside of one it shows
-/// nothing.
+/// nothing. Without its shader it draws as a rect.
 fn node_elements<R: MeshRenderer>(
     parts: &mut Parts<'_>,
     renderer: &mut R,
@@ -890,9 +890,9 @@ fn node_elements<R: MeshRenderer>(
                 })
                 .collect()
         }
-        NodeKind::Rect => rect(placed, &mut parts.assets.rects, offset, scale, alpha)
-            .into_iter()
-            .collect(),
+        NodeKind::Rect | NodeKind::Shader => {
+            Vec::from_iter(rect(placed, &mut parts.assets.rects, offset, scale, alpha))
+        }
         NodeKind::Image => {
             let at = Placement {
                 origin: offset,
@@ -903,7 +903,7 @@ fn node_elements<R: MeshRenderer>(
             let Assets { images, cells, .. } = &mut *parts.assets;
             image(placed, images, cells, renderer, &at)
         }
-        NodeKind::Group | NodeKind::Shader => Vec::new(),
+        NodeKind::Group => Vec::new(),
         NodeKind::Text => text::element(
             &parts.assets.texts,
             renderer,
@@ -925,7 +925,8 @@ fn prune_assets(parts: &mut Parts<'_>) {
     let scene = parts.scene;
     let kind_is = |id: &str, kind| scene.node(id).is_some_and(|n| n.kind == kind);
     let assets = &mut *parts.assets;
-    assets.rects.retain(|id, _| kind_is(id, NodeKind::Rect));
+    let draws_rect = |id: &str| scene.node(id).is_some_and(chora_scene::Node::draws_rect);
+    assets.rects.retain(|id, _| draws_rect(id));
     assets.cells.retain(|id, _| kind_is(id, NodeKind::Image));
     assets.texts.retain(|id| kind_is(id, NodeKind::Text));
     assets.layers.retain(|id| scene.node(id).is_some());
@@ -945,7 +946,7 @@ fn rect<R>(
 where
     R: MeshRenderer,
 {
-    let props = &placed.node.props;
+    let props = placed.node.draws_rect().then_some(&placed.node.props)?;
     let [width, height] = props.size?;
     #[expect(
         clippy::cast_possible_truncation,

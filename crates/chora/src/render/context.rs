@@ -693,3 +693,34 @@ fn a_context_keeps_its_perspective_when_the_watchdog_drops_the_effects() {
         "a pane behind the eye takes no click"
     );
 }
+
+/// Tiling on a slow machine lost every sign of the focus: the watchdog took
+/// the shaders of its borders and nothing was left (round 1 of the
+/// simulated users, 12-24).
+#[test]
+fn a_shader_node_without_its_shader_draws_its_plain_border() {
+    let dir = crate::testing::scratch_dir("chora-plain");
+    let green = dir.join("green.frag");
+    let body = "precision mediump float; void main() { gl_FragColor = vec4(0.0, 1.0, 0.0, 1.0); }";
+    std::fs::write(&green, body).unwrap();
+    let mut core = Core::with_renderer();
+    core.add_output("test-1", (640, 480));
+    let mut wm = core.named("wm");
+    let grant = json!({"client": "wm", "capabilities": ["screen.capture"]});
+    core.admin().ok(&mut core, "grants.set", grant);
+    let props = json!({"size": [200.0, 100.0], "shader": green,
+        "transform": {"translate": [100.0, 100.0]},
+        "radius": 4.0, "border": {"width": 10.0, "color": [1.0, 0.0, 0.0, 1.0]}});
+    let node = json!({"id": "ring", "kind": "shader", "parent": "root", "props": props});
+    wm.ok(
+        &mut core,
+        "scene.apply",
+        json!({"commands": [{"create": node}]}),
+    );
+    let pixel = capture(&mut core, &mut wm);
+    assert_eq!(pixel(105.0, 150.0), [0, 255, 0, 255], "the shader draws");
+    assert!(core.state.scene.drop_effects("wm"));
+    let pixel = capture(&mut core, &mut wm);
+    assert_eq!(pixel(105.0, 150.0), RED, "the border along the edge");
+    assert_ne!(pixel(200.0, 150.0), RED, "nothing inside it");
+}

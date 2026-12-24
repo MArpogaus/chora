@@ -32,14 +32,15 @@ pub enum Pass<'a> {
     },
 }
 
-/// The passes of a layer, in order: the shape of a rounded rect, the
+/// The passes of a layer, in order: the shape of a rounded rect, or of a
+/// shader node without its shader, the
 /// shader of a shader node, the effects, and the clip, so that nothing
 /// shows outside the clip. `scale` is the number of texture pixels per
 /// logical pixel.
 pub fn passes(node: &Node, scale: f64) -> Vec<Pass<'_>> {
     let props = &node.props;
     let mut out = Vec::new();
-    if node.kind == NodeKind::Rect && (props.radius > 0.0 || props.border.is_some()) {
+    if node.draws_rect() && (props.radius > 0.0 || props.border.is_some()) {
         let border = props
             .border
             .map(|b| (b.width * scale, crate::render::premultiplied(b.color)));

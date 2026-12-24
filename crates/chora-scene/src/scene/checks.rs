@@ -106,12 +106,14 @@ pub(super) fn check_kinds(id: &str, kind: NodeKind, props: &PropsUpdate) -> Resu
     if kind == NodeKind::Surface && (props.size.is_some() || props.clip.is_some()) {
         return wrong("group, rect, image or shader");
     }
-    if kind != NodeKind::Rect && kind != NodeKind::Text && props.color.is_some() {
-        return wrong("rect or text");
+    let shape = matches!(kind, NodeKind::Rect | NodeKind::Shader);
+    if !shape && kind != NodeKind::Text && props.color.is_some() {
+        return wrong("rect, shader or text");
     }
-    if kind != NodeKind::Rect
-        && (props.radius.is_some() || props.border.is_some() || props.backdrop.is_some())
-    {
+    if !shape && (props.radius.is_some() || props.border.is_some()) {
+        return wrong("rect or shader");
+    }
+    if kind != NodeKind::Rect && props.backdrop.is_some() {
         return wrong("rect");
     }
     if kind != NodeKind::Image && (props.image.is_some() || props.slice.is_some()) {

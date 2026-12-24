@@ -309,6 +309,14 @@ pub struct Node {
 }
 
 impl Node {
+    /// Whether the node draws as a rect: a rect, or a shader node whose
+    /// shader the watchdog took, which shows its plain form.
+    #[must_use]
+    pub fn draws_rect(&self) -> bool {
+        self.kind == NodeKind::Rect
+            || (self.kind == NodeKind::Shader && self.props.shader.is_none())
+    }
+
     /// Whether the node renders into a texture of its size first: a node
     /// with a size and a mesh, or with a transform that is not a 2D
     /// translation with a positive scale, for example a rotation, a mirror
@@ -547,7 +555,8 @@ pub struct PropsUpdate {
     /// a layer shows.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<[f64; 2]>,
-    /// RGBA color of a rect, each from 0 to 1.
+    /// RGBA color of a rect, each from 0 to 1. A shader node shows its
+    /// color, its radius and its border once the watchdog took its shader.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<[f64; 4]>,
     /// The absolute path of the PNG file of an image.
