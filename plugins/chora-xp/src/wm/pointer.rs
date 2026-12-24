@@ -1,5 +1,6 @@
 //! Pointer work: pressing on parts, dragging, releasing, handing windows over and launching.
 
+use chora_kit::clock;
 use chora_scene::{Easing, PropsUpdate};
 
 use super::{
@@ -81,7 +82,7 @@ impl Wm {
     /// A click on the icon of a title bar opens the system menu below
     /// it; a double click closes the window, as on XP.
     pub(super) fn press_icon_of(&mut self, surface: &str) -> Vec<Command> {
-        let now = Instant::now();
+        let now = clock::now();
         let double = self
             .last_icon
             .take()
@@ -108,7 +109,7 @@ impl Wm {
     /// A press on a title bar starts a drag; the second press of a double
     /// click maximizes or restores the window.
     pub(super) fn press_title(&mut self, surface: &str, position: [f64; 2]) -> Vec<Command> {
-        let now = Instant::now();
+        let now = clock::now();
         let double = self
             .last_title
             .take()
@@ -127,7 +128,7 @@ impl Wm {
                 origin: self.windows[i].pos,
                 last: position,
                 speed: [0.0; 2],
-                moved_at: Instant::now(),
+                moved_at: now,
             });
             self.start_wobble(surface, position);
             return self.shut_surfaces();
@@ -215,7 +216,7 @@ impl Wm {
         if drag.last == [px, py] {
             return Vec::new();
         }
-        let now = Instant::now();
+        let now = clock::now();
         drag.speed = speed(drag.speed, drag.last, [px, py], now - drag.moved_at);
         drag.moved_at = now;
         drag.last = [px, py];
@@ -506,7 +507,7 @@ impl Wm {
     /// no opacity, and `animation.done` removes it.
     fn fading_out(&mut self, surface: &str, commands: Vec<Command>) -> Vec<Command> {
         let group = crate::decoration::group_id(surface);
-        let at = Instant::now() + LEAVE_SAFETY;
+        let at = clock::now() + LEAVE_SAFETY;
         commands
             .into_iter()
             .map(|command| match command {

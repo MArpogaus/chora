@@ -2,11 +2,11 @@
 
 use super::{
     Bar, ClientError, Command, DATETIME_TASK, DESKTOPS, DISPLAY_TASK, Decoration, Dialog,
-    HELP_TASK, Instant, MENUS, Menu, NAME, Panel, Part, PropsUpdate, Rect, RpcError,
-    SurfaceRequest, Task, Value, Window, Wm, change_keys, close, context, decoration, desk_id,
-    dropped_at, help, home_bar, reachable, restart, taskbar, window, window_icon,
+    HELP_TASK, MENUS, Menu, NAME, Panel, Part, PropsUpdate, Rect, RpcError, SurfaceRequest, Task,
+    Value, Window, Wm, change_keys, close, context, decoration, desk_id, dropped_at, help,
+    home_bar, reachable, restart, taskbar, window, window_icon,
 };
-use chora_kit::wm::focus;
+use chora_kit::{clock, wm::focus};
 
 impl Wm {
     pub(super) fn index(&self, surface: &str) -> Option<usize> {
@@ -732,7 +732,7 @@ impl Wm {
         }
         if Menu::owns(node) {
             if let Some((full, row)) = self.menu.cut_title(&self.theme, node) {
-                self.tip.rest(node, full, row, Instant::now());
+                self.tip.rest(node, full, row, clock::now());
             }
             return Vec::new();
         }
@@ -745,7 +745,7 @@ impl Wm {
         if node.starts_with("xp-tray-") {
             if let Some(clock) = bar.clock_rect() {
                 let date = crate::datetime::now().format("%A, %B %-d, %Y").to_string();
-                self.tip.rest(node, date, clock, Instant::now());
+                self.tip.rest(node, date, clock, clock::now());
             }
             return Vec::new();
         }
@@ -758,7 +758,7 @@ impl Wm {
             Some(taskbar::Part::Helper(_)) => (self.helper_tip(), bar.helper_rect()),
             _ => return Vec::new(),
         };
-        self.tip.rest(node, text, target, Instant::now());
+        self.tip.rest(node, text, target, clock::now());
         Vec::new()
     }
 

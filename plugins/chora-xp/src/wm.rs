@@ -57,7 +57,7 @@ use crate::{
 };
 use chora_kit::{
     actions::{System, Turn},
-    give,
+    clock, give,
     icons::Icons,
     runtime::{Plugin, Runtime},
     settings::{self, Store},
@@ -445,6 +445,12 @@ impl Plugin for Wm {
     fn method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
         if method.starts_with("screencast.") {
             return chora_kit::screencast::answer(method);
+        }
+        if method == clock::METHOD {
+            clock::step(params)?;
+            self.clock_step()
+                .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+            return Ok(Value::Null);
         }
         parse_call(method, params).and_then(|call| self.call(call))
     }

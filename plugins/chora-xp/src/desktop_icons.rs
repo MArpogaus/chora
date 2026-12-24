@@ -20,7 +20,7 @@ use crate::{
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
-use chora_kit::{desktop_entry, icons::Icons};
+use chora_kit::{clock, desktop_entry, icons::Icons};
 use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
 
 /// The group of the icons, between the wallpapers and the windows.
@@ -411,7 +411,7 @@ impl DesktopIcons {
             return (Vec::new(), None);
         };
         let key = self.items[i].key.clone();
-        let now = Instant::now();
+        let now = clock::now();
         let commands = if self.selected.contains(&key) {
             Vec::new()
         } else {

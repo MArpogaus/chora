@@ -7,7 +7,10 @@ use std::time::{Duration, Instant};
 use super::{Panel, Wm};
 use crate::window::Window;
 use crate::{control::Toggles, decoration};
-use chora_kit::effects::{Driver, Pour, Target};
+use chora_kit::{
+    clock,
+    effects::{Driver, Pour, Target},
+};
 use chora_scene::Command;
 
 /// How long the magic lamp takes, before slow motion.
@@ -30,7 +33,7 @@ impl Effects {
         Self {
             driver: Driver::new(&toggles.kinds()),
             toggles,
-            last: Instant::now(),
+            last: clock::now(),
         }
     }
 

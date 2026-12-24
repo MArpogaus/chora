@@ -43,7 +43,7 @@ use std::{
 
 use crate::{config::Config, theme::Theme, wm::Wm};
 use chora_draw::{assets, icons, text, theme};
-use chora_kit::{runtime, settings};
+use chora_kit::{clock, runtime, settings};
 use chora_scene::{Event, ipc::ClientError};
 
 use clap::Parser;
@@ -141,17 +141,20 @@ fn restart() -> String {
 
 /// Handles events until Turn Off. In between, the clock ticks, cascades
 /// of the start menu open where the pointer rests, and while an effect
-/// runs, frames follow each other at 60 Hz.
+/// runs, frames follow each other at 60 Hz. The frames of a recording come
+/// with its steps (`clock.step`).
 fn event_loop(wm: &mut Wm) -> Result<(), ClientError> {
     let mut tick = Instant::now() + TICK;
     let mut frame = Instant::now();
     while !wm.done {
-        let until = if wm.animating() {
+        let until = if wm.animating() && !clock::held() {
             frame.min(tick)
         } else {
             tick
         };
-        let until = wm.menu_due().map_or(until, |due| until.min(due));
+        let until = wm
+            .menu_due()
+            .map_or(until, |due| until.min(clock::real(due)));
         if let Some(event) = wm.conn_event(until.saturating_duration_since(Instant::now()))? {
             let (event, next) = last_move(wm, event)?;
             runtime::dispatch(wm, event)?;
@@ -160,9 +163,9 @@ fn event_loop(wm: &mut Wm) -> Result<(), ClientError> {
             }
         }
         let now = Instant::now();
-        wm.menu_rest(now)?;
-        if wm.animating() && now >= frame {
-            wm.frame(now)?;
+        wm.menu_rest(clock::now())?;
+        if wm.animating() && !clock::held() && now >= frame {
+            wm.frame(clock::now())?;
             frame = now + FRAME;
         }
         if now >= tick {

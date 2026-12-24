@@ -589,6 +589,33 @@ mod tests {
         );
     }
 
+    /// The film of 12-24, 84.4 s: the pointer crossed All Programs in a sixth of a second and its list
+    /// opened, as a take lasts longer than its film and the menu waited on the clock of the wall. A
+    /// recording steps the clock of the menu, as that of the other looks.
+    #[test]
+    fn a_recording_steps_the_clock_of_the_start_menu() {
+        use chora_kit::runtime::Plugin as _;
+        let mut wm = hosted("host-clock");
+        let _ = wm.call(super::super::Call::StartMenu { open: true });
+        let step = |wm: &mut Wm, ms: f64| {
+            let params = serde_json::json!({ "ms": ms });
+            wm.method("clock.step", params).expect("a step");
+        };
+        step(&mut wm, 0.0);
+        wm.tip.rest(
+            "xp-start",
+            "Start".into(),
+            [0, 0, 30, 30],
+            chora_kit::clock::now(),
+        );
+        let shows = |wm: &Wm| wm.menu_due().is_none();
+        step(&mut wm, 170.0);
+        assert!(!shows(&wm), "it waits");
+        step(&mut wm, 5000.0);
+        assert!(shows(&wm), "the time of the film counts");
+        chora_kit::clock::set(None);
+    }
+
     /// rcf-7: face 2 is at the front of a hosted cube. Ctrl+Escape and
     /// Super alone open the Start menu on the bar of face 2 and give it
     /// the keys there, not on face 0 out of sight. Without a host, the

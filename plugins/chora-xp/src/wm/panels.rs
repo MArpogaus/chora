@@ -7,7 +7,10 @@ use super::{
     volume, wallpaper,
 };
 
-use chora_kit::notice::{self, Notice, Urgency};
+use chora_kit::{
+    clock,
+    notice::{self, Notice, Urgency},
+};
 
 /// How far the right edge of the volume popup reaches past the left edge
 /// of the speaker: the popup stands left of the helper, which sits at
@@ -609,7 +612,7 @@ impl Wm {
             self.bars[i].hide(false);
             self.hide_at = None;
         } else if self.hide_at.is_none() {
-            self.hide_at = Some(Instant::now() + HIDE_DELAY);
+            self.hide_at = Some(clock::now() + HIDE_DELAY);
         }
         Vec::new()
     }

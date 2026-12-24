@@ -1,5 +1,7 @@
 //! The Control Panel, the Log Off and Turn Off dialogs, the fade and sound.
 
+use chora_kit::clock;
+
 use super::{
     Bar, Choice, Command, DESKTOP, Dialog, FADE, Instant, Mode, NAME, OutputConfigure, OutputInfo,
     Picture, PropsUpdate, Reading, Setting, ShaderEffect, Sound, Uniform, Value, Wallpaper, Wm,
@@ -125,7 +127,7 @@ impl Wm {
             }
         }
         if self.fade_shader.is_some() && self.effects_on() {
-            self.fade = Some(Instant::now());
+            self.fade = Some(clock::now());
             commands.extend(self.fade_step(0.0));
         }
         commands
@@ -160,7 +162,7 @@ impl Wm {
 
     /// Whether the desktop still fades.
     pub fn fading(&self) -> bool {
-        self.fade.is_some_and(|start| start.elapsed() < FADE)
+        self.fade.is_some_and(|start| clock::since(start) < FADE)
     }
 
     /// The next frame of the fade.

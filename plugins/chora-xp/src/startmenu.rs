@@ -19,7 +19,7 @@ use crate::{
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
-use chora_kit::icons::Icons;
+use chora_kit::{clock, icons::Icons};
 use chora_scene::{Command, NodeKind, PropsUpdate, Transform};
 
 const WIDTH: i32 = 380;
@@ -436,7 +436,7 @@ impl Menu {
             return Vec::new();
         }
         if on {
-            self.pending = Some((Instant::now() + HOVER_DELAY, part));
+            self.pending = Some((clock::now() + HOVER_DELAY, part));
         }
         match part {
             Press::Entry(index) => {

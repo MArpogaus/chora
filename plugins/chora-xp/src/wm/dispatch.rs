@@ -1,6 +1,9 @@
 //! The event loop methods: reading events, handling them, answering calls and the periodic tick.
 
-use chora_kit::wm::{Created, focus};
+use chora_kit::{
+    clock,
+    wm::{Created, focus},
+};
 
 use super::{
     Bar, Call, ClientError, Command, Duration, Event, Instant, Language, MENUS, Panel, Reading,
@@ -201,6 +204,17 @@ impl Wm {
             return Ok(());
         }
         self.apply(commands)
+    }
+
+    /// A recording moved the clock of the animations: what is due shows, and
+    /// the effects draw one frame.
+    pub(super) fn clock_step(&mut self) -> Result<(), ClientError> {
+        let now = clock::now();
+        self.menu_rest(now)?;
+        if self.animating() {
+            self.frame(now)?;
+        }
+        Ok(())
     }
 
     /// Updates the clock.
