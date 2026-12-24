@@ -134,7 +134,7 @@ beats:
     - {cards: plain}
   - name: Say open a terminal and a browser, both stand beside them
     steps:
-    - {do: say, text: Open a terminal with the history of chora., tool: run_program, args: {argv: [foot, git, log, --graph, --oneline]}, heard: true}
+    - {do: say, text: Open a terminal with the readme of chora., tool: run_program, args: {argv: [foot, less, README.md]}, heard: true}
     - {do: wait, until: still, seconds: 4.0}
     - {do: answer, button: yes}
     - {do: wait, until: still, for: {window: foot}, seconds: 4.0}

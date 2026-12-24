@@ -1244,6 +1244,21 @@ class Captions(unittest.TestCase):
         self.assertIn("between(t,30.000,31.500)", graph)
         self.assertIn("between(t,31.500,34.500)", graph)
 
+    def test_a_spoken_sentence_stands_above_the_title_of_the_beat(self):
+        """The film of 12-23, 158 s: the sentence lay on the title. The box of each text reaches its
+        `boxborderw` beyond the text."""
+        said = [{"text": "Put a fact about the scene on the cylinder.", "start": 2.0}]
+        with tempfile.TemporaryDirectory() as work:
+            graph = playbook.caption_filter(self.SPANS[:1], said, work)
+        title, sentence = (
+            next(p for p in graph.split("drawtext=") if f"{name}-0.txt" in p) for name in ("title", "said")
+        )
+        border = [int(re.search(r"boxborderw=(\d+)", p)[1]) for p in (title, sentence)]
+        top = int(re.search(r"y=h-(\d+)", title)[1]) + border[0]
+        bottom = re.search(r"y=h-(\d+)-text_h", sentence)
+        self.assertIsNotNone(bottom, sentence)
+        self.assertGreater(int(bottom[1]) - border[1], top)
+
     def test_the_caption_of_a_beat_stands_above_the_label_of_the_face(self):
         """The label of the face starts 112 px above the lower edge of a screen of 720 px."""
         with tempfile.TemporaryDirectory() as work:
