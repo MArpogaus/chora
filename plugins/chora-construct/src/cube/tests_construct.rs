@@ -1551,6 +1551,23 @@ fn the_bar_of_the_cube_names_how_to_close_it() {
     assert!(construct.cube.is_none(), "the cube closed");
 }
 
+/// Back to the start goes to the view after a step back while a cube
+/// stands: with the pose of an empty space the cube was at the side
+/// (round 1 of the simulated users, 12-24).
+#[test]
+fn back_to_the_start_shows_the_cube_in_the_middle() {
+    let (mut construct, _core, _lines) = with_hint_bar("home-cube");
+    let start = (construct.cube.as_ref().unwrap()).overlook(&construct.lens);
+    construct.pose = crate::space::Pose {
+        x: 900.0,
+        z: 400.0,
+        yaw: 1.5,
+        pitch: 0.2,
+    };
+    construct.act(crate::config::Own::Home);
+    assert_eq!(construct.target(), start);
+}
+
 /// The box of a node of the model: where it sits and how big it is.
 fn box_of(core: &FakeCore, id: &str) -> Option<(chora_scene::Transform, Option<[f64; 2]>)> {
     let model = core.model();

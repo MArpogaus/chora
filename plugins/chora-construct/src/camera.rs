@@ -300,12 +300,13 @@ impl Construct {
             Own::LookDown => t.pitch = (t.pitch - TURN).max(-1.2),
             Own::Home => {
                 let yaw = self.panes.first().map_or(0.0, |p| p.at[0].atan2(p.at[1]));
-                let home = Pose {
+                let floor = Pose {
                     x: 0.0,
                     z: 0.0,
                     yaw,
                     pitch: 0.0,
                 };
+                let home = (self.cube.as_ref()).map_or(floor, |cube| cube.overlook(&self.lens));
                 self.stride = None;
                 return self.glide_to(home, FLY_MS, None);
             }
