@@ -22,35 +22,7 @@
 #   CHORA_BIN  the directory with the binaries (default: target/debug)
 #   DEMO_SIZE  the output (default 1280x720)
 set -euo pipefail
-
-repo=$(cd "$(dirname "$0")/.." && pwd)
-bin=${CHORA_BIN:-$repo/target/debug}
-theme=${1:-light}
-size=${DEMO_SIZE:-1280x720}
-for tool in foot python3; do
-    command -v "$tool" >/dev/null || {
-        echo "$0: $tool is not installed" >&2
-        exit 1
-    }
-done
-python3 -I -c 'import PIL' 2>/dev/null || {
-    echo "$0: python3 has no Pillow" >&2
-    exit 1
-}
-
-config=$(mktemp -d /tmp/chora-demo.XXXXXX)
-mkdir -p "$config/foot"
-printf '[main]\nfont=DejaVu Sans Mono:size=13\n' > "$config/foot/foot.ini"
-session=
-cleanup() {
-    trap - EXIT INT TERM HUP
-    [[ -z $session ]] || kill "$session" 2>/dev/null || true
-    wait 2>/dev/null || true
-    rm -rf "$config"
-}
-trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM HUP
+. "$(dirname "$0")/scene-lib.sh"
 
 mkdir -p "$config/chora/constructs"
 cat >"$config/chora/chora-construct.yaml" <<YAML
@@ -58,9 +30,6 @@ effects: [wobbly]
 voice_hud: host
 test_accept_injected_keys: true
 YAML
-case $theme in dark) dark=true ;; *) dark=false ;; esac
-printf 'appearance:\n  dark: %s\n' "$dark" >"$config/chora/settings.yaml"
-
 title() {
     case $1 in
     sunset) echo Sunset ;;
@@ -98,37 +67,11 @@ YAML
     pane wobble.rs "1550, 700" 1.1 600 420 code "$repo/plugins/chora-construct/src/wobble.rs"
 } >"$config/chora/constructs/demo.yaml"
 
-env_file=$config/env
-XDG_CONFIG_HOME=$config CHORA_BIN=$bin PATH=$bin:$PATH CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000} \
-    CHORA_XP_THEME=$repo/flavors/xp/theme \
-    "$repo/tests/headless-session.sh" "$size" -- "$bin/chora-construct" >"$env_file" 2>&1 &
-session=$!
-for _ in $(seq 120); do
-    grep -q '^CHORA_SOCKET=' "$env_file" && break
-    kill -0 "$session" 2>/dev/null || break
-    sleep 0.25
-done
-grep -q '^CHORA_SOCKET=' "$env_file" || {
-    cat "$env_file" >&2
-    exit 1
-}
-CHORA_SOCKET=$(sed -n 's/^CHORA_SOCKET=//p' "$env_file")
-export CHORA_SOCKET
-ctl() { timeout 20 "$bin/choractl" "$@"; }
-ctl grant choractl input.inject methods.call methods.privileged screen.capture >/dev/null
-for _ in $(seq 40); do
-    ctl call construct construct.load '{"name": "demo"}' >/dev/null 2>&1 && break
-    sleep 0.25
-done
+scene_start
+until_ok "ctl call construct construct.load '{\"name\": \"demo\"}' >/dev/null 2>&1" 40 || die "the scene did not load"
 panes() { ctl call construct window.list | grep -c '"pane": "\(shown\|aside\|behind\|far\)"'; }
-for _ in $(seq 80); do
-    [[ $(panes) -ge 5 ]] && break
-    sleep 0.25
-done
-[[ $(panes) -ge 5 ]] || {
-    echo "$0: the panes did not start" >&2
-    exit 1
-}
+panes_stand() { [[ $(panes) -ge 5 ]]; }
+until_ok panes_stand || die "the panes did not start"
 look() { ctl call construct camera.glide "{\"x\": 0, \"z\": -100, \"yaw\": $1, \"pitch\": -0.07}" >/dev/null; }
 for yaw in -1.2 1.2 0; do
     look "$yaw"
