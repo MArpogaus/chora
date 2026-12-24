@@ -78,6 +78,13 @@ impl Mc {
             .map_or(0.0, |geo| geo.text[1])
     }
 
+    /// Where the text of the page that shows ends at the right: a card
+    /// beyond it stands in the margin column.
+    fn page_right(&self) -> Option<f64> {
+        let [x, _, w, _] = self.geometry(self.current.as_deref()?)?.text;
+        Some(x + w)
+    }
+
     /// Whether the chat of the HUD host stands on the output of mc. The
     /// host draws it and moves the word of the pill in one transaction and
     /// tells mc only after it (`assistant.chat`), so the node is the truth
@@ -112,7 +119,8 @@ impl Mc {
 
     /// What the pill and the card take now. A card counts only when it
     /// stands on the output of mc and its top lies under the top of the
-    /// page, in output coordinates (rmm2-1); the room is what the card
+    /// page, in output coordinates (rmm2-1), and it stands over the page,
+    /// not in the margin column beside it; the room is what the card
     /// takes beyond the room of the footer, and none once it closed. The
     /// rect is output-local already (rmm3-1); a card is at the foot by its
     /// bottom in the lower third, and its room is clamped to a third (rmm3-2).
@@ -131,7 +139,8 @@ impl Mc {
             let third = (height / MOST_OF_HEIGHT).round();
             let room = (height - y).round().min(third);
             let at_foot = y + h >= height - third;
-            if (0.0..width).contains(&x) && y > page_top && at_foot {
+            let right = self.page_right().unwrap_or(width);
+            if (0.0..right).contains(&x) && y > page_top && at_foot {
                 rooms.card = (room > self.foot_room()).then_some(room);
             }
         }
@@ -357,6 +366,24 @@ mod tests {
         assert_eq!(mc.card_room(), mc.foot_room(), "the band comes back");
         assert_eq!(mc.scroll.get("boil").copied().unwrap_or_default(), 0.0);
         assert!(lines_shown(&mc, "boil", "side") >= 3, "the page is whole");
+    }
+
+    /// The film of 12-24, 18 s: the card of a recording stood in the margin
+    /// column, and the page beside it lost its weather. A card takes room
+    /// from the page that it stands over.
+    #[test]
+    fn a_card_in_the_margin_column_takes_no_room_from_the_page() {
+        let core = chora_kit::testing::FakeCore::start().selecting();
+        core.answer_with("state.get", json!({"shown": []}));
+        let mut mc = crate::testing::mc_on(&core, "card-beside", [1280, 720]);
+        mc.show("morning", false).unwrap();
+        let [x, _, w, _] = mc.geometry("morning").unwrap().text;
+        for (left, takes) in [(1030.0, false), (x + w - 40.0, true)] {
+            let shown = json!({"shown": [{"rect": [left, 615, 194, 71]}]});
+            core.answer_with("state.get", shown);
+            mc.learn_rooms().unwrap();
+            assert_eq!(mc.card_room() > mc.foot_room(), takes, "at {left}");
+        }
     }
 
     /// The side panel of the boil page, which the page edge cuts at
