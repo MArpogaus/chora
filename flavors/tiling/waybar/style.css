@@ -39,7 +39,7 @@ tooltip {
 }
 
 tooltip > box {
-  background-color: alpha(@surface, 0.92);
+  background-color: @surface;
   border: 1px solid @line;
   border-radius: 10px;
   padding: 4px 8px;

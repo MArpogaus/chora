@@ -316,8 +316,15 @@ fn icon(color: &str, shapes: &str, size: u32) -> String {
 }
 
 fn fuzzel(c: &Colors) -> String {
-    let [surface, text, accent, on_accent, line] =
-        [&c.surface, &c.text, &c.accent, &c.on_accent, &c.line].map(|x| format!("{}ff", bare(x)));
+    let [surface, text, muted, accent, on_accent, line] = [
+        &c.surface,
+        &c.text,
+        &c.muted,
+        &c.accent,
+        &c.on_accent,
+        &c.line,
+    ]
+    .map(|x| format!("{}ff", bare(x)));
     format!(
         "# The launcher of the tiling flavor, themed and opaque. Written by\n\
          # chora-tiling --apply-theme from the palette of chora-tiling.yaml.\n\
@@ -335,6 +342,10 @@ fn fuzzel(c: &Colors) -> String {
          [colors]\n\
          background={surface}\n\
          text={text}\n\
+         prompt={muted}\n\
+         placeholder={muted}\n\
+         input={text}\n\
+         counter={muted}\n\
          match={accent}\n\
          selection={accent}\n\
          selection-text={on_accent}\n\
@@ -1030,6 +1041,10 @@ mod tests {
         let file = &all.iter().find(|(n, _)| *n == "fuzzel.ini").unwrap().1;
         assert!(fuzzel_value(file, "prompt").trim_matches('"').trim().len() > 1);
         assert_eq!(fuzzel_value(file, "font"), "Inter:pixelsize=14");
+        let colours = file.split("[colors]").nth(1).unwrap();
+        let hex = |key: &str| format!("#{}", &fuzzel_value(colours, key)[..6]);
+        let ratio = contrast(&hex("prompt"), &hex("background"));
+        assert!(ratio >= 4.5, "the prompt has {ratio} to 1");
     }
 
     #[test]
