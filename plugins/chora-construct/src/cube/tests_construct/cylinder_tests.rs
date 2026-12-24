@@ -508,3 +508,42 @@ fn a_window_that_comes_with_a_drag_waits_for_the_drop() {
     rest(&mut construct, 15_000.0);
     assert_eq!(listed(&mut construct, 0), before, "the cylinder stands");
 }
+
+/// The film of 12-23, 153.2 s: the Notepad let go before the ring went through the card of its seat on
+/// the way, as it was turned against it, and the card covered a strip of it. No frame of the way has a
+/// part of the pane behind the card, and the pane ends on the seat.
+#[test]
+fn a_pane_goes_to_its_seat_before_the_card() {
+    let (mut construct, core, _lines) = with_a_window("cylinder-card");
+    let front = usize::try_from(spawned(&mut construct)["front"].as_u64().unwrap()).unwrap();
+    let (at, yaw) = construct.seat_place((0, front));
+    let half = construct.seat_size()[0] / 2.0;
+    let (aside, before) = (half + 60.0, 90.0);
+    let pane = &mut construct.panes[0];
+    pane.at = [
+        at[0] + aside * yaw.cos() - before * yaw.sin(),
+        at[1] - aside * yaw.sin() - before * yaw.cos(),
+    ];
+    pane.yaw = yaw - 0.5;
+    let node = pane.node();
+    construct.take_seat(0, (0, front)).unwrap();
+    let mut deepest = f64::INFINITY;
+    for step in 0..40_u32 {
+        chora_kit::clock::set(Some(5000.0 + f64::from(step) * 20.0));
+        construct.moving_frame().unwrap();
+        let model = core.model();
+        let scene = &model.lock().unwrap().scene;
+        let props = &scene.node(&node).unwrap().props;
+        let (m, width) = (*props.transform.matrix(), props.size.unwrap()[0]);
+        for part in 0..=50_u32 {
+            let along = width * f64::from(part) / 50.0;
+            let to = [m[0] * along + m[12] - at[0], m[2] * along + m[14] - at[1]];
+            if (to[0] * yaw.cos() - to[1] * yaw.sin()).abs() < half {
+                deepest = deepest.min(-(to[0] * yaw.sin() + to[1] * yaw.cos()));
+            }
+        }
+    }
+    assert!(deepest > -1.0, "a part {deepest} px behind the card");
+    rest(&mut construct, 10_000.0);
+    assert!(off_seat(&construct, 0, (0, front)) < 1e-6);
+}

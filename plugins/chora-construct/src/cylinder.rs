@@ -39,6 +39,9 @@ const BEHIND: f64 = 4.0;
 /// How far ahead of the person the front seat of a new cylinder stands:
 /// two steps.
 const AHEAD: f64 = 2.0 * crate::stride::PANE_STEP;
+/// The steepest that the ring falls back beside a seat, for one of few
+/// seats.
+const STEEPEST: f64 = PI / 3.0;
 /// The angle between two places that a new cylinder tries.
 const TRY: f64 = PI / 12.0;
 /// How long a turn by one seat takes, and the fade of a cylinder that
@@ -239,6 +242,32 @@ impl Cylinder {
         (0..self.seats.len())
             .min_by(|a, b| aside(a).total_cmp(&aside(b)))
             .unwrap_or(0)
+    }
+
+    /// How far a node with `props` stands outside the ring at the seat at
+    /// `at` with `yaw`, where it comes nearest to a card; below 0 a part of
+    /// it is inside. Beside the seat the ring falls back with the next card.
+    fn outside(&self, props: &PropsUpdate, at: [f64; 2], yaw: f64) -> Option<f64> {
+        let (m, [width, _]) = (*props.transform.as_ref()?.matrix(), props.size?);
+        let ([rx, rz], half) = (space::right(yaw), self.size[0] / 2.0);
+        let falls = self.step().min(STEEPEST).tan();
+        let end = |along: f64| {
+            let to = [m[0] * along + m[12] - at[0], m[2] * along + m[14] - at[1]];
+            let before = -(to[0] * yaw.sin() + to[1] * yaw.cos());
+            (to[0] * rx + to[1] * rz, before)
+        };
+        let ((from, near), (to, far)) = (end(0.0), end(width));
+        let corners = [-half, half].into_iter().filter_map(|corner| {
+            let share = (corner - from) / (to - from);
+            (0.0..=1.0)
+                .contains(&share)
+                .then_some((corner, near + (far - near) * share))
+        });
+        [(from, near), (to, far)]
+            .into_iter()
+            .chain(corners)
+            .map(|(side, before)| before + (side.abs() - half).max(0.0) * falls)
+            .reduce(f64::min)
     }
 
     fn gone(&self, now: Instant) -> bool {
@@ -679,6 +708,47 @@ impl Construct {
         let size = self.seated_size(i, seat);
         self.glide_sized(i, self.seat_place(seat), size)?;
         self.frame()
+    }
+
+    /// Keeps the pane `name` outside the ring of the cards on the way to its
+    /// seat, `e` of the `path` done: turned against the card, the pane would
+    /// go through it, and the card would cover a strip of it. One that comes
+    /// from inside the ring comes out as evenly as it glides.
+    pub(crate) fn outside_the_ring(
+        &self,
+        name: &str,
+        path: &[crate::LiftStep],
+        e: f64,
+        commands: &mut [Command],
+    ) {
+        let holds = |seat: &Option<Sitter>| seat.as_ref().is_some_and(|s| s.pane == name);
+        let ring = (self.cylinders.iter()).find(|c| c.seats.iter().any(holds));
+        let pane = self.panes.iter().find(|p| p.name == name);
+        let (Some(ring), Some(pane)) = (ring, pane) else {
+            return;
+        };
+        let node = pane.node();
+        let outside = |props: &PropsUpdate| ring.outside(props, pane.at, pane.yaw);
+        let start = path.iter().find(|(id, ..)| *id == node);
+        let start = start.and_then(|(_, from, _)| outside(from)).unwrap_or(0.0);
+        let now = commands.iter().find_map(|command| match command {
+            Command::Update { id, props } if *id == node => outside(props),
+            _ => None,
+        });
+        let short = start.min(0.0) * (1.0 - e) - now.unwrap_or(0.0);
+        if short <= 0.0 {
+            return;
+        }
+        for command in commands {
+            if let Command::Update { props, .. } = command
+                && let Some(transform) = &mut props.transform
+            {
+                let mut m = *transform.matrix();
+                m[12] -= pane.yaw.sin() * short;
+                m[14] -= pane.yaw.cos() * short;
+                *transform = Transform::from_matrix(m);
+            }
+        }
     }
 
     /// The free seat that a pane which opens now takes: the next one of the

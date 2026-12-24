@@ -1247,12 +1247,14 @@ impl Construct {
                 _ => None,
             })
         };
-        (lift.path.iter())
+        let mut commands: Vec<Command> = (lift.path.iter())
             .map(|(id, from, to)| Command::Update {
                 id: id.clone(),
                 props: blend(from, at(id).unwrap_or(to), e),
             })
-            .collect()
+            .collect();
+        self.outside_the_ring(name, &lift.path, e, &mut commands);
+        commands
     }
 
     /// The commands for the end of the lifts that are over at `now`.
