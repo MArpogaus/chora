@@ -78,7 +78,7 @@ class Services:
         os.makedirs(folder, exist_ok=True)
         rc = os.path.join(folder, "bashrc")
         with open(rc, "w", encoding="utf-8") as f:
-            f.write(f"PS1='$ '\nhead -n 12 {shlex.quote(os.path.join(REPO, 'README.md'))}\necho\n")
+            f.write(f"PS1='$ '\nhead -n 12 {shlex.quote(os.path.join(REPO, 'README.md'))} | fmt -w 72\necho\n")
         with open(os.path.join(folder, "foot.ini"), "w", encoding="utf-8") as f:
             f.write(f"[main]\nfont=DejaVu Sans Mono:size=13\nshell=bash --noprofile --rcfile {shlex.quote(rc)} -i\n")
 

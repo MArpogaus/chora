@@ -108,7 +108,7 @@ beats:
 
 - id: 3
   name: Fly out to construct
-  caption: {title: Live views, line: 'mc stays live in the space; the voice spawns xp, a terminal and a browser beside it'}
+  caption: {title: Live views, line: 'mc stays live in the space; the voice adds xp, a terminal, a browser'}
   look: construct
   uses: [voice]
   stages:
@@ -401,7 +401,7 @@ beats:
 
 - id: 7
   name: A cylinder
-  caption: {title: Room for more, line: a key puts a cylinder into the space; desktops and windows take its seats}
+  caption: {title: Room for more, line: a key puts a cylinder into the space; desktops and windows sit on it}
   look: construct
   uses: [voice, tiling]
   stages:

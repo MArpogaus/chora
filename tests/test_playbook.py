@@ -976,6 +976,15 @@ class Showcase(unittest.TestCase):
         jumps = [line for line in playbook.fade_red(steps, 10.0, minimum=0.1) if "jumps" in line]
         self.assertEqual(len(jumps), 5, jumps)
 
+    def test_the_mark_of_a_menu_step_is_the_frame_of_its_click(self):
+        """The film of 12-24, 89.27 s: the mark stood one frame after the click, and the Notepad opened in the frame of the click."""
+        clicked = []
+        t = types.SimpleNamespace(chapter_frames=100, frame=7, reach=lambda *a: None)
+        t.click = lambda: (clicked.append(t.frame), setattr(t, "frame", t.frame + 1))
+        take = types.SimpleNamespace(t=t, marks={}, item=lambda name: (1, 2))
+        playbook.Take.step(take, {"do": "menu", "item": "Notepad", "mark": "notepad.open"})
+        self.assertEqual((clicked, take.marks), ([7], {"notepad.open": 107}))
+
     def test_the_one_pop_of_the_notepad_that_opens_whole_is_allowed_and_no_other(self):
         """Xp-65: the real XP maps a window whole, in one frame; the pop check is for camera motion (dm-2, dm-9). The step that opens
         the Notepad in beat 4 marks `notepad.open`, which allows a pop for 0.1 s; a pop 0.2 s later is red."""
@@ -1268,8 +1277,8 @@ class Captions(unittest.TestCase):
     def test_a_spoken_sentence_stands_beside_the_title_of_its_beat(self):
         """The film of 12-23, 158 s: the sentence lay on the title; of 12-24, 158 s: it lay on the last line of the
         fact that it asked for. It stands in the row of the title, at the right edge. A letter is half an em wide."""
-        self.assertRegex(self.box("Agent", "Hello.", "said"), r"x=w-text_w-48:y=h-206")
-        self.assertRegex(self.box("Agent", "Hello.", "title"), r"x=48:y=h-206")
+        self.assertRegex(self.box("Agent", "Hello.", "said"), r"x=w-text_w-48:y=h-226")
+        self.assertRegex(self.box("Agent", "Hello.", "title"), r"x=48:y=h-226")
         for beat in playbook.load()["beats"]:
             title = beat["caption"]["title"]
             for step in (s for stage in beat["stages"] for s in stage.get("steps") or [] if s["do"] == "say"):
@@ -1280,6 +1289,18 @@ class Captions(unittest.TestCase):
                     for part in [self.box(title, step["text"], "title" if words == title else "said")]
                 )
                 self.assertLess(width, 1280 - 2 * 48, (title, step["text"]))
+
+    def test_the_captions_leave_room_for_the_card_of_a_notice(self):
+        """The film of 12-24, 23 to 28 s: the line of beat 3 lay over the card "Screencast saved", and the sentence of the person
+        touched it. The card of the space is 71 px high, 104 px over the lower edge (its look), and starts at x 845."""
+        values = (ROOT / "plugins/chora-notify/looks/construct/values.yaml").read_text()
+        top = int(re.search(r"margin: \[\d+, (\d+)\]", values)[1]) + 71
+        said = self.box("Agent", "Hello.", "said")
+        size, up = (int(re.search(rf"{key}(\d+)", said)[1]) for key in ("fontsize=", "y=h-"))
+        self.assertGreaterEqual(up - size * 1.2 - 12, top, "the sentence stands over the card")
+        for beat in playbook.load()["beats"]:
+            line = beat["caption"]["line"]
+            self.assertLessEqual(48 + len(line) * 11 + 18, 845, line)
 
     def box(self, title, said, name):
         """The filter part of the box `name` of a beat with this title in which the person says `said`."""
@@ -1327,6 +1348,7 @@ class Tiling(unittest.TestCase):
             seen = subprocess.run(shlex.split(shell), input="echo typed\n", capture_output=True, text=True, timeout=20).stdout
         self.assertIn("chora is a Wayland compositor", seen)
         self.assertIn("typed", seen.splitlines())
+        self.assertLessEqual(max(map(len, seen.splitlines())), 72, "the terminal of the space breaks the line in a word")
 
     def test_the_tiling_service_starts_the_companions(self):
         import services
