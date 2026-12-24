@@ -227,4 +227,25 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Session branch after d7ec3c850: docs of the xp split (6fa8f9184), one set of readers for the mc gates (dc975b3b4), the
   construct gates (b3f47890d) and PNG files (08d5fb5af), one quote, launcher path and chat start (e5c8e4822), one type
   for the clicks of the seven xp dialogs (525e08a10). Round 85 has to run the gates these touch.
-- Running: round 1 of simulated users on d7ec3c850 (briefs: Erika xp, Jonas tiling, Mira mc, Sam construct, Kim mixes).
+- Round 1 of simulated users ran on d7ec3c850: Erika xp, Jonas tiling, Mira mc, Sam construct. Kim (mixes) is left.
+- Session branch, after the round (each with a test that was red first, unless noted):
+  - core: a window whose manager ended goes back at once (e82eec5ab); a shader node without its shader draws a plain rect
+    (8cff30b80). notify: the same words do not queue a second card (9989f7aef).
+  - construct: names under the panes are quiet and can be hidden, Super+Shift+N (7c629ecd0, owner order 12-24); the camera
+    stays when a cube gives its windows back (86c217928); the window typed into is the focus, Alt+Esc leads out (4153f2df1);
+    the walk has the keys after the manager of a cube ended (ff089bfd7, found by round 85); `Esc Close` in the bar of the
+    cube (4cce9b550); H shows the open cube (1b7f46bf5).
+  - tiling: windows come back in the asked size (a767f6606), borders and close button (0ae060b1c, 879810e09, b58183f64);
+    windows stay while the bar is away (457627076); nothing moves under a fullscreen window (836b6873d); Looks without
+    anything to choose opens no menu (91251befa).
+  - xp: windows tile, paper clip clear of the bar (d830561de); Keyboard Shortcuts opens the table of all keys (6d5c7864a).
+  - mc: a page with a window can be closed (f2df560d1); login session with its own collectors (167b236f4, never tried as a
+    real login); a click on the arrow scrolls (a2469952f); no half drawn text after a scroll and no bars in the Overview
+    list (5eb326f4e, owner question 12-24); the Programs box clear of the column (e32049ab6); helpers stay in the column
+    beside a window (10d6e37be). kit: volume at once (79f8d3b1a), "Mute sound", "Mute mic" (e191e5dbc, 4d03c4d2e).
+- Round 85 on 836b6873d: film 9/9; 65 gates PASS, 8 red. Seven came from the changes themselves (words, Super+x in mc, the
+  keys after the cube, a HashMap loop); shadows and co-86 only under load. Known red here: the foot of the container is old.
+- Practice: `settle` of gate-lib compared the count of draw attempts, which never rests, so each call waited 15 s; it
+  compares drawn frames now (bc60d6d0e).
+- The yellow square of the round is no bug: it is the mark that the core draws for an injected pointer.
+- Running: round 86 (gates only) on bc60d6d0e; then the gates that the later commits touch, dev, Kim, round 2.

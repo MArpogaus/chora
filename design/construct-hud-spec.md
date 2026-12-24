@@ -89,7 +89,7 @@ No bounce, no slide, no scale of content. Screen-fixed surfaces never move with 
 | notice | under the island, 8 gap, right 32 | w ≤ 360, h 40 or 64 | one line `text`, optional `small` muted; 4 s, max 2 stacked |
 | question card | top 80, right 32 | w 400 | head `QUESTION FROM ATLAS` + time left (`data`); prompt `text`; detail well `data`, scrolls, never cut; physical note `small`; Yes / No segments h 40, 8 apart |
 | chat | top 32, right 32, bottom 32 | w 400 (clamp 400–480 = 28 vw) | header 56 (ring, state, helper · task); transcript; field h 48 inset 8; key line h 40 |
-| pane label | 8 below the projected pane bottom, centred | h 32, w ≤ 320 | window title `small` 500 |
+| pane name | 8 below the projected pane bottom, centred, clear of nearer panes and other names | one line of bare text, no capsule | window title `small`; the pane ahead or under the pointer in full strength, the others quieter; `labels` and Super+Shift+N hide them (owner 12-24, 7c629ecd0) |
 | cube face label | 8 below the cube, centred | h 32 | look name, "face 1 of 4" muted, 4 dots (current in accent) |
 | hints | bottom 32, centred | h 40 | 2–4 hints: keycaps + `small` word, 1 x 16 separators |
 | window list | top 104, centred, over scrim | w 560, rows 56 | search (`display`), count; rows: thumbnail 64 x 40 r 8, name `text`, place `data` muted; footer keys |
@@ -103,10 +103,10 @@ the transcript flows under it.
 
 | State | Shows | Hidden |
 |---|---|---|
-| walking | island; pane label of the pane ahead or under the pointer; hints `W A S D Walk · Return Fly in · Tab Windows · Super / All keys` for 6 s after entering and while the pointer rests in the bottom 64 px | everything else |
+| walking | island; the pane names, unless hidden; hints `W A S D Walk · Return Fly in · Tab Windows · Super / All keys` for 6 s after entering and while the pointer rests in the bottom 64 px | everything else |
 | a pane moving (walk, drag) | island | pane label (rule 17), hints |
 | flown into a pane | island at 0.6 opacity; hint `Alt Esc Step back` for 3 s after the fly-in and on bottom-edge dwell | pane label, walk hints |
-| stood back from the cube | island; face label; hints `Ctrl Alt ← Turn left · Return Step in · Turn right Ctrl Alt →`; the face under the pointer lit (2 px accent) and its hint `Step in` hovered | pane label |
+| stood back from the cube | island; face label; hints `Ctrl Alt ← Turn left · Return Step in · Turn right Ctrl Alt → · Esc Close`; the face under the pointer lit (2 px accent) and its hint `Step in` hovered | pane label |
 | cube turning | the same; `Step in` at 0.45; the face label changes at the end of the turn | lit edge |
 | in a cube face (use mode) | as flown into a pane | — |
 | helper speaking | island widens left to the sentence (`text`, wraps at 480, ≤ 2 lines, end kept), bars ring; 2 s after the end it shrinks back | — |

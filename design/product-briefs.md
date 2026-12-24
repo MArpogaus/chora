@@ -120,7 +120,7 @@ worked around. Requirements marked **RC** block the release candidate.
   out of a face, drag across faces.
 - **RC requirements:** the empty floor shows how to start a window (key
   and click); keys of the construct never type into a focused client
-  unless the client owns them; every pane has a label; the cube turns
+  unless the client owns them; every pane has a name, which can be hidden; the cube turns
   while dragging and each face is recognisable; a manager that fails
   shows an error on its face within 2 s; F1 is legible (opaque enough).
 - **Not goals:** VR headsets, physics.
