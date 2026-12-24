@@ -20,7 +20,6 @@ for _ in $(seq 60); do
     sleep 0.5
 done
 sleep 2
-keys() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject - >/dev/null || fail "the key $1"; }
 list() { ctl query 'kind:text' 2>/dev/null; }
 
 mkdir -p "$XDG_CONFIG_HOME/chora"
@@ -28,7 +27,7 @@ mkdir -p "$XDG_CONFIG_HOME/chora"
     sed 's|^  MOD+Return: {run: [^}]*}|&\n  MOD+x: {run: "echo hi"}|; s|^  MOD+a: Chat with a helper|  MOD+a: Chat with a helper\n  MOD+x: Say hello|' >"$XDG_CONFIG_HOME/chora/chora-tiling.yaml"
 ctl call tiling settings.reload >/dev/null || fail "settings.reload"
 
-keys Super+slash
+key Super+slash
 sleep 2
 shown=$(list)
 for word in "Move focus" "Super+J" "Say hello" "Super+X" "Closes it" ; do
@@ -80,11 +79,11 @@ if panel[1] < 52 or panel[1] + panel[3] > 788:
 ' <<<"$rects" || fail "the key list touches the bar"
 ok "the key list stays clear of the bar"
 
-keys Escape
+key Escape
 sleep 1
 grep -q "Move focus" <<<"$(list)" && fail "Esc did not close the key list"
 [ ! -s "$log" ] || fail "Esc reached the window while the list was open"
-keys Escape
+key Escape
 sleep 1
 [ "$(od -An -c "$log" | tr -d ' ')" = '033' ] || fail "Esc after the list did not reach the window: $(od -An -c "$log")"
 ok "Esc closes the list, and then the keys are the window's again"
@@ -100,7 +99,7 @@ for _ in $(seq 60); do
     sleep 0.5
 done
 sleep 2
-keys Super+slash
+key Super+slash
 sleep 2
 grant screen.capture
 shot=$XDG_CONFIG_HOME/blur.png
@@ -120,4 +119,4 @@ assert max(steps) <= 2, f"the gap between two white windows is sharp under the p
 assert max(line) - min(line) >= 3, "the panel does not show the windows behind it at all"
 PY
 ok "the key list blurs the white windows and the gap behind it"
-keys Escape
+key Escape

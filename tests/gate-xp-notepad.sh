@@ -26,13 +26,9 @@ grep -q '^editor: foot' "$work/chora/chora-xp.yaml" || fail "the settings of cho
 export PATH=$bin:$PATH
 session_start 1280x800 -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
 grant screen.capture input.inject
-click() {
-    echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {\"button\": 272}}]" | ctl inject - >/dev/null ||
-        fail "the click at $1, $2"
-}
 menu_visible() { ctl query id:xp-menu | jq -e '.[0].visible == true' >/dev/null; }
 
-click 50 785
+click_xy 50 785
 for _ in $(seq 40); do
     menu_visible && break
     sleep 0.25
@@ -46,7 +42,7 @@ item=$(ctl query kind:image | jq -c '[.[] | select(.meta.text == "Notepad" and (
 ok "the start menu has Notepad as the first program below the pinned rows"
 
 read -r x y w h < <(jq -r '.rects | to_entries[0].value | map(floor) | join(" ")' <<<"$item")
-click $((x + w / 2)) $((y + h / 2))
+click_xy $((x + w / 2)) $((y + h / 2))
 ctl wait --timeout 15 'app_id:notepad kind:surface' >/dev/null || fail "a click on Notepad did not start the editor of the settings"
 ok "a click on Notepad starts the editor of the settings"
 
@@ -54,13 +50,12 @@ log=$work/typed
 ctl run foot -a strayxp sh -c "stty raw -echo; cat >$log" >/dev/null || fail "the run of the typing foot"
 ctl wait --timeout 15 'app_id:strayxp kind:surface owner:xp' >/dev/null || fail "the typing foot is not a window of xp"
 until_ok 'ctl query "app_id:strayxp kind:surface" | jq -e ".[0].focused == true" >/dev/null' 40 || fail "the typing foot does not hold the keyboard"
-if menu_visible; then click 50 785; fi
+if menu_visible; then click_xy 50 785; fi
 until_ok '! menu_visible' 20 || fail "the Start menu stays open"
 typed_text() { echo "[{\"text\": {\"text\": \"$1\"}}]" | ctl inject - >/dev/null || fail "typing $1"; }
-chord() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject - >/dev/null || fail "the key $1"; }
 typed_text start:
 for key in Super+x Super+k Super+m Super+q; do
-    chord "$key"
+    key "$key"
 done
 typed_text :end
 until_ok '[ "$(cat "$log" 2>/dev/null)" = "start::end" ]' 20

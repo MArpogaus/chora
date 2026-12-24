@@ -26,9 +26,8 @@ export HOME=$home PATH=$home:$bin:$PATH CHORA_FLAVOR_DIR=$repo/flavors/tiling
 temp_config
 session_start 1280x800 -- "$bin/chora-tiling"
 grant input.inject
-keys() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject - >/dev/null || fail "the key $1"; }
 
-keys Super+Print
+key Super+Print
 sleep 3
 shot=$(find "$home/Pictures/Screenshots" -name "*.png" 2>/dev/null | head -n 1)
 [ -n "$shot" ] || fail "Super+Print wrote no screenshot"
@@ -37,7 +36,7 @@ grep -q "^notify-send.*$shot" "$marks" || fail "no notice names $shot: $(cat "$m
 ok "Super+Print writes a screenshot of the output, and a notice names the file"
 
 : >"$marks"
-keys Super+Shift+e
+key Super+Shift+e
 sleep 2
 grep -q -- "--dmenu" "$marks" || fail "Super+Shift+e did not open the menu: $(cat "$marks")"
 ok "Super+Shift+e opens the power menu"

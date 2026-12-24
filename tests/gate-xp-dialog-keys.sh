@@ -21,15 +21,14 @@ mkdir -p "$HOME"
 typed=$HOME/typed
 session_start 1280x800@1 -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
 grant screen.capture input.inject
-inj() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 centre() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | [.[0] + .[2] / 2, .[1] + .[3] / 2] | map(floor) | join(",")'; }
-click_node() { inj "[{\"pointer_move\": {\"position\": [$(centre "$1")]}}, {\"click\": {}}]"; }
+click_node() { inject "[{\"pointer_move\": {\"position\": [$(centre "$1")]}}, {\"click\": {}}]"; }
 type_line() {
-    inj "[{\"text\": {\"text\": \"$1\"}}]"
+    inject "[{\"text\": {\"text\": \"$1\"}}]"
     key Return
 }
 menu_row() {
-    inj "[{\"pointer_move\": {\"position\": [$1]}}, {\"click\": {\"button\": 273}}]"
+    inject "[{\"pointer_move\": {\"position\": [$1]}}, {\"click\": {\"button\": 273}}]"
     ctl wait "id:xp-ctx-0-$2" --timeout 10 >/dev/null || fail "the menu at $1 does not open"
     click_node "xp-ctx-0-$2"
 }
@@ -40,7 +39,7 @@ heard() { grep -qxF "$1" "$typed" 2>/dev/null; }
 until_ok "type_line before; heard before" 40 || fail "the terminal does not get the keys"
 
 rows=$(ctl query "id:xp-panel-HEADLESS-1" | jq -r '.[0].rects | to_entries[0].value | "\(.[0] + .[2] * 0.6 | floor),\(.[1] + 15 | floor)"')
-inj "[{\"pointer_move\": {\"position\": [$rows]}}, {\"click\": {\"button\": 273}}]"
+inject "[{\"pointer_move\": {\"position\": [$rows]}}, {\"click\": {\"button\": 273}}]"
 ctl wait id:xp-ctx-0-0 --timeout 10 >/dev/null || fail "the menu of the taskbar does not open"
 key End
 key Return
@@ -58,7 +57,7 @@ key Tab
 key Tab
 settled "ctl query 'id:$dialog'" 20
 [ -z "${SHOTS:-}" ] || ctl capture "$SHOTS/xp-dialog-keys.png" >/dev/null
-inj '[{"text": {"text": "hidden"}}]'
+inject '[{"text": {"text": "hidden"}}]'
 key Escape
 ctl wait "id:$dialog" --gone --timeout 10 >/dev/null || fail "Escape does not close Display Properties"
 ok "Escape closes Display Properties"

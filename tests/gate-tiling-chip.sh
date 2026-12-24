@@ -20,10 +20,9 @@ temp_config
 tmp_dirs+=("$fake")
 session_start 1280x800 -- "$bin/chora-tiling"
 grant input.inject
-keys() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject - >/dev/null || fail "the key $1"; }
 list() { ctl query 'kind:text' 2>/dev/null; }
 
-keys Super+Shift+space
+key Super+Shift+space
 sleep 0.3
 grep -q "Tile left" <<<"$(list)" || fail "no chip names the new layout: $(list | head -c 300)"
 ok "Super+Shift+space shows the chip 'Tile left'"
@@ -45,7 +44,7 @@ ok "the chip leaves"
 info=$(ctl call tiling get_layout) || fail "ctl call failed"
 [ "$(grep -c tile_left <<<"$info")" = 1 ] || fail "the layout did not change"
 
-keys Super+space
+key Super+space
 sleep 1
 grep -q fuzzel "$fake/marks" 2>/dev/null || fail "Super+space did not run the launcher"
 ok "Super+space runs the launcher"

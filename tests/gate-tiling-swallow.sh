@@ -20,17 +20,16 @@ for _ in $(seq 60); do
     sleep 0.5
 done
 sleep 2
-keys() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject - >/dev/null || fail "the key $1"; }
 for chord in Super+q Super+z Super+F5 Super+Shift+x; do
-    keys "$chord"
+    key "$chord"
 done
 sleep 1
-keys x
+key x
 sleep 1
 typed=$(cat "$log" 2>/dev/null)
 [ "$typed" = x ] || fail "the program typed '$typed' and not only x"
 ok "Super+q, Super+z, Super+F5 and Super+Shift+x type nothing; x types x"
-keys Super+2
+key Super+2
 sleep 1
 tagged=$(ctl call tiling get_tags) || fail "ctl call failed"
 jq -e '.outputs[0].tags[1].shown' <<<"$tagged" >/dev/null || fail "Super+2 did not view tag 2"

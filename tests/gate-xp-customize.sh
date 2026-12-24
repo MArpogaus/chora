@@ -22,11 +22,10 @@ nodes() { ctl query "$1" | jq -c '[.[] | select(.visible != false)]'; }
 rect() { nodes "id:$1" | jq -r '(.[0].rects // {}) | to_entries[0].value // [] | map(floor) | join(" ")'; }
 shown() { [ -n "$(rect "$1")" ]; }
 start() { nodes kind:image | jq -r '[.[] | select(.id | startswith("xp-start-"))][0].id'; }
-inject() { ctl inject >/dev/null || fail "inject"; }
 click() {
     until_ok "shown $1" 30 || fail "$1 does not show"
     read -r x y w h <<<"$(rect "$1")"
-    echo "[{\"pointer_move\": {\"position\": [$((x + w / 2)), $((y + h / 2))]}}, {\"click\": {\"button\": ${2:-272}}}]" | inject
+    inject "[{\"pointer_move\": {\"position\": [$((x + w / 2)), $((y + h / 2))]}}, {\"click\": {\"button\": ${2:-272}}}]"
 }
 start_shows() { shown "$(start)"; }
 menu_open() { shown xp-item-0; }

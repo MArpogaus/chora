@@ -19,9 +19,8 @@ mkdir -p "$HOME"
 session_start "${SIZE:-1280x800@1}" -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
 grant screen.capture input.inject
 rect() { ctl query "id:$1" | jq -r '(.[0].rects // {}) | to_entries[0].value // [] | map(floor) | join(" ")'; }
-inj() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 centre() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | [.[0] + .[2] / 2, .[1] + .[3] / 2] | map(floor) | join(",")'; }
-click_node() { inj "[{\"pointer_move\": {\"position\": [$(centre "$1")]}}, {\"click\": {}}]"; }
+click_node() { inject "[{\"pointer_move\": {\"position\": [$(centre "$1")]}}, {\"click\": {}}]"; }
 out=${SHOTS_OUT:-$shots}
 read -r w h <<<"$(ctl outputs | jq -r '.[0].size | map(floor) | join(" ")')"
 taskbar_ready() { [ -n "$(rect xp-panel-HEADLESS-1)" ]; }
@@ -30,12 +29,12 @@ read -r _ by _ _ <<<"$(rect xp-panel-HEADLESS-1)"
 drag() {
     local x y
     IFS=, read -r x y <<<"$(centre "$1")"
-    inj "[{\"pointer_move\": {\"position\": [$x, $y]}}, {\"button\": {\"state\": \"pressed\", \"hold\": true}}, {\"pointer_move\": {\"position\": [$((x + $2 / 2)), $((y + $3 / 2))]}}]"
-    inj "[{\"pointer_move\": {\"position\": [$((x + $2)), $((y + $3))]}}]"
+    inject "[{\"pointer_move\": {\"position\": [$x, $y]}}, {\"button\": {\"state\": \"pressed\", \"hold\": true}}, {\"pointer_move\": {\"position\": [$((x + $2 / 2)), $((y + $3 / 2))]}}]"
+    inject "[{\"pointer_move\": {\"position\": [$((x + $2)), $((y + $3))]}}]"
 }
-let_go() { inj '[{"button": {"state": "released"}}]'; }
+let_go() { inject '[{"button": {"state": "released"}}]'; }
 
-inj "[{\"pointer_move\": {\"position\": [$((w - 30)), $((h - 12))]}}, {\"click\": {}}, {\"click\": {}}]"
+inject "[{\"pointer_move\": {\"position\": [$((w - 30)), $((h - 12))]}}, {\"click\": {}}, {\"click\": {}}]"
 ctl wait id:xp-dlg-datetime-content-c-cancel --timeout 10 >/dev/null || fail "Date and Time does not open"
 settled "rect xp-dlg-datetime-title" 40
 drag xp-dlg-datetime-title -300 -600
@@ -51,7 +50,7 @@ click_node xp-dlg-datetime-content-c-cancel
 ctl wait id:xp-dlg-datetime --gone --timeout 3 >/dev/null || fail "RED: Cancel of the dragged Date and Time needs a second click (xp-59)"
 ok "a dragged Date and Time keeps its place and Cancel closes it with one click"
 
-inj "[{\"pointer_move\": {\"position\": [$((w / 2 + 60)), 150]}}, {\"click\": {\"button\": 273}}]"
+inject "[{\"pointer_move\": {\"position\": [$((w / 2 + 60)), 150]}}, {\"click\": {\"button\": 273}}]"
 ctl wait id:xp-ctx-0-6 --timeout 10 >/dev/null || fail "the menu of the desktop does not open"
 click_node xp-ctx-0-6
 ctl wait id:xp-dlg-display-content-c-tab-2 --timeout 10 >/dev/null || fail "Display Properties does not open"

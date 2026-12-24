@@ -262,6 +262,7 @@ holds() {
 ctl() { timeout 10 "$bin/choractl" --name agent "$@"; }
 inject() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 key() { inject "[{\"shortcut\": {\"keys\": \"$1\"}}]"; }
+click_xy() { inject "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {}}]"; }
 notify_start() {
     need_bins chora-notify
     env -u DBUS_SESSION_BUS_ADDRESS "$bin/chora-notify" \

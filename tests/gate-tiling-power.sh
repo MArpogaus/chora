@@ -45,8 +45,6 @@ for _ in $(seq 40); do
     ctl capture --output HEADLESS-1 "$shot" >/dev/null 2>&1 || continue
     [ "$(pixel "$shot" 640 24)" != "$(pixel "$shot" 640 300)" ] && break
 done
-keys() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject - >/dev/null || fail "the key $1"; }
-click() { echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {\"button\": 272}}]" | ctl inject - >/dev/null || fail "the click at $1"; }
 menu_open() {
     ctl capture --output HEADLESS-1 "$fake/menu.png" >/dev/null 2>&1 || return 1
     python3 -I - "$repo/tests/pnglib.py" "$fake/menu.png" <<'PY'
@@ -66,7 +64,7 @@ wait_menu() {
     return 1
 }
 close_menu() {
-    keys Escape
+    key Escape
     for _ in $(seq 20); do
         menu_open || return 0
         sleep 0.25
@@ -74,13 +72,13 @@ close_menu() {
     fail "the menu did not close"
 }
 
-keys Super+Shift+e
+key Super+Shift+e
 wait_menu || fail "Super+Shift+e opened no power menu within 2 s"
 close_menu
 ok "Super+Shift+e opens the power menu within 2 s"
 
 for n in 1 2 3; do
-    click 1238 24
+    click_xy 1238 24
     wait_menu || fail "click $n of 3 on the power icon opened no menu"
     close_menu
 done
@@ -88,15 +86,15 @@ ok "the power icon opens the menu 3 of 3 times"
 
 list_open() { ctl query 'kind:text' 2>/dev/null | grep -q "Move focus"; }
 open_list() {
-    keys Super+slash
+    key Super+slash
     until_ok list_open 10 || fail "Super+slash opened no key list"
 }
 list_gone() { until_ok '! list_open' 10; }
 open_list
-click 1238 24
+click_xy 1238 24
 wait_menu || fail "the power menu did not open over the key list"
 list_gone || fail "the key list stays open under the power menu (ti-27)"
-keys Escape
+key Escape
 for _ in $(seq 20); do
     menu_open || break
     sleep 0.25
@@ -105,10 +103,10 @@ menu_open && fail "the first Escape did not close the power menu"
 list_open && fail "Escape closed the power menu and the key list shows again (ti-27)"
 ok "the power menu closes the key list; Escape leaves no overlay open (ti-27)"
 open_list
-keys Super+space
+key Super+space
 wait_menu || fail "the Apps list did not open over the key list"
 list_gone || fail "the key list stays open under the Apps list (ti-27)"
-keys Escape
+key Escape
 for _ in $(seq 20); do
     menu_open || break
     sleep 0.25
@@ -117,7 +115,7 @@ menu_open && fail "Escape did not close the Apps list"
 list_open && fail "Escape closed the Apps list and the key list shows again (ti-27)"
 ok "the Apps list closes the key list; Escape leaves no overlay open (ti-27)"
 
-keys Super+Print
+key Super+Print
 for _ in $(seq 20); do
     ls "$XDG_PICTURES_DIR"/Screenshots/*.png >/dev/null 2>&1 && break
     sleep 0.5
@@ -143,12 +141,12 @@ else
     fail "no Apps entry Screenshot in the flavor"
 fi
 rm -f "$XDG_PICTURES_DIR"/Screenshots/*.png
-keys Super+space
+key Super+space
 wait_menu || fail "Super+space opened no launcher"
 settle
 echo '[{"text": {"text": "Screenshot"}}]' | ctl inject - >/dev/null || fail "typing Screenshot"
 settle
-keys Return
+key Return
 for _ in $(seq 20); do
     ls "$XDG_PICTURES_DIR"/Screenshots/*.png >/dev/null 2>&1 && break
     sleep 0.5

@@ -47,9 +47,7 @@ printf '#!/bin/sh\n[ -e "%s/stub/grim-fails" ] && { echo "compositor refused the
 chmod +x "$work/stub/grim"
 
 cell_runs() { [[ $1 =~ ^(${CELLS:-.*})$ ]]; }
-keys() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject - >/dev/null || fail "the key $1"; }
 move() { echo "[{\"pointer_move\": {\"position\": [$1, $2]}}]" | ctl inject - >/dev/null || fail "the move to $1,$2"; }
-click() { echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {\"button\": 272}}]" | ctl inject - >/dev/null || fail "the click at $1,$2"; }
 shoot() { ctl capture --output HEADLESS-1 "$1" >/dev/null 2>&1; }
 differing() {
     python3 -I - "$repo/tests/pnglib.py" "$@" <<'PY'
@@ -124,9 +122,9 @@ cell_tooltip() {
     sleep 0.3
     move 43 26
     settle
-    keys Super+space
+    key Super+space
     sleep 1.5
-    keys Escape
+    key Escape
     pace 3
     shoot "$shot" || fail "$theme tooltip: the capture"
     shown=$(differing "$base" "$shot" 14 56 400 110)
@@ -188,7 +186,7 @@ cell_notice() {
     start_notify "$shots/notify-$theme.log"
     rm -f "$work/stub/grim-fails"
     shoot "$base" || fail "$theme notice: the capture"
-    keys Super+Print
+    key Super+Print
     for _ in $(seq 40); do
         ls "$XDG_PICTURES_DIR"/Screenshots/*.png >/dev/null 2>&1 && break
         sleep 0.5
@@ -207,7 +205,7 @@ cell_notice() {
     settle
     : >"$work/stub/grim-fails"
     shoot "$base" || fail "$theme notice: the capture"
-    keys Super+Print
+    key Super+Print
     listed=$(listed_after "Screenshot failed")
     grep -q "Screenshot failed" <<<"$listed" || fail "$theme notice: no notice \"Screenshot failed\" when grim fails: $listed"
     grep -q "compositor refused the capture" <<<"$listed" || fail "$theme notice: the failure names no reason: $listed"

@@ -48,10 +48,6 @@ for _ in $(seq 50); do
 done
 grant screen.capture input.inject methods.call
 start_notify "$work/notify.log"
-click() {
-    echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {\"button\": 272}}]" | ctl inject - >/dev/null ||
-        fail "the click at $1, $2"
-}
 menu_visible() { ctl query id:xp-menu | jq -e '.[0].visible == true' >/dev/null; }
 notice() {
     ctl call notify state.get 2>/dev/null |
@@ -65,7 +61,7 @@ wait_notice() {
     fail "no notice $1 / $2: $(ctl call notify state.get 2>&1)"
 }
 click_notepad() {
-    click 50 785
+    click_xy 50 785
     for _ in $(seq 40); do
         menu_visible && break
         sleep 0.25
@@ -75,7 +71,7 @@ click_notepad() {
     item=$(ctl query kind:image | jq -c '[.[] | select(.meta.text == "Notepad" and (.id | startswith("xp-item-")))] | .[0]')
     [ "$item" != null ] || fail "the start menu has no entry Notepad"
     read -r x y w h < <(jq -r '.rects | to_entries[0].value | map(floor) | join(" ")' <<<"$item")
-    click $((x + w / 2)) $((y + h / 2))
+    click_xy $((x + w / 2)) $((y + h / 2))
 }
 set_editor() { ctl call xp settings.set "{\"editor\": \"$1\"}" >/dev/null || fail "settings.set editor $1"; }
 

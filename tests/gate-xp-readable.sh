@@ -57,8 +57,6 @@ red() {
     echo "RED: $*" >&2
     reds=$((reds + 1))
 }
-inj() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
-key() { inj "[{\"shortcut\": {\"keys\": \"$1\"}}]"; }
 rect() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | map(floor) | join(" ")'; }
 tail_beside() {
     local x=$1 y=$2 w=$3 h=$4 bx=$5 tail_base=16 lean top
@@ -126,12 +124,12 @@ ctl capture "$shots/rest.png" >/dev/null || fail "no capture"
 pager_digits "$shots/rest.png" "pager at rest"
 pager_apart "$shots/rest.png" "pager at rest"
 read -r x y w h <<<"$(rect xp-pager-1-HEADLESS-1)"
-inj "[{\"pointer_move\": {\"position\": [$((x + w / 2)), $((y + h / 2))]}}]"
+inject "[{\"pointer_move\": {\"position\": [$((x + w / 2)), $((y + h / 2))]}}]"
 sleep 0.6
 ctl capture "$shots/hover.png" >/dev/null
 pager_digits "$shots/hover.png" "pager under the pointer"
 pager_apart "$shots/hover.png" "pager under the pointer"
-inj '[{"pointer_move": {"position": [640, 200]}}]'
+inject '[{"pointer_move": {"position": [640, 200]}}]'
 
 key Super+Shift+e
 sleep 1.5
@@ -191,7 +189,7 @@ fi
 kill "$foot1" "$foot2" 2>/dev/null
 sleep 1
 
-inj '[{"pointer_move": {"position": [1250, 788]}}, {"click": {}}]'
+inject '[{"pointer_move": {"position": [1250, 788]}}, {"click": {}}]'
 sleep 1.5
 [ "$(ctl query 'id:xp-dlg-datetime-content-c-ok' | jq length)" = 1 ] ||
     red "datetime-click: one click on the clock of the tray opens no Date and Time (xp-10)"
@@ -206,14 +204,14 @@ datetime_open() { [ "$(ctl query 'id:xp-dlg-datetime-content-c-ok' | jq length)"
 datetime_gone() { ! datetime_open; }
 key Escape
 until_ok datetime_gone 8 || red "datetime-keys: Date and Time stays after Escape (xp-51)"
-inj '[{"pointer_move": {"position": [1250, 788]}}, {"click": {}}]'
+inject '[{"pointer_move": {"position": [1250, 788]}}, {"click": {}}]'
 until_ok datetime_open 12 || red "datetime-keys: the clock does not open Date and Time again"
 key Alt+F4
 until_ok datetime_gone 8 || red "datetime-keys: Date and Time stays after Alt+F4 (xp-51)"
-inj '[{"pointer_move": {"position": [1250, 788]}}, {"click": {}}]'
+inject '[{"pointer_move": {"position": [1250, 788]}}, {"click": {}}]'
 until_ok datetime_open 12 || red "datetime-keys: the clock does not open Date and Time a third time"
 read -r x y w h <<<"$(rect xp-dlg-datetime-close)"
-inj '[{"pointer_move": {"position": ['"$((x + 10)), $((y + 10))"']}}, {"click": {}}]'
+inject '[{"pointer_move": {"position": ['"$((x + 10)), $((y + 10))"']}}, {"click": {}}]'
 sleep 1
 
 wait_exported assistant || fail "the assistant exports no methods"

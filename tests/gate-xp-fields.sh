@@ -134,10 +134,9 @@ red() {
     echo "RED: $*"
     reds+=("$*")
 }
-inj() { echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
 centre() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | [.[0] + .[2] / 2, .[1] + .[3] / 2] | map(floor) | join(",")'; }
 rect() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | map(floor) | join(" ")'; }
-click_node() { inj "[{\"pointer_move\": {\"position\": [$(centre "$1")]}}, {\"click\": {}}]"; }
+click_node() { inject "[{\"pointer_move\": {\"position\": [$(centre "$1")]}}, {\"click\": {}}]"; }
 dialog_cell() {
     local scale=$1 w h x y fw out
     temp_config
@@ -147,7 +146,7 @@ dialog_cell() {
     grant screen.capture input.inject
     read -r w h <<<"$(ctl outputs | jq -r '.[0].size | map(floor) | join(" ")')"
     sleep 2
-    inj "[{\"pointer_move\": {\"position\": [$((w - 30)), $((h - 12))]}}, {\"click\": {}}, {\"click\": {}}]"
+    inject "[{\"pointer_move\": {\"position\": [$((w - 30)), $((h - 12))]}}, {\"click\": {}}, {\"click\": {}}]"
     ctl wait id:xp-dlg-datetime-content-c-year --timeout 10 >/dev/null || fail "${scale}x: Date and Time does not open"
     sleep 1
     ctl capture "$shots/datetime-${scale}x.png" >/dev/null || fail "the capture failed"
@@ -185,7 +184,7 @@ dialog_cell() {
     zone_pad=$pad
     click_node xp-dlg-datetime-content-c-cancel
     ctl wait id:xp-dlg-datetime --gone --timeout 10 >/dev/null || fail "${scale}x: Date and Time stays"
-    inj "[{\"pointer_move\": {\"position\": [$((w / 2 + 60)), 150]}}, {\"click\": {\"button\": 273}}]"
+    inject "[{\"pointer_move\": {\"position\": [$((w / 2 + 60)), 150]}}, {\"click\": {\"button\": 273}}]"
     ctl wait id:xp-ctx-0-6 --timeout 10 >/dev/null || fail "${scale}x: the menu of the desktop does not open"
     click_node xp-ctx-0-6
     ctl wait id:xp-dlg-display-content-c-tab-2 --timeout 10 >/dev/null || fail "${scale}x: Display Properties does not open"
@@ -227,10 +226,10 @@ help_cell() {
     session_start "1280x720@1" -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
     grant screen.capture input.inject
     sleep 2
-    inj '[{"shortcut": {"keys": "Super+F1"}}]'
+    inject '[{"shortcut": {"keys": "Super+F1"}}]'
     ctl wait id:xp-dlg-help-content-body --timeout 10 >/dev/null || fail "720: Help does not open"
     read -r x y _ bh <<<"$(rect xp-dlg-help-content-body)"
-    inj "[{\"pointer_move\": {\"position\": [$((x + 500)), $((y + 200))]}}, {\"scroll\": {\"dy\": 400}}]"
+    inject "[{\"pointer_move\": {\"position\": [$((x + 500)), $((y + 200))]}}, {\"scroll\": {\"dy\": 400}}]"
     sleep 1.5
     ctl capture "$shots/help-720.png" >/dev/null || fail "the capture failed"
     col=$((x + 244 + 195))

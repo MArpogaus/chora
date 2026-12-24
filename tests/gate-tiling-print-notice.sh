@@ -42,8 +42,6 @@ for _ in $(seq 40); do
     ctl capture --output HEADLESS-1 "$shot" >/dev/null 2>&1 || continue
     [ "$(pixel "$shot" 640 24)" != "$(pixel "$shot" 640 300)" ] && break
 done
-keys() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject - >/dev/null || fail "the key $1"; }
-click() { echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {\"button\": 272}}]" | ctl inject - >/dev/null || fail "the click at $1"; }
 empty=$(pixel "$shot" 1000 700 | cut -d' ' -f1-3)
 notice_here() {
     ctl capture --output HEADLESS-1 "$shot" >/dev/null 2>&1 || return 1
@@ -72,7 +70,7 @@ wait_gone() {
     return 1
 }
 
-keys Super+Print
+key Super+Print
 wait_notice || fail "Super+Print: no notice at the bottom right, the pixel 1000,700 is $(pixel "$shot" 1000 700)"
 stays_3s || fail "Super+Print: the notice was gone within 3 s"
 [ "$(files)" -ge 1 ] || fail "Super+Print wrote no file"
@@ -81,11 +79,11 @@ ok "Super+Print saves a file and shows a notice for 3 s"
 wait_gone || fail "the notice stays on"
 
 rm -rf "$XDG_PICTURES_DIR/Screenshots"
-click 1238 24
+click_xy 1238 24
 sleep 2
 echo '[{"text": {"text": "Screenshot"}}]' | ctl inject - >/dev/null || fail "typing Screenshot"
 settle
-keys Return
+key Return
 wait_notice || fail "the power menu row Screenshot: no notice at the bottom right, the pixel 1000,700 is $(pixel "$shot" 1000 700)"
 stays_3s || fail "the power menu row Screenshot: the notice was gone within 3 s"
 [ "$(files)" -ge 1 ] || fail "the power menu row Screenshot wrote no file"

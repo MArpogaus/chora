@@ -42,16 +42,13 @@ speaker_ready() { [ -n "$(speaker)" ]; }
 opened() { [ -n "$(rect xp-ctx-0-thumb)" ]; }
 level_is() { [ "$(cat "$shots/level")" = "$1" ]; }
 is_muted() { [ -s "$shots/muted" ]; }
-inject() { ctl inject >/dev/null || fail "inject"; }
-click() { echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {}}]" | inject; }
-key() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | inject; }
-move() { echo "[{\"pointer_move\": {\"position\": [$1, $2]}}]" | inject; }
-button() { echo "[{\"button\": {\"state\": \"$1\", \"hold\": true}}]" | inject; }
+move() { inject "[{\"pointer_move\": {\"position\": [$1, $2]}}]"; }
+button() { inject "[{\"button\": {\"state\": \"$1\", \"hold\": true}}]"; }
 
 until_ok speaker_ready 60 || fail "no speaker in the tray"
 read -r sx sy sw sh <<<"$(speaker)"
 open() {
-    click $((sx + sw / 2)) $((sy + sh / 2))
+    click_xy $((sx + sw / 2)) $((sy + sh / 2))
     until_ok opened 30 || fail "a click on the speaker opens no volume control"
 }
 open
@@ -74,7 +71,7 @@ button released
 until_ok "! opened" 6 && fail "RED: the control closed after the drag (xp-54)"
 ok "the sound follows the thumb, and the control stays"
 
-click $((x + 15)) $((y + 122))
+click_xy $((x + 15)) $((y + 122))
 until_ok is_muted 30 || fail "the check box does not mute"
 ctl capture "$shots/volume-muted.png" >/dev/null
 key space
@@ -88,7 +85,7 @@ ok "the check box and the keys work"
 key Escape
 until_ok "! opened" 30 || fail "Escape does not close the control"
 open
-click 300 300
+click_xy 300 300
 until_ok "! opened" 30 || fail "a click outside does not close the control"
 ok "Escape and a click outside close it"
 
@@ -97,10 +94,10 @@ shown() { [ "$(nodes "id:$1")" != "[]" ]; }
 press_node() {
     until_ok "shown $1" 30 || fail "$1 does not show"
     read -r nx ny nw nh <<<"$(rect "$1")"
-    click $((nx + nw / 2)) $((ny + nh / 2))
+    click_xy $((nx + nw / 2)) $((ny + nh / 2))
 }
 dialog=xp-dlg-sound-content-c
-echo "[{\"pointer_move\": {\"position\": [$((sx + sw / 2)), $((sy + sh / 2))]}}, {\"click\": {\"button\": 273}}]" | inject
+inject "[{\"pointer_move\": {\"position\": [$((sx + sw / 2)), $((sy + sh / 2))]}}, {\"click\": {\"button\": 273}}]"
 press_node xp-ctx-0-1
 until_ok "shown $dialog-volume" 30 || fail "the menu of the speaker does not lead to Sounds and Audio Devices"
 ctl capture "$shots/sound-volume.png" >/dev/null

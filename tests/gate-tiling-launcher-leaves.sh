@@ -48,13 +48,10 @@ open_apps() {
     until_ok picker 80 || fail "the Apps launcher did not open"
     until_ok '[ "$(ctl query id:picker-scrim-HEADLESS-1 | jq length)" = 1 ]' 40 || fail "the launcher holds no scrim"
 }
-mouse() {
-    echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {\"button\": 272}}]" | ctl inject - >/dev/null || fail "the click at $1,$2"
-}
 typed() { echo "[{\"text\": {\"text\": \"ls\"}}]" | ctl inject - >/dev/null; }
 
 open_apps
-mouse 5 400
+click_xy 5 400
 until_ok gone 20 || fail "a click on the desktop left the Apps launcher open"
 ok "a click on the desktop closes the Apps launcher"
 
@@ -67,7 +64,7 @@ ok "a tag switch by key closes the Apps launcher"
 ctl call tiling view_tag '{"tag": 1}' >/dev/null
 open_apps
 typed
-mouse "$tag2" 24
+click_xy "$tag2" 24
 until_ok "ctl call tiling get_tags | jq -e '.outputs[0].tags[1].shown' >/dev/null" 20 || fail "a click on the number 2 did not view tag 2"
 until_ok gone 20 || fail "a click on the number 2 of the bar left the Apps launcher open"
 ok "a tag switch by the bar closes the Apps launcher"
