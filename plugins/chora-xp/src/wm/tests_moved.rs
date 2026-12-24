@@ -296,7 +296,6 @@ mod dispatch {
         let _ = wm.icons();
         let _ = wm.helper_tip();
         let _ = wm.now();
-        let _ = wm.held_shortcuts();
     }
 
     /// The volume keys read the change at the next tick, and the reading
@@ -757,8 +756,7 @@ mod choices {
     use super::*;
 
     /// The settings of the Control Panel change what they say: the scale
-    /// goes to the core, and a gift of the window to another manager with
-    /// nothing focused tells the person why.
+    /// goes to the core, and Keyboard Shortcuts opens the help on the keys.
     #[test]
     fn the_control_panel_settings_change_what_they_say() {
         let (mut wm, methods) = wm_on_fake_core("settings");
@@ -770,7 +768,9 @@ mod choices {
                 .any(|m| m == "output.configure"),
             "the scale goes to the core"
         );
-        wm.set(&control::Setting::Give("mc"), None);
+        wm.set(&control::Setting::Keys, None);
+        let help = |p: &Panel| matches!(p, Panel::Help(_));
+        assert!(wm.panels.iter().any(help), "the table of the keys");
     }
 
     /// The Control Panel opens its dialogs on the taskbar, the date and the

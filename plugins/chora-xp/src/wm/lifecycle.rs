@@ -388,13 +388,12 @@ mod tests {
         (xp, tiling)
     }
 
-    /// rtf1-2: the Control Panel row "Super+Alt+1: window to tiling" is a
-    /// give of the person, who looks at xp: the window goes to tiling on
+    /// rtf1-2: `Super+Alt+1` is a give of the person, who looks at xp: the window goes to tiling on
     /// another output and the keyboard stays with xp, on the window below
     /// it, and after the last window on the desktop of xp (its root node),
     /// each before the window goes.
     #[test]
-    fn the_row_window_to_tiling_leaves_the_keyboard_with_xp() {
+    fn the_key_that_gives_a_window_leaves_the_keyboard_with_xp() {
         let core = FakeCore::start().selecting();
         let model = core.model();
         let (mut xp, _tiling) = beside_tiling(&core, "row-keep");
@@ -411,12 +410,11 @@ mod tests {
             Some("s2"),
             "s2 has the keyboard first"
         );
-        let row = crate::control::Setting::Give("tiling");
         for (window, kept) in [("s2", "focus"), ("s1", "focus_node")] {
             let sent = core.record(|method, params| {
                 (method == "scene.apply").then(|| params["commands"].to_string())
             });
-            xp.set(&row, None);
+            chora_kit::give::focused(&mut xp, "tiling").unwrap();
             let to = |id: &str| {
                 model
                     .lock()

@@ -142,7 +142,7 @@ impl Wm {
                     return Vec::new();
                 };
                 let (origin, area) = (bar.origin(), bar.usable());
-                let control = control::menu(&self.held_shortcuts());
+                let control = control::menu();
                 let mut commands = self.fit_menu(area);
                 commands.extend(self.menu.open(&output, origin, area, control));
                 self.menu_opened();

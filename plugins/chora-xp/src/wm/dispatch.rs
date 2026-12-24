@@ -7,8 +7,8 @@ use chora_kit::{
 
 use super::{
     Call, ClientError, Command, Duration, Event, Instant, Language, MENUS, Panel, Reading,
-    RpcError, SurfaceRequest, VOLUME_AGAIN, Value, Wm, control, give, is_own, known, taskbar,
-    volume, without_reserve,
+    RpcError, SurfaceRequest, VOLUME_AGAIN, Value, Wm, is_own, known, taskbar, volume,
+    without_reserve,
 };
 
 use crate::popup::Popup;
@@ -349,14 +349,6 @@ impl Wm {
         }
         self.volume = reading;
         self.show_volume()
-    }
-
-    /// The bindings of Keyboard Shortcuts that the plugin holds.
-    pub(super) fn held_shortcuts(&self) -> Vec<&'static str> {
-        (give::KEYS.iter().map(|(key, _)| *key))
-            .chain([control::CHAT_KEY])
-            .filter(|key| self.rt.holds(key))
-            .collect()
     }
 
     pub(super) fn now(&self) -> String {

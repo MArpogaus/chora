@@ -1,6 +1,5 @@
 //! Control Panel as a menu, as XP's start menu could show it: each row
-//! opens its dialog, and Keyboard Shortcuts lists the keys that every
-//! window manager shares.
+//! opens its dialog, and Keyboard Shortcuts the table of the keys.
 
 use crate::apps::{Kind, Node};
 
@@ -17,8 +16,8 @@ pub enum Setting {
     Display,
     /// Opens Sounds and Audio Devices Properties.
     Sounds,
-    /// Gives the focused window to the window manager of this name (D55).
-    Give(&'static str),
+    /// Opens Help and Support on the table of the keys.
+    Keys,
 }
 
 /// Which effects are on.
@@ -52,70 +51,39 @@ impl Toggles {
     }
 }
 
-/// The cascade of the Control Panel, with the shortcuts that the plugin
-/// holds.
+/// The cascade of the Control Panel: each row opens its dialog, and
+/// Keyboard Shortcuts the table of all keys in Help and Support.
 ///
 /// XP draws a calendar; the `WindowsXP` theme has no
 /// `preferences-system-time`.
-pub fn menu(held: &[&str]) -> Vec<Node> {
-    let opens = |title: &str, icon: &str, setting| Node {
-        title: title.into(),
-        icon: icon.into(),
-        kind: Kind::Pick(setting),
-    };
-    let keys = shortcuts(held);
-    let mut nodes = vec![
-        opens("Date and Time", "x-office-calendar", Setting::DateTime),
-        opens("Display", "preferences-desktop-display", Setting::Display),
-        opens(
+pub fn menu() -> Vec<Node> {
+    [
+        ("Date and Time", "x-office-calendar", Setting::DateTime),
+        ("Display", "preferences-desktop-display", Setting::Display),
+        (
+            "Keyboard Shortcuts",
+            "preferences-desktop-keyboard",
+            Setting::Keys,
+        ),
+        (
             "Sounds and Audio Devices",
             "audio-volume-medium",
             Setting::Sounds,
         ),
-        opens(
+        (
             "Taskbar and Start Menu",
             "preferences-system-windows",
             Setting::Taskbar,
         ),
-    ];
-    if !keys.is_empty() {
-        let keys = Node {
-            title: "Keyboard Shortcuts".into(),
-            icon: KEYS_ICON.into(),
-            kind: Kind::Group(keys),
-        };
-        nodes.insert(nodes.len() - 2, keys);
-    }
-    nodes
+    ]
+    .into_iter()
+    .map(|(title, icon, setting)| Node {
+        title: title.into(),
+        icon: icon.into(),
+        kind: Kind::Pick(setting),
+    })
+    .collect()
 }
-
-/// The rows of Keyboard Shortcuts: the keys that give the focused window
-/// to another window manager, and the key of the chat, which also opens
-/// it from here; only the keys of `held`, which the plugin holds, so that
-/// no row promises a key that another client took.
-fn shortcuts(held: &[&str]) -> Vec<Node> {
-    let mut rows: Vec<Node> = (chora_kit::give::KEYS.into_iter())
-        .filter(|(key, _)| held.contains(key))
-        .map(|(key, to)| Node {
-            title: format!("{key}: window to {to}"),
-            icon: KEYS_ICON.into(),
-            kind: Kind::Pick(Setting::Give(to)),
-        })
-        .collect();
-    if held.contains(&CHAT_KEY) {
-        rows.push(Node {
-            title: format!("{CHAT_KEY}: chat"),
-            icon: KEYS_ICON.into(),
-            kind: Kind::Run(chora_kit::launcher::HELPER_PROGRAM.into()),
-        });
-    }
-    rows
-}
-
-/// The icon of Keyboard Shortcuts and of its rows.
-const KEYS_ICON: &str = "preferences-desktop-keyboard";
-/// The key that opens the chat, on every window manager.
-pub const CHAT_KEY: &str = "Super+a";
 
 #[cfg(test)]
 mod tests {
@@ -133,69 +101,23 @@ mod tests {
         assert_eq!(toggles.kinds(), Vec::<Shared>::new());
     }
 
-    fn group<'a>(menu: &'a [Node], title: &str) -> &'a Node {
-        menu.iter().find(|n| n.title == title).expect(title)
-    }
-
-    const ALL_HELD: [&str; 5] = [
-        "Super+Alt+1",
-        "Super+Alt+2",
-        "Super+Alt+3",
-        "Super+Alt+4",
-        "Super+a",
-    ];
-
-    /// The rows are in the order of their names, as on XP, and each one but
-    /// the shortcuts opens a dialog.
+    /// The rows are in the order of their names, as on XP, and each one
+    /// opens a window (Keyboard Shortcuts listed five keys of its own, two
+    /// of them words of chora, while the help has them all: round 1 of the
+    /// simulated users, 12-24).
     #[test]
-    fn each_row_opens_its_dialog() {
-        let menu = menu(&ALL_HELD);
+    fn each_row_opens_its_window() {
+        let menu = menu();
         assert!(menu.is_sorted_by_key(|node| node.title.clone()));
-        let opened: Vec<&Setting> = (menu.iter())
-            .filter_map(|node| match &node.kind {
-                Kind::Pick(setting) => Some(setting),
-                _ => None,
-            })
-            .collect();
+        let opened: Vec<&Kind> = menu.iter().map(|node| &node.kind).collect();
         let want = [
             Setting::DateTime,
             Setting::Display,
+            Setting::Keys,
             Setting::Sounds,
             Setting::Taskbar,
-        ];
-        assert_eq!(opened, want.each_ref());
-    }
-
-    #[test]
-    fn the_keys_of_every_window_manager_are_on_the_menu() {
-        let menu = menu(&ALL_HELD);
-        let Kind::Group(rows) = &group(&menu, "Keyboard Shortcuts").kind else {
-            panic!("a group");
-        };
-        let titles: Vec<&str> = rows.iter().map(|r| r.title.as_str()).collect();
-        assert_eq!(
-            titles,
-            [
-                "Super+Alt+1: window to tiling",
-                "Super+Alt+2: window to xp",
-                "Super+Alt+3: window to mc",
-                "Super+Alt+4: window to construct",
-                "Super+a: chat",
-            ]
-        );
-        assert_eq!(rows[0].kind, Kind::Pick(Setting::Give("tiling")));
-        assert_eq!(rows[4].kind, Kind::Run("chora-chat".into()));
-    }
-
-    /// A key that another client holds is not on the menu: a row there
-    /// would promise a key that does nothing.
-    #[test]
-    fn only_the_held_keys_are_on_the_menu() {
-        let menu = menu(&["Super+Alt+2"]);
-        let Kind::Group(rows) = &group(&menu, "Keyboard Shortcuts").kind else {
-            panic!("a group");
-        };
-        let titles: Vec<&str> = rows.iter().map(|r| r.title.as_str()).collect();
-        assert_eq!(titles, ["Super+Alt+2: window to xp"]);
+        ]
+        .map(Kind::Pick);
+        assert_eq!(opened, want.iter().collect::<Vec<_>>());
     }
 }

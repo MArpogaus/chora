@@ -2296,11 +2296,8 @@ row opens its dialog, as described below: **Date and Time**, **Display**,
 with the wallpapers, the effects and the scale, **Sounds and Audio
 Devices** and **Taskbar and Start Menu**.
 
-**Keyboard Shortcuts** lists the keys that every window manager shares and
-that `chora-xp` holds: `Super+Alt+1` to `Super+Alt+4`, which give the
-focused window to tiling, xp, mc or construct, and `Super+a`, which opens
-the chat. A key that another client holds is not on the menu, and its
-refusal logs one line. A click on an entry does what its key does.
+**Keyboard Shortcuts** opens Help and Support on the table of all keys, as
+`Super+F1` does. A key that another client holds is not in it.
 
 Properties of the taskbar menu, and Control Panel > Taskbar and Start
 Menu, open XP's Taskbar and Start Menu Properties. `chora-xp` draws this

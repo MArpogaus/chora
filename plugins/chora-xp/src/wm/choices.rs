@@ -4,8 +4,8 @@ use chora_kit::clock;
 
 use super::{
     Choice, Command, DESKTOP, Dialog, FADE, Instant, Mode, NAME, OutputConfigure, OutputInfo,
-    PropsUpdate, Setting, ShaderEffect, Sound, Uniform, Value, Wm, give, json, session, shared,
-    sound, taskbar, without_reserve,
+    PropsUpdate, Setting, ShaderEffect, Sound, Uniform, Value, Wm, json, session, shared, sound,
+    taskbar, without_reserve,
 };
 
 impl Wm {
@@ -53,12 +53,7 @@ impl Wm {
                 }
                 Vec::new()
             }
-            Setting::Give(to) => {
-                if let Err(err) = give::focused(self, to) {
-                    self.notice(None, "Keyboard Shortcuts", &err.message, -1);
-                }
-                Vec::new()
-            }
+            Setting::Keys => self.open_help(crate::help::KEYBOARD),
             Setting::Taskbar | Setting::DateTime | Setting::Display | Setting::Sounds => {
                 let area = taskbar::usable(self.bar_on(output));
                 match setting {
