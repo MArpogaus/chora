@@ -91,6 +91,9 @@ impl Construct {
         if engaged {
             return None;
         }
+        if self.typed_into().is_some() {
+            return Some(Set::Window);
+        }
         crate::hints::resting_set(crate::hints::Resting {
             engaged,
             has_cube: self.cube_shown().is_some(),
@@ -141,6 +144,7 @@ impl Construct {
         };
         match set {
             Set::Walk => self.walk_items(language),
+            Set::Window => self.window_items(language),
             Set::Flown | Set::Rest => {
                 let mut hints = vec![item(
                     chord(&self.settings.value.fly_out),
@@ -175,6 +179,32 @@ impl Construct {
                 hints
             }
         }
+    }
+
+    /// The hints of a window that the person types into where it stands.
+    fn window_items(&self, language: chora_kit::words::Language) -> Vec<crate::hints::Item> {
+        use crate::hints::{HINT, Item};
+        use chora_kit::{actions::System, words::Word};
+        let item = |keys: Vec<String>, word: Word, hit: &str| Item {
+            keys,
+            word: word.text(language).to_owned(),
+            keys_last: false,
+            hit: format!("{HINT}{hit}"),
+            chip: false,
+        };
+        let back = crate::glass::chord(&self.settings.value.fly_out);
+        let into = self
+            .put_in_hint(language)
+            .or_else(|| self.give_hint(language));
+        [
+            item(back, Word::Walk, "step-back"),
+            item(Vec::new(), Word::FlyIn, "fly-to"),
+            item(self.keys_of(System::Close), Word::Close, "close"),
+        ]
+        .into_iter()
+        .chain(into)
+        .chain([item(self.hint_keys_chord(), Word::AllKeys, "keys")])
+        .collect()
     }
 
     /// The hints of the walk (`hints::walking`), with the keys of the
@@ -834,6 +864,12 @@ impl Construct {
         };
         match name {
             "fly-in" => self.act(crate::config::Own::FlyIn),
+            "fly-to" => {
+                if let Some(i) = self.typed_into() {
+                    self.fly_in(i)?;
+                }
+            }
+            "close" => self.close_focused()?,
             "turn-left" => self.turn_ahead(-1),
             "turn-right" => self.turn_ahead(1),
             "terminal" => self.start_terminal(),

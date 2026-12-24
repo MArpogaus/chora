@@ -16,9 +16,10 @@ impl Plugin for Construct {
         &mut self.rt
     }
 
-    /// An event, and a regrab when it changed whether the window of a
-    /// pane has the keyboard (`keys_with_pane`): a press on a pane in the
-    /// walk, a `focus.changed`, or the walk that takes the keyboard back.
+    /// An event, and a regrab and a frame, for the ring and the names, when
+    /// it changed whether the window of a pane has the keyboard
+    /// (`keys_with_pane`): a press on a pane in the walk, a
+    /// `focus.changed`, or the walk that takes the keyboard back.
     fn event(&mut self, event: Event) -> Result<(), ClientError> {
         if chora_kit::system::changed(&event) {
             self.system_changed();
@@ -28,6 +29,7 @@ impl Plugin for Construct {
         self.on_event(event)?;
         if held != self.keys_with_pane() {
             self.regrab()?;
+            self.frame()?;
         }
         Ok(())
     }

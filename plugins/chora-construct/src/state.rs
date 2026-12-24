@@ -364,6 +364,42 @@ pub(crate) mod tests {
         );
     }
 
+    /// Round 1 of the simulated users (12-24): a click on a pane gave its
+    /// window the keyboard, but the bar offered the keys of the walk, which
+    /// typed into it, no key led back, and the ring and the close went to
+    /// the pane under the pointer.
+    #[test]
+    fn a_window_typed_into_is_the_focus_and_a_key_leads_back_to_the_walk() {
+        use chora_kit::runtime::Plugin as _;
+        let (mut c, _core) = construct("state-typed", false);
+        c.active = true;
+        for (name, surface) in [("one", "s1"), ("two", "s2")] {
+            c.panes
+                .push(pane(name, surface, Content::Window { command: None }, true));
+        }
+        let shown = |c: &mut Construct| {
+            c.hints.stale = true;
+            c.draw_hints().unwrap();
+            c.hints.shown.clone().map(|(set, ..)| set)
+        };
+        c.output = Some(chora_kit::testing::output("test"));
+        c.metrics.keep_estimates();
+        c.hints.low = true;
+        assert_eq!(shown(&mut c), Some(crate::hints::Set::Walk));
+        c.event(chora_kit::testing::focus_changed(Some("s1")))
+            .unwrap();
+        c.hovered = Some("s2".into());
+        assert_eq!(c.focus(), Some(0), "not the one under the pointer");
+        assert_eq!(shown(&mut c), Some(crate::hints::Set::Window));
+        let fly_out = c.settings.value.fly_out.clone();
+        assert!(c.rt.action(&fly_out).is_some(), "{fly_out} is held");
+
+        assert!(c.hint_press("construct-hint-step-back").unwrap());
+        assert!(!c.keys_with_pane(), "the walk has the keyboard");
+        assert_eq!(c.focus(), Some(1));
+        assert_eq!(shown(&mut c), Some(crate::hints::Set::Walk));
+    }
+
     /// The help is open while it shows.
     #[test]
     fn the_help_is_open_while_it_shows() {

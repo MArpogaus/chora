@@ -48,6 +48,9 @@ pub enum Set {
     /// The chip that a face or a pane keeps after its hints went: `Step
     /// back` and `All keys` (co-42, co-61, co-76).
     Rest,
+    /// The window of a pane has the keyboard where it stands: the way
+    /// back to the walk, into the pane, and the close.
+    Window,
     Cube,
     /// The keys that turn the cylinder that the person looks at.
     Cylinder,
@@ -353,7 +356,17 @@ const ITEM: f64 = 24.0;
 
 fn width_of(look: &Look, item: &Item) -> f64 {
     let word = look.size(face(Type::Small, 400), &item.word, None)[0];
-    PAD + keycaps_width(look, &item.keys) + GAP + word.ceil() + PAD
+    PAD + caps_room(look, item) + word.ceil() + PAD
+}
+
+/// The room of the keycaps of a hint and the gap to its word; none for a
+/// hint that only a click does.
+fn caps_room(look: &Look, item: &Item) -> f64 {
+    if item.keys.is_empty() {
+        0.0
+    } else {
+        keycaps_width(look, &item.keys) + GAP
+    }
 }
 
 /// The width of the capsule of `items`.
@@ -494,11 +507,10 @@ pub fn draw(
 /// The keycaps and the word of a hint in the capsule.
 fn content(look: &Look, m: &Material, item: &Item, [left, top]: [f64; 2]) -> Vec<Command> {
     let word_w = look.size(face(Type::Small, 400), &item.word, None)[0];
-    let caps_w = keycaps_width(look, &item.keys);
     let (caps_x, word_x) = if item.keys_last {
         (left + PAD + word_w.ceil() + GAP, left + PAD)
     } else {
-        (left + PAD, left + PAD + caps_w + GAP)
+        (left + PAD, left + PAD + caps_room(look, item))
     };
     let id = format!("{HINTS}-{}", item.hit.trim_start_matches(HINT));
     let (mut commands, _) = keycaps(

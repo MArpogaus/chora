@@ -328,8 +328,12 @@ impl Construct {
     /// hint `Step back`: the camera leaves the pane, and with a cube open
     /// the person stands back from it in every case, also when the pane
     /// was flown into from a face, so one state follows every pane, where
-    /// the bar names the way into a face (co-79).
+    /// the bar names the way into a face (co-79). Out of a window that the
+    /// person types into where it stands, the walk gets the keyboard.
     pub(crate) fn step_out(&mut self) -> Result<(), ClientError> {
+        if self.typed_into().is_some() {
+            return self.keyboard_back();
+        }
         let from_pane = self.in_pane();
         self.fly_out()?;
         if from_pane && self.cube_in_use() {

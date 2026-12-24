@@ -11,9 +11,9 @@
 #    reaches no window and moves the pane; a pane dropped on the second
 #    output, which no manager claims, shows where it was; after a click on
 #    the empty space the walk keys move the camera and reach no window.
-# 5. The label follows the pointer over a window: the pill of the focus
-#    shows the title that the neighbour label of the pane showed, and the pane under the pointer, not the pane ahead,
-#    has no neighbour label; a pane that shows its back to the camera is
+# 5. The strong name stays with the window that is typed into, wherever the
+#    pointer goes; Alt+Escape gives the keyboard back to the walk, and the
+#    name follows the pointer over a window; a pane that shows its back to the camera is
 #    hidden; without the setting
 #    test_accept_injected_keys an injected click gives no window the
 #    keyboard.
@@ -198,7 +198,10 @@ c_k=$(index_of "0, 1400")
 until_ok 'labelled $b_k' 8
 b_title=$(title_of "$b_k")
 inject "[{\"pointer_move\": {\"position\": [$(screen b 240 180)]}}]"
-check "the label follows the pointer over the window of pane b ($b_title)" \
+check "the pointer over pane b takes no name from the pane c that is typed into" \
+    'pane_at "$b_name" >/dev/null; until_ok "labelled $b_k && ! labelled $c_k" 8'
+key Alt+Escape
+check "in the walk the label follows the pointer over the window of pane b ($b_title)" \
     'until_ok "test -n \"$b_title\" && label_is \"$b_title\" && ! labelled $b_k && labelled $c_k" 8'
 
 e_surface=$(surface_of "-3000, 0")

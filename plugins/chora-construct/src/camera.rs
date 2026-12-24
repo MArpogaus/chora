@@ -190,6 +190,14 @@ impl Construct {
         self.in_pane() || (pressed && !self.walk_keys)
     }
 
+    /// The pane whose window has the keyboard where it stands in the
+    /// walk: the keys of the walk type into it.
+    pub(crate) fn typed_into(&self) -> Option<usize> {
+        let types = !self.in_pane() && self.cube.is_none() && self.keys_with_pane();
+        let window = self.core_focus.as_deref().filter(|_| types)?;
+        (self.panes.iter()).position(|p| p.window() == Some(window))
+    }
+
     /// The command that gives the keyboard to the look node of the walk,
     /// which notes that no window of a pane has it any more.
     pub(crate) fn keys_to_the_walk(&mut self) -> Command {
@@ -702,7 +710,7 @@ impl Construct {
         if let Err(err) = self.rt.grab_give_keys() {
             drag_errors.push(format!("the give keys: {err}"));
         }
-        if self.in_pane() {
+        if self.in_pane() || self.typed_into().is_some() {
             let fly_out = parse(self.settings.value.fly_out.clone())?;
             if let Err(err) = self.rt.grab(fly_out, Grab::FlyOut) {
                 drag_errors.push(format!("the fly-out key: {err}"));

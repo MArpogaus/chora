@@ -1059,8 +1059,8 @@ in the middle of the output. The first other window after the launcher
 becomes a pane, also beside another flavor. `Super+x` asks the window
 that the person sees focused to close, as a close button does, so a
 program can ask about unsaved work first: the pane with the focus ring
-(the pane flown into, else the one under the pointer or nearest the
-middle of the view), and in a face of the cube the window of the face
+(the pane flown into, else the one whose window has the keyboard, else
+the one under the pointer or nearest the middle of the view), and in a face of the cube the window of the face
 with the keyboard. A window out of view never closes: in a face a pane
 waiting beside the cube stays, and with no window focused nothing
 closes. The pane goes when the window closes.
@@ -1331,7 +1331,10 @@ after the start and after a fly-out, `W A S D Walk`, `Return Fly in`
 while a pane is ahead, `Tab Windows` from two windows, `Super C Cube`
 while the window of a pane has the keyboard and no cube is open (the way
 to a face, as after `Alt+Escape` out of a pane; docs/cube-modes.md),
-`Super T Terminal` and `Super F1 All keys`; in a
+`Super T Terminal` and `Super F1 All keys`; while a window that a click
+gave the keyboard has it where its pane stands, as long as it has it,
+`Alt Esc Walk`, `Fly in`, `Super X Close`, `Super Alt 2 Into face` and
+`Super F1 All keys`; in a
 pane or a face of the cube, `Alt Esc Step back` and `Super F1 All keys`,
 for 3 seconds from the start of the fly-in, then as the resting chip
 in the lifted glass, so a click always finds the way out and the key

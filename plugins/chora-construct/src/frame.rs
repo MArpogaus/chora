@@ -369,8 +369,8 @@ impl Construct {
     }
 
     /// The pane in focus: the pane flown into, from the start of the
-    /// flight, else the pane under the pointer or ahead, as the label
-    /// picks it.
+    /// flight, else the one that a person types into, else the pane under
+    /// the pointer or ahead, as the label picks it.
     pub(crate) fn focus(&self) -> Option<usize> {
         let entered = crate::camera::window_flown_into(self.flown.as_ref(), self.glide.as_ref());
         if let Some(surface) = entered {
@@ -378,7 +378,8 @@ impl Construct {
         }
         let hovered = (self.hovered.as_deref())
             .and_then(|s| self.panes.iter().position(|p| p.window() == Some(s)));
-        (hovered.or_else(|| self.pointer.and_then(|p| self.pane_at(p))))
+        (self.typed_into().or(hovered))
+            .or_else(|| self.pointer.and_then(|p| self.pane_at(p)))
             .or_else(|| self.pane_ahead())
             .filter(|&i| {
                 let far = self.radius();
