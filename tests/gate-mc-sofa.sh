@@ -474,7 +474,7 @@ click_end() {
     : >/dev/null
 }
 foot_row_x=540
-foot_row_y=275
+foot_row_y=322
 cell_launcher_click_row() {
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
@@ -584,12 +584,12 @@ cell_launcher_theme() {
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
     : >"$work/fake/real"
     key Super+space
-    menu_theme "launcher" 500 246 200 18
+    menu_theme "launcher" 402 424 200 20
     shot launcher-theme
     key Escape
     menu_gone
     key Super+Shift+e
-    menu_theme "power menu" 570 300 140 100
+    menu_theme "power menu" 510 340 140 100
     shot power-theme
     key Escape
     menu_gone

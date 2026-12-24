@@ -118,7 +118,7 @@ row() {
 }
 
 row tiling 35 15 400 230
-row construct 96 32 400 184
+row construct 96 32 400 209
 if [ -n "$unit_failed" ]; then
     cat "$unit_log" >&2
     fail "act.py click or drag does not move the pointer as a hand does (tests/test_act_pointer.py)"
