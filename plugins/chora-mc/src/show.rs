@@ -21,6 +21,11 @@ impl Kept {
     }
 }
 
+/// A number of lines, of which a panel has few thousand at most.
+fn number(lines: usize) -> f64 {
+    u32::try_from(lines).map_or(f64::from(u32::MAX), f64::from)
+}
+
 impl Mc {
     /// The y below which a panel of the scene is out of the page.
     fn page_edge(&self, name: &str) -> Option<f64> {
@@ -41,7 +46,6 @@ impl Mc {
     /// at most 4 KiB of lines
     /// ponytail: a line that wraps writes with the last line; the
     /// plugin does not know the layout of the core.
-    #[expect(clippy::cast_precision_loss, reason = "a line count, exact in f64")]
     pub(crate) fn write_changed(&self, name: &str, panel: &Panel, kept: Kept) -> Vec<Command> {
         let config = &self.settings.value;
         let off = !config.write.enabled || self.shaders == Shaders::Dropped;
@@ -60,7 +64,7 @@ impl Mc {
         let rows = vec![
             self.lines_top(panel).max(line) / h,
             line / h,
-            f64::from(u8::from(!kept.title)) + written as f64,
+            f64::from(u8::from(!kept.title)) + number(written),
         ];
         let still = vec![f64::from(u8::from(kept.title)), kept.rows];
         let effect = |progress: f64| {
@@ -100,7 +104,6 @@ impl Mc {
     /// What of the panel `old` that shows now stays as it is when `new`
     /// takes its place: the title, and the lines up to the first that
     /// differs. The core knows in how many rows it laid the old lines out.
-    #[expect(clippy::cast_precision_loss, reason = "a line count, exact in f64")]
     pub(crate) fn kept(
         &mut self,
         name: &str,
@@ -109,12 +112,12 @@ impl Mc {
     ) -> Result<Kept, ClientError> {
         let same = (old.lines.iter().zip(&new.lines)).take_while(|(a, b)| a == b);
         let lines = same.count();
-        let mut rows = lines as f64;
+        let mut rows = number(lines);
         if lines > 0 && old.columns().is_none() {
             let id = format!("{}-lines", panel_id(name, &old.id));
             let laid = self.rect(&id)?.map_or(0.0, |r| r[3]);
             let line = self.ty("body", old.style.as_ref()).line;
-            let after = (old.lines.len() - lines) as f64;
+            let after = number(old.lines.len() - lines);
             rows = rows.max((laid / line).round() - after);
         }
         Ok(Kept {

@@ -1,4 +1,4 @@
 # Lint debt counts (tools/lint-ratchet). A count only falls.
-allow 356
+allow 355
 no-reason 0
 eprintln 17
