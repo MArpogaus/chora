@@ -22,6 +22,9 @@ const NEXT: &str = "next";
 /// The content that names the previous page in the footer.
 const PREV: &str = "prev";
 
+/// The content that closes the window of the page, in the footer.
+const CLOSE_WINDOW: &str = "close";
+
 /// The content that brings the hidden margin column back, in the footer.
 const COLUMN: &str = "column";
 
@@ -329,6 +332,10 @@ impl Mc {
         if name == PREV && region.is_line() {
             let line = self.previous_page_line(scene).unwrap_or_default();
             return (line, self.key_of(&Look::PreviousScene.into()));
+        }
+        if name == CLOSE_WINDOW && region.is_line() && self.windows.contains_key(scene) {
+            let key = self.key_of(&crate::config::Action::System(System::Close));
+            return ("Close window".to_owned(), key);
         }
         if name == COLUMN && region.is_line() && self.column_is_hidden(scene) {
             let key = self.key_of(&Look::Toggle(Region::Right).into());

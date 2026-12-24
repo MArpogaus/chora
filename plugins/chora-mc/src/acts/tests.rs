@@ -174,6 +174,31 @@ fn a_solo_takes_the_region_and_a_second_one_gives_it_back() {
     assert!(mc.solo.is_none(), "the second solo gives it back");
 }
 
+/// Round 1 of the simulated users (12-24): with the mouse no window of a
+/// page could be closed, and its footer had no way on.
+#[test]
+fn a_page_with_a_window_has_a_door_that_closes_it() {
+    let core = FakeCore::start();
+    let mut mc = testing::mc_on(&core, "acts-close", [1280, 800]);
+    let asked = core.record(|method, params| {
+        let close = params["commands"][0]["close"]["surface"].as_str()?;
+        (method == "scene.apply").then(|| close.to_owned())
+    });
+    let footer = |mc: &crate::Mc, scene: &str| {
+        let (items, _) = &mc.items(scene)[&Region::Footer];
+        let words = items.iter().filter_map(|i| i.props.text.clone());
+        words.collect::<Vec<_>>()
+    };
+    mc.show("terminal", false).unwrap();
+    assert!(!footer(&mc, "terminal").contains(&"Close window".into()));
+    surface(&core.model(), "s1");
+    mc.windows.insert("terminal".into(), "s1".into());
+    let want = ["← 4  Mission Control", "Close window", "→ 6  Overview"];
+    assert_eq!(footer(&mc, "terminal"), want);
+    mc.close().unwrap();
+    assert_eq!(asked.lock().unwrap().last().unwrap(), "s1");
+}
+
 /// The keys action flips the key list between its two states.
 #[test]
 fn the_keys_action_flips_the_key_list() {

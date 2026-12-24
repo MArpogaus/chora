@@ -1,6 +1,6 @@
 use std::convert::Infallible;
 
-use super::{Action, ClientError, Mc, PressState, Query};
+use super::{Action, ClientError, Command, Mc, PressState, Query};
 use crate::config::Look;
 use crate::region::{DOORS, Region};
 use chora_kit::actions::System;
@@ -247,6 +247,24 @@ impl Host for Mc {
     /// The door in the column says the level; a notice only without it.
     fn volume(&mut self, change: chora_kit::volume::Change) -> Result<(), Infallible> {
         self.change_volume(change, self.column_box().is_none());
+        Ok(())
+    }
+
+    /// Closes the window with the keyboard, when it is one of mc, else the
+    /// window of the page that shows.
+    fn close(&mut self) -> Result<(), Infallible> {
+        let ours = |s: &String| {
+            let mut all = self.windows.values().chain(self.docks.values());
+            all.any(|w| w == s)
+        };
+        let focused = self.rt.conn.focused_surface().ok().flatten();
+        let window = (focused.map(|node| node.id).filter(ours))
+            .or_else(|| self.windows.get(self.current.as_deref()?).cloned());
+        if let Some(surface) = window
+            && let Err(err) = self.apply(vec![Command::Close { surface }])
+        {
+            crate::log::log_warn!("close: {err}");
+        }
         Ok(())
     }
 

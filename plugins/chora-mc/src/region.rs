@@ -1435,8 +1435,8 @@ mod tests {
         );
         assert_eq!(
             names(&app, Region::Footer),
-            ["prev", "column"],
-            "the Back of a page stands under a window too (mc-74)"
+            ["prev", "close", "next", "column"],
+            "the way back and on stand under a window too (mc-74)"
         );
         assert_eq!(names(&app, Region::Right)[..2], ["state", "notes"]);
     }
@@ -1455,7 +1455,9 @@ mod tests {
         let moved = layout(&rules, &config.contents, "agenda", false);
         assert_eq!(
             names(&moved, Region::Left),
-            ["column", "next", "notes", "outline", "overlay", "prev"]
+            [
+                "close", "column", "next", "notes", "outline", "overlay", "prev"
+            ]
         );
         assert_eq!(
             names(&moved, Region::Right),

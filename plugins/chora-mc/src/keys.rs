@@ -78,6 +78,15 @@ fn page_keys(previous: &str, next: &str, plain: bool) -> String {
     }
 }
 
+/// Escape goes back one step; a click on its row acts like the binding
+/// that does the same.
+fn back(config: &Config) -> Row {
+    let binding = (config.common.bindings.iter())
+        .find(|(_, action)| **action == Action::Look(Look::Back))
+        .map(|(key, _)| key.as_str());
+    Row::new("Esc", "Back one step", binding)
+}
+
 /// The rows of the bindings of the file, with the words of kit and the
 /// words that mc gives to the actions of its own.
 fn sheet(config: &Config) -> Vec<keysheet::Row<Look>> {
@@ -130,7 +139,7 @@ pub fn short(config: &Config, plain: bool) -> Vec<Row> {
     rows.extend(
         find(&|a| *a == Action::Look(Look::Toggle(crate::region::Region::Right))).map(row_of),
     );
-    rows.push(Row::new("Esc", "Back one step", None));
+    rows.push(back(config));
     rows
 }
 
@@ -157,6 +166,7 @@ pub fn all(config: &Config, plain: bool) -> Vec<Row> {
                 (6, usize::from(*region != crate::region::Region::Header))
             }
             Action::Look(Look::Solo { .. }) => (7, 0),
+            Action::System(System::Close) if !plain => (3, 1),
             Action::System(System::Give(_)) => (8, 0),
             Action::System(System::Drag) => (8, usize::MAX),
             Action::System(System::Lock) => (9, 0),
@@ -193,7 +203,7 @@ pub fn all(config: &Config, plain: bool) -> Vec<Row> {
     found.push((8, usize::MAX - 1, Row::new(&give, &words, None)));
     found.sort_by_key(|(rank, at, _)| (*rank, *at));
     let mut rows: Vec<Row> = found.into_iter().map(|(_, _, row)| row).collect();
-    rows.push(Row::new("Esc", "Back one step", None));
+    rows.push(back(config));
     rows
 }
 
@@ -232,7 +242,8 @@ mod tests {
         assert_eq!(rows[1].key, "Super+←\u{2009}→");
         assert_eq!(rows[1].binding.as_deref(), Some("Super+Right"));
         assert_eq!(rows[2].key, "Super+Space");
-        assert_eq!(rows[5].binding, None);
+        assert_eq!(rows[5].key, "Esc");
+        assert_eq!(rows[5].binding.as_deref(), Some("XF86Back"));
     }
 
     #[test]
@@ -283,6 +294,17 @@ mod tests {
             "Back one step",
         ];
         assert_eq!(words, want);
+    }
+
+    /// Round 1 of the simulated users (12-24): no word and no key closed
+    /// the window of a page.
+    #[test]
+    fn a_page_with_a_window_names_the_key_that_closes_it() {
+        let close = |plain| {
+            let rows = all(&config(), plain).into_iter();
+            rows.filter(|r| r.words == "Close window").count()
+        };
+        assert_eq!([close(false), close(true)], [1, 0]);
     }
 
     #[test]

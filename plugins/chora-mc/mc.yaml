@@ -175,6 +175,7 @@ bindings:
   Super+o: {scene: overview}
   Super+space: {run: fuzzel}
   Super+Return: {scene: terminal}
+  Super+x: close
   Super+n: {toggle: right}
   Super+Up: {toggle: header}
   Super+Down: {toggle: footer}
@@ -242,6 +243,8 @@ contents:
   overlay: {kind: text, title: Tests, style: {base: mono, color: muted}}
   next: {kind: text}
   prev: {kind: text}
+  # `Close window` in the footer of a page with a window.
+  close: {kind: text}
   # `Show column` in the footer while the margin column is hidden.
   column: {kind: text}
   notices: {kind: notices, title: Notices}
@@ -286,7 +289,8 @@ rules:
 - {content: clock, region: header, slot: 3}
 - {content: hud, region: footer, slot: -1}
 - {content: prev, scenes: ['@page', '@app'], region: footer, slot: -2}
-- {content: next, scenes: ['@page'], region: footer, slot: 1}
+- {content: close, scenes: ['@app'], region: footer, slot: 0}
+- {content: next, scenes: ['@page', '@app'], region: footer, slot: 1}
 - {content: column, region: footer, slot: 2}
 - {content: state, region: right, slot: -4}
 - {content: agents, region: right, slot: -2}
@@ -322,7 +326,8 @@ presets:
     - {content: clock, region: header, slot: 3}
     - {content: hud, region: footer, slot: -1}
     - {content: prev, scenes: ['@page', '@app'], region: footer, slot: -2}
-    - {content: next, scenes: ['@page'], region: footer, slot: 1}
+    - {content: close, scenes: ['@app'], region: footer, slot: 0}
+    - {content: next, scenes: ['@page', '@app'], region: footer, slot: 1}
     - {content: column, region: footer, slot: 2}
     - {content: outline, region: left, slot: 0}
     - {content: notes, region: left, slot: 1}

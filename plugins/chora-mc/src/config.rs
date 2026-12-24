@@ -66,7 +66,7 @@ impl From<Look> for Action {
 fn acts_in_mc(system: &System) -> bool {
     !matches!(
         system,
-        System::Terminal | System::Launcher | System::Close | System::Desk(_) | System::Cube(_)
+        System::Terminal | System::Launcher | System::Desk(_) | System::Cube(_)
     )
 }
 
