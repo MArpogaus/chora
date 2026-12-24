@@ -47,7 +47,7 @@ beats:
     - {do: voice, event: voice.confirm, data: {id: '71', prompt: Coder wants to record the screen., buttons: true}}
     - {do: wait, seconds: 2.5}
     assert:
-    - {cube: {mode: use}}
+    - {cube: {faces: 4, mode: use}}
     - {node: {present: [hud-card, hud-card-yes, hud-card-no]}}
     - {capture: {name: question, colours: 30, ink: {node: hud-card, at: [0.03, 0.5], rgb: [255, 255, 255], tol: 4}}}
   - name: The person says no, the card closes

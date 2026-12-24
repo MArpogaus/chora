@@ -31,7 +31,7 @@ grep -E '^(beat |  stage |    RED |playbook:)' "$log"
 grep -q '^playbook: [0-9]* PASS, 0 FAIL' "$log" || fail "the playbook gave no summary line: $(tail -n 3 "$log")"
 ok "$(grep '^playbook:' "$log")"
 
-TOUR_REPO=$repo CHORA_BIN=$bin python3 -I "$repo/demo/playbook.py" --check --file "$repo/tests/configs/costumes.yaml" --beats 5 >"$log" 2>&1
+PLAYBOOK_CUBE_SCENE=1 TOUR_REPO=$repo CHORA_BIN=$bin python3 -I "$repo/demo/playbook.py" --check --file "$repo/tests/configs/costumes.yaml" --beats 5 >"$log" 2>&1
 status=$?
 grep -E '^(beat |  stage |    RED |playbook:)' "$log"
 [ "$status" = 0 ] || fail "the question and the toast do not wear Luna in the xp face (exit $status): $(grep -E 'RED|BROKE|playbook:' "$log" | tail -n 5)"
