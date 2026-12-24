@@ -5,6 +5,7 @@
 use std::time::{Duration, Instant};
 
 use crate::{
+    desktop_icons::HELPER_COLUMN,
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
@@ -148,13 +149,14 @@ pub fn picture(theme: &Theme, text: &str) -> (Picture, [i32; 2]) {
 
 /// The top-left corner of a tooltip of a size over a target, centered above
 /// it with a gap, inside an area; below the target when there is no room
-/// above.
+/// above, and left of the paperclip, which stands over the taskbar.
 pub fn place(target: Rect, [w, h]: [i32; 2], area: Rect) -> [i32; 2] {
     let [tx, ty, tw, th] = target;
     let [ax, ay, aw, ah] = area;
-    let x = (tx + (tw - w) / 2).clamp(ax, (ax + aw - w).max(ax));
     let above = ty - h - GAP;
     let y = if above >= ay { above } else { ty + th + GAP };
+    let beside = if ty + th >= ay + ah { HELPER_COLUMN } else { 0 };
+    let x = (tx + (tw - w) / 2).clamp(ax, (ax + aw - beside - w).max(ax));
     [x, y.clamp(ay, (ay + ah - h).max(ay))]
 }
 
@@ -171,8 +173,17 @@ mod tests {
 
     #[test]
     fn the_tooltip_stays_inside_the_area() {
-        assert_eq!(place([1270, 770, 10, 30], [100, 28], AREA)[0], 1180);
+        assert_eq!(place([1270, 200, 10, 30], [100, 28], AREA)[0], 1180);
         assert_eq!(place([0, 770, 10, 30], [100, 28], AREA)[0], 0);
+    }
+
+    /// The words of the speaker lay half under the paperclip, which stands
+    /// over the right end of the taskbar.
+    #[test]
+    fn a_tooltip_of_the_tray_keeps_clear_of_the_paperclip() {
+        let [x, y] = place([1190, 770, 16, 30], [70, 21], AREA);
+        assert!(x + 70 <= 1280 - 88 && y == 745, "{x}, {y}");
+        assert_eq!(place([1100, 770, 16, 30], [70, 21], AREA)[0], 1073);
     }
 
     #[test]
