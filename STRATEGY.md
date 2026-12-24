@@ -121,6 +121,15 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Beat subsets mislead: beat 9 alone toggles Super+y into a cylinder; use 1-9 for the ending.
 
 ## Done
+- 12-24 dev dac598fb2 (round 75 green). After it, on the session branch up to e401fda24: section A of the UX reviews.
+  Notices keep clear of a question and wear the look (679fe0e34..f7b24f927), glass of notices, launcher and power menu
+  (6767a638d, 217ad1e13), the question of mc in its margin (f16f3060b); tiling: whole maximized window, key list on a low
+  screen, 14 px words of the helper, 24 px targets, readable prompt and tooltips (85403cb31, 0c0b7ef18, f495722d5,
+  51dc96a09, e401fda24); construct: hint bar of a cylinder, clear of the chat, one shadow, helper under the key list,
+  strong glass over a window, one name per window (91fc7ff12, 293e73a66, dc1813209, 5fb3ac60b, 9d3853bcc, 001ef2296);
+  mc: two helpers side by side, Show column, spoken words on the margin of the page (mc.line.slot), volume without a box
+  (1874bf6ad, 6b61cc096, ca3db48c2, 5daf19240). Rounds 76 and 77: gates follow the new launcher rows (b9e8a500d).
+  Left of A: opacity of an opening window, helper in the bar of tiling, palette of its dot: decisions of the owner.
 - 12-24 session branch, not on dev yet: old picture of a resized tile fades out (da439c06f); the check for frozen pictures
   sees typing and the pointer (af321b1d6); one rule for the xp dialogs with a task button and their lists (e8cce7ab3,
   f1d5add04); the keyboard works the xp dialogs, not the window behind them (f81df2af6, gate-xp-dialog-keys.sh).
