@@ -1,9 +1,9 @@
 //! The level control of the Volume door (mc-72): a click on the door opens
-//! a box over the end of the column with the level in words, a track whose
+//! rows over the end of the column with the level in words, a track whose
 //! fill shows the level, and the word Mute. A click or a drag on the track
 //! sets the level in steps of five, a click on Mute mutes and unmutes, and
-//! a click on the door, a click elsewhere or Escape closes the box. The
-//! wheel over the door or the box and the keys of the door keep their steps.
+//! a click on the door, a click elsewhere or Escape closes them. The
+//! wheel over the door or the rows and the keys of the door keep their steps.
 
 use chora_kit::{
     volume::{Change, Reading, STEP},
@@ -22,12 +22,14 @@ pub(crate) const LEVEL: &str = "mc-volume-ctl";
 const TRACK_HIT: &str = "mc-volume-ctl-track-hit";
 /// The node that takes the pointer over the word Mute.
 const MUTE_HIT: &str = "mc-volume-ctl-mute-hit";
-/// The space between the box and the column, and inside the box.
+/// The space at the left and the right of the column that the ground
+/// covers too: the marks of the pointer stand there.
 const PAD: f64 = 12.0;
-/// The room for the word Mute or Unmute at the right of the box.
+/// The least room for the pointer on the word Mute or Unmute.
 const MUTE_ROOM: f64 = 64.0;
-/// The lines of the box: the words, then the track.
-const LINES: f64 = 2.0;
+/// The rows that the control covers: the one with the hairline, as over
+/// the key list, the words, then the track.
+const ROWS: f64 = 3.0;
 /// The height of the knob of the track.
 const KNOB: f64 = 14.0;
 /// The thickness of the track and its fill.
@@ -40,6 +42,16 @@ pub(crate) struct Level {
     track: [f64; 4],
     /// The top left of the control in the coordinates of the output.
     origin: [f64; 2],
+}
+
+impl Level {
+    /// The control over the last rows of a column above its doors.
+    fn over([left, _, width, _]: [f64; 4], doors_top: f64, row: f64) -> Self {
+        Self {
+            track: [left, doors_top - row, width, row],
+            origin: [left - PAD, doors_top - ROWS * row],
+        }
+    }
 }
 
 /// The measures of a control that is being drawn, in the coordinates of
@@ -111,7 +123,7 @@ impl Mc {
     }
 
     /// Shows the control over the lines of the doors at the foot of the
-    /// column, as wide as the column and a little more.
+    /// column, on whole rows, so that it cuts none of the key list.
     fn level_open(&mut self) -> Result<(), ClientError> {
         let Some(column) = self.column_box() else {
             return Ok(());
@@ -122,14 +134,11 @@ impl Mc {
         };
         let config = &self.settings.value;
         let baseline = config.scale.baseline;
-        let [left, _, width, _] = column;
-        let box_height = LINES * baseline + 2.0 * PAD;
-        let origin = [left - PAD, doors_top - PAD - box_height];
-        let track = [left, origin[1] + PAD + baseline, width, baseline];
+        let Level { track, origin } = Level::over(column, doors_top, baseline);
         let frame = Frame {
             origin,
             track,
-            size: [width + 2.0 * PAD, box_height],
+            size: [track[2] + 2.0 * PAD, ROWS * baseline],
             baseline,
         };
         let mut commands = self.level_frame(&frame);
@@ -137,7 +146,7 @@ impl Mc {
         commands.extend(self.level_mute(&frame));
         self.apply(commands)?;
         self.level = Some(Level { track, origin });
-        Ok(())
+        self.level_flush()
     }
 
     /// The group of the control, its hairline and ground, and the words of
@@ -164,16 +173,16 @@ impl Mc {
                 },
             ),
             rect(
-                &format!("{LEVEL}-border"),
-                LEVEL,
-                [-1.0, -1.0, width + 2.0, height + 2.0],
-                faint,
-            ),
-            rect(
                 &format!("{LEVEL}-bg"),
                 LEVEL,
                 [0.0, 0.0, width, height],
                 config.background(),
+            ),
+            rect(
+                &format!("{LEVEL}-rule"),
+                LEVEL,
+                [PAD, (frame.baseline / 2.0).round(), frame.track[2], 1.0],
+                faint,
             ),
             create(&format!("{LEVEL}-words"), NodeKind::Text, LEVEL, props),
         ]
@@ -248,6 +257,30 @@ impl Mc {
             margin.ink(),
         ));
         commands
+    }
+
+    /// Sets the word Mute flush with the right edge of the track, once
+    /// the core laid it out.
+    fn level_flush(&mut self) -> Result<(), ClientError> {
+        let Some(Level { track, origin }) = self.level else {
+            return Ok(());
+        };
+        let id = format!("{LEVEL}-mute");
+        let Some([_, _, word, _]) = self.rect(&id)? else {
+            return Ok(());
+        };
+        let wide = word.max(MUTE_ROOM);
+        let [x, y] = [track[0] - origin[0], track[1] - origin[1] - track[3]];
+        let at = x + track[2] - word;
+        let ink = self.ty("margin", None).ink();
+        let mut commands = vec![move_to(id.clone(), at, y)];
+        commands.extend(hit_place(
+            &id,
+            [x + track[2] - wide, y, wide, track[3]],
+            at,
+            ink,
+        ));
+        self.apply(commands)
     }
 
     /// Takes the control away.
@@ -335,7 +368,8 @@ impl Mc {
                 line[1] + (BAR - KNOB) / 2.0,
             ),
         ];
-        self.apply(commands)
+        self.apply(commands)?;
+        self.level_flush()
     }
 
     /// A press of the pointer on the control: a press on the track sets
@@ -399,5 +433,14 @@ mod tests {
     fn the_mute_word_speaks_the_language_of_the_session() {
         assert_eq!(Mc::mute_word(false, Language::De), "Ton aus");
         assert_eq!(Mc::mute_word(true, Language::De), "Ton an");
+    }
+
+    /// The control was a box over half of a row of the key list and wider
+    /// than the column (12-24): it stands on whole rows, without a box.
+    #[test]
+    fn the_control_stands_on_whole_rows_of_the_column() {
+        let level = Level::over([888.0, 28.0, 336.0, 672.0], 644.0, 28.0);
+        assert_eq!(level.origin, [876.0, 560.0]);
+        assert_eq!(level.track, [888.0, 616.0, 336.0, 28.0]);
     }
 }

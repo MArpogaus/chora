@@ -138,11 +138,12 @@ change it there, not here.
     They stay while the chat is open. A wheel over the volume door
     raises or lowers the level by one step per notch; a touchpad swipe
     adds up to one step per 40 pixels. A click on the volume door opens
-    a level control over the end of the column, in the same styles: the
-    level in `margin` at the left, the word `Mute` (`Unmute` while muted)
-    at the right, and under them a hairline track in `faint` with a fill
+    a level control over the last three rows above the doors, without a
+    box: a hairline as over the key list, the level in `margin` at the
+    left, the word `Mute` (`Unmute` while muted) flush right, and under
+    them a hairline track in `faint` with a fill
     in `text` that ends in a bar of 2 by 14 pixels. A click or a drag on
-    the track sets the level in steps of 5 percent, a wheel over the box
+    the track sets the level in steps of 5 percent, a wheel over the rows
     steps as over the door, and a click on `Mute` mutes and unmutes.
     A second click on the door, a click elsewhere and `Esc` close it; the
     volume keys keep working while it shows.
