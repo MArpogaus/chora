@@ -614,7 +614,8 @@ gets or loses the keyboard, each change in its order, also a loss and a return t
 
 New text writes itself, as Write of manim: a soft front draws the
 outlines line by line, and the fill follows. This happens when a scene
-shows and when `panel.set` changes the text of a panel; the same text
+shows and when `panel.set` changes the text of a panel: then the title, if
+it is new, and the lines from the first that differs; the same text
 again changes nothing. The effect is `plugins/chora-mc/write.frag`, and
 the `animate` of the core moves its uniform `progress` from 0 to 1.
 When the animation ends, the plugin removes the effect, so a page that

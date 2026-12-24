@@ -4,6 +4,23 @@ use super::{
     pane_tag_update, panel_id, region, regions_on_top, rejected, scene_id, wait,
 };
 
+/// What of a panel stays as it is while the rest of it writes itself.
+#[derive(Clone, Copy, Default)]
+pub struct Kept {
+    title: bool,
+    /// The first lines, and the rows that the core laid them out in.
+    lines: usize,
+    rows: f64,
+}
+
+impl Kept {
+    /// Something of the panel stays, and nothing of it is new.
+    fn all(self, panel: &Panel) -> bool {
+        let title = self.title || (self.lines > 0 && panel.title.is_empty());
+        title && self.lines >= panel.lines.len()
+    }
+}
+
 impl Mc {
     /// The y below which a panel of the scene is out of the page.
     fn page_edge(&self, name: &str) -> Option<f64> {
@@ -13,69 +30,98 @@ impl Mc {
 
     /// Writes the text of the panels of a scene anew: the effect starts at
     /// 0 and the core animates it to 1. Nothing when the setting is off.
+    pub(crate) fn write(&self, name: &str, panels: &[&Panel]) -> Vec<Command> {
+        let anew = panels.iter();
+        anew.flat_map(|panel| self.write_changed(name, panel, Kept::default()))
+            .collect()
+    }
+
+    /// Writes the rows of a panel that are not `kept`; the others show as
+    /// they are.
     /// at most 4 KiB of lines
     /// ponytail: a line that wraps writes with the last line; the
     /// plugin does not know the layout of the core.
     #[expect(clippy::cast_precision_loss, reason = "a line count, exact in f64")]
-    pub(crate) fn write(&self, name: &str, panels: &[&Panel]) -> Vec<Command> {
+    pub(crate) fn write_changed(&self, name: &str, panel: &Panel, kept: Kept) -> Vec<Command> {
         let config = &self.settings.value;
-        if !config.write.enabled || self.shaders == Shaders::Dropped {
+        let off = !config.write.enabled || self.shaders == Shaders::Dropped;
+        if off || kept.all(panel) {
             return Vec::new();
         }
-        let mut commands = Vec::new();
-        let below = self.page_edge(name);
-        for panel in panels {
-            let effect = |rows: [f64; 3], progress: f64| {
-                let write = ShaderEffect {
-                    shader: self.shader.to_string_lossy().into_owned(),
-                    uniforms: [
-                        ("progress".into(), Uniform::Float(progress)),
-                        ("rows".into(), Uniform::Vector(rows.to_vec())),
-                    ]
-                    .into(),
-                };
-                Some(
+        let Some(rect) = self.place(name, panel) else {
+            return Vec::new();
+        };
+        if self.page_edge(name).is_some_and(|edge| rect[1] >= edge) {
+            return Vec::new();
+        }
+        let h = self.whole_lines(panel, rect[3]);
+        let line = self.ty("body", panel.style.as_ref()).line;
+        let written = panel.lines.len().saturating_sub(kept.lines);
+        let rows = vec![
+            self.lines_top(panel).max(line) / h,
+            line / h,
+            f64::from(u8::from(!kept.title)) + written as f64,
+        ];
+        let still = vec![f64::from(u8::from(kept.title)), kept.rows];
+        let effect = |progress: f64| {
+            let write = ShaderEffect {
+                shader: self.shader.to_string_lossy().into_owned(),
+                uniforms: [
+                    ("progress".into(), Uniform::Float(progress)),
+                    ("rows".into(), Uniform::Vector(rows.clone())),
+                    ("kept".into(), Uniform::Vector(still.clone())),
+                ]
+                .into(),
+            };
+            PropsUpdate {
+                effects: Some(
                     std::iter::once(write)
                         .chain(self.blur_effect(panel))
                         .collect(),
-                )
-            };
-            let Some(h) = self
-                .place(name, panel)
-                .map(|r| self.whole_lines(panel, r[3]))
-            else {
-                continue;
-            };
-            if let (Some(edge), Some(rect)) = (below, self.place(name, panel))
-                && rect[1] >= edge
-            {
-                continue;
+                ),
+                ..PropsUpdate::default()
             }
-            let line = self.ty("body", panel.style.as_ref()).line;
-            let rows = [
-                self.lines_top(panel).max(line) / h,
-                line / h,
-                1.0 + panel.lines.len() as f64,
-            ];
-            let id = panel_id(name, &panel.id);
-            commands.push(Command::Update {
+        };
+        let id = panel_id(name, &panel.id);
+        vec![
+            Command::Update {
                 id: id.clone(),
-                props: PropsUpdate {
-                    effects: effect(rows, 0.0),
-                    ..PropsUpdate::default()
-                },
-            });
-            commands.push(Command::Animate {
+                props: effect(0.0),
+            },
+            Command::Animate {
                 id,
-                props: PropsUpdate {
-                    effects: effect(rows, 1.0),
-                    ..PropsUpdate::default()
-                },
+                props: effect(1.0),
                 duration: config.write.duration_ms,
                 easing: Easing::Linear,
-            });
+            },
+        ]
+    }
+
+    /// What of the panel `old` that shows now stays as it is when `new`
+    /// takes its place: the title, and the lines up to the first that
+    /// differs. The core knows in how many rows it laid the old lines out.
+    #[expect(clippy::cast_precision_loss, reason = "a line count, exact in f64")]
+    pub(crate) fn kept(
+        &mut self,
+        name: &str,
+        old: &Panel,
+        new: &Panel,
+    ) -> Result<Kept, ClientError> {
+        let same = (old.lines.iter().zip(&new.lines)).take_while(|(a, b)| a == b);
+        let lines = same.count();
+        let mut rows = lines as f64;
+        if lines > 0 && old.columns().is_none() {
+            let id = format!("{}-lines", panel_id(name, &old.id));
+            let laid = self.rect(&id)?.map_or(0.0, |r| r[3]);
+            let line = self.ty("body", old.style.as_ref()).line;
+            let after = (old.lines.len() - lines) as f64;
+            rows = rows.max((laid / line).round() - after);
         }
-        commands
+        Ok(Kept {
+            title: !new.title.is_empty() && old.title == new.title,
+            lines,
+            rows,
+        })
     }
 
     /// Puts a window into the text block of its scene, below the head,

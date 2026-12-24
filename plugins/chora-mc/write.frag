@@ -9,8 +9,11 @@ uniform float alpha;
 uniform vec2 size;
 uniform float progress;
 // The top of the first line under the title and the height of a line,
-// both from 0 to 1 of the layer, and the number of rows with the title.
+// both from 0 to 1 of the layer, and the number of rows that are new, the
+// title among them.
 uniform vec3 rows;
+// The title stays as it is, 1 or 0, and so many rows below it.
+uniform vec2 kept;
 varying vec2 v_uv;
 
 // The width of the soft edge of the tracing front, and of the gradient
@@ -41,7 +44,12 @@ void main() {
     // into the last row.
     float title = v_uv.y < rows.x ? 1.0 : 0.0;
     float row = title > 0.5 ? 0.0 : 1.0 + floor((v_uv.y - rows.x) / rows.y);
-    float s = min(row, rows.z - 1.0) + v_uv.x;
+    if (title > 0.5 ? kept.x > 0.5 : row <= kept.y) {
+        gl_FragColor = color * alpha;
+        return;
+    }
+    float before = title > 0.5 ? 0.0 : kept.x + kept.y;
+    float s = min(row - before, rows.z - 1.0) + v_uv.x;
     // The hairline: the pixel itself, where a neighbour one texel away is
     // empty, so the line lies inside the edge of the glyph.
     vec2 px = 1.0 / size;

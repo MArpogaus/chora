@@ -1,7 +1,7 @@
 use super::{
     ClientError, Command, Easing, Kind, MAX_DURATION, Mc, Panel, PropsUpdate, Put, RpcError, Rule,
     Say, SetHud, SetPanel, TICK, Typing, agent, in_place, invalid, page_id, panel_id, push_word,
-    region, scene,
+    region, rejected, scene,
 };
 
 impl Mc {
@@ -90,8 +90,8 @@ impl Mc {
         self.replace_panel(&scene, &new, true)
     }
 
-    /// Puts a changed panel into its scene, by its id; it writes itself
-    /// when the scene shows.
+    /// Puts a changed panel into its scene, by its id; its new rows write
+    /// themselves when the scene shows, and the others stay as they are.
     /// Without `write` the panel changes in place when it keeps its nodes,
     /// so that an agent state does not blank and write its column anew.
     /// The same text again neither writes nor builds anything.
@@ -109,15 +109,19 @@ impl Mc {
         let old = std::mem::replace(found, new.clone());
         let scene = scene.to_owned();
         let shown = self.current.as_deref() == Some(&scene);
+        let written = if write && shown {
+            let kept = self.kept(&scene, &old, new).map_err(rejected)?;
+            self.write_changed(&scene, new, kept)
+        } else {
+            Vec::new()
+        };
         let commands = if moved {
             let mut commands = vec![Command::Remove {
                 id: page_id(&scene),
                 to: None,
             }];
             commands.extend(self.panels(&scene));
-            if write && shown {
-                commands.extend(self.write(&scene, &[new]));
-            }
+            commands.extend(written);
             commands
         } else {
             let created = self.panel(&scene, new);
@@ -130,9 +134,7 @@ impl Mc {
                     to: None,
                 }];
                 commands.extend(created);
-                if write && shown {
-                    commands.extend(self.write(&scene, &[new]));
-                }
+                commands.extend(written);
                 commands
             });
             commands.push(Command::Remove {

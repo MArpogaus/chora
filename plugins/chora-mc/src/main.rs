@@ -2640,6 +2640,52 @@ mod tests {
         assert!(writing < 100, "{writing} of 300 panels write");
     }
 
+    /// 1.6 s and 7.8 s of the demo of 12-23: the helper put another title
+    /// over the brief, and the whole brief went blank and wrote itself
+    /// again. The lines that stay, here one that wraps into two rows, keep
+    /// standing; only the title and the lines after them are written.
+    #[test]
+    fn the_lines_that_stay_do_not_write_themselves_again() {
+        use chora_kit::runtime::Plugin as _;
+        let core = chora_kit::testing::FakeCore::start();
+        let model = core.model();
+        let line = std::sync::Arc::new(std::sync::Mutex::new(0.0));
+        let high = line.clone();
+        core.respond(move |method, params| {
+            let lines = params["selector"].as_str()?.ends_with("-brief-lines");
+            let laid = [0.0, 0.0, 400.0, 2.0 * *high.lock().unwrap()];
+            (method == "scene.query" && lines).then(|| json!([{"rects": {"test": laid}}]))
+        });
+        let mut mc = crate::testing::mc_on(&core, "write-kept", [1920, 1080]);
+        mc.shader = "/write.frag".into();
+        *line.lock().unwrap() = mc.ty("body", None).line;
+        let panel = json!({"id": "brief", "cell": [0, 0, 1, 1], "title": "Good morning",
+            "lines": ["2 entries today, the next at 09:30: Standup."]});
+        let save = json!({"name": "day", "grid": [1, 1], "panels": [panel]});
+        mc.method("scene.save", save).unwrap();
+        mc.show("day", true).unwrap();
+        let mut set = |title: &str, lines: &[&str]| {
+            let to = json!({"scene": "day", "panel": "brief", "title": title, "lines": lines});
+            mc.method("panel.set", to).unwrap();
+            let core = model.lock().unwrap();
+            let id = super::panel_id("day", "brief");
+            let effects = &core.scene.node(&id).unwrap().props.effects;
+            effects.first().map(|e| e.uniforms.clone())
+        };
+        let entries = "2 entries today, the next at 09:30: Standup.";
+        let all = set("Record a screencast", &[entries, "", "Also due: plants."]).unwrap();
+        assert_eq!(all["kept"], super::Uniform::Vector(vec![0.0, 2.0]));
+        let super::Uniform::Vector(rows) = &all["rows"] else {
+            panic!("rows: {all:?}");
+        };
+        assert!(
+            (rows[2] - 3.0).abs() < 1e-9,
+            "a title and two lines: {rows:?}"
+        );
+        let fewer = set("Record a screencast", &[entries]);
+        assert!(fewer.is_none(), "nothing is new: {fewer:?}");
+    }
+
     /// A build removes the nodes whose write animation runs and makes new
     /// ones without it, so no end of it comes: mc is quiet at once, not
     /// busy with a write that nobody finishes (mc-49).
