@@ -493,12 +493,30 @@ def hides(box, size, shown, dialogs=()):
     )
 
 
+def without(rect, box):
+    """The parts of a rect outside a box, as at most four rects."""
+    x, y, w, h = rect
+    if min(x + w, box[0] + box[2]) <= max(x, box[0]) or min(y + h, box[1] + box[3]) <= max(y, box[1]):
+        return [rect]
+    top, bottom = max(y, box[1]), min(y + h, box[1] + box[3])
+    parts = [
+        [x, y, w, top - y],
+        [x, bottom, w, y + h - bottom],
+        [x, top, box[0] - x, bottom - top],
+        [box[0] + box[2], top, x + w - box[0] - box[2], bottom - top],
+    ]
+    return [p for p in parts if p[2] > 0 and p[3] > 0]
+
+
 def covered(boxes, low, high, rect, size, shown, dialogs=()):
-    """Whether an opaque box between two indices covers a rect."""
-    return any(
-        hides(b, size, shown, dialogs) and inside(rect, b["rect"], 0.0)
-        for b in boxes[low + 1 : high + 1]
-    )
+    """Whether the opaque boxes between two indices cover a rect, one of
+    them or several together, such as the title bar and the content of a
+    window."""
+    left = [rect]
+    for b in boxes[low + 1 : high + 1]:
+        if hides(b, size, shown, dialogs):
+            left = [part for r in left for part in without(r, b["rect"])]
+    return not left
 
 
 def i5(_before, after, _act):

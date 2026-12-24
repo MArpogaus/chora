@@ -254,6 +254,18 @@ class KnownRed(unittest.TestCase):
         after.shots = None
         self.assertEqual([b for b in invariants.guide_breaches(after) if "capture" in b or "contrast" in b], [])
 
+    def test_two_boxes_cover_a_text_together(self):
+        """The take of 12-24: the title of a window behind another lay half under its title bar and half
+        under its content, and its contrast was measured on them."""
+        box = lambda y, h, opaque=True: {"rect": [100, y, 400, h], "opaque": opaque}
+        text = [150, 232, 60, 24]
+        cover = lambda *boxes: invariants.covered([{}, *boxes], 0, len(boxes), text, [1280, 720], "xp")
+        self.assertTrue(cover(box(220, 25), box(245, 400)))
+        self.assertTrue(cover(box(200, 400)))
+        self.assertFalse(cover(box(220, 25)), "its lower half shows")
+        self.assertFalse(cover(box(220, 25), box(246, 400)), "a line of it shows")
+        self.assertFalse(cover(box(220, 25), box(245, 400, opaque=False)))
+
     def test_a_cell_keeps_the_breaches_of_every_act(self):
         s = object.__new__(harness.Session)
         s.results = {}
