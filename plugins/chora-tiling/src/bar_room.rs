@@ -6,7 +6,7 @@ use crate::{Tiling, full_area, layout::Rect};
 use chora_scene::{OutputInfo, ipc::ClientError};
 
 use std::{
-    collections::HashMap,
+    collections::BTreeMap,
     time::{Duration, Instant},
 };
 
@@ -18,7 +18,7 @@ const AWAY: Duration = Duration::from_secs(3);
 #[derive(Default)]
 pub struct BarRoom {
     back_by: Option<Instant>,
-    held: HashMap<String, (Rect, Rect)>,
+    held: BTreeMap<String, (Rect, Rect)>,
 }
 
 impl BarRoom {
