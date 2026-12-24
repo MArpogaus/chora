@@ -1,5 +1,5 @@
 [Unit]
-Description=chora-notify, the notices of the construct flavor, in the neutral card
+Description=chora-notify, the notices of the construct flavor
 PartOf=graphical-session.target
 After=graphical-session.target
 

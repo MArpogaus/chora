@@ -457,12 +457,17 @@ impl Agent {
         }
     }
 
-    /// The notification server came (`notify.ready`) after the chat
-    /// opened: it hears `assistant.chat` with the box of the open chat
-    /// again, so that its card steps aside. A closed chat is not said
-    /// again: a look gives the keyboard back on it.
-    pub fn chat_again(&mut self, event: &str, client: &str) -> Result<(), ClientError> {
-        if event != NOTIFY_READY || client != "notify" || !self.chat.is_open() {
+    /// The notification server came (`notify.ready`) after the host: it
+    /// hears the look again, which its cards wear, and `assistant.chat`
+    /// with the box of an open chat, so that its card steps aside. A
+    /// closed chat is not said again: a look gives the keyboard back on it.
+    pub fn notify_came(&mut self, event: &str, client: &str) -> Result<(), ClientError> {
+        if event != NOTIFY_READY || client != "notify" {
+            return Ok(());
+        }
+        self.switcher.forget_told();
+        self.tell_look()?;
+        if !self.chat.is_open() {
             return Ok(());
         }
         let Some(frame) = self.chat_seen.clone() else {

@@ -1,10 +1,11 @@
 # Looks of chora-notify
 
 One asset folder for each look whose notices do not wear the neutral card,
-named as the HUD folder of the look: `chora-notify --look NAME=DIR` loads
-it when `assistant.look {folder}` of the HUD host names `NAME`; `NAME-dark`
-is the folder of the look in the dark theme. The xp look has its folder in
-`flavors/xp/assets/notify`, which stays Luna in the dark theme.
+named as the HUD folder of the look: `chora-notify` finds it here, in the
+package under `/usr/share/chora/notify/looks`, and loads it when
+`assistant.look {folder}` of the HUD host names `NAME`; `NAME-dark` is the
+folder of the look in the dark theme. A flavor may bring its own in
+`flavors/NAME/assets/notify`, as xp does, which stays Luna in the dark theme.
 
 | Folder | Look |
 |--------|------|

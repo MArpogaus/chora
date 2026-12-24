@@ -275,6 +275,11 @@ impl Switcher {
         self.told.replace(now.clone()).as_ref() != Some(&now)
     }
 
+    /// A listener came that heard no look: the next one is told in any case.
+    pub fn forget_told(&mut self) {
+        self.told = None;
+    }
+
     /// The camera stands in a face of a manager.
     #[must_use]
     pub fn in_face(&self) -> bool {
@@ -964,6 +969,8 @@ mod tests {
         assert!(!switcher.look_told("mc", false), "the same again");
         assert!(switcher.look_told("mc", true), "the dark theme");
         assert!(switcher.look_told("xp", true), "another folder");
+        switcher.forget_told();
+        assert!(switcher.look_told("xp", true), "a listener that came later");
     }
 
     #[test]

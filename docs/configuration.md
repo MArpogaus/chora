@@ -968,7 +968,7 @@ choractl call mc region.solo '{"content": "overlay", "region": "drawer"}'
 flavor: `chora -- chora-construct` starts into it, and the directory
 `flavors/construct/` holds its target and its services: `chora-construct`,
 `chora-notify`, which shows the notices of the construct (a refusal, a
-dead key, no room) as the neutral card, and `chora-assistant`, the voice
+dead key, no room) as a card of the look, and `chora-assistant`, the voice
 HUD and the chat in the construct folder, in the theme that
 `look.theme` names. The first output shows
 a space without a grid and without lines. In the light theme, a pale sky
@@ -1491,8 +1491,13 @@ settings and no other.
 
 | Option | Default | Meaning |
 |--------|---------|---------|
-| `--assets DIR` | `CHORA_NOTIFY_ASSETS`, else `/usr/share/chora/notify/assets`, else `plugins/chora-notify/assets` of the source tree when the binary runs from `target/<profile>/` | the asset folder |
+| `--assets DIR` | `CHORA_NOTIFY_ASSETS`, else `/usr/share/chora/notify/assets`, else `plugins/chora-notify/assets` of the source tree when the binary runs from `target/<profile>/` | the asset folder until the HUD host names a look |
+| `--look NAME=DIR` | `/usr/share/chora/notify/looks/NAME` or `/usr/share/chora/flavors/NAME/assets/notify`, else the same in the source tree | the asset folder of a look, `NAME-dark` for its dark theme; repeatable |
 | `--config FILE` | `chora/chora-notify.yaml` in `$XDG_CONFIG_HOME` | the settings file |
+
+The cards wear the look on the screen: the HUD host names it in the event
+`assistant.look {folder, dark}`, when it changes and when `chora-notify`
+starts. A look without a folder leaves the cards as they are.
 
 `chora-notify` reads `chora/chora-notify.yaml` in `$XDG_CONFIG_HOME`, by
 default `~/.config`, or the file of `--config`. Without a file, it uses its
@@ -1786,7 +1791,7 @@ The package installs the tiling flavor (D51):
 ├── chora-tiling.service              # chora-tiling
 ├── chora-tiling-assistant.service    # chora-assistant: the voice HUD and the chat
 ├── chora-tiling-xwayland.service     # xwayland-satellite
-├── chora-tiling-notify.service       # chora-notify: the notifications, in the neutral card
+├── chora-tiling-notify.service       # chora-notify: the notifications
 ├── chora-tiling-waybar.service       # the panel
 ├── chora-tiling-swaybg.service       # the wallpaper
 ├── wallpaper.png                     # Ink with two glows

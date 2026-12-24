@@ -190,10 +190,7 @@ agent_projects: {{demo: {work}}}
     def start_screencast(self):
         with open(os.path.join(self.dir, "chora", "chora-assistant.yaml"), "w") as f:
             f.write("enabled: true\nposition: null\n")
-        looks = [f"{name}={REPO}/plugins/chora-notify/looks/{name}" for name in ("construct", "construct-dark", "mc", "mc-dark", "tiling", "tiling-dark")]
-        looks.append(f"xp={REPO}/flavors/xp/assets/notify")
-        notify = [f"{self.bin}/chora-notify", "--assets", f"{REPO}/plugins/chora-notify/assets"]
-        self.spawn(notify + [arg for look in looks for arg in ("--look", look)], "notify.log")
+        self.spawn([f"{self.bin}/chora-notify"], "notify.log")
         self.until(lambda: self.answers("notify", "state.get"), 15, "chora-notify does not answer")
         self.need(["voice"])
         self.spawn([f"{self.bin}/chora-assistant"], "assistant.log")

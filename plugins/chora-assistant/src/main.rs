@@ -304,7 +304,7 @@ impl Plugin for Agent {
             } => {
                 self.look_event(&event, &client, &data)?;
                 self.slot_event(&event, &client, &data)?;
-                self.chat_again(&event, &client)?;
+                self.notify_came(&event, &client)?;
                 self.voice_event(&event, &client, &data)?
             }
             Event::ClientConnected { name } => {

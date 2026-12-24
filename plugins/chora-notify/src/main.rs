@@ -56,6 +56,16 @@ const NAME: &str = "notify";
 /// The asset folder of the installed package.
 const INSTALLED_ASSETS: &str = "/usr/share/chora/notify/assets";
 
+/// The folder of the looks of the installed package, and in the source tree.
+const LOOKS: [&str; 2] = [
+    "/usr/share/chora/notify/looks",
+    "plugins/chora-notify/looks",
+];
+
+/// The flavors of the installed package, and in the source tree: a flavor
+/// may bring the folder of its look in `NAME/assets/notify`.
+const FLAVORS: [&str; 2] = ["/usr/share/chora/flavors", "flavors"];
+
 /// The notification server of chora.
 #[derive(Parser)]
 #[command(version)]
@@ -72,7 +82,9 @@ struct Args {
     config: Option<PathBuf>,
     /// The asset folder of a look, `NAME=DIR`; repeatable. `NAME-dark` is
     /// the folder of the look in the dark theme. The cards wear the folder
-    /// that `assistant.look` of the HUD host names.
+    /// that `assistant.look` of the HUD host names. Without it for a name,
+    /// the folder `notify/looks/NAME` or `flavors/NAME/assets/notify` of
+    /// the installed package, else the one of the source tree.
     #[arg(long = "look", value_name = "NAME=DIR")]
     looks: Vec<String>,
 }
@@ -118,10 +130,30 @@ struct Looks {
     shown: String,
 }
 
+/// The folders in `parent`, by name, each with `inner` below it, of which
+/// only those with a `values.yaml` are the folder of a look.
+fn look_dirs(parent: &Path, inner: &str) -> Vec<(String, PathBuf)> {
+    let entries = std::fs::read_dir(parent).into_iter().flatten().flatten();
+    entries
+        .filter_map(|entry| Some((entry.file_name().into_string().ok()?, entry.path())))
+        .map(|(name, dir)| (name, dir.join(inner)))
+        .filter(|(_, dir)| dir.join("values.yaml").is_file())
+        .collect()
+}
+
 impl Looks {
-    /// The folders of `NAME=DIR` specs.
-    fn parse(specs: &[String]) -> Result<Self, String> {
-        let mut dirs = BTreeMap::new();
+    /// The folders of the package, or of the source tree of `exe`.
+    fn found(exe: Option<&Path>) -> BTreeMap<String, PathBuf> {
+        let [looks, flavors] = [LOOKS, FLAVORS]
+            .map(|[installed, source]| assets::resolve(None, Path::new(installed), exe, source));
+        let mut dirs = look_dirs(&flavors, "assets/notify");
+        dirs.extend(look_dirs(&looks, ""));
+        dirs.into_iter().collect()
+    }
+
+    /// The folders of `NAME=DIR` specs, before those `found`.
+    fn parse(specs: &[String], found: BTreeMap<String, PathBuf>) -> Result<Self, String> {
+        let mut dirs = found;
         for spec in specs {
             let (name, dir) = spec
                 .split_once('=')
@@ -632,7 +664,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let Some(mut notify) = Notify::start(theme, values, settings)? else {
         return Ok(());
     };
-    notify.looks = Looks::parse(&args.looks)?;
+    notify.looks = Looks::parse(&args.looks, Looks::found(exe.as_deref()))?;
     loop {
         let now = clock::now();
         let wait = notify.due(now).saturating_duration_since(now);
@@ -949,7 +981,7 @@ mod tests {
     #[test]
     fn the_look_of_the_host_picks_the_folder_of_its_cards() {
         let specs = ["xp=/a/xp", "mc=/a/mc", "mc-dark=/a/mc-dark"].map(String::from);
-        let mut looks = Looks::parse(&specs).unwrap();
+        let mut looks = Looks::parse(&specs, BTreeMap::new()).unwrap();
         let light = json!({"folder": "mc", "dark": false});
         let dark = json!({"folder": "mc", "dark": true});
         assert_eq!(looks.pick(&light), Some(("mc".into(), "/a/mc".into())));
@@ -962,7 +994,34 @@ mod tests {
         assert_eq!(looks.pick(&json!({"folder": "tiling"})), None, "no folder");
         looks.shown = "mc".into();
         assert_eq!(looks.pick(&light), None, "already shown");
-        assert!(Looks::parse(&["mc".into()]).is_err());
+        assert!(Looks::parse(&["mc".into()], BTreeMap::new()).is_err());
+    }
+
+    /// The installed units name no `--look`, so every view but xp showed
+    /// the neutral card.
+    #[test]
+    fn the_folders_of_every_look_are_found_without_a_flag() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut found = look_dirs(&root.join("flavors"), "assets/notify");
+        found.extend(look_dirs(&root.join("plugins/chora-notify/looks"), ""));
+        let dirs: BTreeMap<_, _> = found.into_iter().collect();
+        let names: Vec<_> = dirs.keys().map(String::as_str).collect();
+        assert_eq!(
+            names,
+            [
+                "construct",
+                "construct-dark",
+                "mc",
+                "mc-dark",
+                "tiling",
+                "tiling-dark",
+                "xp"
+            ]
+        );
+        let given = ["mc=/a/mc".to_owned()];
+        let looks = Looks::parse(&given, dirs).unwrap();
+        assert_eq!(looks.dirs["mc"], Path::new("/a/mc"), "a flag goes before");
+        assert!(looks.dirs.contains_key("tiling"));
     }
 
     #[test]

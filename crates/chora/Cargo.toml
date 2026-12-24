@@ -46,6 +46,12 @@ assets = [
   { source = "target/release/chora-assistant", dest = "/usr/bin/chora-assistant", mode = "755" },
   # The neutral asset folder of each block (D73).
   { source = "../../plugins/chora-notify/assets/*", dest = "/usr/share/chora/notify/assets/", mode = "644" },
+  { source = "../../plugins/chora-notify/looks/construct/*", dest = "/usr/share/chora/notify/looks/construct/", mode = "644" },
+  { source = "../../plugins/chora-notify/looks/construct-dark/*", dest = "/usr/share/chora/notify/looks/construct-dark/", mode = "644" },
+  { source = "../../plugins/chora-notify/looks/mc/*", dest = "/usr/share/chora/notify/looks/mc/", mode = "644" },
+  { source = "../../plugins/chora-notify/looks/mc-dark/*", dest = "/usr/share/chora/notify/looks/mc-dark/", mode = "644" },
+  { source = "../../plugins/chora-notify/looks/tiling/*", dest = "/usr/share/chora/notify/looks/tiling/", mode = "644" },
+  { source = "../../plugins/chora-notify/looks/tiling-dark/*", dest = "/usr/share/chora/notify/looks/tiling-dark/", mode = "644" },
   # The notice slot of chora-mc: chora-notify draws the notices of mc with it.
   { source = "../../plugins/chora-mc/notify/*", dest = "/usr/share/chora/mc/notify/", mode = "644" },
   { source = "../../plugins/chora-assistant/huds/neutral/*", dest = "/usr/share/chora/huds/neutral/", mode = "644" },
