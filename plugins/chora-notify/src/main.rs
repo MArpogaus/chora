@@ -275,7 +275,8 @@ impl Plugin for Notify {
         match method {
             kit_notice::SHOW => {
                 let call: Show = runtime::params(params)?;
-                let id = next_id(&self.ids, call.replaces.unwrap_or(0));
+                let same = || self.queue.saying(&call.summary, &call.body);
+                let id = next_id(&self.ids, call.replaces.or_else(same).unwrap_or(0));
                 let critical = call.urgency == kit_notice::Urgency::Critical;
                 self.pending.push(Request::Notify(Note {
                     id,
@@ -982,7 +983,7 @@ mod tests {
 
     /// A plugin shows a notice through the live API: the id comes at
     /// once, the notice shows after the next step, a second call with the
-    /// id replaces it, a critical one waits for a click, and a close
+    /// same words or with the id replaces it, a critical one waits for a click, and a close
     /// removes it. `state.get` lists what shows.
     #[test]
     fn the_methods_of_the_live_api_show_replace_and_close() {
@@ -1001,6 +1002,11 @@ mod tests {
         assert_eq!(first, json!({"id": 1}));
         notify.step(Instant::now()).unwrap();
         assert_eq!(summary(&notify).as_deref(), Some("One"));
+        let same = json!({"app": "probe", "summary": "One", "body": "text"});
+        let same = call(&mut notify, kit_notice::SHOW, same);
+        assert_eq!(same, json!({"id": 1}), "the same words do not queue");
+        notify.step(Instant::now()).unwrap();
+        assert_eq!(notify.queue.waiting_ids(), [0_u32; 0]);
         let again = call(
             &mut notify,
             kit_notice::SHOW,

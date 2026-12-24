@@ -2511,7 +2511,7 @@ of another client changes nothing.
 | Super, pressed and let go alone | open or close the start menu. A key or a button of the plugin pressed with it, such as Super+d, cancels it; a chord that no client grabs, such as Super+t, is not seen and still opens the menu on its release |
 | Super+d | show the desktop: puts the windows of the desktop away; pressed again, brings the same windows back |
 | Super+Space | open the launcher, the command of `launcher`, which is the Run box of the start menu |
-| Super+e | open the home folder in the file manager; when `file_manager` is not installed, a balloon says so and names the setting. It no longer starts the terminal |
+| Super+e | open the home folder in the file manager; when `file_manager` is not installed, a balloon says so and names one to install |
 | Super+F1, Super+/ | open Help and Support on Keyboard shortcuts, a window of its own: a task pane of topics at the left and the page at the right. The table of keys is made from the bindings that `chora-xp` holds, grouped and one key cap per chord, so a key that another client holds is not listed. It names the lock, power, screenshot and volume keys. Super+/ has no row of its own. Escape closes the window. F1 is no binding of `chora-xp`: it reaches the focused window |
 | Super+Shift+Escape | lock the screen with `power.sh lock` |
 | Super+Shift+e | open the Turn Off dialog with Lock, Log Off, Stand By, Turn Off and Restart |

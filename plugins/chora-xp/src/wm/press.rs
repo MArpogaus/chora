@@ -475,7 +475,7 @@ pub(super) fn opens_missing_manager(command: &str, manager: &str) -> bool {
 
 /// The words of the notice that no file manager is installed.
 pub(super) fn no_file_manager() -> String {
-    "No file manager is installed. Install one, or set file_manager in chora-xp.yaml.".into()
+    "No program that opens folders is installed. Install one, such as Thunar.".into()
 }
 
 #[cfg(test)]
@@ -499,7 +499,7 @@ mod tests {
     fn the_notice_without_a_file_manager_says_what_to_do() {
         assert_eq!(
             no_file_manager(),
-            "No file manager is installed. Install one, or set file_manager in chora-xp.yaml."
+            "No program that opens folders is installed. Install one, such as Thunar."
         );
     }
 }

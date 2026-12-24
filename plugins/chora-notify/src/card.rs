@@ -255,6 +255,14 @@ impl Queue {
         self.waiting.iter().map(|n| n.id).collect()
     }
 
+    /// The notification with these words that shows or waits.
+    pub fn saying(&self, summary: &str, body: &str) -> Option<u32> {
+        let shown = self.shown.iter().map(|(note, _)| note);
+        (shown.chain(&self.waiting))
+            .find(|n| n.summary == summary && n.body == body)
+            .map(|n| n.id)
+    }
+
     /// The ids of the last notifications that the server accepted.
     pub fn accepted_ids(&self) -> Vec<u32> {
         self.accepted.iter().copied().collect()
