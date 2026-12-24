@@ -42,31 +42,24 @@ dedup before fixing anything. hav a claen and consitent codebase. reconsider and
 The plan of the local agent (12-22) came with it: no split, no history rewrite; one change per commit; old plans and
 files are removed only with the word of the owner. Two Fable reviews (read only) gave the lists below.
 
-A. Cleanup, one commit each (work local, one full merge gate, then push):
- 1. [done] rules of every look tested once in kit (testing::look). 2. [done] gates take key/inject/until_ok of gate-lib.
- 3. dead: effects::take_wobbles, max=0 rows of cut-known.toml. 4. helper wiring into Runtime (four copies).
- 5. names: voiced_word/voiced, heard/kit_focus -> focus; tests_moved.rs. 6. xp, mc log through plugin_log!.
- 7. neutral fixtures in construct faces.rs, lower cut-known. 8. mc, construct state through typed wm::state::State.
- 9. one meaning of unset dark mode (mc dark, construct light, tiling asks portal). 10. wm::give::hand + keep_keys in kit.
- 11. rgb/hex helpers. 12. docs: D95 the one statement on repositories (project-structure, roadmap, xp-split).
-B. Split preparation (D95 stays: core repo + one plugin repo after 1.0, per look later):
- cut-check counts run-time path escapes and core/kit -> plugin reads; a look is one directory (flavors/X, dist/session);
- package asset lists per plugin instead of crates/chora/Cargo.toml; one home of the notify costumes; marble.rs.
-C. Ask the owner: remove plans/0.7*, 0.8*, rest-*; tests/gate-0.7-5.sh, gate-0.8-11.sh, battle w13-w15, capture scripts,
- demo/marble-shots.sh, demo/tour/notes.
-D. Glitches of rec51 (seconds of the film), after A:
- 1. World not rigid: the cube re-aims at the camera each frame (cube_faces -> host.aim(pose)), panes slide to a free slot
-    when a glide ends (make_rooms, sh-89). 33 s ok; 52.4-52.9, 99.1-99.5 cube shrinks alone; 57.0-57.7 mc alone.
- 2. 142.2 cylinder spawn: in one frame mc jumps, tiling gone, browser grey. 3. 52, 99, 140 Clippy stays over the construct.
- 4. 48.1 dragged window vanishes at the edge, comes back bent. 5. xp start menu (below). 6. 30.6-65 foot pane black, no prompt.
- 7. 134.0 mc snaps to dark in a frame, right column blank. 8. 1.6, 7.8 mc text gone for a frame.
- 9. 42, 66, 137 hint bar and pill over the xp taskbar. 10. 102.8-105.7 tiling pane pale and empty.
- 11. 126.8 "No helper" for 3 frames; pill peeks out under the tiling bar. 12. 157.6, 160 captions overlap.
- 13. 164-173 labels cut mid word. 14. 151.5 notepad pulled out: frame lost, white strip. 15. 81-98 Recycle Bin cut by the
- screen edge; 96.7 tooltip under Clippy. 16. 2.5-6.2 mc scroll judders. 17. 26.7 mc right column blank, cube through mc.
- 18. 38-41 uneven gaps, Foot/foot. 19. 22.0, 129.7 top bar pops, bars overlap. Taste: 39, 42 abrupt; burn small; pointer.
- Start menu: too low; Log Off/Turn Off not right aligned; separators short; Search has no icon, Run pale; All Programs
- opens detached; submenus without the blue frame; flat modern icons. Notepad menu in monospace. Generic beige task icons.
+State 12-24 04:20 UTC. Work tree /home/user/wt/fix (detached, on top of `work` ce4a19943), pushed to the session branch
+ccr-972cd62a-5ol6rp. Not on dev yet: dev follows after a take with 9 beats and one full gate.
+
+A. Cleanup: DONE in five commits 481dafad4..ce4a19943 (rules of every look tested once, gates use the lib, one log and one
+ name, hand-over through the book, cut-check counts the paths that leave a crate), later d65863dfe hint_bar.rs, 44cc33674.
+ Not done on purpose: typed State for mc and construct (no gain), unset dark mode (documented per look), keep_keys.
+B. Split preparation (D95 stays): docs say one thing, cut-check counts what crosses. Left for the cut itself: one directory
+ per look, one package list per plugin, a registry of the looks (give.rs, xdg.rs, launcher.rs), marble test reads construct,
+ mc costume of notify twice, looks of notify not installed.
+C. Ask the owner: remove plans/0.7*, 0.8*, rest-*; tests/gate-0.7-5.sh, gate-0.8-11.sh, gate-xp-helper-waits.sh, capture
+ scripts, battle w13-w15, soak-core, frame-p99, repro-sl1, persona scripts, demo/marble-shots.sh, demo/tour/notes,
+ examples/loader/donut.py, walk.py.
+D. Glitches: the 19 of rec51 are fixed or judged (see Done 12-24). Film 67 gave four more, all fixed: hairline over the
+ scrolled page of mc (09a7a7e20), "Also due" gone for a moment (10729ffd9), notice card over the hint bar (097a96f08),
+ Notepad gone for 0.3 s at 151.3 s (7dbd85e1f, only in a recording: a recorded press was not held on the screen).
+ Judged right: tiling pane pale at 101-103 s, blank dark cards are free seats. Tell the owner: the dark switch cross-fades
+ in the space and snaps in mc and tiling; mc scrolls in wheel notches; the Notepad stays demo/notepad.py.
+E. Next: film 68 frame check, area gates on the new binaries, full gate, dev, CI, report with the film.
 
 ## Closed list (owner 12-14 12:50)
 1. Ending: burn panes and windows; walk back until all are visible first.
@@ -91,6 +84,10 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Beat subsets mislead: beat 9 alone toggles Super+y into a cylinder; use 1-9 for the ending.
 
 ## Done
+- 12-24 cleanup, split preparation and the glitch rounds: 55 commits ce4a19943..8ecb28e20 on the session branch. The space
+  stands still (11443a1f0, 9c49aa360), xp Start menu and icons as the original (be7a2a3a6, cc42da4d5), clocks of xp and notify
+  step with a recording (cb870d4c9, 201ad560c), hint bar own file, fades and lines up, terminal of the space greets with the
+  readme, beat 9 looks round (1862f20c8, dbcc3a429). Check take of all 9 beats green 04:12.
 - 12-23 dev 7ad64aee2 (5 commits; full take rec51 9/9 on the code of 434f9199f, the rest is CI and tests): the check job of
   CI had stopped early for weeks, so its last steps never ran. Four of them were red: the clock selftest without Pillow and
   a rule of cut-check that took a scene node for an open entry (617673ae4), two tests that named chora-xp (bb7e80a7c), no
