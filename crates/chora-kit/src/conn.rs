@@ -49,9 +49,26 @@ impl Conn {
     ///
     /// The socket fails, or the core refuses the `hello`.
     pub fn connect_at(name: &str, path: &std::path::Path) -> Result<Self, ClientError> {
+        Self::hello(name, path, true)
+    }
+
+    /// Connects for a call or two, as a program that asks and ends: it has
+    /// no nodes to keep, so that the program may run more than once at the
+    /// same time, where the core refuses a second [`Self::connect`].
+    ///
+    /// # Errors
+    ///
+    /// No socket is named, the socket fails, or the core refuses the
+    /// `hello`.
+    pub fn visit(name: &str) -> Result<Self, ClientError> {
+        let path = std::env::var_os(chora_scene::ipc::SOCKET_ENV).ok_or(ClientError::NoSocket)?;
+        Self::hello(name, path.as_ref(), false)
+    }
+
+    fn hello(name: &str, path: &std::path::Path, resume: bool) -> Result<Self, ClientError> {
         let hello = Hello {
             name: name.into(),
-            resume: true,
+            resume,
             ..Hello::default()
         };
         Ok(Self {

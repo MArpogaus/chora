@@ -144,6 +144,16 @@ cell_helper_key() {
     key Super+a
     until_ok chat_open && chat_close
 }
+readers_agree() {
+    local n readers=()
+    : >"$work/readers"
+    for n in $(seq 12); do
+        "$bin/chora-chat" --door >>"$work/readers" &
+        readers+=($!)
+    done
+    wait "${readers[@]}"
+    [ "$(sort -u "$work/readers")" = "$1" ] && [ "$(wc -l <"$work/readers")" = 12 ]
+}
 cell_helper_door() {
     voice_stop
     doors_voice || return 1
@@ -151,6 +161,7 @@ cell_helper_door() {
     pids+=($!)
     until_ok 'helper_says "coder · idle"' 40 || why "the helper word is $(module_text helper)" || return 1
     ink_at "$helper_x" || why "no word in the bar at $helper_x" || return 1
+    readers_agree "coder · idle" || why "of 12 readers at once some said: $(sort -u "$work/readers")" || return 1
     chat_close
     click "$helper_x" "$bar_y"
     until_ok chat_open || why "the click opened no chat: $(tail -n 4 "$work/assistant.log" "$GATE_ENV")" || return 1

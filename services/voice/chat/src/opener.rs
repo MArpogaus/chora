@@ -40,13 +40,13 @@ pub fn show_params(name: Option<&str>, token: Option<&str>) -> Value {
 pub fn open(name: Option<&str>) -> Result<(), ClientError> {
     let token = std::env::var("XDG_ACTIVATION_TOKEN").ok();
     let params = show_params(name, token.as_deref());
-    let mut conn = Conn::connect(NAME)?;
+    let mut conn = Conn::visit(NAME)?;
     conn.call_method::<Value>(HOST, "chat.show", params)
         .map(drop)
 }
 
 /// The client name of the reader of the door word, which a panel runs
-/// again and again while an opener may run.
+/// again and again, and two at once as it starts anew.
 const DOOR: &str = "chat-door";
 
 /// The words of a helper door as the presenter says them in its
@@ -65,7 +65,7 @@ pub fn door_of(language: Language, presented: Option<&Value>) -> String {
 /// The word of a helper door: asks the presenter for it.
 #[must_use]
 pub fn door(language: Language) -> String {
-    let presented = Conn::connect(DOOR)
+    let presented = Conn::visit(DOOR)
         .and_then(|mut conn| conn.call_method::<Value>(HOST, "state.get", json!({})))
         .ok();
     door_of(language, presented.as_ref())
