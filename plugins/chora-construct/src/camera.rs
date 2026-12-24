@@ -4,7 +4,7 @@
 use super::{
     Action, ClientError, Command, Construct, Content, FLY_MS, FLY_OUT_MS, FRONT, Flown, Glide,
     Grab, LOOK, LOOK_RATE, Own, Pane, Pose, PropsUpdate, RpcError, STEP, STEP_MS, System, TURN,
-    Transform, Value, json, space, stride, update,
+    Value, json, space, stride, update,
 };
 use chora_kit::wm::focus;
 use chora_scene::Binding;
@@ -596,13 +596,7 @@ impl Construct {
     pub(crate) fn snap_place(&self, size: [f64; 2], surface: &str) -> Command {
         let x = ((self.lens.w - size[0]) / 2.0).round();
         let y = ((self.lens.h - size[1]) / 2.0).round();
-        update(
-            surface,
-            PropsUpdate {
-                transform: Some(Transform::translate(x, y, 0.0)),
-                ..PropsUpdate::default()
-            },
-        )
+        update(surface, PropsUpdate::at([x, y]))
     }
 
     /// The end of a fly-in: a pane of a window manager and a note only note
@@ -825,13 +819,7 @@ impl Construct {
                         parent: Some(pane.node()),
                         index: None,
                     },
-                    update(
-                        surface,
-                        PropsUpdate {
-                            transform: Some(Transform::translate(0.0, 0.0, 0.0)),
-                            ..PropsUpdate::default()
-                        },
-                    ),
+                    update(surface, PropsUpdate::at([0.0, 0.0])),
                 ],
             );
         }

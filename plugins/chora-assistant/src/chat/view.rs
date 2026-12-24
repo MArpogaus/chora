@@ -1121,10 +1121,7 @@ fn panel(theme: &mut Theme, frame: &Frame, parts: &Parts, colours: Colours) -> V
     picture = list_picture(picture, parts, (w, colours));
     let shown = shown_lines(theme, parts, w);
     let rendered = theme.render(&picture);
-    let group = PropsUpdate {
-        transform: Some(Transform::translate(f64::from(x), f64::from(y), 0.0)),
-        ..PropsUpdate::default()
-    };
+    let group = PropsUpdate::at([x, y]);
     let view = Command::Create {
         id: VIEW.into(),
         kind: NodeKind::Group,

@@ -18,7 +18,7 @@ use chora_kit::{
     glass::{CAPSULE, Material, PANEL_RADIUS, Type, caps},
     words::{self, Language, Word, say},
 };
-use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
+use chora_scene::{Command, InputMode, NodeKind, PropsUpdate};
 
 use super::{
     Frame, Mode, Session,
@@ -320,10 +320,7 @@ impl Session {
                 id: VIEW.into(),
                 kind: NodeKind::Group,
                 parent: format!("screen:{}", frame.output),
-                props: PropsUpdate {
-                    transform: Some(Transform::translate(f64::from(x), f64::from(y), 0.0)),
-                    ..PropsUpdate::default()
-                },
+                props: PropsUpdate::at([x, y]),
             },
             create(
                 SHADOW,

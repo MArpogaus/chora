@@ -496,10 +496,7 @@ impl DesktopIcons {
                 let [x, y] = origin.map(f64::from);
                 Some(Command::Update {
                     id: Self::id(self.find(key)?),
-                    props: PropsUpdate {
-                        transform: Some(Transform::translate(x + dx, y + dy, 0.0)),
-                        ..PropsUpdate::default()
-                    },
+                    props: PropsUpdate::at([x + dx, y + dy]),
                 })
             })
             .collect()
@@ -543,10 +540,7 @@ impl DesktopIcons {
             let [x, y] = self.places[i].map(f64::from);
             commands.push(Command::Update {
                 id: Self::id(i),
-                props: PropsUpdate {
-                    transform: Some(Transform::translate(x, y, 0.0)),
-                    ..PropsUpdate::default()
-                },
+                props: PropsUpdate::at([x, y]),
             });
         }
         Some(commands)
@@ -603,10 +597,7 @@ impl DesktopIcons {
                 let [x, y] = self.places[*i].map(f64::from);
                 Command::Update {
                     id: Self::id(*i),
-                    props: PropsUpdate {
-                        transform: Some(Transform::translate(x, y, 0.0)),
-                        ..PropsUpdate::default()
-                    },
+                    props: PropsUpdate::at([x, y]),
                 }
             })
             .collect()

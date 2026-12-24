@@ -708,10 +708,7 @@ impl Assistant {
         let mut commands = vec![
             Command::Update {
                 id: GROUP.into(),
-                props: PropsUpdate {
-                    transform: Some(Transform::translate(x, y, 0.0)),
-                    ..PropsUpdate::default()
-                },
+                props: PropsUpdate::at([x, y]),
             },
             self.face(theme),
         ];
@@ -748,14 +745,7 @@ impl Assistant {
         self.origin = origin;
         (origin != before).then(|| Command::Update {
             id: GROUP.into(),
-            props: PropsUpdate {
-                transform: Some(Transform::translate(
-                    f64::from(origin[0]),
-                    f64::from(origin[1]),
-                    0.0,
-                )),
-                ..PropsUpdate::default()
-            },
+            props: PropsUpdate::at(origin),
         })
     }
 

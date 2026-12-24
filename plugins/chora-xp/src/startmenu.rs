@@ -21,7 +21,7 @@ use crate::{
     theme::{Picture, Rect, Theme},
 };
 use chora_kit::{clock, icons::Icons};
-use chora_scene::{Command, NodeKind, PropsUpdate, Transform};
+use chora_scene::{Command, NodeKind, PropsUpdate};
 
 const WIDTH: i32 = 380;
 const HEADER: i32 = 66;
@@ -257,7 +257,7 @@ impl Menu {
                 props: PropsUpdate {
                     image: Some(theme.render(&picture(theme, entry, false))),
                     meta: Some([("text".to_owned(), entry.title.clone())].into()),
-                    ..at(entry.rect[0], entry.rect[1])
+                    ..PropsUpdate::at([entry.rect[0], entry.rect[1]])
                 },
             });
         }
@@ -326,7 +326,7 @@ impl Menu {
                 id: GROUP.into(),
                 props: PropsUpdate {
                     visible: Some(true),
-                    ..at(self.origin[0], self.origin[1])
+                    ..PropsUpdate::at(self.origin)
                 },
             },
             Command::Move {
@@ -1340,13 +1340,6 @@ fn item_id(index: usize) -> String {
 
 fn item_index(node: &str) -> Option<usize> {
     node.strip_prefix("xp-item-")?.parse().ok()
-}
-
-fn at(x: i32, y: i32) -> PropsUpdate {
-    PropsUpdate {
-        transform: Some(Transform::translate(f64::from(x), f64::from(y), 0.0)),
-        ..PropsUpdate::default()
-    }
 }
 
 #[cfg(test)]

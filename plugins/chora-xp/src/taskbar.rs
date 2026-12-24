@@ -9,7 +9,7 @@ use crate::{
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
-use chora_scene::{Command, NodeKind, OutputInfo, PropsUpdate, Transform};
+use chora_scene::{Command, NodeKind, OutputInfo, PropsUpdate};
 
 /// The number of desktops, one per button of the pager.
 pub const DESKTOPS: usize = 4;
@@ -341,7 +341,7 @@ impl Bar {
             (self.offset - step).max(self.target)
         };
         let [x, y] = self.origin().map(f64::from);
-        Some(update(&self.group(), at(x, y + self.offset)))
+        Some(update(&self.group(), PropsUpdate::at([x, y + self.offset])))
     }
 
     fn group(&self) -> String {
@@ -496,7 +496,7 @@ impl Bar {
         let [x, y] = self.origin().map(f64::from);
         let picture = Picture::new(32, HEIGHT).svg(rows(32, 0));
         vec![
-            update(&self.group(), at(x, y + self.offset)),
+            update(&self.group(), PropsUpdate::at([x, y + self.offset])),
             update(
                 &format!("xp-panel-{}", self.output),
                 PropsUpdate {
@@ -581,10 +581,8 @@ impl Bar {
                     PropsUpdate {
                         image: Some(theme.render(&picture)),
                         visible,
-                        ..at(
-                            f64::from(left + i * (PAGER_BUTTON + PAGER_GAP)),
-                            f64::from(PAGER_TOP),
-                        )
+                        ..PropsUpdate::at([f64::from(left + i * (PAGER_BUTTON + PAGER_GAP)),
+                            f64::from(PAGER_TOP)])
                     },
                 )
             })
@@ -635,7 +633,7 @@ impl Bar {
                 PropsUpdate {
                     image: Some(theme.render(&picture)),
                     meta: Some([("text".to_owned(), clock.unwrap_or_default().to_owned())].into()),
-                    ..at(left, 0.0)
+                    ..PropsUpdate::at([left, 0.0])
                 },
             ),
             update(
@@ -643,14 +641,14 @@ impl Bar {
                 PropsUpdate {
                     image: Some(theme.render(&blank)),
                     visible: Some(self.tray.speaker),
-                    ..at(left + f64::from(HELPER), 0.0)
+                    ..PropsUpdate::at([left + f64::from(HELPER), 0.0])
                 },
             ),
             update(
                 &self.helper_id(),
                 PropsUpdate {
                     image: Some(theme.render(&helper)),
-                    ..at(left, 0.0)
+                    ..PropsUpdate::at([left, 0.0])
                 },
             ),
         ]
@@ -698,7 +696,7 @@ impl Bar {
             &self.task_id(task.surface),
             PropsUpdate {
                 image: Some(theme.render(&picture)),
-                ..at(f64::from(x), f64::from(TASK_TOP))
+                ..PropsUpdate::at([x, TASK_TOP])
             },
         )
     }
@@ -917,13 +915,6 @@ fn update(id: &str, props: PropsUpdate) -> Command {
     }
 }
 
-fn at(x: f64, y: f64) -> PropsUpdate {
-    PropsUpdate {
-        transform: Some(Transform::translate(x, y, 0.0)),
-        ..PropsUpdate::default()
-    }
-}
-
 /// The rows of the taskbar at its height: the five light rows at the top
 /// and the two dark ones at the bottom of Luna's 30, and the blue between
 /// them stretched over the rest.
@@ -998,7 +989,7 @@ mod tests {
             position: [0, 0],
             size: [2560, 1600],
             scale: 1.0,
-            camera: Transform::default(),
+            camera: chora_scene::Transform::default(),
             work_area: [0, 0, 2560, 1600],
             default_work_area: [0, 0, 2560, 1600],
             is_virtual: None,

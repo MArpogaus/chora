@@ -662,15 +662,7 @@ pub fn key_list(
         ),
         create(&format!("{KEYS}-scrim"), NodeKind::Rect, KEYS, scrim),
         glass(&format!("{KEYS}-panel"), KEYS, origin, plan.size, colors),
-        create(
-            &body,
-            NodeKind::Group,
-            KEYS,
-            PropsUpdate {
-                transform: Some(Transform::translate(origin[0], origin[1], 0.0)),
-                ..PropsUpdate::default()
-            },
-        ),
+        create(&body, NodeKind::Group, KEYS, PropsUpdate::at(origin)),
     ];
     commands.extend(header(&body, colors, lang));
     commands.extend(draw(&plan.items, &body, colors));
@@ -865,13 +857,7 @@ pub fn chip_fit(output: [f64; 2], measured: [f64; 2], animate: bool) -> Vec<Comm
                 ..PropsUpdate::default()
             },
         ),
-        update(
-            format!("{CHIP}-word"),
-            PropsUpdate {
-                transform: Some(Transform::translate(word_at[0], word_at[1], 0.0)),
-                ..PropsUpdate::default()
-            },
-        ),
+        update(format!("{CHIP}-word"), PropsUpdate::at(word_at)),
         crate::dress::change(
             CHIP.into(),
             PropsUpdate {

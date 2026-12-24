@@ -3,8 +3,8 @@
 use super::surfaces::Escape;
 use super::{
     Act, Action, Command, DesktopIcons, LEFT_BUTTON, MENU_KEY, MENUS, Menu, NodeKind, POPUPS,
-    Panel, Part, Plan, PropsUpdate, RIGHT_BUTTON, Rect, Transform, Wm, close, context,
-    desktop_icons, desktop_plan, taskbar, wallpaper, window,
+    Panel, Part, Plan, PropsUpdate, RIGHT_BUTTON, Rect, Wm, close, context, desktop_icons,
+    desktop_plan, taskbar, wallpaper, window,
 };
 use crate::window::pixel;
 
@@ -225,10 +225,7 @@ impl Wm {
                 id: parent.clone(),
                 kind: NodeKind::Group,
                 parent: format!("screen:{output}"),
-                props: PropsUpdate {
-                    transform: Some(Transform::translate(-f64::from(x), -f64::from(y), 0.0)),
-                    ..PropsUpdate::default()
-                },
+                props: PropsUpdate::at([-f64::from(x), -f64::from(y)]),
             });
         }
         commands.extend(popup.create(&mut self.theme, &parent));

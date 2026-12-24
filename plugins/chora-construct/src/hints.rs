@@ -594,10 +594,7 @@ pub fn face_label_place(width: f64, [centre, bottom]: [f64; 2]) -> [f64; 2] {
 pub fn face_label_move([x, y]: [f64; 2]) -> Command {
     Command::Update {
         id: FACE_LABEL.into(),
-        props: PropsUpdate {
-            transform: Some(Transform::translate(x, y, 0.0)),
-            ..PropsUpdate::default()
-        },
+        props: PropsUpdate::at([x, y]),
     }
 }
 

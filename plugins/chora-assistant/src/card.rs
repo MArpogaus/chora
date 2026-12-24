@@ -1104,10 +1104,7 @@ pub fn badge_move(
     let [x, y] = badge_place(size, figure, area, Some(avoid));
     Command::Update {
         id: BADGE.into(),
-        props: PropsUpdate {
-            transform: Some(Transform::translate(f64::from(x), f64::from(y), 0.0)),
-            ..PropsUpdate::default()
-        },
+        props: PropsUpdate::at([x, y]),
     }
 }
 

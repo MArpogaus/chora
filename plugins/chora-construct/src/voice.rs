@@ -226,10 +226,7 @@ impl Construct {
         let x = x.clamp(8.0, (self.lens.w - width - 8.0).max(8.0));
         update(
             &hud::neighbour_id(k),
-            PropsUpdate {
-                transform: Some(Transform::translate(x, (y + unit).round(), 0.0)),
-                ..PropsUpdate::default()
-            },
+            PropsUpdate::at([x, (y + unit).round()]),
         )
     }
 

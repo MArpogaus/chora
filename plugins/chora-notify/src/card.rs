@@ -631,10 +631,7 @@ impl Card {
             id: GROUP.into(),
             kind: NodeKind::Group,
             parent: format!("screen:{}", self.output),
-            props: PropsUpdate {
-                transform: Some(Transform::translate(x, y, 0.0)),
-                ..PropsUpdate::default()
-            },
+            props: PropsUpdate::at([x, y]),
         }];
         commands.extend(self.ground(theme));
         commands.extend([

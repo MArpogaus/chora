@@ -4,7 +4,7 @@
 //! clear shield that takes the clicks outside. The measurements follow the
 //! XP screenshots and `SessionDialogView.qml` of the reference.
 
-use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
+use chora_scene::{Command, InputMode, NodeKind, PropsUpdate};
 
 use crate::{
     decoration::TITLE_SHADOW,
@@ -235,7 +235,7 @@ impl Dialog {
                 id: DIALOG.into(),
                 kind: NodeKind::Group,
                 parent: GROUP.into(),
-                props: at(self.origin),
+                props: PropsUpdate::at(self.origin),
             },
             Command::Create {
                 id: FRAME.into(),
@@ -260,7 +260,7 @@ impl Dialog {
             props: PropsUpdate {
                 image: Some(self.render(theme, i)),
                 meta: Some([("text".to_owned(), button.title.to_owned())].into()),
-                ..at([button.rect[0], button.rect[1]])
+                ..PropsUpdate::at([button.rect[0], button.rect[1]])
             },
         }
     }
@@ -423,13 +423,6 @@ impl Dialog {
 
 fn button_id(i: usize) -> String {
     format!("xp-session-button-{i}")
-}
-
-fn at([x, y]: [i32; 2]) -> PropsUpdate {
-    PropsUpdate {
-        transform: Some(Transform::translate(f64::from(x), f64::from(y), 0.0)),
-        ..PropsUpdate::default()
-    }
 }
 
 /// Runs a shell command of the settings in a thread, since polkit may ask

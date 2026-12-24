@@ -6,7 +6,7 @@
 //! to the check box, the space bar checks it.
 
 use chora_kit::volume::{Change, Reading, STEP, Volume as Level};
-use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
+use chora_scene::{Command, InputMode, NodeKind, PropsUpdate};
 
 use super::Done;
 use crate::{
@@ -108,7 +108,7 @@ impl Volume {
             props: PropsUpdate {
                 image: Some(picture),
                 input: Some(InputMode::Accept),
-                ..at([x, y])
+                ..PropsUpdate::at([x, y])
             },
         };
         let [slider, mute] = Part::ALL.map(|part| theme.render(&self.picture(part)));
@@ -117,7 +117,7 @@ impl Volume {
                 id: FOCUS.into(),
                 kind: NodeKind::Group,
                 parent: parent.into(),
-                props: at(self.at),
+                props: PropsUpdate::at(self.at),
             },
             image(format!("{FOCUS}-frame"), theme.render(&sheet()), [0, 0]),
             image(Part::Slider.node(), slider, [THUMB_X, self.thumb_top()]),
@@ -165,7 +165,7 @@ impl Volume {
                 id: part.node(),
                 props: PropsUpdate {
                     image: Some(theme.render(&self.picture(part))),
-                    ..at(place)
+                    ..PropsUpdate::at(place)
                 },
             })
             .collect()
@@ -303,13 +303,6 @@ impl Volume {
 fn inside([left, top, width, height]: Rect, [x, y]: [f64; 2]) -> bool {
     (f64::from(left)..f64::from(left + width)).contains(&x)
         && (f64::from(top)..f64::from(top + height)).contains(&y)
-}
-
-fn at([x, y]: [i32; 2]) -> PropsUpdate {
-    PropsUpdate {
-        transform: Some(Transform::translate(f64::from(x), f64::from(y), 0.0)),
-        ..PropsUpdate::default()
-    }
 }
 
 /// The raised sheet with its title and the groove.

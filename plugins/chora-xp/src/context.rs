@@ -16,7 +16,7 @@ use chora_kit::{
     volume::{Change, Reading},
     words::Language,
 };
-use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
+use chora_scene::{Command, InputMode, NodeKind, PropsUpdate};
 
 /// The height of a row.
 const ROW: i32 = 22;
@@ -658,7 +658,7 @@ impl Menu {
                 id: group.clone(),
                 kind: NodeKind::Group,
                 parent: parent.into(),
-                props: at([x, y]),
+                props: PropsUpdate::at([x, y]),
             },
             Command::Create {
                 id: format!("{group}-frame"),
@@ -680,7 +680,7 @@ impl Menu {
                 props: PropsUpdate {
                     image: Some(self.render(theme, level, i)),
                     input: Some(InputMode::Accept),
-                    ..at([rx, ry])
+                    ..PropsUpdate::at([rx, ry])
                 },
             });
         }
@@ -1066,13 +1066,6 @@ fn group_id(level: usize) -> String {
 
 fn row_id(level: usize, index: usize) -> String {
     format!("{PREFIX}{level}-{index}")
-}
-
-fn at([x, y]: [i32; 2]) -> PropsUpdate {
-    PropsUpdate {
-        transform: Some(Transform::translate(f64::from(x), f64::from(y), 0.0)),
-        ..PropsUpdate::default()
-    }
 }
 
 #[cfg(test)]

@@ -25,7 +25,7 @@ use crate::{
     theme::{Picture, Rect, Theme},
 };
 use chora_draw::theme::Layer;
-use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
+use chora_scene::{Command, InputMode, NodeKind, PropsUpdate};
 
 /// The face of dialogs.
 pub const FACE: &str = "#ECE9D8";
@@ -811,7 +811,7 @@ impl Content {
             id: self.prefix.clone(),
             kind: NodeKind::Group,
             parent: self.parent.clone(),
-            props: at(self.offset),
+            props: PropsUpdate::at(self.offset),
         }];
         if let Some(body) = &self.page.body {
             commands.push(Command::Create {
@@ -842,7 +842,7 @@ impl Content {
                 parent: self.prefix.clone(),
                 props: PropsUpdate {
                     input: Some(InputMode::Accept),
-                    ..at([control.rect[0], control.rect[1]])
+                    ..PropsUpdate::at([control.rect[0], control.rect[1]])
                 },
             },
             self.control_look(theme, i),
@@ -891,7 +891,7 @@ impl Content {
             if was.rect[..2] != control.rect[..2] {
                 commands.push(Command::Update {
                     id: self.node(control),
-                    props: at([control.rect[0], control.rect[1]]),
+                    props: PropsUpdate::at([control.rect[0], control.rect[1]]),
                 });
             }
             if !was.looks_like(control) {
@@ -1104,7 +1104,7 @@ impl Dialog {
                 id: self.prefix.clone(),
                 kind: NodeKind::Group,
                 parent: parent.into(),
-                props: at(shadowed(self.origin, -1)),
+                props: PropsUpdate::at(shadowed(self.origin, -1)),
             },
             image(
                 self.id("frame"),
@@ -1120,7 +1120,7 @@ impl Dialog {
                 PropsUpdate {
                     image: Some(theme.render(&title)),
                     input: Some(InputMode::Accept),
-                    ..at(shadowed([EDGE, 0], 1))
+                    ..PropsUpdate::at(shadowed([EDGE, 0], 1))
                 },
             ),
             image(self.id("close"), PropsUpdate::default()),
@@ -1149,7 +1149,7 @@ impl Dialog {
             props: PropsUpdate {
                 image: Some(theme.render(&picture)),
                 input: Some(InputMode::Accept),
-                ..at(shadowed([x, y], 1))
+                ..PropsUpdate::at(shadowed([x, y], 1))
             },
         }
     }
@@ -1220,7 +1220,7 @@ impl Dialog {
         self.origin = origin;
         vec![Command::Update {
             id: self.prefix.clone(),
-            props: at(shadowed(origin, -1)),
+            props: PropsUpdate::at(shadowed(origin, -1)),
         }]
     }
 
@@ -1289,13 +1289,6 @@ fn update(id: String, image: String) -> Command {
 /// shadow, `-1`, and the parts of the frame lie inside it, `1`.
 fn shadowed([x, y]: [i32; 2], sign: i32) -> [i32; 2] {
     [x + sign * SHADOW, y + sign * SHADOW]
-}
-
-fn at([x, y]: [i32; 2]) -> PropsUpdate {
-    PropsUpdate {
-        transform: Some(Transform::translate(f64::from(x), f64::from(y), 0.0)),
-        ..PropsUpdate::default()
-    }
 }
 
 #[cfg(test)]

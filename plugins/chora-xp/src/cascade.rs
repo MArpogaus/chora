@@ -10,7 +10,7 @@ use crate::{
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
-use chora_scene::{Command, NodeKind, PropsUpdate, Transform};
+use chora_scene::{Command, NodeKind, PropsUpdate};
 
 /// The height of a row.
 pub const ROW: i32 = 22;
@@ -136,7 +136,7 @@ impl Cascade {
                 id: group_id(self.level),
                 kind: NodeKind::Group,
                 parent: parent.into(),
-                props: at(x, y),
+                props: PropsUpdate::at([x, y]),
             },
             Command::Create {
                 id: format!("{}-frame", group_id(self.level)),
@@ -157,7 +157,7 @@ impl Cascade {
                 props: PropsUpdate {
                     image: Some(theme.render(&self.picture(theme, row, self.lit(i)))),
                     meta: Some([("text".into(), row.title.into())].into()),
-                    ..at(rx - x, ry - y)
+                    ..PropsUpdate::at([rx - x, ry - y])
                 },
             });
         }
@@ -316,13 +316,6 @@ fn row_id(level: usize, index: usize) -> String {
 pub fn row_of(node: &str) -> Option<(usize, usize)> {
     let (level, index) = node.strip_prefix("xp-menu-row-")?.split_once('-')?;
     Some((level.parse().ok()?, index.parse().ok()?))
-}
-
-fn at(x: i32, y: i32) -> PropsUpdate {
-    PropsUpdate {
-        transform: Some(Transform::translate(f64::from(x), f64::from(y), 0.0)),
-        ..PropsUpdate::default()
-    }
 }
 
 #[cfg(test)]

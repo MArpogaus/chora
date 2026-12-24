@@ -14,7 +14,7 @@ use crate::{
     theme::{Picture, Rect, Sheet, Theme},
     window::GRIP,
 };
-use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
+use chora_scene::{Command, InputMode, NodeKind, PropsUpdate};
 
 /// The width of the left, right and bottom borders.
 pub const BORDER: i32 = 4;
@@ -466,10 +466,7 @@ fn button_art([x, y, w, h]: Rect, state: &str) -> Rect {
 /// the frame.
 fn at([x, y]: [f64; 2]) -> PropsUpdate {
     let shadow = f64::from(SHADOW);
-    PropsUpdate {
-        transform: Some(Transform::translate(x + shadow, y + shadow, 0.0)),
-        ..PropsUpdate::default()
-    }
+    PropsUpdate::at([x + shadow, y + shadow])
 }
 
 /// The size of the group of a frame of a size: the frame with its shadow.

@@ -658,6 +658,19 @@ pub struct PropsUpdate {
     pub order: Option<Order>,
 }
 
+impl PropsUpdate {
+    /// Puts a node at a place of its parent, in logical pixels, and changes
+    /// nothing else.
+    #[must_use]
+    pub fn at(place: [impl Into<f64>; 2]) -> Self {
+        let [x, y] = place.map(Into::into);
+        Self {
+            transform: Some(Transform::translate(x, y, 0.0)),
+            ..Self::default()
+        }
+    }
+}
+
 /// Sets the keys of an update of `meta`; an empty value removes its key.
 pub(crate) fn apply_meta(meta: &mut BTreeMap<String, String>, update: &BTreeMap<String, String>) {
     for (k, v) in update {
