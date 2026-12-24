@@ -712,21 +712,6 @@ mod tests {
         assert!(inset > 0.0 && (inset / 8.0).fract() == 0.0, "inset {inset}");
     }
 
-    /// The film of 12-24: the card "Screencast saved" stood on the last
-    /// hints of the cube. The place of a card is over the capsule, also over
-    /// the lifted one of a pane.
-    #[test]
-    fn the_card_of_a_notice_stands_over_the_hints() {
-        for width in [1280.0, 1920.0, 2560.0] {
-            let high = margin(width) + CAPSULE + LIFT + SEPARATOR;
-            let card = chora_kit::glass::NOTICE_LIFT;
-            assert!(
-                card >= high,
-                "the card at {card}, the hints to {high} at {width}"
-            );
-        }
-    }
-
     /// The film of 12-24: the keycaps stood 4 pixels under the middle of
     /// the capsule, and the words 4 pixels above the letters of the keys.
     #[test]

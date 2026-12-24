@@ -18,8 +18,9 @@ pub const DEFAULT: &str = include_str!("../notify.yaml");
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
-    /// The corner of the first output where the notifications show.
-    pub position: Corner,
+    /// The corner of the first output where the notifications show; none
+    /// is the corner of the look.
+    pub position: Option<Corner>,
     /// The shortest time that a notification shows, in seconds.
     pub shortest: u64,
     /// The longest time that a notification shows, in seconds.
@@ -64,7 +65,7 @@ mod tests {
     #[test]
     fn the_default_shows_ten_to_thirty_seconds() {
         let config: Config = parse(DEFAULT).unwrap();
-        assert_eq!(config.position, Corner::BottomRight);
+        assert_eq!(config.position, None, "the corner of the look");
         assert_eq!([config.shortest, config.longest], [10, 30]);
     }
 

@@ -13,7 +13,8 @@
 # while the list shows (FAKE_ACP_ASK_AFTER of the fake agent), and the
 # number still picks: a question of some helper does not hold the Enter
 # of the list (F28). While the chat is open, the card of a notice of
-# chora-notify stands beside the chat panel, not over it (rw-3 of kit5).
+# chora-notify stands beside the chat panel, not over it (rw-3 of kit5),
+# and beside the card of a question.
 #
 # Usage: tests/gate-chat-keys.sh   BIN: directory with the binaries
 set -u
@@ -75,7 +76,7 @@ ctl call notify notify.show '{"summary": "Beside the chat", "body": "a notice wh
     fail "notify.show"
 until_ok "ctl query id:notify-card-body | grep -q rects" 40 || fail "the notice shows no card"
 apart() {
-    { ctl query id:hud-chat; ctl query id:notify-card-body; } | python3 -I -c '
+    { ctl query "id:$1"; ctl query id:notify-card-body; } | python3 -I -c '
 import json, sys
 text, at, found = sys.stdin.read(), 0, []
 while text[at:].strip():
@@ -83,13 +84,13 @@ while text[at:].strip():
     found += nodes
 boxes = [next(iter(n["rects"].values())) for n in found if n.get("rects")]
 if len(boxes) != 2:
-    sys.exit(f"want the boxes of the chat and of the card, got {boxes}")
+    sys.exit(f"want the boxes of the host and of the card, got {boxes}")
 [ax, ay, aw, ah], [bx, by, bw, bh] = boxes
 if ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah:
-    sys.exit(f"the card {boxes[1]} covers the chat {boxes[0]}")
+    sys.exit(f"the card {boxes[1]} covers {boxes[0]}")
 '
 }
-until_ok apart 20 || fail "$(apart 2>&1); notify: $(ctl call notify state.get | jq -c '{shown, chat}')"
+until_ok 'apart hud-chat' 20 || fail "$(apart hud-chat 2>&1); notify: $(ctl call notify state.get | jq -c '{shown, chat}')"
 ok "a notice of chora-notify steps aside of the open chat panel"
 
 key Escape
@@ -113,6 +114,10 @@ sleep 1
 helper_got coder moin && fail "a text went to a helper that nobody picked"
 : >"$FAKE_ACP_ASK_AFTER"
 until_ok "ctl query id:hud-card | grep -q '\"id\"'" 40 || fail "the question of the first helper does not show"
+ctl call notify notify.show '{"summary": "Beside the question", "body": "a notice while a helper asks"}' >/dev/null ||
+    fail "notify.show"
+until_ok 'apart hud-card' 20 || fail "$(apart hud-card 2>&1); notify: $(ctl call notify state.get | jq -c .shown)"
+ok "a notice steps aside of the card of a question"
 type_text 2
 key Return
 until_ok 'helper_got second moin' 40 || fail "the text typed before the pick did not reach the picked helper"

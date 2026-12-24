@@ -575,8 +575,11 @@ The HUD host `chora-assistant` draws the voice HUD of mc with the folder
 `plugins/chora-mc/hud` ([HUD folders](hud.md)): the state, the sentences
 and the questions of the voice agent, and it claims the indicator of the
 agent. mc takes no state of the agent itself but the state of its
-microphone, no `voice.say` and no `voice.confirm`, and claims no
-indicator; it still shows the helpers that `voice.state` names. A click
+microphone and no `voice.say`, and claims no indicator. A question of
+`voice.confirm` keeps a place in the margin column for the card of the
+host: the chat, the notices and the keys make room for it, a hidden
+column shows until the answer, and `mc.chat.slot` names its box, or
+`null` where no column fits; it still shows the helpers that `voice.state` names. A click
 on the column of a helper in the scene `agents`, or on its row in a
 region, calls `assistant chat.show {name}`. While the event `assistant.chat` of the client
 `assistant` says that the chat is open on the output of mc, the content
@@ -827,7 +830,7 @@ The `contents` are named. Their `kind` is one of:
 | `hud` | the `text` of `hud.set` and `hud.say` |
 | `agents` | each agent of `agent.set` and each helper that `voice.state` names: in a line the sign and the name in the color of its state, in a side one row each, the sign in the color of its state, the name in `text` and the state and the task in `muted`, at most four, then `+N more`; the host never draws these rows beside the column of mc |
 | `text` | a `title` and `lines` that `content.set` and `content.add` change; with `empty: true` it shows `Nothing new.` (`Nichts Neues.` in a German session) in `muted` under its title while it has no lines,; with `folds: true`, a line that starts with `HH:MM` and two spaces is a note: the time in the style `margin`, its words in the reading face at a hanging indent, one line for each note, and while the chat is open only the head with the count, `NOTIFICATIONS  0` too |
-| `chat` | the chat of the HUD host in a side: a door while it is closed, the head `Chat` with the state word of the first helper (`No helper` without one), `Esc  Close` and the box of the chat while it is open; the header of the host says `No helper is set up.` when there is none. When the host does not answer, a red notice says so. The helpers of voice go when voice ends |
+| `chat` | the chat of the HUD host in a side: a door while it is closed, the head `Chat` with the state word of the first helper (`No helper` without one), `Esc  Close` and the box of the chat while it is open, and the place of the question card while a helper asks; the header of the host says `No helper is set up.` when there is none. When the host does not answer, a red notice says so. The helpers of voice go when voice ends |
 | `keys` | the key list: six rows of a key and its words, made from the bindings and pinned to the foot of a side under a hairline; the binding `keys` (`Super+F1`) shows all keys and then the six again. The full list goes by task, not by key name: the keys, the page (the two arrow keys are one row), the scenes, programs, the chat, the column, the header and the footer, the rest, the give keys `Super+Alt+1-4` in one row, the lock, the power menu, the screenshot, the volume keys and `Esc`, in the words of the six rows. While it shows, the side that holds the list has only the state line above it; the other sides keep their content. A binding of `keys` after the first has no row. A thin space follows the plus before an arrow |
 | `doors` | the doors of the actions that have a key, in two lines at the foot of a side under the key list: `Programs` (the launcher), `Lock`, `Power` (the power menu), `Screenshot` and the volume (`Volume 40%`, or `Muted` or the words of a failure). A click acts as the key; a click on the volume mutes or unmutes. The volume is read every 5 s and after each change |
 | `notices` | the notices of `chora-notify` in a side: a head with their count and `Clear`, then the title, the time and at most two lines of text of each. Nothing shows while there are none |
@@ -1513,7 +1516,7 @@ file again, without its comments. Edits by hand apply with
 
 | Option | Default | Meaning |
 |--------|---------|---------|
-| `position` | `bottom_right` | the corner of the first output where the card shows: `top_left`, `top_right`, `bottom_left` or `bottom_right` |
+| `position` | `null` | the corner of the first output where the card shows: `top_left`, `top_right`, `bottom_left` or `bottom_right`; `null`: the corner of the look, the top right in the construct and the bottom right in the others |
 | `shortest` | `10` | the shortest time that a notification shows, in seconds, at least 1 |
 | `longest` | `30` | the longest time, not less than `shortest` |
 
@@ -1548,7 +1551,10 @@ would cover it, the card moves along the edge of its corner to the side
 of the chat toward the middle of the output, `margin` away from it; when
 the chat closes, the card goes back to its corner. `chora-notify` emits
 `notify.ready` once it listens, and the host then says `assistant.chat`
-of an open chat again, so a server that starts later steps aside too.
+of an open chat again, so a server that starts later steps aside too. The
+card keeps clear of the card of a question in the same way, whose box the
+host names in `assistant.question {open, output, rect}` each time it comes,
+moves or goes.
 `state.get` of `notify` lists the box of the card on its output as `rect`
 in `shown`, and the box of the chat that it keeps clear as `chat`.
 
@@ -1558,7 +1564,7 @@ start with an error that names it. The folder holds:
 
 | File | Content |
 |------|---------|
-| `values.yaml` | `font`, the base font family (`sans-serif` is the family of the system); `margin`, the distance of the card from its corner; `least`, the least width of the card in hundredths of the output, 0 for none; `card`, with `fill`, `border` and `text` as red, green and blue, `radius`, `size`, the text size in pixels, 14 to 48 (a value outside is set to the nearest end and logged; left out, the small text of the host), and `tail`, `tail_base` and `tail_inset` for a tail below the card, which `tail: 0` leaves out; a key that the file leaves out takes the neutral value |
+| `values.yaml` | `font`, the base font family (`sans-serif` is the family of the system); `corner`, where the card shows while `position` is `null`; `margin`, the distance of the card from its corner; `pad`, the space at the sides of the text and above it; `glass`, `light` or `dark` for a card in the glass of the construct, of whose `card` only `text`, `radius` and `size` count; `least`, the least width of the card in hundredths of the output, 0 for none; `card`, with `fill`, `border` and `text` as red, green and blue, `radius`, `size`, the text size in pixels, 14 to 48 (a value outside is set to the nearest end and logged; left out, the small text of the host), and `tail`, `tail_base` and `tail_inset` for a tail below the card, which `tail: 0` leaves out; a key that the file leaves out takes the neutral value |
 | `close.svg`, `close-hover.svg` | the close button, 14 by 14 pixels, normal and under the pointer |
 | `fonts/` | font files, optional |
 

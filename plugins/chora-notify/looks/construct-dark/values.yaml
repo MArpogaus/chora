@@ -1,9 +1,10 @@
 font: Inter
-margin: [32, 104]
+corner: top_right
+margin: [32, 80]
+pad: [16, 12]
+glass: dark
 card:
-  fill: [24, 26, 32]
-  border: [0, 0, 0]
   text: [236, 238, 242]
   radius: 16
-  size: 16
+  size: 15
   tail: 0

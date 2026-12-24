@@ -4,8 +4,9 @@
 # the method settings.reload or restart.
 
 # The corner of the first output where the notifications show: top_left,
-# top_right, bottom_left or bottom_right.
-position: bottom_right
+# top_right, bottom_left or bottom_right; null is the corner of the look,
+# the bottom right unless its folder names another.
+position:
 # How long a notification shows at least and at most, in seconds. A
 # notification without a time of its own shows for the shortest time, one
 # with a time of its own for that time between the two, and one without an

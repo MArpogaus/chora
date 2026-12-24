@@ -209,6 +209,8 @@ struct Notify {
     /// The output and the box of the open chat of the HUD host, which the
     /// card does not cover.
     chat: Option<(String, [i32; 4])>,
+    /// The output and the box of the question card of the HUD host.
+    question: Option<(String, [i32; 4])>,
     /// The asset folders of the looks, which the HUD host picks.
     looks: Looks,
     /// The view that prints the notices itself.
@@ -239,12 +241,15 @@ impl Plugin for Notify {
                 event,
                 client,
                 data,
-            } if client == HOST && event == CHAT => {
-                let chat = chat_box(&data);
-                if chat == self.chat {
+            } if client == HOST && (event == CHAT || event == QUESTION) => {
+                let held = if event == CHAT {
+                    &mut self.chat
+                } else {
+                    &mut self.question
+                };
+                if std::mem::replace(held, held_box(&data)) == held_box(&data) {
                     Vec::new()
                 } else {
-                    self.chat = chat;
                     self.redraw()?
                 }
             }
@@ -440,6 +445,7 @@ impl Notify {
             card: None,
             leaving: None,
             chat: None,
+            question: None,
             looks: Looks::default(),
             printer: Printer::default(),
         }
@@ -609,16 +615,19 @@ impl Notify {
         let icon = Some(note.icon.as_str())
             .filter(|i| !i.is_empty())
             .and_then(|i| self.icons.for_sender(i));
-        let corner = self.settings.value.position;
-        let chat = (self.chat.as_ref())
+        let corner = (self.settings.value.position).unwrap_or(self.values.corner);
+        let taken: Vec<_> = [&self.chat, &self.question]
+            .into_iter()
+            .flatten()
             .filter(|(on, _)| *on == output.name)
-            .map(|(_, rect)| *rect);
+            .map(|(_, rect)| *rect)
+            .collect();
         let card = Card::new(
             &mut self.theme,
             &note,
             icon.as_deref(),
             &self.values,
-            (&output, corner, chat),
+            (&output, corner, &taken),
         );
         let commands = card.create(&mut self.theme);
         self.card = Some((note, card));
@@ -654,7 +663,7 @@ impl Notify {
     }
 
     /// Draws the card again, after a change of the outputs, of the corner
-    /// or of the chat.
+    /// or of a box of the HUD host.
     fn redraw(&mut self) -> Result<Vec<Command>, ClientError> {
         let Some((note, _)) = self.card.take() else {
             return Ok(Vec::new());
@@ -682,6 +691,7 @@ const EVENTS: &[&str] = &[
     "output.removed",
     "client.disconnected",
     CHAT,
+    QUESTION,
     LOOK,
 ];
 
@@ -698,13 +708,17 @@ const READY: &str = "notify.ready";
 /// The event of the HUD host when its chat opens, closes or moves.
 const CHAT: &str = "assistant.chat";
 
+/// The event of the HUD host when the card of a question comes, moves or
+/// goes.
+const QUESTION: &str = "assistant.question";
+
 /// The event of the HUD host when the folder or the theme of its look
 /// changes: the cards wear the look of that folder.
 const LOOK: &str = "assistant.look";
 
-/// The output and the box of the chat that `assistant.chat {open, output,
-/// rect}` names; `None` when the chat closed or names no box.
-fn chat_box(data: &Value) -> Option<(String, [i32; 4])> {
+/// The output and the box that `assistant.chat` or `assistant.question`
+/// names with `{open, output, rect}`; `None` when it closed or names no box.
+fn held_box(data: &Value) -> Option<(String, [i32; 4])> {
     if data["open"] != true {
         return None;
     }
@@ -1128,13 +1142,13 @@ mod tests {
         let open = json!({"open": true, "name": "coder", "output": "HEADLESS-1",
             "rect": [856, 24, 400, 752]});
         assert_eq!(
-            chat_box(&open),
+            held_box(&open),
             Some(("HEADLESS-1".to_owned(), [856, 24, 400, 752]))
         );
         let closed = json!({"open": false, "name": null, "output": "HEADLESS-1", "rect": null});
-        assert_eq!(chat_box(&closed), None);
+        assert_eq!(held_box(&closed), None);
         assert_eq!(
-            chat_box(&json!({"open": true, "output": "HEADLESS-1"})),
+            held_box(&json!({"open": true, "output": "HEADLESS-1"})),
             None
         );
     }

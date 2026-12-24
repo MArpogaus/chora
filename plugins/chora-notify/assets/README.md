@@ -15,6 +15,9 @@ one pixel border, no tail and a round close button. The text uses the
 | Key | Meaning |
 |-----|---------|
 | `font` | the base font family; `sans-serif` is the family of the system |
+| `corner` | the corner of the output, for example `top_right`, while the option `position` is `null` |
+| `pad` | the space at the sides of the text and above it, in pixels |
+| `glass` | `light` or `dark`: a card in the glass of the construct, of whose `card` only `text`, `radius` and `size` count |
 | `margin` | the distance of the card from the corner of the output, x and y in pixels; the y of the neutral folder leaves room for the dot of chora-assistant |
 | `card.fill`, `card.border`, `card.text` | red, green and blue of the inside, the border and the text |
 | `card.size` | the size of the text in pixels, 14 to 48 (a value outside is set to the nearest end, and the log names it); the neutral folder sets 14; left out, the card has the small text of the host (11 pixels), as in the xp folder. With a size the title and the text are set in `font` at that size, a line is 147 hundredths of it and the longest line of the text grows in step (300 pixels at 11) |

@@ -16,9 +16,11 @@ use crate::{
 };
 use chora_draw::{
     bubble::{Corner, Style},
+    glass,
     text::{Font, Text, wrap},
     theme::{Picture, Rect, Theme},
 };
+use chora_kit::glass::Material;
 use chora_scene::{Command, Easing, InputMode, NodeKind, OutputInfo, PropsUpdate, Transform};
 
 /// The widest line of the text of the small text of the host.
@@ -62,19 +64,23 @@ fn kept_size(size: Option<u32>) -> Option<u32> {
 const MAX_LINES: usize = 8;
 /// The most bytes of the body that are laid out.
 const MAX_BYTES: usize = 1024;
-const PAD: i32 = 10;
-const TOP: i32 = 8;
+const PADDING: [i32; 2] = [10, 8];
 const ICON: i32 = 16;
 const TITLE_HEIGHT: i32 = 16;
 /// The space between the title and the text.
 const GAP: i32 = 5;
 const LINE: i32 = 13;
+/// The close button, and the square around it that takes its click.
 const CLOSE: i32 = 14;
+const TARGET: i32 = 24;
 const MIN_WIDTH: i32 = 120;
 pub const GROUP: &str = "notify-card";
 /// The picture of the card: the node whose box is the card on screen.
 pub const BODY: &str = "notify-card-body";
 const CLOSE_ID: &str = "notify-card-close";
+/// The shadow of a glass card, and the rect that blurs what is behind it.
+const SHADOW: &str = "notify-card-shadow";
+const GLASS: &str = "notify-card-glass";
 
 /// The pictures that the card reads from the asset folder.
 pub const PICTURES: [&str; 2] = ["close.svg", "close-hover.svg"];
@@ -85,8 +91,16 @@ pub const PICTURES: [&str; 2] = ["close.svg", "close-hover.svg"];
 pub struct Values {
     /// The base font family of the text; `sans-serif` is the system's.
     pub font: String,
+    /// The corner of the output where the card shows.
+    pub corner: Corner,
     /// The distance of the card from the corner of the output.
     pub margin: [i32; 2],
+    /// The space between the edge of the card and its text, at the sides
+    /// and above.
+    pub pad: [i32; 2],
+    /// The card is glass, like the surfaces of the construct: the colors
+    /// of `card` but the text do not count.
+    pub glass: Option<Glass>,
     /// The least width of the card, in hundredths of the output: a look
     /// with a column at the edge covers whole lines of it, not half ones.
     pub least: i32,
@@ -94,11 +108,28 @@ pub struct Values {
     pub card: Style,
 }
 
+/// The theme of a glass card.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Glass {
+    Light,
+    Dark,
+}
+
+impl Glass {
+    const fn material(self) -> Material {
+        Material::of(matches!(self, Self::Dark))
+    }
+}
+
 impl Default for Values {
     fn default() -> Self {
         Self {
             font: chora_draw::text::SANS_SERIF.into(),
+            corner: Corner::BottomRight,
             margin: [16, 16],
+            pad: PADDING,
+            glass: None,
             least: 0,
             card: Style {
                 size: Some(14),
@@ -119,6 +150,8 @@ pub struct Metrics {
     most: f64,
     /// The narrowest card.
     least: i32,
+    /// The space at the sides and above the text.
+    pad: [i32; 2],
 }
 
 impl Metrics {
@@ -129,11 +162,13 @@ impl Metrics {
                 line: LINE,
                 most: MAX_TEXT,
                 least: MIN_WIDTH,
+                pad: PADDING,
             },
             |size| Self {
                 line: i32::try_from(size.saturating_mul(LEADING).div_ceil(100)).unwrap_or(LINE),
                 most: MAX_TEXT * f64::from(size) / f64::from(SMALL),
                 least: MIN_WIDTH,
+                pad: PADDING,
             },
         )
     }
@@ -142,6 +177,7 @@ impl Metrics {
     fn on(values: &Values, size: Option<u32>, width: i32) -> Self {
         Self {
             least: MIN_WIDTH.max(width * values.least / 100),
+            pad: values.pad,
             ..Self::of(size)
         }
     }
@@ -362,24 +398,31 @@ pub fn layout(icon: bool, title: f64, lines: &[f64], (metrics, sized): (Metrics,
         let w = w.min(metrics.most).ceil() as i32;
         w
     };
-    let title_x = if icon { PAD + ICON + 6 } else { PAD };
+    let [pad, top] = metrics.pad;
+    let edge = top - 2;
+    let title_x = if icon { pad + ICON + 6 } else { pad };
     let text = lines.iter().copied().fold(0.0, f64::max);
-    let width = (title_x + ceil(title) + 6 + CLOSE + 6)
-        .max(PAD + ceil(text) + PAD)
+    let width = (title_x + ceil(title) + 6 + CLOSE + edge)
+        .max(pad + ceil(text) + pad)
         .max(metrics.least);
     let lines = i32::try_from(lines.len()).unwrap_or(0);
     let title_height = metrics.title(sized);
-    let text_top = TOP + title_height + GAP;
+    let text_top = top + title_height + GAP;
     let height = if lines == 0 {
-        TOP + title_height + TOP
+        top + title_height + top
     } else {
-        text_top + lines * metrics.line + PAD
+        text_top + lines * metrics.line + pad
     };
     Layout {
         size: [width, height],
-        icon: icon.then_some([PAD, TOP, ICON, ICON]),
-        title: [title_x, TOP, width - title_x - CLOSE - 12, title_height],
-        close: [width - CLOSE - 6, 6, CLOSE, CLOSE],
+        icon: icon.then_some([pad, top, ICON, ICON]),
+        title: [
+            title_x,
+            top,
+            width - title_x - CLOSE - 6 - edge,
+            title_height,
+        ],
+        close: [width - CLOSE - edge, edge, CLOSE, CLOSE],
         text_top,
     }
 }
@@ -400,22 +443,31 @@ fn body_lines(body: &str, most: f64, width: impl Fn(&str) -> f64) -> Vec<String>
     lines
 }
 
-/// The origin of a card of `size` at `origin` beside `chat`, a box on
-/// its output that it must not cover: the panel of the chat of the HUD
-/// host. A card that would cover the box moves along the edge of its
+/// The origin of a card of `size` at `origin` clear of the boxes `taken` on
+/// its output: the chat and the question of the HUD host. The boxes are
+/// passed twice, since a step aside of one can lead over another.
+fn clear_of(
+    origin: [i32; 2],
+    size: [i32; 2],
+    taken: &[[i32; 4]],
+    edge: (i32, bool),
+    out: [i32; 2],
+) -> [i32; 2] {
+    (taken.iter().chain(taken)).fold(origin, |at, held| aside(at, size, *held, edge, out))
+}
+
+/// The origin of a card of `size` at `origin` beside `held`, a box on
+/// its output that it must not cover. A card that would cover the box moves along the edge of its
 /// corner to the side of the box toward the middle of the output, `margin`
 /// away from it, and stays on the output. Where the box is wider than the
 /// room beside it, the card steps above or below it instead.
 pub fn aside(
     origin: [i32; 2],
     size: [i32; 2],
-    chat: Option<[i32; 4]>,
+    [cx, cy, cw, ch]: [i32; 4],
     (margin, right): (i32, bool),
     out: [i32; 2],
 ) -> [i32; 2] {
-    let Some([cx, cy, cw, ch]) = chat else {
-        return origin;
-    };
     let ([x, y], [w, h]) = (origin, size);
     if !(x < cx + cw && cx < x + w && y < cy + ch && cy < y + h) {
         return origin;
@@ -449,6 +501,8 @@ pub struct Card {
     /// Its size with the tail.
     size: [i32; 2],
     picture: Picture,
+    /// The glass of the card and the radius of its corners.
+    glass: Option<(Material, f64)>,
     hovered: bool,
 }
 
@@ -471,15 +525,15 @@ fn write(
         )),
     };
     let rows = usize::try_from(metrics.line).unwrap_or(1).max(1);
-    let width = layout.size[0] - 2 * PAD;
+    let width = layout.size[0] - 2 * metrics.pad[0];
     for (line, y) in lines.iter().zip((layout.text_top..).step_by(rows)) {
         picture = match sized {
-            Some(face) => picture.svg(element(face, line, [PAD, y], style.text, false)),
+            Some(face) => picture.svg(element(face, line, [metrics.pad[0], y], style.text, false)),
             None => picture.text(Text::new(
                 line,
                 Font::Ui,
                 style.text_rgba(),
-                [PAD, y, width, metrics.line],
+                [metrics.pad[0], y, width, metrics.line],
             )),
         };
     }
@@ -488,13 +542,13 @@ fn write(
 
 impl Card {
     /// Lays out a notification in a corner of an output, beside the box
-    /// of the chat on it, if any.
+    /// of the chat and of a question on it.
     pub fn new(
         theme: &mut Theme,
         note: &Note,
         icon: Option<&Path>,
         values: &Values,
-        (output, corner, chat): (&OutputInfo, Corner, Option<[i32; 4]>),
+        (output, corner, taken): (&OutputInfo, Corner, &[[i32; 4]]),
     ) -> Self {
         let style = &values.card;
         let size = kept_size(style.size);
@@ -518,15 +572,22 @@ impl Card {
         );
         let [w, h] = layout.size;
         let height = h + style.tail;
-        let origin = aside(
+        let origin = clear_of(
             corner.origin(output.size, [w, height], values.margin),
             [w, height],
-            chat,
+            taken,
             (values.margin[0], corner.right()),
             output.size,
         );
-        let mut picture =
-            Picture::new(w, height).svg(style.shape(layout.size, style.tail_x(w, corner)));
+        let radius = f64::from(style.radius);
+        let glass = values.glass.map(|glass| (glass.material(), radius));
+        let ground = match &glass {
+            Some((material, _)) => {
+                glass::surface(layout.size.map(f64::from), radius, material, true)
+            }
+            None => style.shape(layout.size, style.tail_x(w, corner)),
+        };
+        let mut picture = Picture::new(w, height).svg(ground);
         if let (Some(path), Some(rect)) = (icon, layout.icon) {
             picture = picture.foreign(path, rect);
         }
@@ -542,6 +603,7 @@ impl Card {
             origin,
             size: [w, height],
             picture,
+            glass,
             hovered: false,
         }
     }
@@ -565,16 +627,17 @@ impl Card {
     /// Creates the card and its close button.
     pub fn create(&self, theme: &mut Theme) -> Vec<Command> {
         let [x, y] = self.origin.map(f64::from);
-        vec![
-            Command::Create {
-                id: GROUP.into(),
-                kind: NodeKind::Group,
-                parent: format!("screen:{}", self.output),
-                props: PropsUpdate {
-                    transform: Some(Transform::translate(x, y, 0.0)),
-                    ..PropsUpdate::default()
-                },
+        let mut commands = vec![Command::Create {
+            id: GROUP.into(),
+            kind: NodeKind::Group,
+            parent: format!("screen:{}", self.output),
+            props: PropsUpdate {
+                transform: Some(Transform::translate(x, y, 0.0)),
+                ..PropsUpdate::default()
             },
+        }];
+        commands.extend(self.ground(theme));
+        commands.extend([
             Command::Create {
                 id: BODY.into(),
                 kind: NodeKind::Image,
@@ -594,7 +657,35 @@ impl Card {
                     ..self.close_look(theme)
                 },
             },
-        ]
+        ]);
+        commands
+    }
+
+    /// The shadow and the blur under a glass card.
+    fn ground(&self, theme: &mut Theme) -> Vec<Command> {
+        let Some((material, radius)) = &self.glass else {
+            return Vec::new();
+        };
+        let [w, h] = self.size.map(f64::from);
+        let reach = -f64::from(glass::REACH);
+        let shadow = Command::Create {
+            id: SHADOW.into(),
+            kind: NodeKind::Image,
+            parent: GROUP.into(),
+            props: PropsUpdate {
+                image: Some(glass::shadow(theme, [w, h], *radius, material, false)),
+                transform: Some(Transform::translate(reach, reach, 0.0)),
+                input: Some(InputMode::Pass),
+                ..PropsUpdate::default()
+            },
+        };
+        let blur = glass::backdrop(
+            (GLASS, GROUP),
+            [0.0, 0.0, w, h],
+            (*radius, true),
+            (material, true),
+        );
+        std::iter::once(shadow).chain(blur).collect()
     }
 
     /// The close button lights up under the pointer.
@@ -615,8 +706,10 @@ impl Card {
         } else {
             "close.svg"
         };
-        let picture = Picture::new(CLOSE, CLOSE).file(&theme.path(file), [0, 0, CLOSE, CLOSE]);
-        let [x, y, ..] = self.layout.close;
+        let inset = (TARGET - CLOSE) / 2;
+        let picture =
+            Picture::new(TARGET, TARGET).file(&theme.path(file), [inset, inset, CLOSE, CLOSE]);
+        let [x, y] = [self.layout.close[0] - inset, self.layout.close[1] - inset];
         PropsUpdate {
             image: Some(theme.render(&picture)),
             transform: Some(Transform::translate(f64::from(x), f64::from(y), 0.0)),
@@ -754,25 +847,37 @@ mod tests {
         let size = [300, 80];
         let out = [1280, 800];
         let corner = |right| (16, right);
-        let panel = Some([856, 24, 400, 752]);
+        let panel = [856, 24, 400, 752];
         assert_eq!(
             aside([964, 704], size, panel, corner(true), out),
             [540, 704]
         );
-        assert_eq!(aside([964, 704], size, None, corner(true), out), [964, 704]);
-        let high = Some([856, 24, 400, 300]);
+        let high = [856, 24, 400, 300];
         assert_eq!(aside([964, 704], size, high, corner(true), out), [964, 704]);
-        let left = Some([24, 24, 400, 752]);
+        let left = [24, 24, 400, 752];
         assert_eq!(aside([16, 704], size, left, corner(false), out), [440, 704]);
-        let wide = Some([100, 0, 1180, 800]);
+        let wide = [100, 0, 1180, 800];
         assert_eq!(aside([964, 704], size, wide, corner(true), out), [0, 704]);
-        let broad = Some([100, 300, 1180, 450]);
+        let broad = [100, 300, 1180, 450];
         assert_eq!(
             aside([964, 704], size, broad, corner(true), out),
             [964, 204]
         );
-        let low = Some([100, 60, 1180, 450]);
+        let low = [100, 60, 1180, 450];
         assert_eq!(aside([964, 16], size, low, corner(true), out), [964, 526]);
+    }
+
+    /// In tiling a notice covered the question card (12-24): it steps aside
+    /// of it, and of the chat beside it too.
+    #[test]
+    fn the_card_covers_neither_the_question_nor_the_chat() {
+        let (size, out, edge) = ([300, 80], [1280, 800], (16, true));
+        let question = [704, 560, 560, 200];
+        let chat = [300, 24, 400, 752];
+        let at = clear_of([964, 704], size, &[question], edge, out);
+        assert_eq!(at, [388, 704]);
+        let at = clear_of([964, 704], size, &[chat, question], edge, out);
+        assert_eq!(at, [0, 704], "left of both");
     }
 
     /// The log of a test: what a subscriber writes, kept in memory.
@@ -819,13 +924,24 @@ mod tests {
         assert!(long.icon.is_none());
     }
 
+    /// The notices of the construct were opaque boxes at the bottom right,
+    /// over the labels of the panes, and their close button was 14 pixels
+    /// small (12-24). They are glass under the voice island, whose capsule
+    /// ends 72 pixels under the upper edge.
     #[test]
-    fn the_card_of_the_space_stands_over_its_hints() {
+    fn the_card_of_the_space_is_glass_under_the_island() {
+        use chora_kit::glass::{CAPSULE, MARGIN, UNIT};
         let looks = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("looks");
-        for name in ["construct", "construct-dark"] {
+        for (name, glass) in [("construct", Glass::Light), ("construct-dark", Glass::Dark)] {
             let values: Values = chora_draw::assets::values(&looks.join(name)).unwrap();
-            let lift = f64::from(values.margin[1]);
-            assert!(lift >= chora_kit::glass::NOTICE_LIFT, "{name}: {lift}");
+            assert_eq!(values.glass, Some(glass));
+            assert_eq!(values.corner, Corner::TopRight);
+            assert_eq!(f64::from(values.margin[0]), MARGIN);
+            assert!(f64::from(values.margin[1]) >= MARGIN + CAPSULE + UNIT);
+            let metrics = Metrics::on(&values, values.card.size, 1280);
+            let card = layout(false, 80.0, &[200.0], (metrics, true));
+            let [x, y, w, h] = card.close;
+            assert!(x + i32::midpoint(w, TARGET) <= card.size[0] && y >= (TARGET - h) / 2);
         }
     }
 
@@ -881,7 +997,10 @@ mod tests {
             );
             let metrics = Metrics::of(size);
             let card = layout(false, 40.0, &[100.0], (metrics, true));
-            assert_eq!(card.size[1], TOP + metrics.line + GAP + metrics.line + 10);
+            assert_eq!(
+                card.size[1],
+                PADDING[1] + metrics.line + GAP + metrics.line + 10
+            );
         }
     }
 
