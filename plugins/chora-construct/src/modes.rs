@@ -7,8 +7,8 @@
 //! model; this file draws it and takes its input.
 
 use super::{
-    Action, BTN_LEFT, ClientError, Command, Construct, Duration, FLY_MS, Grab, InputMode, LOOK,
-    NAME, NodeKind, Own, PropsUpdate, Query, RpcError, System, create, cube,
+    Action, BTN_LEFT, ClientError, Command, Construct, Duration, FLY_MS, FLY_OUT_MS, Grab,
+    InputMode, LOOK, NAME, NodeKind, Own, PropsUpdate, Query, RpcError, System, create, cube,
     faces::{self, Health},
     input::walk_key,
 };
@@ -359,11 +359,11 @@ impl Construct {
             return Ok(());
         }
         if act == Act::StepBack {
-            self.make_way();
-            self.make_rooms(false)?;
+            self.make_way()?;
+            self.go_to_the_overlook();
         }
         if act == Act::StepIn {
-            self.give_covered_asides();
+            self.give_covered_panes();
             if by == By::Person {
                 self.give_the_keyboard_back();
             }
@@ -377,6 +377,24 @@ impl Construct {
         self.regrab()?;
         self.draw_modes()?;
         self.frame()
+    }
+
+    /// The camera steps back from the cube, on a curve round it from a pane
+    /// that it leaves, which is the pane ahead there as well (co-85).
+    fn go_to_the_overlook(&mut self) {
+        let Some(to) = self.cube.as_ref().map(|host| host.overlook(&self.lens)) else {
+            return;
+        };
+        let leaves = self.glide.take().is_some_and(|glide| glide.zoom.is_some());
+        self.stride = None;
+        self.glide_to(to, FLY_OUT_MS, None);
+        if let Some(glide) = self.glide.as_mut() {
+            glide.smooth = true;
+        }
+        if leaves {
+            self.shape_flight(false);
+            self.stepped_out = self.stepped_out.take().map(|(pane, _)| (pane, to));
+        }
     }
 
     /// The methods `view.step_back` and `view.step_in`.

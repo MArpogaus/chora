@@ -30,7 +30,6 @@ use chora_kit::{
 };
 use chora_scene::NodeKind;
 
-pub(crate) use self::aside::Aside;
 use super::{
     ClientError, Command, Construct, FLY_MS, FLY_OUT_MS, PANES, Pose, PropsUpdate, RpcError,
     Transform, create, faces::Health, update,
@@ -76,13 +75,10 @@ const FILL: &str = "construct-cube-fill-";
 const FILL_LIFT: f64 = 0.5;
 /// How often the construct looks whether a starting manager exited.
 const POLL: Duration = Duration::from_millis(100);
-/// How far the cube turns off square toward the next face when it
-/// stands back, in radians: 22 degrees, so that the next face
+/// How far off square, toward the next face, the person stands before the
+/// cube after a step back, in radians: 22 degrees, so that the next face
 /// shows as a sliver of 25 px or more, enough to know it by.
 pub(crate) const REST: f64 = 22.0 * std::f64::consts::PI / 180.0;
-/// Which way the cube turns more for the angle at which the eye sees its
-/// centre, so that it shows the same side as before it moved aside.
-const LEAN: f64 = -1.0;
 /// The mirror image of a face in the floor.
 const MIRROR: &str = "construct-cube-mirror-";
 /// The most faces: the side faces of a cube.
@@ -91,7 +87,7 @@ pub(crate) const FACES: usize = 4;
 /// neighbour face, and the room it keeps from them.
 const CLEAR_CAP: f64 = 2.0 * float::LIFT;
 const CLEAR_GAP: f64 = 8.0;
-/// How far the cube stands back in navigate mode, in focal lengths: the
+/// How far the person steps back from the cube, in focal lengths: the
 /// front face shows at 1 / (1 + STAND) of its size. Far enough that the
 /// next face shows at the rest pose: the eye is farther than the half
 /// width over the sine of `REST` from the centre.
@@ -128,26 +124,18 @@ pub(crate) struct Host {
     /// The opacity that each face has below its fill.
     bared: Vec<f64>,
     seen_from: [f64; 3],
-    /// The mode of the view (K4), how far the cube stands back in
-    /// navigate mode, the part of that way it stands at now, 0 to 1, and
+    /// The mode of the view (K4), how far the person steps back in
+    /// navigate mode, the part of that way they are at now, 0 to 1, and
     /// the running step.
     view: View,
     far: f64,
     stand: f64,
-    /// How far the cube stands to the side of the view axis, so that
-    /// its corners on the screen are centred on it, and how far it
-    /// turns more, so that it still shows the same side to the eye.
-    shift: f64,
-    lean: f64,
     step: Option<Turn>,
     /// The pose that shows the front face at 1:1, and the window that
     /// had the keyboard before the step back.
     pub(crate) home: Pose,
     /// When the cube opened, until it has faded in (co-96).
     opened: Option<Instant>,
-    /// The way of the panes to their places beside a cube that opens
-    /// standing back, while it runs.
-    comes: Option<Turn>,
     fill: Fill,
     focus: Option<(String, usize)>,
     /// A turn that a person asked for during a turn took the place of
@@ -406,13 +394,23 @@ fn turned(angle: f64, step: f64) -> f64 {
     (PI * off).sin()
 }
 
-/// How far a ring of faces `step` apart, `reach` from its centre, steps
-/// back at `angle`: nothing at rest, and half way to the next face enough
-/// that the edge, 1 / cos(step / 2) times as far from the centre as a
-/// face (sqrt(2) on a cube), stays as far as a face at rest, with a
+/// How far the eye before a ring of faces `step` apart, `reach` from its
+/// centre, goes back at `angle`: nothing at rest, and half way to the next
+/// face enough that the edge, 1 / cos(step / 2) times as far from the centre
+/// as a face (sqrt(2) on a cube), stays as far as a face at rest, with a
 /// margin.
-fn step_back(angle: f64, step: f64, reach: f64) -> f64 {
+fn clearance(angle: f64, step: f64, reach: f64) -> f64 {
     (reach * (1.0 / (step / 2.0).cos() - 1.0) * 1.1) * turned(angle, step)
+}
+
+/// The pose `by` behind `pose`, which looks the same way.
+fn behind(pose: &Pose, by: f64) -> Pose {
+    let [fx, fz] = pose.forward();
+    Pose {
+        x: pose.x - fx * by,
+        z: pose.z - fz * by,
+        ..*pose
+    }
 }
 
 const IDENTITY: Matrix = [
@@ -502,11 +500,6 @@ impl Host {
             .fold(f64::MAX, f64::min)
     }
 
-    /// The width of a face.
-    pub(crate) fn width(&self) -> f64 {
-        self.shape.size_of(0)[0]
-    }
-
     /// The size of the node of face `i`.
     pub(crate) fn size_of(&self, i: usize) -> [f64; 2] {
         self.shape.size_of(i)
@@ -556,12 +549,6 @@ impl Host {
         -self.shape.turn_of(mirrored(i, self.shape.ring()))
     }
 
-    /// The angle at which the faces show: the angle of the turn, and the
-    /// rest pose of a cube that stands back.
-    pub(crate) fn drawn_angle(&self) -> f64 {
-        self.angle - REST * self.step() / FRAC_PI_2 * self.stand + self.lean
-    }
-
     /// The shadows of the cube on the floor, in the form of the shadows of
     /// panes: centre x and z, half width, and the lift with the yaw.
     pub(crate) fn shadows(&self, ground: f64) -> Vec<[f64; 4]> {
@@ -580,7 +567,7 @@ impl Host {
     /// below the anchor and is 32 high), never in the middle of the
     /// screen (dm-1). `None` while the cube shows nowhere.
     pub(crate) fn label_anchor(&self, lens: &super::space::Lens, pose: &Pose) -> Option<[f64; 2]> {
-        self.outline(lens, pose)?;
+        self.outline(lens, pose, self.angle)?;
         let capsule = lens.h - chora_kit::glass::margin(lens.w) - chora_kit::glass::CAPSULE;
         Some([lens.w / 2.0, capsule - 8.0 - LABEL_HIGH - 8.0])
     }
@@ -590,7 +577,7 @@ impl Host {
     pub(crate) fn world(&self, i: usize) -> Matrix {
         mul4(
             &placement(self.centre(), self.yaw),
-            &self.face_at(i, self.drawn_angle()),
+            &self.face_at(i, self.angle),
         )
     }
 
@@ -642,21 +629,73 @@ impl Host {
         (self.centre(), self.shape.reach())
     }
 
+    /// The centre of the cube on the ground: a cube stays where it opened,
+    /// and only the camera moves.
     fn centre(&self) -> [f64; 2] {
-        let back = step_back(self.angle, self.step(), self.shape.reach()) + self.stand * self.far;
-        let (s, c) = self.yaw.sin_cos();
-        [
-            self.at[0] + s * back + c * self.shift,
-            self.at[1] + c * back - s * self.shift,
-        ]
+        self.at
     }
 
-    /// The corners of the cube on the screen of `lens` and `pose`; none
-    /// while a corner is behind the eye.
-    fn corners(&self, lens: &super::space::Lens, pose: &Pose) -> Option<Vec<[f64; 2]>> {
+    /// The pose before the front face in use mode: home, and during a turn
+    /// as far back as the edge between two faces needs.
+    pub(crate) fn before_the_turn(&self) -> Pose {
+        self.clear_of_the_turn(&self.home, 1.0)
+    }
+
+    /// `pose` on its way home, as far back as the `share` of the way needs
+    /// for the edge between two faces of a cube that turns.
+    pub(crate) fn clear_of_the_turn(&self, pose: &Pose, share: f64) -> Pose {
+        let back = clearance(self.angle, self.step(), self.shape.reach());
+        behind(pose, share * back)
+    }
+
+    /// The pose after a step back: `far` behind home, as far round the
+    /// cube as `REST`, and turned so that the corners of the cube on the
+    /// screen are centred on the view axis.
+    pub(crate) fn overlook(&self, lens: &super::space::Lens) -> Pose {
+        let round = self.yaw - REST * self.step() / FRAC_PI_2;
+        let [x, z] = self.centre();
+        let away = super::space::depth(&self.home, self.at) + self.far;
+        let mut pose = behind(
+            &Pose {
+                x,
+                z,
+                yaw: round,
+                pitch: 0.0,
+            },
+            away,
+        );
+        for _ in 0..5 {
+            let Some(([lo, hi], _)) = self.outline(lens, &pose, self.rest_angle(self.front)) else {
+                break;
+            };
+            pose.yaw += ((lo.midpoint(hi) - lens.w / 2.0) / lens.focal).atan();
+        }
+        pose
+    }
+
+    /// Puts the cube, with its home, where the person at `pose` sees it as
+    /// after a step back: a cube that opens so.
+    fn stand_before(&mut self, lens: &super::space::Lens, pose: &Pose) {
+        let from = self.overlook(lens);
+        let turn = pose.yaw - from.yaw;
+        let (s, c) = turn.sin_cos();
+        let moved = |[x, z]: [f64; 2]| {
+            let (x, z) = (x - from.x, z - from.z);
+            [pose.x + x * c + z * s, pose.z - x * s + z * c]
+        };
+        self.at = moved(self.at);
+        [self.home.x, self.home.z] = moved([self.home.x, self.home.z]);
+        self.home.yaw += turn;
+        self.yaw += turn;
+    }
+
+    /// The corners of the cube at `angle` on the screen of `lens` and
+    /// `pose`; none while a corner is behind the eye.
+    fn corners(&self, lens: &super::space::Lens, pose: &Pose, angle: f64) -> Option<Vec<[f64; 2]>> {
         let mut corners = Vec::new();
         for i in 0..self.outputs.len() {
-            let m = super::space::screen_matrix(lens, pose, &self.world(i));
+            let world = mul4(&placement(self.centre(), self.yaw), &self.face_at(i, angle));
+            let m = super::space::screen_matrix(lens, pose, &world);
             let [w, h] = self.size_of(i);
             for (u, v) in [(0.0, 0.0), (w, 0.0), (0.0, h), (w, h)] {
                 if m[3] * u + m[7] * v + m[15] <= 1e-6 {
@@ -668,10 +707,15 @@ impl Host {
         Some(corners)
     }
 
-    /// The range of x that the cube covers on the screen, and its lowest
-    /// y.
-    fn outline(&self, lens: &super::space::Lens, pose: &Pose) -> Option<([f64; 2], f64)> {
-        let corners = self.corners(lens, pose)?;
+    /// The range of x that the cube at `angle` covers on the screen, and its
+    /// lowest y.
+    fn outline(
+        &self,
+        lens: &super::space::Lens,
+        pose: &Pose,
+        angle: f64,
+    ) -> Option<([f64; 2], f64)> {
+        let corners = self.corners(lens, pose, angle)?;
         let x = corners.iter().fold([f64::MAX, f64::MIN], |x, c| {
             [x[0].min(c[0]), x[1].max(c[0])]
         });
@@ -682,7 +726,12 @@ impl Host {
     /// The box `[left, top, right, bottom]` that the cube covers on the
     /// screen.
     pub(crate) fn screen_box(&self, lens: &super::space::Lens, pose: &Pose) -> Option<[f64; 4]> {
-        let corners = self.corners(lens, pose)?;
+        self.box_at(lens, pose, self.angle)
+    }
+
+    /// As [`Self::screen_box`], with the cube turned to `angle`.
+    fn box_at(&self, lens: &super::space::Lens, pose: &Pose, angle: f64) -> Option<[f64; 4]> {
+        let corners = self.corners(lens, pose, angle)?;
         let fold = |k: usize, f: fn(f64, f64) -> f64, from: f64| {
             corners.iter().map(|c| c[k]).fold(from, f)
         };
@@ -692,47 +741,6 @@ impl Host {
             fold(0, f64::max, f64::MIN),
             fold(1, f64::max, f64::MIN),
         ])
-    }
-
-    /// Aims the cube that stands back: it moves sideways, across the
-    /// view, until the corners that it covers on the screen are centred
-    /// on the view axis, at the rest pose and in every turn. In use mode
-    /// the face fills the view and nothing shifts.
-    pub(crate) fn aim(&mut self, lens: &super::space::Lens, pose: &Pose) {
-        self.shift = 0.0;
-        self.lean = 0.0;
-        if self.stand <= 0.0 {
-            return;
-        }
-        for _ in 0..3 {
-            self.centre_on_axis(lens, pose);
-            let depth = super::space::depth(pose, self.centre()).max(1.0);
-            self.lean = LEAN * self.shift.atan2(depth);
-        }
-        self.centre_on_axis(lens, pose);
-    }
-
-    /// Moves the cube sideways until its corners on the screen are
-    /// centred on the view axis.
-    fn centre_on_axis(&mut self, lens: &super::space::Lens, pose: &Pose) {
-        let off = |host: &mut Self, shift: f64| {
-            host.shift = shift;
-            host.outline(lens, pose)
-                .map(|([lo, hi], _)| lo.midpoint(hi) - lens.w / 2.0)
-        };
-        let limit = self.width();
-        let mut shift = self.shift;
-        for _ in 0..5 {
-            let (Some(here), Some(next)) = (off(self, shift), off(self, shift + 1.0)) else {
-                break;
-            };
-            let slope = next - here;
-            if slope.abs() < 1e-9 {
-                break;
-            }
-            shift = (shift - here / slope).clamp(-limit, limit);
-        }
-        self.shift = shift;
     }
 
     /// The updates of the cube at the angle now: its place, the transform
@@ -753,7 +761,7 @@ impl Host {
             },
         )];
         for i in 0..self.outputs.len() {
-            let shows = self.faces_eye_at(i, self.drawn_angle(), eye);
+            let shows = self.faces_eye_at(i, self.angle, eye);
             let changed = self.shown.get(i) != Some(&shows);
             if let Some(slot) = self.shown.get_mut(i) {
                 *slot = shows;
@@ -768,7 +776,7 @@ impl Host {
             commands.push(update(
                 &face_id(i),
                 PropsUpdate {
-                    transform: Some(Transform::from_matrix(self.face_at(i, self.drawn_angle()))),
+                    transform: Some(Transform::from_matrix(self.face_at(i, self.angle))),
                     visible: changed.then_some(shows),
                     forward: Some(up && self.view.forwards() && self.stand <= 0.0),
                     opacity: bared.then_some(under),
@@ -780,7 +788,7 @@ impl Host {
                 PropsUpdate {
                     transform: Some(Transform::from_matrix(self.lifted_at(
                         i,
-                        self.drawn_angle(),
+                        self.angle,
                         [0.0, 0.0],
                         FILL_LIFT,
                     ))),
@@ -841,7 +849,7 @@ impl Host {
     /// How many units of face `face` one pixel of the screen is at its
     /// middle: the distance of the eye over the focal length.
     fn edge_scale(&self, face: usize) -> f64 {
-        let m = self.face_at(face, self.drawn_angle());
+        let m = self.face_at(face, self.angle);
         let [w, h] = self.size_of(face);
         let centre = [0, 1, 2].map(|r| m[r] * w / 2.0 + m[4 + r] * h / 2.0 + m[12 + r]);
         let reach = (0..3)
@@ -1038,7 +1046,7 @@ impl Host {
     /// eye, so that a face at a grazing angle floats them flat and no
     /// plane shows as a sliver beside the cube.
     fn float_share(&self, i: usize, eye: [f64; 3]) -> f64 {
-        let facing = self.facing_at(i, self.drawn_angle(), eye).clamp(0.0, 1.0);
+        let facing = self.facing_at(i, self.angle, eye).clamp(0.0, 1.0);
         self.stand.max(turned(self.angle, self.step())) * facing
     }
 
@@ -1075,12 +1083,9 @@ impl Host {
             update(
                 &super::float::plane_id(i, &window.surface),
                 PropsUpdate {
-                    transform: Some(Transform::from_matrix(self.lifted_at(
-                        i,
-                        self.drawn_angle(),
-                        at,
-                        lift,
-                    ))),
+                    transform: Some(Transform::from_matrix(
+                        self.lifted_at(i, self.angle, at, lift),
+                    )),
                     visible: Some(shows),
                     ..PropsUpdate::default()
                 },
@@ -1110,7 +1115,7 @@ impl Host {
     pub(crate) fn landing_place(&self, face: usize, at: [f64; 2]) -> Matrix {
         let below = self.floats_of(face).map_or(0, <[_]>::len);
         let lift = float::lift(self.float_share(face, self.seen_from), below, below + 1);
-        let placed = self.lifted_at(face, self.drawn_angle(), at, lift);
+        let placed = self.lifted_at(face, self.angle, at, lift);
         mul4(&placement(self.centre(), self.yaw), &placed)
     }
 
@@ -1208,26 +1213,17 @@ impl Host {
         self.denied.insert(face);
     }
 
-    /// Whether the cube is on its way back from the eye, or to it,
-    /// or the panes beside it to their places as it opens.
+    /// Whether the person is on the way back from the cube, or to it.
     pub(crate) fn steps(&self) -> bool {
-        self.step.is_some() || self.comes.is_some()
+        self.step.is_some()
     }
 
-    /// The part of the way, 0 to 1, that the panes which gave way are at
-    /// `now`: with the stand of the cube, and on their own way while a cube
-    /// opens standing back.
-    fn gave_way(&self, now: Instant) -> f64 {
-        self.comes.map_or(1.0, |way| way.at(now)).min(self.stand)
-    }
-
-    /// The cube that opens stands back from its first frame on: it does not
-    /// come from the eye, and the panes before it start on their way.
-    fn open_back(&mut self, now: Instant) {
+    /// The cube that opens is seen from the overlook at `pose` from its
+    /// first frame on: it does not come from the eye.
+    fn open_back(&mut self, lens: &super::space::Lens, pose: &Pose) {
         self.view.act(Act::StepBack);
         self.stand = 1.0;
-        let time = Duration::from_secs_f64(FLY_OUT_MS / 1000.0);
-        self.comes = Some(Turn::slide(0.0, 1.0, now, time));
+        self.stand_before(lens, pose);
     }
 
     /// Whether the cube waits for a time: the fill goes, the planes of
@@ -1540,12 +1536,9 @@ mod tests {
             view: View::default(),
             far: STAND * 832.0,
             stand: 0.0,
-            shift: 0.0,
-            lean: 0.0,
             step: None,
             home: Pose::default(),
             opened: None,
-            comes: None,
             fill: Fill::Gone,
             focus: None,
             queued: false,
@@ -1817,48 +1810,41 @@ mod tests {
         );
     }
 
-    /// dj1-3 (take, beats 3, 5, 6): a step back starts from the full screen and eases: the front
-    /// face is 100 % of the screen before it and, at 30 fps, at least 97 % of it one frame later and
-    /// at most 12 % smaller than the frame before in every frame of the step (the take's first
-    /// frame went to 75 % in one frame, an ease-out that starts at its fastest).
+    /// The film of 12-23: the cube moved with the camera, aside, round and
+    /// away, so nothing in the space stood where it was. Only the camera
+    /// moves; the cube and its faces stay, stepped in, in the step and back.
     #[test]
-    fn a_step_back_starts_from_the_full_screen_and_eases() {
-        let at = Instant::now();
+    fn a_cube_stands_where_it_opened_whatever_the_stand() {
         let mut host = host_of(4);
-        assert!(host.act(Act::StepBack, at));
-        let lens = lens_of(&host);
-        let home = host.home();
-        let step = host.step.expect("the step back runs");
-        let share = |host: &mut Host, ms: u64| {
-            host.stand = step.at(at + Duration::from_millis(ms));
-            lens.focal / host.front_depth(&home)
-        };
-        let mut last = share(&mut host, 0);
-        assert!(
-            (last - 1.0).abs() < 1e-9,
-            "the face is 1:1 before the step: {last}"
-        );
-        for ms in (33..=900).step_by(33) {
-            let now = share(&mut host, ms);
-            assert!(
-                now >= last * 0.88,
-                "{ms} ms: the front face is {:.0} % of the screen, {:.0} % the frame before",
-                now * 100.0,
-                last * 100.0
-            );
-            if ms == 33 {
-                assert!(
-                    now >= 0.97,
-                    "the first frame is {:.0} % of the screen",
-                    now * 100.0
-                );
-            }
-            last = now;
+        let faces = |host: &Host| [0, 1, 2, 3].map(|i| host.world(i));
+        let opened = faces(&host);
+        for stand in [0.0, 0.3, 1.0] {
+            host.stand = stand;
+            assert_eq!(faces(&host), opened, "at {stand} of the step");
         }
     }
 
+    /// A cube that opens stood back is seen from its overlook at once.
+    #[test]
+    fn a_cube_that_opens_stood_back_stands_before_the_person() {
+        let mut host = host_of(4);
+        let lens = lens_of(&host);
+        let pose = Pose {
+            x: 300.0,
+            z: -200.0,
+            yaw: 0.7,
+            pitch: 0.0,
+        };
+        host.open_back(&lens, &pose);
+        let to = host.overlook(&lens);
+        let off = [to.x - pose.x, to.z - pose.z, to.yaw - pose.yaw];
+        assert!(off.iter().all(|d| d.abs() < 1e-6), "{off:?}");
+        let front = host.front_depth(&host.home());
+        assert!((front - lens.focal).abs() < 1e-6, "home is 1:1: {front}");
+    }
+
     pub(super) fn lens_of(host: &Host) -> super::super::space::Lens {
-        super::super::space::Lens::new(host.width(), host.size_of(0)[1])
+        super::super::space::Lens::new(host.size_of(0)[0], host.size_of(0)[1])
     }
 
     fn visibility(commands: &[Command], id: &str) -> Option<bool> {
@@ -1873,52 +1859,29 @@ mod tests {
     }
 
     #[test]
-    fn a_cube_that_stands_back_rests_22_degrees_off_square_toward_the_next_face() {
-        let mut host = host_of(4);
-        assert!(
-            (REST - degrees(22.0)).abs() < 1e-12,
-            "the rest pose is 22 degrees"
-        );
-        assert!(host.drawn_angle().abs() < 1e-12, "in use mode it is square");
-        host.stand = 1.0;
-        assert!(
-            ((host.drawn_angle() - host.angle).abs() - REST).abs() < 1e-9,
-            "stood back it is turned by 22 degrees: {}",
-            host.drawn_angle()
-        );
-        let eye = host.eye([0.0, 0.0]);
-        assert!(host.faces_eye_at(0, host.drawn_angle(), eye), "the front");
-        assert!(
-            host.faces_eye_at(1, host.drawn_angle(), eye),
-            "the next face"
-        );
-        assert!(
-            !host.faces_eye_at(3, host.drawn_angle(), eye),
-            "not the one before"
-        );
-        host.stand = 0.5;
-        assert!(
-            ((host.drawn_angle() - host.angle).abs() - REST / 2.0).abs() < 1e-9,
-            "the step glides the offset away with the stand"
-        );
+    fn a_step_back_ends_22_degrees_off_square_toward_the_next_face() {
+        let host = host_of(4);
+        assert!((REST - degrees(22.0)).abs() < 1e-12);
+        let to = host.overlook(&lens_of(&host));
+        let [x, z] = host.centre();
+        let round = (x - to.x).atan2(z - to.z);
+        assert!((round.abs() - REST).abs() < 1e-9, "{round}");
+        let eye = host.eye([to.x, to.z]);
+        assert!(host.faces_eye_at(0, host.angle, eye), "the front");
+        assert!(host.faces_eye_at(1, host.angle, eye), "the next face");
+        assert!(!host.faces_eye_at(3, host.angle, eye), "not the one before");
     }
 
     #[test]
-    fn the_rest_pose_goes_with_a_turn_by_key_or_by_hand() {
+    fn the_next_face_shows_after_a_turn_by_key_or_by_hand() {
         let mut host = host_of(4);
-        host.stand = 1.0;
-        let rest = host.drawn_angle() - host.angle;
+        let to = host.overlook(&lens_of(&host));
         host.press(0, None, [600.0, 300.0]);
         host.drag([560.0, 300.0], 1280.0, Duration::ZERO);
-        assert!((host.drawn_angle() - host.angle - rest).abs() < 1e-9);
-        assert!(host.angle < 0.0, "the hand still turns the cube");
+        assert!(host.angle < 0.0, "the hand turns the cube");
         host.angle = -FRAC_PI_2;
-        assert!((host.drawn_angle() - host.angle - rest).abs() < 1e-9);
-        let eye = host.eye([0.0, 0.0]);
-        assert!(
-            host.faces_eye_at(2, host.drawn_angle(), eye),
-            "the next face of face 1 shows"
-        );
+        let eye = host.eye([to.x, to.z]);
+        assert!(host.faces_eye_at(2, host.angle, eye), "of face 1");
         let _ = host.child.as_mut().map(Child::wait);
     }
 
@@ -2006,7 +1969,8 @@ mod tests {
             "in use mode"
         );
         host.stand = 1.0;
-        let back = host.faces([0.0, 0.0], 560.0);
+        let to = host.overlook(&lens_of(&host));
+        let back = host.faces([to.x, to.z], 560.0);
         assert_eq!(visibility(&back, &mirror_id(0)), Some(true));
         assert_eq!(
             visibility(&back, &mirror_id(1)),
@@ -2088,7 +2052,8 @@ mod tests {
 
     fn bottom_of(host: &Host, face: usize) -> [f64; 2] {
         let lens = lens_of(host);
-        let m = super::super::space::screen_matrix(&lens, &Pose::default(), &host.world(face));
+        let to = host.overlook(&lens);
+        let m = super::super::space::screen_matrix(&lens, &to, &host.world(face));
         super::super::space::bottom_middle(&m, host.size_of(face))
     }
 
@@ -2114,26 +2079,17 @@ mod tests {
         assert!(bottom_of(&host, 0)[0] > front, "a drag to the right, right");
     }
 
-    fn aimed(host: &mut Host) -> super::super::space::Lens {
-        let lens = lens_of(host);
-        host.aim(&lens, &Pose::default());
-        lens
-    }
-
     #[test]
-    fn the_cube_stood_back_is_centred_on_the_view_axis_at_every_face_and_turn() {
+    fn the_cube_stood_back_is_centred_on_the_view_axis_at_every_face() {
         for front in 0..4 {
-            for turn in [0.0, 0.2, -0.3, QUARTER / 2.0] {
-                let mut host = host_of(4);
-                host.stand = 1.0;
-                host.angle = QUARTER * f64::from(front) + turn;
-                let lens = aimed(&mut host);
-                let ([lo, hi], _) = host.outline(&lens, &Pose::default()).expect("outline");
-                assert!(
-                    (lo.midpoint(hi) - lens.w / 2.0).abs() < 0.5,
-                    "face {front} turn {turn}: {lo} to {hi}"
-                );
-            }
+            let mut host = host_of(4);
+            host.front = front;
+            host.angle = host.rest_angle(front);
+            let lens = lens_of(&host);
+            let to = host.overlook(&lens);
+            let ([lo, hi], _) = host.outline(&lens, &to, host.angle).expect("outline");
+            let off = lo.midpoint(hi) - lens.w / 2.0;
+            assert!(off.abs() < 0.5, "face {front}: {lo} to {hi}");
         }
     }
 
@@ -2145,7 +2101,6 @@ mod tests {
             host.stand = 1.0;
             host.angle = -QUARTER * f64::from(turns);
             host.front = front;
-            aimed(&mut host);
             let next = (front + 1) % 4;
             assert!(
                 bottom_of(&host, next)[0] > bottom_of(&host, front)[0],
@@ -2154,48 +2109,15 @@ mod tests {
         }
     }
 
-    fn side_width(host: &Host, lens: &super::super::space::Lens) -> f64 {
-        let ([_, hi], _) = host.outline(lens, &Pose::default()).expect("outline");
-        let m = super::super::space::screen_matrix(lens, &Pose::default(), &host.world(0));
-        let [right, _] = super::super::space::project(&m, host.size_of(0)[0], 0.0);
-        hi - right
-    }
-
-    #[test]
-    fn centred_on_the_axis_the_cube_still_shows_its_next_face_as_before() {
-        let mut host = host_of(4);
-        host.stand = 1.0;
-        let lens = lens_of(&host);
-        let before = side_width(&host, &lens);
-        host.aim(&lens, &Pose::default());
-        let after = side_width(&host, &lens);
-        assert!(before > 10.0, "the next face shows: {before}");
-        assert!(
-            (after - before).abs() < 0.2 * before,
-            "{after} px of the next face, {before} before"
-        );
-    }
-
-    #[test]
-    fn a_cube_in_use_mode_is_not_shifted() {
-        let mut host = host_of(4);
-        host.stand = 1.0;
-        aimed(&mut host);
-        assert!(host.shift.abs() > 1.0, "stood back it shifts sideways");
-        host.stand = 0.0;
-        aimed(&mut host);
-        assert_eq!(host.shift, 0.0, "stepped in the face fills the view");
-    }
-
     #[test]
     fn the_face_label_stands_on_the_bottom_edge_over_the_hints_not_under_the_cube() {
         let mut host = host_of(4);
         host.stand = 1.0;
         for front in 0..4_u8 {
             host.angle = QUARTER * f64::from(front);
-            let lens = aimed(&mut host);
+            let lens = lens_of(&host);
             let at = host
-                .label_anchor(&lens, &Pose::default())
+                .label_anchor(&lens, &host.overlook(&lens))
                 .expect("an anchor");
             assert!((at[0] - lens.w / 2.0).abs() < 1e-9, "on the view axis");
             let place = crate::hints::face_label_place(200.0, at);

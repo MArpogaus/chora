@@ -1077,7 +1077,9 @@ impl Construct {
         ];
         let (from, yaw) = (moving.at, moving.yaw);
         let size = self.panes[i].size;
-        let cube = self.standing_cube().map(|(_, b)| b);
+        let cube = (self.cube.as_ref())
+            .filter(|host| !host.view().forwards())
+            .and_then(|host| host.screen_box(&self.lens, &self.pose));
         let bounds = self.cylinder_bounds();
         let Some(mut moving) = self.moving.take() else {
             return Ok(());

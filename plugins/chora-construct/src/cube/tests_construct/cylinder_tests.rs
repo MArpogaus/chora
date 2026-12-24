@@ -412,7 +412,7 @@ fn a_seated_pane_does_not_give_way_to_the_cube() {
     let mut host = host_of(4);
     host.stand = 1.0;
     construct.cube = Some(host);
-    construct.make_rooms(true).unwrap();
+    super::laid(&mut construct);
     assert!(!construct.make_room(0, None).unwrap());
     assert_eq!(construct.panes[0].at, at);
 }

@@ -85,8 +85,7 @@ impl Construct {
         );
         host.opened = Some(chora_kit::clock::now());
         if back {
-            host.open_back(chora_kit::clock::now());
-            host.aim(&self.lens, &self.pose);
+            host.open_back(&self.lens, &self.pose);
         }
         let mut commands = vec![cube_group()];
         commands.extend(self.face_nodes(&outputs, &*host.shape));
@@ -123,8 +122,7 @@ impl Construct {
         let reach = if back { 0.0 } else { host.shape.reach() };
         self.cube = Some(host);
         if back {
-            self.make_way();
-            self.make_rooms(false)?;
+            self.make_way()?;
         }
         self.covered_focus_to_nobody()?;
         self.open_modes()?;
@@ -186,8 +184,6 @@ impl Construct {
             view: View::default(),
             far: STAND * self.lens.focal,
             stand: 0.0,
-            shift: 0.0,
-            lean: 0.0,
             step: None,
             home: self.pose,
             focus: None,
@@ -206,7 +202,6 @@ impl Construct {
             put_later: None,
             drops_later: Vec::new(),
             opened: None,
-            comes: None,
             fill: Fill::Stays,
         };
         host.seen_from = host.eye([self.pose.x, self.pose.z]);
@@ -315,6 +310,7 @@ impl Construct {
             return Ok(());
         };
         let now = chora_kit::clock::now();
+        let before = self.pose == host.before_the_turn();
         if let Some(turn) = host.turn {
             host.angle = turn.at(now);
             if turn.done(now) {
@@ -323,7 +319,6 @@ impl Construct {
                 host.view.turn_ended();
             }
         }
-        host.comes = host.comes.filter(|way| !way.done(now));
         if let Some(step) = host.step {
             host.stand = step.at(now);
             if step.done(now) {
@@ -331,29 +326,20 @@ impl Construct {
                 host.step = None;
             }
         }
-        self.move_asides()?;
+        if before {
+            self.pose = host.before_the_turn();
+        }
         self.frame()?;
         self.sync_float()
     }
 
-    /// The updates of the faces of the cube, aimed from where the person stood
-    /// during a flight to a pane and in it, else from the pose now, and of the
-    /// lit edge.
+    /// The updates of the faces of the cube, and of the lit edge.
     pub(crate) fn cube_faces(&mut self) -> Vec<Command> {
         let eye = [self.pose.x, self.pose.z];
         let ground = self.lens.ground;
-        let (lens, pose) = (self.lens, self.pose);
-        let opens = (self.cube.as_ref()).filter(|host| host.comes.is_some());
-        let stood = match (&self.glide, &self.flown) {
-            _ if opens.is_some() => opens.map_or(pose, Host::home),
-            (Some(g), _) if g.zoom.is_some() => g.into.as_ref().map_or(g.to, |f| f.back),
-            (_, Some(f)) => f.back,
-            _ => pose,
-        };
         let Some(host) = self.cube.as_mut() else {
             return Vec::new();
         };
-        host.aim(&lens, &stood);
         let mut commands = host.faces(eye, ground);
         let plan = host.edge_plan();
         commands.extend(self.edge_commands(plan));
@@ -413,7 +399,6 @@ impl Construct {
             .map(|id| Command::Remove { id, to: None })
             .collect();
         self.rt.conn.try_apply(removed)?;
-        self.move_asides()?;
         self.close_modes()
     }
 
@@ -517,7 +502,7 @@ impl Construct {
         let style = &self.settings.value.style;
         let [r, g, b] = style.accent;
         let size = host.size_of(face);
-        let angle = host.drawn_angle();
+        let angle = host.angle;
         let lit = PropsUpdate {
             visible: Some(true),
             opacity: Some(1.0),

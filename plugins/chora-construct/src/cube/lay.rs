@@ -24,12 +24,6 @@ type Rows = (Vec<usize>, Vec<usize>);
 const CLEAR_AREA: f64 = 100.0;
 
 impl Construct {
-    /// The place of the pane `k` that it keeps: beside the shape for a pane that gave way, else where it is.
-    pub(super) fn resting(&self, k: usize) -> ([f64; 2], f64) {
-        let pane = &self.panes[k];
-        (self.asides.get(&pane.name)).map_or((pane.at, pane.yaw), |aside| aside.beside)
-    }
-
     /// The panes that lie on a side of the `cube` box on the screen, other than `skip`, each with its
     /// centre across, and the boxes with their labels of all the panes that show, other than `skip`.
     /// A pane behind the cube is no member of a side.
@@ -38,15 +32,16 @@ impl Construct {
         cube: [f64; 4],
         skip: &[usize],
     ) -> (Members, Members, Vec<[f64; 4]>) {
+        let from = self.viewpoint();
         let (mut left, mut right, mut boxes) = (Vec::new(), Vec::new(), Vec::new());
         for k in (0..self.panes.len()).filter(|k| !skip.contains(k)) {
             let seated = self.seated(&self.panes[k].name);
-            let (at, yaw) = self.resting(k);
+            let (at, yaw) = (self.panes[k].at, self.panes[k].yaw);
             let size = self.panes[k].size;
-            if space::depth(&self.pose, at) <= 0.0 {
+            if space::depth(&from, at) <= 0.0 {
                 continue;
             }
-            let Some(b) = space::screen_box(&self.lens, &self.pose, at, size, yaw) else {
+            let Some(b) = space::screen_box(&self.lens, &from, at, size, yaw) else {
                 continue;
             };
             let label = self.label_of(k);
@@ -70,7 +65,7 @@ impl Construct {
     /// no place at all.
     pub(crate) fn lay(&mut self, i: usize, skip: &[usize], near_x: f64) -> Option<Moves> {
         let (centre, cube) = self.cube_to_clear()?;
-        let depth = space::depth(&self.pose, centre);
+        let depth = space::depth(&self.viewpoint(), centre);
         let skipped: Vec<usize> = skip.iter().copied().chain([i]).collect();
         let (mut left, mut right, boxes) = self.side_members(cube, &skipped);
         let middle = f64::midpoint(cube[0], cube[2]);
@@ -193,7 +188,8 @@ impl Construct {
         let mut aim = edge;
         let mut found = None;
         for _ in 0..6 {
-            let (at, b) = space::slot_beside(&self.lens, &self.pose, size, (aim, 0.0, wide), left)?;
+            let (at, b) =
+                space::slot_beside(&self.lens, &self.viewpoint(), size, (aim, 0.0, wide), left)?;
             let miss = edge - if left { b[2] } else { b[0] };
             found = Some((at, b));
             if miss.abs() < 0.25 {
@@ -207,7 +203,7 @@ impl Construct {
     /// The `places` of a laid row, less the panes that stay where they are: the pane `i` always moves.
     fn changed(&self, i: usize, places: Moves) -> Moves {
         let stays = |k: usize, at: [f64; 2]| {
-            let here = self.resting(k).0;
+            let here = self.panes[k].at;
             k != i && (here[0] - at[0]).hypot(here[1] - at[1]) < 0.5
         };
         places

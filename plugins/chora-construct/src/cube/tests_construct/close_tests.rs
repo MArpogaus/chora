@@ -22,7 +22,6 @@ pub(super) fn in_a_face_beside_a_pane(tag: &str, focused: bool) -> (Construct, F
     assert!(host.act(Act::StepIn, Instant::now()), "the cube steps in");
     host.step = None;
     host.stand = 0.0;
-    construct.step_asides();
     {
         let model = core.model();
         let mut model = model.lock().unwrap();

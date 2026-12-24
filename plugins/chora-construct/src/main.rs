@@ -784,8 +784,6 @@ struct Construct {
     glow: Option<PropsUpdate>,
     /// How far each pane that wobbles is from its place, for its shadow.
     drifts: HashMap<String, [f64; 2]>,
-    /// The panes that gave way to the cube that stands back, by name.
-    asides: BTreeMap<String, cube::Aside>,
     /// The cylinders in the space, and the glass that their cards and the
     /// notes were drawn with last.
     cylinders: Vec<cylinder::Cylinder>,
@@ -938,7 +936,6 @@ impl Construct {
             burnt: std::collections::BTreeSet::new(),
             glow: None,
             drifts: HashMap::new(),
-            asides: BTreeMap::new(),
             cylinders: Vec::new(),
             card_glass: None,
             glow_bend: wobble::GlowBend::default(),

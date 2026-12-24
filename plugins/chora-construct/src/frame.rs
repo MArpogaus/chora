@@ -242,7 +242,12 @@ impl Construct {
     /// The box `[left, top, right, bottom]` that a pane covers on the
     /// screen.
     pub(crate) fn screen_box_of(&self, pane: &Pane) -> [f64; 4] {
-        let m = space::pane_matrix(&self.lens, &self.pose, pane.at, pane.size, pane.yaw);
+        self.box_from(&self.pose, pane)
+    }
+
+    /// The box that a pane covers on the screen for a camera at `pose`.
+    pub(crate) fn box_from(&self, pose: &crate::Pose, pane: &Pane) -> [f64; 4] {
+        let m = space::pane_matrix(&self.lens, pose, pane.at, pane.size, pane.yaw);
         let [w, h] = pane.size;
         [(0.0, 0.0), (w, 0.0), (0.0, h), (w, h)]
             .map(|(u, v)| space::project(&m, u, v))
@@ -295,20 +300,16 @@ impl Construct {
     }
 
     /// Where the haze of the panes starts, in leash radii: at `HAZE[0]`;
-    /// while a cube is open behind the farthest pane from where the person
-    /// stands before it, so that the panes beside the cube are as clear as
-    /// its faces. A pane counts at the place it glides to, so that the haze
-    /// holds still through a step.
+    /// while a cube is open behind the farthest pane from its overlook, so
+    /// that the panes beside the cube are as clear as its faces, and the
+    /// haze holds still through a step.
     fn clear_to(&self) -> f64 {
         let near = crate::panes::HAZE[0];
         let Some(host) = self.cube.as_ref() else {
             return near;
         };
-        let eye = host.home;
-        let away = |pane: &Pane| {
-            let [x, z] = (self.asides.get(&pane.name)).map_or(pane.at, |a| a.beside.0);
-            (x - eye.x).hypot(z - eye.z)
-        };
+        let eye = host.overlook(&self.lens);
+        let away = |pane: &Pane| (pane.at[0] - eye.x).hypot(pane.at[1] - eye.z);
         let farthest = self.panes.iter().map(away).fold(0.0, f64::max);
         near.max((farthest - self.lens.focal) / self.radius())
     }

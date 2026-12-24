@@ -228,7 +228,7 @@ impl Construct {
     /// Shapes the glide of a flight into or out of a pane (co-95): the
     /// share follows the picture of the pane, and the way bends round
     /// the cube when the straight way would cross it.
-    fn shape_flight(&mut self, flying_in: bool) {
+    pub(crate) fn shape_flight(&mut self, flying_in: bool) {
         let focal = self.lens.focal;
         let round = self.cube.as_ref().map(super::cube::Host::round);
         let Some(glide) = self.glide.as_mut() else {
@@ -571,14 +571,18 @@ impl Construct {
             self.pose.x = bend(glide.from.x, via[0], glide.to.x);
             self.pose.z = bend(glide.from.z, via[1], glide.to.z);
         }
+        if k >= 1.0 {
+            self.pose = glide.to;
+        }
+        if let Some(host) = self.cube.as_ref().filter(|host| host.home() == glide.to) {
+            self.pose = host.clear_of_the_turn(&self.pose, share);
+        }
         if k < 1.0 {
             return self.frame();
         }
-        self.pose = glide.to;
         let into = self.glide.take().and_then(|g| g.into);
         if into.is_none() {
             self.unseen_focus_to_walk()?;
-            self.make_rooms(true)?;
         }
         self.frame()?;
         if let Some(flown) = into {

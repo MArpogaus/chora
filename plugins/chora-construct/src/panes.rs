@@ -272,7 +272,6 @@ impl Construct {
         };
         self.panes[i].put(to, eye);
         let name = self.panes[i].name.clone();
-        self.asides.remove(&name);
         if self.moving.as_ref().is_none_or(|m| m.name != name) {
             self.stand_up(&name);
         }

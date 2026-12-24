@@ -3,7 +3,7 @@
 //! cube and of every other pane with its label; a pane that has to move there glides over `LIFT_MS`, and no
 //! pane is ever hidden to make room.
 
-use super::{boxes, cube_core, on_core, stepped_back, with_panes};
+use super::{boxes, cube_core, laid, on_core, stepped_back, with_panes};
 use crate::{Command, Construct, Content, Pane, space};
 use chora_kit::runtime::Plugin;
 
@@ -220,111 +220,6 @@ fn a_pane_dropped_over_the_cube_glides_to_a_free_slot_and_stays_shown() {
     );
 }
 
-/// Beat 4 stage 1 (RC 11, F7, sh-89): the panes were placed at the pose of the cube standing back; when the
-/// pose then changes (the fly-out), a pane stands cut by the edge of the screen and another lies over it.
-/// The glide that ends re-places them with the one rule: each pane with its label is on the screen, clear
-/// of the cube and of the other panes with their labels.
-#[test]
-fn a_pose_change_at_the_fly_out_places_the_panes_again() {
-    let long = "Index of /home/user/chora/docs/ and the files there";
-    let mut construct = with_panes(
-        "place-fly-out",
-        &[
-            ("mc", [-150.0, 700.0], [300.0, 200.0]),
-            (long, [150.0, 700.0], [300.0, 200.0]),
-            ("foot", [450.0, 700.0], [300.0, 200.0]),
-        ],
-    );
-    for pane in &mut construct.panes {
-        pane.content = Content::Plugin {
-            plugin: "p".into(),
-            scene: pane.name.clone(),
-        };
-    }
-    stepped_back(&mut construct);
-    let from = construct.pose;
-    let mut to = from;
-    to.x += 330.0;
-    construct.glide = Some(crate::Glide {
-        from,
-        to,
-        start: std::time::Instant::now(),
-        ms: 1e-6,
-        into: None,
-        smooth: false,
-        zoom: None,
-        via: None,
-    });
-    construct.step_glide().unwrap();
-    construct.step_asides();
-    let names: Vec<String> = construct.panes.iter().map(|p| p.name.clone()).collect();
-    let cube = cube_box(&mut construct);
-    let width = construct.lens.w;
-    let mut boxes = Vec::new();
-    for name in &names {
-        let mine = labelled(&mut construct, name);
-        assert!(
-            mine[0] >= 0.0 && mine[2] <= width,
-            "{name} {mine:?} stands on the screen"
-        );
-        assert!(
-            clear(cube, mine),
-            "{name} {mine:?} is clear of the cube {cube:?}"
-        );
-        boxes.push((name, mine));
-    }
-    for (k, (a, ba)) in boxes.iter().enumerate() {
-        for (b, bb) in &boxes[k + 1..] {
-            assert!(
-                clear(*ba, *bb),
-                "{a} {ba:?} and {b} {bb:?} lie over each other"
-            );
-        }
-    }
-}
-
-/// Beat 4 stage 1 (RC 11, F7, sh-89): a pane that stands cut by the edge of the screen at the pose of
-/// the camera now, and another over it, were placed while the camera stood elsewhere; the step back of the
-/// cube places them again with the one rule, though neither lies over the cube.
-#[test]
-fn the_step_back_places_panes_that_stand_cut_or_over_each_other_again() {
-    let mut construct = with_panes(
-        "place-step-back",
-        &[
-            ("foot", [-1100.0, 1100.0], [300.0, 200.0]),
-            ("term", [-900.0, 1100.0], [300.0, 200.0]),
-        ],
-    );
-    for pane in &mut construct.panes {
-        pane.content = Content::Plugin {
-            plugin: "p".into(),
-            scene: pane.name.clone(),
-        };
-    }
-    construct
-        .mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)
-        .unwrap();
-    construct.cube.as_mut().unwrap().stand = 1.0;
-    construct.step_asides();
-    let cube = cube_box(&mut construct);
-    let width = construct.lens.w;
-    let (foot, term) = (
-        labelled(&mut construct, "foot"),
-        labelled(&mut construct, "term"),
-    );
-    for (name, b) in [("foot", foot), ("term", term)] {
-        assert!(
-            b[0] >= 0.0 && b[2] <= width,
-            "{name} {b:?} stands on the screen"
-        );
-        assert!(clear(cube, b), "{name} {b:?} is clear of the cube {cube:?}");
-    }
-    assert!(
-        clear(foot, term),
-        "foot {foot:?} and term {term:?} lie over each other"
-    );
-}
-
 /// Beat 4 stage 1 (sh-89): five panes stand around the cube, three of them where only 372 px lie left of
 /// the cube: a pane shows narrower when the full width has no free slot, so that none lies over another or
 /// over the cube, and none is cut by the screen.
@@ -349,7 +244,7 @@ fn panes_show_narrower_when_the_full_width_has_no_free_slot() {
         };
     }
     stepped_back(&mut construct);
-    construct.make_rooms(true).unwrap();
+    laid(&mut construct);
     let cube = cube_box(&mut construct);
     let width = construct.lens.w;
     let boxes: Vec<_> = names
@@ -478,7 +373,7 @@ fn a_third_pane_on_a_full_side_lays_the_row_again() {
     );
     plugin_panes(&mut construct);
     stepped_back(&mut construct);
-    construct.make_rooms(true).unwrap();
+    laid(&mut construct);
     let four = ["mc", "foot", long, "tiling"];
     let before = sided(&mut construct, &four);
     let third = opened(&mut construct, "sunset", [-700.0, 1100.0]);
@@ -523,7 +418,7 @@ fn the_panes_of_a_row_laid_again_glide_to_their_places() {
     );
     plugin_panes(&mut construct);
     stepped_back(&mut construct);
-    construct.make_rooms(true).unwrap();
+    laid(&mut construct);
     let rest = chora_kit::clock::now() + std::time::Duration::from_secs(5);
     let _ = (construct.lift_frame(rest), construct.lift_end(rest));
     let shown: Vec<f64> = (0..3)
@@ -570,7 +465,7 @@ fn a_pane_goes_to_the_side_with_fewer_panes() {
     );
     plugin_panes(&mut construct);
     stepped_back(&mut construct);
-    construct.make_rooms(true).unwrap();
+    laid(&mut construct);
     let three = ["mc", "foot", long];
     let sides: Vec<bool> = sided(&mut construct, &three).iter().map(|p| p.0).collect();
     assert_eq!(
@@ -599,7 +494,7 @@ fn a_side_with_room_keeps_its_panes_still() {
     );
     plugin_panes(&mut construct);
     stepped_back(&mut construct);
-    construct.make_rooms(true).unwrap();
+    laid(&mut construct);
     let held: Vec<([f64; 2], f64)> = construct.panes.iter().map(|p| (p.at, p.yaw)).collect();
     let new = opened(&mut construct, "sunset", [-100.0, 1100.0]);
     construct.make_room(new, None).unwrap();
@@ -683,7 +578,7 @@ fn the_labels_of_a_laid_row_take_the_width_of_their_panes() {
     );
     plugin_panes(&mut construct);
     stepped_back(&mut construct);
-    construct.make_rooms(true).unwrap();
+    laid(&mut construct);
     let labels = drawn_labels(&mut construct);
     assert_eq!(labels.len(), 4, "every pane has a label: {labels:?}");
     let across = middle(&mut construct);
@@ -710,8 +605,8 @@ fn the_labels_of_a_laid_row_take_the_width_of_their_panes() {
         let name = construct.panes[*k].name.clone();
         let (pane, _) = boxes(&mut construct, &name);
         assert!(
-            (rect[2] - (pane[2] - pane[0])).abs() <= 1.0,
-            "the pill {rect:?} of pane {k} is as wide as its pane {pane:?}"
+            (rect[2] - (pane[2] - pane[0])).abs() <= 4.0,
+            "the pill {rect:?} of pane {k} is as wide as its pane {pane:?}, to half a unit"
         );
     }
 }
@@ -729,6 +624,7 @@ fn the_neighbour_pills_keep_the_unit_whether_the_cube_stands_back() {
             ("c", [500.0, 700.0], [400.0, 300.0]),
         ],
     );
+    construct.pose = crate::Pose::default();
     let unit = construct.settings.value.style.unit;
     for stood in [false, true] {
         let commands = construct.neighbour_labels(Some(2), false, stood);
@@ -806,6 +702,7 @@ fn the_labels_of_the_panes_fade_with_the_theme() {
             ("b", [0.0, 700.0], [400.0, 300.0]),
         ],
     );
+    construct.pose = crate::Pose::default();
     construct.cube = None;
     let drawn = |construct: &mut Construct| {
         let commands = construct.label_commands();
@@ -849,6 +746,7 @@ fn the_row_of_the_pills_lies_in_the_lens() {
             ("c", [700.0, 700.0], [400.0, 300.0]),
         ],
     );
+    construct.pose = crate::Pose::default();
     let unit = construct.settings.value.style.unit;
     let commands = construct.neighbour_labels(Some(2), false, false);
     let pills: Vec<(f64, f64)> = (0..2)

@@ -228,14 +228,14 @@ cube turns.
 
 ## The cube at rest
 
-Stood back, the cube rests 14 degrees off square, turned toward the next
-face, so that its depth and a sliver of the next face show at the
-right. The faces stand to the right in the order of their numbers: a
-drag to the left, like the key `Ctrl+Alt+Right`, brings the next face. The camera
-stays at the mid height of the cube, and the cube stands back far enough
-that the next face shows at that angle. The turn by key or by hand
-starts from this pose and keeps it. A step in glides the 14 degrees away
-with the step, over 380 ms, so that in use mode the face is square and
+Stood back, the camera looks at the cube 22 degrees off square, from the
+side of the next face, so that the depth of the cube and a sliver of the
+next face show at the right. The faces stand to the right in the order of
+their numbers: a drag to the left, like the key `Ctrl+Alt+Right`, brings
+the next face. The camera stays at the mid height of the cube, and stands
+back far enough that the next face shows at that angle. The cube turns by
+key or by hand and never moves. A step in flies the camera home before the
+front face, over 380 ms, so that in use mode the face is square and
 at 1:1: a 1 px line of the face is 1 px on the screen. The cube has the
 floor shadow and the mirror image in the floor that every pane has; a
 face that looks away has no mirror image, and none shows in use mode.
@@ -358,12 +358,15 @@ window list as `covered`. On a single screen the drag cannot leave the
 face, so a press on a title bar shows the hint "Ask the helper to pull
 this window out" until the button goes up (`cube.pull` does it). A pane
 that was pulled out or moved stays in
-view when the cube stands back, and a drag drops it on a face again. A
-pane in front of the cube, placed or not, such as a terminal that stood
-where the cube opened, moves beside the cube while the cube stands back,
-so that the cube shows whole and no window is lost behind it, and goes
-home when the cube steps in or closes. A pane that the front face would
-cover there, farther from the eye than the face and on the screen, gives
+view when the cube stands back, and a drag drops it on a face again. Only
+the camera moves on a step back and a step in: the cube stays where it
+opened, and the panes stay where they are. The camera goes back and round
+until the cube shows whole, 22 degrees off square, with the next face at
+its right. A pane in front of the cube, placed or not, such as a terminal
+that stood where the cube opened, makes way once: at the step back it
+glides beside the cube, so that the cube shows whole and no window is lost
+behind it, and there it stays. A pane that the front face covers once the
+camera is home, farther from the eye than the face and on the screen, gives
 its window to the face manager at the step in (co-83): it shows on the
 face at the front and has its entry in the taskbar, so none is lost behind
 the face. The key of the cube, `Super+C`, with a cube open steps back to

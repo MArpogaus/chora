@@ -727,11 +727,20 @@ fn the_outputs_are_added_together_and_a_refusal_takes_back_the_others() {
     );
 }
 
-/// A cube of two faces on a fake core, and a placed pane `name` of
-/// `size` at `at` in front of it.
+/// Gives `construct` a cube of two faces, stepped in, whose overlook is
+/// the default pose.
+fn with_cube(construct: &mut Construct) {
+    let mut host = host_of(2);
+    host.stand_before(&construct.lens, &crate::Pose::default());
+    construct.pose = host.home();
+    construct.cube = Some(host);
+}
+
+/// A cube of two faces on a fake core, stepped in, whose overlook is the
+/// default pose, and a placed pane `name` of `size` at `at` in front of it.
 fn with_panes(tag: &str, panes: &[(&str, [f64; 2], [f64; 2])]) -> Construct {
     let (mut construct, _core, _lines) = on_core(tag, cube_core(json!([])));
-    construct.cube = Some(host_of(2));
+    with_cube(&mut construct);
     for (name, at, size) in panes {
         construct.panes.push(crate::Pane {
             name: (*name).into(),
@@ -749,7 +758,7 @@ fn with_panes(tag: &str, panes: &[(&str, [f64; 2], [f64; 2])]) -> Construct {
 }
 
 /// Steps the cube of `construct` back as the person does, and lets the
-/// panes that gave way reach their places.
+/// panes that give way reach their places.
 fn stepped_back(construct: &mut Construct) {
     let stepped = construct
         .cube
@@ -757,10 +766,26 @@ fn stepped_back(construct: &mut Construct) {
         .unwrap()
         .act(Act::StepBack, Instant::now());
     assert!(stepped, "the cube steps back");
-    construct.make_way();
+    construct.make_way().unwrap();
     let host = construct.cube.as_mut().unwrap();
     (host.step, host.stand) = (None, 1.0);
-    construct.step_asides();
+    construct.pose = host.overlook(&construct.lens);
+    construct.lifts.clear();
+}
+
+/// Steps the cube in at once, with the camera at home.
+fn stepped_in(construct: &mut Construct) {
+    let host = construct.cube.as_mut().unwrap();
+    (host.step, host.stand) = (None, 0.0);
+    construct.pose = host.home();
+}
+
+/// Lays every pane by the one rule, in the order of the panes.
+fn laid(construct: &mut Construct) {
+    for i in 0..construct.panes.len() {
+        let from = construct.shows_at(i);
+        construct.make_room(i, Some(from)).unwrap();
+    }
 }
 
 /// The box that a pane covers on the screen, and the box of the cube
@@ -769,8 +794,7 @@ fn boxes(construct: &mut Construct, name: &str) -> ([f64; 4], [f64; 4]) {
     let (lens, pose) = (construct.lens, construct.pose);
     let pane = construct.panes.iter().find(|p| p.name == name).unwrap();
     let pane = construct.screen_box_of(pane);
-    let host = construct.cube.as_mut().unwrap();
-    host.aim(&lens, &pose);
+    let host = construct.cube.as_ref().unwrap();
     (pane, host.screen_box(&lens, &pose).unwrap())
 }
 
@@ -788,10 +812,9 @@ const PANE: [f64; 2] = [400.0, 300.0];
 fn a_placed_pane_in_front_of_the_cube_goes_beside_it_on_its_side() {
     for (x, side) in [(-200.0, -1.0), (200.0, 1.0)] {
         let mut construct = with_panes("aside-side", &[("p", [x, FRONT[1]], PANE)]);
-        let (before, _) = boxes(&mut construct, "p");
-        construct.cube.as_mut().unwrap().stand = 1.0;
-        let (_, cube) = boxes(&mut construct, "p");
-        construct.cube.as_mut().unwrap().stand = 0.0;
+        construct.pose = construct.viewpoint();
+        let (before, cube) = boxes(&mut construct, "p");
+        stepped_in(&mut construct);
         assert!(crate::frame::overlaps(cube, before), "it covers the cube");
         stepped_back(&mut construct);
         let (pane, cube) = boxes(&mut construct, "p");
@@ -819,8 +842,7 @@ fn a_pane_that_does_not_cover_the_cube_stays() {
     );
     construct.panes[0].placed = false;
     stepped_back(&mut construct);
-    let gave_way: Vec<&String> = construct.asides.keys().collect();
-    assert_eq!(gave_way, ["loose"], "only the pane in front gave way");
+    assert_ne!(at_of(&construct, "loose").0, [0.0, 700.0], "it gives way");
     for (name, at) in [("behind", [0.0, 5000.0]), ("clear", [-2500.0, 3000.0])] {
         assert_eq!(at_of(&construct, name), (at, 0.0), "{name}");
     }
@@ -839,7 +861,6 @@ fn two_panes_on_one_side_go_beside_the_cube_without_overlap() {
         ],
     );
     stepped_back(&mut construct);
-    assert_eq!(construct.asides.len(), 2);
     let ((far, cube), (near, _)) = (boxes(&mut construct, "far"), boxes(&mut construct, "near"));
     assert!(!crate::frame::overlaps(far, near), "{far:?} and {near:?}");
     assert!(!crate::frame::overlaps(cube, far) && !crate::frame::overlaps(cube, near));
@@ -865,58 +886,42 @@ fn panes_on_both_sides_go_to_their_own_sides() {
     assert!(l[2] <= cube[0] && r[0] >= cube[2], "{l:?} {cube:?} {r:?}");
 }
 
-/// A pane that gave way is home again, at the same place and the same
-/// turn, when the cube has stepped in or is gone, and no longer aside.
+/// The film of 12-23: the panes went beside the cube and home again with
+/// each step, and lay down anew when a flight of the camera ended. A pane
+/// that made way once has its place: steps, flights and a cube that closes
+/// move only the camera.
 #[test]
-fn a_pane_that_gave_way_goes_home_exactly_when_the_cube_steps_in_or_closes() {
-    for closes in [false, true] {
-        let mut construct = with_panes("aside-home", &[("p", [-200.0, 700.0], PANE)]);
-        construct.panes[0].yaw = 0.25;
-        let home = at_of(&construct, "p");
-        stepped_back(&mut construct);
-        assert_ne!(at_of(&construct, "p"), home, "it gave way");
-        assert_eq!(construct.asides.len(), 1);
-        if closes {
-            construct.cube = None;
-        } else {
-            let host = construct.cube.as_mut().unwrap();
-            host.stand = 0.0;
-            host.step = None;
+fn a_pane_moves_with_no_step_and_no_flight() {
+    let panes = [("p", [-200.0, 700.0], PANE), ("q", [-2500.0, 3000.0], PANE)];
+    let mut construct = with_panes("space-still", &panes);
+    stepped_back(&mut construct);
+    let at = |c: &Construct| ["p", "q"].map(|name| at_of(c, name));
+    let stands = at(&construct);
+    let mut ms = 0.0;
+    chora_kit::clock::set(Some(ms));
+    for act in [Act::StepIn, Act::StepBack, Act::StepIn] {
+        construct.mode_act(act, crate::modes::By::Method).unwrap();
+        while construct.glide.is_some() || construct.cube.as_ref().unwrap().steps() {
+            ms += 33.0;
+            assert!(ms < 20_000.0, "the step ends");
+            chora_kit::clock::set(Some(ms));
+            construct.animation_frame().unwrap();
+            assert_eq!(at(&construct), stands, "{act:?} at {ms}");
         }
-        construct.step_asides();
-        assert_eq!(at_of(&construct, "p"), home, "closes: {closes}");
-        assert!(construct.asides.is_empty(), "closes: {closes}");
     }
-}
-
-/// A pane that is still on its way (the cube steps in) is not home yet.
-#[test]
-fn a_pane_is_aside_until_the_step_in_has_ended() {
-    let mut construct = with_panes("aside-glide", &[("p", [-200.0, 700.0], PANE)]);
-    let home = at_of(&construct, "p");
-    stepped_back(&mut construct);
-    let beside = at_of(&construct, "p");
-    construct.cube.as_mut().unwrap().stand = 0.5;
-    construct.step_asides();
-    let halfway = at_of(&construct, "p");
-    assert!(halfway.0[0] > beside.0[0].min(home.0[0]) && halfway.0[0] < beside.0[0].max(home.0[0]));
-    assert_eq!(construct.asides.len(), 1, "still aside");
-}
-
-/// A pane that the person moves while the cube stands back stays where
-/// it was put: the move takes it out of the asides (panes.rs).
-#[test]
-fn a_pane_that_the_person_moves_while_aside_stays_there() {
-    let mut construct = with_panes("aside-moved", &[("p", [-200.0, 700.0], PANE)]);
-    stepped_back(&mut construct);
-    construct
-        .move_pane_facing(0, [900.0, 1500.0], [0.0, 0.0])
-        .unwrap();
-    assert!(construct.asides.is_empty(), "the move ends the aside");
-    let put = at_of(&construct, "p");
-    construct.cube.as_mut().unwrap().stand = 0.0;
-    construct.step_asides();
-    assert_eq!(at_of(&construct, "p"), put, "and the step in leaves it");
+    construct.cube = None;
+    construct.glide_to(
+        crate::Pose {
+            x: 330.0,
+            ..construct.pose
+        },
+        1.0,
+        None,
+    );
+    chora_kit::clock::set(Some(ms + 33.0));
+    construct.step_glide().unwrap();
+    assert_eq!(at(&construct), stands, "a flight ends");
+    chora_kit::clock::set(None);
 }
 
 /// The place beside the cube is inside the leash (rv-4): just past it at
@@ -924,12 +929,7 @@ fn a_pane_that_the_person_moves_while_aside_stays_there() {
 #[test]
 fn the_place_beside_the_cube_is_inside_the_leash() {
     let mut construct = with_panes("aside-leash", &[("p", [-200.0, 700.0], PANE)]);
-    let (lens, pose) = (construct.lens, construct.pose);
-    let host = construct.cube.as_mut().unwrap();
-    host.stand = 1.0;
-    host.aim(&lens, &pose);
-    let centre = host.centre();
-    host.stand = 0.0;
+    let centre = construct.cube.as_ref().unwrap().centre();
     construct.radius = Some(centre[0].hypot(centre[1]) * 1.02);
     stepped_back(&mut construct);
     let (at, _) = at_of(&construct, "p");
@@ -1295,7 +1295,18 @@ fn a_cube_that_opens_standing_back_never_fills_the_screen() {
         let shows = host.screen_box(&lens, &construct.pose).expect("it shows");
         assert!(shows[2] - shows[0] < 0.7 * lens.w, "{frame}: {shows:?}");
         assert!((construct.pose.z - stands.z).abs() < 1e-9, "{frame}: still");
-        let now = construct.panes[0].at;
+        construct.lifted().unwrap();
+        let drawn = construct.lift_frame(chora_kit::clock::now());
+        let place = drawn.iter().find_map(|command| match command {
+            Command::Update { id, props } if *id == construct.panes[0].node() => props.transform,
+            _ => None,
+        });
+        let m = place.map(|place| *place.matrix());
+        let middle = |m: chora_kit::geometry::Matrix| {
+            let [w, _] = construct.panes[0].size;
+            [m[0] * w / 2.0 + m[12], m[2] * w / 2.0 + m[14]]
+        };
+        let now = m.map_or(construct.panes[0].at, middle);
         longest = longest.max((now[0] - at[0]).hypot(now[1] - at[1]));
         at = now;
     }
@@ -1326,9 +1337,7 @@ fn a_window_ahead_shows_beside_the_cube_the_person_opens() {
         placed: false,
     });
     construct.cube_key();
-    let host = construct.cube.as_mut().expect("the key opens a cube");
-    host.comes = None;
-    construct.step_asides();
+    assert!(construct.cube.is_some(), "the key opens a cube");
     let pane = &construct.panes[0];
     assert!(
         construct.in_sight(pane) && !construct.backs.contains(&pane.name),
@@ -1449,7 +1458,7 @@ fn with_hint_bar_beside(name: &str, clients: Value) -> (Construct, FakeCore, Log
         props: PropsUpdate::default(),
     };
     construct.rt.conn.apply(vec![group]).unwrap();
-    construct.cube = Some(host_of(2));
+    with_cube(&mut construct);
     construct.panes.push(crate::Pane {
         name: "foot".into(),
         source: "s1".into(),
@@ -1669,10 +1678,7 @@ fn a_window_that_opens_while_the_cube_stands_back_shows_beside_it() {
     );
     assert_eq!(construct.beside_cube(), Some(0), "it is the pane beside");
     let put = at_of(&construct, "foot");
-    let host = construct.cube.as_mut().unwrap();
-    host.stand = 0.0;
-    host.step = None;
-    construct.step_asides();
+    stepped_in(&mut construct);
     assert_eq!(at_of(&construct, "foot"), put, "and the step in leaves it");
 }
 
@@ -1754,11 +1760,9 @@ fn a_window_that_opened_by_itself_is_not_given_to_the_faces_at_the_step_in() {
     construct.created(&free_window("s9", "foot"), true).unwrap();
     construct.book.keep("s9");
     assert_eq!(construct.panes.len(), 1, "the new window is a pane");
-    let host = construct.cube.as_mut().unwrap();
-    host.stand = 0.0;
-    host.step = None;
+    stepped_in(&mut construct);
     lines.lock().unwrap().clear();
-    construct.give_covered_asides();
+    construct.give_covered_panes();
     let said = lines.lock().unwrap().join("\n");
     assert!(
         !said.contains(r#""remove":{"id":"s9""#),
@@ -1800,7 +1804,6 @@ fn a_third_window_that_opens_beside_the_cube_covers_no_pane() {
         .map(|p| construct.screen_box_of(p))
         .collect();
     let cube = construct.cube.as_mut().unwrap();
-    cube.aim(&lens, &pose);
     let cube = cube.screen_box(&lens, &pose).unwrap();
     for (i, pane) in construct.panes.iter().enumerate() {
         let sight = crate::space::sight(&lens, &pose, pane.spot(), construct.radius());
@@ -1888,6 +1891,7 @@ fn no_pane_label_lies_on_a_cube_that_steps() {
     assert!(construct.neighbours.is_empty(), "a label on the way");
     let host = construct.cube.as_mut().unwrap();
     (host.step, host.stand) = (None, 1.0);
+    construct.pose = host.overlook(&construct.lens);
     construct.label_commands();
     assert_eq!(construct.neighbours.len(), 1, "the cube stands");
 }

@@ -629,7 +629,6 @@ impl Construct {
     /// `was` before.
     pub(crate) fn sit(&mut self, name: &str, (k, i): Seat, was: [f64; 2]) {
         let was = self.stand_up(name).unwrap_or(was);
-        self.asides.remove(name);
         let pane = name.to_owned();
         self.cylinders[k].seats[i] = Some(Sitter { pane, was });
     }
