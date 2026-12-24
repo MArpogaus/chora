@@ -869,10 +869,10 @@ impl Agent {
             return Ok(());
         }
         self.line_slot = None;
-        if self.slot.take().is_none() {
-            return Ok(());
+        if self.slot.take().is_some() {
+            self.chat_restyle()?;
         }
-        self.chat_restyle()
+        self.placed()
     }
 }
 

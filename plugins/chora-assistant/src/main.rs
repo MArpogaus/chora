@@ -1388,6 +1388,26 @@ mod tests {
         }
     }
 
+    /// On a busy host mc named the box after half a second: the card stood
+    /// over the page and jumped into the margin (film of 12-24). A client
+    /// that keeps a place on the page gets the time, until it leaves.
+    #[test]
+    fn a_question_waits_for_a_busy_client_that_keeps_a_place() {
+        let (mut agent, _dirs) = on_fake_core("slot-busy", true);
+        keep_a_slot(&mut agent, "mc");
+        agent.voice_connected("voice");
+        agent.slot_client = Some("mc".into());
+        let line = serde_json::json!({"output": "DP-1", "rect": [60, 60, 700, 500]});
+        agent.slot_event("mc.line.slot", "mc", &line).unwrap();
+        let asked = Instant::now();
+        let data = serde_json::json!({"id": "1", "prompt": "Write notes.txt?"});
+        agent.confirm(&data).unwrap();
+        (agent.placing_step(asked + Duration::from_secs(1))).unwrap();
+        assert!(agent.card.is_none(), "it waits for its place");
+        agent.slot_gone("mc").unwrap();
+        assert!(agent.card.is_some(), "nobody names a place any more");
+    }
+
     /// A box that is too low for the question, none at all, or a client
     /// that says nothing leave the card above the figure.
     #[test]

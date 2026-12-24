@@ -28,9 +28,12 @@ const VOICE: &str = "voice";
 /// The most helpers that the context counts.
 const MAX_HELPERS: usize = 64;
 
-/// How long the card of a question waits at most for the client of the
-/// slot to name its place.
+/// How long the card of a question waits for a client of the slot that
+/// has said nothing yet and may not run.
 const PLACE_WAIT: Duration = Duration::from_millis(500);
+/// How long it waits for one that keeps a place on the page: it answers
+/// each question, late on a busy host, unless it hangs.
+const BUSY_WAIT: Duration = Duration::from_secs(3);
 
 /// The time between two tries to ask the voice agent for its state.
 const ASK_EVERY: Duration = Duration::from_millis(250);
@@ -528,7 +531,8 @@ impl Agent {
         let asks = Question::from_event(data, None).is_some();
         let slot = self.values.chat().slot.is_some();
         if asks && slot && self.card.is_none() && !self.chat.is_open() {
-            self.placing = Some((data.clone(), Instant::now() + PLACE_WAIT));
+            let wait = self.line_slot.as_ref().map_or(PLACE_WAIT, |_| BUSY_WAIT);
+            self.placing = Some((data.clone(), Instant::now() + wait));
             return Ok(Vec::new());
         }
         let id = chora_kit::ask::event_id(data);
