@@ -34,6 +34,8 @@ The packages require two programs, which the package manager installs:
 
 The tiling look starts these programs: waybar, fuzzel, swaybg,
 swaylock, swayidle, kanshi and foot. The RPM recommends all but fuzzel.
+The terminal of chora-mc needs foot 1.26 or later: older versions do not
+know the sections for the colors of the light and the dark theme.
 On Arch Linux, install them as optional dependencies:
 
 ```bash
