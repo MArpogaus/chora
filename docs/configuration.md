@@ -587,7 +587,8 @@ region, calls `assistant chat.show {name}`. While the event `assistant.chat` of 
 with `Show` flush right, the key list goes, and mc emits the box under the
 head `Chat` as `mc.chat.slot {output, rect}` (`rect` is
 `[x, y, width, height]` on the output, `null` when the chat closes). The
-page keeps its place. While the chat is closed the content `chat` is the
+page keeps its place. `mc.line.slot {output, rect}` names the text block
+of the page down to the footer, for the spoken words of the host. While the chat is closed the content `chat` is the
 door `Chat with a helper ...` with the key of the chat flush right; a
 click on it asks the host to open the chat. mc names its theme to the host
 with `look.theme {theme}` at its start, when its settings change and on

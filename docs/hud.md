@@ -199,7 +199,7 @@ chat:
 | `text` | A template for the text. |
 | `max_chars` | The most characters of the text, 1 to 2000. |
 | `size` | The text size in pixels of a `plain` sentence, 14 to 48, set in the font of the chat. Left out, the sentence is the small text of the host. A `bubble` sentence ignores it. |
-| `width` | The widest line of a `plain` sentence in pixels, 1 to 1600. Left out, 420 pixels, or 640 with a `size`. |
+| `width` | The widest line of a `plain` sentence in pixels, 1 to 1600. Left out, 420 pixels, or 640 with a `size`. The client of the chat's `slot` can name a box for the sentence with its event `NAME.line.slot {output, rect}`: the words then start at the left edge of the box and end at its foot, on a backing as wide as the box, and `anchor` and `margin` wait for a client that names none. |
 | `rows` | A template for one row of a list. |
 | `max_rows` | The most rows of a list, 1 to 200. |
 | `colours` | The colours of the text, `[r, g, b]` each. For the rows of the helpers: `text` for the name, `accent` for the state word and `muted` for the task; a colour left out is the text colour of the chat. For a sentence: `text`. Each needs a contrast of 4.5:1 against the fill behind it. |

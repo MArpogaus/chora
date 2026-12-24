@@ -9,7 +9,7 @@ use std::{
 };
 
 use super::{
-    Frame, Link, Outside, colours, held_box, rgba, slot_box,
+    Frame, Link, Outside, client_box, colours, held_box, rgba, slot_box,
     view::{
         CHAT, CLOSE, GAP, LINE, PAD, ROW, SEND, STOP, create, image, pick_of, refuses_injected,
         style_of,
@@ -278,6 +278,14 @@ impl Agent {
     pub fn slot_for(&self, output: &str) -> Option<[i32; 4]> {
         let slot = chat_look(&self.values).slot;
         held_box(self.slot.as_ref(), slot.as_deref(), output)
+    }
+
+    /// The box that the client of the slot keeps for the spoken line on
+    /// the output of the figure.
+    pub fn line_box(&self) -> Option<[i32; 4]> {
+        let slot = chat_look(&self.values).slot;
+        let output = &self.switcher.applied().output;
+        held_box(self.line_slot.as_ref(), slot.as_deref(), output)
     }
 
     /// The rects, on an output, of the texts that the other servers draw
@@ -782,7 +790,9 @@ impl Agent {
             return Ok(());
         }
         self.slot = None;
-        let slot = wanted.iter().map(|client| format!("{client}.chat.slot"));
+        self.line_slot = None;
+        let slot = (wanted.iter())
+            .flat_map(|client| ["chat", "line"].map(|what| format!("{client}.{what}.slot")));
         let events: Vec<String> = crate::EVENTS
             .iter()
             .map(|event| (*event).to_owned())
@@ -803,7 +813,12 @@ impl Agent {
         data: &Value,
     ) -> Result<(), ClientError> {
         let slot = chat_look(&self.values).slot;
-        let Some((output, rect)) = slot_box(slot.as_deref(), (event, client), data) else {
+        let from = (event, client);
+        if let Some((output, rect)) = client_box((slot.as_deref(), ".line.slot"), from, data) {
+            self.line_slot = rect.map(|rect| (client.to_owned(), output, rect));
+            return Ok(());
+        }
+        let Some((output, rect)) = slot_box(slot.as_deref(), from, data) else {
             return Ok(());
         };
 
@@ -820,7 +835,11 @@ impl Agent {
 
     /// The client of the slot left: its box no longer holds the view.
     pub fn slot_gone(&mut self, client: &str) -> Result<(), ClientError> {
-        if self.slot_client.as_deref() != Some(client) || self.slot.take().is_none() {
+        if self.slot_client.as_deref() != Some(client) {
+            return Ok(());
+        }
+        self.line_slot = None;
+        if self.slot.take().is_none() {
             return Ok(());
         }
         self.chat_restyle()

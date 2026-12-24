@@ -189,6 +189,8 @@ struct Agent {
     /// The box of the slot of the chat: the client that announced it, the
     /// output and the box.
     slot: Option<chat::Held>,
+    /// The box of the spoken line, which the same client announced.
+    line_slot: Option<chat::Held>,
     /// A question that waits for the place of its card in the page of the
     /// client of the slot, and how long at most.
     placing: Option<(Value, Instant)>,
@@ -458,6 +460,7 @@ impl Agent {
             helpers: BTreeMap::new(),
             machine: chora_kit::helper::Helper::default(),
             slot: None,
+            line_slot: None,
             placing: None,
             slot_client: None,
             look_cache,
@@ -1139,6 +1142,7 @@ mod tests {
             helpers: BTreeMap::new(),
             machine: chora_kit::helper::Helper::default(),
             slot: None,
+            line_slot: None,
             placing: None,
             slot_client: None,
             look_cache: cache.to_path_buf(),

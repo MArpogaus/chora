@@ -28,8 +28,8 @@ panels:
 - id: line
   source: say
   anchor: bottom_left
-  margin: [91, 16]
-  width: 736
+  margin: [156, 44]
+  width: 672
   style: plain
   text: '{text}'
   max_chars: 160

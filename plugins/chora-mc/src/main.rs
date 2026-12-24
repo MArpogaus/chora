@@ -448,6 +448,8 @@ struct Mc {
     slot: Option<[f64; 4]>,
     /// The output and the box that the host was told last.
     slot_sent: Option<(String, Option<[f64; 4]>)>,
+    /// The output and the box of `mc.line.slot`, as the host was told last.
+    line_sent: Option<(String, [f64; 4])>,
     /// The question that the voice agent asks now: the column shows and
     /// keeps the place of its card.
     asked: Option<Asked>,
@@ -605,6 +607,7 @@ impl Mc {
             chat: Chat::Closed,
             slot: None,
             slot_sent: None,
+            line_sent: None,
             asked: None,
             printed: notices::Printed::default(),
             scroll: BTreeMap::new(),
@@ -2164,6 +2167,32 @@ mod tests {
         assert_eq!(model.lock().unwrap().emits.last(), Some(&last(Value::Null)));
     }
 
+    /// The spoken words stood left of the page and over the links of the
+    /// footer (12-24): mc names the box of its text down to the footer, and
+    /// names it again to a host that starts later.
+    #[test]
+    fn mc_names_the_place_of_the_spoken_words() {
+        for size in [[1280, 720], [1920, 1080]] {
+            let (mut mc, model) = crate::testing::mc("line-place", size);
+            mc.show("agenda", false).unwrap();
+            let last = || {
+                let emits = model.lock().unwrap().emits.clone();
+                (emits.into_iter().rev()).find(|e| e["event"] == "mc.line.slot")
+            };
+            let told = last().expect("the host knows the place")["data"].clone();
+            let text = mc.geometry("agenda").unwrap().text;
+            let footer = mc.boxes_of("agenda")[&crate::region::Region::Footer];
+            let rect = [text[0], text[1], text[2], footer[1] - text[1]];
+            assert_eq!(told, json!({"output": "test", "rect": rect}));
+            model.lock().unwrap().emits.clear();
+            mc.render().unwrap();
+            assert_eq!(last(), None, "once is enough");
+            mc.emitted("assistant.ready", "assistant", json!({}))
+                .unwrap();
+            assert_eq!(last().unwrap()["data"], told);
+        }
+    }
+
     /// Without the column no word on the page said how to bring it back,
     /// and its doors were gone for the mouse (12-24).
     #[test]
@@ -2213,10 +2242,16 @@ mod tests {
     fn a_question_without_a_column_is_answered_with_no_place() {
         let (mut mc, model) = crate::testing::mc("question-narrow", [640, 480]);
         mc.show("agenda", false).unwrap();
-        let before = model.lock().unwrap().emits.len();
+        let slots = || {
+            let emits = model.lock().unwrap().emits.clone();
+            (emits.into_iter())
+                .filter(|e| e["event"] == "mc.chat.slot")
+                .collect::<Vec<_>>()
+        };
+        let before = slots().len();
         let ask = json!({"id": "1", "prompt": "Write notes.txt?"});
         mc.follow("voice.confirm", "voice", ask).unwrap();
-        let emits = model.lock().unwrap().emits.clone();
+        let emits = slots();
         assert_eq!(emits.len(), before + 1);
         assert_eq!(emits[before]["data"]["rect"], Value::Null);
     }

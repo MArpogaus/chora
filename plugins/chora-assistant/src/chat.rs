@@ -267,13 +267,19 @@ pub type SlotBox = (String, Option<[i32; 4]>);
 /// client fills the slot. A box has four sides that are numbers and a
 /// size; the host clips it to the work area when it draws.
 #[must_use]
-pub fn slot_box(
-    slot: Option<&str>,
+pub fn slot_box(slot: Option<&str>, from: (&str, &str), data: &Value) -> Option<SlotBox> {
+    client_box((slot, ".chat.slot"), from, data)
+}
+
+/// The output and the box of the event of the client `slot` with the name
+/// `kind`: `.chat.slot`, or `.line.slot` for the spoken line.
+pub fn client_box(
+    (slot, kind): (Option<&str>, &str),
     (event, client): (&str, &str),
     data: &Value,
 ) -> Option<SlotBox> {
     let named = slot.filter(|slot| *slot == client)?;
-    if event.strip_prefix(named) != Some(".chat.slot") {
+    if event.strip_prefix(named) != Some(kind) {
         return None;
     }
     let output = data.get("output")?.as_str()?.to_owned();

@@ -143,7 +143,11 @@ impl Mc {
                 }
                 Ok(())
             }
-            ASSISTANT if event == "assistant.ready" => self.name_theme(),
+            ASSISTANT if event == "assistant.ready" => {
+                self.line_sent = None;
+                self.send_line()?;
+                self.name_theme()
+            }
             SERVER if event == "notify.changed" => self.notices_changed(&data),
             SERVER if event == "notify.ready" => self.server_came(),
             _ => Ok(()),

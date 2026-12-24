@@ -207,7 +207,7 @@ impl Mc {
         let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
         commands.extend(self.regions().map_err(rejected)?);
         self.apply(commands).map_err(rejected)?;
-        self.align(name).map_err(rejected)?;
+        (self.align(name).and_then(|()| self.send_line())).map_err(rejected)?;
         let waiting = (self.starting.values()).any(|t| *t == Target::Scene(name.into()));
         if user && self.plain_turn && app.is_some() && window.is_none() {
             self.plain_start = Some(name.to_owned());

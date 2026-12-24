@@ -681,7 +681,37 @@ impl Mc {
         self.apply(commands)?;
         self.level_sync()?;
         self.tell_printer();
+        self.send_line()?;
         self.send_slot()
+    }
+
+    /// The box of a spoken line: the text block of the page, down to the
+    /// footer, so that the line starts where the text of the page does and
+    /// the links of the footer stay (12-24).
+    fn line_slot(&self) -> Option<[f64; 4]> {
+        let name = self.current.clone()?;
+        let text = self.geometry(&name)?.text;
+        let visible = self.visible_in(&name, &self.items(&name));
+        let footer = self.boxes(&name, &visible)?.regions[&Region::Footer];
+        Some([text[0], text[1], text[2], footer[1] - text[1]])
+    }
+
+    /// Tells the HUD host where a spoken line goes, when it changed.
+    pub(crate) fn send_line(&mut self) -> Result<(), ClientError> {
+        let output = self.output.as_ref().map(|o| o.name.clone());
+        let Some(told) = output.zip(self.line_slot()) else {
+            return Ok(());
+        };
+        if self.line_sent.as_ref() == Some(&told) {
+            return Ok(());
+        }
+        let data = serde_json::json!({"output": told.0, "rect": told.1});
+        let emit = serde_json::json!({"event": "mc.line.slot", "data": data});
+        self.rt
+            .conn
+            .call::<_, serde_json::Value>("events.emit", emit)?;
+        self.line_sent = Some(told);
+        Ok(())
     }
 
     /// The regions of the current scene: what goes into the transaction

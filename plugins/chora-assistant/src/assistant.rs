@@ -311,6 +311,9 @@ pub struct Assistant {
     moves_at: Option<Instant>,
     /// When the eyes open or shut next.
     blinks_at: Instant,
+    /// The box of a plain sentence with a place, from the client of the
+    /// slot: the sentence stands at its foot, as wide as the box.
+    line_box: Option<[i32; 4]>,
     /// The balloon exists.
     speech: bool,
     /// The leaning tail of the balloon exists.
@@ -441,6 +444,7 @@ impl Assistant {
             shut: false,
             step: 0,
             blinks: 0,
+            line_box: None,
             speech: false,
             leans: false,
             fades_at: None,
@@ -1080,11 +1084,17 @@ impl Assistant {
         Face::of(&look).unwrap_or_else(|| Face::serif(size))
     }
 
+    /// The box of the next plain sentence with a place of its own.
+    pub fn set_line_box(&mut self, line_box: Option<[i32; 4]>) {
+        self.line_box = line_box;
+    }
+
     /// A sentence without a box, beside the figure, on a backing in the
     /// fill of the chat, so that it reads on any window behind it. A folder
     /// that names a size gets the font of its chat at that size, else the
     /// small text of the host. With a place and a width of its own the
-    /// backing covers the whole row.
+    /// backing covers the whole row; in the box of the client of the slot
+    /// its words start where the text of the box does.
     fn plain(&mut self, theme: &mut Theme, text: &str) -> Vec<Command> {
         let face = self.values.line.size.map(|size| self.sentence_face(size));
         let width = |s: &str| match &face {
@@ -1095,10 +1105,13 @@ impl Assistant {
             .as_ref()
             .map_or((MAX_PLAIN, LINE), |face| (MAX_PLAIN_SIZED, face.line()));
         let most = self.values.line.width.map_or(most, f64::from);
+        let keeps = (self.values.line.place).and(self.line_box);
+        let most = keeps.map_or(most, |[_, _, wide, _]| most.min(f64::from(wide)));
         let lines = wrap(text, most, width);
         let row_wide = (self.values.line.place)
             .and(self.values.line.width)
             .map_or(0.0, f64::from);
+        let row_wide = keeps.map_or(row_wide, |[_, _, wide, _]| f64::from(wide));
         let widest = lines.iter().map(|l| width(l)).fold(row_wide, f64::max);
         #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
         let w = (widest.ceil() as i32).max(1) + 2 * BACKING;
@@ -1119,9 +1132,10 @@ impl Assistant {
                 picture.text(Text::new(line, Font::Ui, colour, place))
             };
         }
-        let [bx, by] = match self.values.line.place {
-            Some((anchor, margin)) => origin(anchor, self.area, [w, h], margin),
-            None => beside([w, h], self.with_word(), self.area),
+        let [bx, by] = match (keeps, self.values.line.place) {
+            (Some([x, y, _, high]), _) => [x - BACKING, y + high - h],
+            (None, Some((anchor, margin))) => origin(anchor, self.area, [w, h], margin),
+            (None, None) => beside([w, h], self.with_word(), self.area),
         };
         self.speech_node(
             theme,
@@ -1391,6 +1405,7 @@ mod tests {
             blinks: 0,
             moves_at: None,
             blinks_at: now,
+            line_box: None,
             speech: false,
             leans: false,
             fades_at: None,
@@ -1866,6 +1881,31 @@ mod tests {
         assert_eq!(short, sentence_left(&wide, "The screen is recorded."));
         let free = sentence_values("");
         assert!(sentence_left(&free, "Done.") > short + 400.0);
+    }
+
+    /// The words of mc stood 65 pixels left of its page and hid the links of
+    /// the footer (12-24): in the box that mc names they start where the
+    /// text of the page does and end at its foot, on every output.
+    #[test]
+    fn a_sentence_stands_at_the_foot_of_the_box_of_the_client() {
+        let values = sentence_values(", width: 600, size: 19");
+        let (mut theme, ..) = crate::tests::loaded("sentence-box");
+        for wide in [672, 1200] {
+            let mut a = assistant(&values, "speaking", Instant::now());
+            a.set_line_box(Some([160, 100, wide, 572]));
+            let commands = a.say(&mut theme, "Done.", Duration::ZERO, Instant::now());
+            let at = (commands.iter())
+                .find_map(|c| match c {
+                    Command::Create { id, props, .. } if id == SPEECH => props.transform,
+                    _ => None,
+                })
+                .expect("the sentence is drawn")
+                .translation_2d();
+            let [x, y] = a.origin.map(f64::from);
+            let high = a.sentence_face(19).line() + 2 * BACKING;
+            assert_eq!(at.0 + x + f64::from(BACKING), 160.0, "{wide}");
+            assert_eq!(at.1 + y + f64::from(high), 672.0, "the footer stays");
+        }
     }
 
     /// The place of the sentence balloon of a folder, and the place it

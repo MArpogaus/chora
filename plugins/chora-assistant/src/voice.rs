@@ -404,9 +404,11 @@ impl Agent {
             self.chat.agent_said(text);
             return Vec::new();
         }
+        let row = self.line_box();
         let Some(a) = self.assistant.as_mut() else {
             return Vec::new();
         };
+        a.set_line_box(row);
         let line = a.line();
         let mut shown = chora_kit::hud::render(&line.text, &json!({ "text": text }));
         if let Some(most) = line.max_chars {
