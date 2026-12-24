@@ -2534,7 +2534,8 @@ key or button press count as a press of the user: for <code>give_grab</code>, fo
 the choice of the window manager of a new window (see
 <a href="#window-managers">Window managers</a>), and as the act of the person that
 an activation token carries, so that a token minted after an injected
-<code>Super+a</code> gives the chat field the keyboard. The <code>pointer.pressed</code> of
+<code>Super+a</code> gives the chat field the keyboard, and for a drag, which stays
+on the screen or behind the pane where it started. The <code>pointer.pressed</code> of
 such a press on a node has no <code>injected</code>, so a gate can click the
 answer button of a question. It also turns off the rule that no input was injected
 since the press, as every input of a gate is injected. The core logs a
@@ -3868,6 +3869,11 @@ there is no session bus) the two methods still serve the plugins.</p>
 <td><code>notify.close</code></td>
 <td><code>id</code></td>
 <td>null; the notice goes, from the screen or from the queue</td>
+</tr>
+<tr>
+<td><code>clock.step</code></td>
+<td><code>ms</code>, <code>hold</code></td>
+<td>null; privileged: <code>choractl record</code> calls it for each frame, and a card goes in the time of the recording</td>
 </tr>
 </tbody>
 </table>

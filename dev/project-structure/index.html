@@ -920,6 +920,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-cut" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The cut
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#related-repositories" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1239,6 +1250,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-cut" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The cut
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#related-repositories" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1272,8 +1294,8 @@
 <h1 id="project-structure">Project structure<a class="headerlink" href="#project-structure" title="Permanent link">&para;</a></h1>
 <p>The layout of this repository: one Cargo workspace with as few crates as
 possible. A module moves into its own crate only when a second consumer
-can use it. The plugins move into repositories of their own with 1.0
-(D36).</p>
+can use it. All of it stays in one repository until 1.0 (<a href="#the-cut">The
+cut</a>, D95).</p>
 <div class="highlight"><pre><span></span><code>chora/
 ├── crates/
 │   ├── chora-scene/   # scene model, commands, events, selectors, IPC types and client, paths (D101); no Smithay
@@ -1315,6 +1337,49 @@ can use it. The plugins move into repositories of their own with 1.0
   <code>crates/choractl/src/schema.rs</code>. The repository does not contain them.
   The MCP tools and the test of the documentation examples then see the
   same contract.</li>
+</ul>
+<h2 id="the-cut">The cut<a class="headerlink" href="#the-cut" title="Permanent link">&para;</a></h2>
+<p>D95 is the plan of the repositories and the packages; where D36, D77, the
+roadmap or the split of chora-xp say something else, D95 counts. Until 1.0
+there is one repository and every plugin needs the exact version of the
+core. A split before the API is stable would turn each change of the API
+into two pull requests and a release in between.</p>
+<p>The first cut after 1.0 has two sides:</p>
+<table>
+<thead>
+<tr>
+<th>Repository</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>core</td>
+<td><code>crates/</code> (the core, <code>chora-scene</code>, <code>chora-kit</code>, <code>chora-draw</code>, <code>choractl</code>), <code>dist/</code>, the reference docs, the tests of the core and the shared test library</td>
+</tr>
+<tr>
+<td>plugins</td>
+<td><code>plugins/</code>, <code>services/</code>, <code>flavors/</code>, <code>demo/</code>, the docs of the looks, the acts and the gates of the looks</td>
+</tr>
+</tbody>
+</table>
+<p>A later cut takes one look out of the second repository when it gets
+owners of its own.</p>
+<p><code>tools/cut-check</code> keeps the cut possible. No plugin depends on another, and
+the breaches that are left are counted in <code>tools/cut-known.toml</code>, where a
+count only falls. What the cut still needs:</p>
+<ul>
+<li><strong>One directory per look.</strong> A look lies in three trees today: its crate
+  in <code>plugins/</code>, its files in <code>flavors/</code> and its session files in
+  <code>dist/session/</code>. Most paths that leave a crate are tests that read their
+  own folder in <code>flavors/</code>.</li>
+<li><strong>One package list per plugin.</strong> The RPM list is one block in
+  <code>crates/chora/Cargo.toml</code>, and <code>dist/arch/PKGBUILD</code> has its own.</li>
+<li><strong>A registry of the looks.</strong> <code>chora-kit</code> names the four looks in the
+  give keys, the desktop names and the launcher (<code>give.rs</code>, <code>xdg.rs</code>,
+  <code>launcher.rs</code>); the looks should tell their names.</li>
+<li><strong>The shader of the marble.</strong> The core tests it from the folder of
+  <code>chora-construct</code> (<code>crates/chora/src/render/marble.rs</code>).</li>
 </ul>
 <h2 id="related-repositories">Related repositories<a class="headerlink" href="#related-repositories" title="Permanent link">&para;</a></h2>
 <table>

@@ -2747,7 +2747,8 @@ gets or loses the keyboard, each change in its order, also a loss and a return t
 </table>
 <p>New text writes itself, as Write of manim: a soft front draws the
 outlines line by line, and the fill follows. This happens when a scene
-shows and when <code>panel.set</code> changes the text of a panel; the same text
+shows and when <code>panel.set</code> changes the text of a panel: then the title, if
+it is new, and the lines from the first that differs; the same text
 again changes nothing. The effect is <code>plugins/chora-mc/write.frag</code>, and
 the <code>animate</code> of the core moves its uniform <code>progress</code> from 0 to 1.
 When the animation ends, the plugin removes the effect, so a page that
@@ -3690,7 +3691,7 @@ never the label. The label changes when the title does, fades out over
 120 ms with its pane or when another pane takes it, and does not show
 in use mode.</p>
 <p>A pane whose window has no first buffer yet is clear: it has its place
-and takes the keyboard, and it shows with the first buffer, so that the
+and takes the keyboard, and it fades in over 160 ms from the first buffer, so that the
 pane never shows a grey slab.</p>
 <h3 id="the-window-list">The window list<a class="headerlink" href="#the-window-list" title="Permanent link">&para;</a></h3>
 <p>In the construct, every window is a pane. <code>Tab</code>, the key <code>windows</code>,
@@ -3866,7 +3867,7 @@ start with an error that names it. The folder holds:</p>
 <tbody>
 <tr>
 <td><code>values.yaml</code></td>
-<td><code>font</code>, the base font family (<code>sans-serif</code> is the family of the system); <code>margin</code>, the distance of the card from its corner; <code>card</code>, with <code>fill</code>, <code>border</code> and <code>text</code> as red, green and blue, <code>radius</code>, <code>size</code>, the text size in pixels, 14 to 48 (a value outside is set to the nearest end and logged; left out, the small text of the host), and <code>tail</code>, <code>tail_base</code> and <code>tail_inset</code> for a tail below the card, which <code>tail: 0</code> leaves out; a key that the file leaves out takes the neutral value</td>
+<td><code>font</code>, the base font family (<code>sans-serif</code> is the family of the system); <code>margin</code>, the distance of the card from its corner; <code>least</code>, the least width of the card in hundredths of the output, 0 for none; <code>card</code>, with <code>fill</code>, <code>border</code> and <code>text</code> as red, green and blue, <code>radius</code>, <code>size</code>, the text size in pixels, 14 to 48 (a value outside is set to the nearest end and logged; left out, the small text of the host), and <code>tail</code>, <code>tail_base</code> and <code>tail_inset</code> for a tail below the card, which <code>tail: 0</code> leaves out; a key that the file leaves out takes the neutral value</td>
 </tr>
 <tr>
 <td><code>close.svg</code>, <code>close-hover.svg</code></td>
@@ -4594,7 +4595,7 @@ as <code>/</code>. <code>chora-xp</code> adds the folder to the command, for exa
 pixels: My Documents (<code>XDG_DOCUMENTS_DIR</code>, else the home directory) and My
 Computer at the top left, then the folders and files of the Desktop folder
 (<code>XDG_DESKTOP_DIR</code>, else <code>~/Desktop</code>) by name, folders first, in columns
-from the top. The Recycle Bin sits at the bottom right, 8 px above the
+from the top. The Recycle Bin sits at the bottom right, 16 px above the
 paperclip of the helper, and shows whether
 <code>$XDG_DATA_HOME/Trash/files</code> has files. A desktop file shows its name and
 icon. A program, a desktop file or a window without an icon gets XP's
@@ -4993,6 +4994,11 @@ caller on a client socket needs <code>methods.privileged</code> besides
 <td><code>turn_to</code></td>
 <td><code>desktop</code>: a number from 0 to 3</td>
 <td>a click on the desktop button; nothing while all outputs are virtual ones</td>
+</tr>
+<tr>
+<td><code>clock.step</code></td>
+<td><code>ms</code>, and optionally <code>hold</code></td>
+<td>privileged; <code>choractl record</code> calls it for each frame: the menus, the tooltips and the effects take the time of the recording (see <a href="../api/#recording">Recording</a>)</td>
 </tr>
 <tr>
 <td><code>window.move</code></td>

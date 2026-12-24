@@ -1480,6 +1480,11 @@
 
 
 <h1 id="split-of-chora-xp">Split of chora-xp<a class="headerlink" href="#split-of-chora-xp" title="Permanent link">&para;</a></h1>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The target design. Only the blocks <code>chora-notify</code> and
+<code>chora-assistant</code> exist; the others come after 1.0.</p>
+</div>
 <p>The design of the XP split (D73). <code>chora-xp</code> is one process of 18,258
 lines in 33 files. It splits into neutral blocks and the XP
 gimmick. Each block is a plugin that any flavor can use. The gimmick is
@@ -1500,7 +1505,8 @@ only and keeps <code>tests/xp.sh</code> green.</p>
   system and no API for looks (D73).</li>
 <li>No crate stays unused. A crate appears with the step that moves the
   first code into it.</li>
-<li>The blocks go to the repository <code>chora-plugins</code> with <code>chora-xp</code> (D77).</li>
+<li>The blocks live beside <code>chora-xp</code> and go where it goes (<a href="../project-structure/#the-cut">The
+  cut</a>, D95).</li>
 </ul>
 <h2 id="blocks">Blocks<a class="headerlink" href="#blocks" title="Permanent link">&para;</a></h2>
 <table>

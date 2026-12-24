@@ -1925,7 +1925,7 @@ first line of the margin of the client.</p>
 a figure at the top. With <code>style: plain</code> it has no hairline and no
 tail: the text stands beside the figure, on the side of the middle of
 the output, in the text colour of the chat on a backing in the fill of
-the chat, so that it reads on any window behind it. A <code>plain</code> sentence with an <code>anchor</code> and no <code>near</code> stands at that place of the work area, not beside the figure, so that a long answer keeps off the rest of the screen: the mc folder puts it at the bottom left, 736 pixels wide. A sentence that the agent still speaks shows again
+the chat, so that it reads on any window behind it. A <code>plain</code> sentence with an <code>anchor</code> and no <code>near</code> stands at that place of the work area, not beside the figure, so that a long answer keeps off the rest of the screen; with a <code>width</code> too, its backing is that wide and covers the whole row. The mc folder puts it in the row of the footer, 736 pixels wide, so that it covers the links to the other pages while it shows and no line of the page. A sentence that the agent still speaks shows again
 when the look is built again.</p>
 <p>With <code>style: island</code> the voice panel is one glass capsule after the
 glass of the construct (<code>docs/construct-style.md</code>, rules 18 to 25), 40
@@ -1942,7 +1942,9 @@ waits, and an arc turns while it thinks (1.2 s a turn) or works (2.4 s
 a turn). In every other state the picture of the folder stands still,
 so a still screen draws nothing.
 While the camera of the construct is in a pane, which it tells with its
-event <code>construct.view {pane: true}</code>, the island dims to 0.6 over 160 ms.</p>
+event <code>construct.view {pane: true}</code>, the island dims to 0.6 over 160 ms.
+The event also names the window manager whose face or pane fills the
+screen, <code>face</code>: the HUD then wears the look of that manager.</p>
 <p>A picture of a figure may hold an element <code>ID-shut</code> beside an element
 <code>ID</code>, for example <code>idle-shut</code>: the figure then blinks with it, a
 moment every few seconds.</p>
