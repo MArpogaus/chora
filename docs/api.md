@@ -1813,6 +1813,7 @@ there is no session bus) the two methods still serve the plugins.
 |--------|------------|--------|
 | `notify.show` | `summary`, the bold title (required); `body`, the text under it; `app`, the caller; `icon`, a name of the icon theme or a path; `replaces`, the id of an earlier notice to replace in place, or null; `expire_ms`, how long it shows: `-1` (the default) for the shortest time of the settings, another time held between the shortest and the longest, `0` until a click; `urgency`, `normal` or `critical` (a critical one stays until a click, whatever `expire_ms` says) | `{id}`, the id of the notice; it shows after the cards before it |
 | `notify.close` | `id` | null; the notice goes, from the screen or from the queue |
+| `clock.step` | `ms`, `hold` | null; privileged: `choractl record` calls it for each frame, and a card goes in the time of the recording |
 
 ```console
 $ choractl call notify notify.show '{"app": "me", "summary": "Saved", "body": "notes.md"}'

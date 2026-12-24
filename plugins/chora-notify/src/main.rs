@@ -35,6 +35,7 @@ use chora_draw::{
     theme::{self, Theme},
 };
 use chora_kit::{
+    clock,
     icons::Icons,
     notice as kit_notice,
     runtime::{self, Plugin, Runtime},
@@ -234,6 +235,12 @@ impl Plugin for Notify {
                 self.pending.push(Request::Close(call.id));
                 Ok(Value::Null)
             }
+            clock::METHOD => {
+                clock::step(params)?;
+                (self.step(clock::now()))
+                    .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+                Ok(Value::Null)
+            }
             _ => Err(RpcError::new(
                 RpcError::METHOD_NOT_FOUND,
                 format!("{NAME} has no method {method}"),
@@ -365,6 +372,7 @@ impl Notify {
     fn methods() -> Vec<chora_scene::ipc::ExportMethod> {
         let mut methods = settings::File::<Config>::methods();
         methods.push(runtime::state_method());
+        methods.push(clock::method());
         methods.push(runtime::method(
             kit_notice::SHOW,
             "Shows a notice, or replaces the one named by `replaces`; answers its id.",
@@ -438,7 +446,7 @@ impl Notify {
     /// A click on the close button dismisses the card; one on the card
     /// invokes its default action, too.
     fn press(&mut self, node: &str) -> Result<Vec<Command>, ClientError> {
-        let now = Instant::now();
+        let now = clock::now();
         let signals = match self.queue.current() {
             Some(shown) if Card::is_close(node) => {
                 self.queue.close(shown.id, Reason::Dismissed, now)
@@ -484,7 +492,7 @@ impl Notify {
             None if had => {
                 commands.extend(card::leave());
                 let wait = Duration::from_secs_f64(card::FADE_MS / 1000.0);
-                self.leaving = Some(Instant::now() + wait);
+                self.leaving = Some(clock::now() + wait);
             }
             None => {}
         }
@@ -622,9 +630,8 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     };
     notify.looks = Looks::parse(&args.looks)?;
     loop {
-        let wait = notify
-            .due(Instant::now())
-            .saturating_duration_since(Instant::now());
+        let now = clock::now();
+        let wait = notify.due(now).saturating_duration_since(now);
         if let Some(event) = notify
             .rt
             .conn
@@ -632,7 +639,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         {
             runtime::dispatch(&mut notify, event)?;
         }
-        notify.step(Instant::now())?;
+        notify.step(clock::now())?;
     }
 }
 
@@ -772,6 +779,31 @@ mod tests {
         notify.step(Instant::now()).unwrap();
         assert_eq!(notify.queue.current(), None);
         drop(owner);
+    }
+
+    /// The film of 12-24, 22.3 s: a take lasts longer than its film, and the card of the saved
+    /// screencast went on the clock of the wall, in one frame of the film, before its fade was over.
+    /// A recording steps the clock of the cards, as that of the looks.
+    #[test]
+    fn a_recording_steps_the_clock_of_a_card() {
+        let mut notify = on_fake_core("clock", Err(StartError::Taken), Ids::default());
+        let step = |notify: &mut Notify, ms: f64| {
+            (notify.method("clock.step", json!({ "ms": ms }))).expect("a step");
+            notify.queue.current().is_some()
+        };
+        step(&mut notify, 0.0);
+        let note = json!({"summary": "Saved"});
+        let shows = notify.settings.value.timeout(-1).unwrap().as_secs_f64() * 1000.0;
+        notify.method(kit_notice::SHOW, note).unwrap();
+        assert!(step(&mut notify, 33.0), "it shows");
+        assert!(step(&mut notify, shows), "the time of the film counts");
+        assert!(!step(&mut notify, shows + 100.0), "it goes in its time");
+        notify.leaving = Some(chora_kit::clock::now() + Duration::from_millis(400));
+        step(&mut notify, shows + 200.0);
+        assert!(notify.leaving.is_some(), "the fade runs");
+        step(&mut notify, shows + 1000.0);
+        assert!(notify.leaving.is_none(), "and is gone after it");
+        chora_kit::clock::set(None);
     }
 
     /// A second chora-notify finds the client name `notify` of the core
