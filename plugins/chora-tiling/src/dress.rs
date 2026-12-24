@@ -184,7 +184,7 @@ pub fn fade(
         return Vec::new();
     }
     let value = if now { 1.0 } else { 0.0 };
-    let how = (marked && animate && sent.is_some_and(|s| s.at.is_some())).then_some(FOCUS);
+    let how = (marked && animate && sent.is_some()).then_some(FOCUS);
     [focus_of(&placement.id), glow_of(&placement.id)]
         .into_iter()
         .map(|id| change(id, opacity(value), how))

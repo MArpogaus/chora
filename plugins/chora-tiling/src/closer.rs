@@ -246,7 +246,8 @@ fn place(placement: &Placement) -> Transform {
 
 /// The updates that bring the button from what was sent to the placement:
 /// it shows on a focused tile, at the top right of its frame, and fades in
-/// when the focus comes to a tile that showed before.
+/// when the focus comes to a tile that showed before. Without `sent` nothing
+/// is known of it, so it is set also where it hides.
 #[must_use]
 pub fn updates(
     sent: Option<&Placement>,
@@ -258,7 +259,7 @@ pub fn updates(
     let on = shows(placement);
     let was = sent.is_some_and(shows);
     if !on {
-        if !was {
+        if sent.is_some() && !was {
             return Vec::new();
         }
         return vec![Command::Update {
@@ -274,7 +275,7 @@ pub fn updates(
     if was && !reshaped {
         return Vec::new();
     }
-    let fade = !was && animate && sent.is_some_and(|s| s.at.is_some());
+    let fade = !was && animate && sent.is_some();
     let mut commands = vec![Command::Update {
         id: id.clone(),
         props: PropsUpdate {
@@ -381,7 +382,8 @@ mod tests {
     #[test]
     fn only_the_focused_tile_shows_the_button() {
         let line = placed(Mark::Line);
-        assert_eq!(updates(None, &line, &LOOK, true), []);
+        assert_eq!(visible(&updates(None, &line, &LOOK, true)), Some(false));
+        assert_eq!(updates(Some(&line), &line, &LOOK, true), []);
         let focus = placed(Mark::Focus);
         assert_eq!(visible(&updates(None, &focus, &LOOK, true)), Some(true));
         assert_eq!(

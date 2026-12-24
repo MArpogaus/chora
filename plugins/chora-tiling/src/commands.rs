@@ -177,7 +177,9 @@ pub(super) fn styled(style: &config::Style, surface: &str) -> Command {
     }
 }
 
-/// The commands that bring a window from what was sent to its placement.
+/// The commands that bring a window from what was sent to its placement. A
+/// window that was hidden gets its whole dress again, since nothing of it
+/// followed the focus and the theme meanwhile.
 /// `colors` are the colours of the palette when the window has a border.
 pub(super) fn changes(
     sent: Option<&Placement>,
@@ -195,6 +197,7 @@ pub(super) fn changes(
     if sent.is_none_or(|s| s.at != placement.at) {
         commands.extend(dress::place(sent, placement, at, dress));
     }
+    let sent = sent.filter(|s| s.at.is_some());
     let reshaping = reshaping(sent, placement, dress);
     commands.extend(clip_updates(sent, placement, reshaping));
     commands.extend(surface_fit(sent, placement, reshaping));
@@ -212,10 +215,9 @@ pub(super) fn changes(
 fn reshaping(sent: Option<&Placement>, placement: &Placement, dress: &Dress) -> bool {
     dress.animate
         && sent.is_some_and(|s| {
-            s.at.is_some()
-                && (s.frame != placement.frame
-                    || s.border != placement.border
-                    || s.radius != placement.radius)
+            s.frame != placement.frame
+                || s.border != placement.border
+                || s.radius != placement.radius
         })
 }
 

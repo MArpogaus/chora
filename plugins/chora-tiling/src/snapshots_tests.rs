@@ -432,3 +432,20 @@ fn a_window_that_comes_back_in_another_size_is_asked_for_it() {
     assert!(configures(&sent, "s1"), "{sent:?}");
     assert_eq!(tiling.wm.committed("s1"), want.and_then(|p| p.size));
 }
+
+/// A simulated user, 12-24: the close button of a tile that lost the focus on a hidden tag showed when the tag came back, later
+/// over another window, and a click on it closed the wrong one.
+#[test]
+fn a_tile_that_lost_the_focus_while_hidden_comes_back_without_its_close_button() {
+    let (mut tiling, methods, start) = two_tiles("closer-on-return");
+    tiling.wm.view_tag(2);
+    laid(&mut tiling, &methods, start);
+    tiling.wm.view_tag(1);
+    tiling.wm.focus("s2");
+    laid(&mut tiling, &methods, start);
+    let last = since(&methods, 0).into_iter().rev().find_map(|c| match c {
+        Command::Update { id, props } if id == "tx-s1" => props.visible,
+        _ => None,
+    });
+    assert_eq!(last, Some(false));
+}
