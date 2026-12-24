@@ -1196,7 +1196,7 @@ class FixedClock(unittest.TestCase):
     def test_every_session_pins_the_time_of_programs_that_do_not_run_date(self):
         """dj1-8: the cube scene of the playbook (chora-xp: the tray) has its own environment, not that of `base_env`."""
         text = (ROOT / "demo" / "tour" / "launch.py").read_text()
-        self.assertEqual(text.count("CHORA_NOW"), 2)
+        self.assertEqual(text.count("CHORA_NOW"), 3)
 
 
 class LauncherEnv(unittest.TestCase):

@@ -660,11 +660,13 @@ key Alt+Escape
 until_ok "$stood_back" 20 || fail "Alt+Escape did not step back for the live drag"
 sleep 2
 rest_width=$(width construct-cube-face-0)
-drag 1250 50
-sleep 1
-until_ok "$stood_back" 20 || fail "a drag that began beside the cube moved it out of the view: face 0 is $(width construct-cube-face-0) px wide, at rest $rest_width, the label says $(prop construct-face-label-words text)"
-[ "$(width construct-cube-face-0)" = "$rest_width" ] || fail "a drag that began beside the cube moved it: face 0 is $(width construct-cube-face-0) px wide, at rest $rest_width"
-ok "a drag that begins beside the cube leaves it where it is"
+rest_left=$(edge construct-cube-face-0 0)
+drag 1250 1050
+until_ok '[ "$(edge construct-cube-face-0 0)" -lt "$((rest_left - 50))" ]' 20 || fail "a drag to the left on the empty space did not look round: face 0 is at $(edge construct-cube-face-0 0), at rest $rest_left"
+{ eval "$stood_back" && front_face0_label; } || fail "a drag on the empty space turned the cube: the label says $(prop construct-face-label-words text)"
+drag 1050 1250
+until_ok '[ "$(edge construct-cube-face-0 0) $(width construct-cube-face-0)" = "$rest_left $rest_width" ]' 20 || fail "the look did not come back with the hand: face 0 is at $(edge construct-cube-face-0 0), at rest $rest_left"
+ok "a drag that begins beside the cube looks round and does not turn it"
 windows_before=$(ctl query kind:surface | jq length)
 at_rest() {
     local seen
