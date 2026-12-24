@@ -297,3 +297,47 @@ fn the_old_picture_stands_until_the_box_has_its_new_size_and_goes_without_a_blen
         "the old picture goes when the box has its new size: {gone:?}"
     );
 }
+
+/// Owner 12-23: at a reload with a new palette the bar starts again, so the
+/// work area changes while the box still moves to its new gaps. The second
+/// snapshot, of the new and smaller picture, lay over the first and strips
+/// of the old text showed beside it. The old picture that stands covers the
+/// second change too, and stands until the box has its last size.
+#[test]
+fn a_second_resize_while_the_old_picture_stands_takes_no_other() {
+    let (mut tiling, methods) = with_one_window("snapshot-twice");
+    let start = Instant::now();
+    let ms = Duration::from_millis;
+    let step = |tiling: &mut crate::Tiling, at: Duration| {
+        let before = since(&methods, 0).len();
+        tiling.relayout_at(start + at).unwrap();
+        let asked = since(&methods, before);
+        committed(tiling, &asked);
+        asked
+    };
+    let node = snapshot_node(&step(&mut tiling, ms(0)), "s1").expect("a snapshot of s1");
+    step(&mut tiling, ms(80));
+    step(&mut tiling, ms(100));
+    assert!(!tiling.snapshots.has("s1"), "the first change is released");
+    tiling
+        .wm
+        .set_output("X", [0, 40, 400, 260], [0, 0, 400, 300]);
+    let again = step(&mut tiling, ms(200));
+    assert_eq!(snapshot_node(&again, "s1"), None, "a second one: {again:?}");
+    assert!(
+        configures(&again, "s1"),
+        "the client is asked at once: {again:?}"
+    );
+    step(&mut tiling, ms(300));
+    let removed = |commands: &[Command]| {
+        (commands.iter()).any(|c| matches!(c, Command::Remove { id, .. } if *id == node))
+    };
+    assert!(
+        !removed(&step(&mut tiling, ms(800))),
+        "gone with the first change"
+    );
+    assert!(
+        removed(&step(&mut tiling, ms(1200))),
+        "gone after the second"
+    );
+}

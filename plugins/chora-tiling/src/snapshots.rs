@@ -38,7 +38,8 @@ struct Snap {
 pub struct Snapshots {
     shader: Option<String>,
     windows: HashMap<String, Snap>,
-    fading: HashMap<String, Instant>,
+    /// The released snapshots by window: the node and when it goes.
+    standing: HashMap<String, (String, Instant)>,
     made: u64,
 }
 
@@ -68,22 +69,22 @@ impl Snapshots {
             .collect()
     }
 
-    /// Whether a snapshot that the core has drawn waits to have its client asked, or a faded one goes, at or before `now`.
+    /// Whether a snapshot that the core has drawn waits to have its client asked, or a released one goes, at or before `now`.
     #[must_use]
     pub fn due(&self, now: Instant) -> bool {
         self.windows
             .values()
             .any(|snap| !snap.asked && snap.ready <= now)
-            || self.fading.values().any(|until| *until <= now)
+            || self.standing.values().any(|(_, until)| *until <= now)
     }
 
-    /// When the next snapshot is due, drawn by the core or faded out: the time that the loop wakes for.
+    /// When the next snapshot is due, drawn by the core or at its end: the time that the loop wakes for.
     #[must_use]
     pub fn next(&self) -> Option<Instant> {
         (self.windows.values())
             .filter(|snap| !snap.asked)
             .map(|snap| snap.ready)
-            .chain(self.fading.values().copied())
+            .chain(self.standing.values().map(|(_, until)| *until))
             .min()
     }
 
@@ -94,11 +95,21 @@ impl Snapshots {
         }
     }
 
-    /// The node over the surface of `window` that shows its old picture at `frame`, which the core draws once.
+    /// The node over the surface of `window` that shows its old picture at `frame`, which the core draws once. A window whose
+    /// old picture still stands while its box moves keeps that one: a second one would show the new picture in the old box.
     pub fn take(&mut self, window: &str, frame: [i32; 2], now: Instant) -> Vec<Command> {
         let Some(shader) = self.shader.clone() else {
             return Vec::new();
         };
+        if let Some((node, _)) = self.standing.remove(window) {
+            let snap = Snap {
+                node,
+                ready: now,
+                asked: false,
+            };
+            self.windows.insert(window.into(), snap);
+            return Vec::new();
+        }
         self.made += 1;
         let node = format!("tn-{window}-{}", self.made);
         self.windows.insert(
@@ -136,29 +147,26 @@ impl Snapshots {
     /// the box has its new size, and then goes (`gone`).
     pub fn release(&mut self, placement: &Placement, now: Instant) -> Vec<Command> {
         if let Some(snap) = self.windows.remove(&placement.id) {
-            self.fading.insert(snap.node, now + gone_after());
+            (self.standing).insert(placement.id.clone(), (snap.node, now + gone_after()));
         }
         Vec::new()
     }
 
     /// The commands that remove the released snapshots whose box has its new size.
     pub fn gone(&mut self, now: Instant) -> Vec<Command> {
-        let done: Vec<String> = self
-            .fading
-            .iter()
-            .filter(|(_, until)| **until <= now)
-            .map(|(node, _)| node.clone())
-            .collect();
-        done.into_iter()
-            .map(|node| {
-                self.fading.remove(&node);
-                Command::Remove { id: node, to: None }
-            })
+        let (done, stands) = std::mem::take(&mut self.standing)
+            .into_iter()
+            .partition(|(_, (_, until))| *until <= now);
+        self.standing = stands;
+        let done: HashMap<_, _> = done;
+        (done.into_values())
+            .map(|(id, _)| Command::Remove { id, to: None })
             .collect()
     }
 
     /// Forgets the snapshot of a window that went with its group.
     pub fn forget(&mut self, window: &str) {
         self.windows.remove(window);
+        self.standing.remove(window);
     }
 }
