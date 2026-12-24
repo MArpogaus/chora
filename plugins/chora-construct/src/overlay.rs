@@ -561,6 +561,25 @@ impl Construct {
         }
     }
 
+    /// Notes where the camera stands, for [`Self::emit_view`]: in a pane, or
+    /// in a face of the cube, from its arrival there until it leaves.
+    fn look_around(&mut self) {
+        let flown = self.in_pane();
+        let face = if flown {
+            self.manager_on_screen()
+        } else {
+            let in_face = |c: &&crate::cube::Host| {
+                c.view().mode() == chora_kit::modes::Mode::Use && !c.steps()
+            };
+            (self.cube.as_ref().filter(in_face)).map_or("", |c| c.client())
+        }
+        .to_owned();
+        if flown != self.hints.flown || face != self.hints.face {
+            self.hints.announce = true;
+        }
+        (self.hints.flown, self.hints.face) = (flown, face);
+    }
+
     /// The set of hints that applies now, and the hint of the pointer,
     /// none while a command surface, a question or a moving pane hides
     /// them. A change of the camera into or out of a pane starts the time
@@ -574,21 +593,11 @@ impl Construct {
         let flown = self.in_pane();
         let in_face = (self.cube.as_ref()).is_some_and(|c| c.view().mode() == Mode::Use);
         let engaged = flown || in_face;
-        let face = if flown {
-            self.manager_on_screen()
-        } else {
-            (self.cube.as_ref().filter(|_| in_face)).map_or("", |c| c.client())
-        }
-        .to_owned();
-        if !self.hints.started || flown != self.hints.flown || face != self.hints.face {
-            self.hints.announce = true;
-        }
-        self.hints.face = face;
+        self.hints.announce |= !self.hints.started;
         if !self.hints.started || engaged != self.hints.engaged {
             self.hints.started = true;
             self.hints.until = Some(now + if engaged { FLOWN } else { WALK });
         }
-        self.hints.flown = flown;
         self.hints.engaged = engaged;
         if self.hint_deadline().is_some_and(|t| t <= now) {
             self.hints.until = None;
@@ -991,6 +1000,7 @@ impl Construct {
             .cube
             .as_ref()
             .is_some_and(crate::cube::Host::hides_hints);
+        self.look_around();
         let set = self.hint_set_at_rest(turning);
         self.hint_hover = self.hint_hover.take().filter(|_| set.is_some());
         if std::mem::take(&mut self.hints.announce) {
