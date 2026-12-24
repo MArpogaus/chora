@@ -1094,7 +1094,8 @@ impl Assistant {
     /// A sentence without a box, beside the figure, on a backing in the
     /// fill of the chat, so that it reads on any window behind it. A folder
     /// that names a size gets the font of its chat at that size, else the
-    /// small text of the host.
+    /// small text of the host. With a place and a width of its own the
+    /// backing covers the whole row.
     fn plain(&mut self, theme: &mut Theme, text: &str) -> Vec<Command> {
         let face = self.values.line.size.map(|size| self.sentence_face(size));
         let width = |s: &str| match &face {
@@ -1106,7 +1107,10 @@ impl Assistant {
             .map_or((MAX_PLAIN, LINE), |face| (MAX_PLAIN_SIZED, face.line()));
         let most = self.values.line.width.map_or(most, f64::from);
         let lines = wrap(text, most, width);
-        let widest = lines.iter().map(|l| width(l)).fold(0.0, f64::max);
+        let row_wide = (self.values.line.place)
+            .and(self.values.line.width)
+            .map_or(0.0, f64::from);
+        let widest = lines.iter().map(|l| width(l)).fold(row_wide, f64::max);
         #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
         let w = (widest.ceil() as i32).max(1) + 2 * BACKING;
         let h = i32::try_from(lines.len()).unwrap_or(0).max(1) * row + 2 * BACKING;
@@ -1856,6 +1860,18 @@ mod tests {
             })
             .map(|t| t.translation_2d().0)
             .expect("the sentence is drawn")
+    }
+
+    /// The film of 12-24, 17 s: the answer lay on the last lines of the page
+    /// of mc, half a word beside its end. In the footer row its backing is
+    /// as wide as the folder says, so that it covers the row and no half word.
+    #[test]
+    fn a_sentence_with_a_place_and_a_width_covers_its_row() {
+        let wide = sentence_values(", width: 600");
+        let short = sentence_left(&wide, "Done.");
+        assert_eq!(short, sentence_left(&wide, "The screen is recorded."));
+        let free = sentence_values("");
+        assert!(sentence_left(&free, "Done.") > short + 400.0);
     }
 
     /// The place of the sentence balloon of a folder, and the place it

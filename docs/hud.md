@@ -228,7 +228,7 @@ A sentence (`source: say`) shows in a bubble above the figure, or below
 a figure at the top. With `style: plain` it has no hairline and no
 tail: the text stands beside the figure, on the side of the middle of
 the output, in the text colour of the chat on a backing in the fill of
-the chat, so that it reads on any window behind it. A `plain` sentence with an `anchor` and no `near` stands at that place of the work area, not beside the figure, so that a long answer keeps off the rest of the screen: the mc folder puts it at the bottom left, 736 pixels wide. A sentence that the agent still speaks shows again
+the chat, so that it reads on any window behind it. A `plain` sentence with an `anchor` and no `near` stands at that place of the work area, not beside the figure, so that a long answer keeps off the rest of the screen; with a `width` too, its backing is that wide and covers the whole row. The mc folder puts it in the row of the footer, 736 pixels wide, so that it covers the links to the other pages while it shows and no line of the page. A sentence that the agent still speaks shows again
 when the look is built again.
 
 With `style: island` the voice panel is one glass capsule after the

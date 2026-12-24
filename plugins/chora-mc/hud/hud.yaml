@@ -28,7 +28,7 @@ panels:
 - id: line
   source: say
   anchor: bottom_left
-  margin: [91, 84]
+  margin: [91, 16]
   width: 736
   style: plain
   text: '{text}'
