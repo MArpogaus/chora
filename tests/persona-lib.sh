@@ -6,7 +6,7 @@
 #   persona_dir NAME    makes the folder of the next session
 #   persona_up WHAT     takes the program that was started last as the session,
 #                       which writes to $dir.out and $dir.err, and waits for it
-#   stop_session        ends it
+#   stop_session        ends it, and empties $dir.out for the next start to fill
 #   act, admin          the hands of a person; choractl as an administrator
 #   env_of NAME         a value of the environment of the session
 #   launcher_up         whether its launcher is open
@@ -25,6 +25,7 @@ stop_session() {
         "$repo/tests/persona/session.sh" --stop "$dir/session.env" >/dev/null 2>&1
         wait "$spid" 2>/dev/null
         spid=
+        : >"$dir.out"
     }
 }
 trap 'status=$?; stop_session; gate_cleanup $status' EXIT

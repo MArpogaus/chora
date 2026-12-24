@@ -11,6 +11,7 @@ set -u
 . "$(dirname "$0")/gate-lib.sh"
 need swaybg
 need_bins chora choractl chora-tiling chora-probe
+export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 temp_config
 session_start 1280x800 -- "$bin/chora-tiling" --no-companions
 grant screen.capture
