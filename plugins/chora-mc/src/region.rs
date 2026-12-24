@@ -342,7 +342,7 @@ pub fn put_check(content: &Content, region: Region) -> Result<(), String> {
 pub fn command(command: &str, colors: &BTreeMap<String, [f64; 4]>, section: &str) -> String {
     let command = command.replace("{section}", section);
     colors.iter().fold(command, |text, (name, rgba)| {
-        text.replace(&format!("{{{name}}}"), &crate::menus::hex(*rgba)[..6])
+        text.replace(&format!("{{{name}}}"), &chora_kit::menu::hex(*rgba)[..6])
     })
 }
 

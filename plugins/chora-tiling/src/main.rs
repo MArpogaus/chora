@@ -245,7 +245,6 @@ struct Tiling {
     ask_system: fn() -> Option<theme::Scheme>,
 }
 
-#[allow(clippy::print_stdout, reason = "--print-config prints the default")]
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     if words.first().is_some_and(|a| a == "--launch") {
@@ -260,14 +259,10 @@ fn main() -> ExitCode {
         }
         err.exit()
     });
-    if args.print_config {
-        print!("{}", config::DEFAULT);
-        return ExitCode::SUCCESS;
-    }
-    if args.apply_theme {
+    if args.apply_theme && !args.print_config {
         return apply_theme(&args);
     }
-    runtime::run(NAME, || play(&args))
+    runtime::start(NAME, (args.print_config, config::DEFAULT), || play(&args))
 }
 
 /// Shows why a program does not start as a critical notice of

@@ -261,11 +261,7 @@ impl Host for Mc {
     /// (mc-44). Another command runs as it is.
     fn run(&mut self, command: &str) -> Result<(), Infallible> {
         self.door_start = None;
-        let command = match command.trim() {
-            "fuzzel" if self.menu.is_none() => "chora-mc --launch fuzzel".to_owned(),
-            other => self.themed(other),
-        };
-        let command = command.as_str();
+        let command = &self.themed(command);
         let token = self.rt.conn.activation_token();
         let started =
             chora_kit::launch::start(&chora_kit::shared::launcher(command), token.as_deref());
@@ -279,9 +275,6 @@ impl Host for Mc {
     /// menu, in the colors of the theme (rpx1-10); plain when the config
     /// of the menus is not written.
     fn power(&mut self) -> Result<bool, Infallible> {
-        if self.menu.is_none() {
-            return Ok(false);
-        }
         let Some(command) = chora_kit::shared::command("power", &[]) else {
             return Ok(false);
         };

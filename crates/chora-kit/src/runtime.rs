@@ -863,6 +863,21 @@ pub fn report(name: &str, err: &dyn std::fmt::Display) {
     eprintln!("chora-{name}: {err}");
 }
 
+/// The start of a plugin: with `print` it prints its default `settings`,
+/// as `--print-config` asks, else it [`run`]s.
+#[allow(clippy::print_stdout, reason = "--print-config prints the default")]
+pub fn start(
+    name: &str,
+    (print, settings): (bool, &str),
+    session: impl FnMut() -> Result<(), Box<dyn std::error::Error>>,
+) -> ExitCode {
+    if !print {
+        return run(name, session);
+    }
+    print!("{settings}");
+    ExitCode::SUCCESS
+}
+
 /// Runs sessions of the plugin `name` until one ends without an error.
 /// The core may close the connection and stay: the emergency reset
 /// revokes grants and disconnects, and the scene survives it. Come back

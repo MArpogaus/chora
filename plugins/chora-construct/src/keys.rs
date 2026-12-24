@@ -101,6 +101,16 @@ impl Host for Construct {
         Ok(())
     }
 
+    /// The power menu of the shared script in the colors of the theme.
+    fn power(&mut self) -> Result<bool, ClientError> {
+        let Some(command) = chora_kit::shared::command("power", &[]) else {
+            return Ok(false);
+        };
+        let mint = self.rt.conn.activation_token();
+        let command = self.themed_menu(&command);
+        Ok(chora_kit::launch::start(&command, mint.as_deref()).is_some())
+    }
+
     fn close(&mut self) -> Result<(), ClientError> {
         self.close_focused()
     }

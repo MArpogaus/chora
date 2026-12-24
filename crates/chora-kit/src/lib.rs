@@ -28,6 +28,7 @@ pub mod lamp;
 pub mod launch;
 pub mod launcher;
 pub mod log;
+pub mod menu;
 pub mod modes;
 pub mod notice;
 pub mod runtime;

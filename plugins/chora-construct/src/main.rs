@@ -51,6 +51,7 @@ mod keys;
 mod lifecycle;
 mod list;
 mod log;
+mod menus;
 mod methods;
 mod modes;
 mod names;
@@ -828,14 +829,11 @@ struct Construct {
     book: chora_kit::wm::Book,
 }
 
-#[allow(clippy::print_stdout, reason = "--print-config prints the default")]
 fn main() -> ExitCode {
-    let args = Args::parse();
-    if args.print_config {
-        print!("{}", config::DEFAULT);
-        return ExitCode::SUCCESS;
-    }
-    runtime::run(NAME, || play(&args))
+    chora_kit::menu::or_launch(menus::PROGRAM, || {
+        let args = Args::parse();
+        runtime::start(NAME, (args.print_config, config::DEFAULT), || play(&args))
+    })
 }
 
 /// Writes a shader of the plugin into the runtime directory and returns

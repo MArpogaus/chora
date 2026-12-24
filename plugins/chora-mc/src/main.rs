@@ -7,11 +7,6 @@
 //! the regions through the exported methods; the plugin reads no sources
 //! itself.
 
-#![allow(
-    clippy::print_stderr,
-    reason = "the usage line of --launch is no log: the log starts in the runtime"
-)]
-
 mod acts;
 mod agent;
 #[cfg(test)]
@@ -417,9 +412,6 @@ struct Mc {
     /// What the pill of the HUD host and the card of the notice server
     /// take of the output.
     rooms: rooms::Rooms,
-    /// The config of fuzzel in the look of mc, for the launcher and the
-    /// power menu.
-    menu: Option<std::path::PathBuf>,
     /// The worker that reads and changes the volume.
     volume: chora_kit::volume::Mixer,
     /// The volume that the worker read last.
@@ -469,38 +461,11 @@ struct Mc {
     wheel_at: Option<std::time::Instant>,
 }
 
-#[allow(clippy::print_stdout, reason = "--print-config prints the default")]
 fn main() -> ExitCode {
-    let words: Vec<String> = std::env::args().skip(1).collect();
-    if words.first().is_some_and(|a| a == "--launch") {
-        return launch(&words[1..]);
-    }
-    let args = Args::parse();
-    if args.print_config {
-        print!("{}", config::DEFAULT);
-        return ExitCode::SUCCESS;
-    }
-    runtime::run(NAME, || play(&args))
-}
-
-/// `--launch fuzzel`: the Apps list, the installed programs and those of
-/// the shared entries, as [`chora_kit::launcher`] shows them, so that text
-/// that finds nothing shows the list again under the row "Nothing found"
-/// and the launcher never closes without a word (mc-44). Another program
-/// is no launch of mc.
-fn launch(argv: &[String]) -> ExitCode {
-    let fuzzel = match argv {
-        [fuzzel] if fuzzel == "fuzzel" => vec!["fuzzel".to_owned()],
-        [fuzzel, flag, file] if fuzzel == "fuzzel" && flag == "--config" => {
-            vec!["fuzzel".to_owned(), flag.clone(), file.clone()]
-        }
-        _ => {
-            eprintln!("usage: chora-mc --launch fuzzel [--config FILE]");
-            return ExitCode::from(2);
-        }
-    };
-    chora_kit::launcher::run(&fuzzel, "foot", None);
-    ExitCode::SUCCESS
+    chora_kit::menu::or_launch(menus::PROGRAM, || {
+        let args = Args::parse();
+        runtime::start(NAME, (args.print_config, config::DEFAULT), || play(&args))
+    })
 }
 
 /// One file for all starts, written when it differs.
@@ -524,7 +489,6 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     if args.output.is_some() {
         mc.page_keys = keys::PageKeys::Bound;
     }
-    mc.write_menu_theme();
     mc.start(methods)?;
     if let Some(err) = mc.settings.broken().map(str::to_owned) {
         mc.notice("Settings", &err);
@@ -624,7 +588,6 @@ impl Mc {
             dock_focus: None,
             clocks: BTreeMap::new(),
             rooms: rooms::Rooms::default(),
-            menu: None,
             volume: chora_kit::volume::Mixer::new(NAME),
             volume_reading: None,
             volume_ticks: 0,
@@ -912,7 +875,6 @@ impl Plugin for Mc {
                 "idle".clone_into(&mut agent.state);
             }
         }
-        self.write_menu_theme();
         self.name_theme()
             .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
         let same_shape = self.built && !plain && self.shape.as_ref() == Some(&self.shape_of());

@@ -381,7 +381,8 @@ impl Construct {
     /// token, is no pane; the next window after it is.
     pub(crate) fn start_launcher(&mut self) {
         let mint = self.rt.conn.activation_token();
-        let command = chora_kit::shared::launcher(&self.settings.value.launcher);
+        let command = self.themed_menu(&self.settings.value.launcher);
+        let command = chora_kit::shared::launcher(&command);
         self.launcher = chora_kit::launch::start(&command, mint.as_deref());
         self.launched = Some(Instant::now());
     }

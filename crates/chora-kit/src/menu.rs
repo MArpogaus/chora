@@ -1,0 +1,226 @@
+//! The launcher and the power menu in the style of a look: fuzzel with a
+//! config file that the look writes from its colors. The launcher is
+//! `PROGRAM --launch fuzzel --config FILE`, the Apps list of
+//! [`crate::launcher`]; the power menu is `power.sh` with `CHORA_MENU` set
+//! to the same fuzzel. The type, the row and the hairline are one for
+//! every look; the colors, the radius and the pads are of the look.
+
+use std::{
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
+
+use crate::words::Language;
+
+/// The name of the config file in the runtime directory of a look.
+const FILE: &str = "fuzzel.ini";
+
+/// The style of the menus of a look; a color is RGBA, each from 0 to 1.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Style {
+    /// The box.
+    pub background: [f64; 4],
+    /// The rows and the typed text.
+    pub text: [f64; 4],
+    /// The prompt, the placeholder and the counter.
+    pub muted: [f64; 4],
+    /// What the typed text matches.
+    pub accent: [f64; 4],
+    /// Behind the chosen row, and the text on it.
+    pub selection: [[f64; 4]; 2],
+    /// The hairline around the box.
+    pub border: [f64; 4],
+    /// The radius of the box.
+    pub radius: u32,
+}
+
+/// The byte of a channel from 0 to 1, rounded.
+fn byte(channel: f64) -> u8 {
+    (0..=255u8)
+        .find(|v| f64::from(*v) + 0.5 > channel * 255.0)
+        .unwrap_or(255)
+}
+
+/// A color as the `RRGGBBAA` that fuzzel reads.
+#[must_use]
+pub fn hex(color: [f64; 4]) -> String {
+    let [r, g, b, a] = color.map(byte);
+    format!("{r:02x}{g:02x}{b:02x}{a:02x}")
+}
+
+impl Style {
+    /// The config of fuzzel, under a comment that says who writes it. Its
+    /// line height is in points: 21 are a row of 28 pixels.
+    #[must_use]
+    pub fn config(&self, writer: &str) -> String {
+        let [background, text, muted, accent, border] = [
+            self.background,
+            self.text,
+            self.muted,
+            self.accent,
+            self.border,
+        ]
+        .map(hex);
+        let [selection, chosen] = self.selection.map(hex);
+        format!(
+            "# {writer}\n\
+             [main]\n\
+             font=Inter:pixelsize=14\n\
+             prompt=\"{}  \"\n\
+             width=36\n\
+             lines=9\n\
+             horizontal-pad=20\n\
+             vertical-pad=16\n\
+             inner-pad=8\n\
+             line-height=21\n\
+             icons-enabled=no\n\
+             \n\
+             [colors]\n\
+             background={background}\n\
+             text={text}\n\
+             prompt={muted}\n\
+             placeholder={muted}\n\
+             input={text}\n\
+             match={accent}\n\
+             selection={selection}\n\
+             selection-text={chosen}\n\
+             selection-match={chosen}\n\
+             counter={muted}\n\
+             border={border}\n\
+             \n\
+             [border]\n\
+             width=1\n\
+             radius={}\n",
+            match Language::of_session() {
+                Language::En => "Programs",
+                Language::De => "Programme",
+            },
+            self.radius
+        )
+    }
+
+    /// Writes the config into the runtime directory of `program` and
+    /// answers its path. None without a runtime directory, or with one
+    /// whose path has a space, which no command line of a menu takes: the
+    /// menus then stay plain fuzzel.
+    #[must_use]
+    pub fn write(&self, program: &str) -> Option<PathBuf> {
+        let writer =
+            format!("The launcher and the power menu, written by {program} from its theme.");
+        crate::runtime_file(program, FILE, &self.config(&writer))
+            .ok()
+            .filter(|path| !path.to_string_lossy().contains(char::is_whitespace))
+    }
+}
+
+/// A command in the style of the look `program` with its config `file`:
+/// `fuzzel` alone is the Apps list with it, and the power script gets the
+/// same fuzzel as its menu. Another command stays as it is.
+#[must_use]
+pub fn themed(program: &str, file: Option<&Path>, command: &str) -> String {
+    let file = file.map(Path::to_string_lossy);
+    match (command.trim(), file) {
+        ("fuzzel", Some(file)) => format!("{program} --launch fuzzel --config {file}"),
+        ("fuzzel", None) => format!("{program} --launch fuzzel"),
+        (other, Some(file)) if other.contains("power.sh") => {
+            format!("CHORA_MENU='fuzzel --config {file}' {other}")
+        }
+        (other, _) => other.to_owned(),
+    }
+}
+
+/// The start of a look with these menus: `--launch fuzzel [--config
+/// FILE]` shows the Apps list, the installed programs and those of the
+/// shared entries, so that text that finds nothing shows the list again
+/// under the row "Nothing found" and the launcher never closes without a
+/// word (mc-44). Any other command line starts the look.
+#[allow(
+    clippy::print_stderr,
+    reason = "the usage line of a command is no log: the log starts in the runtime"
+)]
+pub fn or_launch(program: &str, look: impl FnOnce() -> ExitCode) -> ExitCode {
+    let mut words = std::env::args().skip(1);
+    if words.next().as_deref() != Some("--launch") {
+        return look();
+    }
+    let fuzzel: Vec<String> = words.collect();
+    if !is_the_list(&fuzzel) {
+        eprintln!("usage: {program} --launch fuzzel [--config FILE]");
+        return ExitCode::from(2);
+    }
+    crate::launcher::run(&fuzzel, "foot", None);
+    ExitCode::SUCCESS
+}
+
+/// Whether the words are fuzzel alone or with one config file.
+fn is_the_list(words: &[String]) -> bool {
+    match words {
+        [fuzzel] => fuzzel == "fuzzel",
+        [fuzzel, flag, _] => fuzzel == "fuzzel" && flag == "--config",
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const STYLE: Style = Style {
+        background: [1.0, 1.0, 1.0, 1.0],
+        text: [0.0, 0.0, 0.0, 1.0],
+        muted: [0.5, 0.5, 0.5, 1.0],
+        accent: [1.0, 0.0, 0.0, 1.0],
+        selection: [[0.0, 0.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]],
+        border: [0.0, 0.0, 0.0, 0.5],
+        radius: 16,
+    };
+
+    /// The menus of every look have the type of the interface, a row of 28
+    /// pixels and a hairline.
+    #[test]
+    fn the_menus_have_one_type_and_a_hairline() {
+        let text = STYLE.config("a test");
+        for line in [
+            "font=Inter:pixelsize=14",
+            "line-height=21",
+            "background=ffffffff",
+            "selection=0000ffff",
+            "border=00000080",
+            "width=1",
+            "radius=16",
+        ] {
+            assert!(text.lines().any(|l| l == line), "{line} is not in {text}");
+        }
+    }
+
+    /// The launcher and the power script get the fuzzel of the look,
+    /// another command stays as it is, and without a config the launcher
+    /// is the plain Apps list.
+    #[test]
+    fn the_commands_get_the_config_of_the_menus() {
+        let file = Path::new("/run/look/fuzzel.ini");
+        let line = |file, command| themed("chora-look", file, command);
+        assert_eq!(
+            line(Some(file), "fuzzel"),
+            "chora-look --launch fuzzel --config /run/look/fuzzel.ini"
+        );
+        assert_eq!(
+            line(Some(file), "sh '/s/power.sh'"),
+            "CHORA_MENU='fuzzel --config /run/look/fuzzel.ini' sh '/s/power.sh'"
+        );
+        assert_eq!(line(Some(file), "foot"), "foot");
+        assert_eq!(line(None, "fuzzel"), "chora-look --launch fuzzel");
+        assert_eq!(line(None, "sh '/s/power.sh'"), "sh '/s/power.sh'");
+    }
+
+    /// `--launch` shows the Apps list and nothing else.
+    #[test]
+    fn only_fuzzel_with_one_config_is_the_list() {
+        let is = |line: &str| {
+            let words: Vec<String> = line.split_whitespace().map(str::to_owned).collect();
+            is_the_list(&words)
+        };
+        assert!(is("fuzzel") && is("fuzzel --config /x.ini"));
+        assert!(!is("") && !is("foot") && !is("fuzzel --dmenu") && !is("foot --config /x"));
+    }
+}
