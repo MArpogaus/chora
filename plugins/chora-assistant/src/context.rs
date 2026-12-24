@@ -282,12 +282,17 @@ impl Switcher {
     }
 
     /// The camera of the construct stands in the face of a manager, named
-    /// by `construct.view {face}`, or leaves it (an empty name).
+    /// by `construct.view {face}`, or leaves it (an empty name). The host
+    /// evaluates at once: a step in or back is one move of the person and
+    /// no burst, and the figure of a face that stays through [`DEBOUNCE`]
+    /// and [`DWELL`] hangs over the space while the camera flies.
     pub fn set_face(&mut self, face: &str, now: Instant) {
         if self.face == face {
             return;
         }
         face.clone_into(&mut self.face);
+        self.switched = None;
+        self.first = now.checked_sub(MAX_WAIT);
         self.touch(now);
     }
 
@@ -991,6 +996,25 @@ mod tests {
             "construct",
             "stepped out again"
         );
+    }
+
+    /// Owner 12-23: the paperclip hung over the space for a second after
+    /// the step back from the xp face. The look changes with the first
+    /// step, also right after a switch, and a focus that moves in the same
+    /// moment does not put it off.
+    #[test]
+    fn a_step_out_of_a_face_changes_the_look_at_once() {
+        let claims = claims_of(&[group("construct", [0.0, 0.0, 1280.0, 800.0])]);
+        let place = place_of(None, &claims, &[output("HEADLESS-1", [0, 0])]);
+        let now = Instant::now();
+        let mut switcher = Switcher::new();
+        switcher.set_face("xp", now);
+        switcher.resolve(Some(place), now).expect("the xp look");
+        let step = now + Duration::from_millis(200);
+        switcher.set_face("", step);
+        switcher.focus_changed(None, step);
+        let due = switcher.due().expect("a change waits");
+        assert!(due <= step, "it waits for {:?}", due - step);
     }
 
     #[test]
