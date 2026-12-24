@@ -17,9 +17,11 @@ use chora_scene::{Backdrop, Border, Command, NodeKind, PropsUpdate, Transform};
 pub const KEYS: &str = "tiling-keys";
 pub const CHIP: &str = "tiling-chip";
 
-/// The space that the panel leaves above and below: the bar (8 + 32) and
-/// the gap of 12 under it, on both sides, so that it stays clear of it.
+/// The space that the panel leaves above: the bar (8 + 32) and the gap of
+/// 12 under it, so that it stays clear of the bar.
 const BAR_CLEARANCE: f64 = 52.0;
+/// The space that the panel leaves below, the outer gap of the tiles.
+const EDGE: f64 = 12.0;
 /// The width of the panel of the key list.
 const PANEL_WIDTH: f64 = 1000.0;
 /// The height of the header, above the first row.
@@ -618,6 +620,18 @@ fn best_split(all: &[&(&str, Vec<(String, String)>)], pitch: f64) -> u32 {
 /// surfaces below it.
 const SCRIM: f64 = 0.20;
 
+/// The height that the panel may have on an output.
+fn room(output: [f64; 2]) -> f64 {
+    output[1] - BAR_CLEARANCE - EDGE
+}
+
+/// Where a panel of a size stands: in the middle of the output, or right
+/// under the gap of the bar when it is too high for the middle.
+fn origin(output: [f64; 2], size: [f64; 2]) -> [f64; 2] {
+    let [x, y] = [0, 1].map(|axis| ((output[axis] - size[axis]) / 2.0).floor());
+    [x, y.max(BAR_CLEARANCE)]
+}
+
 /// The commands that draw the key list centred on an output of the given
 /// size, under its screen root `parent`.
 #[must_use]
@@ -628,11 +642,8 @@ pub fn key_list(
     colors: &Colors,
     lang: Language,
 ) -> Vec<Command> {
-    let plan = plan(groups, output[1] - 2.0 * BAR_CLEARANCE);
-    let origin = [
-        (output[0] - plan.size[0]) / 2.0,
-        (output[1] - plan.size[1]) / 2.0,
-    ];
+    let plan = plan(groups, room(output));
+    let origin = origin(output, plan.size);
     let scrim = PropsUpdate {
         size: Some(output),
         color: Some(color(channels(&colors.base), SCRIM)),
@@ -681,10 +692,7 @@ pub fn sets_width(id: &str) -> bool {
 #[must_use]
 pub fn fit_list(output: [f64; 2], height: f64, right: f64) -> Vec<Command> {
     let width = (right + LEFT).ceil();
-    let origin = [
-        ((output[0] - width) / 2.0).floor(),
-        ((output[1] - height) / 2.0).floor(),
-    ];
+    let origin = origin(output, [width, height]);
     let place = || Some(Transform::translate(origin[0], origin[1], 0.0));
     vec![
         Command::Update {
@@ -947,6 +955,24 @@ mod tests {
                 assert!(!seen.contains(&key), "two lines at {at:?}");
                 seen.push(key);
             }
+        }
+    }
+
+    /// The last row crossed the edge of the panel at 1280x720.
+    #[test]
+    fn no_row_leaves_the_panel_on_a_low_screen() {
+        for lang in [Language::En, Language::De] {
+            let rows = rows(&parse::<Config>(DEFAULT).unwrap(), lang);
+            let output = [1280.0, 720.0];
+            let plan = plan(&rows, room(output));
+            for item in &plan.items {
+                if let Item::Label { at, text } = item {
+                    let bottom = at[1] + LINE;
+                    assert!(bottom <= plan.size[1] - BOTTOM, "{text} ends at {bottom}");
+                }
+            }
+            let [_, y] = origin(output, plan.size);
+            assert!(y >= BAR_CLEARANCE && y + plan.size[1] <= output[1] - EDGE);
         }
     }
 
