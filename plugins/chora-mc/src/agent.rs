@@ -26,6 +26,9 @@ const SIGN_WIDTH: f64 = 18.0;
 
 /// The most helpers that a side shows, one row each.
 const MAX_ROWS: usize = 4;
+/// How much of its task the row of a helper tells, in characters: two
+/// lines of the column. The chat with the helper has all of it.
+const MAX_TASK: usize = 45;
 /// The most notices whose ids mc keeps for `notify.clear`.
 const NOTICES: usize = 32;
 /// The most critical notice ids mc keeps, oldest dropped first.
@@ -324,7 +327,7 @@ impl Mc {
             let detail = if agent.task.is_empty() {
                 words.to_owned()
             } else {
-                format!("{words} · {}", agent.task)
+                format!("{words} · {}", chora_kit::words::cut(&agent.task, MAX_TASK))
             };
             let row = |part: &str, put, x, props| Item {
                 x,

@@ -522,7 +522,9 @@ impl Mc {
     }
 
     /// The rows of the key list: the key in the text color, its words in
-    /// the margin color beside it, and a head over them.
+    /// the margin color beside it, and a head over them. In a full side the
+    /// rows of the short list give way, but not the first, which opens the
+    /// whole list.
     fn key_items(&self, slot: i32, name: &str, content: &Content, region: Region) -> Vec<Item> {
         if self.chat == crate::Chat::Open {
             return Vec::new();
@@ -556,12 +558,14 @@ impl Mc {
             props.weight = Some(500);
             items.push(Item {
                 put: Put::Foot,
+                shed: !full && i > 0,
                 hit: row.binding.as_ref().map(|b| format!("key:{b}")),
                 ..Item::text(format!("{id}-{i}-key"), slot, props, false)
             });
             items.push(Item {
                 put: Put::FootRow,
                 x: words_x,
+                shed: !full && i > 0,
                 ..Item::text(
                     format!("{id}-{i}-words"),
                     slot,

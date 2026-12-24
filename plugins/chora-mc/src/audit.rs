@@ -258,8 +258,10 @@ mod tests {
                         (size * i.props.line_height.unwrap_or(1.2)).max(baseline)
                     })
                     .collect();
-                let (_, flow) = crate::region::lines(items, &heights, false, baseline);
-                let (_, foot) = crate::region::lines(items, &heights, true, baseline);
+                let keep = vec![true; items.len()];
+                let lines = |foot| crate::region::lines_of(items, &heights, foot, baseline, &keep);
+                let (_, flow) = lines(false);
+                let (_, foot) = lines(true);
                 if list == List::All {
                     all(&above_keys(items));
                 }

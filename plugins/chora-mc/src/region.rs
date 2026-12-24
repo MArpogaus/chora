@@ -29,8 +29,9 @@ mod fit;
 mod hits;
 mod items;
 
-use fit::{clock_gives_way, fit, lines_of, park, props_ink, shed_updates, shorten, trailing};
-pub use fit::{column_width, lines, place, rect};
+pub(crate) use fit::lines_of;
+use fit::{clock_gives_way, fit, park, props_ink, shed_updates, shorten, trailing};
+pub use fit::{column_width, place, rect};
 use hits::{close_nodes, close_place, lead, left_of};
 pub use hits::{hit_nodes, hit_place, mark_shown};
 pub use items::{DOORS, Item, Plan, Put};
@@ -986,10 +987,9 @@ impl Mc {
             widths,
             lefts,
         } = self.measure_side(items, width, probed)?;
-        let (_, foot_end) = lines(items, &heights, true, baseline);
-        let keep = fit(items, &heights, height - foot_end - baseline, baseline);
+        let keep = fit(items, &heights, height, baseline);
         let (flow, end) = lines_of(items, &heights, false, baseline, &keep);
-        let (foot, foot_end) = lines(items, &heights, true, baseline);
+        let (foot, foot_end) = lines_of(items, &heights, true, baseline, &keep);
         let foot_top = (height - foot_end).max(end);
         let mut commands = shed_updates(items, &keep);
         if let Some(at) = items.iter().position(|i| i.put == Put::Slot)
@@ -1527,12 +1527,8 @@ mod tests {
         (natural.min(room), (natural / room).ceil().max(1.0), line)
     }
 
-    /// Live at 1280 x 800 (net3-m1): the words of a row of the key column
-    /// that wrap ("Start a program or run a command") ran over the row
-    /// below, when the items only changed their texts. The probe that
-    /// measures the new texts must wrap where the item itself wraps.
-    #[test]
-    fn a_wrapped_row_of_the_key_column_leaves_room_for_the_next_row() {
+    /// A core whose texts are as wide and as high as `wrapped` says.
+    fn core_that_wraps() -> chora_kit::testing::FakeCore {
         let core = chora_kit::testing::FakeCore::start();
         let seen = core.model();
         core.respond(move |method, params| {
@@ -1542,6 +1538,56 @@ mod tests {
             let rect = [0.0, 0.0, width, lines * line];
             (method == "scene.query").then(|| serde_json::json!([{"rects": {"test": rect}}]))
         });
+        core
+    }
+
+    /// The film of 12-24, 19 s: the task of a helper took six lines of the
+    /// column, the rule over the keys struck through the door of the chat
+    /// and the doors at the foot left the screen. A row tells the start of
+    /// a task, and the keys give way from the last one.
+    #[test]
+    fn a_full_column_keeps_its_chat_and_its_doors_on_the_screen() {
+        const TASK: &str = "Please record a screencast of the screen: ask me first, then start \
+             it with the screencast tool of mc and tell me the file. I stop it with the key \
+             Super+Shift+Print or by voice.";
+        for (helpers, all_keys) in [(1, true), (4, false)] {
+            let core = core_that_wraps();
+            let tag = format!("full-column-{helpers}");
+            let mut mc = crate::testing::mc_on(&core, &tag, [1280, 720]);
+            mc.show("morning", true).unwrap();
+            for name in ["coder", "atlas", "writer", "scout"].iter().take(helpers) {
+                let state = serde_json::json!({"name": name, "state": "done", "task": TASK});
+                mc.follow("voice.state", "voice", state).unwrap();
+            }
+            mc.render().unwrap();
+            let id = |part: &str| format!("{}-{part}", mc.region_id(Region::Right));
+            let model = core.model();
+            let model = model.lock().unwrap();
+            let node = |part: &str| {
+                model
+                    .scene
+                    .node(&id(part))
+                    .unwrap_or_else(|| panic!("{part}"))
+            };
+            let top = |part: &str| node(part).props.transform.translation_2d().1;
+            let shown = |row: usize| node(&format!("keys-{row}-key")).props.visible;
+            assert!(
+                top("chat-door") + 28.0 <= top("keys-title-rule"),
+                "{helpers}"
+            );
+            assert!(top("doors-volume") + 28.0 <= 720.0, "{helpers}");
+            assert!(shown(0), "the way to all keys stays");
+            assert_eq!(shown(4), all_keys, "{helpers} helpers");
+        }
+    }
+
+    /// Live at 1280 x 800 (net3-m1): the words of a row of the key column
+    /// that wrap ("Start a program or run a command") ran over the row
+    /// below, when the items only changed their texts. The probe that
+    /// measures the new texts must wrap where the item itself wraps.
+    #[test]
+    fn a_wrapped_row_of_the_key_column_leaves_room_for_the_next_row() {
+        let core = core_that_wraps();
         let mut mc = crate::testing::mc_on(&core, "wrapped-keys", [1280, 800]);
         mc.show("agenda", true).unwrap();
         let moves = mc.regions().unwrap();

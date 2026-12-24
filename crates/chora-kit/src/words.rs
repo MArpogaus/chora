@@ -629,6 +629,22 @@ pub fn row(language: Language, name: &str, state_name: &str, task: &str) -> Stri
     }
 }
 
+/// The text in at most `most` characters: a longer one ends at a whole
+/// word, if it has one, with a `…`.
+#[must_use]
+pub fn cut(text: &str, most: usize) -> String {
+    let Some((end, _)) = text.char_indices().nth(most) else {
+        return text.to_owned();
+    };
+    let start = &text[..end];
+    let whole = if text[end..].starts_with(' ') {
+        start
+    } else {
+        start.rsplit_once(' ').map_or(start, |(words, _)| words)
+    };
+    format!("{}…", whole.trim_end_matches([' ', ',', ':', ';', '.']))
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
@@ -769,6 +785,15 @@ mod tests {
         let messages = [("LC_MESSAGES", "de"), ("LANG", "en")];
         assert_eq!(Language::of_env(env(&messages)), Language::De);
         assert_eq!(Language::of_env(env(&[])), Language::En);
+    }
+
+    #[test]
+    fn a_long_text_ends_at_a_whole_word() {
+        assert_eq!(cut("Write file", 10), "Write file");
+        assert_eq!(cut("Write the file", 11), "Write the…");
+        assert_eq!(cut("Write the file", 9), "Write the…");
+        assert_eq!(cut("Ask first: then", 12), "Ask first…");
+        assert_eq!(cut("Übergrößenträger", 4), "Über…");
     }
 
     #[test]

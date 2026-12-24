@@ -3,7 +3,7 @@
 
 use chora_kit::{
     notice::{self, Notice, Urgency},
-    words::Language,
+    words::{Language, cut},
 };
 
 use crate::{NAME, Tiling};
@@ -16,14 +16,6 @@ const MOST: usize = 160;
 const MOST_ON_CHIP: usize = 70;
 /// How long the chip shows the reason, where no notice can.
 const CHIP_MS: u64 = 5_000;
-
-/// The text cut to `most` characters, with a `…` where it is cut.
-fn cut(text: &str, most: usize) -> String {
-    match text.char_indices().nth(most) {
-        Some((end, _)) => format!("{}…", &text[..end]),
-        None => text.to_owned(),
-    }
-}
 
 /// The reason of a failed reload for a notice: the file by its name, then
 /// the line and the cause as the parser has them, cut short.

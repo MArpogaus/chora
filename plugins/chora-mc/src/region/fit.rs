@@ -29,17 +29,8 @@ pub(super) fn props_ink(props: &PropsUpdate) -> Ink {
 }
 
 /// The vertical places of the items that sit in the foot, or of those
-/// that do not, from 0, and where they end.
-pub fn lines(
-    items: &[Item],
-    heights: &[f64],
-    foot: bool,
-    baseline: f64,
-) -> (Vec<(usize, f64)>, f64) {
-    lines_of(items, heights, foot, baseline, &vec![true; items.len()])
-}
-
-pub(super) fn lines_of(
+/// that do not, from 0, and where they end; only those to `keep`.
+pub(crate) fn lines_of(
     items: &[Item],
     heights: &[f64],
     foot: bool,
@@ -68,12 +59,18 @@ pub(super) fn lines_of(
     (out, y)
 }
 
-/// Shows the items that give way where they stay and hides the others.
+/// Shows the items that give way where they stay and hides the others,
+/// with the nodes that take their clicks.
 pub(super) fn shed_updates(items: &[Item], keep: &[bool]) -> Vec<Command> {
     (items.iter().zip(keep))
         .filter(|(item, _)| item.shed)
-        .map(|(item, kept)| Command::Update {
-            id: item.id.clone(),
+        .flat_map(|(item, kept)| {
+            let hit = item.hit.as_ref().map(|_| format!("{}-hit", item.id));
+            [Some(item.id.clone()), hit].map(|id| id.map(|id| (id, kept)))
+        })
+        .flatten()
+        .map(|(id, kept)| Command::Update {
+            id,
             props: PropsUpdate {
                 visible: Some(*kept),
                 ..PropsUpdate::default()
@@ -82,17 +79,23 @@ pub(super) fn shed_updates(items: &[Item], keep: &[bool]) -> Vec<Command> {
         .collect()
 }
 
-/// Which items of a side stay when its flow must end within `room`: the
-/// items that give way go from the last one, and a title with no entry
-/// left goes with them.
-pub fn fit(items: &[Item], heights: &[f64], room: f64, baseline: f64) -> Vec<bool> {
+/// Which items of a side `height` high stay, so that its flow ends one
+/// baseline over its foot: the items that give way go from the last one, a
+/// whole line at once, and a title with no entry left goes with them.
+pub fn fit(items: &[Item], heights: &[f64], height: f64, baseline: f64) -> Vec<bool> {
     let mut keep = vec![true; items.len()];
-    let end = |keep: &[bool]| lines_of(items, heights, false, baseline, keep).1;
-    while end(&keep) > room {
+    let end = |keep: &[bool], foot| lines_of(items, heights, foot, baseline, keep).1;
+    while end(&keep, false) + baseline + end(&keep, true) > height {
         let Some(last) = (0..items.len()).rev().find(|&i| keep[i] && items[i].shed) else {
             return keep;
         };
-        keep[last] = false;
+        let line = (0..=last)
+            .rev()
+            .find(|&i| !items[i].put.row())
+            .unwrap_or(last);
+        for i in line..=last {
+            keep[i] &= !items[i].shed;
+        }
     }
     let shed = |i: &usize| items[*i].shed && keep[*i];
     let left: Vec<usize> = (0..items.len()).filter(shed).collect();
@@ -244,7 +247,7 @@ mod tests {
             stacked("notify-1", true, false),
         ];
         let heights = [28.0; 4];
-        let kept = |room| fit(&items, &heights, room, 28.0);
+        let kept = |room| fit(&items, &heights, room + 28.0, 28.0);
         assert_eq!(kept(400.0), [true; 4], "all fit");
         assert_eq!(
             kept(130.0),
