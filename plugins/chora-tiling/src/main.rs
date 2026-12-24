@@ -9,6 +9,7 @@
     reason = "a plugin logs to stderr, which the session keeps"
 )]
 
+mod bar_room;
 mod closer;
 mod commands;
 mod config;
@@ -217,6 +218,8 @@ struct Tiling {
     /// fullscreen window.
     bar_hidden: Option<(u32, bool)>,
     bar_check: Option<(std::time::Instant, u8)>,
+    /// The room of the panel while it is away for a moment.
+    bar_room: bar_room::BarRoom,
     /// Whether the next placement is a rebuild, not a change a person made:
     /// nothing moves.
     still: bool,
@@ -563,6 +566,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         bar: None,
         bar_hidden: None,
         bar_check: None,
+        bar_room: bar_room::BarRoom::default(),
         still: true,
         open: chora_kit::wm::open::Open::default(),
         helper: chora_kit::helper::Helper::default(),
@@ -658,6 +662,7 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
         tiling.end_chip(now)?;
         tiling.follow_system(now)?;
         tiling.check_bar(now);
+        tiling.end_bar_room(now)?;
     }
 }
 
@@ -1537,6 +1542,7 @@ mod tests {
             bar: None,
             bar_hidden: None,
             bar_check: None,
+            bar_room: bar_room::BarRoom::default(),
             still: true,
             open: chora_kit::wm::open::Open::default(),
             helper: chora_kit::helper::Helper::default(),

@@ -21,10 +21,7 @@ impl Tiling {
     /// tiling, then the book decides, and tiling settles and lays out.
     pub(crate) fn lifecycle(&mut self, event: &Event) -> Result<(), ClientError> {
         match event {
-            Event::OutputChanged { output } => {
-                let full = crate::full_area(output);
-                self.wm.set_output(&output.name, output.layout_area(), full);
-            }
+            Event::OutputChanged { output } => self.take_area(output),
             Event::OutputRemoved { name } => self.wm.remove_output(name),
             _ => {}
         }

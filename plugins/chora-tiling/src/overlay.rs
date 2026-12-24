@@ -22,7 +22,8 @@ impl Tiling {
             .chain(self.snapshots.next())
             .min()
             .map(chora_kit::clock::real);
-        [frame, self.chip_until, self.theme_check, bar, held]
+        let room = self.bar_room.wake().filter(|_| !self.wm.fullscreen_shown());
+        [frame, self.chip_until, self.theme_check, bar, room, held]
             .into_iter()
             .flatten()
             .min()
@@ -63,6 +64,7 @@ impl Tiling {
                 .status();
         };
         if reload && changed {
+            self.bar_room.leaves();
             match theme::companion("panel", "waybar.sh") {
                 Some(pid) => theme::signal(pid, "USR2"),
                 None => user_unit("reload", PANEL_UNIT),
@@ -185,6 +187,7 @@ impl Tiling {
         self.bar_hidden = record;
         if let Some(pid) = toggle {
             theme::signal(pid, "USR1");
+            self.bar_room.leaves();
             self.bar_check = Some((std::time::Instant::now() + crate::BAR_CHECK, 0));
         }
     }
@@ -201,7 +204,9 @@ impl Tiling {
         if at > now {
             return;
         }
-        let (want, reserved) = (self.wm.fullscreen_shown(), self.wm.bar_reserved());
+        let want = self.wm.fullscreen_shown();
+        let held = (self.wm.current_output()).is_some_and(|(name, _)| self.bar_room.holds(&name));
+        let reserved = self.wm.bar_reserved() && !held;
         let panel = theme::companion("waybar", "waybar");
         if let Some(pid) = bar_retry(want, reserved, true, panel) {
             theme::signal(pid, "USR1");
