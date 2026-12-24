@@ -11,6 +11,8 @@ use super::{
     volume, without_reserve,
 };
 
+use crate::popup::Popup;
+
 impl Wm {
     /// The next event, or `None` after a timeout.
     pub fn conn_event(&mut self, timeout: Duration) -> Result<Option<Event>, ClientError> {
@@ -308,8 +310,13 @@ impl Wm {
     /// level, and an open volume popup draws it (xp-61).
     pub(super) fn show_volume(&mut self) -> Vec<Command> {
         let mut commands = self.trays();
-        if let (Some((menu, _)), Some(reading)) = (self.context.as_mut(), self.volume) {
-            commands.extend(menu.show_volume(&mut self.theme, reading));
+        if let (Some((Popup::Volume(popup), _)), Some(reading)) =
+            (self.context.as_mut(), self.volume)
+        {
+            commands.extend(popup.show(&mut self.theme, reading));
+        }
+        if let Some(point) = self.speaker_waits.take() {
+            commands.extend(self.press_tray(point));
         }
         let on_speaker = self
             .tip

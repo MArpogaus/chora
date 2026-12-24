@@ -111,6 +111,7 @@ impl Wm {
             launches: Launches::new(),
             notepad,
             volume: None,
+            speaker_waits: None,
             helper: chora_kit::helper::Helper::default(),
             mixer: Mixer::new(NAME),
             volume_read: Instant::now(),

@@ -492,14 +492,23 @@ mod clock {
         );
     }
 
-    /// A press on the speaker of the taskbar opens the volume popup and
-    /// does not mute; a row of it mutes.
+    /// A click before the first reading said "Change failed" and nothing
+    /// else came (12-24): the control opens with the reading.
     #[test]
-    fn a_click_on_the_speaker_opens_the_volume_popup() {
+    fn a_click_on_the_speaker_opens_the_volume_control() {
         let (mut wm, _methods) = wm_on_fake_core("speaker-popup");
         let [x, y, w, h] = wm.bars[0].speaker_rect();
         wm.press_tray([f64::from(x + w / 2), f64::from(y + h / 2)]);
-        assert!(wm.context.is_some(), "the popup is open");
+        assert!(wm.context.is_none(), "it waits for the first reading");
+        let level = chora_kit::volume::Volume {
+            percent: 40,
+            muted: false,
+        };
+        wm.volume = Some(chora_kit::volume::Reading::Level(level));
+        let commands = wm.show_volume();
+        let popup = wm.context.as_ref().map(|(popup, _)| popup);
+        assert!(matches!(popup, Some(crate::popup::Popup::Volume(_))));
+        assert_ne!(commands.len(), 0);
     }
 
     /// One press on the clock of the taskbar opens Date and Time (xp-10),

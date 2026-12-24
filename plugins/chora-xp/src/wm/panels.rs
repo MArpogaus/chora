@@ -8,6 +8,8 @@ use super::{
     volume, wallpaper,
 };
 
+use crate::popup::Volume;
+
 use chora_kit::{
     clock,
     notice::{self, Notice, Urgency},
@@ -420,11 +422,16 @@ impl Wm {
         if let Some(bar) = self.bars.iter().find(|b| on(b.speaker_rect())) {
             let [sx, sy, ..] = bar.speaker_rect();
             let (area, usable) = (bar.area(), bar.usable());
-            let reading = self.volume.unwrap_or(volume::Reading::Failed);
-            let rows = context::volume(reading);
-            let [width, _] = context::Menu::new(&self.theme, rows.clone(), [0, 0], area, 0).size();
-            let point = [sx + POPUP_OVERLAP - width, sy];
-            let menu = context::Menu::new(&self.theme, rows, point, area, 0);
+            let Some(reading) = self.volume else {
+                self.speaker_waits = Some([px, py]);
+                return Vec::new();
+            };
+            if let volume::Reading::Level(level) = reading {
+                let corner = [sx + POPUP_OVERLAP, usable[1] + usable[3]];
+                return self.show_context(Volume::new(level, corner, area), usable);
+            }
+            let rows = context::no_volume(reading);
+            let menu = context::Menu::new(&self.theme, rows, [sx, sy], area, 0);
             return self.show_context(menu, usable);
         }
         let Some(bar) = self.bars.iter().find(|b| b.clock_rect().is_some_and(on)) else {

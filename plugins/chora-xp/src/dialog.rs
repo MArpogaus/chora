@@ -521,7 +521,7 @@ pub fn sunken([x, y, w, h]: Rect) -> String {
 }
 
 /// The dotted frame of the focus: every second pixel of a rectangle.
-fn dotted([x, y, w, h]: Rect) -> String {
+pub(crate) fn dotted([x, y, w, h]: Rect) -> String {
     format!(
         r##"<rect x="{}" y="{}" width="{}" height="{}" fill="none" stroke="#000" stroke-dasharray="1 1" stroke-dashoffset="0.5" shape-rendering="crispEdges"/>"##,
         f64::from(x) + 0.5,

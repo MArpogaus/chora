@@ -37,31 +37,24 @@ until_ok chat_shown 20 || fail "the chat bubble does not show"
 read -r cx cy cw ch <<<"$(rect hud-chat)"
 read -r sx sy sw sh <<<"$(rect "$(speaker)")"
 [ "${sw:-0}" -gt 0 ] || fail "no speaker in the tray"
-popup_rows() { [ -n "$(rect xp-ctx-0-7)" ]; }
-click_speaker() { echo "[{\"pointer_move\": {\"position\": [$((sx + sw / 2)), $((sy + sh / 2))]}}, {\"click\": {}}]" | ctl inject >/dev/null || fail "inject"; }
-for _ in 1 2 3 4 5; do
-    click_speaker
-    until_ok popup_rows 8 && break
-    echo '[{"shortcut": {"keys": "Escape"}}]' | ctl inject >/dev/null
-done
-popup_rows || fail "the volume popup does not open with its levels"
+opened() { [ -n "$(rect xp-ctx-0-thumb)" ]; }
+echo "[{\"pointer_move\": {\"position\": [$((sx + sw / 2)), $((sy + sh / 2))]}}, {\"click\": {}}]" | ctl inject >/dev/null || fail "inject"
+until_ok opened 30 || fail "a click on the speaker opens no volume control"
 ctl capture "$shots/popup.png" >/dev/null || fail "no capture"
-rows=0
+read -r x y w h <<<"$(rect xp-ctx-0-frame)"
+points=0
 reds=0
-for row in 0 1 2 3 5 7; do
-    read -r x y w h <<<"$(rect "xp-ctx-0-$row")"
-    [ "${w:-0}" -gt 0 ] || continue
-    rows=$((rows + 1))
-    px=$((x + w - 8))
-    py=$((y + h / 2))
-    if [ "$px" -ge "$cx" ] && [ "$px" -lt $((cx + cw)) ] && [ "$py" -ge "$cy" ] && [ "$py" -lt $((cy + ch + 20)) ]; then
+for px in $((x + 6)) $((x + w / 2)) $((x + w - 6)); do
+    for py in $((y + 6)) $((y + 28)) $((y + h - 6)); do
+        points=$((points + 1))
+        [ "$px" -ge "$cx" ] && [ "$px" -lt $((cx + cw)) ] && [ "$py" -ge "$cy" ] && [ "$py" -lt $((cy + ch + 20)) ] || continue
         read -r r g b _ <<<"$(python3 -I "$repo/tests/png-pixel.py" "$shots/popup.png" "$px" "$py")"
-        if [ "$r $g $b" != "255 255 255" ]; then
-            echo "RED: popup row $row at $px,$py shows $r $g $b, not the white of the popup: the bubble covers it (xp-52)" >&2
+        if [ "$r $g $b" != "236 233 216" ]; then
+            echo "RED: the control at $px,$py shows $r $g $b, not its own face: the bubble covers it (xp-52)" >&2
             reds=$((reds + 1))
         fi
-    fi
+    done
 done
-[ "$rows" -ge 4 ] || fail "the volume popup has only $rows rows"
-[ "$reds" = 0 ] || fail "$reds rows of the popup lie under the helper bubble (capture $shots/popup.png)"
+[ "$points" = 9 ] || fail "only $points points read"
+[ "$reds" = 0 ] || fail "$reds points of the control lie under the helper bubble (capture $shots/popup.png)"
 echo "ok: the helper bubble leaves the volume popup uncovered"

@@ -366,7 +366,7 @@ pub struct Wm {
     /// The icons on the desktop of the first output.
     desk: DesktopIcons,
     /// The open context menu, and the work area of its output.
-    context: Option<(context::Menu, Rect)>,
+    context: Option<(crate::popup::Popup, Rect)>,
     /// The window of the open system menu.
     sys_window: Option<String>,
     /// The client names of the looks that take a window, as of the last
@@ -420,6 +420,8 @@ pub struct Wm {
     /// The reading that the speaker of the taskbars shows; none before
     /// the first.
     volume: Option<Reading>,
+    /// A click on the speaker, there, waits for the first reading.
+    speaker_waits: Option<[f64; 2]>,
     /// The word of `state.get`; only reads.
     helper: chora_kit::helper::Helper,
     /// Runs wpctl off the main loop.

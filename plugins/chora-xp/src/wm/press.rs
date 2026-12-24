@@ -7,15 +7,19 @@ use super::{
     desktop_icons, desktop_plan, json, taskbar, wallpaper, window,
 };
 
+use crate::popup::{Done, Popup};
+
 impl Wm {
     /// A press on a context menu goes to it; one elsewhere closes it and
     /// goes on.
     pub(super) fn pressed(&mut self, node: &str, button: u32, position: [f64; 2]) -> Vec<Command> {
-        if let Some((menu, _)) = self.context.as_mut().filter(|_| context::Menu::owns(node)) {
-            menu.press(node);
-            return Vec::new();
+        if let Some((popup, area)) = self.context.as_mut().filter(|_| context::Menu::owns(node)) {
+            let area = *area;
+            let done = popup.press(&mut self.theme, node, position);
+            return self.popup_done(done, area);
         }
         self.resize = None;
+        self.speaker_waits = None;
         if let Some(used) = &mut self.tap {
             *used = true;
         }
@@ -217,7 +221,8 @@ impl Wm {
     }
 
     /// Shows a context menu, which takes the keyboard.
-    pub(super) fn show_context(&mut self, menu: context::Menu, area: Rect) -> Vec<Command> {
+    pub(super) fn show_context(&mut self, popup: impl Into<Popup>, area: Rect) -> Vec<Command> {
+        let popup = popup.into();
         let mut commands = self.close_context();
         let parent = self.popups_of(area);
         if let Some(output) = parent.strip_prefix(POPUPS) {
@@ -234,11 +239,11 @@ impl Wm {
                 },
             });
         }
-        commands.extend(menu.create(&mut self.theme, &parent));
+        commands.extend(popup.create(&mut self.theme, &parent));
         commands.push(Command::FocusNode {
             node: Some(context::FOCUS.into()),
         });
-        self.context = Some((menu, area));
+        self.context = Some((popup, area));
         self.context_opened(None);
         commands
     }
@@ -261,13 +266,10 @@ impl Wm {
             return commands;
         }
         let parent = self.context.as_ref().map(|(_, area)| self.popups_of(*area));
-        if let Some((menu, area)) = &mut self.context {
+        if let Some((popup, area)) = &mut self.context {
             let area = *area;
-            return match menu.key(&mut self.theme, parent.as_deref().unwrap_or(MENUS), key) {
-                context::Key::Commands(commands) => commands,
-                context::Key::Act(act) => self.close_and_act(act, area),
-                context::Key::Close => self.close_context(),
-            };
+            let done = popup.key(&mut self.theme, parent.as_deref().unwrap_or(MENUS), key);
+            return self.popup_done(done, area);
         }
         if !self.menu.is_open() {
             return if self.panel_active() {
@@ -298,8 +300,8 @@ impl Wm {
             (wallpaper::id(&bar.output), [x + w / 2, y + h / 2])
         };
         let mut commands = self.press_right(&node, point.map(f64::from));
-        if let Some((menu, _)) = &mut self.context {
-            commands.extend(menu.show_cues(&mut self.theme));
+        if let Some((popup, _)) = &mut self.context {
+            commands.extend(popup.show_cues(&mut self.theme));
         }
         commands
     }
@@ -323,10 +325,16 @@ impl Wm {
         }
     }
 
-    /// A row of a context menu acts: the menu closes first.
-    pub(super) fn close_and_act(&mut self, act: Act, area: Rect) -> Vec<Command> {
-        let mut commands = self.close_context();
-        commands.extend(self.act(act, area));
+    /// What the pointer or a key did to the open popup: it closes before
+    /// its row acts, and the volume control stays while it acts.
+    pub(super) fn popup_done(&mut self, done: Done, area: Rect) -> Vec<Command> {
+        let mut commands = done.commands;
+        if done.closes {
+            commands.extend(self.close_context());
+        }
+        if let Some(act) = done.act {
+            commands.extend(self.act(act, area));
+        }
         commands
     }
 
@@ -340,11 +348,11 @@ impl Wm {
     }
 
     pub(super) fn close_context(&mut self) -> Vec<Command> {
-        let Some((menu, area)) = self.context.take() else {
+        let Some((popup, area)) = self.context.take() else {
             return Vec::new();
         };
         self.open.shut(super::surfaces::CONTEXT);
-        let mut commands = menu.remove();
+        let mut commands = popup.remove();
         let parent = self.popups_of(area);
         if parent != MENUS {
             commands.push(Command::Remove {

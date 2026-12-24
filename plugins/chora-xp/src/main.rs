@@ -23,6 +23,7 @@ mod display;
 mod help;
 mod launch;
 mod log;
+mod popup;
 mod session;
 mod sheets;
 mod sound;

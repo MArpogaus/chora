@@ -584,8 +584,8 @@ impl Wm {
         let mut commands = self.auto_hide();
         commands.extend(self.rest_tip(node, on));
         let parent = self.context.as_ref().map(|(_, area)| self.popups_of(*area));
-        if let Some((menu, _)) = self.context.as_mut().filter(|_| context::Menu::owns(node)) {
-            commands.extend(menu.hover(
+        if let Some((popup, _)) = self.context.as_mut().filter(|_| context::Menu::owns(node)) {
+            commands.extend(popup.hover(
                 &mut self.theme,
                 parent.as_deref().unwrap_or(MENUS),
                 node,

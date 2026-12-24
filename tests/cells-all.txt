@@ -186,11 +186,10 @@ tests/gate-xp-notepad-gui-only.sh
 tests/gate-xp-notepad.sh
 tests/gate-xp-paperclip.sh
 tests/gate-xp-popup-bubble.sh
-tests/gate-xp-popup-drag.sh
 tests/gate-xp-question.sh
 tests/gate-xp-readable.sh
 tests/gate-xp-run.sh
-tests/gate-xp-volume-knob.sh
+tests/gate-xp-volume.sh
 tests/grab-gap-check-selftest.sh
 tests/grab-gap-check.py
 tests/known-red-selftest.sh

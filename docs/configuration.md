@@ -2333,16 +2333,20 @@ Taskbar and Start Menu Properties has two tabs:
   sound is muted or unavailable. Its width never changes; the tooltip
   that shows after half a second says `Volume 40%`, `Muted`, `Sound
   unavailable` or `Change failed`, in the language of the session. The
-  desktop buttons 1 to 4 are 24 by 24 pixels with the tooltip `Desktop 2
+  desktop buttons 1 to 4 are 22 by 22 pixels with the tooltip `Desktop 2
   of 4`, and the clock has the date. `wpctl` runs on a thread of its own,
-  at most 2 seconds a call, after each change and every 5 seconds; a click
-  on the speaker mutes or unmutes. The tooltip of the paperclip names the
-  first helper and its state, as in `coder · idle`, says `Voice off` while
-  the microphone is off, and says `No helper` while no helper runs. The nodes
-  of the clock and of the tooltips carry their text in `meta.text`. Group
-  similar taskbar buttons, Show Quick Launch, Hide inactive icons and
-  Customize are gray: `chora-xp` has neither grouping, Quick Launch nor
-  hidden icons.
+  at most 2 seconds a call, after each change and every 5 seconds. A click
+  on the speaker opens XP's volume control, 81 by 136 pixels on the
+  taskbar: a slider that the sound follows while the button holds it, and
+  the check box Mute. The arrows move the thumb by 5 %, Page Up and Page
+  Down by 20 %, Home and End to the ends; Tab goes to the check box and
+  the space bar checks it. Escape and a click outside close it. The
+  tooltip of the paperclip names the first helper and its state, as in
+  `coder · idle`, says `Voice off` while the microphone is off, and says
+  `No helper` while no helper runs. The nodes of the clock and of the
+  tooltips carry their text in `meta.text`. Group similar taskbar buttons,
+  Show Quick Launch, Hide inactive icons and Customize are gray:
+  `chora-xp` has neither grouping, Quick Launch nor hidden icons.
 - **Start Menu** shows a preview of the start menu. The Classic Start
   menu and the Customize buttons are gray: `chora-xp` has only XP's
   start menu.

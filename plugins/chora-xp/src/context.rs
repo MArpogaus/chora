@@ -37,13 +37,6 @@ pub const FOCUS: &str = "xp-ctx-0";
 const KEY_GAP: f64 = 20.0;
 /// The room of the sample of a color before the text.
 const SWATCH: i32 = 28;
-/// The width of the track of the level slider of the volume popup.
-const TRACK: i32 = 84;
-/// The room between the track and the right edge of its row.
-const TRACK_END: i32 = 8;
-/// The levels of the volume popup, in percent, loud to quiet.
-const LEVELS: [u32; 4] = [100, 75, 50, 25];
-
 /// What a row does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Act {
@@ -155,8 +148,6 @@ pub struct Entry {
     glyph: Option<Sys>,
     /// A sample of a color before the text, as in a palette.
     swatch: Option<[u8; 3]>,
-    /// The level of a slider row, in percent: a track with a thumb.
-    slider: Option<u32>,
     sub: Vec<Entry>,
     /// The index of the access key in the title, where the table has
     /// another one for this menu.
@@ -176,21 +167,12 @@ impl Entry {
             key: "",
             glyph: None,
             swatch: None,
-            slider: None,
             sub: Vec::new(),
             access: None,
         }
     }
 
-    /// The row of the level slider: a click on its track sets the level.
-    pub fn slider(title: &str, percent: u32) -> Self {
-        Self {
-            slider: Some(percent.min(100)),
-            ..Self::item(title, Act::Volume(Change::Set(percent.min(100))))
-        }
-    }
-
-    /// A gray row that does nothing, as XP shows the ones chora lacks.
+    /// A gray row that does nothing.
     pub fn gray(title: &str) -> Self {
         Self {
             enabled: false,
@@ -258,12 +240,7 @@ impl Entry {
         } else {
             0.0
         };
-        let track = if self.slider.is_some() {
-            f64::from(TRACK + TRACK_END)
-        } else {
-            0.0
-        };
-        theme.text_width(&self.title, self.font()) + key + swatch + track
+        theme.text_width(&self.title, self.font()) + key + swatch
     }
 
     /// The place of the access key in the title, XP's underlined letter.
@@ -309,30 +286,14 @@ pub fn taskbar(locked: bool) -> Vec<Entry> {
     ]
 }
 
-/// The volume popup of the speaker, which a click on it opens: the
-/// levels from loud to quiet with the current one checked, a separator
-/// and Mute, checked while muted, and the level slider. Without a mixer it holds a gray row
-/// that says so and one that says why, in the language of the session.
-pub fn volume(reading: Reading) -> Vec<Entry> {
-    let Reading::Level(volume) = reading else {
-        let language = Language::of_session();
-        let why = reading.why(language).map(|why| Entry::gray(&why));
-        return std::iter::once(Entry::gray(&reading.words(language)))
-            .chain(why)
-            .collect();
-    };
-    let current = (!volume.muted).then_some(volume.percent);
-    let mut rows: Vec<Entry> = LEVELS
-        .into_iter()
-        .map(|v| {
-            Entry::item(&format!("{v}%"), Act::Volume(Change::Set(v))).checked(Some(v) == current)
-        })
-        .collect();
-    rows.push(Entry::separator());
-    rows.push(Entry::item("Mute", Act::Volume(Change::Mute)).checked(volume.muted));
-    rows.push(Entry::separator());
-    rows.push(Entry::slider("Volume", volume.percent));
-    rows
+/// What a click on the speaker opens without a level: a gray row that
+/// says so and one that says why, in the language of the session.
+pub fn no_volume(reading: Reading) -> Vec<Entry> {
+    let language = Language::of_session();
+    let why = reading.why(language).map(|why| Entry::gray(&why));
+    std::iter::once(Entry::gray(&reading.words(language)))
+        .chain(why)
+        .collect()
 }
 
 /// The rows of the clock menu: Adjust Date/Time and those of the
@@ -515,7 +476,6 @@ impl Level {
 
     fn lit(&self, index: usize) -> bool {
         self.entries[index].enabled
-            && self.entries[index].slider.is_none()
             && (self.hovered == Some(index) || (self.open == Some(index) && self.hovered.is_none()))
     }
 }
@@ -637,28 +597,6 @@ impl Menu {
             down: None,
             cues: false,
         }
-    }
-
-    /// The volume popup shows a new reading: the rows take the level, the
-    /// check mark and the thumb of it, so that an open popup never shows
-    /// the level it read at its opening (xp-61). Another menu, or a reading
-    /// that is not a level, is left alone.
-    pub fn show_volume(&mut self, theme: &mut Theme, reading: Reading) -> Vec<Command> {
-        let rows = volume(reading);
-        let level = &mut self.levels[0];
-        let is_volume = level.entries.last().is_some_and(|e| e.slider.is_some());
-        if !is_volume || rows.len() != level.entries.len() {
-            return Vec::new();
-        }
-        level.entries = rows;
-        (0..level.entries.len())
-            .map(|i| self.relook(theme, 0, i))
-            .collect()
-    }
-
-    /// The width and the height of the menu, shadow included.
-    pub fn size(&self) -> [i32; 2] {
-        [self.levels[0].rect[2], self.levels[0].rect[3]]
     }
 
     /// A drop-down list as wide as its field: it opens on its current
@@ -946,16 +884,6 @@ impl Menu {
         self.down = self.part(node);
     }
 
-    /// Whether the button went down on the slider row, whose release sets
-    /// the level and leaves the popup open (xp-54).
-    pub fn slider_down(&self) -> bool {
-        self.down.is_some_and(|(level, index)| {
-            self.levels
-                .get(level)
-                .is_some_and(|l| l.entries[index].slider.is_some())
-        })
-    }
-
     /// The release of the button: the act of the row that went down, if
     /// the pointer is still on it and it is enabled.
     pub fn release(&mut self, [px, py]: [f64; 2]) -> Option<Act> {
@@ -966,26 +894,7 @@ impl Menu {
         let inside = (f64::from(x)..f64::from(x + w)).contains(&px)
             && (f64::from(y)..f64::from(y + h)).contains(&py);
         let entry = &menu.entries[index];
-        if inside && entry.enabled && entry.slider.is_some() {
-            let left = x + w - TRACK_END - TRACK;
-            let on_track =
-                (f64::from(left - TRACK_END)..=f64::from(left + TRACK + TRACK_END)).contains(&px);
-            if !on_track {
-                return None;
-            }
-            let along = ((px - f64::from(left)) / f64::from(TRACK)).clamp(0.0, 1.0);
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "0 to 100"
-            )]
-            let percent = (along * 100.0).round() as u32;
-            Some(Act::Volume(Change::Set(percent)))
-        } else if inside && entry.enabled {
-            entry.act
-        } else {
-            None
-        }
+        entry.act.filter(|_| inside && entry.enabled)
     }
 
     /// The level and the index of a row node.
@@ -1079,9 +988,6 @@ fn row(theme: &Theme, entry: &Entry, [w, h]: [i32; 2], lit: bool, cues: bool) ->
         color,
         [x, 0, w - x - TEXT_END + 4, h],
     ));
-    if let Some(percent) = entry.slider {
-        picture = slider_track(picture, [w, h], percent);
-    }
     if entry.group {
         let y = f64::from(h) / 2.0;
         picture = picture.svg(format!(
@@ -1091,20 +997,6 @@ fn row(theme: &Theme, entry: &Entry, [w, h]: [i32; 2], lit: bool, cues: bool) ->
         ));
     }
     picture
-}
-
-/// The track of the level slider at the right of its row: a sunken groove
-/// with a thumb at the level, as XP's volume slider has.
-fn slider_track(picture: Picture, [w, h]: [i32; 2], percent: u32) -> Picture {
-    let left = f64::from(w - TRACK_END - TRACK);
-    let mid = f64::from(h) / 2.0;
-    let thumb = left + f64::from(TRACK) * f64::from(percent) / 100.0;
-    picture.svg(format!(
-        r##"<rect x="{left}" y="{}" width="{TRACK}" height="4" fill="#fff" stroke="#808080"/><rect x="{}" y="{}" width="7" height="14" fill="#ECE9D8" stroke="#404040"/>"##,
-        mid - 2.0,
-        thumb - 3.5,
-        mid - 7.0
-    ))
 }
 
 /// The glyph and the shortcut of a row of the system menu.
@@ -1175,125 +1067,12 @@ mod tests {
         assert_eq!(place([150, 200], [-10, 0], SCREEN), [0, 0]);
     }
 
-    /// The volume popup lists the levels loud to quiet, then Mute; the
-    /// current level or Mute is checked, and without a mixer the rows are
-    /// gray.
+    /// Without a mixer the speaker has gray rows that say so.
     #[test]
-    fn the_volume_popup_checks_the_level_or_mute() {
-        use chora_kit::volume::Volume;
-        let rows = |percent, muted| volume(Reading::Level(Volume { percent, muted }));
-        let checked = |rows: &[Entry]| rows.iter().position(|e| e.checked);
-        let loud = rows(75, false);
-        assert_eq!(
-            loud.len(),
-            8,
-            "four levels, Mute and the slider, in two groups"
-        );
-        assert_eq!(loud[1].act, Some(Act::Volume(Change::Set(75))));
-        assert_eq!(loud[5].act, Some(Act::Volume(Change::Mute)));
-        assert_eq!(checked(&loud), Some(1), "75% is the checked row");
-        assert_eq!(checked(&rows(55, false)), None, "55% is no row");
-        assert_eq!(checked(&rows(75, true)), Some(5), "Mute is checked");
-        let slider = rows(55, false).pop().unwrap();
-        assert_eq!(slider.title, "Volume", "the level slider ends the popup");
-        let gone = volume(Reading::NoWpctl);
+    fn a_speaker_without_a_level_says_why() {
+        let gone = no_volume(Reading::NoWpctl);
+        assert_ne!(gone.len(), 0);
         assert!(gone.iter().all(|e| !e.enabled && e.act.is_none()), "gray");
-    }
-
-    /// A click on the track of the slider sets the level of its place; the
-    /// ends give 0 and 100.
-    #[test]
-    fn a_click_on_the_slider_sets_the_level_of_its_place() {
-        use chora_kit::volume::Volume;
-        let (mut theme, cache) = crate::dialog::tests::theme("slider");
-        let reading = Reading::Level(Volume {
-            percent: 40,
-            muted: false,
-        });
-        let mut menu = Menu::new(&theme, volume(reading), [10, 10], SCREEN, 0);
-        let level = &menu.levels[0];
-        let last = level.entries.len() - 1;
-        let [x, y, w, h] = level.row(last);
-        let left = f64::from(level.rect[0] + x + w - TRACK_END - TRACK);
-        let middle = f64::from(level.rect[1] + y + h / 2);
-        for (at, want) in [
-            (0.0, 0),
-            (f64::from(TRACK) / 2.0, 50),
-            (f64::from(TRACK) + 4.0, 100),
-        ] {
-            menu.down = Some((0, last));
-            let act = menu.release([left + at, middle]);
-            assert_eq!(act, Some(Act::Volume(Change::Set(want))), "at {at}");
-        }
-        drop((&mut theme, cache));
-    }
-
-    /// A new reading moves the thumb and the check mark of an open popup.
-    #[test]
-    fn a_new_reading_moves_the_thumb_and_the_check_of_the_open_popup() {
-        use chora_kit::volume::Volume;
-        let (mut theme, cache) = crate::dialog::tests::theme("slider-reading");
-        let at = |percent| {
-            Reading::Level(Volume {
-                percent,
-                muted: false,
-            })
-        };
-        let mut menu = Menu::new(&theme, volume(at(30)), [10, 10], SCREEN, 0);
-        let rows = menu.levels[0].entries.len();
-        assert_eq!(menu.show_volume(&mut theme, at(50)).len(), rows);
-        let entries = &menu.levels[0].entries;
-        assert_eq!(entries.last().unwrap().slider, Some(50));
-        assert!(entries[2].checked, "the 50% row is checked");
-        menu.show_volume(&mut theme, at(82));
-        let entries = &menu.levels[0].entries;
-        assert_eq!(entries.last().unwrap().slider, Some(82));
-        assert!(!entries.iter().any(|e| e.checked), "82% is no preset");
-        let failed = menu.show_volume(&mut theme, Reading::Failed);
-        assert_eq!(failed.len(), 0, "a failed reading leaves the rows alone");
-        drop(cache);
-    }
-
-    /// A press on the slider row is a slider press; one on a level is not.
-    #[test]
-    fn only_a_press_on_the_slider_row_keeps_the_popup() {
-        use chora_kit::volume::Volume;
-        let (theme, cache) = crate::dialog::tests::theme("slider-down");
-        let reading = Reading::Level(Volume {
-            percent: 40,
-            muted: false,
-        });
-        let mut menu = Menu::new(&theme, volume(reading), [10, 10], SCREEN, 0);
-        let last = menu.levels[0].entries.len() - 1;
-        menu.down = Some((0, last));
-        assert!(menu.slider_down());
-        menu.down = Some((0, 0));
-        assert!(!menu.slider_down());
-        drop(cache);
-    }
-
-    /// A press and release on the label of the slider row, off the track,
-    /// leaves the level alone.
-    #[test]
-    fn a_click_on_the_label_of_the_slider_does_not_set_the_level() {
-        use chora_kit::volume::Volume;
-        let (mut theme, cache) = crate::dialog::tests::theme("slider-label");
-        let reading = Reading::Level(Volume {
-            percent: 40,
-            muted: false,
-        });
-        let mut menu = Menu::new(&theme, volume(reading), [10, 10], SCREEN, 0);
-        let level = &menu.levels[0];
-        let last = level.entries.len() - 1;
-        let [x, y, w, h] = level.row(last);
-        let left = f64::from(level.rect[0] + x + w - TRACK_END - TRACK);
-        let right = left + f64::from(TRACK + TRACK_END);
-        let middle = f64::from(level.rect[1] + y + h / 2);
-        for at in [f64::from(level.rect[0] + x) + 4.0, left - 20.0, right + 2.0] {
-            menu.down = Some((0, last));
-            assert_eq!(menu.release([at, middle]), None, "at {at}");
-        }
-        drop((&mut theme, cache));
     }
 
     /// Toolbars, a separator, four rows, a separator...
