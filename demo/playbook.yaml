@@ -138,7 +138,6 @@ beats:
     - {do: wait, until: still, seconds: 4.0}
     - {do: answer, button: yes}
     - {do: wait, until: still, for: {window: foot}, seconds: 4.0}
-    - {do: type, text: "head -n 24 README.md\n"}
     - {do: say, text: And a browser on the docs., tool: run_program, args: {argv: [browser]}, heard: true}
     - {do: wait, until: still, seconds: 4.0}
     - {do: answer, button: yes}

@@ -156,8 +156,9 @@ pub fn look_view_event(in_pane: bool) -> serde_json::Value {
 
 /// The event `NAME.view {pane, face}` of a window manager of a space:
 /// whether its camera is in a pane, where the voice island of the host
-/// dims, and the manager of the face of the cube that it stands in, where
-/// the HUD wears the look of the face; empty outside a face.
+/// dims, and the manager of the face of the cube or of the pane that it
+/// stands in, whose look the HUD wears; empty where no manager fills the
+/// screen.
 #[must_use]
 pub fn view_event(client: &str, in_pane: bool, face: &str) -> serde_json::Value {
     serde_json::json!({

@@ -41,3 +41,39 @@ fn a_host_that_comes_up_in_a_face_is_told_the_face() {
     );
     assert_eq!(last["data"]["pane"], false, "{last}");
 }
+
+/// Owner 12-23: the capsule of the space hung over the tiling desktop that
+/// filled the screen, half on its bar and half on a window. In the pane of
+/// a window manager the HUD wears the look of that manager, as in a face of
+/// the cube, from the arrival of the camera until it leaves.
+#[test]
+fn a_manager_pane_that_fills_the_screen_names_its_look() {
+    let (mut construct, core, _) = super::with_hint_bar("view-pane");
+    construct.panes.push(crate::Pane {
+        name: "tiling".into(),
+        source: "VIRTUAL-9".into(),
+        content: crate::Content::Manager {
+            manager: "tiling".into(),
+        },
+        at: [0.0, 900.0],
+        yaw: 0.0,
+        size: [1280.0, 720.0],
+        taken: false,
+        attached: false,
+        placed: false,
+    });
+    let mut told = |flown: Option<&str>| {
+        construct.flown = flown.map(|surface| crate::Flown {
+            surface: surface.into(),
+            back: crate::space::Pose::default(),
+            attached: false,
+            plugin: None,
+        });
+        construct.draw_hints().unwrap();
+        let last = views(&core).pop().expect("a view");
+        (last["data"]["pane"].clone(), last["data"]["face"].clone())
+    };
+    assert_eq!(told(Some("VIRTUAL-9")), (json!(true), json!("tiling")));
+    assert_eq!(told(None), (json!(false), json!("")), "back in the space");
+    assert_eq!(told(Some("s1")), (json!(true), json!("")), "a program");
+}

@@ -550,6 +550,17 @@ impl Construct {
         self.hints.until.filter(|_| !turning)
     }
 
+    /// The window manager whose pane fills the screen; empty in the pane
+    /// of a program and on the way into a pane.
+    fn manager_on_screen(&self) -> &str {
+        let pane = (self.flown.as_ref())
+            .and_then(|flown| self.panes.iter().find(|p| p.source == flown.surface));
+        match pane.map(|p| &p.content) {
+            Some(crate::Content::Manager { manager }) => manager,
+            _ => "",
+        }
+    }
+
     /// The set of hints that applies now, and the hint of the pointer,
     /// none while a command surface, a question or a moving pane hides
     /// them. A change of the camera into or out of a pane starts the time
@@ -563,11 +574,16 @@ impl Construct {
         let flown = self.in_pane();
         let in_face = (self.cube.as_ref()).is_some_and(|c| c.view().mode() == Mode::Use);
         let engaged = flown || in_face;
-        let face = (self.cube.as_ref().filter(|_| in_face && !flown)).map_or("", |c| c.client());
+        let face = if flown {
+            self.manager_on_screen()
+        } else {
+            (self.cube.as_ref().filter(|_| in_face)).map_or("", |c| c.client())
+        }
+        .to_owned();
         if !self.hints.started || flown != self.hints.flown || face != self.hints.face {
             self.hints.announce = true;
         }
-        face.clone_into(&mut self.hints.face);
+        self.hints.face = face;
         if !self.hints.started || engaged != self.hints.engaged {
             self.hints.started = true;
             self.hints.until = Some(now + if engaged { FLOWN } else { WALK });
@@ -947,7 +963,7 @@ impl Construct {
     }
 
     /// Tells `construct.view` with where the camera stands: in a pane, or
-    /// in a face of the cube.
+    /// in a face of the cube, and the window manager that fills the screen.
     fn emit_view(&mut self) {
         let view = chora_kit::hud::view_event(NAME, self.hints.flown, &self.hints.face);
         if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", view) {
