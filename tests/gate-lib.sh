@@ -229,7 +229,7 @@ core_diag() {
 settled() {
     until_ok "a=\$($1); sleep 0.3; [ -n \"\$a\" ] && [ \"\$a\" = \"\$($1)\" ]" "${2:-30}" || true
 }
-settle() { settled "ctl render-stats | jq -c .outputs"; }
+settle() { settled "ctl render-stats | jq -c '.outputs | map_values(.damaged_frames)'"; }
 pace() { sleep "$1"; }
 until_ok() {
     local rounds=${2:-40}
