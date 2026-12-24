@@ -74,8 +74,11 @@ F. Owner 12-24, verbatim: "yes, build the cross-fade after the push to dev. then
    3. Dedup, then the split of xp (docs/xp-split.md, D73: it said after 1.0, the owner asks for it now; D95 stays: one
       repository until 1.0). First the borders inside chora-xp (desk, panel, stack), then one block out at a time: desk (X3),
       panel (X4), stack (X5). Each step: no visible change, xp gates and a film green. The dialogs stay in chora-xp (D63).
-   Open with the owner: shared settings for all views = one content from the schema (D62, D93), each view draws it in its own
-   style (proposal), since D73 says no theme system.
+   4. Shared settings: owner 12-24 "yes, each view draws the shared settings in its own style": one content from the schema
+      (D62, D93), no theme system (D73 stays).
+   Budget (owner 12-24): plenty left for this week; helpers for tests and reviews, not mindlessly, with sensible models and
+   effort: Opus high for judging, Sonnet medium for searching; code changes stay in the one session.
+   Scout of dedup and of the borders of chora-xp: workflow wf_9ff27a5c-8c7 (read only), result goes into item 3.
 
 ## Closed list (owner 12-14 12:50)
 1. Ending: burn panes and windows; walk back until all are visible first.
