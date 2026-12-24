@@ -178,6 +178,15 @@ impl Mc {
         self.apply(commands)
     }
 
+    /// Shows all that is still being written at once: a change of a panel
+    /// ends its animation where it stands, and the core tells no end.
+    pub(crate) fn end_writes(&mut self) -> Result<(), ClientError> {
+        while let Some(node) = self.writing.keys().next().cloned() {
+            self.written(&node)?;
+        }
+        Ok(())
+    }
+
     /// Remembers the panels that the commands start to write and the
     /// nodes that they fade, and forgets those that they remove: a
     /// removed node ends no animation, so its panel would stay busy for

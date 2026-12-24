@@ -730,6 +730,7 @@ impl Mc {
         if (new - old).abs() < f64::EPSILON {
             return Ok(());
         }
+        self.end_writes()?;
         self.scroll.insert(name.clone(), new);
         let b = self.settings.value.scale.baseline;
         let mut commands = vec![move_to(panels_id(&name), 0.0, -2.0 * b - new)];

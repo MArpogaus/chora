@@ -2745,6 +2745,21 @@ mod tests {
         assert_eq!(panel_effects(&mc, &model, "agenda"), 0);
     }
 
+    /// A scroll changes the panels, which ends their animation in the
+    /// middle and without an event: a page that a person scrolled while
+    /// it wrote kept its lines half drawn (12-24).
+    #[test]
+    fn a_scroll_shows_the_page_that_writes_whole() {
+        let (mut mc, model) = crate::testing::mc("write-scroll", [1280, 720]);
+        mc.shader = "/write.frag".into();
+        mc.show("mission", true).unwrap();
+        assert!(panel_effects(&mc, &model, "mission") > 0, "it writes");
+        mc.scroll_current(24.0).unwrap();
+        assert!(mc.scroll["mission"] > 0.0, "it scrolls");
+        assert_eq!(panel_effects(&mc, &model, "mission"), 0);
+        assert!(mc.writing.is_empty());
+    }
+
     /// The panels that one transaction writes end in the same frame:
     /// the first end removes the effects of all of them at once, and a
     /// scene of 300 panels answers with one transaction, not with 300.
