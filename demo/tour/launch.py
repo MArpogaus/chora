@@ -212,13 +212,14 @@ def notepad_stub(stub, letter=f"{NOTES}/letter.txt"):
 
 def notepad_app(stub, letter=f"{NOTES}/letter.txt"):
     """The Notepad of the demo (a `mousepad` on PATH): demo/notepad.py in a white foot window titled "Untitled - Notepad", a menu
-    bar on its first row and a beam as caret; it writes the whole text to `letter` after each key. Returns the path."""
+    bar on its first row and a beam as caret; its size is a whole number of letters, so the bar ends at its edge. It writes the
+    whole text to `letter` after each key. Returns the path."""
     path = f"{stub}/mousepad"
     app = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "notepad.py")
     with open(path, "w") as f:
         f.write(
             f"#!/bin/sh\nexec foot --app-id=Notepad --title='Untitled - Notepad' -o pad=0x0 -o colors.background=ffffff -o colors.foreground=000000"
-            f" -o 'font=DejaVu Sans Mono:size=11' -o cursor.style=beam -o cursor.blink=no -e python3 -I {os.path.realpath(app)} {letter}\n"
+            f" -o 'font=DejaVu Sans Mono:size=11' -o cursor.style=beam -o cursor.blink=no --window-size-chars=77x28 -e python3 -I {os.path.realpath(app)} {letter}\n"
         )
     os.chmod(path, 0o755)
     return path

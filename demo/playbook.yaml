@@ -275,7 +275,6 @@ beats:
   - name: Type in the Notepad
     steps:
     - {do: type, text: "A morning with chora\n"}
-    - {do: wait, until: still, seconds: 3.0}
     assert:
     - {file: {path: letter, text: A morning with chora}}
     - {capture: {name: notepad, differs_from: control-panel}}
@@ -479,7 +478,7 @@ beats:
     - {capture: {name: second-fact, colours: 20, differs_from: first-fact, xheight: {box: [0.3, 0.38, 0.55, 0.64], min: 14, light: true}}}
   - name: Turn the cylinder by key, back to the first fact
     steps:
-    - {do: key, keys: Ctrl+Alt+Left}
+    - {do: key, keys: Ctrl+Alt+Right}
     - {do: wait, until: still, seconds: 6.0}
     assert:
     - {cylinder: {seats: 8, front: one-scene}}

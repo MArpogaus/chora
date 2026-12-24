@@ -9,6 +9,7 @@ are drawn, not opened.
 """
 
 import os
+import signal
 import sys
 import termios
 import tty
@@ -40,6 +41,7 @@ def main():
     old = termios.tcgetattr(fd)
     tty.setraw(fd)
     sys.stdout.write(f"{ESC}[6 q{ESC}[?25h{PAGE}{ESC}[2J")
+    signal.signal(signal.SIGWINCH, lambda *_: draw(text))
     try:
         draw(text)
         while True:
