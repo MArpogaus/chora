@@ -581,8 +581,9 @@ fn drawn_labels(construct: &mut Construct) -> Vec<(usize, [f64; 4])> {
                 if let Some(k) = id
                     .strip_prefix("construct-label-n-")
                     .and_then(|k| k.parse::<usize>().ok())
+                    && let Some(transform) = &props.transform
                 {
-                    let m = *props.transform.as_ref().expect("a place").matrix();
+                    let m = *transform.matrix();
                     place.insert(k, [m[12], m[13]]);
                 }
             }

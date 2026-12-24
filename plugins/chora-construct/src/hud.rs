@@ -277,6 +277,14 @@ pub fn fade(id: &str, to: f64, ms: f64) -> Command {
     }
 }
 
+/// Whether `shown`, the start of `name` before an ellipsis, still tells the
+/// name: more than half of it, or as much as a person reads at a glance.
+fn names(name: &str, shown: &str) -> bool {
+    const GLANCE: usize = 8;
+    let kept = shown.trim_end_matches(ELLIPSIS).chars().count();
+    shown == name || kept >= GLANCE || kept * 2 > name.chars().count()
+}
+
 impl Look<'_> {
     fn pad(&self) -> f64 {
         self.style.unit * 2.0
@@ -577,6 +585,7 @@ impl Look<'_> {
 
     /// The label of pane `k` exactly `w` wide, its words cut with an ellipsis to fit: the pill of a laid
     /// row, as wide as its pane, so that the pills of neighbours stand as far apart as their panes do.
+    /// One with room for a stump of the name only stays hidden.
     #[must_use]
     pub fn neighbour_label_of(&self, k: usize, name: &str, w: f64) -> (Vec<Command>, f64) {
         use chora_kit::glass::{LABEL_CAPSULE, Type};
@@ -620,6 +629,13 @@ impl Look<'_> {
                 },
             ));
         }
+        commands.push(update(
+            &id,
+            PropsUpdate {
+                visible: Some(names(name, &text)),
+                ..PropsUpdate::default()
+            },
+        ));
         (commands, w)
     }
 
@@ -888,6 +904,34 @@ mod tests {
                 ratio >= 4.5,
                 "the label of a neighbour over {name} has the contrast {ratio:.2}:1, the guide wants 4.5:1"
             );
+        }
+    }
+
+    /// The film of 12-23, 164 to 173 s: from afar the pills said `til...` and `Lo...`. A pill that has no
+    /// room for a name that a person knows hides, and shows once its pane is wide enough.
+    #[test]
+    fn a_pill_with_a_stump_of_a_name_hides() {
+        let (config, metrics) = (config(), Metrics::default());
+        let look = look(&config, &metrics);
+        let shows = |name: &str, w: f64| {
+            let (label, _) = measured(&metrics, || look.neighbour_label_of(0, name, w));
+            label.iter().rev().find_map(|command| match command {
+                Command::Update { id, props } if *id == neighbour_id(0) => props.visible,
+                _ => None,
+            })
+        };
+        for name in ["tiling", "Looks are plugins"] {
+            assert_eq!(shows(name, LABEL_MAX), Some(true), "{name}");
+            assert_eq!(shows(name, 41.0), Some(false), "{name}");
+        }
+        for (name, start, tells) in [
+            ("tiling", "til", false),
+            ("Looks are plugins", "Lo", false),
+            ("One scene", "One sce", true),
+            ("Index of /home/user", "Index of", true),
+        ] {
+            let cut = format!("{start}{ELLIPSIS}");
+            assert_eq!(super::names(name, &cut), tells, "{cut}");
         }
     }
 
