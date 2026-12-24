@@ -490,7 +490,7 @@ beats:
   look: construct
   uses: [screencast]
   stages:
-  - name: The person walks back until every view of the space shows
+  - name: The person walks back until every view that faces them shows
     steps:
     - {do: walk, keys: Down, until: all_panes, seconds: 8.0}
     - {do: wait, seconds: 0.6}

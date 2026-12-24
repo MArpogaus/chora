@@ -1511,6 +1511,17 @@ class Editing(unittest.TestCase):
         self.assertEqual(len(red(front="looks")), 1)
         self.assertEqual(len(red(front="foot-app")), 1)
 
+    def test_a_card_on_the_far_side_of_a_cylinder_faces_nobody(self):
+        """Take 65: the Notepad sat two of eight seats beside the front, edge-on, and the person walked back for it
+        until the time was out. A pane beside the cylinder, or on a seat that faces the person, still has to show whole."""
+        panes = [{"name": "pad", "surface": "s6"}, {"name": "fact"}, {"name": "tiling"}, {"name": "foot", "surface": "s1"}]
+        ring = {"name": "ring", "seats": ["tiling", "pad", None, None, None, None, "fact", None], "front": 7}
+        off = [{"id": f"construct-{i}", "rects": {}} for i in ("pane-s6", "note-fact", "manager-tiling-source", "pane-s1")]
+        session = types.SimpleNamespace(call=lambda *_: {"cylinders": [ring], "panes": panes}, query=lambda *_: off)
+        take = playbook.Take.__new__(playbook.Take)
+        take.S, take.screen = session, "OUT"
+        self.assertEqual(take.panes_off_screen(), ["construct-note-fact", "construct-manager-tiling-source", "construct-pane-s1"])
+
     def test_a_fade_is_on_its_way_in_the_gaps_and_in_the_ring(self):
         before = {"sizes": {"tc-a": (100, 80)}, "rings": {"tb-a": "#334155"}}
         late = {"sizes": {"tc-a": (140, 100)}, "rings": {"tb-a": "#64748b"}}

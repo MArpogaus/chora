@@ -1363,14 +1363,29 @@ class Take:
 
         return run
 
+    def panes_away(self):
+        """The nodes of the panes on the seats of a cylinder that face away from the person: a quarter turn or more from the front."""
+        space = self.S.call("construct", "construct.list") or {}
+        windows = {p["name"]: p.get("surface") for p in space.get("panes") or []}
+        away = set()
+        for ring in space.get("cylinders") or []:
+            seats = ring["seats"]
+            for i, name in enumerate(seats):
+                steps = abs((i - ring["front"] + len(seats) // 2) % len(seats) - len(seats) // 2)
+                if name and steps * 4 >= len(seats):
+                    nodes = [f"construct-pane-{windows.get(name)}", *(f"construct-{kind}-{name}" for kind in ("manager", "note", "plugin"))]
+                    away.update(node + part for node in nodes for part in ("", "-source"))
+        return away
+
     def panes_off_screen(self):
         """The panes of the space that do not show whole on the screen of the take: not their mirror images, not the hidden
-        ones, not a face of the cube that faces away (`visible: false`)."""
+        ones, not a face of the cube (`visible: false`) or a card of a cylinder that faces away."""
+        away = self.panes_away()
         width, height = (int(v) for v in os.environ.get("DEMO_SIZE", "1280x720").split("x"))
         off = []
         for n in self.S.query("*"):
             nid = str(n.get("id", ""))
-            if not nid.startswith(PANES) or nid.endswith("-mirror") or n.get("opacity", 1.0) <= 0 or n.get("visible") is False:
+            if not nid.startswith(PANES) or nid.endswith("-mirror") or nid in away or n.get("opacity", 1.0) <= 0 or n.get("visible") is False:
                 continue
             rect = (n.get("rects") or {}).get(self.screen)
             inside = rect and rect[0] >= 0 and rect[1] >= 0 and rect[0] + rect[2] <= width and rect[1] + rect[3] <= height
