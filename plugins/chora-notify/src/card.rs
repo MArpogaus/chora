@@ -784,6 +784,16 @@ mod tests {
         assert!(long.icon.is_none());
     }
 
+    #[test]
+    fn the_card_of_the_space_stands_over_its_hints() {
+        let looks = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("looks");
+        for name in ["construct", "construct-dark"] {
+            let values: Values = chora_draw::assets::values(&looks.join(name)).unwrap();
+            let lift = f64::from(values.margin[1]);
+            assert!(lift >= chora_kit::glass::NOTICE_LIFT, "{name}: {lift}");
+        }
+    }
+
     /// The film of 12-24, 19 s: the card of mc cut through the doors at
     /// the foot of the margin column, "Volume 40%" half under it. It
     /// covers both lines of the doors whole. The column of mc is 12 to 16

@@ -713,26 +713,17 @@ mod tests {
     }
 
     /// The film of 12-24: the card "Screencast saved" stood on the last
-    /// hints of the cube. The card of a notice stands over the capsule,
-    /// also over the lifted one of a pane.
+    /// hints of the cube. The place of a card is over the capsule, also over
+    /// the lifted one of a pane.
     #[test]
     fn the_card_of_a_notice_stands_over_the_hints() {
-        #[derive(serde::Deserialize)]
-        struct Place {
-            margin: [f64; 2],
-        }
-        let looks = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../chora-notify/looks");
-        for look in ["construct", "construct-dark"] {
-            let file = std::fs::read_to_string(looks.join(look).join("values.yaml")).unwrap();
-            let place: Place = serde_saphyr::from_str(&file).unwrap();
-            for width in [1280.0, 1920.0, 2560.0] {
-                let high = margin(width) + CAPSULE + LIFT;
-                assert!(
-                    place.margin[1] >= high + SEPARATOR,
-                    "{look}: the card stands {} over the edge, the hints reach {high} at {width}",
-                    place.margin[1]
-                );
-            }
+        for width in [1280.0, 1920.0, 2560.0] {
+            let high = margin(width) + CAPSULE + LIFT + SEPARATOR;
+            let card = chora_kit::glass::NOTICE_LIFT;
+            assert!(
+                card >= high,
+                "the card at {card}, the hints to {high} at {width}"
+            );
         }
     }
 

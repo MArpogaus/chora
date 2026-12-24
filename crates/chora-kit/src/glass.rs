@@ -34,6 +34,9 @@ pub const KEY_RADIUS: f64 = 6.0;
 pub const CAPSULE: f64 = 40.0;
 /// The height of the pane label and the cube face label.
 pub const LABEL_CAPSULE: f64 = 32.0;
+/// How far over the lower edge the card of a notice stands in the space:
+/// over the hints, which the space draws there.
+pub const NOTICE_LIFT: f64 = 104.0;
 /// The height of a row of the window list.
 pub const ROW: f64 = 56.0;
 
