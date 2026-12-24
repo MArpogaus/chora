@@ -704,8 +704,9 @@ fn pixel_of<'a>(args: impl Iterator<Item = &'a String>) -> Option<[u8; 4]> {
     Some([blue, green, red, 0xff])
 }
 
-/// Shows a toplevel that commits a new color on each frame callback and
-/// reports the intervals of the callbacks.
+/// Shows a toplevel that commits a new color on each frame callback, in the
+/// size of the newest configure as a program does, and reports the
+/// intervals of the callbacks.
 fn live(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
     let frames: usize = std::env::args()
         .nth(2)
@@ -713,12 +714,12 @@ fn live(queue: &mut Queue, probe: &mut Probe) -> Result<String, String> {
         .ok_or("usage: live FRAMES")?;
     let (surface, _xdg_surface) = toplevel(queue, probe)?;
     let qh = queue.handle();
-    let size = match probe.sizes.last() {
-        Some(&size) if size[0] > 0 && size[1] > 0 => size,
-        _ => [200, 200],
-    };
     let mut times = Vec::with_capacity(frames);
     for frame in 0..frames {
+        let size = match probe.sizes.last() {
+            Some(&size) if size[0] > 0 && size[1] > 0 => size,
+            _ => [200, 200],
+        };
         let seen = probe.frames;
         surface.frame(&qh, ());
         let shade = u8::try_from(frame % 256).unwrap_or(0);

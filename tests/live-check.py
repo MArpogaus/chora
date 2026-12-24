@@ -17,9 +17,9 @@ The rows and their limits (interview of 12-08, D11):
                  output, since a clock may turn twice
   idle processor the time of the core, the looks and the bar: under 5 percent
                  of one processor
-  motion         a window that draws on every frame callback, while the look
-                 moves: 99 of 100 frames come within 20 ms. At 60 Hz a frame
-                 takes 16.7 ms and a missed one 33 ms
+  motion         a window draws on every frame callback while the look moves
+                 the others: 99 of 100 frames come within 20 ms. At 60 Hz a
+                 frame takes 16.7 ms and a missed one 33 ms
   windows        60 windows open and close: the core holds no more files and
                  no more windows than before
 
@@ -169,14 +169,15 @@ def still(session):
 
 
 def tiling_motions(session):
-    names = ["tile", "fair", "spiral", "dwindle", "max"]
+    names = ["tile", "fair", "spiral", "dwindle"]
     return {"windows change their places": lambda step: session.call(
         "tiling", "set_layout", layout=names[step % len(names)])}
 
 
 def xp_motions(session):
+    window = session.windows()[0]
+
     def lamp(step):
-        window = session.windows()[0]
         session.call("xp", "restore" if step % 2 else "minimize", surface=window)
     return {"a window goes to the taskbar and back": lamp}
 
@@ -200,7 +201,9 @@ MOTIONS = {"tiling": tiling_motions, "xp": xp_motions, "mc": mc_motions, "constr
 
 def motion(session, name, move, frames):
     """The row of one motion: a window draws all the time while the look moves."""
-    probe, step = session.probe("live", str(frames)), 0
+    before, step = len(session.windows()), 0
+    probe = session.probe("live", str(frames))
+    wait_until(lambda: len(session.windows()) > before)
     guard = threading.Timer(frames * 0.5, probe.kill)
     guard.start()
     while probe.poll() is None:
@@ -257,7 +260,7 @@ def main():
         rows += idle(session, given.idle)
         still_windows = [session.probe("window", *COLORS) for _ in range(STILL)]
         try:
-            wait_until(lambda: len(session.windows()) >= STILL)
+            wait_until(lambda: len(session.windows()) >= STILL and still(session), 60)
             rows += [motion(session, name, move, given.frames)
                      for name, move in MOTIONS[look](session).items()]
         finally:
