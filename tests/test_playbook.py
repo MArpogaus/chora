@@ -1244,20 +1244,27 @@ class Captions(unittest.TestCase):
         self.assertIn("between(t,30.000,31.500)", graph)
         self.assertIn("between(t,31.500,34.500)", graph)
 
-    def test_a_spoken_sentence_stands_above_the_title_of_the_beat(self):
-        """The film of 12-23, 158 s: the sentence lay on the title. The box of each text reaches its
-        `boxborderw` beyond the text."""
-        said = [{"text": "Put a fact about the scene on the cylinder.", "start": 2.0}]
+    def test_a_spoken_sentence_stands_beside_the_title_of_its_beat(self):
+        """The film of 12-23, 158 s: the sentence lay on the title; of 12-24, 158 s: it lay on the last line of the
+        fact that it asked for. It stands in the row of the title, at the right edge. A letter is half an em wide."""
+        self.assertRegex(self.box("Agent", "Hello.", "said"), r"x=w-text_w-48:y=h-206")
+        self.assertRegex(self.box("Agent", "Hello.", "title"), r"x=48:y=h-206")
+        for beat in playbook.load()["beats"]:
+            title = beat["caption"]["title"]
+            for step in (s for stage in beat["stages"] for s in stage.get("steps") or [] if s["do"] == "say"):
+                width = sum(
+                    len(words) * int(re.search(r"fontsize=(\d+)", part)[1]) / 2
+                    + 2 * int(re.search(r"boxborderw=\d+\|(\d+)", part)[1])
+                    for words in [title, step["text"] + "  "]
+                    for part in [self.box(title, step["text"], "title" if words == title else "said")]
+                )
+                self.assertLess(width, 1280 - 2 * 48, (title, step["text"]))
+
+    def box(self, title, said, name):
+        """The filter part of the box `name` of a beat with this title in which the person says `said`."""
         with tempfile.TemporaryDirectory() as work:
-            graph = playbook.caption_filter(self.SPANS[:1], said, work)
-        title, sentence = (
-            next(p for p in graph.split("drawtext=") if f"{name}-0.txt" in p) for name in ("title", "said")
-        )
-        border = [int(re.search(r"boxborderw=(\d+)", p)[1]) for p in (title, sentence)]
-        top = int(re.search(r"y=h-(\d+)", title)[1]) + border[0]
-        bottom = re.search(r"y=h-(\d+)-text_h", sentence)
-        self.assertIsNotNone(bottom, sentence)
-        self.assertGreater(int(bottom[1]) - border[1], top)
+            graph = playbook.caption_filter([self.SPANS[0] | {"title": title}], [{"text": said, "start": 2.0}], work)
+        return next(p for p in graph.split("drawtext=") if f"{name}-0.txt" in p)
 
     def test_the_caption_of_a_beat_stands_above_the_label_of_the_face(self):
         """The label of the face starts 112 px above the lower edge of a screen of 720 px."""

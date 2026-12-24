@@ -47,7 +47,6 @@ OUTPUTS = {"mc": "mc_output", "tiling": "tiling_output"}
 BEFORE_SECONDS = 0.8
 CAPTION_SECONDS = 6.0
 SAID_SECONDS = 3.0
-SAID_ABOVE = 240
 CLOSING_FADE = 1.5
 OUTPUT_OF = {"tiling": "tiling_output", "mc": "mc_output"}
 DEMO_HOME = os.environ.get("DEMO_HOME", "/home/user")
@@ -1875,7 +1874,7 @@ def caption_spans(results, fps):
 
 def caption_filter(spans, said, work, closing=(), length=None):
     """The ffmpeg filter that draws the captions of the playbook on the video: the title and the line of a beat for
-    its first CAPTION_SECONDS at the lower left, a sentence the person says for SAID_SECONDS, or until the next one, in the row above them. The
+    its first CAPTION_SECONDS at the lower left, a sentence the person says for SAID_SECONDS, or until the next one, at the right of the title. The
     texts go through files (`textfile`), so no character of a caption needs escaping."""
     font = font_file()
     parts = []
@@ -1897,7 +1896,7 @@ def caption_filter(spans, said, work, closing=(), length=None):
         parts.append(f"drawtext=textfile={text(f'line-{n}', s['line'])}:{common}:fontsize=22:boxborderw=10|18:x=48:y=h-146")
     for n, s in enumerate(said):
         a, b = s["start"], min([s["start"] + SAID_SECONDS] + [later["start"] for later in said[n + 1 :]])
-        parts.append(f"drawtext=textfile={text(f'said-{n}', chr(8220) + s['text'] + chr(8221))}:fontfile={font}:fontcolor=white:fontsize=30:box=1:boxcolor=0x000000@0.6:boxborderw=12|20:x=(w-text_w)/2:y=h-{SAID_ABOVE}-text_h:alpha='{fade(a, b)}':enable='between(t,{a:.3f},{b:.3f})'")
+        parts.append(f"drawtext=textfile={text(f'said-{n}', chr(8220) + s['text'] + chr(8221))}:fontfile={font}:fontcolor=white:fontsize=30:box=1:boxcolor=0x000000@0.6:boxborderw=12|20:x=w-text_w-48:y=h-206:alpha='{fade(a, b)}':enable='between(t,{a:.3f},{b:.3f})'")
     for n, c in enumerate(closing):
         a, b = c["start"], length if length is not None else c["start"] + 4.0
         parts.append(f"drawtext=textfile={text(f'closing-{n}', c['text'])}:fontfile={font}:fontcolor=white:fontsize=56:box=1:boxcolor=0x000000@0.55:boxborderw=18|30:x=(w-text_w)/2:y=(h-text_h)/2:alpha='{fade(a, b + 0.4)}':enable='between(t,{a:.3f},{b:.3f})'")
