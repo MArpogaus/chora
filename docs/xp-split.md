@@ -298,6 +298,13 @@ requests of one client for the windows of another, unchanged.
   The setting `window_manager` solves it for stacking window managers.
   `chora-tiling` exports no such methods, so a panel on tiling shows its
   windows but cannot minimize them.
+- The construct starts a window manager for each pane and each cube as one
+  program, `chora-xp --output NAME` (`cube_manager`, `managers`). With the
+  desktop and the panel in programs of their own, each pane needs three
+  programs, an order of their layers on that output and one end for all of
+  them. X3 decides this before any code moves: either `chora-xp` starts the
+  blocks for its outputs, or the blocks are libraries that it links, as
+  `chora-stack` is.
 - `chora-xp` as the library host of `chora-stack` makes one plugin depend on
   another in the same repository. X5 decides the surface of the library.
 - The fonts of the XP folders are 290 KB. The RPM carries a copy for each
