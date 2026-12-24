@@ -303,9 +303,10 @@ fn border_commands(
         commands.extend(border_updates(from, first));
         commands.extend(dress::shadow_updates(from, dress.shadows, first[0]));
     }
-    commands.extend(dress::fade(sent, placement, dress.animate, restyled));
     if fading {
         commands.extend(recolor(placement, colors, dress.shadows));
+    } else {
+        commands.extend(dress::fade(sent, placement, dress.animate, restyled));
     }
     commands
 }
@@ -313,27 +314,35 @@ fn border_commands(
 /// The animations that take the borders of a window, which show the old
 /// colours, to `colors` in `dress::RECOLOR` ms: the updates of the ring,
 /// the gradient of the focus and the glow, each as an animation (an
-/// animation ends with the whole set of its uniforms).
+/// animation ends with the whole set of its uniforms). A border that shows
+/// is visible from the first frame of it, since an animation sets `visible`
+/// at its end only and an update may cut it short.
 fn recolor(placement: &Placement, colors: &[[f64; 3]; 4], shadows: bool) -> Vec<Command> {
     let mut updates = border_updates(placement, colors);
     updates.extend(dress::shadow_updates(placement, shadows, colors[0]));
     updates
         .into_iter()
-        .filter_map(|command| match command {
+        .flat_map(|command| match command {
             Command::Update { id, mut props } => {
+                let shown = PropsUpdate {
+                    visible: props.visible.take_if(|on| *on),
+                    ..PropsUpdate::default()
+                };
                 if id == dress::focus_of(&placement.id) || id == dress::glow_of(&placement.id) {
                     props.opacity = Some(f64::from(
                         placement.mark == Mark::Focus && placement.border > 0,
                     ));
                 }
-                Some(Command::Animate {
+                let show = shown.visible.map(|_| update(id.clone(), shown));
+                let fade = Command::Animate {
                     id,
                     props,
                     duration: dress::RECOLOR,
                     easing: Easing::EaseInOut,
-                })
+                };
+                show.into_iter().chain([fade]).collect()
             }
-            _ => None,
+            _ => Vec::new(),
         })
         .collect()
 }

@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant};
 
 use super::tests::on_fake_core;
+use crate::layout::Layout;
 use chora_scene::{Command, NodeKind, Uniform};
 
 use serde_json::Value;
@@ -448,4 +449,29 @@ fn a_tile_that_lost_the_focus_while_hidden_comes_back_without_its_close_button()
         _ => None,
     });
     assert_eq!(last, Some(false));
+}
+
+/// A simulated user, 12-24: the borders were gone for good after a window was made fullscreen and back and the tiles changed within
+/// the animation: `visible` of an animated node changes at the end only, and a change before the end left the borders hidden.
+#[test]
+fn a_border_that_comes_back_shows_from_the_start_of_its_animation() {
+    let (mut tiling, methods, start) = two_tiles("border-back");
+    tiling.border = Some("border.frag".into());
+    for layout in [Layout::Tile, Layout::Fullscreen] {
+        tiling.wm.set_layout(layout);
+        for _ in 0..2 {
+            laid(&mut tiling, &methods, start);
+        }
+    }
+    tiling.wm.set_layout(Layout::Tile);
+    let mut sent = laid(&mut tiling, &methods, start);
+    sent.extend(laid(&mut tiling, &methods, start));
+    for node in ["tb-s1", "tg-s1", "tb-s2"] {
+        let first = sent.iter().find_map(|c| match c {
+            Command::Update { id, props } if id == node && props.visible.is_some() => props.visible,
+            Command::Animate { id, .. } if id == node => Some(false),
+            _ => None,
+        });
+        assert_eq!(first, Some(true), "{node}");
+    }
 }
