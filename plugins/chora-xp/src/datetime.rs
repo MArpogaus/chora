@@ -9,7 +9,7 @@ use std::{fmt::Write as _, path::Path};
 
 use crate::{
     context::{Act, Entry},
-    dialog::{self, Control, Dialog, Hit, Key, Page},
+    dialog::{self, Control, Dialog, Hit, Page, Stroke},
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
@@ -307,14 +307,14 @@ impl DateDialog {
     }
 
     /// A key on the month, the year or the calendar.
-    fn key(&mut self, name: &str, key: Key) -> Click {
+    fn key(&mut self, name: &str, key: Stroke) -> Click {
         match (name, key) {
             ("month", _) => return self.click(&Hit::Control(name.into(), [0, 0])),
             ("year", _) => {
-                let up = matches!(key, Key::Up | Key::Right);
-                self.step_year(i32::from(up) - i32::from(!up && key != Key::Press));
+                let up = matches!(key, Stroke::Up | Stroke::Right);
+                self.step_year(i32::from(up) - i32::from(!up && key != Stroke::Press));
             }
-            ("calendar", Key::Up | Key::Down) => self.step_day(key.step() * 7),
+            ("calendar", Stroke::Up | Stroke::Down) => self.step_day(key.step() * 7),
             ("calendar", _) => self.step_day(key.step()),
             _ => {}
         }

@@ -22,7 +22,8 @@ use crate::{
     control::{self, SCALES, Toggles},
     decoration::{self, BORDER, TITLE},
     dialog::{
-        self, BLACK, BUTTON, Control, Dialog, Hit, Key, Page, SCROLL, bar_click, scroll_bar, thumb,
+        self, BLACK, BUTTON, Control, Dialog, Hit, Page, SCROLL, Stroke, bar_click, scroll_bar,
+        thumb,
     },
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
@@ -561,7 +562,7 @@ impl DisplayDialog {
     }
 
     /// A key on the list, on the slider or on one of the drop-down lists.
-    fn key(&mut self, name: &str, key: Key) -> Click {
+    fn key(&mut self, name: &str, key: Stroke) -> Click {
         match name {
             "position" | "color" => return self.click(&Hit::Control(name.into(), [0, 0])),
             "list" => self.step_list(key.step()),

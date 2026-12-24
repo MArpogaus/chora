@@ -14,7 +14,7 @@ use std::fmt::Write as _;
 
 use crate::{
     config::{KeyAction, Look},
-    dialog::{Control, Dialog, Hit, Key, Page, SCROLL, bar_click, scroll_bar, thumb},
+    dialog::{Control, Dialog, Hit, Page, SCROLL, Stroke, bar_click, scroll_bar, thumb},
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
     wm::fallback,
@@ -411,9 +411,9 @@ impl HelpDialog {
     }
 
     /// A key on a topic, on the helper or on the scroll bar.
-    fn key(&mut self, name: &str, key: Key) -> Click {
+    fn key(&mut self, name: &str, key: Stroke) -> Click {
         match key {
-            Key::Press if name != "scroll" => self.click(&Hit::Control(name.into(), [0, 0])),
+            Stroke::Press if name != "scroll" => self.click(&Hit::Control(name.into(), [0, 0])),
             _ => {
                 self.scroll(key.step());
                 Click::Redraw

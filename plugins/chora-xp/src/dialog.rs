@@ -12,7 +12,7 @@
 
 mod focus;
 
-pub use focus::{Key, around};
+pub use focus::{Stroke, around};
 
 use std::fmt::Write as _;
 
@@ -696,7 +696,7 @@ pub enum Hit {
     /// A control, by name, and the point in it.
     Control(String, [i32; 2]),
     /// A key on a control that its owner draws, by name.
-    Key(String, Key),
+    Key(String, Stroke),
 }
 
 /// The nodes of a page in a group of their own: the body and one image

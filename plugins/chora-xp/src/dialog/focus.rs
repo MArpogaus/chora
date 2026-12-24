@@ -10,7 +10,7 @@ use std::borrow::Cow;
 
 /// A key on a control that its owner draws, such as a list or a slider.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Key {
+pub enum Stroke {
     Left,
     Right,
     Up,
@@ -19,7 +19,7 @@ pub enum Key {
     Press,
 }
 
-impl Key {
+impl Stroke {
     fn arrow(key: &str) -> Option<Self> {
         Some(match key {
             "Left" => Self::Left,
@@ -56,7 +56,7 @@ impl Control {
     /// The click of a control by the keyboard.
     fn pressed(&self) -> Hit {
         match self.kind {
-            Kind::Area(_) => Hit::Key(self.name.clone(), Key::Press),
+            Kind::Area(_) => Hit::Key(self.name.clone(), Stroke::Press),
             _ => Hit::Control(self.name.clone(), [0, 0]),
         }
     }
@@ -135,7 +135,7 @@ impl Content {
 
     /// An arrow chooses the tab or the radio button beside the one with the focus, goes to the next button or check box, and
     /// goes to the owner for a control that it draws.
-    fn arrow(&mut self, theme: &mut Theme, key: Key) -> (Vec<Command>, Option<Hit>) {
+    fn arrow(&mut self, theme: &mut Theme, key: Stroke) -> (Vec<Command>, Option<Hit>) {
         let Some(control) = self.focused() else {
             return (self.tab(theme, key.step()), None);
         };
@@ -165,7 +165,7 @@ impl Content {
             "ISO_Left_Tab" => (self.tab(theme, -1), None),
             "space" => (Vec::new(), self.focused().map(Control::pressed)),
             "Return" | "KP_Enter" => (Vec::new(), self.enter()),
-            _ => match Key::arrow(key) {
+            _ => match Stroke::arrow(key) {
                 Some(key) => self.arrow(theme, key),
                 None => (Vec::new(), None),
             },
@@ -275,8 +275,8 @@ mod tests {
         );
         d.content.focus = Some("list".into());
         let key = |key| Some(Hit::Key("list".into(), key));
-        assert_eq!(hit(&mut d, &mut theme, &["Down"]), key(Key::Down));
-        assert_eq!(hit(&mut d, &mut theme, &["space"]), key(Key::Press));
+        assert_eq!(hit(&mut d, &mut theme, &["Down"]), key(Stroke::Down));
+        assert_eq!(hit(&mut d, &mut theme, &["space"]), key(Stroke::Press));
         d.content.focus = Some("tab-0".into());
         assert_eq!(hit(&mut d, &mut theme, &["Right"]), Some(control("tab-1")));
         let _ = std::fs::remove_dir_all(cache);
