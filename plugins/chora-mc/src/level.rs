@@ -6,7 +6,7 @@
 //! wheel over the door or the rows and the keys of the door keep their steps.
 
 use chora_kit::{
-    volume::{Change, Reading, STEP},
+    volume::{Change, Reading, STEP, Volume},
     words::{Language, Word},
 };
 use chora_scene::{Command, NodeKind, PropsUpdate, ipc::ClientError};
@@ -83,21 +83,20 @@ struct Look {
 }
 
 impl Mc {
-    /// The words and the fill of the control: the level that the pointer
-    /// asked for, until the mixer answers, else the reading.
+    /// The words and the fill of the control: the reading of the mixer.
     fn level_look(&self) -> Look {
         let language = Language::of_session();
-        let (words, muted, read) = match self.volume_reading {
+        let (words, muted, percent) = match self.volume_reading {
             Some(reading @ Reading::Level(volume)) => {
-                (reading.words(language), volume.muted, Some(volume.percent))
+                (reading.words(language), volume.muted, volume.percent)
             }
-            Some(other) => (other.words(language), false, None),
-            None => (String::new(), false, None),
+            Some(other) => (other.words(language), false, 0),
+            None => (String::new(), false, 0),
         };
         Look {
-            words: self.level_pending.map_or(words, |p| format!("{p}%")),
-            percent: self.level_pending.or(read).unwrap_or(0).min(100),
-            muted: muted && self.level_pending.is_none(),
+            words,
+            percent,
+            muted,
         }
     }
 
@@ -285,7 +284,6 @@ impl Mc {
 
     /// Takes the control away.
     pub(crate) fn level_close(&mut self) {
-        self.level_pending = None;
         if self.level.take().is_none() {
             return;
         }
@@ -378,7 +376,7 @@ impl Mc {
     pub(crate) fn level_press(&mut self, node: &str, local: [f64; 2]) -> bool {
         match node {
             TRACK_HIT => self.level_at(local[0]),
-            MUTE_HIT => self.volume.change(Change::Mute, false),
+            MUTE_HIT => self.change_volume(Change::Mute, false),
             _ => return node.starts_with(LEVEL),
         }
         true
@@ -400,13 +398,12 @@ impl Mc {
         let scaled = (x / track[2]).clamp(0.0, 1.0) * 100.0 / f64::from(STEP);
         let steps = (0..=100 / STEP).find(|n| f64::from(*n) + 0.5 > scaled);
         let percent = steps.unwrap_or(100 / STEP) * STEP;
-        if self.level_pending == Some(percent) {
-            return;
-        }
-        self.level_pending = Some(percent);
-        self.volume.change(Change::Set(percent), false);
-        if let Err(err) = self.level_refresh() {
-            crate::log::log_warn!("level control: {err}");
+        let level = Volume {
+            percent,
+            muted: false,
+        };
+        if self.volume_reading != Some(Reading::Level(level)) {
+            self.change_volume(Change::Set(percent), false);
         }
     }
 }

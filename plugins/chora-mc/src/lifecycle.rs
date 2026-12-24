@@ -96,13 +96,26 @@ impl Mc {
         if self.volume_ticks.is_multiple_of(ROOMS_EVERY) {
             self.learn_rooms()?;
         }
+        self.read_mixer()
+    }
+
+    /// Changes the volume, and the doors and the control say the new level
+    /// at once; `indicate` shows it as a notice.
+    pub(crate) fn change_volume(&mut self, change: chora_kit::volume::Change, indicate: bool) {
+        self.volume.change(change, indicate);
+        if let Err(err) = self.read_mixer() {
+            crate::log::log_warn!("the volume: {err}");
+        }
+    }
+
+    /// Shows the reading that the mixer has, when it says something new.
+    fn read_mixer(&mut self) -> Result<(), ClientError> {
         let reading = self.volume.take();
         if reading.is_some_and(|r| Some(r) != self.volume_reading) {
             self.volume_reading = reading;
             self.render()?;
         }
         if reading.is_some() {
-            self.level_pending = None;
             self.level_refresh()?;
         }
         Ok(())

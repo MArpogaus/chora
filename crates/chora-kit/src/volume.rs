@@ -28,7 +28,7 @@ pub const STEP: u32 = 5;
 /// How long the indicator of a volume key shows, in milliseconds.
 const SHOWN_MS: i32 = 1500;
 /// How long one call of `wpctl` may take.
-pub const WAIT: Duration = Duration::from_secs(2);
+const WAIT: Duration = Duration::from_secs(2);
 
 /// The volume of the default output.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -207,19 +207,75 @@ fn apply(program: &PathBuf, change: Change, wait: Duration) -> Reading {
     read(program, wait)
 }
 
+impl Volume {
+    /// The volume that a change of this one leads to.
+    #[must_use]
+    fn after(self, change: Change) -> Self {
+        let level = |percent: u32| Self {
+            percent: percent.min(100),
+            muted: false,
+        };
+        match change {
+            Change::Up => level(self.percent + STEP),
+            Change::Down => Self {
+                percent: self.percent.saturating_sub(STEP),
+                ..self
+            },
+            Change::Mute => Self {
+                muted: !self.muted,
+                ..self
+            },
+            Change::Set(percent) => level(percent),
+        }
+    }
+}
+
 /// What a worker does next.
 enum Job {
     Read,
     Change(Change, bool),
 }
 
+/// What the worker and the callers of a [`Mixer`] share.
+#[derive(Default)]
+struct Shared {
+    /// The reading that [`Mixer::take`] answers next.
+    newest: Option<Reading>,
+    /// The level that the output has, with the changes on their way.
+    level: Option<Volume>,
+    /// The number of the last change. A reading that started before it says
+    /// the level of the past, and nobody hears it.
+    change: u64,
+}
+
+impl Shared {
+    /// A reading that the worker made after `change` changes.
+    fn read(&mut self, reading: Reading, change: u64) {
+        if change < self.change {
+            return;
+        }
+        self.level = match reading {
+            Reading::Level(level) => Some(level),
+            _ => None,
+        };
+        self.newest = Some(reading);
+    }
+
+    /// A change on its way: its level is told at once.
+    fn change(&mut self, change: Change) {
+        self.change += 1;
+        self.level = self.level.map(|level| level.after(change));
+        self.newest = self.level.map(Reading::Level);
+    }
+}
+
 /// The jobs that waited while one ran, without the levels that a later
 /// one takes the place of: a drag of a slider sets more of them than
 /// `wpctl` follows.
-fn worth(jobs: impl Iterator<Item = Job>) -> Vec<Job> {
-    let mut left: Vec<Job> = Vec::new();
+fn worth(jobs: impl Iterator<Item = (Job, u64)>) -> Vec<(Job, u64)> {
+    let mut left: Vec<(Job, u64)> = Vec::new();
     for job in jobs {
-        let sets = |job: &Job| matches!(job, Job::Change(Change::Set(_), false));
+        let sets = |job: &(Job, u64)| matches!(job.0, Job::Change(Change::Set(_), false));
         if sets(&job) {
             left.pop_if(|last| sets(last));
         }
@@ -253,10 +309,11 @@ fn indicate_on(
 }
 
 /// The worker that runs `wpctl`: [`Mixer::refresh`] and [`Mixer::change`]
-/// return at once, and [`Mixer::take`] answers the newest reading once.
+/// return at once, and [`Mixer::take`] answers the newest reading once:
+/// after a change the level that it leads to, then what `wpctl` says.
 pub struct Mixer {
-    jobs: Sender<Job>,
-    newest: Arc<Mutex<Option<Reading>>>,
+    jobs: Sender<(Job, u64)>,
+    shared: Arc<Mutex<Shared>>,
 }
 
 impl Mixer {
@@ -270,9 +327,9 @@ impl Mixer {
     /// A mixer of another `wpctl` program and wait, for tests.
     #[must_use]
     pub fn with(program: PathBuf, app: &str, wait: Duration) -> Self {
-        let (jobs, inbox) = channel::<Job>();
-        let newest = Arc::new(Mutex::new(None));
-        let shared = Arc::clone(&newest);
+        let (jobs, inbox) = channel();
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let told = Arc::clone(&shared);
         let owner = app.to_owned();
         let spawned = std::thread::Builder::new()
             .name("chora-volume".into())
@@ -283,7 +340,7 @@ impl Mixer {
                     let first = inbox.recv().ok()?;
                     Some(worth(std::iter::once(first).chain(inbox.try_iter())))
                 });
-                for job in waiting.flatten() {
+                for (job, number) in waiting.flatten() {
                     let (reading, indicate) = match job {
                         Job::Read => (read(&program, wait), false),
                         Job::Change(change, indicate) => (apply(&program, change, wait), indicate),
@@ -301,32 +358,42 @@ impl Mixer {
                         };
                         shown = indicate_on(&mut conn, &owner, shown, &message);
                     }
-                    if let Ok(mut newest) = shared.lock() {
-                        *newest = Some(reading);
+                    if let Ok(mut told) = told.lock() {
+                        told.read(reading, number);
                     }
                 }
             });
         if let Err(err) = spawned {
             eprintln!("{app}: the volume thread does not start: {err}");
         }
-        Self { jobs, newest }
+        Self { jobs, shared }
     }
 
     /// Reads the volume again.
     pub fn refresh(&self) {
-        let _ = self.jobs.send(Job::Read);
+        self.send(Job::Read, |_| {});
     }
 
     /// Changes the volume and reads it again; `indicate` shows the
-    /// reading for a moment, as after a volume key.
+    /// reading for a moment, as after a volume key. [`Mixer::take`] has the
+    /// new level at once, if the old one is known.
     pub fn change(&self, change: Change, indicate: bool) {
-        let _ = self.jobs.send(Job::Change(change, indicate));
+        self.send(Job::Change(change, indicate), |shared| {
+            shared.change(change);
+        });
+    }
+
+    fn send(&self, job: Job, note: impl FnOnce(&mut Shared)) {
+        if let Ok(mut shared) = self.shared.lock() {
+            note(&mut shared);
+            let _ = self.jobs.send((job, shared.change));
+        }
     }
 
     /// The reading that came since the last call, if one did.
     #[must_use]
     pub fn take(&self) -> Option<Reading> {
-        self.newest.lock().ok()?.take()
+        self.shared.lock().ok()?.newest.take()
     }
 }
 

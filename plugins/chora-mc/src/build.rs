@@ -118,7 +118,6 @@ impl Mc {
             self.rooms = rooms;
         }
         self.level = None;
-        self.level_pending = None;
         let mut commands = if self.built {
             self.unbuild()
         } else {

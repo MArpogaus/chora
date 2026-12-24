@@ -6,10 +6,12 @@
 // chora-tiling for the tags and the layout (tag.sh, layout.sh) when
 // chora-tiling sends SIGRTMIN+1 to waybar after a change, at once, and every
 // 5 seconds in case a signal is lost; custom/volume asks wpctl for the
-// volume: a click mutes, the wheel changes it, and a tooltip says why
-// there is no sound (and only then); custom/helper shows the word of the helper door
-// (helper.sh), at once when the assistant tells that it changed (SIGRTMIN+2)
-// and every 2 seconds in case a signal is lost, and a click opens the chat. waybar.sh starts waybar with this file on the
+// volume every second, and at once after its own click or wheel
+// (SIGRTMIN+3): a click mutes, the wheel changes it, and a tooltip says why
+// there is no sound (and only then); custom/helper shows the word of the
+// helper door (helper.sh), at once when the assistant tells that it changed
+// (SIGRTMIN+2) and every 2 seconds in case a signal is lost, and a click
+// opens the chat. waybar.sh starts waybar with this file on the
 // outputs of chora-tiling only.
 {
   "layer": "top",
@@ -151,9 +153,10 @@
     "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/volume.sh\"",
     "return-type": "json",
     "interval": 1,
-    "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
-    "on-scroll-up": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+",
-    "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
+    "signal": 3,
+    "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; kill -s RTMIN+3 $PPID",
+    "on-scroll-up": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+; kill -s RTMIN+3 $PPID",
+    "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-; kill -s RTMIN+3 $PPID"
   },
   "network": {
     "format-wifi": "{essid}",

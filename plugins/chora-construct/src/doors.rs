@@ -208,7 +208,14 @@ impl State {
             .min()
     }
 
-    pub fn ask_for_reading(&mut self, now: Instant) {
+    /// The mixer changes the volume: the word says the new level at once,
+    /// and what the mixer reads after it.
+    pub fn changed(&mut self, mixer: &Mixer, now: Instant) {
+        self.volume = mixer.take().or(self.volume);
+        self.ask_for_reading(now);
+    }
+
+    fn ask_for_reading(&mut self, now: Instant) {
         self.reading_due = Some(now + READING);
         self.readings = 0;
     }

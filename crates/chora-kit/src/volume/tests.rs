@@ -76,9 +76,9 @@ fn the_last_level_of_a_drag_takes_the_place_of_the_others() {
         set(40),
         Job::Read,
     ];
-    let left: Vec<_> = worth(jobs.into_iter())
+    let left: Vec<_> = worth(jobs.into_iter().zip(1..))
         .into_iter()
-        .map(|job| match job {
+        .map(|(job, _)| match job {
             Job::Read => None,
             Job::Change(change, _) => Some(change),
         })
@@ -164,4 +164,32 @@ fn the_mixer_reads_off_the_main_loop_and_names_each_failure() {
     let mixer = Mixer::with("/no/such/wpctl".into(), "test", wait);
     mixer.refresh();
     assert_eq!(next(&mixer), Some(Reading::NoWpctl));
+}
+
+/// Every view was a step behind: a click on Mute showed the old level until
+/// the next look at the mixer (round 1 of the simulated users, 12-24).
+#[test]
+fn a_change_tells_its_level_at_once_and_an_older_reading_is_not_heard() {
+    let level = |percent, muted| Reading::Level(Volume { percent, muted });
+    let mut shared = Shared::default();
+    shared.change(Change::Mute);
+    assert_eq!(shared.newest, None, "the level is not known yet");
+    shared.read(level(30, false), 1);
+    for (change, want) in [
+        (Change::Mute, level(30, true)),
+        (Change::Down, level(25, true)),
+        (Change::Up, level(30, false)),
+        (Change::Set(98), level(98, false)),
+        (Change::Up, level(100, false)),
+    ] {
+        shared.change(change);
+        assert_eq!(shared.newest.take(), Some(want), "{change:?}");
+    }
+    shared.read(level(30, false), 5);
+    assert_eq!(shared.newest, None, "it began before the last change");
+    shared.read(level(100, false), 6);
+    assert_eq!(shared.newest, Some(level(100, false)));
+    shared.read(Reading::Failed, 6);
+    shared.change(Change::Up);
+    assert_eq!(shared.newest, None, "no guess after a failure");
 }

@@ -69,7 +69,7 @@ impl Host for Construct {
 
     fn volume(&mut self, change: Change) -> Result<(), ClientError> {
         self.mixer.change(change, true);
-        self.doors.ask_for_reading(Instant::now());
+        self.doors.changed(&self.mixer, Instant::now());
         Ok(())
     }
 

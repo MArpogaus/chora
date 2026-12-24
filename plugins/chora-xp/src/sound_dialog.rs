@@ -166,8 +166,8 @@ impl SoundDialog {
         for (word, x) in [("Low", 46), ("High", 276)] {
             body = dialog::label(body, word, [x, 119, 30, 13], heard);
         }
-        let percent = self.level.map_or(0, |level| level.percent());
-        let muted = self.level.is_some_and(|level| level.muted());
+        let percent = self.level.map_or(0, Shown::percent);
+        let muted = self.level.is_some_and(Shown::muted);
         let slider = Control::slider("volume", SLIDER, TICKS, f64::from(percent) / 100.0);
         let place = "Place volume icon in the taskbar";
         controls.extend([
@@ -329,7 +329,7 @@ impl SoundDialog {
     }
 
     fn step(&mut self, up: bool) -> Click<Ask> {
-        let percent = self.level.map_or(0, |level| level.percent());
+        let percent = self.level.map_or(0, Shown::percent);
         self.set(if up {
             percent + STEP
         } else {

@@ -236,11 +236,8 @@ impl Wm {
             self.mixer.refresh();
         }
         let now = self.now();
-        let reading = self.mixer.take();
-        let changed = reading.is_some_and(|r| Some(r) != self.volume);
-        if changed {
-            self.volume = reading;
-            let commands = self.show_volume();
+        let commands = self.read_mixer();
+        if !commands.is_empty() {
             self.apply(commands)?;
         }
         if now != self.clock {
@@ -341,7 +338,17 @@ impl Wm {
     pub(super) fn change_volume(&mut self, change: volume::Change, by_key: bool) -> Vec<Command> {
         self.mixer.change(change, by_key);
         self.volume_read = Instant::now();
-        Vec::new()
+        self.read_mixer()
+    }
+
+    /// Shows the reading that the mixer has, when it says something new.
+    fn read_mixer(&mut self) -> Vec<Command> {
+        let reading = self.mixer.take();
+        if reading.is_none_or(|r| Some(r) == self.volume) {
+            return Vec::new();
+        }
+        self.volume = reading;
+        self.show_volume()
     }
 
     /// The bindings of Keyboard Shortcuts that the plugin holds.

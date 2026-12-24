@@ -420,9 +420,6 @@ struct Mc {
     volume_ticks: u32,
     /// The level control of the Volume door, while it shows.
     level: Option<level::Level>,
-    /// The level that a click or a drag on the control asked for, until
-    /// the mixer answers.
-    level_pending: Option<u32>,
     /// The title and the lines of each text content.
     texts: BTreeMap<String, (String, Vec<String>)>,
     /// The ids that the notification server gave the notices of mc, for `notify.clear`.
@@ -594,7 +591,6 @@ impl Mc {
             volume_reading: None,
             volume_ticks: 0,
             level: None,
-            level_pending: None,
             texts: BTreeMap::new(),
             notices: agent::Notices::default(),
             agents: Vec::new(),

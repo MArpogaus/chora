@@ -90,11 +90,10 @@ fn the_keys_of_a_slider_and_of_a_check_box_work() {
     assert!(volume.key(&mut theme, "Escape").closes);
 }
 
-/// The answers to the levels on the way come after the last one was
-/// set: they moved the thumb back and forth.
+/// An answer moves the thumb only when it says another level.
 #[test]
-fn a_late_answer_does_not_move_the_thumb_back() {
-    let (mut volume, mut theme, _cache) = open("volume-late");
+fn an_answer_with_another_level_moves_the_thumb() {
+    let (mut volume, mut theme, _cache) = open("volume-told");
     let level = |percent| {
         Reading::Level(Level {
             percent,
@@ -102,8 +101,6 @@ fn a_late_answer_does_not_move_the_thumb_back() {
         })
     };
     let _ = volume.set(&mut theme, 80);
-    assert_eq!(volume.show(&mut theme, level(60)), Vec::new());
-    assert_eq!(volume.level.percent(), 80);
     assert_eq!(volume.show(&mut theme, level(80)), Vec::new());
     assert_eq!(volume.show(&mut theme, level(30)).len(), 2, "a new one");
     assert_eq!(volume.level.percent(), 30);

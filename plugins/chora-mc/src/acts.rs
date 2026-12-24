@@ -188,7 +188,7 @@ impl Mc {
                 } else {
                     chora_kit::volume::Change::Down
                 };
-                self.volume.change(change, true);
+                self.change_volume(change, true);
                 return true;
             }
             ("Left" | "Right", Some(_)) => {
@@ -233,7 +233,7 @@ impl Mc {
             chora_kit::volume::Change::Down
         };
         for _ in 0..steps.abs() {
-            self.volume.change(change, true);
+            self.change_volume(change, true);
         }
         Ok(())
     }
@@ -246,7 +246,7 @@ impl Host for Mc {
 
     /// The door in the column says the level; a notice only without it.
     fn volume(&mut self, change: chora_kit::volume::Change) -> Result<(), Infallible> {
-        self.volume.change(change, self.column_box().is_none());
+        self.change_volume(change, self.column_box().is_none());
         Ok(())
     }
 
