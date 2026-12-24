@@ -368,14 +368,13 @@ impl Construct {
         }
     }
 
-    /// The pane in focus: the pane flown into, else the pane under the
-    /// pointer or ahead, as the label picks it.
+    /// The pane in focus: the pane flown into, from the start of the
+    /// flight, else the pane under the pointer or ahead, as the label
+    /// picks it.
     pub(crate) fn focus(&self) -> Option<usize> {
-        if let Some(flown) = &self.flown {
-            return self
-                .panes
-                .iter()
-                .position(|p| p.window() == Some(&flown.surface));
+        let entered = crate::camera::window_flown_into(self.flown.as_ref(), self.glide.as_ref());
+        if let Some(surface) = entered {
+            return (self.panes.iter()).position(|p| p.window() == Some(surface));
         }
         let hovered = (self.hovered.as_deref())
             .and_then(|s| self.panes.iter().position(|p| p.window() == Some(s)));

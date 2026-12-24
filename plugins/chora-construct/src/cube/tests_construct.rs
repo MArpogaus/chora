@@ -749,7 +749,7 @@ fn with_panes(tag: &str, panes: &[(&str, [f64; 2], [f64; 2])]) -> Construct {
 }
 
 /// The placed pane `name` of a window `s-NAME`.
-fn terminal(name: &str, at: [f64; 2], size: [f64; 2]) -> crate::Pane {
+pub(super) fn terminal(name: &str, at: [f64; 2], size: [f64; 2]) -> crate::Pane {
     crate::Pane {
         name: name.into(),
         source: format!("s-{name}"),

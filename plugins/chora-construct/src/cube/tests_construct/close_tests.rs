@@ -147,3 +147,20 @@ fn super_x_flown_into_a_pane_from_a_face_closes_that_pane() {
         "Super+x closes the pane flown into"
     );
 }
+
+/// tests/gate-construct-close.sh: the pane has the keyboard from the start
+/// of the flight, so a quick `Super+x` on the way there closes its window
+/// too, and never the one under the pointer or ahead.
+#[test]
+fn super_x_on_the_way_into_a_pane_closes_that_pane() {
+    let (mut construct, _core, lines) = in_a_face_beside_a_pane("close-flying", false);
+    let mut other = crate::cube::tests_construct::terminal("other", [0.0, 900.0], [600.0, 400.0]);
+    other.attached = true;
+    construct.panes.push(other);
+    construct.hovered = Some("s-other".into());
+    construct.fly_in(0).unwrap();
+    assert!(construct.flying_into(), "the camera is on its way");
+    lines.lock().unwrap().clear();
+    chora_kit::actions::perform::Host::close(&mut construct).unwrap();
+    assert_eq!(closed(&lines), vec!["s1".to_owned()]);
+}
