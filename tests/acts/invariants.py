@@ -640,6 +640,14 @@ def i6(_before, after, _act):
     return out
 
 
+def holds_notice(box, notice):
+    """Whether a box is the card of a notice, or, for a notice that a view
+    prints in its own page, the run with its summary."""
+    if notice.get("node"):
+        return box.get("node") == notice["node"]
+    return notice.get("summary") in (box.get("text") or "")
+
+
 def i9(before, after, _act):
     """A notice that showed during the act has a box inside the output,
     not under a helper surface."""
@@ -669,7 +677,7 @@ def i9(before, after, _act):
             (o, i, b, boxes)
             for o, boxes in boxes_on(after).items()
             for i, b in enumerate(boxes)
-            if b.get("node") == notice.get("node")
+            if holds_notice(b, notice)
         ]
         if not shown:
             out.append(f"the notice {notice.get('summary')!r} has no box on any output")

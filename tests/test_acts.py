@@ -739,6 +739,14 @@ class I9(unittest.TestCase):
     def test_a_notice_without_a_box(self):
         self.assertTrue(breaches("I9", snap(), snap(blocks=notify(1))))
 
+    def test_a_notice_that_the_page_prints(self):
+        blocks = notify(1)
+        blocks["notify"]["shown"][0]["node"] = None
+        line = text_node("mc-notice-1", "note 1", (900, 200, 120, 20))
+        printed = snap(nodes=[*snap().nodes, line], blocks=blocks)
+        self.assertEqual(breaches("I9", snap(), printed), [])
+        self.assertTrue(breaches("I9", snap(), snap(blocks=blocks)))
+
     def test_a_notice_under_the_chat(self):
         nodes = snap().nodes + [
             panel("notify-card", (900, 600, 300, 80), owner="notify"),
