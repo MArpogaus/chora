@@ -10,6 +10,7 @@
 
 pub mod assets;
 pub mod bubble;
+pub mod glass;
 pub mod icons;
 pub mod text;
 pub mod theme;
