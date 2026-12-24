@@ -63,7 +63,7 @@ impl Construct {
         if self.hint_deadline().is_some_and(|t| t <= now) {
             self.hints.until = None;
         }
-        let stood_back = self.cube.as_ref().is_some_and(|c| !c.view().forwards());
+        let stood_back = self.cube_shown().is_some_and(|c| !c.view().forwards());
         let busy = self.shows_start()
             || self.list.is_some()
             || self.help
@@ -86,7 +86,7 @@ impl Construct {
         }
         crate::hints::resting_set(crate::hints::Resting {
             engaged,
-            has_cube: self.cube.is_some(),
+            has_cube: self.cube_shown().is_some(),
             timed: self.hints.until.is_some(),
             low: self.hints.low,
         })

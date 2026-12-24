@@ -16,11 +16,15 @@ pub(crate) fn overlaps(a: [f64; 4], b: [f64; 4]) -> bool {
 }
 
 impl Construct {
-    /// The shadows of the cube: none once a burn hid every face (dm-3).
-    fn cube_shadows(&self) -> Vec<[f64; 4]> {
+    /// The cube, unless a burn hid every face of it (dm-3).
+    pub(crate) fn cube_shown(&self) -> Option<&crate::cube::Host> {
         let burnt = (0..4).all(|i| self.burnt.contains(&crate::cube::face_id(i)));
-        (self.cube.as_ref())
-            .filter(|_| !burnt)
+        self.cube.as_ref().filter(|_| !burnt)
+    }
+
+    /// The shadows of the cube.
+    fn cube_shadows(&self) -> Vec<[f64; 4]> {
+        self.cube_shown()
             .map_or(Vec::new(), |c| c.shadows(self.lens.ground))
     }
 
