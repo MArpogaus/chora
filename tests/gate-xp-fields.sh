@@ -152,7 +152,7 @@ dialog_cell() {
     sleep 1
     ctl capture "$shots/datetime-${scale}x.png" >/dev/null || fail "the capture failed"
     read -r x y _ _ <<<"$(rect xp-dlg-datetime-content-c-year)"
-    out=$(python3 -I "$repo/tests/xp-field-text.py" "$shots/datetime-${scale}x.png" "$scale" $((x - 55)) "$y" 54 21)
+    out=$(python3 -I "$repo/tests/xp-field-text.py" "$shots/datetime-${scale}x.png" "$scale" $((x - 37)) $((y - 1)) 54 21)
     [ "$out" != none ] || fail "${scale}x: no year field in Date and Time"
     read -r height thick pad _ _ <<<"$out"
     [ "$height" = 21.0 ] || red "${scale}x: the year field is $height px high, not 21"
@@ -176,7 +176,7 @@ dialog_cell() {
     sleep 1
     ctl capture "$shots/timezone-${scale}x.png" >/dev/null || fail "the capture failed"
     read -r x y _ _ <<<"$(rect xp-dlg-datetime-content-c-ok)"
-    out=$(python3 -I "$repo/tests/xp-field-text.py" "$shots/timezone-${scale}x.png" "$scale" $((x - 156 + 13)) $((y - 287 + 40)) 370 21)
+    out=$(python3 -I "$repo/tests/xp-field-text.py" "$shots/timezone-${scale}x.png" "$scale" $((x - 156 + 13)) $((y - 285 + 40)) 370 21)
     [ "$out" != none ] || fail "${scale}x: no time zone box in Date and Time"
     read -r height thick pad _ _ <<<"$out"
     [ "$height" = 21.0 ] || red "${scale}x: the time zone box is $height px high, not 21"
