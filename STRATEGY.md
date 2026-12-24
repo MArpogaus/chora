@@ -80,6 +80,17 @@ F. Owner 12-24, verbatim: "yes, build the cross-fade after the push to dev. then
    effort: Opus high for judging, Sonnet medium for searching; code changes stay in the one session.
    Scout of dedup and of the borders of chora-xp: workflow wf_9ff27a5c-8c7 (read only), result goes into item 3.
 
+G. Last mile before the live system (owner 12-24, verbatim): "for quality measure. the demo is still the bar but have sub
+   agenst simulate user interaction and spot busgs glitches and performacne issues. this is the last mile before we go to
+   live system".
+   - Round 1 after the push to dev: simulated users with tests/persona (screen and input only), one per view and one who mixes
+     views; at most two sessions at a time. Each finding is reproduced by a second helper before it counts, then a red test.
+   - Round 2 on the final state, with fresh users, after the broken rules, the xp panels and the split. Stop rule: a round
+     without a new bug that loses work, blocks or shows a visible glitch.
+   - Performance: measured alone, never beside other work: idle draws nothing, passes per frame, processor time, input to
+     picture, leaks over a long run. This container renders without a GPU, so frame times count only on the real machine:
+     one script for the owner to run there.
+
 ## Closed list (owner 12-14 12:50)
 1. Ending: burn panes and windows; walk back until all are visible first.
 2. 0:50 a window unmaps and remaps mid-arrange.
