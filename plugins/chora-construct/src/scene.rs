@@ -94,11 +94,11 @@ impl Construct {
         };
         (self.cube_deadline().into_iter())
             .chain(self.lifts.values().filter(|l| !l.lands).map(|lift| {
-                let left = lift.until();
-                let left = left.saturating_duration_since(chora_kit::clock::now());
-                Instant::now() + left.max(self.next_frame_in())
+                let next = Instant::now() + self.next_frame_in();
+                chora_kit::clock::real(lift.until()).max(next)
             }))
             .chain(self.hint_deadline())
+            .chain(self.hints.goes.map(chora_kit::clock::real))
             .chain((self.rising()).then(|| Instant::now() + self.next_frame_in()))
             .chain(self.doors.deadline())
             .fold(wait, |wait, t| {

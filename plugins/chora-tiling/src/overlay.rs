@@ -21,9 +21,7 @@ impl Tiling {
             .into_iter()
             .chain(self.snapshots.next())
             .min()
-            .map(|until| {
-                std::time::Instant::now() + until.saturating_duration_since(chora_kit::clock::now())
-            });
+            .map(chora_kit::clock::real);
         [frame, self.chip_until, self.theme_check, bar, held]
             .into_iter()
             .flatten()

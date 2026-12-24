@@ -78,6 +78,9 @@ pub struct State {
     pub started: bool,
     /// The camera went into a pane or out of one: the host hears it.
     pub announce: bool,
+    /// When the hints that fade out are gone, on the clock of the
+    /// animations.
+    pub goes: Option<Instant>,
     /// The hints are drawn anew at the next look, also when their set
     /// stays: the chips of the cube moved under them.
     pub stale: bool,
@@ -682,16 +685,13 @@ pub fn hide_chips(items: &[Item]) -> Vec<Command> {
         .collect()
 }
 
-/// The commands that take the hints away; the chips of a cube go back to
-/// hiding with their mode.
+/// The command that removes the node `id` of the hints.
 #[must_use]
-pub fn remove() -> Vec<Command> {
-    [HINTS, HITS]
-        .map(|id| Command::Remove {
-            id: id.into(),
-            to: None,
-        })
-        .into()
+pub fn remove(id: &str) -> Command {
+    Command::Remove {
+        id: id.into(),
+        to: None,
+    }
 }
 
 #[cfg(test)]

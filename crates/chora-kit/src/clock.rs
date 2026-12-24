@@ -71,6 +71,13 @@ pub fn now() -> Instant {
     at(Instant::now())
 }
 
+/// When the monotonic clock is at a time of the animations, for the loop
+/// of a plugin that waits for it.
+#[must_use]
+pub fn real(time: Instant) -> Instant {
+    Instant::now() + time.saturating_duration_since(now())
+}
+
 /// The time of the animations at a time of the monotonic clock. A step
 /// older than `STALE`, or `HELD_STALE` if it holds, ends the stepped time.
 fn at(real: Instant) -> Instant {

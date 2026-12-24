@@ -1637,8 +1637,12 @@ fn the_end_of_the_hints_wakes_no_construct_whose_cube_is_held() {
 #[test]
 fn a_pane_flown_into_from_the_cube_shows_no_hint_bar() {
     let (mut construct, core, _lines) = with_hint_bar("pane-way-out");
+    chora_kit::clock::set(Some(0.0));
+    construct.draw_hints().unwrap();
     construct.fly_in(0).unwrap();
     assert!(construct.in_pane(), "the camera flies into the pane");
+    construct.draw_hints().unwrap();
+    chora_kit::clock::set(Some(200.0));
     for until in [true, false] {
         construct.draw_hints().unwrap();
         if !until {
@@ -1655,6 +1659,7 @@ fn a_pane_flown_into_from_the_cube_shows_no_hint_bar() {
             "no hint of the cube shows in the pane (timed {until})"
         );
     }
+    chora_kit::clock::set(None);
 }
 
 /// A program that starts while the cube stands back opens where the

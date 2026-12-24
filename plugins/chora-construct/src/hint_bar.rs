@@ -2,7 +2,7 @@
 //! capsule with their keys and words, the label of the front face above it,
 //! and the pointer on them. What a hint looks like is in `hints`.
 
-use super::{ClientError, Command, Construct, Duration, Instant, NAME, Value};
+use super::{ClientError, Command, Construct, Duration, Instant, NAME, PropsUpdate, Value};
 
 impl Construct {
     /// When the time of the hints ends; never while the cube turns or a
@@ -470,23 +470,20 @@ impl Construct {
         }
         let stamp = self.hint_stamp(set);
         let wanted = set.map(|s| (s, self.hovered_hint(), stamp));
+        let gone = (self.hints.goes)
+            .take_if(|goes| set.is_some() || chora_kit::clock::now() >= *goes)
+            .is_some();
+        let mut commands = if gone { self.hints_gone() } else { Vec::new() };
         if wanted == self.hints.shown && !std::mem::take(&mut self.hints.stale) {
+            if !commands.is_empty() {
+                self.rt.conn.apply(commands)?;
+            }
             self.follow_label()?;
             return self.turn_dots();
         }
         self.hints.label = None;
-        let had = self.hints.shown.take();
-        let mut commands = if had.is_some() {
-            crate::hints::remove()
-        } else {
-            Vec::new()
-        };
-        if matches!(had, Some((crate::hints::Set::Cube, ..)))
-            && set != Some(crate::hints::Set::Cube)
-            && self.cube.is_some()
-        {
-            let language = chora_kit::words::Language::of_session();
-            commands.extend(crate::hints::hide_chips(&self.cube_hints(language)));
+        if let Some((had, ..)) = self.hints.shown.take() {
+            commands.extend(self.leave_hints(had, set));
         }
         if set != Some(crate::hints::Set::Cube)
             && !self.cube.as_ref().is_some_and(crate::cube::Host::turning)
@@ -514,11 +511,67 @@ impl Construct {
         self.turn_dots()
     }
 
+    /// The commands that take the hints `had` off the screen for `set`:
+    /// without a next set they fade out and take no click from the start.
+    fn leave_hints(
+        &mut self,
+        had: crate::hints::Set,
+        set: Option<crate::hints::Set>,
+    ) -> Vec<Command> {
+        use crate::hints::{HINTS, HITS, Set, remove};
+        let of_cube = had == Set::Cube && self.cube.is_some();
+        let mut commands = vec![remove(HITS)];
+        if set.is_none() {
+            let time = Duration::from_secs_f64(crate::hud::FADE_OUT / 1000.0);
+            self.hints.goes = Some(chora_kit::clock::now() + time);
+            commands.push(crate::hud::fade(HINTS, 0.0, crate::hud::FADE_OUT));
+            if of_cube {
+                commands.push(crate::hud::fade(
+                    crate::modes::MODES,
+                    0.0,
+                    crate::hud::FADE_OUT,
+                ));
+            }
+            return commands;
+        }
+        commands.push(remove(HINTS));
+        if of_cube && set != Some(Set::Cube) {
+            commands.extend(self.hidden_chips());
+        }
+        commands
+    }
+
+    /// The commands that end the fade of the hints: they go, and the group
+    /// of the chips stands whole again with its chips hidden.
+    fn hints_gone(&self) -> Vec<Command> {
+        let mut commands = vec![crate::hints::remove(crate::hints::HINTS)];
+        if self.cube.is_some() {
+            commands.extend(self.hidden_chips());
+            let whole = PropsUpdate {
+                opacity: Some(1.0),
+                visible: Some(true),
+                ..PropsUpdate::default()
+            };
+            commands.push(crate::update(crate::modes::MODES, whole));
+        }
+        commands
+    }
+
+    fn hidden_chips(&self) -> Vec<Command> {
+        let language = chora_kit::words::Language::of_session();
+        crate::hints::hide_chips(&self.cube_hints(language))
+    }
+
     /// The set of the hint bar at this look: while the cube moves the
-    /// set on the screen stays, so that a held turn or step leaves the
-    /// bar on its pixel; at the rest the set of now stands.
+    /// set on the screen stays, so that a held turn leaves the bar on its
+    /// pixel; at the rest the set of now stands. A step into a face takes
+    /// it from the start, as the face fills the screen then.
     fn hint_set_at_rest(&mut self, turning: bool) -> Option<crate::hints::Set> {
-        if turning {
+        let into_face =
+            |c: &crate::cube::Host| c.steps() && c.view().mode() == chora_kit::modes::Mode::Use;
+        if self.cube.as_ref().is_some_and(into_face) {
+            None
+        } else if turning {
             self.hints.shown.clone().map(|(shown, _, _)| shown)
         } else {
             self.hint_set()

@@ -959,3 +959,43 @@ fn a_new_cube_fades_in_once_the_way_is_free() {
     assert!((shown - 1.0).abs() < 1e-9, "the cube is whole");
     chora_kit::clock::set(None);
 }
+
+/// The film of 12-24, 66.8 s: the hint bar and the label of the face lay on the taskbar of xp until the
+/// flight into the face was over, and went in one frame. They fade out as the step in begins, take no
+/// click from then on, and stand whole at the next step back.
+#[test]
+fn the_hint_bar_fades_as_a_step_in_begins() {
+    use chora_kit::modes::Act;
+    let (mut construct, core, _lines) = super::with_hint_bar("hints-fade");
+    let turn = crate::modes::chip_node(chora_kit::words::Word::TurnLeft);
+    let see = |id: &str| {
+        let model = core.model();
+        let scene = &model.lock().unwrap().scene;
+        scene.node(id).map(|n| (n.props.opacity, n.props.visible))
+    };
+    let act = |construct: &mut Construct, act: Act| {
+        let host = construct.cube.as_mut().unwrap();
+        assert!(host.act(act, std::time::Instant::now()));
+    };
+    chora_kit::clock::set(Some(0.0));
+    construct.draw_hints().unwrap();
+    assert_eq!(see(crate::hints::HINTS), Some((1.0, true)), "stood back");
+    act(&mut construct, Act::StepIn);
+    construct.draw_hints().unwrap();
+    assert_eq!(see(crate::hints::HINTS), Some((1.0, true)), "it is not cut");
+    core.model().lock().unwrap().scene.advance(1000.0);
+    let hidden = Some((0.0, false));
+    assert_eq!(see(crate::hints::HINTS), hidden, "it fades");
+    assert_eq!(see(crate::modes::MODES), hidden, "and its chips");
+    assert_eq!(see(crate::hints::HITS), None, "no click");
+    chora_kit::clock::set(Some(200.0));
+    construct.draw_hints().unwrap();
+    assert_eq!(see(crate::hints::HINTS), None, "it stays after its fade");
+    assert_eq!(see(crate::modes::MODES), Some((1.0, true)));
+    assert_eq!(see(&turn).map(|(_, visible)| visible), Some(false));
+    act(&mut construct, Act::StepBack);
+    construct.cube.as_mut().unwrap().step = None;
+    construct.draw_hints().unwrap();
+    assert_eq!(see(crate::hints::HINTS), Some((1.0, true)), "back again");
+    chora_kit::clock::set(None);
+}

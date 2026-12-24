@@ -202,8 +202,7 @@ impl State {
     /// The next time that the doors need a look.
     #[must_use]
     pub fn deadline(&self) -> Option<Instant> {
-        let left = |goes: Instant| goes.saturating_duration_since(chora_kit::clock::now());
-        let goes = self.goes.map(|goes| Instant::now() + left(goes));
+        let goes = self.goes.map(chora_kit::clock::real);
         [self.clock_due, self.reading_due, goes]
             .into_iter()
             .flatten()
