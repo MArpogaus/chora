@@ -8,7 +8,7 @@ use super::{
     BTreeMap, ClientError, Command, Construct, FOCUS, FOCUS_SCALE, FOG, POSE, Pane, PropsUpdate,
     SHADOWS, SKY, Transform, Uniform, shadow_w, shadow_z, space, update, vec3,
 };
-use crate::panes::PaneLook;
+use crate::panes::{HAZE, PaneLook};
 
 /// Whether two boxes `[left, top, right, bottom]` overlap.
 pub(crate) fn overlaps(a: [f64; 4], b: [f64; 4]) -> bool {
@@ -350,7 +350,8 @@ impl Construct {
     }
 
     /// The look of the panes now: the focused pane, the fog, the accent,
-    /// the gloss and the distances of the haze.
+    /// the gloss and the haze. While a cube is open the panes are as clear
+    /// as its faces, wherever they and the person stand.
     pub(crate) fn pane_look(&self, focus: Option<String>) -> PaneLook {
         PaneLook {
             focus,
@@ -359,23 +360,8 @@ impl Construct {
             gloss: self.gloss_now(),
             reach: self.lens.focal / self.radius(),
             ground: self.lens.ground / self.lens.focal,
-            clear: self.clear_to(),
+            haze: if self.cube.is_some() { 0.0 } else { HAZE[2] },
         }
-    }
-
-    /// Where the haze of the panes starts, in leash radii: at `HAZE[0]`;
-    /// while a cube is open behind the farthest pane from its overlook, so
-    /// that the panes beside the cube are as clear as its faces, and the
-    /// haze holds still through a step.
-    fn clear_to(&self) -> f64 {
-        let near = crate::panes::HAZE[0];
-        let Some(host) = self.cube.as_ref() else {
-            return near;
-        };
-        let eye = host.overlook(&self.lens);
-        let away = |pane: &Pane| (pane.at[0] - eye.x).hypot(pane.at[1] - eye.z);
-        let farthest = self.panes.iter().map(away).fold(0.0, f64::max);
-        near.max((farthest - self.lens.focal) / self.radius())
     }
 
     /// The pane in focus: the pane flown into, else the pane under the

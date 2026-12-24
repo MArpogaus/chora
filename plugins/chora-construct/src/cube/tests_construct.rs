@@ -1733,9 +1733,29 @@ fn a_pane_beside_the_stood_back_cube_has_no_haze() {
     for pane in &construct.panes {
         let away = (pane.at[0] - eye.x).hypot(pane.at[1] - eye.z);
         let far = (away / construct.lens.focal - 1.0).max(0.0) * look.reach;
-        let haze = crate::panes::haze_at(far, look.clear);
+        let haze = crate::panes::haze_at(far, look.haze);
         assert!(haze < 0.01, "{}: {haze} of it is fog at {far}", pane.name);
     }
+}
+
+/// The film of 12-24, 36.1 s: the person took the browser beside the cube, and the terminal next to it
+/// turned from black to grey in that frame, and back as they let go. How clear a pane shows is no
+/// matter of the place of another one.
+#[test]
+fn a_pane_beside_the_cube_keeps_its_colours_as_another_one_moves() {
+    let mut construct = with_panes("aside-moved", &[]);
+    stepped_back(&mut construct);
+    for (surface, app) in [("s9", "foot"), ("s10", "browser")] {
+        construct
+            .adopt(surface, app, None, crate::Hold::Taken, true)
+            .unwrap();
+    }
+    let before = construct.pane_look(None);
+    let eye = construct.pose;
+    for pane in &mut construct.panes {
+        pane.at = [eye.x, eye.z + 10.0];
+    }
+    assert_eq!(construct.pane_look(None), before);
 }
 
 /// The window of a program that nobody asked the construct to start, as

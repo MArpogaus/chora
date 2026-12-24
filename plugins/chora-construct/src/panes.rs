@@ -22,8 +22,8 @@ pub(crate) struct PaneLook {
     pub gloss: f64,
     pub reach: f64,
     pub ground: f64,
-    /// Where the haze of the panes starts, in leash radii.
-    pub clear: f64,
+    /// The most of the haze of the panes: `HAZE[2]`, or none.
+    pub haze: f64,
 }
 
 pub(crate) fn create(id: &str, kind: NodeKind, parent: &str, props: PropsUpdate) -> Command {
@@ -119,7 +119,7 @@ pub(crate) fn pane_effect(shader: &str, look: &PaneLook, focused: bool) -> Shade
             ("reach".into(), Uniform::Float(look.reach)),
             (
                 "fade".into(),
-                Uniform::Vector(vec![look.clear, HAZE[1], HAZE[2]]),
+                Uniform::Vector(vec![HAZE[0], HAZE[1], look.haze]),
             ),
         ]),
     }
@@ -127,8 +127,7 @@ pub(crate) fn pane_effect(shader: &str, look: &PaneLook, focused: bool) -> Shade
 
 /// The haze of a pane in the distance: it starts at half of the
 /// leash radius, so the neighbours of a pane in the walk keep their
-/// colours (behind a cube and the panes beside it while one is open,
-/// `Construct::clear_to`), grows by `HAZE[1]` and reaches `HAZE[2]` at most.
+/// colours, grows by `HAZE[1]` and reaches `HAZE[2]` at most.
 pub(crate) const HAZE: [f64; 3] = [0.5, 3.0, 0.9];
 
 /// The updates that show a pane that was clear, with its mirror image.
@@ -160,11 +159,11 @@ pub(crate) fn burnable(node: &str) -> bool {
     .any(|prefix| node.starts_with(prefix))
 }
 
-/// How much of the fog covers a pane at `far` of the leash radius with
-/// the haze that starts at `clear`.
+/// How much of the fog covers a pane at `far` of the leash radius, with
+/// a haze of `most`.
 #[cfg(test)]
-pub(crate) fn haze_at(far: f64, clear: f64) -> f64 {
-    (1.0 - (-(far - clear).max(0.0) * HAZE[1]).exp()) * HAZE[2]
+pub(crate) fn haze_at(far: f64, most: f64) -> f64 {
+    (1.0 - (-(far - HAZE[0]).max(0.0) * HAZE[1]).exp()) * most
 }
 
 /// The pane of a window that another window manager hands over (D55):
@@ -766,15 +765,15 @@ mod tests {
         let dark_terminal = 0.14_f64;
         let fog = 0.93_f64;
         for far in [0.0, 0.2, 0.36, 0.5] {
-            let seen = dark_terminal + (fog - dark_terminal) * haze_at(far, HAZE[0]);
+            let seen = dark_terminal + (fog - dark_terminal) * haze_at(far, HAZE[2]);
             assert!(seen <= dark_terminal + 0.01, "far {far}: grey {seen}");
         }
         assert!(
-            haze_at(1.0, HAZE[0]) > 0.6,
+            haze_at(1.0, HAZE[2]) > 0.6,
             "at the leash radius it is mostly fog"
         );
         assert!(
-            haze_at(0.7, HAZE[0]) < haze_at(1.0, HAZE[0]),
+            haze_at(0.7, HAZE[2]) < haze_at(1.0, HAZE[2]),
             "it grows with the distance"
         );
     }
