@@ -609,6 +609,7 @@ mod tests {
         rt.grab_swallowed("Super", &"swallow").unwrap();
         core.refuse_next("input.ungrab");
         rt.start_grabs();
+        rt.grab("Super+t".parse().unwrap(), "terminal").unwrap();
         rt.end_grabs().unwrap();
         assert_eq!(rt.action("Super+d"), None);
     }

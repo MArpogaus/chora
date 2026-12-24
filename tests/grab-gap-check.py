@@ -4,7 +4,8 @@
 Such a pair is ungrab_all in disguise: the plugin lets its keys go and
 grabs none (GR1, GR2). It also flags a grab callee of the same file that
 returns early, or grabs only inside an if or a match, before its first grab.
-A grab in a loop passes, and a callee in another file is not read.
+A grab in a loop passes, a callee in another file is not read, and a callee
+that may skip its grab passes beside a grab that every path makes.
 
 Usage: tests/grab-gap-check.py [FILE.rs ...]  (default: every tracked .rs)
 """
@@ -57,6 +58,18 @@ def skips_grab(body, text="", seen=()):
     return False
 
 
+def always_grabs(text, between):
+    """Whether every path of `between` makes a grab: one outside of an if, else
+    or match block, whose callee, if it is of the same file, does not skip it."""
+    for call in GRAB.finditer(between):
+        name = re.search(r"grab\w*", call.group()).group()
+        body = body_of(text, name)
+        skips = body is not None and skips_grab(body, text, (name,))
+        if not skips and not skips_grab(between[: call.start()] + "grab("):
+            return True
+    return False
+
+
 def skipping_callees(text, between):
     for call in re.finditer(r"(?<![A-Za-z_])(grab\w*)\(", between):
         body = body_of(text, call.group(1))
@@ -75,7 +88,7 @@ def gaps(path):
         line = text.count("\n", 0, start.start()) + 1
         if not GRAB.search(between):
             yield line, "start_grabs reaches end_grabs with no grab between: use grab, or ungrab_all"
-        else:
+        elif not always_grabs(text, between):
             for name in skipping_callees(text, between):
                 yield line, f"{name} skips its grab on a branch: a path reaches end_grabs with no grab"
 

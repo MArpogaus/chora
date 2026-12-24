@@ -90,6 +90,7 @@ tests/gate-construct-wm-pane.sh
 tests/gate-cylinder.sh
 tests/gate-demo.sh
 tests/gate-effects-construct-panes.sh
+tests/gate-effects-fire.sh
 tests/gate-effects-looks.sh construct
 tests/gate-effects-looks.sh mc
 tests/gate-effects-looks.sh xp

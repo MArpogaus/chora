@@ -20,6 +20,8 @@ printf 'fn e() {\n    rt.start_grabs();\n    self.grab_all()?;\n    rt.end_grabs
 printf 'fn f() {\n    rt.start_grabs();\n    self.grab_all()?;\n    rt.end_grabs()\n}\nfn grab_all(&self) {\n    for k in &self.keys {\n        rt.grab(k, 1)?;\n    }\n    Ok(())\n}\n' >"$work/loop.rs"
 printf 'fn g() {\n    rt.start_grabs();\n    self.grab_all()?;\n    rt.end_grabs()\n}\nfn grab_all(&self) {\n    self.grab_one()\n}\nfn grab_one(&self) {\n    if self.on {\n        rt.grab(k, 1)?;\n    }\n    Ok(())\n}\n' >"$work/nested.rs"
 printf 'fn h() {\n    rt.start_grabs();\n    self.grab_all()?;\n    rt.end_grabs()\n}\nfn grab_all(&self) {\n    self.grab_one()\n}\nfn grab_one(&self) {\n    rt.grab(k, 1)\n}\n' >"$work/nested_ok.rs"
+printf 'fn k() {\n    rt.start_grabs();\n    self.grab_all()?;\n    if let Err(e) = rt.grab_give_keys() {\n        log(e);\n    }\n    rt.end_grabs()\n}\nfn grab_all(&self) {\n    if self.on {\n        rt.grab(k, 1)?;\n    }\n    Ok(())\n}\n' >"$work/beside.rs"
+python3 "$here/grab-gap-check.py" "$work/beside.rs" || { echo "FAIL: a grab on every path beside the callee passes"; exit 1; }
 python3 "$here/grab-gap-check.py" "$work/ok.rs" "$work/ok2.rs" "$work/nested_ok.rs" || { echo "FAIL: a grab between passes"; exit 1; }
 if out=$(python3 "$here/grab-gap-check.py" "$work/gap.rs" 2>&1); then
     echo "FAIL: the gap passed"
