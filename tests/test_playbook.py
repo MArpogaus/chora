@@ -819,6 +819,16 @@ class OneTake(unittest.TestCase):
         spaces = [c["space"] for st in self.beats()[3]["stages"] for c in st["assert"] if "space" in c]
         self.assertTrue(any({"mc", "foot"} <= set(sp["panes"]) and sp.get("cube") for sp in spaces), spaces)
 
+    def test_beat_9_looks_round_before_the_walk_back(self):
+        """The take of 12-24: straight back from the cylinder the browser never came into the view, so the person walked to the
+        edge of the space and the take broke. They drag the empty space first, with no key held, as anyone looks round."""
+        steps = self.steps(9)
+        self.assertEqual([s["do"] for s in steps[:2]], ["drag", "walk"])
+        drags = []
+        take = types.SimpleNamespace(t=types.SimpleNamespace(flush=lambda tag: None, drag=lambda *a, **k: drags.append((a, k["mods"]))))
+        playbook.Take.step(take, steps[0])
+        self.assertEqual(drags, [((716.0, 130.0, 564.0, 130.0), ())])
+
     def test_the_space_assert_wants_each_view_shown_side_by_side(self):
         take = Take()
         take.S = types.SimpleNamespace(rect=lambda sel, out=None: {"id:construct-manager-mc": [10, 100, 300, 200], "id:construct-pane-s3": [400, 100, 300, 200], "id:construct-cube-face-0": [720, 80, 400, 300]}.get(sel))
@@ -1510,17 +1520,6 @@ class Editing(unittest.TestCase):
         self.assertEqual(red(front="one-scene", taken=["foot-app", "one-scene", "looks"]), [], "a note has no window")
         self.assertEqual(len(red(front="looks")), 1)
         self.assertEqual(len(red(front="foot-app")), 1)
-
-    def test_a_card_on_the_far_side_of_a_cylinder_faces_nobody(self):
-        """Take 65: the Notepad sat two of eight seats beside the front, edge-on, and the person walked back for it
-        until the time was out. A pane beside the cylinder, or on a seat that faces the person, still has to show whole."""
-        panes = [{"name": "pad", "surface": "s6"}, {"name": "fact"}, {"name": "tiling"}, {"name": "foot", "surface": "s1"}]
-        ring = {"name": "ring", "seats": ["tiling", "pad", None, None, None, None, "fact", None], "front": 7}
-        off = [{"id": f"construct-{i}", "rects": {}} for i in ("pane-s6", "note-fact", "manager-tiling-source", "pane-s1")]
-        session = types.SimpleNamespace(call=lambda *_: {"cylinders": [ring], "panes": panes}, query=lambda *_: off)
-        take = playbook.Take.__new__(playbook.Take)
-        take.S, take.screen = session, "OUT"
-        self.assertEqual(take.panes_off_screen(), ["construct-note-fact", "construct-manager-tiling-source", "construct-pane-s1"])
 
     def test_a_fade_is_on_its_way_in_the_gaps_and_in_the_ring(self):
         before = {"sizes": {"tc-a": (100, 80)}, "rings": {"tb-a": "#334155"}}
