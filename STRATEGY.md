@@ -42,7 +42,7 @@ dedup before fixing anything. hav a claen and consitent codebase. reconsider and
 The plan of the local agent (12-22) came with it: no split, no history rewrite; one change per commit; old plans and
 files are removed only with the word of the owner. Two Fable reviews (read only) gave the lists below.
 
-State 12-24 04:20 UTC. Work tree /home/user/wt/fix (detached, on top of `work` ce4a19943), pushed to the session branch
+State 12-24 (later). Work tree /home/user/wt/fix (detached, on top of `work` ce4a19943), pushed to the session branch
 ccr-972cd62a-5ol6rp. Not on dev yet: dev follows after a take with 9 beats and one full gate.
 
 A. Cleanup: DONE in five commits 481dafad4..ce4a19943 (rules of every look tested once, gates use the lib, one log and one
@@ -59,8 +59,10 @@ D. Glitches: the 19 of rec51 are fixed or judged (see Done 12-24). Film 67 gave 
  Notepad gone for 0.3 s at 151.3 s (7dbd85e1f, only in a recording: a recorded press was not held on the screen).
  Judged right: tiling pane pale at 101-103 s, blank dark cards are free seats. Tell the owner: the dark switch cross-fades
  in the space and snaps in mc and tiling; mc scrolls in wheel notches; the Notepad stays demo/notepad.py.
-E. Film 69 (binaries at 06b7e6cea): 9 PASS, no red, frame check clean. Next: the rest of the full gate (log /tmp/full3.log),
-   `selftests` alone, then dev, CI, report. Known red here: `test` (foot of the container knows no colors-light).
+E. Film 69 (binaries at 06b7e6cea): 9 PASS, no red, frame check clean. The rest of the full gate (12-24) gave 8 reds of 74
+   steps, fixed up to cdc9532cc (see Done). Next: the gates of the area again (/tmp/full5.log), playbook-tiling and
+   known-red-playbook (both red once in beat 3, green in film 69; load is only a guess), `selftests` alone, film 70 (the
+   space behaves differently now), then dev, CI, report. Known red here: `test` (foot of the container knows no colors-light).
 
 ## Closed list (owner 12-14 12:50)
 1. Ending: burn panes and windows; walk back until all are visible first.
@@ -85,6 +87,10 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Beat subsets mislead: beat 9 alone toggles Super+y into a cylinder; use 1-9 for the ending.
 
 ## Done
+- 12-24 reds of the full gate: a pane hidden behind the cube goes beside it (a2e346d86, regression of 11443a1f0); a title
+  drag of xp goes onto the screen of another look, only a face holds it (0544167dc, broken since 12-16); a step in gives no
+  pane to the faces any more, both terminals stay beside the cube (cdc9532cc; before, it took the right one only: the
+  rule co-83 dates from the cube that moved). Gates cube, pull, handover and test_tour follow the documented behaviour.
 - 12-24 film 68 and the gates: a burnt cube has no hints; the card of mc covers whole lines; captions leave room for a card;
   the mark of a menu step is the frame of its click; the door reader has a deadline; the notice place is shared in chora-kit;
   a window of xp belongs to the screen that shows most of it (it jumped to the first screen before). Commits 8ecb28e20..cee66ef86.
