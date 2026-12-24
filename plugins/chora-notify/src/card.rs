@@ -11,7 +11,7 @@ use std::{
 };
 
 use crate::{
-    bus::{Note, Reason, Signal},
+    bus::{Life, Note, Reason, Signal},
     config::Config,
 };
 use chora_draw::{
@@ -244,12 +244,29 @@ impl Queue {
         self.shown.as_ref().and_then(|(_, until)| *until)
     }
 
+    /// Whether a new notification shows before the one on screen: the
+    /// answer of a plugin to what the person just did always, any other
+    /// with an end only before one without, which comes back after it.
+    fn goes_first(&self, note: &Note) -> bool {
+        matches!(note.life, Life::Own(_)) || (self.due().is_none() && self.ends(note))
+    }
+
+    fn ends(&self, note: &Note) -> bool {
+        self.times.timeout(note.life).is_some()
+    }
+
     /// A new notification shows at once or waits. One with the id of a
     /// known one takes its place, and its time starts again.
     pub fn push(&mut self, note: Note, now: Instant) {
         remember(&mut self.accepted, note.id);
         self.closed.retain(|i| *i != note.id);
         if self.current().is_some_and(|n| n.id == note.id) || self.shown.is_none() {
+            self.show(note, now);
+        } else if self.goes_first(&note) {
+            self.waiting.retain(|n| n.id != note.id);
+            let shown = self.shown.take().map(|(shown, _)| shown);
+            self.waiting.extend(shown);
+            self.waiting.rotate_right(1);
             self.show(note, now);
         } else if let Some(old) = self.waiting.iter_mut().find(|n| n.id == note.id) {
             *old = note;
@@ -259,15 +276,22 @@ impl Queue {
     }
 
     fn show(&mut self, note: Note, now: Instant) {
-        let until = self.times.timeout(note.expire_ms).map(|t| now + t);
+        let until = self.times.timeout(note.life).map(|t| now + t);
         self.shown = Some((note, until));
+    }
+
+    /// The notification that shows next: the first that ends by itself,
+    /// before those that stay until something closes them.
+    fn next(&mut self) -> Option<Note> {
+        let timed = self.waiting.iter().position(|note| self.ends(note));
+        self.waiting.remove(timed.unwrap_or(0))
     }
 
     /// Closes a notification; the next one shows.
     pub fn close(&mut self, id: u32, reason: Reason, now: Instant) -> Vec<Signal> {
         if self.current().is_some_and(|n| n.id == id) {
             self.shown = None;
-            if let Some(next) = self.waiting.pop_front() {
+            if let Some(next) = self.next() {
                 self.show(next, now);
             }
         } else if let Some(i) = self.waiting.iter().position(|n| n.id == id) {
@@ -664,7 +688,7 @@ mod tests {
             summary: format!("n{id}"),
             body: String::new(),
             actions: Vec::new(),
-            expire_ms,
+            life: Life::of(expire_ms, Life::Asked),
         }
     }
 
@@ -916,13 +940,50 @@ mod tests {
         assert_eq!(queue.expire(now + Duration::from_secs(9)).len(), 0);
         let later = now + Duration::from_secs(10);
         assert_eq!(queue.expire(later), [Signal::Closed(1, Reason::Expired)]);
-        assert_eq!(queue.current().map(|n| n.summary.as_str()), Some("new"));
-        assert_eq!(queue.due(), None);
+        assert_eq!(queue.current().map(|n| n.id), Some(3));
         assert_eq!(
             queue.close(3, Reason::Closed, later),
             [Signal::Closed(3, Reason::Closed)]
         );
+        assert_eq!(queue.current().map(|n| n.summary.as_str()), Some("new"));
+        assert_eq!(queue.due(), None);
         assert_eq!(queue.close(3, Reason::Closed, later).len(), 0);
+    }
+
+    /// An urgent notice without an end held back every later one until a
+    /// click.
+    #[test]
+    fn a_notice_without_an_end_holds_back_none_with_one() {
+        let now = Instant::now();
+        let mut queue = queue();
+        queue.push(note(1, 0), now);
+        queue.push(note(2, 0), now);
+        queue.push(note(3, 10_000), now);
+        assert_eq!(queue.current().map(|n| n.id), Some(3));
+        queue.expire(now + Duration::from_secs(10));
+        assert_eq!(queue.current().map(|n| n.id), Some(1), "it comes back");
+        assert_eq!(queue.waiting_ids(), [2]);
+    }
+
+    /// The level of the volume shows at the key, not ten seconds later,
+    /// and again at the next key while another notice shows.
+    #[test]
+    fn the_answer_of_a_plugin_shows_at_once() {
+        let now = Instant::now();
+        let mut queue = queue();
+        let level = || Note {
+            life: Life::Own(1500),
+            ..note(2, 0)
+        };
+        queue.push(note(1, 10_000), now);
+        queue.push(level(), now);
+        assert_eq!(queue.current().map(|n| n.id), Some(2));
+        queue.push(level(), now + Duration::from_secs(1));
+        queue.expire(now + Duration::from_secs(2));
+        assert_eq!(queue.current().map(|n| n.id), Some(2));
+        queue.expire(now + Duration::from_millis(2500));
+        assert_eq!(queue.current().map(|n| n.id), Some(1));
+        assert_eq!(queue.waiting_ids().len(), 0);
     }
 
     #[test]

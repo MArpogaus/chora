@@ -1515,7 +1515,11 @@ a HUD folder, and an SVG icon links no file; else the place of the icon
 stays empty. One card shows at a time, and the others wait their turn. A
 card closes after its time: the shortest time by default, a time of the
 client between the shortest and the longest time, and never for a time
-of 0, until a click. A click on the close button dismisses the card; a
+of 0, until a click. The time that a plugin names in `notify.show` is
+kept as it is, and that card shows at once: it answers what you just
+did, such as a key for the volume. A card that ends by itself shows
+before one that stays until a click, which comes back after it. A click
+on the close button dismisses the card; a
 click on the card invokes the action `default` of the notification, if
 it has one, and dismisses it too. If another server, such as GNOME
 Shell or mako, owns the name on the bus, `chora-notify` logs the owner

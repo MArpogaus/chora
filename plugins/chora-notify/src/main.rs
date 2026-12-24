@@ -26,7 +26,7 @@ use std::{
 };
 
 use crate::{
-    bus::{Bus, Ids, Note, Reason, Request, Signal, StartError, next_id},
+    bus::{Bus, Ids, Life, Note, Reason, Request, Signal, StartError, next_id},
     card::{Card, Queue, Values},
     config::Config,
 };
@@ -226,7 +226,11 @@ impl Plugin for Notify {
                     summary: call.summary,
                     body: call.body,
                     actions: Vec::new(),
-                    expire_ms: if critical { 0 } else { call.expire_ms },
+                    life: if critical {
+                        Life::UntilClosed
+                    } else {
+                        Life::of(call.expire_ms, Life::Own)
+                    },
                 }));
                 Ok(json!({"id": id}))
             }
@@ -793,7 +797,13 @@ mod tests {
         };
         step(&mut notify, 0.0);
         let note = json!({"summary": "Saved"});
-        let shows = notify.settings.value.timeout(-1).unwrap().as_secs_f64() * 1000.0;
+        let shows = notify
+            .settings
+            .value
+            .timeout(Life::Standard)
+            .unwrap()
+            .as_secs_f64()
+            * 1000.0;
         notify.method(kit_notice::SHOW, note).unwrap();
         assert!(step(&mut notify, 33.0), "it shows");
         assert!(step(&mut notify, shows), "the time of the film counts");
@@ -835,7 +845,7 @@ mod tests {
             summary: "title".into(),
             body: "text".into(),
             actions: Vec::new(),
-            expire_ms: 0,
+            life: Life::UntilClosed,
         };
         notify.queue.push(note.clone(), Instant::now());
         let press = |injected| {
@@ -884,7 +894,10 @@ mod tests {
         assert_eq!(again, json!({"id": 1}));
         notify.step(Instant::now()).unwrap();
         assert_eq!(summary(&notify).as_deref(), Some("Two"));
-        assert_eq!(notify.queue.current().map(|n| n.expire_ms), Some(0));
+        assert_eq!(
+            notify.queue.current().map(|n| n.life),
+            Some(Life::UntilClosed)
+        );
         call(&mut notify, kit_notice::CLOSE, json!({"id": 1}));
         notify.step(Instant::now()).unwrap();
         assert_eq!(summary(&notify), None);
@@ -901,7 +914,7 @@ mod tests {
             summary: summary.into(),
             body: "text".into(),
             actions: Vec::new(),
-            expire_ms: 0,
+            life: Life::UntilClosed,
         }
     }
 

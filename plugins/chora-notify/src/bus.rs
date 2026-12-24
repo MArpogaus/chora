@@ -50,9 +50,35 @@ pub struct Note {
     pub body: String,
     /// The keys of the actions, without their labels.
     pub actions: Vec<String>,
-    /// The `expire_timeout` of the client in milliseconds: -1 for the
-    /// default, 0 for no end.
-    pub expire_ms: i32,
+    /// How long it shows.
+    pub life: Life,
+}
+
+/// How long a notification shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Life {
+    /// The shortest time of the settings.
+    Standard,
+    /// The milliseconds that a client of the bus asks for, within the
+    /// times of the settings.
+    Asked(u32),
+    /// The milliseconds of a plugin, kept as they are: its notice answers
+    /// what the person just did, such as a key for the volume.
+    Own(u32),
+    /// Until something closes it.
+    UntilClosed,
+}
+
+impl Life {
+    /// The life that `expire_ms` names: below 0 the standard, 0 no end,
+    /// else `timed` of it.
+    pub fn of(expire_ms: i32, timed: impl FnOnce(u32) -> Self) -> Self {
+        match u32::try_from(expire_ms) {
+            Err(_) => Self::Standard,
+            Ok(0) => Self::UntilClosed,
+            Ok(ms) => timed(ms),
+        }
+    }
 }
 
 /// A call of a client.
@@ -137,7 +163,7 @@ impl Server {
             summary,
             body,
             actions: action_keys(&actions),
-            expire_ms: expire_timeout,
+            life: Life::of(expire_timeout, Life::Asked),
         }));
         id
     }
