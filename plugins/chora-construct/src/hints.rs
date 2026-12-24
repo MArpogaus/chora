@@ -16,7 +16,7 @@ use crate::{
     glass::{Surface, face, group, keycaps, keycaps_width, rect, rgb, surface, text},
     hud::Look,
 };
-use chora_kit::glass::{CAPSULE, Material, Type, margin};
+use chora_kit::glass::{CAPSULE, KEY_HEIGHT, Material, Type, margin};
 use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
 
 /// The face label of a cube stood back.
@@ -456,7 +456,7 @@ fn content(look: &Look, m: &Material, item: &Item, [left, top]: [f64; 2]) -> Vec
         m,
         (&format!("{id}-keys"), HINTS),
         &item.keys,
-        [caps_x, top + 4.0],
+        [caps_x, top + (ITEM - KEY_HEIGHT) / 2.0],
     );
     if !item.chip {
         commands.push(text(
@@ -710,6 +710,43 @@ mod tests {
     fn a_hint_stands_a_whole_unit_inside_the_capsule_so_the_gaps_to_it_are_whole() {
         let inset = (CAPSULE - ITEM) / 2.0;
         assert!(inset > 0.0 && (inset / 8.0).fract() == 0.0, "inset {inset}");
+    }
+
+    /// The film of 12-24: the keycaps stood 4 pixels under the middle of
+    /// the capsule, and the words 4 pixels above the letters of the keys.
+    #[test]
+    fn the_keys_stand_in_the_middle_of_the_capsule_on_the_line_of_their_word() {
+        let config: Config = serde_saphyr::from_str(crate::config::DEFAULT).unwrap();
+        let metrics = Metrics::default();
+        let look = Look {
+            style: &config.style,
+            colors: &config.style.themes.light,
+            plain: false,
+            shader: "/glass.frag",
+            shadow: "/shadow.frag",
+            glass: Material::of(false),
+            metrics: &metrics,
+        };
+        let items = [Item {
+            keys: vec!["Esc".into()],
+            word: "Step back".into(),
+            keys_last: false,
+            hit: format!("{HINT}step-back"),
+            chip: false,
+        }];
+        let commands = draw(&look, &items, [1280.0, 720.0], None, false);
+        let created = |part: &str| {
+            let name = format!("{HINTS}-step-back-{part}");
+            let props = commands.iter().find_map(|c| match c {
+                Command::Create { id, props, .. } if *id == name => Some(props),
+                _ => None,
+            });
+            let props = props.expect(part);
+            (props.transform.unwrap().translation_2d().1, props.size)
+        };
+        let (top, size) = created("keys-0");
+        assert_eq!(top + size.unwrap()[1] / 2.0, CAPSULE / 2.0, "the middle");
+        assert_eq!(created("keys-0-text").0, created("word").0, "one line");
     }
 
     #[test]
