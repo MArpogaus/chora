@@ -31,6 +31,7 @@ speaker_ready() { [ -n "$(rect "$(speaker)")" ]; }
 chat_shown() { [ -n "$(rect hud-chat)" ]; }
 until_ok speaker_ready 60 || fail "no speaker in the tray"
 
+wait_exported assistant || fail "the assistant exports no methods"
 ctl call assistant chat.show '{"name": "atlas"}' >/dev/null || fail "chat.show failed"
 until_ok chat_shown 20 || fail "the chat bubble does not show"
 read -r cx cy cw ch <<<"$(rect hud-chat)"

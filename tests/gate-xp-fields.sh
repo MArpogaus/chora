@@ -46,6 +46,7 @@ field_cell() {
     exec 5>"$shots/voice-$scale.in"
     echo 'voice.state {"name": "Atlas", "state": "working", "task": "Write file", "step": 2, "steps": 2, "seq": 2}' >&5
     sleep 2
+    wait_exported assistant || fail "the assistant exports no methods"
     ctl call assistant chat.show '{"name": "atlas"}' >/dev/null || fail "chat.show failed"
     for _ in $(seq 50); do
         [ "$(ctl query id:hud-chat-send | jq length)" = 1 ] && break

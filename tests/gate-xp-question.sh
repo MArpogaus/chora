@@ -37,6 +37,7 @@ question_cell() {
     exec 5>"$shots/voice-$scale.in"
     echo 'voice.state {"name": "Atlas", "state": "working", "task": "Write file", "step": 1, "steps": 1, "seq": 2}' >&5
     sleep 1.5
+    wait_exported assistant || fail "the assistant exports no methods"
     ctl call assistant chat.show '{"name": "atlas"}' >/dev/null || fail "chat.show failed"
     echo 'voice.confirm {"id": "51", "prompt": "Atlas wants to write the file notes.txt.", "detail": "~/projects/notes/notes.txt (412 bytes)", "physical": true, "keys": {"yes": "Alt+y", "no": "Alt+n"}, "buttons": true}' >&5
     local nodes=$shots/nodes-$scale.json polls=0 cards
