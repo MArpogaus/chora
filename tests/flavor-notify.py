@@ -35,8 +35,8 @@ def main():
             bad.append(f"{target.relative_to(ROOT)} starts no chora-notify")
     readme = (ROOT / "README.md").read_text()
     row = re.search(r"^\| mc \|.*$", readme, re.M)
-    if not row or "chora-notify --assets /usr/share/chora/mc/notify" not in row.group(0):
-        bad.append("README.md: the start of mc runs no chora-notify with the mc slot")
+    if not row or "chora-notify & exec chora-mc" not in row.group(0):
+        bad.append("README.md: the start of mc runs no chora-notify")
     print("\n".join(bad))
     print(f"{len(targets)} targets, {len(bad)} gaps")
     return 1 if bad else 0

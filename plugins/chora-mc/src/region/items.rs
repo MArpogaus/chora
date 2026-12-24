@@ -131,9 +131,13 @@ impl Mc {
             Kind::Head | Kind::Clock => "running_head",
             Kind::Hud | Kind::Agents => "hud",
             Kind::Chat => "body",
-            Kind::State | Kind::Text | Kind::App | Kind::Keys | Kind::Doors | Kind::Screencast => {
-                "margin"
-            }
+            Kind::State
+            | Kind::Text
+            | Kind::App
+            | Kind::Keys
+            | Kind::Doors
+            | Kind::Screencast
+            | Kind::Notices => "margin",
         };
         let style = content.style.as_ref().filter(|_| !title);
         let mut ty = self.ty(base, style);
@@ -168,9 +172,12 @@ impl Mc {
                 .get(name)
                 .map(|(title, lines)| (title.clone(), lines.join("\n")))
                 .unwrap_or_default(),
-            Kind::App | Kind::Keys | Kind::Chat | Kind::Doors | Kind::Screencast => {
-                (String::new(), String::new())
-            }
+            Kind::App
+            | Kind::Keys
+            | Kind::Chat
+            | Kind::Doors
+            | Kind::Screencast
+            | Kind::Notices => (String::new(), String::new()),
         }
     }
 
@@ -260,7 +267,16 @@ impl Mc {
             Kind::Keys if side => self.key_items(slot, name, content, region),
             Kind::Doors if side => self.door_items(slot, name, content, region),
             Kind::Screencast if side => self.screencast_items(slot, name, content, region),
-            Kind::App | Kind::Chat | Kind::Keys | Kind::Doors | Kind::Screencast => Vec::new(),
+            Kind::Notices if side => {
+                let id = format!("{}-{name}", self.region_id(region));
+                self.notice_items(slot, &id, content)
+            }
+            Kind::App
+            | Kind::Chat
+            | Kind::Keys
+            | Kind::Doors
+            | Kind::Screencast
+            | Kind::Notices => Vec::new(),
             _ => self.text_items(region, slot, (name, scene)),
         }
     }
@@ -405,6 +421,7 @@ impl Mc {
                 put: Put::End,
                 ..end("close", "Esc  Close", Some("chat:close"))
             });
+            items.extend(self.notices_line(slot, &id));
             let blank = Item::text(format!("{id}-slot"), slot, margin.props(" "), false);
             items.push(Item {
                 put: Put::Slot,

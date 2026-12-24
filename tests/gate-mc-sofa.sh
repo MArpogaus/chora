@@ -35,8 +35,8 @@
 #   alarm       with chora-notify as the server of the notices, two
 #               critical notices leave the column whole: no NOTIFICATIONS
 #               or empty NOTES head, the Chat door stays above the rule of
-#               KEYS, and the alarm is a card in full that stands over
-#               the page, not in the footer line (mc-35)
+#               KEYS, and both stand in the column between them, with no
+#               card over the page (mc-35)
 #
 #   launcher-none  Super+Space and a program name that does not exist, then
 #               Return: the list shows again under the row "Nothing found
@@ -48,9 +48,9 @@
 #               row Foot starts that program as Return does, and its window
 #               has a page (mc-47)
 #
-#   card-size   the text of the card of chora-notify is at least as high
-#               as the body of the page, and its ink is no grey: 7 to 1
-#               (mc-40)
+#   card-size   while the column hides, the text of the card of chora-notify
+#               is at least as high as the body of the page, and its ink is
+#               no grey: 7 to 1 (mc-40)
 #
 #   keylist-click  a click on the row Show overview of the full key list
 #               (Super+F1) runs its action: the overview shows (rmm1-3)
@@ -172,8 +172,7 @@ FAKE_VOICE_KEYS=1 FAKE_VOICE_ENTRIES=$work/entries.json python3 -I "$repo/tests/
 pids+=($!)
 exec 3>"$work/voice.in"
 ctl wait owner:mc --timeout 20 >/dev/null || fail "mc does not start"
-notify_slot=$repo/plugins/chora-mc/notify
-"$bin/chora-notify" --assets "$notify_slot" --config "$notify_slot/notify.yaml" >"$work/notify.log" 2>&1 &
+"$bin/chora-notify" >"$work/notify.log" 2>&1 &
 pids+=($!)
 "$bin/chora-assistant" >"$work/assistant.log" 2>&1 &
 pids+=($!)
@@ -358,7 +357,7 @@ cell_pill() {
 }
 
 cell_alarm() {
-    local door rule card foot body="The disk of the notes is almost full, so the copy of last night stopped half way."
+    local door rule last alarm body="The disk of the notes is almost full, so the copy of last night stopped half way."
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
     emit voice.state '{"name": "Atlas", "state": "working", "task": "Reminder", "step": 1, "steps": 1, "seq": 8}'
@@ -370,7 +369,6 @@ cell_alarm() {
     sleep 1.5
     shot alarm
     has_text "NOTES" && fail "an empty head NOTES stands in the column: $(texts | tr '\n' '|')"
-    has_text "NOTIFICATIONS" && fail "mc draws a column of notifications: $(texts | tr '\n' '|')"
     door=$(text_rect "Chat with a helper ...")
     rule=$(rect_of right-keys-title-rule)
     jq -ne --argjson d "$door" --argjson r "$rule" '$d[1] + $d[3] <= $r[1]' >/dev/null ||
@@ -379,10 +377,13 @@ cell_alarm() {
     [ "$(ctl call notify state.get '{}' | jq -r '.shown[0].body')" = "$body" ] || fail "the card of the alarm is cut"
     ctl call notify state.get '{}' | jq -e '[.shown[].summary] | all(startswith("Urgent: "))' >/dev/null ||
         fail "the card of a critical notice has no mark of urgency (rpx1-17): $(shown_notices | tr '\n' '|')"
-    card=$(ctl call notify state.get '{}' | jq -c '.shown[0].rect')
-    foot=$(text_rect "→ 2  The Morning")
-    jq -ne --argjson c "$card" --argjson f "$foot" '$c[0] + $c[2] <= 860 and $c[1] + $c[3] <= $f[1]' >/dev/null ||
-        fail "the card of the alarm $card is not over the page, above the footer $foot"
+    for alarm in "Update broke" "Backup failed"; do
+        has_text "Urgent: $alarm" || fail "the column lacks the alarm $alarm: $(texts | tr '\n' '|')"
+    done
+    last=$(text_rect "Urgent: Backup failed")
+    jq -ne --argjson l "$last" --argjson r "$rule" '$l[0] >= 860 and $l[1] + $l[3] <= $r[1]' >/dev/null ||
+        fail "the alarm $last does not stand in the column over the rule of KEYS $rule"
+    ctl query id:notify-card-body | jq -e 'length == 0' >/dev/null || fail "a card of the alarm stands over the page"
     ctl call mc notify.clear '{}' >/dev/null
 }
 
@@ -390,6 +391,7 @@ cell_card_size() {
     local body="The disk of the notes is almost full, so the copy of last night stopped half way." card page heights ink
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
+    ctl call mc region.toggle '{"region": "right", "shown": false}' >/dev/null || fail "the column does not hide"
     ctl call mc notify.clear '{}' >/dev/null
     ctl call mc notify.push "{\"title\": \"Backup failed\", \"body\": \"$body\", \"urgency\": \"critical\"}" >/dev/null || fail "notify.push"
     until_ok '[ "$(ctl call notify state.get "{}" | jq "[.shown[].summary] | length")" -ge 1 ]' 20 || fail "chora-notify shows no card"
@@ -412,6 +414,7 @@ cell_card_size() {
         $(jq -r '"\(.[0] | floor + 6) \(.[1] | floor + 6) \(.[2] | floor - 36) \(.[3] | floor - 12)"' <<<"$card"))
     [ "$(jq -n "${contrast%% *} >= 7")" = true ] || fail "the ink of the card is grey: $contrast"
     ctl call mc notify.clear '{}' >/dev/null
+    ctl call mc region.toggle '{"region": "right", "shown": true}' >/dev/null || fail "the column does not come back"
 }
 
 cell_launcher_none() {
@@ -617,23 +620,20 @@ cell_volume_wheel() {
 }
 
 cell_page_end() {
-    local card page foot
+    local whole page foot
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
     key Super+Right
     until_ok '[ "$(current)" = morning ]' 20 || fail "no morning: $(current)"
     panel morning overnight '["Then", "Toss the drained spaghetti in the pan with a splash of the pasta water and the parsley, then serve it at once with a little grated cheese on top."]'
     ctl call mc notify.clear '{}' >/dev/null
+    whole=$(node_rect mc-s-morning-page)
     ctl call mc notify.push '{"title": "Timer: spaghetti, 9 minutes", "body": "Started by voice"}' >/dev/null || fail "notify.push"
-    until_ok '[ "$(ctl call notify state.get "{}" | jq "[.shown[].summary] | length")" -ge 1 ]' 20 || fail "no card"
-    card=$(ctl call notify state.get '{}' | jq -c '.shown[0].rect')
-    clear_of_card() { jq -ne --argjson c "$card" --argjson p "$(node_rect mc-s-morning-page)" '$p[1] + $p[3] <= $c[1]' >/dev/null; }
-    until_ok clear_of_card 40
+    until_ok 'has_text "Timer: spaghetti, 9 minutes"' 20 || fail "no notice in the column"
     shot page-end
     page=$(node_rect mc-s-morning-page)
     foot=$(text_rect "→ 3  Helpers")
-    clear_of_card ||
-        fail "the page $page reaches under the timer card $card (rpx1-11): the page does not reserve its height"
+    [ "$page" = "$whole" ] || fail "a notice in the column moves the end of the page from $whole to $page"
     jq -ne --argjson f "$foot" --argjson p "$page" '$p[1] + $p[3] <= $f[1]' >/dev/null ||
         fail "the page $page reaches under the footer line $foot (rpx1-12)"
     ctl call mc notify.clear '{}' >/dev/null
@@ -644,17 +644,13 @@ cell_page_end() {
             $(jq -r '"160 \(.[1] + .[3] - 2 | floor) 664 2"' <<<"$page")
     }
     until_ok '[ -z "$(ctl call notify state.get "{}" | jq -r ".shown[].summary")" ]' 20 || fail "notify.clear leaves the card"
-    until_ok '! clear_of_card' 40 || fail "the page $(node_rect mc-s-morning-page) keeps the band of the closed card (rv9ka-1)"
-    page=$(node_rect mc-s-morning-page)
-    jq -ne --argjson f "$foot" --argjson p "$page" '$p[1] + $p[3] <= $f[1]' >/dev/null ||
-        fail "the page $page reaches under the footer line $foot with no card (rpx1-12)"
     until_ok '[ -z "$(page_cut)" ]' 8
     cut=$(page_cut)
     [ -z "$cut" ] || fail "a line of the page is cut at the edge of the page $page: ink $cut in its last two rows (rpx1-12)"
 }
 
 cell_boil_lines() {
-    local card page bad
+    local page bad
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
     ctl call mc scene.save '{"name": "boil", "chapter": {"title": "Step 1: the water"}, "panels": [
@@ -666,11 +662,7 @@ cell_boil_lines() {
     until_ok '[ "$(current)" = boil ]' 20 || fail "no boil page: $(current)"
     ctl call mc notify.clear '{}' >/dev/null
     ctl call mc notify.push '{"title": "Timer: spaghetti, 9 minutes", "body": "Started by voice"}' >/dev/null || fail "notify.push"
-    until_ok '[ "$(ctl call notify state.get "{}" | jq "[.shown[].summary] | length")" -ge 1 ]' 20 || fail "no card"
-    card=$(ctl call notify state.get '{}' | jq -c '.shown[0].rect')
-    # shellcheck disable=SC2329 # until_ok evaluates its first argument
-    clear_of_card() { jq -ne --argjson c "$card" --argjson p "$(node_rect mc-s-boil-page)" '$p[1] + $p[3] <= $c[1]' >/dev/null; }
-    until_ok clear_of_card 40 || fail "the boil page $(node_rect mc-s-boil-page) stays over the card $card"
+    until_ok 'has_text "Timer: spaghetti, 9 minutes"' 20 || fail "no notice in the column"
     page=$(node_rect mc-s-boil-page)
     bad=$(ctl query "owner:mc kind:text" | jq -r --argjson p "$page" "
         .[] | $shown | select(.id | test(\"^mc-s-boil-panels-.*-lines\$\")) |
@@ -791,11 +783,13 @@ cell_rooms_card() {
     local card page
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
+    ctl call mc region.toggle '{"region": "right", "shown": false}' >/dev/null || fail "the column does not hide"
     kill_of chora-notify
     mkdir -p "$work/notify-high"
-    cp -rL "$notify_slot"/. "$work/notify-high/"
+    cp -rL "$repo/plugins/chora-notify/looks/mc"/. "$work/notify-high/"
     sed -i 's/^margin: .*/margin: [160, 140]/' "$work/notify-high/values.yaml"
-    "$bin/chora-notify" --assets "$work/notify-high" --config "$work/notify-high/notify.yaml" >"$work/notify-high.log" 2>&1 &
+    printf 'position: bottom_left\nshortest: 10\nlongest: 30\n' >"$work/notify-high.yaml"
+    "$bin/chora-notify" --assets "$work/notify-high" --look "mc=$work/notify-high" --config "$work/notify-high.yaml" >"$work/notify-high.log" 2>&1 &
     pids+=($!)
     until_ok 'ctl call notify state.get "{}" >/dev/null 2>&1' 40 || fail "chora-notify does not start: $(tail -n 3 "$work/notify-high.log")"
     ctl call mc notify.clear '{}' >/dev/null
@@ -810,6 +804,7 @@ cell_rooms_card() {
     until_ok 'page_over_card' 40 || fail "the page $page reaches under the card $card that stands higher: the page end is a constant (rmm1-2)"
     shot rooms-card
     ctl call mc notify.clear '{}' >/dev/null
+    ctl call mc region.toggle '{"region": "right", "shown": true}' >/dev/null || fail "the column does not come back"
     kill_of chora-notify
 }
 end_the_hosts() {

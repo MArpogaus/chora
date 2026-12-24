@@ -12,7 +12,7 @@ from common import (
     shown_id,
     window_acts,
 )
-from harness import REPO, Expect, key
+from harness import Expect, key
 
 PUSHED = "Pushed through mc"
 
@@ -24,7 +24,7 @@ def run(s):
     window_acts(s)
     door_acts(s, "mc-keys", "Super+F1")
     keysheet_acts(s, "mc-keys", "Super+F1")
-    notice_acts(s, REPO / "plugins/chora-mc/notify")
+    notice_acts(s)
     pushed = {}
     s.act("notify.push of mc shows in chora-notify", [lambda s: push(s, pushed)])
     s.act("notify.clear of mc dismisses it", [lambda s: clear(s, pushed)])

@@ -244,8 +244,9 @@ impl Mc {
 impl Host for Mc {
     type Error = Infallible;
 
+    /// The door in the column says the level; a notice only without it.
     fn volume(&mut self, change: chora_kit::volume::Change) -> Result<(), Infallible> {
-        self.volume.change(change, true);
+        self.volume.change(change, self.column_box().is_none());
         Ok(())
     }
 

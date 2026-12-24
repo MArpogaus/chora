@@ -1,6 +1,7 @@
 //! The methods of the regions, the agents and the follow-up of events,
 //! split from the root of the plugin.
 
+use crate::notices::SERVER;
 use crate::{
     ASSISTANT, AddLine, Chat, Holder, Look, Mc, NAME, Put, Query, SetContent, Show, SoloParams,
     Toggle, VOICE, agent, config, invalid, keys, mic, page_id, region, region::MAX_LINES,
@@ -128,6 +129,20 @@ impl Mc {
                 Ok(())
             }
             ASSISTANT if event == "assistant.ready" => self.name_theme(),
+            SERVER if event == "notify.changed" => self.notices_changed(&data),
+            SERVER if event == "notify.ready" => self.server_came(),
+            _ => Ok(()),
+        }
+    }
+
+    /// A client left: the voice agent, or the server of the notices.
+    pub(crate) fn client_gone(&mut self, name: &str) -> Result<(), ClientError> {
+        match name {
+            VOICE => {
+                self.voice_gone();
+                self.voice_changed()
+            }
+            SERVER => self.server_gone(),
             _ => Ok(()),
         }
     }

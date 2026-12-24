@@ -168,6 +168,9 @@ pub enum Kind {
     /// state of the recording, and the door Start or Stop. Start asks a
     /// helper, which asks the person before it records.
     Screencast,
+    /// The notices of the notification server in a side, those that stay
+    /// until a click first; a click on one does its action.
+    Notices,
 }
 
 /// A content of the regions.
@@ -327,6 +330,9 @@ pub fn put_check(content: &Content, region: Region) -> Result<(), String> {
     }
     if content.kind == Kind::Screencast && region.is_line() {
         return Err(format!("a task card cannot go to the {}", region.name()));
+    }
+    if content.kind == Kind::Notices && region.is_line() {
+        return Err(format!("notices cannot go to the {}", region.name()));
     }
     Ok(())
 }
@@ -670,6 +676,7 @@ impl Mc {
         let commands = self.regions()?;
         self.apply(commands)?;
         self.level_sync()?;
+        self.tell_printer();
         self.send_slot()
     }
 
@@ -1377,7 +1384,9 @@ mod tests {
         assert_eq!(names(&page, Region::Footer), ["prev", "hud", "next"]);
         assert_eq!(
             names(&page, Region::Right),
-            ["state", "agents", "notes", "chat", "keys", "doors"]
+            [
+                "state", "agents", "notes", "chat", "notices", "keys", "doors"
+            ]
         );
         assert!(!page.contains_key(&Region::Drawer), "no drawer by default");
         assert_eq!(
@@ -1410,12 +1419,14 @@ mod tests {
         );
         assert_eq!(
             names(&moved, Region::Right),
-            ["state", "agents", "chat", "keys", "doors"]
+            ["state", "agents", "chat", "notices", "keys", "doors"]
         );
         let other = layout(&rules, &config.contents, "mail", false);
         assert_eq!(
             names(&other, Region::Right),
-            ["state", "agents", "notes", "chat", "keys", "doors"]
+            [
+                "state", "agents", "notes", "chat", "notices", "keys", "doors"
+            ]
         );
     }
     #[test]

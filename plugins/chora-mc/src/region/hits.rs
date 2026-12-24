@@ -177,6 +177,7 @@ impl Mc {
         match token.as_deref().and_then(|t| t.split_once(':')) {
             Some(("key", binding)) => self.act(binding),
             Some(("agent", agent)) => self.chat_with(Some(agent)),
+            Some(("notice", what)) => self.click_notice(what),
             Some(("chat", "open")) => self.chat_with(None),
             Some(("chat", "close")) => self.chat_close(),
             Some(("door", what)) => self.door(what),

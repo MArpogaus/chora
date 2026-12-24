@@ -225,9 +225,9 @@ regions:
 # app: can name such a content), chat (the door of the chat and its box),
 # keys (the key list) and doors (the launcher, lock, power, screenshot and
 # volume, two lines at the foot of a side). Each may set a style. In a side, state
-# also holds the word Mute for the microphone of the voice agent. Notices are
-# not a content: notify.push hands them to chora-notify, which draws each as
-# a card in the slot of plugins/chora-mc/notify.
+# also holds the word Mute for the microphone of the voice agent. notices are
+# those of chora-notify, the only server: it shows its card instead while no
+# side holds them.
 contents:
   head: {kind: head}
   clock: {kind: clock, format: '%A %-d %B  %H:%M'}
@@ -242,6 +242,7 @@ contents:
   overlay: {kind: text, title: Tests, style: {base: mono, color: muted}}
   next: {kind: text}
   prev: {kind: text}
+  notices: {kind: notices, title: Notices}
   keys: {kind: keys}
   doors: {kind: doors}
   # The task card of the screencast: Start asks a helper, which asks you
@@ -288,6 +289,7 @@ rules:
 - {content: agents, region: right, slot: -2}
 - {content: notes, region: right}
 - {content: chat, region: right, slot: 5}
+- {content: notices, region: right, slot: 6}
 - {content: keys, region: right, slot: 9}
 - {content: doors, region: right, slot: 10}
 # The arrangement of the regions: a name of presets. A preset sets which
@@ -331,5 +333,6 @@ presets:
     - {content: state, region: footer, slot: 1}
     - {content: notes, region: right}
     - {content: chat, region: right, slot: 5}
+    - {content: notices, region: right, slot: 6}
     - {content: keys, region: right, slot: 9}
     - {content: doors, region: right, slot: 10}

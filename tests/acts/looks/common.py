@@ -66,12 +66,12 @@ def notify_up(s, assets=None, config=None):
     s.until(lambda: s.state("notify") is not None, 30, "chora-notify")
 
 
-def notice_acts(s, slot=None):
-    """chora-notify runs beside the look, as its unit does, with the folder
-    `slot` of the look (assets and notify.yaml) when it has one. A notice
-    that a plugin sends through `notify.show` shows in a card inside the
-    output and clear of the helper (I9), and goes when dismissed."""
-    notify_up(s, slot, slot / "notify.yaml" if slot else None)
+def notice_acts(s):
+    """chora-notify runs beside the look, as its unit does. A notice that a
+    plugin sends through `notify.show` shows in a card inside the output and
+    clear of the helper (I9), or in the column of mc, and goes when
+    dismissed."""
+    notify_up(s)
     sent = {}
 
     def show(s):

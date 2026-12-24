@@ -27,8 +27,7 @@ grant screen.capture input.inject
 "$bin/chora-mc" >"$XDG_CONFIG_HOME/mc.log" 2>&1 &
 pids+=($!)
 ctl wait owner:mc --timeout 20 >/dev/null || fail "mc does not start"
-notify_slot=$repo/plugins/chora-mc/notify
-"$bin/chora-notify" --assets "$notify_slot" --config "$notify_slot/notify.yaml" >"$XDG_CONFIG_HOME/notify.log" 2>&1 &
+"$bin/chora-notify" >"$XDG_CONFIG_HOME/notify.log" 2>&1 &
 pids+=($!)
 for _ in $(seq 80); do
     ctl call notify state.get '{}' >/dev/null 2>&1 && break
@@ -225,19 +224,31 @@ key Super+a
 until_ok 'grep -q "chat.show" "$XDG_CONFIG_HOME/mc.log"' 20 || fail "Super+a does not ask the host for the chat"
 [ "$(current)" = agenda ] || fail "Super+a left the agenda for $(current)"
 until_ok 'shown_notices | grep -qx "Urgent: Chat"' 20 || fail "no notice of chora-notify that the chat does not open"
-has_text "Urgent: Chat: The chat does not open" && fail "mc draws a notice of its own"
+until_ok 'has_text "Urgent: Chat"' 20 || fail "the column does not print the notice: $(texts | tr '\n' '|')"
 ctl call mc notify.clear '{}' >/dev/null || fail "notify.clear"
 until_ok '! shown_notices | grep -qx "Urgent: Chat"' 20 || fail "notify.clear leaves the notice"
 drawer=$(ctl call mc region.list '{}' | jq -r '.regions.drawer.contents | length')
 [ "$drawer" = 0 ] || fail "the default setup still has contents in the drawer"
 ok "Super+a asks for the chat and says so when the host is gone, Super+Home shows the agenda, Super+Return the terminal, and the drawer is empty"
 
-has_text "NOTIFICATIONS" && fail "mc has a NOTIFICATIONS head"
-has_text "Nothing new." && fail "mc says Nothing new."
+until_ok '! has_text "NOTICES"' 20 || fail "the head of the notices stands over none"
 ctl call mc notify.push '{"title": "Update ready"}' >/dev/null || fail "notify.push"
 until_ok 'shown_notices | grep -qx "Update ready"' 20 || fail "notify.push does not reach chora-notify"
-has_text "Update ready" && fail "mc draws the notice itself"
-ok "notify.push shows in chora-notify and mc draws no column of notifications"
+ctl call notify notify.show '{"summary": "Mail from Ben", "body": "Lunch on Friday?"}' >/dev/null || fail "notify.show"
+until_ok 'has_text "NOTICES  2" && has_text "Update ready" && has_text "Lunch on Friday?"' 20 ||
+    fail "the column does not print the two notices: $(texts | tr '\n' '|')"
+ctl query id:notify-card-body | jq -e 'length == 0' >/dev/null || fail "a card stands over the page too"
+for door in Programs Lock Power Screenshot; do has_text "$door" || fail "the notices cover the door $door"; done
+shot notices
+read -r x y < <(center_of "Mail from Ben")
+click_at "$x" "$y"
+until_ok '! has_text "Mail from Ben" && has_text "Update ready"' 20 || fail "a click does not take the notice away"
+key Super+n
+until_ok '[ "$(ctl query id:notify-card-body | jq length)" = 1 ]' 20 || fail "no card while the column hides"
+key Super+n
+until_ok 'has_text "Update ready"' 20 || fail "the column does not print the notice again"
+ctl query id:notify-card-body | jq -e 'length == 0' >/dev/null || until_ok '[ "$(ctl query id:notify-card-body | jq length)" = 0 ]' 20 || fail "the card stays over the column"
+ok "the notices stand in the margin with no card, a click takes one away, and the card shows while the column hides"
 ctl call mc notify.clear '{}' >/dev/null
 until_ok '! shown_notices | grep -qx "Update ready"' 20 || fail "notify.clear leaves the notice"
 

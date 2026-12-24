@@ -490,13 +490,17 @@ the running head and the clock, what the voice agent does, notes and a
 docked terminal. The voice agent and small collector scripts fill the
 scenes through methods; the plugin reads no sources itself.
 
-`chora-mc` draws no notices of its own: `chora-notify` shows them in the
-mc slot (see [chora-notify](#chora-notify)). mc has no flavor target, so
-its start runs both:
+`chora-notify` is the server of the notices, and `chora-mc` prints them in
+its margin column, between the chat and the keys: those that stay until a
+click first, then the newest, three at most, with the count in the head and
+`Clear` beside it. A click on a notice does its action and takes it away.
+While the chat is open, one line under its head counts them; while the
+column hides, `chora-notify` shows its card (see
+[chora-notify](#chora-notify)). mc has no flavor target, so its start runs
+both:
 
 ```sh
-chora -- sh -c 'chora-notify --assets /usr/share/chora/mc/notify \
-    --config /usr/share/chora/mc/notify/notify.yaml & exec chora-mc'
+chora -- sh -c 'chora-notify & exec chora-mc'
 ```
 
 By default mc claims no windows: it shows its scenes, for example as the
@@ -610,7 +614,7 @@ gets or loses the keyboard, each change in its order, also a loss and a return t
 | `agent.focus` | `name`: shows the `agents` scene with this agent alone in `agent-1` and its transcript in the other `agent-N` panels, newest last; an empty name shows all agents again |
 | `agent.remove` | `name` |
 | `agent.list` | none; answers `agents`, each with `name`, `state`, `task`, `said`, `voice`, `plan`, `question`, `log` and `since` (the time of its first report) |
-| `notify.push` | privileged. `title`, an optional `body` and an optional `urgency` (`low`, `normal` or `critical`): shows a notice through `chora-notify`, the only notification server beside mc, as `notify.show` does (`critical` stays until a click, the others show for its times; a `critical` title begins with `Urgent:`, once); mc draws no notice, no column of notifications and no urgent line of its own. An error when `chora-notify` does not run |
+| `notify.push` | privileged. `title`, an optional `body` and an optional `urgency` (`low`, `normal` or `critical`): shows a notice through `chora-notify`, the only notification server beside mc, as `notify.show` does (`critical` stays until a click, the others show for its times; a `critical` title begins with `Urgent:`, once); the column prints it, else the card shows. An error when `chora-notify` does not run |
 | `notify.clear` | privileged; closes the notices that mc showed, the last 32, and that `chora-notify` still holds |
 
 New text writes itself, as Write of manim: a soft front draws the
@@ -826,6 +830,7 @@ The `contents` are named. Their `kind` is one of:
 | `chat` | the chat of the HUD host in a side: a door while it is closed, the head `Chat` with the state word of the first helper (`No helper` without one), `Esc  Close` and the box of the chat while it is open; the header of the host says `No helper is set up.` when there is none. When the host does not answer, a red notice says so. The helpers of voice go when voice ends |
 | `keys` | the key list: six rows of a key and its words, made from the bindings and pinned to the foot of a side under a hairline; the binding `keys` (`Super+F1`) shows all keys and then the six again. The full list goes by task, not by key name: the keys, the page (the two arrow keys are one row), the scenes, programs, the chat, the column, the header and the footer, the rest, the give keys `Super+Alt+1-4` in one row, the lock, the power menu, the screenshot, the volume keys and `Esc`, in the words of the six rows. While it shows, the side that holds the list has only the state line above it; the other sides keep their content. A binding of `keys` after the first has no row. A thin space follows the plus before an arrow |
 | `doors` | the doors of the actions that have a key, in two lines at the foot of a side under the key list: `Programs` (the launcher), `Lock`, `Power` (the power menu), `Screenshot` and the volume (`Volume 40%`, or `Muted` or the words of a failure). A click acts as the key; a click on the volume mutes or unmutes. The volume is read every 5 s and after each change |
+| `notices` | the notices of `chora-notify` in a side: a head with their count and `Clear`, then the title, the time and at most two lines of text of each. Nothing shows while there are none |
 | `screencast` | the task card Record a chora screencast in a side: its title, the state (`Not recording` or `Recording the screen`) and the door `Start` or `Stop`. No rule puts it on the screen; add one such as `{content: screencast, region: right, slot: -3}` or call `region.put`. `Start` asks the first helper to record; the helper asks you first, through the question card of the HUD host, and starts the recording with `screencast.start` of mc (privileged, as every call that records the screen). `Stop`, the key `Super+Shift+Print` and `screencast.stop` (by voice too) end it at once. The shared script `screencast.sh` records the whole output into `Screencasts` in the videos folder with wf-recorder (a package that a look needs for it) and keeps a critical notice "Recording the screen" on the screen, in every look, until the stop; without chora-notify or notify-send, and without wf-recorder, nothing records. The key has no row in the key list, which holds 21 rows at 720 pixels |
 | `app` | a docked `command`; `{NAME}` in it is the color NAME of the theme as RRGGBB |
 
@@ -1559,12 +1564,11 @@ start with an error that names it. The folder holds:
 
 `plugins/chora-notify/assets` is the neutral folder, a flat card without a
 tail. `flavors/xp/assets/notify` is the balloon of XP.
-`plugins/chora-mc/notify` is the slot of `chora-mc`, which has no notices of
-its own: assets and `notify.yaml` put the card at the bottom left, 160 pixels
-from the edge and 56 above the bottom, in the margin between the page and its
-footer line, where it covers neither the page nor the margin column with the
-chat. Start it with `chora-notify --assets /usr/share/chora/mc/notify --config
-/usr/share/chora/mc/notify/notify.yaml`.
+
+A view that has a place for the notices in its own page prints them there:
+it calls `notify.print` and hears them as `notify.changed`, and no card shows
+while its look is on the screen. `chora-mc` does so with its margin column.
+`plugins/chora-mc/notify` is an older slot of mc, a card at the bottom left.
 
 ## chora-effects
 

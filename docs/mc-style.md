@@ -60,7 +60,7 @@ change it there, not here.
    an agent or an error; do not use them for decoration. A critical
    notice of mc begins with the word `Urgent`, as in
    `Urgent: Backup failed`, because the card of the notice server has no
-   colour of its own for it; a title that begins with `Urgent` keeps its
+   colour of its own for it (the margin column prints it in `red`); a title that begins with `Urgent` keeps its
    own mark, and the critical notice of another app has none.
 
 ## Space

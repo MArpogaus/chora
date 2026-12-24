@@ -32,6 +32,7 @@ mod methods;
 mod mic;
 #[cfg(test)]
 mod minor;
+mod notices;
 mod region;
 mod rooms;
 mod scene;
@@ -448,6 +449,8 @@ struct Mc {
     slot: Option<[f64; 4]>,
     /// The output and the box that the host was told last.
     slot_sent: Option<(String, Option<[f64; 4]>)>,
+    /// The notices that the column prints.
+    printed: notices::Printed,
     /// How far the page of a scene scrolled down, by scene.
     scroll: BTreeMap<String, f64>,
     /// The wheel that a touchpad or a roll has not yet made a step of.
@@ -629,6 +632,7 @@ impl Mc {
             chat: Chat::Closed,
             slot: None,
             slot_sent: None,
+            printed: notices::Printed::default(),
             scroll: BTreeMap::new(),
             wheel_acc: 0.0,
             wheel_at: None,
@@ -646,7 +650,7 @@ const ASSISTANT: &str = "assistant";
 /// The events; `voice.*` are those of the voice agent (D65),
 /// `assistant.chat` says where the HUD host shows its chat, and
 /// `assistant.chat.keyboard` when its field takes the keyboard.
-const EVENTS: [&str; 25] = [
+const EVENTS: [&str; 27] = [
     chora_kit::system::EVENT,
     "voice.*",
     "focus.changed",
@@ -655,6 +659,8 @@ const EVENTS: [&str; 25] = [
     "assistant.chat",
     "assistant.chat.keyboard",
     "assistant.ready",
+    "notify.ready",
+    "notify.changed",
     "effects.dropped",
     "client.connected",
     "client.disconnected",
@@ -751,10 +757,7 @@ impl Plugin for Mc {
                 node: Some(node), ..
             } => self.timer(&node),
             Event::EffectsDropped { client } if client == NAME => self.effects_dropped(),
-            Event::ClientDisconnected { name } if name == VOICE => {
-                self.voice_gone();
-                self.voice_changed()
-            }
+            Event::ClientDisconnected { name } => self.client_gone(&name),
             Event::ClientConnected { name } if name == VOICE => self.voice_changed(),
             Event::InputKey {
                 binding,
