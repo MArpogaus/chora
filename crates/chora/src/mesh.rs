@@ -650,13 +650,14 @@ where
         return Ok(false);
     }
     let scale = Scale::from(scale);
+    let all = Rectangle::from_size((size.w, size.h).into());
     let opaque: Vec<Rectangle<i32, Physical>> = elements
         .iter()
         .flat_map(|e| {
             let at = e.geometry(scale).loc;
             e.opaque_regions(scale)
                 .into_iter()
-                .map(move |r| Rectangle::new(r.loc + at, r.size))
+                .filter_map(move |r| Rectangle::new(r.loc + at, r.size).intersection(all))
         })
         .collect();
     if opaque.is_empty() {
