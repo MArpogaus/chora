@@ -102,10 +102,9 @@ package() {
   install -Dm644 flavors/construct/* -t "$pkgdir/usr/share/chora/flavors/construct/"
   install -Dm644 flavors/xp/chora-xp* -t "$pkgdir/usr/share/chora/flavors/xp/"
   install -Dm644 plugins/chora-notify/assets/* -t "$pkgdir/usr/share/chora/notify/assets/"
-  local look
-  for look in plugins/chora-notify/looks/*/; do
-    install -Dm644 "$look"* -t "$pkgdir/usr/share/chora/notify/looks/$(basename "$look")/"
-  done
+  install -d "$pkgdir/usr/share/chora/notify/"
+  cp -r --no-preserve=mode,ownership plugins/chora-notify/looks \
+    "$pkgdir/usr/share/chora/notify/looks"
   install -Dm644 plugins/chora-mc/notify/* -t "$pkgdir/usr/share/chora/mc/notify/"
   install -Dm644 plugins/chora-assistant/huds/neutral/* -t "$pkgdir/usr/share/chora/huds/neutral/"
   # The HUD folders of the looks. A HUD folder holds no link that leaves
