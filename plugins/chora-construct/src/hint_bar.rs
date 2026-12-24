@@ -12,14 +12,16 @@ impl Construct {
         self.hints.until.filter(|_| !turning)
     }
 
-    /// The window manager whose pane fills the screen; empty in the pane
-    /// of a program and on the way into a pane.
-    fn manager_on_screen(&self) -> &str {
+    /// The window manager whose pane fills the screen, with the output of
+    /// the pane; empty in the pane of a program and on the way into a pane.
+    fn manager_on_screen(&self) -> [String; 2] {
         let pane = (self.flown.as_ref())
             .and_then(|flown| self.panes.iter().find(|p| p.source == flown.surface));
-        match pane.map(|p| &p.content) {
-            Some(crate::Content::Manager { manager }) => manager,
-            _ => "",
+        match pane.map(|p| (&p.content, &p.source)) {
+            Some((crate::Content::Manager { manager }, output)) => {
+                [manager.clone(), output.clone()]
+            }
+            _ => <[String; 2]>::default(),
         }
     }
 
@@ -34,9 +36,10 @@ impl Construct {
             let in_face = |c: &&crate::cube::Host| {
                 c.view().mode() == chora_kit::modes::Mode::Use && !c.steps() && !command
             };
-            (self.cube.as_ref().filter(in_face)).map_or("", |c| c.client())
-        }
-        .to_owned();
+            (self.cube.as_ref().filter(in_face))
+                .map(|c| [c.client().to_owned(), c.front_output()])
+                .unwrap_or_default()
+        };
         if flown != self.hints.flown || face != self.hints.face {
             self.hints.announce = true;
         }
@@ -459,7 +462,8 @@ impl Construct {
     /// Tells `construct.view` with where the camera stands: in a pane, or
     /// in a face of the cube, and the window manager that fills the screen.
     fn emit_view(&mut self) {
-        let view = chora_kit::hud::view_event(NAME, self.hints.flown, &self.hints.face);
+        let face = self.hints.face.each_ref().map(String::as_str);
+        let view = chora_kit::hud::view_event(NAME, self.hints.flown, face);
         if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", view) {
             crate::log::log_warn!("chora-construct: emit the view: {err}");
         }

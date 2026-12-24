@@ -217,6 +217,9 @@ struct Agent {
     state_home: Option<PathBuf>,
     /// The camera of the construct is in a pane: the island dims.
     in_pane: bool,
+    /// The virtual output that fills the screen pixel by pixel: that of the
+    /// pane or of the face that the camera of the construct stands in.
+    within: Option<String>,
     /// The client name of the voice agent and its state, while it is
     /// connected.
     voice: Option<(String, &'static str)>,
@@ -419,6 +422,7 @@ impl Agent {
             self.apply(over.unwrap_or_default())?;
             self.switcher
                 .set_face(data["face"].as_str().unwrap_or_default(), clock::now());
+            self.look_within(data["output"].as_str().unwrap_or_default())?;
         }
         Ok(())
     }
@@ -461,6 +465,7 @@ impl Agent {
             machine: chora_kit::helper::Helper::default(),
             slot: None,
             line_slot: None,
+            within: None,
             placing: None,
             slot_client: None,
             look_cache,
@@ -1098,7 +1103,6 @@ mod tests {
         (agent, dirs)
     }
 
-    #[allow(clippy::too_many_lines, reason = "a fake core and a whole plugin")]
     fn on_core(
         tag: &str,
         chats: bool,
@@ -1107,14 +1111,33 @@ mod tests {
         [chora_kit::testing::TempDir; 2],
         chora_kit::testing::FakeCore,
     ) {
+        on_outputs(tag, chats, &[screen("DP-1", [1920, 1080])])
+    }
+
+    /// An output of the core at scale 1, without a panel.
+    fn screen(name: &str, [w, h]: [i32; 2]) -> serde_json::Value {
+        serde_json::json!({
+            "name": name, "position": [0, 0], "size": [w, h],
+            "scale": 1.0, "camera": chora_scene::Transform::default(),
+            "work_area": [0, 0, w, h]
+        })
+    }
+
+    /// As [`on_core`], with the outputs of the core.
+    #[allow(clippy::too_many_lines, reason = "a fake core and a whole plugin")]
+    fn on_outputs(
+        tag: &str,
+        chats: bool,
+        outputs: &[serde_json::Value],
+    ) -> (
+        Agent,
+        [chora_kit::testing::TempDir; 2],
+        chora_kit::testing::FakeCore,
+    ) {
         let dir = chora_kit::testing::TempDir::new(&format!("chora-assistant-{tag}"));
         std::fs::create_dir_all(&dir).unwrap();
         let core = chora_kit::testing::FakeCore::start();
-        core.outputs(serde_json::json!([{
-            "name": "DP-1", "position": [0, 0], "size": [1920, 1080],
-            "scale": 1.0, "camera": chora_scene::Transform::default(),
-            "work_area": [0, 0, 1920, 1080]
-        }]));
+        core.outputs(serde_json::json!(outputs));
         let (theme, mut values, cache) = loaded(tag);
         values.chats = chats;
         let settings =
@@ -1143,6 +1166,7 @@ mod tests {
             machine: chora_kit::helper::Helper::default(),
             slot: None,
             line_slot: None,
+            within: None,
             placing: None,
             slot_client: None,
             look_cache: cache.to_path_buf(),
@@ -1261,6 +1285,13 @@ mod tests {
         agent.values = values;
     }
 
+    /// Puts a folder on the screen whose chat has its place in the page of
+    /// the client `slot`.
+    fn keep_a_slot(agent: &mut Agent, slot: &str) {
+        let hud = agent.values.hud.as_mut().expect("the values have a folder");
+        hud.chat.slot = Some(slot.to_owned());
+    }
+
     /// An agent whose look is the XP folder: the paperclip, with its balloon
     /// chat, as the greeting needs it.
     fn xp_agent(tag: &str) -> (Agent, [chora_kit::testing::TempDir; 2]) {
@@ -1308,7 +1339,7 @@ mod tests {
     #[test]
     fn the_card_of_a_question_stands_in_the_box_that_mc_names() {
         let (mut agent, _dirs, core) = on_core("slot-card", true);
-        wear(&mut agent, "plugins/chora-mc/hud");
+        keep_a_slot(&mut agent, "mc");
         agent.voice_connected("voice");
         let data = serde_json::json!({"id": "1", "prompt": "Write notes.txt?", "buttons": true});
         let slot = |agent: &mut Agent, rect: serde_json::Value| {
@@ -1329,6 +1360,34 @@ mod tests {
         assert_eq!(told["data"]["rect"][1], 228, "a notice steps aside of it");
     }
 
+    /// In the film mc is a pane of the construct that fills the screen: it
+    /// names its boxes on the virtual output of the pane, and the card
+    /// stood over the page (12-24). A pane of another size gives no place.
+    #[test]
+    fn a_box_in_the_pane_that_fills_the_screen_is_a_place_of_the_screen() {
+        for (size, place) in [([1920, 1080], Some(336)), ([1024, 768], None)] {
+            let mut pane = screen("VIRTUAL-1", size);
+            pane["virtual"] = true.into();
+            let outputs = [screen("DP-1", [1920, 1080]), pane];
+            let (mut agent, _dirs, _core) =
+                on_outputs(&format!("within-{}", size[0]), true, &outputs);
+            keep_a_slot(&mut agent, "mc");
+            agent.voice_connected("voice");
+            let view = chora_kit::hud::view_event("construct", true, ["mc", "VIRTUAL-1"]);
+            (agent.look_event("construct.view", "construct", &view["data"])).unwrap();
+            let data = serde_json::json!({"id": "1", "prompt": "Record?", "buttons": true});
+            agent.confirm(&data).unwrap();
+            let data = serde_json::json!({"output": "VIRTUAL-1", "rect": [888, 200, 336, 420]});
+            agent.slot_event("mc.chat.slot", "mc", &data).unwrap();
+            let card = agent.card.as_ref().expect("the card shows");
+            assert_eq!(card.max_width, place, "{size:?}");
+            assert_eq!(card.output, "DP-1");
+            let away = chora_kit::hud::view_event("construct", false, ["", ""]);
+            (agent.look_event("construct.view", "construct", &away["data"])).unwrap();
+            assert_eq!(agent.slot_for("DP-1"), None, "back in the space");
+        }
+    }
+
     /// A box that is too low for the question, none at all, or a client
     /// that says nothing leave the card above the figure.
     #[test]
@@ -1339,7 +1398,7 @@ mod tests {
             ("slot-silent", None),
         ] {
             let (mut agent, _dirs) = on_fake_core(tag, true);
-            wear(&mut agent, "plugins/chora-mc/hud");
+            keep_a_slot(&mut agent, "mc");
             agent.voice_connected("voice");
             let data = serde_json::json!({"id": "1", "prompt": "Write notes.txt?"});
             agent.confirm(&data).unwrap();

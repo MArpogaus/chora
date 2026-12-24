@@ -323,7 +323,11 @@ light|dark}`, at its start, when its settings change and on the event
 `assistant.ready`, which the host emits once it listens. Any client emits
 `look.theme` and `look.view {pane}`; the core adds the name of the emitter
 as `look`. The host listens to `look.*` and, for the view of the
-construct, to `construct.view`. It listens to `setting.changed` too: a set
+construct, to `construct.view {pane, face, output}`: whether the camera is
+in a pane, and the manager and the virtual output of the pane or the face
+that fills the screen. A box that a look names on that output, with
+`NAME.chat.slot` or `NAME.line.slot`, is a place of the screen while the
+two have one size. The host listens to `setting.changed` too: a set
 `appearance.dark` of the [system settings](configuration.md#system-settings)
 is the theme of every look, whatever the looks named. The context field
 `theme` is that dark mode, else the theme of the client of `space`, else

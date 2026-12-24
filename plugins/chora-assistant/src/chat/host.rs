@@ -273,19 +273,49 @@ impl Agent {
         Ok(Some(frame))
     }
 
+    /// The camera of the construct stands in the virtual output `output`
+    /// (empty: in none). Its boxes are places of the screen while it fills
+    /// the screen pixel by pixel, so the chat and a card take them.
+    pub fn look_within(&mut self, output: &str) -> Result<(), ClientError> {
+        let within = if output.is_empty() {
+            None
+        } else {
+            let outputs = self.rt.outputs()?;
+            let size = |name: &str| outputs.iter().find(|o| o.name == name).map(|o| o.size);
+            let screen = size(&self.switcher.applied().output).or_else(|| {
+                outputs
+                    .iter()
+                    .find(|o| o.is_virtual != Some(true))
+                    .map(|o| o.size)
+            });
+            (size(output) == screen).then(|| output.to_owned())
+        };
+        if within == self.within {
+            return Ok(());
+        }
+        self.within = within;
+        self.chat_restyle()?;
+        let commands = self.card_takes_slot()?;
+        self.apply(commands)
+    }
+
     /// The box of the slot on an output, while the folder on the screen
     /// names a slot.
     pub fn slot_for(&self, output: &str) -> Option<[i32; 4]> {
+        self.box_on(self.slot.as_ref(), output)
+    }
+
+    /// A box that a client holds on an output, or on the one that fills it.
+    fn box_on(&self, held: Option<&super::Held>, output: &str) -> Option<[i32; 4]> {
         let slot = chat_look(&self.values).slot;
-        held_box(self.slot.as_ref(), slot.as_deref(), output)
+        (std::iter::once(output).chain(self.within.as_deref()))
+            .find_map(|on| held_box(held, slot.as_deref(), on))
     }
 
     /// The box that the client of the slot keeps for the spoken line on
     /// the output of the figure.
     pub fn line_box(&self) -> Option<[i32; 4]> {
-        let slot = chat_look(&self.values).slot;
-        let output = &self.switcher.applied().output;
-        held_box(self.line_slot.as_ref(), slot.as_deref(), output)
+        self.box_on(self.line_slot.as_ref(), &self.switcher.applied().output)
     }
 
     /// The rects, on an output, of the texts that the other servers draw

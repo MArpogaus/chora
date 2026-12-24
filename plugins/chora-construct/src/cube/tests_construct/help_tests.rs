@@ -150,9 +150,14 @@ fn the_helper_of_a_face_goes_while_the_key_list_shows() {
         construct.hints.face.clone()
     };
     let own = face(&mut construct);
-    assert!(!own.is_empty(), "in the face its helper shows");
+    let output = construct.cube.as_ref().unwrap().front_output();
+    assert_eq!(
+        own,
+        ["xp".to_owned(), output],
+        "in the face its helper shows"
+    );
     construct.toggle_help().unwrap();
-    assert_eq!(face(&mut construct), "");
+    assert_eq!(face(&mut construct), ["", ""]);
     construct.toggle_help().unwrap();
     assert_eq!(face(&mut construct), own);
 }

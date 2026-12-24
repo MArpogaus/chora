@@ -1982,17 +1982,17 @@ mod tests {
     }
 
     /// The words of tiling had 11 pixels and ended 2 pixels before the edge
-    /// of the output (12-24): they have the size of its chat and end where
-    /// the figure does.
+    /// of the output (12-24): a balloon with a size ends where the figure
+    /// does.
     #[test]
-    fn the_balloon_of_tiling_has_the_text_size_of_its_chat_and_a_margin() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let folder = root.join("../chora-tiling/hud");
-        let cache = crate::tests::cache("balloon-tiling");
+    fn a_balloon_with_a_size_ends_at_the_margin_of_the_figure() {
+        let hud = "hud: 1\npanels:\n\
+            - {id: figure, source: voice, anchor: bottom_right, margin: [24, 24], picture: x.svg}\n\
+            - {id: line, source: say, near: figure, style: bubble, text: '{text}', size: 14}\n";
+        let hud = chora_kit::hud::parse(hud).unwrap();
         let context = chora_kit::hud::Context::default();
-        let (mut theme, values) = crate::load_folder(&folder, &context, &cache).unwrap();
-        let _ = std::fs::remove_dir_all(cache);
-        assert_eq!(values.line.size, Some(14));
+        let values = Values::from_hud(&hud, &context, |_| None);
+        let (mut theme, ..) = crate::tests::loaded("balloon-margin");
         let mut a = assistant(&values, "speaking", Instant::now());
         a.area = [0, 0, 1280, 720];
         a.origin = origin_of(&values, a.area);
@@ -2005,7 +2005,7 @@ mod tests {
         let tip = [a.origin[0] + hx, a.origin[1] + hy];
         let area = crate::chat::narrowed(a.area, 22);
         let (picture, at, ..) = speech(&mut theme, style, text, (tip, (area, 720)));
-        assert_eq!(at[0] + picture.size[0], a.origin[0] + 24);
+        assert_eq!(at[0] + picture.size[0], 1280 - 24);
     }
 
     #[test]
