@@ -17,7 +17,6 @@ use crate::{
 use chora_kit::{actions::System, volume::Change};
 use chora_kit::{
     glass::{CAPSULE, Material, Type, margin},
-    modes::Mode,
     volume::{Mixer, Reading},
     words::{Language, Word},
 };
@@ -390,8 +389,7 @@ impl Construct {
     /// pane, whose window owns every point of the screen. Stood back
     /// from a cube it shows as in the walk.
     fn shows_doors(&self) -> bool {
-        let in_face = (self.cube.as_ref()).is_some_and(|c| c.view().mode() == Mode::Use);
-        let free = !self.help && self.list.is_none() && !in_face;
+        let free = !self.help && self.list.is_none() && !self.cube_in_use();
         self.shows_hud() && free && !self.in_pane()
     }
 

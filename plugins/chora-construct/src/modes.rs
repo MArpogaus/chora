@@ -332,8 +332,7 @@ impl Construct {
     pub(crate) fn step_out(&mut self) -> Result<(), ClientError> {
         let from_pane = self.in_pane();
         self.fly_out()?;
-        let in_face = (self.cube.as_ref()).is_some_and(|c| c.view().mode() == Mode::Use);
-        if from_pane && in_face {
+        if from_pane && self.cube_in_use() {
             return self.mode_act(Act::StepBack, By::Person);
         }
         Ok(())

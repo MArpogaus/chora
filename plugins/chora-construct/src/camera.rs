@@ -899,8 +899,13 @@ impl Construct {
     /// Whether the camera is in a face of the cube, not in a pane: the
     /// windows there are the window manager's of the faces.
     pub(crate) fn in_a_face(&self) -> bool {
-        !self.in_pane()
-            && (self.cube.as_ref()).is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Use)
+        !self.in_pane() && self.cube_in_use()
+    }
+
+    /// Whether the person is stepped into the cube, also while they are in
+    /// a pane that they reached from there.
+    pub(crate) fn cube_in_use(&self) -> bool {
+        (self.cube.as_ref()).is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Use)
     }
 
     /// A terminal from use mode: in a face, the terminal starts for the

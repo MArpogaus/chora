@@ -218,11 +218,7 @@ impl Construct {
             }
             _ => return Ok(()),
         };
-        let in_use = self
-            .cube
-            .as_ref()
-            .is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Use);
-        let show = held && in_use && self.on_one_screen()?;
+        let show = held && self.cube_in_use() && self.on_one_screen()?;
         if show == self.pull_hint {
             return Ok(());
         }

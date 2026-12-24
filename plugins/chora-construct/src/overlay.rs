@@ -396,9 +396,7 @@ impl Construct {
                 host.note_focus(Some(window));
                 return Ok(());
             }
-            let in_face = (self.cube.as_ref())
-                .is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Use);
-            if in_face {
+            if self.cube_in_use() {
                 self.give_the_keyboard_back();
             }
             return Ok(());

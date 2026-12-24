@@ -321,9 +321,7 @@ impl Construct {
         if self.in_pane() {
             self.step_out()?;
         }
-        let in_face =
-            (self.cube.as_ref()).is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Use);
-        if in_face {
+        if self.cube_in_use() {
             self.mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)?;
         }
         Ok(())

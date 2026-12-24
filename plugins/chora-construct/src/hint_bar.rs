@@ -50,10 +50,9 @@ impl Construct {
     /// rests between the two reads moves (I2).
     fn hint_set(&mut self) -> Option<crate::hints::Set> {
         use crate::hints::{FLOWN, Set, WALK};
-        use chora_kit::modes::Mode;
         let now = Instant::now();
         let flown = self.in_pane();
-        let in_face = (self.cube.as_ref()).is_some_and(|c| c.view().mode() == Mode::Use);
+        let in_face = self.cube_in_use();
         let engaged = flown || in_face;
         self.hints.announce |= !self.hints.started;
         if !self.hints.started || engaged != self.hints.engaged {
