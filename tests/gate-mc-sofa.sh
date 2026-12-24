@@ -14,7 +14,7 @@
 #               chat, also while a helper works and its row has moved the
 #               door down (mc-33)
 #
-#   status      the words Mute microphone of mc stand beside its state word and never
+#   status      the words Mute mic of mc stand beside its state word and never
 #               under the state word of the host (mc-36)
 #
 #   empty-head  the column that came back after Super+n twice draws no head
@@ -263,11 +263,11 @@ cell_status() {
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
     emit voice.state '{"state": "listening", "task": "", "said": "", "muted": {"mic": false, "speaker": false}}'
     ctl call mc hud.set '{"state": "speaking", "text": ""}' >/dev/null || fail "hud.set"
-    until_ok 'has_text "Mute microphone" && has_text "speaking"' 20 || fail "no state word or no Mute: $(texts | tr '\n' '|')"
+    until_ok 'has_text "Mute mic" && has_text "speaking"' 20 || fail "no state word or no Mute: $(texts | tr '\n' '|')"
     until_ok 'ctl query id:hud-word | jq -e "length > 0" >/dev/null' 20 || fail "the host draws no state word"
     sleep 1
     word=$(node_rect hud-word)
-    mute=$(text_rect "Mute microphone")
+    mute=$(text_rect "Mute mic")
     shot status
     jq -ne --argjson w "$word" --argjson m "$mute" '$m[0] + $m[2] <= $w[0]' >/dev/null ||
         fail "Mute $mute stands under the state word of the host $word"
@@ -500,7 +500,7 @@ cell_keylist() {
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
     emit voice.state '{"state": "listening", "task": "", "said": "", "muted": {"mic": false, "speaker": false}}'
     ctl call mc hud.set '{"state": "listening", "text": ""}' >/dev/null || fail "hud.set"
-    until_ok 'has_text "Mute microphone"' 20 || fail "no Mute: $(texts | tr '\n' '|')"
+    until_ok 'has_text "Mute mic"' 20 || fail "no Mute: $(texts | tr '\n' '|')"
     key Super+F1
     until_ok 'has_text "Show overview"' 20 || fail "Super+F1 does not open the full list"
     until_ok 'jq -e ".[1] > 500" <<<"$(text_rect "Back one step")" >/dev/null' 20 || fail "the full list places no last row"
@@ -537,19 +537,19 @@ cell_more() {
     local page more
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
-    until_ok '[ -z "$(node_rect_of_more mc-s-agenda-more)" ]' 20 || fail "the agenda that fits carries a mark that more follows"
+    until_ok '[ -z "$(node_rect_of_more mc-s-agenda-more-text)" ]' 20 || fail "the agenda that fits carries a mark that more follows"
     key Super+Right
     until_ok '[ "$(current)" = morning ]' 20 || fail "no morning: $(current)"
     panel morning overnight '["Then", "Toss the drained spaghetti in the pan with a splash of the pasta water and the parsley, then serve it at once with a little grated cheese on top. Salt it to taste, and put the pan on the table before it cools; the sauce wants the steam.", "Wash up", "Dry the pot and the pan, and put the bowls back on the shelf where the children find them in the morning, with the spoons beside them."]'
     page=$(node_rect mc-s-morning-page)
     ctl capture "$work/more.png" >/dev/null || fail "capture more"
-    until_ok '[ -n "$(node_rect_of_more mc-s-morning-more)" ]' 20 || fail "the page that does not fit shows no mark that more follows (rmm1-4)"
-    more=$(node_rect_of_more mc-s-morning-more)
+    until_ok '[ -n "$(node_rect_of_more mc-s-morning-more-text)" ]' 20 || fail "the page that does not fit shows no mark that more follows (rmm1-4)"
+    more=$(node_rect_of_more mc-s-morning-more-text)
     jq -ne --argjson m "$more" --argjson p "$page" '$m[1] + $m[3] <= $p[1] + $p[3] + 1 and $m[1] >= $p[1] + $p[3] - 56' >/dev/null ||
         fail "the mark $more is not at the foot of the page $page (rmm1-4)"
     shot more
     scroll_page 2000
-    until_ok '[ -z "$(node_rect_of_more mc-s-morning-more)" ]' 20 || fail "the mark that more follows stays at the end of the page (rmm1-4)"
+    until_ok '[ -z "$(node_rect_of_more mc-s-morning-more-text)" ]' 20 || fail "the mark that more follows stays at the end of the page (rmm1-4)"
     scroll_page -2000
 }
 node_rect_of_more() {

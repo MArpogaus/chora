@@ -55,7 +55,7 @@
 #   chat-focus     after a request to the helper and Escape in the chat
 #                  the page holds the keyboard again, state.get says mc
 #                  (mc-45)
-#   stray-super    Super+x, Super+k, Super+m and Super+q, which mc binds
+#   stray-super    Super+y, Super+k, Super+m and Super+q, which mc binds
 #                  to nothing, type nothing into the window of a page
 #                  that holds the keyboard (mc-60); Super+F1 still acts
 #   all-keys       the full key list stays in the column and on the
@@ -367,17 +367,17 @@ cell_mouse_back() {
 cell_mute() {
     local rect
     emit voice.state '{"state": "listening", "task": "", "said": "", "muted": {"mic": false, "speaker": false}}'
-    until_ok 'has_text "Mute microphone"' 20 || fail "the state line has no word Mute: $(texts | tr '\n' '|')"
-    rect=$(text_rect "Mute microphone")
+    until_ok 'has_text "Mute mic"' 20 || fail "the state line has no word Mute: $(texts | tr '\n' '|')"
+    rect=$(text_rect "Mute mic")
     jq -ne --argjson r "$rect" '$r[0] >= 888 and $r[0] + $r[2] <= 1224 and $r[1] < 84' >/dev/null ||
         fail "Mute is not on the first line of the column: $rect"
-    [ "$(jq -n --argjson s "$(text_size Mute)" '$s >= 14')" = true ] || fail "Mute is under 14 px"
+    [ "$(jq -n --argjson s "$(text_size "Mute mic")" '$s >= 14')" = true ] || fail "Mute is under 14 px"
     move_to "$(jq -n --argjson r "$rect" '$r[0] + 10')" "$(jq -n --argjson r "$rect" '$r[1] + $r[3] / 2 | floor')"
     until_ok '[ "$(bars)" = 1 ]' 8 || fail "no focus bar over Mute"
     shot mute
     click_rect "$rect"
     until_ok 'grep -q "\"mic\": true" "$work/claims.mute" 2>/dev/null' 20 || fail "a press on Mute does not mute the microphone"
-    until_ok '! has_text "Mute microphone"' 20 || fail "Mute stays beside a muted microphone"
+    until_ok '! has_text "Mute mic"' 20 || fail "Mute stays beside a muted microphone"
     until_ok 'node_exists hud-badge' 20 || fail "the host shows no badge of the muted microphone"
     shot muted
     key Right
@@ -386,7 +386,7 @@ cell_mute() {
     until_ok '[ "$(current)" = agenda ]' 20 || fail "Left does not turn back"
     click_rect "$(node_rect hud-badge)"
     until_ok 'grep -q "\"mic\": false" "$work/claims.mute"' 20 || fail "a press on the badge does not turn the microphone on"
-    until_ok 'has_text "Mute microphone"' 20 || fail "Mute does not come back"
+    until_ok 'has_text "Mute mic"' 20 || fail "Mute does not come back"
 }
 
 chat_has_sent() { ctl query "id:hud-chat" | jq -e --arg t "$1" '.[0].meta.text | endswith("You\n" + $t)' >/dev/null; }
@@ -563,7 +563,7 @@ cell_stray_super() {
     key Return
     until_ok '[ "$(jq -r .surface <<<"$(mc_focus)")" != null ]' 20 || { stray_end; fail "Return does not give the keyboard to the window: $(mc_focus)"; }
     echo '[{"text": {"text": "start:"}}]' | ctl inject >/dev/null || { stray_end; fail "inject text"; }
-    for chord in Super+x Super+k Super+m Super+q; do
+    for chord in Super+y Super+k Super+m Super+q; do
         key "$chord"
     done
     echo '[{"text": {"text": ":end"}}]' | ctl inject >/dev/null || { stray_end; fail "inject text"; }

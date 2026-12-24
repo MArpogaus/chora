@@ -226,7 +226,7 @@ regions:
 # app: can name such a content), chat (the door of the chat and its box),
 # keys (the key list) and doors (the launcher, lock, power, screenshot and
 # volume, two lines at the foot of a side). Each may set a style. In a side, state
-# also holds the words Mute microphone for the voice agent. notices are
+# also holds the words Mute mic for the voice agent. notices are
 # those of chora-notify, the only server: it shows its card instead while no
 # side holds them.
 contents:
