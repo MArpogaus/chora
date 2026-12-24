@@ -2376,7 +2376,7 @@ the scale of the output of the dialog with `output.configure` of the
 core. Cancel and the close button close it without a change:
 
 - **Themes** shows the sample of the theme: the wallpaper with an active
-  window and the Recycle Bin. Windows XP is the only theme, so the list,
+  window and the Recycle Bin. Luna is the only theme, so the list,
   Save As and Delete are gray.
 - **Desktop** shows XP's monitor with the chosen background, and the
   list Background: (None) and the wallpapers of Control Panel > Desktop,

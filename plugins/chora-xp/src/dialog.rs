@@ -86,13 +86,18 @@ impl Control {
 
     /// A push button of XP's size at a place.
     pub fn push(name: &str, label: &str, [x, y]: [i32; 2]) -> Self {
-        let chars = i32::try_from(label.chars().count()).unwrap_or(0);
         Self::new(
             name,
             Kind::Push { default: false },
             label,
-            [x, y, BUTTON[0].max(chars * 7 + 16), BUTTON[1]],
+            [x, y, BUTTON[0], BUTTON[1]],
         )
+    }
+
+    /// As wide as XP draws a control whose label is long.
+    pub fn wide(mut self, width: i32) -> Self {
+        self.rect[2] = width;
+        self
     }
 
     /// A check box with its label in a rectangle.
@@ -1293,6 +1298,20 @@ pub mod tests {
         assert_eq!([x, y, h], [6, 7, 21]);
         let [nx, ny, ..] = tabs[0].rect;
         assert_eq!([nx, ny], [x + 2 + w - 4 + 1, 9]);
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// The buttons took 7 pixels a letter, so that Customize... crossed
+    /// the edge of its page (12-24).
+    #[test]
+    fn the_label_of_a_button_fits_the_width_of_xp() {
+        let (theme, cache) = theme("button-width");
+        for label in ["Customize...", "Save As...", "Browse...", "Effects..."] {
+            let button = Control::push("b", label, [0, 0]);
+            assert_eq!(button.rect[2..], BUTTON, "{label}");
+            let ink = theme.text_width(label, Font::Ui);
+            assert!(ink + 8.0 <= f64::from(BUTTON[0]), "{label}: {ink}");
+        }
         let _ = std::fs::remove_dir_all(cache);
     }
 

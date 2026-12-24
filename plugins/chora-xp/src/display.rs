@@ -263,7 +263,7 @@ impl DisplayDialog {
             Control::area(
                 "theme",
                 [21, 97, 192, 21],
-                dialog::combo([192, 21], "Windows XP", false),
+                dialog::combo([192, 21], "Luna", false),
             )
             .enabled(false),
             Control::push("save-as", "Save As...", [221, 95]).enabled(false),
@@ -315,11 +315,9 @@ impl DisplayDialog {
             )
             .enabled(has_picture),
             Control::area("color", COLOR, color_button([cw, ch], self.shown.color)),
-            {
-                let mut c = Control::push("customize", "Customize Desktop...", [21, 354]);
-                c.rect[2] = 134;
-                c.enabled(false)
-            },
+            Control::push("customize", "Customize Desktop...", [21, 354])
+                .wide(134)
+                .enabled(false),
         ]);
         body
     }
@@ -425,7 +423,7 @@ impl DisplayDialog {
             .svg(dialog::sunken(APPEARANCE))
             .file(&file, [x + 2, y + 2, iw, ih]);
         for (label, value, y) in [
-            ("Windows and buttons:", "Windows XP style", 204),
+            ("Windows and buttons:", "Luna style", 204),
             ("Color scheme:", "Default (blue)", 250),
             ("Font size:", "Normal", 296),
         ] {
@@ -490,16 +488,12 @@ impl DisplayDialog {
                 dialog::combo([155, 21], "Highest (32 bit)", false),
             )
             .enabled(false),
-            {
-                let mut c = Control::push("troubleshoot", "Troubleshoot...", [200, 353]);
-                c.rect[2] = 87;
-                c.enabled(false)
-            },
-            {
-                let mut c = Control::push("advanced", "Advanced", [295, 353]);
-                c.rect[2] = 82;
-                c.enabled(false)
-            },
+            Control::push("troubleshoot", "Troubleshoot...", [200, 353])
+                .wide(87)
+                .enabled(false),
+            Control::push("advanced", "Advanced", [295, 353])
+                .wide(82)
+                .enabled(false),
         ]);
         body
     }
@@ -888,7 +882,7 @@ impl EffectsDialog {
                     row(1),
                     t.lamp,
                 ),
-                Control::check("sounds", "Play Windows XP's sounds", row(2), t.sounds),
+                Control::check("sounds", "Play sounds", row(2), t.sounds),
                 Control::check(
                     "dark",
                     "Use dark mode for the helper and the apps",
