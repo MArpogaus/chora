@@ -242,7 +242,7 @@ impl Mc {
                 _ => None,
             })
             .collect();
-        self.rendered = Some(Vec::new());
+        self.rendered = self.rendered.take().map(|_| Vec::new());
         self.fade = THEME_FADE;
         let regions = self.regions();
         self.fade = FADE;

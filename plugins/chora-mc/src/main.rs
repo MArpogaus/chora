@@ -2064,6 +2064,40 @@ mod tests {
         assert_eq!(last(), Some(chora_kit::hud::look_theme_event(true)));
     }
 
+    /// Owner 12-23 (134 s of rec51): mc went dark in one frame, its right
+    /// column gone, while the space around it faded. The dark mode of the
+    /// system recolors the nodes that stand; nothing is built anew.
+    #[test]
+    fn the_dark_mode_of_the_system_builds_nothing_anew() {
+        use chora_kit::runtime::Plugin as _;
+        let (mut mc, _model) = crate::testing::mc("dark-fades", [1920, 1080]);
+        let file = mc.settings.file().with_file_name("settings.yaml");
+        let dark = |value: &str| {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(&file, format!("appearance:\n  dark: {value}\n")).unwrap();
+        };
+        dark("false");
+        chora_kit::runtime::Plugin::settings_changed(&mut mc).unwrap();
+        let switched = |mc: &mut super::Mc, to: &str| {
+            let (shape, themed) = (mc.shape_of(), mc.themed.clone());
+            dark(to);
+            mc.settings.follow_system();
+            assert_eq!(mc.shape_of(), shape, "{to}: dark mode is no other shape");
+            assert_ne!(Some(mc.theme_of()), themed, "{to}: another theme");
+            assert!(mc.recolor().unwrap(), "{to}: the core takes the recolor");
+            mc.themed = Some(mc.theme_of());
+        };
+        switched(&mut mc, "true");
+        mc.show("morning", true).unwrap();
+        switched(&mut mc, "false");
+        end_fades(&mut mc);
+        mc.show("agenda", true).unwrap();
+        switched(&mut mc, "true");
+        let note = json!({"scene": "agenda", "panel": "today", "lines": ["09:00\tStand-up"]});
+        mc.method("panel.set", note).unwrap();
+        switched(&mut mc, "false");
+    }
+
     use serde_json::{Value, json};
 
     fn chat_event(client: &str, open: bool, output: &str) -> chora_scene::Event {
