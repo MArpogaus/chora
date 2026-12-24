@@ -43,6 +43,7 @@ mod file;
 mod float;
 mod frame;
 mod glass;
+mod hint_bar;
 mod hints;
 mod hud;
 mod input;
