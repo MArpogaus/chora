@@ -361,7 +361,8 @@ snapshot of a window that burns over its place is one shader node with
 
 The duration is in milliseconds, at
 most one minute. A later `animate` or `update` of the node ends the
-animation where it is. The end sends `animation.done`.
+animation where it is; an `update` of nothing but `meta`, which shows
+nothing, lets it go on. The end sends `animation.done`.
 
 A camera moves the same way, with `duration` and `easing`. It starts
 where the camera is now, also in the middle of another move, and the end

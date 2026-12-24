@@ -813,7 +813,7 @@ impl Scene {
         let node = self.owned_mut(owner, id)?;
         check_props(id, node.kind, props)?;
         check_meta(id, &node.props.meta, props)?;
-        self.animations.remove(id);
+        self.interrupt(id, props, timing.is_some());
         self.set_order(id, props.order);
         #[allow(clippy::expect_used, reason = "checked above")]
         let node = self.nodes.get_mut(id).expect("owned above");
@@ -830,6 +830,20 @@ impl Scene {
         };
         self.animations.insert(id.clone(), animation);
         Ok(())
+    }
+
+    /// Ends the animation of a node that gets `props`. An update of nothing
+    /// but the meta shows nothing: the animation takes it and goes on.
+    fn interrupt(&mut self, id: &str, props: &PropsUpdate, animates: bool) {
+        let notes = PropsUpdate {
+            meta: props.meta.clone(),
+            ..PropsUpdate::default()
+        };
+        let only_notes = !animates && props.meta.is_some() && *props == notes;
+        match self.animations.get_mut(id) {
+            Some(moving) if only_notes => moving.from.apply(props),
+            _ => drop(self.animations.remove(id)),
+        }
     }
 
     /// Moves the animations forward by a time in milliseconds. Returns the

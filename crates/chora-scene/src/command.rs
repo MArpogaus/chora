@@ -38,7 +38,8 @@ pub enum Command {
         props: PropsUpdate,
     },
     /// Moves properties of a node to new values over a duration. A later
-    /// `animate` or `update` of the node ends the animation where it is.
+    /// `animate` or `update` of the node ends the animation where it is,
+    /// but not an update of its `meta` alone, which shows nothing.
     /// The core sends `animation.done` at the end.
     Animate {
         /// The node.

@@ -1031,6 +1031,45 @@ fn an_update_or_a_removal_ends_an_animation() {
     assert_eq!(scene.advance(200.0), Vec::<String>::new());
 }
 
+/// The first visit of the terminal page of mc: the note of its program came
+/// during the fade and left the page at an eighth of its opacity.
+#[test]
+fn a_note_on_a_node_lets_its_animation_go_on() {
+    let mut scene = Scene::default();
+    let group = Command::Create {
+        id: "g".into(),
+        kind: NodeKind::Group,
+        parent: ROOT.into(),
+        props: PropsUpdate {
+            opacity: Some(0.0),
+            ..PropsUpdate::default()
+        },
+    };
+    let fade = Command::Animate {
+        id: "g".into(),
+        props: PropsUpdate {
+            opacity: Some(1.0),
+            ..PropsUpdate::default()
+        },
+        duration: 250.0,
+        easing: Easing::Linear,
+    };
+    scene.apply("wm", &[group, fade]).unwrap();
+    scene.advance(50.0);
+    let note = Command::Update {
+        id: "g".into(),
+        props: PropsUpdate {
+            meta: Some([("app".into(), "17".into())].into()),
+            ..PropsUpdate::default()
+        },
+    };
+    scene.apply("wm", &[note]).unwrap();
+    assert_eq!(scene.advance(300.0), ["g"]);
+    let props = &scene.node("g").unwrap().props;
+    assert!((props.opacity - 1.0).abs() < 1e-9, "{}", props.opacity);
+    assert_eq!(props.meta["app"], "17");
+}
+
 #[test]
 fn a_node_reads_back_from_its_json() {
     let mut scene = Scene::default();
