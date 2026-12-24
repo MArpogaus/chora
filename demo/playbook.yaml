@@ -49,7 +49,7 @@ beats:
     start:
     - {text: {owner: mc, has: [Record a chora screencast, Standup with the team, Also due], lacks: [none left, Good morning, No briefing yet]}}
     steps:
-    - {do: say, text: Good morning. What is on my day., tool: mc__panel__set, args: {scene: morning, panel: lead, title: Good morning, lines: ['2 entries today, the next at 09:30: Standup with the team.']}, heard: true}
+    - {do: say, text: Good morning. What is on my day., tool: mc__panel__set, args: {scene: morning, panel: lead, title: Good morning, lines: ['2 entries today, the next at 09:30: Standup with the team.', '', 'Also due: Water the plants.']}, heard: true}
     - {do: move, x: 360, y: 220, seconds: 0.8}
     - {do: wait, until: still, for: {text: {owner: mc, has: Good morning}}, seconds: 6.0}
     - {do: move, x: 420, y: 470, seconds: 0.6}
@@ -62,7 +62,7 @@ beats:
     - {do: scroll, notches: -16, seconds: 0.9}
     - {do: say, text: Record a chora screencast., tool: mc__panel__set, args: {scene: morning, panel: lead, title: Record a chora screencast, lines: ['2 entries today, the next at 09:30: Standup with the team.', '', 'Also due: Water the plants.']}, heard: true}
     - {do: move, x: 1000, y: 220, seconds: 1.2}
-    - {do: wait, until: still, for: {text: {owner: mc, has: Also due}}, seconds: 6.0}
+    - {do: wait, until: still, for: {text: {owner: mc, has: Record a chora screencast}}, seconds: 6.0}
     assert:
     - {text: {owner: mc, has: [Record a chora screencast, RECORD A CHORA SCREENCAST, Start, Not recording]}}
     - {capture: {name: mc-light, output: mc, colours: 20, luma: {min: 120}}}
