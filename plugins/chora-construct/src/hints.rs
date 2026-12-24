@@ -664,14 +664,16 @@ pub fn places(look: &Look, items: &[Item], out: [f64; 2]) -> Vec<[f64; 2]> {
         .collect()
 }
 
-/// The commands that hide the words of the chips among `items`: the hints
-/// of a cube went while it stands back (the key list covers the screen),
-/// and no mode redraw hides a chip then.
+/// The commands that hide the chips among `items` with their words: the
+/// hints of a cube went while it stands back (the key list covers the
+/// screen, a hand holds a window), and no mode redraw hides a chip then.
+/// A chip that kept its hover fill was an empty grey stump.
 #[must_use]
-pub fn hide_chip_words(items: &[Item]) -> Vec<Command> {
+pub fn hide_chips(items: &[Item]) -> Vec<Command> {
     (items.iter().filter(|item| item.chip))
-        .map(|item| Command::Update {
-            id: format!("{}-text", item.hit),
+        .flat_map(|item| [item.hit.clone(), format!("{}-text", item.hit)])
+        .map(|id| Command::Update {
+            id,
             props: PropsUpdate {
                 visible: Some(false),
                 ..PropsUpdate::default()
@@ -704,7 +706,7 @@ mod tests {
     }
 
     #[test]
-    fn the_words_of_the_chips_hide_when_the_hints_of_a_cube_go() {
+    fn the_chips_hide_with_their_words_when_the_hints_of_a_cube_go() {
         let item = |hit: &str, chip| Item {
             keys: vec!["Return".into()],
             word: "Step in".into(),
@@ -716,14 +718,18 @@ mod tests {
             item("construct-mode-turn-left", true),
             item("construct-hint-keys", false),
         ];
-        let hidden: Vec<_> = hide_chip_words(&items)
+        let hidden: Vec<_> = hide_chips(&items)
             .into_iter()
             .filter_map(|c| match c {
                 Command::Update { id, props } if props.visible == Some(false) => Some(id),
                 _ => None,
             })
             .collect();
-        assert_eq!(hidden, ["construct-mode-turn-left-text"]);
+        assert_eq!(
+            hidden,
+            ["construct-mode-turn-left", "construct-mode-turn-left-text"],
+            "the chip goes with its word: its hover fill stood alone"
+        );
     }
 
     #[test]
