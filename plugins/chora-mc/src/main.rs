@@ -626,8 +626,9 @@ const ASSISTANT: &str = "assistant";
 
 /// The events; `voice.*` are those of the voice agent (D65),
 /// `assistant.chat` says where the HUD host shows its chat, and
-/// `assistant.chat.keyboard` when its field takes the keyboard.
-const EVENTS: [&str; 27] = [
+/// `assistant.chat.keyboard` when its field takes the keyboard, and
+/// `assistant.word` when the word in the header has another width.
+const EVENTS: [&str; 28] = [
     chora_kit::system::EVENT,
     "voice.*",
     "focus.changed",
@@ -635,6 +636,7 @@ const EVENTS: [&str; 27] = [
     "node.key",
     "assistant.chat",
     "assistant.chat.keyboard",
+    "assistant.word",
     "assistant.ready",
     "notify.ready",
     "notify.changed",
@@ -2182,8 +2184,13 @@ mod tests {
             let told = last().expect("the host knows the place")["data"].clone();
             let text = mc.geometry("agenda").unwrap().text;
             let footer = mc.boxes_of("agenda")[&crate::region::Region::Footer];
-            let rect = [text[0], text[1], text[2], footer[1] - text[1]];
+            let baseline = mc.settings.value.scale.baseline;
+            let high = told["rect"][3].as_f64().unwrap();
+            let rect = [text[0], text[1], text[2], high];
             assert_eq!(told, json!({"output": "test", "rect": rect}));
+            let foot = text[1] + high;
+            assert_eq!(foot % baseline, 0.0, "on a line of the page: {foot}");
+            assert!((footer[1]..footer[1] + baseline).contains(&foot), "{foot}");
             model.lock().unwrap().emits.clear();
             mc.render().unwrap();
             assert_eq!(last(), None, "once is enough");

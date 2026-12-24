@@ -613,15 +613,37 @@ impl Agent {
         if self.door_told.as_deref() == Some(door.as_str()) {
             return Ok(());
         }
-        let emit = json!({"event": "assistant.door", "data": {"door": door}});
+        if self.tells("assistant.door", &json!({"door": door}))? {
+            self.door_told = Some(door);
+        }
+        Ok(())
+    }
+
+    /// Emits an event; false when the core refused it.
+    fn tells(&mut self, event: &str, data: &Value) -> Result<bool, ClientError> {
+        let emit = json!({"event": event, "data": data});
         match self.rt.conn.call::<_, Value>("events.emit", emit) {
-            Ok(_) => {
-                self.door_told = Some(door);
-                Ok(())
-            }
-            Err(ClientError::Rpc(_)) => Ok(()),
+            Ok(_) => Ok(true),
+            Err(ClientError::Rpc(_)) => Ok(false),
             Err(err) => Err(err),
         }
+    }
+
+    /// Tells with `assistant.word {word, muted}` when the word beside the
+    /// figure or the badge of a muted mic changed, after it shows: both
+    /// change how much room the figure takes, and a look that writes beside
+    /// it keeps clear. The word is null without a figure.
+    pub fn announce_word(&mut self) -> Result<(), ClientError> {
+        let word = self.assistant.as_ref().map(|a| a.label().to_owned());
+        let now = (word, self.badge);
+        if self.word_told == now {
+            return Ok(());
+        }
+        let data = json!({"word": now.0, "muted": now.1});
+        if self.tells("assistant.word", &data)? {
+            self.word_told = now;
+        }
+        Ok(())
     }
 
     /// Tells with `assistant.question {open, output, rect}` where the card of
@@ -646,6 +668,7 @@ impl Agent {
 
     /// Takes what the field told and keeps the chat alive.
     pub fn chat_step(&mut self, now: Instant) -> Result<(), ClientError> {
+        self.announce_word()?;
         self.announce_door()?;
         self.announce_card()?;
         self.announce_keyboard()?;

@@ -261,6 +261,9 @@ struct Agent {
     keyboard_told: bool,
     /// The door word that `assistant.door` last told.
     door_told: Option<String>,
+    /// The word and whether the mic was muted, as `assistant.word` last
+    /// told them.
+    word_told: (Option<String>, bool),
     /// The output, the id and the corner of the card that `assistant.question`
     /// told last.
     card_told: Option<(String, String, [i32; 2])>,
@@ -329,6 +332,7 @@ impl Plugin for Agent {
             _ => Vec::new(),
         };
         let applied = self.apply(commands);
+        self.announce_word()?;
         self.announce_door()?;
         self.announce_card()?;
         applied
@@ -497,6 +501,7 @@ impl Agent {
             flash: None,
             keyboard_told: false,
             door_told: None,
+            word_told: (None, false),
             card_told: None,
         };
         agent.follow_system();
@@ -1198,6 +1203,7 @@ mod tests {
             flash: None,
             keyboard_told: false,
             door_told: None,
+            word_told: (None, false),
             card_told: None,
         };
         (agent, [dir, cache], core)
@@ -1845,5 +1851,44 @@ mod tests {
         agent.chat_voice("voice.state", &idle);
         agent.chat_step(Instant::now()).unwrap();
         assert_eq!(told(&core), ["atlas \u{b7} working", "atlas \u{b7} idle"]);
+    }
+
+    /// The clock of mc lay under the word of the figure for up to a second,
+    /// because mc only asked for its place now and then (12-24): the host
+    /// tells a new word and a muted mic once each, when they show.
+    #[test]
+    fn the_word_beside_the_figure_is_told_once_for_each_change() {
+        let (mut agent, _dirs, core) = on_core("word-told", true);
+        let told = |core: &chora_kit::testing::FakeCore| -> Vec<serde_json::Value> {
+            (core.model().lock().unwrap().emits.iter())
+                .filter(|e| e["event"] == "assistant.word")
+                .map(|e| e["data"].clone())
+                .collect()
+        };
+        agent.voice_connected("voice");
+        let mut say = |state: &str, muted: bool| {
+            let muted = serde_json::json!({"mic": muted, "speaker": false});
+            let data = serde_json::json!({"state": state, "muted": muted});
+            let event = Event::Emitted {
+                event: "voice.state".into(),
+                client: "voice".into(),
+                data,
+            };
+            agent.event(event).unwrap();
+        };
+        say("speaking", false);
+        say("speaking", false);
+        say("working", false);
+        say("working", true);
+        let words: Vec<_> = (told(&core).iter())
+            .map(|d| {
+                (
+                    d["word"].as_str().unwrap_or_default().to_owned(),
+                    d["muted"] == true,
+                )
+            })
+            .collect();
+        let want = [("Speaking", false), ("Working", false), ("Working", true)];
+        assert_eq!(words, want.map(|(word, muted)| (word.to_owned(), muted)));
     }
 }

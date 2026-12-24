@@ -312,7 +312,7 @@ pub struct Assistant {
     /// When the eyes open or shut next.
     blinks_at: Instant,
     /// The box of a plain sentence with a place, from the client of the
-    /// slot: the sentence stands at its foot, as wide as the box.
+    /// slot: the words stand at its foot, as wide as the box.
     line_box: Option<[i32; 4]>,
     /// The balloon exists.
     speech: bool,
@@ -897,6 +897,11 @@ impl Assistant {
         [self.origin[0], self.origin[1], w, h]
     }
 
+    /// The state in words, beside the figure.
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+
     /// The template and the length of the text of a sentence.
     pub fn line(&self) -> &crate::config::Line {
         &self.values.line
@@ -1147,7 +1152,7 @@ impl Assistant {
             };
         }
         let [bx, by] = match (keeps, self.values.line.place) {
-            (Some([x, y, _, high]), _) => [x - BACKING, y + high - h],
+            (Some([x, y, _, high]), _) => [x - BACKING, y + high - h + BACKING],
             (None, Some((anchor, margin))) => origin(anchor, self.area, [w, h], margin),
             (None, None) => beside([w, h], self.with_word(), self.area),
         };
@@ -1926,7 +1931,8 @@ mod tests {
             let [x, y] = a.origin.map(f64::from);
             let high = a.sentence_face(19).line() + 2 * BACKING;
             assert_eq!(at.0 + x + f64::from(BACKING), 160.0, "{wide}");
-            assert_eq!(at.1 + y + f64::from(high), 672.0, "the footer stays");
+            let foot = at.1 + y + f64::from(high - BACKING);
+            assert_eq!(foot, 672.0, "the footer stays");
         }
     }
 

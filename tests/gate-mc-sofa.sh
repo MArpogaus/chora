@@ -24,9 +24,10 @@
 #               at least 14 px high in its text, not the 11 px of the
 #               host, and its ink is no grey: 7 to 1 on the page (mc-34)
 #
-#   answer-long an answer of 150 characters takes at most two lines and
-#               covers neither the date, the page title row nor the
-#               column (mc-39)
+#   answer-long an answer of 150 characters takes at most three lines of
+#               the text of the page, starts where that does, stands on its
+#               lines right above the links of the footer, and covers neither the date, the
+#               page title row nor the column (mc-39)
 #
 #   pill        the word of the host beside the state word never says
 #               No helper while the voice agent speaks or a helper works
@@ -317,7 +318,7 @@ cell_answer() {
 
 cell_answer_long() {
     local text="The water has been boiling for nine minutes, so please take the pot off the stove and drain the spaghetti into the colander. Keep a cup of that water."
-    local rect date title
+    local rect date title foot
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
     emit voice.state '{"state": "listening", "task": "", "said": "", "muted": {"mic": false, "speaker": false}}'
@@ -329,8 +330,12 @@ cell_answer_long() {
     date=$(ctl query "owner:mc kind:text" | jq -c '[.[] | select(.visible and (.rects | length) > 0 and (.text | test("^[A-Z]+ [0-9]+ [A-Z]+ +[0-9]+:[0-9]+$")))][0].rects | to_entries[0].value')
     title=$(text_rect AGENDA)
     [ "$date" != null ] || fail "no date in the header: $(texts | tr '\n' '|')"
-    jq -ne --argjson r "$rect" '$r[3] <= 2 * 28 + 2 * 4' >/dev/null ||
-        fail "the answer of 150 characters is $rect, more than two lines"
+    jq -ne --argjson r "$rect" '$r[3] <= 3 * 28 + 2 * 4' >/dev/null ||
+        fail "the answer of 150 characters is $rect, more than three lines"
+    foot=$(text_rect "← 6  Overview")
+    jq -ne --argjson r "$rect" --argjson f "$foot" \
+        '$r[1] + $r[3] - 4 == $f[1] and $r[0] + 4 == $f[0]' >/dev/null ||
+        fail "the answer $rect does not stand on the lines of the page above the link $foot of the footer"
     jq -ne --argjson r "$rect" '$r[0] + $r[2] <= 860' >/dev/null ||
         fail "the answer $rect reaches into the column (x from 860)"
     jq -ne --argjson r "$rect" --argjson d "$date" \
@@ -339,6 +344,8 @@ cell_answer_long() {
     jq -ne --argjson r "$rect" --argjson d "$title" \
         '($r[0] + $r[2] <= $d[0]) or ($d[0] + $d[2] <= $r[0]) or ($r[1] + $r[3] <= $d[1]) or ($d[1] + $d[3] <= $r[1])' >/dev/null ||
         fail "the answer $rect covers the page title $title"
+    emit voice.say '{"text": "Done.", "duration_ms": 1}'
+    until_ok 'ctl query id:hud-line | jq -e "all(.[]; .visible | not)" >/dev/null' 60 || fail "the answer stays"
 }
 
 hud_word() { ctl query id:hud-word | jq -r '.[0] | (.text // .meta.text // "")'; }

@@ -686,14 +686,17 @@ impl Mc {
     }
 
     /// The box of a spoken line: the text block of the page, down to the
-    /// footer, so that the line starts where the text of the page does and
-    /// the links of the footer stay (12-24).
+    /// line of the grid where the links of the footer begin. The words
+    /// start where the text of the page does and stand on its lines, so
+    /// that they cut none of them, and the links stay (12-24).
     fn line_slot(&self) -> Option<[f64; 4]> {
         let name = self.current.clone()?;
         let text = self.geometry(&name)?.text;
         let visible = self.visible_in(&name, &self.items(&name));
         let footer = self.boxes(&name, &visible)?.regions[&Region::Footer];
-        Some([text[0], text[1], text[2], footer[1] - text[1]])
+        let baseline = self.settings.value.scale.baseline;
+        let foot = (footer[1] / baseline).ceil() * baseline;
+        Some([text[0], text[1], text[2], foot - text[1]])
     }
 
     /// Tells the HUD host where a spoken line goes, when it changed.
@@ -1759,6 +1762,23 @@ mod tests {
         pill.lock().unwrap().insert("hud-word".into(), 1120.0);
         mc.chat_drawer(&closed).unwrap();
         assert_eq!(mc.boxes_of("agenda")[&Region::Header], before);
+    }
+
+    /// The clock lay under a wider word until the next round of the rooms
+    /// (12-24): the header ends before it as soon as the host tells it.
+    #[test]
+    fn the_header_ends_before_a_new_word_at_once() {
+        let pill = Pill::default();
+        pill.lock().unwrap().insert("hud-word".into(), 1120.0);
+        let mut mc = mc_with_pill([1280, 720], &pill);
+        mc.learn_rooms().unwrap();
+        mc.toggled.insert(Region::Right, false);
+        let before = mc.boxes_of("agenda")[&Region::Header][2];
+        pill.lock().unwrap().insert("hud-word".into(), 1040.0);
+        let data = serde_json::json!({"word": "Listening", "muted": false});
+        mc.emitted("assistant.word", "assistant", data).unwrap();
+        let after = mc.boxes_of("agenda")[&Region::Header][2];
+        assert!((before - after - 80.0).abs() < 0.5, "{before} then {after}");
     }
 
     /// The word of the pill changes its width while the chat is open

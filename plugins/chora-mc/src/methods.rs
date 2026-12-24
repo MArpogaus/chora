@@ -143,6 +143,7 @@ impl Mc {
                 }
                 Ok(())
             }
+            ASSISTANT if event == "assistant.word" => self.learn_rooms(),
             ASSISTANT if event == "assistant.ready" => {
                 self.line_sent = None;
                 self.send_line()?;

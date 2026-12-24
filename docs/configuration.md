@@ -589,7 +589,10 @@ with `Show` flush right, the key list goes, and mc emits the box under the
 head `Chat` as `mc.chat.slot {output, rect}` (`rect` is
 `[x, y, width, height]` on the output, `null` when the chat closes). The
 page keeps its place. `mc.line.slot {output, rect}` names the text block
-of the page down to the footer, for the spoken words of the host. While the chat is closed the content `chat` is the
+of the page down to the links of the footer, for the spoken words of the
+host, which stand on the lines of the page there. The host tells with
+`assistant.word {word, muted}` that its word or the badge of a muted mic
+in the header changed, and mc ends the date before it at once. While the chat is closed the content `chat` is the
 door `Chat with a helper ...` with the key of the chat flush right; a
 click on it asks the host to open the chat. mc names its theme to the host
 with `look.theme {theme}` at its start, when its settings change and on
