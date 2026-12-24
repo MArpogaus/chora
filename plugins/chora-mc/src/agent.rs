@@ -450,7 +450,7 @@ impl Mc {
     /// without an agent are empty. With a focus, `agent-1` has that agent
     /// and the other `agent-N` its transcript, newest last.
     pub(crate) fn fill_agents(&mut self) -> Result<(), RpcError> {
-        let running = self.agents.iter().filter(|a| a.state != "asleep").count();
+        let running = self.agents.iter().filter(|a| a.runs()).count();
         let focused = (self.agent_focus.as_ref())
             .and_then(|name| self.agents.iter().find(|a| a.name == *name))
             .cloned();
@@ -634,6 +634,13 @@ fn urgent_title(summary: &str, urgency: Urgency) -> String {
 
 fn gone(err: &notice::Gone) -> RpcError {
     RpcError::new(RpcError::REJECTED, err.to_string())
+}
+
+impl Agent {
+    /// Whether the agent has work: a finished one does not run.
+    fn runs(&self) -> bool {
+        !matches!(self.state.as_str(), "asleep" | "idle" | "done")
+    }
 }
 
 /// The cell of the `n`-th column of the agents, for `count` agents on a

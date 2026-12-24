@@ -225,7 +225,8 @@ impl Mc {
     /// wrap into new rows, which keep at least the least height. An empty
     /// panel takes no room, unless it says why it is empty: then it takes
     /// one short row for its words, so that every such message shows on a
-    /// small output.
+    /// small output. The helpers share the page: one column for each, as
+    /// many as fit.
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -251,9 +252,16 @@ impl Mc {
                 gap,
             ));
         }
+        let helpers = (scene.panels.first()).map_or(cols, |p| cols / p.cell[2].max(1));
+        let fit = if name == crate::agent::SCENE {
+            fit.min(helpers.max(1))
+        } else {
+            fit
+        };
         let cells: Vec<_> = (scene.panels.iter())
             .map(|p| {
                 let [x, y, w, rows] = p.cell;
+                let w = if name == crate::agent::SCENE { 1 } else { w };
                 let rows = match (p.is_empty(), p.empty.is_empty()) {
                     (false, _) => rows,
                     (true, true) => 0,

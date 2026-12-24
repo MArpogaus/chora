@@ -2164,6 +2164,31 @@ mod tests {
         assert_eq!(model.lock().unwrap().emits.last(), Some(&last(Value::Null)));
     }
 
+    /// Two helpers at work showed one of them at 1280, over 300 empty
+    /// pixels (12-24). They stand side by side, each over its band.
+    #[test]
+    fn two_helpers_stand_side_by_side() {
+        for size in [[1280, 720], [1920, 1080]] {
+            let (mut mc, _) = crate::testing::mc("two-helpers", size);
+            for (helper, state) in [("Atlas", "working"), ("Coder", "done")] {
+                let args = json!({"name": helper, "state": state});
+                chora_kit::runtime::Plugin::method(&mut mc, "agent.set", args).unwrap();
+            }
+            mc.show("agents", false).unwrap();
+            let place = |id: &str| {
+                let scene = &mc.scenes["agents"];
+                let panel = scene.panels.iter().find(|p| p.id == id).unwrap();
+                mc.place("agents", panel).unwrap()
+            };
+            let (one, two) = (place("agent-1"), place("agent-2"));
+            assert!(two[0] > one[0] + one[2], "{one:?} beside {two:?}");
+            assert_eq!((two[1], two[2]), (one[1], one[2]));
+            assert_eq!((place("band-1")[0], place("band-2")[0]), (one[0], two[0]));
+            let head = mc.scenes["agents"].chapter.running_head.clone();
+            assert_eq!(head.as_deref(), Some("Helpers  ·  1 running"));
+        }
+    }
+
     /// The host waits for an answer: mc tells it too when no column fits.
     #[test]
     fn a_question_without_a_column_is_answered_with_no_place() {
