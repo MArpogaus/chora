@@ -62,13 +62,19 @@ pub fn door_of(language: Language, presented: Option<&Value>) -> String {
         )
 }
 
+/// The state of the presenter. The reader has nothing else to do, so it
+/// waits as long as the core does for a presenter that is busy; without one
+/// the core answers at once.
+fn presented(conn: &mut Conn) -> Result<Value, ClientError> {
+    let call = json!({"client": HOST, "method": "state.get", "params": {}});
+    conn.call("methods.call", call)
+}
+
 /// The word of a helper door: asks the presenter for it.
 #[must_use]
 pub fn door(language: Language) -> String {
-    let presented = Conn::visit(DOOR)
-        .and_then(|mut conn| conn.call_method::<Value>(HOST, "state.get", json!({})))
-        .ok();
-    door_of(language, presented.as_ref())
+    let state = Conn::visit(DOOR).and_then(|mut conn| presented(&mut conn));
+    door_of(language, state.ok().as_ref())
 }
 
 #[cfg(test)]
@@ -81,6 +87,21 @@ mod tests {
         assert_eq!(door_of(Language::De, None), "Kein Helfer");
         let presented = json!({"helper": "working", "door": "coder · working"});
         assert_eq!(door_of(Language::En, Some(&presented)), "coder · working");
+    }
+
+    /// The film of 12-24, 126.8 s: a new palette kept the presenter busy, its
+    /// answer came late, and the bar said `No helper` for a moment.
+    #[test]
+    fn a_presenter_that_answers_late_still_names_its_helper() {
+        let core = chora_kit::testing::FakeCore::start();
+        core.respond(|method, _| {
+            (method == "methods.call").then(|| {
+                std::thread::sleep(chora_kit::conn::CALL_DEADLINE * 5 / 4);
+                json!({"door": "coder · done"})
+            })
+        });
+        let state = presented(&mut core.connect(DOOR)).expect("an answer");
+        assert_eq!(door_of(Language::En, Some(&state)), "coder · done");
     }
 
     #[test]
