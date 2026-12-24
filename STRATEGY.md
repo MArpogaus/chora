@@ -218,4 +218,13 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - 12-24 night, session branch: each row of the Control Panel opens its dialog (b0682e1b9); the gates find a row by its
   name and the dark mode paths run again (3c496cc0c). Round 83 runs the gates that the rounds left out.
 - Practice: before a push that changes a menu or a launcher run settings-dark-paths too; it was red unseen for days.
-  Next: xp split block by block, round 1 of simulated users, script for the ZBook.
+- 12-24 late, dev d7ec3c850 (9 commits after 0f2725605, whose CI is green; round 84: film 9/9, 33 gates PASS): the two
+  above; tests/live-check.py measures the running session (db98e31d4, 13cd7f961); one footer and one work area rule of the
+  xp dialogs (2985a7521); one way to place a node (d7ec3c850). Finding: a tiling window of the probe showed 300 ms late
+  because the probe never took the asked size; real programs do, tiling is right (`HOLD`).
+- Idle CPU of a release build: tiling 0.7, xp 1.2, mc 2.9, construct 3.6 %. Under the target of 5 %, so the core that
+  wakes for every frame is not reworked before the live system; after it, for the battery.
+- Session branch after d7ec3c850: docs of the xp split (6fa8f9184), one set of readers for the mc gates (dc975b3b4), the
+  construct gates (b3f47890d) and PNG files (08d5fb5af), one quote, launcher path and chat start (e5c8e4822), one type
+  for the clicks of the seven xp dialogs (525e08a10). Round 85 has to run the gates these touch.
+- Running: round 1 of simulated users on d7ec3c850 (briefs: Erika xp, Jonas tiling, Mira mc, Sam construct, Kim mixes).
