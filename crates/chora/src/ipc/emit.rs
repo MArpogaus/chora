@@ -388,6 +388,30 @@ mod tests {
         assert_eq!(seqs, (1..=events as u64).collect::<Vec<u64>>());
     }
 
+    /// The film of 12-24, 26.8 s: the four outputs of a new cube told every
+    /// client that its own output had changed, and mc took its page down and
+    /// wrote it anew. Only an output that changed is announced, a new one too.
+    #[test]
+    fn a_new_output_leaves_the_others_unchanged() {
+        let mut core = Core::new();
+        core.add_output("DP-1", (800, 600));
+        let mut watcher = core.named("watcher");
+        let only = json!({"events": ["output.changed", "output.removed"]});
+        watcher.ok(&mut core, "events.subscribe", only);
+        let second = core.add_output("DP-2", (640, 480));
+        assert_eq!(watcher.event_names(&mut core), ["output.changed"]);
+        core.state.output_changed();
+        assert_eq!(watcher.event_names(&mut core), Vec::<String>::new());
+        core.state.leave_layout(&second);
+        assert_eq!(watcher.event_names(&mut core), ["output.removed"]);
+        core.add_output("DP-2", (640, 480));
+        assert_eq!(watcher.event_names(&mut core), ["output.changed"]);
+        let mut panel = core.named("panel");
+        let reserve = json!({"output": "DP-1", "edges": {"top": 30}});
+        panel.ok(&mut core, "output.reserve", reserve);
+        assert_eq!(watcher.event_names(&mut core), ["output.changed"]);
+    }
+
     #[test]
     fn a_subscription_names_its_events_or_takes_all() {
         let mut core = Core::new();

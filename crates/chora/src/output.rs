@@ -156,13 +156,22 @@ impl State {
         self.assets.stats.by_output.remove(&output.name());
         self.assets.backdrops.forget(&output.name());
         self.watchdog.forget(&output.name());
+        self.told_outputs.retain(|o| o.name != output.name());
         self.emit(&Event::OutputRemoved {
             name: output.name(),
         });
     }
 
+    /// Tells the plugins of an output that is new or changed.
+    pub(crate) fn tell_output(&mut self, output: OutputInfo) {
+        self.told_outputs.retain(|o| o.name != output.name);
+        self.told_outputs.push(output.clone());
+        self.emit(&Event::OutputChanged { output });
+    }
+
     /// Announces new modes, scales or positions of the outputs, to plugins
-    /// and to the clients of output configuration.
+    /// and to the clients of output configuration. An output that is as the
+    /// plugins last heard of it is not announced again.
     /// Every output has an overlay root; it stays when the output goes,
     /// with the nodes of the clients, for its return (D43).
     pub fn output_changed(&mut self) {
@@ -172,7 +181,9 @@ impl State {
             self.scene.add_overlay(&output.name());
         }
         for output in self.output_info() {
-            self.emit(&Event::OutputChanged { output });
+            if !self.told_outputs.contains(&output) {
+                self.tell_output(output);
+            }
         }
         self.output_management.update(&self.outputs);
         self.resize_lock_surfaces();

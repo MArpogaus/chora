@@ -233,6 +233,8 @@ pub struct State {
     /// The outputs that are on, in the order of their arrival. Outputs that
     /// a client turned off have a head in `output_management` only.
     pub outputs: Vec<Output>,
+    /// The outputs as the clients last heard of them.
+    pub(crate) told_outputs: Vec<chora_scene::OutputInfo>,
     pub output_management: OutputManagement,
     /// The pointer in layout coordinates. Smithay keeps it in scene
     /// coordinates; the two differ under a camera that is not the default.
@@ -458,6 +460,7 @@ impl State {
             backend: None,
             dmabuf_state: DmabufState::new(),
             outputs: Vec::new(),
+            told_outputs: Vec::new(),
             output_management: OutputManagement::new(&dh),
             pointer_layout: Point::default(),
             pointer_time: InputTime::now(),
@@ -888,7 +891,7 @@ impl State {
                 } => self.move_grab(&surface, &to, &from, grab),
                 Effect::Camera(name) => {
                     for output in self.output_info().into_iter().filter(|o| o.name == name) {
-                        self.emit(&Event::OutputChanged { output });
+                        self.tell_output(output);
                     }
                 }
                 Effect::Requested {

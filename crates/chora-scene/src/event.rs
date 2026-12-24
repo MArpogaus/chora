@@ -379,7 +379,8 @@ pub enum Event {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         output: Option<String>,
     },
-    /// An output appeared or changed its mode, scale or position.
+    /// An output appeared, or its mode, scale, position, camera or work
+    /// area changed.
     #[serde(rename = "output.changed")]
     OutputChanged {
         /// The output.
