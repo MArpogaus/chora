@@ -34,9 +34,9 @@ fn app_name(app_id: &str) -> String {
 
 /// The label of the pane of a window: its title, but not while the title
 /// says nothing, which is when it is empty or only names the program, as
-/// the app id or the first word of its command does. Then the terminal
-/// that the construct started is `Terminal`, and any other program is its
-/// app id as a name, never the id itself.
+/// the app id or the first word of its command does. Then the terminal of
+/// the settings is `Terminal`, whoever started it, and any other program
+/// is its app id as a name, never the id itself.
 #[must_use]
 pub fn pane_label(
     (title, app_id): (Option<&str>, Option<&str>),
@@ -52,7 +52,8 @@ pub fn pane_label(
     if !says_nothing {
         return title.to_owned();
     }
-    if !called.is_empty() && called == program(terminal) {
+    let runs = if called.is_empty() { app } else { called };
+    if !runs.is_empty() && runs == program(terminal) {
         return crate::hints::terminal_word(language).to_owned();
     }
     if app.is_empty() {
@@ -271,6 +272,8 @@ mod tests {
         assert_eq!(terminal("foot", "foot"), "Terminal");
         assert_eq!(terminal("", "foot"), "Terminal");
         assert_eq!(terminal("Foot", "startcell"), "Terminal");
+        let from_xp = pane_label((Some("foot"), Some("foot")), (None, "foot -T x"), EN);
+        assert_eq!(from_xp, "Terminal", "started in a face of the cube");
         let german = pane_label((None, Some("foot")), (Some("foot"), "foot"), Language::De);
         assert_eq!(german, "Terminal");
     }
